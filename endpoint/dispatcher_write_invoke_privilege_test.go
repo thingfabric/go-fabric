@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -18,9 +19,13 @@ import (
 // so the facade need not hold any data.
 type stubACLStore struct{}
 
-func (stubACLStore) ListACL(_ context.Context, _ uint8) ([]store.ACLEntry, error) { return nil, nil }
+func (stubACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) ([]store.ACLEntry, error) {
+	return nil, nil
+}
 
-func (stubACLStore) ReplaceACL(_ context.Context, _ uint8, _ []store.ACLEntry) error { return nil }
+func (stubACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []store.ACLEntry) error {
+	return nil
+}
 
 var _ mattercore.ACLStoreFacade = stubACLStore{}
 
@@ -31,11 +36,11 @@ type recordingACLStore struct {
 	replaced int
 }
 
-func (r *recordingACLStore) ListACL(_ context.Context, _ uint8) ([]store.ACLEntry, error) {
+func (r *recordingACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) ([]store.ACLEntry, error) {
 	return nil, nil
 }
 
-func (r *recordingACLStore) ReplaceACL(_ context.Context, _ uint8, _ []store.ACLEntry) error {
+func (r *recordingACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []store.ACLEntry) error {
 	r.replaced++
 	return nil
 }
@@ -51,47 +56,55 @@ func (stubOpCredsStore) ListFabrics(_ context.Context) ([]store.FabricRecord, er
 	return nil, nil
 }
 
-func (stubOpCredsStore) GetFabric(_ context.Context, _ uint8) (store.FabricRecord, error) {
+func (stubOpCredsStore) GetFabric(_ context.Context, _ datatype.FabricIndex) (store.FabricRecord, error) {
 	return store.FabricRecord{}, nil
 }
 
-func (stubOpCredsStore) AddFabric(_ context.Context, _ store.FabricRecord) (uint8, error) {
+func (stubOpCredsStore) AddFabric(_ context.Context, _ store.FabricRecord) (datatype.FabricIndex, error) {
 	return 0, nil
 }
 
-func (stubOpCredsStore) UpdateFabricLabel(_ context.Context, _ uint8, _ string) error { return nil }
+func (stubOpCredsStore) UpdateFabricLabel(_ context.Context, _ datatype.FabricIndex, _ string) error {
+	return nil
+}
 
-func (stubOpCredsStore) UpdateFabricNodeID(_ context.Context, _ uint8, _ uint64) error { return nil }
+func (stubOpCredsStore) UpdateFabricNodeID(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID) error {
+	return nil
+}
 
-func (stubOpCredsStore) RemoveFabric(_ context.Context, _ uint8) error { return nil }
+func (stubOpCredsStore) RemoveFabric(_ context.Context, _ datatype.FabricIndex) error { return nil }
 
 func (stubOpCredsStore) UpsertIdentity(_ context.Context, _ store.IdentityRecord) error { return nil }
 
-func (stubOpCredsStore) GetIdentity(_ context.Context, _ uint8) (store.IdentityRecord, error) {
+func (stubOpCredsStore) GetIdentity(_ context.Context, _ datatype.FabricIndex) (store.IdentityRecord, error) {
 	return store.IdentityRecord{}, nil
 }
 
-func (stubOpCredsStore) ReplaceACL(_ context.Context, _ uint8, _ []store.ACLEntry) error {
+func (stubOpCredsStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []store.ACLEntry) error {
 	return nil
 }
 
 func (stubOpCredsStore) UpsertGroupKeySet(_ context.Context, _ store.GroupKeySet) error { return nil }
 
-func (stubOpCredsStore) RemoveGroupKeysByFabric(_ context.Context, _ uint8) error { return nil }
-
-func (stubOpCredsStore) UpdateFabricVendorID(context.Context, uint8, uint16) error { return nil }
-
-func (stubOpCredsStore) UpdateFabricVIDVerification(context.Context, uint8, []byte, []byte) error {
+func (stubOpCredsStore) RemoveGroupKeysByFabric(_ context.Context, _ datatype.FabricIndex) error {
 	return nil
 }
 
-func (stubOpCredsStore) UpdateFabricCredentials(context.Context, uint8, store.FabricCredentials) error {
+func (stubOpCredsStore) UpdateFabricVendorID(context.Context, datatype.FabricIndex, datatype.VendorID) error {
 	return nil
 }
 
-func (stubOpCredsStore) CommitFabric(context.Context, uint8) error { return nil }
+func (stubOpCredsStore) UpdateFabricVIDVerification(context.Context, datatype.FabricIndex, []byte, []byte) error {
+	return nil
+}
 
-func (stubOpCredsStore) UpdateFabricVendorVerification(context.Context, uint8, store.FabricVendorUpdate) error {
+func (stubOpCredsStore) UpdateFabricCredentials(context.Context, datatype.FabricIndex, store.FabricCredentials) error {
+	return nil
+}
+
+func (stubOpCredsStore) CommitFabric(context.Context, datatype.FabricIndex) error { return nil }
+
+func (stubOpCredsStore) UpdateFabricVendorVerification(context.Context, datatype.FabricIndex, store.FabricVendorUpdate) error {
 	return nil
 }
 
@@ -101,7 +114,7 @@ func (stubOpCredsStore) OwedFabricEvents(context.Context) ([]store.OwedFabricEve
 
 func (stubOpCredsStore) AckOwedFabricEvent(context.Context, uint64) error { return nil }
 
-func (stubOpCredsStore) RollbackFabric(context.Context, uint8) (store.FabricPending, error) {
+func (stubOpCredsStore) RollbackFabric(context.Context, datatype.FabricIndex) (store.FabricPending, error) {
 	return store.FabricCommitted, nil
 }
 
@@ -120,7 +133,7 @@ var _ mattercore.StoreFacade = stubOpCredsStore{}
 // [contract.ClusterCommandInvokePrivilege], so the dispatcher
 // falls back to the Matter §9.10.4.4 default (Operate, 3) for every
 // attribute/command on it.
-const plainClusterID uint32 = 0x0201
+const plainClusterID datatype.ClusterID = 0x0201
 
 // privilegeTestTopology builds a root endpoint (ID 0) mounting real
 // AccessControl / OperationalCredentials / GeneralCommissioning cluster
@@ -142,7 +155,7 @@ func privilegeTestTopology(t *testing.T) *Topology {
 	if err != nil {
 		t.Fatalf("NewGeneralCommissioning: %v", err)
 	}
-	plain := &fakeServerFull{id: plainClusterID}
+	plain := &fakeServerFull{id: uint32(plainClusterID)}
 
 	return &Topology{
 		Endpoints: []*Endpoint{
@@ -180,25 +193,25 @@ func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 
 	tests := []struct {
 		name      string
-		endpoint  uint16
-		cluster   uint32
-		attribute uint32
+		endpoint  datatype.EndpointNumber
+		cluster   datatype.ClusterID
+		attribute datatype.AttributeID
 		want      uint8
 	}{
-		{"AccessControl.ACL requires Administer", 0, accessControlID, accessControlACL, 5},
-		{"AccessControl.Extension requires Administer", 0, accessControlID, accessControlExt, 5},
+		{"AccessControl.ACL requires Administer", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlACL), 5},
+		{"AccessControl.Extension requires Administer", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlExt), 5},
 		// A read-only attribute needs View only: both references answer
 		// UNSUPPORTED_WRITE between the View pass and the write-privilege
 		// pass (AttributeWriteResponse.ts:215, :231-234, :236-241 at
 		// db021da0; chip src/app/WriteHandler.cpp:777, :790-791, :794-795
 		// at 6170af84). These three rows read Operate before review II,
 		// W3-clugen-05, and a View subject was answered UNSUPPORTED_ACCESS.
-		{"AccessControl read-only attribute needs View", 0, accessControlID, accessControlCap, 1},
+		{"AccessControl read-only attribute needs View", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlCap), 1},
 		// GeneralCommissioning.Breadcrumb is itself Administer-gated
 		// (Matter §11.10, access "RW VA") — not the Operate-level control
 		// case one might expect from a "commissioning" attribute.
-		{"GeneralCommissioning.Breadcrumb requires Administer", 0, generalCommID, gcBreadcrumb, 5},
-		{"GeneralCommissioning read-only attribute needs View", 0, generalCommID, gcCommissioningIn, 1},
+		{"GeneralCommissioning.Breadcrumb requires Administer", 0, datatype.ClusterID(generalCommID), datatype.AttributeID(gcBreadcrumb), 5},
+		{"GeneralCommissioning read-only attribute needs View", 0, datatype.ClusterID(generalCommID), datatype.AttributeID(gcCommissioningIn), 1},
 		// Thermostat.LocalTemperature "R V", OccupiedHeatingSetpoint "RW VO".
 		{"plain cluster read-only attribute needs View", 0, plainClusterID, 0x0000, 1},
 		{"plain cluster writable attribute defaults to Operate", 0, plainClusterID, 0x0012, 3},
@@ -209,9 +222,9 @@ func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 		// packages/protocol/src/action/server/AttributeWriteResponse.ts:200-241
 		// at db021da0; chip src/app/WriteHandler.cpp CheckWriteAllowed).
 		{"unmounted cluster on a real endpoint needs View", 0, 0x9999, 0x0000, 1},
-		{"unmounted endpoint needs View", 42, accessControlID, accessControlACL, 1},
+		{"unmounted endpoint needs View", 42, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlACL), 1},
 		{"unmounted endpoint needs View for BridgedDeviceBasicInformation.NodeLabel", 42, 0x0039, 0x0005, 1},
-		{"unlisted attribute of a mounted cluster needs View", 0, accessControlID, 0x0777, 1},
+		{"unlisted attribute of a mounted cluster needs View", 0, datatype.ClusterID(accessControlID), 0x0777, 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -236,25 +249,25 @@ func TestTopologyDispatcher_MinInvokePrivilege(t *testing.T) {
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
 
 	const (
-		opCredsID          uint32 = 0x003E
-		generalCommID      uint32 = 0x0030
-		opCredsRemoveFab   uint32 = 0x0A
-		opCredsUnmappedCmd uint32 = 0x99 // no command uses this id — exercises the default branch
-		gcArmFailSafe      uint32 = 0x00
-		gcUnmappedCmd      uint32 = 0x99
+		opCredsID          uint32             = 0x003E
+		generalCommID      uint32             = 0x0030
+		opCredsRemoveFab   uint32             = 0x0A
+		opCredsUnmappedCmd datatype.CommandID = 0x99 // no command uses this id — exercises the default branch
+		gcArmFailSafe      uint32             = 0x00
+		gcUnmappedCmd      datatype.CommandID = 0x99
 	)
 
 	tests := []struct {
 		name     string
-		endpoint uint16
-		cluster  uint32
-		command  uint32
+		endpoint datatype.EndpointNumber
+		cluster  datatype.ClusterID
+		command  datatype.CommandID
 		want     uint8
 	}{
-		{"OperationalCredentials.RemoveFabric requires Administer", 0, opCredsID, opCredsRemoveFab, 5},
-		{"OperationalCredentials unmapped command defaults to Operate", 0, opCredsID, opCredsUnmappedCmd, 3},
-		{"GeneralCommissioning.ArmFailSafe requires Administer", 0, generalCommID, gcArmFailSafe, 5},
-		{"GeneralCommissioning unmapped command defaults to Operate", 0, generalCommID, gcUnmappedCmd, 3},
+		{"OperationalCredentials.RemoveFabric requires Administer", 0, datatype.ClusterID(opCredsID), datatype.CommandID(opCredsRemoveFab), 5},
+		{"OperationalCredentials unmapped command defaults to Operate", 0, datatype.ClusterID(opCredsID), opCredsUnmappedCmd, 3},
+		{"GeneralCommissioning.ArmFailSafe requires Administer", 0, datatype.ClusterID(generalCommID), datatype.CommandID(gcArmFailSafe), 5},
+		{"GeneralCommissioning unmapped command defaults to Operate", 0, datatype.ClusterID(generalCommID), gcUnmappedCmd, 3},
 		{"plain cluster command defaults to Operate", 0, plainClusterID, 0x00, 3},
 		{"unmounted cluster on a real endpoint defaults to Operate", 0, 0x9999, 0x00, 3},
 		// A path that does not resolve needs Operate only: matter.js
@@ -262,7 +275,7 @@ func TestTopologyDispatcher_MinInvokePrivilege(t *testing.T) {
 		// existence checks come first, so the model's privilege is never
 		// reached (packages/protocol/src/action/server/CommandInvokeResponse.ts:241-278
 		// at db021da0).
-		{"unmounted endpoint needs Operate", 42, opCredsID, opCredsRemoveFab, 3},
+		{"unmounted endpoint needs Operate", 42, datatype.ClusterID(opCredsID), datatype.CommandID(opCredsRemoveFab), 3},
 		{"unmounted endpoint needs Operate for Identify.Identify", 42, 0x0003, 0x00, 3},
 	}
 	for _, tt := range tests {
@@ -290,7 +303,7 @@ func TestTopologyDispatcher_MinInvokePrivilege(t *testing.T) {
 func privilegeEnforcementCtx() context.Context {
 	const anySubject uint64 = 0x00000000_0001B669
 	ctx := im.WithFabricFilter(context.Background(), false, 1)
-	return im.WithSubject(ctx, anySubject, nil)
+	return im.WithSubject(ctx, datatype.NodeID(anySubject), nil)
 }
 
 // TestHandleWriteRequest_EnforcesElevatedWritePrivilege verifies the C1
@@ -487,8 +500,8 @@ func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 // location and returns without a status on denial).
 func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *testing.T) {
 	t.Parallel()
-	rootSrv := &recordingServer{id: plainClusterID, attrs: []uint32{0x0012}}
-	bridgedSrv := &recordingServer{id: plainClusterID, attrs: []uint32{0x0012}}
+	rootSrv := &recordingServer{id: uint32(plainClusterID), attrs: []datatype.AttributeID{0x0012}}
+	bridgedSrv := &recordingServer{id: uint32(plainClusterID), attrs: []datatype.AttributeID{0x0012}}
 	topo := &Topology{
 		Endpoints: []*Endpoint{
 			rootEndpointWith(rootSrv),
@@ -498,7 +511,7 @@ func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *t
 		VendorID: 0xFFF1, ProductID: 0x8000,
 	}
 	d := NewTopologyDispatcher(topo)
-	onlyRoot := uint16(0)
+	onlyRoot := datatype.EndpointNumber(0)
 	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{
 		caseEntry(1, store.PrivilegeOperate, []store.ACLTarget{{Endpoint: &onlyRoot}}),
 	}})
@@ -542,9 +555,9 @@ func TestTopologyDispatcher_MinReadPrivilege(t *testing.T) {
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
 	tests := []struct {
 		name      string
-		endpoint  uint16
-		cluster   uint32
-		attribute uint32
+		endpoint  datatype.EndpointNumber
+		cluster   datatype.ClusterID
+		attribute datatype.AttributeID
 		want      uint8
 	}{
 		{"AccessControl.ACL reads at Administer", 0, 0x001F, 0x0000, 5},

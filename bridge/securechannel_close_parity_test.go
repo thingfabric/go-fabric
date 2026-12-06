@@ -30,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
@@ -43,9 +44,9 @@ import (
 // self-wiring capabilities.
 type fakeSessionRegistry struct {
 	mu           sync.Mutex
-	closed       []uint16
-	notifier     func(sessionID uint16, sess *channel.Session)
-	reannounce   func(fabricIndex uint8)
+	closed       []datatype.SessionID
+	notifier     func(sessionID datatype.SessionID, sess *channel.Session)
+	reannounce   func(fabricIndex datatype.FabricIndex)
 	closeAll     func(deadline time.Time) int // optional override
 	closeAllRuns int
 	// closedSig, when set before the registry is in use, receives every
@@ -54,13 +55,13 @@ type fakeSessionRegistry struct {
 	closedSig chan uint16
 }
 
-func (f *fakeSessionRegistry) Close(sessionID uint16) error {
+func (f *fakeSessionRegistry) Close(sessionID datatype.SessionID) error {
 	f.mu.Lock()
 	f.closed = append(f.closed, sessionID)
 	f.mu.Unlock()
 	if f.closedSig != nil {
 		select {
-		case f.closedSig <- sessionID:
+		case f.closedSig <- uint16(sessionID):
 		default:
 		}
 	}
@@ -78,34 +79,29 @@ func (f *fakeSessionRegistry) CloseAllGraceful(deadline time.Time) int {
 	return 0
 }
 
-func (f *fakeSessionRegistry) SetGracefulCloseNotifier(fn func(sessionID uint16, sess *channel.Session)) {
+func (f *fakeSessionRegistry) SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session)) {
 	f.mu.Lock()
 	f.notifier = fn
 	f.mu.Unlock()
 }
 
-func (f *fakeSessionRegistry) SetReannounceTrigger(fn func(fabricIndex uint8)) {
+func (f *fakeSessionRegistry) SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex)) {
 	f.mu.Lock()
 	f.reannounce = fn
 	f.mu.Unlock()
 }
 
-func (f *fakeSessionRegistry) closedSessions() []uint16 {
+func (f *fakeSessionRegistry) closedSessions() []datatype.SessionID {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]uint16(nil), f.closed...)
+	return append([]datatype.SessionID(nil), f.closed...)
 }
 
 // closeSessionStatusReportBody encodes the exact wire payload matter.js
 // emits for sendCloseSession: GeneralCode=Success (0x0000), ProtocolID=
 // SecureChannel (0x00000000), ProtocolCode=CloseSession (0x0003).
 func closeSessionStatusReportBody() []byte {
-	return mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		scStatusProtocolCloseSession,
-		nil,
-	)
+	return secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)
 }
 
 // TestAttachSessionRegistry_SelfWiresManagerHooks verifies the attach
@@ -153,12 +149,7 @@ func TestInboundCloseSessionStatusReport_ClosesSession(t *testing.T) {
 		}
 
 		// A failure StatusReport must NOT close anything.
-		failure := mrp.EncodeStatusReport(
-			mrp.SCStatusGeneralFailure,
-			uint32(mrp.SecureChannelProtocolID),
-			mrp.SCStatusProtocolInvalidParameter,
-			nil,
-		)
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 2}, proto, failure); err != nil {
 			t.Fatalf("dispatchSecureChannel(failure report): %v", err)
 		}
@@ -196,8 +187,8 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 			decKey[i] = byte(i + 16)
 		}
 		const (
-			localSessionID uint16 = 7
-			peerSessionID  uint16 = 0x1234
+			localSessionID datatype.SessionID = 7
+			peerSessionID  datatype.SessionID = 0x1234
 		)
 		bridgeSess, err := channel.New(channel.Config{
 			EncryptKey: encKey, DecryptKey: decKey,
@@ -256,7 +247,7 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 		if rxProto.ProtocolID != mrp.SecureChannelProtocolID {
 			t.Errorf("ProtocolID = %#x, want SecureChannel (0x0000)", rxProto.ProtocolID)
 		}
-		if rxProto.Opcode != mrp.SCOpcodeStatusReport {
+		if mrp.SCOpcode(rxProto.Opcode) != mrp.SCOpcodeStatusReport {
 			t.Errorf("Opcode = %#x, want StatusReport (0x40)", rxProto.Opcode)
 		}
 		if !rxProto.Initiator {
@@ -269,13 +260,13 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 		if len(body) != 8 {
 			t.Fatalf("StatusReport body length = %d, want 8", len(body))
 		}
-		if general := binary.LittleEndian.Uint16(body[0:2]); general != mrp.SCStatusGeneralSuccess {
+		if general := mrp.GeneralStatusCode(binary.LittleEndian.Uint16(body[0:2])); general != mrp.GeneralStatusSuccess {
 			t.Errorf("GeneralCode = %#x, want Success (0x0000)", general)
 		}
 		if protocolID := binary.LittleEndian.Uint32(body[2:6]); protocolID != uint32(mrp.SecureChannelProtocolID) {
 			t.Errorf("ProtocolID field = %#x, want 0x00000000", protocolID)
 		}
-		if code := binary.LittleEndian.Uint16(body[6:8]); code != scStatusProtocolCloseSession {
+		if code := mrp.SecureChannelStatusCode(binary.LittleEndian.Uint16(body[6:8])); code != mrp.SecureChannelStatusCloseSession {
 			t.Errorf("ProtocolCode = %#x, want CloseSession (0x0003)", code)
 		}
 	})
@@ -296,7 +287,7 @@ func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 		_, exchAddr := openPeerSocket(t, nw)
 
 		// SC-learned record for session 41.
-		b.sessionPeerAddrs.Store(uint16(41), scAddr)
+		b.sessionPeerAddrs.Store(datatype.SessionID(41), scAddr)
 		// Subscription target for session 42.
 		b.routing.subTargets.Store(uint32(7), subTarget{src: subAddr, sessionID: 42})
 		// Owed-ack exchange record for session 43.
@@ -337,9 +328,9 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 		b.AttachSessionRegistry(opMgr)
 
 		const (
-			localNodeID   uint64 = 0xB0B
-			peerNodeID    uint64 = 0xA11
-			peerSessionID uint16 = 0x4321
+			localNodeID   datatype.NodeID    = 0xB0B
+			peerNodeID    datatype.NodeID    = 0xA11
+			peerSessionID datatype.SessionID = 0x4321
 		)
 		secret := []byte("stop-drain-shared-secret")
 		entry, err := opMgr.OpenFromPase(localNodeID, peerNodeID, peerSessionID, secret)
@@ -401,11 +392,11 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UnmarshalProtocolHeader: %v", err)
 		}
-		if rxProto.Opcode != mrp.SCOpcodeStatusReport || rxProto.ProtocolID != mrp.SecureChannelProtocolID {
+		if mrp.SCOpcode(rxProto.Opcode) != mrp.SCOpcodeStatusReport || rxProto.ProtocolID != mrp.SecureChannelProtocolID {
 			t.Fatalf("farewell = protocol %#x opcode %#x, want SC StatusReport", rxProto.ProtocolID, rxProto.Opcode)
 		}
 		body := plain[protoLen:]
-		if len(body) < 8 || binary.LittleEndian.Uint16(body[6:8]) != scStatusProtocolCloseSession {
+		if len(body) < 8 || mrp.SecureChannelStatusCode(binary.LittleEndian.Uint16(body[6:8])) != mrp.SecureChannelStatusCloseSession {
 			t.Fatalf("StatusReport body = %x, want ProtocolCode CloseSession (0x0003)", body)
 		}
 	})
@@ -536,7 +527,7 @@ func TestSendCloseSessionReport_ForgetsPeerAddrEvenWhenTheFarewellFails(t *testi
 		b, nw := newStartedBridgeNet(t)
 		_, peerAddr := openPeerSocket(t, nw)
 
-		const sessionID uint16 = 51
+		const sessionID datatype.SessionID = 51
 		b.sessionPeerAddrs.Store(sessionID, peerAddr)
 
 		key := make([]byte, 16)
@@ -573,12 +564,7 @@ func TestDiagnosticEventsRecordSessionAndDiscoveryKinds(t *testing.T) {
 		// A peer closing its secure session records KindSession.
 		reg := &fakeSessionRegistry{}
 		b.AttachSessionRegistry(reg)
-		closeBody := mrp.EncodeStatusReport(
-			mrp.SCStatusGeneralSuccess,
-			uint32(mrp.SecureChannelProtocolID),
-			scStatusProtocolCloseSession,
-			nil,
-		)
+		closeBody := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)
 		hdr := scHdr()
 		hdr.SessionID = 42
 		if err := b.dispatchSecureChannel(loopbackSrc(), hdr, scProto(mrp.SCOpcodeStatusReport, 3, false, 0), closeBody); err != nil {
@@ -696,7 +682,7 @@ func TestTickOutboundReliable_RetransmitEvent(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		nw := newTestNet()
 		b, adv, op1, op2 := startedEventBridge(t, nw)
-		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{
+		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[datatype.SessionID]uint8{
 			0x10: 1, 0x11: 1, 0x20: 2,
 		}})
 		peerConn, peerAddr := openPeerSocket(t, nw)
@@ -705,7 +691,7 @@ func TestTickOutboundReliable_RetransmitEvent(t *testing.T) {
 		outbound := newOutboundReliableTracker(nil, nil)
 		now := time.Now()
 		for i, sid := range []uint16{0x10, 0x11, 0x20, 0x30} {
-			outbound.Track(uint32(100+i), sid, uint16(i+1), []byte{0x00}, peerAddr, now)
+			outbound.Track(datatype.MessageCounter(100+i), datatype.SessionID(sid), datatype.ExchangeID(i+1), []byte{0x00}, peerAddr, now)
 		}
 		b.tickOutboundReliable(outbound, now.Add(time.Hour))
 

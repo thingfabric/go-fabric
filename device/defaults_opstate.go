@@ -15,6 +15,7 @@ import (
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	rvcopdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The OperationalState derivations' server ([opstate]) on the declared
@@ -49,7 +50,7 @@ func init() {
 // opPort is a derivation's declared CommandHandler, answering with its
 // own generated ErrorStateStruct E.
 type opPort[E any] interface {
-	HandleOperationalCommand(ctx context.Context, cmdID uint32) (E, error)
+	HandleOperationalCommand(ctx context.Context, cmdID datatype.CommandID) (E, error)
 }
 
 // opHandler is an opPort as the [opstate.CommandHandler] the server calls.
@@ -70,9 +71,9 @@ func (h opHandler[E]) HandleOperationalCommand(ctx context.Context, cmd opstate.
 }
 
 // opCommandIDs are the command ids of [opstate.Command]'s bits.
-var opCommandIDs = map[opstate.Command]uint32{
-	opstate.CommandPause: opstate.CmdPause, opstate.CommandStop: opstate.CmdStop, opstate.CommandStart: opstate.CmdStart,
-	opstate.CommandResume: opstate.CmdResume, opstate.CommandGoHome: opstate.CmdGoHome,
+var opCommandIDs = map[opstate.Command]datatype.CommandID{
+	opstate.CommandPause: opdef.CmdPause, opstate.CommandStop: opdef.CmdStop, opstate.CommandStart: opdef.CmdStart,
+	opstate.CommandResume: opdef.CmdResume, opstate.CommandGoHome: rvcopdef.CmdGoHome,
 }
 
 // opstateServer is the factory of a derivation's server.

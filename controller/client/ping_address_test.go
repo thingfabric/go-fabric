@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ping runs n.PingAddress(addr) on the pair's site, its clock moved
@@ -116,7 +117,7 @@ func TestDecommissionProbeParity(t *testing.T) {
 	t.Parallel()
 	cp := newClientPair(t, clientPairOptions{})
 	device := cp.pair.Device.Addr().AddrPort()
-	restore := client.PatchRemoveFabric(cp.pair.Controller.Registry(), func(uint8, func(uint8) (client.Result, error)) (client.Result, error) {
+	restore := client.PatchRemoveFabric(cp.pair.Controller.Registry(), func(datatype.FabricIndex, func(fabricIndex datatype.FabricIndex) (client.Result, error)) (client.Result, error) {
 		return client.Result{}, &exchange.PeerMessageMissingError{Timeout: 11 * time.Second}
 	})
 	err := cp.decommission(t)

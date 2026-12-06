@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -25,25 +26,25 @@ import (
 // it reports as unknown ([ClusterShape]) instead of absent.
 type DeviceTypeSubject interface {
 	// EndpointNumber is the endpoint number.
-	EndpointNumber() uint16
+	EndpointNumber() datatype.EndpointNumber
 	// DeviceTypeIDs are the device types the endpoint lists (its
 	// Descriptor's DeviceTypeList), the ones the model does not define
 	// included (DeviceTypeFacts.ts:33-36).
-	DeviceTypeIDs() []uint32
+	DeviceTypeIDs() []datatype.DeviceTypeID
 	// ServerClusterIDs are the endpoint's server clusters (its ServerList).
-	ServerClusterIDs() []uint32
+	ServerClusterIDs() []datatype.ClusterID
 	// ClientClusterIDs are the endpoint's client clusters (its ClientList).
-	ClientClusterIDs() []uint32
+	ClientClusterIDs() []datatype.ClusterID
 	// ServerClusterShape is what the endpoint's server cluster reports of
 	// itself; ok false while its shape is not known, and then nothing
 	// nested in a requirement of the cluster is judged.
-	ServerClusterShape(cluster uint32) (shape ClusterShape, ok bool)
+	ServerClusterShape(cluster datatype.ClusterID) (shape ClusterShape, ok bool)
 	// StatedConditions are the condition names stated for the endpoint, as
 	// spelled (DeviceTypeFacts.ts:54-57).
 	StatedConditions() []string
 	// PartNumbers are the endpoint's direct children (DeviceTypeFacts.ts:
 	// 22-25); a number the tree does not hold is ignored.
-	PartNumbers() []uint16
+	PartNumbers() []datatype.EndpointNumber
 }
 
 // ClusterShape is what one server cluster reports of itself: its
@@ -58,20 +59,20 @@ type ClusterShape struct {
 	FeatureMap    uint32
 	FeaturesKnown bool
 
-	Attributes      []uint32
+	Attributes      []datatype.AttributeID
 	AttributesKnown bool
 
-	AcceptedCommands []uint32
+	AcceptedCommands []datatype.CommandID
 	CommandsKnown    bool
 
-	Events      []uint32
+	Events      []datatype.EventID
 	EventsKnown bool
 
 	// UnimplementedCommands are the request commands the cluster's
 	// conformance requires that its server leaves unimplemented
 	// (specserver.Server.UnimplementedMandatoryCommands, matter.js
 	// Behavior.unimplemented): each is a [ViolationUnimplemented].
-	UnimplementedCommands []uint32
+	UnimplementedCommands []datatype.CommandID
 }
 
 // DeviceTypeTree is a tree of endpoints to judge: every endpoint of a node
@@ -83,7 +84,7 @@ type DeviceTypeTree struct {
 	// NodeConditions answers the conditions the configuration of the node
 	// whose node endpoint is nodeEndpoint makes true, beyond those derived
 	// from the tree (DeviceTypeFacts.ts:59-63); nil answers none.
-	NodeConditions func(nodeEndpoint uint16) []string
+	NodeConditions func(nodeEndpoint datatype.EndpointNumber) []string
 }
 
 // Validate judges every endpoint of the tree against the device types it
@@ -117,10 +118,10 @@ func unimplementedOf(s DeviceTypeSubject) []DeviceTypeViolation {
 		if !ok || len(shape.UnimplementedCommands) == 0 {
 			continue
 		}
-		clusterName, cmdName := fmt.Sprintf("0x%04X", cluster), func(id uint32) string { return fmt.Sprintf("0x%02X", id) }
+		clusterName, cmdName := fmt.Sprintf("0x%04X", cluster), func(id datatype.CommandID) string { return fmt.Sprintf("0x%02X", id) }
 		if def := spec.Lookup(cluster); def != nil {
 			clusterName = def.Name
-			cmdName = func(id uint32) string {
+			cmdName = func(id datatype.CommandID) string {
 				if c := def.Command(id, spec.Request); c != nil {
 					return c.Name
 				}
@@ -133,7 +134,7 @@ func unimplementedOf(s DeviceTypeSubject) []DeviceTypeViolation {
 				Requirement: clusterName + "." + cmdName(id), Kind: ViolationUnimplemented,
 				Detail:  "Throws unimplemented exception",
 				Cluster: cluster, HasCluster: true,
-				Element: schema.RequirementCommand, ElementName: cmdName(id), ElementID: id,
+				Element: schema.RequirementCommand, ElementName: cmdName(id), ElementID: uint32(id),
 			})
 		}
 	}
@@ -143,7 +144,7 @@ func unimplementedOf(s DeviceTypeSubject) []DeviceTypeViolation {
 // Check judges one endpoint of the tree, in the context of the whole tree
 // (its node scope decides its conditions); nil when the tree has no such
 // endpoint.
-func (tree DeviceTypeTree) Check(ep uint16) []DeviceTypeViolation {
+func (tree DeviceTypeTree) Check(ep datatype.EndpointNumber) []DeviceTypeViolation {
 	facts := newSubjectFacts(tree)
 	if _, ok := facts.byID[ep]; !ok {
 		return nil
@@ -154,11 +155,11 @@ func (tree DeviceTypeTree) Check(ep uint16) []DeviceTypeViolation {
 // subjectFacts answers dtFacts over a [DeviceTypeTree]: the one adapter
 // between the validation pass and its inputs.
 type subjectFacts struct {
-	byID     map[uint16]DeviceTypeSubject
-	parent   map[uint16]uint16
-	children map[uint16][]uint16
-	node     func(uint16) []string
-	shapes   map[uint16]map[uint32]shapeAnswer
+	byID     map[datatype.EndpointNumber]DeviceTypeSubject
+	parent   map[datatype.EndpointNumber]datatype.EndpointNumber
+	children map[datatype.EndpointNumber][]datatype.EndpointNumber
+	node     func(datatype.EndpointNumber) []string
+	shapes   map[datatype.EndpointNumber]map[datatype.ClusterID]shapeAnswer
 }
 
 // shapeAnswer is a cluster's shape as the subject answered it once.
@@ -169,14 +170,14 @@ type shapeAnswer struct {
 
 func newSubjectFacts(tree DeviceTypeTree) *subjectFacts {
 	f := &subjectFacts{
-		byID: map[uint16]DeviceTypeSubject{}, parent: map[uint16]uint16{}, children: map[uint16][]uint16{},
-		node: tree.NodeConditions, shapes: map[uint16]map[uint32]shapeAnswer{},
+		byID: map[datatype.EndpointNumber]DeviceTypeSubject{}, parent: map[datatype.EndpointNumber]datatype.EndpointNumber{}, children: map[datatype.EndpointNumber][]datatype.EndpointNumber{},
+		node: tree.NodeConditions, shapes: map[datatype.EndpointNumber]map[datatype.ClusterID]shapeAnswer{},
 	}
 	// The first subject of an endpoint number is told from a later
 	// duplicate by its position in the tree, never by comparing interface
 	// values: a subject's dynamic type need not be comparable
 	// (R2-C2-api-0651).
-	first := map[uint16]int{}
+	first := map[datatype.EndpointNumber]int{}
 	for i, s := range tree.Endpoints {
 		if s != nil {
 			if _, dup := f.byID[s.EndpointNumber()]; !dup {
@@ -214,7 +215,7 @@ func newSubjectFacts(tree DeviceTypeTree) *subjectFacts {
 }
 
 // isAncestor reports whether anc is ep or one of its ancestors.
-func (f *subjectFacts) isAncestor(anc, ep uint16) bool {
+func (f *subjectFacts) isAncestor(anc, ep datatype.EndpointNumber) bool {
 	for cur, ok := ep, true; ok; cur, ok = f.parent[cur] {
 		if cur == anc {
 			return true
@@ -223,28 +224,30 @@ func (f *subjectFacts) isAncestor(anc, ep uint16) bool {
 	return false
 }
 
-func (f *subjectFacts) parentOf(ep uint16) (uint16, bool) {
+func (f *subjectFacts) parentOf(ep datatype.EndpointNumber) (datatype.EndpointNumber, bool) {
 	p, ok := f.parent[ep]
 	return p, ok
 }
 
-func (f *subjectFacts) partsOf(ep uint16) []uint16 { return f.children[ep] }
+func (f *subjectFacts) partsOf(ep datatype.EndpointNumber) []datatype.EndpointNumber {
+	return f.children[ep]
+}
 
-func (f *subjectFacts) deviceTypeIDs(ep uint16) []uint32 {
+func (f *subjectFacts) deviceTypeIDs(ep datatype.EndpointNumber) []datatype.DeviceTypeID {
 	if s := f.byID[ep]; s != nil {
 		return s.DeviceTypeIDs()
 	}
 	return nil
 }
 
-func (f *subjectFacts) serverClusters(ep uint16) []uint32 {
+func (f *subjectFacts) serverClusters(ep datatype.EndpointNumber) []datatype.ClusterID {
 	if s := f.byID[ep]; s != nil {
 		return s.ServerClusterIDs()
 	}
 	return nil
 }
 
-func (f *subjectFacts) clientClusters(ep uint16) []uint32 {
+func (f *subjectFacts) clientClusters(ep datatype.EndpointNumber) []datatype.ClusterID {
 	if s := f.byID[ep]; s != nil {
 		return s.ClientClusterIDs()
 	}
@@ -253,14 +256,14 @@ func (f *subjectFacts) clientClusters(ep uint16) []uint32 {
 
 // shape is the server cluster's shape, read once per pass; ok false for a
 // cluster the endpoint does not serve or whose shape is unknown.
-func (f *subjectFacts) shape(ep uint16, cluster uint32) (ClusterShape, bool) {
+func (f *subjectFacts) shape(ep datatype.EndpointNumber, cluster datatype.ClusterID) (ClusterShape, bool) {
 	s := f.byID[ep]
 	if s == nil || !slices.Contains(s.ServerClusterIDs(), cluster) {
 		return ClusterShape{}, false
 	}
 	byCluster := f.shapes[ep]
 	if byCluster == nil {
-		byCluster = map[uint32]shapeAnswer{}
+		byCluster = map[datatype.ClusterID]shapeAnswer{}
 		f.shapes[ep] = byCluster
 	}
 	a, done := byCluster[cluster]
@@ -272,7 +275,7 @@ func (f *subjectFacts) shape(ep uint16, cluster uint32) (ClusterShape, bool) {
 }
 
 // features decodes the server's FeatureMap.
-func (f *subjectFacts) features(ep uint16, cluster uint32) []string {
+func (f *subjectFacts) features(ep datatype.EndpointNumber, cluster datatype.ClusterID) []string {
 	sh, ok := f.shape(ep, cluster)
 	if !ok || !sh.FeaturesKnown {
 		return nil
@@ -282,18 +285,18 @@ func (f *subjectFacts) features(ep uint16, cluster uint32) []string {
 
 // supports reads the server's AttributeList, AcceptedCommandList or event
 // list.
-func (f *subjectFacts) supports(ep uint16, cluster uint32, element schema.RequirementElement, id uint32) bool {
+func (f *subjectFacts) supports(ep datatype.EndpointNumber, cluster datatype.ClusterID, element schema.RequirementElement, id uint32) bool {
 	sh, ok := f.shape(ep, cluster)
 	if !ok {
 		return false
 	}
 	switch element {
 	case schema.RequirementAttribute:
-		return slices.Contains(sh.Attributes, id)
+		return slices.Contains(sh.Attributes, datatype.AttributeID(id))
 	case schema.RequirementCommand:
-		return slices.Contains(sh.AcceptedCommands, id)
+		return slices.Contains(sh.AcceptedCommands, datatype.CommandID(id))
 	case schema.RequirementEvent:
-		return slices.Contains(sh.Events, id)
+		return slices.Contains(sh.Events, datatype.EventID(id))
 	default:
 		return false
 	}
@@ -302,7 +305,7 @@ func (f *subjectFacts) supports(ep uint16, cluster uint32, element schema.Requir
 // judgeable reports whether a requirement of element nested in the
 // endpoint's server cluster can be judged: the cluster's shape and its
 // FeatureMap are known, and so is the list the element is read from.
-func (f *subjectFacts) judgeable(ep uint16, cluster uint32, element schema.RequirementElement) bool {
+func (f *subjectFacts) judgeable(ep datatype.EndpointNumber, cluster datatype.ClusterID, element schema.RequirementElement) bool {
 	sh, ok := f.shape(ep, cluster)
 	if !ok || !sh.FeaturesKnown {
 		return false
@@ -319,18 +322,20 @@ func (f *subjectFacts) judgeable(ep uint16, cluster uint32, element schema.Requi
 	}
 }
 
-func (f *subjectFacts) statedConditions(ep uint16) []string {
+func (f *subjectFacts) statedConditions(ep datatype.EndpointNumber) []string {
 	if s := f.byID[ep]; s != nil {
 		return s.StatedConditions()
 	}
 	return nil
 }
 
-func (f *subjectFacts) nodeConditions(nodeEp uint16) []string {
+func (f *subjectFacts) nodeConditions(nodeEp datatype.EndpointNumber) []string {
 	if f.node == nil {
 		return nil
 	}
 	return f.node(nodeEp)
 }
 
-func (f *subjectFacts) describe(ep uint16) string { return fmt.Sprintf("endpoint %d", ep) }
+func (f *subjectFacts) describe(ep datatype.EndpointNumber) string {
+	return fmt.Sprintf("endpoint %d", ep)
+}

@@ -13,8 +13,8 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/cluster/core"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
@@ -48,7 +48,7 @@ func TestCommissioningBlockedUncommissioned(t *testing.T) {
 	if err := n.Bridge().CommissioningWindow().OpenOwnWindow(ctx, time.Minute); !errors.Is(err, bridge.ErrCommissioningBlocked) {
 		t.Errorf("OpenOwnWindow: %v, want ErrCommissioningBlocked", err)
 	}
-	if err := n.Bridge().CommissioningWindow().OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 180}); !errors.Is(err, bridge.ErrCommissioningBlocked) {
+	if err := n.Bridge().CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180}); !errors.Is(err, bridge.ErrCommissioningBlocked) {
 		t.Errorf("OpenWindow: %v, want ErrCommissioningBlocked", err)
 	}
 

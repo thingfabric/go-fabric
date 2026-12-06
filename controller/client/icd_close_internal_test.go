@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 )
 
@@ -21,8 +22,8 @@ func icdTestClient(t *testing.T, st Store, table *icd.PeerTable) *ICDClient {
 		t.Fatal(err)
 	}
 	return newICDClient(n, icdEnv{
-		table:     func(uint8) *icd.PeerTable { return table },
-		ownNodeID: func(uint8) (uint64, bool) { return 1, true },
+		table:     func(datatype.FabricIndex) *icd.PeerTable { return table },
+		ownNodeID: func(datatype.FabricIndex) (datatype.NodeID, bool) { return 1, true },
 	})
 }
 
@@ -58,7 +59,7 @@ type icdSaveBlocker struct {
 	release chan struct{}
 }
 
-func (s *icdSaveBlocker) Save(id string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
+func (s *icdSaveBlocker) Save(id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	if cluster == icdCluster && s.saving != nil {
 		close(s.saving)
 		s.saving = nil

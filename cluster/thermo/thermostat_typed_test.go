@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -33,7 +34,7 @@ func typedThermostat(t *testing.T) *tdef.Server {
 func TestThermostatTypedSetGetOnChanged(t *testing.T) {
 	t.Parallel()
 	s := typedThermostat(t)
-	var changes [][]uint32
+	var changes [][]datatype.AttributeID
 	unsubscribe := s.OnChanged(func(_ tdef.State, change contract.Change) {
 		changed := change.Attributes
 		changes = append(changes, changed)
@@ -54,11 +55,11 @@ func TestThermostatTypedSetGetOnChanged(t *testing.T) {
 		st.LocalTemperature == nil || *st.LocalTemperature != 2150 {
 		t.Errorf("state %+v", st)
 	}
-	want := []uint32{tdef.AttrLocalTemperature, tdef.AttrOccupiedCoolingSetpoint, tdef.AttrOccupiedHeatingSetpoint, tdef.AttrSystemMode}
+	want := []datatype.AttributeID{tdef.AttrLocalTemperature, tdef.AttrOccupiedCoolingSetpoint, tdef.AttrOccupiedHeatingSetpoint, tdef.AttrSystemMode}
 	if len(changes) != 1 || !slices.Equal(changes[0], want) {
 		t.Errorf("changes %v, want [%v]", changes, want)
 	}
-	if err := s.Set(tdef.Patch{Null: []uint32{tdef.AttrLocalTemperature}}); err != nil {
+	if err := s.Set(tdef.Patch{Null: []datatype.AttributeID{tdef.AttrLocalTemperature}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.Get(); got.LocalTemperature != nil {
@@ -122,7 +123,7 @@ func TestThermostatTypedEmitAndOnWrite(t *testing.T) {
 	}
 	refusal := errors.New("the boiler is in service")
 	var seen []int16
-	if err := s.OnWrite(func(_ context.Context, next tdef.State, attrID uint32) error {
+	if err := s.OnWrite(func(_ context.Context, next tdef.State, attrID datatype.AttributeID) error {
 		if attrID == tdef.AttrOccupiedHeatingSetpoint {
 			seen = append(seen, next.OccupiedHeatingSetpoint)
 			return refusal

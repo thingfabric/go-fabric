@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -42,7 +43,7 @@ const (
 // trustCert is a parsed trust-store or CRL signer certificate.
 type trustCert struct {
 	x509      *x509.Certificate
-	vendorID  *uint16
+	vendorID  *datatype.VendorID
 	productID *uint16
 }
 

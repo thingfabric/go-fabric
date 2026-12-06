@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -53,7 +54,7 @@ func encodeTLV(f func(e *tlv.Encoder)) []byte {
 }
 
 // reportOf encodes a ReportData with one value on the root endpoint.
-func reportOf(cluster, attribute uint32, value spec.Encodable) []byte {
+func reportOf(cluster datatype.ClusterID, attribute datatype.AttributeID, value spec.Encodable) []byte {
 	return encodeTLV(func(e *tlv.Encoder) {
 		e.StartStruct(tlv.AnonymousTag())
 		e.StartArray(tlv.ContextTag(1))

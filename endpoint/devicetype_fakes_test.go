@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -21,16 +22,16 @@ type fakeEP struct {
 	name        string
 	parent      *fakeEP
 	parts       []*fakeEP
-	deviceTypes []uint32
+	deviceTypes []datatype.DeviceTypeID
 	// servers maps a server cluster to the feature codes it supports.
 	servers  map[uint32][]string
-	order    []uint32
-	clients  []uint32
+	order    []datatype.ClusterID
+	clients  []datatype.ClusterID
 	elements map[uint32]map[schema.RequirementElement][]uint32
 	stated   []string
 	// unimplemented are the mandatory commands a server leaves
 	// unimplemented, by cluster.
-	unimplemented map[uint32][]uint32
+	unimplemented map[datatype.ClusterID][]datatype.CommandID
 }
 
 // fakeTree answers dtFacts for fake endpoints.
@@ -43,7 +44,7 @@ type fakeTree struct {
 func newFakeTree() *fakeTree { return &fakeTree{eps: map[uint16]*fakeEP{}} }
 
 // add creates an endpoint under parent (nil for a tree root).
-func (f *fakeTree) add(name string, parent *fakeEP, deviceTypes ...uint32) *fakeEP {
+func (f *fakeTree) add(name string, parent *fakeEP, deviceTypes ...datatype.DeviceTypeID) *fakeEP {
 	ep := &fakeEP{
 		id: f.next, name: name, parent: parent, deviceTypes: deviceTypes,
 		servers: map[uint32][]string{}, elements: map[uint32]map[schema.RequirementElement][]uint32{},
@@ -57,25 +58,25 @@ func (f *fakeTree) add(name string, parent *fakeEP, deviceTypes ...uint32) *fake
 }
 
 // server mounts a server cluster with the features it supports.
-func (e *fakeEP) server(cluster uint32, features ...string) *fakeEP {
-	if _, ok := e.servers[cluster]; !ok {
+func (e *fakeEP) server(cluster datatype.ClusterID, features ...string) *fakeEP {
+	if _, ok := e.servers[uint32(cluster)]; !ok {
 		e.order = append(e.order, cluster)
 	}
-	e.servers[cluster] = features
+	e.servers[uint32(cluster)] = features
 	return e
 }
 
 // implements records the attributes, commands or events a server
 // implements.
-func (e *fakeEP) implements(cluster uint32, element schema.RequirementElement, ids ...uint32) *fakeEP {
-	if e.elements[cluster] == nil {
-		e.elements[cluster] = map[schema.RequirementElement][]uint32{}
+func (e *fakeEP) implements(cluster datatype.ClusterID, element schema.RequirementElement, ids ...uint32) *fakeEP {
+	if e.elements[uint32(cluster)] == nil {
+		e.elements[uint32(cluster)] = map[schema.RequirementElement][]uint32{}
 	}
-	e.elements[cluster][element] = append(e.elements[cluster][element], ids...)
+	e.elements[uint32(cluster)][element] = append(e.elements[uint32(cluster)][element], ids...)
 	return e
 }
 
-func (e *fakeEP) client(clusters ...uint32) *fakeEP {
+func (e *fakeEP) client(clusters ...datatype.ClusterID) *fakeEP {
 	e.clients = append(e.clients, clusters...)
 	return e
 }
@@ -85,41 +86,55 @@ func (e *fakeEP) state(conditions ...string) *fakeEP {
 	return e
 }
 
-func (f *fakeTree) parentOf(ep uint16) (uint16, bool) {
-	if p := f.eps[ep].parent; p != nil {
-		return p.id, true
+func (f *fakeTree) parentOf(ep datatype.EndpointNumber) (datatype.EndpointNumber, bool) {
+	if p := f.eps[uint16(ep)].parent; p != nil {
+		return datatype.EndpointNumber(p.id), true
 	}
 	return 0, false
 }
 
-func (f *fakeTree) partsOf(ep uint16) []uint16 {
-	out := make([]uint16, 0, len(f.eps[ep].parts))
-	for _, p := range f.eps[ep].parts {
-		out = append(out, p.id)
+func (f *fakeTree) partsOf(ep datatype.EndpointNumber) []datatype.EndpointNumber {
+	out := make([]datatype.EndpointNumber, 0, len(f.eps[uint16(ep)].parts))
+	for _, p := range f.eps[uint16(ep)].parts {
+		out = append(out, datatype.EndpointNumber(p.id))
 	}
 	return out
 }
 
-func (f *fakeTree) deviceTypeIDs(ep uint16) []uint32  { return f.eps[ep].deviceTypes }
-func (f *fakeTree) serverClusters(ep uint16) []uint32 { return f.eps[ep].order }
-func (f *fakeTree) clientClusters(ep uint16) []uint32 { return f.eps[ep].clients }
+func (f *fakeTree) deviceTypeIDs(ep datatype.EndpointNumber) []datatype.DeviceTypeID {
+	return f.eps[uint16(ep)].deviceTypes
+}
 
-func (f *fakeTree) features(ep uint16, cluster uint32) []string { return f.eps[ep].servers[cluster] }
+func (f *fakeTree) serverClusters(ep datatype.EndpointNumber) []datatype.ClusterID {
+	return f.eps[uint16(ep)].order
+}
 
-func (f *fakeTree) supports(ep uint16, cluster uint32, element schema.RequirementElement, id uint32) bool {
-	return slices.Contains(f.eps[ep].elements[cluster][element], id)
+func (f *fakeTree) clientClusters(ep datatype.EndpointNumber) []datatype.ClusterID {
+	return f.eps[uint16(ep)].clients
+}
+
+func (f *fakeTree) features(ep datatype.EndpointNumber, cluster datatype.ClusterID) []string {
+	return f.eps[uint16(ep)].servers[uint32(cluster)]
+}
+
+func (f *fakeTree) supports(ep datatype.EndpointNumber, cluster datatype.ClusterID, element schema.RequirementElement, id uint32) bool {
+	return slices.Contains(f.eps[uint16(ep)].elements[uint32(cluster)][element], id)
 }
 
 // judgeable: a fake endpoint's shape is always known.
-func (f *fakeTree) judgeable(uint16, uint32, schema.RequirementElement) bool { return true }
+func (f *fakeTree) judgeable(datatype.EndpointNumber, datatype.ClusterID, schema.RequirementElement) bool {
+	return true
+}
 
-func (f *fakeTree) statedConditions(ep uint16) []string { return f.eps[ep].stated }
-func (f *fakeTree) nodeConditions(uint16) []string      { return f.node }
-func (f *fakeTree) describe(ep uint16) string           { return f.eps[ep].name }
+func (f *fakeTree) statedConditions(ep datatype.EndpointNumber) []string {
+	return f.eps[uint16(ep)].stated
+}
+func (f *fakeTree) nodeConditions(datatype.EndpointNumber) []string { return f.node }
+func (f *fakeTree) describe(ep datatype.EndpointNumber) string      { return f.eps[uint16(ep)].name }
 
 // check runs DeviceTypeConformance.check on ep in a fresh pass.
 func (f *fakeTree) check(l *dtLookups, ep *fakeEP) []DeviceTypeViolation {
-	return newDTPass(f, l).check(ep.id)
+	return newDTPass(f, l).check(datatype.EndpointNumber(ep.id))
 }
 
 // kindsOf renders violations as matter.js's test helper kindsOf does.
@@ -197,14 +212,14 @@ func maxCount(n int) schema.CountRange { return schema.CountRange{Set: true, Max
 // an application cluster with features LT (bit 0) and OFFONLY (bit 2).
 func syntheticModel(base *schema.DeviceTypeDefinition, dts ...*schema.DeviceTypeDefinition) *dtLookups {
 	m := &dtModel{
-		deviceTypes: map[uint32]*schema.DeviceTypeDefinition{},
-		features: func(cluster uint32) []schema.ClusterFeature {
+		deviceTypes: map[datatype.DeviceTypeID]*schema.DeviceTypeDefinition{},
+		features: func(cluster datatype.ClusterID) []schema.ClusterFeature {
 			if cluster == 6 {
 				return []schema.ClusterFeature{{Name: "LT", Bit: 0}, {Name: "OFFONLY", Bit: 2}}
 			}
 			return nil
 		},
-		classification: func(cluster uint32) string {
+		classification: func(cluster datatype.ClusterID) string {
 			switch cluster {
 			case 6:
 				return "application"
@@ -214,7 +229,7 @@ func syntheticModel(base *schema.DeviceTypeDefinition, dts ...*schema.DeviceType
 				return ""
 			}
 		},
-		bindable: func(uint32) bool { return true },
+		bindable: func(datatype.ClusterID) bool { return true },
 	}
 	if base != nil {
 		m.base = []*schema.DeviceTypeDefinition{base}

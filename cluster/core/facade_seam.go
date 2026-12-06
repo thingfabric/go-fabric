@@ -6,12 +6,13 @@ package core
 import (
 	"context"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/store"
 )
 
 func init() {
-	facadeseam.SetOnCommissioningComplete = func(server any, fn func(context.Context, uint8)) bool {
+	facadeseam.SetOnCommissioningComplete = func(server any, fn func(context.Context, datatype.FabricIndex)) bool {
 		g, ok := server.(*GeneralCommissioning)
 		if !ok || g == nil {
 			return false
@@ -21,7 +22,7 @@ func init() {
 		g.mu.Unlock()
 		return true
 	}
-	facadeseam.SetOnFabricRemoved = func(server any, fn func(context.Context, uint8)) bool {
+	facadeseam.SetOnFabricRemoved = func(server any, fn func(context.Context, datatype.FabricIndex)) bool {
 		o, ok := server.(*OperationalCredentials)
 		if !ok || o == nil {
 			return false
@@ -31,7 +32,7 @@ func init() {
 		o.mu.Unlock()
 		return true
 	}
-	facadeseam.SetOnFabricUpdated = func(server any, fn func(context.Context, uint8)) bool {
+	facadeseam.SetOnFabricUpdated = func(server any, fn func(context.Context, datatype.FabricIndex)) bool {
 		o, ok := server.(*OperationalCredentials)
 		if !ok || o == nil {
 			return false
@@ -65,14 +66,14 @@ func init() {
 
 // chainFabricHooks is the facade's slot, then the host's, as one hook; nil
 // when neither is set (internal/facadeseam).
-func chainFabricHooks(facade, host func(context.Context, uint8)) func(context.Context, uint8) {
+func chainFabricHooks(facade, host func(context.Context, datatype.FabricIndex)) func(context.Context, datatype.FabricIndex) {
 	switch {
 	case facade == nil:
 		return host
 	case host == nil:
 		return facade
 	}
-	return func(ctx context.Context, fabricIndex uint8) {
+	return func(ctx context.Context, fabricIndex datatype.FabricIndex) {
 		facade(ctx, fabricIndex)
 		host(ctx, fabricIndex)
 	}
@@ -85,7 +86,7 @@ func chainFabricHooks(facade, host func(context.Context, uint8)) func(context.Co
 // (internal/facadeseam.SetOwedFabricEvent), which acknowledges only once
 // the ObserveAsync hooks hooks queued ran (review II, R4-err-4751b,
 // decisions 616, 622); directly otherwise. nocMu is not held.
-func (o *OperationalCredentials) deliverOwedFabricEvent(ctx context.Context, kind store.FabricPending, fabricIndex uint8, hooks func(context.Context)) {
+func (o *OperationalCredentials) deliverOwedFabricEvent(ctx context.Context, kind store.FabricPending, fabricIndex datatype.FabricIndex, hooks func(context.Context)) {
 	o.mu.RLock()
 	deliver := o.facadeOwedFabricEvent
 	o.mu.RUnlock()

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/jointfabric"
 	jfdsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -134,7 +135,7 @@ func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	invoke := func(cmdID uint32, req any) im.StatusCode {
+	invoke := func(cmdID datatype.CommandID, req any) im.StatusCode {
 		_, err := ds.MatterInvoke(im.WithFabricFilter(ctx, true, 1), cmdID, req)
 		return specserver.StatusOf(err)
 	}
@@ -172,7 +173,7 @@ func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 // oneFabric is a fabric table of one fabric.
 type oneFabric struct{ f store.FabricRecord }
 
-func (o oneFabric) GetFabric(_ context.Context, idx uint8) (store.FabricRecord, error) {
+func (o oneFabric) GetFabric(_ context.Context, idx datatype.FabricIndex) (store.FabricRecord, error) {
 	if idx == o.f.FabricIndex {
 		return o.f, nil
 	}
@@ -183,6 +184,6 @@ func (o oneFabric) ListFabrics(context.Context) ([]store.FabricRecord, error) {
 	return []store.FabricRecord{o.f}, nil
 }
 
-func (oneFabric) GetIdentity(context.Context, uint8) (store.IdentityRecord, error) {
+func (oneFabric) GetIdentity(context.Context, datatype.FabricIndex) (store.IdentityRecord, error) {
 	return store.IdentityRecord{}, store.ErrIdentityNotFound
 }

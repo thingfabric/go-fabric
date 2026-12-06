@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Message Flags bit layout (Core Spec §4.4.1.1).
@@ -63,10 +65,10 @@ const (
 // DestNodeID add another 0–10 bytes depending on Flags.
 type Header struct {
 	// SessionID identifies the secure session — 0 for unsecured.
-	SessionID uint16
+	SessionID datatype.SessionID
 
 	// MessageCounter is the per-session monotonic counter.
-	MessageCounter uint32
+	MessageCounter datatype.MessageCounter
 
 	// HasSourceNodeID flips the Flags S bit when set.
 	HasSourceNodeID bool
@@ -93,9 +95,9 @@ type Header struct {
 	// authenticates the raw received header, not a re-encoded copy
 	// (packages/protocol/src/protocol/ExchangeManager.ts:196-197 —
 	// aad = bytes.slice(0, len - applicationPayload.length)), so a
-	// reserved wire bit that does not round-trip through Marshal cannot
+	// reserved wire bit that does not round-trip through the encoder cannot
 	// break authentication. Nil for headers built in memory; [Header.AAD]
-	// falls back to [Header.Marshal] in that case.
+	// falls back to the encoder of [Header.MarshalPacket] in that case.
 	Raw []byte
 }
 
@@ -190,8 +192,9 @@ func readExtension(buf []byte, what string) (ext []byte, consumed int, err error
 	return ext, 2 + n, nil
 }
 
-// Marshal encodes the message header into a fresh byte slice.
-func (h Header) Marshal() []byte {
+// marshal encodes the message header into a fresh byte slice, unchecked:
+// the encoder behind [Header.MarshalPacket] and [Header.AAD].
+func (h Header) marshal() []byte {
 	buf := make([]byte, 0, 18)
 	flags := byte(msgFlagVersion0)
 	if h.HasSourceNodeID {
@@ -199,10 +202,10 @@ func (h Header) Marshal() []byte {
 	}
 	flags |= byte(h.DestSize) & msgFlagDSizMask
 	buf = append(buf, flags)
-	buf = binary.LittleEndian.AppendUint16(buf, h.SessionID)
+	buf = binary.LittleEndian.AppendUint16(buf, uint16(h.SessionID))
 
 	buf = append(buf, h.SecurityFlags())
-	buf = binary.LittleEndian.AppendUint32(buf, h.MessageCounter)
+	buf = binary.LittleEndian.AppendUint32(buf, uint32(h.MessageCounter))
 
 	if h.HasSourceNodeID {
 		buf = binary.LittleEndian.AppendUint64(buf, h.SourceNodeID)
@@ -222,7 +225,7 @@ func (h Header) Marshal() []byte {
 }
 
 // SecurityFlags returns the Security Flags byte (Core Spec §4.4.1.3) this
-// header encodes to — the same byte [Header.Marshal] writes at offset 3.
+// header encodes to — the same byte [Header.MarshalPacket] writes at offset 3.
 //
 // It is exported because the byte is an input every caller of
 // channel.Session.Encrypt / Decrypt has to supply alongside the header: the
@@ -259,8 +262,8 @@ func (h Header) SecurityFlags() uint8 {
 // raw byte for the same reason (packages/protocol/src/codec/
 // MessageCodec.ts:45 "The SecurityFlags as pure data field to be used
 // as nonce"; NodeSession.ts:203). A header built in memory has no wire
-// byte and encodes to [Header.SecurityFlags], which is what its
-// Marshal writes, so the two stay consistent for outbound frames.
+// byte and encodes to [Header.SecurityFlags], which is what
+// MarshalPacket writes, so the two stay consistent for outbound frames.
 func (h Header) NonceSecurityFlags() uint8 {
 	if len(h.Raw) > 3 {
 		return h.Raw[3]
@@ -271,7 +274,8 @@ func (h Header) NonceSecurityFlags() uint8 {
 // AAD returns the additional authenticated data that binds this header
 // to its AEAD tag. When the header came off the wire ([Header.Raw]
 // populated by UnmarshalHeader) the exact received bytes are returned;
-// otherwise the header is re-encoded via Marshal. Mirrors matter.js
+// otherwise the header is re-encoded unchecked, with the bytes of
+// [Header.MarshalPacket]. Mirrors matter.js
 // authenticating the raw received header bytes — the AAD is the received
 // datagram up to its application payload
 // (packages/protocol/src/protocol/ExchangeManager.ts:297 at db021da0),
@@ -282,7 +286,7 @@ func (h Header) AAD() []byte {
 	if len(h.Raw) > 0 {
 		return h.Raw
 	}
-	return h.Marshal()
+	return h.marshal()
 }
 
 // SessionOrderKey is the order key of a datagram for transport/udp's
@@ -365,8 +369,8 @@ func UnmarshalHeader(buf []byte) (Header, int, error) {
 		return Header{}, 0, fmt.Errorf("%w: flags=0x%02X", ErrUnsupportedVersion, flags)
 	}
 	h := Header{
-		SessionID:       binary.LittleEndian.Uint16(buf[1:]),
-		MessageCounter:  binary.LittleEndian.Uint32(buf[4:]),
+		SessionID:       datatype.SessionID(binary.LittleEndian.Uint16(buf[1:])),
+		MessageCounter:  datatype.MessageCounter(binary.LittleEndian.Uint32(buf[4:])),
 		HasSourceNodeID: flags&msgFlagSourcePres != 0,
 		DestSize:        DestSize(flags & msgFlagDSizMask),
 	}
@@ -387,7 +391,7 @@ func UnmarshalHeader(buf []byte) (Header, int, error) {
 	if h.SessionType == SessionUnsecured && h.DestSize == DestGroup {
 		return Header{}, 0, ErrUnicastGroupDestination
 	}
-	if h.SessionType == SessionUnsecured && h.SessionID == 0 && h.HasSourceNodeID == (h.DestSize == DestNodeID) {
+	if h.SessionType == SessionUnsecured && h.SessionID == datatype.UnsecuredSessionID && h.HasSourceNodeID == (h.DestSize == DestNodeID) {
 		return Header{}, 0, ErrUnsecuredNodeIDs
 	}
 	if h.SessionType == SessionGroup {
@@ -466,10 +470,10 @@ type ProtocolHeader struct {
 	HasSecuredExt bool
 	HasVendorID   bool
 	Opcode        uint8
-	ExchangeID    uint16
+	ExchangeID    datatype.ExchangeID
 	ProtocolID    uint16
 	VendorID      uint16
-	AckCounter    uint32 // valid when HasAck
+	AckCounter    datatype.MessageCounter // valid when HasAck
 
 	// SecuredExtension carries the Secured Extensions block (Core Spec
 	// §4.4.2.1) when HasSecuredExt is set. Reserved in Matter 1.x; it sits
@@ -478,7 +482,8 @@ type ProtocolHeader struct {
 	SecuredExtension []byte
 }
 
-// Marshal encodes the protocol header into a fresh byte slice.
+// marshal encodes the protocol header into a fresh byte slice, unchecked:
+// the encoder behind [ProtocolHeader.MarshalPayload].
 //
 // Field order follows Core Spec §4.4.3: exchange flags, protocol opcode,
 // exchange id, vendor id (only when the V flag is set), protocol id, ack
@@ -486,7 +491,7 @@ type ProtocolHeader struct {
 // id because the two together form the 32-bit protocol identifier
 // vendorID*0x10000 + protocolID.
 // Mirrors matter.js packages/protocol/src/codec/MessageCodec.ts:encodePayloadHeader.
-func (h ProtocolHeader) Marshal() []byte {
+func (h ProtocolHeader) marshal() []byte {
 	buf := make([]byte, 0, 12)
 	flags := byte(0)
 	if h.Initiator {
@@ -505,13 +510,13 @@ func (h ProtocolHeader) Marshal() []byte {
 		flags |= exchFlagVendor
 	}
 	buf = append(buf, flags, h.Opcode)
-	buf = binary.LittleEndian.AppendUint16(buf, h.ExchangeID)
+	buf = binary.LittleEndian.AppendUint16(buf, uint16(h.ExchangeID))
 	if h.HasVendorID {
 		buf = binary.LittleEndian.AppendUint16(buf, h.VendorID)
 	}
 	buf = binary.LittleEndian.AppendUint16(buf, h.ProtocolID)
 	if h.HasAck {
-		buf = binary.LittleEndian.AppendUint32(buf, h.AckCounter)
+		buf = binary.LittleEndian.AppendUint32(buf, uint32(h.AckCounter))
 	}
 	if h.HasSecuredExt {
 		buf = appendExtension(buf, h.SecuredExtension)
@@ -539,7 +544,7 @@ func UnmarshalProtocolHeader(buf []byte) (ProtocolHeader, int, error) {
 		HasSecuredExt: flags&exchFlagSecuredExt != 0,
 		HasVendorID:   flags&exchFlagVendor != 0,
 		Opcode:        buf[1],
-		ExchangeID:    binary.LittleEndian.Uint16(buf[2:]),
+		ExchangeID:    datatype.ExchangeID(binary.LittleEndian.Uint16(buf[2:])),
 	}
 	pos := base
 	if h.HasVendorID {
@@ -558,7 +563,7 @@ func UnmarshalProtocolHeader(buf []byte) (ProtocolHeader, int, error) {
 		if len(buf) < pos+4 {
 			return ProtocolHeader{}, 0, fmt.Errorf("%w: ack counter", ErrTruncated)
 		}
-		h.AckCounter = binary.LittleEndian.Uint32(buf[pos:])
+		h.AckCounter = datatype.MessageCounter(binary.LittleEndian.Uint32(buf[pos:]))
 		pos += 4
 	}
 	if h.HasSecuredExt {

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // commitKey carries the innermost open [writeCommit] in the ctx a
@@ -61,7 +63,7 @@ type writeCommit struct {
 	closed        bool
 	// changed and notifies are guarded by the server's mu while the
 	// commit is open (Server.commit), the owner's alone after.
-	changed  []uint32
+	changed  []datatype.AttributeID
 	notifies []func()
 }
 

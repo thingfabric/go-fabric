@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 )
 
@@ -32,7 +33,7 @@ const modulePath = "thingfabric.dev/go-fabric"
 // server is a registry entry: a server type the module builds for a
 // cluster, as a typed nil pointer.
 type server struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	typ     any
 }
 
@@ -101,12 +102,12 @@ func fabricScopedClusters(schema []byte) (map[uint32]string, error) {
 // built is a package that builds a server over a cluster's definition.
 type built struct {
 	pkg     string // module-relative package directory
-	cluster uint32
+	cluster datatype.ClusterID
 	site    string // file:line of the call
 }
 
 // clusterIDPattern reads a generated definition's cluster id.
-var clusterIDPattern = regexp.MustCompile(`(?m)^\s*ClusterID uint32 = 0x([0-9A-Fa-f]+)`)
+var clusterIDPattern = regexp.MustCompile(`(?m)^\s*ClusterID datatype.ClusterID = 0x([0-9A-Fa-f]+)`)
 
 // definitionBuilders are the calls that build a server over a definition.
 var definitionBuilders = map[string]bool{"specserver.NewElements": true, "specserver.New": true, "mustInstance": true}
@@ -200,7 +201,7 @@ func scanBuilt(root string) ([]built, error) {
 			}
 			if found {
 				pos := fset.Position(call.Pos())
-				out = append(out, built{pkg: path.Dir(rel), cluster: id, site: fmt.Sprintf("%s:%d", rel, pos.Line)})
+				out = append(out, built{pkg: path.Dir(rel), cluster: datatype.ClusterID(id), site: fmt.Sprintf("%s:%d", rel, pos.Line)})
 			}
 			return true
 		})
@@ -239,17 +240,17 @@ func check(scoped map[uint32]string, entries []server, listing map[uint32]string
 	inPkg := map[[2]string]bool{}
 	contractType := reflect.TypeFor[contract.FabricScopedState]()
 	for _, e := range entries {
-		name, ok := scoped[e.cluster]
+		name, ok := scoped[uint32(e.cluster)]
 		if !ok {
 			out = append(out, fmt.Sprintf("stale entry: cluster 0x%04X (%T) has no fabric-scoped attribute in parity/schema.json", e.cluster, e.typ))
 			continue
 		}
-		registered[e.cluster] = true
+		registered[uint32(e.cluster)] = true
 		inPkg[[2]string{pkgOf(e.typ), strconv.FormatUint(uint64(e.cluster), 10)}] = true
 		if !reflect.TypeOf(e.typ).Implements(contractType) {
 			out = append(out, fmt.Sprintf("%s (0x%04X): %T does not implement contract.FabricScopedState", name, e.cluster, e.typ))
 		}
-		if _, alsoListed := listing[e.cluster]; alsoListed {
+		if _, alsoListed := listing[uint32(e.cluster)]; alsoListed {
 			out = append(out, fmt.Sprintf("%s (0x%04X): both registered and listed", name, e.cluster))
 		}
 	}
@@ -264,11 +265,11 @@ func check(scoped map[uint32]string, entries []server, listing map[uint32]string
 		}
 	}
 	for _, b := range builds {
-		name, ok := scoped[b.cluster]
+		name, ok := scoped[uint32(b.cluster)]
 		if !ok {
 			continue
 		}
-		if _, ok := listing[b.cluster]; ok {
+		if _, ok := listing[uint32(b.cluster)]; ok {
 			continue
 		}
 		if !inPkg[[2]string{b.pkg, strconv.FormatUint(uint64(b.cluster), 10)}] {

@@ -11,7 +11,6 @@ import (
 
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
-	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/surface"
@@ -112,7 +111,7 @@ func TestValveLevelFeatures(t *testing.T) {
 		v := newDemoValve("lvl", 300)
 		ctx := context.Background()
 		forty := uint8(40)
-		if err := v.Open(ctx, valve.OpenRequest{TargetLevel: &forty}); err != nil {
+		if err := v.Open(ctx, valvedef.OpenRequest{TargetLevel: &forty}); err != nil {
 			t.Fatal(err)
 		}
 		if l, ok := v.TargetLevel(); !ok || l != 40 {
@@ -126,7 +125,7 @@ func TestValveLevelFeatures(t *testing.T) {
 		if _, ok := v.TargetLevel(); ok {
 			t.Fatal("TargetLevel after arrival is not null")
 		}
-		if err := v.Open(ctx, valve.OpenRequest{TargetLevel: &forty}); err != nil {
+		if err := v.Open(ctx, valvedef.OpenRequest{TargetLevel: &forty}); err != nil {
 			t.Fatal(err)
 		}
 		if _, ok := v.TargetLevel(); ok {

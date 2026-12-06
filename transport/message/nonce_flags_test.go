@@ -16,7 +16,7 @@ import (
 // matter.js MessageCodec.ts:45 keeping securityFlags as a pure data
 // field for the nonce.
 func TestNonceSecurityFlagsKeepsReservedWireBits(t *testing.T) {
-	wire := Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 1, Privacy: true}.Marshal()
+	wire := Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 1, Privacy: true}.marshal()
 	wire[3] |= 0x08 // reserved bit 3
 	out, _, err := UnmarshalHeader(wire)
 	if err != nil {
@@ -44,13 +44,13 @@ func TestNonceSecurityFlagsKeepsReservedWireBits(t *testing.T) {
 // the raw received header bytes, as Header.AAD's comment cites
 // (R2-P5-tmut-18).
 func TestHeaderAADKeepsReservedWireBits(t *testing.T) {
-	wire := Header{SessionID: 0x1234, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: 1}.Marshal()
+	wire := Header{SessionID: 0x1234, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: 1}.marshal()
 	wire[3] |= 0x08 // reserved bit 3 of the security flags
 	out, n, err := UnmarshalHeader(wire)
 	if err != nil {
 		t.Fatalf("UnmarshalHeader: %v", err)
 	}
-	if bytes.Equal(out.Marshal(), wire[:n]) {
+	if bytes.Equal(out.marshal(), wire[:n]) {
 		t.Fatal("precondition: the re-encoded header kept the reserved bit, the case holds nothing")
 	}
 	if got := out.AAD(); !bytes.Equal(got, wire[:n]) {

@@ -15,26 +15,27 @@ package electricalgridconditions
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x00A0
-	Name             = "ElectricalGridConditions"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x00A0
+	Name                         = "ElectricalGridConditions"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrLocalGenerationAvailable uint32 = 0x0000 // bool, M, RW VO, X
-	AttrCurrentConditions        uint32 = 0x0001 // ElectricalGridConditionsStruct, M, R V, X
-	AttrForecastConditions       uint32 = 0x0002 // list[ElectricalGridConditionsStruct], FORE, R V
+	AttrLocalGenerationAvailable datatype.AttributeID = 0x0000 // bool, M, RW VO, X
+	AttrCurrentConditions        datatype.AttributeID = 0x0001 // ElectricalGridConditionsStruct, M, R V, X
+	AttrForecastConditions       datatype.AttributeID = 0x0002 // list[ElectricalGridConditionsStruct], FORE, R V
 )
 
 // Event ids.
 const (
-	EventCurrentConditionsChanged uint32 = 0x00 // info, O
+	EventCurrentConditionsChanged datatype.EventID = 0x00 // info, O
 )
 
 // Feature is a ElectricalGridConditions FeatureMap bit.

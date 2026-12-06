@@ -15,7 +15,9 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -170,20 +172,18 @@ func TestGKM_KeySetWriteAndRead_RoundTrip(t *testing.T) {
 	gkm := newGKM(t)
 	ctx := context.Background()
 
-	req := core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          42,
-			GroupKeySecurityPolicy: 0,
-			EpochKey0:              make([]byte, 16), // 16-byte AES-128 key per spec
-			EpochStartTime0:        100,
-		},
-	}
+	req := keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          42,
+		GroupKeySecurityPolicy: 0,
+		EpochKey0:              make([]byte, 16), // 16-byte AES-128 key per spec
+		EpochStartTime0:        100,
+	})
 	_, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00 /*KeySetWrite*/, req)
 	if err != nil {
 		t.Fatalf("KeySetWrite: %v", err)
 	}
 
-	resp, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x01 /*KeySetRead*/, core.KeySetReadRequest{GroupKeySetID: 42})
+	resp, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x01 /*KeySetRead*/, gkmdef.KeySetReadRequest{GroupKeySetId: 42})
 	if err != nil {
 		t.Fatalf("KeySetRead: %v", err)
 	}
@@ -210,7 +210,7 @@ func TestGKM_KeySetWriteAndRead_RoundTrip(t *testing.T) {
 func TestGKM_KeySetRead_Miss(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01, core.KeySetReadRequest{GroupKeySetID: 9999})
+	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 9999})
 	// matter.js GroupKeyManagementServer.ts:388-398 (db91886c): NotFound
 	// (review II, W6-test-17).
 	if got := statusOf(err); got != im.StatusNotFound {
@@ -224,18 +224,16 @@ func TestGKM_KeySetRemove(t *testing.T) {
 	ctx := context.Background()
 
 	// Write first.
-	_, _ = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStartTime0: 1},
-	})
+	_, _ = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStartTime0: 1}))
 
 	// Remove.
-	_, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x03, core.KeySetRemoveRequest{GroupKeySetID: 7})
+	_, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7})
 	if err != nil {
 		t.Fatalf("KeySetRemove: %v", err)
 	}
 
 	// Read after remove must miss.
-	_, err = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x01, core.KeySetReadRequest{GroupKeySetID: 7})
+	_, err = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
 	if got := statusOf(err); got != im.StatusNotFound {
 		t.Fatalf("KeySetRead after remove: %v (status 0x%02X), want NOT_FOUND", err, got)
 	}
@@ -250,7 +248,7 @@ func TestGKM_KeySetRead_NotFoundStatusCode(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 
-	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01 /*KeySetRead*/, core.KeySetReadRequest{GroupKeySetID: 9999})
+	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01 /*KeySetRead*/, gkmdef.KeySetReadRequest{GroupKeySetId: 9999})
 	if err == nil {
 		t.Fatal("KeySetRead of never-written id: expected error, got nil")
 	}
@@ -273,7 +271,7 @@ func TestGKM_KeySetRemove_NotFoundStatusCode(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 
-	_, err := gkm.MatterInvoke(fabricCtx(1), 0x03 /*KeySetRemove*/, core.KeySetRemoveRequest{GroupKeySetID: 55})
+	_, err := gkm.MatterInvoke(fabricCtx(1), 0x03 /*KeySetRemove*/, gkmdef.KeySetRemoveRequest{GroupKeySetId: 55})
 	if err == nil {
 		t.Fatal("KeySetRemove of never-written id: expected error, got nil")
 	}
@@ -293,9 +291,7 @@ func TestGKM_KeySetReadAllIndices(t *testing.T) {
 	ctx := context.Background()
 
 	for _, id := range []uint16{10, 20, 30} {
-		_, _ = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, core.KeySetWriteRequest{
-			GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1},
-		})
+		_, _ = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1}))
 	}
 
 	resp, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x04, nil)
@@ -575,7 +571,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 			_, err := gkm.MatterInvoke(
 				fabricCtx(1),
 				0x00, // KeySetWrite
-				core.KeySetWriteRequest{GroupKeySet: tc.gks},
+				keySetWrite(tc.gks),
 			)
 			if tc.wantError {
 				if specserver.StatusOf(err) != im.StatusInvalidCommand {
@@ -595,15 +591,13 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 // budget tests — only GroupKeySetID varies; EpochKey0/EpochStartTime0
 // satisfy the mandatory-field validation so the request reaches
 // enforceKeySetBudget.
-func keySetWriteFields(id uint16) core.KeySetWriteRequest {
-	return core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          id,
-			GroupKeySecurityPolicy: 0, // TrustFirst
-			EpochKey0:              make([]byte, 16),
-			EpochStartTime0:        1,
-		},
-	}
+func keySetWriteFields(id uint16) gkmdef.KeySetWriteRequest {
+	return keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          id,
+		GroupKeySecurityPolicy: 0, // TrustFirst
+		EpochKey0:              make([]byte, 16),
+		EpochStartTime0:        1,
+	})
 }
 
 // mustBeResourceExhausted fails the test unless err is a typed
@@ -754,14 +748,12 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	}
 
 	// Pre-populate a KeySet and a mapping for fabric 2.
-	ksBuf := core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          1,
-			GroupKeySecurityPolicy: 0, // TrustFirst
-			EpochKey0:              make([]byte, 16),
-			EpochStartTime0:        1000,
-		},
-	}
+	ksBuf := keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          1,
+		GroupKeySecurityPolicy: 0, // TrustFirst
+		EpochKey0:              make([]byte, 16),
+		EpochStartTime0:        1000,
+	})
 	ctx2 := im.WithFabricFilter(context.Background(), true, 2)
 	if _, err := gkm.MatterInvoke(ctx2, 0x00 /* KeySetWrite */, ksBuf); err != nil {
 		t.Fatalf("KeySetWrite fabric 2: %v", err)
@@ -774,14 +766,12 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	}
 
 	// Also write a mapping for fabric 3.
-	ksBuf3 := core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          2,
-			GroupKeySecurityPolicy: 0,
-			EpochKey0:              make([]byte, 16),
-			EpochStartTime0:        2000,
-		},
-	}
+	ksBuf3 := keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          2,
+		GroupKeySecurityPolicy: 0,
+		EpochKey0:              make([]byte, 16),
+		EpochStartTime0:        2000,
+	})
 	ctx3 := im.WithFabricFilter(context.Background(), true, 3)
 	if _, err := gkm.MatterInvoke(ctx3, 0x00, ksBuf3); err != nil {
 		t.Fatalf("KeySetWrite fabric 3: %v", err)
@@ -845,12 +835,12 @@ func TestGroupKeyMgmt_MatterReportable(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 	list := gkm.MatterReportable()
-	if !slices.Contains(list, uint32(0x0001)) {
+	if !slices.Contains(list, datatype.AttributeID(0x0001)) {
 		t.Errorf("MatterReportable() = %v, missing GroupTable (0x0001)", list)
 	}
 	// GroupKeyMap carries quality "N C" since cluster revision 4 (Matter
 	// 1.6.1): changesOmitted, so matter.js never reports its changes.
-	if slices.Contains(list, uint32(0x0000)) {
+	if slices.Contains(list, datatype.AttributeID(0x0000)) {
 		t.Errorf("MatterReportable() = %v, lists GroupKeyMap (0x0000), a changesOmitted attribute", list)
 	}
 }
@@ -861,7 +851,7 @@ func TestGroupKeyMgmt_MatterAttributes(t *testing.T) {
 	list := gkm.MatterAttributes()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {

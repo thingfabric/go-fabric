@@ -15,43 +15,44 @@ package actions
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0025
-	Name             = "Actions"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0025
+	Name                         = "Actions"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrActionList    uint32 = 0x0000 // list[ActionStruct], M, R V
-	AttrEndpointLists uint32 = 0x0001 // list[EndpointListStruct], M, R V
-	AttrSetupUrl      uint32 = 0x0002 // string, O, R V
+	AttrActionList    datatype.AttributeID = 0x0000 // list[ActionStruct], M, R V
+	AttrEndpointLists datatype.AttributeID = 0x0001 // list[EndpointListStruct], M, R V
+	AttrSetupUrl      datatype.AttributeID = 0x0002 // string, O, R V
 )
 
 // Command ids.
 const (
-	CmdInstantAction               uint32 = 0x00 // request → status, desc
-	CmdInstantActionWithTransition uint32 = 0x01 // request → status, desc
-	CmdStartAction                 uint32 = 0x02 // request → status, desc
-	CmdStartActionWithDuration     uint32 = 0x03 // request → status, desc
-	CmdStopAction                  uint32 = 0x04 // request → status, desc
-	CmdPauseAction                 uint32 = 0x05 // request → status, desc
-	CmdPauseActionWithDuration     uint32 = 0x06 // request → status, desc
-	CmdResumeAction                uint32 = 0x07 // request → status, desc
-	CmdEnableAction                uint32 = 0x08 // request → status, desc
-	CmdEnableActionWithDuration    uint32 = 0x09 // request → status, desc
-	CmdDisableAction               uint32 = 0x0A // request → status, desc
-	CmdDisableActionWithDuration   uint32 = 0x0B // request → status, desc
+	CmdInstantAction               datatype.CommandID = 0x00 // request → status, desc
+	CmdInstantActionWithTransition datatype.CommandID = 0x01 // request → status, desc
+	CmdStartAction                 datatype.CommandID = 0x02 // request → status, desc
+	CmdStartActionWithDuration     datatype.CommandID = 0x03 // request → status, desc
+	CmdStopAction                  datatype.CommandID = 0x04 // request → status, desc
+	CmdPauseAction                 datatype.CommandID = 0x05 // request → status, desc
+	CmdPauseActionWithDuration     datatype.CommandID = 0x06 // request → status, desc
+	CmdResumeAction                datatype.CommandID = 0x07 // request → status, desc
+	CmdEnableAction                datatype.CommandID = 0x08 // request → status, desc
+	CmdEnableActionWithDuration    datatype.CommandID = 0x09 // request → status, desc
+	CmdDisableAction               datatype.CommandID = 0x0A // request → status, desc
+	CmdDisableActionWithDuration   datatype.CommandID = 0x0B // request → status, desc
 )
 
 // Event ids.
 const (
-	EventStateChanged uint32 = 0x00 // info, M
-	EventActionFailed uint32 = 0x01 // info, M
+	EventStateChanged datatype.EventID = 0x00 // info, M
+	EventActionFailed datatype.EventID = 0x01 // info, M
 )
 
 // ActionErrorEnum is the ActionErrorEnum enum8.
@@ -194,10 +195,10 @@ var CommandBitsDef = &spec.Bitmap{Name: "CommandBits", Bits: 16, Members: []spec
 
 // EndpointListStruct is the EndpointListStruct struct.
 type EndpointListStruct struct {
-	EndpointListId uint16               // 0: uint16, M
-	Name           string               // 1: string, M, max 128{32}
-	Type           EndpointListTypeEnum // 2: EndpointListTypeEnum, M
-	Endpoints      []uint16             // 3: list[endpoint-no], M, max 256
+	EndpointListId uint16                    // 0: uint16, M
+	Name           string                    // 1: string, M, max 128{32}
+	Type           EndpointListTypeEnum      // 2: EndpointListTypeEnum, M
+	Endpoints      []datatype.EndpointNumber // 3: list[endpoint-no], M, max 256
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -206,7 +207,7 @@ func (v EndpointListStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.EndpointListId)
 	spec.PutString(enc, tlv.ContextTag(1), v.Name)
 	spec.PutUint[EndpointListTypeEnum](enc, tlv.ContextTag(2), v.Type)
-	spec.PutList(spec.PutUint[uint16])(enc, tlv.ContextTag(3), v.Endpoints)
+	spec.PutList(spec.PutUint[datatype.EndpointNumber])(enc, tlv.ContextTag(3), v.Endpoints)
 	_ = enc.EndContainer()
 }
 
@@ -216,7 +217,7 @@ func (v *EndpointListStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "EndpointListId", true, &v.EndpointListId, spec.DecodeUint[uint16](16)),
 		spec.Bind(1, "Name", true, &v.Name, spec.DecodeStringIn(0, 128)),
 		spec.Bind(2, "Type", true, &v.Type, spec.DecodeUint[EndpointListTypeEnum](8)),
-		spec.Bind(3, "Endpoints", true, &v.Endpoints, spec.DecodeListIn(spec.DecodeUint[uint16](16), 0, 256)),
+		spec.Bind(3, "Endpoints", true, &v.Endpoints, spec.DecodeListIn(spec.DecodeUint[datatype.EndpointNumber](16), 0, 256)),
 	)
 }
 
@@ -225,11 +226,11 @@ func (v *EndpointListStruct) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v EndpointListStruct) Clone() EndpointListStruct {
 	c := v
-	c.Endpoints = func(s []uint16) []uint16 {
+	c.Endpoints = func(s []datatype.EndpointNumber) []datatype.EndpointNumber {
 		if s == nil {
 			return nil
 		}
-		out := make([]uint16, len(s))
+		out := make([]datatype.EndpointNumber, len(s))
 		copy(out, s)
 		return out
 	}(v.Endpoints)

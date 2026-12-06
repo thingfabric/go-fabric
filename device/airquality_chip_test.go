@@ -19,6 +19,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -64,7 +65,7 @@ func TestChipAirQualityAttributesAndFeatureMap(t *testing.T) {
 		if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != aqdef.Revision {
 			t.Errorf("ClusterRevision %v, want %d", rev, aqdef.Revision)
 		}
-		if l, ok := srv.(interface{ MatterAttributes() []uint32 }); !ok || len(l.MatterAttributes()) != 1 || l.MatterAttributes()[0] != aqdef.AttrAirQuality {
+		if l, ok := srv.(interface{ MatterAttributes() []datatype.AttributeID }); !ok || len(l.MatterAttributes()) != 1 || l.MatterAttributes()[0] != aqdef.AttrAirQuality {
 			t.Errorf("attributes %v", l)
 		}
 	}

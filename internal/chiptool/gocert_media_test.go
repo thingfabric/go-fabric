@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The media client cases (review II, phase 4, owner decision 68):
@@ -75,11 +76,12 @@ func init() {
 // mediaCommand is one command a step sends: statusField holds a
 // response's Status (tag 0) to 0 (tc-support.ts :1670-1682).
 type mediaCommand struct {
-	cluster, cmd uint32
-	name         string
-	fields       spec.Encodable
-	statusField  bool
-	opts         client.InvokeOptions
+	cluster     datatype.ClusterID
+	cmd         datatype.CommandID
+	name        string
+	fields      spec.Encodable
+	statusField bool
+	opts        client.InvokeOptions
 }
 
 // mediaStep is one step of a media client case. Its run is send followed
@@ -93,8 +95,8 @@ type mediaStep struct {
 	// command needs beyond it (the command's feature).
 	pics, need string
 	send       mediaCommand
-	check      func(th *goTH, n *client.Node, ep uint16) error
-	run        func(th *goTH, n *client.Node, ep uint16) error
+	check      func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error
+	run        func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error
 }
 
 // mediaCase is a media client case: step "0" commissions the daemon
@@ -105,7 +107,7 @@ type mediaStep struct {
 // the daemon serves as the casting video player and the content app
 // (families_table_test.go dtCastingVideoPlayer, dtContentApp) — and the
 // finalizer removes the fabric (commissioned.decommissionAll).
-func mediaCase(tc string, line int, pics, at string, deviceType uint32, steps ...mediaStep) goCertCase {
+func mediaCase(tc string, line int, pics, at string, deviceType datatype.DeviceTypeID, steps ...mediaStep) goCertCase {
 	var (
 		ctrl *gocontroller.Controller
 		node *client.Node
@@ -155,16 +157,16 @@ func mediaCase(tc string, line int, pics, at string, deviceType uint32, steps ..
 // held to the endpoint the running step's PICS were evaluated on: a gate
 // read off another endpoint would gate the step on a device it does not
 // address.
-func (th *goTH) mediaEndpoint(deviceType uint32) (uint16, error) {
+func (th *goTH) mediaEndpoint(deviceType datatype.DeviceTypeID) (datatype.EndpointNumber, error) {
 	ep := th.dut.endpointFor(th.t, deviceType)
-	if ep != th.ep {
+	if datatype.EndpointNumber(ep) != th.ep {
 		return 0, fmt.Errorf("the step's PICS were evaluated on endpoint %d, the device type 0x%04X is endpoint %d", th.ep, deviceType, ep)
 	}
-	return ep, nil
+	return datatype.EndpointNumber(ep), nil
 }
 
 // mediaInvoke sends one command and notes its answer.
-func (th *goTH) mediaInvoke(n *client.Node, ep uint16, c mediaCommand) error {
+func (th *goTH) mediaInvoke(n *client.Node, ep datatype.EndpointNumber, c mediaCommand) error {
 	r, err := th.invoke(n, cmdPath(ep, c.cluster, c.cmd), c.fields, c.statusField, c.opts)
 	if err != nil {
 		return err
@@ -178,7 +180,7 @@ func (th *goTH) mediaInvoke(n *client.Node, ep uint16, c mediaCommand) error {
 }
 
 // mediaReadU8 reads a uint8 attribute.
-func (th *goTH) mediaReadU8(n *client.Node, ep uint16, cluster, attr uint32) (uint64, error) {
+func (th *goTH) mediaReadU8(n *client.Node, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) (uint64, error) {
 	v, err := th.readValue(n, attrPath(ep, cluster, attr))
 	if err != nil {
 		return 0, err
@@ -232,7 +234,7 @@ func mediaKnownApplication() *launcherdef.ApplicationStruct {
 
 // mediaLauncherCase is the three ApplicationLauncher cases: one command
 // with TV_KNOWN_APPLICATION to the video player.
-func mediaLauncherCase(tc string, cmd uint32, name string, fields spec.Encodable, pics string) goCertCase {
+func mediaLauncherCase(tc string, cmd datatype.CommandID, name string, fields spec.Encodable, pics string) goCertCase {
 	return mediaCase(tc, 17, "APPLAUNCHER.C", "APPLAUNCHER.S", dtCastingVideoPlayer,
 		mediaStep{n: "1", line: 21, title: "DUT sends " + name + " command to TH", pics: pics, send: mediaCommand{
 			cluster: launcherdef.ClusterID, cmd: cmd, name: name, fields: fields, statusField: true,
@@ -271,7 +273,7 @@ func caseAUDIOOUTPUT73() goCertCase {
 				cluster: outputdef.ClusterID, cmd: outputdef.CmdSelectOutput, name: "SelectOutput",
 				fields: outputdef.SelectOutputRequest{Index: index},
 			},
-			check: func(th *goTH, n *client.Node, ep uint16) error {
+			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				v, err := th.readValue(n, attrPath(ep, outputdef.ClusterID, outputdef.AttrCurrentOutput))
 				if err != nil {
 					return err
@@ -300,7 +302,7 @@ func caseAUDIOOUTPUT74() goCertCase {
 				cluster: outputdef.ClusterID, cmd: outputdef.CmdRenameOutput, name: "RenameOutput",
 				fields: outputdef.RenameOutputRequest{Index: index, Name: name},
 			},
-			check: func(th *goTH, n *client.Node, ep uint16) error {
+			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				v, err := th.readValue(n, attrPath(ep, outputdef.ClusterID, outputdef.AttrOutputList))
 				if err != nil {
 					return err
@@ -327,7 +329,7 @@ func caseAUDIOOUTPUT74() goCertCase {
 // --- Channel -----------------------------------------------------------------
 
 // mediaCurrentChannel reads Channel.CurrentChannel and holds it to want.
-func (th *goTH) mediaCurrentChannel(n *client.Node, ep, wantMajor, wantMinor uint16, after string) error {
+func (th *goTH) mediaCurrentChannel(n *client.Node, ep datatype.EndpointNumber, wantMajor, wantMinor uint16, after string) error {
 	v, err := th.readValue(n, attrPath(ep, channeldef.ClusterID, channeldef.AttrCurrentChannel))
 	if err != nil {
 		return err
@@ -357,7 +359,7 @@ func caseCHANNEL54() goCertCase {
 				cluster: channeldef.ClusterID, cmd: channeldef.CmdChangeChannel, name: "ChangeChannel",
 				fields: channeldef.ChangeChannelRequest{Match: "PBS"}, statusField: true,
 			},
-			check: func(th *goTH, n *client.Node, ep uint16) error {
+			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				return th.mediaCurrentChannel(n, ep, 9, 1, `ChangeChannel "PBS"`)
 			},
 		},
@@ -374,7 +376,7 @@ func caseCHANNEL55() goCertCase {
 				cluster: channeldef.ClusterID, cmd: channeldef.CmdChangeChannelByNumber, name: "ChangeChannelByNumber",
 				fields: channeldef.ChangeChannelByNumberRequest{MajorNumber: 9, MinorNumber: 2},
 			},
-			check: func(th *goTH, n *client.Node, ep uint16) error {
+			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				return th.mediaCurrentChannel(n, ep, 9, 2, "ChangeChannelByNumber 9.2")
 			},
 		},
@@ -391,7 +393,7 @@ func caseCHANNEL56() goCertCase {
 				cluster: channeldef.ClusterID, cmd: channeldef.CmdSkipChannel, name: "SkipChannel",
 				fields: channeldef.SkipChannelRequest{Count: -1},
 			},
-			check: func(th *goTH, n *client.Node, ep uint16) error {
+			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				v, err := th.readValue(n, attrPath(ep, channeldef.ClusterID, channeldef.AttrChannelList))
 				if err != nil {
 					return err
@@ -473,7 +475,7 @@ func caseKEYPADINPUT31() goCertCase {
 // endpoint 1), so the case runs there.
 func caseLOWPOWER22() goCertCase {
 	c := mediaCase("TC-LOWPOWER-2.2", 19, "LOWPOWER.C", "LOWPOWER.S", dtCastingVideoPlayer,
-		mediaStep{n: "1", line: 30, pics: "LOWPOWER.C.C00.Tx", title: "DUT sends Sleep command to TH", run: func(th *goTH, n *client.Node, ep uint16) error {
+		mediaStep{n: "1", line: 30, pics: "LOWPOWER.C.C00.Tx", title: "DUT sends Sleep command to TH", run: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 			// The TS's TH-log check (:38, "Sleep carries no parameters")
 			// mirrored onto the daemon's log: its LowPower delegate logs
 			// the Sleep it handled (examples/reference-bridge/media.go
@@ -509,7 +511,7 @@ func caseMEDIAINPUT314() goCertCase {
 				cluster: mediainput.ClusterID, cmd: mediainput.CmdSelectInput, name: "SelectInput 2",
 				fields: mediainput.SelectInputRequest{Index: index},
 			},
-			check: func(th *goTH, n *client.Node, ep uint16) error {
+			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				// The payload: chip's HandleSelectInput makes the index
 				// current (MediaInputManager.cpp:57-71).
 				got, err := th.mediaReadU8(n, ep, mediainput.ClusterID, mediainput.AttrCurrentInput)
@@ -559,7 +561,7 @@ func caseMEDIAINPUT317() goCertCase {
 				cluster: mediainput.ClusterID, cmd: mediainput.CmdRenameInput, name: "RenameInput 1 \"HDMI 1\"",
 				fields: mediainput.RenameInputRequest{Index: index, Name: name},
 			},
-			check: func(th *goTH, n *client.Node, ep uint16) error {
+			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				// The payload: chip's HandleRenameInput stores the name
 				// on the input of that index (MediaInputManager.cpp:93-114).
 				v, err := th.readValue(n, attrPath(ep, mediainput.ClusterID, mediainput.AttrInputList))
@@ -590,12 +592,12 @@ func caseMEDIAINPUT317() goCertCase {
 
 // mediaPlayback is a MediaPlayback command whose request has no fields and
 // whose PlaybackResponse carries a Status.
-func mediaPlayback(cmd uint32, name string) mediaCommand {
+func mediaPlayback(cmd datatype.CommandID, name string) mediaCommand {
 	return mediaCommand{cluster: mediaplayback.ClusterID, cmd: cmd, name: name, fields: emptyFields, statusField: true}
 }
 
 // mediaTrackID reads a MediaPlayback track attribute's Id.
-func (th *goTH) mediaTrackID(n *client.Node, ep uint16, attr uint32) (string, error) {
+func (th *goTH) mediaTrackID(n *client.Node, ep datatype.EndpointNumber, attr datatype.AttributeID) (string, error) {
 	v, err := th.readValue(n, attrPath(ep, mediaplayback.ClusterID, attr))
 	if err != nil {
 		return "", err
@@ -612,7 +614,7 @@ func (th *goTH) mediaTrackID(n *client.Node, ep uint16, attr uint32) (string, er
 
 // mediaPosition reads SampledPosition's position (null reads as an error)
 // and Duration.
-func (th *goTH) mediaPosition(n *client.Node, ep uint16) (pos, duration uint64, err error) {
+func (th *goTH) mediaPosition(n *client.Node, ep datatype.EndpointNumber) (pos, duration uint64, err error) {
 	v, err := th.readValue(n, attrPath(ep, mediaplayback.ClusterID, mediaplayback.AttrSampledPosition))
 	if err != nil {
 		return 0, 0, err
@@ -653,8 +655,8 @@ func caseMEDIAPLAYBACK67() goCertCase {
 	// skip reads the position before the command and holds the one after
 	// it to want(before, duration) — the payload's delta as chip's tv-app
 	// applies it.
-	skip := func(cmd uint32, name string, fields spec.Encodable, want func(pos, duration uint64) uint64, cite string) func(th *goTH, n *client.Node, ep uint16) error {
-		return func(th *goTH, n *client.Node, ep uint16) error {
+	skip := func(cmd datatype.CommandID, name string, fields spec.Encodable, want func(pos, duration uint64) uint64, cite string) func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
+		return func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 			before, _, err := th.mediaPosition(n, ep)
 			if err != nil {
 				return err
@@ -709,8 +711,8 @@ func caseMEDIAPLAYBACK610() goCertCase {
 	// active holds a track attribute's Id to the one the command named:
 	// chip's HandleActivateAudioTrack / HandleActivateTextTrack make the
 	// listed track of that id active (MediaPlaybackManager.cpp:305-333).
-	active := func(attr uint32, what, want string) func(th *goTH, n *client.Node, ep uint16) error {
-		return func(th *goTH, n *client.Node, ep uint16) error {
+	active := func(attr datatype.AttributeID, what, want string) func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
+		return func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 			got, err := th.mediaTrackID(n, ep, attr)
 			if err != nil {
 				return err
@@ -758,7 +760,7 @@ func caseTGTNAV82() goCertCase {
 				cluster: targetnavigator.ClusterID, cmd: targetnavigator.CmdNavigateTarget, name: "NavigateTarget 2",
 				fields: targetnavigator.NavigateTargetRequest{Target: target}, statusField: true,
 			},
-			check: func(th *goTH, n *client.Node, ep uint16) error {
+			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				// The payload: chip's HandleNavigateTarget makes the
 				// target current (TargetNavigatorManager.cpp:58-74).
 				got, err := th.mediaReadU8(n, ep, targetnavigator.ClusterID, targetnavigator.AttrCurrentTarget)

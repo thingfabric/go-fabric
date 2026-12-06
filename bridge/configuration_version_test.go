@@ -8,6 +8,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode pins matter.js
@@ -24,7 +25,7 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.AttachRootClusters([]contract.ClusterServer{bi})
+		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 
 		got := b.IncreaseConfigurationVersion("ccu1", "MANYTMP")
 		if len(got.Bridged) != 30 {
@@ -63,7 +64,7 @@ func TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.AttachRootClusters([]contract.ClusterServer{bi})
+		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 
 		got := b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) {
 			if raised := c.IncreaseConfigurationVersion("ccu1", "MANYTMP"); len(raised) != 30 {
@@ -98,14 +99,14 @@ func TestIncreaseEndpointConfigurationVersionRaisesOneEndpoint(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.AttachRootClusters([]contract.ClusterServer{bi})
+		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 		target := b.Topology().Bridged()[3]
 		got := b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) {
 			if v, ok := c.IncreaseEndpointConfigurationVersion(target.ID); !ok || v != 2 {
 				t.Errorf("endpoint %d: %d, %v; want 2, true", target.ID, v, ok)
 			}
 			for _, id := range []uint16{0, 1, 0xFFFE} {
-				if _, ok := c.IncreaseEndpointConfigurationVersion(id); ok {
+				if _, ok := c.IncreaseEndpointConfigurationVersion(datatype.EndpointNumber(id)); ok {
 					t.Errorf("endpoint %d raised", id)
 				}
 			}
@@ -118,7 +119,7 @@ func TestIncreaseEndpointConfigurationVersionRaisesOneEndpoint(t *testing.T) {
 				t.Errorf("endpoint %d serves %d, want 1", ep.ID, ep.ConfigurationVersion())
 			}
 		}
-		empty := &ConfigurationChange{b: &Bridge{}, bridged: map[uint16]uint32{}}
+		empty := &ConfigurationChange{b: &Bridge{}, bridged: map[datatype.EndpointNumber]uint32{}}
 		if _, ok := empty.IncreaseEndpointConfigurationVersion(2); ok {
 			t.Error("a bridge without a topology raised an endpoint")
 		}

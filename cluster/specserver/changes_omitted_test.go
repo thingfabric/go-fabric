@@ -12,6 +12,7 @@ import (
 	eth "thingfabric.dev/go-fabric/cluster/spec/ethernetnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestChangesOmittedIsNotReported (review II, Fable read 5b-write F6): a
@@ -25,21 +26,21 @@ func TestChangesOmittedIsNotReported(t *testing.T) {
 	t.Parallel()
 	srv, err := specserver.New(eth.Definition, specserver.Selection{
 		Features:   uint32(eth.FeaturePacketCounts),
-		Attributes: []uint32{eth.AttrPhyRate},
-		Commands:   []uint32{eth.CmdResetCounts},
+		Attributes: []datatype.AttributeID{eth.AttrPhyRate},
+		Commands:   []datatype.CommandID{eth.CmdResetCounts},
 	}, specserver.Config{
-		Initial:  map[uint32]any{eth.AttrPacketRxCount: uint64(0), eth.AttrPhyRate: nil},
-		Handlers: map[uint32]specserver.CommandHandler{eth.CmdResetCounts: func(context.Context, any) (any, error) { return nil, nil }},
+		Initial:  map[datatype.AttributeID]any{eth.AttrPacketRxCount: uint64(0), eth.AttrPhyRate: nil},
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{eth.CmdResetCounts: func(context.Context, any) (any, error) { return nil, nil }},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var mu sync.Mutex
-	var changed, reported []uint32
+	var changed, reported []datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { mu.Lock(); changed = append(changed, c.Attributes...); mu.Unlock() })
 	srv.OnAttributeReport(func(c contract.Change) { mu.Lock(); reported = append(reported, c.Attributes...); mu.Unlock() })
 	v0 := srv.MatterDataVersion()
-	if err := srv.SetAttributes(map[uint32]any{eth.AttrPacketRxCount: uint64(5), eth.AttrPhyRate: eth.PHYRateRate1G}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{eth.AttrPacketRxCount: uint64(5), eth.AttrPhyRate: eth.PHYRateRate1G}); err != nil {
 		t.Fatal(err)
 	}
 	mu.Lock()

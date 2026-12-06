@@ -6,10 +6,12 @@ package bridge
 import (
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -18,6 +20,18 @@ import (
 // Step decoder, which a controller reaches with any payload: it must not
 // panic, and it must not accept a payload without the mandatory
 // Direction field. Seeded with the payloads matter.js encoded.
+// requestFieldID is the field id of name in the request of cmd, read from
+// the generated definition def.
+func requestFieldID(tb testing.TB, def *spec.Cluster, cmd datatype.CommandID, name string) uint8 {
+	tb.Helper()
+	fields := def.Command(cmd, spec.Request).Fields
+	if i := slices.IndexFunc(fields, func(f spec.Field) bool { return f.Name == name }); i >= 0 {
+		return uint8(fields[i].ID)
+	}
+	tb.Fatalf("%s command 0x%02X has no request field %s", def.Name, cmd, name)
+	return 0
+}
+
 func FuzzFanStepFieldsReader(f *testing.F) {
 	var fixtures []applicationWireFixture
 	if err := json.Unmarshal(applicationWireFixturesJSON, &fixtures); err != nil {
@@ -48,7 +62,7 @@ func FuzzFanStepFieldsReader(f *testing.F) {
 		if err != nil {
 			return // the generic salvage is stricter about nesting; nothing to compare
 		}
-		if _, ok := fields[clusterwire.FanStepFieldDirection]; !ok {
+		if _, ok := fields[requestFieldID(t, fandef.Definition, fandef.CmdStep, "Direction")]; !ok {
 			t.Fatalf("Step accepted without Direction: %x", payload)
 		}
 	})

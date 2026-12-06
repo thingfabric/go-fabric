@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/contract"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -25,7 +27,7 @@ import (
 func TestAttachedManagerReportsWithoutAFurtherHook(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 83
+		const sessionID datatype.SessionID = 83
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 

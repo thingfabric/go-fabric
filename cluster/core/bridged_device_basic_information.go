@@ -16,6 +16,7 @@ import (
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -62,12 +63,12 @@ type BridgedDeviceBasicInformation struct {
 	writeMu sync.Mutex
 
 	vendorName        string
-	vendorID          uint16
+	vendorID          datatype.VendorID
 	productName       string
 	productID         uint16
 	productLabel      string
 	productURL        string
-	productAppearance ProductAppearanceStruct
+	productAppearance *bdbidef.ProductAppearanceStruct
 	hardwareVersion   uint16
 	hardwareString    string
 	softwareVersion   uint32
@@ -91,7 +92,7 @@ type BridgedDeviceBasicInformation struct {
 	// Mirrors matter.js packages/node/src/behaviors/bridged-device-basic-
 	// information/BridgedDeviceBasicInformationServer.ts (state.reachable
 	// setter → events.reachableChanged.emit).
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	emitter  contract.EventEmitter
 }
 
@@ -144,11 +145,6 @@ const (
 	EventReachableChanged = bridgedBasicInfoEventReachableChanged
 )
 
-// ReachableChangedEvent is the payload of ReachableChanged (0x03) on both
-// BridgedDeviceBasicInformation and BasicInformation: the generated
-// payload, ReachableNewValue as a TLV bool at tag 0.
-type ReachableChangedEvent = bdbidef.ReachableChangedEvent
-
 // errBridgedBasicInfoUnknown is returned for unsupported writes /
 // unknown attributes.
 var errBridgedBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: BridgedDeviceBasicInformation unknown / read-only attribute")
@@ -161,13 +157,15 @@ var errBridgedBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: B
 // An empty NodeLabel is served as the empty string; a controller may write
 // its own.
 type BridgedConfig struct {
-	VendorName         string
-	VendorID           uint16
-	ProductName        string
-	ProductID          uint16
-	ProductLabel       string
-	ProductURL         string
-	ProductAppearance  ProductAppearanceStruct
+	VendorName   string
+	VendorID     datatype.VendorID
+	ProductName  string
+	ProductID    uint16
+	ProductLabel string
+	ProductURL   string
+	// ProductAppearance is served when not nil (an optional attribute,
+	// Rev >= v2); a null PrimaryColor is served as null.
+	ProductAppearance  *bdbidef.ProductAppearanceStruct
 	HardwareVersion    uint16
 	HardwareVersionStr string
 	SoftwareVersion    uint32
@@ -257,7 +255,7 @@ func NewBridgedDeviceBasicInformation(cfg BridgedConfig) (*BridgedDeviceBasicInf
 		productID:         cfg.ProductID,
 		productLabel:      cfg.ProductLabel,
 		productURL:        cfg.ProductURL,
-		productAppearance: cfg.ProductAppearance,
+		productAppearance: clonePtr(cfg.ProductAppearance),
 		hardwareVersion:   cfg.HardwareVersion,
 		hardwareString:    cfg.HardwareVersionStr,
 		softwareVersion:   cfg.SoftwareVersion,
@@ -288,10 +286,10 @@ func NewBridgedDeviceBasicInformation(cfg BridgedConfig) (*BridgedDeviceBasicInf
 // advertises, even if it would surface as the empty string; matter.js's
 // bridged sample owns an attribute only when the application set it.
 func (b *BridgedDeviceBasicInformation) instanceOptions() specserver.Selection {
-	opts := specserver.Selection{Attributes: []uint32{bridgedBasicInfoAttrUniqueID, bridgedBasicInfoAttrConfigurationVersion}}
+	opts := specserver.Selection{Attributes: []datatype.AttributeID{bridgedBasicInfoAttrUniqueID, bridgedBasicInfoAttrConfigurationVersion}}
 	for _, o := range []struct {
 		set  bool
-		attr uint32
+		attr datatype.AttributeID
 	}{
 		{b.nodeLabelServed, bridgedBasicInfoAttrNodeLabel},
 		{b.vendorName != "", bridgedBasicInfoAttrVendorName},
@@ -307,7 +305,7 @@ func (b *BridgedDeviceBasicInformation) instanceOptions() specserver.Selection {
 		{b.productURL != "", bridgedBasicInfoAttrProductURL},
 		{b.productLabel != "", bridgedBasicInfoAttrProductLabel},
 		{b.serialNumber != "", bridgedBasicInfoAttrSerialNumber},
-		{b.productAppearance != (ProductAppearanceStruct{}), bridgedBasicInfoAttrProductAppearance},
+		{b.productAppearance != nil, bridgedBasicInfoAttrProductAppearance},
 	} {
 		if o.set {
 			opts.Attributes = append(opts.Attributes, o.attr)
@@ -362,18 +360,20 @@ var (
 )
 
 // MatterClusterID implements [contract.ClusterServer].
-func (b *BridgedDeviceBasicInformation) MatterClusterID() uint32 { return bridgedBasicInfoClusterID }
+func (b *BridgedDeviceBasicInformation) MatterClusterID() datatype.ClusterID {
+	return bridgedBasicInfoClusterID
+}
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped after every
 // successful Reachable flip or NodeLabel write. Mirrors matter.js
 // BridgedDeviceBasicInformationServer.ts DataVersion tracking.
-func (b *BridgedDeviceBasicInformation) MatterDataVersion() uint32 {
+func (b *BridgedDeviceBasicInformation) MatterDataVersion() datatype.DataVersion {
 	return b.dataVersion.Current()
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (b *BridgedDeviceBasicInformation) MatterRead(attrID uint32) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
+func (b *BridgedDeviceBasicInformation) MatterRead(attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	switch attrID {
@@ -476,10 +476,10 @@ func (b *BridgedDeviceBasicInformation) MatterRead(attrID uint32) (any, bool) { 
 	case bridgedBasicInfoAttrUniqueID:
 		return b.uniqueID, true
 	case bridgedBasicInfoAttrProductAppearance:
-		if b.productAppearance == (ProductAppearanceStruct{}) {
+		if b.productAppearance == nil {
 			return nil, false
 		}
-		return b.productAppearance, true
+		return *b.productAppearance, true
 	case bridgedBasicInfoAttrConfigurationVersion:
 		// The owner raises it when the bridged device's functionality
 		// changes (endpoint.Endpoint.IncreaseConfigurationVersion), as
@@ -493,7 +493,7 @@ func (b *BridgedDeviceBasicInformation) MatterRead(attrID uint32) (any, bool) { 
 
 // MatterWrite accepts NodeLabel only; Reachable updates flow through
 // [BridgedDeviceBasicInformation.SetReachable] from the bridge core.
-func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := b.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -508,7 +508,7 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 // field, Datasource.ts:1406-1407 and :1479). A hook that writes NodeLabel
 // to this server again deadlocks, and so does one that renames the
 // endpoint under [BridgedConfig.HoldNodeLabel].
-func (b *BridgedDeviceBasicInformation) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (b *BridgedDeviceBasicInformation) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != bridgedBasicInfoAttrNodeLabel || !b.nodeLabelServed {
 		// UNSUPPORTED_WRITE for a served read-only attribute,
 		// UNSUPPORTED_ATTRIBUTE otherwise — a NodeLabel the host did not
@@ -567,30 +567,32 @@ func (b *BridgedDeviceBasicInformation) MatterWriteChanged(ctx context.Context, 
 
 // MatterInvoke always rejects — BridgedDeviceBasicInformation has no
 // commands.
-func (b *BridgedDeviceBasicInformation) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (b *BridgedDeviceBasicInformation) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, im.UnsupportedCommandf("core: BridgedDeviceBasicInformation has no commands (got 0x%02X)", cmdID)
 }
 
 // MatterReportable returns the list of subscribe-able attributes.
 // Reachable is the primary one — controllers watch it to gate UX.
-func (b *BridgedDeviceBasicInformation) MatterReportable() []uint32 {
+func (b *BridgedDeviceBasicInformation) MatterReportable() []datatype.AttributeID {
 	if !b.nodeLabelServed {
-		return []uint32{bridgedBasicInfoAttrReachable}
+		return []datatype.AttributeID{bridgedBasicInfoAttrReachable}
 	}
-	return []uint32{bridgedBasicInfoAttrReachable, bridgedBasicInfoAttrNodeLabel}
+	return []datatype.AttributeID{bridgedBasicInfoAttrReachable, bridgedBasicInfoAttrNodeLabel}
 }
 
 // MatterEvents implements [contract.ClusterEventLister] so the
 // dispatcher synthesises the global EventList (0xFFFA) attribute correctly
 // for this cluster. ReachableChanged (0x0003) is the only event in this cluster.
-func (b *BridgedDeviceBasicInformation) MatterEvents() []uint32 { return b.inst().MatterEvents() }
+func (b *BridgedDeviceBasicInformation) MatterEvents() []datatype.EventID {
+	return b.inst().MatterEvents()
+}
 
 // MatterAttributes implements [contract.ClusterAttributeLister]
 // so wildcard subscribe / read enumerates every attribute the cluster
 // exposes (see instanceOptions). Apple Home reads this set on every
 // bridged endpoint to build its HAP service map; missing attributes leave
 // Apple's MTRDevice with VID/PID Unknown and abort pairing.
-func (b *BridgedDeviceBasicInformation) MatterAttributes() []uint32 {
+func (b *BridgedDeviceBasicInformation) MatterAttributes() []datatype.AttributeID {
 	return b.inst().MatterAttributes()
 }
 
@@ -632,7 +634,7 @@ func (b *BridgedDeviceBasicInformation) SetReachable(reachable bool) (changed bo
 			// events live.
 			emitter.MatterEmitEvent(endpoint, bridgedBasicInfoClusterID,
 				bridgedBasicInfoEventReachableChanged,
-				ReachableChangedEvent{ReachableNewValue: reachable},
+				bdbidef.ReachableChangedEvent{ReachableNewValue: reachable},
 				b.inst().EventPriority(bridgedBasicInfoEventReachableChanged))
 		}
 	}
@@ -656,7 +658,7 @@ func (b *BridgedDeviceBasicInformation) SetMatterEventEmitter(emitter contract.E
 // endpoint is captured here (not at construction) because the bridge
 // assembles the topology after the cluster is built and a single BDBI
 // instance is mounted on exactly one endpoint per bridged device.
-func (b *BridgedDeviceBasicInformation) SetEndpoint(endpoint uint16) {
+func (b *BridgedDeviceBasicInformation) SetEndpoint(endpoint datatype.EndpointNumber) {
 	b.mu.Lock()
 	b.endpoint = endpoint
 	b.mu.Unlock()

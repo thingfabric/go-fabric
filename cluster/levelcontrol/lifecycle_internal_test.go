@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -198,7 +199,7 @@ func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	s := NewServer(Config{Source: port})
 	var reports atomic.Int32
 	s.OnAttributeChange(func(contract.Change) { reports.Add(1) })
-	err := s.SetAttributes(map[uint32]any{AttrOptions: OptionExecuteIfOff, AttrOnLevel: uint8(5)})
+	err := s.SetAttributes(map[datatype.AttributeID]any{lvldef.AttrOptions: OptionExecuteIfOff, lvldef.AttrOnLevel: uint8(5)})
 	if err == nil {
 		t.Fatal("the refused set succeeded")
 	}
@@ -210,9 +211,10 @@ func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	}
 }
 
-// TestRawPayloadKeepsTheDecoderStatus holds R2-P6-wire-1416 over the four
-// raw-payload decoders: a field the decoder refuses with a status of its
-// own answers that status (CONSTRAINT_ERROR for a value above the field's
+// TestRawPayloadKeepsTheDecoderStatus holds R2-P6-wire-1416 over the
+// definition's decoders of the four payloads, which replaced the
+// hand-written raw-payload ones: a field refused with a status of its own
+// answers that status (CONSTRAINT_ERROR for a value above the field's
 // width), never INVALID_COMMAND in its place.
 func TestRawPayloadKeepsTheDecoderStatus(t *testing.T) {
 	e := tlv.NewEncoder()
@@ -225,15 +227,21 @@ func TestRawPayloadKeepsTheDecoderStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoders := map[string]func() error{
-		"MoveToLevel": func() error { _, err := moveToLevelRequestFrom("MoveToLevel", payload); return err },
-		"Move":        func() error { _, err := moveRequestFrom("Move", payload); return err },
-		"Step":        func() error { _, err := stepRequestFrom("Step", payload); return err },
-		"Stop":        func() error { _, err := stopRequestFrom("Stop", payload); return err },
-	}
-	for name, decode := range decoders {
+	for name, id := range map[string]datatype.CommandID{
+		"MoveToLevel": lvldef.CmdMoveToLevel, "Move": lvldef.CmdMove, "Step": lvldef.CmdStep, "Stop": lvldef.CmdStop,
+	} {
+		dec := tlv.NewDecoder(payload)
+		el, err := dec.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := spec.ReadContainer(dec, el)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = lvldef.Definition.Command(id, spec.Request).DecodeRequest(n)
 		var st im.StatusCodeError
-		if err := decode(); !errors.As(err, &st) || st.MatterStatusCode() != im.StatusConstraintError {
+		if !errors.As(err, &st) || st.MatterStatusCode() != im.StatusConstraintError {
 			t.Errorf("%s with field 0 = 1000: %v, want CONSTRAINT_ERROR", name, err)
 		}
 	}

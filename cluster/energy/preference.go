@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -19,34 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// ClusterIDEnergyPreference is the EnergyPreference cluster id.
-const ClusterIDEnergyPreference = ep.ClusterID
-
-// The EnergyPreference datatypes, the generated ones.
-type (
-	// PreferenceFeature is an EnergyPreference FeatureMap bit.
-	PreferenceFeature = ep.Feature
-	// Balance is one BalanceStruct entry of EnergyBalances or
-	// LowPowerModeSensitivities.
-	Balance = ep.BalanceStruct
-	// Priority is the EnergyPriorityEnum.
-	Priority = ep.EnergyPriorityEnum
-)
-
-// EnergyPreference features (BALA, LPMS; at least one).
-const (
-	PreferenceFeatureEnergyBalance           = ep.FeatureEnergyBalance
-	PreferenceFeatureLowPowerModeSensitivity = ep.FeatureLowPowerModeSensitivity
-)
-
-// Energy priorities.
-const (
-	PriorityComfort          = ep.EnergyPriorityComfort
-	PrioritySpeed            = ep.EnergyPrioritySpeed
-	PriorityEfficiency       = ep.EnergyPriorityEfficiency
-	PriorityWaterConsumption = ep.EnergyPriorityWaterConsumption
-)
-
 // PreferenceChanger is told when a controller selects another entry —
 // attrID is CurrentEnergyBalance or CurrentLowPowerModeSensitivity, index
 // the entry of the matching list — so the device can act on it and
@@ -54,18 +27,18 @@ const (
 // delegate the same way, after the index check
 // (EnergyPreferenceCluster.cpp:118-125).
 type PreferenceChanger interface {
-	ChangePreference(ctx context.Context, attrID uint32, index uint8) error
+	ChangePreference(ctx context.Context, attrID datatype.AttributeID, index uint8) error
 }
 
 // PreferenceConfig carries the construction parameters.
 type PreferenceConfig struct {
-	Features PreferenceFeature
+	Features ep.Feature
 	// EnergyBalances (BALA) is fixed: 2 to 10 entries.
-	EnergyBalances []Balance
+	EnergyBalances []ep.BalanceStruct
 	// EnergyPriorities (BALA) is fixed: exactly 2 entries.
-	EnergyPriorities []Priority
+	EnergyPriorities []ep.EnergyPriorityEnum
 	// LowPowerModeSensitivities (LPMS) is fixed: 2 to 10 entries.
-	LowPowerModeSensitivities []Balance
+	LowPowerModeSensitivities []ep.BalanceStruct
 	// CurrentEnergyBalance (BALA) is an index into EnergyBalances.
 	CurrentEnergyBalance uint8
 	// CurrentLowPowerModeSensitivity (LPMS) is an index into
@@ -89,7 +62,7 @@ type PreferenceServer struct {
 	specserver.SelfHeld
 
 	srv     *specserver.Server
-	lengths map[uint32]int
+	lengths map[datatype.AttributeID]int
 	changer PreferenceChanger
 }
 
@@ -105,7 +78,7 @@ var (
 // NewEnergyPreference builds an EnergyPreference server.
 func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 	s := &PreferenceServer{
-		lengths: map[uint32]int{
+		lengths: map[datatype.AttributeID]int{
 			ep.AttrCurrentEnergyBalance:           len(cfg.EnergyBalances),
 			ep.AttrCurrentLowPowerModeSensitivity: len(cfg.LowPowerModeSensitivities),
 		},
@@ -115,17 +88,17 @@ func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
-	initial := map[uint32]any{}
+	initial := map[datatype.AttributeID]any{}
 	if inst.Serves(ep.AttrEnergyBalances) {
-		initial[ep.AttrEnergyBalances] = spec.List[Balance](deepcopy.Each(cfg.EnergyBalances))
+		initial[ep.AttrEnergyBalances] = spec.List[ep.BalanceStruct](deepcopy.Each(cfg.EnergyBalances))
 		initial[ep.AttrEnergyPriorities] = priorityList(slices.Clone(cfg.EnergyPriorities))
 		initial[ep.AttrCurrentEnergyBalance] = cfg.CurrentEnergyBalance
 	}
 	if inst.Serves(ep.AttrLowPowerModeSensitivities) {
-		initial[ep.AttrLowPowerModeSensitivities] = spec.List[Balance](deepcopy.Each(cfg.LowPowerModeSensitivities))
+		initial[ep.AttrLowPowerModeSensitivities] = spec.List[ep.BalanceStruct](deepcopy.Each(cfg.LowPowerModeSensitivities))
 		initial[ep.AttrCurrentLowPowerModeSensitivity] = cfg.CurrentLowPowerModeSensitivity
 	}
-	for _, id := range []uint32{ep.AttrCurrentEnergyBalance, ep.AttrCurrentLowPowerModeSensitivity} {
+	for _, id := range []datatype.AttributeID{ep.AttrCurrentEnergyBalance, ep.AttrCurrentLowPowerModeSensitivity} {
 		if v, ok := initial[id].(uint8); ok && int(v) >= s.lengths[id] {
 			return nil, fmt.Errorf("%w: attribute 0x%04X index %d, list of %d", ErrIndex, id, v, s.lengths[id])
 		}
@@ -146,7 +119,7 @@ func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 // nothing — an index into its list, CONSTRAINT_ERROR otherwise, as a
 // controller's write ([ErrIndex]). The lists are the configuration's
 // ([specserver.ErrNotHeld]). No PreferenceChanger is asked.
-func (s *PreferenceServer) SetAttributes(values map[uint32]any) error {
+func (s *PreferenceServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	for id, v := range values {
 		n, ok := s.lengths[id]
 		if !ok {
@@ -169,7 +142,7 @@ type preferenceSink struct{ s *PreferenceServer }
 
 // MatterWriteAttribute implements [specserver.Sink]; value is a uint8, the only
 // writable attributes being the two indexes.
-func (p preferenceSink) MatterWriteAttribute(ctx context.Context, attrID uint32, value any) error {
+func (p preferenceSink) MatterWriteAttribute(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	index, _ := value.(uint8)
 	if n := p.s.lengths[attrID]; int(index) >= n {
 		return spec.Errorf(im.StatusConstraintError, "EnergyPreference: index %d outside a list of %d", index, n)
@@ -199,7 +172,7 @@ func (s *PreferenceServer) CurrentLowPowerModeSensitivity() (uint8, bool) {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *PreferenceServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *PreferenceServer) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *PreferenceServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -207,30 +180,30 @@ func (s *PreferenceServer) OnAttributeChange(cb func(change contract.Change)) (u
 }
 
 // MatterRead resolves an attribute.
-func (s *PreferenceServer) MatterRead(attrID uint32) (any, bool) {
+func (s *PreferenceServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return s.srv.MatterRead(attrID)
 }
 
 // MatterWrite applies a write to one of the two indexes; the definition
 // answers every other write and every non-uint8 value.
-func (s *PreferenceServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *PreferenceServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *PreferenceServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *PreferenceServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke answers UNSUPPORTED_COMMAND: the cluster has no commands.
-func (s *PreferenceServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *PreferenceServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return s.srv.MatterInvoke(ctx, cmdID, fields)
 }
 
 // priorityList is EnergyPriorities' value: a list of enum8, which the
 // generator gives no list type of its own.
-type priorityList []Priority
+type priorityList []ep.EnergyPriorityEnum
 
 // EncodeTLV implements [spec.Encodable].
 func (l priorityList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {

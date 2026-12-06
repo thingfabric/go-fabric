@@ -6,7 +6,7 @@
 // generate_matter_schema reads the matter.js HEAD schema snapshot embedded at
 // parity/schema.json and emits typed Go constant maps under schema/:
 //
-//   - clusters.go  — ClusterRevisions, ClusterNames (map[uint32]uint16/string)
+//   - clusters.go  — ClusterRevisions, ClusterNames (keyed by datatype.ClusterID)
 //   - devicetypes.go — DeviceTypeRevisions, DeviceTypeNames, DeviceTypeServerClusters
 //   - attribute_access_gen.go — attributeWritePrivileges (writable attributes
 //     whose effective write privilege is above Operate),
@@ -503,7 +503,7 @@ func writeClustersFile(clusters []snapshotCluster) error {
 	buf.WriteString("// ClusterRevisions maps every cluster ID present in the matter.js HEAD\n")
 	buf.WriteString("// schema snapshot to its revision number. Generated from\n")
 	buf.WriteString("// parity/schema.json.\n")
-	buf.WriteString("var ClusterRevisions = map[uint32]uint16{\n")
+	buf.WriteString("var ClusterRevisions = map[datatype.ClusterID]uint16{\n")
 	for _, c := range clusters {
 		fmt.Fprintf(&buf, "\t0x%04X: %d, // %s\n", c.ID, c.Revision, c.Name)
 	}
@@ -511,7 +511,7 @@ func writeClustersFile(clusters []snapshotCluster) error {
 
 	// ClusterNames
 	buf.WriteString("// ClusterNames maps every cluster ID to its canonical matter.js name.\n")
-	buf.WriteString("var ClusterNames = map[uint32]string{\n")
+	buf.WriteString("var ClusterNames = map[datatype.ClusterID]string{\n")
 	for _, c := range clusters {
 		fmt.Fprintf(&buf, "\t0x%04X: %q,\n", c.ID, c.Name)
 	}
@@ -524,19 +524,11 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
 
-	// DeviceTypeID
-	buf.WriteString("// DeviceTypeID is a Matter device type id (DimmableLight 0x0101): the\n")
-	buf.WriteString("// key of the device-type tables below and the type of the generated\n")
-	buf.WriteString("// device-type constants (device.DimmableLightID, ...). The\n")
-	buf.WriteString("// Descriptor's DeviceTypeList carries it as a 32-bit devtype-id whose\n")
-	buf.WriteString("// upper half is zero for every standard device type.\n")
-	buf.WriteString("type DeviceTypeID uint16\n\n")
-
 	// DeviceTypeRevisions
 	buf.WriteString("// DeviceTypeRevisions maps every device-type ID present in the matter.js\n")
 	buf.WriteString("// HEAD schema snapshot to its revision number. Generated from\n")
 	buf.WriteString("// parity/schema.json.\n")
-	buf.WriteString("var DeviceTypeRevisions = map[DeviceTypeID]uint16{\n")
+	buf.WriteString("var DeviceTypeRevisions = map[datatype.DeviceTypeID]uint16{\n")
 	for _, dt := range dts {
 		fmt.Fprintf(&buf, "\t0x%04X: %d, // %s\n", dt.ID, dt.Revision, dt.Name)
 	}
@@ -544,7 +536,7 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 
 	// DeviceTypeNames
 	buf.WriteString("// DeviceTypeNames maps every device-type ID to its canonical matter.js name.\n")
-	buf.WriteString("var DeviceTypeNames = map[DeviceTypeID]string{\n")
+	buf.WriteString("var DeviceTypeNames = map[datatype.DeviceTypeID]string{\n")
 	for _, dt := range dts {
 		fmt.Fprintf(&buf, "\t0x%04X: %q,\n", dt.ID, dt.Name)
 	}
@@ -562,7 +554,7 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	buf.WriteString("// from another endpoint, not that it may serve it.\n")
 	buf.WriteString("//\n")
 	buf.WriteString("// Generated from parity/schema.json.\n")
-	buf.WriteString("var DeviceTypeServerClusters = map[DeviceTypeID][]uint32{\n")
+	buf.WriteString("var DeviceTypeServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{\n")
 	for _, dt := range dts {
 		ids := serverClusterIDs(dt)
 		if len(ids) == 0 {
@@ -585,7 +577,7 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	buf.WriteString("// applies is the projection's decision, not the schema's.\n")
 	buf.WriteString("//\n")
 	buf.WriteString("// Generated from parity/schema.json.\n")
-	buf.WriteString("var DeviceTypeMandatoryServerClusters = map[DeviceTypeID][]uint32{\n")
+	buf.WriteString("var DeviceTypeMandatoryServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{\n")
 	for _, dt := range dts {
 		var ids []snapshotRequirement
 		for _, r := range serverClusterIDs(dt) {
@@ -637,6 +629,11 @@ type stagedFile struct {
 // would leave the tree failing the formatter gate on an otherwise unchanged
 // regeneration.
 func writeIfChanged(path string, content []byte) error {
+	// A table keyed by a Matter identifier names package datatype (wave
+	// v0.35.0, A1); the header cannot know which file does.
+	if bytes.Contains(content, []byte("datatype.")) {
+		content = bytes.Replace(content, []byte("\npackage schema\n"), []byte("\npackage schema\n\nimport \"thingfabric.dev/go-fabric/datatype\"\n"), 1)
+	}
 	formatted, err := format.Source(content)
 	if err != nil {
 		return fmt.Errorf("gofmt %s: %w", path, err)
@@ -784,7 +781,7 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// write privilege is above Operate (4 Manage, 5 Administer) to that\n")
 	buf.WriteString("// privilege. Generated from each attribute's effective access in\n")
 	buf.WriteString("// parity/schema.json.\n")
-	buf.WriteString("var attributeWritePrivileges = map[uint32]map[uint32]uint8{\n")
+	buf.WriteString("var attributeWritePrivileges = map[datatype.ClusterID]map[datatype.AttributeID]uint8{\n")
 	// The attribute's own effective access, as writeTimedFile reads it: a
 	// derived cluster (BridgedDeviceBasicInformation from BasicInformation,
 	// the mode clusters from ModeBase) lists the attributes it inherits
@@ -820,7 +817,7 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// privilege is above View (3 Operate, 4 Manage, 5 Administer) to that\n")
 	buf.WriteString("// privilege. Generated from each attribute's effective access in\n")
 	buf.WriteString("// parity/schema.json, as attributeWritePrivileges is.\n")
-	buf.WriteString("var attributeReadPrivileges = map[uint32]map[uint32]uint8{\n")
+	buf.WriteString("var attributeReadPrivileges = map[datatype.ClusterID]map[datatype.AttributeID]uint8{\n")
 	for _, c := range clusters {
 		var rows []string
 		for _, a := range c.Attributes {
@@ -845,7 +842,7 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// changesOmittedAttributes lists every attribute whose matter.js quality\n")
 	buf.WriteString("// carries \"C\" (changesOmitted): a change to it is never reported to a\n")
 	buf.WriteString("// subscriber. Generated from the effective quality in parity/schema.json.\n")
-	buf.WriteString("var changesOmittedAttributes = map[uint32]map[uint32]struct{}{\n")
+	buf.WriteString("var changesOmittedAttributes = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{\n")
 	for _, c := range clusters {
 		var rows []string
 		for _, a := range c.Attributes {
@@ -881,7 +878,7 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// fabricScopedWritePaths lists every writable attribute whose effective\n")
 	buf.WriteString("// access in parity/schema.json is fabric-scoped (\"F\") or\n")
 	buf.WriteString("// fabric-sensitive (\"S\"): a write to it needs an accessing fabric.\n")
-	buf.WriteString("var fabricScopedWritePaths = map[uint32]map[uint32]struct{}{\n")
+	buf.WriteString("var fabricScopedWritePaths = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{\n")
 	for _, c := range clusters {
 		var rows []string
 		for _, a := range c.Attributes {
@@ -927,7 +924,7 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// parity/schema.json is not writable, or its effective quality is fixed\n")
 	buf.WriteString("// (\"F\"). The global attributes are read-only on every cluster and are\n")
 	buf.WriteString("// answered by AttributeWritable itself.\n")
-	buf.WriteString("var readOnlyAttributes = map[uint32]map[uint32]struct{}{\n")
+	buf.WriteString("var readOnlyAttributes = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{\n")
 	for _, c := range clusters {
 		var rows []string
 		for _, a := range c.Attributes {
@@ -984,7 +981,7 @@ func writeTimedFile(clusters []snapshotCluster) error {
 	buf.WriteString("// timedInvokePaths lists every request command whose effective access in\n")
 	buf.WriteString("// parity/schema.json carries the timed quality (\"T\"): it may only be\n")
 	buf.WriteString("// invoked inside a timed interaction.\n")
-	buf.WriteString("var timedInvokePaths = map[uint32]map[uint32]struct{}{\n")
+	buf.WriteString("var timedInvokePaths = map[datatype.ClusterID]map[datatype.CommandID]struct{}{\n")
 	for _, c := range clusters {
 		cmds := slices.Clone(c.Commands)
 		sort.Slice(cmds, func(i, j int) bool { return cmds[i].ID < cmds[j].ID })
@@ -1020,7 +1017,7 @@ func writeTimedFile(clusters []snapshotCluster) error {
 	buf.WriteString("// timedWritePaths lists every attribute whose effective access in\n")
 	buf.WriteString("// parity/schema.json carries the timed quality (\"T\"): a client writes\n")
 	buf.WriteString("// it inside a timed interaction.\n")
-	buf.WriteString("var timedWritePaths = map[uint32]map[uint32]struct{}{\n")
+	buf.WriteString("var timedWritePaths = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{\n")
 	for _, c := range clusters {
 		attrs := slices.Clone(c.Attributes)
 		sort.Slice(attrs, func(i, j int) bool { return attrs[i].ID < attrs[j].ID })
@@ -1084,7 +1081,7 @@ func writeFabricScopeFile(snap snapshot) error {
 	buf.WriteString("// access in parity/schema.json is fabric-scoped (\"F\") or fabric-sensitive\n")
 	buf.WriteString("// (\"S\"): Sensitive for \"S\", and Fields, the ids of the fields of the\n")
 	buf.WriteString("// list entry's struct whose access is \"S\".\n")
-	buf.WriteString("var attributeFabricScopes = map[uint32]map[uint32]FabricScope{\n")
+	buf.WriteString("var attributeFabricScopes = map[datatype.ClusterID]map[datatype.AttributeID]FabricScope{\n")
 	for _, c := range snap.Clusters {
 		own := map[string]snapshotDatatype{}
 		for _, t := range c.Datatypes {
@@ -1160,7 +1157,7 @@ func writeFabricScopeFile(snap snapshot) error {
 	buf.WriteString("// eventScopes lists every event of parity/schema.json: Sensitive when its\n")
 	buf.WriteString("// effective access is fabric-sensitive (\"S\"), and its read privilege —\n")
 	buf.WriteString("// 1 View, 3 Operate, 4 Manage, 5 Administer.\n")
-	buf.WriteString("var eventScopes = map[uint32]map[uint32]EventScope{\n")
+	buf.WriteString("var eventScopes = map[datatype.ClusterID]map[datatype.EventID]EventScope{\n")
 	for _, c := range snap.Clusters {
 		events := slices.Clone(c.Events)
 		sort.Slice(events, func(i, j int) bool { return events[i].ID < events[j].ID })
@@ -1214,7 +1211,7 @@ func writeLargeMessageFile(clusters []snapshotCluster) error {
 	buf.WriteString("// largeMessageCommands lists every request command whose effective quality\n")
 	buf.WriteString("// in parity/schema.json carries the Large Message quality (\"L\"): its\n")
 	buf.WriteString("// invoke needs a transport that carries large messages (TCP).\n")
-	buf.WriteString("var largeMessageCommands = map[uint32]map[uint32]struct{}{\n")
+	buf.WriteString("var largeMessageCommands = map[datatype.ClusterID]map[datatype.CommandID]struct{}{\n")
 	for _, c := range clusters {
 		cmds := slices.Clone(c.Commands)
 		sort.Slice(cmds, func(i, j int) bool { return cmds[i].ID < cmds[j].ID })
@@ -1317,7 +1314,7 @@ func writeInvokeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// fabricScopedInvokePaths lists every request command whose effective\n")
 	buf.WriteString("// access in parity/schema.json is fabric-scoped (\"F\"): invoked on a\n")
 	buf.WriteString("// session with no accessing fabric it answers UNSUPPORTED_ACCESS.\n")
-	buf.WriteString("var fabricScopedInvokePaths = map[uint32]map[uint32]struct{}{\n")
+	buf.WriteString("var fabricScopedInvokePaths = map[datatype.ClusterID]map[datatype.CommandID]struct{}{\n")
 	for _, cr := range all {
 		if len(cr.scoped) == 0 {
 			continue
@@ -1332,7 +1329,7 @@ func writeInvokeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// elevatedInvokePrivileges lists every request command whose effective\n")
 	buf.WriteString("// invoke privilege (writePriv) in parity/schema.json is above the Operate\n")
 	buf.WriteString("// default: 4 Manage (\"M\") or 5 Administer (\"A\").\n")
-	buf.WriteString("var elevatedInvokePrivileges = map[uint32]map[uint32]uint8{\n")
+	buf.WriteString("var elevatedInvokePrivileges = map[datatype.ClusterID]map[datatype.CommandID]uint8{\n")
 	for _, cr := range all {
 		if len(cr.priv) == 0 {
 			continue
@@ -1369,7 +1366,7 @@ func writeRequirementsFile(snap snapshot) error {
 	buf.WriteString("// declaration order, the conditions it declares, its composition and the\n")
 	buf.WriteString("// device type it derives from. Generated from the device types'\n")
 	buf.WriteString("// \"effective\" layer in parity/schema.json.\n")
-	buf.WriteString("var deviceTypeDefinitions = map[DeviceTypeID]*DeviceTypeDefinition{\n")
+	buf.WriteString("var deviceTypeDefinitions = map[datatype.DeviceTypeID]*DeviceTypeDefinition{\n")
 	for _, dt := range snap.DeviceTypes {
 		if dt.Effective == nil {
 			return fmt.Errorf("device type %s has no effective layer; re-extract the snapshot", dt.Name)
@@ -1400,7 +1397,7 @@ func writeRequirementsFile(snap snapshot) error {
 
 	buf.WriteString("// clusterFeatures lists every cluster's features in bit order. Generated\n")
 	buf.WriteString("// from the clusters' features in parity/schema.json.\n")
-	buf.WriteString("var clusterFeatures = map[uint32][]ClusterFeature{\n")
+	buf.WriteString("var clusterFeatures = map[datatype.ClusterID][]ClusterFeature{\n")
 	for _, c := range snap.Clusters {
 		var feats []string
 		for _, f := range c.Features {
@@ -1429,7 +1426,7 @@ func writeRequirementsFile(snap snapshot) error {
 	buf.WriteString("// clusterClassifications maps every cluster to its effective classification\n")
 	buf.WriteString("// (matter.js ClusterModel.effectiveClassification). Generated from\n")
 	buf.WriteString("// parity/schema.json.\n")
-	buf.WriteString("var clusterClassifications = map[uint32]string{\n")
+	buf.WriteString("var clusterClassifications = map[datatype.ClusterID]string{\n")
 	for _, c := range snap.Clusters {
 		if c.Classification == "" {
 			continue
@@ -1441,7 +1438,7 @@ func writeRequirementsFile(snap snapshot) error {
 	buf.WriteString("// unbindableClusters lists the clusters a Binding entry never directs\n")
 	buf.WriteString("// (matter.js ClusterModel.effectiveBindable false). Generated from\n")
 	buf.WriteString("// parity/schema.json.\n")
-	buf.WriteString("var unbindableClusters = map[uint32]struct{}{\n")
+	buf.WriteString("var unbindableClusters = map[datatype.ClusterID]struct{}{\n")
 	for _, c := range snap.Clusters {
 		if c.Bindable != nil && !*c.Bindable {
 			fmt.Fprintf(&buf, "\t0x%04X: {}, // %s\n", c.ID, c.Name)
@@ -1752,9 +1749,9 @@ func writeNamesFile(clusters []snapshotCluster) error {
 		id   uint32
 		name string
 	}
-	table := func(doc, name string, elems func(c snapshotCluster) []idName) {
+	table := func(doc, name, elemType string, elems func(c snapshotCluster) []idName) {
 		buf.WriteString(doc)
-		fmt.Fprintf(&buf, "var %s = map[uint32]map[uint32]string{\n", name)
+		fmt.Fprintf(&buf, "var %s = map[datatype.ClusterID]map[datatype.%s]string{\n", name, elemType)
 		for _, c := range clusters {
 			list := elems(c)
 			if len(list) == 0 {
@@ -1769,7 +1766,7 @@ func writeNamesFile(clusters []snapshotCluster) error {
 		}
 		buf.WriteString("}\n\n")
 	}
-	table("// attributeNames maps every cluster's attribute ids to their matter.js\n// names. Generated from parity/schema.json.\n", "attributeNames",
+	table("// attributeNames maps every cluster's attribute ids to their matter.js\n// names. Generated from parity/schema.json.\n", "attributeNames", "AttributeID",
 		func(c snapshotCluster) []idName {
 			out := make([]idName, 0, len(c.Attributes))
 			for _, a := range c.Attributes {
@@ -1788,9 +1785,9 @@ func writeNamesFile(clusters []snapshotCluster) error {
 			return out
 		}
 	}
-	table("// commandNames maps every cluster's request command ids to their\n// matter.js names. Generated from parity/schema.json.\n", "commandNames", commands("request"))
-	table("// responseCommandNames maps every cluster's response command ids to\n// their matter.js names. Generated from parity/schema.json.\n", "responseCommandNames", commands("response"))
-	table("// eventNames maps every cluster's event ids to their matter.js names.\n// Generated from parity/schema.json.\n", "eventNames",
+	table("// commandNames maps every cluster's request command ids to their\n// matter.js names. Generated from parity/schema.json.\n", "commandNames", "CommandID", commands("request"))
+	table("// responseCommandNames maps every cluster's response command ids to\n// their matter.js names. Generated from parity/schema.json.\n", "responseCommandNames", "CommandID", commands("response"))
+	table("// eventNames maps every cluster's event ids to their matter.js names.\n// Generated from parity/schema.json.\n", "eventNames", "EventID",
 		func(c snapshotCluster) []idName {
 			out := make([]idName, 0, len(c.Events))
 			for _, e := range c.Events {
@@ -1827,7 +1824,7 @@ func writeOrderFile(snap snapshot) error {
 	buf.WriteString("// attributeOrder ranks every cluster's attribute ids in the order\n")
 	buf.WriteString("// matter.js serves them in a wildcard read: rank 0 first. Generated from\n")
 	buf.WriteString("// each cluster's attributeOrder in parity/schema.json.\n")
-	buf.WriteString("var attributeOrder = map[uint32]map[uint32]int{\n")
+	buf.WriteString("var attributeOrder = map[datatype.ClusterID]map[datatype.AttributeID]int{\n")
 	for _, c := range snap.Clusters {
 		if len(c.AttributeOrder) == 0 {
 			return fmt.Errorf("cluster %s (0x%04X) has no attributeOrder", c.Name, c.ID)
@@ -1842,7 +1839,7 @@ func writeOrderFile(snap snapshot) error {
 	buf.WriteString("// globalAttributeOrder ranks the global attributes in the order matter.js\n")
 	buf.WriteString("// gives a cluster model that defines no attribute of its own. Generated\n")
 	buf.WriteString("// from globalAttributeOrder in parity/schema.json.\n")
-	buf.WriteString("var globalAttributeOrder = map[uint32]int{\n")
+	buf.WriteString("var globalAttributeOrder = map[datatype.AttributeID]int{\n")
 	if err := ranks("\t", snap.GlobalAttributeOrder); err != nil {
 		return err
 	}

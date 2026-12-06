@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
@@ -41,7 +42,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 		paths  [][]im.ConcreteAttributePath
 		events [][]im.EventReport
 	}
-	setup := func(t *testing.T, sessionID uint16) *rig {
+	setup := func(t *testing.T, sessionID datatype.SessionID) *rig {
 		t.Helper()
 		b, nw := newStartedBridgeNet(t)
 		r := &rig{b: b}
@@ -156,8 +157,8 @@ type undeliveredReportRig struct {
 	dev        *resumeDevice
 	outbound   *outboundReliableTracker
 	sub        *subscription.Subscription
-	reportSID  uint16
-	siblingSID uint16
+	reportSID  datatype.SessionID
+	siblingSID datatype.SessionID
 	graceful   *atomic.Int32
 }
 
@@ -167,19 +168,19 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 	})
-	r := &undeliveredReportRig{dev: dev, reportSID: base, siblingSID: base + 1, graceful: &atomic.Int32{}}
-	dev.sessions.SetGracefulCloseNotifier(func(uint16, *channel.Session) { r.graceful.Add(1) })
+	r := &undeliveredReportRig{dev: dev, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), graceful: &atomic.Int32{}}
+	dev.sessions.SetGracefulCloseNotifier(func(datatype.SessionID, *channel.Session) { r.graceful.Add(1) })
 	// The silent peer: a socket nobody reads.
 	peerAddr := memPeer(t, nw).UDPAddr()
-	for _, sid := range []uint16{r.reportSID, r.siblingSID} {
-		if _, err := sessionseam.OpenAt(dev.sessions, sid, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, sid+0x100, nil, peerLossKeys(t)); err != nil {
+	for _, sid := range []uint16{uint16(r.reportSID), uint16(r.siblingSID)} {
+		if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		dev.br.sessionPeerAddrs.Store(sid, peerAddr)
+		dev.br.sessionPeerAddrs.Store(datatype.SessionID(sid), peerAddr)
 	}
 	var err error
 	r.sub, err = dev.subs.Subscribe(subscription.SubscribeArgs{
-		FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode, SessionID: r.reportSID,
+		FabricIndex: resumeFabricIndex, PeerNodeID: datatype.NodeID(resumeCtrlNode), SessionID: r.reportSID,
 		MaxIntervalCeiling: 3600, KeepSubscriptions: true,
 		AttributePaths: []im.ConcreteAttributePath{undeliveredReportPath},
 	})
@@ -187,7 +188,7 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 		t.Fatal(err)
 	}
 	dev.br.routing.subTargets.Store(r.sub.ID, subTarget{
-		src: peerAddr, sessionID: r.reportSID, fabricIndex: resumeFabricIndex, subjectNodeID: resumeCtrlNode,
+		src: peerAddr, sessionID: r.reportSID, fabricIndex: resumeFabricIndex, subjectNodeID: datatype.NodeID(resumeCtrlNode),
 	})
 	dev.br.mu.RLock()
 	r.outbound = dev.br.outboundReliable
@@ -273,7 +274,7 @@ func (r *undeliveredReportRig) answerChecked(t *testing.T, status im.StatusCode,
 // half an hour away).
 func (r *undeliveredReportRig) pending(t *testing.T) uint32 {
 	t.Helper()
-	var counter uint32
+	var counter datatype.MessageCounter
 	settle(t, "a report tracked for retransmission", func() bool {
 		r.outbound.mu.Lock()
 		defer r.outbound.mu.Unlock()
@@ -285,7 +286,7 @@ func (r *undeliveredReportRig) pending(t *testing.T) uint32 {
 		}
 		return false
 	})
-	return counter
+	return uint32(counter)
 }
 
 // exhaust drives every tracked message past its last retransmission and
@@ -303,8 +304,8 @@ func (r *undeliveredReportRig) exhaust() {
 // or a CloseSession was sent.
 func (r *undeliveredReportRig) sessionsKept(t *testing.T, when string) {
 	t.Helper()
-	for _, sid := range []uint16{r.reportSID, r.siblingSID} {
-		if _, err := r.dev.sessions.Get(sid); err != nil {
+	for _, sid := range []uint16{uint16(r.reportSID), uint16(r.siblingSID)} {
+		if _, err := r.dev.sessions.Get(datatype.SessionID(sid)); err != nil {
 			t.Errorf("%s: session %#x closed: %v", when, sid, err)
 		}
 	}
@@ -368,10 +369,10 @@ func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 			r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		}
 		counter := r.pending(t)
-		if !r.outbound.Ack(r.reportSID, counter) {
+		if !r.outbound.Ack(r.reportSID, datatype.MessageCounter(counter)) {
 			t.Fatal("the report's acknowledgement found no entry")
 		}
-		r.dev.br.releaseReportCounter(r.reportSID, counter)
+		r.dev.br.releaseReportCounter(r.reportSID, datatype.MessageCounter(counter))
 		if raw, _ := r.dev.br.subSendErrorCount.Load(r.sub.ID); raw != 2 {
 			t.Fatalf("failed updates after the acknowledgement: %v, want still 2 — an acknowledgement delivers nothing", raw)
 		}
@@ -424,10 +425,10 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 		r := newUndeliveredReportRig(t, 0x1601)
 		r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		first := r.pending(t)
-		if !r.outbound.Ack(r.reportSID, first) {
+		if !r.outbound.Ack(r.reportSID, datatype.MessageCounter(first)) {
 			t.Fatal("the report's acknowledgement found no entry")
 		}
-		r.dev.br.releaseReportCounter(r.reportSID, first)
+		r.dev.br.releaseReportCounter(r.reportSID, datatype.MessageCounter(first))
 		for range 3 {
 			r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		}
@@ -493,10 +494,10 @@ func TestKeepAliveWaitsForItsStatusResponseParity(t *testing.T) {
 		r := newUndeliveredReportRig(t, 0x1801)
 		done := r.reportPaths(t, nil)
 		counter := r.pending(t)
-		if !r.outbound.Ack(r.reportSID, counter) {
+		if !r.outbound.Ack(r.reportSID, datatype.MessageCounter(counter)) {
 			t.Fatal("the keep-alive's acknowledgement found no entry")
 		}
-		r.dev.br.releaseReportCounter(r.reportSID, counter)
+		r.dev.br.releaseReportCounter(r.reportSID, datatype.MessageCounter(counter))
 		// The keep-alive's reporter waits for its StatusResponse (answer
 		// finds the wait) and has not returned on the acknowledgement.
 		r.answerChecked(t, im.StatusSuccess, func() {

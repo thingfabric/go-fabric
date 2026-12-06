@@ -6,6 +6,8 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fakeEventACL is a minimal ACLChecker for event-authorization tests. It grants
@@ -17,11 +19,11 @@ type fakeEventACL struct {
 	maxPriv     uint8
 }
 
-func (f fakeEventACL) CheckACL(_ context.Context, fabricIndex uint8, _ uint64, _ []uint32, _ uint16, _ uint32, requiredPriv uint8) StatusCode {
+func (f fakeEventACL) CheckACL(_ context.Context, fabricIndex datatype.FabricIndex, _ datatype.NodeID, _ []uint32, _ datatype.EndpointNumber, _ datatype.ClusterID, requiredPriv uint8) StatusCode {
 	if fabricIndex == 0 {
 		return StatusSuccess
 	}
-	if fabricIndex == f.allowFabric && requiredPriv <= f.maxPriv {
+	if fabricIndex == datatype.FabricIndex(f.allowFabric) && requiredPriv <= f.maxPriv {
 		return StatusSuccess
 	}
 	return StatusUnsupportedAccess
@@ -34,13 +36,13 @@ var _ ACLChecker = fakeEventACL{}
 // fabric-index extraction is duck-typed against any struct that carries a
 // FabricIndex field.
 type fakeACEvent struct {
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 }
 
 const (
-	tstAccessControlCluster uint32 = 0x001F
-	tstOnOffCluster         uint32 = 0x0006
-	tstACEntryChangedEvent  uint32 = 0x0000
+	tstAccessControlCluster datatype.ClusterID = 0x001F
+	tstOnOffCluster         datatype.ClusterID = 0x0006
+	tstACEntryChangedEvent  datatype.EventID   = 0x0000
 )
 
 func acEventReport(recordFabric uint8) EventReport {
@@ -52,7 +54,7 @@ func acEventReport(recordFabric uint8) EventReport {
 		},
 		Number:   7,
 		Priority: EventPriorityInfo,
-		Data:     AttributeValue{Value: fakeACEvent{FabricIndex: recordFabric}},
+		Data:     AttributeValue{Value: fakeACEvent{FabricIndex: datatype.FabricIndex(recordFabric)}},
 	}
 }
 
@@ -211,7 +213,7 @@ func TestEventPayloadFabricIndex(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			got, ok := eventPayloadFabricIndex(tc.payload)
-			if ok != tc.ok || got != tc.want {
+			if ok != tc.ok || got != datatype.FabricIndex(tc.want) {
 				t.Fatalf("eventPayloadFabricIndex(%v) = (%d,%v), want (%d,%v)", tc.payload, got, ok, tc.want, tc.ok)
 			}
 		})

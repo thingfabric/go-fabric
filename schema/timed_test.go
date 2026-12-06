@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -22,8 +23,8 @@ func TestIsTimedInvoke(t *testing.T) {
 
 	cases := []struct {
 		name      string
-		clusterID uint32
-		commandID uint32
+		clusterID datatype.ClusterID
+		commandID datatype.CommandID
 		want      bool
 	}{
 		{"AdministratorCommissioning/OpenCommissioningWindow", 0x003C, 0x0, true},
@@ -124,7 +125,7 @@ func TestTimedInvokeParity(t *testing.T) {
 
 	cases := []struct {
 		name      string
-		clusterID uint32
+		clusterID datatype.ClusterID
 		file      string
 		want      map[uint32]struct{}
 		idRange   uint32 // exclusive upper bound scanned for typo/false-positive detection
@@ -191,7 +192,7 @@ func TestTimedInvokeParity(t *testing.T) {
 			// tc.want) is caught too.
 			for id := range tc.idRange {
 				_, wantTimed := tc.want[id]
-				gotTimed := schema.IsTimedInvoke(tc.clusterID, id)
+				gotTimed := schema.IsTimedInvoke(tc.clusterID, datatype.CommandID(id))
 				if gotTimed != wantTimed {
 					t.Errorf("IsTimedInvoke(0x%04X, 0x%X) = %v, want %v (matter.js parity)", tc.clusterID, id, gotTimed, wantTimed)
 				}

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -45,8 +46,8 @@ const maxAtomicTimeout = 9 * time.Second
 // atomicPeer is the Atomic Writer of a state: matter.js's PeerAddress of
 // fabric index and operational node id (AtomicWriteHandler.ts:474-482).
 type atomicPeer struct {
-	fabricIndex uint8
-	nodeID      uint64
+	fabricIndex datatype.FabricIndex
+	nodeID      datatype.NodeID
 }
 
 // atomicWriteState is one atomic write in progress — matter.js
@@ -55,13 +56,13 @@ type atomicPeer struct {
 // timer that closes it.
 type atomicWriteState struct {
 	peer     atomicPeer
-	attrs    []uint32
+	attrs    []datatype.AttributeID
 	timeout  time.Duration
 	deadline time.Time
 
 	// mu guards closed, deadline, onClosed, pending and timer.
 	mu       sync.Mutex
-	pending  map[uint32]any
+	pending  map[datatype.AttributeID]any
 	timer    clock.Timer
 	closed   bool
 	onClosed []func()
@@ -69,12 +70,12 @@ type atomicWriteState struct {
 
 // newAtomicWriteState builds a state; timeout is the request's, in
 // milliseconds (AtomicWriteState.ts:51, :55 `Millis(this.timeout)`).
-func newAtomicWriteState(peer atomicPeer, attrs []uint32, timeoutMs uint16) *atomicWriteState {
+func newAtomicWriteState(peer atomicPeer, attrs []datatype.AttributeID, timeoutMs uint16) *atomicWriteState {
 	return &atomicWriteState{
 		peer:    peer,
 		attrs:   slices.Clone(attrs),
 		timeout: min(time.Duration(timeoutMs)*time.Millisecond, maxAtomicTimeout),
-		pending: map[uint32]any{},
+		pending: map[datatype.AttributeID]any{},
 	}
 }
 
@@ -126,14 +127,14 @@ func (a *atomicWriteState) live(now time.Time) bool {
 
 // stage records a value written inside the write
 // (AtomicWriteHandler.ts:264).
-func (a *atomicWriteState) stage(attrID uint32, v any) {
+func (a *atomicWriteState) stage(attrID datatype.AttributeID, v any) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.pending[attrID] = v
 }
 
 // staged is the value staged for attrID, if any.
-func (a *atomicWriteState) staged(attrID uint32) (any, bool) {
+func (a *atomicWriteState) staged(attrID datatype.AttributeID) (any, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	v, ok := a.pending[attrID]
@@ -151,16 +152,18 @@ func (a *atomicWriteState) snapshot() atomicStaged {
 }
 
 // atomicStaged is a commit's snapshot of a state's staged values.
-type atomicStaged map[uint32]any
+type atomicStaged map[datatype.AttributeID]any
 
 // staged is the value the snapshot holds for attrID, if any.
-func (m atomicStaged) staged(attrID uint32) (any, bool) {
+func (m atomicStaged) staged(attrID datatype.AttributeID) (any, bool) {
 	v, ok := m[attrID]
 	return v, ok
 }
 
 // holds reports whether the state holds attrID.
-func (a *atomicWriteState) holds(attrID uint32) bool { return slices.Contains(a.attrs, attrID) }
+func (a *atomicWriteState) holds(attrID datatype.AttributeID) bool {
+	return slices.Contains(a.attrs, attrID)
+}
 
 // atomicWrites is the set of a server's atomic writes in progress —
 // matter.js AtomicWriteHandler's #pendingWrites (AtomicWriteHandler.ts:72).
@@ -205,7 +208,7 @@ func (w *atomicWrites) forPeer(now time.Time, peer atomicPeer) *atomicWriteState
 // #pendingWriteStateForAttribute (AtomicWriteHandler.ts:405-420). An
 // attribute a state holds is answered BUSY to every other peer, so there
 // is at most one.
-func (w *atomicWrites) forAttribute(now time.Time, attrID uint32) *atomicWriteState {
+func (w *atomicWrites) forAttribute(now time.Time, attrID datatype.AttributeID) *atomicWriteState {
 	for _, s := range w.live(now) {
 		if s.holds(attrID) {
 			return s
@@ -216,14 +219,14 @@ func (w *atomicWrites) forAttribute(now time.Time, attrID uint32) *atomicWriteSt
 
 // closeFabric closes the states of fabricIndex's peers — matter.js
 // #handleFabricRemoval (AtomicWriteHandler.ts:378-388).
-func (w *atomicWrites) closeFabric(fabricIndex uint8, log *slog.Logger) {
+func (w *atomicWrites) closeFabric(fabricIndex datatype.FabricIndex, log *slog.Logger) {
 	w.mu.Lock()
 	all := slices.Clone(w.states)
 	w.mu.Unlock()
 	for _, s := range all {
 		if s.peer.fabricIndex == fabricIndex {
 			log.Debug("matter.thermostat.atomic_write_closed",
-				slog.Int("fabric_index", int(fabricIndex)), slog.Uint64("node_id", s.peer.nodeID),
+				slog.Int("fabric_index", int(fabricIndex)), slog.Uint64("node_id", uint64(s.peer.nodeID)),
 				slog.String("reason", "fabric removed"))
 			s.close()
 		}
@@ -262,7 +265,7 @@ func atomicPeerOf(ctx context.Context) (atomicPeer, bool) {
 		return atomicPeer{}, false
 	}
 	nodeID, _ := im.SubjectFromContext(ctx)
-	if !isOperationalNodeID(nodeID) {
+	if !isOperationalNodeID(uint64(nodeID)) {
 		return atomicPeer{}, false
 	}
 	return atomicPeer{fabricIndex: fabric, nodeID: nodeID}, true
@@ -308,8 +311,8 @@ func (s *ThermostatServer) handleAtomicRequest(ctx context.Context, fields any) 
 // atomicSupported reports whether attrID is an attribute of the server:
 // served, or a global attribute (matter.js #validateRequest,
 // AtomicWriteHandler.ts:111-114: conformant and present in the state).
-func (s *ThermostatServer) atomicSupported(attrID uint32) bool {
-	if _, ok := s.inst.ReadGlobal(attrID); ok || isGlobalAttribute(attrID) {
+func (s *ThermostatServer) atomicSupported(attrID datatype.AttributeID) bool {
+	if _, ok := s.inst.ReadGlobal(attrID); ok || isGlobalAttribute(uint32(attrID)) {
 		return true
 	}
 	return s.inst.Serves(attrID)
@@ -332,7 +335,7 @@ func (s *ThermostatServer) validateAtomicRequest(ctx context.Context, req tdef.A
 	if len(req.AttributeRequests) == 0 {
 		return atomicPeer{}, spec.Errorf(im.StatusInvalidCommand, "thermo: no attribute requests provided")
 	}
-	seen := map[uint32]bool{}
+	seen := map[datatype.AttributeID]bool{}
 	for _, attr := range req.AttributeRequests {
 		if !s.atomicSupported(attr) {
 			return atomicPeer{}, spec.Errorf(im.StatusInvalidCommand, "thermo: attribute 0x%04X not supported by cluster", attr)
@@ -394,7 +397,7 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 		status := tdef.StatusSuccess
 		a := tdef.Definition.Attribute(attr)
 		switch {
-		case !im.AuthorityAt(ctx, path.Endpoint, ThermostatClusterID, s.inst.MinWritePrivilege(attr)).IsSuccess():
+		case !im.AuthorityAt(ctx, path.Endpoint, tdef.ClusterID, s.inst.MinWritePrivilege(attr)).IsSuccess():
 			status = tdef.StatusUnsupportedAccess
 		case a == nil || !a.Quality.Atomic:
 			status = tdef.StatusInvalidCommand
@@ -465,7 +468,7 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 	for i, attr := range req.AttributeRequests {
 		statuses[i] = tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: tdef.StatusSuccess}
 	}
-	run := func(step string, fn func(attr uint32, v any) error) bool {
+	run := func(step string, fn func(attr datatype.AttributeID, v any) error) bool {
 		ok := true
 		for i, attr := range req.AttributeRequests {
 			v, staged := unit.staged(attr)
@@ -479,23 +482,23 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 		}
 		return ok
 	}
-	staging := run("staging", func(attr uint32, v any) error { return s.precommitAtomic(unit, attr, v) })
+	staging := run("staging", func(attr datatype.AttributeID, v any) error { return s.precommitAtomic(unit, attr, v) })
 	// The Schedules of the unit's transaction: the staged ones once they
 	// passed staging, the stored ones otherwise (persistedSchedules,
 	// ThermostatServer.ts:2051).
-	var unitSchedules []Schedule
+	var unitSchedules []tdef.ScheduleStruct
 	for i, attr := range req.AttributeRequests {
 		if attr != tdef.AttrSchedules || statuses[i].StatusCode != tdef.StatusSuccess {
 			continue
 		}
 		if v, staged := unit.staged(attr); staged {
-			unitSchedules, _ = v.([]Schedule)
+			unitSchedules, _ = v.([]tdef.ScheduleStruct)
 			if unitSchedules == nil {
-				unitSchedules = []Schedule{}
+				unitSchedules = []tdef.ScheduleStruct{}
 			}
 		}
 	}
-	changed := run("validating", func(attr uint32, v any) error { return s.atomicChanged(attr, v, unitSchedules) })
+	changed := run("validating", func(attr datatype.AttributeID, v any) error { return s.atomicChanged(attr, v, unitSchedules) })
 	done := staging && changed && s.commitAll(ctx, unit, req.AttributeRequests, statuses)
 	if _, staged := unit.staged(tdef.AttrPresets); done && staged {
 		// Once the whole unit committed: a reverted Presets commit leaves
@@ -521,12 +524,12 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 // each of them" (AtomicWriteHandlerTest.ts:491-517 "discards a valid
 // Presets write when the Schedules write fails"; W3-clua1-02). The
 // caller holds s.op; unit is the commit's snapshot of the staged values.
-func (s *ThermostatServer) commitAll(ctx context.Context, unit atomicStaged, attrs []uint32, statuses []tdef.AtomicResponseAttributeStatusEntry) bool {
+func (s *ThermostatServer) commitAll(ctx context.Context, unit atomicStaged, attrs []datatype.AttributeID, statuses []tdef.AtomicResponseAttributeStatusEntry) bool {
 	s.mu.RLock()
 	prevPresets := deepcopy.Each(s.presets)
 	prevSchedules := deepcopy.Each(s.schedules)
 	s.mu.RUnlock()
-	var committed []uint32
+	var committed []datatype.AttributeID
 	for _, attr := range attrs {
 		v, staged := unit.staged(attr)
 		if !staged {
@@ -552,7 +555,7 @@ func (s *ThermostatServer) commitAll(ctx context.Context, unit atomicStaged, att
 // and reported. A port that refuses the restore is logged; the stored
 // value is restored regardless, so the attribute reads what the
 // controller was told is still in force.
-func (s *ThermostatServer) revertAtomic(ctx context.Context, attr uint32, presets []Preset, schedules []Schedule) {
+func (s *ThermostatServer) revertAtomic(ctx context.Context, attr datatype.AttributeID, presets []tdef.PresetStruct, schedules []tdef.ScheduleStruct) {
 	var err error
 	switch attr {
 	case tdef.AttrPresets:
@@ -590,7 +593,7 @@ func (s *ThermostatServer) revertAtomic(ctx context.Context, attr uint32, preset
 }
 
 // atomicAttributeName names an atomic attribute for the log.
-func atomicAttributeName(attr uint32) string {
+func atomicAttributeName(attr datatype.AttributeID) string {
 	if a := tdef.Definition.Attribute(attr); a != nil {
 		return a.Name
 	}
@@ -611,12 +614,12 @@ func atomicAttributeName(attr uint32) string {
 // so the pending value matter.js's getter finds for it
 // (pendingValueForAttributeAndPeer, :433-458) is this unit's. unit is the
 // commit's snapshot of the state's staged values.
-func (s *ThermostatServer) precommitAtomic(unit atomicStaged, attr uint32, v any) error {
+func (s *ThermostatServer) precommitAtomic(unit atomicStaged, attr datatype.AttributeID, v any) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	switch attr {
 	case tdef.AttrPresets:
-		staged, _ := v.([]Preset) // writePresets stages a []Preset
+		staged, _ := v.([]tdef.PresetStruct) // writePresets stages a []Preset
 		next := deepcopy.Each(staged)
 		issued := map[string]bool{}
 		if err := s.presetRules().validatePresetWrite(next, s.presets, false, issued); err != nil {
@@ -624,13 +627,13 @@ func (s *ThermostatServer) precommitAtomic(unit atomicStaged, attr uint32, v any
 		}
 		return normalizePresetCommit(next, s.presets, false, issued, s.activePresetHandle)
 	case tdef.AttrSchedules:
-		staged, _ := v.([]Schedule) // writeSchedules stages a []Schedule
-		if _, err := s.inst.CheckValue(tdef.AttrSchedules, spec.List[Schedule](staged), s.readLocked); err != nil {
+		staged, _ := v.([]tdef.ScheduleStruct) // writeSchedules stages a []Schedule
+		if _, err := s.inst.CheckValue(tdef.AttrSchedules, spec.List[tdef.ScheduleStruct](staged), s.readLocked); err != nil {
 			return spec.Errorf(im.StatusConstraintError, "thermo: staged Schedules: %v", err)
 		}
 		presets := s.presets
 		if pv, ok := unit.staged(tdef.AttrPresets); ok {
-			if pending, isList := pv.([]Preset); isList {
+			if pending, isList := pv.([]tdef.PresetStruct); isList {
 				presets = pending
 			}
 		}
@@ -649,7 +652,7 @@ func (s *ThermostatServer) precommitAtomic(unit atomicStaged, attr uint32, v any
 // ones; Schedules refused when it drops a built-in or the active schedule
 // (schedules$AtomicChanged, :3009-3014, #validateScheduleCommit
 // :3056-3086).
-func (s *ThermostatServer) atomicChanged(attr uint32, v any, schedules []Schedule) error {
+func (s *ThermostatServer) atomicChanged(attr datatype.AttributeID, v any, schedules []tdef.ScheduleStruct) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	switch attr {
@@ -657,10 +660,10 @@ func (s *ThermostatServer) atomicChanged(attr uint32, v any, schedules []Schedul
 		if schedules == nil {
 			schedules = s.schedules
 		}
-		staged, _ := v.([]Preset)
+		staged, _ := v.([]tdef.PresetStruct)
 		return s.presetsInUseBySchedules(s.presets, staged, schedules)
 	case tdef.AttrSchedules:
-		staged, _ := v.([]Schedule)
+		staged, _ := v.([]tdef.ScheduleStruct)
 		return validateScheduleCommit(s.schedules, staged, s.activeScheduleHandle)
 	}
 	return nil
@@ -668,13 +671,13 @@ func (s *ThermostatServer) atomicChanged(attr uint32, v any, schedules []Schedul
 
 // commitAtomic applies a staged value after every precommit passed. The
 // caller holds s.op.
-func (s *ThermostatServer) commitAtomic(ctx context.Context, attr uint32, v any) error {
+func (s *ThermostatServer) commitAtomic(ctx context.Context, attr datatype.AttributeID, v any) error {
 	switch attr {
 	case tdef.AttrPresets:
-		staged, _ := v.([]Preset)
+		staged, _ := v.([]tdef.PresetStruct)
 		return s.commitPresets(ctx, staged)
 	case tdef.AttrSchedules:
-		staged, _ := v.([]Schedule)
+		staged, _ := v.([]tdef.ScheduleStruct)
 		return s.commitSchedules(ctx, staged)
 	}
 	return nil
@@ -700,7 +703,7 @@ func statusOf(err error, step string, log *slog.Logger) im.StatusCode {
 // holding the attribute, or a request without an Atomic Writer, is
 // INVALID_IN_STATE; another peer's hold is BUSY (CHIP and TC-TSTAT-4.2
 // step 15, :467-469).
-func (s *ThermostatServer) writeAtomicAttribute(ctx context.Context, attrID uint32, v any, validate func(v any) error) error {
+func (s *ThermostatServer) writeAtomicAttribute(ctx context.Context, attrID datatype.AttributeID, v any, validate func(v any) error) error {
 	return s.stageAtomicAttribute(ctx, attrID, im.StatusBusy, func() (any, error) {
 		if err := validate(v); err != nil {
 			return nil, err
@@ -714,7 +717,7 @@ func (s *ThermostatServer) writeAtomicAttribute(ctx context.Context, attrID uint
 // answered otherPeer — BUSY for Presets, INVALID_IN_STATE for Schedules
 // (matter.js answersBusyToOtherPeer, AtomicWriteHandler.ts:54-56, :474-479
 // at b25ed960).
-func (s *ThermostatServer) stageAtomicAttribute(ctx context.Context, attrID uint32, otherPeer im.StatusCode, stage func() (any, error)) error {
+func (s *ThermostatServer) stageAtomicAttribute(ctx context.Context, attrID datatype.AttributeID, otherPeer im.StatusCode, stage func() (any, error)) error {
 	now := s.clk.Now()
 	st := s.atomic.forAttribute(now, attrID)
 	if st == nil {
@@ -739,7 +742,7 @@ func (s *ThermostatServer) stageAtomicAttribute(ctx context.Context, attrID uint
 // holds the attribute — matter.js pendingValueForAttributeAndPeer
 // (AtomicWriteHandler.ts:433-458 at b25ed960), which the Presets and
 // Schedules getters consult (ThermostatServer.ts:3196-3222, :3244-3270).
-func (s *ThermostatServer) pendingAtomicValue(ctx context.Context, attrID uint32) (any, bool) {
+func (s *ThermostatServer) pendingAtomicValue(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	peer, ok := atomicPeerOf(ctx)
 	if !ok {
 		return nil, false
@@ -756,22 +759,22 @@ func (s *ThermostatServer) pendingAtomicValue(ctx context.Context, attrID uint32
 // (AtomicWriteHandler.ts:75, :378-388). The node reaches it through
 // [ThermostatServer.MatterDropFabric], the [contract.FabricScopedState]
 // port it calls on every server when a fabric is removed.
-func (s *ThermostatServer) MatterFabricRemoved(fabricIndex uint8) {
+func (s *ThermostatServer) MatterFabricRemoved(fabricIndex datatype.FabricIndex) {
 	s.atomic.closeFabric(fabricIndex, s.logger())
 }
 
 // MatterDropFabric implements [contract.FabricScopedState]: the atomic
 // writes of fabricIndex's peers close ([ThermostatServer.MatterFabricRemoved]).
 // They live in memory only, so it never fails.
-func (s *ThermostatServer) MatterDropFabric(_ context.Context, fabricIndex uint8) error {
+func (s *ThermostatServer) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.MatterFabricRemoved(fabricIndex)
 	return nil
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // whose peers hold an atomic write open.
-func (s *ThermostatServer) MatterHeldFabrics() []uint8 {
-	var out []uint8
+func (s *ThermostatServer) MatterHeldFabrics() []datatype.FabricIndex {
+	var out []datatype.FabricIndex
 	for _, st := range s.atomic.live(s.clk.Now()) {
 		if !slices.Contains(out, st.peer.fabricIndex) {
 			out = append(out, st.peer.fabricIndex)

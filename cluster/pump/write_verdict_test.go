@@ -8,18 +8,21 @@ import (
 	"sync"
 	"testing"
 
+	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+
 	"thingfabric.dev/go-fabric/cluster/pump"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // laterPump is a host that applies a write later: its state does not
 // show the write when the setter returns. calls counts the setter calls.
 type laterPump struct {
 	mu    sync.Mutex
-	st    pump.State
+	st    pumpdef.State
 	calls int
 }
 
-func (l *laterPump) PumpState() pump.State {
+func (l *laterPump) PumpState() pumpdef.State {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.st
@@ -32,10 +35,15 @@ func (l *laterPump) call() error {
 	return nil
 }
 
-func (l *laterPump) SetOperationMode(context.Context, pump.OperationMode) error { return l.call() }
-func (l *laterPump) SetControlMode(context.Context, pump.ControlMode) error     { return l.call() }
-func (l *laterPump) SetLifetimeRunningHours(context.Context, *uint32) error     { return l.call() }
-func (l *laterPump) SetLifetimeEnergyConsumed(context.Context, *uint32) error   { return l.call() }
+func (l *laterPump) SetOperationMode(context.Context, pumpdef.OperationModeEnum) error {
+	return l.call()
+}
+
+func (l *laterPump) SetControlMode(context.Context, pumpdef.ControlModeEnum) error { return l.call() }
+
+func (l *laterPump) SetLifetimeRunningHours(context.Context, *uint32) error { return l.call() }
+
+func (l *laterPump) SetLifetimeEnergyConsumed(context.Context, *uint32) error { return l.call() }
 
 // TestPumpWriteVerdictIsTheWrittenValueAgainstTheHeldOne pins that a
 // write's verdict compares the written value with the one the host holds,
@@ -51,28 +59,28 @@ func (l *laterPump) SetLifetimeEnergyConsumed(context.Context, *uint32) error   
 func TestPumpWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	held := pump.State{
-		OperationMode: pump.OperationNormal, ControlMode: pump.ControlConstantSpeed,
+	held := pumpdef.State{
+		OperationMode: pumpdef.OperationModeNormal, ControlMode: pumpdef.ControlModeConstantSpeed,
 		LifetimeRunningHours: u32(10), LifetimeEnergyConsumed: u32(10),
 	}
 	for _, tc := range []struct {
 		name          string
-		attr          uint32
+		attr          datatype.AttributeID
 		held, written any
 	}{
-		{"OperationMode", pump.AttrOperationMode, uint64(pump.OperationNormal), uint64(pump.OperationMaximum)},
-		{"ControlMode", pump.AttrControlMode, uint64(pump.ControlConstantSpeed), uint64(pump.ControlConstantPressure)},
-		{"LifetimeRunningHours", pump.AttrLifetimeRunningHours, uint64(10), uint64(20)},
-		{"LifetimeRunningHours null", pump.AttrLifetimeRunningHours, uint64(10), nil},
-		{"LifetimeEnergyConsumed", pump.AttrLifetimeEnergyConsumed, uint64(10), uint64(20)},
+		{"OperationMode", pumpdef.AttrOperationMode, uint64(pumpdef.OperationModeNormal), uint64(pumpdef.OperationModeMaximum)},
+		{"ControlMode", pumpdef.AttrControlMode, uint64(pumpdef.ControlModeConstantSpeed), uint64(pumpdef.ControlModeConstantPressure)},
+		{"LifetimeRunningHours", pumpdef.AttrLifetimeRunningHours, uint64(10), uint64(20)},
+		{"LifetimeRunningHours null", pumpdef.AttrLifetimeRunningHours, uint64(10), nil},
+		{"LifetimeEnergyConsumed", pumpdef.AttrLifetimeEnergyConsumed, uint64(10), uint64(20)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := &laterPump{st: held}
 			srv, err := pump.NewServer(pump.Config{
 				Source: host,
-				Features: pump.FeatureConstantPressure | pump.FeatureConstantSpeed | pump.FeatureAutomatic |
-					pump.FeatureLocalOperation,
+				Features: pumpdef.FeatureConstantPressure | pumpdef.FeatureConstantSpeed | pumpdef.FeatureAutomatic |
+					pumpdef.FeatureLocalOperation,
 				Optional: everyOptional,
 				Limits: pump.Limits{
 					MaxPressure: i16(1000), MaxSpeed: u16(3000),

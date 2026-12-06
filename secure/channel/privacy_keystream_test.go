@@ -9,6 +9,8 @@ import (
 	"encoding/binary"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
@@ -24,7 +26,7 @@ func TestPrivacyKeystream_CoversTheWholeProtectedRegion(t *testing.T) {
 	t.Parallel()
 	key := bytes.Repeat([]byte{0x2A}, channel.PrivacyKeySize)
 	mic := bytes.Repeat([]byte{0x5A}, 16)
-	const sessionID uint16 = 0x1234
+	const sessionID datatype.SessionID = 0x1234
 
 	stream, err := channel.PrivacyKeystream(key, sessionID, mic, 20)
 	if err != nil {
@@ -44,7 +46,7 @@ func TestPrivacyKeystream_CoversTheWholeProtectedRegion(t *testing.T) {
 	// Second block: 0x01 || SessionID(BE) || MIC[5:16] || 0x0002.
 	block := make([]byte, 16)
 	block[0] = 0x01
-	binary.BigEndian.PutUint16(block[1:3], sessionID)
+	binary.BigEndian.PutUint16(block[1:3], uint16(sessionID))
 	copy(block[3:14], mic[5:16])
 	binary.BigEndian.PutUint16(block[14:16], 2)
 	cipher, err := aes.NewCipher(key)

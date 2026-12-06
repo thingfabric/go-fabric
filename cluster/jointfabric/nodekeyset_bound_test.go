@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestNodeKeySetListIsBounded (R2-C2-bound-1101): UpdateGroup with a fresh
@@ -20,8 +21,8 @@ func TestNodeKeySetListIsBounded(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	mustOK(t, d.AddGroup(ctx, addGroup(0x10, nullU16())))
 	for n := uint64(1); n <= 4; n++ {
-		d.addEndpointEntry(ctx, 1, n, "e")
-		mustOK(t, d.AddGroupIDToEndpointForNode(ctx, n, 1, 0x10))
+		d.addEndpointEntry(ctx, 1, datatype.NodeID(n), "e")
+		mustOK(t, d.AddGroupIDToEndpointForNode(ctx, datatype.NodeID(n), 1, 0x10))
 	}
 	var err error
 	ks := uint16(0)

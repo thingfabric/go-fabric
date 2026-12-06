@@ -27,6 +27,7 @@ import (
 	tstatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // refusedDefaults are the device types whose constructor refuses its
@@ -142,17 +143,19 @@ func part(t *testing.T, owner *Device, name string, conds []string, with ...Decl
 // CommodityTariffCommodityTag}.ts at db021da0.
 var fixtureTags = map[string][]SemanticTag{
 	"Closure":                {closureDoorTag},
-	"ClosurePanel":           {{MfgCode: spec.NullOf[uint16](), NamespaceId: 0x45, Tag: 0x00}},
-	"ElectricalEnergyTariff": {{MfgCode: spec.NullOf[uint16](), NamespaceId: 0x0D, Tag: 0x00}},
+	"ClosurePanel":           {{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 0x45, Tag: 0x00}},
+	"ElectricalEnergyTariff": {{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 0x0D, Tag: 0x00}},
 }
 
-var closureDoorTag = SemanticTag{MfgCode: spec.NullOf[uint16](), NamespaceId: 0x44, Tag: 0x06}
+var closureDoorTag = SemanticTag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 0x44, Tag: 0x06}
 
 func opts(o ...Declaration) func(*testing.T) []Declaration {
 	return func(*testing.T) []Declaration { return o }
 }
 
-func feat[F ~uint32](clusterID uint32, f F) Declaration { return withFeatures(clusterID, uint32(f)) }
+func feat[F ~uint32](clusterID datatype.ClusterID, f F) Declaration {
+	return withFeatures(clusterID, uint32(f))
+}
 
 var (
 	wired    = feat(0x002F, psdef.FeatureWired)
@@ -166,7 +169,7 @@ var (
 	adjustable = feat(0x0098, demdef.FeaturePowerAdjustment|demdef.FeaturePowerForecastReporting)
 	// PowerAdjustment requires OptOutState (decision 17): test input, no
 	// reference value.
-	optOutState = withInitial(0x0098, map[uint32]any{demdef.AttrOptOutState: demdef.OptOutStateNoOptOut})
+	optOutState = withInitial(0x0098, map[datatype.AttributeID]any{demdef.AttrOptOutState: demdef.OptOutStateNoOptOut})
 )
 
 // meteredSensor is an ElectricalSensor part as an ESA's composition asks
@@ -177,7 +180,7 @@ func meteredSensor(t *testing.T, features uint32) []Declaration {
 	return []Declaration{
 		nodeTopo,
 		withFeatures(0x0090, features),
-		withElements(0x0090, specserver.Selection{Attributes: []uint32{epmdef.AttrVoltage, epmdef.AttrActiveCurrent}}),
+		withElements(0x0090, specserver.Selection{Attributes: []datatype.AttributeID{epmdef.AttrVoltage, epmdef.AttrActiveCurrent}}),
 		feat(0x0091, eemdef.FeatureImportedEnergy|eemdef.FeatureExportedEnergy|eemdef.FeatureCumulativeEnergy),
 	}
 }
@@ -195,13 +198,13 @@ var fixtures = map[string]fixture{
 			part(t, d, "ElectricalSensor", nil, meteredSensor(t, uint32(epmdef.FeatureDirectCurrent))...)
 			part(t, d, "PowerSource", nil, wired)
 			part(t, d, "PowerSource", nil, feat(0x002F, psdef.FeatureBattery|psdef.FeatureRechargeable),
-				withElements(0x002F, specserver.Selection{Attributes: []uint32{
+				withElements(0x002F, specserver.Selection{Attributes: []datatype.AttributeID{
 					psdef.AttrBatVoltage, psdef.AttrBatPercentRemaining, psdef.AttrBatTimeRemaining, psdef.AttrActiveBatFaults,
 					psdef.AttrBatCapacity, psdef.AttrBatTimeToFullCharge, psdef.AttrBatChargingCurrent, psdef.AttrActiveBatChargeFaults,
 				}}),
 				// BatChargeState is required (decision 17): test input, no
 				// reference value.
-				withInitial(0x002F, map[uint32]any{psdef.AttrBatChargeState: psdef.BatChargeStateUnknown}))
+				withInitial(0x002F, map[datatype.AttributeID]any{psdef.AttrBatChargeState: psdef.BatChargeStateUnknown}))
 			part(t, d, "DeviceEnergyManagement", nil, adjustable, optOutState)
 		},
 		tolerate: map[string]string{

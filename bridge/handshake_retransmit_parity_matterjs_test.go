@@ -58,11 +58,13 @@ func TestSigma2FirstRetransmitFollowsTheInitiatorsActiveInterval(t *testing.T) {
 				proto := message.ProtocolHeader{
 					Initiator:  true,
 					NeedsAck:   true,
-					Opcode:     mrp.SCOpcodeSigma1,
+					Opcode:     uint8(mrp.SCOpcodeSigma1),
 					ExchangeID: 0x4242,
 					ProtocolID: mrp.SecureChannelProtocolID,
 				}
-				process := func([]byte) (uint8, []byte, error) { return mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil }
+				process := func([]byte) (mrp.HandshakeReply, error) {
+					return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{0x15, 0x18}}, nil
+				}
 				before := time.Now()
 				if err := b.handleCase(peer.LocalAddr(), hdr, proto, nil, "sigma1", process, tc.handler); err != nil {
 					t.Fatalf("handleCase: %v", err)

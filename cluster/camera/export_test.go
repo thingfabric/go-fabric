@@ -3,6 +3,10 @@
 
 package camera
 
+import (
+	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+)
+
 // SetAvStreamCommitRefusal makes every later change of a's tables call
 // refuse first and fail with its error, as a table the schema refuses
 // does; nil restores the production path.
@@ -18,7 +22,7 @@ func SetZoneCommitRefusal(z *Zones, refuse func() error) {
 // SetEvictHook makes p call hook between the admission of a new session
 // and the removal of the victim it names; nil restores the production
 // path.
-func SetEvictHook(p *Provider, hook func(victim ProviderSession)) {
+func SetEvictHook(p *Provider, hook func(victim wpdef.WebRTCSessionStruct)) {
 	p.beforeEvictForTests = hook
 }
 

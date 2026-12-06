@@ -6,6 +6,8 @@ package lock
 import (
 	"reflect"
 	"sync"
+
+	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 )
 
 // keyCreation serialises the read-or-create of the credential key per
@@ -34,7 +36,7 @@ type keySlot struct {
 type incomparableStores struct{}
 
 // lockKeyCreation takes the slot of auth and returns its release.
-func lockKeyCreation(auth AuthStore) (unlock func()) {
+func lockKeyCreation(auth lockdef.AuthStore) (unlock func()) {
 	var id any = incomparableStores{}
 	if v := reflect.ValueOf(auth); v.Comparable() {
 		id = auth

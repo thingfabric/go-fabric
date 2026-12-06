@@ -23,18 +23,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// Cluster IDs of the seven further concentration clusters, each its
-// generated definition's.
-const (
-	ClusterCOConcentration           = codef.ClusterID    // CarbonMonoxideConcentrationMeasurement
-	ClusterNO2Concentration          = no2def.ClusterID   // NitrogenDioxideConcentrationMeasurement
-	ClusterOzoneConcentration        = o3def.ClusterID    // OzoneConcentrationMeasurement
-	ClusterFormaldehydeConcentration = hchodef.ClusterID  // FormaldehydeConcentrationMeasurement
-	ClusterPM1Concentration          = pm1def.ClusterID   // Pm1ConcentrationMeasurement
-	ClusterTVOCConcentration         = tvocdef.ClusterID  // TotalVolatileOrganicCompoundsConcentrationMeasurement
-	ClusterRadonConcentration        = radondef.ClusterID // RadonConcentrationMeasurement
-)
-
 // concUnitBecquerelPerCubicMeter is the MeasurementUnitEnum member for
 // Bq/m³, the unit the model carries for radon.
 const concUnitBecquerelPerCubicMeter = uint8(radondef.MeasurementUnitBqm3)

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -22,7 +23,7 @@ func TestAvStreamViewportRuleSurvivesHostVeto(t *testing.T) {
 	wantCode(t, "before OnWrite", writeStream(a, csdef.AttrViewport, bad), im.StatusConstraintError)
 	calls := 0
 	typed := csdef.Wrap(a)
-	if err := typed.OnWrite(func(context.Context, csdef.State, uint32) error { calls++; return nil }); err != nil {
+	if err := typed.OnWrite(func(context.Context, csdef.State, datatype.AttributeID) error { calls++; return nil }); err != nil {
 		t.Fatal(err)
 	}
 	wantCode(t, "after OnWrite", writeStream(a, csdef.AttrViewport, bad), im.StatusConstraintError)

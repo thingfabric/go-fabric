@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -75,7 +75,7 @@ func TestJointWindowIsCommissioningMode3(t *testing.T) {
 	// The verifier on the wire is w0 (32 bytes) then L (65 bytes,
 	// uncompressed), as spake2.NewVerifierFromValue reads it.
 	verifier := append(vc.W0.FillBytes(make([]byte, spake2.VerifierW0Size)), l...)
-	p := wire.OpenWindowParams{
+	p := core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 180, Discriminator: 100, IsUncommissioned: true, JointFabric: true,
 		PAKEPasscodeVerifier: verifier, Iterations: 1000, Salt: salt,
 	}

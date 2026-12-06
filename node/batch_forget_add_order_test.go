@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -45,7 +46,7 @@ func TestBatchForgetAndAddOfOneKeyIgnoreCallOrder(t *testing.T) {
 			t.Parallel()
 			type outcome struct {
 				err             string
-				taker, part     uint16
+				taker, part     datatype.EndpointNumber
 				takerOK, partOK bool
 			}
 			calls := []string{"add", "forget part", "forget owner"}

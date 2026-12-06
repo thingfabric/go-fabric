@@ -15,29 +15,30 @@ package threadnetworkdirectory
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0453
-	Name             = "ThreadNetworkDirectory"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0453
+	Name                         = "ThreadNetworkDirectory"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrPreferredExtendedPanId uint32 = 0x0000 // octstr, M, RW VM, X N
-	AttrThreadNetworks         uint32 = 0x0001 // list[ThreadNetworkStruct], M, R V, N
-	AttrThreadNetworkTableSize uint32 = 0x0002 // uint8, M, R V, F
+	AttrPreferredExtendedPanId datatype.AttributeID = 0x0000 // octstr, M, RW VM, X N
+	AttrThreadNetworks         datatype.AttributeID = 0x0001 // list[ThreadNetworkStruct], M, R V, N
+	AttrThreadNetworkTableSize datatype.AttributeID = 0x0002 // uint8, M, R V, F
 )
 
 // Command ids.
 const (
-	CmdAddNetwork                 uint32 = 0x00 // request → status, timed, M
-	CmdRemoveNetwork              uint32 = 0x01 // request → status, timed, M
-	CmdGetOperationalDataset      uint32 = 0x02 // request → OperationalDatasetResponse, M
-	CmdOperationalDatasetResponse uint32 = 0x03 // response, M
+	CmdAddNetwork                 datatype.CommandID = 0x00 // request → status, timed, M
+	CmdRemoveNetwork              datatype.CommandID = 0x01 // request → status, timed, M
+	CmdGetOperationalDataset      datatype.CommandID = 0x02 // request → OperationalDatasetResponse, M
+	CmdOperationalDatasetResponse datatype.CommandID = 0x03 // response, M
 )
 
 // ThreadNetworkStruct is the ThreadNetworkStruct struct.
@@ -233,7 +234,7 @@ func (v OperationalDatasetResponse) Clone() OperationalDatasetResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (OperationalDatasetResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (OperationalDatasetResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdOperationalDatasetResponse
 }
 

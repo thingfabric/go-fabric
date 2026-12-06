@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
@@ -29,7 +30,7 @@ func TestInitiatedSessionKeepsItsTransport(t *testing.T) {
 		peer.setBridge(dev.addr(t))
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
+		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 		if err != nil {
 			t.Fatalf("CASE to the peer: %v", err)
 		}

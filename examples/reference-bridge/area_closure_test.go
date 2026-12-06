@@ -8,20 +8,21 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
-	"thingfabric.dev/go-fabric/cluster/modebase"
-	"thingfabric.dev/go-fabric/cluster/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cdim "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // mountedServer returns the server of clusterID on ep.
-func mountedServer(t *testing.T, ep *endpoint.Endpoint, clusterID uint32) contract.ClusterServer {
+func mountedServer(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.ClusterID) contract.ClusterServer {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if srv != nil && srv.MatterClusterID() == clusterID {
@@ -39,10 +40,10 @@ func mountedServer(t *testing.T, ep *endpoint.Endpoint, clusterID uint32) contra
 func TestVacuumServesItsAreas(t *testing.T) {
 	f, br := startFleetBridge(t)
 	vac := mountedEndpoint(t, br, "demo-vacuum-1")
-	if maps := readMounted(t, vac, sa.ClusterID, sa.AttrSupportedMaps).(spec.List[servicearea.Map]); len(maps) != 1 {
+	if maps := readMounted(t, vac, sa.ClusterID, sa.AttrSupportedMaps).(spec.List[sa.MapStruct]); len(maps) != 1 {
 		t.Errorf("SupportedMaps %+v, want one map", maps)
 	}
-	if areas := readMounted(t, vac, sa.ClusterID, sa.AttrSupportedAreas).(spec.List[servicearea.Area]); len(areas) != 2 {
+	if areas := readMounted(t, vac, sa.ClusterID, sa.AttrSupportedAreas).(spec.List[sa.AreaStruct]); len(areas) != 2 {
 		t.Errorf("SupportedAreas %+v, want two areas", areas)
 	}
 	srv := mountedServer(t, vac, sa.ClusterID)
@@ -51,33 +52,33 @@ func TestVacuumServesItsAreas(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp, err := srv.MatterInvoke(ctx, sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: []uint32{areaKitchen}})
-	if err != nil || resp.(sa.SelectAreasResponse).Status != servicearea.SelectAreasInvalidInMode {
+	if err != nil || resp.(sa.SelectAreasResponse).Status != sa.SelectAreasStatusInvalidInMode {
 		t.Errorf("select while cleaning: %+v %v", resp, err)
 	}
 	if err := f.vacuum.setRunMode(rvcIdle); err != nil {
 		t.Fatal(err)
 	}
 	resp, _ = srv.MatterInvoke(ctx, sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: []uint32{areaKitchen, areaLivingRoom}})
-	if resp.(sa.SelectAreasResponse).Status != servicearea.SelectAreasSuccess {
+	if resp.(sa.SelectAreasResponse).Status != sa.SelectAreasStatusSuccess {
 		t.Fatalf("select while idle: %+v", resp)
 	}
 	resp, _ = srv.MatterInvoke(ctx, sa.CmdSkipArea, sa.SkipAreaRequest{SkippedArea: areaKitchen})
-	if resp.(sa.SkipAreaResponse).Status != servicearea.SkipAreaInvalidInMode {
+	if resp.(sa.SkipAreaResponse).Status != sa.SkipAreaStatusInvalidInMode {
 		t.Errorf("skip while idle: %+v", resp)
 	}
 	if err := f.vacuum.setRunMode(rvcCleaning); err != nil {
 		t.Fatal(err)
 	}
 	resp, _ = srv.MatterInvoke(ctx, sa.CmdSkipArea, sa.SkipAreaRequest{SkippedArea: areaKitchen})
-	if resp.(sa.SkipAreaResponse).Status != servicearea.SkipAreaSuccess {
+	if resp.(sa.SkipAreaResponse).Status != sa.SkipAreaStatusSuccess {
 		t.Errorf("skip while cleaning: %+v", resp)
 	}
 	// Back to Idle: every Progress entry Skipped.
 	if err := f.vacuum.setRunMode(rvcIdle); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range readMounted(t, vac, sa.ClusterID, sa.AttrProgress).(spec.List[servicearea.Progress]) {
-		if p.Status != servicearea.StatusSkipped {
+	for _, p := range readMounted(t, vac, sa.ClusterID, sa.AttrProgress).(spec.List[sa.ProgressStruct]) {
+		if p.Status != sa.OperationalStatusSkipped {
 			t.Errorf("Progress %+v after Idle, want Skipped", p)
 		}
 	}
@@ -87,7 +88,7 @@ func TestVacuumServesItsAreas(t *testing.T) {
 	if sel := readMounted(t, vac, sa.ClusterID, sa.AttrSelectedAreas).([]uint32); len(sel) != 0 {
 		t.Errorf("SelectedAreas after Reset %v", sel)
 	}
-	if mode := readMounted(t, vac, modebase.ClusterIDRvcRunMode, modebase.AttrCurrentMode); mode != rvcIdle {
+	if mode := readMounted(t, vac, rvcrunmode.ClusterID, rvcrunmode.AttrCurrentMode); mode != rvcIdle {
 		t.Errorf("run mode after Reset %v", mode)
 	}
 }
@@ -96,7 +97,7 @@ func TestVacuumServesItsAreas(t *testing.T) {
 // ClosureDimension; a SetTarget that unlatches and moves arrives at the
 // target, a tick at a time.
 func TestPanelUnlatchesAndMoves(t *testing.T) {
-	if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(closure.DeviceTypeClosurePanel)); name != "ClosurePanel" {
+	if name, _ := schema.DeviceTypeName(closure.DeviceTypeClosurePanel); name != "ClosurePanel" {
 		t.Fatalf("device type 0x0231 is %q", name)
 	}
 	_, br := startFleetBridge(t)
@@ -119,7 +120,7 @@ func TestPanelUnlatchesAndMoves(t *testing.T) {
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		cur := readMounted(t, panel, cdim.ClusterID, cdim.AttrCurrentState).(closure.DimensionState)
+		cur := readMounted(t, panel, cdim.ClusterID, cdim.AttrCurrentState).(cdim.DimensionStateStruct)
 		if cur.Position.Value == target && !cur.Latch.Value {
 			return
 		}

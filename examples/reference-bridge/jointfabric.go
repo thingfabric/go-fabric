@@ -16,6 +16,7 @@ import (
 
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	jfdsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
@@ -159,59 +160,59 @@ func (j *demoJointFabric) loadKeyLocked(ctx context.Context) error {
 // node, logs each request and fetches nothing.
 type jfSync struct{ logger *slog.Logger }
 
-func (s jfSync) log(op string, nodeID uint64) error {
-	s.logger.Info("jointfabricsim.sync", slog.String("op", op), slog.Uint64("node", nodeID))
+func (s jfSync) log(op string, nodeID datatype.NodeID) error {
+	s.logger.Info("jointfabricsim.sync", slog.String("op", op), slog.Uint64("node", uint64(nodeID)))
 	return nil
 }
 
-func (s jfSync) SyncEndpointGroupID(_ context.Context, n uint64, _ jfdsdef.DatastoreEndpointGroupIDEntryStruct) error {
+func (s jfSync) SyncEndpointGroupID(_ context.Context, n datatype.NodeID, _ jfdsdef.DatastoreEndpointGroupIDEntryStruct) error {
 	return s.log("SyncEndpointGroupID", n)
 }
 
-func (s jfSync) SyncNodeKeySet(_ context.Context, n uint64, _ jfdsdef.DatastoreNodeKeySetEntryStruct) error {
+func (s jfSync) SyncNodeKeySet(_ context.Context, n datatype.NodeID, _ jfdsdef.DatastoreNodeKeySetEntryStruct) error {
 	return s.log("SyncNodeKeySet", n)
 }
 
-func (s jfSync) SyncBindings(_ context.Context, n uint64, _ []jfdsdef.DatastoreEndpointBindingEntryStruct) error {
+func (s jfSync) SyncBindings(_ context.Context, n datatype.NodeID, _ []jfdsdef.DatastoreEndpointBindingEntryStruct) error {
 	return s.log("SyncBindings", n)
 }
 
-func (s jfSync) SyncEndpointBindings(_ context.Context, n uint64, _ uint16, _ []jfdsdef.DatastoreEndpointBindingEntryStruct) error {
+func (s jfSync) SyncEndpointBindings(_ context.Context, n datatype.NodeID, _ datatype.EndpointNumber, _ []jfdsdef.DatastoreEndpointBindingEntryStruct) error {
 	return s.log("SyncEndpointBindings", n)
 }
 
-func (s jfSync) SyncACL(_ context.Context, n uint64, _ jfdsdef.DatastoreACLEntryStruct) error {
+func (s jfSync) SyncACL(_ context.Context, n datatype.NodeID, _ jfdsdef.DatastoreACLEntryStruct) error {
 	return s.log("SyncACL", n)
 }
 
-func (s jfSync) SyncACLs(_ context.Context, n uint64, _ []jfdsdef.DatastoreACLEntryStruct) error {
+func (s jfSync) SyncACLs(_ context.Context, n datatype.NodeID, _ []jfdsdef.DatastoreACLEntryStruct) error {
 	return s.log("SyncACLs", n)
 }
 
-func (s jfSync) SyncGroupKeySet(_ context.Context, n uint64, _ jfdsdef.DatastoreGroupKeySetStruct) error {
+func (s jfSync) SyncGroupKeySet(_ context.Context, n datatype.NodeID, _ jfdsdef.DatastoreGroupKeySetStruct) error {
 	return s.log("SyncGroupKeySet", n)
 }
 
-func (s jfSync) FetchEndpointList(_ context.Context, n uint64) ([]jfdsdef.DatastoreEndpointEntryStruct, error) {
+func (s jfSync) FetchEndpointList(_ context.Context, n datatype.NodeID) ([]jfdsdef.DatastoreEndpointEntryStruct, error) {
 	return nil, s.log("FetchEndpointList", n)
 }
 
-func (s jfSync) FetchEndpointGroupList(_ context.Context, n uint64, _ uint16) ([]jfdsdef.DatastoreGroupInformationEntryStruct, error) {
+func (s jfSync) FetchEndpointGroupList(_ context.Context, n datatype.NodeID, _ datatype.EndpointNumber) ([]jfdsdef.DatastoreGroupInformationEntryStruct, error) {
 	return nil, s.log("FetchEndpointGroupList", n)
 }
 
-func (s jfSync) FetchEndpointBindingList(_ context.Context, n uint64, _ uint16) ([]jfdsdef.DatastoreEndpointBindingEntryStruct, error) {
+func (s jfSync) FetchEndpointBindingList(_ context.Context, n datatype.NodeID, _ datatype.EndpointNumber) ([]jfdsdef.DatastoreEndpointBindingEntryStruct, error) {
 	return nil, s.log("FetchEndpointBindingList", n)
 }
 
-func (s jfSync) FetchGroupKeySetList(_ context.Context, n uint64) ([]uint16, error) {
+func (s jfSync) FetchGroupKeySetList(_ context.Context, n datatype.NodeID) ([]uint16, error) {
 	return nil, s.log("FetchGroupKeySetList", n)
 }
 
-func (s jfSync) FetchGroupKeySet(_ context.Context, n uint64, _ uint16) (jfdsdef.DatastoreGroupKeySetStruct, error) {
+func (s jfSync) FetchGroupKeySet(_ context.Context, n datatype.NodeID, _ uint16) (jfdsdef.DatastoreGroupKeySetStruct, error) {
 	return jfdsdef.DatastoreGroupKeySetStruct{}, s.log("FetchGroupKeySet", n)
 }
 
-func (s jfSync) FetchACLList(_ context.Context, n uint64) ([]jfdsdef.DatastoreACLEntryStruct, error) {
+func (s jfSync) FetchACLList(_ context.Context, n datatype.NodeID) ([]jfdsdef.DatastoreACLEntryStruct, error) {
 	return nil, s.log("FetchACLList", n)
 }

@@ -97,7 +97,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.AttachRootClusters([]contract.ClusterServer{ac, srv})
+		mustAttachRoot(t, b, []contract.ClusterServer{ac, srv})
 		b.AttachACLLister(acl)
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
@@ -105,7 +105,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		attachSpied(b, mgr)
 		lookup, peerSess := newPASETestSessions(t)
-		b.AttachSessionLookup(caseOnFabricLookup{SessionLookup: lookup, id: paseTestSessionID, fabric: fabric})
+		b.AttachSessionLookup(caseOnFabricLookup{SessionLookup: lookup, id: uint16(paseTestSessionID), fabric: fabric})
 		var mu sync.Mutex
 		var later []im.EventReport
 		spyEvents(mgr, func(_ context.Context, _ *subscription.Subscription, events []im.EventReport, _ []im.ConcreteAttributePath) {

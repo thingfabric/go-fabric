@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 )
 
 // ─── fakePaseVerifierInstaller ───────────────────────────────────────────────
@@ -69,7 +69,7 @@ func TestCommissioningWindow_EnhancedWindow_InstallsVerifier(t *testing.T) {
 	salt := newTestSalt()
 	const iterations uint32 = 1000
 
-	err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 		PAKEPasscodeVerifier:        verifier,
 		Iterations:                  iterations,
@@ -104,7 +104,7 @@ func TestCommissioningWindow_RevokeFiresVerifierRestore(t *testing.T) {
 	installer := &fakePaseVerifierInstaller{}
 	w.SetPaseVerifierInstaller(installer)
 
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 		PAKEPasscodeVerifier:        newTestVerifier(),
 		Iterations:                  1000,
@@ -141,7 +141,7 @@ func TestCommissioningWindow_BasicWindow_DoesNotInstall(t *testing.T) {
 		installer := &fakePaseVerifierInstaller{}
 		w.SetPaseVerifierInstaller(installer)
 
-		if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 			CommissioningTimeoutSeconds: 600,
 			PAKEPasscodeVerifier:        newTestVerifier(),
 			Iterations:                  1000,
@@ -161,7 +161,7 @@ func TestCommissioningWindow_BasicWindow_DoesNotInstall(t *testing.T) {
 		installer := &fakePaseVerifierInstaller{}
 		w.SetPaseVerifierInstaller(installer)
 
-		if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 			CommissioningTimeoutSeconds: 600,
 			IsBasicWindow:               false,
 		}); err != nil {
@@ -185,7 +185,7 @@ func TestCommissioningWindow_InstallError_RevokesAndReturnsError(t *testing.T) {
 	installer := &fakePaseVerifierInstaller{err: installErr}
 	w.SetPaseVerifierInstaller(installer)
 
-	err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 		PAKEPasscodeVerifier:        newTestVerifier(),
 		Iterations:                  1000,
@@ -198,7 +198,7 @@ func TestCommissioningWindow_InstallError_RevokesAndReturnsError(t *testing.T) {
 		t.Errorf("OpenWindow error = %v, want wrapping %v", err, installErr)
 	}
 
-	if snap := w.CurrentWindow(); snap.Status != wire.WindowStatusClosed {
+	if snap := w.CurrentWindow(); snap.Status != core.WindowStatusClosed {
 		t.Errorf("Status after install error = %v, want Closed", snap.Status)
 	}
 }
@@ -224,7 +224,7 @@ func TestEnhancedWindowIsNotJointFabricUnlessAsked(t *testing.T) {
 			t.Parallel()
 			w := bridge.NewCommissioningWindow()
 			w.SetPaseVerifierInstaller(&fakePaseVerifierInstaller{})
-			p := wire.OpenWindowParams{CommissioningTimeoutSeconds: 600, IsBasicWindow: c.basic, JointFabric: c.joint}
+			p := core.OpenWindowParams{CommissioningTimeoutSeconds: 600, IsBasicWindow: c.basic, JointFabric: c.joint}
 			if !c.basic {
 				p.PAKEPasscodeVerifier, p.Iterations, p.Salt = newTestVerifier(), 1000, newTestSalt()
 			}

@@ -13,6 +13,7 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -27,7 +28,7 @@ import (
 func TestIdentifyReachesTheHost(t *testing.T) {
 	t.Parallel()
 	if _, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("x")},
-		identifydef.Declare{OnWrite: func(context.Context, identifydef.State, uint32) error { return nil }}); !errors.Is(err, device.ErrConfiguration) {
+		identifydef.Declare{OnWrite: func(context.Context, identifydef.State, datatype.AttributeID) error { return nil }}); !errors.Is(err, device.ErrConfiguration) {
 		t.Fatalf("an Identify OnWrite: %v, want ErrConfiguration", err)
 	}
 	var mu sync.Mutex

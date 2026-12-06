@@ -11,6 +11,7 @@ import (
 
 	lcfgdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ErrLocalizationConfig rejects a localization configuration (of
@@ -85,7 +86,7 @@ func NewLocalizationConfiguration(cfg LocalizationConfigurationConfig) (*specser
 	}
 	srv, err := specserver.New(lcfgdef.Definition, specserver.Selection{}, specserver.Config{
 		Sink: localeSink{onWrite: cfg.OnWrite},
-		Initial: map[uint32]any{
+		Initial: map[datatype.AttributeID]any{
 			lcfgdef.AttrActiveLocale:     active,
 			lcfgdef.AttrSupportedLocales: supported,
 		},
@@ -105,7 +106,7 @@ type localeSink struct {
 
 // MatterWriteAttribute implements [specserver.Sink]; ActiveLocale is the only
 // writable attribute.
-func (s localeSink) MatterWriteAttribute(ctx context.Context, _ uint32, value any) error {
+func (s localeSink) MatterWriteAttribute(ctx context.Context, _ datatype.AttributeID, value any) error {
 	locale, _ := value.(string)
 	if s.onWrite != nil {
 		if err := s.onWrite(ctx, locale); err != nil {

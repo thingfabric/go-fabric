@@ -7,12 +7,17 @@ import (
 	"context"
 	"testing"
 
+	colorcontrol "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lightcluster "thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 )
 
@@ -115,7 +120,7 @@ func TestMeasurementKindsMeetTheirDeviceTypeRequirements(t *testing.T) {
 
 // lightingOnOff is a host's OnOff server with the Lighting feature.
 func lightingOnOff() contract.ClusterServer {
-	return dtServer{id: onoff.ClusterID, features: onoff.FeatureLighting, attrs: onoff.LightingAttributes(), cmds: onoff.LightingCommands()}
+	return dtServer{id: uint32(onoffdef.ClusterID), features: uint32(onoffdef.FeatureLighting), attrs: onoff.LightingAttributes(), cmds: onoff.LightingCommands()}
 }
 
 // TestLightServersMeetTheLightDeviceTypes: the module's LevelControl (with
@@ -127,11 +132,11 @@ func lightingOnOff() contract.ClusterServer {
 func TestLightServersMeetTheLightDeviceTypes(t *testing.T) {
 	t.Parallel()
 	const (
-		ct  = lightcluster.ColorFeatureColorTemperature
-		xy  = lightcluster.ColorFeatureXY
-		all = ct | xy | lightcluster.ColorFeatureHueSaturation | lightcluster.ColorFeatureEnhancedHue | lightcluster.ColorFeatureColorLoop
+		ct  = colorcontrol.FeatureColorTemperature
+		xy  = colorcontrol.FeatureXy
+		all = ct | xy | colorcontrol.FeatureHueSaturation | colorcontrol.FeatureEnhancedHue | colorcontrol.FeatureColorLoop
 	)
-	servers := func(features lightcluster.ColorFeature) []contract.ClusterServer {
+	servers := func(features colorcontrol.Feature) []contract.ClusterServer {
 		return []contract.ClusterServer{
 			lightingOnOff(),
 			levelcontrol.NewServer(levelcontrol.Config{Lighting: true}),
@@ -142,8 +147,8 @@ func TestLightServersMeetTheLightDeviceTypes(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name     string
-		dt       uint16
-		features lightcluster.ColorFeature
+		dt       datatype.DeviceTypeID
+		features colorcontrol.Feature
 		want     []string
 	}{
 		{"ColorTemperatureLight", 0x010C, 0, nil},
@@ -174,8 +179,8 @@ func TestBooleanStateServerMeetsTheDetectorDeviceTypes(t *testing.T) {
 			t.Parallel()
 			server := measurement.NewBooleanStateServer(measurementSource{contract.MeasurementContact})
 			wantKinds(t, bridgedViolations(t, Spec{
-				StableKey: StringKey(name), DeviceType: dt, FriendlyName: name,
-				Source: deviceTypeSource{dt: dt, servers: []contract.ClusterServer{server}},
+				StableKey: StringKey(name), DeviceType: datatype.DeviceTypeID(dt), FriendlyName: name,
+				Source: deviceTypeSource{dt: datatype.DeviceTypeID(dt), servers: []contract.ClusterServer{server}},
 			}))
 		})
 	}

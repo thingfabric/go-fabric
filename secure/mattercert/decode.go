@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -169,10 +170,10 @@ type DistinguishedName struct {
 	MatterICACID uint64
 	// MatterNodeID is the 64-bit operational Node ID. Set on NOC
 	// Subject only.
-	MatterNodeID uint64
+	MatterNodeID datatype.NodeID
 	// MatterFabricID is the 64-bit Fabric ID. Set on NOC + ICAC
 	// Subject.
-	MatterFabricID uint64
+	MatterFabricID datatype.FabricID
 	// CASEAuthTags collects the (multi-valued) CASE Authenticated
 	// Tags from a NOC subject.
 	CASEAuthTags []uint32
@@ -516,13 +517,13 @@ func decodeDN(d *tlv.Decoder) (DistinguishedName, error) {
 func (dn *DistinguishedName) setMatterID(tag uint8, v uint64) {
 	switch tag {
 	case dnTagMatterNodeID:
-		dn.MatterNodeID, dn.HasNodeID = v, true
+		dn.MatterNodeID, dn.HasNodeID = datatype.NodeID(v), true
 	case dnTagMatterICACID:
 		dn.MatterICACID, dn.HasICACID = v, true
 	case dnTagMatterRCACID:
 		dn.MatterRCACID, dn.HasRCACID = v, true
 	case dnTagMatterFabricID:
-		dn.MatterFabricID, dn.HasFabricID = v, true
+		dn.MatterFabricID, dn.HasFabricID = datatype.FabricID(v), true
 	case dnTagMatterVVSID:
 		dn.MatterVVSID, dn.HasVVSID = v, true
 	case dnTagMatterFirmwareSignID:

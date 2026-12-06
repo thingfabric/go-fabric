@@ -12,6 +12,8 @@ import (
 	"errors"
 	"io"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // nocVerifier is a test verifier whose NOCs are bare public keys and whose
@@ -27,20 +29,20 @@ func (nocVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey, erro
 	return testVerifier{}.VerifyAndExtractPubKey(noc, nil)
 }
 
-func (v nocVerifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
+func (v nocVerifier) PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error) {
 	id, ok := v.nodes[string(noc)]
 	if !ok {
 		return 0, errors.New("unknown noc")
 	}
-	return id, nil
+	return datatype.NodeID(id), nil
 }
 
-func (v nocVerifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
+func (v nocVerifier) PeerFabricIDFromNOC(noc []byte) (datatype.FabricID, error) {
 	id, ok := v.fabrics[string(noc)]
 	if !ok {
 		return 0, errors.New("unknown noc")
 	}
-	return id, nil
+	return datatype.FabricID(id), nil
 }
 
 func (v nocVerifier) PeerCATsFromNOC(noc []byte) ([]uint32, error) {
@@ -62,7 +64,7 @@ func (r singleFabricResolver) ResolveSigma1Destination(dest [32]byte, random [Ra
 	return nil, nil, false
 }
 
-func (r singleFabricResolver) ResolveFabricIndex(uint8) (*Identity, PeerVerifier, bool) {
+func (r singleFabricResolver) ResolveFabricIndex(datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
 	return r.id, r.verifier, true
 }
 
@@ -100,8 +102,8 @@ func newPeerFixture(t *testing.T) peerFixture {
 		controller: controller,
 		root:       root,
 		verifier: nocVerifier{
-			nodes:   map[string]uint64{string(device.NOC): device.NodeID, string(controller.NOC): controller.NodeID},
-			fabrics: map[string]uint64{string(device.NOC): device.FabricID, string(controller.NOC): controller.FabricID},
+			nodes:   map[string]uint64{string(device.NOC): uint64(device.NodeID), string(controller.NOC): uint64(controller.NodeID)},
+			fabrics: map[string]uint64{string(device.NOC): uint64(device.FabricID), string(controller.NOC): uint64(controller.FabricID)},
 			cats:    map[string][]uint32{string(controller.NOC): {0x00010001}},
 		},
 	}
@@ -109,13 +111,13 @@ func newPeerFixture(t *testing.T) peerFixture {
 
 // responder builds the controller side, resolving destinations against
 // the controller's identity exactly as a production responder does.
-func (f peerFixture) responder(sessionID uint16) *Responder {
+func (f peerFixture) responder(sessionID datatype.SessionID) *Responder {
 	r := NewResponder(f.controller, f.verifier, sessionID)
 	r.SetIdentityResolver(singleFabricResolver{id: f.controller, verifier: f.verifier, root: f.root})
 	return r
 }
 
-func (f peerFixture) initiator(t *testing.T, sessionID uint16, rec *ResumptionRecord) *Initiator {
+func (f peerFixture) initiator(t *testing.T, sessionID datatype.SessionID, rec *ResumptionRecord) *Initiator {
 	t.Helper()
 	i, err := NewPeerInitiator(InitiatorConfig{
 		Identity:      f.device,

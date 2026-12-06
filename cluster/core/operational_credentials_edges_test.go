@@ -14,7 +14,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -39,7 +41,7 @@ func (s *listRefusingStore) ListFabrics(ctx context.Context) ([]mstore.FabricRec
 // addFailingStore is the fake store with AddFabric failing.
 type addFailingStore struct{ *fakeStore }
 
-func (addFailingStore) AddFabric(context.Context, mstore.FabricRecord) (uint8, error) {
+func (addFailingStore) AddFabric(context.Context, mstore.FabricRecord) (datatype.FabricIndex, error) {
 	return 0, errors.New("store full")
 }
 
@@ -66,7 +68,7 @@ func TestOpcredsReadsFailWithTheStore(t *testing.T) {
 	}
 	st.down.Store(true)
 	for _, attr := range []uint32{0x0000, 0x0004} { // NOCs, TrustedRootCertificates
-		if v, ok := oc.MatterRead(attr); ok {
+		if v, ok := oc.MatterRead(datatype.AttributeID(attr)); ok {
 			t.Errorf("MatterRead(0x%04X) with a failing store = %v, want unreadable", attr, v)
 		}
 	}
@@ -82,7 +84,7 @@ func TestOpcredsCommandsRefuseTheWrongRequestType(t *testing.T) {
 	t.Parallel()
 	for _, cmd := range []uint32{0x00, 0x02, 0x04, 0x06, 0x07, 0x09, 0x0A, 0x0B} {
 		oc := newOpcreds(t)
-		_, err := oc.MatterInvoke(sessionChallengeCtx(im.WithFabricFilter(context.Background(), true, 1)), cmd, "wrong")
+		_, err := oc.MatterInvoke(sessionChallengeCtx(im.WithFabricFilter(context.Background(), true, 1)), datatype.CommandID(cmd), "wrong")
 		if specserver.StatusOf(err) != im.StatusInvalidCommand || !strings.Contains(err.Error(), "got string") {
 			t.Errorf("command 0x%02X with a string: %v (status %v), want INVALID_COMMAND naming the type", cmd, err, specserver.StatusOf(err))
 		}
@@ -100,7 +102,7 @@ func TestOpcredsAttestationMaterialEdges(t *testing.T) {
 	}
 	full := core.OpcredsAttestation{DACPrivateKey: dacKey, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}
 	ctx := sessionChallengeCtx(context.Background())
-	attest := core.AttestationRequest{AttestationNonce: make([]byte, 32)}
+	attest := opcredsdef.AttestationRequestRequest{AttestationNonce: make([]byte, 32)}
 	with := func(m core.OpcredsAttestation, perr error) *core.OperationalCredentials {
 		oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
 			FailSafe: armedFailSafe(0), SupportedFabrics: 5,
@@ -116,7 +118,7 @@ func TestOpcredsAttestationMaterialEdges(t *testing.T) {
 	if _, err := with(full, down).MatterInvoke(ctx, 0x00, attest); !errors.Is(err, down) {
 		t.Errorf("AttestationRequest with a failing provider: %v, want its error", err)
 	}
-	if _, err := with(full, down).MatterInvoke(ctx, 0x02, core.CertificateChainRequest{CertificateType: 1}); !errors.Is(err, down) {
+	if _, err := with(full, down).MatterInvoke(ctx, 0x02, opcredsdef.CertificateChainRequestRequest{CertificateType: opcredsdef.CertificateChainTypeEnum(1)}); !errors.Is(err, down) {
 		t.Errorf("CertificateChainRequest with a failing provider: %v, want its error", err)
 	}
 	for name, m := range map[string]core.OpcredsAttestation{
@@ -140,7 +142,7 @@ func TestOpcredsAttestationMaterialEdges(t *testing.T) {
 func TestOpcredsCSRForUpdateNeedsAFabric(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	_, err := oc.MatterInvoke(sessionChallengeCtx(context.Background()), 0x04, core.CSRRequest{CSRNonce: make([]byte, 32), IsForUpdateNOC: true})
+	_, err := oc.MatterInvoke(sessionChallengeCtx(context.Background()), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32), IsForUpdateNoc: new(true)})
 	if specserver.StatusOf(err) != im.StatusInvalidCommand {
 		t.Fatalf("CSRRequest(IsForUpdateNOC) without a fabric: %v, want INVALID_COMMAND", err)
 	}
@@ -160,12 +162,12 @@ func TestOpcredsAddNOCOnAStoreThatRefusesTheFabric(t *testing.T) {
 		t.Fatal(err)
 	}
 	rootRaw := buildCoreSignedCert(t, rootPriv, true, rootPriv)
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw}); err != nil {
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatal(err)
 	}
 	pub := issueCSRPendingPubKey(ctx, t, oc, false)
 	noc := buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID, testDefaultNodeID)
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{NOCValue: noc, IPKValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorID: 0x1234})
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{NocValue: noc, IpkValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorId: 0x1234})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +187,7 @@ func TestOpcredsUpdateNOCEdges(t *testing.T) {
 	t.Run("no CSR", func(t *testing.T) {
 		t.Parallel()
 		oc := newOpcreds(t)
-		resp, err := oc.MatterInvoke(ctx, 0x07, core.UpdateNOCRequest{NOCValue: []byte{1}})
+		resp, err := oc.MatterInvoke(ctx, 0x07, opcredsdef.UpdateNocRequest{NocValue: []byte{1}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -199,7 +201,7 @@ func TestOpcredsUpdateNOCEdges(t *testing.T) {
 		oc.SetFailSafe(armedFailSafe(1))
 		issueCSRPendingPubKey(im.WithFabricFilter(ctx, true, 1), t, oc, true)
 		oc.SetFailSafe(armedFailSafe(0))
-		_, err := oc.MatterInvoke(ctx, 0x07, core.UpdateNOCRequest{NOCValue: []byte{1}})
+		_, err := oc.MatterInvoke(ctx, 0x07, opcredsdef.UpdateNocRequest{NocValue: []byte{1}})
 		if specserver.StatusOf(err) != im.StatusUnsupportedAccess {
 			t.Fatalf("%v, want UNSUPPORTED_ACCESS", err)
 		}
@@ -210,7 +212,7 @@ func TestOpcredsUpdateNOCEdges(t *testing.T) {
 		oc.SetFailSafe(armedFailSafe(5))
 		fab := im.WithFabricFilter(ctx, true, 5)
 		issueCSRPendingPubKey(fab, t, oc, true)
-		resp, err := oc.MatterInvoke(fab, 0x07, core.UpdateNOCRequest{NOCValue: []byte{1}})
+		resp, err := oc.MatterInvoke(fab, 0x07, opcredsdef.UpdateNocRequest{NocValue: []byte{1}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -238,7 +240,7 @@ func TestOpcredsUpdateNOCEdges(t *testing.T) {
 			t.Fatal(err)
 		}
 		noc := buildCoreSignedCertForPubKey(t, pub, false, signer, rec.FabricID, rec.NodeID)
-		resp, err := oc.MatterInvoke(fab, 0x07, core.UpdateNOCRequest{NOCValue: noc})
+		resp, err := oc.MatterInvoke(fab, 0x07, opcredsdef.UpdateNocRequest{NocValue: noc})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -278,7 +280,7 @@ func TestOpcredsUpdateNOCOnALegacyFabricRow(t *testing.T) {
 
 	fab := im.WithFabricFilter(ctx, true, idx)
 	noc := mintUpdateNOC(fab, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
-	resp, err := oc.MatterInvoke(fab, 0x07, core.UpdateNOCRequest{NOCValue: noc})
+	resp, err := oc.MatterInvoke(fab, 0x07, opcredsdef.UpdateNocRequest{NocValue: noc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,13 +316,13 @@ func TestOpcredsUpdateFabricLabelEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	var changed []uint8
-	oc.SetOnFabricChanged(func(_ context.Context, idx uint8) { changed = append(changed, idx) })
+	oc.SetOnFabricChanged(func(_ context.Context, idx datatype.FabricIndex) { changed = append(changed, uint8(idx)) })
 	fab := im.WithFabricFilter(ctx, true, idx1)
 	for _, tc := range []struct {
 		label   string
 		changed int
 	}{{"uno", 1}, {"uno", 1}} {
-		resp, err := oc.MatterInvoke(fab, 0x09, core.UpdateFabricLabelRequest{Label: tc.label})
+		resp, err := oc.MatterInvoke(fab, 0x09, opcredsdef.UpdateFabricLabelRequest{Label: tc.label})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -357,7 +359,7 @@ func TestOpcredsUpdateNOCVerifiesAgainstTheStoredRootCertificate(t *testing.T) {
 
 	fab := im.WithFabricFilter(ctx, true, idx)
 	noc := mintUpdateNOC(fab, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
-	resp, err := oc.MatterInvoke(fab, 0x07, core.UpdateNOCRequest{NOCValue: noc})
+	resp, err := oc.MatterInvoke(fab, 0x07, opcredsdef.UpdateNocRequest{NocValue: noc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +379,7 @@ func TestOpcredsLocalReadOfCurrentFabricIndex(t *testing.T) {
 	if got, ok := oc.MatterReadFiltered(ctx, 0x0005); !ok || got != want {
 		t.Fatalf("local CurrentFabricIndex = %v (%v), want MatterRead's %v", got, ok, want)
 	}
-	if want == uint8(0) {
+	if want == datatype.FabricIndex(0) {
 		t.Fatal("MatterRead's CurrentFabricIndex is 0 after AddNOC: the case shows nothing")
 	}
 }

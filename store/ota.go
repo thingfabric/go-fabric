@@ -7,14 +7,16 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // OTAProviderLocation is one DefaultOTAProviders entry of the OTA Software
 // Update Requestor (the ProviderLocation struct).
 type OTAProviderLocation struct {
-	FabricIndex    uint8
-	ProviderNodeID uint64
-	Endpoint       uint16
+	FabricIndex    datatype.FabricIndex
+	ProviderNodeID datatype.NodeID
+	Endpoint       datatype.EndpointNumber
 }
 
 // otaRequestorStateKey is the settings key of the requestor's other
@@ -47,7 +49,7 @@ ORDER BY fabric_index ASC, position ASC`)
 		if len(node) != 8 {
 			return nil, fmt.Errorf("store: list default ota providers: node id of %d bytes", len(node))
 		}
-		e.ProviderNodeID = binary.BigEndian.Uint64(node)
+		e.ProviderNodeID = datatype.NodeID(binary.BigEndian.Uint64(node))
 		out = append(out, e)
 	}
 	if err := rows.Err(); err != nil {
@@ -60,7 +62,7 @@ ORDER BY fabric_index ASC, position ASC`)
 // entries with entries, in order — the fabric-scoped list write, which
 // leaves every other fabric's entries as they are. The entries' FabricIndex
 // is ignored: they belong to fabricIndex.
-func (s *Store) ReplaceDefaultOTAProviders(ctx context.Context, fabricIndex uint8, entries []OTAProviderLocation) error {
+func (s *Store) ReplaceDefaultOTAProviders(ctx context.Context, fabricIndex datatype.FabricIndex, entries []OTAProviderLocation) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: replace default ota providers: begin tx: %w", err)
@@ -73,7 +75,7 @@ func (s *Store) ReplaceDefaultOTAProviders(ctx context.Context, fabricIndex uint
 	for i, e := range entries {
 		if _, err := tx.ExecContext(ctx, `
 INSERT INTO matter_ota_default_providers (fabric_index, position, provider_node_id, endpoint)
-VALUES (?, ?, ?, ?)`, fabricIndex, i, uint64ToBE(e.ProviderNodeID), e.Endpoint); err != nil {
+VALUES (?, ?, ?, ?)`, fabricIndex, i, uint64ToBE(uint64(e.ProviderNodeID)), e.Endpoint); err != nil {
 			return fmt.Errorf("store: replace default ota providers: insert %d: %w", i, err)
 		}
 	}

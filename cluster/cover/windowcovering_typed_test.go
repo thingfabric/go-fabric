@@ -13,6 +13,7 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func ptrOf[T any](v T) *T { return &v }
@@ -31,7 +32,7 @@ func typedCovering(t *testing.T) *wcdef.Server {
 func TestWindowCoveringTypedSetGetOnChanged(t *testing.T) {
 	t.Parallel()
 	s := typedCovering(t)
-	var changes [][]uint32
+	var changes [][]datatype.AttributeID
 	unsubscribe := s.OnChanged(func(_ wcdef.State, change contract.Change) {
 		changed := change.Attributes
 		changes = append(changes, changed)
@@ -51,7 +52,7 @@ func TestWindowCoveringTypedSetGetOnChanged(t *testing.T) {
 		st.CurrentPositionLiftPercentage == nil || *st.CurrentPositionLiftPercentage != 25 {
 		t.Errorf("state %+v", st)
 	}
-	want := []uint32{wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercent100ths}
+	want := []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercent100ths}
 	if len(changes) != 1 || !slices.Equal(changes[0], want) {
 		t.Errorf("changes %v, want [%v]", changes, want)
 	}
@@ -63,7 +64,7 @@ func TestWindowCoveringTypedSetGetOnChanged(t *testing.T) {
 	if got := s.Get(); got.Mode != wcdef.ModeMaintenanceMode || got.ConfigStatus&wcdef.ConfigStatusOperational != 0 {
 		t.Errorf("after MaintenanceMode: %+v", got)
 	}
-	if last := changes[len(changes)-1]; !slices.Equal(last, []uint32{wcdef.AttrConfigStatus, wcdef.AttrMode}) {
+	if last := changes[len(changes)-1]; !slices.Equal(last, []datatype.AttributeID{wcdef.AttrConfigStatus, wcdef.AttrMode}) {
 		t.Errorf("the Mode change reported %v", last)
 	}
 
@@ -124,7 +125,7 @@ func TestWindowCoveringTypedEmitAndOnWrite(t *testing.T) {
 	}
 	refusal := errors.New("the installer locked the mode")
 	var seen []wcdef.ModeBitmap
-	if err := s.OnWrite(func(_ context.Context, next wcdef.State, attrID uint32) error {
+	if err := s.OnWrite(func(_ context.Context, next wcdef.State, attrID datatype.AttributeID) error {
 		seen = append(seen, next.Mode)
 		return refusal
 	}); err != nil {

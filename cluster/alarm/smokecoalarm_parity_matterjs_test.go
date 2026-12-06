@@ -13,6 +13,7 @@ import (
 	sdef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -25,16 +26,16 @@ type (
 
 func smokeSnapshot(t *testing.T) snapCluster {
 	t.Helper()
-	return paritytest.ClusterSnapshot(t, alarm.ClusterID)
+	return paritytest.ClusterSnapshot(t, sdef.ClusterID)
 }
 
 // conformance is the shared matter.js conformance evaluator.
 var conformance = paritytest.Conformance
 
-func featureNames(f alarm.Feature) map[string]bool {
+func featureNames(f sdef.Feature) map[string]bool {
 	return map[string]bool{
-		"SMOKE": f&alarm.FeatureSmokeAlarm != 0,
-		"CO":    f&alarm.FeatureCOAlarm != 0,
+		"SMOKE": f&sdef.FeatureSmokeAlarm != 0,
+		"CO":    f&sdef.FeatureCoAlarm != 0,
 	}
 }
 
@@ -56,35 +57,35 @@ func TestParityMatterJS_SmokeCoAlarmRevisionAndIDs(t *testing.T) {
 		t.Errorf("Revision = %d, want %d", alarm.Revision(), js.Revision)
 	}
 	for name, id := range map[string]uint32{
-		"ExpressedState": alarm.AttrExpressedState, "SmokeState": alarm.AttrSmokeState,
-		"CoState": alarm.AttrCOState, "BatteryAlert": alarm.AttrBatteryAlert,
-		"DeviceMuted": alarm.AttrDeviceMuted, "TestInProgress": alarm.AttrTestInProgress,
-		"HardwareFaultAlert": alarm.AttrHardwareFaultAlert, "EndOfServiceAlert": alarm.AttrEndOfServiceAlert,
-		"InterconnectSmokeAlarm": alarm.AttrInterconnectSmokeAlarm, "InterconnectCoAlarm": alarm.AttrInterconnectCOAlarm,
-		"ContaminationState": alarm.AttrContaminationState, "SmokeSensitivityLevel": alarm.AttrSmokeSensitivityLevel,
-		"ExpiryDate": alarm.AttrExpiryDate, "Unmounted": alarm.AttrUnmounted,
+		"ExpressedState": uint32(sdef.AttrExpressedState), "SmokeState": uint32(sdef.AttrSmokeState),
+		"CoState": uint32(sdef.AttrCoState), "BatteryAlert": uint32(sdef.AttrBatteryAlert),
+		"DeviceMuted": uint32(sdef.AttrDeviceMuted), "TestInProgress": uint32(sdef.AttrTestInProgress),
+		"HardwareFaultAlert": uint32(sdef.AttrHardwareFaultAlert), "EndOfServiceAlert": uint32(sdef.AttrEndOfServiceAlert),
+		"InterconnectSmokeAlarm": uint32(sdef.AttrInterconnectSmokeAlarm), "InterconnectCoAlarm": uint32(sdef.AttrInterconnectCoAlarm),
+		"ContaminationState": uint32(sdef.AttrContaminationState), "SmokeSensitivityLevel": uint32(sdef.AttrSmokeSensitivityLevel),
+		"ExpiryDate": uint32(sdef.AttrExpiryDate), "Unmounted": uint32(sdef.AttrUnmounted),
 	} {
-		if got := byName(t, js.Attributes, name).ID; got != id {
+		if got := byName(t, js.Attributes, name).ID; datatype.AttributeID(got) != datatype.AttributeID(id) {
 			t.Errorf("attribute %s = 0x%04X, want 0x%04X", name, id, got)
 		}
 	}
 	for name, id := range map[string]uint32{
-		"SmokeAlarm": alarm.EventSmokeAlarm, "CoAlarm": alarm.EventCOAlarm, "LowBattery": alarm.EventLowBattery,
-		"HardwareFault": alarm.EventHardwareFault, "EndOfService": alarm.EventEndOfService,
-		"SelfTestComplete": alarm.EventSelfTestComplete, "AlarmMuted": alarm.EventAlarmMuted,
-		"MuteEnded": alarm.EventMuteEnded, "InterconnectSmokeAlarm": alarm.EventInterconnectSmokeAlarm,
-		"InterconnectCoAlarm": alarm.EventInterconnectCOAlarm, "AllClear": alarm.EventAllClear,
+		"SmokeAlarm": uint32(sdef.EventSmokeAlarm), "CoAlarm": uint32(sdef.EventCoAlarm), "LowBattery": uint32(sdef.EventLowBattery),
+		"HardwareFault": uint32(sdef.EventHardwareFault), "EndOfService": uint32(sdef.EventEndOfService),
+		"SelfTestComplete": uint32(sdef.EventSelfTestComplete), "AlarmMuted": uint32(sdef.EventAlarmMuted),
+		"MuteEnded": uint32(sdef.EventMuteEnded), "InterconnectSmokeAlarm": uint32(sdef.EventInterconnectSmokeAlarm),
+		"InterconnectCoAlarm": uint32(sdef.EventInterconnectCoAlarm), "AllClear": uint32(sdef.EventAllClear),
 	} {
-		if got := byName(t, js.Events, name).ID; got != id {
+		if got := byName(t, js.Events, name).ID; datatype.AttributeID(got) != datatype.AttributeID(id) {
 			t.Errorf("event %s = 0x%02X, want 0x%02X", name, id, got)
 		}
 	}
 	cmd := byName(t, js.Commands, "SelfTestRequest")
-	if cmd.ID != alarm.CmdSelfTestRequest || cmd.Response != "status" || cmd.Conformance != "O" {
+	if datatype.CommandID(cmd.ID) != sdef.CmdSelfTestRequest || cmd.Response != "status" || cmd.Conformance != "O" {
 		t.Errorf("SelfTestRequest = %+v; the server treats it as optional id 0 with a status response", cmd)
 	}
 	for _, f := range js.Features {
-		want := map[string]alarm.Feature{"SMOKE": alarm.FeatureSmokeAlarm, "CO": alarm.FeatureCOAlarm}[f.Name]
+		want := map[string]sdef.Feature{"SMOKE": sdef.FeatureSmokeAlarm, "CO": sdef.FeatureCoAlarm}[f.Name]
 		if want == 0 || uint32(want) != 1<<f.Bit {
 			t.Errorf("feature %s bit %d has no matching constant", f.Name, f.Bit)
 		}
@@ -95,7 +96,7 @@ func TestParityMatterJS_SmokeCoAlarmRevisionAndIDs(t *testing.T) {
 			continue
 		}
 		writable := strings.HasPrefix(a.Access, "RW")
-		if writable != (a.ID == alarm.AttrSmokeSensitivityLevel) {
+		if writable != (datatype.AttributeID(a.ID) == sdef.AttrSmokeSensitivityLevel) {
 			t.Errorf("%s access %q disagrees with the server's single writable attribute", a.Name, a.Access)
 		}
 		if writable && !strings.Contains(a.Access, "VM") {
@@ -118,7 +119,7 @@ func TestParityMatterJS_SmokeCoAlarmConformance(t *testing.T) {
 		alarm.OptionalUnmounted,
 	}
 	built := 0
-	for features := alarm.Feature(0); features <= 3; features++ {
+	for features := sdef.Feature(0); features <= 3; features++ {
 		for mask := range 1 << len(optionals) {
 			var opt alarm.Optional
 			for i, o := range optionals {
@@ -150,8 +151,8 @@ func TestParityMatterJS_SmokeCoAlarmConformance(t *testing.T) {
 					}
 				}
 			}
-			check("attribute", js.Attributes, srv.MatterAttributes())
-			check("event", js.Events, srv.MatterEvents())
+			check("attribute", js.Attributes, paritytest.Uint32s(srv.MatterAttributes()))
+			check("event", js.Events, paritytest.Uint32s(srv.MatterEvents()))
 		}
 	}
 	if built == 0 {
@@ -185,9 +186,9 @@ func TestParityMatterJS_SmokeCoAlarmEventPriorities(t *testing.T) {
 	srv.SetMatterEventEmitter(rec)
 	d.set(func(s *sdef.State) {
 		*s = sdef.State{
-			SmokeState: alarm.AlarmWarning, CoState: alarm.AlarmWarning, BatteryAlert: alarm.AlarmWarning,
-			DeviceMuted: alarm.Muted, HardwareFaultAlert: true, EndOfServiceAlert: alarm.EndOfServiceExpired,
-			InterconnectSmokeAlarm: alarm.AlarmWarning, InterconnectCoAlarm: alarm.AlarmWarning, TestInProgress: true,
+			SmokeState: sdef.AlarmStateWarning, CoState: sdef.AlarmStateWarning, BatteryAlert: sdef.AlarmStateWarning,
+			DeviceMuted: sdef.MuteStateMuted, HardwareFaultAlert: true, EndOfServiceAlert: sdef.EndOfServiceExpired,
+			InterconnectSmokeAlarm: sdef.AlarmStateWarning, InterconnectCoAlarm: sdef.AlarmStateWarning, TestInProgress: true,
 		}
 	})
 	srv.Refresh()
@@ -195,13 +196,13 @@ func TestParityMatterJS_SmokeCoAlarmEventPriorities(t *testing.T) {
 	srv.Refresh()
 	seen := map[uint32]bool{}
 	for _, e := range rec.take() {
-		seen[e.event] = true
-		if e.priority != want[e.event] {
-			t.Errorf("event 0x%02X priority %d, want %d (matter.js)", e.event, e.priority, want[e.event])
+		seen[uint32(e.event)] = true
+		if e.priority != want[uint32(e.event)] {
+			t.Errorf("event 0x%02X priority %d, want %d (matter.js)", e.event, e.priority, want[uint32(e.event)])
 		}
 	}
 	for _, id := range srv.MatterEvents() {
-		if !seen[id] {
+		if !seen[uint32(id)] {
 			t.Errorf("event 0x%02X is listed but no transition emitted it", id)
 		}
 	}
@@ -211,10 +212,10 @@ func TestParityMatterJS_SmokeCoAlarmEventPriorities(t *testing.T) {
 // server is mounted on: SmokeCoAlarm (0x0076) mandates the cluster.
 func TestParityMatterJS_SmokeCoAlarmDeviceType(t *testing.T) {
 	t.Parallel()
-	if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(alarm.DeviceTypeSmokeCoAlarm)); name != "SmokeCoAlarm" {
+	if name, _ := schema.DeviceTypeName(alarm.DeviceTypeSmokeCoAlarm); name != "SmokeCoAlarm" {
 		t.Errorf("device type 0x%04X is %q", alarm.DeviceTypeSmokeCoAlarm, name)
 	}
-	if !schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(alarm.DeviceTypeSmokeCoAlarm), alarm.ClusterID) {
+	if !schema.DeviceTypeRequiresServerCluster(alarm.DeviceTypeSmokeCoAlarm, sdef.ClusterID) {
 		t.Error("SmokeCoAlarm does not mandate the SmokeCoAlarm cluster in the snapshot")
 	}
 }
@@ -225,15 +226,15 @@ func TestParityMatterJS_SmokeCoAlarmDeviceType(t *testing.T) {
 func TestParityMatterJS_SmokeCoAlarmEnumValues(t *testing.T) {
 	t.Parallel()
 	got := []uint8{
-		uint8(alarm.AlarmNormal), uint8(alarm.AlarmWarning), uint8(alarm.AlarmCritical),
-		uint8(alarm.SensitivityHigh), uint8(alarm.SensitivityStandard), uint8(alarm.SensitivityLow),
-		uint8(alarm.ExpressedNormal), uint8(alarm.ExpressedSmokeAlarm), uint8(alarm.ExpressedCOAlarm),
-		uint8(alarm.ExpressedBatteryAlert), uint8(alarm.ExpressedTesting), uint8(alarm.ExpressedHardwareFault),
-		uint8(alarm.ExpressedEndOfService), uint8(alarm.ExpressedInterconnectSmoke), uint8(alarm.ExpressedInterconnectCO),
-		uint8(alarm.ExpressedInoperative),
-		uint8(alarm.NotMuted), uint8(alarm.Muted),
-		uint8(alarm.EndOfServiceNormal), uint8(alarm.EndOfServiceExpired),
-		uint8(alarm.ContaminationNormal), uint8(alarm.ContaminationLow), uint8(alarm.ContaminationWarning), uint8(alarm.ContaminationCritical),
+		uint8(sdef.AlarmStateNormal), uint8(sdef.AlarmStateWarning), uint8(sdef.AlarmStateCritical),
+		uint8(sdef.SensitivityHigh), uint8(sdef.SensitivityStandard), uint8(sdef.SensitivityLow),
+		uint8(sdef.ExpressedStateNormal), uint8(sdef.ExpressedStateSmokeAlarm), uint8(sdef.ExpressedStateCoAlarm),
+		uint8(sdef.ExpressedStateBatteryAlert), uint8(sdef.ExpressedStateTesting), uint8(sdef.ExpressedStateHardwareFault),
+		uint8(sdef.ExpressedStateEndOfService), uint8(sdef.ExpressedStateInterconnectSmoke), uint8(sdef.ExpressedStateInterconnectCo),
+		uint8(sdef.ExpressedStateInoperative),
+		uint8(sdef.MuteStateNotMuted), uint8(sdef.MuteStateMuted),
+		uint8(sdef.EndOfServiceNormal), uint8(sdef.EndOfServiceExpired),
+		uint8(sdef.ContaminationStateNormal), uint8(sdef.ContaminationStateLow), uint8(sdef.ContaminationStateWarning), uint8(sdef.ContaminationStateCritical),
 	}
 	want := []uint8{0, 1, 2, 0, 1, 2, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 0, 1, 0, 1, 2, 3}
 	if !slices.Equal(got, want) {
@@ -248,9 +249,9 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	all := alarm.OptionalDeviceMuted | alarm.OptionalInterconnectSmokeAlarm | alarm.OptionalInterconnectCOAlarm |
 		alarm.OptionalExpiryDate | alarm.OptionalUnmounted
-	for _, f := range []alarm.Feature{alarm.FeatureSmokeAlarm, alarm.FeatureCOAlarm, alarm.FeatureSmokeAlarm | alarm.FeatureCOAlarm} {
+	for _, f := range []sdef.Feature{sdef.FeatureSmokeAlarm, sdef.FeatureCoAlarm, sdef.FeatureSmokeAlarm | sdef.FeatureCoAlarm} {
 		opts := []alarm.Optional{0, all}
-		if f&alarm.FeatureSmokeAlarm != 0 {
+		if f&sdef.FeatureSmokeAlarm != 0 {
 			opts = append(opts, all|alarm.OptionalContaminationState|alarm.OptionalSmokeSensitivityLevel)
 		}
 		for _, o := range opts {

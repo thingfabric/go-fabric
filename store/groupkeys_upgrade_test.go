@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -41,7 +42,7 @@ func TestRemoveGroupKeySet_DropsOnlyItsMappings(t *testing.T) {
 	addTestFabric(t, s, 1, 1)
 	addTestFabric(t, s, 2, 2)
 	for _, f := range []uint8{1, 2} {
-		if err := s.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: f, GroupKeySetID: 7, EpochKey0: epochKey(f), EpochStart0: 1}); err != nil {
+		if err := s.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: datatype.FabricIndex(f), GroupKeySetID: 7, EpochKey0: epochKey(f), EpochStart0: 1}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -226,7 +227,7 @@ func TestRemoveGroupKeys_StatementFailure(t *testing.T) {
 // insertLegacyKeySet writes a key set (epoch key 0 epochKey(id), start 1)
 // with the columns every schema step has: the release's Store names v10's
 // seal mark, which a database before v10 lacks.
-func insertLegacyKeySet(t *testing.T, db *sql.DB, fabricIndex uint8, id uint16) {
+func insertLegacyKeySet(t *testing.T, db *sql.DB, fabricIndex datatype.FabricIndex, id uint16) {
 	t.Helper()
 	if _, err := db.ExecContext(t.Context(), `
 INSERT INTO matter_group_keys (fabric_index, group_key_set_id, security_policy, epoch_key_0, epoch_start_0)
@@ -238,7 +239,7 @@ VALUES (?, ?, 0, ?, 1)`, fabricIndex, id, epochKey(byte(id))); err != nil {
 // insertLegacyMapping writes a key-map entry with the columns every schema
 // step has: the release's Store names v11's position, which a database
 // before v11 lacks.
-func insertLegacyMapping(t *testing.T, db *sql.DB, fabricIndex uint8, groupID, keySetID uint16) error {
+func insertLegacyMapping(t *testing.T, db *sql.DB, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, keySetID uint16) error {
 	t.Helper()
 	_, err := db.ExecContext(t.Context(), `
 INSERT INTO matter_group_key_map (fabric_index, group_id, group_key_set_id) VALUES (?, ?, ?)`, fabricIndex, groupID, keySetID)
@@ -247,7 +248,7 @@ INSERT INTO matter_group_key_map (fabric_index, group_id, group_key_set_id) VALU
 
 // legacyMappings counts the fabric's key-map entries and returns the set
 // of the first, read with the columns every schema step has.
-func legacyMappings(t *testing.T, db *sql.DB, fabricIndex uint8) (n int, firstSet uint16) {
+func legacyMappings(t *testing.T, db *sql.DB, fabricIndex datatype.FabricIndex) (n int, firstSet uint16) {
 	t.Helper()
 	if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*), COALESCE(MIN(group_key_set_id), 0) FROM matter_group_key_map WHERE fabric_index = ?`, fabricIndex).Scan(&n, &firstSet); err != nil {
 		t.Fatal(err)

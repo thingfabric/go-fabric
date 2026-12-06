@@ -18,7 +18,10 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -443,7 +446,7 @@ func (b *Bridge) replyChunkLeg(ctx context.Context, op string, src net.Addr, req
 	return chunkLeg{
 		op: op, src: src,
 		sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID, role: !proto.Initiator,
-		send: func(_ int, body []byte) (uint32, error) {
+		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkHdr := *requestHdr
 			b.refreshAckCounter(&chunkHdr, proto.ExchangeID, !proto.Initiator)
 			if err := b.sendReplyReliable(src, &chunkHdr, proto, opcode, body); err != nil {
@@ -476,7 +479,7 @@ var errChunkWaitAborted = errors.New("bridge: chunk wait aborted")
 // and when the wait is disarmed by another hand: the close of its session
 // ([Bridge.SessionClosed]; [errChunkWaitDisarmed] too). Review II,
 // R2-P1-req2-01.
-func (b *Bridge) awaitChunkStatusResponseWithin(timeout time.Duration, done, abort <-chan struct{}, waitCh <-chan statusAnswer, op string, src net.Addr, sessionID, exchangeID uint16, initiator bool, chunkIdx int, chunk im.ReportData) error {
+func (b *Bridge) awaitChunkStatusResponseWithin(timeout time.Duration, done, abort <-chan struct{}, waitCh <-chan statusAnswer, op string, src net.Addr, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, chunkIdx int, chunk im.ReportData) error {
 	timer := b.clk().NewTimer(timeout)
 	defer timer.Stop()
 	select {
@@ -804,6 +807,11 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	if challenge, ok := b.sessionAttestationChallenge(requestHdr.SessionID); ok {
 		invokeCtx = core.WithInvokeAttestationChallenge(invokeCtx, challenge)
 	}
+	// The session's owner, as the root's OperationalCredentials reaches it
+	// to move the PASE session onto the fabric an AddNOC installed
+	// (contract.CommissioningSession): stamped for that server's commands
+	// alone, per command ([rootCommissioningDispatcher]).
+	invokeDispatcher := b.withCommissioningSession(dispatcher, requestHdr.SessionID)
 	// The gate above passed, so a set Timed flag means a valid window.
 	invokeCtx = im.WithTimedInteraction(invokeCtx, req.TimedRequest)
 	// Whether the session carries Large Messages: it does exactly over a
@@ -829,9 +837,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 		// Deferred, so a command that panics still ends the commits
 		// snapshotInvokedClusters opened.
 		defer b.reportInvokeChanges(invokeCtx, dispatcher, before)
-		resp = im.HandleInvokeRequest(invokeCtx, dispatcher, req)
-		b.adoptPASESessionOnAddNOC(requestHdr.SessionID, resp)
-		b.closePASESessionsOnCommissioningComplete(invokeCtx, resp)
+		resp = im.HandleInvokeRequest(invokeCtx, invokeDispatcher, req)
 	}()
 	for i := range resp.Responses {
 		rewriteInvokeResponseCommand(&resp.Responses[i])
@@ -1042,8 +1048,8 @@ func (b *Bridge) reportWrittenAttributes(results []im.WriteResult) {
 
 // invokedCluster names one cluster instance an invoke ran against.
 type invokedCluster struct {
-	endpoint uint16
-	cluster  uint32
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
 }
 
 // snapshotInvokedClusters reads every attribute of each cluster an invoke
@@ -1058,11 +1064,11 @@ type invokedCluster struct {
 // change (CommandInvokeResponse.ts:330-358, :493; Datasource.ts:1455-1457,
 // :1319 at db021da0). A subscription manager is required for the
 // comparison to matter; without one this is a no-op.
-func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) map[invokedCluster]map[uint32]attributeReading {
+func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) map[invokedCluster]map[datatype.AttributeID]attributeReading {
 	if b.subscriptionManagerLocked() == nil {
 		return nil
 	}
-	out := map[invokedCluster]map[uint32]attributeReading{}
+	out := map[invokedCluster]map[datatype.AttributeID]attributeReading{}
 	for _, inv := range req.Invokes {
 		for _, endpoint := range commandEndpoints(ctx, d, inv.Path) {
 			key := invokedCluster{endpoint, inv.Path.Cluster}
@@ -1081,7 +1087,7 @@ func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, r
 // endpoints a wildcard-endpoint command runs at
 // (endpoint.TopologyDispatcher.CommandTargets).
 type commandTargetLister interface {
-	CommandTargets(path im.ConcreteCommandPath, authorize im.CommandAuthorizer) []uint16
+	CommandTargets(path im.ConcreteCommandPath, authorize im.CommandAuthorizer) []datatype.EndpointNumber
 }
 
 // commandEndpoints is the endpoints path may run at: its own for a
@@ -1089,9 +1095,9 @@ type commandTargetLister interface {
 // the command, narrowed to the group's endpoints for a group command. The
 // access check is not asked — a snapshot of an endpoint the command then
 // does not reach compares equal and reports nothing.
-func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.ConcreteCommandPath) []uint16 {
+func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.ConcreteCommandPath) []datatype.EndpointNumber {
 	if path.HasEndpoint {
-		return []uint16{path.Endpoint}
+		return []datatype.EndpointNumber{path.Endpoint}
 	}
 	lister, ok := d.(commandTargetLister)
 	if !ok || !path.HasCluster || !path.HasCommand {
@@ -1099,7 +1105,7 @@ func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.ConcreteComm
 	}
 	targets := lister.CommandTargets(path, nil)
 	if group, isGroup := im.GroupSubjectFromContext(ctx); isGroup {
-		targets = slices.DeleteFunc(slices.Clone(targets), func(e uint16) bool { return !slices.Contains(group.Endpoints, e) })
+		targets = slices.DeleteFunc(slices.Clone(targets), func(e datatype.EndpointNumber) bool { return !slices.Contains(group.Endpoints, e) })
 	}
 	return targets
 }
@@ -1126,7 +1132,7 @@ type invokeCommitTable struct {
 // running against it and the attributes its servers reported meanwhile.
 type invokeCommit struct {
 	running int
-	held    []uint32
+	held    []datatype.AttributeID
 	// advance: a server changed an attribute meanwhile whose report waits
 	// for its throttle ([Bridge.quieterChanged]); the commit advances the
 	// version for it without marking it dirty.
@@ -1150,7 +1156,7 @@ func (t *invokeCommitTable) begin(key invokedCluster) {
 
 // hold records attrs as changed in the commit of (endpoint, cluster) and
 // reports true when one is open; false leaves the change to the caller.
-func (t *invokeCommitTable) hold(endpoint uint16, cluster uint32, attrs []uint32) bool {
+func (t *invokeCommitTable) hold(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attrs []datatype.AttributeID) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	c, ok := t.open[invokedCluster{endpoint, cluster}]
@@ -1169,7 +1175,7 @@ func (t *invokeCommitTable) hold(endpoint uint16, cluster uint32, attrs []uint32
 // attributes held so far and whether an advance without a report is owed
 // ([invokeCommitTable.advanceAtEnd]); the commit closes with its last
 // command.
-func (t *invokeCommitTable) end(key invokedCluster) (held []uint32, advance bool) {
+func (t *invokeCommitTable) end(key invokedCluster) (held []datatype.AttributeID, advance bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	c, ok := t.open[key]
@@ -1198,7 +1204,7 @@ func (t *invokeCommitTable) end(key invokedCluster) (held []uint32, advance bool
 // those changes. Found by the CHIP Python harness (TC-IDM-1.5 subscribes to
 // Breadcrumb and arms the fail-safe). The comparison is by value
 // ([attributeReading]), as matter.js's Datasource deep-compares.
-func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, before map[invokedCluster]map[uint32]attributeReading) {
+func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, before map[invokedCluster]map[datatype.AttributeID]attributeReading) {
 	if len(before) == 0 {
 		return
 	}
@@ -1217,7 +1223,7 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 	ended := make(map[invokedCluster]bool, len(before))
 	defer func() {
 		type endedCommit struct {
-			held    []uint32
+			held    []datatype.AttributeID
 			advance bool
 		}
 		left := make(map[invokedCluster]endedCommit)
@@ -1260,7 +1266,7 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 // that changed a value, a quieter one's included
 // (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
 // db021da0).
-func reportCommandChange(topo *endpointpkg.Topology, mgr *subscription.Manager, key invokedCluster, changed []uint32, advance bool) {
+func reportCommandChange(topo *endpointpkg.Topology, mgr *subscription.Manager, key invokedCluster, changed []datatype.AttributeID, advance bool) {
 	if len(changed) == 0 && !advance {
 		return
 	}
@@ -1286,7 +1292,7 @@ func reportCommandChange(topo *endpointpkg.Topology, mgr *subscription.Manager, 
 // the server's own rules, as matter.js reports a quieter property only
 // when its QuietEvent emits, so the before/after comparison leaves them
 // out.
-func selfReportedAttributes(topo *endpointpkg.Topology, key invokedCluster) map[uint32]bool {
+func selfReportedAttributes(topo *endpointpkg.Topology, key invokedCluster) map[datatype.AttributeID]bool {
 	if topo == nil {
 		return nil
 	}
@@ -1302,7 +1308,7 @@ func selfReportedAttributes(topo *endpointpkg.Topology, key invokedCluster) map[
 		if !ok {
 			return nil
 		}
-		out := map[uint32]bool{}
+		out := map[datatype.AttributeID]bool{}
 		for _, attr := range lister.MatterSelfReportedAttributes() {
 			out[attr] = true
 		}
@@ -1320,8 +1326,8 @@ func selfReportedAttributes(topo *endpointpkg.Topology, key invokedCluster) map[
 // filter — and a change the command makes is seen whoever invoked it; each
 // subscriber's report stays filtered by its own request (fable-read-6a-gate
 // §6).
-func readCluster(_ context.Context, d im.Dispatcher, key invokedCluster) map[uint32]attributeReading {
-	out := map[uint32]attributeReading{}
+func readCluster(_ context.Context, d im.Dispatcher, key invokedCluster) map[datatype.AttributeID]attributeReading {
+	out := map[datatype.AttributeID]attributeReading{}
 	path := im.ConcreteAttributePath{Endpoint: key.endpoint, Cluster: key.cluster, HasEndpoint: true, HasCluster: true}
 	//nolint:contextcheck // the snapshot reads without the request behind the command (above)
 	for _, r := range d.Read(context.Background(), path) {
@@ -1425,45 +1431,160 @@ func oversizedInvokeEntry(ent im.InvokeResponseEntry) im.InvokeResponseEntry {
 // sessionFabricAdopter is the optional capability of the session table to
 // move a session onto a fabric (operational.Manager.AdoptFabricIndex).
 type sessionFabricAdopter interface {
-	AdoptFabricIndex(sessionID uint16, fabricIndex uint8) error
+	AdoptFabricIndex(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) error
 }
 
-// adoptPASESessionOnAddNOC moves the PASE session an AddNOC succeeded on
-// onto the fabric it installed, so the commands that follow on it have
-// that fabric as their accessing fabric — matter.js
-// OperationalCredentialsServer.addNoc sets `session.fabric = fabric` for a
-// PASE session, chip calls SecureSession::AdoptFabricIndex. Without it a
-// CommissioningComplete sent over PASE after AddNOC was refused by the
-// fabric-scoped access gate (UnsupportedAccess) instead of reaching the
-// cluster, which answers InvalidAuthentication (TC-CGEN-2.4). The session
-// stays a PASE session (its implicit Administer grant and the PASE-only
-// rules still apply).
-func (b *Bridge) adoptPASESessionOnAddNOC(sessionID uint16, resp im.InvokeResponse) {
-	if sessionID == 0 || !b.resolveSessionPASE(sessionID) {
-		return
+// rootCommissioningDispatcher is the endpoint dispatcher of one invoke
+// request that hands the session's [contract.CommissioningSession] to a
+// command of OperationalCredentials on endpoint 0 and to no other: a
+// server of another cluster, or on another endpoint, never reaches the
+// session's owner (review of PR A, R1). The scope is the resolved concrete
+// path: a wildcard-endpoint command of OperationalCredentials gets the
+// session where it runs on endpoint 0 and nowhere else
+// ([rootCommissioningDispatcher.InvokeAuthorized], review of PR A, R8).
+type rootCommissioningDispatcher struct {
+	*endpointpkg.TopologyDispatcher
+	session commissioningSession
+}
+
+// Invoke implements [im.Dispatcher].
+func (d rootCommissioningDispatcher) Invoke(ctx context.Context, path im.ConcreteCommandPath, fields any) im.InvokeResult {
+	if path.HasEndpoint && path.Endpoint == 0 && path.Cluster == opcredsdef.ClusterID {
+		ctx = contract.WithCommissioningSession(ctx, d.session)
 	}
-	for _, e := range resp.Responses {
-		if e.Path.Cluster != 0x003E || !e.HasResponse { // OperationalCredentials
+	return d.TopologyDispatcher.Invoke(ctx, path, fields)
+}
+
+// InvokeAuthorized implements [im.AuthorizingInvoker] with the scope of
+// [rootCommissioningDispatcher.Invoke] on each resolved concrete path: a
+// wildcard-endpoint command of OperationalCredentials runs on endpoint 0
+// with the session and on every other endpoint without it. matter.js moves
+// the session onto the new fabric in the server, whichever path the AddNOC
+// came by (review of PR A, R8; Fable's read, fact-pr-a-fixes-read.md V,
+// low 1). The expansion is the topology dispatcher's, in two passes that
+// partition its targets — endpoint 0, which the expansion visits first,
+// then the rest — so the results keep their order and authorize is asked
+// once per endpoint, in that order, as one pass asks it.
+func (d rootCommissioningDispatcher) InvokeAuthorized(ctx context.Context, path im.ConcreteCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
+	if path.HasEndpoint {
+		return []im.InvokeResult{d.Invoke(ctx, path, fields)}
+	}
+	if path.Cluster != opcredsdef.ClusterID {
+		return d.TopologyDispatcher.InvokeAuthorized(ctx, path, fields, authorize)
+	}
+	only := func(root bool) im.CommandAuthorizer {
+		return func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) im.StatusCode {
+			if (endpoint == 0) != root {
+				return im.StatusUnsupportedEndpoint
+			}
+			if authorize == nil {
+				return im.StatusSuccess
+			}
+			return authorize(endpoint, cluster, command)
+		}
+	}
+	results := d.TopologyDispatcher.InvokeAuthorized(contract.WithCommissioningSession(ctx, d.session), path, fields, only(true))
+	return append(results, d.TopologyDispatcher.InvokeAuthorized(ctx, path, fields, only(false))...)
+}
+
+// withCommissioningSession returns dispatcher as the request on sessionID
+// dispatches its commands through ([rootCommissioningDispatcher]); a
+// dispatcher other than the topology's hands no command the session.
+func (b *Bridge) withCommissioningSession(dispatcher im.Dispatcher, sessionID datatype.SessionID) im.Dispatcher {
+	td, ok := dispatcher.(*endpointpkg.TopologyDispatcher)
+	if !ok || td == nil {
+		return dispatcher
+	}
+	return rootCommissioningDispatcher{TopologyDispatcher: td, session: commissioningSession{b: b, sessionID: sessionID}}
+}
+
+// commissioningSession is the bridge's [contract.CommissioningSession]
+// for a command that arrived on sessionID.
+type commissioningSession struct {
+	b         *Bridge
+	sessionID datatype.SessionID
+}
+
+// errFabricNotHeld is [commissioningSession.AdoptFabric] for a fabric the
+// root's OperationalCredentials does not list.
+var errFabricNotHeld = errors.New("bridge: the fabric is not one the node holds")
+
+// AdoptFabric moves the PASE session the command arrived on onto fabric —
+// chip calls SecureSession::AdoptFabricIndex — through the session table's
+// optional capability ([sessionFabricAdopter]); a CASE session, the
+// unsecured id 0 or a table without the capability is left as it is. The
+// session stays a PASE session (its implicit Administer grant and the
+// PASE-only rules still apply). A fabric the root's OperationalCredentials
+// does not list in its Fabrics attribute ([Bridge.rootHoldsFabric]) is
+// refused with [errFabricNotHeld], fabric 0 among them.
+func (c commissioningSession) AdoptFabric(fabric datatype.FabricIndex) error {
+	b := c.b
+	if c.sessionID == 0 || !b.resolveSessionPASE(c.sessionID) {
+		return nil
+	}
+	if fabric == 0 || !b.rootHoldsFabric(fabric) {
+		return fmt.Errorf("%w: fabric index %d", errFabricNotHeld, fabric)
+	}
+	b.mu.RLock()
+	adopter, ok := b.sessionRegistry.(sessionFabricAdopter)
+	if !ok {
+		adopter, ok = b.sessions.(sessionFabricAdopter)
+	}
+	b.mu.RUnlock()
+	if !ok {
+		return nil
+	}
+	if err := adopter.AdoptFabricIndex(c.sessionID, fabric); err != nil {
+		b.logger.Debug("matter.rx.im.addnoc.adopt_failed",
+			slog.Int("session_id", int(c.sessionID)), slog.Any("err", err))
+	}
+	return nil
+}
+
+// rootHoldsFabric reports whether the root's OperationalCredentials lists
+// fabric in its Fabrics attribute, read whole (not fabric-filtered) and
+// decoded through the attribute's generated definition — the fabric table
+// as any OperationalCredentials server, a host's own included, serves it.
+// No such server, a read that fails or a value that does not decode is
+// false.
+func (b *Bridge) rootHoldsFabric(fabric datatype.FabricIndex) bool {
+	b.mu.RLock()
+	servers := b.rootClusters
+	b.mu.RUnlock()
+	for _, s := range servers {
+		if s.MatterClusterID() != opcredsdef.ClusterID {
 			continue
 		}
-		noc, ok := e.Response.(core.NOCResponse)
-		if !ok || noc.StatusCode != core.NOCStatusOK || noc.FabricIndex == 0 {
-			continue
-		}
-		b.mu.RLock()
-		adopter, ok := b.sessionRegistry.(sessionFabricAdopter)
+		v, ok := s.MatterRead(opcredsdef.AttrFabrics)
 		if !ok {
-			adopter, ok = b.sessions.(sessionFabricAdopter)
+			return false
 		}
-		b.mu.RUnlock()
-		if !ok {
-			return
+		raw, err := AttributeValueTLV(v)
+		if err != nil {
+			return false
 		}
-		if err := adopter.AdoptFabricIndex(sessionID, noc.FabricIndex); err != nil {
-			b.logger.Debug("matter.rx.im.addnoc.adopt_failed",
-				slog.Int("session_id", int(sessionID)), slog.Any("err", err))
+		dec := tlv.NewDecoder(raw)
+		el, err := dec.Next()
+		if err != nil || !el.IsContainer {
+			return false
 		}
+		n, err := spec.ReadContainer(dec, el)
+		if err != nil {
+			return false
+		}
+		decoded, err := spec.DecodeAttribute(spec.Lookup(opcredsdef.ClusterID), opcredsdef.AttrFabrics, n)
+		if err != nil {
+			return false
+		}
+		list, _ := decoded.(spec.List[opcredsdef.FabricDescriptorStruct])
+		for i := range list {
+			if list[i].FabricIndex == fabric {
+				return true
+			}
+		}
+		return false
 	}
+	return false
 }
 
 // lookupSession is the live session of the id, nil for none (or the
@@ -1491,7 +1612,7 @@ func (b *Bridge) endWriteChunk(key mrp.ExchangeKey, tx *im.WriteTransaction, mor
 	}
 }
 
-func (b *Bridge) lookupSession(sessionID uint16) *channel.Session {
+func (b *Bridge) lookupSession(sessionID datatype.SessionID) *channel.Session {
 	if sessionID == 0 {
 		return nil
 	}
@@ -1512,12 +1633,12 @@ func (b *Bridge) lookupSession(sessionID uint16) *channel.Session {
 // table to name a session's attestation challenge
 // (operational.Manager.AttestationChallengeFor).
 type sessionAttestationChallenger interface {
-	AttestationChallengeFor(sessionID uint16) ([]byte, bool)
+	AttestationChallengeFor(sessionID datatype.SessionID) ([]byte, bool)
 }
 
 // sessionAttestationChallenge returns the attestation challenge of the
 // session an invoke arrived on, when the session table can name it.
-func (b *Bridge) sessionAttestationChallenge(sessionID uint16) ([]byte, bool) {
+func (b *Bridge) sessionAttestationChallenge(sessionID datatype.SessionID) ([]byte, bool) {
 	if sessionID == 0 {
 		return nil, false
 	}

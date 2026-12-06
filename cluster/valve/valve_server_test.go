@@ -8,11 +8,14 @@ import (
 	"errors"
 	"testing"
 
+	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,9 +23,9 @@ import (
 // so a command can be shown to have reached the host rather than to have
 // been absorbed by the cluster server.
 type fakeHost struct {
-	currentState    valve.State
+	currentState    valvedef.ValveStateEnum
 	currentKnown    bool
-	targetState     valve.State
+	targetState     valvedef.ValveStateEnum
 	targetKnown     bool
 	openDuration    uint32
 	openKnown       bool
@@ -31,7 +34,7 @@ type fakeHost struct {
 	defaultDuration uint32
 	defaultKnown    bool
 
-	openCalls   []valve.OpenRequest
+	openCalls   []valvedef.OpenRequest
 	closeCalls  int
 	defaultSets []*uint32
 
@@ -39,10 +42,16 @@ type fakeHost struct {
 	closeErr error
 }
 
-func (h *fakeHost) CurrentState() (valve.State, bool) { return h.currentState, h.currentKnown }
-func (h *fakeHost) TargetState() (valve.State, bool)  { return h.targetState, h.targetKnown }
-func (h *fakeHost) OpenDuration() (uint32, bool)      { return h.openDuration, h.openKnown }
+func (h *fakeHost) CurrentState() (valvedef.ValveStateEnum, bool) {
+	return h.currentState, h.currentKnown
+}
+
+func (h *fakeHost) TargetState() (valvedef.ValveStateEnum, bool) { return h.targetState, h.targetKnown }
+
+func (h *fakeHost) OpenDuration() (uint32, bool) { return h.openDuration, h.openKnown }
+
 func (h *fakeHost) RemainingDuration() (uint32, bool) { return h.remaining, h.remainingKnown }
+
 func (h *fakeHost) DefaultOpenDuration() (uint32, bool) {
 	return h.defaultDuration, h.defaultKnown
 }
@@ -52,7 +61,7 @@ func (h *fakeHost) SetDefaultOpenDuration(_ context.Context, seconds *uint32) er
 	return nil
 }
 
-func (h *fakeHost) Open(_ context.Context, req valve.OpenRequest) error {
+func (h *fakeHost) Open(_ context.Context, req valvedef.OpenRequest) error {
 	if h.openErr != nil {
 		return h.openErr
 	}
@@ -70,9 +79,9 @@ func (h *fakeHost) Close(_ context.Context) error {
 
 func fullyObservedHost() *fakeHost {
 	return &fakeHost{
-		currentState:    valve.StateOpen,
+		currentState:    valvedef.ValveStateOpen,
 		currentKnown:    true,
-		targetState:     valve.StateClosed,
+		targetState:     valvedef.ValveStateClosed,
 		targetKnown:     true,
 		openDuration:    600,
 		openKnown:       true,
@@ -116,14 +125,14 @@ func TestServer_MandatoryAttributesReadBackFromPort(t *testing.T) {
 
 	cases := []struct {
 		name   string
-		attrID uint32
+		attrID datatype.AttributeID
 		want   any
 	}{
-		{"OpenDuration", valve.AttrOpenDuration, uint32(600)},
-		{"DefaultOpenDuration", valve.AttrDefaultOpenDuration, uint32(300)},
-		{"RemainingDuration", valve.AttrRemainingDuration, uint32(120)},
-		{"CurrentState", valve.AttrCurrentState, uint8(valve.StateOpen)},
-		{"TargetState", valve.AttrTargetState, uint8(valve.StateClosed)},
+		{"OpenDuration", valvedef.AttrOpenDuration, uint32(600)},
+		{"DefaultOpenDuration", valvedef.AttrDefaultOpenDuration, uint32(300)},
+		{"RemainingDuration", valvedef.AttrRemainingDuration, uint32(120)},
+		{"CurrentState", valvedef.AttrCurrentState, uint8(valvedef.ValveStateOpen)},
+		{"TargetState", valvedef.AttrTargetState, uint8(valvedef.ValveStateClosed)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -146,12 +155,12 @@ func TestServer_UnobservedAttributesReadNull(t *testing.T) {
 	t.Parallel()
 	srv := valve.NewServer(valve.Config{Source: &fakeHost{}})
 
-	for _, attrID := range []uint32{
-		valve.AttrOpenDuration,
-		valve.AttrDefaultOpenDuration,
-		valve.AttrRemainingDuration,
-		valve.AttrCurrentState,
-		valve.AttrTargetState,
+	for _, attrID := range []datatype.AttributeID{
+		valvedef.AttrOpenDuration,
+		valvedef.AttrDefaultOpenDuration,
+		valvedef.AttrRemainingDuration,
+		valvedef.AttrCurrentState,
+		valvedef.AttrTargetState,
 	} {
 		got, ok := srv.MatterRead(attrID)
 		if !ok {
@@ -169,10 +178,10 @@ func TestServer_UnobservedAttributesReadNull(t *testing.T) {
 // UnsupportedAttribute, so all three must agree on that shape.
 func TestServer_UnknownAttributeMatchesSiblingServers(t *testing.T) {
 	t.Parallel()
-	const unknown uint32 = 0x1234
+	const unknown datatype.AttributeID = 0x1234
 
 	servers := map[string]interface {
-		MatterRead(uint32) (any, bool)
+		MatterRead(datatype.AttributeID) (any, bool)
 	}{
 		"valve":          valve.NewServer(valve.Config{Source: fullyObservedHost()}),
 		"closurecontrol": closure.NewControlServer(closure.Config{}),
@@ -196,23 +205,23 @@ func TestServer_OpenReachesPort(t *testing.T) {
 	cases := []struct {
 		name   string
 		fields any
-		want   valve.OpenRequest
+		want   valvedef.OpenRequest
 	}{
-		{"no fields", nil, valve.OpenRequest{}},
+		{"no fields", nil, valvedef.OpenRequest{}},
 		{
 			"OpenDuration from the wire",
 			map[uint8]any{0: uint64(60)},
-			valve.OpenRequest{OpenDuration: sixty},
+			valvedef.OpenRequest{OpenDuration: sixty},
 		},
 		{
 			"explicit null OpenDuration stays distinct from absence",
 			map[uint8]any{0: nil},
-			valve.OpenRequest{OpenDuration: null},
+			valvedef.OpenRequest{OpenDuration: null},
 		},
 		{
 			"typed request from a host-side decoder",
-			valve.OpenRequest{OpenDuration: sixty},
-			valve.OpenRequest{OpenDuration: sixty},
+			valvedef.OpenRequest{OpenDuration: sixty},
+			valvedef.OpenRequest{OpenDuration: sixty},
 		},
 	}
 	for _, tc := range cases {
@@ -221,7 +230,7 @@ func TestServer_OpenReachesPort(t *testing.T) {
 			host := fullyObservedHost()
 			srv := valve.NewServer(valve.Config{Source: host})
 
-			resp, err := srv.MatterInvoke(context.Background(), valve.CmdOpen, tc.fields)
+			resp, err := invokeWire(context.Background(), srv, valvedef.CmdOpen, tc.fields)
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
@@ -250,7 +259,7 @@ func TestServer_CloseReachesPort(t *testing.T) {
 	host := fullyObservedHost()
 	srv := valve.NewServer(valve.Config{Source: host})
 
-	if _, err := srv.MatterInvoke(context.Background(), valve.CmdClose, nil); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdClose, nil); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 	if host.closeCalls != 1 {
@@ -272,7 +281,7 @@ func TestServer_HostRefusalIsNotSuccess(t *testing.T) {
 		host := fullyObservedHost()
 		host.openErr = want
 		srv := valve.NewServer(valve.Config{Source: host})
-		if _, err := srv.MatterInvoke(context.Background(), valve.CmdOpen, nil); !errors.Is(err, want) {
+		if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdOpen, nil); !errors.Is(err, want) {
 			t.Fatalf("Open error = %v, want wrapped %v", err, want)
 		}
 	})
@@ -281,14 +290,14 @@ func TestServer_HostRefusalIsNotSuccess(t *testing.T) {
 		host := fullyObservedHost()
 		host.closeErr = want
 		srv := valve.NewServer(valve.Config{Source: host})
-		if _, err := srv.MatterInvoke(context.Background(), valve.CmdClose, nil); !errors.Is(err, want) {
+		if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdClose, nil); !errors.Is(err, want) {
 			t.Fatalf("Close error = %v, want wrapped %v", err, want)
 		}
 	})
 	t.Run("no host port", func(t *testing.T) {
 		t.Parallel()
 		srv := valve.NewServer(valve.Config{})
-		if _, err := srv.MatterInvoke(context.Background(), valve.CmdOpen, nil); err == nil {
+		if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdOpen, nil); err == nil {
 			t.Fatal("Open without a host port returned success")
 		}
 	})
@@ -311,7 +320,7 @@ func TestServer_OpenRejectsFieldsTheFeatureSetCannotHonour(t *testing.T) {
 			t.Parallel()
 			host := fullyObservedHost()
 			srv := valve.NewServer(valve.Config{Source: host})
-			_, err := srv.MatterInvoke(context.Background(), valve.CmdOpen, tc.fields)
+			_, err := invokeWire(context.Background(), srv, valvedef.CmdOpen, tc.fields)
 			if err == nil {
 				t.Fatal("Open accepted a request it cannot honour")
 			}
@@ -346,11 +355,11 @@ func TestServer_WriteDefaultOpenDurationReachesPort(t *testing.T) {
 	srv := valve.NewServer(valve.Config{Source: host})
 
 	// Unsigned TLV writes arrive as uint64.
-	if err := srv.MatterWrite(context.Background(), valve.AttrDefaultOpenDuration, uint64(900)); err != nil {
+	if err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenDuration, uint64(900)); err != nil {
 		t.Fatalf("write DefaultOpenDuration: %v", err)
 	}
 	// A null write clears the default.
-	if err := srv.MatterWrite(context.Background(), valve.AttrDefaultOpenDuration, nil); err != nil {
+	if err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenDuration, nil); err != nil {
 		t.Fatalf("write null DefaultOpenDuration: %v", err)
 	}
 	if len(host.defaultSets) != 2 {
@@ -368,15 +377,15 @@ func TestServer_WriteStatuses(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name   string
-		attrID uint32
+		attrID datatype.AttributeID
 		value  any
 		want   im.StatusCode
 	}{
-		{"read-only OpenDuration", valve.AttrOpenDuration, uint64(10), im.StatusUnsupportedWrite},
-		{"read-only CurrentState", valve.AttrCurrentState, uint64(1), im.StatusUnsupportedWrite},
+		{"read-only OpenDuration", valvedef.AttrOpenDuration, uint64(10), im.StatusUnsupportedWrite},
+		{"read-only CurrentState", valvedef.AttrCurrentState, uint64(1), im.StatusUnsupportedWrite},
 		{"unknown attribute", 0x1234, uint64(1), im.StatusUnsupportedAttribute},
-		{"DefaultOpenDuration min 1", valve.AttrDefaultOpenDuration, uint64(0), im.StatusConstraintError},
-		{"DefaultOpenDuration not numeric", valve.AttrDefaultOpenDuration, "600", im.StatusConstraintError},
+		{"DefaultOpenDuration min 1", valvedef.AttrDefaultOpenDuration, uint64(0), im.StatusConstraintError},
+		{"DefaultOpenDuration not numeric", valvedef.AttrDefaultOpenDuration, "600", im.StatusConstraintError},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -401,12 +410,12 @@ func TestServer_AdvertisedSurface(t *testing.T) {
 	t.Parallel()
 	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
 
-	wantAttrs := []uint32{
-		valve.AttrOpenDuration,
-		valve.AttrDefaultOpenDuration,
-		valve.AttrRemainingDuration,
-		valve.AttrCurrentState,
-		valve.AttrTargetState,
+	wantAttrs := []datatype.AttributeID{
+		valvedef.AttrOpenDuration,
+		valvedef.AttrDefaultOpenDuration,
+		valvedef.AttrRemainingDuration,
+		valvedef.AttrCurrentState,
+		valvedef.AttrTargetState,
 	}
 	gotAttrs := srv.MatterAttributes()
 	if len(gotAttrs) != len(wantAttrs) {
@@ -425,7 +434,7 @@ func TestServer_AdvertisedSurface(t *testing.T) {
 		}
 	}
 	gotCmds := srv.MatterAcceptedCommands()
-	if len(gotCmds) != 2 || gotCmds[0] != valve.CmdOpen || gotCmds[1] != valve.CmdClose {
+	if len(gotCmds) != 2 || gotCmds[0] != valvedef.CmdOpen || gotCmds[1] != valvedef.CmdClose {
 		t.Fatalf("MatterAcceptedCommands = %v, want [Open Close]", gotCmds)
 	}
 	if got := srv.MatterGeneratedCommands(); len(got) != 0 {
@@ -437,7 +446,7 @@ func TestServer_DataVersionAdvancesOnCommand(t *testing.T) {
 	t.Parallel()
 	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
 	before := srv.MatterDataVersion()
-	if _, err := srv.MatterInvoke(context.Background(), valve.CmdOpen, nil); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdOpen, nil); err != nil {
 		t.Fatalf("Open: %v", err)
 	}
 	if after := srv.MatterDataVersion(); after == before {

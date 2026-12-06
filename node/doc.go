@@ -24,8 +24,7 @@
 //     AttachAggregatorClusters, then the security wiring —
 //     AttachSessionLookup, AttachAckTracker, AttachSubscriptionManager,
 //     AttachSessionRegistry, AttachCaseHandlerProvider,
-//     AttachSubscriptionStore, AttachOperationalResolver,
-//     AttachCaseInitiatorProvider — the commissioning window
+//     AttachSubscriptionStore, AttachCaseInitiatorProvider — the commissioning window
 //     (AttachCommissioningWindow, with the PASE provider attached while a
 //     window is open), the fabric hooks and the event-number persistence;
 //     with Config.OTAProvider the OTA provider and AttachBDXResponder;
@@ -33,7 +32,9 @@
 //     the Aggregator.
 //   - Start: bridge.Start, the DiagnosticLogs provider, StartUp and
 //     BootReason, the operational-time keeper, both PartsList providers,
-//     the stored fabrics' CASE identities, ReestablishFormerSubscriptions,
+//     the stored fabrics' CASE identities, AttachOperationalResolver (a
+//     DNS-SD cache, unless the host attached a resolver before Start),
+//     ReestablishFormerSubscriptions,
 //     the OTA requestor, AnnounceFabric for each fabric, and the node's
 //     own commissioning window when no fabric exists; the OTA provider's
 //     ACL entry once a fabric exists (and after each CommissioningComplete).

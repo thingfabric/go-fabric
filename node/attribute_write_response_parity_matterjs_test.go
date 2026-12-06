@@ -30,6 +30,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/store"
@@ -89,7 +90,7 @@ func TestAttributeWriteResponseParity(t *testing.T) {
 		},
 		{
 			name: "writes version mismatch concrete attribute with error", privilege: store.PrivilegeAdminister,
-			write: interaction.WriteRequest{Path: nodeLabel, Value: strVal("Test Label"), DataVersion: new(uint32(99))},
+			write: interaction.WriteRequest{Path: nodeLabel, Value: strVal("Test Label"), DataVersion: new(datatype.DataVersion(99))},
 			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusDataVersionMismatch}},
 		},
 		{

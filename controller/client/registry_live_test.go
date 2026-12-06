@@ -15,6 +15,9 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/client/discovery"
@@ -31,11 +34,13 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -72,7 +77,7 @@ func (h *liveRegHooks) hooksFor(string) client.Hooks {
 			h.alive++
 			h.mu.Unlock()
 		},
-		Event: func(_ uint16, cluster, event uint32, _ interaction.EventData, _ any) {
+		Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, _ any) {
 			if cluster == basicinfo.ClusterID && event == basicinfo.EventStartUp {
 				h.mu.Lock()
 				h.startUp++
@@ -112,7 +117,7 @@ func newLiveRegistryHarness(t *testing.T) *liveRegistry {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(serveCtx, lr.mgr.HandleDatagram)
+		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { lr.mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	conn := &fakeMDNS{out: make(chan mdns.QueryResponse, 64)}
 	names := discovery.NewNames(conn, discardLog())
@@ -178,7 +183,7 @@ func newLiveRegistryHarness(t *testing.T) *liveRegistry {
 	conn.out <- mdns.QueryResponse{Msg: b}
 	for _, ep := range lv.node.Bridge().Topology().Bridged() {
 		if ep.SourceKey != nil && ep.SourceKey.String() == "plug:1" {
-			lv.plugEP = ep.ID
+			lv.plugEP = uint16(ep.ID)
 		}
 	}
 	if lv.plugEP == 0 {
@@ -247,16 +252,16 @@ func waitUntil60(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-func onOffOf(n *client.Node, ep uint16) any {
+func onOffOf(n *client.Node, ep datatype.EndpointNumber) any {
 	e := n.Endpoint(ep)
 	if e == nil {
 		return nil
 	}
-	c := e.Cluster(onoff.ClusterID)
+	c := e.Cluster(onoffdef.ClusterID)
 	if c == nil {
 		return nil
 	}
-	v, _ := c.Decoded(onoff.AttrOnOff)
+	v, _ := c.Decoded(onoffdef.AttrOnOff)
 	return v
 }
 
@@ -347,7 +352,7 @@ func TestLiveRegistry(t *testing.T) {
 	if p == nil || p.Descriptor().OperationalAddress == nil || p.Descriptor().OperationalAddress.String() != n2.Record().Addresses[0].String() {
 		t.Fatal("the restored node's peer")
 	}
-	if len(n2.Endpoints()) < 3 || onOffOf(n2, lv.plugEP) == nil || n2.SubscriptionActive() {
+	if len(n2.Endpoints()) < 3 || onOffOf(n2, datatype.EndpointNumber(lv.plugEP)) == nil || n2.SubscriptionActive() {
 		t.Fatalf("the restored image %v", tree(n2))
 	}
 	if err := r2.Start(ctx); err != nil {
@@ -355,7 +360,7 @@ func TestLiveRegistry(t *testing.T) {
 	}
 	waitUntil60(t, "the resumed subscription", n2.SubscriptionActive)
 	lv.srv.Set(true)
-	waitUntil60(t, "OnOff true", func() bool { return onOffOf(n2, lv.plugEP) == true })
+	waitUntil60(t, "OnOff true", func() bool { return onOffOf(n2, datatype.EndpointNumber(lv.plugEP)) == true })
 
 	// 4. The device restarts: its StartUp arrives over the subscription it
 	// resumes, and the sessions from before the restart are given up.
@@ -379,7 +384,7 @@ func TestLiveRegistry(t *testing.T) {
 	}
 	t.Logf("sessions: %d before the restart, %d after", len(before), len(after))
 	lv.srv.Set(false)
-	waitUntil60(t, "OnOff false after the restart", func() bool { return onOffOf(n2, lv.plugEP) == false })
+	waitUntil60(t, "OnOff false after the restart", func() bool { return onOffOf(n2, datatype.EndpointNumber(lv.plugEP)) == false })
 
 	// 5. Decommissioned: the device's fabric is gone, so are the node, its
 	// stored data and its protocol peer.
@@ -426,11 +431,11 @@ func ids(nodes []*client.Node) []string {
 // fabrictest pair instead, live_test.go.)
 
 const (
-	liveFabricID     uint64 = 0x0000_0000_0000_0F0D
-	liveController   uint64 = 112233
-	liveNode         uint64 = 0x0000_0000_0000_4323
-	liveDiscriminate uint16 = 3840
-	testPasscode     uint32 = 20202021
+	liveFabricID     datatype.FabricID = 0x0000_0000_0000_0F0D
+	liveController   datatype.NodeID   = 112233
+	liveNode         datatype.NodeID   = 0x0000_0000_0000_4323
+	liveDiscriminate uint16            = 3840
+	testPasscode     uint32            = 20202021
 )
 
 // plug is a bridged OnOffPlugInUnit holding an onoff.Server.
@@ -439,11 +444,11 @@ type plug struct{ srv *onoff.Server }
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
 		StableKey: endpoint.StringKey("plug:1"), DeviceAddress: "plug:1", ChannelAddress: "plug:1:0",
-		DeviceType: onoff.DeviceTypeOnOffPlugInUnit, FriendlyName: "plug", Source: p,
+		DeviceType: device.OnOffPlugInUnitID, FriendlyName: "plug", Source: p,
 	}
 }
 
-func (p *plug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
@@ -457,9 +462,9 @@ func (f *fakeMDNS) Send([]byte) error                    { return nil }
 func (f *fakeMDNS) Responses() <-chan mdns.QueryResponse { return f.out }
 func (f *fakeMDNS) Close() error                         { return nil }
 
-type resolverFunc func(ctx context.Context, cfid [8]byte, nodeID uint64) ([]*net.UDPAddr, error)
+type resolverFunc func(ctx context.Context, cfid [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error)
 
-func (f resolverFunc) ResolveOperational(ctx context.Context, cfid [8]byte, nodeID uint64) ([]*net.UDPAddr, error) {
+func (f resolverFunc) ResolveOperational(ctx context.Context, cfid [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
 	return f(ctx, cfid, nodeID)
 }
 
@@ -489,14 +494,14 @@ func liveNodeAt(t *testing.T, path string, controllerAddr func() *net.UDPAddr) (
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Aggregator().Add(context.Background(), &plug{srv: srv}); err != nil {
 		t.Fatal(err)
 	}
-	n.Bridge().AttachOperationalResolver(resolverFunc(func(context.Context, [8]byte, uint64) ([]*net.UDPAddr, error) {
+	n.Bridge().AttachOperationalResolver(resolverFunc(func(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
 		return []*net.UDPAddr{controllerAddr()}, nil
 	}))
 	if err := n.Start(context.Background()); err != nil {

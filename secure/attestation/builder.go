@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/attestids"
 )
 
@@ -38,7 +39,7 @@ var (
 // crypto/x509 only consults `ExtraNames` (not `Names`) when emitting
 // a fresh DN — `Names` is the parsed surface. ExtraNames is therefore
 // the single source of truth for the encoded order: CN, VID, [PID].
-func matterAttCertName(cn string, vid, pid uint16, includePID bool) pkix.Name {
+func matterAttCertName(cn string, vid datatype.VendorID, pid uint16, includePID bool) pkix.Name {
 	extra := []pkix.AttributeTypeAndValue{
 		{Type: oidCommonName, Value: cn},
 		{Type: oidMatterVendorID, Value: fmt.Sprintf("%04X", vid)},
@@ -105,14 +106,14 @@ type Chain struct {
 //
 // The returned PAI key is discarded — only the certificate ships;
 // signing capability stays with the bridge via the DAC key.
-func BuildTestChain(vid, pid uint16) (*Chain, error) {
+func BuildTestChain(vid datatype.VendorID, pid uint16) (*Chain, error) {
 	return BuildTestChainAt(vid, pid, clock.System{}.Now())
 }
 
 // BuildTestChainAt is [BuildTestChain] with the certificates' validity
 // anchored at now instead of the system clock's time — the seam a host
 // that injects a [clock.Clock] uses.
-func BuildTestChainAt(vid, pid uint16, now time.Time) (*Chain, error) {
+func BuildTestChainAt(vid datatype.VendorID, pid uint16, now time.Time) (*Chain, error) {
 	paiKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("pai keygen: %w", err)

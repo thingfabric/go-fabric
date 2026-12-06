@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fabricStateServer is a cluster server that holds state by fabric and
@@ -22,20 +23,20 @@ type fabricStateServer struct {
 
 var _ contract.FabricScopedState = (*fabricStateServer)(nil)
 
-func (s *fabricStateServer) MatterDropFabric(_ context.Context, fabricIndex uint8) error {
+func (s *fabricStateServer) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
-	s.dropped = append(s.dropped, fabricIndex)
+	s.dropped = append(s.dropped, uint8(fabricIndex))
 	s.mu.Unlock()
 	return nil
 }
 
-func (s *fabricStateServer) MatterHeldFabrics() []uint8 { return nil }
+func (s *fabricStateServer) MatterHeldFabrics() []datatype.FabricIndex { return nil }
 
 // fabricStateSource is an endpoint source whose one server holds state by
 // fabric.
 type fabricStateSource struct{ srv *fabricStateServer }
 
-func (fabricStateSource) MatterDeviceType() uint16 { return 0x0073 }
+func (fabricStateSource) MatterDeviceType() datatype.DeviceTypeID { return 0x0073 }
 
 func (s fabricStateSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}

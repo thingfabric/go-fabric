@@ -11,17 +11,20 @@ import (
 	"context"
 	"testing"
 
+	booldef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // Global attribute IDs from cluster/globals.go.
 const (
-	attrGlobalFeatureMap      uint32 = 0xFFFC
-	attrGlobalClusterRevision uint32 = 0xFFFD
+	attrGlobalFeatureMap      datatype.AttributeID = 0xFFFC
+	attrGlobalClusterRevision datatype.AttributeID = 0xFFFD
 )
 
 // ── TemperatureServer global attributes ────────────────────────────────────────
@@ -261,7 +264,7 @@ func TestBooleanStateServer_MatterRead_FeatureMap(t *testing.T) {
 func TestBooleanStateServer_MatterEvents(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewBooleanStateServer(fakeBool{class: contract.MeasurementContact, val: true, obs: true})
-	if got := s.MatterEvents(); len(got) != 1 || got[0] != measurement.BooleanStateEventStateChange {
+	if got := s.MatterEvents(); len(got) != 1 || got[0] != booldef.EventStateChange {
 		t.Fatalf("MatterEvents = %v, want [StateChange]", got)
 	}
 }

@@ -11,6 +11,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -118,7 +119,7 @@ func TestAssembleRefusesASharedOrMissingKey(t *testing.T) {
 			if err == nil {
 				ids := make([]uint16, 0, len(topo.Endpoints))
 				for _, ep := range topo.Endpoints {
-					ids = append(ids, ep.ID)
+					ids = append(ids, uint16(ep.ID))
 				}
 				t.Fatalf("Assemble accepted it: endpoints %v", ids)
 			}
@@ -153,18 +154,20 @@ func TestUniqueIDOfAnUnrenderableKeyNamesNoAddress(t *testing.T) {
 // (it carries slices) — the natural shape of "one endpoint's lists".
 type valueSubject struct {
 	n       uint16
-	types   []uint32
-	servers []uint32
-	parts   []uint16
+	types   []datatype.DeviceTypeID
+	servers []datatype.ClusterID
+	parts   []datatype.EndpointNumber
 }
 
-func (s valueSubject) EndpointNumber() uint16                         { return s.n }
-func (s valueSubject) DeviceTypeIDs() []uint32                        { return s.types }
-func (s valueSubject) ServerClusterIDs() []uint32                     { return s.servers }
-func (s valueSubject) ClientClusterIDs() []uint32                     { return nil }
-func (s valueSubject) ServerClusterShape(uint32) (ClusterShape, bool) { return ClusterShape{}, false }
-func (s valueSubject) StatedConditions() []string                     { return nil }
-func (s valueSubject) PartNumbers() []uint16                          { return s.parts }
+func (s valueSubject) EndpointNumber() datatype.EndpointNumber { return datatype.EndpointNumber(s.n) }
+func (s valueSubject) DeviceTypeIDs() []datatype.DeviceTypeID  { return s.types }
+func (s valueSubject) ServerClusterIDs() []datatype.ClusterID  { return s.servers }
+func (s valueSubject) ClientClusterIDs() []datatype.ClusterID  { return nil }
+func (s valueSubject) ServerClusterShape(datatype.ClusterID) (ClusterShape, bool) {
+	return ClusterShape{}, false
+}
+func (s valueSubject) StatedConditions() []string             { return nil }
+func (s valueSubject) PartNumbers() []datatype.EndpointNumber { return s.parts }
 
 // TestValidateTakesUncomparableSubjects (R2-C2-api-0651): the tree tells the
 // first subject of an endpoint number from a later duplicate by its
@@ -174,9 +177,9 @@ func (s valueSubject) PartNumbers() []uint16                          { return s
 func TestValidateTakesUncomparableSubjects(t *testing.T) {
 	t.Parallel()
 	tree := DeviceTypeTree{Endpoints: []DeviceTypeSubject{
-		valueSubject{n: 0, types: []uint32{0x0016}, parts: []uint16{1}},
-		valueSubject{n: 1, types: []uint32{0x0100}, servers: []uint32{0x0003, 0x0006, 0x001D}},
-		valueSubject{n: 1, types: []uint32{0x0100}, servers: nil, parts: []uint16{0}},
+		valueSubject{n: 0, types: []datatype.DeviceTypeID{0x0016}, parts: []datatype.EndpointNumber{1}},
+		valueSubject{n: 1, types: []datatype.DeviceTypeID{0x0100}, servers: []datatype.ClusterID{0x0003, 0x0006, 0x001D}},
+		valueSubject{n: 1, types: []datatype.DeviceTypeID{0x0100}, servers: nil, parts: []datatype.EndpointNumber{0}},
 	}}
 	var first, dup []DeviceTypeViolation
 	func() {
@@ -317,7 +320,7 @@ func TestIdentifyOnEveryBridgedEndpointNotOnEveryPart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(0x0510), identifyClusterID) {
+	if schema.DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(0x0510), identifyClusterID) {
 		t.Fatal("the snapshot's ElectricalSensor mandates Identify now; the departure this test pins is gone — re-read by_design")
 	}
 	if !serves(topo.Endpoints[2]) {

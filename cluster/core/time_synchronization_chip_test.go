@@ -29,18 +29,19 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // tsEvents records the events with their payloads.
 type tsEvents struct {
 	mu     sync.Mutex
-	ids    []uint32
+	ids    []datatype.EventID
 	data   []any
 	onRoot bool
 }
 
-func (r *tsEvents) MatterEmitEvent(endpoint uint16, _, event uint32, data any, _ contract.EventPriority) {
+func (r *tsEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.onRoot = endpoint == 0
@@ -48,7 +49,7 @@ func (r *tsEvents) MatterEmitEvent(endpoint uint16, _, event uint32, data any, _
 	r.data = append(r.data, data)
 }
 
-func (r *tsEvents) take() (ids []uint32, data []any) {
+func (r *tsEvents) take() (ids []datatype.EventID, data []any) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	ids, data = r.ids, r.data
@@ -145,7 +146,7 @@ func tsServer(t *testing.T, cfg core.TimeSynchronizationConfig) (*core.TimeSynch
 	return srv, rec, clk
 }
 
-func tsInvoke(ctx context.Context, srv *core.TimeSynchronization, cmd uint32, fields any) (any, error) {
+func tsInvoke(ctx context.Context, srv *core.TimeSynchronization, cmd datatype.CommandID, fields any) (any, error) {
 	return srv.MatterInvoke(ctx, cmd, fields)
 }
 
@@ -166,25 +167,25 @@ func TestChipTimeSyncAttributeTest(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		features tsdef.Feature
-		want     []uint32
+		want     []datatype.AttributeID
 	}{
 		{0, nil},
-		{tsdef.FeatureTimeSyncClient, []uint32{tsdef.AttrTrustedTimeSource}},
-		{tsdef.FeatureNtpClient, []uint32{tsdef.AttrDefaultNtp, tsdef.AttrSupportsDnsResolve}},
-		{tsdef.FeatureNtpServer, []uint32{tsdef.AttrNtpServerAvailable}},
-		{tsdef.FeatureTimeZone, []uint32{
+		{tsdef.FeatureTimeSyncClient, []datatype.AttributeID{tsdef.AttrTrustedTimeSource}},
+		{tsdef.FeatureNtpClient, []datatype.AttributeID{tsdef.AttrDefaultNtp, tsdef.AttrSupportsDnsResolve}},
+		{tsdef.FeatureNtpServer, []datatype.AttributeID{tsdef.AttrNtpServerAvailable}},
+		{tsdef.FeatureTimeZone, []datatype.AttributeID{
 			tsdef.AttrTimeZone, tsdef.AttrDstOffset, tsdef.AttrLocalTime, tsdef.AttrTimeZoneDatabase,
 			tsdef.AttrTimeZoneListMaxSize, tsdef.AttrDstOffsetListMaxSize,
 		}},
 	} {
 		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tc.features})
-		var got []uint32
+		var got []datatype.AttributeID
 		for _, id := range srv.MatterAttributes() {
 			if id < 0xF000 {
 				got = append(got, id)
 			}
 		}
-		want := append([]uint32{tsdef.AttrUtcTime, tsdef.AttrGranularity, tsdef.AttrTimeSource}, tc.want...)
+		want := append([]datatype.AttributeID{tsdef.AttrUtcTime, tsdef.AttrGranularity, tsdef.AttrTimeSource}, tc.want...)
 		slices.Sort(got)
 		slices.Sort(want)
 		if !slices.Equal(got, want) {
@@ -210,7 +211,7 @@ func TestChipTimeSyncReadAttributeTest(t *testing.T) {
 		}
 	}
 	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		tsdef.AttrTimeZoneListMaxSize:  uint8(2),
 		tsdef.AttrDstOffsetListMaxSize: uint8(2),
 		tsdef.AttrTimeZoneDatabase:     uint8(tsdef.TimeZoneDatabaseNone),
@@ -249,7 +250,7 @@ func TestChipTimeSyncSetTrustedTimeSource(t *testing.T) {
 	if _, err := tsInvoke(ctx, srv, tsdef.CmdSetTrustedTimeSource, tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.NullOf[tsdef.FabricScopedTrustedTimeSourceStruct]()}); err != nil {
 		t.Fatal(err)
 	}
-	if ids, _ := rec.take(); !slices.Equal(ids, []uint32{tsdef.EventMissingTrustedTimeSource}) || !rec.onRoot {
+	if ids, _ := rec.take(); !slices.Equal(ids, []datatype.EventID{tsdef.EventMissingTrustedTimeSource}) || !rec.onRoot {
 		t.Errorf("events %v, want MissingTrustedTimeSource on the root", ids)
 	}
 	if v, ok := srv.MatterRead(tsdef.AttrTrustedTimeSource); !ok || v != nil {

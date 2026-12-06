@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -89,7 +89,7 @@ var gencommInstTC = mustInstance(gencommdef.Definition, specserver.Selection{Fea
 
 // gencommTCAttrs are the attributes the feature gates, the ones a change
 // of the acceptance or the requirement reports.
-var gencommTCAttrs = []uint32{
+var gencommTCAttrs = []datatype.AttributeID{
 	gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcMinRequiredVersion, gencommdef.AttrTcAcknowledgements,
 	gencommdef.AttrTcAcknowledgementsRequired, gencommdef.AttrTcUpdateDeadline,
 }
@@ -113,7 +113,7 @@ func (g *GeneralCommissioning) acknowledgementsRequiredLocked() bool {
 
 // readTermsLocked serves the five TC attributes; ok is false for any other
 // id or without the feature.
-func (g *GeneralCommissioning) readTermsLocked(attrID uint32) (any, bool) {
+func (g *GeneralCommissioning) readTermsLocked(attrID datatype.AttributeID) (any, bool) {
 	if g.tc == nil {
 		return nil, false
 	}
@@ -134,10 +134,14 @@ func (g *GeneralCommissioning) readTermsLocked(attrID uint32) (any, bool) {
 	case gencommdef.AttrTcAcknowledgementsRequired:
 		return g.acknowledgementsRequiredLocked(), true
 	case gencommdef.AttrTcUpdateDeadline:
+		// Null is nil and a deadline its uint32, as every server here
+		// answers a nullable scalar: the bridge's value writer has no
+		// encoding for a spec.Nullable and would answer FAILURE (E6),
+		// which TC-CGEN-2.5 step 3 reads as a failed read.
 		if g.tc.UpdateDeadline == nil {
-			return spec.Nullable[uint32]{Null: true}, true
+			return nil, true
 		}
-		return spec.Nullable[uint32]{Value: *g.tc.UpdateDeadline}, true
+		return *g.tc.UpdateDeadline, true
 	}
 	return nil, false
 }
@@ -148,13 +152,9 @@ func (g *GeneralCommissioning) readTermsLocked(attrID uint32) (any, bool) {
 // tentatively while the fail-safe is armed, committed otherwise — and
 // reported.
 func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(gencommdef.SetTcAcknowledgementsRequest)
+	req, ok := specserver.RequestOf[gencommdef.SetTcAcknowledgementsRequest](fields)
 	if !ok {
-		if p, isPtr := fields.(*gencommdef.SetTcAcknowledgementsRequest); isPtr && p != nil {
-			req = *p
-		} else {
-			return nil, fmt.Errorf("%w: SetTcAcknowledgementsRequest expected, got %T", errGencommInvalidArg, fields)
-		}
+		return nil, fmt.Errorf("%w: SetTcAcknowledgementsRequest expected, got %T", errGencommInvalidArg, fields)
 	}
 	accepted := termsAcceptance{version: req.TcVersion, acks: req.TcUserResponse}
 	g.mu.Lock()

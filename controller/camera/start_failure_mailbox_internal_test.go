@@ -11,6 +11,7 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestFailedStartReleasesItsSignals (review II, R2-P1-cam-b-01): a start
@@ -31,7 +32,7 @@ func TestFailedStartReleasesItsSignals(t *testing.T) {
 		case callProvideOffer:
 			// The owner stops the start before the answer is learned: track
 			// refuses it, and the start gives the session up.
-			ks, ok := s.m.sessions.byClientKey(tNode, tEndpoint, "conn-1", "k")
+			ks, ok := s.m.sessions.byClientKey(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), "conn-1", "k")
 			if !ok || ks.pending == nil {
 				t.Error("the start is not registered under its key")
 			} else {
@@ -41,16 +42,16 @@ func TestFailedStartReleasesItsSignals(t *testing.T) {
 			// The camera's candidates arrive while EndSession is in flight:
 			// the session is registered, so they are queued for it.
 			s.mu.Lock()
-			if sess := s.sessions[sessionKey{tNode, tEndpoint, 42}]; sess != nil {
+			if sess := s.sessions[sessionKey{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42}]; sess != nil {
 				box = sess.box
 			}
 			s.mu.Unlock()
-			s.onSignal(Signal{Kind: controller.CameraSignalICECandidates, Session: wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: tNode, PeerEndpointId: tEndpoint}})
+			s.onSignal(Signal{Kind: controller.CameraSignalICECandidates, Session: wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
 		}
 		return numbering(r)
 	})
 	offer := videoOffer
-	_, err := s.StartStream(t.Context(), StartRequest{Node: cmdErrNode(t), Endpoint: tEndpoint, Usage: csdef.StreamUsageLiveView, Offer: &offer, DeclineAudio: true, Owner: "conn-1", Key: "k"})
+	_, err := s.StartStream(t.Context(), StartRequest{Node: cmdErrNode(t), Endpoint: datatype.EndpointNumber(tEndpoint), Usage: csdef.StreamUsageLiveView, Offer: &offer, DeclineAudio: true, Owner: "conn-1", Key: "k"})
 	if err == nil {
 		t.Fatal("the stopped start succeeded")
 	}

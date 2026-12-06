@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -31,8 +32,8 @@ var (
 // SelectedWattIndex an index into SupportedWatts (WATTS,
 // [MicrowaveServer.SetSelectedWattIndex]). The other attributes are the
 // configuration's ([specserver.ErrNotHeld]).
-func (s *MicrowaveServer) SetAttributes(values map[uint32]any) error {
-	checked := make(map[uint32]any, len(values))
+func (s *MicrowaveServer) SetAttributes(values map[datatype.AttributeID]any) error {
+	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {

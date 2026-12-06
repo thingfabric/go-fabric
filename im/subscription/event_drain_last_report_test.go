@@ -7,19 +7,22 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // goneEvents is an event source whose log no longer holds what was fired.
 type goneEvents struct{}
 
-func (goneEvents) Query(uint16, uint32, uint32, uint64) []im.EventRecord { return nil }
+func (goneEvents) Query(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, datatype.EventNumber) []im.EventRecord {
+	return nil
+}
 
 // unselectedEvents is an event source that answers with an event of
 // another path only.
 type unselectedEvents struct{}
 
-func (unselectedEvents) Query(uint16, uint32, uint32, uint64) []im.EventRecord {
+func (unselectedEvents) Query(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, datatype.EventNumber) []im.EventRecord {
 	return []im.EventRecord{{Number: 9, Priority: im.EventPriorityInfo, Endpoint: 7, Cluster: 0x0099, EventID: 0x02}}
 }
 

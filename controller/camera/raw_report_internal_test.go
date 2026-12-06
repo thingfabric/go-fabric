@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestReportDropsListedRawSession (review II, R2-P6-store-2203, decision
@@ -24,29 +25,31 @@ func TestReportDropsListedRawSession(t *testing.T) {
 	f := newPSFixture()
 	f.svc.reported = f.svc.reconcile
 	f.pastFirstBatch()
-	if _, err := f.establish(t, psEndpoint, psOfferRequest(nil)); err != nil {
+	if _, err := f.establish(t, datatype.EndpointNumber(psEndpoint), psOfferRequest(nil)); err != nil {
 		t.Fatalf("establish: %v", err)
 	}
 	held := func(id uint16) bool {
 		return slices.ContainsFunc(f.sessions(), func(s wrdef.WebRTCSessionStruct) bool { return s.Id == id })
 	}
 	// A report without the fresh session: it was never listed, so it stays.
-	f.setCamera(psEndpoint, []sessionPeer{{3, psServer}})
+	f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{{3, datatype.NodeID(psServer)}})
 	f.batch()
 	if !held(9) {
 		t.Fatal("a report that never listed the raw session removed it")
 	}
 	// Listed, then gone without an End (the camera restarted).
-	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.PeerEndpointId = 4, psOtherEndpoint }))
-	f.setCamera(psEndpoint, []sessionPeer{{9, psServer}})
+	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) {
+		s.Id, s.PeerEndpointId = 4, datatype.EndpointNumber(psOtherEndpoint)
+	}))
+	f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{{9, datatype.NodeID(psServer)}})
 	f.batch()
-	f.svc.w.startedUp(psCamera)
-	f.setCamera(psEndpoint, []sessionPeer{})
+	f.svc.w.startedUp(datatype.NodeID(psCamera))
+	f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{})
 	f.batch()
 	if held(9) {
 		t.Errorf("requestor after the camera dropped the listed raw session = %+v, want it gone", f.sessions())
 	}
-	if _, ok := f.svc.ps.offerOf(f.svc.ps.key(target{psCamera, psEndpoint}, 9)); ok {
+	if _, ok := f.svc.ps.offerOf(f.svc.ps.key(target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9)); ok {
 		t.Error("the dropped session's offer is still recorded")
 	}
 	if !held(4) {
@@ -56,16 +59,16 @@ func TestReportDropsListedRawSession(t *testing.T) {
 	// The camera hands id 9 to a new session; the old one was listed. A
 	// report built before the new offer lists nothing: the new session
 	// starts unlisted, as a new registry life does, and stays.
-	f.setCamera(psEndpoint, []sessionPeer{{9, psServer}})
-	if _, err := f.establish(t, psEndpoint, psOfferRequest(nil)); err != nil {
+	f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{{9, datatype.NodeID(psServer)}})
+	if _, err := f.establish(t, datatype.EndpointNumber(psEndpoint), psOfferRequest(nil)); err != nil {
 		t.Fatalf("establish: %v", err)
 	}
 	f.batch() // lists 9: the old session's mark
 	// The camera loses 9 without an End and answers a new offer with 9 …
-	if _, err := f.establish(t, psEndpoint, psOfferRequest(nil)); err != nil {
+	if _, err := f.establish(t, datatype.EndpointNumber(psEndpoint), psOfferRequest(nil)); err != nil {
 		t.Fatalf("establish again: %v", err)
 	}
-	f.setCamera(psEndpoint, []sessionPeer{})
+	f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{})
 	f.batch() // … a report built before the new offer
 	if !held(9) {
 		t.Error("a report built before a new session under a reused id removed it")
@@ -82,12 +85,12 @@ func TestReportKeepsSessionAnsweredDuringItsDrop(t *testing.T) {
 	f := newPSFixture()
 	f.svc.reported = f.svc.reconcile
 	f.pastFirstBatch()
-	if _, err := f.establish(t, psEndpoint, psOfferRequest(nil)); err != nil {
+	if _, err := f.establish(t, datatype.EndpointNumber(psEndpoint), psOfferRequest(nil)); err != nil {
 		t.Fatalf("establish: %v", err)
 	}
-	f.setCamera(psEndpoint, []sessionPeer{{9, psServer}})
+	f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{{9, datatype.NodeID(psServer)}})
 	f.batch() // lists 9
-	f.svc.w.startedUp(psCamera)
+	f.svc.w.startedUp(datatype.NodeID(psCamera))
 	answered := false
 	f.svc.ps.dropping = func(providerKey) {
 		if answered {
@@ -95,11 +98,11 @@ func TestReportKeepsSessionAnsweredDuringItsDrop(t *testing.T) {
 		}
 		answered = true
 		// The camera restarted and answers a new offer with 9 again.
-		if _, err := f.establish(t, psEndpoint, psOfferRequest(nil)); err != nil {
+		if _, err := f.establish(t, datatype.EndpointNumber(psEndpoint), psOfferRequest(nil)); err != nil {
 			t.Errorf("establish during the drop: %v", err)
 		}
 	}
-	f.setCamera(psEndpoint, []sessionPeer{})
+	f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{})
 	f.batch()
 	if !answered {
 		t.Fatal("the report did not decide to drop the listed session")
@@ -107,7 +110,7 @@ func TestReportKeepsSessionAnsweredDuringItsDrop(t *testing.T) {
 	if !slices.ContainsFunc(f.sessions(), func(s wrdef.WebRTCSessionStruct) bool { return s.Id == 9 }) {
 		t.Errorf("requestor after a report raced a new session under the id = %+v, want the new session kept", f.sessions())
 	}
-	if _, ok := f.svc.ps.offerOf(f.svc.ps.key(target{psCamera, psEndpoint}, 9)); !ok {
+	if _, ok := f.svc.ps.offerOf(f.svc.ps.key(target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9)); !ok {
 		t.Error("the new session's offer was dropped")
 	}
 }

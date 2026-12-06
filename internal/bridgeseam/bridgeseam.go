@@ -10,8 +10,9 @@
 //
 // Direction of the edge: package bridge installs the hooks below from its
 // init; bridgetest reads them, fabrictest and node's tests one
-// ([UseListener]) and node two ([SetCaseEstablishmentCompletion],
-// [WindowStateOf]). The seam exists
+// ([UseListener]) and node four ([SetCaseEstablishmentCompletion],
+// [WindowStateOf], [CaseHandshakeLifetime], [OperationalResolverAttached]).
+// The seam exists
 // because Go has no visibility level between "exported to every consumer"
 // and "this package only" — and bridgetest and node are necessarily other
 // packages than bridge. Without the seam, every affordance bridgetest
@@ -26,7 +27,8 @@ package bridgeseam
 import (
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -94,7 +96,7 @@ var SubscriptionPersistence func(b any) (enabled bool, former int, ok bool)
 // b25ed960. Reports false when a is not a *bridge.CaseAdapter. Not public
 // API: the adapter's exported callbacks stay the ones a host that installs
 // established sessions needs.
-var SetCaseEstablishmentCompletion func(a any, fn func(sessionID uint16, completed bool) bool) bool
+var SetCaseEstablishmentCompletion func(a any, fn func(sessionID datatype.SessionID, completed bool) bool) bool
 
 // CaseHandshakeLifetime is the longest a CASE handshake the bridge b
 // answers is held by its own events, counted from the Sigma1 that began
@@ -103,6 +105,12 @@ var SetCaseEstablishmentCompletion func(a any, fn func(sessionID uint16, complet
 // backstop that never ends a handshake the events still hold. ok is false
 // when b is not a bridge.
 var CaseHandshakeLifetime func(b any) (d time.Duration, ok bool)
+
+// OperationalResolverAttached reports whether an operational resolver is
+// attached to the bridge b (Bridge.AttachOperationalResolver). node
+// attaches its own at Start only when none is: a resolver the host
+// attached before Start stays. ok is false when b is not a bridge.
+var OperationalResolverAttached func(b any) (attached, ok bool)
 
 // WindowState is a commissioning window read under one lock: the fields
 // the node facade's WindowSnapshot takes from the bridge.
@@ -114,7 +122,7 @@ type WindowState struct {
 	// own, a restart of the node's own) and is 0 only before the first.
 	Generation uint64
 	// Administrator is the AdministratorCommissioning view of the window.
-	Administrator wire.WindowStatusSnapshot
+	Administrator core.WindowStatusSnapshot
 	// OpenedAt, Deadline and Timeout are the window's timing; zero while
 	// none is open.
 	OpenedAt, Deadline time.Time

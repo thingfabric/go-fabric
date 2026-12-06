@@ -13,18 +13,21 @@
 // bridge decodes the cluster's request payloads.
 package airquality
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x005B
-	Name             = "AirQuality"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x005B
+	Name                         = "AirQuality"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrAirQuality uint32 = 0x0000 // AirQualityEnum, M, R V
+	AttrAirQuality datatype.AttributeID = 0x0000 // AirQualityEnum, M, R V
 )
 
 // Feature is a AirQuality FeatureMap bit.

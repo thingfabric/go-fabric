@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -26,7 +27,7 @@ type pausingACLPort struct {
 	release chan struct{}
 }
 
-func (p *pausingACLPort) ListACL(ctx context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (p *pausingACLPort) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
 	acl, err := p.Port.ListACL(ctx, fabricIndex)
 	if p.armed.CompareAndSwap(true, false) {
 		close(p.entered)

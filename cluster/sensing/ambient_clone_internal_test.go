@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestObjectCountConfigIsTheServers holds R2-P6-api-1461: the server keeps
@@ -17,12 +18,12 @@ import (
 // the wire's, and moves no data version.
 func TestObjectCountConfigIsTheServers(t *testing.T) {
 	threshold := uint16(5)
-	cfg := ObjectCountConfig{
-		CountingObject:       &SemanticTag{MfgCode: spec.NullOf[uint16](), NamespaceId: NamespaceIdentifiedObject},
+	cfg := def.ObjectCountConfigStruct{
+		CountingObject:       &def.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: def.NamespaceIdentifiedObject},
 		ObjectCountThreshold: &threshold,
 	}
 	c, err := NewAmbientContext(AmbientContextConfig{
-		Features:          FeatureObjectCounting | FeatureObjectIdentification,
+		Features:          def.FeatureObjectCounting | def.FeatureObjectIdentification,
 		ObjectCountConfig: &cfg,
 	})
 	if err != nil {
@@ -38,7 +39,7 @@ func TestObjectCountConfigIsTheServers(t *testing.T) {
 	*got.ObjectCountThreshold = 77
 	got.CountingObject.Tag = 8
 	read, _ := c.MatterRead(def.AttrObjectCountConfig)
-	occ, ok := read.(ObjectCountConfig)
+	occ, ok := read.(def.ObjectCountConfigStruct)
 	if !ok || *occ.ObjectCountThreshold != 5 || occ.CountingObject.Tag != 0 {
 		t.Errorf("after an edit of the getter's copy the wire reads %+v, want threshold 5, tag 0", read)
 	}
@@ -57,12 +58,12 @@ func TestObjectCountConfigIsTheServers(t *testing.T) {
 func TestAmbientStateCloneIsDeep(t *testing.T) {
 	label := spec.ValueOf("tag")
 	threshold, start := uint16(3), uint32(10)
-	sensed := []SemanticTag{{Tag: 1, Label: &label}}
+	sensed := []def.Semtag{{Tag: 1, Label: &label}}
 	orig := acState{
-		supported:  []SemanticTag{{Tag: 1, Label: &label}},
-		detections: []detection{{info: Detection{AmbientContextSensed: &sensed}}},
-		predicted:  []PredictedActivity{{StartTimestamp: &start, AmbientContextType: &sensed}},
-		occ:        ObjectCountConfig{CountingObject: &SemanticTag{Tag: 1}, ObjectCountThreshold: &threshold},
+		supported:  []def.Semtag{{Tag: 1, Label: &label}},
+		detections: []detection{{info: def.AmbientContextTypeStruct{AmbientContextSensed: &sensed}}},
+		predicted:  []def.PredictedActivityStruct{{StartTimestamp: &start, AmbientContextType: &sensed}},
+		occ:        def.ObjectCountConfigStruct{CountingObject: &def.Semtag{Tag: 1}, ObjectCountThreshold: &threshold},
 	}
 	c := orig.clone()
 	*c.supported[0].Label = spec.ValueOf("x")

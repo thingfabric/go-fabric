@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/device"
+
 	"github.com/miekg/dns"
 	_ "modernc.org/sqlite"
 
@@ -31,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -38,15 +41,16 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 const (
-	groupLiveFabricID   uint64 = 0x0000_0000_0000_0F5D
-	groupLiveController uint64 = 112233
-	groupLivePasscode   uint32 = 20202021
-	groupLiveGroup      uint16 = 0x0101
-	groupLiveKeySet     uint16 = 0x01A1
+	groupLiveFabricID   datatype.FabricID = 0x0000_0000_0000_0F5D
+	groupLiveController datatype.NodeID   = 112233
+	groupLivePasscode   uint32            = 20202021
+	groupLiveGroup      datatype.GroupID  = 0x0101
+	groupLiveKeySet     uint16            = 0x01A1
 )
 
 var groupLiveEpochKey = []byte{0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xDB, 0xDC, 0xDD, 0xDE, 0xDF}
@@ -60,10 +64,12 @@ type groupPlug struct {
 func (p *groupPlug) Spec() endpoint.Spec {
 	return endpoint.Spec{
 		StableKey: endpoint.StringKey(p.key), DeviceAddress: p.key, ChannelAddress: p.key + ":0",
-		DeviceType: onoff.DeviceTypeOnOffPlugInUnit, FriendlyName: p.key, Source: p,
+		DeviceType: device.OnOffPlugInUnitID, FriendlyName: p.key, Source: p,
 	}
 }
-func (p *groupPlug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+
+func (p *groupPlug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
+
 func (p *groupPlug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
 }
@@ -167,7 +173,7 @@ func TestLiveGroupSend(t *testing.T) {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(serveCtx, mgr.HandleDatagram)
+		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	conn := &groupLiveMDNS{out: make(chan mdns.QueryResponse, 64)}
 	names := discovery.NewNames(conn, log)
@@ -203,7 +209,7 @@ func TestLiveGroupSend(t *testing.T) {
 	})
 
 	// Commission both nodes into the fabric.
-	commission := func(n *node.Node, nodeID uint64, host string) *interaction.Interaction {
+	commission := func(n *node.Node, nodeID datatype.NodeID, host string) *interaction.Interaction {
 		t.Helper()
 		addr, err := net.ResolveUDPAddr("udp", n.Bridge().LocalAddr())
 		if err != nil {
@@ -239,7 +245,7 @@ func TestLiveGroupSend(t *testing.T) {
 	plugEP := uint16(0)
 	for _, ep := range receiver.Bridge().Topology().Bridged() {
 		if ep.SourceKey != nil && ep.SourceKey.String() == "receiver:plug" {
-			plugEP = ep.ID
+			plugEP = uint16(ep.ID)
 		}
 	}
 	if plugEP == 0 {
@@ -263,7 +269,7 @@ func TestLiveGroupSend(t *testing.T) {
 		_ = enc.EndContainer()
 		_ = enc.EndContainer()
 	})
-	joinGroup := func(endpoints []uint16, aux bool) encodable {
+	joinGroup := func(endpoints []datatype.EndpointNumber, aux bool) encodable {
 		return func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.StartStruct(tag)
 			enc.PutUint(tlv.ContextTag(0), uint64(groupLiveGroup))
@@ -281,7 +287,7 @@ func TestLiveGroupSend(t *testing.T) {
 	}
 	for name, step := range map[string]struct {
 		c       *interaction.Interaction
-		cluster uint32
+		cluster datatype.ClusterID
 		fields  encodable
 	}{
 		"receiver KeySetWrite": {rxCtl, 0x003F, keySetWrite},
@@ -291,7 +297,7 @@ func TestLiveGroupSend(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
-	if _, err := rxCtl.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0065, Command: 0x00}, joinGroup([]uint16{plugEP}, true), interaction.InvokeOptions{}); err != nil {
+	if _, err := rxCtl.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0065, Command: 0x00}, joinGroup([]datatype.EndpointNumber{datatype.EndpointNumber(plugEP)}, true), interaction.InvokeOptions{}); err != nil {
 		t.Fatalf("receiver JoinGroup: %v", err)
 	}
 	if _, err := txCtl.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0065, Command: 0x00}, joinGroup(nil, false), interaction.InvokeOptions{}); err != nil {

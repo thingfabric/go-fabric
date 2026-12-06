@@ -15,27 +15,28 @@ package accountlogin
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x050E
-	Name             = "AccountLogin"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x050E
+	Name                         = "AccountLogin"
+	Revision  uint16             = 2
 )
 
 // Command ids.
 const (
-	CmdGetSetupPin         uint32 = 0x00 // request → GetSetupPinResponse, timed, M
-	CmdGetSetupPinResponse uint32 = 0x01 // response, M
-	CmdLogin               uint32 = 0x02 // request → status, timed, M
-	CmdLogout              uint32 = 0x03 // request → status, timed, M
+	CmdGetSetupPin         datatype.CommandID = 0x00 // request → GetSetupPinResponse, timed, M
+	CmdGetSetupPinResponse datatype.CommandID = 0x01 // response, M
+	CmdLogin               datatype.CommandID = 0x02 // request → status, timed, M
+	CmdLogout              datatype.CommandID = 0x03 // request → status, timed, M
 )
 
 // Event ids.
 const (
-	EventLoggedOut uint32 = 0x00 // critical, O
+	EventLoggedOut datatype.EventID = 0x00 // critical, O
 )
 
 // GetSetupPinRequest is the GetSetupPin command payload.
@@ -77,15 +78,15 @@ func (v *GetSetupPinResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetSetupPinResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetSetupPinResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetSetupPinResponse
 }
 
 // LoginRequest is the Login command payload.
 type LoginRequest struct {
-	TempAccountIdentifier string  // 0: string, M, 16 to 100
-	SetupPin              string  // 1: string, M, min 8
-	Node                  *uint64 // 2: node-id, O
+	TempAccountIdentifier string           // 0: string, M, 16 to 100
+	SetupPin              string           // 1: string, M, min 8
+	Node                  *datatype.NodeID // 2: node-id, O
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -93,7 +94,7 @@ func (v LoginRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutString(enc, tlv.ContextTag(0), v.TempAccountIdentifier)
 	spec.PutString(enc, tlv.ContextTag(1), v.SetupPin)
-	spec.PutOptional(enc, tlv.ContextTag(2), v.Node, spec.PutUint[uint64])
+	spec.PutOptional(enc, tlv.ContextTag(2), v.Node, spec.PutUint[datatype.NodeID])
 	_ = enc.EndContainer()
 }
 
@@ -102,7 +103,7 @@ func (v *LoginRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "Login",
 		spec.Bind(0, "TempAccountIdentifier", true, &v.TempAccountIdentifier, spec.DecodeStringIn(16, 100)),
 		spec.Bind(1, "SetupPin", true, &v.SetupPin, spec.DecodeStringIn(8, 2147483647)),
-		spec.Bind(2, "Node", false, &v.Node, spec.DecodeOptional(spec.DecodeUint[uint64](64))),
+		spec.Bind(2, "Node", false, &v.Node, spec.DecodeOptional(spec.DecodeUint[datatype.NodeID](64))),
 	)
 }
 
@@ -111,7 +112,7 @@ func (v *LoginRequest) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v LoginRequest) Clone() LoginRequest {
 	c := v
-	c.Node = func(p *uint64) *uint64 {
+	c.Node = func(p *datatype.NodeID) *datatype.NodeID {
 		if p == nil {
 			return nil
 		}
@@ -123,20 +124,20 @@ func (v LoginRequest) Clone() LoginRequest {
 
 // LogoutRequest is the Logout command payload.
 type LogoutRequest struct {
-	Node *uint64 // 0: node-id, O
+	Node *datatype.NodeID // 0: node-id, O
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v LogoutRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutOptional(enc, tlv.ContextTag(0), v.Node, spec.PutUint[uint64])
+	spec.PutOptional(enc, tlv.ContextTag(0), v.Node, spec.PutUint[datatype.NodeID])
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *LogoutRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "Logout",
-		spec.Bind(0, "Node", false, &v.Node, spec.DecodeOptional(spec.DecodeUint[uint64](64))),
+		spec.Bind(0, "Node", false, &v.Node, spec.DecodeOptional(spec.DecodeUint[datatype.NodeID](64))),
 	)
 }
 
@@ -145,7 +146,7 @@ func (v *LogoutRequest) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v LogoutRequest) Clone() LogoutRequest {
 	c := v
-	c.Node = func(p *uint64) *uint64 {
+	c.Node = func(p *datatype.NodeID) *datatype.NodeID {
 		if p == nil {
 			return nil
 		}
@@ -157,20 +158,20 @@ func (v LogoutRequest) Clone() LogoutRequest {
 
 // LoggedOutEvent is the LoggedOut event payload.
 type LoggedOutEvent struct {
-	Node *uint64 // 0: node-id, O
+	Node *datatype.NodeID // 0: node-id, O
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v LoggedOutEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutOptional(enc, tlv.ContextTag(0), v.Node, spec.PutUint[uint64])
+	spec.PutOptional(enc, tlv.ContextTag(0), v.Node, spec.PutUint[datatype.NodeID])
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *LoggedOutEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "LoggedOut",
-		spec.Bind(0, "Node", false, &v.Node, spec.DecodeOptional(spec.DecodeUint[uint64](64))),
+		spec.Bind(0, "Node", false, &v.Node, spec.DecodeOptional(spec.DecodeUint[datatype.NodeID](64))),
 	)
 }
 
@@ -179,7 +180,7 @@ func (v *LoggedOutEvent) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v LoggedOutEvent) Clone() LoggedOutEvent {
 	c := v
-	c.Node = func(p *uint64) *uint64 {
+	c.Node = func(p *datatype.NodeID) *datatype.NodeID {
 		if p == nil {
 			return nil
 		}

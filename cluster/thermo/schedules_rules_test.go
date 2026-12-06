@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
-	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,8 +24,8 @@ import (
 // and after all of them, over the wire inside an atomic write and by the
 // host's SetSchedules.
 func TestScheduleWriteRules(t *testing.T) {
-	sixOnDays := func(day tdef.ScheduleDayOfWeekBitmap) []thermo.ScheduleTransition {
-		trs := make([]thermo.ScheduleTransition, 0, 6)
+	sixOnDays := func(day tdef.ScheduleDayOfWeekBitmap) []tdef.ScheduleTransitionStruct {
+		trs := make([]tdef.ScheduleTransitionStruct, 0, 6)
 		for i := range 6 {
 			trs = append(trs, newScheduleTransition(trDay(day), trTime(uint16(i*60)))) //nolint:gosec // i < 6
 		}
@@ -38,7 +37,7 @@ func TestScheduleWriteRules(t *testing.T) {
 		// schedules of six transitions each fit a limit of ten.
 		p := schedulesThermostatPair(t, schedulesConfig(5, nil))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{
 			newSchedule(scTransitions(sixOnDays(tdef.ScheduleDayOfWeekMonday)...)),
 			newSchedule(scTransitions(sixOnDays(tdef.ScheduleDayOfWeekTuesday)...)),
 		}), im.StatusSuccess, im.StatusSuccess, im.StatusSuccess)
@@ -50,14 +49,14 @@ func TestScheduleWriteRules(t *testing.T) {
 		p := schedulesThermostatPair(t, withScheduleTypes(schedulesConfig(5, nil),
 			autoType(0, tdef.ScheduleTypeFeaturesSupportsPresets|tdef.ScheduleTypeFeaturesSupportsSetpoints)))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule()}), im.StatusSuccess, im.StatusResourceExhausted)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), im.StatusSuccess, im.StatusResourceExhausted)
 	})
 
 	t.Run("the count limits come after every schedule's own rules", func(t *testing.T) {
 		// TS:2793-2806 after the loop: the third schedule's unknown preset
 		// answers, not the second schedule's count.
 		srv := newSchedulesServer(t, schedulesConfig(1, nil))
-		wantStatusCode(t, srv.SetSchedules([]thermo.Schedule{newSchedule(), newSchedule(), newSchedule(scPreset(filled(16, 0xee)))}), im.StatusConstraintError, "names no preset")
+		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule(), newSchedule(scPreset(filled(16, 0xee)))}), im.StatusConstraintError, "names no preset")
 	})
 
 	t.Run("the handle rules come before the schedule type", func(t *testing.T) {
@@ -65,7 +64,7 @@ func TestScheduleWriteRules(t *testing.T) {
 		// of a mode no type names is NOT_FOUND.
 		p := schedulesThermostatPair(t, schedulesConfig(5, nil))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule(scHandle([]byte{0xee}), scMode(tdef.SystemModeOff))}),
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scHandle([]byte{0xee}), scMode(tdef.SystemModeOff))}),
 			im.StatusSuccess, im.StatusNotFound)
 	})
 
@@ -74,15 +73,15 @@ func TestScheduleWriteRules(t *testing.T) {
 		// peer staged and has not committed are not the writing peer's.
 		presetHandle := []byte{0xaa}
 		cfg := schedulesConfig(5, nil)
-		cfg.Presets = []thermo.Preset{newPreset(withHandle(presetHandle))}
+		cfg.Presets = []tdef.PresetStruct{newPreset(withHandle(presetHandle))}
 		p := schedulesThermostatPair(t, cfg)
 		second := p.secondPeer(t)
 		p.atomic(t, p.pair, beginWrite, presetsAttribute)
-		if statuses, err := p.writePresets(parityCtx(t), p.pair, []thermo.Preset{}); err != nil || statuses[0].Status != im.StatusSuccess {
+		if statuses, err := p.writePresets(parityCtx(t), p.pair, []tdef.PresetStruct{}); err != nil || statuses[0].Status != im.StatusSuccess {
 			t.Fatalf("Presets write %+v %v", statuses, err)
 		}
 		p.atomic(t, second, beginWrite, schedulesAttribute)
-		statusesAre(t, p.writeSchedulesUnchecked(t, second, []thermo.Schedule{
+		statusesAre(t, p.writeSchedulesUnchecked(t, second, []tdef.ScheduleStruct{
 			newSchedule(scTransitions(newScheduleTransition(trPreset(presetHandle)))),
 		}), im.StatusSuccess, im.StatusSuccess)
 	})
@@ -91,14 +90,14 @@ func TestScheduleWriteRules(t *testing.T) {
 		// TS:2048-2065 reads persistedSchedules of the commit's own
 		// transaction; another peer's staged Schedules are not in it.
 		presetHandle := []byte{0xaa}
-		cfg := schedulesConfig(5, []thermo.Schedule{newSchedule(scHandle([]byte{1}), scTransitions(newScheduleTransition(trPreset(presetHandle))))})
-		cfg.Presets = []thermo.Preset{newPreset(withHandle(presetHandle))}
+		cfg := schedulesConfig(5, []tdef.ScheduleStruct{newSchedule(scHandle([]byte{1}), scTransitions(newScheduleTransition(trPreset(presetHandle))))})
+		cfg.Presets = []tdef.PresetStruct{newPreset(withHandle(presetHandle))}
 		p := schedulesThermostatPair(t, cfg)
 		second := p.secondPeer(t)
 		p.atomic(t, second, beginWrite, schedulesAttribute)
-		statusesAre(t, p.writeSchedulesUnchecked(t, second, []thermo.Schedule{newSchedule(scHandle([]byte{1}))}), im.StatusSuccess, im.StatusSuccess)
+		statusesAre(t, p.writeSchedulesUnchecked(t, second, []tdef.ScheduleStruct{newSchedule(scHandle([]byte{1}))}), im.StatusSuccess, im.StatusSuccess)
 		p.atomic(t, p.pair, beginWrite, presetsAttribute)
-		if _, err := p.writePresets(parityCtx(t), p.pair, []thermo.Preset{}); err != nil {
+		if _, err := p.writePresets(parityCtx(t), p.pair, []tdef.PresetStruct{}); err != nil {
 			t.Fatal(err)
 		}
 		wantAtomic(t, p.atomic(t, p.pair, commitWrite, presetsAttribute), tdef.StatusFailure,
@@ -115,12 +114,12 @@ func TestScheduleWriteRules(t *testing.T) {
 // getter, :3249-3261).
 func TestScheduleStagedAsWritten(t *testing.T) {
 	builtIn := []byte{1}
-	nullBuiltIn := func(sc *thermo.Schedule) { sc.BuiltIn = spec.NullOf[bool]() }
-	p := schedulesThermostatPair(t, schedulesConfig(5, []thermo.Schedule{
+	nullBuiltIn := func(sc *tdef.ScheduleStruct) { sc.BuiltIn = spec.NullOf[bool]() }
+	p := schedulesThermostatPair(t, schedulesConfig(5, []tdef.ScheduleStruct{
 		newSchedule(scHandle(builtIn), scBuiltIn(true)),
 	}))
 	p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-	statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{
+	statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{
 		newSchedule(scHandle(builtIn), nullBuiltIn),
 		newSchedule(nullBuiltIn),
 	}), im.StatusSuccess, im.StatusSuccess, im.StatusSuccess)

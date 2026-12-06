@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -22,15 +23,15 @@ type offerCountingPort struct {
 	offers int
 }
 
-func (p *offerCountingPort) Offer(context.Context, camera.WebRTCSession, wrdef.OfferRequest) {
+func (p *offerCountingPort) Offer(context.Context, wrdef.WebRTCSessionStruct, wrdef.OfferRequest) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.offers++
 }
-func (*offerCountingPort) Answer(context.Context, camera.WebRTCSession, string) {}
-func (*offerCountingPort) IceCandidates(context.Context, camera.WebRTCSession, []camera.ICECandidate) {
+func (*offerCountingPort) Answer(context.Context, wrdef.WebRTCSessionStruct, string) {}
+func (*offerCountingPort) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
 }
-func (*offerCountingPort) End(context.Context, camera.WebRTCSession, uint8) {}
+func (*offerCountingPort) End(context.Context, wrdef.WebRTCSessionStruct, uint8) {}
 
 // TestRequestorSignalOverUDPIsNeverHeld: the WebRtcTransportRequestor's
 // signalling commands carry the Large Message quality
@@ -56,7 +57,7 @@ func TestRequestorSignalOverUDPIsNeverHeld(t *testing.T) {
 		defer release()
 
 		start := time.Now()
-		resp := h.invoke(h.endpoints[deviceTypeCameraController], wrdef.ClusterID, wrdef.CmdOffer, func(enc *tlv.Encoder) {
+		resp := h.invoke(datatype.EndpointNumber(h.endpoints[deviceTypeCameraController]), wrdef.ClusterID, wrdef.CmdOffer, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 7)
 			enc.PutUTF8(tlv.ContextTag(1), "offer")
 		})

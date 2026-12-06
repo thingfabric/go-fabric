@@ -11,33 +11,17 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/client/jcm"
+	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
-)
-
-// AdministratorClusterID is the JointFabricAdministrator cluster id.
-const AdministratorClusterID = jfadef.ClusterID
-
-// Generated types the administrator speaks.
-type (
-	// AdministratorPort holds the administrator key: its ICAC CSR.
-	AdministratorPort = jfadef.AdministratorPort
-	// CommissionerReach reads the announcing commissioner.
-	CommissionerReach = jfadef.CommissionerReach
-	// CommissionerPeer names the commissioner a CommissionerReach reaches.
-	CommissionerPeer = jfadef.Peer
-	// ICACCSRStatus is an ICACCSRRequest or
-	// OpenJointCommissioningWindow cluster status.
-	ICACCSRStatus = jfadef.ICACCSRResponseStatusCodeEnum
-	// ICACStatus is an AddICAC response status.
-	ICACStatus = jfadef.ICACResponseStatusEnum
 )
 
 // FabricTable is the node's fabrics and its operational identity on each:
@@ -45,9 +29,9 @@ type (
 // FabricTable). store.Port is one; the node attaches it
 // ([Administrator.AttachNode]).
 type FabricTable interface {
-	GetFabric(ctx context.Context, fabricIndex uint8) (store.FabricRecord, error)
+	GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (store.FabricRecord, error)
 	ListFabrics(ctx context.Context) ([]store.FabricRecord, error)
-	GetIdentity(ctx context.Context, fabricIndex uint8) (store.IdentityRecord, error)
+	GetIdentity(ctx context.Context, fabricIndex datatype.FabricIndex) (store.IdentityRecord, error)
 }
 
 // The window bounds of a commissioned node
@@ -71,7 +55,7 @@ const (
 // status (AddClusterSpecificFailure,
 // joint-fabric-administrator-server.cpp:223-226, :346-349).
 type clusterStatus struct {
-	code ICACCSRStatus
+	code jfadef.ICACCSRResponseStatusCodeEnum
 	msg  string
 }
 
@@ -88,10 +72,10 @@ type AdministratorConfig struct {
 	// Port holds the administrator key; without one ICACCSRRequest
 	// answers FAILURE and AddICAC's public key check fails, as
 	// connectedhomeip without a delegate (:339-340, :421).
-	Port AdministratorPort
+	Port jfadef.AdministratorPort
 	// Reach reads the announcing commissioner; without one
 	// AnnounceJointFabricAdministrator fails.
-	Reach CommissionerReach
+	Reach jfadef.CommissionerReach
 	// TrustAnchors finds the globally trusted root of a vendor (the DCL's
 	// Operational Trust Anchors). nil fails the Vendor ID Verification
 	// closed: a joint commissioning answers VendorIDVerificationFailed.
@@ -122,8 +106,8 @@ type Administrator struct {
 	specserver.SelfHeld
 
 	srv          *specserver.Server
-	port         AdministratorPort
-	reach        CommissionerReach
+	port         jfadef.AdministratorPort
+	reach        jfadef.CommissionerReach
 	trustAnchors jcm.TrustAnchorLookup
 	datastore    *Datastore
 
@@ -132,14 +116,14 @@ type Administrator struct {
 	// fabrics and window are the node's, attached as the topology is
 	// assembled; failSafe reports the node's fail-safe and its fabric.
 	fabrics  FabricTable
-	window   wire.WindowController
-	failSafe func() (fabricIndex uint8, armed bool)
+	window   core.WindowController
+	failSafe func() (datatype.FabricIndex, bool)
 	// vidVerified is the fabric whose VID verification succeeded
 	// (JointFabricAdministrator.h:54-70), 0 none.
-	vidVerified uint8
+	vidVerified datatype.FabricIndex
 	// peerEndpoint is the announcing commissioner's
 	// JointFabricAdministrator endpoint (:49-52, :80).
-	peerEndpoint uint16
+	peerEndpoint datatype.EndpointNumber
 	// addICACInvoked is the fail-safe's AddICAC flag
 	// (FailSafeContext::AddICACCommandHasBeenInvoked).
 	addICACInvoked bool
@@ -168,7 +152,7 @@ var (
 // NewAdministrator builds a JointFabricAdministrator server.
 func NewAdministrator(cfg AdministratorConfig) (*Administrator, error) {
 	a := &Administrator{port: cfg.Port, reach: cfg.Reach, trustAnchors: cfg.TrustAnchors, datastore: cfg.Datastore, peerEndpoint: jcm.InvalidEndpointID}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		jfadef.CmdOpenJointCommissioningWindow:     a.openJointCommissioningWindow,
 		jfadef.CmdAnnounceJointFabricAdministrator: a.announceJointFabricAdministrator,
 		jfadef.CmdIcaccsrRequest:                   a.icacCSRRequest,
@@ -188,7 +172,7 @@ func NewAdministrator(cfg AdministratorConfig) (*Administrator, error) {
 // commissioning window; the node calls it as the endpoint joins the
 // topology. A null AdministratorFabricIndex is derived then
 // ([Administrator.restoreFabricIndex], R2-P6-store-1105).
-func (a *Administrator) AttachNode(fabrics FabricTable, window wire.WindowController) {
+func (a *Administrator) AttachNode(fabrics FabricTable, window core.WindowController) {
 	a.mu.Lock()
 	a.fabrics, a.window = fabrics, window
 	a.mu.Unlock()
@@ -220,7 +204,7 @@ func (a *Administrator) takeAnchor(ctx context.Context, fabrics FabricTable) {
 		// The anchor is held against the table — its index and identity;
 		// a stale anchor of a reused index is wiped there (checkAnchor).
 		if anchor := d.checkAnchor(ctx, fabrics); anchor != 0 {
-			_ = a.srv.SetAttributes(map[uint32]any{jfadef.AttrAdministratorFabricIndex: anchor})
+			_ = a.srv.SetAttributes(map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: anchor})
 			return
 		}
 		if d.AnchorFabricIndex() != 0 {
@@ -236,7 +220,7 @@ func (a *Administrator) takeAnchor(ctx context.Context, fabrics FabricTable) {
 			return
 		}
 	}
-	_ = a.srv.SetAttributes(map[uint32]any{jfadef.AttrAdministratorFabricIndex: f.FabricIndex}) // :107-108
+	_ = a.srv.SetAttributes(map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: f.FabricIndex}) // :107-108
 }
 
 // anchorFabric is the first fabric whose NOC carries the administrator
@@ -264,7 +248,7 @@ func anchorFabric(ctx context.Context, fabrics FabricTable) (store.FabricRecord,
 // names none; the node calls it as the endpoint joins the topology, with
 // its client stack ([thingfabric.dev/go-fabric/node]). A configured
 // reach stays.
-func (a *Administrator) AttachCommissionerReach(r CommissionerReach) {
+func (a *Administrator) AttachCommissionerReach(r jfadef.CommissionerReach) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.reach == nil {
@@ -273,7 +257,7 @@ func (a *Administrator) AttachCommissionerReach(r CommissionerReach) {
 }
 
 // reachPort is the reach an announcement reads through.
-func (a *Administrator) reachPort() CommissionerReach {
+func (a *Administrator) reachPort() jfadef.CommissionerReach {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.reach
@@ -282,7 +266,7 @@ func (a *Administrator) reachPort() CommissionerReach {
 // AttachFailSafe hands the administrator the node's fail-safe state; the
 // node calls it as the endpoint joins the topology. The Breadcrumb is not
 // the administrator's to write.
-func (a *Administrator) AttachFailSafe(failSafe func() (fabricIndex uint8, armed bool), _ func(uint64)) {
+func (a *Administrator) AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), _ func(uint64)) {
 	a.mu.Lock()
 	a.failSafe = failSafe
 	a.mu.Unlock()
@@ -292,7 +276,7 @@ func (a *Administrator) AttachFailSafe(failSafe func() (fabricIndex uint8, armed
 // accessing fabric. Mirrors joint-fabric-administrator-server.cpp:325,
 // :369 at 6170af84
 // (`failSafeContext.IsFailSafeArmed(ctx.mCommandHandler.GetAccessingFabricIndex())`).
-func (a *Administrator) armedFor(fabricIndex uint8) bool {
+func (a *Administrator) armedFor(fabricIndex datatype.FabricIndex) bool {
 	a.mu.Lock()
 	failSafe := a.failSafe
 	a.mu.Unlock()
@@ -350,14 +334,14 @@ func (a *Administrator) OnCommissioningComplete(ctx context.Context) {
 // [contract.FabricScopedState]; its removal is idempotent
 // ([Datastore.MatterDropFabric]), so the second call changes nothing
 // (R2-P6-err-1120).
-func (a *Administrator) OnFabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (a *Administrator) OnFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	a.mu.Lock()
 	if a.vidVerified == fabricIndex {
 		a.vidVerified = 0
 	}
 	a.mu.Unlock()
 	if fabricIndex != invalidFabricByte && a.administratorFabricIndex() == fabricIndex {
-		_ = a.srv.SetAttributes(map[uint32]any{jfadef.AttrAdministratorFabricIndex: nil})
+		_ = a.srv.SetAttributes(map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: nil})
 	}
 	if a.datastore != nil {
 		a.datastore.OnFabricRemoved(ctx, fabricIndex)
@@ -381,7 +365,7 @@ func hasCATIdentifier(cats []uint32, identifier uint16) bool {
 // PeerAdministratorEndpoint returns the announcing commissioner's
 // JointFabricAdministrator endpoint, jcm.InvalidEndpointID when none
 // (GetPeerJFAdminClusterEndpointId, JointFabricAdministrator.h:80).
-func (a *Administrator) PeerAdministratorEndpoint() uint16 {
+func (a *Administrator) PeerAdministratorEndpoint() datatype.EndpointNumber {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.peerEndpoint
@@ -389,32 +373,37 @@ func (a *Administrator) PeerAdministratorEndpoint() uint16 {
 
 // VIDVerifiedFabric returns the fabric whose VID verification succeeded,
 // 0 when none (WasVidVerificationExecutedForFabric, :67-70).
-func (a *Administrator) VIDVerifiedFabric() uint8 {
+func (a *Administrator) VIDVerifiedFabric() datatype.FabricIndex {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.vidVerified
 }
 
-// administratorFabricIndex is the attribute, 0 when null.
-func (a *Administrator) administratorFabricIndex() uint8 {
+// administratorFabricIndex is the attribute, 0 when null — and 0 for a
+// value that is no fabric index (a type or a number the attribute cannot
+// hold), so a stored value of an unexpected form never matches a fabric.
+func (a *Administrator) administratorFabricIndex() datatype.FabricIndex {
 	v, ok := a.srv.MatterRead(jfadef.AttrAdministratorFabricIndex)
 	if !ok || v == nil {
 		return invalidFabricByte
 	}
-	i, _ := v.(uint8)
-	return i
+	i, ok := cluster.AsUint8(v)
+	if !ok {
+		return invalidFabricByte
+	}
+	return datatype.FabricIndex(i)
 }
 
 // accessing is the accessing fabric and whether the invoke arrived over
 // CASE (the checks at joint-fabric-administrator-server.cpp:322, :366 the
 // handlers cite), the module's one rule ([caseauth.IsCASE]; R2-P6-sec-1111:
 // a group message has a fabric and is not PASE).
-func accessing(ctx context.Context) (fabricIndex uint8, isCASE bool) {
+func accessing(ctx context.Context) (fabricIndex datatype.FabricIndex, isCASE bool) {
 	_, fabricIndex = im.FabricFilterFromContext(ctx)
 	return fabricIndex, caseauth.IsCASE(ctx)
 }
 
-func (a *Administrator) node() (FabricTable, wire.WindowController, bool) {
+func (a *Administrator) node() (FabricTable, core.WindowController, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	armed := false
@@ -425,11 +414,11 @@ func (a *Administrator) node() (FabricTable, wire.WindowController, bool) {
 }
 
 // windowOpen reports whether a commissioning window is open.
-func windowOpen(w wire.WindowController) bool {
-	if r, ok := w.(wire.AnyWindowReporter); ok {
+func windowOpen(w core.WindowController) bool {
+	if r, ok := w.(core.AnyWindowReporter); ok {
 		return r.IsOpen()
 	}
-	return w.CurrentWindow().Status != wire.WindowStatusClosed
+	return w.CurrentWindow().Status != core.WindowStatusClosed
 }
 
 // openJointCommissioningWindow opens the joint commissioning window: the
@@ -471,7 +460,7 @@ func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields
 		len(req.PakePasscodeVerifier) != verifierLength:                                            // :215-216
 		return nil, statusErr(im.StatusInvalidCommand, "OpenJointCommissioningWindow parameters out of bounds")
 	}
-	if err := window.OpenWindow(ctx, wire.OpenWindowParams{ // :217-219
+	if err := window.OpenWindow(ctx, core.OpenWindowParams{ // :217-219
 		CommissioningTimeoutSeconds: req.CommissioningTimeout, PAKEPasscodeVerifier: req.PakePasscodeVerifier,
 		Discriminator: req.Discriminator, Iterations: req.Iterations, Salt: req.Salt,
 		AdminFabricIndex: fabricIndex, AdminVendorID: fabric.VendorID, JointFabric: true,
@@ -521,7 +510,7 @@ func (a *Administrator) announceJointFabricAdministrator(ctx context.Context, fi
 	// The invoking session names the commissioner (JCMCommissionee.cpp:
 	// 46-69 reads over it).
 	nodeID, _ := im.SubjectFromContext(ctx)
-	c.peer = CommissionerPeer{FabricIndex: fabricIndex, NodeID: nodeID}
+	c.peer = jfadef.Peer{FabricIndex: fabricIndex, NodeID: nodeID}
 	result := c.run(run)
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -610,7 +599,7 @@ func (a *Administrator) addICAC(ctx context.Context, fields any) (any, error) {
 	}
 	a.addICACInvoked = true // :373
 	a.mu.Unlock()
-	respond := func(s ICACStatus) (any, error) { return jfadef.IcacResponse{StatusCode: s}, nil }
+	respond := func(s jfadef.ICACResponseStatusEnum) (any, error) { return jfadef.IcacResponse{StatusCode: s}, nil }
 	var rcac []byte
 	if fabrics != nil {
 		if f, err := fabrics.GetFabric(ctx, fabricIndex); err == nil {
@@ -653,12 +642,12 @@ func (a *Administrator) transferAnchorComplete(context.Context, any) (any, error
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's
 // AdministratorFabricIndex.
-func (a *Administrator) SetAttributes(values map[uint32]any) error {
+func (a *Administrator) SetAttributes(values map[datatype.AttributeID]any) error {
 	return a.srv.SetAttributes(values)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (a *Administrator) MatterDataVersion() uint32 { return a.srv.MatterDataVersion() }
+func (a *Administrator) MatterDataVersion() datatype.DataVersion { return a.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (a *Administrator) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -666,21 +655,23 @@ func (a *Administrator) OnAttributeChange(cb func(change contract.Change)) (unsu
 }
 
 // MatterRead resolves an attribute.
-func (a *Administrator) MatterRead(attrID uint32) (any, bool) { return a.srv.MatterRead(attrID) }
+func (a *Administrator) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return a.srv.MatterRead(attrID)
+}
 
 // MatterWrite refuses a write: AdministratorFabricIndex is read-only.
-func (a *Administrator) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (a *Administrator) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return a.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (a *Administrator) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (a *Administrator) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return a.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the commands; a host's handler runs in its
 // place ([specserver.SelfHeld.Handle]).
-func (a *Administrator) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (a *Administrator) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
 }

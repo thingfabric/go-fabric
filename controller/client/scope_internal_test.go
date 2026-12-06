@@ -6,10 +6,11 @@ package client
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
-func attrPath(ep *uint16, cluster, attr *uint32) im.ConcreteAttributePath {
+func attrPath(ep *datatype.EndpointNumber, cluster *datatype.ClusterID, attr *datatype.AttributeID) im.ConcreteAttributePath {
 	var p im.ConcreteAttributePath
 	if ep != nil {
 		p.Endpoint, p.HasEndpoint = *ep, true
@@ -23,15 +24,14 @@ func attrPath(ep *uint16, cluster, attr *uint32) im.ConcreteAttributePath {
 	return p
 }
 
-func u16(v uint16) *uint16 { return &v }
-func u32(v uint32) *uint32 { return &v }
+func u16(v datatype.EndpointNumber) *datatype.EndpointNumber { return &v }
 
 // TestScope holds newScope to every branch of ReadScope.ts:54-106.
 func TestScope(t *testing.T) {
 	t.Parallel()
 	type probe struct {
-		ep                 uint16
-		cluster            uint32
+		ep                 datatype.EndpointNumber
+		cluster            datatype.ClusterID
 		relevant, wildcard bool
 	}
 	cases := []struct {
@@ -41,12 +41,12 @@ func TestScope(t *testing.T) {
 	}{
 		{"no attribute paths: never (:55-57)", nil, []probe{{0, 6, false, false}}},
 		{"full wildcard: always (:69-73)", []im.ConcreteAttributePath{attrPath(nil, nil, nil)}, []probe{{3, 6, true, true}}},
-		{"full wildcard naming an attribute: any only (:63-66)", []im.ConcreteAttributePath{attrPath(nil, nil, u32(0))}, []probe{{3, 6, true, false}}},
-		{"wildcard endpoint with a cluster (:76)", []im.ConcreteAttributePath{attrPath(nil, u32(6), nil)}, []probe{{1, 6, true, true}, {2, 6, true, true}, {1, 8, false, false}}},
+		{"full wildcard naming an attribute: any only (:63-66)", []im.ConcreteAttributePath{attrPath(nil, nil, new(datatype.AttributeID(0)))}, []probe{{3, 6, true, false}}},
+		{"wildcard endpoint with a cluster (:76)", []im.ConcreteAttributePath{attrPath(nil, new(datatype.ClusterID(6)), nil)}, []probe{{1, 6, true, true}, {2, 6, true, true}, {1, 8, false, false}}},
 		{"an endpoint whole (:81-84)", []im.ConcreteAttributePath{attrPath(u16(1), nil, nil)}, []probe{{1, 6, true, true}, {2, 6, false, false}}},
-		{"an endpoint and a cluster (:86-96)", []im.ConcreteAttributePath{attrPath(u16(1), u32(6), nil)}, []probe{{1, 6, true, true}, {1, 8, false, false}, {2, 6, false, false}}},
-		{"an endpoint whole wins over its clusters (:88-91)", []im.ConcreteAttributePath{attrPath(u16(1), nil, nil), attrPath(u16(1), u32(6), nil)}, []probe{{1, 8, true, true}}},
-		{"an attribute: any, not all (:63-66, :86-87)", []im.ConcreteAttributePath{attrPath(u16(1), u32(6), u32(0))}, []probe{{1, 6, false, false}}},
+		{"an endpoint and a cluster (:86-96)", []im.ConcreteAttributePath{attrPath(u16(1), new(datatype.ClusterID(6)), nil)}, []probe{{1, 6, true, true}, {1, 8, false, false}, {2, 6, false, false}}},
+		{"an endpoint whole wins over its clusters (:88-91)", []im.ConcreteAttributePath{attrPath(u16(1), nil, nil), attrPath(u16(1), new(datatype.ClusterID(6)), nil)}, []probe{{1, 8, true, true}}},
+		{"an attribute: any, not all (:63-66, :86-87)", []im.ConcreteAttributePath{attrPath(u16(1), new(datatype.ClusterID(6)), new(datatype.AttributeID(0)))}, []probe{{1, 6, false, false}}},
 	}
 	for _, tc := range cases {
 		sc := newScope(tc.paths, false)

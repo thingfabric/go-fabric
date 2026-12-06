@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -36,8 +37,8 @@ func noPlatformTime() (tsdef.TimeSourceEnum, tsdef.GranularityEnum) {
 
 // peerRead is one ReadPeerAttributes call.
 type peerRead struct {
-	fabricIndex uint8
-	nodeID      uint64
+	fabricIndex datatype.FabricIndex
+	nodeID      datatype.NodeID
 	paths       []im.ConcreteAttributePath
 }
 
@@ -51,7 +52,7 @@ type fakePeer struct {
 	reads []peerRead
 }
 
-func (f *fakePeer) ReadPeerAttributes(_ context.Context, fabricIndex uint8, nodeID uint64, paths []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error) {
+func (f *fakePeer) ReadPeerAttributes(_ context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, paths []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reads = append(f.reads, peerRead{fabricIndex, nodeID, slices.Clone(paths)})
@@ -102,12 +103,12 @@ func (f *fakeNTP) QueryTime(_ context.Context, server string) (time.Time, error)
 // tsSignal records the events and the attribute changes, signalling each.
 type tsSignal struct {
 	mu      sync.Mutex
-	events  []uint32
-	changes []uint32
+	events  []datatype.EventID
+	changes []datatype.AttributeID
 	ch      chan struct{}
 }
 
-func (s *tsSignal) MatterEmitEvent(_ uint16, _, event uint32, _ any, _ contract.EventPriority) {
+func (s *tsSignal) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	s.mu.Lock()
 	s.events = append(s.events, event)
 	s.mu.Unlock()
@@ -123,7 +124,7 @@ func (s *tsSignal) changed(c contract.Change) {
 	}
 }
 
-func (s *tsSignal) seen() (events, changes []uint32) {
+func (s *tsSignal) seen() (events []datatype.EventID, changes []datatype.AttributeID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.events), slices.Clone(s.changes)
@@ -162,7 +163,7 @@ func tsClient(t *testing.T, cfg core.TimeSynchronizationConfig, ntp string) (*co
 }
 
 // setTrusted sets the trusted time source on fabric 1.
-func setTrusted(t *testing.T, srv *core.TimeSynchronization, nodeID uint64) {
+func setTrusted(t *testing.T, srv *core.TimeSynchronization, nodeID datatype.NodeID) {
 	t.Helper()
 	ctx := im.WithFabricFilter(context.Background(), false, 1)
 	req := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: nodeID, Endpoint: 7})}
@@ -297,7 +298,7 @@ func TestTimeSyncFallbackAndTimeFailure(t *testing.T) {
 		ev, _ := sig.seen()
 		gran, src := readQuality(srv)
 		if !tc.adopted {
-			if !slices.Equal(ev, []uint32{tsdef.EventTimeFailure}) {
+			if !slices.Equal(ev, []datatype.EventID{tsdef.EventTimeFailure}) {
 				t.Errorf("%s: events %v, want TimeFailure", label, ev)
 			}
 			if v, _ := srv.MatterRead(tsdef.AttrUtcTime); v != nil || gran != uint8(0) || src != uint8(tsdef.TimeSourceNone) {
@@ -345,7 +346,7 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 	sig.wait(t, "MissingTrustedTimeSource")
 	srv.Start(context.Background())
 	sig.wait(t, "TimeFailure")
-	if ev, _ := sig.seen(); !slices.Equal(ev, []uint32{tsdef.EventMissingTrustedTimeSource, tsdef.EventTimeFailure}) {
+	if ev, _ := sig.seen(); !slices.Equal(ev, []datatype.EventID{tsdef.EventMissingTrustedTimeSource, tsdef.EventTimeFailure}) {
 		t.Fatalf("events %v, want MissingTrustedTimeSource, TimeFailure", ev)
 	}
 	setTrusted(t, srv, 0x42)
@@ -414,7 +415,7 @@ func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 // ends only with its context; entered is signalled on each call.
 type hangingPeer struct{ entered chan struct{} }
 
-func (h *hangingPeer) ReadPeerAttributes(ctx context.Context, _ uint8, _ uint64, _ []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error) {
+func (h *hangingPeer) ReadPeerAttributes(ctx context.Context, _ datatype.FabricIndex, _ datatype.NodeID, _ []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error) {
 	h.entered <- struct{}{}
 	<-ctx.Done()
 	return nil, ctx.Err()
@@ -479,7 +480,7 @@ func TestTimeSyncBoundsEachCallOfAnAttempt(t *testing.T) {
 		waitEntered(t, ntp.entered, "NTP query")
 		clk.Advance(core.TimeSyncAttemptTimeout)
 		sig.wait(t, "TimeFailure")
-		if ev, _ := sig.seen(); !slices.Equal(ev, []uint32{tsdef.EventTimeFailure}) {
+		if ev, _ := sig.seen(); !slices.Equal(ev, []datatype.EventID{tsdef.EventTimeFailure}) {
 			t.Errorf("events %v, want TimeFailure", ev)
 		}
 	})

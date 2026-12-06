@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -30,7 +31,7 @@ func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	t.Parallel()
 	ctx := im.WithFabricFilter(context.Background(), false, 1)
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tzAll, Store: &tsSettings{fail: true}})
-	var changed []uint32
+	var changed []datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { changed = append(changed, c.Attributes...) })
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::1")}); tsStatus(err) != im.StatusFailure {
 		t.Errorf("SetDefaultNTP: %v, want FAILURE", err)

@@ -11,6 +11,7 @@ import (
 	doorlockcluster "thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -19,7 +20,7 @@ import (
 // it serves, Unbolting.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: doorlockcluster.FeatureUBOLT, Source: &stubSource{}})
+	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: &stubSource{}})
 	spectest.CheckServer(t, srv, lockdef.Definition, uint32(lockdef.FeatureUnbolting))
 }
 
@@ -31,10 +32,10 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 func TestRequestsTakeTheGeneratedStructs(t *testing.T) {
 	t.Parallel()
 	src := &stubSource{}
-	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: doorlockcluster.FeatureUBOLT, Source: src})
+	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: src})
 	// No PINCode: the lock holds no PIN credential, and a PIN it carried
 	// would be refused as a wrong code (TestLockCommandPinIsCheckedWithoutCOTA).
-	for cmd, req := range map[uint32]any{
+	for cmd, req := range map[datatype.CommandID]any{
 		lockdef.CmdLockDoor:   lockdef.LockDoorRequest{},
 		lockdef.CmdUnlockDoor: lockdef.UnlockDoorRequest{},
 		lockdef.CmdUnboltDoor: lockdef.UnboltDoorRequest{},
@@ -47,7 +48,7 @@ func TestRequestsTakeTheGeneratedStructs(t *testing.T) {
 		t.Errorf("LockInvoke calls %v, want three", src.invoked)
 	}
 	for _, c := range []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value any
 		want  im.StatusCode
 	}{

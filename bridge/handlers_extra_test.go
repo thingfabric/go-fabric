@@ -11,6 +11,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -51,7 +52,7 @@ func TestCaseAdapter_SetResponder_Replaces(t *testing.T) {
 
 func TestOperationalSessionLookup_FabricFor_NoResolver_ReturnsZero(t *testing.T) {
 	t.Parallel()
-	l := NewOperationalSessionLookup(func(_ uint16) (*channel.Session, bool) {
+	l := NewOperationalSessionLookup(func(_ datatype.SessionID) (*channel.Session, bool) {
 		return nil, false
 	})
 	idx, ok := l.FabricFor(1)
@@ -62,7 +63,7 @@ func TestOperationalSessionLookup_FabricFor_NoResolver_ReturnsZero(t *testing.T)
 
 func TestOperationalSessionLookup_WithFabricResolver_Wires(t *testing.T) {
 	t.Parallel()
-	l := NewOperationalSessionLookup(nil).WithFabricResolver(func(id uint16) (uint8, bool) {
+	l := NewOperationalSessionLookup(nil).WithFabricResolver(func(id datatype.SessionID) (datatype.FabricIndex, bool) {
 		if id == 5 {
 			return 2, true
 		}

@@ -18,7 +18,10 @@ import (
 	"testing"
 	"time"
 
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -29,7 +32,7 @@ import (
 // logged from number from on.
 func (gh *groupsHarness) groupcastTestingEvents(from uint64) []mattercore.GroupcastTestingEvent {
 	var out []mattercore.GroupcastTestingEvent
-	for _, rec := range gh.bridge.EventLog().Query(0, gcCluster, 0, from) {
+	for _, rec := range gh.bridge.EventLog().Query(0, gcCluster, 0, datatype.EventNumber(from)) {
 		if ev, ok := rec.Payload.(mattercore.GroupcastTestingEvent); ok {
 			out = append(out, ev)
 		}
@@ -37,7 +40,7 @@ func (gh *groupsHarness) groupcastTestingEvents(from uint64) []mattercore.Groupc
 	return out
 }
 
-func (gh *groupsHarness) lastEventNumber() uint64 {
+func (gh *groupsHarness) lastEventNumber() datatype.EventNumber {
 	recs := gh.bridge.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
 	if len(recs) == 0 {
 		return 0
@@ -59,7 +62,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 		// both lamps join, the group goes on FF05::FA, and the auxiliary ACL
 		// grants it Operate on the two lamps.
 		before := gh.lastEventNumber()
-		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, []uint16{lamps[0], lamps[1]}, 0x0042, kitchenKey, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != im.StatusSuccess {
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, []datatype.EndpointNumber{lamps[0], lamps[1]}, 0x0042, kitchenKey, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != im.StatusSuccess {
 			t.Fatalf("JoinGroup: %v", st)
 		}
 		if got := member.addresses(); !slices.Equal(got, []string{"ff05::fa"}) {
@@ -77,13 +80,13 @@ func TestGroupcastEndToEnd(t *testing.T) {
 		toggle := groupInvoke(t, 0x0006, 0x02, nil)
 		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, toggle))
 		gh.expectSilence(t)
-		if got := gh.counts(); got[lamps[0]] != 1 || got[lamps[1]] != 1 || got[lamps[2]] != 0 {
+		if got := gh.counts(); got[uint16(lamps[0])] != 1 || got[uint16(lamps[1])] != 1 || got[uint16(lamps[2])] != 0 {
 			t.Fatalf("group Toggle under the auxiliary grant reached %v, want lamps %d and %d once", got, lamps[0], lamps[1])
 		}
 
 		// The auxiliary grant is Operate: a Manage command (Groups
 		// RemoveAllGroups) on the same group goes nowhere.
-		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, mattercore.GroupsClusterID, 0x04, nil)))
+		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, groupsdef.ClusterID, 0x04, nil)))
 		if table, _ := gh.groups.GroupTable(ctx, gh.fabric); len(table) != 1 || len(table[0].Endpoints) != 2 {
 			t.Fatalf("a Manage command passed the Operate grant: %+v", table)
 		}
@@ -97,7 +100,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 		}
 		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, toggle))
 		gh.expectSilence(t)
-		if got := gh.counts(); got[lamps[0]] != 1 || got[lamps[1]] != 1 {
+		if got := gh.counts(); got[uint16(lamps[0])] != 1 || got[uint16(lamps[1])] != 1 {
 			t.Fatalf("a group without an auxiliary or stored grant was executed: %v", got)
 		}
 		gh.gcStatus(t, 0x04, func(enc *tlv.Encoder) {
@@ -107,7 +110,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 
 		// A second, PerGroup group for the third lamp joins its own address.
 		hallKey := bytes.Repeat([]byte{0x6B}, 16)
-		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0202, []uint16{lamps[2]}, 0x0043, hallKey, bptr(true), nil, u8ptr(groups.PolicyPerGroup))); st != im.StatusSuccess {
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0202, []datatype.EndpointNumber{lamps[2]}, 0x0043, hallKey, bptr(true), nil, u8ptr(groups.PolicyPerGroup))); st != im.StatusSuccess {
 			t.Fatalf("JoinGroup hall: %v", st)
 		}
 		hallAddr := groups.MulticastAddress(harnessFabricID, 0x0202).String()
@@ -130,7 +133,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 		gh.deliver(newGroupSender(t, bytes.Repeat([]byte{0x11}, 16)).seal(0x0202, im.OpcodeInvokeRequest, toggle))
 		gh.deliver(tamper(hall.seal(0x0202, im.OpcodeInvokeRequest, toggle)))
 		gh.expectSilence(t)
-		evs := gh.groupcastTestingEvents(mark + 1)
+		evs := gh.groupcastTestingEvents(uint64(mark + 1))
 		if len(evs) != 4 {
 			t.Fatalf("GroupcastTesting events = %+v, want four", evs)
 		}
@@ -150,16 +153,16 @@ func TestGroupcastEndToEnd(t *testing.T) {
 		if failed.GroupcastTestResult != groups.TestResultFailedAuth || failed.GroupID != nil || failed.FabricIndex != gh.fabric {
 			t.Errorf("tampered event = %+v", failed)
 		}
-		if got := gh.counts(); got[lamps[2]] != 1 {
-			t.Fatalf("the hall lamp ran the Toggle %d times, want once", got[lamps[2]])
+		if got := gh.counts(); got[uint16(lamps[2])] != 1 {
+			t.Fatalf("the hall lamp ran the Toggle %d times, want once", got[uint16(lamps[2])])
 		}
 		gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 0) })
 
 		// LeaveGroup: one lamp leaves the kitchen, then GroupID 0 empties the
 		// fabric — the addresses are left.
-		gh.gcStatus(t, 0x01, leaveGroupFields(0x0101, []uint16{lamps[1]}))
+		gh.gcStatus(t, 0x01, leaveGroupFields(0x0101, []datatype.EndpointNumber{lamps[1]}))
 		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, toggle))
-		if got := gh.counts(); got[lamps[0]] != 2 || got[lamps[1]] != 1 {
+		if got := gh.counts(); got[uint16(lamps[0])] != 2 || got[uint16(lamps[1])] != 1 {
 			t.Fatalf("after lamp %d left: %v", lamps[1], got)
 		}
 		gh.gcStatus(t, 0x01, leaveGroupFields(0, nil))
@@ -168,12 +171,12 @@ func TestGroupcastEndToEnd(t *testing.T) {
 		}
 		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, toggle))
 		gh.deliver(hall.seal(0x0202, im.OpcodeInvokeRequest, toggle))
-		if got := gh.counts(); got[lamps[0]] != 2 || got[lamps[2]] != 1 {
+		if got := gh.counts(); got[uint16(lamps[0])] != 2 || got[uint16(lamps[2])] != 1 {
 			t.Fatalf("a left group still delivered: %v", got)
 		}
 
 		// Fabric removal: memberships, auxiliary entries and addresses go.
-		gh.gcStatus(t, 0x00, joinGroupFields(0x0101, []uint16{lamps[0]}, 0x0042, nil, bptr(true), nil, nil))
+		gh.gcStatus(t, 0x00, joinGroupFields(0x0101, []datatype.EndpointNumber{lamps[0]}, 0x0042, nil, bptr(true), nil, nil))
 		if len(member.addresses()) != 1 {
 			t.Fatalf("rejoin did not join: %v", member.addresses())
 		}
@@ -191,7 +194,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 			t.Fatalf("auxiliary entries after fabric removal: %+v", aux)
 		}
 		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, toggle))
-		if got := gh.counts(); got[lamps[0]] != 2 {
+		if got := gh.counts(); got[uint16(lamps[0])] != 2 {
 			t.Fatal("a removed fabric's group key still delivered")
 		}
 	})
@@ -208,12 +211,12 @@ func TestGroupcastWithoutTheAuxiliaryPortFailsClosed(t *testing.T) {
 		gh.bridge.AttachGroupMessaging(gh.groups)
 		lamp := gh.lampIDs()[0]
 		key := bytes.Repeat([]byte{0x77}, 16)
-		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, []uint16{lamp}, 0x0042, key, bptr(true), nil, nil)); st != im.StatusSuccess {
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, []datatype.EndpointNumber{lamp}, 0x0042, key, bptr(true), nil, nil)); st != im.StatusSuccess {
 			t.Fatalf("JoinGroup: %v", st)
 		}
 		gh.deliver(newGroupSender(t, key).seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, 0x0006, 0x02, nil)))
 		gh.expectSilence(t)
-		if got := gh.counts()[lamp]; got != 0 {
+		if got := gh.counts()[uint16(lamp)]; got != 0 {
 			t.Fatal("an auxiliary grant was honoured without AttachAuxiliaryACL")
 		}
 	})
@@ -246,7 +249,7 @@ func TestGroupcastChangeReachesASubscriber(t *testing.T) {
 		for _, call := range spy.calls {
 			for _, p := range call {
 				if p.Cluster == gcCluster {
-					dirty = append(dirty, p.Attribute)
+					dirty = append(dirty, uint32(p.Attribute))
 				}
 			}
 		}
@@ -269,7 +272,7 @@ func TestGroupcastTestingDuplicateCopiesKeepOrder(t *testing.T) {
 		gh.bridge.startGroupNetworking(&fakeMulticastMember{joined: map[string]bool{}})
 		lamps := gh.lampIDs()
 		key := bytes.Repeat([]byte{0x3C}, 16)
-		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0303, []uint16{lamps[0]}, 0x0044, key, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != im.StatusSuccess {
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0303, []datatype.EndpointNumber{lamps[0]}, 0x0044, key, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != im.StatusSuccess {
 			t.Fatalf("JoinGroup: %v", st)
 		}
 		if st := gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }); st != im.StatusSuccess {
@@ -292,7 +295,7 @@ func TestGroupcastTestingDuplicateCopiesKeepOrder(t *testing.T) {
 			close(start)
 			wg.Wait()
 		}
-		evs := gh.groupcastTestingEvents(mark + 1)
+		evs := gh.groupcastTestingEvents(uint64(mark + 1))
 		if len(evs) != 2*rounds {
 			t.Fatalf("GroupcastTesting events = %d, want %d", len(evs), 2*rounds)
 		}
@@ -301,8 +304,8 @@ func TestGroupcastTestingDuplicateCopiesKeepOrder(t *testing.T) {
 				t.Fatalf("round %d: events %v then %v, want Success then MessageReplay", i/2, evs[i].GroupcastTestResult, evs[i+1].GroupcastTestResult)
 			}
 		}
-		if got := gh.counts(); got[lamps[0]] != rounds {
-			t.Fatalf("the lamp ran the Toggle %d times, want %d (once per message)", got[lamps[0]], rounds)
+		if got := gh.counts(); got[uint16(lamps[0])] != rounds {
+			t.Fatalf("the lamp ran the Toggle %d times, want %d (once per message)", got[uint16(lamps[0])], rounds)
 		}
 	})
 }

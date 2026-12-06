@@ -8,6 +8,7 @@ import (
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // HoldsAttribute reports whether the value of clusterID's attrID is the
@@ -22,7 +23,7 @@ import (
 // served from a [Measurement] source is the host's. The node stores a
 // controller's write of such an attribute when it is nonvolatile, and
 // restores it before it serves the device.
-func (d *Device) HoldsAttribute(clusterID, attrID uint32) bool {
+func (d *Device) HoldsAttribute(clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
 	if d.hosted[clusterID] || d.Server(clusterID) == nil {
 		return false
 	}
@@ -31,7 +32,7 @@ func (d *Device) HoldsAttribute(clusterID, attrID uint32) bool {
 
 // portTakes reports whether the host port of the cluster's declaration
 // takes the writes of attrID, so its value is the host device's state.
-func portTakes(clusterID uint32, ports any, attrID uint32) bool {
+func portTakes(clusterID datatype.ClusterID, ports any, attrID datatype.AttributeID) bool {
 	switch clusterID {
 	case thermostatdef.ClusterID:
 		d, _ := ports.(thermostatdef.Declare)

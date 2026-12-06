@@ -7,13 +7,14 @@ package device
 
 import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Oven device type identity: 0x007B, revision 2.
 const (
-	OvenID       schema.DeviceTypeID = 0x007B
-	OvenRevision uint16              = 2
+	OvenID       datatype.DeviceTypeID = 0x007B
+	OvenRevision uint16                = 2
 )
 
 // OvenType returns the Oven device type, matter.js's packages/node/src/devices/oven.ts;

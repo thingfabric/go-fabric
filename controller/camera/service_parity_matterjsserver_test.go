@@ -13,6 +13,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The cases of matterjs-server's
@@ -43,7 +44,7 @@ func svcTracked(t *testing.T, endSession func(*recordedInvoke) (any, error)) (*p
 	f.svc.m = newManager(io, nil, nil)
 	f.svc.wire()
 	sdp := videoOffer
-	if _, err := f.svc.m.startStream(context.Background(), startArgs{t: target{psCamera, psEndpoint}, connectionID: "conn-1", usage: csdef.StreamUsageLiveView, sdp: &sdp, allowEviction: true}); err != nil {
+	if _, err := f.svc.m.startStream(context.Background(), startArgs{t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, connectionID: "conn-1", usage: csdef.StreamUsageLiveView, sdp: &sdp, allowEviction: true}); err != nil {
 		t.Fatal(err)
 	}
 	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 7 }))
@@ -64,23 +65,23 @@ func TestServiceWiringParityMatterjsServer(t *testing.T) {
 	})
 	t.Run("drops the camera registry entry when the peer ends a session", func(t *testing.T) {
 		f, _ := svcTracked(t, nil)
-		on := wrdef.WebRTCSessionStruct{Id: 7, PeerNodeId: psCamera, PeerEndpointId: psEndpoint}
+		on := wrdef.WebRTCSessionStruct{Id: 7, PeerNodeId: datatype.NodeID(psCamera), PeerEndpointId: datatype.EndpointNumber(psEndpoint)}
 		f.svc.onSignal(Signal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "v=0"})
-		if _, ok := f.svc.m.sessions.get(psCamera, psEndpoint, 7); !ok {
+		if _, ok := f.svc.m.sessions.get(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 7); !ok {
 			t.Fatal("an answer dropped the entry")
 		}
 		f.svc.onSignal(Signal{Kind: controller.CameraSignalEnd, Session: on, Reason: 9})
-		if _, ok := f.svc.m.sessions.get(psCamera, psEndpoint, 7); ok {
+		if _, ok := f.svc.m.sessions.get(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 7); ok {
 			t.Error("the peer's End left the entry")
 		}
 	})
 	t.Run("applies a camera's session report and drops the requestor tracking of each session that vanished", func(t *testing.T) {
 		f, _ := svcTracked(t, nil)
 		f.svc.reported = f.svc.reconcile
-		f.setCamera(psEndpoint, []sessionPeer{{7, psServer}})
+		f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{{7, datatype.NodeID(psServer)}})
 		f.batch()
-		f.setCamera(psEndpoint, []sessionPeer{{3, psServer}})
-		f.svc.w.startedUp(psCamera)
+		f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{{3, datatype.NodeID(psServer)}})
+		f.svc.w.startedUp(datatype.NodeID(psCamera))
 		f.batch()
 		if got := f.sessions(); len(got) != 0 {
 			t.Errorf("requestor %+v", got)
@@ -91,7 +92,7 @@ func TestServiceWiringParityMatterjsServer(t *testing.T) {
 		var causes []sessionEndCause
 		onEnded := f.svc.m.onEnded
 		f.svc.m.onEnded = func(e cameraSessionEnded) { causes = append(causes, e.cause); onEnded(e) }
-		f.svc.nodeRemoved(psCamera)
+		f.svc.nodeRemoved(datatype.NodeID(psCamera))
 		if !slices.Equal(causes, []sessionEndCause{endNodeRemoved}) {
 			t.Errorf("ends %v", causes)
 		}

@@ -17,6 +17,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // movingLevelPort is a LevelControl port whose CurrentLevel the device
@@ -52,7 +53,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: port})
 			h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 			epID := h.endpoints[0x0101]
-			w := watchCluster(t, h, epID, lvldef.ClusterID)
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), lvldef.ClusterID)
 			w.expect("a host change outside a write", port.move(40), lvldef.AttrCurrentLevel, 1, 1)
 			// The second change within the quieter's interval is reported by
 			// its throttle later; its advance is at once.
@@ -76,7 +77,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 			d := notifyingAppDevice{appDevice: appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}}, hostNotifier: &port.hostNotifier}
 			h := newNotifyingAppHarness(t, d)
 			epID := h.endpoints[0x0101]
-			w := watchCluster(t, h, epID, lvldef.ClusterID)
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), lvldef.ClusterID)
 			w.expect("a host change outside a write", port.move(40), lvldef.AttrCurrentLevel, 1, 1)
 			w.expect("a notification that moved nothing", port.fire, lvldef.AttrCurrentLevel, 0, 0)
 		})
@@ -89,7 +90,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 			srv := lock.NewDoorLockServer(lock.DoorLockConfig{Source: src})
 			h := newAppHarness(t, appDevice{deviceType: 0x000A, servers: []contract.ClusterServer{srv}})
 			epID := h.endpoints[0x000A]
-			w := watchCluster(t, h, epID, lockdef.ClusterID)
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), lockdef.ClusterID)
 			w.expect("a host change outside a write", src.set(false), lockdef.AttrLockState, 1, 1)
 			w.expect("a notification that moved nothing", src.fire, lockdef.AttrLockState, 0, 0)
 		})
@@ -102,9 +103,9 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 			d := notifyingAppDevice{appDevice: appDevice{deviceType: 0x010C, servers: []contract.ClusterServer{srv}}, hostNotifier: &hostNotifier{}}
 			h := newNotifyingAppHarness(t, d)
 			epID := h.endpoints[0x010C]
-			w := watchCluster(t, h, epID, ccdef.ClusterID)
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), ccdef.ClusterID)
 			set := func() {
-				srv.Set(light.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 300})
+				srv.Set(ccdef.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 300})
 				d.fire()
 			}
 			w.expect("the host's Set, then its notifier", set, ccdef.AttrColorTemperatureMireds, 1, 1)
@@ -116,14 +117,14 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			srv, err := specserver.New(hepa.Definition, specserver.Selection{Features: uint32(hepa.FeatureCondition)},
-				specserver.Config{Initial: map[uint32]any{hepa.AttrCondition: uint8(40), hepa.AttrChangeIndication: hepa.ChangeIndicationOk}})
+				specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrCondition: uint8(40), hepa.AttrChangeIndication: hepa.ChangeIndicationOk}})
 			if err != nil {
 				t.Fatal(err)
 			}
 			d := notifyingAppDevice{appDevice: appDevice{deviceType: 0x002D, servers: []contract.ClusterServer{srv}}, hostNotifier: &hostNotifier{}}
 			h := newNotifyingAppHarness(t, d)
 			epID := h.endpoints[0x002D]
-			w := watchCluster(t, h, epID, hepa.ClusterID)
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), hepa.ClusterID)
 			set := func(v uint8) func() { return func() { _ = srv.Set(hepa.AttrCondition, v) } }
 			w.expect("the host's Set, then its notifier", func() { set(30)(); d.fire() }, hepa.AttrCondition, 1, 1)
 			w.expect("the host's Set alone", set(20), hepa.AttrCondition, 1, 1)
@@ -138,9 +139,9 @@ type movingLock struct {
 	unlocked atomic.Bool
 }
 
-func (*movingLock) IsJammed() bool                           { return false }
-func (l *movingLock) IsLocked() (locked, observed bool)      { return !l.unlocked.Load(), true }
-func (*movingLock) LockInvoke(context.Context, uint32) error { return nil }
+func (*movingLock) IsJammed() bool                                       { return false }
+func (l *movingLock) IsLocked() (locked, observed bool)                  { return !l.unlocked.Load(), true }
+func (*movingLock) LockInvoke(context.Context, datatype.CommandID) error { return nil }
 
 func (l *movingLock) set(locked bool) func() {
 	return func() {

@@ -7,12 +7,17 @@ import (
 	"context"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	onoffsrv "thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -22,7 +27,7 @@ type levelOnOff struct{ srv *onoffsrv.Server }
 
 func (p levelOnOff) OnOff() bool { return p.srv.OnOff() }
 func (p levelOnOff) SetOnOff(_ context.Context, on bool) error {
-	return p.srv.SetAttributes(map[uint32]any{onoffsrv.AttrOnOff: on})
+	return p.srv.SetAttributes(map[datatype.AttributeID]any{onoffdef.AttrOnOff: on})
 }
 
 // TestScenesMountWiresLevelControlScenesPort pins the LevelControl
@@ -36,7 +41,7 @@ func (p levelOnOff) SetOnOff(_ context.Context, on bool) error {
 func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	t.Parallel()
 	mgr, _ := groups.NewManager(oneFabricGroupStore{}, nil)
-	light, err := onoffsrv.New(onoffsrv.Config{Features: onoffsrv.FeatureLT})
+	light, err := onoffsrv.New(onoffsrv.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,10 +81,13 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 		v, _ := level.MatterRead(lvldef.AttrCurrentLevel)
 		return v
 	}
-	invoke := func(cmd uint32) {
+	invoke := func(cmd datatype.CommandID) {
 		t.Helper()
-		res := d.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: true, Cluster: 0x0008, Command: cmd},
-			lvldef.MoveToLevelRequest{Level: 200, TransitionTime: spec.ValueOf(uint16(0))})
+		var req any = lvldef.MoveToLevelRequest{Level: 200, TransitionTime: spec.ValueOf(uint16(0))}
+		if cmd == lvldef.CmdMoveToLevelWithOnOff {
+			req = lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: spec.ValueOf(uint16(0))}
+		}
+		res := d.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: true, Cluster: 0x0008, Command: cmd}, req)
 		if res.Status != im.StatusSuccess {
 			t.Fatalf("command 0x%02X: status 0x%02X", cmd, uint8(res.Status))
 		}
@@ -87,15 +95,15 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 
 	// A stored CurrentLevel 0, below the Lighting MinLevel 1, is not
 	// recalled; the recall makes the scene current.
-	if r, _ := scenes.MatterInvoke(ctx, 0x00, mattercore.AddSceneRequest{
-		SceneID: 1,
-		ExtensionFieldSets: []mattercore.ExtensionFieldSet{{ClusterID: 0x0008, AttributeValueList: []mattercore.AttributeValuePair{
-			{AttributeID: 0, Tag: 1, Unsigned: 0, Fields: 1},
+	if r, _ := scenes.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{
+		SceneId: 1,
+		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: 0x0008, AttributeValueList: []scenesdef.AttributeValuePairStruct{
+			{AttributeId: 0, ValueUnsigned8: new(uint8(0))},
 		}}},
 	}); r.(mattercore.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("AddScene: %+v", r)
 	}
-	if _, err := scenes.MatterInvoke(ctx, 0x05, mattercore.RecallSceneRequest{SceneID: 1}); err != nil {
+	if _, err := scenes.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if got := currentLevel(); got != uint8(100) {

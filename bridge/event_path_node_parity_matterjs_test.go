@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -62,9 +63,9 @@ func TestPrimingEventPathNamingAnotherNode(t *testing.T) {
 		b := newStartedBridge(t)
 		b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 		d := startUpEventDispatcher()
-		ctx := im.WithLocalNodeID(im.WithAuthModePASE(im.WithFabricFilter(context.Background(), false, 0)), local)
+		ctx := im.WithLocalNodeID(im.WithAuthModePASE(im.WithFabricFilter(context.Background(), false, 0)), datatype.NodeID(local))
 		startUp := im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}
-		named := func(p im.ConcreteEventPath, node uint64) im.ConcreteEventPath {
+		named := func(p im.ConcreteEventPath, node datatype.NodeID) im.ConcreteEventPath {
 			p.Node, p.HasNode = node, true
 			return p
 		}
@@ -75,10 +76,10 @@ func TestPrimingEventPathNamingAnotherNode(t *testing.T) {
 			data     int
 			statuses []im.StatusCode
 		}{
-			{"concrete, this node", named(startUp, local), 1, 1, nil},
-			{"concrete, another node", named(startUp, other), 0, 0, []im.StatusCode{im.StatusUnsupportedNode}},
-			{"wildcard, another node", im.ConcreteEventPath{Node: other, HasNode: true}, 0, 0, nil},
-			{"wildcard, this node", im.ConcreteEventPath{Node: local, HasNode: true}, 1, 1, nil},
+			{"concrete, this node", named(startUp, datatype.NodeID(local)), 1, 1, nil},
+			{"concrete, another node", named(startUp, datatype.NodeID(other)), 0, 0, []im.StatusCode{im.StatusUnsupportedNode}},
+			{"wildcard, another node", im.ConcreteEventPath{Node: datatype.NodeID(other), HasNode: true}, 0, 0, nil},
+			{"wildcard, this node", im.ConcreteEventPath{Node: datatype.NodeID(local), HasNode: true}, 1, 1, nil},
 		} {
 			report, matched := b.buildInitialReport(ctx, d, im.SubscribeRequest{EventRequests: []im.ConcreteEventPath{c.path}})
 			data, statuses := eventReportsOf(report.EventReports)
@@ -97,8 +98,8 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			sessionID   uint16 = 0x0A09
-			localNodeID uint64 = 0xAAAA0909
+			sessionID   datatype.SessionID = 0x0A09
+			localNodeID datatype.NodeID    = 0xAAAA0909
 		)
 		sess, err := channel.New(channel.Config{
 			EncryptKey: bytes.Repeat([]byte{0x11}, 16), DecryptKey: bytes.Repeat([]byte{0x22}, 16),
@@ -108,7 +109,7 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 			t.Fatalf("channel.New: %v", err)
 		}
 		b, nw := newStartedBridgeNet(t)
-		b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
+		b.AttachSessionLookup(fabricSessionLookup{id: uint16(sessionID), sess: sess})
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 
@@ -148,7 +149,7 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 func TestReadEventPathNamingAnotherNode(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 93
+		const sessionID datatype.SessionID = 93
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		markPASE(b, sessionID)

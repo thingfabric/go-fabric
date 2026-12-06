@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -31,7 +32,7 @@ func (wildcardNoResponseInvoker) InvokeAuthorized(_ context.Context, p im.Concre
 	out := make([]im.InvokeResult, 0, 2)
 	for _, ep := range []uint16{0, 1} {
 		q := p
-		q.Endpoint, q.HasEndpoint = ep, true
+		q.Endpoint, q.HasEndpoint = datatype.EndpointNumber(ep), true
 		out = append(out, im.InvokeResult{Path: q, Status: im.StatusSuccess, Response: im.NoResponse{}})
 	}
 	return out

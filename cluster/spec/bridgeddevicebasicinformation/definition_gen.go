@@ -15,56 +15,57 @@ package bridgeddevicebasicinformation
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0039
-	Name             = "BridgedDeviceBasicInformation"
-	Revision  uint16 = 6
+	ClusterID datatype.ClusterID = 0x0039
+	Name                         = "BridgedDeviceBasicInformation"
+	Revision  uint16             = 6
 )
 
 // Attribute ids.
 const (
-	AttrDataModelRevision     uint32 = 0x0000 // uint16, X, R V, F
-	AttrVendorName            uint32 = 0x0001 // string, desc, R V, F
-	AttrVendorId              uint32 = 0x0002 // vendor-id, desc, R V, F
-	AttrProductName           uint32 = 0x0003 // string, O, R V, F
-	AttrProductId             uint32 = 0x0004 // uint16, desc, R V, F
-	AttrNodeLabel             uint32 = 0x0005 // string, O, RW VM, N
-	AttrLocation              uint32 = 0x0006 // string, X, RW VA, N
-	AttrHardwareVersion       uint32 = 0x0007 // uint16, O, R V, F
-	AttrHardwareVersionString uint32 = 0x0008 // string, O, R V, F
-	AttrSoftwareVersion       uint32 = 0x0009 // uint32, O, R V, F
-	AttrSoftwareVersionString uint32 = 0x000A // string, O, R V, F
-	AttrManufacturingDate     uint32 = 0x000B // string, O, R V, F
-	AttrPartNumber            uint32 = 0x000C // string, O, R V, F
-	AttrProductUrl            uint32 = 0x000D // string, O, R V, F
-	AttrProductLabel          uint32 = 0x000E // string, O, R V, F
-	AttrSerialNumber          uint32 = 0x000F // string, O, R V, F
-	AttrLocalConfigDisabled   uint32 = 0x0010 // bool, X, RW VM, N
-	AttrReachable             uint32 = 0x0011 // bool, M, R V
-	AttrUniqueId              uint32 = 0x0012 // string, Rev >= v4, O, R V, F
-	AttrCapabilityMinima      uint32 = 0x0013 // CapabilityMinimaStruct, X, R V, F
-	AttrProductAppearance     uint32 = 0x0014 // ProductAppearanceStruct, [Rev >= v2], R V, F
-	AttrSpecificationVersion  uint32 = 0x0015 // uint32, X, R V, F
-	AttrMaxPathsPerInvoke     uint32 = 0x0016 // uint16, X, R V, F
-	AttrConfigurationVersion  uint32 = 0x0018 // uint32, [Rev >= v6], R V, N
+	AttrDataModelRevision     datatype.AttributeID = 0x0000 // uint16, X, R V, F
+	AttrVendorName            datatype.AttributeID = 0x0001 // string, desc, R V, F
+	AttrVendorId              datatype.AttributeID = 0x0002 // vendor-id, desc, R V, F
+	AttrProductName           datatype.AttributeID = 0x0003 // string, O, R V, F
+	AttrProductId             datatype.AttributeID = 0x0004 // uint16, desc, R V, F
+	AttrNodeLabel             datatype.AttributeID = 0x0005 // string, O, RW VM, N
+	AttrLocation              datatype.AttributeID = 0x0006 // string, X, RW VA, N
+	AttrHardwareVersion       datatype.AttributeID = 0x0007 // uint16, O, R V, F
+	AttrHardwareVersionString datatype.AttributeID = 0x0008 // string, O, R V, F
+	AttrSoftwareVersion       datatype.AttributeID = 0x0009 // uint32, O, R V, F
+	AttrSoftwareVersionString datatype.AttributeID = 0x000A // string, O, R V, F
+	AttrManufacturingDate     datatype.AttributeID = 0x000B // string, O, R V, F
+	AttrPartNumber            datatype.AttributeID = 0x000C // string, O, R V, F
+	AttrProductUrl            datatype.AttributeID = 0x000D // string, O, R V, F
+	AttrProductLabel          datatype.AttributeID = 0x000E // string, O, R V, F
+	AttrSerialNumber          datatype.AttributeID = 0x000F // string, O, R V, F
+	AttrLocalConfigDisabled   datatype.AttributeID = 0x0010 // bool, X, RW VM, N
+	AttrReachable             datatype.AttributeID = 0x0011 // bool, M, R V
+	AttrUniqueId              datatype.AttributeID = 0x0012 // string, Rev >= v4, O, R V, F
+	AttrCapabilityMinima      datatype.AttributeID = 0x0013 // CapabilityMinimaStruct, X, R V, F
+	AttrProductAppearance     datatype.AttributeID = 0x0014 // ProductAppearanceStruct, [Rev >= v2], R V, F
+	AttrSpecificationVersion  datatype.AttributeID = 0x0015 // uint32, X, R V, F
+	AttrMaxPathsPerInvoke     datatype.AttributeID = 0x0016 // uint16, X, R V, F
+	AttrConfigurationVersion  datatype.AttributeID = 0x0018 // uint32, [Rev >= v6], R V, N
 )
 
 // Command ids.
 const (
-	CmdKeepActive uint32 = 0x80 // request → status, BIS
+	CmdKeepActive datatype.CommandID = 0x80 // request → status, BIS
 )
 
 // Event ids.
 const (
-	EventStartUp          uint32 = 0x00 // critical, O
-	EventShutDown         uint32 = 0x01 // critical, O
-	EventLeave            uint32 = 0x02 // info, O
-	EventReachableChanged uint32 = 0x03 // info, M
-	EventActiveChanged    uint32 = 0x80 // info, BIS
+	EventStartUp          datatype.EventID = 0x00 // critical, O
+	EventShutDown         datatype.EventID = 0x01 // critical, O
+	EventLeave            datatype.EventID = 0x02 // info, O
+	EventReachableChanged datatype.EventID = 0x03 // info, M
+	EventActiveChanged    datatype.EventID = 0x80 // info, BIS
 )
 
 // Feature is a BridgedDeviceBasicInformation FeatureMap bit.
@@ -314,20 +315,20 @@ func (v *ShutDownEvent) DecodeTLV(n spec.Node) error { return spec.DecodeFields(
 
 // LeaveEvent is the Leave event payload.
 type LeaveEvent struct {
-	FabricIndex *uint8 // 0: fabric-idx, X, 1 to 254
+	FabricIndex *datatype.FabricIndex // 0: fabric-idx, X, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v LeaveEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutOptional(enc, tlv.ContextTag(0), v.FabricIndex, spec.PutUint[uint8])
+	spec.PutOptional(enc, tlv.ContextTag(0), v.FabricIndex, spec.PutUint[datatype.FabricIndex])
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *LeaveEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "Leave",
-		spec.Bind(0, "FabricIndex", false, &v.FabricIndex, spec.DecodeOptional(spec.DecodeUintIn[uint8](8, 1, 254))),
+		spec.Bind(0, "FabricIndex", false, &v.FabricIndex, spec.DecodeOptional(spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254))),
 	)
 }
 
@@ -336,7 +337,7 @@ func (v *LeaveEvent) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v LeaveEvent) Clone() LeaveEvent {
 	c := v
-	c.FabricIndex = func(p *uint8) *uint8 {
+	c.FabricIndex = func(p *datatype.FabricIndex) *datatype.FabricIndex {
 		if p == nil {
 			return nil
 		}

@@ -41,6 +41,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
@@ -48,6 +49,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 var (
@@ -84,10 +86,10 @@ type icdRecorder struct {
 
 func (r *icdRecorder) install(n *node.Node) {
 	s := icd.NewSender(icd.SenderContext{
-		ResolveAddress: func(context.Context, uint8, uint64) (*net.UDPAddr, error) {
+		ResolveAddress: func(context.Context, datatype.FabricIndex, datatype.NodeID) (*net.UDPAddr, error) {
 			return &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, nil
 		},
-		SendUnsecured: func(context.Context, *net.UDPAddr, uint8, []byte) (bool, error) { return true, nil },
+		SendUnsecured: func(context.Context, *net.UDPAddr, mrp.SCOpcode, []byte) (bool, error) { return true, nil },
 	})
 	n.Root().ICDManagement.SetCheckInSender(func(ctx context.Context, req icd.CheckInRequest) (bool, error) {
 		ok, err := s.Send(ctx, req)
@@ -201,7 +203,7 @@ func icdServer(p *fabrictest.Pair) *mattercore.ICDManagement {
 	return p.Device.Node().Root().ICDManagement
 }
 
-func icdCommand(cmd uint32) fabrictest.CommandPath {
+func icdCommand(cmd datatype.CommandID) fabrictest.CommandPath {
 	return client.CommandAt(0, icddef.ClusterID, cmd)
 }
 
@@ -233,8 +235,8 @@ func stayActive(ctx context.Context, t *testing.T, p *fabrictest.Pair, ms uint32
 	return resp.PromisedActiveDuration
 }
 
-func permanent(nodeID uint64, key []byte) icddef.RegisterClientRequest {
-	return icddef.RegisterClientRequest{CheckInNodeId: nodeID, MonitoredSubject: nodeID, Key: key, ClientType: icddef.ClientTypePermanent}
+func permanent(nodeID datatype.NodeID, key []byte) icddef.RegisterClientRequest {
+	return icddef.RegisterClientRequest{CheckInNodeId: nodeID, MonitoredSubject: uint64(nodeID), Key: key, ClientType: icddef.ClientTypePermanent}
 }
 
 func icdState(ctx context.Context, t *testing.T, p *fabrictest.Pair) icddef.State {
@@ -264,7 +266,7 @@ func registeredClients(ctx context.Context, t *testing.T, p *fabrictest.Pair) []
 	return regs
 }
 
-func pairFabric(ctx context.Context, t *testing.T, p *fabrictest.Pair) uint8 {
+func pairFabric(ctx context.Context, t *testing.T, p *fabrictest.Pair) datatype.FabricIndex {
 	t.Helper()
 	fabrics, err := p.Device.Node().FabricInfos(ctx)
 	if err != nil || len(fabrics) != 1 {
@@ -451,7 +453,7 @@ func TestIcdManagementServer(t *testing.T) {
 			if _, err := registerClient(ctx, pair, permanent(nodeID, icdKeyA)); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := registerClient(ctx, pair, icddef.RegisterClientRequest{CheckInNodeId: nodeID, MonitoredSubject: nodeID, Key: icdKeyB, ClientType: icddef.ClientTypeEphemeral}); err != nil {
+			if _, err := registerClient(ctx, pair, icddef.RegisterClientRequest{CheckInNodeId: nodeID, MonitoredSubject: uint64(nodeID), Key: icdKeyB, ClientType: icddef.ClientTypeEphemeral}); err != nil {
 				t.Fatal(err)
 			}
 			got := registeredClients(ctx, t, pair)
@@ -525,7 +527,7 @@ func TestIcdManagementServer(t *testing.T) {
 			t.Helper()
 			_, pair := icdPair(t, icdSetup{})
 			nodeID := uint64(0x0101)
-			if _, err := registerClient(t.Context(), pair, permanent(nodeID, icdKeyA)); err != nil {
+			if _, err := registerClient(t.Context(), pair, permanent(datatype.NodeID(nodeID), icdKeyA)); err != nil {
 				t.Fatal(err)
 			}
 			if err := pair.Grant(t.Context(), store.PrivilegeManage); err != nil {
@@ -538,7 +540,7 @@ func TestIcdManagementServer(t *testing.T) {
 			t.Parallel()
 			pair, nodeID := withRegisteredNode(t)
 			ctx := t.Context()
-			if _, err := registerClient(ctx, pair, icddef.RegisterClientRequest{CheckInNodeId: nodeID, MonitoredSubject: nodeID, Key: icdKeyB, VerificationKey: vk(icdKeyA), ClientType: icddef.ClientTypeEphemeral}); err != nil {
+			if _, err := registerClient(ctx, pair, icddef.RegisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID), MonitoredSubject: nodeID, Key: icdKeyB, VerificationKey: vk(icdKeyA), ClientType: icddef.ClientTypeEphemeral}); err != nil {
 				t.Fatal(err)
 			}
 			regs := icdServer(pair).Registrations(pairFabric(ctx, t, pair))
@@ -549,20 +551,20 @@ func TestIcdManagementServer(t *testing.T) {
 		t.Run("registerClient update as Manage with wrong verificationKey rejects with Failure", func(t *testing.T) {
 			t.Parallel()
 			pair, nodeID := withRegisteredNode(t)
-			_, err := registerClient(t.Context(), pair, icddef.RegisterClientRequest{CheckInNodeId: nodeID, MonitoredSubject: nodeID, Key: icdKeyB, VerificationKey: vk(icdKeyF), ClientType: icddef.ClientTypeEphemeral})
+			_, err := registerClient(t.Context(), pair, icddef.RegisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID), MonitoredSubject: nodeID, Key: icdKeyB, VerificationKey: vk(icdKeyF), ClientType: icddef.ClientTypeEphemeral})
 			wantStatus(t, err, im.StatusFailure)
 		})
 		t.Run("registerClient update as Manage with missing verificationKey rejects with Failure", func(t *testing.T) {
 			t.Parallel()
 			pair, nodeID := withRegisteredNode(t)
-			_, err := registerClient(t.Context(), pair, icddef.RegisterClientRequest{CheckInNodeId: nodeID, MonitoredSubject: nodeID, Key: icdKeyB, ClientType: icddef.ClientTypeEphemeral})
+			_, err := registerClient(t.Context(), pair, icddef.RegisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID), MonitoredSubject: nodeID, Key: icdKeyB, ClientType: icddef.ClientTypeEphemeral})
 			wantStatus(t, err, im.StatusFailure)
 		})
 		t.Run("unregisterClient as Manage with correct verificationKey succeeds and removes the entry", func(t *testing.T) {
 			t.Parallel()
 			pair, nodeID := withRegisteredNode(t)
 			ctx := t.Context()
-			if err := unregisterClient(ctx, pair, icddef.UnregisterClientRequest{CheckInNodeId: nodeID, VerificationKey: vk(icdKeyA)}); err != nil {
+			if err := unregisterClient(ctx, pair, icddef.UnregisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID), VerificationKey: vk(icdKeyA)}); err != nil {
 				t.Fatal(err)
 			}
 			if regs := icdServer(pair).Registrations(pairFabric(ctx, t, pair)); len(regs) != 0 {
@@ -572,12 +574,12 @@ func TestIcdManagementServer(t *testing.T) {
 		t.Run("unregisterClient as Manage with wrong verificationKey rejects with Failure", func(t *testing.T) {
 			t.Parallel()
 			pair, nodeID := withRegisteredNode(t)
-			wantStatus(t, unregisterClient(t.Context(), pair, icddef.UnregisterClientRequest{CheckInNodeId: nodeID, VerificationKey: vk(icdKeyF)}), im.StatusFailure)
+			wantStatus(t, unregisterClient(t.Context(), pair, icddef.UnregisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID), VerificationKey: vk(icdKeyF)}), im.StatusFailure)
 		})
 		t.Run("unregisterClient as Manage with missing verificationKey rejects with Failure", func(t *testing.T) {
 			t.Parallel()
 			pair, nodeID := withRegisteredNode(t)
-			wantStatus(t, unregisterClient(t.Context(), pair, icddef.UnregisterClientRequest{CheckInNodeId: nodeID}), im.StatusFailure)
+			wantStatus(t, unregisterClient(t.Context(), pair, icddef.UnregisterClientRequest{CheckInNodeId: datatype.NodeID(nodeID)}), im.StatusFailure)
 		})
 	})
 
@@ -1061,7 +1063,7 @@ func TestIcdManagementServer(t *testing.T) {
 				t.Fatal("no subscription subject")
 			}
 			if _, err := registerClient(ctx, pair, icddef.RegisterClientRequest{
-				CheckInNodeId: pair.Address.NodeID, MonitoredSubject: subjects[0].NodeID, Key: icdKeyA, ClientType: icddef.ClientTypePermanent,
+				CheckInNodeId: pair.Address.NodeID, MonitoredSubject: uint64(subjects[0].NodeID), Key: icdKeyA, ClientType: icddef.ClientTypePermanent,
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -1076,7 +1078,7 @@ func TestIcdManagementServer(t *testing.T) {
 			rec := &icdRecorder{}
 			site, pair := icdPair(t, icdSetup{cfg: checkInConfig, recorder: rec})
 			nodeID := pair.Address.NodeID
-			if _, err := registerClient(t.Context(), pair, icddef.RegisterClientRequest{CheckInNodeId: nodeID, MonitoredSubject: nodeID, Key: icdKeyA, ClientType: icddef.ClientTypeEphemeral}); err != nil {
+			if _, err := registerClient(t.Context(), pair, icddef.RegisterClientRequest{CheckInNodeId: nodeID, MonitoredSubject: uint64(nodeID), Key: icdKeyA, ClientType: icddef.ClientTypeEphemeral}); err != nil {
 				t.Fatal(err)
 			}
 			rec.reset()
@@ -1186,7 +1188,7 @@ func (s *staleICDStore) ListICDRegistrations(ctx context.Context) ([]store.ICDRe
 	return []store.ICDRegistration{s.stale}, nil
 }
 
-func (s *staleICDStore) ReplaceICDRegistrations(ctx context.Context, fabricIndex uint8, regs []store.ICDRegistration) error {
+func (s *staleICDStore) ReplaceICDRegistrations(ctx context.Context, fabricIndex datatype.FabricIndex, regs []store.ICDRegistration) error {
 	if fabricIndex == s.stale.FabricIndex && len(regs) == 0 {
 		s.pruned = true
 		return nil

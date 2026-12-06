@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 )
 
 // ─── fakeEphemeralProvider ────────────────────────────────────────────────────
@@ -202,7 +202,7 @@ func TestCommissioningWindowOpener_Ephemeral_ProviderErrorNoSwap(t *testing.T) {
 	}
 
 	snap := w.CurrentWindow()
-	if snap.Status != wire.WindowStatusClosed {
+	if snap.Status != core.WindowStatusClosed {
 		t.Errorf("window status = %v after provider error, want Closed", snap.Status)
 	}
 

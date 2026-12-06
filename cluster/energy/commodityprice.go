@@ -27,6 +27,7 @@ import (
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/specseam"
@@ -35,30 +36,6 @@ import (
 // CommodityPrice (0x0095). One chip source carries its rules, cited below
 // by file name and line: CommodityPriceCluster.cpp and
 // CommodityPriceCluster.h — src/app/clusters/commodity-price-server/.
-
-// ClusterIDCommodityPrice is the CommodityPrice cluster id.
-const ClusterIDCommodityPrice = cp.ClusterID
-
-// The CommodityPrice datatypes, the generated ones.
-type (
-	// CommodityPriceFeature is a CommodityPrice FeatureMap bit.
-	CommodityPriceFeature = cp.Feature
-	// CommodityPrice is the CommodityPriceStruct.
-	CommodityPrice = cp.CommodityPriceStruct
-	// CommodityPriceComponent is the CommodityPriceComponentStruct.
-	CommodityPriceComponent = cp.CommodityPriceComponentStruct
-	// PriceCurrency is the Globals CurrencyStruct as CommodityPrice
-	// carries it.
-	PriceCurrency = cp.Currency
-	// PriceTariffUnit is the Globals TariffUnitEnum as CommodityPrice
-	// carries it.
-	PriceTariffUnit = cp.TariffUnitEnum
-	// CommodityPriceDetail is the CommodityPriceDetailBitmap.
-	CommodityPriceDetail = cp.CommodityPriceDetailBitmap
-)
-
-// CommodityPriceFeatureForecasting is the FORE feature.
-const CommodityPriceFeatureForecasting = cp.FeatureForecasting
 
 // The spec constraints chip checks (CommodityPriceCluster.h:43-46).
 const (
@@ -71,7 +48,7 @@ const (
 // CommodityPriceConfig carries the construction parameters: chip's
 // CommodityPriceCluster::Config (CommodityPriceCluster.h:58-62).
 type CommodityPriceConfig struct {
-	Features CommodityPriceFeature
+	Features cp.Feature
 	// DetailedPrice accepts GetDetailedPriceRequest; DetailedForecast
 	// accepts GetDetailedForecastRequest, with FORE only (the
 	// OptionalCommandSet, CommodityPriceCluster.h:52-53, :77-84).
@@ -95,9 +72,9 @@ type CommodityPriceServer struct {
 	// their descriptions and components, the detailed requests with them
 	// (CommodityPriceCluster.cpp:296, :301, :344, :367).
 	mu       sync.Mutex
-	endpoint uint16
-	current  *CommodityPrice
-	forecast []CommodityPrice
+	endpoint datatype.EndpointNumber
+	current  *cp.CommodityPriceStruct
+	forecast []cp.CommodityPriceStruct
 }
 
 // Compile-time assertions.
@@ -118,23 +95,23 @@ var (
 // emitted: chip generates it on every CurrentPrice change
 // (CommodityPriceCluster.cpp:434).
 func NewCommodityPrice(cfg CommodityPriceConfig) (*CommodityPriceServer, error) {
-	opts := specserver.Selection{Features: uint32(cfg.Features), Events: []uint32{cp.EventPriceChange}}
+	opts := specserver.Selection{Features: uint32(cfg.Features), Events: []datatype.EventID{cp.EventPriceChange}}
 	if cfg.DetailedPrice {
 		opts.Commands = append(opts.Commands, cp.CmdGetDetailedPriceRequest)
 	}
 	if cfg.DetailedForecast && cfg.Features&cp.FeatureForecasting != 0 {
 		opts.Commands = append(opts.Commands, cp.CmdGetDetailedForecastRequest)
 	}
-	initial := map[uint32]any{
+	initial := map[datatype.AttributeID]any{
 		cp.AttrTariffUnit:   cp.TariffUnitKWh,
 		cp.AttrCurrency:     nil,
 		cp.AttrCurrentPrice: nil,
 	}
 	if cfg.Features&cp.FeatureForecasting != 0 {
-		initial[cp.AttrPriceForecast] = []CommodityPrice{}
+		initial[cp.AttrPriceForecast] = []cp.CommodityPriceStruct{}
 	}
 	s := &CommodityPriceServer{}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		cp.CmdGetDetailedPriceRequest:    s.getDetailedPrice,
 		cp.CmdGetDetailedForecastRequest: s.getDetailedForecast,
 	}
@@ -148,7 +125,7 @@ func NewCommodityPrice(cfg CommodityPriceConfig) (*CommodityPriceServer, error) 
 
 // filterDetails is FilterDetails (CommodityPriceCluster.cpp:54-70): the
 // description and the components only where details asks for them.
-func filterDetails(p CommodityPrice, details CommodityPriceDetail) CommodityPrice {
+func filterDetails(p cp.CommodityPriceStruct, details cp.CommodityPriceDetailBitmap) cp.CommodityPriceStruct {
 	if details&cp.CommodityPriceDetailDescription == 0 {
 		p.Description = nil
 	}
@@ -160,12 +137,12 @@ func filterDetails(p CommodityPrice, details CommodityPriceDetail) CommodityPric
 
 // validDetails is IsValidDetails (CommodityPriceCluster.cpp:73-83): no bit
 // beyond Description and Components.
-func validDetails(details CommodityPriceDetail) bool {
+func validDetails(details cp.CommodityPriceDetailBitmap) bool {
 	return details&^(cp.CommodityPriceDetailDescription|cp.CommodityPriceDetailComponents) == 0
 }
 
 // validatePrice is ValidatePrice (CommodityPriceCluster.cpp:91-112).
-func validatePrice(p CommodityPrice) error {
+func validatePrice(p cp.CommodityPriceStruct) error {
 	constraint := func(msg string) error {
 		return statusError{im.StatusConstraintError, "energy: CommodityPrice: " + msg}
 	}
@@ -195,13 +172,13 @@ func validatePrice(p CommodityPrice) error {
 
 // SetTariffUnit records the TariffUnit; a value outside the enum is
 // CONSTRAINT_ERROR (CommodityPriceCluster.cpp:381-389).
-func (s *CommodityPriceServer) SetTariffUnit(unit PriceTariffUnit) error {
+func (s *CommodityPriceServer) SetTariffUnit(unit cp.TariffUnitEnum) error {
 	return s.setTariffUnit(nil, unit)
 }
 
 // setTariffUnit is [CommodityPriceServer.SetTariffUnit] as a part of the
 // host set tx collects (internal/changetx); nil outside one.
-func (s *CommodityPriceServer) setTariffUnit(tx *changetx.Tx, unit PriceTariffUnit) error {
+func (s *CommodityPriceServer) setTariffUnit(tx *changetx.Tx, unit cp.TariffUnitEnum) error {
 	if unit > cp.TariffUnitKVAh {
 		return statusError{im.StatusConstraintError, "energy: CommodityPrice: TariffUnit outside the enum"}
 	}
@@ -210,13 +187,13 @@ func (s *CommodityPriceServer) setTariffUnit(tx *changetx.Tx, unit PriceTariffUn
 
 // SetCurrency records the Currency; nil is null, a currency above 999
 // CONSTRAINT_ERROR (CommodityPriceCluster.cpp:391-408).
-func (s *CommodityPriceServer) SetCurrency(c *PriceCurrency) error {
+func (s *CommodityPriceServer) SetCurrency(c *cp.Currency) error {
 	return s.setCurrency(nil, c)
 }
 
 // setCurrency is [CommodityPriceServer.SetCurrency] as a part of the host
 // set tx collects (internal/changetx); nil outside one.
-func (s *CommodityPriceServer) setCurrency(tx *changetx.Tx, c *PriceCurrency) error {
+func (s *CommodityPriceServer) setCurrency(tx *changetx.Tx, c *cp.Currency) error {
 	if c == nil {
 		return s.set(tx, cp.AttrCurrency, nil)
 	}
@@ -230,13 +207,13 @@ func (s *CommodityPriceServer) setCurrency(tx *changetx.Tx, c *PriceCurrency) er
 // PriceChange carrying it without its description or components
 // (CommodityPriceCluster.cpp:410-436, GeneratePriceChangeEvent :457-469).
 // A price ValidatePrice refuses leaves the attribute as it was.
-func (s *CommodityPriceServer) SetCurrentPrice(p *CommodityPrice) error {
+func (s *CommodityPriceServer) SetCurrentPrice(p *cp.CommodityPriceStruct) error {
 	return s.setCurrentPrice(nil, p)
 }
 
 // setCurrentPrice is [CommodityPriceServer.SetCurrentPrice] as a part of
 // the host set tx collects (internal/changetx); nil outside one.
-func (s *CommodityPriceServer) setCurrentPrice(tx *changetx.Tx, p *CommodityPrice) error {
+func (s *CommodityPriceServer) setCurrentPrice(tx *changetx.Tx, p *cp.CommodityPriceStruct) error {
 	if p != nil {
 		if err := validatePrice(*p); err != nil {
 			return err
@@ -245,8 +222,8 @@ func (s *CommodityPriceServer) setCurrentPrice(tx *changetx.Tx, p *CommodityPric
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var stored any
-	var current *CommodityPrice
-	event := cp.PriceChangeEvent{CurrentPrice: spec.NullOf[CommodityPrice]()}
+	var current *cp.CommodityPriceStruct
+	event := cp.PriceChangeEvent{CurrentPrice: spec.NullOf[cp.CommodityPriceStruct]()}
 	if p != nil {
 		full := p.Clone()
 		current = &full
@@ -272,13 +249,13 @@ func (s *CommodityPriceServer) setCurrentPrice(tx *changetx.Tx, p *CommodityPric
 // each one ValidatePrice accepts (CommodityPriceCluster.cpp:439-455,
 // PriceStorage::Set :116-137). The attribute carries the entries without
 // their descriptions and components (:298-304).
-func (s *CommodityPriceServer) SetForecast(forecast []CommodityPrice) error {
+func (s *CommodityPriceServer) SetForecast(forecast []cp.CommodityPriceStruct) error {
 	return s.setForecast(nil, forecast)
 }
 
 // setForecast is [CommodityPriceServer.SetForecast] as a part of the host
 // set tx collects (internal/changetx); nil outside one.
-func (s *CommodityPriceServer) setForecast(tx *changetx.Tx, forecast []CommodityPrice) error {
+func (s *CommodityPriceServer) setForecast(tx *changetx.Tx, forecast []cp.CommodityPriceStruct) error {
 	if !s.HasFeature("FORE") {
 		return errors.New("energy: CommodityPrice: PriceForecast needs the Forecasting feature")
 	}
@@ -292,14 +269,14 @@ func (s *CommodityPriceServer) setForecast(tx *changetx.Tx, forecast []Commodity
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	filtered := make([]CommodityPrice, len(forecast))
+	filtered := make([]cp.CommodityPriceStruct, len(forecast))
 	for i, p := range forecast {
 		filtered[i] = filterDetails(p, 0)
 	}
 	if err := s.set(tx, cp.AttrPriceForecast, filtered); err != nil {
 		return err // the forecast the detail request answers stays as it was (R2-P6-err-1612)
 	}
-	s.forecast = make([]CommodityPrice, len(forecast))
+	s.forecast = make([]cp.CommodityPriceStruct, len(forecast))
 	for i, p := range forecast {
 		s.forecast[i] = p.Clone()
 	}
@@ -307,7 +284,7 @@ func (s *CommodityPriceServer) setForecast(tx *changetx.Tx, forecast []Commodity
 }
 
 // CurrentPrice returns the full current price; nil while null.
-func (s *CommodityPriceServer) CurrentPrice() *CommodityPrice {
+func (s *CommodityPriceServer) CurrentPrice() *cp.CommodityPriceStruct {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.current == nil {
@@ -319,7 +296,7 @@ func (s *CommodityPriceServer) CurrentPrice() *CommodityPrice {
 
 // --- commands -------------------------------------------------------------
 
-func priceDetails(name string, fields any) (CommodityPriceDetail, error) {
+func priceDetails(name string, fields any) (cp.CommodityPriceDetailBitmap, error) {
 	switch r := fields.(type) {
 	case cp.GetDetailedPriceRequestRequest:
 		return r.Details, nil
@@ -350,7 +327,7 @@ func (s *CommodityPriceServer) getDetailedPrice(_ context.Context, fields any) (
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	resp := cp.GetDetailedPriceResponse{CurrentPrice: spec.NullOf[CommodityPrice]()}
+	resp := cp.GetDetailedPriceResponse{CurrentPrice: spec.NullOf[cp.CommodityPriceStruct]()}
 	if s.current != nil { // GetCurrentPrice, :272-284
 		resp.CurrentPrice = spec.ValueOf(filterDetails(*s.current, details))
 	}
@@ -369,7 +346,7 @@ func (s *CommodityPriceServer) getDetailedForecast(_ context.Context, fields any
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]CommodityPrice, len(s.forecast))
+	out := make([]cp.CommodityPriceStruct, len(s.forecast))
 	for i, p := range s.forecast { // :361-371
 		out[i] = filterDetails(p, details)
 	}
@@ -380,7 +357,7 @@ func (s *CommodityPriceServer) getDetailedForecast(_ context.Context, fields any
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (s *CommodityPriceServer) SetEndpoint(endpoint uint16) {
+func (s *CommodityPriceServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = endpoint
 	s.mu.Unlock()
@@ -393,7 +370,9 @@ func (s *CommodityPriceServer) SetMatterEventEmitter(emitter contract.EventEmitt
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *CommodityPriceServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *CommodityPriceServer) MatterDataVersion() datatype.DataVersion {
+	return s.srv.MatterDataVersion()
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *CommodityPriceServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -402,28 +381,28 @@ func (s *CommodityPriceServer) OnAttributeChange(cb func(change contract.Change)
 
 // MatterRead resolves an attribute; a list as its generated list
 // (commodityWireValue).
-func (s *CommodityPriceServer) MatterRead(attrID uint32) (any, bool) {
+func (s *CommodityPriceServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return commodityRead(s.srv.MatterRead(attrID))
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
-func (s *CommodityPriceServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *CommodityPriceServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *CommodityPriceServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *CommodityPriceServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the two detailed requests.
-func (s *CommodityPriceServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *CommodityPriceServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }
 
 // set stores v for attrID as the host's, as a part of the host set tx
 // collects (internal/changetx); nil outside one.
-func (s *CommodityPriceServer) set(tx *changetx.Tx, attrID uint32, v any) error {
-	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, map[uint32]any{attrID: v})
+func (s *CommodityPriceServer) set(tx *changetx.Tx, attrID datatype.AttributeID, v any) error {
+	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{attrID: v})
 }

@@ -10,8 +10,11 @@ import (
 	"maps"
 	"slices"
 
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -30,7 +33,7 @@ var (
 // reported — no write veto, no port write refusal. An attribute set to the
 // value it holds is no change and is not reported, and a set that changed
 // nothing reports nothing. CurrentLevel is set
-// directly ([New]'s level; a server over a [LevelSource] reads the level
+// directly ([New]'s level; a server over a [lvldef.LevelSource] reads the level
 // from the port, so it is not the server's to set: [specserver.ErrNotHeld]); a
 // running transition is not stopped — its next step overwrites the value,
 // as matter.js's next step overwrites a state write
@@ -42,7 +45,7 @@ var (
 // nothing —, StartUpCurrentLevel is the server's, and MinLevel and
 // MaxLevel accept their fixed values only.
 // RemainingTime is derived: [specserver.ErrNotHeld].
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make([]attrSet, 0, len(ids))
 	for _, id := range ids {
@@ -51,18 +54,18 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 			return err
 		}
 		switch id {
-		case AttrCurrentLevel:
+		case lvldef.AttrCurrentLevel:
 			if s.held == nil {
 				return fmt.Errorf("%w: levelcontrol: CurrentLevel is the LevelSource's", specserver.ErrNotHeld)
 			}
-		case AttrRemainingTime:
+		case lvldef.AttrRemainingTime:
 			return fmt.Errorf("%w: levelcontrol: RemainingTime is derived from the running transition", specserver.ErrNotHeld)
-		case AttrMinLevel, AttrMaxLevel:
+		case lvldef.AttrMinLevel, lvldef.AttrMaxLevel:
 			if fixed, _ := s.MatterRead(id); v != fixed {
 				return fmt.Errorf("%w: levelcontrol: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, id, fixed)
 			}
 			continue
-		case AttrOnLevel, AttrOptions:
+		case lvldef.AttrOnLevel, lvldef.AttrOptions:
 			if s.src == nil {
 				return errNoSource("SetAttributes")
 			}
@@ -81,10 +84,10 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 	level := false
 	for _, c := range checked {
 		switch c.id {
-		case AttrCurrentLevel:
+		case lvldef.AttrCurrentLevel:
 			s.held.setLevel(setUint8(c.v))
 			level = true
-		case AttrStartUpCurrentLevel:
+		case lvldef.AttrStartUpCurrentLevel:
 			next := setUint8(c.v)
 			s.mu.Lock()
 			differs := !equalLevel(s.startUp, next)
@@ -113,7 +116,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 
 // attrSet is one checked attribute of a [Server.SetAttributes] set.
 type attrSet struct {
-	id uint32
+	id datatype.AttributeID
 	v  any
 }
 
@@ -122,11 +125,11 @@ type attrSet struct {
 // undone when a later one is refused, so the set is all or nothing over a
 // port as well (R2-P6-api-1410). An undo the port refuses as well leaves
 // its value changed: the error says so, and the change is reported.
-func (s *Server) setOnPort(checked []attrSet) ([]uint32, error) {
-	var changed []uint32
+func (s *Server) setOnPort(checked []attrSet) ([]datatype.AttributeID, error) {
+	var changed []datatype.AttributeID
 	var undo []func() error
 	refuse := func(err error) error {
-		var kept []uint32
+		var kept []datatype.AttributeID
 		for i := len(undo) - 1; i >= 0; i-- {
 			if uerr := undo[i](); uerr != nil {
 				err = errors.Join(err, uerr)
@@ -141,7 +144,7 @@ func (s *Server) setOnPort(checked []attrSet) ([]uint32, error) {
 	}
 	for _, c := range checked {
 		switch c.id {
-		case AttrOptions:
+		case lvldef.AttrOptions:
 			options, _ := c.v.(uint8) // a map8 per CheckSet
 			before := s.src.Options()
 			if err := s.src.SetOptions(context.Background(), options); err != nil {
@@ -151,7 +154,7 @@ func (s *Server) setOnPort(checked []attrSet) ([]uint32, error) {
 				changed = append(changed, c.id)
 				undo = append(undo, func() error { return s.src.SetOptions(context.Background(), before) })
 			}
-		case AttrOnLevel:
+		case lvldef.AttrOnLevel:
 			before, knownBefore := s.src.OnLevel()
 			if err := s.src.SetOnLevel(context.Background(), setUint8(c.v)); err != nil {
 				return nil, refuse(fmt.Errorf("levelcontrol: set OnLevel: %w", err))
@@ -182,14 +185,14 @@ func setUint8(v any) *uint8 {
 // Handle implements [specserver.CommandRegistrar]. A scene recall reaches the
 // server's own logic, never fn ([Server.MatterApplySceneValues]); a host
 // that keeps the server's gate, transition and scene invalidation
-// implements the [LevelSource] port instead.
-func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+// implements the [lvldef.LevelSource] port instead.
+func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. LevelControl defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
@@ -199,6 +202,6 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) { s.events
 // SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write after the definition's checks and before it reaches
 // the port, with the value in its stored form.
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }

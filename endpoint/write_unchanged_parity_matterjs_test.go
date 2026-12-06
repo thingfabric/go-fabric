@@ -7,11 +7,14 @@ import (
 	"context"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -29,7 +32,7 @@ import (
 // successful write, as before.
 func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 	t.Parallel()
-	light, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+	light, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,10 +55,10 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 		p.HasListIndex, p.ListAppend = true, true
 		return p
 	}
-	onTime := concreteAttrPath(2, onoff.ClusterID, onoff.AttrOnTime)
+	onTime := concreteAttrPath(2, onoffdef.ClusterID, onoffdef.AttrOnTime)
 	labelList := concreteAttrPath(2, userlabeldef.ClusterID, userlabeldef.AttrLabelList)
 	nodeLabel := concreteAttrPath(2, bdbidef.ClusterID, bdbidef.AttrNodeLabel)
-	hostOnTime := concreteAttrPath(2, host.id, gateOnTime)
+	hostOnTime := concreteAttrPath(2, datatype.ClusterID(host.id), datatype.AttributeID(gateOnTime))
 	one := func(p im.ConcreteAttributePath, v any) []im.AttributeWrite { return []im.AttributeWrite{writeOf(p, v)} }
 	steps := []struct {
 		name    string

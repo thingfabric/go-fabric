@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -27,17 +28,17 @@ import (
 // a configurable answer.
 type mockChime struct {
 	mu        sync.Mutex
-	sounds    []camera.ChimeSound
+	sounds    []chimedef.ChimeSoundStruct
 	played    []uint8
 	playErr   error
 	soundsErr error
 }
 
 func newMockChime() *mockChime {
-	return &mockChime{sounds: []camera.ChimeSound{{ChimeId: 1, Name: "Ding Dong"}, {ChimeId: 2, Name: "Ring Ring"}}}
+	return &mockChime{sounds: []chimedef.ChimeSoundStruct{{ChimeId: 1, Name: "Ding Dong"}, {ChimeId: 2, Name: "Ring Ring"}}}
 }
 
-func (m *mockChime) InstalledChimeSounds() ([]camera.ChimeSound, error) {
+func (m *mockChime) InstalledChimeSounds() ([]chimedef.ChimeSoundStruct, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.soundsErr != nil {
@@ -53,7 +54,7 @@ func (m *mockChime) PlayChimeSound(_ context.Context, id uint8) error {
 	return m.playErr
 }
 
-func newChime(t *testing.T, port camera.ChimePort, edit ...func(*camera.ChimeConfig)) *camera.Chime {
+func newChime(t *testing.T, port chimedef.ChimePort, edit ...func(*camera.ChimeConfig)) *camera.Chime {
 	t.Helper()
 	cfg := camera.ChimeConfig{Port: port}
 	for _, e := range edit {
@@ -78,7 +79,7 @@ func statusOf(err error) im.StatusCode {
 	return im.StatusFailure
 }
 
-func readChime[T any](t *testing.T, c *camera.Chime, attrID uint32) T {
+func readChime[T any](t *testing.T, c *camera.Chime, attrID datatype.AttributeID) T {
 	t.Helper()
 	v, ok := c.MatterRead(attrID)
 	if !ok {
@@ -106,7 +107,7 @@ func countChanges(c *camera.Chime) *int {
 func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per chip TEST_F
 	t.Run("TestAttributesList", func(t *testing.T) { // :99-104
 		c := newChime(t, newMockChime())
-		for _, id := range []uint32{chimedef.AttrInstalledChimeSounds, chimedef.AttrSelectedChime, chimedef.AttrEnabled} {
+		for _, id := range []datatype.AttributeID{chimedef.AttrInstalledChimeSounds, chimedef.AttrSelectedChime, chimedef.AttrEnabled} {
 			if !slices.Contains(c.MatterAttributes(), id) {
 				t.Errorf("attribute 0x%04X not listed", id)
 			}
@@ -114,7 +115,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 	})
 	t.Run("TestAcceptedCommands", func(t *testing.T) { // :106-112
 		c := newChime(t, newMockChime())
-		if got := c.MatterAcceptedCommands(); !slices.Equal(got, []uint32{chimedef.CmdPlayChimeSound}) {
+		if got := c.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{chimedef.CmdPlayChimeSound}) {
 			t.Fatalf("accepted %v", got)
 		}
 	})
@@ -135,7 +136,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 		n := countChanges(c)
 		ctx := context.Background()
 		steps := []struct {
-			attr  uint32
+			attr  datatype.AttributeID
 			value any
 			want  int
 		}{
@@ -176,15 +177,15 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 	t.Run("TestInstalledChimeSoundsLifecycle", func(t *testing.T) { // :183-213
 		m := newMockChime()
 		c := newChime(t, m)
-		got := readChime[spec.List[camera.ChimeSound]](t, c, chimedef.AttrInstalledChimeSounds)
-		if want := m.sounds; !slices.Equal([]camera.ChimeSound(got), want) {
+		got := readChime[spec.List[chimedef.ChimeSoundStruct]](t, c, chimedef.AttrInstalledChimeSounds)
+		if want := m.sounds; !slices.Equal([]chimedef.ChimeSoundStruct(got), want) {
 			t.Fatalf("InstalledChimeSounds %+v", got)
 		}
 		m.mu.Lock()
-		m.sounds = append(m.sounds, camera.ChimeSound{ChimeId: 3, Name: "New Sound"})
+		m.sounds = append(m.sounds, chimedef.ChimeSoundStruct{ChimeId: 3, Name: "New Sound"})
 		m.mu.Unlock()
-		got = readChime[spec.List[camera.ChimeSound]](t, c, chimedef.AttrInstalledChimeSounds)
-		if len(got) != 3 || got[2] != (camera.ChimeSound{ChimeId: 3, Name: "New Sound"}) {
+		got = readChime[spec.List[chimedef.ChimeSoundStruct]](t, c, chimedef.AttrInstalledChimeSounds)
+		if len(got) != 3 || got[2] != (chimedef.ChimeSoundStruct{ChimeId: 3, Name: "New Sound"}) {
 			t.Fatalf("InstalledChimeSounds %+v", got)
 		}
 	})
@@ -290,13 +291,13 @@ func TestChimePlayRules(t *testing.T) {
 }
 
 type chimeEvent struct {
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	data     any
 }
 
 type chimeEvents struct{ events []chimeEvent }
 
-func (e *chimeEvents) MatterEmitEvent(endpoint uint16, _, id uint32, data any, _ contract.EventPriority) {
+func (e *chimeEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
 	if id == chimedef.EventChimeStartedPlaying {
 		e.events = append(e.events, chimeEvent{endpoint, data})
 	}

@@ -13,10 +13,15 @@ import (
 	"strings"
 	"testing"
 
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -169,11 +174,11 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 		0x0013, // CapabilityMinima
 		0x0015, // SpecificationVersion
 		0x0016, // MaxPathsPerInvoke
-		cluster.AttrGlobalFeatureMap,
-		cluster.AttrGlobalClusterRevision,
+		uint32(cluster.AttrGlobalFeatureMap),
+		uint32(cluster.AttrGlobalClusterRevision),
 	}
 	for _, id := range mandatoryIDs {
-		v, ok := b.MatterRead(id)
+		v, ok := b.MatterRead(datatype.AttributeID(id))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) = (_, false), want true", id)
 		}
@@ -182,7 +187,7 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 	// LocalConfigDisabled must NOT be advertised when unset (matter.js
 	// parity); ConfigurationVersion is mandatory from revision 6.
 	for _, id := range []uint32{0x0010} {
-		if _, ok := b.MatterRead(id); ok {
+		if _, ok := b.MatterRead(datatype.AttributeID(id)); ok {
 			t.Errorf("MatterRead(0x%04X) returned true; should be unimplemented", id)
 		}
 	}
@@ -202,7 +207,7 @@ func TestBasicInfo_OptionalAttributesAbsentWhenUnset(t *testing.T) {
 	}
 	b := newValidBasicInfo(t) // helper builds Config with none of the optional fields set
 	for _, id := range optionalIDs {
-		v, ok := b.MatterRead(id)
+		v, ok := b.MatterRead(datatype.AttributeID(id))
 		if ok {
 			t.Errorf("MatterRead(0x%04X) = (%v, true), want (nil, false) when unset", id, v)
 		}
@@ -229,13 +234,13 @@ func TestBasicInfo_OptionalAttributesPresentWhenSet(t *testing.T) {
 	cfg.ProductURL = "https://example.com"
 	cfg.ProductLabel = "My Bridge"
 	cfg.SerialNumber = "SN-001"
-	cfg.ProductAppearance = core.ProductAppearanceStruct{Finish: 1, PrimaryColor: 3}
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bidef.ColorEnum](3)}
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
 	cases := []struct {
-		id   uint32
+		id   datatype.AttributeID
 		name string
 	}{
 		{0x000B, "ManufacturingDate"},
@@ -446,7 +451,7 @@ func TestBasicInfo_ReadConfigurationVersion(t *testing.T) {
 func TestBasicInfo_ReadProductAppearanceRoundTrip(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
-	cfg.ProductAppearance = core.ProductAppearanceStruct{Finish: 2, PrimaryColor: 5}
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bidef.ColorEnum](5)}
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
@@ -455,9 +460,41 @@ func TestBasicInfo_ReadProductAppearanceRoundTrip(t *testing.T) {
 	if !ok {
 		t.Fatal("ProductAppearance: ok=false")
 	}
-	pa := v.(core.ProductAppearanceStruct)
-	if pa.Finish != 2 || pa.PrimaryColor != 5 {
+	pa := v.(bidef.ProductAppearanceStruct)
+	if pa.Finish != 2 || pa.PrimaryColor != spec.ValueOf[bidef.ColorEnum](5) {
 		t.Fatalf("ProductAppearance = %+v, want {Finish:2 PrimaryColor:5}", pa)
+	}
+}
+
+// TestBasicInfo_ProductAppearanceOtherBlackIsServed (#123): the zero
+// appearance — Finish Other, PrimaryColor Black — is a value, not "unset":
+// a configured {Other, Black} is served, and only nil leaves the optional
+// attribute out.
+func TestBasicInfo_ProductAppearanceOtherBlackIsServed(t *testing.T) {
+	t.Parallel()
+	cfg := validBasicInfoConfig()
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: bidef.ProductFinishEnum(0), PrimaryColor: spec.ValueOf(bidef.ColorEnum(0))}
+	b, err := core.NewBasicInformation(cfg)
+	if err != nil {
+		t.Fatalf("NewBasicInformation: %v", err)
+	}
+	v, ok := b.MatterRead(bidef.AttrProductAppearance)
+	if !ok {
+		t.Fatal("ProductAppearance {Other, Black}: not served")
+	}
+	if pa := v.(bidef.ProductAppearanceStruct); pa.Finish != 0 || pa.PrimaryColor != spec.ValueOf(bidef.ColorEnum(0)) {
+		t.Fatalf("ProductAppearance = %+v, want {Other, Black}", pa)
+	}
+	if !slices.Contains(b.MatterAttributes(), bidef.AttrProductAppearance) {
+		t.Error("MatterAttributes: ProductAppearance {Other, Black} not listed")
+	}
+	cfg.ProductAppearance = nil
+	bare, err := core.NewBasicInformation(cfg)
+	if err != nil {
+		t.Fatalf("NewBasicInformation: %v", err)
+	}
+	if _, ok := bare.MatterRead(bidef.AttrProductAppearance); ok {
+		t.Error("ProductAppearance nil: served")
 	}
 }
 
@@ -466,7 +503,7 @@ func TestBasicInfo_InvokeReturnsError(t *testing.T) {
 	b := newValidBasicInfo(t)
 	ctx := context.Background()
 	for _, cmdID := range []uint32{0x00, 0x01, 0xFF} {
-		_, err := b.MatterInvoke(ctx, cmdID, nil)
+		_, err := b.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
@@ -487,7 +524,7 @@ func TestBasicInfo_MatterEventsContainsAllThree(t *testing.T) {
 	}
 	got := make(map[uint32]bool, len(events))
 	for _, ev := range events {
-		got[ev] = true
+		got[uint32(ev)] = true
 	}
 	for id, name := range want {
 		if !got[id] {
@@ -534,9 +571,9 @@ func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
 	if ev.priority != contract.EventPriorityCritical {
 		t.Errorf("priority = %v, want Critical", ev.priority)
 	}
-	payload, ok := ev.data.(core.StartUpEvent)
+	payload, ok := ev.data.(bidef.StartUpEvent)
 	if !ok {
-		t.Fatalf("data = %T, want core.StartUpEvent", ev.data)
+		t.Fatalf("data = %T, want basicinformation.StartUpEvent", ev.data)
 	}
 	if payload.SoftwareVersion != 42 {
 		t.Errorf("SoftwareVersion = %d, want 42", payload.SoftwareVersion)
@@ -573,8 +610,8 @@ func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
 	if ev.priority != contract.EventPriorityCritical {
 		t.Errorf("priority = %v, want Critical", ev.priority)
 	}
-	if _, ok := ev.data.(core.ShutDownEvent); !ok {
-		t.Fatalf("data = %T, want core.ShutDownEvent", ev.data)
+	if _, ok := ev.data.(bidef.ShutDownEvent); !ok {
+		t.Fatalf("data = %T, want basicinformation.ShutDownEvent", ev.data)
 	}
 }
 
@@ -608,9 +645,9 @@ func TestBasicInfo_EmitLeave_FiresEvent(t *testing.T) {
 	if ev.priority != contract.EventPriorityInfo {
 		t.Errorf("priority = %v, want Info", ev.priority)
 	}
-	payload, ok := ev.data.(core.LeaveEvent)
+	payload, ok := ev.data.(bidef.LeaveEvent)
 	if !ok {
-		t.Fatalf("data = %T, want core.LeaveEvent", ev.data)
+		t.Fatalf("data = %T, want basicinformation.LeaveEvent", ev.data)
 	}
 	if payload.FabricIndex != 3 {
 		t.Errorf("FabricIndex = %d, want 3", payload.FabricIndex)
@@ -892,14 +929,14 @@ func TestBasicInfo_PersistentWriteHook_DetachedByNil(t *testing.T) {
 
 // fakeEventEmitter records the last emitted event for BasicInformation event assertions.
 type fakeEventEmitter struct {
-	endpoint  uint16
-	clusterID uint32
-	eventID   uint32
+	endpoint  datatype.EndpointNumber
+	clusterID datatype.ClusterID
+	eventID   datatype.EventID
 	payload   any
 	priority  contract.EventPriority
 }
 
-func (f *fakeEventEmitter) MatterEmitEvent(ep uint16, clID, evID uint32, payload any, pri contract.EventPriority) {
+func (f *fakeEventEmitter) MatterEmitEvent(ep datatype.EndpointNumber, clID datatype.ClusterID, evID datatype.EventID, payload any, pri contract.EventPriority) {
 	f.endpoint = ep
 	f.clusterID = clID
 	f.eventID = evID
@@ -922,7 +959,7 @@ func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 	}
 
 	events := bi.MatterEvents()
-	const wantID uint32 = 0x0003
+	const wantID datatype.EventID = 0x0003
 	found := slices.Contains(events, wantID)
 	if !found {
 		t.Errorf("MatterEvents() = %v, want to contain 0x%04X (ReachableChanged)", events, wantID)
@@ -952,8 +989,8 @@ func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 	bi.SetEndpoint(0)
 	bi.EmitReachableChanged(true)
 
-	const wantCluster uint32 = 0x0028
-	const wantEvent uint32 = 0x0003
+	const wantCluster datatype.ClusterID = 0x0028
+	const wantEvent datatype.EventID = 0x0003
 	if em.clusterID != wantCluster {
 		t.Errorf("emitted clusterID=0x%04X, want 0x%04X", em.clusterID, wantCluster)
 	}
@@ -963,7 +1000,7 @@ func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 	if em.priority != contract.EventPriorityInfo {
 		t.Errorf("priority=%v, want Info", em.priority)
 	}
-	payload, ok := em.payload.(core.ReachableChangedEvent)
+	payload, ok := em.payload.(bdbidef.ReachableChangedEvent)
 	if !ok {
 		t.Fatalf("payload type=%T, want ReachableChangedEvent", em.payload)
 	}
@@ -985,7 +1022,7 @@ func TestBasicInfo_ValidationVendorIDAboveFFF4(t *testing.T) {
 		t.Run(fmt.Sprintf("VendorID=0x%04X", vid), func(t *testing.T) {
 			t.Parallel()
 			cfg := validBasicInfoConfig()
-			cfg.VendorID = vid
+			cfg.VendorID = datatype.VendorID(vid)
 			_, err := core.NewBasicInformation(cfg)
 			if err == nil {
 				t.Fatalf("NewBasicInformation with VendorID=0x%04X: expected error, got nil", vid)
@@ -1064,7 +1101,7 @@ func TestBasicInfo_MatterAttributes(t *testing.T) {
 	list := b.MatterAttributes()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0001, 0x0002, 0x0003, 0x0004} {
 		if !have[want] {
@@ -1090,7 +1127,7 @@ func TestBasicInfo_MatterAttributesWithOptionals(t *testing.T) {
 	cfg.ProductURL = "https://example.com"
 	cfg.ProductLabel = "My Bridge"
 	cfg.SerialNumber = "SN-001"
-	cfg.ProductAppearance = core.ProductAppearanceStruct{Finish: 1, PrimaryColor: 3}
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bidef.ColorEnum](3)}
 	cfg.ConfigurationVersion = 7
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
@@ -1099,7 +1136,7 @@ func TestBasicInfo_MatterAttributesWithOptionals(t *testing.T) {
 	list := b.MatterAttributes()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	optionals := map[uint32]string{
 		0x000B: "ManufacturingDate",

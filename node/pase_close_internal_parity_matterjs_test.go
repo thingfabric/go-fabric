@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -24,12 +25,12 @@ import (
 // AddNOC adopted onto a fabric included — at once outside an interaction,
 // after the response inside one on the PASE session (ArmFailSafe with
 // expiry 0 over PASE; over CASE at once, bridge/pase_close_rollback_test.go). The close is
-// the bridge's (bridge.Bridge.FailSafeExpired, wired into the root's
+// the bridge's (its contract.GeneralCommissioningServer closer, wired into the root's
 // GeneralCommissioning by AttachRootClusters); the facade adds nothing to
 // it. bridge/pase_close_failsafe_expiry_test.go holds the same without the
 // facade, on the fail-safe's timer too.
 func TestPASEClosedOnFailSafeExpiryParity(t *testing.T) {
-	armed := func(t *testing.T) (*node.Node, uint16) {
+	armed := func(t *testing.T) (*node.Node, datatype.SessionID) {
 		t.Helper()
 		n := startedNode(t, mdns.NewNoop())
 		e, err := n.Sessions().OpenFromPase(1, 2, 7, []byte("pase-shared-secret"))

@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -40,7 +41,7 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 	refusedRequest := buildTestPBKDFParamRequestPasscodeID(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize), 1)
 
 	type step struct {
-		opcode  uint8
+		opcode  mrp.SCOpcode
 		payload []byte
 	}
 	for _, tc := range []struct {
@@ -63,16 +64,16 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 				a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 				b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return a })
 				const exchangeID = uint16(7)
-				if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, exchangeID, false, 0), request); err != nil {
+				if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0), request); err != nil {
 					t.Fatalf("PBKDFParamRequest: %v", err)
 				}
 				for _, s := range tc.refusal {
-					_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(s.opcode, exchangeID, false, 0), s.payload)
+					_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(s.opcode, datatype.ExchangeID(exchangeID), false, 0), s.payload)
 				}
 				if got := b.failedAttempts.Load(); got != 1 {
 					t.Fatalf("failedAttempts = %d after the refusal, want 1", got)
 				}
-				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, exchangeID, false, 0), goodPake1)
+				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0), goodPake1)
 				if got := built.Load(); got != tc.wantPake {
 					t.Fatalf("verifiers built = %d, want %d: the Pake1 after the refusal was computed against the ended handshake's transcript", got, tc.wantPake)
 				}

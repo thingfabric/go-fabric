@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
@@ -50,7 +51,7 @@ func TestPeerDescriptorRecordParity(t *testing.T) {
 	t.Run("persists a vendor-specific advertised device type", func(t *testing.T) {
 		t.Parallel()
 		var rec Record
-		dt := uint32(0xfff10001)
+		dt := datatype.DeviceTypeID(0xfff10001)
 		rec.applyPeer(peer.Descriptor{DiscoveryData: &discovery.TXTData{DT: &dt}})
 		if got := storedRecord(t, rec).DeviceType; got == nil || *got != dt {
 			t.Fatalf("stored device type %v, want %#x", got, dt)

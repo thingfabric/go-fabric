@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
@@ -36,7 +37,7 @@ type malformedServerP10 struct {
 	kind string
 }
 
-func (s *malformedServerP10) MatterRead(attrID uint32) (any, bool) {
+func (s *malformedServerP10) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID == 0 {
 		return malformedValueP10{kind: s.kind}, true
 	}
@@ -67,8 +68,8 @@ func TestMalformedHostElementCostsItsPathOnReadP10(t *testing.T) {
 				b, logs, nw := newLoggedBridgeW625(t, &malformedServerP10{kind: kind})
 				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 				sent := answerAndDecodeW625(t, b, peerConn)
-				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(900 + i)}
-				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: uint16(0x6402 + i), Initiator: true}
+				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(900 + i)}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: datatype.ExchangeID(0x6402 + i), Initiator: true}
 				req := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
 					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 1, HasAttribute: true},

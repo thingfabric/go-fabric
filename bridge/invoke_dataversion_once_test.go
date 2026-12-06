@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -36,11 +37,11 @@ func (s *notifyingCounterServer) fire(origin contract.Origin) {
 	cbs := append([]func(contract.Change){}, s.cbs...)
 	s.mu.Unlock()
 	for _, cb := range cbs {
-		cb(contract.Change{Attributes: []uint32{0}, Origin: origin})
+		cb(contract.Change{Attributes: []datatype.AttributeID{0}, Origin: origin})
 	}
 }
 
-func (s *notifyingCounterServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *notifyingCounterServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.n.Add(1)
 	s.fire(contract.OriginCommand)
 	return nil, nil
@@ -70,7 +71,7 @@ func (s *valueNotifyingCounterServer) fire() {
 	}
 }
 
-func (s *valueNotifyingCounterServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *valueNotifyingCounterServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.n.Add(1)
 	s.fire()
 	return nil, nil
@@ -103,7 +104,7 @@ func TestCommandAdvancesTheDataVersionOnce(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+				h := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 					return nil, []contract.ClusterServer{tc.srv}
 				})
 				h.allowAll()
@@ -139,14 +140,14 @@ type brokenAfterCommandServer struct {
 	readPanics atomic.Bool
 }
 
-func (s *brokenAfterCommandServer) MatterRead(attrID uint32) (any, bool) {
+func (s *brokenAfterCommandServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if s.readPanics.Swap(false) {
 		panic("read after the failed command")
 	}
 	return s.notifyingCounterServer.MatterRead(attrID)
 }
 
-func (s *brokenAfterCommandServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *brokenAfterCommandServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.n.Add(1)
 	s.fire(contract.OriginCommand)
 	s.readPanics.Store(true)
@@ -163,7 +164,7 @@ func TestCommandWhoseReadPanicsEndsItsCommit(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		srv := &brokenAfterCommandServer{}
-		h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+		h := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 			return nil, []contract.ClusterServer{srv}
 		})
 		h.allowAll()

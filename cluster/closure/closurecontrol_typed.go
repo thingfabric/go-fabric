@@ -10,7 +10,7 @@ import (
 
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -42,11 +42,11 @@ var (
 //   - CurrentErrorList alone is [ControlServer.SetErrorList].
 //
 // OverallTargetState is the commands' ([specserver.ErrNotHeld]).
-func (s *ControlServer) SetAttributes(values map[uint32]any) error {
+func (s *ControlServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	var (
-		pos              *wire.ClosureCurrentPosition
-		state            wire.ClosureMainState
-		errs             wire.ClosureErrorList
+		pos              *closuredef.CurrentPositionEnum
+		state            closuredef.MainStateEnum
+		errs             []closuredef.ClosureErrorEnum
 		setPos, setState bool
 		setErrs          bool
 		cur              currentReport
@@ -59,16 +59,13 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 		switch id {
 		case closuredef.AttrMainState:
 			n, _ := v.(uint8)
-			state, setState = wire.ClosureMainState(n), true
+			state, setState = closuredef.MainStateEnum(n), true
 		case closuredef.AttrCurrentErrorList:
 			list, ok := v.([]closuredef.ClosureErrorEnum)
 			if !ok && v != nil {
 				return fmt.Errorf("%w: closure: CurrentErrorList %T", specserver.ErrInvalidValue, v)
 			}
-			errs = make(wire.ClosureErrorList, 0, len(list))
-			for _, e := range list {
-				errs = append(errs, wire.ClosureError(e))
-			}
+			errs = append(make([]closuredef.ClosureErrorEnum, 0, len(list)), list...)
 			setErrs = true
 		case closuredef.AttrOverallCurrentState:
 			st, ok := structValue[closuredef.OverallCurrentStateStruct](v)
@@ -76,12 +73,12 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 				return fmt.Errorf("%w: closure: OverallCurrentState %T", specserver.ErrInvalidValue, v)
 			}
 			if p := st.Position; p != nil && !p.Null {
-				cp := wire.ClosureCurrentPosition(p.Value)
+				cp := p.Value
 				pos = &cp
 			}
 			setPos = true
 			if l := st.Latch; l != nil {
-				if !s.has(wire.ClosureControlFeatureMotionLatching) {
+				if !s.has(closuredef.FeatureMotionLatching) {
 					return fmt.Errorf("%w: closure: OverallCurrentState Latch without MotionLatching", specserver.ErrInvalidValue)
 				}
 				cur.setLatch = true
@@ -90,7 +87,7 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 				}
 			}
 			if sp := st.Speed; sp != nil {
-				if !s.has(wire.ClosureControlFeatureSpeed) {
+				if !s.has(closuredef.FeatureSpeed) {
 					return fmt.Errorf("%w: closure: OverallCurrentState Speed without Speed", specserver.ErrInvalidValue)
 				}
 				cur.speed = sp
@@ -108,10 +105,10 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 		s.setCurrent(tx, cur)
 	}
 	switch {
-	case setState && state == wire.ClosureMainStateError && len(errs) > 0:
+	case setState && state == closuredef.MainStateError && len(errs) > 0:
 		s.reportError(tx, errs)
 		return nil
-	case setState && state == wire.ClosureMainStateDisengaged && s.inst.Emits(closuredef.EventEngageStateChanged):
+	case setState && state == closuredef.MainStateDisengaged && s.inst.Emits(closuredef.EventEngageStateChanged):
 		s.setEngaged(tx, false)
 	case setState && s.disengaged() && s.inst.Emits(closuredef.EventEngageStateChanged):
 		s.setEngaged(tx, true)
@@ -129,7 +126,7 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 func (s *ControlServer) disengaged() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.mainState == wire.ClosureMainStateDisengaged
+	return s.mainState == closuredef.MainStateDisengaged
 }
 
 // structValue is a checked struct value, by value or pointer.

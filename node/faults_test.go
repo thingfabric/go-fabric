@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // staticFaults is a fault port whose lists never change.
@@ -32,7 +33,7 @@ func TestConfigFaultsServedByRootGeneralDiagnostics(t *testing.T) {
 		t.Fatal("the root serves no GeneralDiagnostics")
 		return nil
 	}
-	attrs := func(s contract.ClusterServer) []uint32 {
+	attrs := func(s contract.ClusterServer) []datatype.AttributeID {
 		return s.(contract.ClusterAttributeLister).MatterAttributes()
 	}
 
@@ -44,7 +45,7 @@ func TestConfigFaultsServedByRootGeneralDiagnostics(t *testing.T) {
 	cfg := mdnsTestConfig(t)
 	cfg.Faults = staticFaults{Hardware: []uint8{uint8(gendiagdef.HardwareFaultSensor)}}
 	on := served(newMDNSTestNode(t, cfg))
-	for _, a := range []uint32{gendiagdef.AttrActiveHardwareFaults, gendiagdef.AttrActiveRadioFaults, gendiagdef.AttrActiveNetworkFaults} {
+	for _, a := range []datatype.AttributeID{gendiagdef.AttrActiveHardwareFaults, gendiagdef.AttrActiveRadioFaults, gendiagdef.AttrActiveNetworkFaults} {
 		if !slices.Contains(attrs(on), a) {
 			t.Fatalf("attribute 0x%04X not listed with Config.Faults", a)
 		}

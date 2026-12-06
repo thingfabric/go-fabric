@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -166,7 +167,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s is not served before the batch", pk)
 				}
-				partsBefore[pk] = num
+				partsBefore[pk] = uint16(num)
 			}
 			if got := dispatchWrite(t, n, attrPath(before, bdbidef.ClusterID, bdbidef.AttrNodeLabel), "old"); got != im.StatusSuccess {
 				t.Fatalf("NodeLabel write: %v", got)
@@ -197,7 +198,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s is not served after the batch", pk)
 				}
-				if num == partsBefore[pk] {
+				if num == datatype.EndpointNumber(partsBefore[pk]) {
 					t.Errorf("part %s at endpoint %d after Forget and Add in one batch, want a fresh number", pk, num)
 				}
 			}
@@ -298,7 +299,7 @@ func TestForgetAndAddFormerPartKeyInOneBatch(t *testing.T) {
 }
 
 // servedNumberOf returns the endpoint number n serves key at, a part's key too.
-func servedNumberOf(n *node.Node, key string) (uint16, bool) {
+func servedNumberOf(n *node.Node, key string) (datatype.EndpointNumber, bool) {
 	eps := n.Endpoints()
 	for i := range eps {
 		if eps[i].Key != nil && eps[i].Key.String() == key {

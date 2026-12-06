@@ -17,6 +17,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -159,14 +160,14 @@ func TestReadParity_DataVersionFilterHit(t *testing.T) {
 	d := &dispatcherWithVersion{
 		readVal:     AttributeValue{Value: true},
 		readStat:    StatusSuccess,
-		dataVersion: clusterVersion,
+		dataVersion: datatype.DataVersion(clusterVersion),
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 		},
 		DataVersionFilters: []DataVersionFilter{
-			{Endpoint: 1, Cluster: 0x0006, DataVersion: clusterVersion},
+			{Endpoint: 1, Cluster: 0x0006, DataVersion: datatype.DataVersion(clusterVersion)},
 		},
 	}
 	rd := HandleReadRequest(unchecked(), d, req)
@@ -189,7 +190,7 @@ func TestReadParity_DataVersionFilterMiss(t *testing.T) {
 	d := &dispatcherWithVersion{
 		readVal:     AttributeValue{Value: true},
 		readStat:    StatusSuccess,
-		dataVersion: clusterVersion,
+		dataVersion: datatype.DataVersion(clusterVersion),
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
@@ -197,7 +198,7 @@ func TestReadParity_DataVersionFilterMiss(t *testing.T) {
 		},
 		// Filter is for a different cluster — must not suppress.
 		DataVersionFilters: []DataVersionFilter{
-			{Endpoint: 1, Cluster: 0x0007, DataVersion: clusterVersion},
+			{Endpoint: 1, Cluster: 0x0007, DataVersion: datatype.DataVersion(clusterVersion)},
 		},
 	}
 	rd := HandleReadRequest(unchecked(), d, req)
@@ -386,7 +387,7 @@ func TestValidateReadPaths_PureWildcard_ReturnsSuccess(t *testing.T) {
 type dispatcherWithVersion struct {
 	readVal     AttributeValue
 	readStat    StatusCode
-	dataVersion uint32
+	dataVersion datatype.DataVersion
 }
 
 func (d *dispatcherWithVersion) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
@@ -419,11 +420,11 @@ type aclDispatcher struct {
 	allowedCluster uint32
 }
 
-func (d *aclDispatcher) CheckACL(_ context.Context, fabricIndex uint8, _ uint64, _ []uint32, _ uint16, clusterID uint32, _ uint8) StatusCode {
+func (d *aclDispatcher) CheckACL(_ context.Context, fabricIndex datatype.FabricIndex, _ datatype.NodeID, _ []uint32, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ uint8) StatusCode {
 	if fabricIndex == 0 {
 		return StatusSuccess // PASE bypass
 	}
-	if clusterID == d.allowedCluster {
+	if clusterID == datatype.ClusterID(d.allowedCluster) {
 		return StatusSuccess
 	}
 	return StatusUnsupportedAccess

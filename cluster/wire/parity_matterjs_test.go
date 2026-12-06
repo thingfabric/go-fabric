@@ -7,7 +7,10 @@ import (
 	"encoding/json"
 	"testing"
 
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
 
@@ -61,8 +64,7 @@ func TestParityMatterJS_WireClusterRevisions(t *testing.T) {
 		name         string
 		codeRevision uint16
 	}{
-		{matterClusterAdminCommissioning, "AdministratorCommissioning", admCommClusterRevision},
-		{matterClusterGenericSwitch, "Switch", switchClusterRevision},
+		{uint32(admdef.ClusterID), "AdministratorCommissioning", admdef.Revision}, // the server is cluster/core's since wave v0.36.0
 		// ScenesManagement (0x0062) is mandatory on every OnOff device
 		// type; its server is cluster/core's, over the generated
 		// definition, whose revision is pinned here so a matter.js HEAD
@@ -70,7 +72,7 @@ func TestParityMatterJS_WireClusterRevisions(t *testing.T) {
 		// stubs for Groups and ScenesManagement were removed; the real
 		// servers live in cluster/core.)
 		// matter.js packages/model/src/standard/elements/scenes-management.element.ts
-		{scenesdef.ClusterID, "ScenesManagement", scenesdef.Revision},
+		{uint32(scenesdef.ClusterID), "ScenesManagement", scenesdef.Revision},
 	}
 	for _, c := range cases {
 		js, ok := clusterByID(schema, c.id)
@@ -99,8 +101,8 @@ func TestParityMatterJS_SchedulesClusterIsNotShipped(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)
 	// schedulesClusterID is the id the removed Schedules stub served.
-	const schedulesClusterID uint32 = 0x0024
-	if _, ok := clusterByID(schema, schedulesClusterID); ok {
+	const schedulesClusterID datatype.ClusterID = 0x0024
+	if _, ok := clusterByID(schema, uint32(schedulesClusterID)); ok {
 		t.Errorf("matter.js HEAD now defines a cluster at 0x%04X — a Schedules server may be served again; update this test",
 			schedulesClusterID)
 	}

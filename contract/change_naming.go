@@ -3,7 +3,11 @@
 
 package contract
 
-import "context"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // ChangeNamingWriter is the optional capability a [ClusterServer]
 // implements to name the attributes a controller's write changed: the
@@ -32,5 +36,5 @@ type ChangeNamingWriter interface {
 	// when its value moved, and any other the write moves with it. The
 	// order does not matter, and an id named twice counts once. changed
 	// is ignored with a non-nil err: a refused write has changed nothing.
-	MatterWriteCommit(ctx context.Context, attrID uint32, value any) (changed []uint32, err error)
+	MatterWriteCommit(ctx context.Context, attrID datatype.AttributeID, value any) (changed []datatype.AttributeID, err error)
 }

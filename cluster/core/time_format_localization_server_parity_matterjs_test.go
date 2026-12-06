@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -39,8 +40,8 @@ import (
 func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	create := func(t *testing.T) interface {
-		MatterRead(uint32) (any, bool)
-		MatterWrite(context.Context, uint32, any) error
+		MatterRead(datatype.AttributeID) (any, bool)
+		MatterWrite(context.Context, datatype.AttributeID, any) error
 	} {
 		t.Helper()
 		srv, err := core.NewTimeFormatLocalization(core.TimeFormatLocalizationConfig{
@@ -72,7 +73,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 		if v, _ := srv.MatterRead(0xFFFC); v != uint32(0) {
 			t.Errorf("FeatureMap %v (%T), want 0", v, v)
 		}
-		for _, attr := range []uint32{tfldef.AttrActiveCalendarType, tfldef.AttrSupportedCalendarTypes} {
+		for _, attr := range []datatype.AttributeID{tfldef.AttrActiveCalendarType, tfldef.AttrSupportedCalendarTypes} {
 			if v, ok := srv.MatterRead(attr); ok {
 				t.Errorf("attribute 0x%04X served without CalendarFormat: %v", attr, v)
 			}
@@ -132,7 +133,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	detecting := func(supported ...tfldef.CalendarTypeEnum) core.TimeFormatLocalizationConfig {
 		return core.TimeFormatLocalizationConfig{HourFormat: new(tfldef.HourFormatV24Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian), SupportedCalendarTypes: supported}
 	}
-	read := func(t *testing.T, srv *specserver.Server, attr uint32) uint8 {
+	read := func(t *testing.T, srv *specserver.Server, attr datatype.AttributeID) uint8 {
 		t.Helper()
 		v, ok := srv.MatterRead(attr)
 		if !ok {
@@ -270,7 +271,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		t.Parallel()
 		cfg := detecting(tfldef.CalendarTypeGregorian, tfldef.CalendarTypeBuddhist)
 		stored := cfg
-		cfg.OnWrite = func(_ context.Context, attr uint32, v uint8) error {
+		cfg.OnWrite = func(_ context.Context, attr datatype.AttributeID, v uint8) error {
 			switch attr {
 			case tfldef.AttrHourFormat:
 				stored.HourFormat = new(tfldef.HourFormatEnum(v))

@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -21,5 +22,5 @@ func TestThreadDirectorySetAttributesIsOneCommit(t *testing.T) {
 	mustT(t, store.SaveNetwork(ctx, exPanID2, dataset2))
 	s, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store, PreferredExtendedPanID: exPanID2})
 	mustT(t, err)
-	paritytest.SetIsOneCommit(t, "*netinfra.ThreadDirectoryServer", s, map[uint32]any{tdir.AttrPreferredExtendedPanId: exPanID1})
+	paritytest.SetIsOneCommit(t, "*netinfra.ThreadDirectoryServer", s, map[datatype.AttributeID]any{tdir.AttrPreferredExtendedPanId: exPanID1})
 }

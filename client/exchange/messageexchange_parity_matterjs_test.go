@@ -24,6 +24,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -125,7 +127,7 @@ func (e *mxEnv) peerLost() bool {
 func (e *mxEnv) counts(t *testing.T) (payload, acks int) {
 	t.Helper()
 	for _, b := range e.conn.datagrams() {
-		if d := e.peer.decode(t, b); d.proto.ProtocolID == mrp.SecureChannelProtocolID && d.proto.Opcode == mrp.StandaloneAckOpcode {
+		if d := e.peer.decode(t, b); d.proto.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(d.proto.Opcode) == mrp.StandaloneAckOpcode {
 			acks++
 		} else {
 			payload++
@@ -137,15 +139,15 @@ func (e *mxEnv) counts(t *testing.T) (payload, acks int) {
 // firstCounter is the message counter of the first datagram sent.
 func (e *mxEnv) firstCounter(t *testing.T) uint32 {
 	t.Helper()
-	return e.peer.decode(t, e.conn.datagrams()[0]).hdr.MessageCounter
+	return uint32(e.peer.decode(t, e.conn.datagrams()[0]).hdr.MessageCounter)
 }
 
 // inbound is fakeInboundMessage (MessageExchangeTest.ts:67-87).
-func inbound(x *Exchange, counter uint32, protocol uint16, opcode uint8) *Message {
+func inbound(x *Exchange, counter datatype.MessageCounter, protocol uint16, opcode uint8) *Message {
 	return &Message{Counter: counter, ProtocolID: protocol, Opcode: opcode, ExchangeID: x.ID()}
 }
 
-func acking(m *Message, counter uint32) *Message {
+func acking(m *Message, counter datatype.MessageCounter) *Message {
 	m.HasAck, m.AckCounter = true, counter
 	return m
 }
@@ -255,7 +257,7 @@ func TestMessageExchangeHasUnackedMessage(t *testing.T) {
 		if !x.HasUnackedMessage() {
 			t.Fatal("not unacked while awaiting the ack")
 		}
-		x.onMessageReceived(acking(inbound(x, 2, mrp.SecureChannelProtocolID, 1), e.firstCounter(t)), false)
+		x.onMessageReceived(acking(inbound(x, 2, mrp.SecureChannelProtocolID, 1), datatype.MessageCounter(e.firstCounter(t))), false)
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
@@ -313,7 +315,7 @@ func sendThenDuplicate(t *testing.T, o kickOptions) (retransmissions, standalone
 	}
 	x.onMessageReceived(dup, true)
 	sends, acks := e.counts(t)
-	x.onMessageReceived(acking(inbound(x, 11, o.protocol, 1), e.firstCounter(t)), false)
+	x.onMessageReceived(acking(inbound(x, 11, o.protocol, 1), datatype.MessageCounter(e.firstCounter(t))), false)
 	_ = waitErr(t, done)
 	return sends - sendsBefore, acks - acksBefore
 }
@@ -370,7 +372,7 @@ func TestMessageExchangeRetransmissionTimersDoNotOutliveTheirMessage(t *testing.
 		advanced := make(chan struct{})
 		go func() { e.clock.Advance(20 * time.Second); close(advanced) }()
 		<-inFlight
-		x.onMessageReceived(acking(inbound(x, 11, mrp.SecureChannelProtocolID, 1), e.firstCounter(t)), false)
+		x.onMessageReceived(acking(inbound(x, 11, mrp.SecureChannelProtocolID, 1), datatype.MessageCounter(e.firstCounter(t))), false)
 		if x.HasUnackedMessage() {
 			t.Fatal("still unacked")
 		}
@@ -405,7 +407,7 @@ func retransmissionsWithin(t *testing.T, protocol uint16, window time.Duration, 
 		e.clock.Advance(500 * time.Millisecond)
 	}
 	sends, _ := e.counts(t)
-	x.onMessageReceived(acking(inbound(x, 11, protocol, 1), e.firstCounter(t)), false)
+	x.onMessageReceived(acking(inbound(x, 11, protocol, 1), datatype.MessageCounter(e.firstCounter(t))), false)
 	_ = waitErr(t, done)
 	return sends - 1
 }
@@ -491,14 +493,14 @@ func TestMessageExchangeCrossProtocolStatusReport(t *testing.T) {
 		e := mxNew(t, false, nil)
 		x := e.exchange(t, bdxProtocolID)
 		report := []byte{0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x1f, 0x00} // MessageExchangeTest.ts:619
-		msg := inbound(x, 1, mrp.SecureChannelProtocolID, mrp.SCOpcodeStatusReport)
+		msg := inbound(x, 1, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport))
 		msg.Payload = report
 		x.onMessageReceived(msg, false)
 		got, err := x.Next(context.Background(), ReceiveOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.ProtocolID != mrp.SecureChannelProtocolID || got.Opcode != mrp.SCOpcodeStatusReport || !bytes.Equal(got.Payload, report) {
+		if got.ProtocolID != mrp.SecureChannelProtocolID || mrp.SCOpcode(got.Opcode) != mrp.SCOpcodeStatusReport || !bytes.Equal(got.Payload, report) {
 			t.Errorf("delivered %+v", got)
 		}
 	})
@@ -521,7 +523,7 @@ func TestMessageExchangeCrossProtocolStatusReport(t *testing.T) {
 		payload      []byte
 		wantProtocol uint16
 	}{
-		{"stamps the SecureChannel protocol id on outgoing StatusReports from a non-SecureChannel exchange", mrp.SCOpcodeStatusReport, []byte{0, 0, 2, 0, 0, 0, 0, 0}, mrp.SecureChannelProtocolID},
+		{"stamps the SecureChannel protocol id on outgoing StatusReports from a non-SecureChannel exchange", uint8(mrp.SCOpcodeStatusReport), []byte{0, 0, 2, 0, 0, 0, 0, 0}, mrp.SecureChannelProtocolID},
 		{"keeps the exchange's protocol id on non-StatusReport outgoing messages", 0x10, []byte{0}, bdxProtocolID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -696,15 +698,15 @@ func TestMessageExchangeOnTransmitted(t *testing.T) {
 	})
 	t.Run("runs on a reliable channel, which sends without MRP", func(t *testing.T) {
 		t.Parallel()
-		m, conn, _ := newTestManager(t, Config{Reliable: true})
-		s, _ := newSecurePair(t, m, 0x0391, false)
+		m, conn, _ := newTestManager(t, Config{})
+		s, _ := newSecurePairOn(t, m, 0x0391, false, bleRoute)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		var transmittedAt []int
 		if err := x.send(context.Background(), 1, nil, SendOptions{}, func() { transmittedAt = append(transmittedAt, conn.count()) }); err != nil {
 			t.Fatal(err)
 		}
 		if s.UsesMRP() {
-			t.Fatal("UsesMRP on a reliable manager")
+			t.Fatal("UsesMRP on a BLE route")
 		}
 		if !slices.Equal(transmittedAt, []int{1}) {
 			t.Fatalf("transmitted at %v, want [1]", transmittedAt)

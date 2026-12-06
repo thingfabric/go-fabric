@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -49,7 +50,7 @@ var identifyEffect = identifydef.TriggerEffectRequest{
 // `node.add(<device>)` of the case.
 type identifyNode struct {
 	pair *fabrictest.Pair
-	ep   uint16
+	ep   datatype.EndpointNumber
 }
 
 func newIdentifyNode(t *testing.T, build func(device.Options) (node.Endpoint, error)) *identifyNode {

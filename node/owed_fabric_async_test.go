@@ -27,12 +27,12 @@ func TestOwedFabricRemovalReachesObserveAsync(t *testing.T) {
 	var syncHeard, asyncHeard []uint8
 	n.Observe(node.Observers{OnFabricRemoved: func(info node.FabricInfo) {
 		mu.Lock()
-		syncHeard = append(syncHeard, info.FabricIndex)
+		syncHeard = append(syncHeard, uint8(info.FabricIndex))
 		mu.Unlock()
 	}})
 	n.ObserveAsync(node.Observers{OnFabricRemoved: func(info node.FabricInfo) {
 		mu.Lock()
-		asyncHeard = append(asyncHeard, info.FabricIndex)
+		asyncHeard = append(asyncHeard, uint8(info.FabricIndex))
 		mu.Unlock()
 	}})
 	if err := n.Start(context.Background()); err != nil {
@@ -47,7 +47,7 @@ func TestOwedFabricRemovalReachesObserveAsync(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	want := []uint8{seeded.FabricIndex}
+	want := []uint8{uint8(seeded.FabricIndex)}
 	if !slices.Equal(syncHeard, want) || !slices.Equal(asyncHeard, want) {
 		t.Errorf("OnFabricRemoved: Observe heard %v, ObserveAsync heard %v; want %v both (owed after Start: %d)", syncHeard, asyncHeard, want, len(owed))
 	}

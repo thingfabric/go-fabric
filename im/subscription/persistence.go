@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -31,8 +32,8 @@ type PeerSubscription struct {
 	// SubscriptionID is the id the controller knows the subscription by.
 	SubscriptionID uint32
 	// FabricIndex and PeerNodeID are matter.js's `peerAddress`.
-	FabricIndex uint8
-	PeerNodeID  uint64
+	FabricIndex datatype.FabricIndex
+	PeerNodeID  datatype.NodeID
 	// AttributeRequests and EventRequests are the subscribed paths.
 	AttributeRequests []im.ConcreteAttributePath
 	EventRequests     []im.ConcreteEventPath
@@ -91,7 +92,7 @@ func (s *Subscription) PeerSubscription(isFabricFiltered bool) PeerSubscription 
 // has no report sender ([ErrNoReportSender]). A restored subscription fires
 // the session-subscriptions-changed hook
 // ([Manager.SetOnSessionSubscriptionsChanged]) as Subscribe does.
-func (m *Manager) Restore(p PeerSubscription, sessionID uint16) (*Subscription, error) {
+func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID) (*Subscription, error) {
 	if p.SubscriptionID == 0 {
 		return nil, errors.New("subscription: restore: zero subscription id")
 	}
@@ -185,8 +186,8 @@ type peerSubscriptionWire struct {
 }
 
 type peerAddressWire struct {
-	FabricIndex uint8  `json:"fabricIndex"`
-	NodeID      uint64 `json:"nodeId"`
+	FabricIndex datatype.FabricIndex `json:"fabricIndex"`
+	NodeID      datatype.NodeID      `json:"nodeId"`
 }
 
 // attributePathWire is one persisted attribute path. WildcardPathFlags is
@@ -197,20 +198,20 @@ type peerAddressWire struct {
 // (review II, R2-P6-store-0501). The WildcardFilterConfigurationVersion
 // is not kept: the same entry there carries none (:95-106).
 type attributePathWire struct {
-	NodeID            *uint64 `json:"nodeId,omitempty"`
-	EndpointID        *uint16 `json:"endpointId,omitempty"`
-	ClusterID         *uint32 `json:"clusterId,omitempty"`
-	AttributeID       *uint32 `json:"attributeId,omitempty"`
-	ListIndex         *uint16 `json:"listIndex,omitempty"`
-	WildcardPathFlags *uint32 `json:"wildcardPathFlags,omitempty"`
+	NodeID            *datatype.NodeID         `json:"nodeId,omitempty"`
+	EndpointID        *datatype.EndpointNumber `json:"endpointId,omitempty"`
+	ClusterID         *datatype.ClusterID      `json:"clusterId,omitempty"`
+	AttributeID       *datatype.AttributeID    `json:"attributeId,omitempty"`
+	ListIndex         *uint16                  `json:"listIndex,omitempty"`
+	WildcardPathFlags *uint32                  `json:"wildcardPathFlags,omitempty"`
 }
 
 type eventPathWire struct {
-	NodeID     *uint64 `json:"nodeId,omitempty"`
-	EndpointID *uint16 `json:"endpointId,omitempty"`
-	ClusterID  *uint32 `json:"clusterId,omitempty"`
-	EventID    *uint32 `json:"eventId,omitempty"`
-	IsUrgent   bool    `json:"isUrgent,omitempty"`
+	NodeID     *datatype.NodeID         `json:"nodeId,omitempty"`
+	EndpointID *datatype.EndpointNumber `json:"endpointId,omitempty"`
+	ClusterID  *datatype.ClusterID      `json:"clusterId,omitempty"`
+	EventID    *datatype.EventID        `json:"eventId,omitempty"`
+	IsUrgent   bool                     `json:"isUrgent,omitempty"`
 }
 
 func ptrIf[T any](has bool, v T) *T {

@@ -13,17 +13,18 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // Attribute ids (thermostat-cluster.element.ts).
 const (
-	attrOccupiedCooling uint32 = 0x0011
-	attrOccupiedHeating uint32 = 0x0012
-	attrMinHeatLimit    uint32 = 0x0015
-	attrMaxHeatLimit    uint32 = 0x0016
-	attrMinCoolLimit    uint32 = 0x0017
-	attrMaxCoolLimit    uint32 = 0x0018
+	attrOccupiedCooling datatype.AttributeID = 0x0011
+	attrOccupiedHeating datatype.AttributeID = 0x0012
+	attrMinHeatLimit    datatype.AttributeID = 0x0015
+	attrMaxHeatLimit    datatype.AttributeID = 0x0016
+	attrMinCoolLimit    datatype.AttributeID = 0x0017
+	attrMaxCoolLimit    datatype.AttributeID = 0x0018
 )
 
 func isConstraintError(err error) bool {
@@ -55,7 +56,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 		t.Parallel()
 		s := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
 		for _, w := range []struct {
-			id uint32
+			id datatype.AttributeID
 			v  int16
 		}{{attrMinHeatLimit, 699}, {attrMaxHeatLimit, 3001}, {attrMinCoolLimit, 1599}, {attrMaxCoolLimit, 3201}} {
 			if err := s.MatterWrite(ctx, w.id, w.v); !isConstraintError(err) {
@@ -95,7 +96,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 	t.Run("a heating setpoint inside the deadband pushes the cooling setpoint", func(t *testing.T) {
 		t.Parallel()
 		s := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
-		var reported [][]uint32
+		var reported [][]datatype.AttributeID
 		s.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; reported = append(reported, ids) })
 		if err := s.MatterWrite(ctx, attrOccupiedHeating, int16(2500)); err != nil {
 			t.Fatal(err)
@@ -105,7 +106,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 		}
 		// One change from the write: the written OccupiedHeatingSetpoint
 		// and the pushed OccupiedCoolingSetpoint (gate-2 consumer, defect 3).
-		if len(reported) != 1 || !slices.Equal(reported[0], []uint32{attrOccupiedCooling, attrOccupiedHeating}) {
+		if len(reported) != 1 || !slices.Equal(reported[0], []datatype.AttributeID{attrOccupiedCooling, attrOccupiedHeating}) {
 			t.Errorf("reported %v, want the written OccupiedHeatingSetpoint and the pushed OccupiedCoolingSetpoint once", reported)
 		}
 	})
@@ -149,34 +150,34 @@ func TestParityMatterJS_Thermostat_ReconcileSequences(t *testing.T) {
 	}{
 		{
 			name:   "max heat below min heat drags min heat down",
-			writes: []write{{attrMinHeatLimit, 1500}, {attrMaxHeatLimit, 1400}},
+			writes: []write{{uint32(attrMinHeatLimit), 1500}, {uint32(attrMaxHeatLimit), 1400}},
 			want:   want{1400, 1400, 1700, 3200, 1400, 2600},
 		},
 		{
 			name:   "lowered max cool pushes max heat down",
-			writes: []write{{attrMaxCoolLimit, 2700}},
+			writes: []write{{uint32(attrMaxCoolLimit), 2700}},
 			want:   want{700, 2500, 1600, 2700, 2000, 2600},
 		},
 		{
 			name:   "max heat past the cool range pins max cool and pulls max heat back",
 			cfg:    func(c *thermo.ThermostatConfig) { c.AbsMaxCoolSetpointLimit = 3100 },
-			writes: []write{{attrMaxHeatLimit, 3000}},
+			writes: []write{{uint32(attrMaxHeatLimit), 3000}},
 			want:   want{700, 2900, 1600, 3100, 2000, 2600},
 		},
 		{
 			name:   "raised min heat pushes min cool up",
-			writes: []write{{attrMinHeatLimit, 1500}},
+			writes: []write{{uint32(attrMinHeatLimit), 1500}},
 			want:   want{1500, 3000, 1700, 3200, 2000, 2600},
 		},
 		{
 			name:   "min cool below the heat range pins min heat and pushes min cool",
 			cfg:    func(c *thermo.ThermostatConfig) { c.AbsMinHeatSetpointLimit = 1500 },
-			writes: []write{{attrMinCoolLimit, 1600}},
+			writes: []write{{uint32(attrMinCoolLimit), 1600}},
 			want:   want{1500, 3000, 1700, 3200, 2000, 2600},
 		},
 		{
 			name:   "cooling setpoint inside the deadband pushes the heating setpoint",
-			writes: []write{{attrOccupiedCooling, 2100}},
+			writes: []write{{uint32(attrOccupiedCooling), 2100}},
 			want:   want{700, 3000, 1600, 3200, 1900, 2100},
 		},
 	}
@@ -189,7 +190,7 @@ func TestParityMatterJS_Thermostat_ReconcileSequences(t *testing.T) {
 			}
 			s := thermo.NewThermostatServer(cfg)
 			for _, w := range c.writes {
-				if err := s.MatterWrite(context.Background(), w.id, w.v); err != nil {
+				if err := s.MatterWrite(context.Background(), datatype.AttributeID(w.id), w.v); err != nil {
 					t.Fatalf("write 0x%04X=%d: %v", w.id, w.v, err)
 				}
 			}
@@ -230,39 +231,39 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 	ctx := context.Background()
 	s := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
 	const csoo, deadband uint32 = 0x001B, 0x0019
-	before, _ := s.MatterRead(csoo)
-	if err := s.MatterWrite(ctx, csoo, uint8(4)); err != nil {
+	before, _ := s.MatterRead(datatype.AttributeID(csoo))
+	if err := s.MatterWrite(ctx, datatype.AttributeID(csoo), uint8(4)); err != nil {
 		t.Fatalf("write ControlSequenceOfOperation=4: %v", err)
 	}
-	if err := s.MatterWrite(ctx, csoo, uint8(2)); err != nil {
+	if err := s.MatterWrite(ctx, datatype.AttributeID(csoo), uint8(2)); err != nil {
 		t.Fatalf("write ControlSequenceOfOperation=2: %v", err)
 	}
-	if after, _ := s.MatterRead(csoo); after != before {
+	if after, _ := s.MatterRead(datatype.AttributeID(csoo)); after != before {
 		t.Errorf("ControlSequenceOfOperation changed %v -> %v; the write must be ignored", before, after)
 	}
-	if err := s.MatterWrite(ctx, csoo, uint8(6)); !isConstraintError(err) {
+	if err := s.MatterWrite(ctx, datatype.AttributeID(csoo), uint8(6)); !isConstraintError(err) {
 		t.Errorf("ControlSequenceOfOperation=6: %v, want ConstraintError", err)
 	}
-	if err := s.MatterWrite(ctx, deadband, int16(5)); err != nil {
+	if err := s.MatterWrite(ctx, datatype.AttributeID(deadband), int16(5)); err != nil {
 		t.Fatalf("write MinSetpointDeadBand=5: %v", err)
 	}
-	if v, _ := s.MatterRead(deadband); v != int8(20) {
+	if v, _ := s.MatterRead(datatype.AttributeID(deadband)); v != int8(20) {
 		t.Errorf("MinSetpointDeadBand = %v after an ignored write, want 20", v)
 	}
 	for _, bad := range []int16{-1, 128} {
-		if err := s.MatterWrite(ctx, deadband, bad); !isConstraintError(err) {
+		if err := s.MatterWrite(ctx, datatype.AttributeID(deadband), bad); !isConstraintError(err) {
 			t.Errorf("MinSetpointDeadBand=%d: %v, want ConstraintError", bad, err)
 		}
 	}
 	heatOnly := thermo.DefaultThermostatConfig()
 	heatOnly.Features = thermo.ThermostatFeatureHEAT
-	if err := thermo.NewThermostatServer(heatOnly).MatterWrite(ctx, deadband, int16(5)); specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
+	if err := thermo.NewThermostatServer(heatOnly).MatterWrite(ctx, datatype.AttributeID(deadband), int16(5)); specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
 		t.Errorf("MinSetpointDeadBand written without AUTO: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
 	}
-	if err := s.MatterWrite(ctx, csoo, "x"); err == nil {
+	if err := s.MatterWrite(ctx, datatype.AttributeID(csoo), "x"); err == nil {
 		t.Error("a non-numeric ControlSequenceOfOperation was accepted")
 	}
-	if err := s.MatterWrite(ctx, deadband, "x"); err == nil {
+	if err := s.MatterWrite(ctx, datatype.AttributeID(deadband), "x"); err == nil {
 		t.Error("a non-numeric MinSetpointDeadBand was accepted")
 	}
 }
@@ -277,7 +278,7 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 // another deadband are run on the absolute limits instead.
 func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 	t.Parallel()
-	read := func(t *testing.T, s *thermo.ThermostatServer, attrID uint32) int16 {
+	read := func(t *testing.T, s *thermo.ThermostatServer, attrID datatype.AttributeID) int16 {
 		t.Helper()
 		v, ok := s.MatterRead(attrID)
 		if !ok {
@@ -294,25 +295,25 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 			// :83-93
 			name: "moves the cooling setpoint when the setpoints violate the deadband",
 			edit: func(c *thermo.ThermostatConfig) { c.InitialHeatingSetpoint, c.InitialCoolingSetpoint = 2100, 2200 },
-			want: map[uint32]int16{attrOccupiedHeating: 2100, attrOccupiedCooling: 2300},
+			want: map[uint32]int16{uint32(attrOccupiedHeating): 2100, uint32(attrOccupiedCooling): 2300},
 		},
 		{
 			// :95-102
 			name: "clamps a setpoint outside its limits and moves the cooling setpoint to keep the deadband",
 			edit: func(c *thermo.ThermostatConfig) { c.InitialHeatingSetpoint = 3100 },
-			want: map[uint32]int16{attrOccupiedHeating: 3000, attrOccupiedCooling: 3200},
+			want: map[uint32]int16{uint32(attrOccupiedHeating): 3000, uint32(attrOccupiedCooling): 3200},
 		},
 		{
 			// :74-81, on the absolute limit: the cool limit moves up.
 			name: "raises the cool limit when it can keep the deadband within its absolute limits",
 			edit: func(c *thermo.ThermostatConfig) { c.AbsMinHeatSetpointLimit = 1500 },
-			want: map[uint32]int16{attrMinHeatLimit: 1500, attrMinCoolLimit: 1700},
+			want: map[uint32]int16{uint32(attrMinHeatLimit): 1500, uint32(attrMinCoolLimit): 1700},
 		},
 		{
 			// :58-72, at the default deadband: the heat limit is pulled back.
 			name: "pulls a heat limit back when the cool limit cannot keep the deadband",
 			edit: func(c *thermo.ThermostatConfig) { c.AbsMaxHeatSetpointLimit = 3500 },
-			want: map[uint32]int16{attrMaxCoolLimit: 3200, attrMaxHeatLimit: 3000},
+			want: map[uint32]int16{uint32(attrMaxCoolLimit): 3200, uint32(attrMaxHeatLimit): 3000},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -324,7 +325,7 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 				t.Fatalf("New: %v", err)
 			}
 			for attrID, want := range tc.want {
-				if got := read(t, s, attrID); got != want {
+				if got := read(t, s, datatype.AttributeID(attrID)); got != want {
 					t.Errorf("attribute 0x%04X = %d, want %d", attrID, got, want)
 				}
 			}

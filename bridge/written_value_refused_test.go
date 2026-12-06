@@ -11,6 +11,7 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -37,7 +38,7 @@ func writeValueOf(t *testing.T, path im.ConcreteAttributePath, build func(enc *t
 	return av
 }
 
-func attrPath(cluster, attr uint32) im.ConcreteAttributePath {
+func attrPath(cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: 1, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -46,7 +47,7 @@ func attrPath(cluster, attr uint32) im.ConcreteAttributePath {
 // the definition refuses, for a nullable attribute as for another.
 func TestContainerWrittenToAScalarIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, attr := range []uint32{lvldef.AttrOnLevel, lvldef.AttrOptions} {
+	for _, attr := range []datatype.AttributeID{lvldef.AttrOnLevel, lvldef.AttrOptions} {
 		for name, build := range map[string]func(*tlv.Encoder){
 			"struct": func(enc *tlv.Encoder) {
 				enc.StartStruct(tlv.AnonymousTag())
@@ -124,7 +125,7 @@ func TestAccessControlWritesDecodeThroughTheirDefinitions(t *testing.T) {
 	}
 
 	good := writeValueOf(t, acl, list(func(enc *tlv.Encoder) { entry(enc, 5, okSubject, okTarget) }))
-	cl := uint32(6)
+	cl := datatype.ClusterID(6)
 	want := []mattercore.AccessControlEntryStruct{{
 		Privilege: 5, AuthMode: 2, Subjects: []uint64{0x1122},
 		Targets: []mattercore.ACLTargetStruct{{Cluster: &cl}}, FabricIndex: 1,

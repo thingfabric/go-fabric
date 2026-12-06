@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // SourceKey is the identity of one bridged endpoint's source, as whoever
@@ -66,8 +68,8 @@ type Record struct {
 	// should read it from there and reject a Scope that disagrees,
 	// rather than keep two unchecked sources for one column.
 	Scope      string
-	EndpointID uint16
-	DeviceType uint16
+	EndpointID datatype.EndpointNumber
+	DeviceType datatype.DeviceTypeID
 }
 
 // ErrNotFound is what a [Store] returns when a key lookup misses. The
@@ -100,7 +102,7 @@ type Store interface {
 	GetEndpoint(ctx context.Context, key SourceKey) (Record, error)
 	// UpsertEndpointAssigning writes rec, allocating a fresh endpoint id
 	// when rec.EndpointID is 0, and returns the effective id.
-	UpsertEndpointAssigning(ctx context.Context, rec Record) (uint16, error)
+	UpsertEndpointAssigning(ctx context.Context, rec Record) (datatype.EndpointNumber, error)
 	// ListEndpoints returns every record in scope, ascending by endpoint
 	// id. An empty scope means "every scope".
 	ListEndpoints(ctx context.Context, scope string) ([]Record, error)

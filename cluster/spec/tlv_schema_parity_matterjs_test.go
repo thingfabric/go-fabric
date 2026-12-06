@@ -15,6 +15,7 @@ import (
 	eemdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -315,35 +316,37 @@ func TestTlvOfModelParityMatterJS(t *testing.T) {
 	keySet := `{"groupKeySetId":1,"groupKeySecurityPolicy":0,"epochKey0":"hex:00000000000000000000000000000000",` +
 		`"epochStartTime0":1,"epochKey1":null,"epochStartTime1":null,"epochKey2":null,"epochStartTime2":null}`
 	reset := `{"importedResetTimestamp":1000,"exportedResetTimestamp":2000}`
-	attr := func(def *spec.Cluster, id uint32) *spec.Field { return spec.AttributeField(def.Attribute(id)) }
+	attr := func(def *spec.Cluster, id uint32) *spec.Field {
+		return spec.AttributeField(def.Attribute(datatype.AttributeID(id)))
+	}
 	t.Run("preserves epoch-us fields in GroupKeySetStruct", func(t *testing.T) {
 		t.Parallel()
 		roundTrip(t, &spec.Field{Name: "GroupKeySet", Type: spec.Type{Kind: spec.KindStruct, Struct: gkmdef.GroupKeySetStructDef}}, keySet)
 	})
 	t.Run("round-trips CumulativeEnergyResetStruct", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, attr(eemdef.Definition, eemdef.AttrCumulativeEnergyReset), reset)
+		roundTrip(t, attr(eemdef.Definition, uint32(eemdef.AttrCumulativeEnergyReset)), reset)
 	})
 	t.Run("scalar (enum) attribute round-trips null", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, attr(onoffdef.Definition, onoffdef.AttrStartUpOnOff), `null`)
+		roundTrip(t, attr(onoffdef.Definition, uint32(onoffdef.AttrStartUpOnOff)), `null`)
 	})
 	t.Run("scalar (enum) attribute round-trips non-null values", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, attr(onoffdef.Definition, onoffdef.AttrStartUpOnOff), `0`)
-		roundTrip(t, attr(onoffdef.Definition, onoffdef.AttrStartUpOnOff), `2`)
+		roundTrip(t, attr(onoffdef.Definition, uint32(onoffdef.AttrStartUpOnOff)), `0`)
+		roundTrip(t, attr(onoffdef.Definition, uint32(onoffdef.AttrStartUpOnOff)), `2`)
 	})
 	t.Run("struct attribute round-trips null", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, attr(eemdef.Definition, eemdef.AttrCumulativeEnergyReset), `null`)
+		roundTrip(t, attr(eemdef.Definition, uint32(eemdef.AttrCumulativeEnergyReset)), `null`)
 	})
 	t.Run("struct attribute round-trips non-null value", func(t *testing.T) {
 		t.Parallel()
-		roundTrip(t, attr(eemdef.Definition, eemdef.AttrCumulativeEnergyReset), reset)
+		roundTrip(t, attr(eemdef.Definition, uint32(eemdef.AttrCumulativeEnergyReset)), reset)
 	})
 	t.Run("non-nullable conditional attribute round-trips false and true", func(t *testing.T) {
 		t.Parallel()
-		f := attr(onoffdef.Definition, onoffdef.AttrGlobalSceneControl)
+		f := attr(onoffdef.Definition, uint32(onoffdef.AttrGlobalSceneControl))
 		roundTrip(t, f, `false`)
 		roundTrip(t, f, `true`)
 		if _, err := spec.EncodeJSON(f, json.RawMessage(`null`)); err == nil {

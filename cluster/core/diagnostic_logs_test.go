@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -53,7 +54,7 @@ func TestDiagLogs_ReadUnknownAttrReturnsFalse(t *testing.T) {
 	t.Parallel()
 	d := core.NewDiagnosticLogs()
 	for _, attrID := range []uint32{0x0000, 0x0001, 0xBEEF} {
-		v, ok := d.MatterRead(attrID)
+		v, ok := d.MatterRead(datatype.AttributeID(attrID))
 		if ok || v != nil {
 			t.Errorf("MatterRead(0x%04X) = (%v, %v), want (nil, false)", attrID, v, ok)
 		}
@@ -88,7 +89,7 @@ func TestDiagLogs_InvokeUnknownCmdReturnsError(t *testing.T) {
 	d := core.NewDiagnosticLogs()
 	ctx := context.Background()
 	for _, cmdID := range []uint32{0x01, 0x02, 0xFF} {
-		_, err := d.MatterInvoke(ctx, cmdID, nil)
+		_, err := d.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
@@ -100,7 +101,7 @@ func TestDiagLogs_WriteReturnsError(t *testing.T) {
 	d := core.NewDiagnosticLogs()
 	ctx := context.Background()
 	for _, attrID := range []uint32{0x0000, 0xFFFD, 0xBEEF} {
-		err := d.MatterWrite(ctx, attrID, nil)
+		err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
 			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
 		}

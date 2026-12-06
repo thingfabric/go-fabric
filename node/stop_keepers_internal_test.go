@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -36,7 +37,7 @@ func (a *lateCloseAdvertiser) Close() error {
 // commissionedKeeperNode is a started node on a fake clock whose store
 // holds one fabric (no CASE identity: nothing goes on the network), so it
 // starts commissioned and without a window; it returns the fabric's index.
-func commissionedKeeperNode(t *testing.T, adv Advertiser) (*Node, *clocktest.Fake, uint8) {
+func commissionedKeeperNode(t *testing.T, adv Advertiser) (*Node, *clocktest.Fake, datatype.FabricIndex) {
 	t.Helper()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)

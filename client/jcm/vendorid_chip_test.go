@@ -26,14 +26,15 @@ import (
 	"thingfabric.dev/go-fabric/client/jcm"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
 // jfFabric is a fabric whose administrator holds a NOC under an ICAC.
 type jfFabric struct {
-	fabricIndex uint8
-	fabricID    uint64
-	vendorID    uint16
+	fabricIndex datatype.FabricIndex
+	fabricID    datatype.FabricID
+	vendorID    datatype.VendorID
 	rcac, icac  []byte
 	noc         []byte
 	key         *ecdsa.PrivateKey
@@ -86,7 +87,7 @@ func newSigner(f *jfFabric) *signer {
 
 var errBadFabricForIndex = errors.New("signer: no fabric for the index")
 
-func (s *signer) SignVIDVerification(ctx context.Context, fabricIndex uint8, clientChallenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
+func (s *signer) SignVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, clientChallenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
 	s.calls++
 	if err := ctx.Err(); err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
@@ -116,7 +117,7 @@ func (s *signer) SignVIDVerification(ctx context.Context, fabricIndex uint8, cli
 // anchor is the test's OnLookupOperationalTrustAnchor (:165-182): the
 // fabric's root, an invalid one, or none.
 func anchor(root []byte, err error) jcm.TrustAnchorLookup {
-	return func(context.Context, uint16, []byte) ([]byte, error) { return root, err }
+	return func(context.Context, datatype.VendorID, []byte) ([]byte, error) { return root, err }
 }
 
 func verify(t *testing.T, f *jfFabric, info jcm.Info, lookup jcm.TrustAnchorLookup) error {

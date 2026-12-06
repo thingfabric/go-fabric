@@ -11,8 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -29,16 +29,16 @@ type eventTestSource struct {
 func (s *eventTestSource) IsJammed() bool                    { return false }
 func (s *eventTestSource) IsLocked() (locked, observed bool) { return s.locked, s.observed }
 
-func (s *eventTestSource) LockInvoke(_ context.Context, cmdID uint32) error {
-	s.invoked = append(s.invoked, cmdID)
+func (s *eventTestSource) LockInvoke(_ context.Context, cmdID datatype.CommandID) error {
+	s.invoked = append(s.invoked, uint32(cmdID))
 	return s.invokeErr
 }
 
 // emitCall captures a single MatterEmitEvent invocation.
 type emitCall struct {
-	endpoint uint16
-	cluster  uint32
-	event    uint32
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
+	event    datatype.EventID
 	data     any
 	priority contract.EventPriority
 }
@@ -49,7 +49,7 @@ type fakeEventEmitter struct {
 	calls []emitCall
 }
 
-func (f *fakeEventEmitter) MatterEmitEvent(endpoint uint16, clusterID, eventID uint32, data any, priority contract.EventPriority) {
+func (f *fakeEventEmitter) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, priority contract.EventPriority) {
 	f.calls = append(f.calls, emitCall{endpoint: endpoint, cluster: clusterID, event: eventID, data: data, priority: priority})
 }
 
@@ -57,9 +57,9 @@ var errInvokeFailed = errors.New("doorlock: invoke failed")
 
 // newWiredServer returns a DoorLockServer with an emitter and endpoint
 // already wired, plus the source and emitter for assertions.
-func newWiredServer(t *testing.T, src *eventTestSource, endpoint uint16) (*lock.DoorLockServer, *fakeEventEmitter) {
+func newWiredServer(t *testing.T, src *eventTestSource, endpoint datatype.EndpointNumber) (*lock.DoorLockServer, *fakeEventEmitter) {
 	t.Helper()
-	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Features: lock.FeatureUBOLT, Source: src})
+	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: src})
 	emitter := &fakeEventEmitter{}
 	srv.SetMatterEventEmitter(emitter)
 	srv.SetEndpoint(endpoint)
@@ -81,7 +81,7 @@ func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
 	ctx := im.WithFabricFilter(context.Background(), false, 2)
 	ctx = im.WithSubject(ctx, 0xAABB, nil)
 
-	if _, err := srv.MatterInvoke(ctx, wire.DoorLockCmdLockDoor, nil); err != nil {
+	if _, err := srv.MatterInvoke(ctx, lockdef.CmdLockDoor, nil); err != nil {
 		t.Fatalf("MatterInvoke(LockDoor): %v", err)
 	}
 
@@ -92,11 +92,11 @@ func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
 	if c.endpoint != 7 {
 		t.Errorf("endpoint = %d, want 7", c.endpoint)
 	}
-	if c.cluster != wire.DoorLockClusterID {
-		t.Errorf("cluster = 0x%04X, want 0x%04X", c.cluster, wire.DoorLockClusterID)
+	if c.cluster != lockdef.ClusterID {
+		t.Errorf("cluster = 0x%04X, want 0x%04X", c.cluster, lockdef.ClusterID)
 	}
-	if c.event != wire.DoorLockEventLockOperation {
-		t.Errorf("event = 0x%02X, want 0x%02X", c.event, wire.DoorLockEventLockOperation)
+	if c.event != lockdef.EventLockOperation {
+		t.Errorf("event = 0x%02X, want 0x%02X", c.event, lockdef.EventLockOperation)
 	}
 	if c.priority != contract.EventPriorityCritical {
 		t.Errorf("priority = %v, want MatterEventPriorityCritical", c.priority)
@@ -141,11 +141,11 @@ func TestDoorLockServer_EmitLockOperation_OperationTypeMapping(t *testing.T) {
 
 	cases := []struct {
 		name   string
-		cmdID  uint32
+		cmdID  datatype.CommandID
 		wantOp uint8
 	}{
-		{"UnlockDoor", wire.DoorLockCmdUnlockDoor, 1},
-		{"UnboltDoor", wire.DoorLockCmdUnboltDoor, 1},
+		{"UnlockDoor", lockdef.CmdUnlockDoor, 1},
+		{"UnboltDoor", lockdef.CmdUnboltDoor, 1},
 	}
 
 	for _, tc := range cases {
@@ -177,10 +177,10 @@ func TestDoorLockServer_EmitLockOperation_OperationTypeMapping(t *testing.T) {
 // no event. Mirrors matter.js 0ceb202d DoorLockServer.ts:1017-1022.
 func TestDoorLockServer_NoFabricIsUnsupportedAccess(t *testing.T) {
 	t.Parallel()
-	for _, cmdID := range []uint32{wire.DoorLockCmdLockDoor, wire.DoorLockCmdUnlockDoor, wire.DoorLockCmdUnboltDoor} {
+	for _, cmdID := range []uint32{uint32(lockdef.CmdLockDoor), uint32(lockdef.CmdUnlockDoor), uint32(lockdef.CmdUnboltDoor)} {
 		src := &eventTestSource{observed: true}
 		srv, emitter := newWiredServer(t, src, 3)
-		_, err := srv.MatterInvoke(context.Background(), cmdID, nil)
+		_, err := srv.MatterInvoke(context.Background(), datatype.CommandID(cmdID), nil)
 		if got := statusOf(err); got != im.StatusUnsupportedAccess {
 			t.Errorf("0x%02X: status = %v (%v), want UnsupportedAccess", cmdID, got, err)
 		}
@@ -198,7 +198,7 @@ func TestDoorLockServer_EmitLockOperation_NoSubjectNode(t *testing.T) {
 	src := &eventTestSource{observed: true}
 	srv, emitter := newWiredServer(t, src, 3)
 
-	if _, err := srv.MatterInvoke(fabricCtx(), wire.DoorLockCmdLockDoor, nil); err != nil {
+	if _, err := srv.MatterInvoke(fabricCtx(), lockdef.CmdLockDoor, nil); err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}
 	if len(emitter.calls) != 1 {
@@ -224,7 +224,7 @@ func lockOperationError(t *testing.T, emitter *fakeEventEmitter) lockdef.LockOpe
 		t.Fatalf("emitter.calls = %d, want exactly 1", len(emitter.calls))
 	}
 	c := emitter.calls[0]
-	if c.event != wire.DoorLockEventLockOperationError || c.priority != contract.EventPriorityCritical {
+	if c.event != lockdef.EventLockOperationError || c.priority != contract.EventPriorityCritical {
 		t.Fatalf("event 0x%02X priority %v, want LockOperationError (0x03), critical", c.event, c.priority)
 	}
 	payload, ok := c.data.(lockdef.LockOperationErrorEvent)
@@ -263,7 +263,7 @@ func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 		dvBefore := srv.MatterDataVersion()
 
 		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, 2), 0xAABB, nil)
-		_, err := srv.MatterInvoke(ctx, wire.DoorLockCmdUnboltDoor, nil)
+		_, err := srv.MatterInvoke(ctx, lockdef.CmdUnboltDoor, nil)
 		if got := statusOf(err); got != tc.want {
 			t.Errorf("%v: status = %v (%v), want %v", tc.err, got, err, tc.want)
 		}
@@ -272,7 +272,7 @@ func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 			ev.OperationError != lockdef.OperationErrorUnspecified {
 			t.Errorf("payload = %+v, want Unlock / Remote / Unspecified", ev)
 		}
-		if !ev.UserIndex.Null || ev.FabricIndex != spec.ValueOf(uint8(2)) || ev.SourceNode != spec.ValueOf(uint64(0xAABB)) {
+		if !ev.UserIndex.Null || ev.FabricIndex != spec.ValueOf(datatype.FabricIndex(2)) || ev.SourceNode != spec.ValueOf(datatype.NodeID(0xAABB)) {
 			t.Errorf("payload = %+v, want UserIndex null, FabricIndex 2, SourceNode 0xAABB", ev)
 		}
 		if ev.Credentials != nil {
@@ -293,16 +293,16 @@ func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 func TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		cmdID  uint32
+		cmdID  datatype.CommandID
 		wantOp lockdef.LockOperationTypeEnum
 	}{
-		{wire.DoorLockCmdLockDoor, lockdef.LockOperationTypeLock},
-		{wire.DoorLockCmdUnlockDoor, lockdef.LockOperationTypeUnlock},
-		{wire.DoorLockCmdUnboltDoor, lockdef.LockOperationTypeUnlock},
+		{lockdef.CmdLockDoor, lockdef.LockOperationTypeLock},
+		{lockdef.CmdUnlockDoor, lockdef.LockOperationTypeUnlock},
+		{lockdef.CmdUnboltDoor, lockdef.LockOperationTypeUnlock},
 	} {
 		src := &eventTestSource{observed: true}
 		srv, emitter := newWiredServer(t, src, 5)
-		if err := srv.MatterWrite(context.Background(), wire.DoorLockAttrOperatingMode, uint8(3)); err != nil {
+		if err := srv.MatterWrite(context.Background(), lockdef.AttrOperatingMode, uint8(3)); err != nil {
 			t.Fatalf("write OperatingMode=3: %v", err)
 		}
 		_, err := srv.MatterInvoke(fabricCtx(), tc.cmdID, nil)
@@ -314,7 +314,7 @@ func TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations(t *testing.T) 
 		}
 		ev := lockOperationError(t, emitter)
 		if ev.LockOperationType != tc.wantOp || ev.OperationError != lockdef.OperationErrorUnspecified ||
-			ev.FabricIndex != spec.ValueOf(uint8(1)) || !ev.SourceNode.Null {
+			ev.FabricIndex != spec.ValueOf(datatype.FabricIndex(1)) || !ev.SourceNode.Null {
 			t.Errorf("0x%02X: payload = %+v, want type %d, Unspecified, fabric 1, no node", tc.cmdID, ev, tc.wantOp)
 		}
 	}
@@ -327,9 +327,9 @@ func TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations(t *testing.T) 
 func TestDoorLockServer_EmitLockOperation_NoEmitterWired(t *testing.T) {
 	t.Parallel()
 	src := &eventTestSource{observed: true}
-	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Features: lock.FeatureUBOLT, Source: src})
+	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: src})
 
-	if _, err := srv.MatterInvoke(fabricCtx(), wire.DoorLockCmdLockDoor, nil); err != nil {
+	if _, err := srv.MatterInvoke(fabricCtx(), lockdef.CmdLockDoor, nil); err != nil {
 		t.Fatalf("MatterInvoke without emitter: %v", err)
 	}
 }
@@ -340,22 +340,22 @@ func TestDoorLockServer_EmitLockOperation_NoEmitterWired(t *testing.T) {
 // LockOperationError 0x03).
 func TestDoorLockServer_MatterEvents_AdvertisesThreeEvents(t *testing.T) {
 	t.Parallel()
-	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Features: lock.FeatureUBOLT, Source: &eventTestSource{observed: true}})
+	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: &eventTestSource{observed: true}})
 
 	got := srv.MatterEvents()
 	want := map[uint32]bool{
-		wire.DoorLockEventDoorLockAlarm:      true,
-		wire.DoorLockEventLockOperation:      true,
-		wire.DoorLockEventLockOperationError: true,
+		uint32(lockdef.EventDoorLockAlarm):      true,
+		uint32(lockdef.EventLockOperation):      true,
+		uint32(lockdef.EventLockOperationError): true,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("MatterEvents() = %v (len %d), want %d distinct ids", got, len(got), len(want))
 	}
 	for _, id := range got {
-		if !want[id] {
+		if !want[uint32(id)] {
 			t.Errorf("MatterEvents() contains unexpected id 0x%02X", id)
 		}
-		delete(want, id)
+		delete(want, uint32(id))
 	}
 	if len(want) != 0 {
 		t.Errorf("MatterEvents() missing ids: %v", want)

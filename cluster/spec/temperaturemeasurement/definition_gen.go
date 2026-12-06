@@ -13,21 +13,24 @@
 // bridge decodes the cluster's request payloads.
 package temperaturemeasurement
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0402
-	Name             = "TemperatureMeasurement"
-	Revision  uint16 = 6
+	ClusterID datatype.ClusterID = 0x0402
+	Name                         = "TemperatureMeasurement"
+	Revision  uint16             = 6
 )
 
 // Attribute ids.
 const (
-	AttrMeasuredValue    uint32 = 0x0000 // temperature, M, R V, X
-	AttrMinMeasuredValue uint32 = 0x0001 // temperature, M, R V, X F
-	AttrMaxMeasuredValue uint32 = 0x0002 // temperature, M, R V, X F
-	AttrTolerance        uint32 = 0x0003 // uint16, O, R V, F
+	AttrMeasuredValue    datatype.AttributeID = 0x0000 // temperature, M, R V, X
+	AttrMinMeasuredValue datatype.AttributeID = 0x0001 // temperature, M, R V, X F
+	AttrMaxMeasuredValue datatype.AttributeID = 0x0002 // temperature, M, R V, X F
+	AttrTolerance        datatype.AttributeID = 0x0003 // uint16, O, R V, F
 )
 
 // Definition is the TemperatureMeasurement cluster definition.

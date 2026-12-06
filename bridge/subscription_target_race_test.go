@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -32,7 +33,7 @@ func subTargetCount(b *Bridge) int {
 // reaper, a fabric removal, a per-peer eviction, Stop).
 func closeSessionOnFirstAdd(m *subscription.Manager) {
 	var fired atomic.Bool // the close fires the hook again
-	m.SetOnSessionSubscriptionsChanged(func(id uint16) {
+	m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) {
 		if fired.CompareAndSwap(false, true) {
 			m.CloseSession(id)
 		}
@@ -53,9 +54,9 @@ func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		bs, _ := identityTestPair(t, bridgeNode, peerNode, 0x10, 0x20)
 		b.AttachSessionLookup(identityTestLookup{
-			sess:    map[uint16]*channel.Session{sess: bs},
-			fabric:  map[uint16]uint8{sess: 1},
-			subject: map[uint16]uint64{sess: peerNode},
+			sess:    map[datatype.SessionID]*channel.Session{datatype.SessionID(sess): bs},
+			fabric:  map[datatype.SessionID]uint8{datatype.SessionID(sess): 1},
+			subject: map[datatype.SessionID]uint64{datatype.SessionID(sess): peerNode},
 		})
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
@@ -66,7 +67,7 @@ func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 		path := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
 		req := im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}}
-		_ = b.handleSubscribeRequest(context.Background(), peerAddr, &message.Header{SessionID: sess}, proto, req)
+		_ = b.handleSubscribeRequest(context.Background(), peerAddr, &message.Header{SessionID: datatype.SessionID(sess)}, proto, req)
 
 		if n := len(mgr.Snapshot()); n != 0 {
 			t.Fatalf("%d subscriptions live; the session's close should have taken it", n)

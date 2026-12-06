@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -68,19 +69,19 @@ func TestHandshakeErrorEndsItsRecord(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		c := beginCASE(t, newUnsecuredRig(t), clocktest.New(time.Unix(1_700_000_000, 0)))
-		a, ok := c.provider.Resolve(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}).(*CaseAdapter)
+		a, ok := c.provider.Resolve(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}).(*CaseAdapter)
 		if !ok {
 			t.Fatal("no CASE adapter for the handshake")
 		}
 		a.SetOnEstablished(func(sigma.Established) error { return errors.New("pickup refused") })
-		if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err == nil {
+		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err == nil {
 			t.Fatal("the Sigma3 whose session pickup failed was handled without an error")
 		}
-		failure := c.expectReport(t, c.controller, mrp.SCStatusGeneralFailure, "the Sigma3 the handler failed")
+		failure := c.expectReport(t, c.controller, mrp.GeneralStatusFailure, "the Sigma3 the handler failed")
 		if c.recordHeld() {
 			t.Fatal("the record outlived the Sigma3 the handler failed")
 		}
-		if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &failure); err != nil {
+		if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &failure); err != nil {
 			t.Fatal(err)
 		}
 		expectNoHandshakeState(t, c.r.b, "after the failure report was acknowledged")

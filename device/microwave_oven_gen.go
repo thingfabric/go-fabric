@@ -11,13 +11,14 @@ import (
 	microwaveovencontroldef "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	microwaveovenmodedef "thingfabric.dev/go-fabric/cluster/spec/microwaveovenmode"
 	operationalstatedef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // MicrowaveOven device type identity: 0x0079, revision 2.
 const (
-	MicrowaveOvenID       schema.DeviceTypeID = 0x0079
-	MicrowaveOvenRevision uint16              = 2
+	MicrowaveOvenID       datatype.DeviceTypeID = 0x0079
+	MicrowaveOvenRevision uint16                = 2
 )
 
 // MicrowaveOvenType returns the MicrowaveOven device type, matter.js's packages/node/src/devices/microwave-oven.ts;

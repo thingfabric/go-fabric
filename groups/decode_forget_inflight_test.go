@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // A decode whose candidates were taken before ForgetFabric and whose
@@ -22,7 +24,7 @@ func TestDecodeInFlightAcrossForgetIsDropped(t *testing.T) {
 	m, _ := newTestManager(t)
 	recorded := make([][]byte, 3)
 	for i := range recorded {
-		recorded[i] = sealGroup(t, op, sid, 0x0101, 7, uint32(100+i), true, imPayload([]byte("toggle")))
+		recorded[i] = sealGroup(t, op, datatype.GroupID(sid), 0x0101, 7, datatype.MessageCounter(100+i), true, imPayload([]byte("toggle")))
 		if msg, err := m.Decode(ctx, recorded[i]); err != nil || msg.Duplicate {
 			t.Fatalf("message %d: err %v", i, err)
 		}
@@ -35,7 +37,7 @@ func TestDecodeInFlightAcrossForgetIsDropped(t *testing.T) {
 	if !ok {
 		t.Fatal("replay did not decrypt")
 	}
-	fresh := sealGroup(t, op, sid, 0x0101, 7, 103, true, imPayload([]byte("toggle")))
+	fresh := sealGroup(t, op, datatype.GroupID(sid), 0x0101, 7, 103, true, imPayload([]byte("toggle")))
 	freshMsg, ok := tryDecrypt(fresh, sid, true, cands[0])
 	if !ok {
 		t.Fatal("fresh did not decrypt")

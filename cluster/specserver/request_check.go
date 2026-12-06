@@ -12,6 +12,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
 )
@@ -35,7 +36,7 @@ import (
 // definition states (a hand-written decoder's own form) are not judged.
 // It is the request's twin of the response check [Server.MatterInvoke]
 // applies.
-func (i *Elements) CheckRequest(cmdID uint32, fields any, peers Siblings) error {
+func (i *Elements) CheckRequest(cmdID datatype.CommandID, fields any, peers Siblings) error {
 	if errs := i.requestErrors(cmdID, fields, peers, false); len(errs) > 0 {
 		return errs[0]
 	}
@@ -48,7 +49,7 @@ func (i *Elements) CheckRequest(cmdID uint32, fields any, peers Siblings) error 
 // packages/node/src/behavior/state/validation/ValueValidator.ts:375-509 at
 // db91886c, under a ValidationLocation.errors collector); else the first
 // alone.
-func (i *Elements) requestErrors(cmdID uint32, fields any, peers Siblings, all bool) []error {
+func (i *Elements) requestErrors(cmdID datatype.CommandID, fields any, peers Siblings, all bool) []error {
 	cmd, rv, ok := i.requestOf(cmdID, fields)
 	if !ok {
 		return nil
@@ -70,9 +71,8 @@ func (i *Elements) requestErrors(cmdID uint32, fields any, peers Siblings, all b
 // value carrying every field the command states — an empty struct for a
 // nil payload; ok is false for a payload [Elements.CheckRequest] does not
 // judge: a nil pointer, and a payload in neither the definition's
-// generated form nor a declared one ([payloadValue]; a hand-read request
-// reaches the gate in its generated form, [HandForm]).
-func (i *Elements) requestOf(cmdID uint32, fields any) (*spec.Command, reflect.Value, bool) {
+// generated form nor a declared one ([payloadValue]).
+func (i *Elements) requestOf(cmdID datatype.CommandID, fields any) (*spec.Command, reflect.Value, bool) {
 	cmd := i.def.Command(cmdID, spec.Request)
 	if cmd == nil || len(cmd.Fields) == 0 {
 		return nil, reflect.Value{}, false
@@ -164,7 +164,7 @@ func enumListAdmits(t spec.Type, c spec.Constraint, v uint64) bool {
 // state, reached only from
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:316, :358) and
 // :671-705 (invokeCommand's gate).
-func CheckRequest(ctx context.Context, def *spec.Cluster, features, cmdID uint32, fields any, peers Siblings) error {
+func CheckRequest(ctx context.Context, def *spec.Cluster, features uint32, cmdID datatype.CommandID, fields any, peers Siblings) error {
 	if def == nil {
 		return nil
 	}
@@ -188,7 +188,7 @@ func CheckRequest(ctx context.Context, def *spec.Cluster, features, cmdID uint32
 // at b25ed960 (the gate in invokeCommand, :641-797: the errors collected :675-689, then
 // onValidationError(errors[0]) :693-694, a thrown UnknownEnumValueError
 // :692, :695-696, else a warning :697-702).
-func (i *Elements) admitRequest(ctx context.Context, cmdID uint32, fields any, peers Siblings) error {
+func (i *Elements) admitRequest(ctx context.Context, cmdID datatype.CommandID, fields any, peers Siblings) error {
 	cmd := i.def.Command(cmdID, spec.Request)
 	if cmd == nil {
 		return nil

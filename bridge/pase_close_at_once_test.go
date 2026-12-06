@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -33,11 +34,11 @@ import (
 // nothing else: a request on a PASE session is served only through the
 // implicit Administer grant of the commissioning channel.
 type caseAdministerACL struct {
-	fabric  uint8
+	fabric  datatype.FabricIndex
 	subject uint64
 }
 
-func (a caseAdministerACL) ListACL(_ context.Context, fabric uint8) ([]store.ACLEntry, error) {
+func (a caseAdministerACL) ListACL(_ context.Context, fabric datatype.FabricIndex) ([]store.ACLEntry, error) {
 	if fabric != a.fabric {
 		return nil, nil
 	}
@@ -50,14 +51,14 @@ func (a caseAdministerACL) ListACL(_ context.Context, fabric uint8) ([]store.ACL
 // peerDatagram is one datagram the commissioner's socket received,
 // decrypted with the session its header names.
 type peerDatagram struct {
-	sessionID uint16
+	sessionID datatype.SessionID
 	proto     message.ProtocolHeader
 	body      []byte // the plaintext after the protocol header
 }
 
 // readPeerDatagrams reads what reaches conn until wait passes without a
 // datagram, decrypting each with the peer session its header names.
-func readPeerDatagrams(t *testing.T, conn deadlineConn, from string, wait time.Duration, peers map[uint16]*channel.Session) []peerDatagram {
+func readPeerDatagrams(t *testing.T, conn deadlineConn, from string, wait time.Duration, peers map[datatype.SessionID]*channel.Session) []peerDatagram {
 	t.Helper()
 	var got []peerDatagram
 	buf := make([]byte, udp.MaxDatagramSize)
@@ -104,11 +105,11 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			casePeerSession uint16 = 0x0191
-			pasePeerSession uint16 = 0x0177
-			bridgeNodeID    uint64 = 0x0B0B
-			peerNodeID      uint64 = 0x1234
-			fabric          uint8  = 1
+			casePeerSession uint16               = 0x0191
+			pasePeerSession uint16               = 0x0177
+			bridgeNodeID    datatype.NodeID      = 0x0B0B
+			peerNodeID      datatype.NodeID      = 0x1234
+			fabric          datatype.FabricIndex = 1
 		)
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		var logs syncBuffer
@@ -129,14 +130,14 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 				_ = b.Stop(context.Background())
 			}
 		})
-		b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: peerNodeID})
+		b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})
 		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
 			LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.AttachRootClusters([]contract.ClusterServer{gc})
+		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 
 		// The session table, wired as a host wires it (node/security.go).
 		mgr := operational.NewManager(nil)
@@ -144,26 +145,26 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		mgr.SetOnSessionClose(b.SessionClosed)
 		b.AttachSessionRegistry(mgr)
 		get := func(id uint16) (*operational.Entry, bool) {
-			e, err := mgr.Get(id)
+			e, err := mgr.Get(datatype.SessionID(id))
 			return e, err == nil && e != nil
 		}
-		b.AttachSessionLookup(NewOperationalSessionLookup(func(id uint16) (*channel.Session, bool) {
-			if e, ok := get(id); ok {
+		b.AttachSessionLookup(NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
+			if e, ok := get(uint16(id)); ok {
 				return e.Session, true
 			}
 			return nil, false
-		}).WithFabricResolver(func(id uint16) (uint8, bool) {
-			if e, ok := get(id); ok {
+		}).WithFabricResolver(func(id datatype.SessionID) (datatype.FabricIndex, bool) {
+			if e, ok := get(uint16(id)); ok {
 				return e.FabricIndex(), true
 			}
 			return 0, false
-		}).WithSubjectResolver(func(id uint16) (uint64, []uint32, bool) {
-			if e, ok := get(id); ok && e.Session != nil {
+		}).WithSubjectResolver(func(id datatype.SessionID) (datatype.NodeID, []uint32, bool) {
+			if e, ok := get(uint16(id)); ok && e.Session != nil {
 				return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
 			}
 			return 0, nil, false
-		}).WithPASEResolver(func(id uint16) (bool, bool) {
-			if e, ok := get(id); ok {
+		}).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
+			if e, ok := get(uint16(id)); ok {
 				return e.IsPASE(), true
 			}
 			return false, false
@@ -177,7 +178,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		paseSession := paseStake.ID
-		if _, err := mgr.OpenFromPaseWithStake(paseStake, bridgeNodeID, peerNodeID+1, pasePeerSession, secret); err != nil {
+		if _, err := mgr.OpenFromPaseWithStake(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(pasePeerSession), secret); err != nil {
 			t.Fatalf("OpenFromPaseWithStake: %v", err)
 		}
 		if err := mgr.AdoptFabricIndex(paseSession, fabric); err != nil {
@@ -203,7 +204,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		caseSession := caseStake.ID
-		if _, err := mgr.OpenFromSigmaWithStake(caseStake, fabric, bridgeNodeID, peerNodeID, casePeerSession, nil, keys); err != nil {
+		if _, err := mgr.OpenFromSigmaWithStake(caseStake, fabric, bridgeNodeID, peerNodeID, datatype.SessionID(casePeerSession), nil, keys); err != nil {
 			t.Fatalf("OpenFromSigmaWithStake: %v", err)
 		}
 		casePeer, err := channel.New(channel.Config{
@@ -213,15 +214,15 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		peers := map[uint16]*channel.Session{pasePeerSession: pasePeer, casePeerSession: casePeer}
+		peers := map[datatype.SessionID]*channel.Session{datatype.SessionID(pasePeerSession): pasePeer, datatype.SessionID(casePeerSession): casePeer}
 
 		peerConn := memPeer(t, nw)
 		peerAddr := peerConn.UDPAddr()
 		exchange := uint16(0x5000)
 		send := func(peer *channel.Session, session uint16, payload []byte) error {
 			exchange++
-			return b.dispatch(context.Background(), encryptIMFromPeer(t, peer, session, message.ProtocolHeader{
-				Opcode: im.OpcodeInvokeRequest, ExchangeID: exchange, Initiator: true, NeedsAck: true,
+			return b.dispatch(context.Background(), encryptIMFromPeer(t, peer, datatype.SessionID(session), message.ProtocolHeader{
+				Opcode: im.OpcodeInvokeRequest, ExchangeID: datatype.ExchangeID(exchange), Initiator: true, NeedsAck: true,
 			}, payload), peerAddr)
 		}
 		ccPath := im.ConcreteCommandPath{Endpoint: 0, Cluster: generalCommissioningClusterID, Command: 0x04, HasEndpoint: true}
@@ -229,13 +230,13 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		// The commissioner's CommissioningComplete over PASE is refused and
 		// answered on the PASE session (the bridge learns its route), which
 		// stays open: the control for (c).
-		if err := send(pasePeer, paseSession, encodeInvokeRequestSuppress(t, false, ccPath)); err != nil {
+		if err := send(pasePeer, uint16(paseSession), encodeInvokeRequestSuppress(t, false, ccPath)); err != nil {
 			t.Fatalf("dispatch of CommissioningComplete over PASE: %v", err)
 		}
-		if got := readPeerDatagrams(t, peerConn, b.LocalAddr(), 300*time.Millisecond, peers); len(got) == 0 || got[0].sessionID != pasePeerSession {
+		if got := readPeerDatagrams(t, peerConn, b.LocalAddr(), 300*time.Millisecond, peers); len(got) == 0 || got[0].sessionID != datatype.SessionID(pasePeerSession) {
 			t.Fatalf("the CommissioningComplete over PASE was not answered on the PASE session: %+v", got)
 		}
-		if _, ok := get(paseSession); !ok {
+		if _, ok := get(uint16(paseSession)); !ok {
 			t.Fatal("a refused CommissioningComplete closed the PASE session")
 		}
 
@@ -244,7 +245,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		if err := gc.ArmFailSafeFor(context.Background(), 60, fabric); err != nil {
 			t.Fatalf("ArmFailSafeFor: %v", err)
 		}
-		if err := send(casePeer, caseSession, encodeInvokeRequestSuppress(t, false, ccPath)); err != nil {
+		if err := send(casePeer, uint16(caseSession), encodeInvokeRequestSuppress(t, false, ccPath)); err != nil {
 			t.Fatalf("dispatch of CommissioningComplete over CASE: %v", err)
 		}
 		if gc.FailSafeArmed() {
@@ -252,10 +253,10 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		}
 
 		// (a) The PASE session is gone without the clock moving.
-		if _, ok := get(paseSession); ok {
+		if _, ok := get(uint16(paseSession)); ok {
 			t.Errorf("(a) PASE session %d still open after CommissioningComplete answered OK", paseSession)
 		}
-		if _, ok := get(caseSession); !ok {
+		if _, ok := get(uint16(caseSession)); !ok {
 			t.Errorf("(a) the CASE session %d the command arrived on was closed", caseSession)
 		}
 		found := false
@@ -275,12 +276,12 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 
 		// (b) A request on the PASE session — ArmFailSafe, which needs
 		// Administer, granted to the CASE subject only — is not served.
-		if err := send(pasePeer, paseSession, encodeArmFailSafe(t, 60)); !errors.Is(err, ErrSessionMissing) {
+		if err := send(pasePeer, uint16(paseSession), encodeArmFailSafe(t, 60)); !errors.Is(err, ErrSessionMissing) {
 			t.Errorf("(b) dispatch of ArmFailSafe on the PASE session = %v, want ErrSessionMissing", err)
 		}
 		afterProbe := readPeerDatagrams(t, peerConn, b.LocalAddr(), 300*time.Millisecond, peers)
 		for _, d := range afterProbe {
-			if d.sessionID == pasePeerSession && d.proto.ProtocolID == im.InteractionModelProtocolID {
+			if d.sessionID == datatype.SessionID(pasePeerSession) && d.proto.ProtocolID == im.InteractionModelProtocolID {
 				t.Errorf("(b) the bridge answered on the PASE session after CommissioningComplete: opcode %#x", d.proto.Opcode)
 			}
 		}
@@ -296,8 +297,8 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		got := slices.Concat(afterCC, afterProbe)
 		got = append(got, readPeerDatagrams(t, peerConn, b.LocalAddr(), 300*time.Millisecond, peers)...)
 		for _, d := range got {
-			if d.sessionID == pasePeerSession && d.proto.ProtocolID == mrp.SecureChannelProtocolID &&
-				d.proto.Opcode == mrp.SCOpcodeStatusReport {
+			if d.sessionID == datatype.SessionID(pasePeerSession) && d.proto.ProtocolID == mrp.SecureChannelProtocolID &&
+				mrp.SCOpcode(d.proto.Opcode) == mrp.SCOpcodeStatusReport {
 				t.Errorf("(c) a CloseSession went out on the PASE session cleared by CommissioningComplete")
 			}
 		}

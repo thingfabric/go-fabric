@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
@@ -77,7 +79,7 @@ func newConnHarness(t *testing.T, cfg Config) *tcpHarness {
 	})
 	if err := st.ReplaceACL(context.Background(), fabric, []store.ACLEntry{{
 		FabricIndex: fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
-		Subjects: []uint64{harnessControllerNodeID},
+		Subjects: []uint64{uint64(harnessControllerNodeID)},
 	}}); err != nil {
 		t.Fatalf("ReplaceACL: %v", err)
 	}
@@ -130,7 +132,7 @@ func (h *tcpHarness) dial() (conn *tcp.Conn, replies <-chan []byte) {
 
 // sealedInvoke is an InvokeRequest on exchange xid, sealed under the
 // controller's session, with the R flag set as a UDP controller sends it.
-func (h *tcpHarness) sealedInvoke(xid uint16) []byte {
+func (h *tcpHarness) sealedInvoke(xid datatype.ExchangeID) []byte {
 	h.t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -153,13 +155,13 @@ func (h *tcpHarness) sealedInvoke(xid uint16) []byte {
 		Initiator: true, NeedsAck: true, Opcode: im.OpcodeInvokeRequest,
 		ExchangeID: xid, ProtocolID: im.InteractionModelProtocolID,
 	}
-	plain := append(proto.Marshal(), body...)
+	plain := append(headerBytes(proto), body...)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
 	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	return append(hdr.Marshal(), sealed.Ciphertext...)
+	return append(headerBytes(hdr), sealed.Ciphertext...)
 }
 
 // open decrypts one message the bridge sent under the session.
@@ -261,7 +263,7 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 	waitReply(t, "TCP", replies)
 	_ = conn.Close()
 
-	h.awaitRegistryClose(harnessLocalSessionID)
+	h.awaitRegistryClose(uint16(harnessLocalSessionID))
 	if _, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID); ok {
 		t.Fatal("evicted session still has a route")
 	}
@@ -337,22 +339,21 @@ func TestTCPInboundCloseSessionClosesConn(t *testing.T) {
 	}
 	waitReply(t, "TCP", replies)
 	proto := message.ProtocolHeader{
-		Initiator: true, Opcode: mrp.SCOpcodeStatusReport,
+		Initiator: true, Opcode: uint8(mrp.SCOpcodeStatusReport),
 		ExchangeID: 0x304, ProtocolID: mrp.SecureChannelProtocolID,
 	}
-	plain := append(proto.Marshal(), mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), scStatusProtocolCloseSession, nil)...)
+	plain := append(headerBytes(proto), secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)...)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
 	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.Send(append(hdr.Marshal(), sealed.Ciphertext...)); err != nil {
+	if err := conn.Send(append(headerBytes(hdr), sealed.Ciphertext...)); err != nil {
 		t.Fatal(err)
 	}
 	recvWall(t, conn.Closed(), "connection still open after the peer closed its only session")
 	h.registry.mu.Lock()
-	closed := append([]uint16(nil), h.registry.closed...)
+	closed := append([]datatype.SessionID(nil), h.registry.closed...)
 	h.registry.mu.Unlock()
 	if len(closed) != 1 || closed[0] != harnessLocalSessionID {
 		t.Fatalf("registry closed %v, want [%d]", closed, harnessLocalSessionID)
@@ -415,13 +416,13 @@ func TestReceiveOverReliableServesUnsecuredDropsGroup(t *testing.T) {
 		// A PBKDFParamRequest without a payload: the dispatcher answers it
 		// (with a status report or nothing), the point is that it is not
 		// refused for its transport.
-		buf := append(unsecured.Marshal(), message.ProtocolHeader{Initiator: true, Opcode: 0x20, ProtocolID: mrp.SecureChannelProtocolID}.Marshal()...)
+		buf := append(headerBytes(unsecured), headerBytes(message.ProtocolHeader{Initiator: true, Opcode: 0x20, ProtocolID: mrp.SecureChannelProtocolID})...)
 		if err := b.receive(context.Background(), buf, c); errors.Is(err, ErrGroupOverReliable) {
 			t.Fatalf("unsecured over TCP refused as a transport error: %v", err)
 		}
-		group := message.Header{SessionID: 0x0101, SessionType: message.SessionGroup, MessageCounter: 1}
+		group := message.Header{SessionID: 0x0101, SessionType: message.SessionGroup, MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A, DestSize: message.DestGroup, DestGroupID: 1}
 		sentBefore := len(c.sent)
-		if err := b.receive(context.Background(), group.Marshal(), c); !errors.Is(err, ErrGroupOverReliable) {
+		if err := b.receive(context.Background(), headerBytes(group), c); !errors.Is(err, ErrGroupOverReliable) {
 			t.Fatalf("group over TCP: %v", err)
 		}
 		if len(c.sent) != sentBefore {

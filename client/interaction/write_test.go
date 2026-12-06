@@ -14,9 +14,11 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 type writeResult struct {
@@ -42,7 +44,7 @@ func nodeReader(_ im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (i
 	return im.AttributeValue{Value: spec.Node{El: el}}, nil
 }
 
-func attrPath(endpoint uint16, cluster, attribute uint32) im.ConcreteAttributePath {
+func attrPath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: endpoint, Cluster: cluster, Attribute: attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -68,7 +70,7 @@ func TestWrite(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
 	c := interaction.New(s.mgr, s.session, nil)
-	version := uint32(9)
+	version := datatype.DataVersion(9)
 	label := attrPath(0, 0x0028, 0x0005)
 	done := writeAsync(c, []interaction.WriteRequest{
 		{Path: label, Value: interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeUTF8Str1, String: "x"}}), DataVersion: &version},
@@ -205,7 +207,7 @@ func TestWriteMalformed(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
 	c := interaction.New(s.mgr, s.session, nil)
-	v := uint32(1)
+	v := datatype.DataVersion(1)
 	value := interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}})
 	for name, writes := range map[string][]interaction.WriteRequest{
 		"none":                  nil,
@@ -251,12 +253,13 @@ func TestRawRoundTrip(t *testing.T) {
 // collects what is sent.
 type tcpChannel struct{ closed chan struct{} }
 
-func (c *tcpChannel) Send([]byte) error       { return nil }
-func (c *tcpChannel) Reliable() bool          { return true }
-func (c *tcpChannel) MaxMessageSize() int     { return 64000 }
-func (c *tcpChannel) Remote() net.Addr        { return &net.TCPAddr{IP: net.ParseIP("fd00::9"), Port: 5540} }
-func (c *tcpChannel) Close() error            { return nil }
-func (c *tcpChannel) Closed() <-chan struct{} { return c.closed }
+func (c *tcpChannel) Send([]byte) error          { return nil }
+func (c *tcpChannel) Transport() route.Transport { return route.TransportTCP }
+func (c *tcpChannel) Reliable() bool             { return true }
+func (c *tcpChannel) MaxMessageSize() int        { return 64000 }
+func (c *tcpChannel) Remote() net.Addr           { return &net.TCPAddr{IP: net.ParseIP("fd00::9"), Port: 5540} }
+func (c *tcpChannel) Close() error               { return nil }
+func (c *tcpChannel) Closed() <-chan struct{}    { return c.closed }
 
 // newestTCP is a provider whose newest session is a TCP one while its
 // exchanges go over the UDP session of the embedded provider — the
@@ -280,7 +283,7 @@ func TestWriteChunksForTheExchangeSession(t *testing.T) {
 	ch := &tcpChannel{closed: make(chan struct{})}
 	t.Cleanup(func() { close(ch.closed) }) // before the manager's Close, which waits for the channel
 	tcp, err := s.mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID: 0x0105, Addr: s.mgr.AttachChannel(ch), FabricIndex: 1,
+		ID: 0x0105, Route: attachRoute(t, s.mgr, ch), FabricIndex: 1,
 		Channel: channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7105},
 	})
 	if err != nil {
@@ -293,7 +296,7 @@ func TestWriteChunksForTheExchangeSession(t *testing.T) {
 	writes := make([]interaction.WriteRequest, 0, 40)
 	for i := range 40 {
 		writes = append(writes, interaction.WriteRequest{
-			Path:  attrPath(1, 0xFFF1FC00, uint32(i)),
+			Path:  attrPath(1, 0xFFF1FC00, datatype.AttributeID(i)),
 			Value: interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeOctetStr1, Octets: bytes.Repeat([]byte{0xAB}, 64)}}),
 		})
 	}

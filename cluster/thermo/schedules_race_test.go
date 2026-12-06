@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/im"
@@ -17,14 +19,16 @@ import (
 // host's SetSchedules.
 type droppingSchedulePort struct {
 	srv  *thermo.ThermostatServer
-	keep []thermo.Schedule
+	keep []tdef.ScheduleStruct
 }
 
 func (d *droppingSchedulePort) SetActiveSchedule(context.Context, []byte) error {
 	return d.srv.SetSchedules(d.keep)
 }
 
-func (d *droppingSchedulePort) CommitSchedules(context.Context, []thermo.Schedule) error { return nil }
+func (d *droppingSchedulePort) CommitSchedules(context.Context, []tdef.ScheduleStruct) error {
+	return nil
+}
 
 // TestSetActiveScheduleRequestDoesNotStoreAHandleDroppedMeanwhile
 // (R2-P6-conc-1510): a schedule the host's SetSchedules dropped while the
@@ -32,7 +36,7 @@ func (d *droppingSchedulePort) CommitSchedules(context.Context, []thermo.Schedul
 // answers INVALID_COMMAND, as it does for a handle unknown at the start.
 func TestSetActiveScheduleRequestDoesNotStoreAHandleDroppedMeanwhile(t *testing.T) {
 	t.Parallel()
-	port := &droppingSchedulePort{keep: []thermo.Schedule{builtInSchedule(2)}}
+	port := &droppingSchedulePort{keep: []tdef.ScheduleStruct{builtInSchedule(2)}}
 	// Schedule 1 is not built in: the host may drop it (a built-in
 	// schedule cannot be removed, ThermostatServer.ts:3064-3070 at b25ed960).
 	dropped := builtInSchedule(1)

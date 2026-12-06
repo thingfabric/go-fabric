@@ -8,6 +8,7 @@ import (
 	"reflect"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
 )
@@ -44,7 +45,7 @@ import (
 // nullable member). The defaults are computed per call against the
 // instance's features, so two feature selections of one definition never
 // share them (ValuePatcher.ts:33-35, defaultsCache per supervisor).
-func (i *Elements) PatchDefaults(attrID uint32, value any) (any, error) {
+func (i *Elements) PatchDefaults(attrID datatype.AttributeID, value any) (any, error) {
 	a := i.def.Attribute(attrID)
 	if a == nil || value == nil {
 		return value, nil

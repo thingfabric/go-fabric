@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -94,7 +95,7 @@ func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 	t.Cleanup(id.Close)
 	var (
 		mu      sync.Mutex
-		changes [][]uint32
+		changes [][]datatype.AttributeID
 	)
 	id.OnAttributeChange(func(c contract.Change) {
 		mu.Lock()

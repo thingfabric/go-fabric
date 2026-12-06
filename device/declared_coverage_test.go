@@ -36,6 +36,7 @@ import (
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 )
 
@@ -45,7 +46,7 @@ import (
 func TestConfigFromLeavesWhatNoAttributeNames(t *testing.T) {
 	t.Parallel()
 
-	initial := map[uint32]any{0xFFFE: uint8(1)}
+	initial := map[datatype.AttributeID]any{0xFFFE: uint8(1)}
 	var cfg servicearea.Config
 	configFrom(&cfg, sadef.Definition, initial)
 	if _, ok := initial[0xFFFE]; !ok {
@@ -62,7 +63,7 @@ func TestDeclaredServersRefuseASelectionOrAPortTheyLack(t *testing.T) {
 
 	cases := []struct {
 		name    string
-		cluster uint32
+		cluster datatype.ClusterID
 		build   defaultBuild
 	}{
 		{"Valve with Level on a StateSource without LevelSource", valvedef.ClusterID, defaultBuild{
@@ -72,10 +73,10 @@ func TestDeclaredServersRefuseASelectionOrAPortTheyLack(t *testing.T) {
 		{"ClosureControl with an unknown feature", ccldef.ClusterID, defaultBuild{
 			opts: specserver.Selection{Features: 1 << 20}, ports: ccldef.Declare{Mover: fakeMover{}},
 		}},
-		{"LaundryDryerControls without levels", ldcdef.ClusterID, defaultBuild{initial: map[uint32]any{}}},
+		{"LaundryDryerControls without levels", ldcdef.ClusterID, defaultBuild{initial: map[datatype.AttributeID]any{}}},
 		{"CommodityTariff with an unknown feature", ctdef.ClusterID, defaultBuild{opts: specserver.Selection{Features: 1 << 20}}},
 		{"EnergyPreference without its lists", epdef.ClusterID, defaultBuild{
-			def: epdef.Definition, opts: specserver.Selection{Features: uint32(epdef.FeatureEnergyBalance)}, initial: map[uint32]any{},
+			def: epdef.Definition, opts: specserver.Selection{Features: uint32(epdef.FeatureEnergyBalance)}, initial: map[datatype.AttributeID]any{},
 		}},
 		{"OvenCavityOperationalState without a handler", ovendef.ClusterID, defaultBuild{def: ovendef.Definition}},
 		{"ApplicationLauncher without its port", launcherdef.ClusterID, defaultBuild{def: launcherdef.Definition}},
@@ -101,20 +102,20 @@ func TestDeclaredServersRefuseASelectionOrAPortTheyLack(t *testing.T) {
 func TestServiceAreaStartsInTheDeclaredArea(t *testing.T) {
 	t.Parallel()
 
-	kitchen := servicearea.Area{
+	kitchen := sadef.AreaStruct{
 		AreaId: 7, MapId: spec.NullOf[uint32](),
-		AreaInfo: servicearea.AreaInfo{
-			LocationInfo: spec.ValueOf(servicearea.LocationInfo{LocationName: "Kitchen", FloorNumber: spec.NullOf[int16](), AreaType: spec.NullOf[uint8]()}),
+		AreaInfo: sadef.AreaInfoStruct{
+			LocationInfo: spec.ValueOf(sadef.Locationdesc{LocationName: "Kitchen", FloorNumber: spec.NullOf[int16](), AreaType: spec.NullOf[uint8]()}),
 			LandmarkInfo: spec.NullOf[sadef.LandmarkInfoStruct](),
 		},
 	}
 	for _, current := range []any{uint32(7), "kitchen"} {
 		srv, err := selfHeldDefaults[sadef.ClusterID](defaultBuild{
 			def: sadef.Definition, sibling: noSiblings,
-			opts:  specserver.Selection{Attributes: []uint32{sadef.AttrCurrentArea}},
+			opts:  specserver.Selection{Attributes: []datatype.AttributeID{sadef.AttrCurrentArea}},
 			ports: sadef.Declare{Selector: fakeArea{}},
-			initial: map[uint32]any{
-				sadef.AttrSupportedAreas: []servicearea.Area{kitchen}, sadef.AttrCurrentArea: current,
+			initial: map[datatype.AttributeID]any{
+				sadef.AttrSupportedAreas: []sadef.AreaStruct{kitchen}, sadef.AttrCurrentArea: current,
 			},
 		})
 		if err != nil {
@@ -141,7 +142,7 @@ func TestMicrowaveModeStartsInTheDeclaredMode(t *testing.T) {
 	}
 	srv, err := selfHeldDefaults[mwomdef.ClusterID](defaultBuild{
 		def: mwomdef.Definition, sibling: noSiblings,
-		initial: map[uint32]any{mwomdef.AttrSupportedModes: normal, mwomdef.AttrCurrentMode: uint8(1)},
+		initial: map[datatype.AttributeID]any{mwomdef.AttrSupportedModes: normal, mwomdef.AttrCurrentMode: uint8(1)},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +202,7 @@ func TestCommodityTariffRunsOnTheDeclaredTimeSource(t *testing.T) {
 // failingOps is an OperationalState command handler that refuses.
 type failingOps struct{ err error }
 
-func (f failingOps) HandleOperationalCommand(context.Context, uint32) (opdef.ErrorStateStruct, error) {
+func (f failingOps) HandleOperationalCommand(context.Context, datatype.CommandID) (opdef.ErrorStateStruct, error) {
 	return opdef.ErrorStateStruct{}, f.err
 }
 
@@ -209,7 +210,7 @@ func (f failingOps) HandleOperationalCommand(context.Context, uint32) (opdef.Err
 // and details.
 type labelledOps struct{}
 
-func (labelledOps) HandleOperationalCommand(context.Context, uint32) (opdef.ErrorStateStruct, error) {
+func (labelledOps) HandleOperationalCommand(context.Context, datatype.CommandID) (opdef.ErrorStateStruct, error) {
 	label, details := "lid open", "close the lid"
 	return opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateUnableToStartOrResume, ErrorStateLabel: &label, ErrorStateDetails: &details}, nil
 }
@@ -241,7 +242,7 @@ func TestOperationalStateStartsFromTheDeclaration(t *testing.T) {
 	b := defaultBuild{
 		def: opdef.Definition, sibling: noSiblings,
 		ports: opdef.Declare{CommandHandler: labelledOps{}},
-		initial: map[uint32]any{
+		initial: map[datatype.AttributeID]any{
 			opdef.AttrOperationalStateList: []opdef.OperationalStateStruct{
 				{OperationalStateId: opdef.OperationalStateStopped},
 				{OperationalStateId: opdef.OperationalStateRunning},
@@ -264,7 +265,7 @@ func TestOperationalStateStartsFromTheDeclaration(t *testing.T) {
 	}
 
 	// A null CurrentPhase is dropped from Initial.
-	b.initial = map[uint32]any{
+	b.initial = map[datatype.AttributeID]any{
 		opdef.AttrOperationalStateList: []opdef.OperationalStateStruct{{OperationalStateId: opdef.OperationalStateStopped}, {OperationalStateId: opdef.OperationalStateError}},
 		opdef.AttrCurrentPhase:         nil,
 	}
@@ -329,13 +330,13 @@ func TestReflectedFieldsOfAGeneratedStruct(t *testing.T) {
 func TestLevelControlPortCouplesTheColorTemperature(t *testing.T) {
 	t.Parallel()
 
-	cc, err := light.NewColorControl(light.ColorControlServerConfig{Features: light.ColorFeatureColorTemperature})
+	cc, err := light.NewColorControl(light.ColorControlServerConfig{Features: ccdef.FeatureColorTemperature})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv, err := newLevelControlPortServer(defaultBuild{
 		opts: specserver.Selection{Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting},
-		sibling: func(id uint32) contract.ClusterServer {
+		sibling: func(id datatype.ClusterID) contract.ClusterServer {
 			if id == ccdef.ClusterID {
 				return cc
 			}
@@ -389,10 +390,10 @@ func TestAPartIsNotBoundOnItsOwn(t *testing.T) {
 // badDeclaration states one cluster and applies another.
 type badDeclaration struct{ id, declares uint32 }
 
-func (b badDeclaration) ClusterID() uint32 { return b.id }
+func (b badDeclaration) ClusterID() datatype.ClusterID { return datatype.ClusterID(b.id) }
 
 func (b badDeclaration) ClusterDeclaration() specserver.ClusterDeclaration {
-	return specserver.ClusterDeclaration{Cluster: b.declares}
+	return specserver.ClusterDeclaration{Cluster: datatype.ClusterID(b.declares)}
 }
 
 // TestADeclarationMustStateItsOwnCluster: a declaration whose cluster id

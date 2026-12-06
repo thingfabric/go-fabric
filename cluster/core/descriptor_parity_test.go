@@ -19,7 +19,10 @@ package core_test
 import (
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -33,10 +36,10 @@ import (
 func TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
-		[]uint32{0x001D, 0x001E},
-		[]uint32{},
-		[]uint16{},
+		[]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
+		[]datatype.ClusterID{0x001D, 0x001E},
+		[]datatype.ClusterID{},
+		[]datatype.EndpointNumber{},
 	)
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
@@ -48,7 +51,7 @@ func TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType(t *testing.
 		0x0002: "clientList",
 		0x0003: "partsList",
 	} {
-		_, ok := d.MatterRead(attrID)
+		_, ok := d.MatterRead(datatype.AttributeID(attrID))
 		if !ok {
 			t.Errorf("attribute %s (0x%04X): ok=false — Descriptor defaults must be present", name, attrID)
 		}
@@ -65,7 +68,7 @@ func TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType(t *testing.
 func TestParityMatterJS_DescriptorServer_AddsDeviceTypeAutomatically(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
+		[]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
 		nil, nil, nil,
 	)
 	if err != nil {
@@ -75,7 +78,7 @@ func TestParityMatterJS_DescriptorServer_AddsDeviceTypeAutomatically(t *testing.
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
-	list := v.([]core.DeviceTypeStruct)
+	list := v.([]descdef.DeviceTypeStruct)
 	if len(list) != 1 {
 		t.Fatalf("deviceTypeList len=%d, want 1", len(list))
 	}
@@ -94,7 +97,7 @@ func TestParityMatterJS_DescriptorServer_AddsDeviceTypeAutomatically(t *testing.
 func TestParityMatterJS_DescriptorServer_DoesNotAddDeviceTypeWhenUnnecessary(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 2, Revision: 2}},
+		[]descdef.DeviceTypeStruct{{DeviceType: 2, Revision: 2}},
 		nil, nil, nil,
 	)
 	if err != nil {
@@ -104,7 +107,7 @@ func TestParityMatterJS_DescriptorServer_DoesNotAddDeviceTypeWhenUnnecessary(t *
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
-	list := v.([]core.DeviceTypeStruct)
+	list := v.([]descdef.DeviceTypeStruct)
 	if len(list) != 1 {
 		t.Fatalf("deviceTypeList len=%d, want 1", len(list))
 	}
@@ -125,8 +128,8 @@ func TestParityMatterJS_DescriptorServer_DoesNotAddDeviceTypeWhenUnnecessary(t *
 func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
-		[]uint32{0x001D}, // initial static: Descriptor only
+		[]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
+		[]datatype.ClusterID{0x001D}, // initial static: Descriptor only
 		nil, nil,
 	)
 	if err != nil {
@@ -134,14 +137,14 @@ func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) 
 	}
 	// Simulate adding OnOff via the provider (matter.js: behaviors.require(OnOffServer)
 	// triggers serverList$Changed → [29, 6] — Descriptor=0x001D, OnOff=0x0006).
-	d.SetServerListProvider(func() []uint32 {
-		return []uint32{0x001D, 0x0006}
+	d.SetServerListProvider(func() []datatype.ClusterID {
+		return []datatype.ClusterID{0x001D, 0x0006}
 	})
 	v, ok := d.MatterRead(0x0001)
 	if !ok {
 		t.Fatal("serverList: ok=false")
 	}
-	list := v.([]uint32)
+	list := v.([]datatype.ClusterID)
 	if len(list) != 2 {
 		t.Fatalf("serverList len=%d, want 2 (Descriptor + OnOff)", len(list))
 	}
@@ -165,18 +168,18 @@ func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) 
 func TestParityMatterJS_DescriptorServer_AddsPartsAutomatically(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
 		nil, nil, nil,
 	)
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	d.SetPartsList([]uint16{2})
+	d.SetPartsList([]datatype.EndpointNumber{2})
 	v, ok := d.MatterRead(0x0003)
 	if !ok {
 		t.Fatal("partsList: ok=false")
 	}
-	list := v.([]uint16)
+	list := v.([]datatype.EndpointNumber)
 	if len(list) != 1 || list[0] != 2 {
 		t.Errorf("partsList = %v, want [2]", list)
 	}
@@ -192,24 +195,24 @@ func TestParityMatterJS_DescriptorServer_AddsPartsAutomatically(t *testing.T) {
 func TestParityMatterJS_DescriptorServer_RemovesPartsAutomatically(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
-		nil, nil, []uint16{2},
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
+		nil, nil, []datatype.EndpointNumber{2},
 	)
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
 	// Initial state: [2].
 	v1, ok := d.MatterRead(0x0003)
-	if !ok || len(v1.([]uint16)) != 1 {
+	if !ok || len(v1.([]datatype.EndpointNumber)) != 1 {
 		t.Fatalf("initial partsList = %v, want [2]", v1)
 	}
 	// "Close" the child: clear parts list.
-	d.SetPartsList([]uint16{})
+	d.SetPartsList([]datatype.EndpointNumber{})
 	v2, ok := d.MatterRead(0x0003)
 	if !ok {
 		t.Fatal("partsList after clear: ok=false")
 	}
-	if got := v2.([]uint16); len(got) != 0 {
+	if got := v2.([]datatype.EndpointNumber); len(got) != 0 {
 		t.Errorf("partsList after clear = %v, want []", got)
 	}
 }
@@ -231,7 +234,7 @@ func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T)
 		t.Fatal("schema: no revision for device type 0x010C")
 	}
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 0x010C, Revision: rev}},
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x010C, Revision: rev}},
 		nil, nil, nil,
 	)
 	if err != nil {
@@ -241,7 +244,7 @@ func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T)
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
-	list := v.([]core.DeviceTypeStruct)
+	list := v.([]descdef.DeviceTypeStruct)
 	if len(list) != 1 {
 		t.Fatalf("deviceTypeList len=%d, want 1", len(list))
 	}
@@ -268,16 +271,16 @@ func TestParityMatterJS_DescriptorServer_PartsListAutoIDHierarchy(t *testing.T) 
 	t.Parallel()
 	// Root (grandparent) descriptor — knows about parent AND child.
 	root, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}},
-		nil, nil, []uint16{1, 2}, // parent=1, child=2
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}},
+		nil, nil, []datatype.EndpointNumber{1, 2}, // parent=1, child=2
 	)
 	if err != nil {
 		t.Fatalf("NewDescriptor(root): %v", err)
 	}
 	// Parent descriptor — knows about child only.
 	parent, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}},
-		nil, nil, []uint16{2}, // child=2
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}},
+		nil, nil, []datatype.EndpointNumber{2}, // child=2
 	)
 	if err != nil {
 		t.Fatalf("NewDescriptor(parent): %v", err)
@@ -286,8 +289,8 @@ func TestParityMatterJS_DescriptorServer_PartsListAutoIDHierarchy(t *testing.T) 
 	rootParts, _ := root.MatterRead(0x0003)
 	parentParts, _ := parent.MatterRead(0x0003)
 
-	rootList := rootParts.([]uint16)
-	parentList := parentParts.([]uint16)
+	rootList := rootParts.([]datatype.EndpointNumber)
+	parentList := parentParts.([]datatype.EndpointNumber)
 
 	// Root should list [1, 2] (parent + child).
 	if len(rootList) != 2 || rootList[0] != 1 || rootList[1] != 2 {
@@ -308,20 +311,20 @@ func TestParityMatterJS_DescriptorServer_PartsListAutoIDHierarchy(t *testing.T) 
 func TestParityMatterJS_DescriptorServer_PartsListLifecycle_AddAdditionalChild(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}},
-		nil, nil, []uint16{2},
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}},
+		nil, nil, []datatype.EndpointNumber{2},
 	)
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
 	// Add second child (endpoint 3).
-	d.SetPartsList([]uint16{2, 3})
+	d.SetPartsList([]datatype.EndpointNumber{2, 3})
 
 	v, ok := d.MatterRead(0x0003)
 	if !ok {
 		t.Fatal("partsList: ok=false")
 	}
-	list := v.([]uint16)
+	list := v.([]datatype.EndpointNumber)
 	if len(list) != 2 || list[0] != 2 || list[1] != 3 {
 		t.Errorf("partsList = %v, want [2 3]", list)
 	}
@@ -357,7 +360,7 @@ func TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported(t *testing.T)
 func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
+		[]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
 		nil, nil, nil,
 	)
 	if err != nil {
@@ -366,7 +369,7 @@ func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *test
 	attrs := d.MatterAttributes()
 	attrSet := make(map[uint32]bool, len(attrs))
 	for _, id := range attrs {
-		attrSet[id] = true
+		attrSet[uint32(id)] = true
 	}
 	required := []struct {
 		id   uint32
@@ -401,7 +404,7 @@ func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *test
 func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
+		[]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
 		nil, nil, nil,
 	)
 	if err != nil {
@@ -441,7 +444,7 @@ func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) 
 // DescriptorServer.ts:104-108 (addDeviceTypes skips a listed device type).
 func TestParityMatterJS_DescriptorServer_KeepsAListedDeviceTypeAtItsListedRevision(t *testing.T) {
 	t.Parallel()
-	in := []core.DeviceTypeStruct{
+	in := []descdef.DeviceTypeStruct{
 		{DeviceType: 2, Revision: 1},
 		{DeviceType: 2, Revision: 2},
 		{DeviceType: 3, Revision: 1},
@@ -452,8 +455,8 @@ func TestParityMatterJS_DescriptorServer_KeepsAListedDeviceTypeAtItsListedRevisi
 		t.Fatalf("NewDescriptor: %v", err)
 	}
 	v, _ := d.MatterRead(0x0000)
-	got := v.([]core.DeviceTypeStruct)
-	want := []core.DeviceTypeStruct{{DeviceType: 2, Revision: 1}, {DeviceType: 3, Revision: 1}}
+	got := v.([]descdef.DeviceTypeStruct)
+	want := []descdef.DeviceTypeStruct{{DeviceType: 2, Revision: 1}, {DeviceType: 3, Revision: 1}}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Errorf("deviceTypeList = %v, want %v", got, want)
 	}

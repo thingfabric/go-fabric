@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // PeerPathClientBuilt reports whether the node built a client stack for its
@@ -17,7 +18,7 @@ func PeerPathClientBuilt(n *Node) bool { return n.existingPeerStack() != nil }
 
 // PeerPathClientSessions is the live sessions of the peer path's client
 // stack with the node nodeID of the fabric fabricIndex.
-func PeerPathClientSessions(n *Node, fabricIndex uint8, nodeID uint64) []*exchange.Session {
+func PeerPathClientSessions(n *Node, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) []*exchange.Session {
 	cs := n.existingPeerStack()
 	if cs == nil {
 		return nil
@@ -31,6 +32,6 @@ func PeerPathClientSessions(n *Node, fabricIndex uint8, nodeID uint64) []*exchan
 
 // PeerPathInvoke invokes one command on the node nodeID of the fabric
 // fabricIndex over n's peer path.
-func PeerPathInvoke(ctx context.Context, n *Node, fabricIndex uint8, nodeID uint64, endpoint uint16, clusterID, commandID uint32, fields spec.Encodable) (*spec.Node, error) {
+func PeerPathInvoke(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	return peerPath{n}.to(fabricIndex, nodeID).Invoke(ctx, endpoint, clusterID, commandID, fields)
 }

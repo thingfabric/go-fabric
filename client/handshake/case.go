@@ -9,17 +9,18 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // Fabric is our side of a fabric for CASE: the operational identity (NOC,
@@ -77,7 +78,7 @@ type CASEOptions struct {
 	Logger *slog.Logger
 }
 
-// CASE establishes a CASE session with node peerNodeID of fabric at addr,
+// CASE establishes a CASE session with node peerNodeID of fabric on r,
 // on a fresh exchange over a new unsecured session of mgr, and returns
 // the secure session, registered with mgr, and whether it was resumed.
 // Mirrors matter.js packages/protocol/src/session/case/CaseClient.ts:54-385
@@ -107,7 +108,7 @@ type CASEOptions struct {
 // On an error InvalidParam is sent unless ctx was cancelled, our last
 // message is unacknowledged, or the error is a network, transient or
 // retransmission-limit one (:85-101).
-func CASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, fabric Fabric, peerNodeID uint64, opts CASEOptions) (*exchange.Session, bool, error) {
+func CASE(ctx context.Context, mgr *exchange.Manager, r route.Route, fabric Fabric, peerNodeID datatype.NodeID, opts CASEOptions) (*exchange.Session, bool, error) {
 	log := opts.Logger
 	if log == nil {
 		log = slog.Default()
@@ -115,7 +116,7 @@ func CASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, fabric 
 	if fabric.Identity == nil || fabric.Verifier == nil {
 		return nil, false, errors.New("handshake: CASE needs an identity and a verifier")
 	}
-	us, err := mgr.NewUnsecuredSession(addr, opts.PeerParameters)
+	us, err := mgr.NewUnsecuredSession(r, opts.PeerParameters)
 	if err != nil {
 		return nil, false, err
 	}
@@ -127,11 +128,11 @@ func CASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, fabric 
 	if opts.OnExchange != nil {
 		opts.OnExchange(x)
 	}
-	c := &caseClient{mgr: mgr, us: us, x: x, fabric: fabric, peer: peerNodeID, opts: opts, log: log}
+	c := &caseClient{mgr: mgr, us: us, x: x, fabric: fabric, peer: uint64(peerNodeID), opts: opts, log: log}
 	s, rec, resumed, err := c.pair(ctx)
 	if err != nil {
 		if ctx.Err() == nil && reportsFailureToPeer(x, err) {
-			if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.SCStatusGeneralFailure, statusInvalidParam); serr != nil {
+			if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
 				log.Debug("matter.controller.case.invalid_param_failed", slog.Any("err", serr))
 			}
 		}
@@ -174,7 +175,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 	if err != nil {
 		return nil, ResumptionRecord{}, false, err
 	}
-	address := PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: c.peer}
+	address := PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)}
 	var record *ResumptionRecord
 	if c.opts.Resumption != nil {
 		if rec, ok := c.opts.Resumption.FindResumptionRecord(address); ok {
@@ -186,7 +187,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 		Identity:      c.fabric.Identity,
 		Verifier:      c.fabric.Verifier,
 		SessionID:     sessionID,
-		PeerNodeID:    c.peer,
+		PeerNodeID:    datatype.NodeID(c.peer),
 		RootPublicKey: c.fabric.RootPublicKey,
 		SessionParams: &local,
 	}
@@ -207,7 +208,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 	if err != nil {
 		return nil, ResumptionRecord{}, false, err
 	}
-	if err := c.x.Send(ctx, mrp.SCOpcodeSigma1, sigma1, exchange.SendOptions{
+	if err := send(ctx, c.x, mrp.SCOpcodeSigma1, sigma1, exchange.SendOptions{
 		ExpectedProcessingTime:    c.ept(),
 		MaxRetransmissions:        c.opts.MaxInitialRetransmissions,
 		MaxRetransmissionTime:     c.opts.MaxInitialRetransmissionTime,
@@ -224,7 +225,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 	if err := checkStatus(msg); err != nil {
 		return nil, ResumptionRecord{}, false, err
 	}
-	switch msg.Opcode {
+	switch op := mrp.SCOpcode(msg.Opcode); op {
 	case mrp.SCOpcodeSigma2Resume:
 		s, rec, err := c.resume(ctx, init, record, sessionID, msg.Payload)
 		return s, rec, true, err
@@ -233,12 +234,12 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 		return s, rec, false, err
 	default:
 		// CaseMessenger.ts:46-59 (readSigma2).
-		return nil, ResumptionRecord{}, false, fmt.Errorf("%w: message type 0x%02X while expecting Sigma2 or Sigma2Resume", ErrUnexpectedData, msg.Opcode)
+		return nil, ResumptionRecord{}, false, fmt.Errorf("%w: message type 0x%02X while expecting Sigma2 or Sigma2Resume", ErrUnexpectedData, op)
 	}
 }
 
 // resume is the Sigma2Resume branch, CaseClient.ts:168-233.
-func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *ResumptionRecord, sessionID uint16, raw []byte) (*exchange.Session, ResumptionRecord, error) {
+func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *ResumptionRecord, sessionID datatype.SessionID, raw []byte) (*exchange.Session, ResumptionRecord, error) {
 	if record == nil {
 		return nil, ResumptionRecord{}, sigma.ErrUnexpectedSigma2Resume
 	}
@@ -252,13 +253,13 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 	params := exchange.PeerParameters(ptr(exchange.Overlay(exchange.Overlay(c.us.Parameters(), &recordParams), res.PeerSessionParams)))
 	cats := record.CaseAuthenticatedTags
 	s, err := c.mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID:   sessionID,
-		Addr: c.us.Addr(),
+		ID:    sessionID,
+		Route: c.us.Route(),
 		Channel: channel.Config{
 			EncryptKey:    res.Keys.I2RKey[:],
 			DecryptKey:    res.Keys.R2IKey[:],
 			LocalNodeID:   c.fabric.Identity.NodeID,
-			PeerNodeID:    c.peer,
+			PeerNodeID:    datatype.NodeID(c.peer),
 			PeerCATs:      res.PeerCATs,
 			PeerSessionID: res.PeerSessionID,
 		},
@@ -277,14 +278,14 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 	rec.SessionParameters = s.Parameters()
 	// The session is registered before Success goes out; a failure to
 	// send Success leaves it valid (:220-233).
-	if err := sendStatus(context.WithoutCancel(ctx), c.x, mrp.SCStatusGeneralSuccess, mrp.SCStatusProtocolSessionEstablishmentSuccess); err != nil {
+	if err := sendStatus(context.WithoutCancel(ctx), c.x, mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess); err != nil {
 		c.log.Info("matter.controller.case.resume_success_failed", slog.Any("err", err))
 	}
 	return s, rec, nil
 }
 
 // full is the Sigma2 branch, CaseClient.ts:234-367.
-func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID uint16, raw []byte) (*exchange.Session, ResumptionRecord, error) {
+func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID datatype.SessionID, raw []byte) (*exchange.Session, ResumptionRecord, error) {
 	sigma2, err := sigma.UnmarshalSigma2(raw)
 	if err != nil {
 		return nil, ResumptionRecord{}, fmt.Errorf("%w: malformed Sigma2: %w", ErrUnexpectedData, err)
@@ -321,13 +322,13 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// and drops what arrives before (SessionManager.cpp:1007-1012).
 	// BD-Matter-CASEClient-SessionBeforeSigma3, owner decision 269.
 	registered, err := exchangeseam.NewEstablishingSecureSession(c.mgr, exchange.SecureSessionConfig{
-		ID:   sessionID,
-		Addr: c.us.Addr(),
+		ID:    sessionID,
+		Route: c.us.Route(),
 		Channel: channel.Config{
 			EncryptKey:    res.Keys.I2RKey[:],
 			DecryptKey:    res.Keys.R2IKey[:],
 			LocalNodeID:   c.fabric.Identity.NodeID,
-			PeerNodeID:    c.peer,
+			PeerNodeID:    datatype.NodeID(c.peer),
 			PeerCATs:      res.PeerCATs,
 			PeerSessionID: res.PeerSessionID,
 		},
@@ -344,7 +345,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	if !ok {
 		return nil, ResumptionRecord{}, errors.New("handshake: establishing session of a foreign type")
 	}
-	if err := c.x.Send(ctx, mrp.SCOpcodeSigma3, sigma3, exchange.SendOptions{ExpectedProcessingTime: c.ept()}); err != nil {
+	if err := send(ctx, c.x, mrp.SCOpcodeSigma3, sigma3, exchange.SendOptions{ExpectedProcessingTime: c.ept()}); err != nil {
 		s.Close()
 		return nil, ResumptionRecord{}, err
 	}
@@ -354,7 +355,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	}
 	exchangeseam.ActivateSecureSession(s)
 	return s, ResumptionRecord{
-		Peer:                  PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: c.peer},
+		Peer:                  PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)},
 		SharedSecret:          res.SharedSecret,
 		ResumptionID:          res.ResumptionID,
 		SessionParameters:     s.Parameters(),
@@ -385,7 +386,7 @@ func (c *caseClient) warnNonCanonicalSerial(ctx context.Context, noc []byte) {
 	}
 	serial := hex.EncodeToString(cert.SerialNumber)
 	level := slog.LevelDebug
-	if peerSerialWarnings.first(c.peer, serial) {
+	if peerSerialWarnings.first(datatype.NodeID(c.peer), serial) {
 		level = slog.LevelWarn
 	}
 	c.log.Log(ctx, level, "matter.controller.case.peer_noc_serial_not_canonical",
@@ -402,7 +403,7 @@ func (c *caseClient) warnNonCanonicalSerial(ctx context.Context, noc []byte) {
 var peerSerialWarnings = &serialWarnings{seen: map[serialWarningKey]struct{}{}}
 
 type serialWarningKey struct {
-	node   uint64
+	node   datatype.NodeID
 	serial string
 }
 
@@ -413,7 +414,7 @@ type serialWarnings struct {
 
 // first reports whether (node, serial) is seen for the first time, and
 // records it.
-func (w *serialWarnings) first(node uint64, serial string) bool {
+func (w *serialWarnings) first(node datatype.NodeID, serial string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	k := serialWarningKey{node, serial}

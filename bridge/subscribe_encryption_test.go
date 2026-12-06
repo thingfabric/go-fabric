@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -40,8 +41,8 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 		bridgeKey := bytes.Repeat([]byte{0xAA}, 16)
 		peerKey := bytes.Repeat([]byte{0xBB}, 16)
 		const (
-			bridgeNodeID uint64 = 0xBBBBAAAA
-			peerNodeID   uint64 = 0xCCCCDDDD
+			bridgeNodeID datatype.NodeID = 0xBBBBAAAA
+			peerNodeID   datatype.NodeID = 0xCCCCDDDD
 		)
 		bridgeSess, err := channel.New(channel.Config{
 			EncryptKey:     bridgeKey,
@@ -77,11 +78,11 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 			t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
 		}
 
-		const sessionID uint16 = 1
+		const sessionID datatype.SessionID = 1
 		b := &Bridge{}
 		b.listener = listener
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-			if id == sessionID {
+			if datatype.SessionID(id) == sessionID {
 				return bridgeSess, true
 			}
 			return nil, false
@@ -127,7 +128,7 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 		if hdr.MessageCounter != counter {
 			t.Errorf("hdr.MessageCounter = %d, want %d", hdr.MessageCounter, counter)
 		}
-		if hdr.DestSize != message.DestNodeID || hdr.DestNodeID != target.peerSourceNodeID {
+		if hdr.DestSize != message.DestNodeID || datatype.NodeID(hdr.DestNodeID) != target.peerSourceNodeID {
 			t.Errorf("dest echo: size=%d node=%x, want size=%d node=%x",
 				hdr.DestSize, hdr.DestNodeID, message.DestNodeID, target.peerSourceNodeID)
 		}
@@ -173,4 +174,6 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 // surface so the test wires lookup logic inline.
 type sessionLookupFunc func(uint16) (*channel.Session, bool)
 
-func (f sessionLookupFunc) Lookup(id uint16) (*channel.Session, bool) { return f(id) }
+func (f sessionLookupFunc) Lookup(id datatype.SessionID) (*channel.Session, bool) {
+	return f(uint16(id))
+}

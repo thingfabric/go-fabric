@@ -15,38 +15,39 @@ package groupcast
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0065
-	Name             = "Groupcast"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0065
+	Name                         = "Groupcast"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrMembership         uint32 = 0x0000 // list[MembershipStruct], M, R F V, N
-	AttrMaxMembershipCount uint32 = 0x0001 // uint16, M, R V, F
-	AttrMaxMcastAddrCount  uint32 = 0x0002 // uint16, M, R V, F
-	AttrUsedMcastAddrCount uint32 = 0x0003 // uint16, M, R V, F
-	AttrFabricUnderTest    uint32 = 0x0004 // fabric-idx, M, R V
+	AttrMembership         datatype.AttributeID = 0x0000 // list[MembershipStruct], M, R F V, N
+	AttrMaxMembershipCount datatype.AttributeID = 0x0001 // uint16, M, R V, F
+	AttrMaxMcastAddrCount  datatype.AttributeID = 0x0002 // uint16, M, R V, F
+	AttrUsedMcastAddrCount datatype.AttributeID = 0x0003 // uint16, M, R V, F
+	AttrFabricUnderTest    datatype.AttributeID = 0x0004 // fabric-idx, M, R V
 )
 
 // Command ids.
 const (
-	CmdJoinGroup             uint32 = 0x00 // request → status, M
-	CmdLeaveGroup            uint32 = 0x01 // request → LeaveGroupResponse, M
-	CmdLeaveGroupResponse    uint32 = 0x02 // response, M
-	CmdUpdateGroupKey        uint32 = 0x03 // request → status, M
-	CmdConfigureAuxiliaryAcl uint32 = 0x04 // request → status, LN
-	CmdGroupcastTesting      uint32 = 0x05 // request → status, M
+	CmdJoinGroup             datatype.CommandID = 0x00 // request → status, M
+	CmdLeaveGroup            datatype.CommandID = 0x01 // request → LeaveGroupResponse, M
+	CmdLeaveGroupResponse    datatype.CommandID = 0x02 // response, M
+	CmdUpdateGroupKey        datatype.CommandID = 0x03 // request → status, M
+	CmdConfigureAuxiliaryAcl datatype.CommandID = 0x04 // request → status, LN
+	CmdGroupcastTesting      datatype.CommandID = 0x05 // request → status, M
 )
 
 // Event ids.
 const (
-	EventGroupcastTesting uint32 = 0x00 // info, M
+	EventGroupcastTesting datatype.EventID = 0x00 // info, M
 )
 
 // Feature is a Groupcast FeatureMap bit.
@@ -101,35 +102,35 @@ var GroupcastTestResultEnumDef = &spec.Enum{Name: "GroupcastTestResultEnum", Bit
 
 // MembershipStruct is the MembershipStruct struct.
 type MembershipStruct struct {
-	GroupId         uint16                  // 0: group-id, M, min 1
-	Endpoints       *[]uint16               // 1: list[endpoint-no], LN, max 255
-	KeySetId        uint16                  // 2: uint16, M, min 1
-	HasAuxiliaryAcl *bool                   // 3: bool, LN
-	McastAddrPolicy MulticastAddrPolicyEnum // 4: MulticastAddrPolicyEnum, M
-	FabricIndex     uint8                   // 254: FabricIndex, M, 1 to 254
+	GroupId         datatype.GroupID           // 0: group-id, M, min 1
+	Endpoints       *[]datatype.EndpointNumber // 1: list[endpoint-no], LN, max 255
+	KeySetId        uint16                     // 2: uint16, M, min 1
+	HasAuxiliaryAcl *bool                      // 3: bool, LN
+	McastAddrPolicy MulticastAddrPolicyEnum    // 4: MulticastAddrPolicyEnum, M
+	FabricIndex     datatype.FabricIndex       // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v MembershipStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
-	spec.PutOptional(enc, tlv.ContextTag(1), v.Endpoints, spec.PutList(spec.PutUint[uint16]))
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutOptional(enc, tlv.ContextTag(1), v.Endpoints, spec.PutList(spec.PutUint[datatype.EndpointNumber]))
 	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.KeySetId)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.HasAuxiliaryAcl, spec.PutBool)
 	spec.PutUint[MulticastAddrPolicyEnum](enc, tlv.ContextTag(4), v.McastAddrPolicy)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *MembershipStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "MembershipStruct",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUintIn[uint16](16, 1, 65535)),
-		spec.Bind(1, "Endpoints", false, &v.Endpoints, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeUint[uint16](16), 0, 255))),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUintIn[datatype.GroupID](16, 1, 65535)),
+		spec.Bind(1, "Endpoints", false, &v.Endpoints, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeUint[datatype.EndpointNumber](16), 0, 255))),
 		spec.Bind(2, "KeySetId", true, &v.KeySetId, spec.DecodeUintIn[uint16](16, 1, 65535)),
 		spec.Bind(3, "HasAuxiliaryAcl", false, &v.HasAuxiliaryAcl, spec.DecodeOptional(spec.DecodeBool)),
 		spec.Bind(4, "McastAddrPolicy", true, &v.McastAddrPolicy, spec.DecodeUint[MulticastAddrPolicyEnum](8)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -138,15 +139,15 @@ func (v *MembershipStruct) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v MembershipStruct) Clone() MembershipStruct {
 	c := v
-	c.Endpoints = func(p *[]uint16) *[]uint16 {
+	c.Endpoints = func(p *[]datatype.EndpointNumber) *[]datatype.EndpointNumber {
 		if p == nil {
 			return nil
 		}
-		x := func(s []uint16) []uint16 {
+		x := func(s []datatype.EndpointNumber) []datatype.EndpointNumber {
 			if s == nil {
 				return nil
 			}
-			out := make([]uint16, len(s))
+			out := make([]datatype.EndpointNumber, len(s))
 			copy(out, s)
 			return out
 		}((*p))
@@ -189,20 +190,20 @@ var MulticastAddrPolicyEnumDef = &spec.Enum{Name: "MulticastAddrPolicyEnum", Bit
 
 // JoinGroupRequest is the JoinGroup command payload.
 type JoinGroupRequest struct {
-	GroupId          uint16                   // 0: group-id, M, min 1
-	Endpoints        []uint16                 // 1: list[endpoint-no], M, desc
-	KeySetId         uint16                   // 2: uint16, M, min 1
-	Key              *[]byte                  // 3: octstr, O, 16
-	UseAuxiliaryAcl  *bool                    // 4: bool, [LN]
-	ReplaceEndpoints *bool                    // 5: bool, [LN]
-	McastAddrPolicy  *MulticastAddrPolicyEnum // 6: MulticastAddrPolicyEnum, O
+	GroupId          datatype.GroupID          // 0: group-id, M, min 1
+	Endpoints        []datatype.EndpointNumber // 1: list[endpoint-no], M, desc
+	KeySetId         uint16                    // 2: uint16, M, min 1
+	Key              *[]byte                   // 3: octstr, O, 16
+	UseAuxiliaryAcl  *bool                     // 4: bool, [LN]
+	ReplaceEndpoints *bool                     // 5: bool, [LN]
+	McastAddrPolicy  *MulticastAddrPolicyEnum  // 6: MulticastAddrPolicyEnum, O
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v JoinGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
-	spec.PutList(spec.PutUint[uint16])(enc, tlv.ContextTag(1), v.Endpoints)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutList(spec.PutUint[datatype.EndpointNumber])(enc, tlv.ContextTag(1), v.Endpoints)
 	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.KeySetId)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.Key, spec.PutBytes)
 	spec.PutOptional(enc, tlv.ContextTag(4), v.UseAuxiliaryAcl, spec.PutBool)
@@ -214,8 +215,8 @@ func (v JoinGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *JoinGroupRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "JoinGroup",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUintIn[uint16](16, 1, 65535)),
-		spec.Bind(1, "Endpoints", true, &v.Endpoints, spec.DecodeList(spec.DecodeUint[uint16](16))),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUintIn[datatype.GroupID](16, 1, 65535)),
+		spec.Bind(1, "Endpoints", true, &v.Endpoints, spec.DecodeList(spec.DecodeUint[datatype.EndpointNumber](16))),
 		spec.Bind(2, "KeySetId", true, &v.KeySetId, spec.DecodeUintIn[uint16](16, 1, 65535)),
 		spec.Bind(3, "Key", false, &v.Key, spec.DecodeOptional(spec.DecodeBytesIn(16, 16))),
 		spec.Bind(4, "UseAuxiliaryAcl", false, &v.UseAuxiliaryAcl, spec.DecodeOptional(spec.DecodeBool)),
@@ -229,11 +230,11 @@ func (v *JoinGroupRequest) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v JoinGroupRequest) Clone() JoinGroupRequest {
 	c := v
-	c.Endpoints = func(s []uint16) []uint16 {
+	c.Endpoints = func(s []datatype.EndpointNumber) []datatype.EndpointNumber {
 		if s == nil {
 			return nil
 		}
-		out := make([]uint16, len(s))
+		out := make([]datatype.EndpointNumber, len(s))
 		copy(out, s)
 		return out
 	}(v.Endpoints)
@@ -277,23 +278,23 @@ func (v JoinGroupRequest) Clone() JoinGroupRequest {
 
 // LeaveGroupRequest is the LeaveGroup command payload.
 type LeaveGroupRequest struct {
-	GroupId   uint16    // 0: group-id, M
-	Endpoints *[]uint16 // 1: list[endpoint-no], O, 1 to 20
+	GroupId   datatype.GroupID           // 0: group-id, M
+	Endpoints *[]datatype.EndpointNumber // 1: list[endpoint-no], O, 1 to 20
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v LeaveGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
-	spec.PutOptional(enc, tlv.ContextTag(1), v.Endpoints, spec.PutList(spec.PutUint[uint16]))
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutOptional(enc, tlv.ContextTag(1), v.Endpoints, spec.PutList(spec.PutUint[datatype.EndpointNumber]))
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *LeaveGroupRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "LeaveGroup",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
-		spec.Bind(1, "Endpoints", false, &v.Endpoints, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeUint[uint16](16), 1, 20))),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
+		spec.Bind(1, "Endpoints", false, &v.Endpoints, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeUint[datatype.EndpointNumber](16), 1, 20))),
 	)
 }
 
@@ -302,15 +303,15 @@ func (v *LeaveGroupRequest) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v LeaveGroupRequest) Clone() LeaveGroupRequest {
 	c := v
-	c.Endpoints = func(p *[]uint16) *[]uint16 {
+	c.Endpoints = func(p *[]datatype.EndpointNumber) *[]datatype.EndpointNumber {
 		if p == nil {
 			return nil
 		}
-		x := func(s []uint16) []uint16 {
+		x := func(s []datatype.EndpointNumber) []datatype.EndpointNumber {
 			if s == nil {
 				return nil
 			}
-			out := make([]uint16, len(s))
+			out := make([]datatype.EndpointNumber, len(s))
 			copy(out, s)
 			return out
 		}((*p))
@@ -321,23 +322,23 @@ func (v LeaveGroupRequest) Clone() LeaveGroupRequest {
 
 // LeaveGroupResponse is the LeaveGroupResponse command payload.
 type LeaveGroupResponse struct {
-	GroupId   uint16   // 0: group-id, M
-	Endpoints []uint16 // 1: list[endpoint-no], M, max 20
+	GroupId   datatype.GroupID          // 0: group-id, M
+	Endpoints []datatype.EndpointNumber // 1: list[endpoint-no], M, max 20
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v LeaveGroupResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
-	spec.PutList(spec.PutUint[uint16])(enc, tlv.ContextTag(1), v.Endpoints)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutList(spec.PutUint[datatype.EndpointNumber])(enc, tlv.ContextTag(1), v.Endpoints)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *LeaveGroupResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "LeaveGroupResponse",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
-		spec.Bind(1, "Endpoints", true, &v.Endpoints, spec.DecodeListIn(spec.DecodeUint[uint16](16), 0, 20)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
+		spec.Bind(1, "Endpoints", true, &v.Endpoints, spec.DecodeListIn(spec.DecodeUint[datatype.EndpointNumber](16), 0, 20)),
 	)
 }
 
@@ -346,11 +347,11 @@ func (v *LeaveGroupResponse) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v LeaveGroupResponse) Clone() LeaveGroupResponse {
 	c := v
-	c.Endpoints = func(s []uint16) []uint16 {
+	c.Endpoints = func(s []datatype.EndpointNumber) []datatype.EndpointNumber {
 		if s == nil {
 			return nil
 		}
-		out := make([]uint16, len(s))
+		out := make([]datatype.EndpointNumber, len(s))
 		copy(out, s)
 		return out
 	}(v.Endpoints)
@@ -358,21 +359,21 @@ func (v LeaveGroupResponse) Clone() LeaveGroupResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (LeaveGroupResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (LeaveGroupResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdLeaveGroupResponse
 }
 
 // UpdateGroupKeyRequest is the UpdateGroupKey command payload.
 type UpdateGroupKeyRequest struct {
-	GroupId  uint16  // 0: group-id, M, min 1
-	KeySetId uint16  // 1: uint16, M, min 1
-	Key      *[]byte // 2: octstr, O, 16
+	GroupId  datatype.GroupID // 0: group-id, M, min 1
+	KeySetId uint16           // 1: uint16, M, min 1
+	Key      *[]byte          // 2: octstr, O, 16
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v UpdateGroupKeyRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.KeySetId)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.Key, spec.PutBytes)
 	_ = enc.EndContainer()
@@ -381,7 +382,7 @@ func (v UpdateGroupKeyRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *UpdateGroupKeyRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "UpdateGroupKey",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUintIn[uint16](16, 1, 65535)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUintIn[datatype.GroupID](16, 1, 65535)),
 		spec.Bind(1, "KeySetId", true, &v.KeySetId, spec.DecodeUintIn[uint16](16, 1, 65535)),
 		spec.Bind(2, "Key", false, &v.Key, spec.DecodeOptional(spec.DecodeBytesIn(16, 16))),
 	)
@@ -411,14 +412,14 @@ func (v UpdateGroupKeyRequest) Clone() UpdateGroupKeyRequest {
 
 // ConfigureAuxiliaryAclRequest is the ConfigureAuxiliaryAcl command payload.
 type ConfigureAuxiliaryAclRequest struct {
-	GroupId         uint16 // 0: group-id, M
-	UseAuxiliaryAcl bool   // 1: bool, M
+	GroupId         datatype.GroupID // 0: group-id, M
+	UseAuxiliaryAcl bool             // 1: bool, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v ConfigureAuxiliaryAclRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	spec.PutBool(enc, tlv.ContextTag(1), v.UseAuxiliaryAcl)
 	_ = enc.EndContainer()
 }
@@ -426,7 +427,7 @@ func (v ConfigureAuxiliaryAclRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *ConfigureAuxiliaryAclRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ConfigureAuxiliaryAcl",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(1, "UseAuxiliaryAcl", true, &v.UseAuxiliaryAcl, spec.DecodeBool),
 	)
 }
@@ -470,15 +471,15 @@ func (v GroupcastTestingRequest) Clone() GroupcastTestingRequest {
 
 // GroupcastTestingEvent is the GroupcastTesting event payload.
 type GroupcastTestingEvent struct {
-	SourceIpAddress      *[]byte                 // 0: ipv6adr, O, 16
-	DestinationIpAddress *[]byte                 // 1: ipv6adr, O, 16
-	GroupId              *uint16                 // 2: group-id, O
-	EndpointId           *uint16                 // 3: endpoint-no, O
-	ClusterId            *uint32                 // 4: cluster-id, O
-	ElementId            *uint32                 // 5: uint32, O
-	AccessAllowed        *bool                   // 6: bool, O
-	GroupcastTestResult  GroupcastTestResultEnum // 7: GroupcastTestResultEnum, M
-	FabricIndex          uint8                   // 254: FabricIndex, M, 1 to 254
+	SourceIpAddress      *[]byte                  // 0: ipv6adr, O, 16
+	DestinationIpAddress *[]byte                  // 1: ipv6adr, O, 16
+	GroupId              *datatype.GroupID        // 2: group-id, O
+	EndpointId           *datatype.EndpointNumber // 3: endpoint-no, O
+	ClusterId            *datatype.ClusterID      // 4: cluster-id, O
+	ElementId            *uint32                  // 5: uint32, O
+	AccessAllowed        *bool                    // 6: bool, O
+	GroupcastTestResult  GroupcastTestResultEnum  // 7: GroupcastTestResultEnum, M
+	FabricIndex          datatype.FabricIndex     // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -486,13 +487,13 @@ func (v GroupcastTestingEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutOptional(enc, tlv.ContextTag(0), v.SourceIpAddress, spec.PutBytes)
 	spec.PutOptional(enc, tlv.ContextTag(1), v.DestinationIpAddress, spec.PutBytes)
-	spec.PutOptional(enc, tlv.ContextTag(2), v.GroupId, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(3), v.EndpointId, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(4), v.ClusterId, spec.PutUint[uint32])
+	spec.PutOptional(enc, tlv.ContextTag(2), v.GroupId, spec.PutUint[datatype.GroupID])
+	spec.PutOptional(enc, tlv.ContextTag(3), v.EndpointId, spec.PutUint[datatype.EndpointNumber])
+	spec.PutOptional(enc, tlv.ContextTag(4), v.ClusterId, spec.PutUint[datatype.ClusterID])
 	spec.PutOptional(enc, tlv.ContextTag(5), v.ElementId, spec.PutUint[uint32])
 	spec.PutOptional(enc, tlv.ContextTag(6), v.AccessAllowed, spec.PutBool)
 	spec.PutUint[GroupcastTestResultEnum](enc, tlv.ContextTag(7), v.GroupcastTestResult)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -501,13 +502,13 @@ func (v *GroupcastTestingEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GroupcastTesting",
 		spec.Bind(0, "SourceIpAddress", false, &v.SourceIpAddress, spec.DecodeOptional(spec.DecodeBytesIn(16, 16))),
 		spec.Bind(1, "DestinationIpAddress", false, &v.DestinationIpAddress, spec.DecodeOptional(spec.DecodeBytesIn(16, 16))),
-		spec.Bind(2, "GroupId", false, &v.GroupId, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
-		spec.Bind(3, "EndpointId", false, &v.EndpointId, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
-		spec.Bind(4, "ClusterId", false, &v.ClusterId, spec.DecodeOptional(spec.DecodeUint[uint32](32))),
+		spec.Bind(2, "GroupId", false, &v.GroupId, spec.DecodeOptional(spec.DecodeUint[datatype.GroupID](16))),
+		spec.Bind(3, "EndpointId", false, &v.EndpointId, spec.DecodeOptional(spec.DecodeUint[datatype.EndpointNumber](16))),
+		spec.Bind(4, "ClusterId", false, &v.ClusterId, spec.DecodeOptional(spec.DecodeUint[datatype.ClusterID](32))),
 		spec.Bind(5, "ElementId", false, &v.ElementId, spec.DecodeOptional(spec.DecodeUint[uint32](32))),
 		spec.Bind(6, "AccessAllowed", false, &v.AccessAllowed, spec.DecodeOptional(spec.DecodeBool)),
 		spec.Bind(7, "GroupcastTestResult", true, &v.GroupcastTestResult, spec.DecodeUint[GroupcastTestResultEnum](8)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -544,21 +545,21 @@ func (v GroupcastTestingEvent) Clone() GroupcastTestingEvent {
 		}((*p))
 		return &x
 	}(v.DestinationIpAddress)
-	c.GroupId = func(p *uint16) *uint16 {
+	c.GroupId = func(p *datatype.GroupID) *datatype.GroupID {
 		if p == nil {
 			return nil
 		}
 		x := *p
 		return &x
 	}(v.GroupId)
-	c.EndpointId = func(p *uint16) *uint16 {
+	c.EndpointId = func(p *datatype.EndpointNumber) *datatype.EndpointNumber {
 		if p == nil {
 			return nil
 		}
 		x := *p
 		return &x
 	}(v.EndpointId)
-	c.ClusterId = func(p *uint32) *uint32 {
+	c.ClusterId = func(p *datatype.ClusterID) *datatype.ClusterID {
 		if p == nil {
 			return nil
 		}

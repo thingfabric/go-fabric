@@ -13,6 +13,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The provider side: the manager as the ports of node/'s OTA provider
@@ -149,7 +150,7 @@ func (s providerPorts) EndQuery(a *mattercore.OTAUpdateAttempt) {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1802-1881 at db91886c
 // (admitQuery).
-func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sessionID uint16, reportedVersion uint32) bool {
+func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sessionID datatype.SessionID, reportedVersion uint32) bool {
 	m := s.m
 	p := peerOf(op)
 	transfer := m.admissionTransferOf(p)
@@ -318,7 +319,7 @@ func (s providerPorts) BDXTransferOptionsFor(p mattercore.OTAPeer) bdx.ScopeConf
 // MatterDropFabric implements contract.FabricScopedState: the removed
 // fabric's attempts end — the queued updates that followed them are reset
 // — and its nodes lose their transfer scope (owner decision 167).
-func (s providerPorts) MatterDropFabric(_ context.Context, fabricIndex uint8) error {
+func (s providerPorts) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	m := s.m
 	m.mu.Lock()
 	peers := m.attempts.DropFabric(fabricIndex)
@@ -331,7 +332,7 @@ func (s providerPorts) MatterDropFabric(_ context.Context, fabricIndex uint8) er
 
 // MatterHeldFabrics implements contract.FabricScopedState: the fabrics of
 // the running attempts.
-func (s providerPorts) MatterHeldFabrics() []uint8 {
+func (s providerPorts) MatterHeldFabrics() []datatype.FabricIndex {
 	s.m.mu.Lock()
 	defer s.m.unlock()
 	return s.m.attempts.Fabrics()

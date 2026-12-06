@@ -26,9 +26,11 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -62,7 +64,7 @@ func harnessCommissioner(t *testing.T, store attestation.PAAStore) (*commissione
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(ctx, mgr.HandleDatagram)
+		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	names := discovery.NewNames(&silentMDNS{out: make(chan mdns.QueryResponse)}, log)
 	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
@@ -187,9 +189,9 @@ func TestCommissionRevokedDAC(t *testing.T) {
 		t.Fatal(err)
 	}
 	paa := testCert{der: secattestation.TestPAANoVIDCert, cert: paaCert, key: secattestation.TestPAANoVIDPrivateKey}
-	pai := mint(t, certSpec{cn: "Matter Dev PAI 0xFFF1", vid: u16(0xFFF1), ca: true, pathLen0: true, serial: 0x3003}, &paa)
+	pai := mint(t, certSpec{cn: "Matter Dev PAI 0xFFF1", vid: new(datatype.VendorID(0xFFF1)), ca: true, pathLen0: true, serial: 0x3003}, &paa)
 	dacKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	dac := mint(t, certSpec{cn: "Matter Dev DAC 0xFFF1/0x8001", vid: u16(0xFFF1), pid: u16(0x8001), usage: x509.KeyUsageDigitalSignature, serial: 0x4004, key: dacKey}, &pai)
+	dac := mint(t, certSpec{cn: "Matter Dev DAC 0xFFF1/0x8001", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8001), usage: x509.KeyUsageDigitalSignature, serial: 0x4004, key: dacKey}, &pai)
 	if dac.cert.NotBefore.After(time.Now()) {
 		t.Fatal("DAC not yet valid")
 	}

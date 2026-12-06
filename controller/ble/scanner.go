@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
@@ -74,7 +75,8 @@ type Device struct {
 	Discriminator uint16
 	// VendorID and ProductID are the advertisement's (VP), 0 in an
 	// extended announcement.
-	VendorID, ProductID uint16
+	VendorID  datatype.VendorID
+	ProductID uint16
 	// HasAdditionalAdvertisementData is the flag of C3 data.
 	HasAdditionalAdvertisementData bool
 }
@@ -219,7 +221,7 @@ func (s *Scanner) handleDiscovered(p Peripheral, serviceData []byte) {
 		s.log.Debug("matter.ble.scan.not_matter", slog.String("address", p.Address), slog.Any("err", err))
 		return
 	}
-	dev := Device{Peripheral: p, Discriminator: adv.Discriminator, VendorID: adv.VendorID, ProductID: adv.ProductID, HasAdditionalAdvertisementData: adv.HasAdditionalAdvertisementData}
+	dev := Device{Peripheral: p, Discriminator: adv.Discriminator, VendorID: datatype.VendorID(adv.VendorID), ProductID: adv.ProductID, HasAdditionalAdvertisementData: adv.HasAdditionalAdvertisementData}
 	listening, hasListening := s.listeningTime()
 	s.mu.Lock()
 	defer s.mu.Unlock()

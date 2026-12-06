@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // otaApplier is the default [OTAApplier], the reference daemon's
@@ -41,13 +42,14 @@ import (
 // OtaRequestorTestInstance.ts:43-48, 151-164); without it, it leaves
 // SoftwareVersion alone.
 type otaApplier struct {
-	vendorID, productID uint16
-	basicInfo           *mattercore.BasicInformation
-	dir                 string
-	harness             bool
-	requestor           func() *mattercore.OTASoftwareUpdateRequestor
-	logger              *slog.Logger
-	clock               clock.Clock
+	vendorID  datatype.VendorID
+	productID uint16
+	basicInfo *mattercore.BasicInformation
+	dir       string
+	harness   bool
+	requestor func() *mattercore.OTASoftwareUpdateRequestor
+	logger    *slog.Logger
+	clock     clock.Clock
 
 	// life bounds the in-place restart (restartedWhenIdle); stop cancels
 	// it. mu guards stopped; work is the restart's goroutine, added under

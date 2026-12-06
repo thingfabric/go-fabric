@@ -18,6 +18,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -34,7 +35,7 @@ import (
 // seenEvent is an event the hook received, with the number the node had
 // stored while the hook ran.
 type seenEvent struct {
-	event  uint32
+	event  datatype.EventID
 	number uint64
 	stored uint64
 	value  any
@@ -49,7 +50,7 @@ type switchPair struct {
 	pair *fabrictest.Pair
 	node *client.Node
 	sw   *device.GenericSwitch
-	ep   uint16
+	ep   datatype.EndpointNumber
 
 	mu     sync.Mutex
 	events []seenEvent
@@ -77,16 +78,16 @@ func newSwitchPair(t *testing.T, multi bool) *switchPair {
 	sp.pair = site.UncommissionedPair(fabrictest.PairOptions{
 		Device: fabrictest.Topology{Bridged: []node.Endpoint{sw}},
 		Controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-			rc.Node.Hooks.Event = func(_ uint16, cluster, event uint32, e interaction.EventData, v any) {
+			rc.Node.Hooks.Event = func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e interaction.EventData, v any) {
 				if cluster != swdef.ClusterID {
 					return
 				}
 				var stored uint64
 				if n := sp.nodeOf(); n != nil {
-					stored = client.MaxEventNumber(n)
+					stored = uint64(client.MaxEventNumber(n))
 				}
 				sp.mu.Lock()
-				sp.events = append(sp.events, seenEvent{event, e.Number, stored, v})
+				sp.events = append(sp.events, seenEvent{event, uint64(e.Number), stored, v})
 				sp.mu.Unlock()
 			}
 		}},
@@ -106,9 +107,11 @@ func newSwitchPair(t *testing.T, multi bool) *switchPair {
 }
 
 // emit emits a switch event on the device.
-func (sp *switchPair) emit(t *testing.T, event uint32, payload any) {
+func (sp *switchPair) emit(t *testing.T, event datatype.EventID, payload any) {
 	t.Helper()
-	if err := sp.sw.Switch().Underlying().(interface{ EmitEvent(uint32, any) error }).EmitEvent(event, payload); err != nil {
+	if err := sp.sw.Switch().Underlying().(interface {
+		EmitEvent(datatype.EventID, any) error
+	}).EmitEvent(event, payload); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -183,7 +186,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		if len(got) != 1 || got[0].stored >= got[0].number {
 			t.Fatalf("events %+v: the number was stored before the observer received it", got)
 		}
-		if n := client.MaxEventNumber(sp.node); n != got[0].number {
+		if n := client.MaxEventNumber(sp.node); n != datatype.EventNumber(got[0].number) {
 			t.Fatalf("stored %d, want %d", n, got[0].number)
 		}
 	})
@@ -193,7 +196,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		sp := newSwitchPair(t, false)
 		sp.press(t)
 		got := sp.seen(t, 1)
-		if len(got) != 1 || client.MaxEventNumber(sp.node) != got[0].number {
+		if len(got) != 1 || client.MaxEventNumber(sp.node) != datatype.EventNumber(got[0].number) {
 			t.Fatalf("events %+v, stored %d", got, client.MaxEventNumber(sp.node))
 		}
 	})
@@ -204,10 +207,10 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		var mu sync.Mutex
 		var startUps []uint64
 		p := site.UncommissionedPair(fabrictest.PairOptions{Controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-			rc.Node.Hooks.Event = func(_ uint16, cluster, event uint32, e interaction.EventData, _ any) {
+			rc.Node.Hooks.Event = func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e interaction.EventData, _ any) {
 				if cluster == basicinfo.ClusterID && event == basicinfo.EventStartUp {
 					mu.Lock()
-					startUps = append(startUps, e.Number)
+					startUps = append(startUps, uint64(e.Number))
 					mu.Unlock()
 				}
 			}
@@ -224,7 +227,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		}
 		mu.Lock()
 		defer mu.Unlock()
-		if len(startUps) != 1 || client.MaxEventNumber(n) < startUps[0] {
+		if len(startUps) != 1 || client.MaxEventNumber(n) < datatype.EventNumber(startUps[0]) {
 			t.Fatalf("StartUp events %v, stored %d", startUps, client.MaxEventNumber(n))
 		}
 	})
@@ -239,7 +242,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		client.ObserveRequests(sp.node, func(r interaction.SubscribeRequest) {
 			if len(r.EventFilters) == 1 {
 				mu.Lock()
-				mins = append(mins, r.EventFilters[0].EventMin)
+				mins = append(mins, uint64(r.EventFilters[0].EventMin))
 				mu.Unlock()
 			}
 		})
@@ -269,7 +272,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		}
 		sp.press(t)
 		got := sp.seen(t, 2)
-		if len(got) != 2 || got[1].number <= got[0].number || client.MaxEventNumber(sp.node) != got[1].number {
+		if len(got) != 2 || got[1].number <= got[0].number || client.MaxEventNumber(sp.node) != datatype.EventNumber(got[1].number) {
 			t.Fatalf("events %+v, stored %d", got, client.MaxEventNumber(sp.node))
 		}
 	})
@@ -284,7 +287,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		sp.press(t)
 		sp.press(t)
 		got := sp.seen(t, 2)
-		if len(got) != 2 || client.MaxEventNumber(sp.node) != got[1].number {
+		if len(got) != 2 || client.MaxEventNumber(sp.node) != datatype.EventNumber(got[1].number) {
 			t.Fatalf("events %+v, stored %d", got, client.MaxEventNumber(sp.node))
 		}
 		var mu sync.Mutex
@@ -300,7 +303,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 			sessions := sp.pair.Device.Node().SessionDiagnostics().Sessions
 			ids := make([]uint16, 0, len(sessions))
 			for _, s := range sessions {
-				ids = append(ids, s.ID)
+				ids = append(ids, uint16(s.ID))
 			}
 			return ids
 		}
@@ -310,7 +313,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		// (subscription.Manager.CloseSession closes, never terminates).
 		if err := sp.pair.Device.Act(func(n *node.Node) error {
 			for _, id := range sessions {
-				n.Subscriptions().CloseSession(id)
+				n.Subscriptions().CloseSession(datatype.SessionID(id))
 			}
 			return nil
 		}); err != nil {
@@ -345,7 +348,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		sp.press(t)
 		number := sp.seen(t, 1)[0].number
 		client.DeliverEvent(sp.node, interaction.EventData{Path: im.ConcreteEventPath{Endpoint: sp.ep, Cluster: swdef.ClusterID, Event: swdef.EventInitialPress}, Number: 1})
-		if got := client.MaxEventNumber(sp.node); got != number {
+		if got := client.MaxEventNumber(sp.node); got != datatype.EventNumber(number) {
 			t.Fatalf("stored %d after a lower event, want %d", got, number)
 		}
 	})
@@ -361,7 +364,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		restored := c.Registry().Get(id)
-		if restored == nil || client.MaxEventNumber(restored) != number {
+		if restored == nil || client.MaxEventNumber(restored) != datatype.EventNumber(number) {
 			t.Fatalf("restored node %v, stored %d", restored, client.MaxEventNumber(restored))
 		}
 		var mu sync.Mutex
@@ -369,7 +372,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		client.ObserveRequests(restored, func(r interaction.SubscribeRequest) {
 			if len(r.EventFilters) == 1 {
 				mu.Lock()
-				mins = append(mins, r.EventFilters[0].EventMin)
+				mins = append(mins, uint64(r.EventFilters[0].EventMin))
 				mu.Unlock()
 			}
 		})
@@ -391,7 +394,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		sp.mu.Lock()
 		replayed := len(sp.events) - before
 		sp.mu.Unlock()
-		if replayed != 0 || len(mins) == 0 || mins[0] != number+1 || client.MaxEventNumber(restored) != number {
+		if replayed != 0 || len(mins) == 0 || mins[0] != number+1 || client.MaxEventNumber(restored) != datatype.EventNumber(number) {
 			t.Fatalf("replayed %d, asked from %v, stored %d; want none, %d, %d", replayed, mins, client.MaxEventNumber(restored), number+1, number)
 		}
 	})

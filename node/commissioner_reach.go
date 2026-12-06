@@ -9,14 +9,14 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/jointfabric"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
-// commissionerReach is the node's [jointfabric.CommissionerReach]: it
+// commissionerReach is the node's [jfadef.CommissionerReach]: it
 // reaches the commissioner that announced itself over the node's client
 // stack — a CASE session to the invoking peer ([Node.Peers]), the reads
 // of its AdministratorFabricIndex and of OperationalCredentials' Fabrics,
@@ -37,20 +37,20 @@ type commissionerReach struct {
 	observe func(*interaction.Report)
 }
 
-var _ jointfabric.CommissionerReach = commissionerReach{}
+var _ jfadef.CommissionerReach = commissionerReach{}
 
 // errNoClientStack is a reach of a peer without the node's client stack:
 // the commissioner reach's, or the time client's.
 var errNoClientStack = errors.New("node: reaching a peer needs Config.Client")
 
 // interaction opens the interaction with the peer, connecting first.
-func (r commissionerReach) interaction(ctx context.Context, p jointfabric.CommissionerPeer) (*interaction.Interaction, error) {
+func (r commissionerReach) interaction(ctx context.Context, p jfadef.Peer) (*interaction.Interaction, error) {
 	return r.n.peerInteraction(ctx, p.FabricIndex, p.NodeID)
 }
 
 // read reads one attribute unfiltered and returns its value; a status in
 // its place is an error.
-func (r commissionerReach) read(ctx context.Context, p jointfabric.CommissionerPeer, path im.ConcreteAttributePath) (spec.Node, error) {
+func (r commissionerReach) read(ctx context.Context, p jfadef.Peer, path im.ConcreteAttributePath) (spec.Node, error) {
 	rep, err := r.readReport(ctx, p, path)
 	if err != nil {
 		return spec.Node{}, err
@@ -70,7 +70,7 @@ func (r commissionerReach) read(ctx context.Context, p jointfabric.CommissionerP
 }
 
 // readReport is read's Read of path, unfiltered: its report.
-func (r commissionerReach) readReport(ctx context.Context, p jointfabric.CommissionerPeer, path im.ConcreteAttributePath) (*interaction.Report, error) {
+func (r commissionerReach) readReport(ctx context.Context, p jfadef.Peer, path im.ConcreteAttributePath) (*interaction.Report, error) {
 	ia, err := r.interaction(ctx, p)
 	if err != nil {
 		return nil, err
@@ -83,24 +83,24 @@ func (r commissionerReach) readReport(ctx context.Context, p jointfabric.Commiss
 // each attribute by its type on one endpoint (ReadAttribute<…>,
 // JCMCommissionee.cpp:46-69 at 6170af84). A path without them is a
 // wildcard on the wire — the whole node in the report (#429).
-func commissionerPath(endpointID uint16, clusterID, attrID uint32) im.ConcreteAttributePath {
+func commissionerPath(endpointID datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Endpoint: endpointID, Cluster: clusterID, Attribute: attrID,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}
 }
 
-func opCredsPath(attr uint32) im.ConcreteAttributePath {
+func opCredsPath(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return commissionerPath(0, opcreds.ClusterID, attr)
 }
 
-func administratorFabricIndexPath(endpointID uint16) im.ConcreteAttributePath {
+func administratorFabricIndexPath(endpointID datatype.EndpointNumber) im.ConcreteAttributePath {
 	return commissionerPath(endpointID, jfadef.ClusterID, jfadef.AttrAdministratorFabricIndex)
 }
 
 // ReadAdministratorFabricIndex reads the commissioner's
 // AdministratorFabricIndex on endpointID (JCMCommissionee.cpp:183-224).
-func (r commissionerReach) ReadAdministratorFabricIndex(ctx context.Context, p jointfabric.CommissionerPeer, endpointID uint16) (fabricIndex uint8, null bool, err error) {
+func (r commissionerReach) ReadAdministratorFabricIndex(ctx context.Context, p jfadef.Peer, endpointID datatype.EndpointNumber) (fabricIndex datatype.FabricIndex, null bool, err error) {
 	v, err := r.read(ctx, p, administratorFabricIndexPath(endpointID))
 	if err != nil {
 		return 0, false, err
@@ -109,11 +109,11 @@ func (r commissionerReach) ReadAdministratorFabricIndex(ctx context.Context, p j
 	if err != nil {
 		return 0, false, err
 	}
-	return idx.Value, idx.Null, nil
+	return datatype.FabricIndex(idx.Value), idx.Null, nil
 }
 
 // ReadFabrics reads the commissioner's Fabrics (:226-261).
-func (r commissionerReach) ReadFabrics(ctx context.Context, p jointfabric.CommissionerPeer) ([]opcreds.FabricDescriptorStruct, error) {
+func (r commissionerReach) ReadFabrics(ctx context.Context, p jfadef.Peer) ([]opcreds.FabricDescriptorStruct, error) {
 	v, err := r.read(ctx, p, opCredsPath(opcreds.AttrFabrics))
 	if err != nil {
 		return nil, err
@@ -123,7 +123,7 @@ func (r commissionerReach) ReadFabrics(ctx context.Context, p jointfabric.Commis
 
 // ReadTrustedRootCertificates reads the commissioner's
 // TrustedRootCertificates (:342-408).
-func (r commissionerReach) ReadTrustedRootCertificates(ctx context.Context, p jointfabric.CommissionerPeer) ([][]byte, error) {
+func (r commissionerReach) ReadTrustedRootCertificates(ctx context.Context, p jfadef.Peer) ([][]byte, error) {
 	v, err := r.read(ctx, p, opCredsPath(opcreds.AttrTrustedRootCertificates))
 	if err != nil {
 		return nil, err
@@ -132,7 +132,7 @@ func (r commissionerReach) ReadTrustedRootCertificates(ctx context.Context, p jo
 }
 
 // ReadNOCs reads the commissioner's NOCs (:410-479).
-func (r commissionerReach) ReadNOCs(ctx context.Context, p jointfabric.CommissionerPeer) ([]opcreds.NOCStruct, error) {
+func (r commissionerReach) ReadNOCs(ctx context.Context, p jfadef.Peer) ([]opcreds.NOCStruct, error) {
 	v, err := r.read(ctx, p, opCredsPath(opcreds.AttrNocs))
 	if err != nil {
 		return nil, err
@@ -147,7 +147,7 @@ func (r commissionerReach) ReadNOCs(ctx context.Context, p jointfabric.Commissio
 // challenge is that session's: the peer's newest after the invoke may be
 // another one, whose challenge the commissioner did not sign (review II,
 // R2-P6-conc-2451).
-func (r commissionerReach) SignVIDVerification(ctx context.Context, p jointfabric.CommissionerPeer, fabricIndex uint8, clientChallenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
+func (r commissionerReach) SignVIDVerification(ctx context.Context, p jfadef.Peer, fabricIndex datatype.FabricIndex, clientChallenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
 	pr, err := r.n.connectedPeer(ctx, p.FabricIndex, p.NodeID)
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
@@ -175,5 +175,5 @@ func (r commissionerReach) SignVIDVerification(ctx context.Context, p jointfabri
 // commissionerReachParticipant is a server that takes the node's reach
 // when it has none of its own (the Joint Fabric Administrator).
 type commissionerReachParticipant interface {
-	AttachCommissionerReach(r jointfabric.CommissionerReach)
+	AttachCommissionerReach(r jfadef.CommissionerReach)
 }

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -19,7 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-func lifecycleAttr(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+func lifecycleAttr(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -188,7 +189,7 @@ func TestAggregatorReplaceAndTopology(t *testing.T) {
 	if got := keys(); !slices.Equal(got, []string{"lamp"}) {
 		t.Errorf("Topology after Remove: %v, want [lamp]", got)
 	}
-	if d := n.Topology().Devices[0]; d.Added != node.Endpoint(dimmer) || d.DeviceType != uint16(device.DimmableLightID) {
+	if d := n.Topology().Devices[0]; d.Added != node.Endpoint(dimmer) || d.DeviceType != device.DimmableLightID {
 		t.Errorf("Topology's device %+v, want the replacement", d)
 	}
 }

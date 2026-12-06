@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -30,8 +31,8 @@ func fullRecord() Record {
 		},
 		Hostname: "host", OperationalHost: "b25f4dcb247973d5.local", DiscoveredAt: at, CommissionedAt: at.Add(time.Second), FabricIndexOnPeer: 3, TTL: 90 * time.Second,
 		DeviceIdentifier: "ABCD", Discriminator: ptr(uint16(3840)), CommissioningMode: 2,
-		VendorID: ptr(uint16(0xFFF1)), ProductID: ptr(uint16(0x8001)), DeviceType: ptr(uint32(0x10A)), DeviceName: "plug",
-		AttestedVendorID: ptr(uint16(0xFFF2)), AttestedProductID: ptr(uint16(0x8002)),
+		VendorID: new(datatype.VendorID(0xFFF1)), ProductID: ptr(uint16(0x8001)), DeviceType: new(datatype.DeviceTypeID(0x10A)), DeviceName: "plug",
+		AttestedVendorID: new(datatype.VendorID(0xFFF2)), AttestedProductID: ptr(uint16(0x8002)),
 		RotatingIdentifier: "RI", PairingHint: ptr(uint32(33)), PairingInstructions: "press",
 		ReportedSessionParameters: &sessionparams.Parameters{SessionIdleInterval: 500, SessionActiveInterval: 300, DataModelRevision: 19, SpecificationVersion: 0x01040200},
 		AdvertisedIntervals:       &AdvertisedIntervals{IdleInterval: ptr(500 * time.Millisecond), ActiveThreshold: ptr(4 * time.Second)},
@@ -95,18 +96,18 @@ func TestRecordDecodeErrors(t *testing.T) {
 	t.Parallel()
 	good, _ := fullRecord().encode()
 	for id := range uint32(recordFields) {
-		if id == recRetiredCATs {
+		if datatype.AttributeID(id) == recRetiredCATs {
 			continue // read and ignored (TestRecordIgnoresRetiredCATs)
 		}
-		values := map[uint32][]byte{id: good[recDeviceIdentifier]}
-		if id == recDeviceIdentifier || id == recHostname || id == recOperationalHost || id == recDeviceName || id == recRotatingIdentifier || id == recPairingInstructions {
-			values[id] = good[recFabricIndexOnPeer]
+		values := map[datatype.AttributeID][]byte{datatype.AttributeID(id): good[recDeviceIdentifier]}
+		if datatype.AttributeID(id) == recDeviceIdentifier || datatype.AttributeID(id) == recHostname || datatype.AttributeID(id) == recOperationalHost || datatype.AttributeID(id) == recDeviceName || datatype.AttributeID(id) == recRotatingIdentifier || datatype.AttributeID(id) == recPairingInstructions {
+			values[datatype.AttributeID(id)] = good[recFabricIndexOnPeer]
 		}
 		if _, err := decodeRecord(values); err == nil {
 			t.Errorf("field %d: a value of the wrong type decoded", id)
 		}
 	}
-	if _, err := decodeRecord(map[uint32][]byte{recAddresses: {0xFF}}); err == nil {
+	if _, err := decodeRecord(map[datatype.AttributeID][]byte{recAddresses: {0xFF}}); err == nil {
 		t.Error("an unreadable value decoded")
 	}
 	bad, _ := Record{Addresses: []NetworkAddress{{}}}.encode()
@@ -226,7 +227,7 @@ func TestRecordAttestedProduct(t *testing.T) {
 	if !reflect.DeepEqual(legacy, want) {
 		t.Fatalf("legacy record\n got %+v\nwant %+v", legacy, want)
 	}
-	half, err := Record{AttestedVendorID: ptr(uint16(1))}.encode()
+	half, err := Record{AttestedVendorID: new(datatype.VendorID(1))}.encode()
 	if err != nil || half[recAttestedProduct] != nil {
 		t.Fatalf("a half-set pair stored %x, %v", half[recAttestedProduct], err)
 	}
@@ -314,7 +315,7 @@ func TestNodeRecord(t *testing.T) {
 		t.Fatalf("reloaded record %+v", again.Record())
 	}
 	// A malformed stored record fails the load.
-	_ = st.Save("bad", 0, recordCluster, map[uint32][]byte{recHostname: {0xFF}}, nil)
+	_ = st.Save("bad", 0, recordCluster, map[datatype.AttributeID][]byte{recHostname: {0xFF}}, nil)
 	if _, err := New(Config{ID: "bad", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})}); err == nil {
 		t.Fatal("a malformed record loaded")
 	}

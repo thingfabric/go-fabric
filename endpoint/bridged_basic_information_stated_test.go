@@ -9,6 +9,7 @@ import (
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
@@ -22,17 +23,17 @@ import (
 func TestBridgedBasicInformationServesWhatTheHostStated(t *testing.T) {
 	t.Parallel()
 	str := func(s string) *string { return &s }
-	vid := uint16(0x1234)
+	vid := datatype.VendorID(0x1234)
 	for name, tc := range map[string]struct {
 		stated bdbidef.Patch
-		want   map[uint32]any // nil value: not served
+		want   map[datatype.AttributeID]any // nil value: not served
 	}{
-		"nothing stated": {bdbidef.Patch{}, map[uint32]any{
+		"nothing stated": {bdbidef.Patch{}, map[datatype.AttributeID]any{
 			bdbidef.AttrSerialNumber: nil, bdbidef.AttrNodeLabel: nil, bdbidef.AttrProductName: "ADDR-1",
 		}},
-		"stated": {bdbidef.Patch{SerialNumber: str("SN-7"), NodeLabel: str(""), ProductName: str("Lamp"), VendorId: &vid, PartNumber: str("P-1")}, map[uint32]any{
+		"stated": {bdbidef.Patch{SerialNumber: str("SN-7"), NodeLabel: str(""), ProductName: str("Lamp"), VendorId: &vid, PartNumber: str("P-1")}, map[datatype.AttributeID]any{
 			bdbidef.AttrSerialNumber: "SN-7", bdbidef.AttrNodeLabel: "", bdbidef.AttrProductName: "Lamp",
-			bdbidef.AttrVendorId: uint16(0x1234), bdbidef.AttrPartNumber: "P-1",
+			bdbidef.AttrVendorId: datatype.VendorID(0x1234), bdbidef.AttrPartNumber: "P-1",
 		}},
 	} {
 		a, err := endpoint.New(endpointtest.NewFakeStore(), endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)

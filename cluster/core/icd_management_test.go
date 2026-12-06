@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
@@ -34,7 +35,7 @@ func icdStore(t *testing.T) *memstore.Store {
 	for i := range 2 {
 		b := byte(i + 1)
 		if _, err := st.AddFabric(t.Context(), store.FabricRecord{
-			FabricID: uint64(b), RootPublicKey: bytes.Repeat([]byte{b}, 65), RootCert: []byte{b}, VendorID: 0xFFF1,
+			FabricID: datatype.FabricID(b), RootPublicKey: bytes.Repeat([]byte{b}, 65), RootCert: []byte{b}, VendorID: 0xFFF1,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -43,10 +44,10 @@ func icdStore(t *testing.T) *memstore.Store {
 }
 
 // invokeCtx is a command's context on fabric, with privilege granted.
-func icdInvokeCtx(fabric, privilege uint8) context.Context {
+func icdInvokeCtx(fabric datatype.FabricIndex, privilege uint8) context.Context {
 	ctx := im.WithFabricFilter(context.Background(), true, fabric)
-	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: core.ICDManagementClusterID})
-	return im.WithAuthority(ctx, func(_ uint16, _ uint32, want uint8) im.StatusCode {
+	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: icddef.ClusterID})
+	return im.WithAuthority(ctx, func(_ datatype.EndpointNumber, _ datatype.ClusterID, want uint8) im.StatusCode {
 		if want <= privilege {
 			return im.StatusSuccess
 		}
@@ -124,7 +125,7 @@ func TestICDManagementConfigValidate(t *testing.T) {
 func TestICDManagementDefaults(t *testing.T) {
 	t.Parallel()
 	s := newICDServer(t, core.ICDManagementConfig{})
-	for attr, want := range map[uint32]any{
+	for attr, want := range map[datatype.AttributeID]any{
 		icddef.AttrIdleModeDuration:          uint32(1),
 		icddef.AttrActiveModeDuration:        uint32(300),
 		icddef.AttrActiveModeThreshold:       uint16(300),
@@ -214,9 +215,9 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		}
 
 		admin := icdInvokeCtx(1, privAdminister)
-		reg := func(ctx context.Context, node uint64, k []byte, vk *[]byte, ct icddef.ClientTypeEnum) error {
+		reg := func(ctx context.Context, node datatype.NodeID, k []byte, vk *[]byte, ct icddef.ClientTypeEnum) error {
 			_, err := s.MatterInvoke(ctx, icddef.CmdRegisterClient, icddef.RegisterClientRequest{
-				CheckInNodeId: node, MonitoredSubject: node, Key: k, VerificationKey: vk, ClientType: ct,
+				CheckInNodeId: node, MonitoredSubject: uint64(node), Key: k, VerificationKey: vk, ClientType: ct,
 			})
 			return err
 		}
@@ -415,7 +416,7 @@ func TestICDManagementRefusals(t *testing.T) {
 	if _, err := s.MatterInvoke(icdInvokeCtx(0, privAdminister), icddef.CmdRegisterClient, icddef.RegisterClientRequest{Key: icdKey(1)}); icdStatus(err) != im.StatusUnsupportedAccess {
 		t.Fatalf("no fabric = %v", err)
 	}
-	for _, cmd := range []uint32{icddef.CmdRegisterClient, icddef.CmdUnregisterClient, icddef.CmdStayActiveRequest} {
+	for _, cmd := range []datatype.CommandID{icddef.CmdRegisterClient, icddef.CmdUnregisterClient, icddef.CmdStayActiveRequest} {
 		if _, err := s.MatterInvoke(icdInvokeCtx(1, privAdminister), cmd, "junk"); icdStatus(err) != im.StatusInvalidCommand {
 			t.Errorf("command 0x%02X with junk = %v", cmd, err)
 		}
@@ -508,9 +509,9 @@ func TestICDRegisterClientHoldsClientTypeToItsEnum(t *testing.T) {
 		ClientsSupportedPerFabric: 2, Store: icdStore(t),
 	})
 	admin := icdInvokeCtx(1, privAdminister)
-	reg := func(node uint64, ct icddef.ClientTypeEnum) error {
+	reg := func(node datatype.NodeID, ct icddef.ClientTypeEnum) error {
 		_, err := s.MatterInvoke(admin, icddef.CmdRegisterClient, icddef.RegisterClientRequest{
-			CheckInNodeId: node, MonitoredSubject: node, Key: icdKey(1), ClientType: ct,
+			CheckInNodeId: node, MonitoredSubject: uint64(node), Key: icdKey(1), ClientType: ct,
 		})
 		return err
 	}

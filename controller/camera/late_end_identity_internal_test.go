@@ -13,6 +13,7 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // routedIO is the manager's device I/O with the establishing offer routed
@@ -64,7 +65,7 @@ func newReuseFixture(t *testing.T, ids ...uint16) *reuseFixture {
 func (x *reuseFixture) start(t *testing.T, key string) *Session {
 	t.Helper()
 	offer := psOffer
-	sess, err := x.s.StartStream(t.Context(), StartRequest{Node: cmdErrNode(t), Endpoint: tEndpoint, Usage: csdef.StreamUsageLiveView, Offer: &offer, DeclineAudio: true, Owner: "conn-1", Key: key})
+	sess, err := x.s.StartStream(t.Context(), StartRequest{Node: cmdErrNode(t), Endpoint: datatype.EndpointNumber(tEndpoint), Usage: csdef.StreamUsageLiveView, Offer: &offer, DeclineAudio: true, Owner: "conn-1", Key: key})
 	if err != nil {
 		t.Fatalf("start %s: %v", key, err)
 	}
@@ -93,7 +94,7 @@ func (x *reuseFixture) endsOf(id uint16) []EndCause {
 // Signals open, its offer recorded and its entry in the requestor.
 func (x *reuseFixture) intact(t *testing.T, sess *Session) {
 	t.Helper()
-	k := sessionKey{tNode, tEndpoint, 42}
+	k := sessionKey{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42}
 	x.s.mu.Lock()
 	held := x.s.sessions[k]
 	x.s.mu.Unlock()
@@ -142,7 +143,7 @@ func TestLateEndSparesTheSessionThatReusedItsID(t *testing.T) {
 			defer close(delivered)
 			// The camera ends 43: this goroutine delivers its end and
 			// holds the delivery in the observer.
-			x.s.onSignal(Signal{Kind: SignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 43, PeerNodeId: tNode, PeerEndpointId: tEndpoint}})
+			x.s.onSignal(Signal{Kind: SignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 43, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
 		}()
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
@@ -202,7 +203,7 @@ func TestOverflowEndSparesTheSessionThatReusedItsID(t *testing.T) {
 	x.s.cfg.Observer.SessionEnded = x.ended
 	old := x.start(t, "a")
 	// The camera ends 42 and hands it out again.
-	x.s.onSignal(Signal{Kind: SignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: tNode, PeerEndpointId: tEndpoint}})
+	x.s.onSignal(Signal{Kind: SignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
 	c := x.start(t, "c")
 	before := len(x.s.m.io.(routedIO).recorded())
 

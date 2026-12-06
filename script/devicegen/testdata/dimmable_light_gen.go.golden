@@ -11,13 +11,14 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // DimmableLight device type identity: 0x0101, revision 4.
 const (
-	DimmableLightID       schema.DeviceTypeID = 0x0101
-	DimmableLightRevision uint16              = 4
+	DimmableLightID       datatype.DeviceTypeID = 0x0101
+	DimmableLightRevision uint16                = 4
 )
 
 // DimmableLightType returns the DimmableLight device type, matter.js's packages/node/src/devices/dimmable-light.ts;

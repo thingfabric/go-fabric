@@ -35,6 +35,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -189,7 +190,7 @@ func TestDecommissionParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{})
 		addr, _ := cp.node.PeerAddress()
 		called := false
-		restore := client.PatchRemoveFabric(cp.pair.Controller.Registry(), func(uint8, func(uint8) (client.Result, error)) (client.Result, error) {
+		restore := client.PatchRemoveFabric(cp.pair.Controller.Registry(), func(datatype.FabricIndex, func(fabricIndex datatype.FabricIndex) (client.Result, error)) (client.Result, error) {
 			called = true
 			return client.Result{}, &exchange.PeerMessageMissingError{Timeout: 11 * time.Second}
 		})
@@ -211,7 +212,7 @@ func TestDecommissionParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{})
 		addr, _ := cp.node.PeerAddress()
 		reg := cp.pair.Controller.Registry()
-		restore := client.PatchRemoveFabric(reg, func(fi uint8, invoke func(uint8) (client.Result, error)) (client.Result, error) {
+		restore := client.PatchRemoveFabric(reg, func(fi datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (client.Result, error)) (client.Result, error) {
 			client.EmitLeave(reg, cp.node, fi)
 			unacknowledged(cp)
 			return invoke(fi)
@@ -234,7 +235,7 @@ func TestDecommissionParity(t *testing.T) {
 		// node.
 		cp := newClientPair(t, clientPairOptions{})
 		reg := cp.pair.Controller.Registry()
-		restore := client.PatchRemoveFabric(reg, func(fi uint8, invoke func(uint8) (client.Result, error)) (client.Result, error) {
+		restore := client.PatchRemoveFabric(reg, func(fi datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (client.Result, error)) (client.Result, error) {
 			client.EmitLeave(reg, cp.node, fi+1)
 			unacknowledged(cp)
 			return invoke(fi)
@@ -252,7 +253,7 @@ func TestDecommissionParity(t *testing.T) {
 		// that status): the refusal stands.
 		cp := newClientPair(t, clientPairOptions{})
 		reg := cp.pair.Controller.Registry()
-		restore := client.PatchRemoveFabric(reg, func(fi uint8, invoke func(uint8) (client.Result, error)) (client.Result, error) {
+		restore := client.PatchRemoveFabric(reg, func(fi datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (client.Result, error)) (client.Result, error) {
 			client.EmitLeave(reg, cp.node, fi)
 			return invoke(fi + 1)
 		})
@@ -277,7 +278,7 @@ func TestDecommissionParity(t *testing.T) {
 		// left, as matter.js's does (review N-rw2-1).
 		cp := newClientPair(t, clientPairOptions{})
 		calls := 0
-		restore := client.PatchRemoveFabric(cp.pair.Controller.Registry(), func(uint8, func(uint8) (client.Result, error)) (client.Result, error) {
+		restore := client.PatchRemoveFabric(cp.pair.Controller.Registry(), func(datatype.FabricIndex, func(fabricIndex datatype.FabricIndex) (client.Result, error)) (client.Result, error) {
 			calls++
 			return client.Result{}, &exchange.PeerUnresponsiveError{Waited: 11 * time.Second}
 		})
@@ -397,7 +398,7 @@ func TestDecommissionParity(t *testing.T) {
 		}
 		removing, released := make(chan struct{}), make(chan struct{})
 		var answered atomic.Bool
-		restore := client.PatchRemoveFabric(reg, func(uint8, func(uint8) (client.Result, error)) (client.Result, error) {
+		restore := client.PatchRemoveFabric(reg, func(datatype.FabricIndex, func(fabricIndex datatype.FabricIndex) (client.Result, error)) (client.Result, error) {
 			close(removing)
 			<-released
 			answered.Store(true)

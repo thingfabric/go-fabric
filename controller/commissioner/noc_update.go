@@ -24,6 +24,7 @@ import (
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -81,7 +82,7 @@ type CertificateUpdateResult struct {
 	// FabricIndexOnPeer is the CurrentFabricIndex the peer reported for
 	// our fabric before the update. An OK NOCResponse carries the same
 	// index; after a lost NOCResponse it is not confirmed that way.
-	FabricIndexOnPeer uint8
+	FabricIndexOnPeer datatype.FabricIndex
 	// OperationalPublicKey is the public key of the new node operational
 	// key pair.
 	OperationalPublicKey []byte
@@ -161,7 +162,7 @@ type CertificateUpdateError struct {
 	// FabricIndexOnPeer is the CurrentFabricIndex the peer reported for
 	// our fabric at the start of the update; 0 when the update failed
 	// before or while reading it, or the peer reported an invalid value.
-	FabricIndexOnPeer uint8
+	FabricIndexOnPeer datatype.FabricIndex
 	// Message is matter.js's message.
 	Message string
 	// Cause is the underlying error, nil when there is none.
@@ -623,7 +624,7 @@ type installed struct {
 	cause error
 	// fabricIndex is the CurrentFabricIndex read before arming, 0 when
 	// the read failed.
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	// nocValue, operationalPublicKey and previousNOC are the new NOC, its
 	// key and the verified NOC the peer held before (set unless refused).
 	nocValue, operationalPublicKey, previousNOC []byte
@@ -634,7 +635,7 @@ type installed struct {
 
 // invoke sends one command on the root endpoint over ia, under a context
 // no cancel ends (W3).
-func (u *nocUpdate) invoke(ctx context.Context, ia *interaction.Interaction, cluster, command uint32, fields spec.Encodable, extended bool) (interaction.Result, error) {
+func (u *nocUpdate) invoke(ctx context.Context, ia *interaction.Interaction, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable, extended bool) (interaction.Result, error) {
 	path := im.ConcreteCommandPath{Endpoint: rootEndpoint, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true}
 	return u.seam.invoke(context.WithoutCancel(ctx), ia, path, fields, interaction.InvokeOptions{ExtendedFailSafeTimeout: extended})
 }
@@ -824,7 +825,7 @@ func (u *nocUpdate) issueCertificate(ctx context.Context, s adminSession, cats [
 // fabricIndex. Mirrors matter.js OperationalCertificateUpdate.ts:849-877
 // at db91886c (armFailsafe): the expiry in whole seconds, rounded up, and
 // no extended response timeout.
-func (u *nocUpdate) armFailsafe(ctx context.Context, ia *interaction.Interaction, fabricIndex uint8) error {
+func (u *nocUpdate) armFailsafe(ctx context.Context, ia *interaction.Interaction, fabricIndex datatype.FabricIndex) error {
 	expiry := uint16((u.failsafe + time.Second - 1) / time.Second) //nolint:gosec // bounded by MaxCertificateUpdateFailsafe
 	res, err := u.invoke(ctx, ia, gencomm.ClusterID, gencomm.CmdArmFailSafe, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: expiry, Breadcrumb: u.breadcrumb}, false)
 	if err != nil {
@@ -1011,7 +1012,7 @@ type certificateState struct {
 	breadcrumb  *uint64
 	nocs        []operationalCertificate
 	hasNOCs     bool
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	// hasFabricIndex is CurrentFabricIndex reported as a number.
 	hasFabricIndex bool
 }
@@ -1055,7 +1056,7 @@ func (u *nocUpdate) certificateState(ctx context.Context, ia *interaction.Intera
 			st.hasFabricIndex = true
 			// An index out of a fabric index's range is reported as
 			// invalid by startState.
-			st.fabricIndex = uint8(min(v, 0xFF)) //nolint:gosec // bounded
+			st.fabricIndex = datatype.FabricIndex(min(v, 0xFF)) //nolint:gosec // bounded
 		}
 	}
 	return st, nil

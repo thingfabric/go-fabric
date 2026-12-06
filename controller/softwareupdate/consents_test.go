@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // memConsents is a ConsentStore in memory. Each Save records whether the
@@ -115,7 +116,7 @@ func (r *persistRig) nodeOf(p Peer) (nodeView, bool) {
 	if p != testPeer || r.gone {
 		return nodeView{}, false
 	}
-	basic, endpoint := r.basic, uint16(0)
+	basic, endpoint := r.basic, datatype.EndpointNumber(0)
 	return nodeView{basic: &basic, endpoint: &endpoint}, true
 }
 
@@ -130,7 +131,7 @@ func (r *persistRig) manager(t *testing.T) *Manager {
 		t.Fatal(err)
 	}
 	m.node = r.nodeOf
-	m.announce = func(context.Context, Peer, uint16) error { return nil }
+	m.announce = func(context.Context, Peer, datatype.EndpointNumber) error { return nil }
 	r.store.mu.Lock()
 	r.store.m = m
 	r.store.mu.Unlock()

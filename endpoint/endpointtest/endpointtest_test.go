@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 )
@@ -110,9 +111,9 @@ func TestFakeStoreNumbersAsThePortRequires(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	s := endpointtest.NewFakeStore()
-	upsert := func(key string, id uint16) uint16 {
+	upsert := func(key string, id uint16) datatype.EndpointNumber {
 		t.Helper()
-		got, err := s.UpsertEndpointAssigning(ctx, endpoint.Record{Key: endpoint.StringKey(key), Scope: "s", EndpointID: id})
+		got, err := s.UpsertEndpointAssigning(ctx, endpoint.Record{Key: endpoint.StringKey(key), Scope: "s", EndpointID: datatype.EndpointNumber(id)})
 		if err != nil {
 			t.Fatalf("UpsertEndpointAssigning(%s, %d): %v", key, id, err)
 		}
@@ -134,7 +135,7 @@ func TestFakeStoreNumbersAsThePortRequires(t *testing.T) {
 	}
 	ids := make([]uint16, 0, len(recs))
 	for _, r := range recs {
-		ids = append(ids, r.EndpointID)
+		ids = append(ids, uint16(r.EndpointID))
 	}
 	if !slices.IsSorted(ids) || len(ids) != 3 {
 		t.Errorf("ListEndpoints numbers %v, want three, ascending", ids)

@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -36,7 +37,7 @@ func fabricTestSetLabel(t *testing.T, label string) (string, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, ierr := oc.MatterInvoke(im.WithFabricFilter(ctx, false, idx), 0x09, core.UpdateFabricLabelRequest{Label: label})
+	resp, ierr := oc.MatterInvoke(im.WithFabricFilter(ctx, false, idx), 0x09, opcredsdef.UpdateFabricLabelRequest{Label: label})
 	if ierr == nil {
 		if noc, ok := resp.(core.NOCResponse); !ok || noc.StatusCode != core.NOCStatusOK {
 			t.Fatalf("UpdateFabricLabel(%q) = %#v, want OK", label, resp)

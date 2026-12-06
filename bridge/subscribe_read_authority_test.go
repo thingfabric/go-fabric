@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -19,7 +20,7 @@ import (
 // path alike — while its granted path is reported.
 func TestDeniedSubscriberDrivesNoServerRead(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
-		aclCluster := uint32(0x001F)
+		aclCluster := datatype.ClusterID(0x001F)
 		srv := &countingOnOff{}
 		st := newMemSubscriptionStore()
 		nw := newTestNet()
@@ -59,7 +60,7 @@ func TestDeniedSubscriberDrivesNoServerRead(t *testing.T) {
 // subscription of the same subject reads the denied server.
 func TestDeniedPathsAheadOfTheGrantedOneDriveNoServerRead(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
-		aclCluster := uint32(0x001F)
+		aclCluster := datatype.ClusterID(0x001F)
 		srv := &countingOnOff{}
 		st := newMemSubscriptionStore()
 		nw := newTestNet()

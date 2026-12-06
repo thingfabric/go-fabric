@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -36,7 +37,7 @@ func TestTermsAndConditionsFlag(t *testing.T) {
 		t.Fatalf("--tc-required: extensions %v, %v; want %s", p.Extensions.IDs(), err, termsAndConditionsRow)
 	}
 
-	read := func(n *node.Node, attr uint32) any {
+	read := func(n *node.Node, attr datatype.AttributeID) any {
 		t.Helper()
 		for _, s := range n.Root().Servers() {
 			if s.MatterClusterID() != gencommdef.ClusterID {

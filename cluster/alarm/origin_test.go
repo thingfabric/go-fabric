@@ -9,7 +9,6 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
@@ -38,8 +37,8 @@ func TestSmokeCoAlarmOrigins(t *testing.T) {
 	}
 	// Low differs from the level the device holds (High, the zero value):
 	// a level equal to the held one reaches no setter.
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(alarm.SensitivityLow)); err != nil ||
-		!slices.Equal(d.written, []alarm.Sensitivity{alarm.SensitivityLow}) {
+	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil ||
+		!slices.Equal(d.written, []smokedef.SensitivityEnum{smokedef.SensitivityLow}) {
 		t.Errorf("controller write: %v, the source saw %v, want Low", err, d.written)
 	}
 	var sce im.StatusCodeError

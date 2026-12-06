@@ -12,13 +12,14 @@ import (
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // bridgedInfoAssembler are the BridgedDeviceBasicInformation attributes a
 // declaration's Initial may not state: Reachable is [Device.SetReachable]'s,
 // UniqueId and ConfigurationVersion the assembler's, and the rest are
 // attributes the bridged server does not serve.
-var bridgedInfoAssembler = []uint32{
+var bridgedInfoAssembler = []datatype.AttributeID{
 	bdbidef.AttrReachable, bdbidef.AttrUniqueId, bdbidef.AttrConfigurationVersion,
 	bdbidef.AttrDataModelRevision, bdbidef.AttrLocation, bdbidef.AttrLocalConfigDisabled,
 	bdbidef.AttrCapabilityMinima, bdbidef.AttrSpecificationVersion, bdbidef.AttrMaxPathsPerInvoke,
@@ -64,7 +65,7 @@ func (s *settings) declareBridgedBasicInformation(d Declaration, decl specserver
 // assembler serves a stated value as stated, so one the device could
 // not serve within its constraint is refused here rather than served
 // over-long or cut (R2-P6-wire-2502, decision 201).
-func checkBridgedInfoValue(id uint32, v any) error {
+func checkBridgedInfoValue(id datatype.AttributeID, v any) error {
 	if err := specserver.CheckWrite(bdbidef.Definition, 0, id, v, nil); err != nil {
 		name := bdbidef.Definition.Attribute(id).Name
 		return fmt.Errorf("%w: BridgedDeviceBasicInformation %s (0x%04X): %w", ErrConfiguration, name, id, err)

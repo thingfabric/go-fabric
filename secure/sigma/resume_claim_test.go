@@ -6,6 +6,8 @@ package sigma
 import (
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // claimingStore is a [ResumptionStore] that also claims resumption ids
@@ -56,7 +58,7 @@ func (c committingResolver) ResolveSigma1Destination(dest [32]byte, _ [RandomSiz
 	return c.ours, testVerifier{}, true
 }
 
-func (c committingResolver) ResolveFabricIndex(uint8) (*Identity, PeerVerifier, bool) {
+func (c committingResolver) ResolveFabricIndex(datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
 	return c.ours, testVerifier{}, true
 }
 
@@ -216,7 +218,7 @@ func TestResumeClaim_RefusedForNoSessionIDReleasesAndCommitsNothing(t *testing.T
 	refused := NewResponder(ours, testVerifier{}, 0)
 	refused.SetResumptionStore(store)
 	refused.SetIdentityResolver(committingResolver{ours: ours, commits: &commits})
-	refused.SetSessionIDRenewer(func(uint16) (uint16, bool) { return 0, false })
+	refused.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false })
 	if _, err := refused.ProcessSigma1WithResume(sigma1Bytes); !errors.Is(err, errNoSessionID) {
 		t.Fatalf("resume without a session id: %v, want %v", err, errNoSessionID)
 	}
@@ -256,7 +258,7 @@ func TestResume_RenewerWithoutAnIDKeepsTheOneHeld(t *testing.T) {
 	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
 	responder.SetResumptionStore(store)
 	asked := 0
-	responder.SetSessionIDRenewer(func(uint16) (uint16, bool) {
+	responder.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) {
 		asked++
 		return 0, false
 	})
@@ -282,8 +284,8 @@ func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
-	ours := newTestIdentity(t, 0xBBBB, fabricID, ipk)
-	initiator := NewInitiator(newTestIdentity(t, 0xAAAA, fabricID, ipk), testVerifier{}, 0x1001, [32]byte{0xAA})
+	ours := newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk)
+	initiator := NewInitiator(newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001, [32]byte{0xAA})
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
@@ -308,7 +310,7 @@ func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 
 	noID := NewResponder(ours, testVerifier{}, 0)
 	noID.SetIdentityResolver(resolver)
-	noID.SetSessionIDRenewer(func(uint16) (uint16, bool) { return 0, false })
+	noID.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false })
 	if _, err := noID.ProcessSigma1(s1); !errors.Is(err, errNoSessionID) {
 		t.Fatalf("a Sigma1 on a responder without a session id: %v, want %v", err, errNoSessionID)
 	}

@@ -6,6 +6,8 @@ package mrp
 import (
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // --- Counter ---
@@ -57,7 +59,7 @@ func TestCounterConcurrentAdvance(t *testing.T) {
 	const N = 1000
 	var wg sync.WaitGroup
 	wg.Add(N)
-	seen := make([]uint32, N)
+	seen := make([]datatype.MessageCounter, N)
 	for i := range N {
 		go func(i int) {
 			defer wg.Done()
@@ -65,7 +67,7 @@ func TestCounterConcurrentAdvance(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
-	uniq := map[uint32]struct{}{}
+	uniq := map[datatype.MessageCounter]struct{}{}
 	for _, v := range seen {
 		uniq[v] = struct{}{}
 	}
@@ -91,7 +93,7 @@ func TestWindowAcceptsFreshAndRejectsDuplicate(t *testing.T) {
 // TestWindowAcceptsAdvancing emulates an in-order counter stream.
 func TestWindowAcceptsAdvancing(t *testing.T) {
 	w := NewWindow()
-	for i := range uint32(10) {
+	for i := range datatype.MessageCounter(10) {
 		if !w.Accept(i) {
 			t.Fatalf("counter %d rejected", i)
 		}

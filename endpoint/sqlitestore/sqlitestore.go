@@ -39,6 +39,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -58,9 +59,9 @@ var schemaDDL string
 // read. Both rise to 2 with the next migration that is needed anyway
 // (R2-P6-store-0448, the note beside the CHECK in schema.sql).
 const (
-	endpointIDMin uint16 = 1
-	allocMin      uint16 = 2
-	endpointIDMax uint16 = 65534
+	endpointIDMin datatype.EndpointNumber = 1
+	allocMin      uint16                  = 2
+	endpointIDMax datatype.EndpointNumber = 65534
 )
 
 // ErrEndpointsExhausted is returned when every number from 2 to 65534 is
@@ -169,7 +170,7 @@ func (s *Store) GetEndpoint(ctx context.Context, key endpoint.SourceKey) (endpoi
 // write lock up front makes the loser wait out the host's busy_timeout
 // instead — so a host's DSN should carry one (`_pragma=busy_timeout(...)`
 // for modernc.org/sqlite).
-func (s *Store) UpsertEndpointAssigning(ctx context.Context, rec endpoint.Record) (uint16, error) {
+func (s *Store) UpsertEndpointAssigning(ctx context.Context, rec endpoint.Record) (datatype.EndpointNumber, error) {
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("sqlitestore: acquire connection: %w", err)
@@ -222,13 +223,13 @@ type txConn interface {
 // and the stored number is the one a controller has cached. Only when the
 // source is new does a caller-supplied number, or a fresh allocation, take
 // effect.
-func resolveID(ctx context.Context, tx txConn, rec endpoint.Record) (uint16, error) {
+func resolveID(ctx context.Context, tx txConn, rec endpoint.Record) (datatype.EndpointNumber, error) {
 	var stored int64
 	err := tx.QueryRowContext(ctx,
 		`SELECT endpoint_id FROM matter_endpoints WHERE source_key = ?`, rec.Key.String()).Scan(&stored)
 	switch {
 	case err == nil:
-		return asUint16(stored, "endpoint_id")
+		return endpointNumber(asUint16(stored, "endpoint_id"))
 	case !errors.Is(err, sql.ErrNoRows):
 		return 0, fmt.Errorf("sqlitestore: look up existing endpoint %q: %w", rec.Key.String(), err)
 	}
@@ -247,7 +248,7 @@ func resolveID(ctx context.Context, tx txConn, rec endpoint.Record) (uint16, err
 		}
 		return rec.EndpointID, nil
 	}
-	return allocate(ctx, tx)
+	return endpointNumber(allocate(ctx, tx))
 }
 
 // allocate hands out the next free number and advances the counter past
@@ -448,7 +449,12 @@ func recordFrom(key endpoint.SourceKey, scope string, endpointID, deviceType int
 	if err != nil {
 		return endpoint.Record{}, err
 	}
-	return endpoint.Record{Key: key, Scope: scope, EndpointID: id, DeviceType: dt}, nil
+	return endpoint.Record{Key: key, Scope: scope, EndpointID: datatype.EndpointNumber(id), DeviceType: datatype.DeviceTypeID(dt)}, nil
+}
+
+// endpointNumber is an endpoint number read as a plain uint16.
+func endpointNumber(v uint16, err error) (datatype.EndpointNumber, error) {
+	return datatype.EndpointNumber(v), err
 }
 
 // asUint16 narrows a column value, refusing anything the column's CHECK

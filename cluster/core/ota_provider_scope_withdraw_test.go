@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -24,8 +25,8 @@ func TestOTAProviderDropWithdrawsTheScopeOfAnEndedAttempt(t *testing.T) {
 		t.Fatalf("query = %+v, want UpdateAvailable", r)
 	}
 	for n := uint64(1); n <= otaAttemptsPerFabric; n++ {
-		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, otaTestFabric), otaTestPeerNode+n, nil)
-		if _, err := f.p.MatterInvoke(WithInvokeSessionID(ctx, uint16(100+n)), provdef.CmdQueryImage, bdxQuery()); err != nil {
+		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(otaTestFabric)), datatype.NodeID(otaTestPeerNode+n), nil)
+		if _, err := f.p.MatterInvoke(WithInvokeSessionID(ctx, datatype.SessionID(100+n)), provdef.CmdQueryImage, bdxQuery()); err != nil {
 			t.Fatalf("query of node %d: %v", otaTestPeerNode+n, err)
 		}
 	}
@@ -38,7 +39,7 @@ func TestOTAProviderDropWithdrawsTheScopeOfAnEndedAttempt(t *testing.T) {
 		}
 	}
 	m.mu.Unlock()
-	if err := f.p.MatterDropFabric(context.Background(), otaTestFabric); err != nil {
+	if err := f.p.MatterDropFabric(context.Background(), datatype.FabricIndex(otaTestFabric)); err != nil {
 		t.Fatal(err)
 	}
 	if f.otaScopeEnabled(t, 9) {

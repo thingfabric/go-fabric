@@ -38,18 +38,20 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/nodeseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 const (
-	otaLiveFabricID   uint64 = 0x0000_0000_0000_0A21
-	otaLiveController uint64 = 112233
-	otaLivePasscode   uint32 = 20202021
+	otaLiveFabricID   datatype.FabricID = 0x0000_0000_0000_0A21
+	otaLiveController datatype.NodeID   = 112233
+	otaLivePasscode   uint32            = 20202021
 )
 
 // liveFabric is the controller side of the proofs.
@@ -76,7 +78,7 @@ func newLiveFabric(t *testing.T) *liveFabric {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(serveCtx, mgr.HandleDatagram)
+		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	conn := &groupLiveMDNS{out: make(chan mdns.QueryResponse, 64)}
 	names := discovery.NewNames(conn, log)
@@ -115,7 +117,7 @@ func newLiveFabric(t *testing.T) *liveFabric {
 
 // commission commissions n as nodeID and returns the controller's
 // interaction with it.
-func (f *liveFabric) commission(ctx context.Context, t *testing.T, n *node.Node, nodeID uint64, host string) *interaction.Interaction {
+func (f *liveFabric) commission(ctx context.Context, t *testing.T, n *node.Node, nodeID datatype.NodeID, host string) *interaction.Interaction {
 	t.Helper()
 	addr, err := net.ResolveUDPAddr("udp", n.Bridge().LocalAddr())
 	if err != nil {
@@ -133,7 +135,7 @@ func (f *liveFabric) commission(ctx context.Context, t *testing.T, n *node.Node,
 
 // operationalRecord is the DNS-SD answer for n's operational instance as
 // nodeID on the fabric, on host at n's address.
-func (f *liveFabric) operationalRecord(t *testing.T, n *node.Node, nodeID uint64, host string) mdns.QueryResponse {
+func (f *liveFabric) operationalRecord(t *testing.T, n *node.Node, nodeID datatype.NodeID, host string) mdns.QueryResponse {
 	t.Helper()
 	addr, err := net.ResolveUDPAddr("udp", n.Bridge().LocalAddr())
 	if err != nil {

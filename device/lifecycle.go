@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 )
@@ -210,7 +211,7 @@ func (d *Device) hostOf() deviceseam.Host {
 // under — matter.js's `endpoint.number` — and false before the device is
 // added and the node assembled it (node.Aggregator.Add on a started node,
 // or node.Node.Start after the Add). A part has a number of its own.
-func (d *Device) EndpointNumber() (uint16, bool) {
+func (d *Device) EndpointNumber() (datatype.EndpointNumber, bool) {
 	h := d.hostOf()
 	if h == nil {
 		return 0, false
@@ -413,7 +414,7 @@ func ComposeNodeLabel(base, suffix string) string { return endpoint.ComposeNodeL
 // its state from a host port ([contract.ChangeNotifier] only — valve,
 // fan, pump, SmokeCoAlarm, ModeSelect) calls fn when that port notifies,
 // with [contract.OriginUnknown].
-func (d *Device) OnChanged(clusterID uint32, fn func(change contract.Change)) (unsubscribe func()) {
+func (d *Device) OnChanged(clusterID datatype.ClusterID, fn func(change contract.Change)) (unsubscribe func()) {
 	srv := d.Server(clusterID)
 	if srv == nil || fn == nil {
 		return func() {}
@@ -425,7 +426,7 @@ func (d *Device) OnChanged(clusterID uint32, fn func(change contract.Change)) (u
 // goroutine: the change is taken when the server reports it, and fn runs
 // later, one call after the other, while the device is added to a running
 // node. A change reported while it is not added is not delivered.
-func (d *Device) OnChangedAsync(clusterID uint32, fn func(change contract.Change)) (unsubscribe func()) {
+func (d *Device) OnChangedAsync(clusterID datatype.ClusterID, fn func(change contract.Change)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 )
 
@@ -24,7 +25,7 @@ type failingICDStore struct {
 	fail atomic.Bool
 }
 
-func (s *failingICDStore) Save(id string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
+func (s *failingICDStore) Save(id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	if cluster == client.ICDClusterID && s.fail.Load() {
 		return errors.New("storage refused")
 	}

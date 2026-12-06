@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/onoff"
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // aggregatorEndpoint is the endpoint the reference daemon's bridged devices
@@ -21,7 +23,7 @@ import (
 // the aggregator by construction. The bridged endpoint numbers themselves
 // are assigned by the assembler and persisted, so those are discovered
 // rather than assumed.
-const aggregatorEndpoint uint16 = 1
+const aggregatorEndpoint datatype.EndpointNumber = 1
 
 // testVendorID is the CSA test vendor block the reference daemon advertises
 // (examples/reference-bridge/main.go, const testVendorID = 0xFFF1). Reading
@@ -83,7 +85,7 @@ func TestChipToolCommissionsReferenceBridge(t *testing.T) {
 		teardownCtx, teardownCancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		defer teardownCancel()
 		if lightKnown {
-			if _, err := ctl.invoke(teardownCtx, t, "onoff", "off", lightEndpoint); err != nil {
+			if _, err := ctl.invoke(teardownCtx, t, "onoff", "off", datatype.EndpointNumber(lightEndpoint)); err != nil {
 				t.Logf("teardown: final off failed: %v", err)
 			}
 		}
@@ -126,19 +128,19 @@ func TestChipToolCommissionsReferenceBridge(t *testing.T) {
 
 		for _, ep := range parts {
 			epID := uint16(ep)
-			srvOut, err := ctl.readAttr(ctx, t, "descriptor", "server-list", epID)
+			srvOut, err := ctl.readAttr(ctx, t, "descriptor", "server-list", datatype.EndpointNumber(epID))
 			if err != nil {
 				t.Fatalf("read ServerList on endpoint %d: %v", epID, err)
 			}
 			for _, id := range listAfter(srvOut, "ServerList:") {
-				if id == onoff.ClusterID {
+				if datatype.ClusterID(id) == onoffdef.ClusterID {
 					lightEndpoint, lightKnown = epID, true
-					t.Logf("OnOff (0x%04X) found on endpoint %d", onoff.ClusterID, epID)
+					t.Logf("OnOff (0x%04X) found on endpoint %d", onoffdef.ClusterID, epID)
 					return
 				}
 			}
 		}
-		t.Fatalf("no endpoint in %v hosts OnOff (0x%04X)", parts, onoff.ClusterID)
+		t.Fatalf("no endpoint in %v hosts OnOff (0x%04X)", parts, onoffdef.ClusterID)
 	})
 	if !discoverOK || !lightKnown {
 		t.Fatal("no OnOff endpoint — the drive stage would measure nothing")
@@ -153,27 +155,27 @@ func TestChipToolCommissionsReferenceBridge(t *testing.T) {
 	t.Run("drive/on-toggle-off", func(t *testing.T) {
 		// Baseline, so the cycle is reproducible whatever the daemon's
 		// starting state was.
-		mustInvoke(ctx, t, ctl, br, "off", lightEndpoint)
-		mustReadOnOff(ctx, t, ctl, br, lightEndpoint, false)
+		mustInvoke(ctx, t, ctl, br, "off", datatype.EndpointNumber(lightEndpoint))
+		mustReadOnOff(ctx, t, ctl, br, datatype.EndpointNumber(lightEndpoint), false)
 
-		mustInvoke(ctx, t, ctl, br, "on", lightEndpoint)
-		mustReadOnOff(ctx, t, ctl, br, lightEndpoint, true)
+		mustInvoke(ctx, t, ctl, br, "on", datatype.EndpointNumber(lightEndpoint))
+		mustReadOnOff(ctx, t, ctl, br, datatype.EndpointNumber(lightEndpoint), true)
 		requireDeviceLog(t, br, "on=true")
 
-		mustInvoke(ctx, t, ctl, br, "toggle", lightEndpoint)
-		mustReadOnOff(ctx, t, ctl, br, lightEndpoint, false)
+		mustInvoke(ctx, t, ctl, br, "toggle", datatype.EndpointNumber(lightEndpoint))
+		mustReadOnOff(ctx, t, ctl, br, datatype.EndpointNumber(lightEndpoint), false)
 		requireDeviceLog(t, br, "on=false")
 
 		// The device is left off by an explicit off, never by a toggle
 		// whose parity depends on the state the previous step believed in.
-		mustInvoke(ctx, t, ctl, br, "off", lightEndpoint)
-		mustReadOnOff(ctx, t, ctl, br, lightEndpoint, false)
+		mustInvoke(ctx, t, ctl, br, "off", datatype.EndpointNumber(lightEndpoint))
+		mustReadOnOff(ctx, t, ctl, br, datatype.EndpointNumber(lightEndpoint), false)
 	})
 }
 
 // mustInvoke issues an OnOff command and fails the test with both sides'
 // output when chip-tool reports an error.
-func mustInvoke(ctx context.Context, t *testing.T, ctl *controller, br *bridgeProcess, cmd string, ep uint16) {
+func mustInvoke(ctx context.Context, t *testing.T, ctl *controller, br *bridgeProcess, cmd string, ep datatype.EndpointNumber) {
 	t.Helper()
 	if _, err := ctl.invoke(ctx, t, "onoff", cmd, ep); err != nil {
 		br.dump(t)
@@ -182,7 +184,7 @@ func mustInvoke(ctx context.Context, t *testing.T, ctl *controller, br *bridgePr
 }
 
 // mustReadOnOff re-reads OnOff.OnOff and asserts the expected state.
-func mustReadOnOff(ctx context.Context, t *testing.T, ctl *controller, br *bridgeProcess, ep uint16, want bool) {
+func mustReadOnOff(ctx context.Context, t *testing.T, ctl *controller, br *bridgeProcess, ep datatype.EndpointNumber, want bool) {
 	t.Helper()
 	out, err := ctl.readAttr(ctx, t, "onoff", "on-off", ep)
 	if err != nil {

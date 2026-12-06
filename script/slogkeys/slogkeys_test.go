@@ -92,7 +92,7 @@ var areaKeys = []string{
 	"event_reports", "events", "examined", "exchanges", "expected",
 	"fabric_filtered", "fabric_id", "fallback", "family", "features", "field", "file", "final",
 	"floor", "force", "former", "formerly", "fragment_size", "from",
-	"general_code", "github", "go_type", "grace", "hint", "holds", "hook", "host",
+	"general_code", "github", "grace", "hint", "holds", "hook", "host",
 	"icac_bytes", "ideal", "ids", "iface", "ignored", "in",
 	"incoming", "initial_events", "initial_reports", "instance", "interval",
 	"invoke_fabric_index", "invokes", "ipk_len", "ipv4", "ipv6", "iterations",
@@ -110,7 +110,7 @@ var areaKeys = []string{
 	"reestablished", "registered", "reports", "req_paths", "request_id",
 	"requirement", "resp", "responder", "response_type", "responses",
 	"result", "resumed", "retained", "retransmission", "retry", "retry_in", "retry_limit",
-	"role", "running", "schedule_handle", "scope", "send_failures", "send_interval", "serial", "served", "served_as", "service",
+	"role", "running", "schedule_handle", "scope", "send_failures", "send_interval", "serial", "served", "service",
 	"sessions", "since_last_restart", "skid", "source", "source_endpoint",
 	"source_node_id", "ssid", "stack", "stage", "state", "status_code",
 	// client/discovery sessions and the DCL vendor info (brief 27-A).

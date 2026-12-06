@@ -19,6 +19,7 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/mdns"
@@ -60,8 +61,8 @@ type CameraConfig struct{}
 // 0bd06f2: the provider first when enabled, the camera controller after
 // it).
 const (
-	CameraControllerEndpoint uint16 = 1
-	OTAProviderEndpoint      uint16 = 2
+	CameraControllerEndpoint datatype.EndpointNumber = 1
+	OTAProviderEndpoint      datatype.EndpointNumber = 2
 )
 
 // CameraSignalKind names a signal the camera sent to the requestor.
@@ -85,17 +86,17 @@ const (
 // WebRtcTransportRequestor, with the session it names.
 type CameraSignal struct {
 	Kind    CameraSignalKind
-	Session camera.WebRTCSession
+	Session wrdef.WebRTCSessionStruct
 	// SDP is the offer's or answer's SDP.
 	SDP string
 	// Offer carries the Offer command's remaining fields.
 	Offer wrdef.OfferRequest
 	// Candidates are the ICECandidates command's candidates.
-	Candidates []camera.ICECandidate
+	Candidates []wrdef.ICECandidateStruct
 	// Reason is the End command's reason.
 	Reason uint8
 	// Refused is the command of a CameraSignalRefused.
-	Refused camera.Signal
+	Refused wrdef.Signal
 }
 
 // served is the controller's own endpoint tree and what it hangs on it.
@@ -130,14 +131,14 @@ func (c *Controller) serveEndpoints(ctx context.Context, cfg Config, log *slog.L
 func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 	s := &served{listeners: map[uint64]func(CameraSignal){}}
 	var endpoints []*endpoint.Endpoint
-	parts := []uint16{}
+	parts := []datatype.EndpointNumber{}
 	if cfg.Camera != nil {
 		requestor, err := camera.NewRequestor(camera.RequestorConfig{Port: cameraPort{s: s, log: log, ring: c.diagRing}})
 		if err != nil {
 			return err
 		}
 		s.requestor = requestor
-		ep, err := bareEndpoint(CameraControllerEndpoint, schema.DeviceTypeID(0x0147), requestor)
+		ep, err := bareEndpoint(CameraControllerEndpoint, datatype.DeviceTypeID(0x0147), requestor)
 		if err != nil {
 			return err
 		}
@@ -145,14 +146,14 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 		parts = append(parts, CameraControllerEndpoint)
 	}
 	if c.otaProvider != nil {
-		ep, err := bareEndpoint(OTAProviderEndpoint, schema.DeviceTypeID(0x0014), c.otaProvider.server)
+		ep, err := bareEndpoint(OTAProviderEndpoint, datatype.DeviceTypeID(0x0014), c.otaProvider.server)
 		if err != nil {
 			return err
 		}
 		endpoints = append(endpoints, ep)
 		parts = append(parts, OTAProviderEndpoint)
 	}
-	root, err := bareEndpoint(0, schema.DeviceTypeID(0x0016))
+	root, err := bareEndpoint(0, datatype.DeviceTypeID(0x0016))
 	if err != nil {
 		return err
 	}
@@ -169,20 +170,20 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 // bareEndpoint lists one endpoint of the tree: its Descriptor (device
 // type at the snapshot's revision, the server list of what it serves) and
 // the servers themselves, published as its attached set.
-func bareEndpoint(id uint16, deviceType schema.DeviceTypeID, servers ...contract.ClusterServer) (*endpoint.Endpoint, error) {
+func bareEndpoint(id datatype.EndpointNumber, deviceType datatype.DeviceTypeID, servers ...contract.ClusterServer) (*endpoint.Endpoint, error) {
 	rev, ok := schema.DeviceTypeRevision(deviceType)
 	if !ok {
 		return nil, fmt.Errorf("controller: device type 0x%04X is not in the snapshot", uint32(deviceType))
 	}
-	serverList := []uint32{descdef.ClusterID}
+	serverList := []datatype.ClusterID{descdef.ClusterID}
 	for _, srv := range servers {
 		serverList = append(serverList, srv.MatterClusterID())
 	}
-	desc, err := mattercore.NewDescriptor([]mattercore.DeviceTypeStruct{{DeviceType: uint32(deviceType), Revision: rev}}, serverList, nil, nil)
+	desc, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: rev}}, serverList, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	ep := &endpoint.Endpoint{ID: id, DeviceType: uint16(deviceType), Reachable: true} //nolint:gosec // a device type id of the snapshot
+	ep := &endpoint.Endpoint{ID: id, DeviceType: deviceType, Reachable: true} //nolint:gosec // a device type id of the snapshot
 	ep.PublishClusterServers(append([]contract.ClusterServer{desc}, servers...))
 	return ep, nil
 }
@@ -212,15 +213,15 @@ type servedACL struct {
 	ota bool
 }
 
-func (a servedACL) ListACL(_ context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (a servedACL) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
 	if fabricIndex != a.c.fabricIndex() {
 		return nil, nil
 	}
 	entries := []store.ACLEntry{{
 		FabricIndex: fabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
-		Subjects: []uint64{a.c.fabric.RootNodeID},
+		Subjects: []uint64{uint64(a.c.fabric.RootNodeID)},
 	}}
-	operate := func(cluster uint32, ep uint16) {
+	operate := func(cluster datatype.ClusterID, ep datatype.EndpointNumber) {
 		entries = append(entries, store.ACLEntry{
 			FabricIndex: fabricIndex, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE,
 			Targets: []store.ACLTarget{{Cluster: &cluster, Endpoint: &ep}},
@@ -242,9 +243,9 @@ func (a servedACL) ListACL(_ context.Context, fabricIndex uint8) ([]store.ACLEnt
 // definitions, as the bridge does (bridge/element_qualities.go).
 type servedQualities struct{}
 
-func (servedQualities) DiagnosticsCluster(uint32) bool { return false }
+func (servedQualities) DiagnosticsCluster(datatype.ClusterID) bool { return false }
 
-func (servedQualities) AttributeFixed(cluster, attribute uint32) bool {
+func (servedQualities) AttributeFixed(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	def := spec.Lookup(cluster)
 	if def == nil {
 		return false
@@ -263,19 +264,19 @@ type cameraPort struct {
 	ring *diagevent.Ring
 }
 
-func (p cameraPort) Offer(_ context.Context, session camera.WebRTCSession, req wrdef.OfferRequest) {
+func (p cameraPort) Offer(_ context.Context, session wrdef.WebRTCSessionStruct, req wrdef.OfferRequest) {
 	p.s.emit(CameraSignal{Kind: CameraSignalOffer, Session: session, SDP: req.Sdp, Offer: req})
 }
 
-func (p cameraPort) Answer(_ context.Context, session camera.WebRTCSession, sdp string) {
+func (p cameraPort) Answer(_ context.Context, session wrdef.WebRTCSessionStruct, sdp string) {
 	p.s.emit(CameraSignal{Kind: CameraSignalAnswer, Session: session, SDP: sdp})
 }
 
-func (p cameraPort) IceCandidates(_ context.Context, session camera.WebRTCSession, candidates []camera.ICECandidate) {
+func (p cameraPort) IceCandidates(_ context.Context, session wrdef.WebRTCSessionStruct, candidates []wrdef.ICECandidateStruct) {
 	p.s.emit(CameraSignal{Kind: CameraSignalICECandidates, Session: session, Candidates: candidates})
 }
 
-func (p cameraPort) End(_ context.Context, session camera.WebRTCSession, reason uint8) {
+func (p cameraPort) End(_ context.Context, session wrdef.WebRTCSessionStruct, reason uint8) {
 	p.s.emit(CameraSignal{Kind: CameraSignalEnd, Session: session, Reason: reason})
 }
 
@@ -288,13 +289,13 @@ func (p cameraPort) End(_ context.Context, session camera.WebRTCSession, reason 
 // Answer is a failed establishment and logs a warning; a refused
 // ICECandidates or End is routine after this side ended the session and
 // logs at info.
-func (p cameraPort) Refused(ctx context.Context, signal camera.Signal, id uint16, fabricIndex uint8, node uint64) {
+func (p cameraPort) Refused(ctx context.Context, signal wrdef.Signal, id uint16, fabricIndex datatype.FabricIndex, node datatype.NodeID) {
 	if p.log != nil {
 		level := slog.LevelInfo
 		if signal == wrdef.SignalOffer || signal == wrdef.SignalAnswer {
 			level = slog.LevelWarn
 		}
-		p.log.Log(ctx, level, "camera.requestor.refused", slog.String("kind", string(signal)), slog.Int("webrtc_session_id", int(id)), slog.Uint64("node_id", node))
+		p.log.Log(ctx, level, "camera.requestor.refused", slog.String("kind", string(signal)), slog.Int("webrtc_session_id", int(id)), slog.Uint64("node_id", uint64(node)))
 	}
 	severity := diagevent.SeverityInfo
 	if signal == wrdef.SignalOffer || signal == wrdef.SignalAnswer {
@@ -305,10 +306,10 @@ func (p cameraPort) Refused(ctx context.Context, signal camera.Signal, id uint16
 		Message: fmt.Sprintf("The controller refused node %s's WebRTC %s for session %d: no such session.", nodeHex(node), signal, id),
 		Detail:  map[string]string{"node_id": nodeHex(node), "fabric_index": strconv.Itoa(int(fabricIndex)), "webrtc_session_id": strconv.Itoa(int(id)), "kind": string(signal)},
 	})
-	p.s.emit(CameraSignal{Kind: CameraSignalRefused, Session: camera.WebRTCSession{Id: id, PeerNodeId: node, FabricIndex: fabricIndex}, Refused: signal})
+	p.s.emit(CameraSignal{Kind: CameraSignalRefused, Session: wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: node, FabricIndex: fabricIndex}, Refused: signal})
 }
 
-var _ camera.RequestorRefusals = cameraPort{}
+var _ wrdef.RequestorRefusals = cameraPort{}
 
 func (s *served) emit(sig CameraSignal) {
 	s.mu.Lock()
@@ -379,9 +380,9 @@ func (c *Controller) advertiseOperational(ctx context.Context, cfg Config) error
 		TCPServer:          cfg.TCP.Incoming,
 	}
 	if s := cfg.Sessions; s != nil {
-		opCfg.SessionIdleInterval = uint32(s.Idle.Milliseconds())               //nolint:gosec // G115: validated by Sessions.validate
-		opCfg.SessionActiveInterval = uint32(s.Active.Milliseconds())           //nolint:gosec // G115: validated by Sessions.validate
-		opCfg.SessionActiveThreshold = uint32(s.ActiveThreshold.Milliseconds()) //nolint:gosec // G115: validated by Sessions.validate
+		opCfg.SessionIdleInterval = uint32(s.Idle.Milliseconds())               //nolint:gosec // G115: validated by Intervals.Validate
+		opCfg.SessionActiveInterval = uint32(s.Active.Milliseconds())           //nolint:gosec // G115: validated by Intervals.Validate
+		opCfg.SessionActiveThreshold = uint32(s.ActiveThreshold.Milliseconds()) //nolint:gosec // G115: validated by Intervals.Validate
 	}
 	svc := mdns.BuildOperationalService(opCfg)
 	if err := adv.Publish(ctx, svc); err != nil {

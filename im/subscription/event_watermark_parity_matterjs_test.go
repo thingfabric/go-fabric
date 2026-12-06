@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -38,7 +39,7 @@ func TestEventWatermarkParity(t *testing.T) {
 		}
 		return m, log, sub
 	}
-	emit := func(m *Manager, log *im.EventLog, payload any) uint64 {
+	emit := func(m *Manager, log *im.EventLog, payload any) datatype.EventNumber {
 		n := log.Append(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: 0x003B, EventID: 0x01, Payload: payload})
 		m.OnEventFired(EventFiring{Path: path, Number: n, Priority: im.EventPriorityInfo})
 		return n

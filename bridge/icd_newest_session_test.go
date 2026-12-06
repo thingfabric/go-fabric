@@ -7,6 +7,8 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // activityRegistry orders a peer's sessions as the operational manager's
@@ -15,12 +17,12 @@ type activityRegistry struct {
 	newestFirst []uint16
 }
 
-func (activityRegistry) Close(uint16) error             { return nil }
+func (activityRegistry) Close(datatype.SessionID) error { return nil }
 func (activityRegistry) CloseAllGraceful(time.Time) int { return 0 }
-func (r activityRegistry) NewestSessionForPeer(_ uint8, _ uint64, usable func(uint16) bool) (uint16, bool) {
+func (r activityRegistry) NewestSessionForPeer(_ datatype.FabricIndex, _ datatype.NodeID, usable func(datatype.SessionID) bool) (datatype.SessionID, bool) {
 	for _, id := range r.newestFirst {
-		if usable(id) {
-			return id, true
+		if usable(datatype.SessionID(id)) {
+			return datatype.SessionID(id), true
 		}
 	}
 	return 0, false
@@ -40,13 +42,13 @@ func TestPeerSessionAddressIsTheNewestSessions(t *testing.T) {
 		b := &Bridge{}
 		order := []uint16{40} // newest: a TCP route
 		table[40] = tableSession{1, node}
-		b.sessionPeerAddrs.Store(uint16(40), &net.TCPAddr{IP: net.IPv6loopback, Port: 5540})
+		b.sessionPeerAddrs.Store(datatype.SessionID(40), &net.TCPAddr{IP: net.IPv6loopback, Port: 5540})
 		order = append(order, 41)
 		table[41] = tableSession{1, node}
-		b.sessionPeerAddrs.Store(uint16(41), newest)
+		b.sessionPeerAddrs.Store(datatype.SessionID(41), newest)
 		for id := uint16(20); id < 36; id++ { // older sessions, addresses the peer left
-			table[id] = tableSession{1, node}
-			b.sessionPeerAddrs.Store(id, &net.UDPAddr{IP: net.IPv6loopback, Port: 7000 + int(id)})
+			table[datatype.SessionID(id)] = tableSession{1, node}
+			b.sessionPeerAddrs.Store(datatype.SessionID(id), &net.UDPAddr{IP: net.IPv6loopback, Port: 7000 + int(id)})
 			order = append(order, id)
 		}
 		b.sessions = table

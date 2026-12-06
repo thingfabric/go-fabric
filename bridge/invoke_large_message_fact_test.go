@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
@@ -22,7 +23,7 @@ type largeMessageFactServer struct {
 	fact atomic.Int32
 }
 
-func (s *largeMessageFactServer) MatterInvoke(ctx context.Context, cmd uint32, fields any) (any, error) {
+func (s *largeMessageFactServer) MatterInvoke(ctx context.Context, cmd datatype.CommandID, fields any) (any, error) {
 	switch large, known := im.LargeMessageSessionFromContext(ctx); {
 	case !known:
 		s.fact.Store(-1)
@@ -61,7 +62,7 @@ func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 			b, nw := newStartedBridgeNet(t)
 			srv := &largeMessageFactServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
 			srv.fact.Store(-2)
-			b.AttachRootClusters([]contract.ClusterServer{srv})
+			mustAttachRoot(t, b, []contract.ClusterServer{srv})
 			peerConn := memPeer(t, nw)
 			proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
@@ -78,7 +79,7 @@ func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 		h := newTCPHarness(t)
 		srv := &largeMessageFactServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
 		srv.fact.Store(-2)
-		h.bridge.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, h.bridge, []contract.ClusterServer{srv})
 		conn, replies := h.dial()
 		if err := conn.Send(h.sealedInvoke(0x341)); err != nil {
 			t.Fatal(err)
@@ -118,7 +119,7 @@ type sessionIdentityServer struct {
 	id  atomic.Uint32
 }
 
-func (s *sessionIdentityServer) MatterInvoke(ctx context.Context, cmd uint32, fields any) (any, error) {
+func (s *sessionIdentityServer) MatterInvoke(ctx context.Context, cmd datatype.CommandID, fields any) (any, error) {
 	if sess, ok := core.InvokeSessionFromContext(ctx).(*channel.Session); ok {
 		s.got.Store(sess)
 	}
@@ -135,7 +136,7 @@ func TestInvokeStampsTheSessionIdentity(t *testing.T) {
 		path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
 		b, nw := newStartedBridgeNet(t)
 		srv := &sessionIdentityServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
-		b.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, b, []contract.ClusterServer{srv})
 		peerConn := memPeer(t, nw)
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
@@ -145,7 +146,7 @@ func TestInvokeStampsTheSessionIdentity(t *testing.T) {
 		if id == 0 {
 			t.Fatal("no session id stamped")
 		}
-		if want := b.lookupSession(id); want == nil || srv.got.Load() != want {
+		if want := b.lookupSession(datatype.SessionID(id)); want == nil || srv.got.Load() != want {
 			t.Errorf("identity %p, want the session of id %d (%p)", srv.got.Load(), id, want)
 		}
 	})

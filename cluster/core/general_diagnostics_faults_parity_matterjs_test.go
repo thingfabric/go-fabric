@@ -13,6 +13,7 @@ import (
 
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // faultHost is a host's fault port with matter.js's convenience methods:
@@ -122,7 +123,7 @@ func toU8[E ~uint8](in []E) []uint8 {
 	return out
 }
 
-func (e *faultEvents) MatterEmitEvent(_ uint16, clusterID, event uint32, data any, pri contract.EventPriority) {
+func (e *faultEvents) MatterEmitEvent(_ datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, pri contract.EventPriority) {
 	if clusterID != gendiagClusterID || pri != contract.EventPriorityCritical {
 		return
 	}
@@ -163,7 +164,7 @@ func newFaultDevice(t *testing.T) (*GeneralDiagnostics, *faultHost, *faultEvents
 	return g, host, events
 }
 
-func readFaults(t *testing.T, g *GeneralDiagnostics, attr uint32) []uint8 {
+func readFaults(t *testing.T, g *GeneralDiagnostics, attr datatype.AttributeID) []uint8 {
 	t.Helper()
 	v, ok := g.MatterRead(attr)
 	if !ok {
@@ -263,11 +264,11 @@ func TestGeneralDiagnosticsFaultsParityMatterJS(t *testing.T) {
 		// A host that lists a value twice is served it once.
 		changeAndSettle(t, g, host, func(f *contract.Faults) { f.Hardware = append(f.Hardware, hwRadio) })
 		for attr, want := range map[uint32][]uint8{
-			gendiagAttrActiveHardwareFaults: {hwRadio, hwSensor},
-			gendiagAttrActiveRadioFaults:    {wifiFault, threadFault},
-			gendiagAttrActiveNetworkFaults:  {jammed, connectionFailed},
+			uint32(gendiagAttrActiveHardwareFaults): {hwRadio, hwSensor},
+			uint32(gendiagAttrActiveRadioFaults):    {wifiFault, threadFault},
+			uint32(gendiagAttrActiveNetworkFaults):  {jammed, connectionFailed},
 		} {
-			if got := readFaults(t, g, attr); !slices.Equal(got, want) {
+			if got := readFaults(t, g, datatype.AttributeID(attr)); !slices.Equal(got, want) {
 				t.Errorf("attribute 0x%04X: %v, want %v", attr, got, want)
 			}
 		}

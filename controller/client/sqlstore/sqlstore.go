@@ -30,6 +30,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -62,30 +63,30 @@ func New(db *sql.DB) *Store { return &Store{db: db} }
 // checks, the registration's counters, subject and client type — are not
 // secret and stay clear.
 const (
-	onboardingCluster   uint32 = 0xFFFF_FFFC
-	onboardingCodeValue uint32 = 0
-	icdCluster          uint32 = 0xFFFF_FFFD
-	icdKeyValue         uint32 = 0
-	icdPendingKeyValue  uint32 = 1
+	onboardingCluster   datatype.ClusterID   = 0xFFFF_FFFC
+	onboardingCodeValue datatype.AttributeID = 0
+	icdCluster          datatype.ClusterID   = 0xFFFF_FFFD
+	icdKeyValue         datatype.AttributeID = 0
+	icdPendingKeyValue  datatype.AttributeID = 1
 )
 
 // isSecret reports whether the value of cluster's attribute is sealed.
-func isSecret(cluster, attribute uint32) bool {
+func isSecret(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	return slices.Contains(secretValues, secretValue{cluster, attribute})
 }
 
 // sealAAD is the aad of one sealed value, binding it to its table, column
 // and row, so a value moved to another row does not open; each part is
 // length-prefixed, as store's sealAAD builds its own.
-func sealAAD(nodeID string, ep uint16, cluster, attribute uint32) []byte {
+func sealAAD(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) []byte {
 	b := []byte(sealAADPrefix)
 	add := func(p []byte) { b = appendAADPart(b, p) }
 	add([]byte("matter_client_values"))
 	add([]byte("value"))
 	add([]byte(nodeID))
-	add(binary.BigEndian.AppendUint16(nil, ep))
-	add(binary.BigEndian.AppendUint32(nil, cluster))
-	add(binary.BigEndian.AppendUint32(nil, attribute))
+	add(binary.BigEndian.AppendUint16(nil, uint16(ep)))
+	add(binary.BigEndian.AppendUint32(nil, uint32(cluster)))
+	add(binary.BigEndian.AppendUint32(nil, uint32(attribute)))
 	return b
 }
 
@@ -214,10 +215,11 @@ func (s *Store) sealUnmarked(ctx context.Context) (marked bool, sealed int, err 
 	// The key check before the sealing: a wrong key must not seal the
 	// clear values beside values it does not open.
 	var (
-		nodeID        string
-		ep            uint16
-		cluster, attr uint32
-		value         []byte
+		nodeID  string
+		ep      datatype.EndpointNumber
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
+		value   []byte
 	)
 	err = tx.QueryRowContext(ctx, `SELECT node_id, endpoint, cluster, attribute, value FROM matter_client_values WHERE sealed = 1 LIMIT 1`).Scan(&nodeID, &ep, &cluster, &attr, &value)
 	switch {
@@ -234,10 +236,11 @@ func (s *Store) sealUnmarked(ctx context.Context) (marked bool, sealed int, err 
 		return false, 0, fmt.Errorf("sqlstore: seal: %w", err)
 	}
 	type row struct {
-		nodeID        string
-		ep            uint16
-		cluster, attr uint32
-		value         []byte
+		nodeID  string
+		ep      datatype.EndpointNumber
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
+		value   []byte
 	}
 	var plain []row
 	for rows.Next() {
@@ -279,7 +282,7 @@ func (s *Store) sealUnmarked(ctx context.Context) (marked bool, sealed int, err 
 // readValue is the stored value of one row as the store reads it: a
 // sealed value opened, or [store.ErrNoSealer] without a sealer; a secret
 // value in clear under a sealer is [store.ErrUnseal].
-func (s *Store) readValue(nodeID string, ep uint16, cluster, attr uint32, value []byte, sealed bool) ([]byte, error) {
+func (s *Store) readValue(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, value []byte, sealed bool) ([]byte, error) {
 	switch {
 	case sealed && s.sealer == nil:
 		return nil, store.ErrNoSealer
@@ -296,8 +299,8 @@ func (s *Store) readValue(nodeID string, ep uint16, cluster, attr uint32, value 
 }
 
 type clusterKey struct {
-	ep      uint16
-	cluster uint32
+	ep      datatype.EndpointNumber
+	cluster datatype.ClusterID
 }
 
 // Load implements client.Store: the endpoints in number order, their
@@ -309,7 +312,7 @@ func (s *Store) Load(nodeID string) ([]client.StoredEndpoint, error) {
 	get := func(k clusterKey) *client.StoredCluster {
 		c := clusters[k]
 		if c == nil {
-			c = &client.StoredCluster{ID: k.cluster, Values: map[uint32][]byte{}}
+			c = &client.StoredCluster{ID: k.cluster, Values: map[datatype.AttributeID][]byte{}}
 			clusters[k] = c
 		}
 		return c
@@ -320,7 +323,7 @@ func (s *Store) Load(nodeID string) ([]client.StoredEndpoint, error) {
 	}
 	for rows.Next() {
 		var k clusterKey
-		var attr uint32
+		var attr datatype.AttributeID
 		var value []byte
 		var sealed bool
 		if err := rows.Scan(&k.ep, &k.cluster, &attr, &value, &sealed); err != nil {
@@ -349,7 +352,7 @@ func (s *Store) Load(nodeID string) ([]client.StoredEndpoint, error) {
 		}
 		c := get(k)
 		if version.Valid {
-			v := uint32(version.Int64) //nolint:gosec // the column's CHECK bounds it
+			v := datatype.DataVersion(version.Int64) //nolint:gosec // the column's CHECK bounds it
 			c.Version = &v
 		}
 	}
@@ -386,7 +389,7 @@ func closeRows(rows *sql.Rows) error {
 // written, a nil value deleted (EndpointStore.ts:104-105 deletes an
 // undefined key); the cluster's version is set to version, NULL for nil,
 // as client.MemoryStore replaces it.
-func (s *Store) Save(nodeID string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
+func (s *Store) Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	ctx := context.Background()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -422,7 +425,7 @@ func (s *Store) Save(nodeID string, ep uint16, cluster uint32, values map[uint32
 // one, in clear, and a sealed row it would overwrite, or a secret value in
 // a registry that carries the seal canary, is refused with
 // [store.ErrNoSealer] (nothing is written).
-func (s *Store) writeValue(ctx context.Context, tx *sql.Tx, nodeID string, ep uint16, cluster, attr uint32, v []byte) error {
+func (s *Store) writeValue(ctx context.Context, tx *sql.Tx, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, v []byte) error {
 	if s.sealer == nil && isSecret(cluster, attr) {
 		if err := refuseClearSecretWrite(ctx, tx); err != nil {
 			return err
@@ -470,12 +473,12 @@ func (s *Store) erase(what, where string, args ...any) error {
 }
 
 // EraseCluster implements client.Store.
-func (s *Store) EraseCluster(nodeID string, ep uint16, cluster uint32) error {
+func (s *Store) EraseCluster(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID) error {
 	return s.erase("cluster", `node_id = ? AND endpoint = ? AND cluster = ?`, nodeID, ep, cluster)
 }
 
 // EraseEndpoint implements client.Store.
-func (s *Store) EraseEndpoint(nodeID string, ep uint16) error {
+func (s *Store) EraseEndpoint(nodeID string, ep datatype.EndpointNumber) error {
 	return s.erase("endpoint", `node_id = ? AND endpoint = ?`, nodeID, ep)
 }
 

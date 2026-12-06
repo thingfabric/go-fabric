@@ -9,13 +9,14 @@ import (
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ContactSensor device type identity: 0x0015, revision 2.
 const (
-	ContactSensorID       schema.DeviceTypeID = 0x0015
-	ContactSensorRevision uint16              = 2
+	ContactSensorID       datatype.DeviceTypeID = 0x0015
+	ContactSensorRevision uint16                = 2
 )
 
 // ContactSensorType returns the ContactSensor device type, matter.js's packages/node/src/devices/contact-sensor.ts;

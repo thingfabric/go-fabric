@@ -13,6 +13,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ble"
@@ -20,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/transport/btp"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // echo is a peripheral that answers every unsecured Matter message with
@@ -29,7 +32,7 @@ func echo(t *testing.T, got chan<- message.ProtocolHeader) *bletest.Peripheral {
 	return &bletest.Peripheral{
 		Address: "11:22:33:44:55:66", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001, ATTMTU: 100,
 		Serve: func(conn *btp.Conn) (func([]byte), func()) {
-			var counter uint32 = 7
+			var counter datatype.MessageCounter = 7
 			return func(msg []byte) {
 				hdr, hl, err := message.UnmarshalHeader(msg)
 				if err != nil {
@@ -44,8 +47,8 @@ func echo(t *testing.T, got chan<- message.ProtocolHeader) *bletest.Peripheral {
 				got <- proto
 				counter++
 				rh := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
-				rp := message.ProtocolHeader{NeedsAck: true, Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
-				out := append(rh.Marshal(), rp.Marshal()...)
+				rp := message.ProtocolHeader{NeedsAck: true, Opcode: uint8(mrp.SCOpcodePBKDFParamResponse), ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
+				out := append(headerBytes(rh), headerBytes(rp)...)
 				_ = conn.Send(append(out, msg[hl+pl:]...))
 			}, nil
 		},
@@ -62,10 +65,10 @@ func TestDialRunsExchangesWithoutMRP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ch.Peripheral().Address != p.Address || ch.Conn().Session().FragmentSize() != 97 || ch.PeerAddress() == nil {
-		t.Fatalf("channel %v %d %v", ch.Peripheral(), ch.Conn().Session().FragmentSize(), ch.PeerAddress())
+	if ch.Peripheral().Address != p.Address || ch.Conn().Session().FragmentSize() != 97 || ch.Route() != route.BLE(p.Address) {
+		t.Fatalf("channel %v %d %v", ch.Peripheral(), ch.Conn().Session().FragmentSize(), ch.Route())
 	}
-	s, err := ch.Exchanges().NewUnsecuredSession(ch.PeerAddress(), nil)
+	s, err := ch.Exchanges().NewUnsecuredSession(ch.Route(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +78,7 @@ func TestDialRunsExchangesWithoutMRP(t *testing.T) {
 	}
 	payload := make([]byte, 300) // several BTP segments
 	payload[299] = 0x5a
-	if err := x.Send(ctx, mrp.SCOpcodePBKDFParamRequest, payload, exchange.SendOptions{}); err != nil {
+	if err := x.Send(ctx, uint8(mrp.SCOpcodePBKDFParamRequest), payload, exchange.SendOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if proto := <-got; proto.NeedsAck || proto.HasAck {
@@ -85,7 +88,7 @@ func TestDialRunsExchangesWithoutMRP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if msg.Opcode != mrp.SCOpcodePBKDFParamResponse || len(msg.Payload) != 300 || msg.Payload[299] != 0x5a || msg.RequiresAck {
+	if mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse || len(msg.Payload) != 300 || msg.Payload[299] != 0x5a || msg.RequiresAck {
 		t.Fatalf("response %+v", msg)
 	}
 	if err := ch.Close(); err != nil {
@@ -349,8 +352,8 @@ func sized(t *testing.T, total int) *bletest.Peripheral {
 					return
 				}
 				rh := message.Header{MessageCounter: 9, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
-				rp := message.ProtocolHeader{Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
-				out := append(rh.Marshal(), rp.Marshal()...)
+				rp := message.ProtocolHeader{Opcode: uint8(mrp.SCOpcodePBKDFParamResponse), ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
+				out := append(headerBytes(rh), headerBytes(rp)...)
 				// Past Conn.Send's 1232-byte cap: the session takes up to
 				// the 16-bit declared length, as a hostile peer sends.
 				if err := conn.Session().Send(append(out, make([]byte, total-len(out))...)); err != nil {
@@ -379,7 +382,7 @@ func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 			cancel()
 			t.Fatal(err)
 		}
-		s, err := ch.Exchanges().NewUnsecuredSession(ch.PeerAddress(), nil)
+		s, err := ch.Exchanges().NewUnsecuredSession(ch.Route(), nil)
 		if err != nil {
 			cancel()
 			t.Fatal(err)
@@ -389,13 +392,13 @@ func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 			cancel()
 			t.Fatal(err)
 		}
-		if err := x.Send(ctx, mrp.SCOpcodePBKDFParamRequest, []byte{1}, exchange.SendOptions{}); err != nil {
+		if err := x.Send(ctx, uint8(mrp.SCOpcodePBKDFParamRequest), []byte{1}, exchange.SendOptions{}); err != nil {
 			cancel()
 			t.Fatal(err)
 		}
 		if tc.delivered {
 			msg, err := x.Next(ctx, exchange.ReceiveOptions{})
-			if err != nil || msg.Opcode != mrp.SCOpcodePBKDFParamResponse {
+			if err != nil || mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse {
 				t.Fatalf("%d bytes: response %+v, %v", tc.total, msg, err)
 			}
 			_ = ch.Close()

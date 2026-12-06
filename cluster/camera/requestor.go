@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -22,35 +23,17 @@ import (
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
-// RequestorClusterID is the WebRtcTransportRequestor cluster id.
-const RequestorClusterID = wrdef.ClusterID
-
 // EarlySignalHoldTime is how long a signal for an untracked session waits,
 // from its arrival, while a hold for its peer exists
 // ([Requestor.HoldUnknownSignals]). Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:24 (EARLY_SIGNAL_HOLD_TIME).
 const EarlySignalHoldTime = 5 * time.Second
 
-// Generated types the requestor speaks.
-type (
-	// WebRTCSession is one tracked session, an entry of CurrentSessions.
-	WebRTCSession = wrdef.WebRTCSessionStruct
-	// ICECandidate is one ICE candidate of an IceCandidates command.
-	ICECandidate = wrdef.ICECandidateStruct
-	// RequestorPort receives the signalling of the tracked sessions.
-	RequestorPort = wrdef.RequestorPort
-	// RequestorRefusals is the optional refusal observer of a
-	// RequestorPort.
-	RequestorRefusals = wrdef.RequestorRefusals
-	// Signal names a signalling command.
-	Signal = wrdef.Signal
-)
-
 // RequestorConfig carries the construction parameters of a [Requestor].
 type RequestorConfig struct {
 	// Port receives the signalling; nil drops it (the commands are still
 	// checked and answered).
-	Port RequestorPort
+	Port wrdef.RequestorPort
 	// Clock times the wait of a held signal ([EarlySignalHoldTime]); nil is
 	// the system clock.
 	Clock clock.Clock
@@ -61,7 +44,7 @@ type RequestorConfig struct {
 // camera drives signalling by invoking Offer, Answer, IceCandidates and End;
 // the server checks each against the session the host registered for the
 // peer's fabric and node, tracks the sessions in CurrentSessions, and hands
-// the signalling to the [RequestorPort]. Mirrors matter.js
+// the signalling to the [wrdef.RequestorPort]. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:26-48.
 //
 // The host registers a session with [Requestor.UpsertSession] when it
@@ -89,7 +72,7 @@ type Requestor struct {
 	specserver.SelfHeld
 
 	srv  *specserver.Server
-	port RequestorPort
+	port wrdef.RequestorPort
 
 	clock clock.Clock
 
@@ -108,7 +91,7 @@ type Requestor struct {
 	// the holds, the waiters and recheck.
 	pub      sync.Mutex
 	mu       sync.Mutex
-	sessions []WebRTCSession
+	sessions []wrdef.WebRTCSessionStruct
 	// holds are the [Requestor.HoldUnknownSignals] holds; two holds for
 	// one peer are two entries (matter.js's Set of PeerAddress objects,
 	// WebRtcTransportRequestorServer.ts:107-108).
@@ -137,8 +120,8 @@ type signalWaiter struct {
 // without its id (matter.js PeerAddress, :107 — signals name no provider
 // endpoint).
 type signalHold struct {
-	fabricIndex uint8
-	peerNodeID  uint64
+	fabricIndex datatype.FabricIndex
+	peerNodeID  datatype.NodeID
 }
 
 // Compile-time assertions.
@@ -159,7 +142,7 @@ var (
 // NewRequestor builds a WebRtcTransportRequestor server with no session.
 func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
 	r := &Requestor{port: cfg.Port, clock: clock.Or(cfg.Clock), holds: map[*signalHold]struct{}{}, waiters: map[*signalWaiter]struct{}{}, recheck: make(chan struct{})}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		wrdef.CmdOffer:         r.offer,
 		wrdef.CmdAnswer:        r.answer,
 		wrdef.CmdIceCandidates: r.iceCandidates,
@@ -170,7 +153,7 @@ func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	r.srv, r.Elements, r.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[uint32]any{wrdef.AttrCurrentSessions: spec.List[WebRTCSession]{}}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{}}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return r, nil
@@ -178,7 +161,7 @@ func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
 
 // Sessions returns the tracked sessions, in the order they were added: a
 // deep copy, which the caller may change.
-func (r *Requestor) Sessions() []WebRTCSession {
+func (r *Requestor) Sessions() []wrdef.WebRTCSessionStruct {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return deepcopy.Each(r.sessions)
@@ -196,12 +179,12 @@ func (r *Requestor) Sessions() []WebRTCSession {
 // WebRtcTransportRequestorServer.ts:193-207.
 //
 // It must not be called from the server's own change notification.
-func (r *Requestor) UpsertSession(session WebRTCSession) error {
+func (r *Requestor) UpsertSession(session wrdef.WebRTCSessionStruct) error {
 	enriched := session.Clone()
 	enriched.VideoStreamId = firstStream(session.VideoStreams) // :197
 	enriched.AudioStreamId = firstStream(session.AudioStreams) // :198
-	return r.change(contract.OriginHostSet, func(sessions []WebRTCSession) ([]WebRTCSession, bool) {
-		idx := slices.IndexFunc(sessions, func(s WebRTCSession) bool { return wrdef.KeyOf(s) == wrdef.KeyOf(session) })
+	return r.change(contract.OriginHostSet, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
+		idx := slices.IndexFunc(sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == wrdef.KeyOf(session) })
 		if idx == -1 { // :202-203
 			return append(sessions, enriched), true
 		}
@@ -214,17 +197,17 @@ func (r *Requestor) UpsertSession(session WebRTCSession) error {
 // down; a key no session has changes nothing. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:216-222.
 func (r *Requestor) RemoveSession(key wrdef.SessionKey) {
-	_ = r.change(contract.OriginHostSet, func(sessions []WebRTCSession) ([]WebRTCSession, bool) {
+	_ = r.change(contract.OriginHostSet, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
 		return removeKey(sessions, key)
 	})
 }
 
 // removeKey drops the session of key; false when no session has it.
-func removeKey(sessions []WebRTCSession, key wrdef.SessionKey) ([]WebRTCSession, bool) {
-	if !slices.ContainsFunc(sessions, func(s WebRTCSession) bool { return wrdef.KeyOf(s) == key }) {
+func removeKey(sessions []wrdef.WebRTCSessionStruct, key wrdef.SessionKey) ([]wrdef.WebRTCSessionStruct, bool) {
+	if !slices.ContainsFunc(sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == key }) {
 		return sessions, false
 	}
-	return slices.DeleteFunc(sessions, func(s WebRTCSession) bool { return wrdef.KeyOf(s) == key }), true
+	return slices.DeleteFunc(sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == key }), true
 }
 
 // HoldUnknownSignals holds the signalling of a provider — fabricIndex's
@@ -237,7 +220,7 @@ func removeKey(sessions []WebRTCSession, key wrdef.SessionKey) ([]WebRTCSession,
 // session the requestor does not track waits instead of being refused —
 // a late signal for a session that already ended too. A waiting signal is
 // delivered once its session's registration is stored; if its session is
-// still not tracked, it is refused (NOT_FOUND, and the [RequestorRefusals]
+// still not tracked, it is refused (NOT_FOUND, and the [wrdef.RequestorRefusals]
 // report) once no hold for the peer exists, or [EarlySignalHoldTime] after
 // the signal arrived. A waiting signal releases its CASE session's turn,
 // so the peer's other messages on that session are handled meanwhile.
@@ -260,7 +243,7 @@ func removeKey(sessions []WebRTCSession, key wrdef.SessionKey) ([]WebRTCSession,
 // #endHolds :138-141. A method of the server rather than a function over
 // an endpoint, so matter.js's ImplementationError for an endpoint without
 // the behavior (:103-105) has no Go counterpart.
-func (r *Requestor) HoldUnknownSignals(fabricIndex uint8, peerNodeID uint64) (release func()) {
+func (r *Requestor) HoldUnknownSignals(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (release func()) {
 	h := &signalHold{fabricIndex: fabricIndex, peerNodeID: peerNodeID}
 	r.mu.Lock()
 	r.holds[h] = struct{}{}
@@ -278,7 +261,7 @@ func (r *Requestor) HoldUnknownSignals(fabricIndex uint8, peerNodeID uint64) (re
 // MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
 // when the server leaves the topology or stops. Every hold ends and every
 // held signal whose session is still not tracked is refused, with the
-// [RequestorRefusals] report; the server stays usable, and a hold taken
+// [wrdef.RequestorRefusals] report; the server stays usable, and a hold taken
 // afterwards holds again. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:138-141 (#endHolds), which runs when
 // the node goes offline (:124) and when the behavior is disposed
@@ -302,7 +285,7 @@ func (r *Requestor) recheckLocked() {
 // WebRtcTransportRequestorServer.ts:345-347 (#isHeld). The caller holds
 // mu.
 func (r *Requestor) isHeldLocked(key wrdef.SessionKey) bool {
-	if slices.ContainsFunc(r.sessions, func(s WebRTCSession) bool { return wrdef.KeyOf(s) == key }) {
+	if slices.ContainsFunc(r.sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == key }) {
 		return false
 	}
 	for h := range r.holds {
@@ -337,7 +320,7 @@ func firstStream(streams *[]uint16) *spec.Nullable[uint16] {
 // assignment :1488) before postCommit emits the change events (:1520),
 // and a refused commit's values never become canonical (rollback,
 // :1539-1540).
-func (r *Requestor) change(origin contract.Origin, edit func([]WebRTCSession) ([]WebRTCSession, bool)) error {
+func (r *Requestor) change(origin contract.Origin, edit func([]wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool)) error {
 	r.pub.Lock()
 	defer r.pub.Unlock()
 	next, changed := edit(r.Sessions())
@@ -345,7 +328,7 @@ func (r *Requestor) change(origin contract.Origin, edit func([]WebRTCSession) ([
 		return nil
 	}
 	if next == nil {
-		next = []WebRTCSession{}
+		next = []wrdef.WebRTCSessionStruct{}
 	}
 	keep := func() {
 		r.mu.Lock()
@@ -354,14 +337,14 @@ func (r *Requestor) change(origin contract.Origin, edit func([]WebRTCSession) ([
 		// tracks and wakes them all (matter.js #sessionsChanged,
 		// WebRtcTransportRequestorServer.ts:231-232).
 		for w := range r.waiters {
-			if !w.registered && slices.ContainsFunc(next, func(s WebRTCSession) bool { return wrdef.KeyOf(s) == w.key }) {
+			if !w.registered && slices.ContainsFunc(next, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == w.key }) {
 				w.registered = true
 			}
 		}
 		r.recheckLocked()
 		r.mu.Unlock()
 	}
-	if err := specseam.SetAttributesStored(r.srv, origin, map[uint32]any{wrdef.AttrCurrentSessions: spec.List[WebRTCSession](next)}, keep); err != nil {
+	if err := specseam.SetAttributesStored(r.srv, origin, map[datatype.AttributeID]any{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct](next)}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil
@@ -369,7 +352,7 @@ func (r *Requestor) change(origin contract.Origin, edit func([]WebRTCSession) ([
 
 // SetAttributes implements [specserver.AttributeSetter]: CurrentSessions
 // replaces the table, each session as [Requestor.UpsertSession] stores it.
-func (r *Requestor) SetAttributes(values map[uint32]any) error {
+func (r *Requestor) SetAttributes(values map[datatype.AttributeID]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if id != wrdef.AttrCurrentSessions {
 			return fmt.Errorf("%w: camera: WebRtcTransportRequestor attribute 0x%04X", specserver.ErrNotHeld, id)
@@ -379,26 +362,26 @@ func (r *Requestor) SetAttributes(values map[uint32]any) error {
 	if !ok {
 		return nil
 	}
-	var list []WebRTCSession
+	var list []wrdef.WebRTCSessionStruct
 	switch l := v.(type) {
-	case []WebRTCSession:
+	case []wrdef.WebRTCSessionStruct:
 		list = l
-	case spec.List[WebRTCSession]:
+	case spec.List[wrdef.WebRTCSessionStruct]:
 		list = l
 	default:
 		return fmt.Errorf("%w: camera: CurrentSessions %T", specserver.ErrInvalidValue, v)
 	}
-	next := make([]WebRTCSession, 0, len(list))
+	next := make([]wrdef.WebRTCSessionStruct, 0, len(list))
 	for _, s := range list {
 		s.VideoStreamId = firstStream(s.VideoStreams)
 		s.AudioStreamId = firstStream(s.AudioStreams)
 		next = append(next, s)
 	}
-	return r.change(contract.OriginHostSet, func([]WebRTCSession) ([]WebRTCSession, bool) { return next, true })
+	return r.change(contract.OriginHostSet, func([]wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) { return next, true })
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (r *Requestor) MatterDataVersion() uint32 { return r.srv.MatterDataVersion() }
+func (r *Requestor) MatterDataVersion() datatype.DataVersion { return r.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (r *Requestor) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -407,7 +390,9 @@ func (r *Requestor) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 
 // MatterRead resolves an attribute for a local caller: CurrentSessions
 // holds every fabric's sessions.
-func (r *Requestor) MatterRead(attrID uint32) (any, bool) { return r.srv.MatterRead(attrID) }
+func (r *Requestor) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return r.srv.MatterRead(attrID)
+}
 
 // MatterReadFiltered implements [contract.FabricScopedReader].
 // CurrentSessions is a fabric-sensitive list ("R S A"): a peer's read sees
@@ -416,12 +401,12 @@ func (r *Requestor) MatterRead(attrID uint32) (any, bool) { return r.srv.MatterR
 // packages/node/src/behavior/state/managed/values/ListManager.ts:461-478
 // (createProxy: a fabric-sensitive list is filtered for every read of a
 // remote actor).
-func (r *Requestor) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (r *Requestor) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	_, fabric, request := im.LookupFabricFilter(ctx)
 	if attrID != wrdef.AttrCurrentSessions || !request {
 		return r.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}
-	out := spec.List[WebRTCSession]{}
+	out := spec.List[wrdef.WebRTCSessionStruct]{}
 	for _, s := range r.Sessions() {
 		if fabric != 0 && s.FabricIndex == fabric {
 			out = append(out, s)
@@ -432,19 +417,19 @@ func (r *Requestor) MatterReadFiltered(ctx context.Context, attrID uint32) (any,
 
 // MatterWrite answers every write by the definition: the cluster has no
 // writable attribute.
-func (r *Requestor) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (r *Requestor) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return r.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (r *Requestor) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (r *Requestor) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return r.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches a signalling command; a host's handler runs in
 // its place ([specserver.SelfHeld.Handle]).
-func (r *Requestor) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (r *Requestor) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &r.SelfHeld, cmdID, fields)
 }
 
@@ -541,11 +526,11 @@ func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var session WebRTCSession
+	var session wrdef.WebRTCSessionStruct
 	found := false
 	r.deliver.Lock()
-	err = r.change(contract.OriginCommand, func(sessions []WebRTCSession) ([]WebRTCSession, bool) {
-		idx := slices.IndexFunc(sessions, func(s WebRTCSession) bool { return wrdef.KeyOf(s) == key })
+	err = r.change(contract.OriginCommand, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
+		idx := slices.IndexFunc(sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == key })
 		if idx < 0 {
 			return sessions, false
 		}
@@ -568,31 +553,31 @@ func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
 // findSessionStrict finds the session of key — the id a signal names on
 // the peer's fabric from the peer's node, once a held signal's wait ended
 // ([Requestor.awaitSession]). An unknown session is reported to the
-// port's [RequestorRefusals] and answered NOT_FOUND. The caller holds
+// port's [wrdef.RequestorRefusals] and answered NOT_FOUND. The caller holds
 // deliver shared. Mirrors matter.js WebRtcTransportRequestorServer.ts:306-337
 // (#lockSession and #sessionOrRefuse: the lookup after the wait :317-318,
 // :327, the refusal :328-335).
-func (r *Requestor) findSessionStrict(ctx context.Context, signal Signal, key wrdef.SessionKey) (WebRTCSession, error) {
+func (r *Requestor) findSessionStrict(ctx context.Context, signal wrdef.Signal, key wrdef.SessionKey) (wrdef.WebRTCSessionStruct, error) {
 	r.mu.Lock()
-	idx := slices.IndexFunc(r.sessions, func(s WebRTCSession) bool { return wrdef.KeyOf(s) == key })
-	var session WebRTCSession
+	idx := slices.IndexFunc(r.sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == key })
+	var session wrdef.WebRTCSessionStruct
 	if idx >= 0 {
 		session = r.sessions[idx]
 	}
 	r.mu.Unlock()
 	if idx < 0 {
-		return WebRTCSession{}, r.refuse(ctx, signal, key)
+		return wrdef.WebRTCSessionStruct{}, r.refuse(ctx, signal, key)
 	}
 	return session, nil
 }
 
 // refuse reports a signal for an unknown session to the port's
-// [RequestorRefusals] and returns its NOT_FOUND. Mirrors matter.js
+// [wrdef.RequestorRefusals] and returns its NOT_FOUND. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:328-335 (refused.emit :333; the
 // debug line's wait outcome :329-332 has no Go counterpart, see
 // notes/parity/by_design.md).
-func (r *Requestor) refuse(ctx context.Context, signal Signal, key wrdef.SessionKey) error {
-	if obs, ok := r.port.(RequestorRefusals); ok {
+func (r *Requestor) refuse(ctx context.Context, signal wrdef.Signal, key wrdef.SessionKey) error {
+	if obs, ok := r.port.(wrdef.RequestorRefusals); ok {
 		obs.Refused(ctx, signal, key.ID, key.FabricIndex, key.PeerNodeID)
 	}
 	return spec.Errorf(im.StatusNotFound, "WebRTC session %d not found", key.ID)
@@ -613,7 +598,7 @@ func (r *Requestor) refuse(ctx context.Context, signal Signal, key wrdef.Session
 // session's next message first, so the peer's other signals on that
 // session are not queued behind it. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:362-389 (#awaitRegistration).
-func (r *Requestor) awaitSession(ctx context.Context, signal Signal, id uint16) (wrdef.SessionKey, error) {
+func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id uint16) (wrdef.SessionKey, error) {
 	_, fabric, remote := im.LookupFabricFilter(ctx)
 	if _, group := im.GroupSubjectFromContext(ctx); !remote || group {
 		return wrdef.SessionKey{}, spec.Errorf(im.StatusFailure, "WebRtcTransportRequestor: %s needs a peer's node session", signal)

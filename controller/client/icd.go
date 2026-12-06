@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -39,14 +40,14 @@ const MinLITSpecificationVersion uint32 = 0x0104_0000
 // fields (IcdClient.ts:1039-1087) — is stored with the image under a
 // cluster id no cluster has, beside the settings and the record.
 const (
-	icdCluster uint32 = 0xFFFF_FFFD
+	icdCluster datatype.ClusterID = 0xFFFF_FFFD
 
-	icdFieldKey              uint32 = 0
-	icdFieldPendingKey       uint32 = 1
-	icdFieldCounterStart     uint32 = 2
-	icdFieldLastOffset       uint32 = 3
-	icdFieldMonitoredSubject uint32 = 4
-	icdFieldClientType       uint32 = 5
+	icdFieldKey              datatype.AttributeID = 0
+	icdFieldPendingKey       datatype.AttributeID = 1
+	icdFieldCounterStart     datatype.AttributeID = 2
+	icdFieldLastOffset       datatype.AttributeID = 3
+	icdFieldMonitoredSubject datatype.AttributeID = 4
+	icdFieldClientType       datatype.AttributeID = 5
 )
 
 // ICDRegistration is the controller's Check-In registration on a peer:
@@ -67,8 +68,8 @@ func (r ICDRegistration) clone() ICDRegistration {
 	return r
 }
 
-func (r *ICDRegistration) encode() (map[uint32][]byte, error) {
-	out := map[uint32][]byte{icdFieldKey: nil, icdFieldPendingKey: nil, icdFieldCounterStart: nil, icdFieldLastOffset: nil, icdFieldMonitoredSubject: nil, icdFieldClientType: nil}
+func (r *ICDRegistration) encode() (map[datatype.AttributeID][]byte, error) {
+	out := map[datatype.AttributeID][]byte{icdFieldKey: nil, icdFieldPendingKey: nil, icdFieldCounterStart: nil, icdFieldLastOffset: nil, icdFieldMonitoredSubject: nil, icdFieldClientType: nil}
 	if r == nil {
 		return out, nil
 	}
@@ -76,23 +77,23 @@ func (r *ICDRegistration) encode() (map[uint32][]byte, error) {
 		e := tlv.NewEncoder()
 		f(e)
 		b, err := e.Bytes()
-		out[id] = b
+		out[datatype.AttributeID(id)] = b
 		return err
 	}
 	errs := []error{
-		put(icdFieldKey, func(e *tlv.Encoder) { e.PutOctets(tlv.AnonymousTag(), r.Key) }),
-		put(icdFieldCounterStart, func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.CounterStart)) }),
-		put(icdFieldLastOffset, func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.LastOffset)) }),
-		put(icdFieldMonitoredSubject, func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), r.MonitoredSubject) }),
-		put(icdFieldClientType, func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.ClientType)) }),
+		put(uint32(icdFieldKey), func(e *tlv.Encoder) { e.PutOctets(tlv.AnonymousTag(), r.Key) }),
+		put(uint32(icdFieldCounterStart), func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.CounterStart)) }),
+		put(uint32(icdFieldLastOffset), func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.LastOffset)) }),
+		put(uint32(icdFieldMonitoredSubject), func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), r.MonitoredSubject) }),
+		put(uint32(icdFieldClientType), func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.ClientType)) }),
 	}
 	if r.PendingKey != nil {
-		errs = append(errs, put(icdFieldPendingKey, func(e *tlv.Encoder) { e.PutOctets(tlv.AnonymousTag(), r.PendingKey) }))
+		errs = append(errs, put(uint32(icdFieldPendingKey), func(e *tlv.Encoder) { e.PutOctets(tlv.AnonymousTag(), r.PendingKey) }))
 	}
 	return out, errors.Join(errs...)
 }
 
-func decodeICDRegistration(values map[uint32][]byte) (*ICDRegistration, error) {
+func decodeICDRegistration(values map[datatype.AttributeID][]byte) (*ICDRegistration, error) {
 	if values[icdFieldKey] == nil {
 		return nil, nil
 	}
@@ -137,7 +138,7 @@ type ICDRegisterOptions struct {
 	AllowMultiAdmin bool
 	// IgnoredVendors are the administrators the single-admin guard does
 	// not count; nil is [TrustedEcosystemVendors].
-	IgnoredVendors []uint16
+	IgnoredVendors []datatype.VendorID
 }
 
 // ICDCheckIn is an accepted Check-In (IcdClient.ts:1115-1117, checkedIn).
@@ -184,9 +185,9 @@ type icdOperation struct {
 // icdEnv is what the registry gives a node's ICD client.
 type icdEnv struct {
 	// table is the fabric's ICD peer table.
-	table func(fabricIndex uint8) *icd.PeerTable
+	table func(fabricIndex datatype.FabricIndex) *icd.PeerTable
 	// ownNodeID is our node id on the fabric.
-	ownNodeID func(fabricIndex uint8) (uint64, bool)
+	ownNodeID func(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool)
 }
 
 // ICDClient is a node's ICD client: the controller's Check-In registration
@@ -259,7 +260,7 @@ func newICDClient(n *Node, env icdEnv) *ICDClient {
 // peerFed is the sustained subscription's feed signal: the start of a
 // peer's registration on our fabric of the peer (IcdClient.ts, the
 // ClientNodeInteraction.ts:178 icdPeerFed).
-func (c *ICDClient) peerFed(fn func(peerNodeID uint64)) func() {
+func (c *ICDClient) peerFed(fn func(peerNodeID datatype.NodeID)) func() {
 	addr, ok := c.n.PeerAddress()
 	if !ok {
 		return func() {}
@@ -296,7 +297,7 @@ func (c *ICDClient) hold(ctx context.Context) error {
 func (n *Node) ICD() *ICDClient { return n.icd }
 
 // load restores the stored registration (IcdClient State, nonvolatile).
-func (c *ICDClient) load(values map[uint32][]byte) error {
+func (c *ICDClient) load(values map[datatype.AttributeID][]byte) error {
 	reg, err := decodeICDRegistration(values)
 	if err != nil {
 		return err
@@ -505,7 +506,7 @@ func (c *ICDClient) litOperating() bool {
 }
 
 // fabricContext is our side of the peer's fabric (IcdClient.ts:715-724).
-func (c *ICDClient) fabricContext() (addr PeerAddress, own uint64, table *icd.PeerTable, err error) {
+func (c *ICDClient) fabricContext() (addr PeerAddress, own datatype.NodeID, table *icd.PeerTable, err error) {
 	addr, ok := c.n.commissionedAddress()
 	if !ok {
 		return addr, 0, nil, fmt.Errorf("%w: ICD registration requires a commissioned peer", ErrICDOperation)
@@ -648,7 +649,7 @@ func call(fn func()) {
 }
 
 // saveICD stores the ICD client's registration.
-func (n *Node) saveICD(values map[uint32][]byte) error {
+func (n *Node) saveICD(values map[datatype.AttributeID][]byte) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.erased {
@@ -749,7 +750,8 @@ func (c *ICDClient) resolveOptions(o *ICDRegisterOptions) ICDRegisterOptions {
 	if out.MonitoredSubject == nil {
 		if addr, ok := c.n.PeerAddress(); ok {
 			if own, ok := c.env.ownNodeID(addr.FabricIndex); ok {
-				out.MonitoredSubject = &own
+				subject := uint64(own)
+				out.MonitoredSubject = &subject
 			}
 		}
 	}
@@ -790,7 +792,7 @@ func (c *ICDClient) registerOnPeer(op *icdOperation, opts ICDRegisterOptions) er
 	if err != nil {
 		return c.abandoned(op, err)
 	}
-	vendors := make([]uint16, 0, len(fabrics))
+	vendors := make([]datatype.VendorID, 0, len(fabrics))
 	for _, f := range fabrics {
 		vendors = append(vendors, f.VendorID)
 	}
@@ -799,7 +801,9 @@ func (c *ICDClient) registerOnPeer(op *icdOperation, opts ICDRegisterOptions) er
 	}
 	key := make([]byte, 16)
 	_, _ = rand.Read(key)
-	subject := own
+	// The monitored subject is a subject — a node id or a CASE
+	// Authenticated Tag — not a node id; it stays the raw 64-bit value.
+	subject := uint64(own)
 	if o.MonitoredSubject != nil {
 		subject = *o.MonitoredSubject
 	}

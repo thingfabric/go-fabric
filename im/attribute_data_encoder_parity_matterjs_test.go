@@ -57,10 +57,11 @@ func TestAttributeDataEncoderFieldGuarantees(t *testing.T) {
 	t.Parallel()
 	eventPath := ConcreteEventPath{Endpoint: 1, HasEndpoint: true, Cluster: 0x28, HasCluster: true, Event: 0, HasEvent: true}
 	attrPath := ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 0x28, HasCluster: true, Attribute: 2, HasAttribute: true}
-	writeAny := func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) {
+	writeAny := func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
 		if u, ok := v.Value.(uint8); ok {
 			enc.PutUint(tag, uint64(u))
 		}
+		return nil
 	}
 	event := func(rep EventReport) func(*tlv.Encoder) {
 		return func(enc *tlv.Encoder) { rep.marshal(enc, writeAny) }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
 
@@ -87,19 +88,19 @@ func globalAttribute(id uint32) bool { return id >= 0xFFF8 && id <= 0xFFFD }
 // W3-clugen-05): an attribute a derived cluster inherits states no access
 // string, and a comparison by that string skipped it, so a read-only
 // inherited attribute could be missing from the table unnoticed.
-func readOnlyDrift(clusters []snapshotCluster, table map[uint32]map[uint32]struct{}) []string {
+func readOnlyDrift(clusters []snapshotCluster, table map[datatype.ClusterID]map[datatype.AttributeID]struct{}) []string {
 	byID := make(map[uint32]snapshotCluster, len(clusters))
 	for _, c := range clusters {
 		byID[c.ID] = c
 	}
 	var drift []string
 	for clusterID := range table {
-		if _, ok := byID[clusterID]; !ok {
+		if _, ok := byID[uint32(clusterID)]; !ok {
 			drift = append(drift, fmt.Sprintf("readOnlyAttributes has cluster 0x%04X but the snapshot does not — stale table entry", clusterID))
 		}
 	}
 	for clusterID, sc := range byID {
-		tableSet := table[clusterID]
+		tableSet := table[datatype.ClusterID(clusterID)]
 		want := make(map[uint32]struct{})
 		for _, a := range sc.Attributes {
 			if a.Effective == nil {
@@ -111,12 +112,12 @@ func readOnlyDrift(clusters []snapshotCluster, table map[uint32]map[uint32]struc
 			}
 		}
 		for id := range want {
-			if _, present := tableSet[id]; !present {
+			if _, present := tableSet[datatype.AttributeID(id)]; !present {
 				drift = append(drift, fmt.Sprintf("cluster 0x%04X (%s): attr 0x%04X is read-only in matter.js but missing from the table", clusterID, sc.Name, id))
 			}
 		}
 		for id := range tableSet {
-			if _, present := want[id]; !present {
+			if _, present := want[uint32(id)]; !present {
 				drift = append(drift, fmt.Sprintf("cluster 0x%04X (%s): attr 0x%04X is in the read-only table but matter.js marks it writable/unknown", clusterID, sc.Name, id))
 			}
 		}
@@ -149,7 +150,7 @@ func TestReadOnlyAttributeParity(t *testing.T) {
 	t.Logf("readOnlyAttributes: %d attributes of %d clusters; the snapshot has %d clusters", entries, len(readOnlyAttributes), len(snap.Clusters))
 	for _, sc := range snap.Clusters {
 		for _, a := range sc.Attributes {
-			writable, known := AttributeWritable(sc.ID, a.ID)
+			writable, known := AttributeWritable(datatype.ClusterID(sc.ID), datatype.AttributeID(a.ID))
 			if effectiveWritable(a) {
 				if globalAttribute(a.ID) {
 					t.Errorf("%s (0x%04X) attribute 0x%04X: the snapshot marks a global attribute writable (access %q); AttributeWritable answers the range read-only",
@@ -186,12 +187,12 @@ func TestReadOnlyDriftSeesAnInheritedAttribute(t *testing.T) {
 		attr(0x0002, "", "RW"),
 		attr(0xFFFD, "", "R"), // ClusterRevision: the gate's own
 	}}}
-	set := func(ids ...uint32) map[uint32]map[uint32]struct{} {
-		m := make(map[uint32]struct{}, len(ids))
+	set := func(ids ...datatype.AttributeID) map[datatype.ClusterID]map[datatype.AttributeID]struct{} {
+		m := make(map[datatype.AttributeID]struct{}, len(ids))
 		for _, id := range ids {
 			m[id] = struct{}{}
 		}
-		return map[uint32]map[uint32]struct{}{0x1234: m}
+		return map[datatype.ClusterID]map[datatype.AttributeID]struct{}{0x1234: m}
 	}
 	if d := readOnlyDrift(clusters, set(0x0000, 0x0001)); len(d) != 0 {
 		t.Errorf("the exact table drifts: %q", d)
@@ -199,7 +200,7 @@ func TestReadOnlyDriftSeesAnInheritedAttribute(t *testing.T) {
 	// A cluster the table leaves out altogether is as much a drift as a
 	// missing attribute: the hand-written table this replaced knew 41 of
 	// the snapshot's clusters and the comparison walked only those.
-	d := readOnlyDrift(clusters, map[uint32]map[uint32]struct{}{})
+	d := readOnlyDrift(clusters, map[datatype.ClusterID]map[datatype.AttributeID]struct{}{})
 	if len(d) != 2 || !strings.Contains(d[0], "attr 0x0000 is read-only in matter.js but missing") {
 		t.Errorf("a table without the cluster: %q, want its two read-only attributes missing", d)
 	}
@@ -227,8 +228,8 @@ func TestAttributeWritable(t *testing.T) {
 
 	cases := []struct {
 		name         string
-		cluster      uint32
-		attr         uint32
+		cluster      datatype.ClusterID
+		attr         datatype.AttributeID
 		wantWritable bool
 		wantKnown    bool
 	}{
@@ -306,8 +307,9 @@ func TestAttributeWritable(t *testing.T) {
 func TestAttributeWritePrivilege(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		cluster, attr uint32
-		want          uint8
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
+		want    uint8
 	}{
 		{0x001F, 0x0000, PrivilegeAdminister},
 		{0x0028, 0x0005, PrivilegeManage},
@@ -365,14 +367,14 @@ func TestAttributeWritePrivilegeParity(t *testing.T) {
 	}
 	for cid, attrs := range want {
 		for aid, p := range attrs {
-			if got, ok := attributeWritePrivileges[cid][aid]; !ok || got != p {
+			if got, ok := attributeWritePrivileges[datatype.ClusterID(cid)][datatype.AttributeID(aid)]; !ok || got != p {
 				t.Errorf("attributeWritePrivileges[0x%04X][0x%04X] = %d (%v), the effective access says %d", cid, aid, got, ok, p)
 			}
 		}
 	}
 	for cid, attrs := range attributeWritePrivileges {
 		for aid, p := range attrs {
-			if _, ok := want[cid][aid]; !ok {
+			if _, ok := want[uint32(cid)][uint32(aid)]; !ok {
 				t.Errorf("attributeWritePrivileges[0x%04X][0x%04X] = %d, and the effective access names no privilege above Operate", cid, aid, p)
 			}
 		}
@@ -398,7 +400,7 @@ func TestAttributeReadPrivilegeParity(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s (0x%04X) attribute %s (0x%04X): read privilege %q", c.Name, c.ID, a.Name, a.ID, a.Effective.Access.ReadPriv)
 			}
-			if got := AttributeReadPrivilege(c.ID, a.ID); got != p {
+			if got := AttributeReadPrivilege(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != p {
 				t.Errorf("AttributeReadPrivilege(0x%04X, 0x%04X) = %d, the effective access says %d", c.ID, a.ID, got, p)
 			}
 			if p == PrivilegeView {
@@ -415,7 +417,7 @@ func TestAttributeReadPrivilegeParity(t *testing.T) {
 	}
 	for cid, attrs := range attributeReadPrivileges {
 		for aid, p := range attrs {
-			if _, ok := want[cid][aid]; !ok {
+			if _, ok := want[uint32(cid)][uint32(aid)]; !ok {
 				t.Errorf("attributeReadPrivileges[0x%04X][0x%04X] = %d, and the effective access names no privilege above View", cid, aid, p)
 			}
 		}

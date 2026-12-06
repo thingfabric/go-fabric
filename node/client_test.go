@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/mdns"
@@ -31,7 +32,7 @@ func silentNames(t *testing.T) *discovery.Names {
 	return names
 }
 
-func waitAttached(t *testing.T, n *node.Node, want []uint16) {
+func waitAttached(t *testing.T, n *node.Node, want []datatype.EndpointNumber) {
 	t.Helper()
 	waitLive(t, "the attached bindings", func() bool { return slices.Equal(n.Bindings().Attached(), want) })
 }
@@ -67,17 +68,17 @@ func TestNodeBindingsFollowTheTopology(t *testing.T) {
 	var swEP uint16
 	for _, ep := range n.Bridge().Topology().Bridged() {
 		if ep.SourceKey.String() == "switch" {
-			swEP = ep.ID
+			swEP = uint16(ep.ID)
 		}
 	}
 	if swEP == 0 {
 		t.Fatal("the switch has no endpoint")
 	}
-	waitAttached(t, n, []uint16{swEP})
+	waitAttached(t, n, []datatype.EndpointNumber{datatype.EndpointNumber(swEP)})
 	if err := n.Aggregator().Remove(ctx, endpoint.StringKey("switch")); err != nil {
 		t.Fatal(err)
 	}
-	waitAttached(t, n, []uint16{})
+	waitAttached(t, n, []datatype.EndpointNumber{})
 	if err := n.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}

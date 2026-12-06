@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // revertRefusingPorts accepts the presets an atomic commit saves, refuses
@@ -42,7 +43,7 @@ func (p *revertRefusingPorts) SavePresets(_ context.Context, presets, _ []byte) 
 
 func (p *revertRefusingPorts) SetActiveSchedule(context.Context, []byte) error { return nil }
 
-func (p *revertRefusingPorts) CommitSchedules(context.Context, []Schedule) error {
+func (p *revertRefusingPorts) CommitSchedules(context.Context, []tdef.ScheduleStruct) error {
 	return errors.New("the device refuses")
 }
 
@@ -60,10 +61,10 @@ func TestRevertedPresetsReachTheStoreAfterAFailedRestore(t *testing.T) {
 	ports.mu.Lock()
 	ports.armed = true
 	ports.mu.Unlock()
-	both := []uint32{tdef.AttrPresets, tdef.AttrSchedules}
+	both := []datatype.AttributeID{tdef.AttrPresets, tdef.AttrSchedules}
 	atomicAs(t, s, atomicBeginWrite, both)
 	stage(t, s, tdef.AttrPresets, append(s.Presets(), newUnoccupiedPreset()))
-	stage(t, s, tdef.AttrSchedules, []Schedule{scheduleAt(360)})
+	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(360)})
 	atomicAs(t, s, atomicCommitWrite, both)
 	if got := s.Presets(); len(got) != len(before) {
 		t.Fatalf("presets %d after the refused commit, want the %d before it", len(got), len(before))

@@ -26,6 +26,7 @@ import (
 	rvcrdef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fakeFan is a fan host port in the generated types.
@@ -50,8 +51,8 @@ func (f *fakeModes) ChangeToMode(_ context.Context, mode uint8) (status uint8, t
 // NoError with its generated ErrorStateStruct E.
 type fakeOps[E any] struct{ cmds []uint32 }
 
-func (f *fakeOps[E]) HandleOperationalCommand(_ context.Context, cmdID uint32) (E, error) {
-	f.cmds = append(f.cmds, cmdID)
+func (f *fakeOps[E]) HandleOperationalCommand(_ context.Context, cmdID datatype.CommandID) (E, error) {
+	f.cmds = append(f.cmds, uint32(cmdID))
 	var e E
 	return e, nil
 }
@@ -80,14 +81,14 @@ func modes[O any](mk modeOf[O], tags ...uint16) *[]O {
 // declared host port: the declaration with the port mounts the module's
 // server.
 func portCases() (cases []struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	build   func() (*Device, error)
 	want    any
 },
 ) {
 	ch := &fakeModes{}
 	return []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		build   func() (*Device, error)
 		want    any
 	}{
@@ -100,7 +101,7 @@ func portCases() (cases []struct {
 			}
 			return newWith(LaundryWasherType(), testOptions("ops"), opdef.Declare{
 				CommandHandler: &fakeOps[opdef.ErrorStateStruct]{},
-				Commands:       []uint32{opdef.CmdPause, opdef.CmdResume},
+				Commands:       []datatype.CommandID{opdef.CmdPause, opdef.CmdResume},
 				Initial:        opdef.Patch{OperationalStateList: opStates(mk, 0, 1, 2, 3)},
 			})
 		}, (*opstate.Server)(nil)},

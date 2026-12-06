@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -95,11 +96,11 @@ type unopenedResumption struct {
 	removed int
 }
 
-func (*unopenedResumption) GetResumptionByPeer(context.Context, uint8, uint64) (store.ResumptionRecord, error) {
+func (*unopenedResumption) GetResumptionByPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (store.ResumptionRecord, error) {
 	return store.ResumptionRecord{}, store.ErrUnseal
 }
 
-func (u *unopenedResumption) RemoveResumption(context.Context, uint8, uint64) error {
+func (u *unopenedResumption) RemoveResumption(context.Context, datatype.FabricIndex, datatype.NodeID) error {
 	u.removed++
 	return nil
 }

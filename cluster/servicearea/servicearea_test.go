@@ -17,21 +17,22 @@ import (
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 func ptr[T any](v T) *T { return &v }
 
 // area is a location area on mapID (nil: no map).
-func area(id uint32, mapID *uint32, name string) servicearea.Area {
-	a := servicearea.Area{
+func area(id uint32, mapID *uint32, name string) sa.AreaStruct {
+	a := sa.AreaStruct{
 		AreaId: id,
 		MapId:  spec.NullOf[uint32](),
-		AreaInfo: servicearea.AreaInfo{
-			LocationInfo: spec.ValueOf(servicearea.LocationInfo{
+		AreaInfo: sa.AreaInfoStruct{
+			LocationInfo: spec.ValueOf(sa.Locationdesc{
 				LocationName: name, FloorNumber: spec.NullOf[int16](), AreaType: spec.NullOf[uint8](),
 			}),
-			LandmarkInfo: spec.NullOf[servicearea.LandmarkInfo](),
+			LandmarkInfo: spec.NullOf[sa.LandmarkInfoStruct](),
 		},
 	}
 	if mapID != nil {
@@ -41,12 +42,12 @@ func area(id uint32, mapID *uint32, name string) servicearea.Area {
 }
 
 // landmark is a landmark-only area without a map.
-func landmark(id uint32) servicearea.Area {
-	return servicearea.Area{
+func landmark(id uint32) sa.AreaStruct {
+	return sa.AreaStruct{
 		AreaId: id, MapId: spec.NullOf[uint32](),
-		AreaInfo: servicearea.AreaInfo{
-			LocationInfo: spec.NullOf[servicearea.LocationInfo](),
-			LandmarkInfo: spec.ValueOf(servicearea.LandmarkInfo{LandmarkTag: 3, RelativePositionTag: spec.NullOf[uint8]()}),
+		AreaInfo: sa.AreaInfoStruct{
+			LocationInfo: spec.NullOf[sa.Locationdesc](),
+			LandmarkInfo: spec.ValueOf(sa.LandmarkInfoStruct{LandmarkTag: 3, RelativePositionTag: spec.NullOf[uint8]()}),
 		},
 	}
 }
@@ -57,19 +58,19 @@ type device struct {
 	mu         sync.Mutex
 	selections [][]uint32
 	skips      []uint32
-	selStatus  servicearea.SelectAreasStatus
-	skipStatus servicearea.SkipAreaStatus
+	selStatus  sa.SelectAreasStatus
+	skipStatus sa.SkipAreaStatus
 	err        error
 }
 
-func (d *device) SelectAreas(_ context.Context, areas []uint32) (status servicearea.SelectAreasStatus, text string, err error) {
+func (d *device) SelectAreas(_ context.Context, areas []uint32) (status sa.SelectAreasStatus, text string, err error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.selections = append(d.selections, areas)
 	return d.selStatus, "", d.err
 }
 
-func (d *device) SkipArea(_ context.Context, a uint32) (status servicearea.SkipAreaStatus, text string, err error) {
+func (d *device) SkipArea(_ context.Context, a uint32) (status sa.SkipAreaStatus, text string, err error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.skips = append(d.skips, a)
@@ -80,10 +81,10 @@ func (d *device) SkipArea(_ context.Context, a uint32) (status servicearea.SkipA
 // MAPS, CurrentArea and EstimatedEndTime, SkipArea.
 func vacuum(d *device) servicearea.Config {
 	return servicearea.Config{
-		Features: servicearea.FeatureMaps | servicearea.FeatureProgressReporting,
+		Features: sa.FeatureMaps | sa.FeatureProgressReporting,
 		Selector: d, Skipper: d,
-		SupportedMaps:  []servicearea.Map{{MapId: 0, Name: "Ground"}},
-		SupportedAreas: []servicearea.Area{area(7, ptr[uint32](0), "Kitchen"), area(9, ptr[uint32](0), "Living Room")},
+		SupportedMaps:  []sa.MapStruct{{MapId: 0, Name: "Ground"}},
+		SupportedAreas: []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen"), area(9, ptr[uint32](0), "Living Room")},
 		CurrentArea:    true, EstimatedEndTime: true,
 	}
 }
@@ -99,9 +100,9 @@ func newServer(t *testing.T, cfg servicearea.Config) *servicearea.Server {
 
 // notifications records the attribute changes a server reports on the
 // wire (contract.AttributeReportNotifier).
-func notifications(srv *servicearea.Server) *[]uint32 {
+func notifications(srv *servicearea.Server) *[]datatype.AttributeID {
 	var mu sync.Mutex
-	seen := &[]uint32{}
+	seen := &[]datatype.AttributeID{}
 	srv.OnAttributeReport(func(change contract.Change) {
 		ids := change.Attributes
 		mu.Lock()
@@ -111,7 +112,7 @@ func notifications(srv *servicearea.Server) *[]uint32 {
 	return seen
 }
 
-func read[T any](t *testing.T, srv *servicearea.Server, attr uint32) T {
+func read[T any](t *testing.T, srv *servicearea.Server, attr datatype.AttributeID) T {
 	t.Helper()
 	v, ok := srv.MatterRead(attr)
 	if !ok {
@@ -134,28 +135,28 @@ func TestConstructionRules(t *testing.T) {
 		"no selector":            func(c *servicearea.Config) { c.Selector = nil },
 		"EstimatedEndTime alone": func(c *servicearea.Config) { c.CurrentArea = false; c.Skipper = nil },
 		"SkipArea needs a source": func(c *servicearea.Config) {
-			c.Features = servicearea.FeatureMaps
+			c.Features = sa.FeatureMaps
 			c.CurrentArea, c.EstimatedEndTime = false, false
 		},
 		"current without attribute": func(c *servicearea.Config) {
 			c.CurrentArea, c.EstimatedEndTime, c.InitialCurrentArea = false, false, ptr[uint32](7)
 		},
-		"maps without MAPS": func(c *servicearea.Config) { c.Features = servicearea.FeatureProgressReporting },
+		"maps without MAPS": func(c *servicearea.Config) { c.Features = sa.FeatureProgressReporting },
 		"progress without PROG": func(c *servicearea.Config) {
-			c.Features = servicearea.FeatureMaps
-			c.Progress = []servicearea.Progress{{AreaId: 7}}
+			c.Features = sa.FeatureMaps
+			c.Progress = []sa.ProgressStruct{{AreaId: 7}}
 		},
 		"undefined feature": func(c *servicearea.Config) { c.Features |= 1 << 5 },
 		"duplicate MapID": func(c *servicearea.Config) {
-			c.SupportedMaps = append(c.SupportedMaps, servicearea.Map{MapId: 0, Name: "Upstairs"})
+			c.SupportedMaps = append(c.SupportedMaps, sa.MapStruct{MapId: 0, Name: "Upstairs"})
 		},
 		"duplicate MapName": func(c *servicearea.Config) {
-			c.SupportedMaps = append(c.SupportedMaps, servicearea.Map{MapId: 1, Name: "Ground"})
+			c.SupportedMaps = append(c.SupportedMaps, sa.MapStruct{MapId: 1, Name: "Ground"})
 		},
 		"map name too long": func(c *servicearea.Config) { c.SupportedMaps[0].Name = string(make([]byte, 65)) },
 		"duplicate AreaID":  func(c *servicearea.Config) { c.SupportedAreas[1].AreaId = 7 },
 		"no location or landmark": func(c *servicearea.Config) {
-			c.SupportedAreas[0].AreaInfo.LocationInfo = spec.NullOf[servicearea.LocationInfo]()
+			c.SupportedAreas[0].AreaInfo.LocationInfo = spec.NullOf[sa.Locationdesc]()
 		},
 		"location name too long":      func(c *servicearea.Config) { c.SupportedAreas[0] = area(7, ptr[uint32](0), string(make([]byte, 129))) },
 		"empty location":              func(c *servicearea.Config) { c.SupportedAreas[0] = area(7, ptr[uint32](0), "") },
@@ -164,9 +165,9 @@ func TestConstructionRules(t *testing.T) {
 		"selected not supported":      func(c *servicearea.Config) { c.SelectedAreas = []uint32{8} },
 		"selected twice":              func(c *servicearea.Config) { c.SelectedAreas = []uint32{7, 7} },
 		"current not supported":       func(c *servicearea.Config) { c.InitialCurrentArea = ptr[uint32](8) },
-		"progress not supported":      func(c *servicearea.Config) { c.Progress = []servicearea.Progress{{AreaId: 8}} },
-		"progress twice":              func(c *servicearea.Config) { c.Progress = []servicearea.Progress{{AreaId: 7}, {AreaId: 7}} },
-		"progress status out of enum": func(c *servicearea.Config) { c.Progress = []servicearea.Progress{{AreaId: 7, Status: 9}} },
+		"progress not supported":      func(c *servicearea.Config) { c.Progress = []sa.ProgressStruct{{AreaId: 8}} },
+		"progress twice":              func(c *servicearea.Config) { c.Progress = []sa.ProgressStruct{{AreaId: 7}, {AreaId: 7}} },
+		"progress status out of enum": func(c *servicearea.Config) { c.Progress = []sa.ProgressStruct{{AreaId: 7, Status: 9}} },
 	} {
 		cfg := ok
 		cfg.SupportedMaps = slices.Clone(ok.SupportedMaps)
@@ -178,29 +179,29 @@ func TestConstructionRules(t *testing.T) {
 	}
 	// Without maps every area must have a null MapID, and areas on
 	// different maps are no conflict; a landmark-only area is valid.
-	noMaps := servicearea.Config{Selector: &device{}, SupportedAreas: []servicearea.Area{area(1, nil, "Hall"), landmark(2)}}
+	noMaps := servicearea.Config{Selector: &device{}, SupportedAreas: []sa.AreaStruct{area(1, nil, "Hall"), landmark(2)}}
 	newServer(t, noMaps)
-	noMaps.SupportedAreas = []servicearea.Area{area(1, ptr[uint32](0), "Hall")}
+	noMaps.SupportedAreas = []sa.AreaStruct{area(1, ptr[uint32](0), "Hall")}
 	if _, err := servicearea.New(noMaps); !errors.Is(err, servicearea.ErrInvalidState) {
 		t.Errorf("a MapID without SupportedMaps: %v, want ErrInvalidState", err)
 	}
 	twoMaps := vacuum(&device{})
-	twoMaps.SupportedMaps = append(slices.Clone(twoMaps.SupportedMaps), servicearea.Map{MapId: 1, Name: "Upstairs"})
-	twoMaps.SupportedAreas = []servicearea.Area{area(7, ptr[uint32](0), "Bath"), area(9, ptr[uint32](1), "Bath")}
+	twoMaps.SupportedMaps = append(slices.Clone(twoMaps.SupportedMaps), sa.MapStruct{MapId: 1, Name: "Upstairs"})
+	twoMaps.SupportedAreas = []sa.AreaStruct{area(7, ptr[uint32](0), "Bath"), area(9, ptr[uint32](1), "Bath")}
 	newServer(t, twoMaps)
 	// Landmark-only areas compare by their tags; floors compare by value.
 	twin := landmark(3)
-	noMaps.SupportedAreas = []servicearea.Area{landmark(2), twin}
+	noMaps.SupportedAreas = []sa.AreaStruct{landmark(2), twin}
 	if _, err := servicearea.New(noMaps); !errors.Is(err, servicearea.ErrInvalidState) {
 		t.Errorf("two equal landmarks: %v", err)
 	}
 	twin.AreaInfo.LandmarkInfo.Value.LandmarkTag = 4
-	noMaps.SupportedAreas = []servicearea.Area{landmark(2), twin}
+	noMaps.SupportedAreas = []sa.AreaStruct{landmark(2), twin}
 	newServer(t, noMaps)
 	upper, lower := area(1, nil, "Hall"), area(2, nil, "Hall")
 	upper.AreaInfo.LocationInfo.Value.FloorNumber = spec.ValueOf[int16](1)
 	lower.AreaInfo.LocationInfo.Value.FloorNumber = spec.ValueOf[int16](0)
-	noMaps.SupportedAreas = []servicearea.Area{upper, lower}
+	noMaps.SupportedAreas = []sa.AreaStruct{upper, lower}
 	newServer(t, noMaps)
 }
 
@@ -216,25 +217,25 @@ func TestSelectAreas(t *testing.T) {
 	ctx := context.Background()
 
 	resp, err := srv.MatterInvoke(ctx, sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: []uint32{7, 8}})
-	if r := resp.(sa.SelectAreasResponse); err != nil || r.Status != servicearea.SelectAreasUnsupportedArea || r.StatusText == "" {
+	if r := resp.(sa.SelectAreasResponse); err != nil || r.Status != sa.SelectAreasStatusUnsupportedArea || r.StatusText == "" {
 		t.Errorf("unsupported: %+v %v", resp, err)
 	}
 	if len(d.selections) != 0 {
 		t.Errorf("device asked about an unsupported selection: %v", d.selections)
 	}
 
-	d.selStatus = servicearea.SelectAreasInvalidInMode
+	d.selStatus = sa.SelectAreasStatusInvalidInMode
 	resp, _ = srv.MatterInvoke(ctx, sa.CmdSelectAreas, &sa.SelectAreasRequest{NewAreas: []uint32{9}})
-	if resp.(sa.SelectAreasResponse).Status != servicearea.SelectAreasInvalidInMode {
+	if resp.(sa.SelectAreasResponse).Status != sa.SelectAreasStatusInvalidInMode {
 		t.Errorf("device refusal: %+v", resp)
 	}
 	if got := read[[]uint32](t, srv, sa.AttrSelectedAreas); len(got) != 0 {
 		t.Errorf("a refused selection was stored: %v", got)
 	}
 
-	d.selStatus = servicearea.SelectAreasSuccess
+	d.selStatus = sa.SelectAreasStatusSuccess
 	resp, _ = srv.MatterInvoke(ctx, sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: []uint32{9, 7, 9}})
-	if resp.(sa.SelectAreasResponse).Status != servicearea.SelectAreasSuccess {
+	if resp.(sa.SelectAreasResponse).Status != sa.SelectAreasStatusSuccess {
 		t.Errorf("select: %+v", resp)
 	}
 	if got := read[[]uint32](t, srv, sa.AttrSelectedAreas); !slices.Equal(got, []uint32{9, 7}) {
@@ -243,8 +244,8 @@ func TestSelectAreas(t *testing.T) {
 	if last := d.selections[len(d.selections)-1]; !slices.Equal(last, []uint32{9, 7}) {
 		t.Errorf("device saw %v", last)
 	}
-	progress := read[spec.List[servicearea.Progress]](t, srv, sa.AttrProgress)
-	if len(progress) != 2 || progress[0].AreaId != 9 || progress[1].Status != servicearea.StatusPending {
+	progress := read[spec.List[sa.ProgressStruct]](t, srv, sa.AttrProgress)
+	if len(progress) != 2 || progress[0].AreaId != 9 || progress[1].Status != sa.OperationalStatusPending {
 		t.Errorf("Progress %+v", progress)
 	}
 	if !slices.Contains(*seen, sa.AttrSelectedAreas) || !slices.Contains(*seen, sa.AttrProgress) {
@@ -252,10 +253,10 @@ func TestSelectAreas(t *testing.T) {
 	}
 
 	// An empty selection is valid and leaves Progress alone (:200).
-	if resp, _ := srv.MatterInvoke(ctx, sa.CmdSelectAreas, sa.SelectAreasRequest{}); resp.(sa.SelectAreasResponse).Status != servicearea.SelectAreasSuccess {
+	if resp, _ := srv.MatterInvoke(ctx, sa.CmdSelectAreas, sa.SelectAreasRequest{}); resp.(sa.SelectAreasResponse).Status != sa.SelectAreasStatusSuccess {
 		t.Errorf("empty selection: %+v", resp)
 	}
-	if got := read[spec.List[servicearea.Progress]](t, srv, sa.AttrProgress); len(got) != 2 {
+	if got := read[spec.List[sa.ProgressStruct]](t, srv, sa.AttrProgress); len(got) != 2 {
 		t.Errorf("an empty selection changed Progress: %+v", got)
 	}
 
@@ -272,19 +273,19 @@ func TestSkipArea(t *testing.T) {
 	srv := newServer(t, vacuum(d))
 	ctx := context.Background()
 	resp, err := srv.MatterInvoke(ctx, sa.CmdSkipArea, sa.SkipAreaRequest{SkippedArea: 7})
-	if err != nil || resp.(sa.SkipAreaResponse).Status != servicearea.SkipAreaInvalidAreaList {
+	if err != nil || resp.(sa.SkipAreaResponse).Status != sa.SkipAreaStatusInvalidAreaList {
 		t.Errorf("nothing selected: %+v %v", resp, err)
 	}
 	if err := srv.SetSelectedAreas([]uint32{9}); err != nil {
 		t.Fatal(err)
 	}
 	resp, _ = srv.MatterInvoke(ctx, sa.CmdSkipArea, &sa.SkipAreaRequest{SkippedArea: 7})
-	if r := resp.(sa.SkipAreaResponse); r.Status != servicearea.SkipAreaInvalidSkippedArea || r.StatusText == "" {
+	if r := resp.(sa.SkipAreaResponse); r.Status != sa.SkipAreaStatusInvalidSkippedArea || r.StatusText == "" {
 		t.Errorf("not selected: %+v", r)
 	}
-	d.skipStatus = servicearea.SkipAreaInvalidInMode
+	d.skipStatus = sa.SkipAreaStatusInvalidInMode
 	resp, _ = srv.MatterInvoke(ctx, sa.CmdSkipArea, sa.SkipAreaRequest{SkippedArea: 9})
-	if resp.(sa.SkipAreaResponse).Status != servicearea.SkipAreaInvalidInMode || !slices.Equal(d.skips, []uint32{9}) {
+	if resp.(sa.SkipAreaResponse).Status != sa.SkipAreaStatusInvalidInMode || !slices.Equal(d.skips, []uint32{9}) {
 		t.Errorf("device answer: %+v, skips %v", resp, d.skips)
 	}
 	d.err = errors.New("offline")
@@ -326,23 +327,23 @@ func TestInvokeRefusals(t *testing.T) {
 func TestSetters(t *testing.T) {
 	t.Parallel()
 	srv := newServer(t, vacuum(&device{}))
-	if err := srv.SetSupportedMaps([]servicearea.Map{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}}); err != nil {
+	if err := srv.SetSupportedMaps([]sa.MapStruct{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetSupportedMaps([]servicearea.Map{{MapId: 0, Name: "A"}, {MapId: 0, Name: "B"}}); !errors.Is(err, servicearea.ErrInvalidState) {
+	if err := srv.SetSupportedMaps([]sa.MapStruct{{MapId: 0, Name: "A"}, {MapId: 0, Name: "B"}}); !errors.Is(err, servicearea.ErrInvalidState) {
 		t.Errorf("duplicate MapID: %v", err)
 	}
-	areas := []servicearea.Area{area(7, ptr[uint32](0), "Kitchen"), area(10, ptr[uint32](1), "Bedroom")}
+	areas := []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen"), area(10, ptr[uint32](1), "Bedroom")}
 	if err := srv.SetSupportedAreas(areas); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetSupportedAreas([]servicearea.Area{area(7, nil, "Kitchen")}); !errors.Is(err, servicearea.ErrInvalidState) {
+	if err := srv.SetSupportedAreas([]sa.AreaStruct{area(7, nil, "Kitchen")}); !errors.Is(err, servicearea.ErrInvalidState) {
 		t.Errorf("null MapID next to maps: %v", err)
 	}
-	if got := read[spec.List[servicearea.Area]](t, srv, sa.AttrSupportedAreas); len(got) != 2 || got[1].AreaId != 10 {
+	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 2 || got[1].AreaId != 10 {
 		t.Errorf("SupportedAreas %+v", got)
 	}
-	if got := read[spec.List[servicearea.Map]](t, srv, sa.AttrSupportedMaps); len(got) != 2 {
+	if got := read[spec.List[sa.MapStruct]](t, srv, sa.AttrSupportedMaps); len(got) != 2 {
 		t.Errorf("SupportedMaps %+v", got)
 	}
 	if err := srv.SetSelectedAreas([]uint32{9}); err == nil {
@@ -351,10 +352,10 @@ func TestSetters(t *testing.T) {
 	if err := srv.SetCurrentArea(ptr[uint32](9)); err == nil {
 		t.Error("an unsupported CurrentArea was accepted")
 	}
-	if err := srv.SetProgress([]servicearea.Progress{{AreaId: 9}}); err == nil {
+	if err := srv.SetProgress([]sa.ProgressStruct{{AreaId: 9}}); err == nil {
 		t.Error("an unsupported Progress entry was accepted")
 	}
-	if err := srv.SetProgress([]servicearea.Progress{{AreaId: 10, Status: servicearea.StatusOperating}}); err != nil {
+	if err := srv.SetProgress([]sa.ProgressStruct{{AreaId: 10, Status: sa.OperationalStatusOperating}}); err != nil {
 		t.Error(err)
 	}
 	if err := srv.SetCurrentArea(ptr[uint32](10)); err != nil {
@@ -365,7 +366,7 @@ func TestSetters(t *testing.T) {
 	}
 
 	// The setters of elements the server does not serve are refused.
-	bare := newServer(t, servicearea.Config{Selector: &device{}, SupportedAreas: []servicearea.Area{area(1, nil, "Hall")}})
+	bare := newServer(t, servicearea.Config{Selector: &device{}, SupportedAreas: []sa.AreaStruct{area(1, nil, "Hall")}})
 	if err := bare.SetSupportedMaps(nil); !errors.Is(err, servicearea.ErrConfig) {
 		t.Errorf("SetSupportedMaps without MAPS: %v", err)
 	}
@@ -462,8 +463,8 @@ func TestEstimatedEndTimeAdvancesTheDataVersionAtTheChange(t *testing.T) {
 	v0 := srv.MatterDataVersion()
 	step := func(when string, advance uint32, reports int) {
 		t.Helper()
-		if got := srv.MatterDataVersion(); got != v0+advance {
-			t.Fatalf("%s: DataVersion %d, want %d", when, got, v0+advance)
+		if got := srv.MatterDataVersion(); got != v0+datatype.DataVersion(advance) {
+			t.Fatalf("%s: DataVersion %d, want %d", when, got, v0+datatype.DataVersion(advance))
 		}
 		if n := len(*seen); n != reports {
 			t.Fatalf("%s: %d reports, want %d", when, n, reports)
@@ -488,10 +489,10 @@ func TestEstimatedEndTimeAdvancesTheDataVersionAtTheChange(t *testing.T) {
 func TestRemoveEntries(t *testing.T) {
 	t.Parallel()
 	cfg := vacuum(&device{})
-	cfg.SupportedMaps = []servicearea.Map{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}}
-	cfg.SupportedAreas = []servicearea.Area{area(7, ptr[uint32](0), "Kitchen"), area(9, ptr[uint32](0), "Hall"), area(10, ptr[uint32](1), "Bedroom")}
+	cfg.SupportedMaps = []sa.MapStruct{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}}
+	cfg.SupportedAreas = []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen"), area(9, ptr[uint32](0), "Hall"), area(10, ptr[uint32](1), "Bedroom")}
 	cfg.SelectedAreas = []uint32{7, 9, 10}
-	cfg.Progress = []servicearea.Progress{{AreaId: 7}, {AreaId: 9}, {AreaId: 10}}
+	cfg.Progress = []sa.ProgressStruct{{AreaId: 7}, {AreaId: 9}, {AreaId: 10}}
 	cfg.InitialCurrentArea = ptr[uint32](7)
 	srv := newServer(t, cfg)
 	_ = srv.SetEstimatedEndTime(ptr[uint32](500))
@@ -507,7 +508,7 @@ func TestRemoveEntries(t *testing.T) {
 	if v, _ := srv.MatterRead(sa.AttrEstimatedEndTime); v != nil {
 		t.Errorf("EstimatedEndTime %v, want null", v)
 	}
-	if got := read[spec.List[servicearea.Progress]](t, srv, sa.AttrProgress); len(got) != 2 {
+	if got := read[spec.List[sa.ProgressStruct]](t, srv, sa.AttrProgress); len(got) != 2 {
 		t.Errorf("Progress %+v", got)
 	}
 	if srv.MatterDataVersion() == before {
@@ -515,24 +516,24 @@ func TestRemoveEntries(t *testing.T) {
 	}
 
 	srv.RemoveSupportedMapsEntry(0) // takes area 9, the one left on map 0
-	if got := read[spec.List[servicearea.Area]](t, srv, sa.AttrSupportedAreas); len(got) != 1 || got[0].AreaId != 10 {
+	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 1 || got[0].AreaId != 10 {
 		t.Errorf("SupportedAreas %+v", got)
 	}
-	if got := read[spec.List[servicearea.Map]](t, srv, sa.AttrSupportedMaps); len(got) != 1 || got[0].MapId != 1 {
+	if got := read[spec.List[sa.MapStruct]](t, srv, sa.AttrSupportedMaps); len(got) != 1 || got[0].MapId != 1 {
 		t.Errorf("SupportedMaps %+v", got)
 	}
 	srv.RemoveSupportedMapsEntry(5) // unknown: nothing
 	srv.RemoveSupportedMapsEntry(1)
-	if got := read[spec.List[servicearea.Map]](t, srv, sa.AttrSupportedMaps); len(got) != 0 {
+	if got := read[spec.List[sa.MapStruct]](t, srv, sa.AttrSupportedMaps); len(got) != 0 {
 		t.Errorf("SupportedMaps %+v", got)
 	}
 
 	// A map without areas goes alone.
 	cfg = vacuum(&device{})
-	cfg.SupportedMaps = append(slices.Clone(cfg.SupportedMaps), servicearea.Map{MapId: 3, Name: "Garage"})
+	cfg.SupportedMaps = append(slices.Clone(cfg.SupportedMaps), sa.MapStruct{MapId: 3, Name: "Garage"})
 	srv = newServer(t, cfg)
 	srv.RemoveSupportedMapsEntry(3)
-	if got := read[spec.List[servicearea.Area]](t, srv, sa.AttrSupportedAreas); len(got) != 2 {
+	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 2 {
 		t.Errorf("SupportedAreas %+v", got)
 	}
 }
@@ -548,22 +549,22 @@ func TestRemoveEntries(t *testing.T) {
 func TestAreasNameASupportedMap(t *testing.T) {
 	t.Parallel()
 	cfg := vacuum(&device{})
-	cfg.SupportedMaps = []servicearea.Map{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}}
-	cfg.SupportedAreas = []servicearea.Area{area(7, ptr[uint32](0), "Kitchen"), area(9, ptr[uint32](0), "Hall"), area(10, ptr[uint32](1), "Bedroom")}
+	cfg.SupportedMaps = []sa.MapStruct{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}}
+	cfg.SupportedAreas = []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen"), area(9, ptr[uint32](0), "Hall"), area(10, ptr[uint32](1), "Bedroom")}
 	cfg.SelectedAreas = []uint32{7, 9, 10}
 	srv := newServer(t, cfg)
 
-	stray := []servicearea.Area{area(7, ptr[uint32](0), "Kitchen"), area(11, ptr[uint32](4), "Shed")}
+	stray := []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen"), area(11, ptr[uint32](4), "Shed")}
 	if err := srv.SetSupportedAreas(stray); !errors.Is(err, servicearea.ErrInvalidState) {
 		t.Errorf("SetSupportedAreas with an area on map 4: %v, want ErrInvalidState", err)
 	}
 
 	// A new maps list without map 1 takes area 10 along, as chip's
 	// RemoveSupportedMap (Fable D2).
-	if err := srv.SetSupportedMaps([]servicearea.Map{{MapId: 0, Name: "Ground"}}); err != nil {
+	if err := srv.SetSupportedMaps([]sa.MapStruct{{MapId: 0, Name: "Ground"}}); err != nil {
 		t.Fatalf("SetSupportedMaps dropping map 1: %v", err)
 	}
-	if got := read[spec.List[servicearea.Area]](t, srv, sa.AttrSupportedAreas); len(got) != 2 || slices.ContainsFunc(got, func(a servicearea.Area) bool { return a.AreaId == 10 }) {
+	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 2 || slices.ContainsFunc(got, func(a sa.AreaStruct) bool { return a.AreaId == 10 }) {
 		t.Errorf("SupportedAreas %+v after map 1 left the list, want areas 7 and 9", got)
 	}
 	if got := read[[]uint32](t, srv, sa.AttrSelectedAreas); !slices.Equal(got, []uint32{7, 9}) {
@@ -571,7 +572,7 @@ func TestAreasNameASupportedMap(t *testing.T) {
 	}
 
 	srv.RemoveSupportedMapsEntry(0)
-	if got := read[spec.List[servicearea.Area]](t, srv, sa.AttrSupportedAreas); len(got) != 0 {
+	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 0 {
 		t.Errorf("SupportedAreas %+v after map 0 went, want none", got)
 	}
 	if got := read[[]uint32](t, srv, sa.AttrSelectedAreas); len(got) != 0 {
@@ -581,13 +582,13 @@ func TestAreasNameASupportedMap(t *testing.T) {
 	// An empty maps list takes every area along, null-MapID ones
 	// included (chip ClearSupportedMaps, :944-947).
 	cfg = vacuum(&device{})
-	cfg.SupportedMaps = []servicearea.Map{{MapId: 0, Name: "Ground"}}
-	cfg.SupportedAreas = []servicearea.Area{area(7, ptr[uint32](0), "Kitchen")}
+	cfg.SupportedMaps = []sa.MapStruct{{MapId: 0, Name: "Ground"}}
+	cfg.SupportedAreas = []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen")}
 	srv = newServer(t, cfg)
 	if err := srv.SetSupportedMaps(nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := read[spec.List[servicearea.Area]](t, srv, sa.AttrSupportedAreas); len(got) != 0 {
+	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 0 {
 		t.Errorf("SupportedAreas %+v after the maps were cleared, want none", got)
 	}
 
@@ -596,13 +597,13 @@ func TestAreasNameASupportedMap(t *testing.T) {
 	// maps were not already empty (Fable round 2, D2).
 	cfg = vacuum(&device{})
 	cfg.SupportedMaps = nil
-	cfg.SupportedAreas = []servicearea.Area{area(7, nil, "Kitchen"), area(9, nil, "Hall")}
+	cfg.SupportedAreas = []sa.AreaStruct{area(7, nil, "Kitchen"), area(9, nil, "Hall")}
 	cfg.SelectedAreas = []uint32{9}
 	srv = newServer(t, cfg)
 	if err := srv.SetSupportedMaps(nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := read[spec.List[servicearea.Area]](t, srv, sa.AttrSupportedAreas); len(got) != 2 {
+	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 2 {
 		t.Errorf("SupportedAreas %+v after an empty maps list was set on an empty one, want both", got)
 	}
 	if got := read[[]uint32](t, srv, sa.AttrSelectedAreas); !slices.Equal(got, []uint32{9}) {

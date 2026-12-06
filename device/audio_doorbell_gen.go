@@ -13,13 +13,14 @@ import (
 	switchclusterdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	webrtctransportproviderdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	webrtctransportrequestordef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // AudioDoorbell device type identity: 0x0141, revision 2.
 const (
-	AudioDoorbellID       schema.DeviceTypeID = 0x0141
-	AudioDoorbellRevision uint16              = 2
+	AudioDoorbellID       datatype.DeviceTypeID = 0x0141
+	AudioDoorbellRevision uint16                = 2
 )
 
 // AudioDoorbellType returns the AudioDoorbell device type, matter.js's packages/node/src/devices/audio-doorbell.ts;

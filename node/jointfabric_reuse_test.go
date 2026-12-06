@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/cluster/jointfabric"
 	jfdsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -76,7 +77,7 @@ func TestReusedFabricIndexDoesNotInheritTheAnchor(t *testing.T) {
 	)
 	n.Observe(node.Observers{OnFabricAdded: func(node.FabricInfo) {
 		mu.Lock()
-		anchors = append(anchors, ds.AnchorFabricIndex())
+		anchors = append(anchors, uint8(ds.AnchorFabricIndex()))
 		nodes = append(nodes, len(ds.NodeList()))
 		mu.Unlock()
 	}})
@@ -133,7 +134,7 @@ func TestNodeAttachesTheKitDatastore(t *testing.T) {
 	if err := ds.SetFriendlyName(ctx, "jf"); err != nil {
 		t.Fatal(err)
 	}
-	read := func(fabric uint8) any {
+	read := func(fabric datatype.FabricIndex) any {
 		v, _ := ds.MatterReadFiltered(im.WithSubject(im.WithFabricFilter(ctx, true, fabric), 0x77, nil), jfdsdef.AttrFriendlyName)
 		return v
 	}

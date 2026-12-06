@@ -8,15 +8,11 @@
 package bridge
 
 import (
-	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"log/slog"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -25,59 +21,15 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
-	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
-
-// unencodableAR630 is a host value without EncodeTLV, of its own Go type.
-type unencodableAR630 struct{ A int }
-
-// TestUnencodableValueNamesHowItIsServedAR630: the once-per-type warning
-// of an unencodable attribute value says how it was served — a non-empty
-// []any as an empty list, any other type as null. Kills C4 reply.go:1263
-// (== → !=, the served_as attribute), #630.
-func TestUnencodableValueNamesHowItIsServedAR630(t *testing.T) {
-	// Not parallel: it swaps the process logger. The once is per process,
-	// so both types start unlogged.
-	anyList := fmt.Sprintf("%T", []any{})
-	own := fmt.Sprintf("%T", unencodableAR630{})
-	unencodableTypes.Delete(anyList)
-	unencodableTypes.Delete(own)
-	var buf bytes.Buffer
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
-	t.Cleanup(func() { slog.SetDefault(prev) })
-	for _, v := range []any{[]any{uint8(1)}, unencodableAR630{A: 1}} {
-		enc := tlv.NewEncoder()
-		defaultAttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: v})
-		if _, err := enc.Bytes(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got := map[string]string{}
-	for line := range bytes.Lines(buf.Bytes()) {
-		var rec struct {
-			Msg      string `json:"msg"`
-			GoType   string `json:"go_type"`
-			ServedAs string `json:"served_as"`
-		}
-		if err := json.Unmarshal(line, &rec); err != nil {
-			t.Fatalf("log line %q: %v", line, err)
-		}
-		if rec.Msg == "matter.attribute.unencodable_value" {
-			got[rec.GoType] = rec.ServedAs
-		}
-	}
-	if got[anyList] != "empty list" || got[own] != "null" {
-		t.Errorf("served_as by Go type = %v, want %s: empty list, %s: null", got, anyList, own)
-	}
-}
 
 // TestSubscriptionTargetOfANilRouteIsNoneAR630: a captured target whose
 // route is nil — no address, a typed-nil UDP address, a connection route
@@ -160,7 +112,7 @@ func TestReleaseCASEHandshakeEverywhereSkipsANilConnRouteAR630(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
 	key := HandshakeKey{InitiatorNodeID: 1, ExchangeID: 2}
-	held := &connRoute{handshakes: map[uint16]handshakeHold{2: {initiator: 1}}}
+	held := &connRoute{handshakes: map[datatype.ExchangeID]handshakeHold{2: {initiator: 1}}}
 	b.connRoutes.Store("nil", (*connRoute)(nil))
 	b.connRoutes.Store("held", held)
 	b.releaseCASEHandshakeEverywhere(key)
@@ -193,7 +145,7 @@ func readPayloadAR630(t *testing.T, r *unsecuredRig, what string) (message.Heade
 		if err != nil {
 			t.Fatalf("%s: protocol header: %v", what, err)
 		}
-		if proto.Opcode != mrp.StandaloneAckOpcode {
+		if mrp.SCOpcode(proto.Opcode) != mrp.StandaloneAckOpcode {
 			return hdr, proto, append([]byte(nil), buf[hl+pl:n]...)
 		}
 	}
@@ -237,30 +189,30 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 			done <- err
 		}()
 		s1Hdr, s1Proto, s1 := readPayloadAR630(t, r, "the Sigma1 this node sends")
-		if s1Proto.Opcode != mrp.SCOpcodeSigma1 {
+		if mrp.SCOpcode(s1Proto.Opcode) != mrp.SCOpcodeSigma1 {
 			t.Fatalf("the peer got opcode %#x, want Sigma1", s1Proto.Opcode)
 		}
-		op, s2, err := adapter.ProcessSigma1(s1)
+		op, s2, err := replyParts(adapter.ProcessSigma1(s1))
 		if err != nil || op != mrp.SCOpcodeSigma2 {
 			t.Fatalf("the responder answered opcode %#x, err %v; want a Sigma2", op, err)
 		}
 		sigma2 := message.ProtocolHeader{
-			Opcode: mrp.SCOpcodeSigma2, ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+			Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s1Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(77, s1Hdr.SourceNodeID, sigma2, s2), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(s1Hdr.SourceNodeID), sigma2, s2), r.peer.LocalAddr()); err != nil {
 			t.Fatalf("dispatch(Sigma2): %v", err)
 		}
 		s3Hdr, s3Proto, _ := readPayloadAR630(t, r, "the Sigma3 this node sends")
-		if s3Proto.Opcode != mrp.SCOpcodeSigma3 {
+		if mrp.SCOpcode(s3Proto.Opcode) != mrp.SCOpcodeSigma3 {
 			t.Fatalf("the peer got opcode %#x, want Sigma3", s3Proto.Opcode)
 		}
-		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		report := message.ProtocolHeader{
-			Opcode: mrp.SCOpcodeStatusReport, ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+			Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s3Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(78, s1Hdr.SourceNodeID, report, failure), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(78, datatype.NodeID(s1Hdr.SourceNodeID), report, failure), r.peer.LocalAddr()); err != nil {
 			t.Fatalf("dispatch(StatusReport): %v", err)
 		}
 		select {

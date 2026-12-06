@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/surfaceseam"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -82,7 +83,7 @@ func (p ElementPattern) String() string {
 	case KindDeviceType:
 		return fmt.Sprintf("device-type 0x%04X", p.ID)
 	case KindFeature:
-		for _, f := range schema.ClusterFeatures(p.Cluster) {
+		for _, f := range schema.ClusterFeatures(datatype.ClusterID(p.Cluster)) {
 			if f.Bit < 32 && uint32(1)<<f.Bit == p.ID {
 				return fmt.Sprintf("cluster 0x%04X feature %s", p.Cluster, f.Name)
 			}

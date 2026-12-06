@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -60,7 +61,7 @@ func (p *pipelinePeer) none(d time.Duration, what string) {
 			continue
 		}
 		proto, _, err := message.UnmarshalProtocolHeader(buf[hl:n])
-		if err != nil || proto.Opcode == mrp.StandaloneAckOpcode {
+		if err != nil || mrp.SCOpcode(proto.Opcode) == mrp.StandaloneAckOpcode {
 			continue
 		}
 		p.t.Fatalf("%s: the bridge answered with opcode %#x", what, proto.Opcode)
@@ -76,7 +77,7 @@ func TestPaseClaimRunsFromItsFirstRequest(t *testing.T) {
 		r, clk := newPaseClaimRig(t)
 		holder := newPipelinePeer(t, r.b, r.net, 0xBAD)
 		const xid = uint16(0x0101)
-		if err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), nil); err != nil {
+		if err := holder.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), freshPBKDFParamRequest(t), nil); err != nil {
 			t.Fatal(err)
 		}
 		holder.recv(mrp.SCOpcodePBKDFParamResponse, "the first PBKDFParamRequest")
@@ -119,15 +120,15 @@ func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 				r, _ := newPaseClaimRig(t)
 				holder := newPipelinePeer(t, r.b, r.net, 0xBAD)
 				const xid = uint16(0x0101)
-				if err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), nil); err != nil {
+				if err := holder.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), freshPBKDFParamRequest(t), nil); err != nil {
 					t.Fatal(err)
 				}
 				_, counter, _ := holder.recv(mrp.SCOpcodePBKDFParamResponse, "the first PBKDFParamRequest")
-				var ack *uint32
+				var ack *datatype.MessageCounter
 				if acked {
 					ack = &counter
 				}
-				err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), ack)
+				err := holder.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), freshPBKDFParamRequest(t), ack)
 				if !acked {
 					if !errors.Is(err, errPreviousAckMissing) {
 						t.Fatalf("a repeated PBKDFParamRequest that does not acknowledge the response: dispatch %v, want errPreviousAckMissing", err)
@@ -145,8 +146,8 @@ func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 					t.Fatal(err)
 				}
 				report, _, _ := holder.recv(mrp.SCOpcodeStatusReport, "the answer to a repeated PBKDFParamRequest")
-				if general, _, code, ok := decodeStatusReport(report); !ok || general != mrp.SCStatusGeneralFailure || code != mrp.SCStatusProtocolInvalidParameter {
-					t.Fatalf("report general %#x code %#x, want failure / InvalidParameter", general, code)
+				if sr, ok := mrp.DecodeStatusReport(report); !ok || sr.General != mrp.GeneralStatusFailure || sr.Protocol != uint16(mrp.SecureChannelStatusInvalidParam) {
+					t.Fatalf("report general %#x code %#x, want failure / InvalidParameter", sr.General, sr.Protocol)
 				}
 				if got := r.b.failedAttempts.Load(); got != 1 {
 					t.Fatalf("PASE failures after a repeated PBKDFParamRequest: %d, want 1", got)
@@ -155,7 +156,7 @@ func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 				if r.b.paseHandshakeOfAnother(other) {
 					t.Fatal("the ended pairing still holds the slot")
 				}
-				if _, begun := r.b.resolvePaseContinuation(HandshakeKey{InitiatorNodeID: 0xBAD, ExchangeID: xid}); begun {
+				if _, begun := r.b.resolvePaseContinuation(HandshakeKey{InitiatorNodeID: 0xBAD, ExchangeID: datatype.ExchangeID(xid)}); begun {
 					t.Fatal("a Pake1 of the ended pairing would still reach its handler")
 				}
 			})
@@ -173,8 +174,8 @@ func TestTwentyAbandonedPaseClaimsLockPASEOut(t *testing.T) {
 			if i == paseMaxErrors && r.b.paseLockedOut() {
 				t.Fatalf("PASE locked out after %d abandoned claims, before the %dth", i-1, paseMaxErrors)
 			}
-			p := newPipelinePeer(t, r.b, r.net, uint64(0x7000+i))
-			if err := p.send(mrp.SCOpcodePBKDFParamRequest, uint16(0x0300+i), freshPBKDFParamRequest(t), nil); err != nil {
+			p := newPipelinePeer(t, r.b, r.net, datatype.NodeID(0x7000+i))
+			if err := p.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(0x0300+i), freshPBKDFParamRequest(t), nil); err != nil {
 				t.Fatal(err)
 			}
 			clk.Advance(pasePairingTimeout + time.Second)
@@ -201,9 +202,9 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		}
 		key := HandshakeKey{InitiatorNodeID: 0x1111, ExchangeID: 0x40}
 		b.holdHandshake(route, key, true)
-		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		hdr := &message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0x2222}
-		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodeStatusReport, ExchangeID: key.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID}
+		proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: key.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID}
 		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
 		b.routeBindMu.Lock()
 		_, held := r.handshakes[key.ExchangeID]
@@ -211,14 +212,14 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		if !held {
 			t.Fatal("a failure report of another initiator released the hold")
 		}
-		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.SCOpcodeStatusReport, failure, nil)
+		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
 		b.routeBindMu.Lock()
 		_, held = r.handshakes[key.ExchangeID]
 		b.routeBindMu.Unlock()
 		if !held {
 			t.Fatal("a step of another initiator's handshake released the hold")
 		}
-		hdr.SourceNodeID = key.InitiatorNodeID
+		hdr.SourceNodeID = uint64(key.InitiatorNodeID)
 		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
 		b.routeBindMu.Lock()
 		_, held = r.handshakes[key.ExchangeID]

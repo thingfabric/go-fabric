@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -136,7 +137,7 @@ type devSite struct {
 	cam     *device.Camera
 	c       *controller.Controller
 	n       *client.Node
-	ep      uint16
+	ep      datatype.EndpointNumber
 	reports func() []string
 	signals func() []Signal
 	svc     *Service
@@ -177,12 +178,7 @@ func (d *devSite) startService() {
 	var mu sync.Mutex
 	var reports []string
 	var signals []Signal
-	svc, err := New(context.Background(), d.c, Config{Reports: d.rep, Observer: Observer{Signal: func(s Signal) { mu.Lock(); signals = append(signals, s); mu.Unlock() }}})
-	if err != nil {
-		d.t.Fatal(err)
-	}
-	reconcile := svc.reported
-	svc.reported = func(node uint64, ep uint16, present map[uint16]bool, restarted bool) {
+	record := func(_ datatype.NodeID, ep datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
 		ids := make([]int, 0, len(present))
 		for id := range present {
 			ids = append(ids, int(id))
@@ -191,7 +187,13 @@ func (d *devSite) startService() {
 		mu.Lock()
 		reports = append(reports, fmt.Sprintf("%d [%s] restarted=%v", ep, strings.Trim(fmt.Sprint(ids), "[]"), restarted))
 		mu.Unlock()
-		reconcile(node, ep, present, restarted)
+	}
+	// The recorder is installed by the constructor, before the session
+	// watch can read it: assigning svc.reported after New raced with the
+	// watch's goroutine.
+	svc, err := newService(context.Background(), d.c, Config{Reports: d.rep, Observer: Observer{Signal: func(s Signal) { mu.Lock(); signals = append(signals, s); mu.Unlock() }}}, record)
+	if err != nil {
+		d.t.Fatal(err)
 	}
 	d.svc = svc
 	d.reports = func() []string { mu.Lock(); defer mu.Unlock(); return slices.Clone(reports) }
@@ -228,7 +230,7 @@ func newDevSite(t *testing.T) *devSite {
 }
 
 func (d *devSite) cameraSession(id uint16, peer uint64) wpdef.WebRTCSessionStruct {
-	return wpdef.WebRTCSessionStruct{Id: id, PeerNodeId: peer, PeerEndpointId: controller.CameraControllerEndpoint, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}, FabricIndex: d.c.Fabric().FabricIndex}
+	return wpdef.WebRTCSessionStruct{Id: id, PeerNodeId: datatype.NodeID(peer), PeerEndpointId: controller.CameraControllerEndpoint, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}, FabricIndex: d.c.Fabric().FabricIndex}
 }
 
 // TestProviderDeviceParityMatterjsServer is describe("WebRTC provider
@@ -243,7 +245,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		d.eventually("the first report", func() bool { return len(d.reports()) > 0 })
 		before := len(d.reports())
 		root := d.c.Fabric().RootNodeID
-		if err := d.provider().UpsertSession(d.cameraSession(3, root)); err != nil {
+		if err := d.provider().UpsertSession(d.cameraSession(3, uint64(root))); err != nil {
 			t.Fatal(err)
 		}
 		d.eventually("the change report", func() bool { return slices.Contains(d.reports()[before:], fmt.Sprintf("%d [3] restarted=false", d.ep)) })
@@ -257,7 +259,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		// A device restart emits StartUp; the session the camera then
 		// lists is the restart's report.
 		d.run(d.dev.Restart)
-		if err := d.provider().UpsertSession(d.cameraSession(3, root)); err != nil {
+		if err := d.provider().UpsertSession(d.cameraSession(3, uint64(root))); err != nil {
 			t.Fatal(err)
 		}
 		d.eventually("the restart report", func() bool { return slices.Contains(d.reports(), fmt.Sprintf("%d [3] restarted=true", d.ep)) })
@@ -266,7 +268,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		t.Parallel()
 		d := newDevSite(t)
 		root := d.c.Fabric().RootNodeID
-		if err := d.provider().UpsertSession(d.cameraSession(3, root)); err != nil {
+		if err := d.provider().UpsertSession(d.cameraSession(3, uint64(root))); err != nil {
 			t.Fatal(err)
 		}
 		if err := d.provider().UpsertSession(d.cameraSession(4, 999)); err != nil {
@@ -354,7 +356,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		if !ok {
 			t.Fatal("no provider on the added camera")
 		}
-		if err := p.UpsertSession(d.cameraSession(8, d.c.Fabric().RootNodeID)); err != nil {
+		if err := p.UpsertSession(d.cameraSession(8, uint64(d.c.Fabric().RootNodeID))); err != nil {
 			t.Fatal(err)
 		}
 		d.run(func(ctx context.Context) error { return d.dev.Node().Aggregator().Add(ctx, added) })
@@ -366,7 +368,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		d.startService()
 		d.eventually("the first report", func() bool { return len(d.reports()) > 0 })
 		before := len(d.reports())
-		if err := d.provider().UpsertSession(d.cameraSession(5, d.c.Fabric().RootNodeID)); err != nil {
+		if err := d.provider().UpsertSession(d.cameraSession(5, uint64(d.c.Fabric().RootNodeID))); err != nil {
 			t.Fatal(err)
 		}
 		d.eventually("the report", func() bool { return slices.Contains(d.reports()[before:], fmt.Sprintf("%d [5] restarted=false", d.ep)) })
@@ -407,7 +409,7 @@ func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 	snapEP, _ := d.dev.EndpointOf("snapshot")
 	d.startService()
 	io := d.svc.io
-	at := func(ep uint16) target { addr, _ := d.n.PeerAddress(); return target{addr.NodeID, ep} }
+	at := func(ep datatype.EndpointNumber) target { addr, _ := d.n.PeerAddress(); return target{addr.NodeID, ep} }
 	ctx := context.Background()
 	const missingEP = 99
 
@@ -456,7 +458,7 @@ func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 		}
 	}
 	t.Run("names this server's own sessions by the peer node id the camera recorded", func(t *testing.T) {
-		if err := d.provider().UpsertSession(d.cameraSession(3, root)); err != nil {
+		if err := d.provider().UpsertSession(d.cameraSession(3, uint64(root))); err != nil {
 			t.Fatal(err)
 		}
 		if err := d.provider().UpsertSession(d.cameraSession(4, 999)); err != nil {
@@ -468,7 +470,7 @@ func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("names the streams a revision-1 camera states as singular ids", func(t *testing.T) {
-		s := d.cameraSession(5, root)
+		s := d.cameraSession(5, uint64(root))
 		// The Provider holds a session to CurrentSessions' "O.a+", one or
 		// both lists of 1 to 16 streams (review II, R2-P6-par-1304): the
 		// session names its audio stream as a list and its video stream as
@@ -491,12 +493,12 @@ func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("reports both clusters missing when the endpoint does not exist", func(t *testing.T) {
-		if got := io.missingCameraClusters(ctx, at(missingEP)); !slices.Equal(got, []uint32{csdef.ClusterID, wpdef.ClusterID}) {
+		if got := io.missingCameraClusters(ctx, at(missingEP)); !slices.Equal(got, []datatype.ClusterID{csdef.ClusterID, wpdef.ClusterID}) {
 			t.Errorf("%v", got)
 		}
 	})
 	t.Run("reports only the transport provider missing when the endpoint carries just AV stream management", func(t *testing.T) {
-		if got := io.missingCameraClusters(ctx, at(snapEP)); !slices.Equal(got, []uint32{wpdef.ClusterID}) {
+		if got := io.missingCameraClusters(ctx, at(snapEP)); !slices.Equal(got, []datatype.ClusterID{wpdef.ClusterID}) {
 			t.Errorf("%v", got)
 		}
 	})

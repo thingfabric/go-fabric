@@ -20,8 +20,8 @@ type settingDemHost struct {
 	srv *energy.DeviceEnergyManagementServer
 }
 
-func (h *settingDemHost) PowerAdjust(ctx context.Context, p int64, d uint32, c energy.AdjustmentCause) error {
-	if err := h.srv.SetEsaState(energy.EsaStateOnline); err != nil {
+func (h *settingDemHost) PowerAdjust(ctx context.Context, p int64, d uint32, c dem.AdjustmentCauseEnum) error {
+	if err := h.srv.SetEsaState(dem.ESAStateOnline); err != nil {
 		return err
 	}
 	return h.demHost.PowerAdjust(ctx, p, d, c)
@@ -34,7 +34,7 @@ func TestDEMHookMayCallTheSetters(t *testing.T) {
 	t.Parallel()
 	host := &settingDemHost{}
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
-		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: energy.EsaStateOnline,
+		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: host,
 	})
 	if err != nil {
@@ -57,7 +57,7 @@ func TestDEMHookMayCallTheSetters(t *testing.T) {
 	case <-time.After(10 * time.Second): // a held lock never releases: this bound only names the failure
 		t.Fatal("the server holds its state lock across the PowerAdjust hook")
 	}
-	if got := srv.EsaState(); got != energy.EsaStatePowerAdjustActive {
+	if got := srv.EsaState(); got != dem.ESAStatePowerAdjustActive {
 		t.Fatalf("ESAState %d after the command, want PowerAdjustActive (the command wins)", got)
 	}
 }

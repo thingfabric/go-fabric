@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityMatterJS_ColorControlPrimaries ports matter.js's "accepts a
@@ -23,7 +24,7 @@ import (
 func TestParityMatterJS_ColorControlPrimaries(t *testing.T) {
 	t.Parallel()
 	cfg := light.DefaultColorControlServerConfig()
-	cfg.Features = light.ColorFeatureXY | light.ColorFeatureHueSaturation | light.ColorFeatureEnhancedHue | light.ColorFeatureColorTemperature
+	cfg.Features = ccdef.FeatureXy | ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorTemperature
 	cfg.Primaries = []light.Chromaticity{{X: 100}}
 	srv, err := light.NewColorControl(cfg)
 	if err != nil {
@@ -58,7 +59,7 @@ func TestColorControlPrimaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewColorControl: %v", err)
 	}
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		ccdef.AttrNumberOfPrimaries: uint8(2),
 		ccdef.AttrPrimary1X:         uint16(45000), ccdef.AttrPrimary1Y: uint16(19000), ccdef.AttrPrimary1Intensity: uint8(200),
 		ccdef.AttrPrimary2X: uint16(11000), ccdef.AttrPrimary2Y: uint16(48000), ccdef.AttrPrimary2Intensity: nil,
@@ -73,7 +74,7 @@ func TestColorControlPrimaries(t *testing.T) {
 		}
 	}
 	listed := 0
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		ccdef.AttrPrimary1X, ccdef.AttrPrimary2X, ccdef.AttrPrimary3X,
 		ccdef.AttrPrimary4X, ccdef.AttrPrimary5X, ccdef.AttrPrimary6X,
 	} {
@@ -84,16 +85,16 @@ func TestColorControlPrimaries(t *testing.T) {
 	if listed != 2 {
 		t.Errorf("%d PrimaryNX attributes listed, NumberOfPrimaries is 2", listed)
 	}
-	for _, id := range []uint32{ccdef.AttrPrimary3X, ccdef.AttrColorPointGx, ccdef.AttrColorPointBIntensity} {
+	for _, id := range []datatype.AttributeID{ccdef.AttrPrimary3X, ccdef.AttrColorPointGx, ccdef.AttrColorPointBIntensity} {
 		if _, ok := srv.MatterRead(id); ok {
 			t.Errorf("attribute 0x%04X served without being supplied", id)
 		}
 	}
 
-	if err := srv.SetAttributes(map[uint32]any{ccdef.AttrPrimary1X: uint16(45000)}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{ccdef.AttrPrimary1X: uint16(45000)}); err != nil {
 		t.Errorf("setting Primary1X to its value: %v", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{ccdef.AttrPrimary1X: uint16(1)}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{ccdef.AttrPrimary1X: uint16(1)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("setting Primary1X to another value: %v, want ErrNotHeld", err)
 	}
 

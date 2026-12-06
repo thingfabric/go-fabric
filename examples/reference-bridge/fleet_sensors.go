@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
@@ -564,7 +565,7 @@ func (s *demoSoilSensor) reportFromDevice(value *uint8) {
 	s.mu.Unlock()
 	patch := soildef.Patch{SoilMoistureMeasuredValue: value}
 	if value == nil {
-		patch.Null = []uint32{soildef.AttrSoilMoistureMeasuredValue}
+		patch.Null = []datatype.AttributeID{soildef.AttrSoilMoistureMeasuredValue}
 		slog.Info("sensor.reported", slog.String("device", s.name), slog.String("value", "null"))
 	} else {
 		slog.Info("sensor.reported", slog.String("device", s.name), slog.Int("value", int(*value)))
@@ -697,7 +698,7 @@ func batteryDeclaration(percent float64) device.Declaration {
 	level, needed, replace := psdef.BatChargeLevelOk, false, psdef.BatReplaceabilityUserReplaceable
 	return psdef.Declare{Features: psdef.FeatureBattery, Initial: psdef.Patch{
 		Status: &status, Order: &order, Description: &description, BatPercentRemaining: &halves,
-		BatChargeLevel: &level, BatReplacementNeeded: &needed, BatReplaceability: &replace, EndpointList: &[]uint16{},
+		BatChargeLevel: &level, BatReplacementNeeded: &needed, BatReplaceability: &replace, EndpointList: &[]datatype.EndpointNumber{},
 	}}
 }
 
@@ -708,5 +709,5 @@ func powerSourceEndpointList(d *device.PowerSource) error {
 	if !ok {
 		return errors.New("the power source has no endpoint number yet")
 	}
-	return d.PowerSource().Set(psdef.Patch{EndpointList: &[]uint16{n}})
+	return d.PowerSource().Set(psdef.Patch{EndpointList: &[]datatype.EndpointNumber{n}})
 }

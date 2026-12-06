@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -83,7 +84,7 @@ type clientPair struct {
 	node  *client.Node
 	light *device.OnOffLight
 	// lightEP is the light's endpoint, 0 without one.
-	lightEP uint16
+	lightEP datatype.EndpointNumber
 }
 
 // newClientPair builds and commissions a client pair.
@@ -173,12 +174,12 @@ func rootPath() im.ConcreteAttributePath {
 }
 
 // clusterPath is a path to every attribute of a cluster on an endpoint.
-func clusterPath(ep uint16, cluster uint32) im.ConcreteAttributePath {
+func clusterPath(ep datatype.EndpointNumber, cluster datatype.ClusterID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, HasEndpoint: true, HasCluster: true}
 }
 
 // attributePath is a concrete attribute path.
-func attributePath(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+func attributePath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -189,7 +190,7 @@ func clustersOf(r *interaction.Report, into map[uint32]uint32) {
 		return
 	}
 	for i := range r.Attributes {
-		into[r.Attributes[i].Path.Cluster] = r.Attributes[i].DataVersion
+		into[uint32(r.Attributes[i].Path.Cluster)] = uint32(r.Attributes[i].DataVersion)
 	}
 }
 

@@ -10,14 +10,15 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // sigma1From is the header of a Sigma1 of initiator nodeID.
-func sigma1From(nodeID uint64) *message.Header {
-	return &message.Header{SessionID: 0, MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: nodeID}
+func sigma1From(nodeID datatype.NodeID) *message.Header {
+	return &message.Header{SessionID: 0, MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: uint64(nodeID)}
 }
 
 // TestSigma1RecordsAreBounded: the records of the Sigma1 the bridge
@@ -30,14 +31,14 @@ func TestSigma1RecordsAreBounded(t *testing.T) {
 		b.attachSharedCaseHandler(&recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}})
 		const extra = 8
 		for i := range maxCaseHandshakes + extra {
-			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(uint64(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
+			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(datatype.NodeID(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
 				t.Fatalf("Sigma1 %d: %v", i, err)
 			}
 		}
 		b.mu.RLock()
 		held := len(b.sigma1Replied)
 		_, oldest := b.sigma1Replied[HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}]
-		_, newest := b.sigma1Replied[HandshakeKey{InitiatorNodeID: uint64(0x1000 + maxCaseHandshakes + extra - 1), ExchangeID: 1}]
+		_, newest := b.sigma1Replied[HandshakeKey{InitiatorNodeID: datatype.NodeID(0x1000 + maxCaseHandshakes + extra - 1), ExchangeID: 1}]
 		b.mu.RUnlock()
 		if held > maxCaseHandshakes {
 			t.Fatalf("the bridge holds %d Sigma1 records, want at most %d", held, maxCaseHandshakes)
@@ -59,7 +60,7 @@ func TestCaseAdaptersAreBounded(t *testing.T) {
 	var evicted []HandshakeKey
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 		a := NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
-		a.SetOnUnfinished(func(uint16) { released.Add(1) })
+		a.SetOnUnfinished(func(datatype.SessionID) { released.Add(1) })
 		return a
 	})
 	p.SetOnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
@@ -68,7 +69,7 @@ func TestCaseAdaptersAreBounded(t *testing.T) {
 	const extra = 8
 	for i := range maxCaseHandshakes + extra {
 		clk.Advance(time.Millisecond)
-		a, ok := p.Resolve(HandshakeKey{InitiatorNodeID: uint64(0x1000 + i), ExchangeID: 1}).(*CaseAdapter)
+		a, ok := p.Resolve(HandshakeKey{InitiatorNodeID: datatype.NodeID(0x1000 + i), ExchangeID: 1}).(*CaseAdapter)
 		if !ok {
 			t.Fatalf("Resolve %d: no adapter", i)
 		}
@@ -130,7 +131,7 @@ func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 		begins := &recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}}
 		b.attachSharedCaseHandler(begins)
 		for i := range maxCaseHandshakes {
-			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(uint64(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
+			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(datatype.NodeID(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
 				t.Fatalf("Sigma1 %d: %v", i, err)
 			}
 		}

@@ -10,13 +10,14 @@ import (
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	hepafiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ExtractorHood device type identity: 0x007A, revision 1.
 const (
-	ExtractorHoodID       schema.DeviceTypeID = 0x007A
-	ExtractorHoodRevision uint16              = 1
+	ExtractorHoodID       datatype.DeviceTypeID = 0x007A
+	ExtractorHoodRevision uint16                = 1
 )
 
 // ExtractorHoodType returns the ExtractorHood device type, matter.js's packages/node/src/devices/extractor-hood.ts;

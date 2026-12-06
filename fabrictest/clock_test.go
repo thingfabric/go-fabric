@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -41,21 +41,21 @@ func TestDeviceTimersOnTheSiteClock(t *testing.T) {
 
 	// OnWithTimedOff for 3 s (OnTime in tenths): on now, off once the
 	// fake clock passes the OnTime.
-	if _, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: onoff.CmdOnWithTimedOff},
+	if _, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOnWithTimedOff},
 		onoffdef.OnWithTimedOffRequest{OnTime: 30}); err != nil {
 		t.Fatalf("OnWithTimedOff: %v", err)
 	}
-	if v, _ := light.OnOff().Underlying().MatterRead(onoff.AttrOnOff); v != true {
+	if v, _ := light.OnOff().Underlying().MatterRead(onoffdef.AttrOnOff); v != true {
 		t.Fatalf("OnOff %v after OnWithTimedOff", v)
 	}
 	fake.Advance(3500 * time.Millisecond)
-	if v, _ := light.OnOff().Underlying().MatterRead(onoff.AttrOnOff); v != false {
+	if v, _ := light.OnOff().Underlying().MatterRead(onoffdef.AttrOnOff); v != false {
 		t.Fatalf("OnOff %v after the fake clock passed the OnTime", v)
 	}
 
 	// IdentifyTime on the bridged endpoint and on the Aggregator.
-	for _, target := range []uint16{ep, 1} {
-		path := im.ConcreteAttributePath{Endpoint: target, Cluster: identifydef.ClusterID, Attribute: identifydef.AttrIdentifyTime, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	for _, target := range []uint16{uint16(ep), 1} {
+		path := im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(target), Cluster: identifydef.ClusterID, Attribute: identifydef.AttrIdentifyTime, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		if err := fabrictest.Write(ctx, p, path, uint16Value(5)); err != nil {
 			t.Fatalf("IdentifyTime on endpoint %d: %v", target, err)
 		}

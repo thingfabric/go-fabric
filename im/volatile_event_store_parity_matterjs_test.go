@@ -14,6 +14,8 @@ package im
 import (
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // esStorage is the reservation's storage: the last persisted ceiling.
@@ -35,7 +37,7 @@ func (s *esStorage) persist(ceiling uint64) {
 func esStart(s *esStorage, epoch uint64) *EventLog {
 	l := NewEventLog()
 	s.mu.Lock()
-	l.SeedNumber(s.ceiling)
+	l.SeedNumber(datatype.EventNumber(s.ceiling))
 	s.mu.Unlock()
 	setStoredCeilingPersistence(l, s.persist, epoch)
 	return l
@@ -48,8 +50,8 @@ func esOccurrence() EventRecord {
 
 // esGet is store.get(number) on the log: the buffered record of that number.
 func esGet(l *EventLog, number uint64) (EventRecord, bool) {
-	for _, r := range l.Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, number) {
-		if r.Number == number {
+	for _, r := range l.Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, datatype.EventNumber(number)) {
+		if r.Number == datatype.EventNumber(number) {
 			return r, true
 		}
 	}
@@ -74,7 +76,7 @@ func TestVolatileEventStore(t *testing.T) {
 		l := esStart(&esStorage{}, 0)
 		occ := esOccurrence()
 		n := l.Append(occ)
-		got, ok := esGet(l, n)
+		got, ok := esGet(l, uint64(n))
 		occ.Number = n
 		if !ok || got != occ {
 			t.Fatalf("get(%d) = %+v (%v), want %+v", n, got, ok, occ)
@@ -117,11 +119,11 @@ func TestVolatileEventStoreNumbering(t *testing.T) {
 		var wg sync.WaitGroup
 		numbers := make([]uint64, 2)
 		for i := range numbers {
-			wg.Go(func() { numbers[i] = l.Append(esOccurrence()) })
+			wg.Go(func() { numbers[i] = uint64(l.Append(esOccurrence())) })
 		}
 		wg.Wait()
 		last := max(numbers[0], numbers[1])
-		if next := esStart(s, 0).Append(esOccurrence()); next <= last {
+		if next := esStart(s, 0).Append(esOccurrence()); next <= datatype.EventNumber(last) {
 			t.Fatalf("after a restart %d, want > %d", next, last)
 		}
 	})

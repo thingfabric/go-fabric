@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestControlChangesOrigin is the origin audit of the ClosureControl
@@ -101,7 +102,7 @@ func TestControlTyped(t *testing.T) {
 	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, closuredef.StopRequest{}); err != nil {
 		t.Errorf("Stop through the host handler: %v", err)
 	}
-	if err := typed.OnWrite(func(context.Context, closuredef.State, uint32) error { return nil }); err != nil {
+	if err := typed.OnWrite(func(context.Context, closuredef.State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Errorf("OnWrite: %v", err)
 	}
 }
@@ -183,7 +184,7 @@ func TestDimensionTyped(t *testing.T) {
 	if got.TargetState.Position.Value != 2000 || got.UnitRange.Max != 5000 || got.LimitRange.Min != 1000 {
 		t.Errorf("state after the Set: %+v", got)
 	}
-	if err := typed.Set(cd.Patch{Null: []uint32{cd.AttrCurrentState}}); err != nil {
+	if err := typed.Set(cd.Patch{Null: []datatype.AttributeID{cd.AttrCurrentState}}); err != nil {
 		t.Errorf("Set CurrentState null: %v", err)
 	}
 	bad := cd.RangePercent100thsStruct{Min: 9000, Max: 1000}
@@ -200,7 +201,7 @@ func TestDimensionTyped(t *testing.T) {
 	if _, err := srv.MatterInvoke(context.Background(), cd.CmdStep, cd.StepRequest{NumberOfSteps: 1}); err != nil {
 		t.Errorf("Step through the host handler: %v", err)
 	}
-	if err := typed.OnWrite(func(context.Context, cd.State, uint32) error { return nil }); err != nil {
+	if err := typed.OnWrite(func(context.Context, cd.State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Errorf("OnWrite: %v", err)
 	}
 	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
@@ -209,10 +210,10 @@ func TestDimensionTyped(t *testing.T) {
 }
 
 // eventLog records the ids of the events emitted.
-type eventLog struct{ events []uint32 }
+type eventLog struct{ events []datatype.EventID }
 
-func (l *eventLog) MatterEmitEvent(_ uint16, _, event uint32, _ any, _ contract.EventPriority) {
+func (l *eventLog) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	l.events = append(l.events, event)
 }
 
-func (l *eventLog) ids() []uint32 { return l.events }
+func (l *eventLog) ids() []datatype.EventID { return l.events }

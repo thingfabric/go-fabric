@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -112,7 +113,7 @@ func TestSealerSealsTheControllersStore(t *testing.T) {
 	if err := handshake.NewStoreResumption(c.st).SaveResumptionRecord(rec); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[datatype.AttributeID][]byte{0: []byte(keptCode)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	plain := store.New(db)
@@ -181,7 +182,7 @@ func TestSealerSealsAClearControllerDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	fabricID := c.Fabric().FabricID
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[datatype.AttributeID][]byte{0: []byte(keptCode)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Close(ctx); err != nil {

@@ -49,9 +49,9 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	specgroups "thingfabric.dev/go-fabric/cluster/spec/groups"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -64,7 +64,7 @@ import (
 )
 
 // bqGroup is the group sends' GROUP, 5.
-const bqGroup uint16 = 5
+const bqGroup datatype.GroupID = 5
 
 // groupDatagrams records the datagrams sent to a multicast address on the
 // site's network.
@@ -129,7 +129,7 @@ func (b *bqSwitch) sentInvokes(t *testing.T, g *groupDatagrams) []im.InvokeReque
 // observer attached.
 func groupSwitch(t *testing.T) (*bqSwitch, *bqHost) {
 	t.Helper()
-	b := newBQSwitch(t, bqOptions{clients: []uint32{specgroups.ClusterID}})
+	b := newBQSwitch(t, bqOptions{clients: []datatype.ClusterID{specgroups.ClusterID}})
 	return b, observeBindings(b.dev.Node().Bindings())
 }
 
@@ -153,7 +153,7 @@ func (b *bqSwitch) awaitResolution(t *testing.T, h *bqHost) binding.Resolution {
 
 // onPath is OnOffClient.on on a group: the cluster and the command, no
 // endpoint.
-var onPath = im.ConcreteCommandPath{Cluster: onoff.ClusterID, Command: 0x01}
+var onPath = im.ConcreteCommandPath{Cluster: onoffdef.ClusterID, Command: 0x01}
 
 // TestBindingIntegrationParityMatterJS ports the group kind of the
 // describe "Binding integration" (BindingIntegrationTest.ts:57-601).
@@ -166,7 +166,7 @@ func TestBindingIntegrationParityMatterJS(t *testing.T) {
 		h := observeBindings(b.dev.Node().Bindings())
 		b.provisionKey(t, bqGroup, bqKeySet)
 		r := b.bindGroup(t, h)
-		if !slices.Contains(r.Clients, onoff.ClusterID) {
+		if !slices.Contains(r.Clients, onoffdef.ClusterID) {
 			t.Errorf("Clients %v lack OnOff", r.Clients)
 		}
 		if r.Endpoint != b.eps[0] {
@@ -228,7 +228,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 			t.Fatalf("%d commands in the invoke, want 1", len(req.Invokes))
 		}
 		path := req.Invokes[0].Path
-		if path.HasEndpoint || path.Cluster != onoff.ClusterID || path.Command != 0x01 {
+		if path.HasEndpoint || path.Cluster != onoffdef.ClusterID || path.Command != 0x01 {
 			t.Errorf("command path %+v, want OnOff.on without an endpoint", path)
 		}
 		if !req.SuppressResponse {
@@ -332,7 +332,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		b.provisionKey(t, bqGroup, bqKeySet)
 		r := b.bindGroup(t, h)
 		sent := recordGroupDatagrams(t, b.site)
-		concrete := im.ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: onoff.ClusterID, Command: 0x01}
+		concrete := im.ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: onoffdef.ClusterID, Command: 0x01}
 		err := r.Group.Invoke(parityCtx(t), concrete, nil)
 		if !errors.Is(err, groups.ErrInvalidGroupOperation) || !strings.Contains(err.Error(), "invoking a concrete command on a group address is not supported") {
 			t.Fatalf("group invoke naming an endpoint: %v, want ErrInvalidGroupOperation", err)
@@ -348,7 +348,7 @@ type boundLightSite struct {
 	sw       *bqSwitch
 	light    *device.OnOffLight
 	lightDev *fabrictest.Device
-	lightEp  uint16
+	lightEp  datatype.EndpointNumber
 	res      binding.Resolution
 	// isolated drops every datagram from or to the light while set.
 	isolated bool
@@ -388,7 +388,7 @@ func boundLight(t *testing.T) *boundLightSite {
 	lf := fabrics[0]
 	// "grant-operate": any CASE subject of the fabric operates the light.
 	if err := s.lightDev.Node().Store().ReplaceACL(parityCtx(t), lf.FabricIndex, []store.ACLEntry{
-		{FabricIndex: lf.FabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{bridgetest.DefaultControllerNodeID}},
+		{FabricIndex: lf.FabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(bridgetest.DefaultControllerNodeID)}},
 		{FabricIndex: lf.FabricIndex, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE},
 	}); err != nil {
 		t.Fatal(err)
@@ -425,7 +425,7 @@ func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscriptio
 		var err error
 		sub, err = s.res.Interaction.Subscribe(ctx, interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{{
-				Endpoint: s.lightEp, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true,
+				Endpoint: s.lightEp, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true,
 			}},
 			Sustain: true,
 			// The bounds the bound client node asks by default: floor 0,
@@ -439,7 +439,7 @@ func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscriptio
 				for i := range r.Attributes {
 					a := &r.Attributes[i]
 					s.paths = append(s.paths, a.Path)
-					if a.Path.Attribute == onoff.AttrOnOff {
+					if a.Path.Attribute == onoffdef.AttrOnOff {
 						s.reports = append(s.reports, a.Value.El.Bool)
 					}
 				}
@@ -504,7 +504,7 @@ func TestBindingDefaultSubscriptionParityMatterJS(t *testing.T) {
 		paths := slices.Clone(s.paths)
 		s.mu.Unlock()
 		for _, p := range paths {
-			if p.Endpoint != s.lightEp || p.Cluster != onoff.ClusterID || p.Attribute != onoff.AttrOnOff {
+			if p.Endpoint != s.lightEp || p.Cluster != onoffdef.ClusterID || p.Attribute != onoffdef.AttrOnOff {
 				t.Errorf("a report carried %+v, not the light's onOff", p)
 			}
 		}

@@ -10,31 +10,65 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 )
 
 // descriptorClusterID is the Descriptor cluster (descriptor.element.ts,
 // 0x001D); descriptorAttrDeviceTypeList its DeviceTypeList (0x0000).
 const (
-	descriptorClusterID          uint32 = 0x001D
-	descriptorAttrDeviceTypeList uint32 = 0x0000
+	descriptorClusterID          datatype.ClusterID   = 0x001D
+	descriptorAttrDeviceTypeList datatype.AttributeID = 0x0000
 )
 
 // GlobalList reads a list-valued global attribute of srv — AttributeList,
 // AcceptedCommandList or GeneratedCommandList — as the dispatcher serves
 // it: the server's own answer, the dispatcher's synthesis
-// (synthesizeGlobalRead) otherwise, in the order of [readOne]. Nil when
-// neither answers a plain id list.
-func GlobalList(srv contract.ClusterServer, attrID uint32) []uint32 {
+// (synthesizeGlobalRead) otherwise, in the order of [readOne]. A global
+// list has one form (A6): the AttributeList a []datatype.AttributeID,
+// the command lists a []datatype.CommandID, as the dispatcher synthesizes
+// them and the generated servers answer them. Nil when neither answers
+// that form.
+func GlobalList(srv contract.ClusterServer, attrID datatype.AttributeID) []uint32 {
 	v, ok := srv.MatterRead(attrID)
 	if !ok {
 		v, ok = synthesizeGlobalRead(srv, attrID)
 	}
-	ids, isList := v.([]uint32)
-	if !ok || !isList {
+	if !ok {
 		return nil
 	}
-	return ids
+	switch l := v.(type) {
+	case []datatype.AttributeID:
+		if attrID == cluster.AttrGlobalAttributeList {
+			return plainIDs(l)
+		}
+	case []datatype.CommandID:
+		if attrID != cluster.AttrGlobalAttributeList {
+			return plainIDs(l)
+		}
+	}
+	return nil
+}
+
+// plainIDs is ids as the plain 32-bit ids a global list carries.
+func plainIDs[T ~uint32](ids []T) []uint32 {
+	out := make([]uint32, len(ids))
+	for i, id := range ids {
+		out[i] = uint32(id)
+	}
+	return out
+}
+
+// typedIDs is ids as identifiers of type T.
+func typedIDs[T ~uint32](ids []uint32) []T {
+	if ids == nil {
+		return nil
+	}
+	out := make([]T, len(ids))
+	for i, id := range ids {
+		out[i] = T(id)
+	}
+	return out
 }
 
 // ClusterSurface reads srv as a controller's wildcard read of it returns:
@@ -46,7 +80,7 @@ func GlobalList(srv contract.ClusterServer, attrID uint32) []uint32 {
 // so they cannot disagree.
 func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 	c := surface.Cluster{
-		ID:         srv.MatterClusterID(),
+		ID:         uint32(srv.MatterClusterID()),
 		FeatureMap: featureMapOf(srv),
 		Attributes: sortedIDs(GlobalList(srv, cluster.AttrGlobalAttributeList)),
 		Accepted:   sortedIDs(GlobalList(srv, cluster.AttrGlobalAcceptedCommandList)),
@@ -57,7 +91,7 @@ func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 		c.Revision = uint16(uintOf(v)) //nolint:gosec // a ClusterRevision is a uint16
 	}
 	if lister, ok := srv.(contract.ClusterEventLister); ok {
-		c.Events = sortedIDs(lister.MatterEvents())
+		c.Events = sortedIDs(plainIDs(lister.MatterEvents()))
 	}
 	return c
 }
@@ -69,7 +103,7 @@ func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 // Descriptor among servers.
 func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpoint {
 	ep := surface.Endpoint{Key: key}
-	seen := map[uint32]bool{}
+	seen := map[datatype.ClusterID]bool{}
 	for _, srv := range servers {
 		if srv == nil {
 			continue
@@ -86,7 +120,7 @@ func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpo
 		if v, ok := srv.MatterRead(descriptorAttrDeviceTypeList); ok {
 			if list, ok := v.([]descdef.DeviceTypeStruct); ok {
 				for _, dt := range list {
-					ep.DeviceTypes = append(ep.DeviceTypes, surface.DeviceTypeRef{ID: dt.DeviceType, Revision: dt.Revision})
+					ep.DeviceTypes = append(ep.DeviceTypes, surface.DeviceTypeRef{ID: uint32(dt.DeviceType), Revision: dt.Revision})
 				}
 			}
 		}

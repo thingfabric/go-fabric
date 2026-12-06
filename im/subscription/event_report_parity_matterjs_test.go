@@ -27,6 +27,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -72,7 +73,7 @@ func newEventReportBench(t *testing.T, args subscription.SubscribeArgs, takePath
 	subscription.HooksOf(b.m).SetEventsWithPaths(func(_ context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) subscription.ReportOutcome {
 		call := reportCall{hook: "event"}
 		for _, ev := range events {
-			call.events = append(call.events, ev.Number)
+			call.events = append(call.events, uint64(ev.Number))
 		}
 		if takePaths {
 			call.paths = paths
@@ -100,7 +101,7 @@ func newEventReportBench(t *testing.T, args subscription.SubscribeArgs, takePath
 }
 
 // emit appends an event to the log and fans it out, as the bridge does.
-func (b *eventReportBench) emit(endpoint uint16, cluster, event uint32, priority im.EventPriority) uint64 {
+func (b *eventReportBench) emit(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, priority im.EventPriority) datatype.EventNumber {
 	n := b.log.Append(im.EventRecord{Priority: priority, Endpoint: endpoint, Cluster: cluster, EventID: event, Payload: uint8(1)})
 	b.m.OnEventFired(subscription.EventFiring{Path: mkEventPath(endpoint, cluster, event), Number: n, Priority: priority})
 	return n
@@ -196,7 +197,7 @@ func TestEventReportParityMatterJS(t *testing.T) {
 		// :480-485 — the send interval's pass takes it.
 		b.tick(48 * time.Second)
 		got := b.wantOne("at the send interval")
-		if got.hook != "event" || !equalNumbers(got.events, n) {
+		if got.hook != "event" || !equalNumbers(got.events, uint64(n)) {
 			t.Fatalf("the send interval's report = %+v, want event %d", got, n)
 		}
 		b.tick(48*time.Second + 250*time.Millisecond)
@@ -216,7 +217,7 @@ func TestEventReportParityMatterJS(t *testing.T) {
 			b.wantNone("a tick before the floor ends")
 			b.tick(10 * time.Second)
 			got := b.wantOne("when the floor ends")
-			if got.hook != "event" || !equalNumbers(got.events, n) {
+			if got.hook != "event" || !equalNumbers(got.events, uint64(n)) {
 				t.Fatalf("report = %+v, want event %d", got, n)
 			}
 		})
@@ -229,7 +230,7 @@ func TestEventReportParityMatterJS(t *testing.T) {
 		b.wantNone("nothing owed")
 		n := b.emit(1, switchCluster, initialPress, im.EventPriorityInfo)
 		b.tick(20*time.Second + 250*time.Millisecond)
-		if got := b.wantOne("the tick after the event"); !equalNumbers(got.events, n) {
+		if got := b.wantOne("the tick after the event"); !equalNumbers(got.events, uint64(n)) {
 			t.Fatalf("report = %+v, want event %d", got, n)
 		}
 	})
@@ -240,7 +241,7 @@ func TestEventReportParityMatterJS(t *testing.T) {
 		b := newEventReportBench(t, eventArgs(false, im.ConcreteEventPath{IsUrgent: true}), true)
 		n := b.emit(7, 0x0045, 0x00, im.EventPriorityInfo)
 		b.tick(10 * time.Second)
-		if got := b.wantOne("when the floor ends"); !equalNumbers(got.events, n) {
+		if got := b.wantOne("when the floor ends"); !equalNumbers(got.events, uint64(n)) {
 			t.Fatalf("report = %+v, want event %d", got, n)
 		}
 	})
@@ -258,7 +259,7 @@ func TestEventReportParityMatterJS(t *testing.T) {
 		// so the urgent event takes the one owed before it along.
 		loud := b.emit(2, 0x0045, 0x00, im.EventPriorityInfo)
 		b.tick(11*time.Second + 250*time.Millisecond)
-		if got := b.wantOne("the urgent event's report"); !equalNumbers(got.events, quiet, loud) {
+		if got := b.wantOne("the urgent event's report"); !equalNumbers(got.events, uint64(quiet), uint64(loud)) {
 			t.Fatalf("report = %+v, want events %d and %d", got, quiet, loud)
 		}
 	})
@@ -272,7 +273,7 @@ func TestEventReportParityMatterJS(t *testing.T) {
 		b.tick(11 * time.Second)
 		b.wantNone("past the floor, inside the deferral")
 		b.tick(15 * time.Second)
-		if got := b.wantOne("when the deferral ends"); !equalNumbers(got.events, n) {
+		if got := b.wantOne("when the deferral ends"); !equalNumbers(got.events, uint64(n)) {
 			t.Fatalf("report = %+v, want event %d", got, n)
 		}
 	})
@@ -289,7 +290,7 @@ func TestEventReportParityMatterJS(t *testing.T) {
 		b.m.OnAttributeChanged(attr)
 		b.tick(12 * time.Second)
 		got := b.wantOne("the attribute change's report")
-		if !equalNumbers(got.events, n) || len(got.paths) != 1 || got.paths[0] != attr {
+		if !equalNumbers(got.events, uint64(n)) || len(got.paths) != 1 || got.paths[0] != attr {
 			t.Fatalf("report = %+v, want event %d and path %+v together", got, n, attr)
 		}
 		b.tick(12*time.Second + 250*time.Millisecond)
@@ -306,7 +307,7 @@ func TestEventReportParityMatterJS(t *testing.T) {
 		b.wantNone("inside the floor neither leaves")
 		b.tick(10 * time.Second)
 		got := b.wantOne("when the floor ends")
-		if got.hook != "event" || !equalNumbers(got.events, n) || len(got.paths) != 1 || got.paths[0] != attr {
+		if got.hook != "event" || !equalNumbers(got.events, uint64(n)) || len(got.paths) != 1 || got.paths[0] != attr {
 			t.Fatalf("report = %+v, want event %d and path %+v together", got, n, attr)
 		}
 		b.tick(20 * time.Second)
@@ -323,7 +324,7 @@ func TestEventReportParityMatterJS(t *testing.T) {
 		b.m.OnAttributeChanged(attr)
 		n := b.emit(1, switchCluster, initialPress, im.EventPriorityInfo)
 		b.tick(10 * time.Second)
-		if got := b.wantOne("when the floor ends"); got.hook != "event" || !equalNumbers(got.events, n) {
+		if got := b.wantOne("when the floor ends"); got.hook != "event" || !equalNumbers(got.events, uint64(n)) {
 			t.Fatalf("report = %+v, want the event report alone", got)
 		}
 		b.tick(19 * time.Second)
@@ -348,7 +349,7 @@ func TestEventReportParityMatterJS(t *testing.T) {
 		b.tick(58 * time.Second)
 		b.wantNone("a floor after the failed report: owed, not due")
 		b.tick(96 * time.Second)
-		if got := b.wantOne("the next send interval's report"); !equalNumbers(got.events, n) {
+		if got := b.wantOne("the next send interval's report"); !equalNumbers(got.events, uint64(n)) {
 			t.Fatalf("report = %+v, want event %d again", got, n)
 		}
 	})
@@ -365,7 +366,7 @@ func TestEventReportParityMatterJS(t *testing.T) {
 		b.tick(time.Second)
 		b.wantNone("inside the floor")
 		b.tick(10 * time.Second)
-		if got := b.wantOne("when the floor ends"); !equalNumbers(got.events, n) {
+		if got := b.wantOne("when the floor ends"); !equalNumbers(got.events, uint64(n)) {
 			t.Fatalf("report = %+v, want event %d", got, n)
 		}
 	})

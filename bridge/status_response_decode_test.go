@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/tlv"
@@ -33,7 +35,7 @@ import (
 func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 77
+		const sessionID datatype.SessionID = 77
 		b, nw := newStartedBridgeNet(t)
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
@@ -126,7 +128,7 @@ func buildWildcardReadRequestPayload(t *testing.T) []byte {
 func TestReadChunkLoopAbortsOnErrorStatusResponse(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 78
+		const sessionID datatype.SessionID = 78
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		// PASE, so the wildcard read is served and spans several chunks: a
@@ -136,7 +138,7 @@ func TestReadChunkLoopAbortsOnErrorStatusResponse(t *testing.T) {
 
 		const readExchange uint16 = 0x2001
 		request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-			Opcode: im.OpcodeReadRequest, ExchangeID: readExchange, Initiator: true,
+			Opcode: im.OpcodeReadRequest, ExchangeID: datatype.ExchangeID(readExchange), Initiator: true,
 		}, buildWildcardReadRequestPayload(t))
 
 		done := make(chan error, 1)
@@ -146,7 +148,7 @@ func TestReadChunkLoopAbortsOnErrorStatusResponse(t *testing.T) {
 		if !ok {
 			t.Fatal("no ReportData chunk reached the peer")
 		}
-		if proto.ExchangeID != readExchange {
+		if proto.ExchangeID != datatype.ExchangeID(readExchange) {
 			t.Fatalf("chunk exchange = %d, want the read exchange %d", proto.ExchangeID, readExchange)
 		}
 		// The peer rejects the first chunk.
@@ -155,7 +157,7 @@ func TestReadChunkLoopAbortsOnErrorStatusResponse(t *testing.T) {
 			t.Fatalf("EncodeStatusResponse: %v", err)
 		}
 		reject := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-			Opcode: im.OpcodeStatusResponse, ExchangeID: readExchange, Initiator: true,
+			Opcode: im.OpcodeStatusResponse, ExchangeID: datatype.ExchangeID(readExchange), Initiator: true,
 		}, body)
 		if err := b.dispatch(context.Background(), reject, peerAddr); err != nil {
 			t.Fatalf("dispatch(StatusResponse): %v", err)

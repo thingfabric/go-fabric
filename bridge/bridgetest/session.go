@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -52,11 +53,11 @@ type Session struct {
 }
 
 // PeerNodeID is the device's operational node id (0 on a PASE session).
-func (s *Session) PeerNodeID() uint64 { return s.s.PeerNodeID() }
+func (s *Session) PeerNodeID() datatype.NodeID { return s.s.PeerNodeID() }
 
 // LocalNodeID is the controller node id the session authenticates (0 on
 // a PASE session).
-func (s *Session) LocalNodeID() uint64 { return s.s.NodeID() }
+func (s *Session) LocalNodeID() datatype.NodeID { return s.s.NodeID() }
 
 // Close ends the session: a CloseSession StatusReport to the device, then
 // the keys are dropped. It is idempotent.
@@ -198,7 +199,7 @@ func (s *Session) Write(ctx context.Context, path im.ConcreteAttributePath, valu
 type InvokeResult struct {
 	// Command is the response command id; Fields its fields. Both are
 	// zero when the device answered with a status.
-	Command uint32
+	Command datatype.CommandID
 	Fields  TLV
 	// Status is the CommandStatusIB status; Success alongside Fields.
 	Status im.StatusCode

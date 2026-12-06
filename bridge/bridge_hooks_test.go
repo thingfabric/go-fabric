@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -26,7 +27,7 @@ func TestBridge_EmitFabricRemoved_CallsHook(t *testing.T) {
 	t.Parallel()
 	b := newTestBridge(t)
 	var got atomic.Uint32
-	b.SetOnFabricRemoved(func(idx uint8) { got.Store(uint32(idx)) })
+	b.SetOnFabricRemoved(func(idx datatype.FabricIndex) { got.Store(uint32(idx)) })
 	b.EmitFabricRemoved(5)
 	if got.Load() != 5 {
 		t.Errorf("EmitFabricRemoved(5): hook received %d", got.Load())
@@ -137,33 +138,35 @@ func TestBridge_AttachCommissioningWindow_Nil_Detaches(t *testing.T) {
 
 // fakeMatterClusterServer is a minimal implementation for Attach* tests.
 type fakeMatterClusterServer struct {
-	id uint32
+	id datatype.ClusterID
 }
 
-func (f *fakeMatterClusterServer) MatterClusterID() uint32 { return f.id }
+func (f *fakeMatterClusterServer) MatterClusterID() datatype.ClusterID {
+	return f.id
+}
 
-func (f *fakeMatterClusterServer) MatterRead(_ uint32) (any, bool) {
+func (f *fakeMatterClusterServer) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (f *fakeMatterClusterServer) MatterWrite(_ context.Context, _ uint32, _ any) error {
+func (f *fakeMatterClusterServer) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
 	return nil
 }
 
-func (f *fakeMatterClusterServer) MatterInvoke(_ context.Context, _ uint32, _ any) (any, error) {
+func (f *fakeMatterClusterServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
 
-func (f *fakeMatterClusterServer) MatterReportable() []uint32 { return nil }
+func (f *fakeMatterClusterServer) MatterReportable() []datatype.AttributeID { return nil }
 
 // fakeDescriptor adds SetPartsListProvider to satisfy PartsListProviderSetter.
 type fakeDescriptor struct {
 	fakeMatterClusterServer
 	setProviderCalled bool
-	currentProvider   func() []uint16
+	currentProvider   func() []datatype.EndpointNumber
 }
 
-func (d *fakeDescriptor) SetPartsListProvider(fn func() []uint16) {
+func (d *fakeDescriptor) SetPartsListProvider(fn func() []datatype.EndpointNumber) {
 	d.setProviderCalled = true
 	d.currentProvider = fn
 }
@@ -172,8 +175,10 @@ func TestBridge_AttachRootClusters_NoDescriptor_ReturnsFalse(t *testing.T) {
 	t.Parallel()
 	b := newTestBridge(t)
 	c := &fakeMatterClusterServer{id: 0x0006} // OnOff, not Descriptor
-	b.AttachRootClusters([]contract.ClusterServer{c})
-	if b.AttachRootPartsListProvider(func() []uint16 { return nil }) {
+	if err := b.AttachRootClusters([]contract.ClusterServer{c}); err != nil {
+		t.Fatal(err)
+	}
+	if b.AttachRootPartsListProvider(func() []datatype.EndpointNumber { return nil }) {
 		t.Error("AttachRootPartsListProvider returned true but no Descriptor cluster is mounted")
 	}
 }
@@ -184,8 +189,10 @@ func TestBridge_AttachRootClusters_WithDescriptor_ReturnsTrue(t *testing.T) {
 	desc := &fakeDescriptor{
 		id: 0x001D,
 	}
-	b.AttachRootClusters([]contract.ClusterServer{desc})
-	if !b.AttachRootPartsListProvider(func() []uint16 { return []uint16{2, 3} }) {
+	if err := b.AttachRootClusters([]contract.ClusterServer{desc}); err != nil {
+		t.Fatal(err)
+	}
+	if !b.AttachRootPartsListProvider(func() []datatype.EndpointNumber { return []datatype.EndpointNumber{2, 3} }) {
 		t.Error("AttachRootPartsListProvider returned false but Descriptor cluster is mounted")
 	}
 	if !desc.setProviderCalled {
@@ -198,7 +205,7 @@ func TestBridge_AttachAggregatorClusters_NoDescriptor_ReturnsFalse(t *testing.T)
 	b := newTestBridge(t)
 	c := &fakeMatterClusterServer{id: 0x0003} // Identify
 	b.AttachAggregatorClusters([]contract.ClusterServer{c})
-	if b.AttachAggregatorPartsListProvider(func() []uint16 { return nil }) {
+	if b.AttachAggregatorPartsListProvider(func() []datatype.EndpointNumber { return nil }) {
 		t.Error("AttachAggregatorPartsListProvider returned true but no Descriptor is mounted")
 	}
 }
@@ -210,7 +217,7 @@ func TestBridge_AttachAggregatorClusters_WithDescriptor_ReturnsTrue(t *testing.T
 		id: 0x001D,
 	}
 	b.AttachAggregatorClusters([]contract.ClusterServer{desc})
-	if !b.AttachAggregatorPartsListProvider(func() []uint16 { return []uint16{2} }) {
+	if !b.AttachAggregatorPartsListProvider(func() []datatype.EndpointNumber { return []datatype.EndpointNumber{2} }) {
 		t.Error("AttachAggregatorPartsListProvider returned false but Descriptor is mounted")
 	}
 	if !desc.setProviderCalled {
@@ -224,10 +231,12 @@ func TestBridge_AttachRootClusters_NilClearsServers(t *testing.T) {
 	desc := &fakeDescriptor{
 		id: 0x001D,
 	}
-	b.AttachRootClusters([]contract.ClusterServer{desc})
+	if err := b.AttachRootClusters([]contract.ClusterServer{desc}); err != nil {
+		t.Fatal(err)
+	}
 	b.AttachRootClusters(nil)
 	// After clearing, no Descriptor should be reachable.
-	if b.AttachRootPartsListProvider(func() []uint16 { return nil }) {
+	if b.AttachRootPartsListProvider(func() []datatype.EndpointNumber { return nil }) {
 		t.Error("AttachRootPartsListProvider should return false after clearing root clusters")
 	}
 }
@@ -244,7 +253,9 @@ func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b := newTestBridge(t)
 			root, agg := &fakeDescriptor{id: 0x001D}, &fakeDescriptor{id: 0x001D}
-			b.AttachRootClusters([]contract.ClusterServer{root})
+			if err := b.AttachRootClusters([]contract.ClusterServer{root}); err != nil {
+				t.Fatal(err)
+			}
 			b.AttachAggregatorClusters([]contract.ClusterServer{agg})
 			serveInMemory(t, b)
 			if err := b.Start(context.Background()); err != nil {
@@ -257,7 +268,7 @@ func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 			var want []uint16
 			for _, ep := range b.Topology().Endpoints {
 				if ep != nil && ep.ID != 0 {
-					want = append(want, ep.ID)
+					want = append(want, uint16(ep.ID))
 				}
 			}
 			if got := root.currentProvider(); len(got) == 0 || len(got) != len(want) {
@@ -275,8 +286,10 @@ func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b := newTestBridge(t)
 			root := &fakeDescriptor{id: 0x001D}
-			b.AttachRootClusters([]contract.ClusterServer{root})
-			if !b.AttachRootPartsListProvider(func() []uint16 { return []uint16{42} }) {
+			if err := b.AttachRootClusters([]contract.ClusterServer{root}); err != nil {
+				t.Fatal(err)
+			}
+			if !b.AttachRootPartsListProvider(func() []datatype.EndpointNumber { return []datatype.EndpointNumber{42} }) {
 				t.Fatal("AttachRootPartsListProvider refused a mounted Descriptor")
 			}
 			serveInMemory(t, b)

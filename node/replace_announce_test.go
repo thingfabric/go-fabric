@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -50,7 +51,7 @@ type announceRig struct {
 	site *fabrictest.Site
 	pair *fabrictest.Pair
 	n    *node.Node
-	ep   uint16
+	ep   datatype.EndpointNumber
 	mu   sync.Mutex
 	got  []*interaction.Report
 	// primed is the number of reports when the subscription was set up;
@@ -93,18 +94,18 @@ func newAnnounceRig(ctx context.Context, t *testing.T, served ...node.Endpoint) 
 	for _, rep := range r.got {
 		for i := range rep.Attributes {
 			if a := &rep.Attributes[i]; a.Path.Endpoint == r.ep {
-				r.versions[a.Path.Cluster] = a.DataVersion
+				r.versions[uint32(a.Path.Cluster)] = uint32(a.DataVersion)
 			}
 		}
 	}
-	if r.primed == 0 || r.versions[onoffdef.ClusterID] == 0 {
+	if r.primed == 0 || r.versions[uint32(onoffdef.ClusterID)] == 0 {
 		t.Fatalf("no priming report with OnOff (%d reports)", r.primed)
 	}
 	return r
 }
 
 // number is the endpoint number the node serves key at.
-func (r *announceRig) number(key string) (uint16, bool) {
+func (r *announceRig) number(key string) (datatype.EndpointNumber, bool) {
 	devices := r.n.Topology().Devices
 	for i := range devices {
 		if devices[i].Key.String() == key {
@@ -128,7 +129,7 @@ func (r *announceRig) since(ctx context.Context, t *testing.T) (reports int, att
 		carried := false
 		for i := range rep.Attributes {
 			if a := rep.Attributes[i]; a.Path.Endpoint == r.ep {
-				attrs[[2]uint32{a.Path.Cluster, a.Path.Attribute}] = a
+				attrs[[2]uint32{uint32(a.Path.Cluster), uint32(a.Path.Attribute)}] = a
 				carried = true
 			}
 		}
@@ -145,7 +146,7 @@ func (r *announceRig) filtered(ctx context.Context, t *testing.T) bool {
 	t.Helper()
 	rep, err := fabrictest.ReadWith(ctx, r.pair, fabrictest.ReadRequest{
 		Attributes:         []im.ConcreteAttributePath{{Endpoint: r.ep, HasEndpoint: true, Cluster: onoffdef.ClusterID, HasCluster: true}},
-		DataVersionFilters: []im.DataVersionFilter{{Endpoint: r.ep, Cluster: onoffdef.ClusterID, DataVersion: r.versions[onoffdef.ClusterID]}},
+		DataVersionFilters: []im.DataVersionFilter{{Endpoint: r.ep, Cluster: onoffdef.ClusterID, DataVersion: datatype.DataVersion(r.versions[uint32(onoffdef.ClusterID)])}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -163,14 +164,14 @@ func (r *announceRig) wantAnnounced(ctx context.Context, t *testing.T) {
 	if n == 0 {
 		t.Fatal("no report after a same-key change of instance that changed OnOff and SoftwareVersionString")
 	}
-	if a, ok := attrs[[2]uint32{onoffdef.ClusterID, onoffdef.AttrOnOff}]; !ok || !a.Value.El.Bool {
+	if a, ok := attrs[[2]uint32{uint32(onoffdef.ClusterID), uint32(onoffdef.AttrOnOff)}]; !ok || !a.Value.El.Bool {
 		t.Errorf("OnOff after the change: %+v (reported %v), want true", a.Value, ok)
 	}
-	if a, ok := attrs[[2]uint32{bdbidef.ClusterID, bdbidef.AttrSoftwareVersionString}]; !ok || a.Value.El.String != "2.0" {
+	if a, ok := attrs[[2]uint32{uint32(bdbidef.ClusterID), uint32(bdbidef.AttrSoftwareVersionString)}]; !ok || a.Value.El.String != "2.0" {
 		t.Errorf("SoftwareVersionString after the change: %+v (reported %v), want 2.0", a.Value, ok)
 	}
 	for k := range attrs {
-		if v := attrs[k].DataVersion; v == r.versions[k[0]] {
+		if v := attrs[k].DataVersion; v == datatype.DataVersion(r.versions[k[0]]) {
 			t.Errorf("cluster 0x%04x reported at its old DataVersion %d", k[0], v)
 		}
 	}
@@ -254,7 +255,7 @@ func TestForgetAndAddOfOneKeyInOneBatchAnnounces(t *testing.T) {
 	if n == 0 {
 		t.Fatal("no report of the endpoint Forget + Add serves")
 	}
-	if a, ok := attrs[[2]uint32{bdbidef.ClusterID, bdbidef.AttrSoftwareVersionString}]; !ok || a.Value.El.String != "2.0" {
+	if a, ok := attrs[[2]uint32{uint32(bdbidef.ClusterID), uint32(bdbidef.AttrSoftwareVersionString)}]; !ok || a.Value.El.String != "2.0" {
 		t.Errorf("SoftwareVersionString of the new endpoint: %+v (reported %v), want 2.0", a.Value, ok)
 	}
 }
@@ -354,7 +355,7 @@ func TestReplaceKeepsTheControllerWrittenLabel(t *testing.T) {
 	b := announcePlug(t, "plug", "2.0", true)
 	r.batch(ctx, t, func(bt *node.Batch) error { return bt.Replace(device.StringKey("plug"), b) })
 	_, attrs := r.since(ctx, t)
-	if a, ok := attrs[[2]uint32{bdbidef.ClusterID, bdbidef.AttrNodeLabel}]; !ok || a.Value.El.String != "kitchen" {
+	if a, ok := attrs[[2]uint32{uint32(bdbidef.ClusterID), uint32(bdbidef.AttrNodeLabel)}]; !ok || a.Value.El.String != "kitchen" {
 		t.Errorf("NodeLabel in the announce: %+v (reported %v), want kitchen", a.Value, ok)
 	}
 	got, err := fabrictest.Read(ctx, r.pair, label)
@@ -376,7 +377,7 @@ type blockingOnOff struct {
 	release chan struct{}
 }
 
-func (b *blockingOnOff) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (b *blockingOnOff) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if cmdID == onoffdef.CmdOn {
 		close(b.entered)
 		<-b.release
@@ -425,7 +426,7 @@ func TestInvokeInFlightAtTheSwapCompletesOnTheOldInstance(t *testing.T) {
 	if n == 0 {
 		t.Fatal("no announce after the swap")
 	}
-	if a, ok := attrs[[2]uint32{bdbidef.ClusterID, bdbidef.AttrSoftwareVersionString}]; !ok || a.Value.El.String != "2.0" {
+	if a, ok := attrs[[2]uint32{uint32(bdbidef.ClusterID), uint32(bdbidef.AttrSoftwareVersionString)}]; !ok || a.Value.El.String != "2.0" {
 		t.Errorf("SoftwareVersionString after the swap: %+v (reported %v), want 2.0", a.Value, ok)
 	}
 	got, err := fabrictest.Read(ctx, r.pair, lifecycleAttr(r.ep, onoffdef.ClusterID, onoffdef.AttrOnOff))
@@ -443,7 +444,9 @@ func TestReplaceUnderARefusingRequestAnnounces(t *testing.T) {
 	ctx := parityCtx(t)
 	r := newAnnounceRig(ctx, t, announcePlug(t, "plug", "1.0", false))
 	b := announcePlug(t, "plug", "2.0", true)
-	refusing := im.WithAuthority(ctx, func(uint16, uint32, uint8) im.StatusCode { return im.StatusUnsupportedAccess })
+	refusing := im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
+		return im.StatusUnsupportedAccess
+	})
 	if err := r.n.Aggregator().Replace(refusing, device.StringKey("plug"), b); err != nil {
 		t.Fatal(err)
 	}

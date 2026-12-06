@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -172,14 +173,14 @@ func TestAllocateID_EvictsOldestPlaceholderWhenExhausted(t *testing.T) {
 		if id == 7 {
 			age = base.Add(-time.Hour)
 		}
-		e := &Entry{SessionID: id, allocatedAt: age}
-		m.sessions[id] = e
+		e := &Entry{SessionID: datatype.SessionID(id), allocatedAt: age}
+		m.sessions[datatype.SessionID(id)] = e
 		// AllocateStake queues each placeholder in allocation order
 		// (Manager.placeholders): the oldest first.
 		if id == 7 {
-			m.placeholders = append([]placeholderRef{{id: id, e: e}}, m.placeholders...)
+			m.placeholders = append([]placeholderRef{{id: datatype.SessionID(id), e: e}}, m.placeholders...)
 		} else {
-			m.placeholders = append(m.placeholders, placeholderRef{id: id, e: e})
+			m.placeholders = append(m.placeholders, placeholderRef{id: datatype.SessionID(id), e: e})
 		}
 	}
 	m.mu.Unlock()

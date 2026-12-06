@@ -7,24 +7,24 @@ import (
 	"reflect"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
-	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // readFields encodes req as a command's fields and runs commandFieldsReader
 // on them.
-func readFields(t *testing.T, cluster, command uint32, req spec.Encodable) any {
+func readFields(t *testing.T, cluster datatype.ClusterID, command datatype.CommandID, req spec.Encodable) any {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	req.EncodeTLV(enc, tlv.AnonymousTag())
@@ -50,14 +50,14 @@ func readFields(t *testing.T, cluster, command uint32, req spec.Encodable) any {
 // the four ColorControl moves, FanControl Step, the four mode clusters'
 // ChangeToMode — and DoorLock decodes through the generated definition,
 // into the generated request every self-held server takes as its primary
-// form. Only the commissioning, group and scene readers still run first,
-// into their cluster/core request structs
-// (BD-Matter-Commissioning-HandDecoders).
+// form; since the review of PR A (R4) AddScene does too, and no hand
+// reader runs (BD-Matter-Commissioning-HandDecoders, closed).
 func TestCommandFieldsReader_DefinitionFirst(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		cluster, command uint32
-		req              spec.Encodable
+		cluster datatype.ClusterID
+		command datatype.CommandID
+		req     spec.Encodable
 	}{
 		{lvldef.ClusterID, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: spec.ValueOf(uint16(5))}},
 		{lvldef.ClusterID, lvldef.CmdMove, lvldef.MoveRequest{Rate: spec.ValueOf(uint8(10))}},
@@ -95,8 +95,7 @@ func TestCommandFieldsReader_DefinitionFirst(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 	got, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: 0x0030, Command: 0x00}, dec, opener)
-	_, got = specserver.SplitHandForm(got) // the server's form
-	if _, ok := got.(mattercore.ArmFailSafeRequest); err != nil || !ok {
+	if _, ok := got.(gencommdef.ArmFailSafeRequest); err != nil || !ok {
 		t.Errorf("ArmFailSafe: %T, %v; want the cluster/core request of the hand-written reader", got, err)
 	}
 }

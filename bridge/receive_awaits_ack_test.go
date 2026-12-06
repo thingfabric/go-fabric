@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -38,7 +39,7 @@ func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 		}
 		// The timed Write, without a piggybacked acknowledgement of that
 		// StatusResponse.
-		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true}.Marshal()
+		proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true})
 		payload := writeRequestBytes(t, im.WriteRequest{TimedRequest: true, Writes: []im.AttributeWrite{
 			{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
 		}})
@@ -64,10 +65,10 @@ func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 		if !ok {
 			t.Fatal("the StatusResponse no longer waits for its acknowledgement")
 		}
-		proto = message.ProtocolHeader{
+		proto = headerBytes(message.ProtocolHeader{
 			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
-			HasAck: true, AckCounter: ackFor,
-		}.Marshal()
+			HasAck: true, AckCounter: datatype.MessageCounter(ackFor),
+		})
 		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, payload), p.conn.LocalAddr()); err != nil {
 			t.Fatalf("dispatch of the acknowledging Write: %v", err)
 		}
@@ -83,6 +84,6 @@ func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 // holdsExchange reports whether the bridge's message on the PASE test
 // session's exchange x, as its responder, waits for its acknowledgement.
 func holdsExchange(b *Bridge, x uint16) bool {
-	_, ok := b.outboundReliable.pendingOnExchange(paseTestSessionID, x, exchangeResponder)
+	_, ok := b.outboundReliable.pendingOnExchange(paseTestSessionID, datatype.ExchangeID(x), exchangeResponder)
 	return ok
 }

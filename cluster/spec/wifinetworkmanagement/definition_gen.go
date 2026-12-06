@@ -15,26 +15,27 @@ package wifinetworkmanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0451
-	Name             = "WiFiNetworkManagement"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0451
+	Name                         = "WiFiNetworkManagement"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrSsid                uint32 = 0x0000 // octstr, M, R V, X N
-	AttrPassphraseSurrogate uint32 = 0x0001 // uint64, M, R M, X N
+	AttrSsid                datatype.AttributeID = 0x0000 // octstr, M, R V, X N
+	AttrPassphraseSurrogate datatype.AttributeID = 0x0001 // uint64, M, R M, X N
 )
 
 // Command ids.
 const (
-	CmdNetworkPassphraseRequest  uint32 = 0x00 // request → NetworkPassphraseResponse, M
-	CmdNetworkPassphraseResponse uint32 = 0x01 // response, M
+	CmdNetworkPassphraseRequest  datatype.CommandID = 0x00 // request → NetworkPassphraseResponse, M
+	CmdNetworkPassphraseResponse datatype.CommandID = 0x01 // response, M
 )
 
 // NetworkPassphraseRequestRequest is the NetworkPassphraseRequest command payload.
@@ -87,7 +88,7 @@ func (v NetworkPassphraseResponse) Clone() NetworkPassphraseResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (NetworkPassphraseResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (NetworkPassphraseResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdNetworkPassphraseResponse
 }
 

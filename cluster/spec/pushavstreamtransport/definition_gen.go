@@ -15,38 +15,39 @@ package pushavstreamtransport
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0555
-	Name             = "PushAvStreamTransport"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0555
+	Name                         = "PushAvStreamTransport"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrSupportedFormats   uint32 = 0x0000 // list[SupportedFormatStruct], M, R V, F
-	AttrCurrentConnections uint32 = 0x0001 // list[TransportConfigurationStruct], M, R S V, N
+	AttrSupportedFormats   datatype.AttributeID = 0x0000 // list[SupportedFormatStruct], M, R V, F
+	AttrCurrentConnections datatype.AttributeID = 0x0001 // list[TransportConfigurationStruct], M, R S V, N
 )
 
 // Command ids.
 const (
-	CmdAllocatePushTransport         uint32 = 0x00 // request → AllocatePushTransportResponse, M
-	CmdAllocatePushTransportResponse uint32 = 0x01 // response, M
-	CmdDeallocatePushTransport       uint32 = 0x02 // request → status, M
-	CmdModifyPushTransport           uint32 = 0x03 // request → status, M
-	CmdSetTransportStatus            uint32 = 0x04 // request → status, M
-	CmdManuallyTriggerTransport      uint32 = 0x05 // request → status, M
-	CmdFindTransport                 uint32 = 0x06 // request → FindTransportResponse, M
-	CmdFindTransportResponse         uint32 = 0x07 // response, M
+	CmdAllocatePushTransport         datatype.CommandID = 0x00 // request → AllocatePushTransportResponse, M
+	CmdAllocatePushTransportResponse datatype.CommandID = 0x01 // response, M
+	CmdDeallocatePushTransport       datatype.CommandID = 0x02 // request → status, M
+	CmdModifyPushTransport           datatype.CommandID = 0x03 // request → status, M
+	CmdSetTransportStatus            datatype.CommandID = 0x04 // request → status, M
+	CmdManuallyTriggerTransport      datatype.CommandID = 0x05 // request → status, M
+	CmdFindTransport                 datatype.CommandID = 0x06 // request → FindTransportResponse, M
+	CmdFindTransportResponse         datatype.CommandID = 0x07 // response, M
 )
 
 // Event ids.
 const (
-	EventPushTransportBegin uint32 = 0x00 // info, M
-	EventPushTransportEnd   uint32 = 0x01 // info, M
+	EventPushTransportBegin datatype.EventID = 0x00 // info, M
+	EventPushTransportEnd   datatype.EventID = 0x01 // info, M
 )
 
 // Feature is a PushAvStreamTransport FeatureMap bit.
@@ -313,7 +314,7 @@ type TransportConfigurationStruct struct {
 	ConnectionId     uint16                  // 0: PushTransportConnectionID, M, 0 to 65534
 	TransportStatus  TransportStatusEnum     // 1: TransportStatusEnum, M
 	TransportOptions *TransportOptionsStruct // 2: TransportOptionsStruct, O
-	FabricIndex      uint8                   // 254: FabricIndex, M, 1 to 254
+	FabricIndex      datatype.FabricIndex    // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -322,7 +323,7 @@ func (v TransportConfigurationStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.ConnectionId)
 	spec.PutUint[TransportStatusEnum](enc, tlv.ContextTag(1), v.TransportStatus)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.TransportOptions, spec.PutStruct[TransportOptionsStruct])
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -332,7 +333,7 @@ func (v *TransportConfigurationStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "ConnectionId", true, &v.ConnectionId, spec.DecodeUintIn[uint16](16, 0, 65534)),
 		spec.Bind(1, "TransportStatus", true, &v.TransportStatus, spec.DecodeUint[TransportStatusEnum](8)),
 		spec.Bind(2, "TransportOptions", false, &v.TransportOptions, spec.DecodeOptional(spec.DecodeStruct[TransportOptionsStruct])),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -804,7 +805,7 @@ func (v AllocatePushTransportResponse) Clone() AllocatePushTransportResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (AllocatePushTransportResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (AllocatePushTransportResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdAllocatePushTransportResponse
 }
 
@@ -994,7 +995,7 @@ func (v FindTransportResponse) Clone() FindTransportResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (FindTransportResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (FindTransportResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdFindTransportResponse
 }
 

@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // SettingDoorLockCredentialKey holds the node's DoorLock credential key:
@@ -42,8 +44,8 @@ type DoorLockUser struct {
 	Credentials    []DoorLockCredentialRef
 	// CreatorFabricIndex and LastModifiedFabricIndex are the fabrics that
 	// created and last changed the user.
-	CreatorFabricIndex      uint8
-	LastModifiedFabricIndex uint8
+	CreatorFabricIndex      datatype.FabricIndex
+	LastModifiedFabricIndex datatype.FabricIndex
 	// CreatedThroughMatter and ModifiedThroughMatter say whether a Matter
 	// command created the user and made its last change: GetUser answers
 	// CreatorFabricIndex and LastModifiedFabricIndex only when the flag is
@@ -64,8 +66,8 @@ type DoorLockCredential struct {
 	Type                    uint8
 	Index                   uint16
 	Data                    []byte
-	CreatorFabricIndex      uint8
-	LastModifiedFabricIndex uint8
+	CreatorFabricIndex      datatype.FabricIndex
+	LastModifiedFabricIndex datatype.FabricIndex
 	// CreatedThroughMatter and ModifiedThroughMatter are
 	// [DoorLockUser]'s, for GetCredentialStatus.
 	CreatedThroughMatter  bool

@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -28,12 +29,12 @@ import (
 // here behind the flag, the daemon serving no test cluster by default
 // (owner decisions 337, 354).
 const (
-	unitTestingClusterID uint32 = 0xFFF1FC05
+	unitTestingClusterID datatype.ClusterID = 0xFFF1FC05
 
-	unitTestingAttrFloatSingle         uint32 = 0x17
-	unitTestingAttrOctetString         uint32 = 0x19
-	unitTestingAttrStructAttr          uint32 = 0x25
-	unitTestingAttrListLongOctetString uint32 = 0x2A
+	unitTestingAttrFloatSingle         datatype.AttributeID = 0x17
+	unitTestingAttrOctetString         datatype.AttributeID = 0x19
+	unitTestingAttrStructAttr          datatype.AttributeID = 0x25
+	unitTestingAttrListLongOctetString datatype.AttributeID = 0x2A
 )
 
 // unitTestingLongOctetStringEntry is the one value each entry of
@@ -152,7 +153,7 @@ func newUnitTesting() (*specserver.Server, error) {
 	for i := range entries {
 		entries[i] = unitTestingLongOctetStringEntry
 	}
-	return specserver.New(unitTestingDefinition, specserver.Selection{}, specserver.Config{Initial: map[uint32]any{
+	return specserver.New(unitTestingDefinition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
 		unitTestingAttrFloatSingle: float32(0),
 		unitTestingAttrOctetString: []byte{},
 		unitTestingAttrStructAttr: unitTestingSimpleStruct{

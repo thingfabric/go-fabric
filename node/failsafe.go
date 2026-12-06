@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -25,7 +26,7 @@ type failSafeParticipant interface {
 	// — so a command can require the window of its accessing fabric
 	// (connectedhomeip FailSafeContext::IsFailSafeArmed(accessingFabricIndex),
 	// src/app/FailSafeContext.h:76-79 at 6170af84).
-	AttachFailSafe(failSafe func() (fabricIndex uint8, armed bool), setBreadcrumb func(uint64))
+	AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64))
 	OnFailSafeExpired(ctx context.Context)
 	OnCommissioningComplete(ctx context.Context)
 }
@@ -76,11 +77,11 @@ func (n *Node) failSafeParticipants() []failSafeParticipant {
 // failSafeExpired reverts every participant after the root's rollback
 // (kFailSafeTimerExpired). The PASE sessions are terminated by the bridge,
 // which owns them: it has its own hook in the root's fail-safe expiry
-// ([bridge.Bridge.FailSafeExpired], wired by AttachRootClusters) and runs
+// (the contract.GeneralCommissioningServer closer AttachRootClusters wires) and runs
 // after this one — matter.js
 // packages/protocol/src/common/FailsafeContext.ts:277-279 at db021da0
 // (rollback step 1: closePaseSession with the current exchange).
-func (n *Node) failSafeExpired(ctx context.Context, _ uint8) {
+func (n *Node) failSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
 	for _, p := range n.failSafeParticipants() {
 		p.OnFailSafeExpired(ctx)
 	}

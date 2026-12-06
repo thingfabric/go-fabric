@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -46,7 +47,7 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	if !ok || utc == nil {
 		t.Fatal("UTCTime is null on a host clock past the Matter epoch")
 	}
-	if got := ts.MatterAcceptedCommands(); !slices.Equal(got, []uint32{timeSyncCmdSetUTCTime}) {
+	if got := ts.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{timeSyncCmdSetUTCTime}) {
 		t.Errorf("AcceptedCommandList = %v, want SetUTCTime", got)
 	}
 	if got := ts.MatterGeneratedCommands(); len(got) != 0 {

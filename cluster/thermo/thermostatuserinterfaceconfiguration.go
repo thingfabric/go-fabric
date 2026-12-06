@@ -16,6 +16,7 @@ import (
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -37,37 +38,15 @@ import (
 //     read once, at construction, as matter.js reads it once at initialize.
 //   - KeypadLockout is NoLockout unless the state holds one (:30-32): the
 //     configured value ([ThermostatUIConfig.KeypadLockout]), or — with a
-//     [SettingStore] — the one written before a restart, which persists
+//     [tsuic.SettingStore] — the one written before a restart, which persists
 //     as matter.js persists the attribute (quality N,
 //     thermostat-user-interface-configuration.element.ts).
-
-// ClusterIDThermostatUserInterfaceConfiguration is the cluster id, from the
-// generated definition.
-const ClusterIDThermostatUserInterfaceConfiguration = tsuic.ClusterID
-
-// The ThermostatUserInterfaceConfiguration enums, from the generated
-// definition.
-type (
-	// TemperatureDisplayMode is the TemperatureDisplayModeEnum.
-	TemperatureDisplayMode = tsuic.TemperatureDisplayModeEnum
-	// KeypadLockout is the KeypadLockoutEnum.
-	KeypadLockout = tsuic.KeypadLockoutEnum
-	// ScheduleProgrammingVisibility is the
-	// ScheduleProgrammingVisibilityEnum.
-	ScheduleProgrammingVisibility = tsuic.ScheduleProgrammingVisibilityEnum
-)
-
-// TemperatureDisplayMode values.
-const (
-	TemperatureDisplayCelsius    = tsuic.TemperatureDisplayModeCelsius
-	TemperatureDisplayFahrenheit = tsuic.TemperatureDisplayModeFahrenheit
-)
 
 // ThermostatUIConfig carries the construction parameters.
 type ThermostatUIConfig struct {
 	// TemperatureDisplayMode is the initial display unit; nil takes it
 	// from UnitLocalization, else Celsius, matter.js's fallback.
-	TemperatureDisplayMode *TemperatureDisplayMode
+	TemperatureDisplayMode *tsuic.TemperatureDisplayModeEnum
 	// UnitLocalization, optional, is the UnitLocalization (0x002D) server
 	// of the same endpoint (core.NewUnitLocalization). When
 	// TemperatureDisplayMode is nil and its TemperatureUnit reads
@@ -77,14 +56,14 @@ type ThermostatUIConfig struct {
 	UnitLocalization *specserver.Server
 	// ScheduleProgrammingVisibility, when set, serves the optional
 	// attribute with this initial value; nil leaves it out.
-	ScheduleProgrammingVisibility *ScheduleProgrammingVisibility
+	ScheduleProgrammingVisibility *tsuic.ScheduleProgrammingVisibilityEnum
 	// KeypadLockout is the initial KeypadLockout; nil is NoLockout.
-	KeypadLockout *KeypadLockout
+	KeypadLockout *tsuic.KeypadLockoutEnum
 	// Settings, optional, persists KeypadLockout: a value stored there
 	// replaces KeypadLockout at construction, and every change — a
 	// controller's write or the device's own ([ThermostatUIServer.Set]) —
 	// is saved; nil keeps it in memory. Every store.Port is one.
-	Settings SettingStore
+	Settings tsuic.SettingStore
 	// SettingKey is the key KeypadLockout persists under in Settings;
 	// empty is [DefaultKeypadLockoutSetting]. An endpoint of its own needs
 	// a key of its own.
@@ -94,10 +73,6 @@ type ThermostatUIConfig struct {
 	// setting); an error refuses the write.
 	Sink specserver.Sink
 }
-
-// SettingStore is the settings table KeypadLockout persists in:
-// store.Store's GetSetting / SetSetting.
-type SettingStore = tsuic.SettingStore
 
 // DefaultKeypadLockoutSetting is the settings key KeypadLockout persists
 // under when [ThermostatUIConfig.SettingKey] is empty.
@@ -121,7 +96,7 @@ type ThermostatUIServer struct {
 type keypadSaves struct {
 	mu       chan struct{}
 	saved    string
-	settings SettingStore
+	settings tsuic.SettingStore
 	key      string
 }
 
@@ -143,7 +118,7 @@ type persistingSink struct {
 	keypad *keypadSaves
 }
 
-func (p persistingSink) MatterWriteAttribute(ctx context.Context, attrID uint32, value any) error {
+func (p persistingSink) MatterWriteAttribute(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	if p.next != nil {
 		if err := p.next.MatterWriteAttribute(ctx, attrID, value); err != nil {
 			return err
@@ -165,14 +140,14 @@ func (p persistingSink) MatterWriteAttribute(ctx context.Context, attrID uint32,
 // else from UnitLocalization, else Celsius; KeypadLockout as stored in
 // Settings, else as configured, else NoLockout.
 func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*ThermostatUIServer, error) {
-	display := TemperatureDisplayCelsius
+	display := tsuic.TemperatureDisplayModeCelsius
 	switch {
 	case cfg.TemperatureDisplayMode != nil:
 		display = *cfg.TemperatureDisplayMode
 	case cfg.UnitLocalization != nil:
 		// matter.js ThermostatUserInterfaceConfigurationServer.ts:20-24.
 		if v, ok := cfg.UnitLocalization.MatterRead(unitdef.AttrTemperatureUnit); ok && v == any(uint8(unitdef.TempUnitFahrenheit)) {
-			display = TemperatureDisplayFahrenheit
+			display = tsuic.TemperatureDisplayModeFahrenheit
 		}
 	}
 	key := cfg.SettingKey
@@ -193,16 +168,16 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 			if perr != nil {
 				return nil, fmt.Errorf("thermostatuserinterfaceconfiguration: stored KeypadLockout %q: %w", v, perr)
 			}
-			keypad = KeypadLockout(n)
+			keypad = tsuic.KeypadLockoutEnum(n)
 		}
 	}
-	initial := map[uint32]any{
+	initial := map[datatype.AttributeID]any{
 		tsuic.AttrTemperatureDisplayMode: display,
 		tsuic.AttrKeypadLockout:          keypad,
 	}
 	var opts specserver.Selection
 	if cfg.ScheduleProgrammingVisibility != nil {
-		opts.Attributes = []uint32{tsuic.AttrScheduleProgrammingVisibility}
+		opts.Attributes = []datatype.AttributeID{tsuic.AttrScheduleProgrammingVisibility}
 		initial[tsuic.AttrScheduleProgrammingVisibility] = *cfg.ScheduleProgrammingVisibility
 	}
 	var keypadSaver *keypadSaves
@@ -223,13 +198,13 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 
 // Set records a change the device made to attrID, as [specserver.Server.Set]
 // does; a KeypadLockout it changes is saved to the Settings.
-func (s *ThermostatUIServer) Set(attrID uint32, value any) error {
-	return s.SetAttributes(map[uint32]any{attrID: value})
+func (s *ThermostatUIServer) Set(attrID datatype.AttributeID, value any) error {
+	return s.SetAttributes(map[datatype.AttributeID]any{attrID: value})
 }
 
 // SetAttributes is [ThermostatUIServer.SetAttributesFrom] as the host's
 // ([contract.OriginHostSet]).
-func (s *ThermostatUIServer) SetAttributes(values map[uint32]any) error {
+func (s *ThermostatUIServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	return s.SetAttributesFrom(contract.OriginHostSet, values)
 }
 
@@ -249,7 +224,7 @@ func (s *ThermostatUIServer) SetAttributes(values map[uint32]any) error {
 // the value served last (R2-C2-store-1555). When the store refuses the
 // call, the same step puts the served KeypadLockout back into the
 // Settings.
-func (s *ThermostatUIServer) SetAttributesFrom(origin contract.Origin, values map[uint32]any) error {
+func (s *ThermostatUIServer) SetAttributesFrom(origin contract.Origin, values map[datatype.AttributeID]any) error {
 	given, ok := values[tsuic.AttrKeypadLockout]
 	if !ok || s.keypad == nil {
 		return s.Server.SetAttributesFrom(origin, values)
@@ -295,14 +270,14 @@ func (*ThermostatUIServer) logger() *slog.Logger { return slog.Default() }
 
 // MatterWrite is [specserver.Server.MatterWrite] through
 // [ThermostatUIServer.MatterWriteCommit].
-func (s *ThermostatUIServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *ThermostatUIServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteCommit(ctx, attrID, value)
 	return err
 }
 
 // MatterWriteChanged is [specserver.Server.MatterWriteChanged] through
 // [ThermostatUIServer.MatterWriteCommit].
-func (s *ThermostatUIServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *ThermostatUIServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	changed, err := s.MatterWriteCommit(ctx, attrID, value)
 	return len(changed) > 0, err
 }
@@ -312,7 +287,7 @@ func (s *ThermostatUIServer) MatterWriteChanged(ctx context.Context, attrID uint
 // the served value when a host's Set saved and stored between the
 // write's save and its store (R2-C2-store-1555). A failed save there is
 // logged; the next save of the setting corrects it.
-func (s *ThermostatUIServer) MatterWriteCommit(ctx context.Context, attrID uint32, value any) ([]uint32, error) {
+func (s *ThermostatUIServer) MatterWriteCommit(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	changed, err := s.Server.MatterWriteCommit(ctx, attrID, value)
 	if err != nil || s.keypad == nil || !slices.Contains(changed, tsuic.AttrKeypadLockout) {
 		return changed, err

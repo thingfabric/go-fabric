@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // definitionWith is the ServiceArea definition with edit applied to a
@@ -34,7 +35,7 @@ func definitionWith(tb testing.TB, edit func(attrs []spec.Attribute)) *Server {
 
 func attrIn(attrs []spec.Attribute, id uint32) *spec.Attribute {
 	for i := range attrs {
-		if attrs[i].ID == id {
+		if attrs[i].ID == datatype.AttributeID(id) {
 			return &attrs[i]
 		}
 	}
@@ -50,25 +51,25 @@ func TestMatterWriteRunsTheVetoOnAWritableAttribute(t *testing.T) {
 	t.Parallel()
 
 	s := definitionWith(t, func(attrs []spec.Attribute) {
-		a := attrIn(attrs, sa.AttrSelectedAreas)
+		a := attrIn(attrs, uint32(sa.AttrSelectedAreas))
 		a.Access = spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate}
 	})
 	veto := errors.New("vetoed")
 	var seen uint32
-	s.SetBeforeWrite(func(_ context.Context, attrID uint32, _ any) error {
-		seen = attrID
+	s.SetBeforeWrite(func(_ context.Context, attrID datatype.AttributeID, _ any) error {
+		seen = uint32(attrID)
 		return veto
 	})
 	if err := s.MatterWrite(context.Background(), sa.AttrSelectedAreas, []uint32{7}); !errors.Is(err, veto) {
 		t.Fatalf("MatterWrite = %v, want the veto", err)
 	}
-	if seen != sa.AttrSelectedAreas {
+	if datatype.AttributeID(seen) != sa.AttrSelectedAreas {
 		t.Errorf("the veto saw attribute 0x%04X", seen)
 	}
 	if changed, err := s.MatterWriteChanged(context.Background(), sa.AttrSelectedAreas, []uint32{7}); changed || !errors.Is(err, veto) {
 		t.Errorf("MatterWriteChanged = %v, %v; want unchanged and the veto", changed, err)
 	}
-	s.SetBeforeWrite(func(context.Context, uint32, any) error { return nil })
+	s.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return nil })
 	if changed, err := s.MatterWriteChanged(context.Background(), sa.AttrSelectedAreas, []uint32{7}); changed || err != nil {
 		t.Errorf("MatterWriteChanged past the veto = %v, %v; want unchanged without an error", changed, err)
 	}
@@ -80,10 +81,10 @@ func TestSetAttributesRefusesAListOfAnotherType(t *testing.T) {
 	t.Parallel()
 
 	s := definitionWith(t, func(attrs []spec.Attribute) {
-		a := attrIn(attrs, sa.AttrSelectedAreas)
+		a := attrIn(attrs, uint32(sa.AttrSelectedAreas))
 		a.Type = spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	})
-	err := s.SetAttributes(map[uint32]any{sa.AttrSelectedAreas: uint8(3)})
+	err := s.SetAttributes(map[datatype.AttributeID]any{sa.AttrSelectedAreas: uint8(3)})
 	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetAttributes = %v, want ErrInvalidValue", err)
 	}

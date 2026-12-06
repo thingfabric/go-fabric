@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/tlv"
@@ -36,9 +37,9 @@ type turningBadW2B10 struct {
 	bad atomic.Bool
 }
 
-func (*turningBadW2B10) MatterClusterID() uint32 { return 0x0006 }
+func (*turningBadW2B10) MatterClusterID() datatype.ClusterID { return 0x0006 }
 
-func (s *turningBadW2B10) MatterRead(attrID uint32) (any, bool) {
+func (s *turningBadW2B10) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -48,9 +49,13 @@ func (s *turningBadW2B10) MatterRead(attrID uint32) (any, bool) {
 	return false, true
 }
 
-func (*turningBadW2B10) MatterReportable() []uint32                             { return []uint32{0} }
-func (*turningBadW2B10) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*turningBadW2B10) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (*turningBadW2B10) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+
+func (*turningBadW2B10) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*turningBadW2B10) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
 // logSinkW2B10 is a log sink safe for the bridge's goroutines.
 type logSinkW2B10 struct {
@@ -85,7 +90,7 @@ func TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		srv := &turningBadW2B10{}
 		b, nw := newStartedBridgeNet(t)
-		b.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, b, []contract.ClusterServer{srv})
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The light cases: matter.js's client cases of ColorControl (TC-CC-3.4,
@@ -67,7 +68,7 @@ var (
 // ccAttr is a ColorControl attribute a step reads, by the TS's name.
 type ccAttr struct {
 	name string
-	id   uint32
+	id   datatype.AttributeID
 }
 
 var (
@@ -123,7 +124,7 @@ func (c *ccClient) setup(features ...ccFeature) func(th *goTH) error {
 // with the TS's arguments, the options bitmaps left with no bit set
 // (:41-45), answered with Success. fields is built when the step runs, so
 // a step may take its arguments from an earlier step's reads.
-func (c *ccClient) send(name string, cmd uint32, fields func() (spec.Encodable, error)) func(th *goTH) error {
+func (c *ccClient) send(name string, cmd datatype.CommandID, fields func() (spec.Encodable, error)) func(th *goTH) error {
 	return func(th *goTH) error {
 		f, err := fields()
 		if err != nil {
@@ -437,7 +438,7 @@ func caseOO32() goCertCase {
 		onTime      = 50 // ON_TIME (TC-OO-3.2.test.ts:27)
 		offWaitTime = 30 // OFF_WAIT_TIME (:28)
 	)
-	send := func(name string, cmd uint32, fields spec.Encodable) func(th *goTH) error {
+	send := func(name string, cmd datatype.CommandID, fields spec.Encodable) func(th *goTH) error {
 		return func(th *goTH) error {
 			if _, err := th.invoke(n, cmdPath(th.ep, onoff.ClusterID, cmd), fields, false, client.InvokeOptions{}); err != nil {
 				return fmt.Errorf("%s: %w", name, err)

@@ -14,6 +14,7 @@ import (
 
 	_ "thingfabric.dev/go-fabric/cluster/spec/levelcontrol" // registers the LevelControl definition
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -21,22 +22,25 @@ import (
 // its listeners fires times, each change naming names (every set id when
 // nil); fail refuses the set, still leaves the value as it was.
 type fakeSetter struct {
-	values  map[uint32]any
+	values  map[datatype.AttributeID]any
 	fires   int
-	names   []uint32
+	names   []datatype.AttributeID
 	fail    error
 	still   bool
 	mu      sync.Mutex
 	listens []func(contract.Change)
 }
 
-func (f *fakeSetter) MatterRead(id uint32) (any, bool) { v, ok := f.values[id]; return v, ok }
+func (f *fakeSetter) MatterRead(id datatype.AttributeID) (any, bool) {
+	v, ok := f.values[id]
+	return v, ok
+}
 
-func (f *fakeSetter) SetAttributes(values map[uint32]any) error {
+func (f *fakeSetter) SetAttributes(values map[datatype.AttributeID]any) error {
 	if f.fail != nil {
 		return f.fail
 	}
-	var ids []uint32
+	var ids []datatype.AttributeID
 	for id, v := range values {
 		if !f.still {
 			f.values[id] = v
@@ -91,7 +95,7 @@ func (r *recTB) Fatalf(format string, args ...any) {
 
 // run calls SetIsOneCommit on its own goroutine and returns what it
 // reported.
-func run(name string, srv paritytest.OneCommitSetter, values map[uint32]any) []string {
+func run(name string, srv paritytest.OneCommitSetter, values map[datatype.AttributeID]any) []string {
 	r := &recTB{}
 	done := make(chan struct{})
 	go func() {
@@ -107,28 +111,28 @@ func run(name string, srv paritytest.OneCommitSetter, values map[uint32]any) []s
 func TestSetIsOneCommit(t *testing.T) {
 	t.Parallel()
 	fresh := func(mod func(*fakeSetter)) *fakeSetter {
-		f := &fakeSetter{values: map[uint32]any{1: 1, 2: 2}, fires: 1}
+		f := &fakeSetter{values: map[datatype.AttributeID]any{1: 1, 2: 2}, fires: 1}
 		if mod != nil {
 			mod(f)
 		}
 		return f
 	}
-	two := map[uint32]any{1: 10, 2: 20}
+	two := map[datatype.AttributeID]any{1: 10, 2: 20}
 	for _, c := range []struct {
 		name   string
 		typ    string
 		srv    *fakeSetter
-		values map[uint32]any
+		values map[datatype.AttributeID]any
 		want   string // "" passes
 	}{
 		{"one change", "*paritytest_test.fakeSetter", fresh(nil), two, ""},
 		{"wrong type name", "*x.Y", fresh(nil), two, "the call names"},
-		{"one attribute", "*paritytest_test.fakeSetter", fresh(nil), map[uint32]any{1: 10}, ""},
-		{"no attribute", "*paritytest_test.fakeSetter", fresh(nil), map[uint32]any{}, "one attribute or more"},
+		{"one attribute", "*paritytest_test.fakeSetter", fresh(nil), map[datatype.AttributeID]any{1: 10}, ""},
+		{"no attribute", "*paritytest_test.fakeSetter", fresh(nil), map[datatype.AttributeID]any{}, "one attribute or more"},
 		{"refused", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.fail = errors.New("no") }), two, "SetAttributes"},
 		{"no change", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.still = true }), two, "does not change it"},
 		{"two changes", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.fires = 2 }), two, "fired OnAttributeChange 2 times"},
-		{"a change short of an attribute", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.names = []uint32{1} }), two, "does not name attribute 0x0002"},
+		{"a change short of an attribute", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.names = []datatype.AttributeID{1} }), two, "does not name attribute 0x0002"},
 	} {
 		msgs := run(c.typ, c.srv, c.values)
 		switch {
@@ -146,8 +150,8 @@ func TestSetIsOneCommit(t *testing.T) {
 // bumps times. early reports before the change.
 type reportSetter struct {
 	fakeSetter
-	cluster uint32
-	reports [][]uint32
+	cluster datatype.ClusterID
+	reports [][]datatype.AttributeID
 	early   bool
 	bumps   uint32
 	version uint32
@@ -155,8 +159,10 @@ type reportSetter struct {
 	rls     []func(contract.Change)
 }
 
-func (r *reportSetter) MatterClusterID() uint32   { return r.cluster }
-func (r *reportSetter) MatterDataVersion() uint32 { return r.version }
+func (r *reportSetter) MatterClusterID() datatype.ClusterID { return r.cluster }
+func (r *reportSetter) MatterDataVersion() datatype.DataVersion {
+	return datatype.DataVersion(r.version)
+}
 
 func (r *reportSetter) OnAttributeReport(cb func(contract.Change)) func() {
 	r.rmu.Lock()
@@ -176,7 +182,7 @@ func (r *reportSetter) report() {
 	}
 }
 
-func (r *reportSetter) SetAttributes(values map[uint32]any) error {
+func (r *reportSetter) SetAttributes(values map[datatype.AttributeID]any) error {
 	r.version += r.bumps
 	if r.early {
 		r.report()
@@ -198,23 +204,23 @@ func TestSetIsOneCommitReports(t *testing.T) {
 	t.Parallel()
 	const typ = "*paritytest_test.reportSetter"
 	fresh := func(mod func(*reportSetter)) *reportSetter {
-		r := &reportSetter{fakeSetter: fakeSetter{values: map[uint32]any{0x0000: 1, 0x0011: 2}, fires: 1}, cluster: 0x0008, bumps: 1}
-		r.reports = [][]uint32{{0x0011}, {0x0000}}
+		r := &reportSetter{fakeSetter: fakeSetter{values: map[datatype.AttributeID]any{0x0000: 1, 0x0011: 2}, fires: 1}, cluster: 0x0008, bumps: 1}
+		r.reports = [][]datatype.AttributeID{{0x0011}, {0x0000}}
 		if mod != nil {
 			mod(r)
 		}
 		return r
 	}
-	set := map[uint32]any{0x0000: 10, 0x0011: 20}
+	set := map[datatype.AttributeID]any{0x0000: 10, 0x0011: 20}
 	for _, c := range []struct {
 		name string
 		srv  *reportSetter
 		want string // "" passes
 	}{
 		{"the set's report and a quieter's", fresh(nil), ""},
-		{"one report", fresh(func(r *reportSetter) { r.reports = [][]uint32{{0x0000, 0x0011}} }), ""},
-		{"two plain reports", fresh(func(r *reportSetter) { r.reports = [][]uint32{{0x0011}, {0x0011, 0x0000}} }), "not quieter"},
-		{"an attribute reported twice", fresh(func(r *reportSetter) { r.reports = [][]uint32{{0x0000}, {0x0000}} }), "reported twice"},
+		{"one report", fresh(func(r *reportSetter) { r.reports = [][]datatype.AttributeID{{0x0000, 0x0011}} }), ""},
+		{"two plain reports", fresh(func(r *reportSetter) { r.reports = [][]datatype.AttributeID{{0x0011}, {0x0011, 0x0000}} }), "not quieter"},
+		{"an attribute reported twice", fresh(func(r *reportSetter) { r.reports = [][]datatype.AttributeID{{0x0000}, {0x0000}} }), "reported twice"},
 		{"a report before the change", fresh(func(r *reportSetter) { r.early = true }), "before the change"},
 		{"two reports and no definition", fresh(func(r *reportSetter) { r.cluster = 0xFFF1 }), "not measurable"},
 		{"two advances", fresh(func(r *reportSetter) { r.bumps = 2 }), "data version 2 times"},

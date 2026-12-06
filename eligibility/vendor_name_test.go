@@ -6,6 +6,8 @@ package eligibility
 import (
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestVendorNameReadsAsAControllerNotAnId pins what an operator sees in
@@ -24,7 +26,7 @@ func TestVendorNameReadsAsAControllerNotAnId(t *testing.T) {
 	// table replaced were wrong — 0x1037 is NXP Semiconductors, not
 	// Aqara, and 0x125D is Tuya, not Home Assistant.
 	cases := []struct {
-		vendorID uint16
+		vendorID datatype.VendorID
 		want     string
 	}{
 		{0x1349, "Apple Home"},
@@ -97,7 +99,7 @@ func TestEcosystemClassificationUsesTheRealVendorIds(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
-		vendorID uint16
+		vendorID datatype.VendorID
 		want     Ecosystem
 	}{
 		{0x1349, EcosystemApple},

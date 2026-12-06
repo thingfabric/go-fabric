@@ -10,13 +10,14 @@ import (
 	"slices"
 
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // rootEndpoint is the node's root endpoint (kRootEndpointId).
-const rootEndpoint uint16 = 0
+const rootEndpoint datatype.EndpointNumber = 0
 
 // RefreshNode reconciles a node's lists with what the node holds, through
-// the [DatastoreSync]: the node goes Pending; its endpoints are fetched
+// the [dsdef.DatastoreSync]: the node goes Pending; its endpoints are fetched
 // and taken over; each endpoint's groups and bindings are fetched and
 // merged, the root endpoint's too; the pending memberships are pushed,
 // the bindings pushed as the node's whole list; the node's key sets are
@@ -36,7 +37,7 @@ const rootEndpoint uint16 = 0
 // ends it with ErrNoMemory before anything is pushed (R2-P6-bound-1113), as
 // does one that lists more than maxEndpointsPerNode endpoints, before its
 // endpoints are taken over (R2-C2-bound-1102).
-func (d *Datastore) RefreshNode(ctx context.Context, nodeID uint64) error {
+func (d *Datastore) RefreshNode(ctx context.Context, nodeID datatype.NodeID) error {
 	rctx, err := d.beginRefresh(ctx, nodeID)
 	if err != nil {
 		return err
@@ -50,7 +51,7 @@ func (d *Datastore) RefreshNode(ctx context.Context, nodeID uint64) error {
 // mRefreshingNodeId set on that path (:247-249), which refuses every
 // later refresh. The returned context carries the tables' generation the
 // refresh commits against.
-func (d *Datastore) beginRefresh(ctx context.Context, nodeID uint64) (context.Context, error) {
+func (d *Datastore) beginRefresh(ctx context.Context, nodeID datatype.NodeID) (context.Context, error) {
 	var gen uint64
 	err := d.update(ctx, func() error {
 		if d.sync == nil { // :243
@@ -81,7 +82,7 @@ func (d *Datastore) endRefresh() {
 }
 
 // runRefresh runs the refresh's states after Idle.
-func (d *Datastore) runRefresh(ctx context.Context, nodeID uint64) (err error) {
+func (d *Datastore) runRefresh(ctx context.Context, nodeID datatype.NodeID) (err error) {
 	defer d.endRefresh()
 	endpoints, err := d.sync.FetchEndpointList(ctx, nodeID) // :269-295
 	if err != nil {
@@ -90,7 +91,7 @@ func (d *Datastore) runRefresh(ctx context.Context, nodeID uint64) (err error) {
 	if len(endpoints) > maxEndpointsPerNode { // before anything changes, as the merges below (R2-C2-bound-1102)
 		return fmt.Errorf("%w: node %d lists %d endpoints", ErrNoMemory, nodeID, len(endpoints))
 	}
-	var refreshing []uint16
+	var refreshing []datatype.EndpointNumber
 	if err := d.commit(ctx, func() { refreshing = d.refreshEndpointsLocked(nodeID, endpoints) }); err != nil {
 		return err
 	}
@@ -163,15 +164,17 @@ func (d *Datastore) commitMerge(ctx context.Context, merge func() error) error {
 // refreshEndpointsLocked takes over the node's endpoints and returns the
 // ones to fetch groups and bindings of, the root endpoint added when the
 // node did not list it (:298-352).
-func (d *Datastore) refreshEndpointsLocked(nodeID uint64, endpoints []EndpointEntry) []uint16 {
-	ids := make([]uint16, 0, len(endpoints)+1)
+func (d *Datastore) refreshEndpointsLocked(nodeID datatype.NodeID, endpoints []dsdef.DatastoreEndpointEntryStruct) []datatype.EndpointNumber {
+	ids := make([]datatype.EndpointNumber, 0, len(endpoints)+1)
 	for _, ep := range endpoints {
 		ids = append(ids, ep.EndpointId)
-		if !slices.ContainsFunc(d.t.Endpoints, func(e EndpointEntry) bool { return e.NodeId == nodeID && e.EndpointId == ep.EndpointId }) { // :300-314
-			d.t.Endpoints = append(d.t.Endpoints, EndpointEntry{EndpointId: ep.EndpointId, NodeId: nodeID})
+		if !slices.ContainsFunc(d.t.Endpoints, func(e dsdef.DatastoreEndpointEntryStruct) bool {
+			return e.NodeId == nodeID && e.EndpointId == ep.EndpointId
+		}) { // :300-314
+			d.t.Endpoints = append(d.t.Endpoints, dsdef.DatastoreEndpointEntryStruct{EndpointId: ep.EndpointId, NodeId: nodeID})
 		}
 	}
-	d.t.Endpoints = slices.DeleteFunc(d.t.Endpoints, func(e EndpointEntry) bool { // :318-335
+	d.t.Endpoints = slices.DeleteFunc(d.t.Endpoints, func(e dsdef.DatastoreEndpointEntryStruct) bool { // :318-335
 		return e.NodeId == nodeID && !slices.Contains(ids, e.EndpointId)
 	})
 	d.markLocked(dsdef.AttrNodeEndpointList)
@@ -188,25 +191,25 @@ func (d *Datastore) refreshEndpointsLocked(nodeID uint64, endpoints []EndpointEn
 // (:1684), is ErrNoMemory before anything changes; the table's total is
 // not bounded, as connectedhomeip's merge appends without one (:389)
 // (R2-P6-bound-1113, the module's per-list bound).
-func (d *Datastore) mergeGroupsLocked(nodeID uint64, ep uint16, groups []GroupEntry) error {
+func (d *Datastore) mergeGroupsLocked(nodeID datatype.NodeID, ep datatype.EndpointNumber, groups []dsdef.DatastoreGroupInformationEntryStruct) error {
 	if len(groups) > MaxGroups {
 		return fmt.Errorf("%w: node %d endpoint %d lists %d groups", ErrNoMemory, nodeID, ep, len(groups))
 	}
 	for _, g := range groups {
-		e := EndpointGroupIDEntry{NodeId: nodeID, EndpointId: ep, GroupId: uint16(g.GroupId)} //nolint:gosec // a group id (:387)
-		if !slices.ContainsFunc(d.t.EndpointGroupIDs, func(x EndpointGroupIDEntry) bool { return sameEndpointGroup(x, e) }) {
+		e := dsdef.DatastoreEndpointGroupIDEntryStruct{NodeId: nodeID, EndpointId: ep, GroupId: datatype.GroupID(g.GroupId)} //nolint:gosec // a group id (:387)
+		if !slices.ContainsFunc(d.t.EndpointGroupIDs, func(x dsdef.DatastoreEndpointGroupIDEntryStruct) bool { return sameEndpointGroup(x, e) }) {
 			e.StatusEntry.State = stateCommitted
 			d.t.EndpointGroupIDs = append(d.t.EndpointGroupIDs, e)
 		}
 	}
-	d.t.EndpointGroupIDs = slices.DeleteFunc(d.t.EndpointGroupIDs, func(e EndpointGroupIDEntry) bool {
+	d.t.EndpointGroupIDs = slices.DeleteFunc(d.t.EndpointGroupIDs, func(e dsdef.DatastoreEndpointGroupIDEntryStruct) bool {
 		if e.NodeId != nodeID || e.EndpointId != ep {
 			return false
 		}
 		if e.StatusEntry.State != stateCommitted && e.StatusEntry.State != stateDeletePending {
 			return false
 		}
-		return !slices.ContainsFunc(groups, func(g GroupEntry) bool { return uint64(e.GroupId) == g.GroupId })
+		return !slices.ContainsFunc(groups, func(g dsdef.DatastoreGroupInformationEntryStruct) bool { return uint64(e.GroupId) == g.GroupId })
 	})
 	d.markLocked(dsdef.AttrEndpointGroupIdList)
 	return nil
@@ -216,9 +219,9 @@ func (d *Datastore) mergeGroupsLocked(nodeID uint64, ep uint16, groups []GroupEn
 // pushed, and the removal of its DeletePending ones as a zero entry,
 // erasing each pushed; a CommitFailed one stays (:428-511). A push that
 // fails is left for the next refresh; a refused save is the error.
-func (d *Datastore) syncGroupsOfNode(ctx context.Context, nodeID uint64) error {
+func (d *Datastore) syncGroupsOfNode(ctx context.Context, nodeID datatype.NodeID) error {
 	d.mu.Lock()
-	var entries []EndpointGroupIDEntry
+	var entries []dsdef.DatastoreEndpointGroupIDEntryStruct
 	for _, e := range d.t.EndpointGroupIDs {
 		if e.NodeId == nodeID && (e.StatusEntry.State == statePending || e.StatusEntry.State == stateDeletePending) {
 			entries = append(entries, e)
@@ -235,12 +238,12 @@ func (d *Datastore) syncGroupsOfNode(ctx context.Context, nodeID uint64) error {
 		if err := d.live(ctx); err != nil {
 			return err
 		}
-		if err := d.sync.SyncEndpointGroupID(ctx, nodeID, EndpointGroupIDEntry{}); err != nil { // :460-491
+		if err := d.sync.SyncEndpointGroupID(ctx, nodeID, dsdef.DatastoreEndpointGroupIDEntryStruct{}); err != nil { // :460-491
 			continue
 		}
 		if err := d.commit(ctx, func() {
 			n := len(d.t.EndpointGroupIDs)
-			d.t.EndpointGroupIDs = slices.DeleteFunc(d.t.EndpointGroupIDs, func(x EndpointGroupIDEntry) bool { return sameEndpointGroup(x, e) })
+			d.t.EndpointGroupIDs = slices.DeleteFunc(d.t.EndpointGroupIDs, func(x dsdef.DatastoreEndpointGroupIDEntryStruct) bool { return sameEndpointGroup(x, e) })
 			if len(d.t.EndpointGroupIDs) != n {
 				d.markLocked(dsdef.AttrEndpointGroupIdList)
 			}
@@ -268,29 +271,29 @@ func isCommitError(err error) bool {
 // node; the table's total is not bounded, as connectedhomeip's merge
 // appends without one (:562) (R2-P6-bound-1113, the module's per-list
 // bound).
-func (d *Datastore) mergeBindingsLocked(nodeID uint64, ep uint16, bindings []EndpointBindingEntry) error {
+func (d *Datastore) mergeBindingsLocked(nodeID datatype.NodeID, ep datatype.EndpointNumber, bindings []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	if len(bindings) > MaxGroups {
 		return fmt.Errorf("%w: node %d endpoint %d lists %d bindings", ErrNoMemory, nodeID, ep, len(bindings))
 	}
 	for _, b := range bindings {
-		if slices.ContainsFunc(d.t.Bindings, func(e EndpointBindingEntry) bool {
+		if slices.ContainsFunc(d.t.Bindings, func(e dsdef.DatastoreEndpointBindingEntryStruct) bool {
 			return e.NodeId == nodeID && e.EndpointId == b.EndpointId && bindingMatches(e.Binding, b.Binding)
 		}) {
 			continue
 		}
-		d.t.Bindings = append(d.t.Bindings, EndpointBindingEntry{
+		d.t.Bindings = append(d.t.Bindings, dsdef.DatastoreEndpointBindingEntryStruct{
 			NodeId: nodeID, EndpointId: b.EndpointId, Binding: b.Binding.Clone(), ListId: d.nextListIDLocked(),
-			StatusEntry: StatusEntry{State: stateCommitted},
+			StatusEntry: dsdef.DatastoreStatusEntryStruct{State: stateCommitted},
 		})
 	}
-	d.t.Bindings = slices.DeleteFunc(d.t.Bindings, func(e EndpointBindingEntry) bool {
+	d.t.Bindings = slices.DeleteFunc(d.t.Bindings, func(e dsdef.DatastoreEndpointBindingEntryStruct) bool {
 		if e.NodeId != nodeID || e.EndpointId != ep {
 			return false
 		}
 		if e.StatusEntry.State != stateCommitted && e.StatusEntry.State != stateDeletePending {
 			return false
 		}
-		return !slices.ContainsFunc(bindings, func(b EndpointBindingEntry) bool {
+		return !slices.ContainsFunc(bindings, func(b dsdef.DatastoreEndpointBindingEntryStruct) bool {
 			return e.EndpointId == b.EndpointId && bindingMatches(e.Binding, b.Binding)
 		})
 	})
@@ -309,7 +312,7 @@ func permanent(code dsdef.Status) bool {
 // erased); once pushed, each Pending or CommitFailed entry takes the
 // state the port left in the list, and the node's DeletePending bindings
 // are erased. A push that fails ends the refresh (:602-684).
-func (d *Datastore) syncBindingsOfNode(ctx context.Context, nodeID uint64) error {
+func (d *Datastore) syncBindingsOfNode(ctx context.Context, nodeID datatype.NodeID) error {
 	// The node's binding lock, from before the list is taken until it is
 	// written: a binding push in flight writes first, or after this write
 	// with the list this write left (review II, R2-P1-clu-05).
@@ -317,9 +320,9 @@ func (d *Datastore) syncBindingsOfNode(ctx context.Context, nodeID uint64) error
 	if err != nil {
 		return fmt.Errorf("%w: binding list of node %d: %w", ErrSync, nodeID, err)
 	}
-	var list []EndpointBindingEntry
+	var list []dsdef.DatastoreEndpointBindingEntryStruct
 	if err := d.commit(ctx, func() {
-		d.t.Bindings = slices.DeleteFunc(d.t.Bindings, func(e EndpointBindingEntry) bool {
+		d.t.Bindings = slices.DeleteFunc(d.t.Bindings, func(e dsdef.DatastoreEndpointBindingEntryStruct) bool {
 			return e.NodeId == nodeID && e.StatusEntry.State == stateCommitFailed && permanent(e.StatusEntry.FailureCode)
 		})
 		for _, e := range d.t.Bindings {
@@ -343,7 +346,7 @@ func (d *Datastore) syncBindingsOfNode(ctx context.Context, nodeID uint64) error
 			if e.NodeId != nodeID || (e.StatusEntry.State != statePending && e.StatusEntry.State != stateCommitFailed) {
 				continue
 			}
-			j := slices.IndexFunc(list, func(b EndpointBindingEntry) bool {
+			j := slices.IndexFunc(list, func(b dsdef.DatastoreEndpointBindingEntryStruct) bool {
 				return e.EndpointId == b.EndpointId && bindingMatches(e.Binding, b.Binding)
 			})
 			if j < 0 {
@@ -355,7 +358,7 @@ func (d *Datastore) syncBindingsOfNode(ctx context.Context, nodeID uint64) error
 				e.StatusEntry.State, e.StatusEntry.FailureCode = stateCommitted, 0
 			}
 		}
-		d.t.Bindings = slices.DeleteFunc(d.t.Bindings, func(e EndpointBindingEntry) bool { // :668-675
+		d.t.Bindings = slices.DeleteFunc(d.t.Bindings, func(e dsdef.DatastoreEndpointBindingEntryStruct) bool { // :668-675
 			return e.NodeId == nodeID && e.StatusEntry.State == stateDeletePending
 		})
 		d.markLocked(dsdef.AttrEndpointBindingList)
@@ -371,7 +374,7 @@ func (d *Datastore) syncBindingsOfNode(ctx context.Context, nodeID uint64) error
 // left for the next refresh; a refused save is the error.
 func (d *Datastore) syncKeySets(ctx context.Context) error {
 	type removal struct {
-		node uint64
+		node datatype.NodeID
 		id   uint16
 	}
 	var removals []removal
@@ -386,19 +389,19 @@ func (d *Datastore) syncKeySets(ctx context.Context) error {
 	}
 	d.mu.Unlock()
 	for _, r := range removals { // :786-824
-		if err := d.pushNodeKeySetRemoval(r.node, NodeKeySetEntry{}, r.node, r.id)(ctx); isCommitError(err) {
+		if err := d.pushNodeKeySetRemoval(r.node, dsdef.DatastoreNodeKeySetEntryStruct{}, r.node, r.id)(ctx); isCommitError(err) {
 			return err
 		}
 	}
 	type keyPush struct {
-		node uint64
-		ks   GroupKeySet
+		node datatype.NodeID
+		ks   dsdef.DatastoreGroupKeySetStruct
 	}
 	var pushes []keyPush
 	if err := d.commit(ctx, func() {
 		for i := range d.t.GroupKeySets { // :826-913
 			ks := &d.t.GroupKeySets[i]
-			d.t.NodeKeySets = slices.DeleteFunc(d.t.NodeKeySets, func(e NodeKeySetEntry) bool {
+			d.t.NodeKeySets = slices.DeleteFunc(d.t.NodeKeySets, func(e dsdef.DatastoreNodeKeySetEntryStruct) bool {
 				return e.GroupKeySetId == ks.GroupKeySetId && e.StatusEntry.State == stateCommitFailed && permanent(e.StatusEntry.FailureCode)
 			})
 			for _, e := range d.t.NodeKeySets {
@@ -427,7 +430,7 @@ func (d *Datastore) syncKeySets(ctx context.Context) error {
 // the node; the table's total is not bounded, as connectedhomeip's merge
 // appends without one (:959) (R2-P6-bound-1113, the module's per-list
 // bound).
-func (d *Datastore) mergeACLsLocked(nodeID uint64, acls []ACLEntry) error {
+func (d *Datastore) mergeACLsLocked(nodeID datatype.NodeID, acls []dsdef.DatastoreACLEntryStruct) error {
 	if len(acls) > MaxACLs {
 		return fmt.Errorf("%w: node %d lists %d ACL entries", ErrNoMemory, nodeID, len(acls))
 	}
@@ -435,7 +438,7 @@ func (d *Datastore) mergeACLsLocked(nodeID uint64, acls []ACLEntry) error {
 		if slices.ContainsFunc(d.t.ACLs, func(e aclEntry) bool { return e.NodeID == nodeID && e.ListID == a.ListId }) {
 			continue
 		}
-		e := aclEntry{NodeID: nodeID, ListID: a.ListId, Privilege: a.AclEntry.Privilege, AuthMode: a.AclEntry.AuthMode, StatusEntry: StatusEntry{State: stateCommitted}}
+		e := aclEntry{NodeID: nodeID, ListID: a.ListId, Privilege: a.AclEntry.Privilege, AuthMode: a.AclEntry.AuthMode, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: stateCommitted}}
 		if !a.AclEntry.Subjects.Null {
 			e.Subjects = slices.Clone(a.AclEntry.Subjects.Value)
 		}
@@ -448,7 +451,7 @@ func (d *Datastore) mergeACLsLocked(nodeID uint64, acls []ACLEntry) error {
 		if e.NodeID != nodeID || (e.StatusEntry.State != stateCommitted && e.StatusEntry.State != stateDeletePending) {
 			return false
 		}
-		return !slices.ContainsFunc(acls, func(a ACLEntry) bool { return e.ListID == a.ListId })
+		return !slices.ContainsFunc(acls, func(a dsdef.DatastoreACLEntryStruct) bool { return e.ListID == a.ListId })
 	})
 	d.markLocked(dsdef.AttrNodeAclList)
 	return nil
@@ -459,8 +462,8 @@ func (d *Datastore) mergeACLsLocked(nodeID uint64, acls []ACLEntry) error {
 // erased); once pushed, each Pending or CommitFailed entry in the list is
 // Committed, the DeletePending ones are erased and the node is Committed.
 // A push that fails ends the refresh (:1002-1126).
-func (d *Datastore) syncACLsOfNode(ctx context.Context, nodeID uint64) error {
-	var list []ACLEntry
+func (d *Datastore) syncACLsOfNode(ctx context.Context, nodeID datatype.NodeID) error {
+	var list []dsdef.DatastoreACLEntryStruct
 	if err := d.commit(ctx, func() {
 		d.t.ACLs = slices.DeleteFunc(d.t.ACLs, func(e aclEntry) bool {
 			return e.NodeID == nodeID && e.StatusEntry.State == stateCommitFailed && permanent(e.StatusEntry.FailureCode)
@@ -482,7 +485,7 @@ func (d *Datastore) syncACLsOfNode(ctx context.Context, nodeID uint64) error {
 		for i := range d.t.ACLs { // :1073-1088
 			e := &d.t.ACLs[i]
 			if e.NodeID == nodeID && (e.StatusEntry.State == statePending || e.StatusEntry.State == stateCommitFailed) &&
-				slices.ContainsFunc(list, func(a ACLEntry) bool { return a.ListId == e.ListID }) {
+				slices.ContainsFunc(list, func(a dsdef.DatastoreACLEntryStruct) bool { return a.ListId == e.ListID }) {
 				e.StatusEntry.State = stateCommitted
 			}
 		}

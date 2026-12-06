@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityMatterJS_WindowCovering_TravellingMovement mirrors matter.js
@@ -27,7 +28,7 @@ func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 		const step = 950 * time.Millisecond
 		s := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step})
 		var mu sync.Mutex
-		var reported [][]uint32
+		var reported [][]datatype.AttributeID
 		s.OnAttributeChange(func(change contract.Change) {
 			ids := change.Attributes
 			mu.Lock()
@@ -38,24 +39,24 @@ func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 		if _, err := s.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil); err != nil {
 			t.Fatal(err)
 		}
-		read := func(id uint32) any { v, _ := s.MatterRead(id); return v }
-		if st := read(wcdef.AttrOperationalStatus); st != uint8(0b0101) {
+		read := func(id uint32) any { v, _ := s.MatterRead(datatype.AttributeID(id)); return v }
+		if st := read(uint32(wcdef.AttrOperationalStatus)); st != uint8(0b0101) {
 			t.Fatalf("OperationalStatus while opening = %v, want 5 (global and lift Opening)", st)
 		}
-		if tg := read(wcdef.AttrTargetPositionLiftPercent100ths); tg != uint16(0) {
+		if tg := read(uint32(wcdef.AttrTargetPositionLiftPercent100ths)); tg != uint16(0) {
 			t.Fatalf("target = %v, want 0", tg)
 		}
 		time.Sleep(step)
 		synctest.Wait()
-		if cur := read(wcdef.AttrCurrentPositionLiftPercent100ths); cur != uint16(10000-1666) {
+		if cur := read(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)); cur != uint16(10000-1666) {
 			t.Fatalf("position after one step = %v, want 8334", cur)
 		}
 		time.Sleep(5 * step)
 		synctest.Wait()
-		if cur := read(wcdef.AttrCurrentPositionLiftPercent100ths); cur != uint16(0) {
+		if cur := read(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)); cur != uint16(0) {
 			t.Fatalf("position after six steps = %v, want 0", cur)
 		}
-		if st := read(wcdef.AttrOperationalStatus); st != uint8(0) {
+		if st := read(uint32(wcdef.AttrOperationalStatus)); st != uint8(0) {
 			t.Fatalf("OperationalStatus after arrival = %v, want 0", st)
 		}
 		mu.Lock()
@@ -71,7 +72,7 @@ func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 		if _, err := s.MatterInvoke(ctx, wcdef.CmdDownOrClose, nil); err != nil {
 			t.Fatal(err)
 		}
-		if st := read(wcdef.AttrOperationalStatus); st != uint8(0b1010) {
+		if st := read(uint32(wcdef.AttrOperationalStatus)); st != uint8(0b1010) {
 			t.Fatalf("OperationalStatus while closing = %v, want 10", st)
 		}
 		time.Sleep(2 * step)
@@ -79,13 +80,13 @@ func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 		if _, err := s.MatterInvoke(ctx, wcdef.CmdStopMotion, nil); err != nil {
 			t.Fatal(err)
 		}
-		cur := read(wcdef.AttrCurrentPositionLiftPercent100ths)
-		if cur != uint16(3332) || read(wcdef.AttrTargetPositionLiftPercent100ths) != cur {
-			t.Fatalf("after StopMotion: position %v target %v, want both 3332", cur, read(wcdef.AttrTargetPositionLiftPercent100ths))
+		cur := read(uint32(wcdef.AttrCurrentPositionLiftPercent100ths))
+		if cur != uint16(3332) || read(uint32(wcdef.AttrTargetPositionLiftPercent100ths)) != cur {
+			t.Fatalf("after StopMotion: position %v target %v, want both 3332", cur, read(uint32(wcdef.AttrTargetPositionLiftPercent100ths)))
 		}
 		time.Sleep(10 * step)
 		synctest.Wait()
-		if read(wcdef.AttrCurrentPositionLiftPercent100ths) != cur {
+		if read(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)) != cur {
 			t.Fatal("the lift moved after StopMotion")
 		}
 	})
@@ -106,17 +107,17 @@ func TestTravelFromAPositionTheHostMadeUnknown(t *testing.T) {
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil); err != nil {
 			t.Fatal(err)
 		}
-		read := func(id uint32) any { v, _ := srv.MatterRead(id); return v }
+		read := func(id uint32) any { v, _ := srv.MatterRead(datatype.AttributeID(id)); return v }
 		time.Sleep(step)
 		synctest.Wait()
-		if cur := read(wcdef.AttrCurrentPositionLiftPercent100ths); cur != uint16(8334) {
+		if cur := read(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)); cur != uint16(8334) {
 			t.Fatalf("position after one step = %v, want 8334", cur)
 		}
-		if err := typed.Set(wcdef.Patch{Null: []uint32{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
+		if err := typed.Set(wcdef.Patch{Null: []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
 			t.Fatal(err)
 		}
 		var mu sync.Mutex
-		var reported [][]uint32
+		var reported [][]datatype.AttributeID
 		srv.OnAttributeChange(func(change contract.Change) {
 			mu.Lock()
 			reported = append(reported, change.Attributes)
@@ -124,7 +125,7 @@ func TestTravelFromAPositionTheHostMadeUnknown(t *testing.T) {
 		})
 		time.Sleep(2 * step)
 		synctest.Wait()
-		if cur := read(wcdef.AttrCurrentPositionLiftPercent100ths); cur != nil {
+		if cur := read(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)); cur != nil {
 			t.Errorf("position two steps after the host made it unknown = %v, want null", cur)
 		}
 		time.Sleep(3 * step) // the sixth step ends the travel
@@ -138,7 +139,7 @@ func TestTravelFromAPositionTheHostMadeUnknown(t *testing.T) {
 		srv.SetCurrentPosition(new(uint16(5000)), nil)
 		time.Sleep(10 * step)
 		synctest.Wait()
-		if cur := read(wcdef.AttrCurrentPositionLiftPercent100ths); cur != uint16(5000) {
+		if cur := read(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)); cur != uint16(5000) {
 			t.Errorf("the host's position after the travel ended = %v, want 5000 kept", cur)
 		}
 	})

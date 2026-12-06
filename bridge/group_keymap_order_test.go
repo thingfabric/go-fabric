@@ -8,7 +8,9 @@ import (
 	"context"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -27,8 +29,8 @@ func TestGroupKeyMapBeforeKeySetOverTheWire(t *testing.T) {
 		gh.bridge.AttachGroupMessaging(gh.groups)
 		lamp := gh.lampIDs()[0]
 		const (
-			groupID  uint16 = 0x0101
-			keySetID uint16 = 0x01A1
+			groupID  datatype.GroupID = 0x0101
+			keySetID uint16           = 0x01A1
 		)
 		key := bytes.Repeat([]byte{0xC3}, 16)
 
@@ -44,14 +46,14 @@ func TestGroupKeyMapBeforeKeySetOverTheWire(t *testing.T) {
 		}
 		// The mapping alone lets AddGroup through (GroupsServer.addGroup checks
 		// only groupKeyIdMap.has).
-		if _, fields, _, _ := invokeResult(t, gh.invoke(lamp, mattercore.GroupsClusterID, 0x00, func(enc *tlv.Encoder) {
+		if _, fields, _, _ := invokeResult(t, gh.invoke(lamp, groupsdef.ClusterID, 0x00, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), uint64(groupID))
 			enc.PutUTF8(tlv.ContextTag(1), "")
 		})); fields.mustChild(t, 0).El.Uint != 0 {
 			t.Fatal("AddGroup with a mapping to a missing key set failed")
 		}
 		if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{harnessControllerNodeID}},
+			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
 			{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup},
 		}); err != nil {
 			t.Fatal(err)
@@ -60,7 +62,7 @@ func TestGroupKeyMapBeforeKeySetOverTheWire(t *testing.T) {
 		sender := newGroupSender(t, key)
 		toggle := groupInvoke(t, 0x0006, 0x02, nil)
 		gh.deliver(sender.seal(groupID, im.OpcodeInvokeRequest, toggle))
-		if got := gh.counts()[lamp]; got != 0 {
+		if got := gh.counts()[uint16(lamp)]; got != 0 {
 			t.Fatal("a group message authenticated before its key set existed")
 		}
 
@@ -69,7 +71,7 @@ func TestGroupKeyMapBeforeKeySetOverTheWire(t *testing.T) {
 		}
 		gh.deliver(sender.seal(groupID, im.OpcodeInvokeRequest, toggle))
 		gh.expectSilence(t)
-		if got := gh.counts()[lamp]; got != 1 {
+		if got := gh.counts()[uint16(lamp)]; got != 1 {
 			t.Fatalf("once the key set exists the group Toggle reached the lamp %d times, want 1", got)
 		}
 

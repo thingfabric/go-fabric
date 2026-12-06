@@ -14,11 +14,11 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -49,7 +49,7 @@ type recordingStore struct {
 
 var errStorageRefused = errors.New("storage refused")
 
-func (s *recordingStore) Save(id string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
+func (s *recordingStore) Save(id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	if cluster == client.SettingsClusterID {
 		if _, ok := values[client.SettingCacheFabricFiltered]; ok && s.refuseRecord.Load() {
 			return errStorageRefused
@@ -64,7 +64,7 @@ func (s *recordingStore) Save(id string, ep uint16, cluster uint32, values map[u
 // `delete storage[nodes.<id>.cache]`.
 func (s *recordingStore) dropRecord(t *testing.T, id string) {
 	t.Helper()
-	if err := s.Store.Save(id, 0, client.SettingsClusterID, map[uint32][]byte{client.SettingCacheFabricFiltered: nil}, nil); err != nil {
+	if err := s.Store.Save(id, 0, client.SettingsClusterID, map[datatype.AttributeID][]byte{client.SettingCacheFabricFiltered: nil}, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -227,7 +227,7 @@ func observeFirst(n *client.Node) func() interaction.SubscribeRequest {
 
 // onOffOf is the light's OnOff as the node's image holds it.
 func (cp *clientPair) onOffOf(n *client.Node) any {
-	v, _ := n.Endpoint(cp.lightEP).Cluster(onoff.ClusterID).Decoded(onoff.AttrOnOff)
+	v, _ := n.Endpoint(cp.lightEP).Cluster(onoffdef.ClusterID).Decoded(onoffdef.AttrOnOff)
 	return v
 }
 
@@ -307,14 +307,14 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		t.Parallel()
 		fp := newFilterPair(t, false)
 		onOffOf := func(n *client.Node, filtered bool) []im.DataVersionFilter {
-			return client.KnownVersions(n, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{clusterPath(fp.lightEP, onoff.ClusterID)}, NoFabricFilter: !filtered})
+			return client.KnownVersions(n, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{clusterPath(fp.lightEP, onoffdef.ClusterID)}, NoFabricFilter: !filtered})
 		}
 		if len(onOffOf(fp.node, true)) != 1 {
 			t.Fatal("no OnOff version before the switch")
 		}
 		// As loading a cluster with unlisted values does: the stored
 		// version stays.
-		client.InvalidateVersion(fp.node, fp.lightEP, onoff.ClusterID)
+		client.InvalidateVersion(fp.node, fp.lightEP, onoffdef.ClusterID)
 		fp.setDefault(t, &client.SubscribeOptions{NoFabricFilter: true})
 		if f := onOffOf(fp.restarted(t), false); len(f) != 0 {
 			t.Fatalf("filters %v after the restart, want none", f)
@@ -439,7 +439,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		}
 		fp.switchOn(t)
 		fp.run(t, func(ctx context.Context) error {
-			_, err := fp.node.Read(ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Attributes: []client.AttributePath{clusterPath(fp.lightEP, onoff.ClusterID)}}, IncludeKnownVersions: true})
+			_, err := fp.node.Read(ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Attributes: []client.AttributePath{clusterPath(fp.lightEP, onoffdef.ClusterID)}}, IncludeKnownVersions: true})
 			return err
 		})
 		if v := fp.onOffOf(fp.node); v != true {

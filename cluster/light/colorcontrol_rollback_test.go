@@ -13,14 +13,15 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // rbScenes counts the scene invalidations a server asks for.
 type rbScenes struct{ invalidated atomic.Int32 }
 
-func (p *rbScenes) MakeAllFabricSceneInfoEntriesInvalid()    { p.invalidated.Add(1) }
-func (p *rbScenes) StoreGlobalScene(context.Context, uint8)  {}
-func (p *rbScenes) RecallGlobalScene(context.Context, uint8) {}
+func (p *rbScenes) MakeAllFabricSceneInfoEntriesInvalid()                   { p.invalidated.Add(1) }
+func (p *rbScenes) StoreGlobalScene(context.Context, datatype.FabricIndex)  {}
+func (p *rbScenes) RecallGlobalScene(context.Context, datatype.FabricIndex) {}
 
 // errDeviceRefused is the refusal of rbWriter.
 var errDeviceRefused = errors.New("device refused")
@@ -28,7 +29,7 @@ var errDeviceRefused = errors.New("device refused")
 // rbWriter refuses every colour while refuse is set.
 type rbWriter struct{ refuse atomic.Bool }
 
-func (w *rbWriter) SetColor(context.Context, Color) error {
+func (w *rbWriter) SetColor(context.Context, ccdef.Color) error {
 	if w.refuse.Load() {
 		return errDeviceRefused
 	}
@@ -43,7 +44,7 @@ func (w *rbWriter) SetColor(context.Context, Color) error {
 func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 	cases := []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}{
 		{"MoveToSaturation", ccdef.CmdMoveToSaturation, ccdef.MoveToSaturationRequest{Saturation: 200}},
@@ -56,7 +57,7 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			hs := ColorModeHueSaturation
 			s, err := NewColorControl(ColorControlServerConfig{
-				Features:         ColorFeatureHueSaturation | ColorFeatureEnhancedHue | ColorFeatureColorLoop | ColorFeatureXY,
+				Features:         ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop | ccdef.FeatureXy,
 				InitialColorMode: &hs,
 			})
 			if err != nil {
@@ -89,15 +90,15 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 	fc := clocktest.New(time.Unix(1000, 0))
 	hs := ColorModeHueSaturation
-	s, err := NewColorControl(ColorControlServerConfig{Features: ColorFeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
+	s, err := NewColorControl(ColorControlServerConfig{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var reports atomic.Int32
 	s.OnAttributeReport(func(contract.Change) { reports.Add(1) })
-	s.Set(Color{Mode: ColorModeHueSaturation, Hue: 10, Saturation: 10})
+	s.Set(ccdef.Color{Mode: ColorModeHueSaturation, Hue: 10, Saturation: 10})
 	fc.Advance(100 * time.Millisecond)
-	s.Set(Color{Mode: ColorModeHueSaturation, Hue: 20, Saturation: 20})
+	s.Set(ccdef.Color{Mode: ColorModeHueSaturation, Hue: 20, Saturation: 20})
 	if fc.Pending() == 0 {
 		t.Fatal("no report is held back; the test proves nothing")
 	}
@@ -111,7 +112,7 @@ func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 		t.Errorf("%d timer(s) armed after MatterQuiesce, want 0", n)
 	}
 	// The quieters stay usable.
-	s.Set(Color{Mode: ColorModeHueSaturation, Hue: 30, Saturation: 30})
+	s.Set(ccdef.Color{Mode: ColorModeHueSaturation, Hue: 30, Saturation: 30})
 	fc.Advance(2 * time.Second)
 	if reports.Load() == at {
 		t.Error("no report after quiesce for a later change")
@@ -124,7 +125,7 @@ func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 // step of a running transition may have moved since.
 func TestHueTransitionRateFromTheEngineRead(t *testing.T) {
 	hs := ColorModeHueSaturation
-	s, err := NewColorControl(ColorControlServerConfig{Features: ColorFeatureHueSaturation, InitialColorMode: &hs})
+	s, err := NewColorControl(ColorControlServerConfig{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,8 +7,9 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -86,7 +87,7 @@ func TestLeaveFlushIssue473(t *testing.T) {
 				t.Fatalf("the controller received %d reports, want one carrying the Leave event and OnOff", len(reports))
 			}
 			r := <-reports
-			if v, ok := r.Value(ep, onoff.ClusterID, onoff.AttrOnOff); !ok || !v.El.Bool {
+			if v, ok := r.Value(ep, onoffdef.ClusterID, onoffdef.AttrOnOff); !ok || !v.El.Bool {
 				t.Fatalf("the flushed report carries OnOff %v (%v), want true", v, ok)
 			}
 			leave := 0

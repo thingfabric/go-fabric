@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -63,10 +64,10 @@ func recordHoldChanges(t *testing.T, srv *thermo.ThermostatServer) *holdChangeRe
 	return r
 }
 
-func (r *holdChangeRecorder) attrs(origin contract.Origin) []uint32 {
+func (r *holdChangeRecorder) attrs(origin contract.Origin) []datatype.AttributeID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var out []uint32
+	var out []datatype.AttributeID
 	for _, c := range r.changes {
 		if c.Origin == origin {
 			out = append(out, c.Attributes...)
@@ -85,7 +86,7 @@ func (r *holdChangeRecorder) attrs(origin contract.Origin) []uint32 {
 // state ThermostatRunningState.
 func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 	t.Parallel()
-	optional := []uint32{
+	optional := []datatype.AttributeID{
 		tdef.AttrTemperatureSetpointHold, tdef.AttrTemperatureSetpointHoldDuration,
 		tdef.AttrThermostatRunningState, tdef.AttrSetpointHoldExpiryTimestamp,
 	}
@@ -168,7 +169,7 @@ func TestTemperatureSetpointHoldWriteGoesThroughTheSink(t *testing.T) {
 	if v, _ := srv.MatterRead(tdef.AttrTemperatureSetpointHold); v != on {
 		t.Errorf("TemperatureSetpointHold = %v, want SetpointHoldOn", v)
 	}
-	if got, want := rec.attrs(contract.OriginControllerWrite), []uint32{tdef.AttrTemperatureSetpointHold}; !reflect.DeepEqual(got, want) {
+	if got, want := rec.attrs(contract.OriginControllerWrite), []datatype.AttributeID{tdef.AttrTemperatureSetpointHold}; !reflect.DeepEqual(got, want) {
 		t.Errorf("reported %v, want %v", got, want)
 	}
 }
@@ -291,7 +292,7 @@ func TestInboundHoldAndRunningState(t *testing.T) {
 	if n := len(sink.recorded()); n != 0 {
 		t.Errorf("Sink called %d times by the inbound setters, want 0", n)
 	}
-	want := []uint32{tdef.AttrTemperatureSetpointHold, tdef.AttrThermostatRunningState}
+	want := []datatype.AttributeID{tdef.AttrTemperatureSetpointHold, tdef.AttrThermostatRunningState}
 	if got := rec.attrs(contract.OriginHostSet); !reflect.DeepEqual(got, want) {
 		t.Errorf("reported %v, want %v", got, want)
 	}

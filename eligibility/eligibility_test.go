@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/eligibility"
 )
 
@@ -18,30 +19,30 @@ import (
 
 // fakeClusterServer implements contract.ClusterServer.
 type fakeClusterServer struct {
-	clusterID uint32
+	clusterID datatype.ClusterID
 }
 
-func (f *fakeClusterServer) MatterClusterID() uint32 { return f.clusterID }
-func (f *fakeClusterServer) MatterRead(_ uint32) (any, bool) {
+func (f *fakeClusterServer) MatterClusterID() datatype.ClusterID { return f.clusterID }
+func (f *fakeClusterServer) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (f *fakeClusterServer) MatterWrite(_ context.Context, _ uint32, _ any) error {
+func (f *fakeClusterServer) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
 	return nil
 }
 
-func (f *fakeClusterServer) MatterInvoke(_ context.Context, _ uint32, _ any) (any, error) {
+func (f *fakeClusterServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
-func (f *fakeClusterServer) MatterReportable() []uint32 { return nil }
+func (f *fakeClusterServer) MatterReportable() []datatype.AttributeID { return nil }
 
 // fakeEndpointSource implements contract.EndpointSource.
 type fakeEndpointSource struct {
-	deviceType uint16
+	deviceType datatype.DeviceTypeID
 	clusters   []contract.ClusterServer
 }
 
-func (f *fakeEndpointSource) MatterDeviceType() uint16 { return f.deviceType }
+func (f *fakeEndpointSource) MatterDeviceType() datatype.DeviceTypeID { return f.deviceType }
 func (f *fakeEndpointSource) MatterClusterServers() []contract.ClusterServer {
 	return f.clusters
 }

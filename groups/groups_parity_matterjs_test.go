@@ -22,10 +22,11 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
-const groupsTestFabricID uint64 = 0x1122334455667788 // GroupsTest.ts:15
+const groupsTestFabricID datatype.FabricID = 0x1122334455667788 // GroupsTest.ts:15
 
 // groupsTestFabric returns the loaded group state of fabric 1.
 func groupsTestFabric(t *testing.T, m *Manager) *fabricGroups {
@@ -91,7 +92,7 @@ func TestGroupsIDMap(t *testing.T) {
 		st.mu.Lock()
 		st.maps[1] = nil
 		for gid, ks := range entries {
-			st.maps[1] = append(st.maps[1], store.GroupKeyMapping{FabricIndex: 1, GroupID: gid, GroupKeySetID: ks})
+			st.maps[1] = append(st.maps[1], store.GroupKeyMapping{FabricIndex: 1, GroupID: datatype.GroupID(gid), GroupKeySetID: ks})
 		}
 		st.mu.Unlock()
 		if err := m.Reload(ctx, 1); err != nil {
@@ -103,7 +104,7 @@ func TestGroupsIDMap(t *testing.T) {
 		f := groupsTestFabric(t, m)
 		m.mu.RLock()
 		defer m.mu.RUnlock()
-		ks, ok := f.idMap[gid]
+		ks, ok := f.idMap[datatype.GroupID(gid)]
 		return ks, ok
 	}
 
@@ -177,7 +178,7 @@ func TestGroupsSubjectForGroup(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return decodeOrRefused(t, mapped(t), sealGroup(t, opKey, sid, gid, 0x1234, 1, false, imPayload([]byte{0x01})))
+		return decodeOrRefused(t, mapped(t), sealGroup(t, opKey, datatype.GroupID(sid), datatype.GroupID(gid), 0x1234, 1, false, imPayload([]byte{0x01})))
 	}
 
 	t.Run("accepts a session-id collision peer that carries the authenticating key", func(t *testing.T) {
@@ -186,7 +187,7 @@ func TestGroupsSubjectForGroup(t *testing.T) {
 		if msg == nil || !msg.HasValidMapping {
 			t.Error("hasValidMapping = false, want true")
 		}
-		if !slices.Equal(msg.Endpoints, []uint16{1}) {
+		if !slices.Equal(msg.Endpoints, []datatype.EndpointNumber{1}) {
 			t.Errorf("endpoints = %v, want [1]", msg.Endpoints)
 		}
 	})

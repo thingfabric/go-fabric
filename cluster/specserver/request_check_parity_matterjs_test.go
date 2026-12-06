@@ -13,13 +13,14 @@ import (
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // decodeRequest is req as the definition's request check answers it:
 // encoded, then decoded through spec.DecodeRequest.
-func decodeRequest(t *testing.T, clusterID, cmdID uint32, req spec.Encodable) (any, error) {
+func decodeRequest(t *testing.T, clusterID datatype.ClusterID, cmdID datatype.CommandID, req spec.Encodable) (any, error) {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	req.EncodeTLV(enc, tlv.AnonymousTag())
@@ -82,7 +83,7 @@ func TestRequestCheckParityMatterJS(t *testing.T) {
 	if _, err := decodeRequest(t, lockdef.ClusterID, lockdef.CmdGetHolidaySchedule, lockdef.GetHolidayScheduleRequest{HolidayIndex: 0}); err != nil {
 		t.Errorf("GetHolidaySchedule index 0: %v, want it decoded", err)
 	}
-	refusal := map[uint32]bool{
+	refusal := map[datatype.CommandID]bool{
 		lockdef.CmdSetUser: true, lockdef.CmdGetUser: true, lockdef.CmdClearUser: true, lockdef.CmdSetCredential: true,
 		lockdef.CmdSetWeekDaySchedule: true, lockdef.CmdClearWeekDaySchedule: true, lockdef.CmdSetYearDaySchedule: true,
 		lockdef.CmdClearYearDaySchedule: true, lockdef.CmdSetHolidaySchedule: true, lockdef.CmdClearHolidaySchedule: true,
@@ -130,7 +131,7 @@ func (r rawRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { r(enc, tag) }
 // refusal command.
 type refusalKind struct {
 	name string
-	cmd  uint32
+	cmd  datatype.CommandID
 	req  spec.Encodable
 }
 
@@ -218,7 +219,7 @@ func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 	}
 	// gate is the server's request gate (admitRequest): the check, and a
 	// refusal answered with the command's stated Refusal.
-	gate := func(t *testing.T, cmd uint32, req spec.Encodable) im.StatusCode {
+	gate := func(t *testing.T, cmd datatype.CommandID, req spec.Encodable) im.StatusCode {
 		t.Helper()
 		fields, err := decodeRequest(t, lockdef.ClusterID, cmd, req)
 		if err != nil {
@@ -239,7 +240,7 @@ func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name  string
-		cmd   uint32
+		cmd   datatype.CommandID
 		req   spec.Encodable
 		valid bool
 	}{

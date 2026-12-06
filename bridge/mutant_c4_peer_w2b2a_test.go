@@ -9,7 +9,7 @@ import (
 	"net"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -41,7 +41,7 @@ func TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a(t *testing.T)
 					t.Fatalf("closePASESessionsOnCommissioningComplete panicked: %v", p)
 				}
 			}()
-			b.closePASESessionsOnCommissioningComplete(context.Background(), commissioningCompleteAnswer(core.CommissioningErrorOK))
+			b.closePASESessionsOnCommissioningComplete()
 		})
 	}
 }
@@ -50,7 +50,7 @@ func TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a(t *testing.T)
 // table wired: an exchange opens, and a send finds no listener.
 func peerSessionW2B2a(t *testing.T) *PeerSession {
 	t.Helper()
-	const sid = uint16(0x0E21)
+	const sid = datatype.SessionID(0x0E21)
 	key := make([]byte, 16)
 	sess, err := channel.New(channel.Config{EncryptKey: key, DecryptKey: key, PeerNodeID: 0x1234, InitialCounter: 1})
 	if err != nil {

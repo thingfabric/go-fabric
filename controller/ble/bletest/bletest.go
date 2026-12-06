@@ -32,6 +32,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/controller/ble"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
@@ -163,7 +164,9 @@ type Peripheral struct {
 	// Address is the peripheral's address.
 	Address string
 	// Discriminator, VendorID and ProductID are advertised.
-	Discriminator, VendorID, ProductID uint16
+	Discriminator uint16
+	VendorID      datatype.VendorID
+	ProductID     uint16
 	// ATTMTU is the connection's ATT_MTU; 0 is btp.MaximumATTMTU.
 	ATTMTU int
 	// ATTMTUReady, when set, is the ATT_MTU exchange still in flight when
@@ -266,7 +269,7 @@ func (p *Peripheral) ServiceData() []byte {
 	if r := p.currentRadio(); r != nil {
 		return r.serviceData()
 	}
-	return btp.EncodeAdvertisementData(p.Discriminator, p.VendorID, p.ProductID, false, false)[7:]
+	return btp.EncodeAdvertisementData(p.Discriminator, uint16(p.VendorID), p.ProductID, false, false)[7:]
 }
 
 // currentRadio is the peripheral's radio, nil without one.

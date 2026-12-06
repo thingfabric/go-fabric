@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -240,7 +241,7 @@ func TestClientInteractionSubscribeCompactPrimingParity(t *testing.T) {
 func manyFilters(n int) []im.DataVersionFilter {
 	filters := make([]im.DataVersionFilter, n)
 	for i := range filters {
-		filters[i] = im.DataVersionFilter{Endpoint: uint16(i), Cluster: 0x0006, DataVersion: 1<<32 - 1} //nolint:gosec // n stays below 2^16
+		filters[i] = im.DataVersionFilter{Endpoint: datatype.EndpointNumber(i), Cluster: 0x0006, DataVersion: 1<<32 - 1} //nolint:gosec // n stays below 2^16
 	}
 	return filters
 }

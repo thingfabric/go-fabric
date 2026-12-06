@@ -17,6 +17,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The manager's queue cases of matter.js's OtaTest
@@ -82,7 +83,7 @@ func (r *managerRig) nodeOf(p Peer) (nodeView, bool) {
 	if (p != testPeer || r.gone) && !r.extra[p] {
 		return nodeView{}, false
 	}
-	basic, endpoint := r.basic, uint16(0)
+	basic, endpoint := r.basic, datatype.EndpointNumber(0)
 	if r.notApplicable {
 		return nodeView{basic: &basic}, true
 	}
@@ -214,11 +215,11 @@ func TestManagerSuppressNextStartUpParity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			r := newManagerRig(t, func(c *Config) {
-				c.SessionID = func(p Peer) (uint16, bool) { return tc.session, p == testPeer }
+				c.SessionID = func(p Peer) (datatype.SessionID, bool) { return datatype.SessionID(tc.session), p == testPeer }
 			})
 			r.queue(2, statusPtr(tc.status))
 			r.m.mu.Lock()
-			r.m.startUpSuppress[testPeer] = tc.suppress
+			r.m.startUpSuppress[testPeer] = datatype.SessionID(tc.suppress)
 			r.m.mu.Unlock()
 			r.m.onSoftwareVersionChanged(testPeer, 1, true)
 			if failed, _ := r.counts(); failed != tc.wantFailed {

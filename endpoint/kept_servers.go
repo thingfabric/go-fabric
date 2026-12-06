@@ -7,6 +7,7 @@ import (
 	"reflect"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // keptSlot names which of the endpoint's materialisation sources a kept
@@ -21,7 +22,7 @@ const (
 // keptKey identifies a kept server on its endpoint.
 type keptKey struct {
 	slot    keptSlot
-	cluster uint32
+	cluster datatype.ClusterID
 }
 
 // keptServer is a kept instance and the source it was built from.
@@ -40,7 +41,7 @@ func (e *Endpoint) keepStateful(slot keptSlot, src any, built []contract.Cluster
 	st := e.endpointState()
 	st.instMu.Lock()
 	defer st.instMu.Unlock()
-	seen := map[uint32]struct{}{}
+	seen := map[datatype.ClusterID]struct{}{}
 	for i, s := range built {
 		if _, ok := s.(contract.StatefulServer); !ok {
 			continue

@@ -25,27 +25,30 @@ import (
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // switchTopology is the node of the case: our node 100 on fabric 1 and
 // the OnOffLightSwitch on endpoint 1, serving Identify, Descriptor and
 // Binding, declaring the device type's mandatory client clusters.
-type switchTopology struct{ clients []uint32 }
+type switchTopology struct{ clients []datatype.ClusterID }
 
-func (switchTopology) NodeID(fabricIndex uint8) (uint64, bool) { return 100, fabricIndex == 1 }
-func (switchTopology) HasEndpoint(ep uint16) bool              { return ep <= 1 }
-func (switchTopology) HasServer(ep uint16, cluster uint32) bool {
-	return ep == 1 && slices.Contains([]uint32{0x0003, 0x001D, 0x001E}, cluster)
+func (switchTopology) NodeID(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool) {
+	return 100, fabricIndex == 1
+}
+func (switchTopology) HasEndpoint(ep datatype.EndpointNumber) bool { return ep <= 1 }
+func (switchTopology) HasServer(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool {
+	return ep == 1 && slices.Contains([]datatype.ClusterID{0x0003, 0x001D, 0x001E}, cluster)
 }
 
-func (s switchTopology) ClientClusters(ep uint16) []uint32 {
+func (s switchTopology) ClientClusters(ep datatype.EndpointNumber) []datatype.ClusterID {
 	if ep != 1 {
 		return nil
 	}
 	return s.clients
 }
-func (switchTopology) HasGroupKey(uint8, uint16) bool { return false }
+func (switchTopology) HasGroupKey(datatype.FabricIndex, datatype.GroupID) bool { return false }
 
 // dormantLog signals the manager's "binding.entry.dormant" record.
 type dormantLog struct{ dormant chan struct{} }
@@ -76,11 +79,11 @@ func TestBindingServerParityMatterJS(t *testing.T) {
 		if !ok {
 			t.Fatal("no OnOffLightSwitch in the schema")
 		}
-		var clients []uint32
+		var clients []datatype.ClusterID
 		for i := range def.Requirements {
 			r := &def.Requirements[i]
 			if r.Element == schema.RequirementClientCluster && r.HasID && r.Conformance.Op == "M" {
-				clients = append(clients, r.ID)
+				clients = append(clients, datatype.ClusterID(r.ID))
 			}
 		}
 		log := dormantLog{dormant: make(chan struct{}, 1)}

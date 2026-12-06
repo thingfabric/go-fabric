@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // floatReading is a FloatMeasurementSource with one fixed reading.
@@ -27,23 +28,37 @@ func (floatReading) MatterMeasurementClass() contract.MeasurementClass {
 // at db91886c; W3-club1-08).
 func TestReadingBoundsParity(t *testing.T) {
 	t.Parallel()
-	servers := map[string]func(contract.FloatMeasurementSource) interface{ MatterRead(uint32) (any, bool) }{
-		"Temperature": func(s contract.FloatMeasurementSource) interface{ MatterRead(uint32) (any, bool) } {
+	servers := map[string]func(contract.FloatMeasurementSource) interface {
+		MatterRead(datatype.AttributeID) (any, bool)
+	}{
+		"Temperature": func(s contract.FloatMeasurementSource) interface {
+			MatterRead(datatype.AttributeID) (any, bool)
+		} {
 			return NewTemperatureServer(s)
 		},
-		"Humidity": func(s contract.FloatMeasurementSource) interface{ MatterRead(uint32) (any, bool) } {
+		"Humidity": func(s contract.FloatMeasurementSource) interface {
+			MatterRead(datatype.AttributeID) (any, bool)
+		} {
 			return NewHumidityServer(s)
 		},
-		"Illuminance": func(s contract.FloatMeasurementSource) interface{ MatterRead(uint32) (any, bool) } {
+		"Illuminance": func(s contract.FloatMeasurementSource) interface {
+			MatterRead(datatype.AttributeID) (any, bool)
+		} {
 			return NewIlluminanceServer(s)
 		},
-		"Pressure": func(s contract.FloatMeasurementSource) interface{ MatterRead(uint32) (any, bool) } {
+		"Pressure": func(s contract.FloatMeasurementSource) interface {
+			MatterRead(datatype.AttributeID) (any, bool)
+		} {
 			return NewPressureServer(s)
 		},
-		"Flow": func(s contract.FloatMeasurementSource) interface{ MatterRead(uint32) (any, bool) } {
+		"Flow": func(s contract.FloatMeasurementSource) interface {
+			MatterRead(datatype.AttributeID) (any, bool)
+		} {
 			return NewFlowServer(s)
 		},
-		"CO2": func(s contract.FloatMeasurementSource) interface{ MatterRead(uint32) (any, bool) } {
+		"CO2": func(s contract.FloatMeasurementSource) interface {
+			MatterRead(datatype.AttributeID) (any, bool)
+		} {
 			return NewCO2ConcentrationServer(s)
 		},
 	}
@@ -63,7 +78,9 @@ func TestReadingBoundsParity(t *testing.T) {
 		{"CO2 above MaxMeasuredValue", 2e5, float32(100000)},
 		{"CO2 below MinMeasuredValue", -1, float32(0)},
 	} {
-		var srv interface{ MatterRead(uint32) (any, bool) }
+		var srv interface {
+			MatterRead(datatype.AttributeID) (any, bool)
+		}
 		if c.name[:3] == "CO2" {
 			srv = NewCO2ConcentrationServer(floatReading(c.reading))
 		} else {
@@ -105,17 +122,17 @@ func TestElectricalPowerReadingBoundsParity(t *testing.T) {
 	t.Parallel()
 	const bound = int64(1) << 62
 	for attr, text := range map[uint32]string{
-		attrElPwrVoltage: "-2^62 to 2^62", attrElPwrActiveCurrnt: "-2^62 to 2^62",
-		attrElPwrActivePower: "-2^62 to 2^62", attrElPwrFrequency: "0 to 1000000",
+		uint32(attrElPwrVoltage): "-2^62 to 2^62", uint32(attrElPwrActiveCurrnt): "-2^62 to 2^62",
+		uint32(attrElPwrActivePower): "-2^62 to 2^62", uint32(attrElPwrFrequency): "0 to 1000000",
 	} {
-		if got := electricalPowerInst.Definition().Attribute(attr).Constraint.Text; got != text {
+		if got := electricalPowerInst.Definition().Attribute(datatype.AttributeID(attr)).Constraint.Text; got != text {
 			t.Errorf("attribute 0x%04X: the definition's constraint is %q, the server holds %q", attr, got, text)
 		}
 	}
 	inf := math.Inf(1)
 	for _, c := range []struct {
 		name    string
-		attr    uint32
+		attr    datatype.AttributeID
 		reading float64
 		want    any
 	}{

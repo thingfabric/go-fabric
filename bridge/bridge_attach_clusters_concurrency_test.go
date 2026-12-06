@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -71,7 +72,7 @@ func TestAttachClustersConcurrentWithLiveRead(t *testing.T) {
 		for _, tc := range []struct {
 			name    string
 			path    im.ConcreteAttributePath
-			cluster uint32
+			cluster datatype.ClusterID
 		}{
 			{"root", rootPath, 0x0028},
 			{"aggregator", aggPath, 0x001D},

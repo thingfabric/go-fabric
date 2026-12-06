@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -103,7 +104,7 @@ type InvokeOptions struct {
 type Result struct {
 	// Command is the response command id; HasFields reports whether the
 	// answer carried a response command, Fields its fields.
-	Command   uint32
+	Command   datatype.CommandID
 	HasFields bool
 	Fields    spec.Node
 	// Status is the command's status: Success with fields, or the

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
@@ -28,7 +29,7 @@ type handoff struct {
 // initiate runs the commissioner up to its operational hand-off — PASE,
 // attestation, the NOC — and returns what FinalizeCommissioning was
 // handed; neither CASE nor CommissioningComplete follows.
-func initiate(t *testing.T, site *fabrictest.Site, u *fabrictest.Pair, nodeID uint64) handoff {
+func initiate(t *testing.T, site *fabrictest.Site, u *fabrictest.Pair, nodeID datatype.NodeID) handoff {
 	t.Helper()
 	var h handoff
 	err := site.Run(parityCtx(t), func(ctx context.Context) error {

@@ -12,8 +12,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -46,8 +47,8 @@ func TestClosureControlAdvertisesItsClusterIDAndFeatureMap(t *testing.T) {
 	t.Parallel()
 	srv := closure.NewControlServer((&recordingHandlers{}).config())
 
-	if got := srv.MatterClusterID(); got != clusterwire.ClosureControlClusterID {
-		t.Errorf("MatterClusterID = 0x%04X, want 0x%04X", got, clusterwire.ClosureControlClusterID)
+	if got := srv.MatterClusterID(); got != closuredef.ClusterID {
+		t.Errorf("MatterClusterID = 0x%04X, want 0x%04X", got, closuredef.ClusterID)
 	}
 	if got := srv.FeatureMap(); got != closure.PositioningVentilationFeatureMap {
 		t.Errorf("FeatureMap = 0x%X, want 0x%X", got, closure.PositioningVentilationFeatureMap)
@@ -64,18 +65,19 @@ func TestClosureControlAdvertisesItsClusterIDAndFeatureMap(t *testing.T) {
 }
 
 // TestClosureControlMoveToAcceptsEveryPayloadShape drives MoveTo through
-// each shape moveToRequest normalises: the generated request the bridge
-// decodes, a pointer to it, and the bridge's generic tag map.
+// each shape it arrives in: the generated request, a pointer to it, and
+// the wire payload decoded through the definition as the bridge decodes
+// it ([invokeWire]).
 // Each must reach the device handler with the same target, because the
 // shape a payload arrives in is a transport detail and must not change
 // what the drive does.
 func TestClosureControlMoveToAcceptsEveryPayloadShape(t *testing.T) {
 	t.Parallel()
-	pos := clusterwire.ClosureTargetPositionMoveToVentilationPosition
+	pos := closuredef.TargetPositionMoveToVentilationPosition
 
 	shapes := map[string]any{
-		"typed value":    closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(&pos)},
-		"typed pointer":  &closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(&pos)},
+		"typed value":    closuredef.MoveToRequest{Position: &pos},
+		"typed pointer":  &closuredef.MoveToRequest{Position: &pos},
 		"bridge tag map": map[uint8]any{0: uint64(pos)},
 	}
 	for name, fields := range shapes {
@@ -83,9 +85,7 @@ func TestClosureControlMoveToAcceptsEveryPayloadShape(t *testing.T) {
 			t.Parallel()
 			h := &recordingHandlers{}
 			srv := ready(closure.NewControlServer(h.config()))
-			if _, err := srv.MatterInvoke(
-				context.Background(), clusterwire.ClosureControlCmdMoveTo, fields,
-			); err != nil {
+			if _, err := invokeWire(context.Background(), srv, closuredef.CmdMoveTo, fields); err != nil {
 				t.Fatalf("MoveTo: %v", err)
 			}
 			if len(h.moved) != 1 || h.moved[0] != pos {
@@ -107,7 +107,7 @@ func TestClosureControlMoveToRejectsAPayloadItCannotRead(t *testing.T) {
 		// The raw TLV is the bridge's to decode (through the generated
 		// definition); the server takes the decoded request only.
 		"raw TLV": closureMoveToPayload(t, func(e *tlv.Encoder) {
-			e.PutUint(tlv.ContextTag(0), uint64(clusterwire.ClosureTargetPositionMoveToFullyOpen))
+			e.PutUint(tlv.ContextTag(0), uint64(closuredef.TargetPositionMoveToFullyOpen))
 		}),
 		// Position is TargetPositionEnum, an enum8
 		// (closure-control.element.ts:79,97): a wider integer is a
@@ -123,15 +123,17 @@ func TestClosureControlMoveToRejectsAPayloadItCannotRead(t *testing.T) {
 		// Every field explicitly null reads as absent, and all three
 		// fields are "O.a+" — at least one is mandatory.
 		"all fields null": map[uint8]any{0: nil, 1: nil, 2: nil},
-		// A shape the normaliser has no case for.
+		// A shape the server has no case for.
 		"unknown Go type": "MoveToFullyOpen",
+		// The tag map handed over as it is: no longer read (E8).
+		"tag map handed over": closureTagMap{0: uint64(closuredef.TargetPositionMoveToFullyOpen)},
 	}
 	for name, fields := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h := &recordingHandlers{}
 			srv := ready(closure.NewControlServer(h.config()))
-			_, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, fields)
+			_, err := invokeWire(context.Background(), srv, closuredef.CmdMoveTo, fields)
 			if err == nil {
 				t.Fatal("MoveTo accepted a payload it cannot read")
 			}
@@ -158,7 +160,7 @@ func TestClosureControlMoveToTagMapCarriesLatchAndSpeed(t *testing.T) {
 	h := &recordingHandlers{}
 	srv := ready(closure.NewControlServer(h.config()))
 
-	_, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, map[uint8]any{
+	_, err := invokeWire(context.Background(), srv, closuredef.CmdMoveTo, map[uint8]any{
 		1: true,
 		2: uint64(2),
 	})
@@ -177,27 +179,27 @@ func TestClosureControlMoveToTagMapCarriesLatchAndSpeed(t *testing.T) {
 func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 	t.Parallel()
 	srv := closure.NewControlServer(closure.Config{})
-	pos := clusterwire.ClosureTargetPositionMoveToFullyOpen
+	pos := closuredef.TargetPositionMoveToFullyOpen
 
 	if _, err := srv.MatterInvoke(
-		context.Background(), clusterwire.ClosureControlCmdMoveTo,
-		closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(&pos)},
+		context.Background(), closuredef.CmdMoveTo,
+		closuredef.MoveToRequest{Position: &pos},
 	); specserver.StatusOf(err) != im.StatusInvalidInState {
 		t.Errorf("MoveTo on an unready closure without a handler: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
 	// The state must not claim a move that never left the process.
-	if raw, ok := srv.MatterRead(clusterwire.ClosureControlAttrMainState); !ok ||
-		raw.(uint8) != uint8(clusterwire.ClosureMainStateSetupRequired) {
+	if raw, ok := srv.MatterRead(closuredef.AttrMainState); !ok ||
+		raw.(uint8) != uint8(closuredef.MainStateSetupRequired) {
 		t.Errorf("MainState = %v, want SetupRequired after a failed MoveTo", raw)
 	}
 	// Stop acts only on a closure in motion (cluster§5.4.8.1); in
 	// SetupRequired it changes nothing and answers SUCCESS, handler or not.
-	if _, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdStop, nil); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, nil); err != nil {
 		t.Errorf("Stop outside a motion: %v, want SUCCESS", err)
 	}
-	srv.SetMainState(clusterwire.ClosureMainStateMoving)
+	srv.SetMainState(closuredef.MainStateMoving)
 	if _, err := srv.MatterInvoke(
-		context.Background(), clusterwire.ClosureControlCmdStop, nil,
+		context.Background(), closuredef.CmdStop, nil,
 	); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("Stop of a moving closure without a handler: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
@@ -212,14 +214,14 @@ func TestClosureControlStopReportsADeviceRefusal(t *testing.T) {
 	sentinel := errors.New("drive is jammed")
 	h := &recordingHandlers{stopErr: sentinel}
 	srv := ready(closure.NewControlServer(h.config()))
-	srv.SetMainState(clusterwire.ClosureMainStateMoving) // Stop acts on a closure in motion only
+	srv.SetMainState(closuredef.MainStateMoving) // Stop acts on a closure in motion only
 
-	_, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdStop, nil)
+	_, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, nil)
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("err = %v, want it to wrap %v", err, sentinel)
 	}
-	if raw, ok := srv.MatterRead(clusterwire.ClosureControlAttrMainState); !ok ||
-		raw.(uint8) != uint8(clusterwire.ClosureMainStateMoving) {
+	if raw, ok := srv.MatterRead(closuredef.AttrMainState); !ok ||
+		raw.(uint8) != uint8(closuredef.MainStateMoving) {
 		t.Errorf("MainState = %v, want Moving — a refused Stop is not a stop", raw)
 	}
 }
@@ -239,4 +241,26 @@ func TestClosureControlUnknownCommandIsRefused(t *testing.T) {
 	if h.stopped != 0 || len(h.moved) != 0 {
 		t.Fatal("an unknown command reached a device handler")
 	}
+}
+
+// closureTagMap is a tag map [invokeWire] hands over as it is.
+type closureTagMap map[uint8]any
+
+// invokeWire invokes cmd on srv as the bridge does: a tag map stands for
+// the payload a controller sends, decoded through the ClosureControl
+// definition first ([paritytest.WireRequest]), whose refusal answers the
+// command; a [closureTagMap] is handed over as a tag map, any other value
+// as it is.
+func invokeWire(ctx context.Context, srv *closure.ControlServer, cmd datatype.CommandID, fields any) (any, error) {
+	switch m := fields.(type) {
+	case closureTagMap:
+		fields = map[uint8]any(m)
+	case map[uint8]any:
+		req, err := paritytest.WireRequest(closuredef.Definition, cmd, m)
+		if err != nil {
+			return nil, err
+		}
+		fields = req
+	}
+	return srv.MatterInvoke(ctx, cmd, fields)
 }

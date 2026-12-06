@@ -12,6 +12,7 @@ import (
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
@@ -28,7 +29,7 @@ func TestSetAttributesStoredInsideAnOpenWindowW2B6(t *testing.T) {
 	sink := &funcSink{}
 	srv := hepaServer(t, specserver.Config{Sink: sink})
 	windowOpen, release := make(chan struct{}), make(chan struct{})
-	sink.fn = func(context.Context, uint32, any) error {
+	sink.fn = func(context.Context, datatype.AttributeID, any) error {
 		close(windowOpen)
 		<-release
 		return nil
@@ -60,7 +61,7 @@ func TestSetAttributesStoredInsideAnOpenWindowW2B6(t *testing.T) {
 		}
 		storedDone.Store(true)
 	}
-	if err := specseam.SetAttributesStored(srv, contract.OriginHostSet, map[uint32]any{hepa.AttrCondition: uint8(41)}, stored); err != nil {
+	if err := specseam.SetAttributesStored(srv, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(41)}, stored); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-writeDone; err != nil {

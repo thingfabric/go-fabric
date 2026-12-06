@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -23,8 +24,8 @@ func TestHeldWriteKeepsOnePathPerNotification(t *testing.T) {
 		if left := tbl.holdPaths(ep, nil, []im.ConcreteAttributePath{p}); len(left) != 0 {
 			t.Fatal("the path was not held")
 		}
-		tbl.holdAdvance(ep, 6, []uint32{0})
-		tbl.holdMarks(ep, nil, 6, []uint32{0})
+		tbl.holdAdvance(ep, 6, []datatype.AttributeID{0})
+		tbl.holdMarks(ep, nil, 6, []datatype.AttributeID{0})
 	}
 	tbl.mu.Lock()
 	n := len(tbl.held[3].paths)

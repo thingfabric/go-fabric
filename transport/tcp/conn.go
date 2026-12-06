@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // Handler handles one message of a connection. release hands the
@@ -251,6 +252,11 @@ func (c *Conn) Remote() net.Addr { return c.remote }
 // Reliable is true: TCP guarantees delivery, so MRP is not used over
 // it (TcpChannel.ts:44, Session.ts:355-356).
 func (c *Conn) Reliable() bool { return true }
+
+// Transport is [route.TransportTCP]: the connection names its transport
+// itself, as matter.js's MessageChannel names its type
+// (packages/protocol/src/protocol/MessageChannel.ts:74 at db91886c).
+func (c *Conn) Transport() route.Transport { return route.TransportTCP }
 
 // Incoming reports whether the peer opened the connection.
 func (c *Conn) Incoming() bool { return c.incoming }

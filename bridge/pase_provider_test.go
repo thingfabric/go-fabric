@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
 
@@ -120,7 +121,7 @@ func TestPerExchangePaseProvider_ResetClearsAll(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
 		for id := uint16(1); id <= 5; id++ {
-			p.Resolve(onExchange(id))
+			p.Resolve(onExchange(datatype.ExchangeID(id)))
 		}
 		if got := p.Active(); got != 5 {
 			t.Errorf("Active before Reset: %d, want 5", got)

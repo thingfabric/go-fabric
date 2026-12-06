@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -75,9 +76,9 @@ func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 		bridgeKey := bytes.Repeat([]byte{0x11}, 16)
 		peerKey := bytes.Repeat([]byte{0x22}, 16)
 		const (
-			bridgeNodeID uint64 = 0xAAAA1111
-			peerNodeID   uint64 = 0xBBBB2222
-			sessionID    uint16 = 55
+			bridgeNodeID datatype.NodeID    = 0xAAAA1111
+			peerNodeID   datatype.NodeID    = 0xBBBB2222
+			sessionID    datatype.SessionID = 55
 		)
 		bridgeSess, err := channel.New(channel.Config{
 			EncryptKey:     bridgeKey,
@@ -102,7 +103,7 @@ func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 
 		b, nw := newStartedBridgeNet(t)
 		b.AttachSessionLookup(sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-			if id == sessionID {
+			if datatype.SessionID(id) == sessionID {
 				return bridgeSess, true
 			}
 			return nil, false

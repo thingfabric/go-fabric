@@ -24,7 +24,7 @@ func TestClientNodeConfigurationVersionParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
 			rc.Node.Hooks.ConfigurationVersionChanged = func(ep *client.Endpoint) {
 				mu.Lock()
-				changed = append(changed, ep.Number())
+				changed = append(changed, uint16(ep.Number()))
 				mu.Unlock()
 			}
 		}}})

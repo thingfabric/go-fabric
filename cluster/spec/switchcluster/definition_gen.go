@@ -15,32 +15,33 @@ package switchcluster
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x003B
-	Name             = "Switch"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x003B
+	Name                         = "Switch"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrNumberOfPositions uint32 = 0x0000 // uint8, M, R V, F
-	AttrCurrentPosition   uint32 = 0x0001 // uint8, M, R V, N
-	AttrMultiPressMax     uint32 = 0x0002 // uint8, MSM, R V, F
+	AttrNumberOfPositions datatype.AttributeID = 0x0000 // uint8, M, R V, F
+	AttrCurrentPosition   datatype.AttributeID = 0x0001 // uint8, M, R V, N
+	AttrMultiPressMax     datatype.AttributeID = 0x0002 // uint8, MSM, R V, F
 )
 
 // Event ids.
 const (
-	EventSwitchLatched      uint32 = 0x00 // info, LS
-	EventInitialPress       uint32 = 0x01 // info, MS
-	EventLongPress          uint32 = 0x02 // info, MSL
-	EventShortRelease       uint32 = 0x03 // info, MSR
-	EventLongRelease        uint32 = 0x04 // info, MSL
-	EventMultiPressOngoing  uint32 = 0x05 // info, MSM & !AS
-	EventMultiPressComplete uint32 = 0x06 // info, MSM
+	EventSwitchLatched      datatype.EventID = 0x00 // info, LS
+	EventInitialPress       datatype.EventID = 0x01 // info, MS
+	EventLongPress          datatype.EventID = 0x02 // info, MSL
+	EventShortRelease       datatype.EventID = 0x03 // info, MSR
+	EventLongRelease        datatype.EventID = 0x04 // info, MSL
+	EventMultiPressOngoing  datatype.EventID = 0x05 // info, MSM & !AS
+	EventMultiPressComplete datatype.EventID = 0x06 // info, MSM
 )
 
 // Feature is a Switch FeatureMap bit.

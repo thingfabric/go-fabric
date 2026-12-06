@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -344,8 +345,8 @@ type lookupFailingStore struct {
 	acks  atomic.Int32
 }
 
-func (s *lookupFailingStore) GetFabric(ctx context.Context, fabricIndex uint8) (store.FabricRecord, error) {
-	if fabricIndex == s.index {
+func (s *lookupFailingStore) GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (store.FabricRecord, error) {
+	if fabricIndex == datatype.FabricIndex(s.index) {
 		return store.FabricRecord{}, errors.New("test: the store could not answer")
 	}
 	return s.Port.GetFabric(ctx, fabricIndex)
@@ -370,7 +371,7 @@ func TestOwedFabricRemovalWaitsWhenTheStoreCannotAnswer(t *testing.T) {
 
 	db := openDB(t, path)
 	cfg := minimalConfig(db)
-	failing := &lookupFailingStore{Port: store.New(db), index: seeded.FabricIndex}
+	failing := &lookupFailingStore{Port: store.New(db), index: uint8(seeded.FabricIndex)}
 	cfg.Store.Credentials = failing
 	if first := startObserved(t, cfg); len(first) != 0 {
 		t.Fatalf("OnFabricRemoved while the store could not answer: %+v; want none", first)

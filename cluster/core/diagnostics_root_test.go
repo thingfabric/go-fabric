@@ -12,6 +12,7 @@ import (
 	ethdiagdef "thingfabric.dev/go-fabric/cluster/spec/ethernetnetworkdiagnostics"
 	swdiagdef "thingfabric.dev/go-fabric/cluster/spec/softwarediagnostics"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -53,7 +54,7 @@ func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, swdiagdef.Definition, uint32(swdiagdef.FeatureWatermarks))
-	for id, want := range map[uint32]uint64{
+	for id, want := range map[datatype.AttributeID]uint64{
 		swdiagdef.AttrCurrentHeapFree: 100, swdiagdef.AttrCurrentHeapUsed: 200, swdiagdef.AttrCurrentHeapHighWatermark: 300,
 	} {
 		if v, ok := srv.MatterRead(id); !ok || v != want {
@@ -67,7 +68,7 @@ func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 	if _, ok := srv.MatterRead(swdiagdef.AttrThreadMetrics); ok {
 		t.Error("ThreadMetrics served")
 	}
-	if !slices.Equal(srv.MatterAcceptedCommands(), []uint32{swdiagdef.CmdResetWatermarks}) {
+	if !slices.Equal(srv.MatterAcceptedCommands(), []datatype.CommandID{swdiagdef.CmdResetWatermarks}) {
 		t.Errorf("accepted %v", srv.MatterAcceptedCommands())
 	}
 	if _, err := srv.MatterInvoke(ctx, swdiagdef.CmdResetWatermarks, nil); err != nil || h.resets != 1 {
@@ -96,7 +97,7 @@ func (e ether) TimeSinceReset() (uint64, bool)          { return 42, e.known }
 // EthernetDiagnosticsCluster.cpp:69-121).
 func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 	t.Parallel()
-	optional := []uint32{ethdiagdef.AttrPhyRate, ethdiagdef.AttrFullDuplex, ethdiagdef.AttrCarrierDetect, ethdiagdef.AttrTimeSinceReset}
+	optional := []datatype.AttributeID{ethdiagdef.AttrPhyRate, ethdiagdef.AttrFullDuplex, ethdiagdef.AttrCarrierDetect, ethdiagdef.AttrTimeSinceReset}
 	srv, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{known: true}, Attributes: optional})
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +106,7 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 	if len(srv.MatterAcceptedCommands()) != 0 {
 		t.Errorf("accepted %v", srv.MatterAcceptedCommands())
 	}
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		ethdiagdef.AttrPhyRate: uint8(ethdiagdef.PHYRateRate1G), ethdiagdef.AttrFullDuplex: true,
 		ethdiagdef.AttrCarrierDetect: true, ethdiagdef.AttrTimeSinceReset: uint64(42),
 	} {
@@ -117,7 +118,7 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		ethdiagdef.AttrPhyRate: nil, ethdiagdef.AttrFullDuplex: nil, ethdiagdef.AttrCarrierDetect: nil, ethdiagdef.AttrTimeSinceReset: uint64(0),
 	} {
 		if v, ok := unknown.MatterRead(id); !ok || v != want {
@@ -130,7 +131,7 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 	if _, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{}); !errors.Is(err, ErrNilReporter) {
 		t.Errorf("no reporter: %v", err)
 	}
-	if _, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{}, Attributes: []uint32{ethdiagdef.AttrPacketRxCount}}); err == nil {
+	if _, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{}, Attributes: []datatype.AttributeID{ethdiagdef.AttrPacketRxCount}}); err == nil {
 		t.Error("PacketRxCount accepted without PKTCNT")
 	}
 }

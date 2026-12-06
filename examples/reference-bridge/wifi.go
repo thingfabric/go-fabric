@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -87,7 +88,7 @@ func (w *demoWiFi) nodeConfig() *node.WiFi {
 	return &node.WiFi{
 		Reporter:   w,
 		Features:   wifidiagdef.FeaturePacketCounts | wifidiagdef.FeatureErrorCounts,
-		Attributes: []uint32{wifidiagdef.AttrCurrentMaxRate},
+		Attributes: []datatype.AttributeID{wifidiagdef.AttrCurrentMaxRate},
 	}
 }
 

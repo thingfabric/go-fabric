@@ -11,12 +11,17 @@ import (
 	"slices"
 	"strings"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/bootid"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -26,7 +31,7 @@ import (
 // addition to the device's primary type so Apple Home / Google Home
 // recognise the endpoint as part of a Matter Bridge — without it,
 // Apple's iCloud-Heim sync rejects the topology after Subscribe.
-const matterDeviceTypeBridgedNode uint32 = 0x0013
+const matterDeviceTypeBridgedNode datatype.DeviceTypeID = 0x0013
 
 // ClusterServers returns the dispatchable cluster servers for ep —
 // the slice the bridge attaches to its TLV dispatcher for this
@@ -394,7 +399,7 @@ func (ep *Endpoint) measuredServers() []contract.ClusterServer {
 // PowerSourceServer and its Descriptor only).
 func partClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contract.ClusterServer {
 	out := make([]contract.ClusterServer, 0, len(inner)+2)
-	if schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(ep.DeviceType), identifyClusterID) {
+	if schema.DeviceTypeRequiresServerCluster(ep.DeviceType, identifyClusterID) {
 		out = append(out, ep.identifyServer())
 	}
 	out = append(out, inner...)
@@ -414,9 +419,9 @@ func partClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contract
 // the final, immutable slice, and every ServerList read returns the IDs of
 // the clusters mounted on the endpoint — no duplicates, deterministic order.
 func installServerList(descriptor *mattercore.Descriptor, mounted []contract.ClusterServer) {
-	descriptor.SetServerListProvider(func() []uint32 {
-		ids := make([]uint32, 0, len(mounted))
-		seen := make(map[uint32]struct{}, len(mounted))
+	descriptor.SetServerListProvider(func() []datatype.ClusterID {
+		ids := make([]datatype.ClusterID, 0, len(mounted))
+		seen := make(map[datatype.ClusterID]struct{}, len(mounted))
 		for _, srv := range mounted {
 			if srv == nil {
 				continue
@@ -517,13 +522,13 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 	supplied := false
 	kept := make([]contract.ClusterServer, 0, len(inner)+1)
 	for _, srv := range inner {
-		if srv != nil && srv.MatterClusterID() == mattercore.GroupsClusterID {
+		if srv != nil && srv.MatterClusterID() == groupsdef.ClusterID {
 			supplied = true
 			continue
 		}
 		kept = append(kept, srv)
 	}
-	if !supplied && !stackClusterWanted(ep, mattercore.GroupsClusterID) {
+	if !supplied && !stackClusterWanted(ep, groupsdef.ClusterID) {
 		return inner
 	}
 	srv, err := mattercore.NewGroups(ep.ID, ep.groups, func() uint16 {
@@ -542,8 +547,8 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 // ([Spec.OptIn]) — matter.js mounts an optional GroupsServer or
 // ScenesManagementServer where the endpoint type is extended with it
 // (packages/node/src/endpoint/type/MutableEndpoint.ts:95-112).
-func stackClusterWanted(ep *Endpoint, id uint32) bool {
-	dt := schema.DeviceTypeID(ep.DeviceType)
+func stackClusterWanted(ep *Endpoint, id datatype.ClusterID) bool {
+	dt := ep.DeviceType
 	if schema.DeviceTypeRequiresServerCluster(dt, id) {
 		return true
 	}
@@ -570,13 +575,13 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 	supplied := false
 	kept := make([]contract.ClusterServer, 0, len(inner)+1)
 	for _, srv := range inner {
-		if srv != nil && srv.MatterClusterID() == mattercore.ScenesManagementClusterID {
+		if srv != nil && srv.MatterClusterID() == scenesdef.ClusterID {
 			supplied = true
 			continue
 		}
 		kept = append(kept, srv)
 	}
-	if !supplied && !stackClusterWanted(ep, mattercore.ScenesManagementClusterID) {
+	if !supplied && !stackClusterWanted(ep, scenesdef.ClusterID) {
 		return inner
 	}
 	state := ep.scenesState()
@@ -585,14 +590,14 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 	srv, err := mattercore.NewScenesManagement(mattercore.ScenesConfig{
 		State:    state,
 		Siblings: func() []contract.ClusterServer { return siblings },
-		GroupKnown: func(ctx context.Context, fabric uint8, groupID uint16) bool {
+		GroupKnown: func(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) bool {
 			ok, err := gm.HasKeyMapping(ctx, fabric, groupID)
 			return err == nil && ok
 		},
 		// A store error while listing the fabrics is not a node without
 		// fabrics: ListFabrics hands it on, and FabricSceneInfo answers
 		// FAILURE (R2-C2-err-0455, decision 527).
-		ListFabrics: func(ctx context.Context) ([]uint8, error) {
+		ListFabrics: func(ctx context.Context) ([]datatype.FabricIndex, error) {
 			f, err := gm.StoredFabrics(ctx)
 			if err != nil {
 				ep.logger().Warn("endpoint: FabricSceneInfo: listing the fabrics failed; the read answers FAILURE",
@@ -646,11 +651,8 @@ func applyStatedBridgedInfo(cfg *mattercore.BridgedConfig, st bdbidef.Patch) {
 	if st.ProductUrl != nil {
 		cfg.ProductURL = *st.ProductUrl
 	}
-	if pa := st.ProductAppearance; pa != nil {
-		cfg.ProductAppearance = mattercore.ProductAppearanceStruct{Finish: uint8(pa.Finish), PrimaryColor: mattercore.PrimaryColorAbsent}
-		if !pa.PrimaryColor.Null {
-			cfg.ProductAppearance.PrimaryColor = uint8(pa.PrimaryColor.Value)
-		}
+	if st.ProductAppearance != nil {
+		cfg.ProductAppearance = st.ProductAppearance
 	}
 }
 
@@ -666,7 +668,7 @@ func bridgedVendorName(ep *Endpoint) string {
 }
 
 // identifyClusterID is the Identify cluster (identify.element.ts, 0x0003).
-const identifyClusterID uint32 = 0x0003
+const identifyClusterID datatype.ClusterID = 0x0003
 
 // enableTags opts the Descriptor into TagList with ep's [Endpoint.Tags]
 // — matter.js DescriptorServer.with("TagList") and its tagList state
@@ -680,11 +682,11 @@ func enableTags(descriptor *mattercore.Descriptor, ep *Endpoint) {
 
 // descriptorDeviceTypes is ep's DeviceTypeList: [listedDeviceTypes], each
 // with the revision [deviceTypeRevision] advertises for it.
-func descriptorDeviceTypes(ep *Endpoint) []mattercore.DeviceTypeStruct {
+func descriptorDeviceTypes(ep *Endpoint) []descdef.DeviceTypeStruct {
 	ids := listedDeviceTypes(ep)
-	out := make([]mattercore.DeviceTypeStruct, 0, len(ids))
+	out := make([]descdef.DeviceTypeStruct, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, mattercore.DeviceTypeStruct{DeviceType: uint32(id), Revision: deviceTypeRevision(id)})
+		out = append(out, descdef.DeviceTypeStruct{DeviceType: id, Revision: deviceTypeRevision(id)})
 	}
 	return out
 }

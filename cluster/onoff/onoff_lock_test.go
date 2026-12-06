@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // funcSink is a Sink that runs fn.
@@ -39,10 +40,10 @@ func within(t *testing.T, what string, fn func()) {
 }
 
 // countOnOff counts the OnOff entries among the reported attribute ids.
-func countOnOff(ids []uint32) int {
+func countOnOff(ids []datatype.AttributeID) int {
 	n := 0
 	for _, id := range ids {
-		if id == onoff.AttrOnOff {
+		if id == onoffdef.AttrOnOff {
 			n++
 		}
 	}
@@ -63,10 +64,10 @@ func TestSinkSynchronousEcho(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	var changed []uint32
+	var changed []datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
 	within(t, "On", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOn, nil); err != nil {
+		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOn, nil); err != nil {
 			t.Errorf("On: %v", err)
 		}
 	})
@@ -102,7 +103,7 @@ func TestSinkEchoFromAnotherGoroutine(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	within(t, "On", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOn, nil); err != nil {
+		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOn, nil); err != nil {
 			t.Errorf("On: %v", err)
 		}
 	})
@@ -130,7 +131,7 @@ func TestHostChangeDuringSinkLosesToTheCommand(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	within(t, "Off", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOff, nil); err != nil {
+		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOff, nil); err != nil {
 			t.Errorf("Off: %v", err)
 		}
 	})
@@ -150,7 +151,7 @@ func TestSinkEchoInTheTimedOffTick(t *testing.T) {
 	clock := newFakeClock()
 	var calls []bool
 	var srv *onoff.Server
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, TimeSource: clock, Sink: funcSink(func(_ context.Context, on bool) error {
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: clock, Sink: funcSink(func(_ context.Context, on bool) error {
 		calls = append(calls, on)
 		srv.Set(on)
 		return nil
@@ -159,7 +160,7 @@ func TestSinkEchoInTheTimedOffTick(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	within(t, "OnWithTimedOff", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: 3}); err != nil {
+		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: 3}); err != nil {
 			t.Errorf("OnWithTimedOff: %v", err)
 		}
 	})
@@ -186,13 +187,13 @@ func TestSinkEchoInvalidatesScenes(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		start bool
-		cmd   uint32
+		cmd   datatype.CommandID
 		want  int
 	}{
-		{"On from off", false, onoff.CmdOn, 1},
-		{"Off from on", true, onoff.CmdOff, 1},
-		{"On when on", true, onoff.CmdOn, 0},
-		{"Off when off", false, onoff.CmdOff, 0},
+		{"On from off", false, onoffdef.CmdOn, 1},
+		{"Off from on", true, onoffdef.CmdOff, 1},
+		{"On when on", true, onoffdef.CmdOn, 0},
+		{"Off when off", false, onoffdef.CmdOff, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

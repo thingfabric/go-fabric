@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestWiFiConnectNetworkSwitchesADisabledInterfaceOn (N4-d4wifi-1): a
@@ -29,7 +30,7 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 	ctx := t.Context()
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (uint8, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
+		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
 		Clock: clocktest.New(time.Unix(0, 0)),
 	})
 	if err != nil {
@@ -105,25 +106,25 @@ func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 	ctx := t.Context()
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (uint8, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
+		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
 		Clock: clocktest.New(time.Unix(0, 0)),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var mu sync.Mutex
-	var reported [][]uint32
+	var reported [][]datatype.AttributeID
 	w.OnAttributeChange(func(c contract.Change) {
 		mu.Lock()
 		reported = append(reported, slices.Clone(c.Attributes))
 		mu.Unlock()
 	})
-	snapshot := func() [][]uint32 {
+	snapshot := func() [][]datatype.AttributeID {
 		mu.Lock()
 		defer mu.Unlock()
 		return slices.Clone(reported)
 	}
-	namesEnabled := func(changes [][]uint32) bool {
+	namesEnabled := func(changes [][]datatype.AttributeID) bool {
 		for _, attrs := range changes {
 			if slices.Contains(attrs, netcommAttrInterfaceEnabled) {
 				return true

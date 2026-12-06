@@ -58,6 +58,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/diagevent"
@@ -67,6 +68,7 @@ import (
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -87,7 +89,7 @@ var errClosed = fmt.Errorf("%w: the controller is closed", ErrConfiguration)
 
 // DefaultVendorID is the vendor ID of our fabric when [Config] sets none:
 // 0xFFF1, one of the test vendor IDs (0xFFF1–0xFFF4).
-const DefaultVendorID uint16 = 0xFFF1
+const DefaultVendorID datatype.VendorID = 0xFFF1
 
 // DefaultPairTimeout bounds the search of [Controller.Pair] for the
 // device when its context has no deadline: a code no device answers
@@ -130,7 +132,7 @@ type Config struct {
 	Listen string
 	// VendorID is our fabric's vendor ID on its first run; 0 is
 	// [DefaultVendorID]. A loaded fabric keeps its own.
-	VendorID uint16
+	VendorID datatype.VendorID
 	// Label is our fabric's label on its first run.
 	Label string
 	// Logger receives the stack's logs; nil is slog.Default().
@@ -240,11 +242,11 @@ type Config struct {
 	// from 0 to the field's bound is [ErrConfiguration].
 	Sessions *SessionIntervals
 	// TransportPreference is the transport each peer prefers for its
-	// connections: exchange.TransportTCP is a soft hint — a connection
+	// connections: route.TransportTCP is a soft hint — a connection
 	// falls back to UDP when the peer does not serve TCP — and needs
 	// TCP.Outgoing; anything else is UDP (NetworkServer.ts:225-228,
 	// NetworkClient.ts:73-79 at db91886c).
-	TransportPreference exchange.Transport
+	TransportPreference route.Transport
 	// PeerTiming sets the connection timing of the controller's peer set,
 	// every parameter [client.Timing] names: the connection timeout, the
 	// address stagger, the delays after an error, the kick and probe
@@ -505,7 +507,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	if err != nil {
 		return nil, err
 	}
-	fcfg := commissioner.FabricConfig{VendorID: vendor, Label: cfg.Label, Store: keep, FabricID: max(random(), 1), RootNodeID: random()%0xFFFF_FFEF_FFFF_FFFF + 1}
+	fcfg := commissioner.FabricConfig{VendorID: vendor, Label: cfg.Label, Store: keep, FabricID: datatype.FabricID(max(random(), 1)), RootNodeID: datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF + 1)}
 	if _, found, err := keep.LoadFabric(); err != nil { //nolint:contextcheck // the settings store's Load takes no context
 		return nil, err
 	} else if found {
@@ -715,7 +717,7 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	if err != nil {
 		return nil, fmt.Errorf("%w: OwnNetworkProfile: %w", ErrConfiguration, err)
 	}
-	if err := cfg.Sessions.validate(); err != nil {
+	if err := validSessions(cfg.Sessions); err != nil {
 		return nil, err
 	}
 	l := cfg.Listener
@@ -770,7 +772,7 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *udp.List
 	c.live.mgr.Store(c.mgr)
 	serveCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	served := make(chan struct{})
-	handle := c.mgr.HandleDatagram // bound here: Close clears c.mgr while Serve runs
+	mgr := c.mgr // bound here: Close clears c.mgr while Serve runs
 	// A secure session's datagrams are handled in arrival order
 	// (message.SessionOrderKey), as the node's are: matter.js runs one
 	// unawaited chain per datagram (ExchangeManager.ts:661 at db021da0) and
@@ -778,12 +780,12 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *udp.List
 	// before the next I/O callback (a runtime property); chip dispatches
 	// run-to-completion on its one thread (ExchangeMgr.cpp:295-302 at
 	// 6170af84). So a request on a later exchange cannot overtake the
-	// acknowledgement that finished a BDX transfer. HandleDatagram never
+	// acknowledgement that finished a BDX transfer. HandleMessage never
 	// waits for a later datagram of its own session — protocol handlers run
 	// on goroutines of their own — so the turn is released on return.
 	go func() {
 		defer close(served)
-		_ = l.ServeOrdered(serveCtx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { handle(buf, src) })
+		_ = l.ServeOrdered(serveCtx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	c.stop = func() { cancel(); <-served; _ = l.Close() }
 	if c.names, err = openNames(log); err != nil {

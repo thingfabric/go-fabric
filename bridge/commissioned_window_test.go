@@ -9,7 +9,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -36,13 +37,13 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			w := NewCommissioningWindow()
 			if windowFirst {
 				b.AttachCommissioningWindow(w)
-				b.AttachRootClusters([]contract.ClusterServer{gc})
+				mustAttachRoot(t, b, []contract.ClusterServer{gc})
 			} else {
-				b.AttachRootClusters([]contract.ClusterServer{gc})
+				mustAttachRoot(t, b, []contract.ClusterServer{gc})
 				b.AttachCommissioningWindow(w)
 			}
 			ctx := context.Background()
-			if err := w.OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
+			if err := w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 				t.Fatal(err)
 			}
 			// The commissioner arms the fail-safe over PASE (fabric 0); AddNOC
@@ -50,7 +51,7 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			// CASE session CommissioningComplete arrives. An arm over CASE
 			// while the window is open is BusyWithOtherAdmin (#4602).
 			pase := im.WithAuthModePASE(im.WithFabricFilter(ctx, false, 0))
-			if r, err := gc.MatterInvoke(pase, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || r.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+			if r, err := gc.MatterInvoke(pase, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || r.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("ArmFailSafe over PASE: %v %+v", err, r)
 			}
 			gc.SetCurrentFabric(1)
@@ -59,10 +60,10 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			if err != nil || resp.(core.CommissioningCompleteResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("CommissioningComplete: %v %+v", err, resp)
 			}
-			if s := w.CurrentWindow().Status; s != wire.WindowStatusClosed {
+			if s := w.CurrentWindow().Status; s != core.WindowStatusClosed {
 				t.Fatalf("window-first=%v: window status %v after CommissioningComplete, want closed", windowFirst, s)
 			}
-			if err := w.OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
+			if err := w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 				t.Fatalf("window-first=%v: the next OpenWindow failed: %v", windowFirst, err)
 			}
 		}
@@ -84,7 +85,7 @@ func TestWindowTransitionsReachSubscribers(t *testing.T) {
 			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{
 				HasEndpoint: true, HasCluster: true, HasAttribute: true,
-				Endpoint: 0, Cluster: administratorCommissioningClusterID, Attribute: 0x0000,
+				Endpoint: 0, Cluster: admincommdef.ClusterID, Attribute: 0x0000,
 			}},
 		}); err != nil {
 			t.Fatal(err)
@@ -92,7 +93,7 @@ func TestWindowTransitionsReachSubscribers(t *testing.T) {
 		attachSpied(b, mgr)
 		w := NewCommissioningWindow()
 		b.AttachCommissioningWindow(w)
-		if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
+		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 			t.Fatal(err)
 		}
 		if err := w.RevokeWindow(context.Background()); err != nil {

@@ -35,7 +35,7 @@ func TestDataVersionTracker_DistinctInitialAcrossInstances(t *testing.T) {
 	seen := make(map[uint32]struct{}, 100)
 	for range 100 {
 		var dv cluster.DataVersionTracker
-		seen[dv.Current()] = struct{}{}
+		seen[uint32(dv.Current())] = struct{}{}
 	}
 	if len(seen) < 90 {
 		t.Errorf("DataVersionTracker.Current: only %d distinct values in 100 fresh trackers — random init regressed?", len(seen))

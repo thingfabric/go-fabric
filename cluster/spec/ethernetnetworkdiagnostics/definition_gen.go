@@ -15,32 +15,33 @@ package ethernetnetworkdiagnostics
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0037
-	Name             = "EthernetNetworkDiagnostics"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0037
+	Name                         = "EthernetNetworkDiagnostics"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrPhyRate        uint32 = 0x0000 // PHYRateEnum, O, R V, X
-	AttrFullDuplex     uint32 = 0x0001 // bool, O, R V, X
-	AttrPacketRxCount  uint32 = 0x0002 // uint64, PKTCNT, R V, C
-	AttrPacketTxCount  uint32 = 0x0003 // uint64, PKTCNT, R V, C
-	AttrTxErrCount     uint32 = 0x0004 // uint64, ERRCNT, R V, C
-	AttrCollisionCount uint32 = 0x0005 // uint64, ERRCNT, R V, C
-	AttrOverrunCount   uint32 = 0x0006 // uint64, ERRCNT, R V, C
-	AttrCarrierDetect  uint32 = 0x0007 // bool, O, R V, X C
-	AttrTimeSinceReset uint32 = 0x0008 // uint64, O, R V, C
+	AttrPhyRate        datatype.AttributeID = 0x0000 // PHYRateEnum, O, R V, X
+	AttrFullDuplex     datatype.AttributeID = 0x0001 // bool, O, R V, X
+	AttrPacketRxCount  datatype.AttributeID = 0x0002 // uint64, PKTCNT, R V, C
+	AttrPacketTxCount  datatype.AttributeID = 0x0003 // uint64, PKTCNT, R V, C
+	AttrTxErrCount     datatype.AttributeID = 0x0004 // uint64, ERRCNT, R V, C
+	AttrCollisionCount datatype.AttributeID = 0x0005 // uint64, ERRCNT, R V, C
+	AttrOverrunCount   datatype.AttributeID = 0x0006 // uint64, ERRCNT, R V, C
+	AttrCarrierDetect  datatype.AttributeID = 0x0007 // bool, O, R V, X C
+	AttrTimeSinceReset datatype.AttributeID = 0x0008 // uint64, O, R V, C
 )
 
 // Command ids.
 const (
-	CmdResetCounts uint32 = 0x00 // request → status, PKTCNT | ERRCNT
+	CmdResetCounts datatype.CommandID = 0x00 // request → status, PKTCNT | ERRCNT
 )
 
 // Feature is a EthernetNetworkDiagnostics FeatureMap bit.

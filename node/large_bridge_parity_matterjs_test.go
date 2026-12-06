@@ -69,7 +69,7 @@ func TestLargeBridgeParityMatterJS(t *testing.T) {
 		}
 		endpoints := map[uint16]bool{}
 		for _, a := range rep.Attributes {
-			endpoints[a.Path.Endpoint] = true
+			endpoints[uint16(a.Path.Endpoint)] = true
 		}
 		// The root, the Aggregator and every light.
 		if len(endpoints) != largeBridgeNodeCount+2 {

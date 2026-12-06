@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -19,22 +20,26 @@ import (
 type deferAuxSource struct {
 	mu      sync.Mutex
 	entries []mstore.ACLEntry
-	fn      func(context.Context, uint8)
+	fn      func(context.Context, datatype.FabricIndex)
 }
 
-func (s *deferAuxSource) AuxiliaryACL(context.Context, uint8) ([]mstore.ACLEntry, error) {
+func (s *deferAuxSource) AuxiliaryACL(context.Context, datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]mstore.ACLEntry(nil), s.entries...), nil
 }
-func (s *deferAuxSource) Fabrics(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil }
-func (s *deferAuxSource) OnGroupcastChanged(fn func(context.Context, uint8)) {
+
+func (s *deferAuxSource) Fabrics(context.Context) ([]datatype.FabricIndex, error) {
+	return []datatype.FabricIndex{1, 2}, nil
+}
+
+func (s *deferAuxSource) OnGroupcastChanged(fn func(context.Context, datatype.FabricIndex)) {
 	s.mu.Lock()
 	s.fn = fn
 	s.mu.Unlock()
 }
 
-func (s *deferAuxSource) add(ctx context.Context, fabric uint8, signal bool) {
+func (s *deferAuxSource) add(ctx context.Context, fabric datatype.FabricIndex, signal bool) {
 	s.mu.Lock()
 	s.entries = append(s.entries, mstore.ACLEntry{FabricIndex: fabric, Privilege: mstore.PrivilegeView, AuthMode: mstore.AuthModeGroup, Subjects: []uint64{uint64(fabric)}})
 	fn := s.fn
@@ -46,13 +51,13 @@ func (s *deferAuxSource) add(ctx context.Context, fabric uint8, signal bool) {
 
 type deferAuxEvents struct {
 	mu  sync.Mutex
-	got map[uint8]*uint64
+	got map[uint8]*datatype.NodeID
 }
 
-func (e *deferAuxEvents) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (e *deferAuxEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	if ev, ok := data.(core.AuxiliaryAccessUpdatedEvent); ok {
 		e.mu.Lock()
-		e.got[ev.FabricIndex] = ev.AdminNodeID
+		e.got[uint8(ev.FabricIndex)] = ev.AdminNodeID
 		e.mu.Unlock()
 	}
 }
@@ -67,7 +72,7 @@ func TestAuxiliaryEventOfADeferredChangeNamesItsOwnNode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev := &deferAuxEvents{got: map[uint8]*uint64{}}
+	ev := &deferAuxEvents{got: map[uint8]*datatype.NodeID{}}
 	ac.SetMatterEventEmitter(ev)
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
@@ -98,7 +103,7 @@ func TestAuxiliaryChangeWithoutARequestKeepsTheBatchsNode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev := &deferAuxEvents{got: map[uint8]*uint64{}}
+	ev := &deferAuxEvents{got: map[uint8]*datatype.NodeID{}}
 	ac.SetMatterEventEmitter(ev)
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)

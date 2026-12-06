@@ -12,15 +12,16 @@ import (
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // stateEvents records the StateChange events emitted.
 type stateEvents struct {
-	endpoints []uint16
+	endpoints []datatype.EndpointNumber
 	values    []bool
 }
 
-func (e *stateEvents) MatterEmitEvent(endpoint uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (e *stateEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	ev, _ := data.(bsdef.StateChangeEvent)
 	e.endpoints, e.values = append(e.endpoints, endpoint), append(e.values, ev.StateValue)
 }
@@ -99,7 +100,7 @@ type lockedEvents struct {
 	values []bool
 }
 
-func (e *lockedEvents) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (e *lockedEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	ev, _ := data.(bsdef.StateChangeEvent)
 	e.mu.Lock()
 	e.values = append(e.values, ev.StateValue)

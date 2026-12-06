@@ -10,19 +10,20 @@ import (
 	"fmt"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	store "thingfabric.dev/go-fabric/store"
 )
 
 // newFabricRecord builds a minimal FabricRecord for the given index and seed.
 // seed is used to produce unique RootPublicKey + FabricID so UNIQUE constraints
 // are not inadvertently violated between tests.
-func newFabricRecord(fabricIndex uint8, seed byte) store.FabricRecord {
+func newFabricRecord(fabricIndex datatype.FabricIndex, seed byte) store.FabricRecord {
 	var compID [8]byte
 	compID[0] = seed
 	return store.FabricRecord{
 		FabricIndex:   fabricIndex,
-		FabricID:      uint64(seed) + 1000,
-		NodeID:        uint64(seed) + 2000,
+		FabricID:      datatype.FabricID(uint64(seed) + 1000),
+		NodeID:        datatype.NodeID(uint64(seed) + 2000),
 		RootPublicKey: uncompressedP256Fixture(seed),
 		VendorID:      0x1234,
 		Label:         fmt.Sprintf("fabric-%d", seed),
@@ -42,7 +43,7 @@ func TestFabric_AddAutoAssignsIndex(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AddFabric seed=%d: %v", wantIdx, err)
 		}
-		if got != wantIdx {
+		if got != datatype.FabricIndex(wantIdx) {
 			t.Errorf("iteration %d: got fabric_index %d, want %d", wantIdx, got, wantIdx)
 		}
 	}
@@ -95,7 +96,7 @@ func TestFabric_AddAutoFillsGap(t *testing.T) {
 
 	// Insert fabric_index 1, 2, 4 explicitly.
 	for _, idx := range []uint8{1, 2, 4} {
-		rec := newFabricRecord(idx, idx)
+		rec := newFabricRecord(datatype.FabricIndex(idx), idx)
 		if _, err := s.AddFabric(ctx, rec); err != nil {
 			t.Fatalf("insert index=%d: %v", idx, err)
 		}
@@ -122,7 +123,7 @@ func TestFabric_AddExhausted(t *testing.T) {
 
 	// Fill indices 1..254.
 	for i := uint8(1); i <= 254; i++ {
-		rec := newFabricRecord(i, i) // seed == i, so each key is unique
+		rec := newFabricRecord(datatype.FabricIndex(i), i) // seed == i, so each key is unique
 		if _, err := s.AddFabric(ctx, rec); err != nil {
 			t.Fatalf("insert index=%d: %v", i, err)
 		}
@@ -198,7 +199,7 @@ func TestFabric_ListSortedByIndex(t *testing.T) {
 
 	// Insert in reverse order.
 	for _, idx := range []uint8{5, 3, 1, 4, 2} {
-		rec := newFabricRecord(idx, idx)
+		rec := newFabricRecord(datatype.FabricIndex(idx), idx)
 		if _, err := s.AddFabric(ctx, rec); err != nil {
 			t.Fatalf("insert index=%d: %v", idx, err)
 		}
@@ -213,7 +214,7 @@ func TestFabric_ListSortedByIndex(t *testing.T) {
 	}
 	for i, f := range list {
 		wantIdx := uint8(i + 1)
-		if f.FabricIndex != wantIdx {
+		if f.FabricIndex != datatype.FabricIndex(wantIdx) {
 			t.Errorf("list[%d].FabricIndex=%d want %d", i, f.FabricIndex, wantIdx)
 		}
 	}
@@ -266,7 +267,7 @@ func TestFabric_UpdateNodeID(t *testing.T) {
 	}
 
 	const newNodeID = uint64(0x0102030405060708)
-	if err := s.UpdateFabricNodeID(ctx, 6, newNodeID); err != nil {
+	if err := s.UpdateFabricNodeID(ctx, 6, datatype.NodeID(newNodeID)); err != nil {
 		t.Fatalf("UpdateFabricNodeID: %v", err)
 	}
 
@@ -274,7 +275,7 @@ func TestFabric_UpdateNodeID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetFabric: %v", err)
 	}
-	if got.NodeID != newNodeID {
+	if got.NodeID != datatype.NodeID(newNodeID) {
 		t.Errorf("NodeID=%#016x want %#016x", got.NodeID, newNodeID)
 	}
 	// Every other field must be unchanged.
@@ -295,7 +296,7 @@ func TestFabric_UpdateNodeID(t *testing.T) {
 	}
 
 	// Miss.
-	if err := s.UpdateFabricNodeID(ctx, 99, newNodeID); !errors.Is(err, store.ErrFabricNotFound) {
+	if err := s.UpdateFabricNodeID(ctx, 99, datatype.NodeID(newNodeID)); !errors.Is(err, store.ErrFabricNotFound) {
 		t.Errorf("miss: got %v, want ErrFabricNotFound", err)
 	}
 }
@@ -414,8 +415,8 @@ func TestFabric_MSBRoundTrip(t *testing.T) {
 	const maxUint64 = uint64(0xFFFF_FFFF_FFFF_FFFF)
 	rec := store.FabricRecord{
 		FabricIndex:   1,
-		FabricID:      maxUint64,
-		NodeID:        maxUint64 - 1,
+		FabricID:      datatype.FabricID(maxUint64),
+		NodeID:        datatype.NodeID(maxUint64 - 1),
 		RootPublicKey: uncompressedP256Fixture(0xFE),
 		VendorID:      0xFFFF,
 		Label:         "msb-test",
@@ -428,10 +429,10 @@ func TestFabric_MSBRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetFabric: %v", err)
 	}
-	if got.FabricID != maxUint64 {
+	if got.FabricID != datatype.FabricID(maxUint64) {
 		t.Errorf("FabricID=%016x want %016x", got.FabricID, maxUint64)
 	}
-	if got.NodeID != maxUint64-1 {
+	if got.NodeID != datatype.NodeID(maxUint64-1) {
 		t.Errorf("NodeID=%016x want %016x", got.NodeID, maxUint64-1)
 	}
 }
@@ -495,10 +496,10 @@ func TestFabric_MonotonicCounter_SequentialAllocation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AddFabric iteration %d: %v", i, err)
 		}
-		if seen[idx] {
+		if seen[uint8(idx)] {
 			t.Errorf("duplicate fabric index %d allocated", idx)
 		}
-		seen[idx] = true
+		seen[uint8(idx)] = true
 	}
 }
 
@@ -606,7 +607,7 @@ func TestAddFabric_ScanFallbackAllSlotsFullExhausted(t *testing.T) {
 
 	// Fill all 254 slots.
 	for i := uint8(1); i <= 254; i++ {
-		if _, err := s.AddFabric(ctx, newFabricRecord(i, i)); err != nil {
+		if _, err := s.AddFabric(ctx, newFabricRecord(datatype.FabricIndex(i), i)); err != nil {
 			t.Fatalf("fill slot %d: %v", i, err)
 		}
 	}
@@ -668,7 +669,7 @@ func TestAddFabric_CounterExhaustedAllSlotsFull(t *testing.T) {
 
 	// Fill all 254 slots.
 	for i := uint8(1); i <= 254; i++ {
-		if _, err := s.AddFabric(ctx, newFabricRecord(i, i)); err != nil {
+		if _, err := s.AddFabric(ctx, newFabricRecord(datatype.FabricIndex(i), i)); err != nil {
 			t.Fatalf("fill slot %d: %v", i, err)
 		}
 	}

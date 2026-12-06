@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -121,8 +122,8 @@ func (r *evictRig) nextEnd(t *testing.T) endCall {
 	return endCall{}
 }
 
-func fabricsOf(p *camera.Provider) map[uint8]int {
-	held := map[uint8]int{}
+func fabricsOf(p *camera.Provider) map[datatype.FabricIndex]int {
+	held := map[datatype.FabricIndex]int{}
 	for _, s := range p.Sessions() {
 		held[s.FabricIndex]++
 	}
@@ -253,7 +254,7 @@ func TestProviderEvictSolicitOffer(t *testing.T) {
 type evictTrace struct {
 	responses []any
 	codes     []im.StatusCode
-	sessions  []camera.ProviderSession
+	sessions  []wpdef.WebRTCSessionStruct
 	offers    int
 	ended     []portEnd
 }
@@ -313,7 +314,7 @@ func TestProviderEvictIdleZeroByteForByte(t *testing.T) {
 	}
 }
 
-func solicitReq(endpoint uint16) wpdef.SolicitOfferRequest {
+func solicitReq(endpoint datatype.EndpointNumber) wpdef.SolicitOfferRequest {
 	return solicit(wpdef.StreamUsageLiveView, func(r *wpdef.SolicitOfferRequest) { r.OriginatingEndpointId = endpoint })
 }
 
@@ -995,7 +996,7 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 	victim := r.open(a, t)
 	r.clk.Advance(evictIdle)
 	once := false
-	camera.SetEvictHook(r.p, func(v camera.ProviderSession) {
+	camera.SetEvictHook(r.p, func(v wpdef.WebRTCSessionStruct) {
 		if !once {
 			once = true
 			r.p.RemoveSession(v.Id)
@@ -1020,7 +1021,7 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 	q.open(a, t)
 	q.clk.Advance(evictIdle)
 	refill := uint16(200)
-	camera.SetEvictHook(q.p, func(v camera.ProviderSession) {
+	camera.SetEvictHook(q.p, func(v wpdef.WebRTCSessionStruct) {
 		q.p.RemoveSession(v.Id)
 		if err := q.p.UpsertSession(hostSession(refill, 1)); err != nil {
 			t.Error(err)

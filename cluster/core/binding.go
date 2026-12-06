@@ -19,6 +19,7 @@ import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -69,7 +70,7 @@ type Binding struct {
 // bindingObserver is one [Binding.OnChange] registration; its address
 // identifies it for the stop function.
 type bindingObserver struct {
-	fn func(fabricIndex uint8, added, removed []bindingdef.TargetStruct)
+	fn func(fabricIndex datatype.FabricIndex, added, removed []bindingdef.TargetStruct)
 }
 
 // TargetStruct mirrors the Binding cluster's TargetStruct (Matter
@@ -84,11 +85,11 @@ type bindingObserver struct {
 // non-zero Endpoint or Cluster is present either way, and Cluster
 // 0xFFFFFFFF stays absent.
 type TargetStruct struct {
-	Node        uint64 // 0 means "not present"
-	Group       uint16 // 0 means "not present"
-	Endpoint    uint16 // present when non-zero or EndpointPresent
-	Cluster     uint32 // present when non-zero or ClusterPresent; 0xFFFFFFFF never
-	FabricIndex uint8
+	Node        datatype.NodeID         // 0 means "not present"
+	Group       datatype.GroupID        // 0 means "not present"
+	Endpoint    datatype.EndpointNumber // present when non-zero or EndpointPresent
+	Cluster     datatype.ClusterID      // present when non-zero or ClusterPresent; 0xFFFFFFFF never
+	FabricIndex datatype.FabricIndex
 	// EndpointPresent marks Endpoint present when it is 0.
 	EndpointPresent bool
 	// ClusterPresent marks Cluster present when it is 0.
@@ -97,7 +98,7 @@ type TargetStruct struct {
 
 // bindingClusterAbsent is the Cluster sentinel the struct's documentation
 // named before the read encoder settled on 0; both read as absent.
-const bindingClusterAbsent uint32 = 0xFFFFFFFF
+const bindingClusterAbsent datatype.ClusterID = 0xFFFFFFFF
 
 // HasNode reports whether the entry names a node.
 func (t TargetStruct) HasNode() bool { return t.Node != 0 }
@@ -127,7 +128,7 @@ func (t TargetStruct) Key() string {
 	}
 	return strings.Join([]string{
 		strconv.FormatUint(uint64(t.FabricIndex), 10),
-		field(t.HasNode(), t.Node),
+		field(t.HasNode(), uint64(t.Node)),
 		field(t.HasGroup(), uint64(t.Group)),
 		field(t.HasEndpoint(), uint64(t.Endpoint)),
 		field(t.HasCluster(), uint64(t.Cluster)),
@@ -280,11 +281,11 @@ var (
 )
 
 // MatterClusterID implements [contract.ClusterServer].
-func (b *Binding) MatterClusterID() uint32 { return bindingClusterID }
+func (b *Binding) MatterClusterID() datatype.ClusterID { return bindingClusterID }
 
 // MatterRead returns the bindings list under a copy: every fabric's
 // entries, as a read without a request behind it sees them.
-func (b *Binding) MatterRead(attrID uint32) (any, bool) {
+func (b *Binding) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case bindingAttrBinding:
 		return b.entries(), true
@@ -299,7 +300,7 @@ func (b *Binding) MatterRead(attrID uint32) (any, bool) {
 // unfiltered one, and a read without a request, list every fabric's (the
 // struct carries no fabric-sensitive field). Mirrors matter.js's
 // fabric-filtered list view (ListManager.ts FabricFilteredListProxyHandler).
-func (b *Binding) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (b *Binding) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	filtered, fabric, request := im.LookupFabricFilter(ctx)
 	if attrID != bindingAttrBinding || !request || !filtered {
 		return b.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
@@ -410,7 +411,7 @@ func defTargets(l []TargetStruct) []bindingdef.TargetStruct {
 // entries each fabric gained and lost, by [TargetStruct.Key]: a changed
 // entry is one removed and one added (BindingServer.ts:127-157). A failed
 // write tells nobody.
-func (b *Binding) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (b *Binding) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := b.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -423,7 +424,7 @@ func (b *Binding) MatterWrite(ctx context.Context, attrID uint32, value any) err
 // (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457,
 // :1479 at db021da0); only a save a fabric's drop still owes is made
 // (R4-store-4001).
-func (b *Binding) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (b *Binding) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != bindingAttrBinding {
 		_, err := bindingInst.ValidateWrite(attrID, value, nil)
 		return false, refusedWrite{sentinel: fmt.Errorf("core: Binding has no writable attribute 0x%04X", attrID), status: err}
@@ -566,7 +567,7 @@ func (b *Binding) replace(origin contract.Origin, build func(before []TargetStru
 // to the [Binding.OnChange] observers like a write; there is no write
 // veto. Any other attribute is refused ([specserver.ErrNotServed] or the
 // definition's refusal).
-func (b *Binding) SetAttributes(values map[uint32]any) error {
+func (b *Binding) SetAttributes(values map[datatype.AttributeID]any) error {
 	var list []TargetStruct
 	set := false
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -591,13 +592,13 @@ func (b *Binding) SetAttributes(values map[uint32]any) error {
 
 // Handle implements [specserver.CommandRegistrar]. Binding has no command, so
 // every handler is refused with [specserver.ErrNotAccepted].
-func (b *Binding) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (b *Binding) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return b.host.Register(bindingInst, cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. Binding defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (b *Binding) EmitEvent(eventID uint32, data any) error {
+func (b *Binding) EmitEvent(eventID datatype.EventID, data any) error {
 	return b.events.EmitEvent(bindingInst, eventID, data)
 }
 
@@ -608,7 +609,7 @@ func (b *Binding) SetMatterEventEmitter(emitter contract.EventEmitter) { b.event
 // controller's write of the Binding list after it was decoded and checked
 // and before it is saved or stored, with the written entries as they
 // would be stored ([]TargetStruct, the accessing fabric stamped).
-func (b *Binding) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (b *Binding) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	b.veto.Set(fn)
 }
 
@@ -623,13 +624,13 @@ func (b *Binding) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, val
 // entries here (the Save function reports its own failure) and the save
 // stays owed: the next drop of any index, or the next write, stores the
 // list (R3-store-3052).
-func (b *Binding) RemoveFabric(fabricIndex uint8) {
+func (b *Binding) RemoveFabric(fabricIndex datatype.FabricIndex) {
 	_ = b.MatterDropFabric(context.Background(), fabricIndex)
 }
 
 // MatterDropFabric implements [contract.FabricScopedState]:
 // [Binding.RemoveFabric], answering the persisted list's save error.
-func (b *Binding) MatterDropFabric(_ context.Context, fabricIndex uint8) error {
+func (b *Binding) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	b.writeMu.Lock()
 	b.mu.Lock()
 	before := b.bindings
@@ -689,14 +690,14 @@ func (b *Binding) settleOwedLocked(list []TargetStruct) error {
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // of the entries.
-func (b *Binding) MatterHeldFabrics() []uint8 {
+func (b *Binding) MatterHeldFabrics() []datatype.FabricIndex {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	return fabricsOf(b.bindings, func(t TargetStruct) uint8 { return t.FabricIndex })
+	return fabricsOf(b.bindings, func(t TargetStruct) datatype.FabricIndex { return t.FabricIndex })
 }
 
 // bindingWriteList converts a written value into the server's entries.
-func bindingWriteList(value any, fabric uint8, request bool) ([]TargetStruct, error) {
+func bindingWriteList(value any, fabric datatype.FabricIndex, request bool) ([]TargetStruct, error) {
 	// The generated decoder hands the list as spec.List (decodeAttrBinding);
 	// the bridge's write path delivers it that way.
 	if l, ok := value.(spec.List[bindingdef.TargetStruct]); ok {
@@ -740,7 +741,7 @@ var errBindingWriteRefused = errors.New("core: Binding write refused")
 // source — neither [BindingConfig.Fabrics] nor [Binding.SetFabricSource]
 // gave one — refuses every request write, persisted or not. writeMu is
 // held.
-func (b *Binding) fabricGoneLocked(ctx context.Context, fabric uint8) error {
+func (b *Binding) fabricGoneLocked(ctx context.Context, fabric datatype.FabricIndex) error {
 	src := b.fabricSource()
 	if src == nil {
 		return bindingStatusError{code: im.StatusUnsupportedAccess, msg: "core: Binding: no fabric source to check the write's fabric against"}
@@ -773,7 +774,7 @@ func (e bindingStatusError) MatterStatusCode() im.StatusCode { return e.code }
 // the list by BindingManager.entryKey and registers the added entries and
 // unregisters the removed ones (BindingServer.ts:127-157). The entries
 // are in the generated form; it is bindingdef.Host's.
-func (b *Binding) OnChange(fn func(fabricIndex uint8, added, removed []bindingdef.TargetStruct)) (stop func()) {
+func (b *Binding) OnChange(fn func(fabricIndex datatype.FabricIndex, added, removed []bindingdef.TargetStruct)) (stop func()) {
 	if fn == nil {
 		return func() {}
 	}
@@ -809,7 +810,7 @@ func (b *Binding) notify(origin contract.Origin, before, after []TargetStruct) {
 
 // bindingDiff is one fabric's change.
 type bindingDiff struct {
-	fabric         uint8
+	fabric         datatype.FabricIndex
 	added, removed []TargetStruct
 }
 
@@ -825,8 +826,8 @@ func diffBindings(before, after []TargetStruct) []bindingDiff {
 		return m
 	}
 	oldKeys, newKeys := keys(before), keys(after)
-	byFabric := map[uint8]*bindingDiff{}
-	at := func(f uint8) *bindingDiff {
+	byFabric := map[datatype.FabricIndex]*bindingDiff{}
+	at := func(f datatype.FabricIndex) *bindingDiff {
 		d := byFabric[f]
 		if d == nil {
 			d = &bindingDiff{fabric: f}
@@ -860,20 +861,20 @@ func diffBindings(before, after []TargetStruct) []bindingDiff {
 }
 
 // MatterInvoke always rejects — Binding has no commands.
-func (b *Binding) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (b *Binding) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, im.UnsupportedCommandf("core: Binding has no commands (got 0x%02X)", cmdID)
 }
 
 // MatterReportable lists the subscribe-able attributes.
-func (b *Binding) MatterReportable() []uint32 {
-	return []uint32{bindingAttrBinding}
+func (b *Binding) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{bindingAttrBinding}
 }
 
 // MatterAttributes lists every Binding (0x001E) attribute the server
 // implements via MatterRead. Apple Home's HAP service rebuild reads
 // the full attribute set; without this the dispatcher falls back to
 // MatterReportable's single attribute.
-func (b *Binding) MatterAttributes() []uint32 {
+func (b *Binding) MatterAttributes() []datatype.AttributeID {
 	return bindingInst.MatterAttributes()
 }
 

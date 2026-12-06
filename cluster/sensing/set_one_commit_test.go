@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -22,7 +23,7 @@ func TestSetIsOneCommit(t *testing.T) {
 		o, _ := newOcc(t, sensing.OccupancyConfig{
 			Clock: newFake(), Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(1, 10, 1), HoldTime: ptr[uint16](5),
 		})
-		paritytest.SetIsOneCommit(t, "*sensing.Occupancy", o, map[uint32]any{
+		paritytest.SetIsOneCommit(t, "*sensing.Occupancy", o, map[datatype.AttributeID]any{
 			occdef.AttrOccupancy: occdef.OccupancyOccupied,
 			occdef.AttrHoldTime:  uint16(8),
 		})
@@ -30,10 +31,10 @@ func TestSetIsOneCommit(t *testing.T) {
 	t.Run("AmbientContextSensing", func(t *testing.T) {
 		t.Parallel()
 		c := newACS(t, sensing.AmbientContextConfig{
-			Features: sensing.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), HoldTime: ptr[uint16](20),
-			SimultaneousDetectionLimit: 3, AmbientContextTypeSupported: []sensing.SemanticTag{haFall}, Clock: newFake(),
+			Features: def.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), HoldTime: ptr[uint16](20),
+			SimultaneousDetectionLimit: 3, AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: newFake(),
 		})
-		paritytest.SetIsOneCommit(t, "*sensing.AmbientContext", c, map[uint32]any{
+		paritytest.SetIsOneCommit(t, "*sensing.AmbientContext", c, map[datatype.AttributeID]any{
 			def.AttrHoldTime:                   uint16(30),
 			def.AttrSimultaneousDetectionLimit: uint8(4),
 		})

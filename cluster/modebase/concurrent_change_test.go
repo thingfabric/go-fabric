@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 )
 
 // blockingChanger holds its first change until release is closed.
@@ -27,7 +26,7 @@ func (c *blockingChanger) ChangeToMode(context.Context, uint8) (modebase.Status,
 		close(c.entered)
 		<-c.release
 	}
-	return modebase.StatusSuccess, "", nil
+	return modebase.Status(rvcrunmode.ModeChangeStatusSuccess), "", nil
 }
 
 // TestConcurrentChangeToModeIsOneAtATime holds R2-P6-conc-1414: a
@@ -42,21 +41,21 @@ func TestConcurrentChangeToModeIsOneAtATime(t *testing.T) {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup
-	var second clusterwire.ChangeToModeResponse
+	var second modeResponse
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		_, _ = srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 1})
+		_, _ = srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 1})
 	}()
 	<-c.entered
 	go func() {
 		defer wg.Done()
-		resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 2})
+		resp, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 2})
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		second, _ = resp.(clusterwire.ChangeToModeResponse)
+		second, _ = responseOf(srv, resp)
 	}()
 	for i := 0; i < 10000 && c.calls.Load() < 2; i++ {
 		runtime.Gosched()
@@ -66,7 +65,7 @@ func TestConcurrentChangeToModeIsOneAtATime(t *testing.T) {
 	if n := c.calls.Load(); n != 1 {
 		t.Errorf("the host was asked %d times, want 1", n)
 	}
-	if second.Status != uint8(modebase.StatusInvalidInMode) {
+	if second.Status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusInvalidInMode)) {
 		t.Errorf("the second change answered %+v, want InvalidInMode", second)
 	}
 }

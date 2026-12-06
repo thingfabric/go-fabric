@@ -28,6 +28,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/setup"
@@ -78,14 +79,14 @@ func (wp *windowPair) openEnhanced(t *testing.T, timeout time.Duration) client.C
 }
 
 // adminFabric is the device window's AdminFabricIndex, false for null.
-func (wp *windowPair) adminFabric() (uint8, bool) {
+func (wp *windowPair) adminFabric() (datatype.FabricIndex, bool) {
 	snap := wp.pair.Device.Node().Bridge().CommissioningWindow().CurrentWindow()
 	return snap.AdminFabricIndex, !snap.AdminFabricIsNull
 }
 
 // deviceFabric is the device's fabric index of the fabric whose node id
 // on the device is nodeID.
-func (wp *windowPair) deviceFabric(t *testing.T, nodeID uint64) uint8 {
+func (wp *windowPair) deviceFabric(t *testing.T, nodeID datatype.NodeID) datatype.FabricIndex {
 	t.Helper()
 	fabrics, err := wp.pair.Device.Node().FabricInfos(windowCtx(t))
 	if err != nil {

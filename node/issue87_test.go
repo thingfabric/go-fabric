@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
@@ -192,8 +193,8 @@ func TestLocationCapability(t *testing.T) {
 			cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 			cfg.Commissioning.LocationCapability, cfg.Commissioning.IndoorOnly = tc.set, tc.indoorOnly
 			n := newNode(t, cfg)
-			for _, attr := range []uint32{gencommdef.AttrLocationCapability, gencommdef.AttrRegulatoryConfig} {
-				v, ok := n.Root().GeneralCommissioning.MatterRead(attr)
+			for _, attr := range []uint32{uint32(gencommdef.AttrLocationCapability), uint32(gencommdef.AttrRegulatoryConfig)} {
+				v, ok := n.Root().GeneralCommissioning.MatterRead(datatype.AttributeID(attr))
 				if got, _ := v.(uint8); !ok || got != tc.want {
 					t.Errorf("attribute 0x%04X %v (%v), want %d", attr, v, ok, tc.want)
 				}
@@ -330,7 +331,7 @@ func TestSessionAndSubscriptionDiagnostics(t *testing.T) {
 		t.Fatalf("Commission: %v", err)
 	}
 	waitCASESession(t, n, c.FabricIndex())
-	var operational []uint16
+	var operational []datatype.SessionID
 	for _, e := range n.Sessions().Sessions() {
 		if !e.IsPASE && e.FabricIndex == c.FabricIndex() {
 			operational = append(operational, e.SessionID)
@@ -370,7 +371,7 @@ func waitNoPASE(t *testing.T, n *node.Node) {
 // establishing (operational.Manager.Sessions); the commissioner dials an
 // address and holds no device handle to wait inside Commission, as
 // fabrictest's Controller.Commission does.
-func waitCASESession(t *testing.T, n *node.Node, fabricIndex uint8) {
+func waitCASESession(t *testing.T, n *node.Node, fabricIndex datatype.FabricIndex) {
 	t.Helper()
 	waitLive(t, "a CASE session on the commissioned fabric", func() bool {
 		for _, e := range n.Sessions().Sessions() {

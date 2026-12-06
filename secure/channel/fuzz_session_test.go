@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -55,16 +57,16 @@ func FuzzSessionDecrypt(f *testing.F) {
 		if err != nil {
 			f.Fatalf("seed encrypt: %v", err)
 		}
-		f.Add(append(hdr.Marshal(), out.Ciphertext...))
+		f.Add(append(headerBytes(hdr), out.Ciphertext...))
 	}
 
 	// Deliberately malformed: no header at all, a header with no body, a
 	// header followed by a body shorter than the 16-byte MIC, and a
 	// header whose ciphertext is all-ones.
 	f.Add([]byte{})
-	f.Add(message.Header{SessionID: 1, MessageCounter: 1}.Marshal())
-	f.Add(append(message.Header{SessionID: 1, MessageCounter: 1}.Marshal(), 0x00, 0x01, 0x02))
-	f.Add(append(message.Header{SessionID: 1, MessageCounter: 1}.Marshal(), bytes.Repeat([]byte{0xFF}, 32)...))
+	f.Add(headerBytes(message.Header{SessionID: 1, MessageCounter: 1}))
+	f.Add(append(headerBytes(message.Header{SessionID: 1, MessageCounter: 1}), 0x00, 0x01, 0x02))
+	f.Add(append(headerBytes(message.Header{SessionID: 1, MessageCounter: 1}), bytes.Repeat([]byte{0xFF}, 32)...))
 
 	f.Fuzz(func(t *testing.T, datagram []byte) {
 		_, bob := newFuzzPair(t)
@@ -92,7 +94,8 @@ func FuzzSessionEncryptDecryptRoundTrip(f *testing.F) {
 	f.Add(bytes.Repeat([]byte{0xA5}, 1024), uint16(0xFFFF), uint8(0xFF))
 	f.Add([]byte{0x00}, uint16(1), uint8(0x80)) // privacy bit set
 
-	f.Fuzz(func(t *testing.T, plaintext []byte, sessionID uint16, secFlags uint8) {
+	f.Fuzz(func(t *testing.T, plaintext []byte, rawSessionID uint16, secFlags uint8) {
+		sessionID := datatype.SessionID(rawSessionID)
 		alice, bob := newFuzzPair(t)
 		hdr := message.Header{SessionID: sessionID}
 		out, err := alice.Encrypt(&hdr, secFlags, plaintext)
@@ -136,7 +139,8 @@ func FuzzPrivacyMask(f *testing.F) {
 	f.Add(sessionKey[:8], uint16(7), mic, bytes.Repeat([]byte{0x11}, 17)) // short key, oversized slice
 	f.Add(sessionKey, uint16(0xFFFF), mic, make([]byte, PrivacyKeySize))
 
-	f.Fuzz(func(t *testing.T, sessionKey []byte, sessionID uint16, mic, headerSlice []byte) {
+	f.Fuzz(func(t *testing.T, sessionKey []byte, rawSessionID uint16, mic, headerSlice []byte) {
+		sessionID := datatype.SessionID(rawSessionID)
 		privKey, err := DerivePrivacyKey(sessionKey)
 		if err != nil {
 			return

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -28,7 +29,7 @@ import (
 func deviceTypeEvents() map[string]map[string][]uint32 {
 	out := map[string]map[string][]uint32{}
 	for id := range uint32(0x10000) {
-		dt, ok := schema.DeviceTypeDefinitionOf(schema.DeviceTypeID(id))
+		dt, ok := schema.DeviceTypeDefinitionOf(datatype.DeviceTypeID(id))
 		if !ok {
 			continue
 		}

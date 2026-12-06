@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -17,7 +18,7 @@ import (
 
 // ownedEntry is an entry of a fabric-scoped vendor list that encodes
 // itself: field 0 its value, field 254 its owner.
-type ownedEntry struct{ V, FabricIndex uint8 }
+type ownedEntry struct{ V, FabricIndex datatype.FabricIndex }
 
 func (e ownedEntry) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
@@ -27,7 +28,7 @@ func (e ownedEntry) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 }
 
 // plainEntry is an entry that does not encode itself.
-type plainEntry struct{ V, FabricIndex uint8 }
+type plainEntry struct{ V, FabricIndex datatype.FabricIndex }
 
 const (
 	appendScopeCluster = 0xFFF1FC02
@@ -44,8 +45,8 @@ type appendScopeServer struct {
 	written any // the ADD's value, when it reached MatterWrite
 }
 
-func (*appendScopeServer) MatterClusterID() uint32 { return appendScopeCluster }
-func (s *appendScopeServer) MatterRead(attr uint32) (any, bool) {
+func (*appendScopeServer) MatterClusterID() datatype.ClusterID { return appendScopeCluster }
+func (s *appendScopeServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	if attr != appendScopeAttr {
 		return nil, false
 	}
@@ -54,7 +55,7 @@ func (s *appendScopeServer) MatterRead(attr uint32) (any, bool) {
 	return s.list, true
 }
 
-func (s *appendScopeServer) MatterWrite(_ context.Context, attr uint32, v any) error {
+func (s *appendScopeServer) MatterWrite(_ context.Context, attr datatype.AttributeID, v any) error {
 	if attr == appendScopeAttr {
 		s.mu.Lock()
 		s.writes = append(s.writes, v)
@@ -63,9 +64,13 @@ func (s *appendScopeServer) MatterWrite(_ context.Context, attr uint32, v any) e
 	return nil
 }
 
-func (*appendScopeServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*appendScopeServer) MatterReportable() []uint32                             { return nil }
-func (*appendScopeServer) MatterFabricScope(attr uint32) (contract.FabricScope, bool) {
+func (*appendScopeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (*appendScopeServer) MatterReportable() []datatype.AttributeID { return nil }
+
+func (*appendScopeServer) MatterFabricScope(attr datatype.AttributeID) (contract.FabricScope, bool) {
 	return contract.FabricScope{}, attr == appendScopeAttr
 }
 
@@ -74,7 +79,7 @@ func (*appendScopeServer) MatterFabricScope(attr uint32) (contract.FabricScope, 
 // fabric's entries.
 type appendScopeReader struct{ *appendScopeServer }
 
-func (r appendScopeReader) MatterReadFiltered(ctx context.Context, attr uint32) (any, bool) {
+func (r appendScopeReader) MatterReadFiltered(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	filtered, fabric := im.FabricFilterFromContext(ctx)
 	v, ok := r.MatterRead(attr)
 	if !ok || !filtered {

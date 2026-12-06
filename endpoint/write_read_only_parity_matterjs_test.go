@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	matterparity "thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
@@ -23,27 +24,32 @@ import (
 // it is a write the gate let through.
 type storingServer struct {
 	id      uint32
-	attrs   []uint32
+	attrs   []datatype.AttributeID
 	version uint32
 	written []uint32
 }
 
-func (s *storingServer) MatterClusterID() uint32 { return s.id }
-func (s *storingServer) MatterRead(attr uint32) (any, bool) {
+func (s *storingServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
+func (s *storingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	if !slices.Contains(s.attrs, attr) {
 		return nil, false
 	}
 	return uint8(0), true
 }
-func (s *storingServer) MatterReportable() []uint32 { return s.attrs }
-func (s *storingServer) MatterAttributes() []uint32 { return s.attrs }
-func (s *storingServer) MatterDataVersion() uint32  { return s.version }
-func (s *storingServer) MatterWrite(_ context.Context, attr uint32, _ any) error {
-	s.written = append(s.written, attr)
+func (s *storingServer) MatterReportable() []datatype.AttributeID { return s.attrs }
+func (s *storingServer) MatterAttributes() []datatype.AttributeID { return s.attrs }
+func (s *storingServer) MatterDataVersion() datatype.DataVersion {
+	return datatype.DataVersion(s.version)
+}
+
+func (s *storingServer) MatterWrite(_ context.Context, attr datatype.AttributeID, _ any) error {
+	s.written = append(s.written, uint32(attr))
 	return nil
 }
 
-func (s *storingServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (s *storingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
 var (
 	_ contract.ClusterServer          = (*storingServer)(nil)
@@ -54,9 +60,9 @@ var (
 // readOnlyRig mounts one storingServer on the root endpoint and a second
 // one for the same cluster on a bare endpoint, behind an access-control
 // list with one CASE entry of the given privilege (0 for none).
-func readOnlyRig(clusterID uint32, attrs []uint32, priv store.Privilege) (d *TopologyDispatcher, root, other *storingServer) {
-	root = &storingServer{id: clusterID, attrs: attrs, version: 7}
-	other = &storingServer{id: clusterID, attrs: attrs, version: 7}
+func readOnlyRig(clusterID datatype.ClusterID, attrs []datatype.AttributeID, priv store.Privilege) (d *TopologyDispatcher, root, other *storingServer) {
+	root = &storingServer{id: uint32(clusterID), attrs: attrs, version: 7}
+	other = &storingServer{id: uint32(clusterID), attrs: attrs, version: 7}
 	bare := &Endpoint{ID: 5}
 	bare.PublishClusterServers([]contract.ClusterServer{other})
 	d = NewTopologyDispatcher(&Topology{
@@ -88,8 +94,9 @@ func readOnlyRig(clusterID uint32, attrs []uint32, priv store.Privilege) (d *Top
 func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 	t.Parallel()
 	attributes := []struct {
-		name          string
-		cluster, attr uint32
+		name    string
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
 	}{
 		// In the hand-written table this gate had before.
 		{"OnOff.OnOff", 0x0006, 0x0000},
@@ -125,7 +132,7 @@ func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 			for _, stale := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%s/%s/stale=%v", a.name, s.name, stale), func(t *testing.T) {
 					t.Parallel()
-					d, root, other := readOnlyRig(a.cluster, []uint32{a.attr, 0x7777}, s.priv)
+					d, root, other := readOnlyRig(a.cluster, []datatype.AttributeID{a.attr, 0x7777}, s.priv)
 					w := im.AttributeWrite{Path: concreteAttrPath(0, a.cluster, a.attr), Value: im.AttributeValue{Value: uint8(1)}}
 					if stale {
 						w.DataVersion, w.HasDataVersion = 99, true
@@ -158,7 +165,7 @@ func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 // stored. HepaFilterMonitoring.LastChangedTime (0x0071:0x0004) is "RW VO".
 func TestWriteToWritableAttributeKeepsItsGates(t *testing.T) {
 	t.Parallel()
-	const cluster, attr uint32 = 0x0071, 0x0004
+	const cluster, attr = datatype.ClusterID(0x0071), datatype.AttributeID(0x0004)
 	if writable, _ := schema.AttributeWritable(cluster, attr); !writable {
 		t.Fatalf("schema.AttributeWritable(0x%04X, 0x%04X) is read-only, want writable", cluster, attr)
 	}
@@ -178,7 +185,7 @@ func TestWriteToWritableAttributeKeepsItsGates(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			d, root, _ := readOnlyRig(cluster, []uint32{attr}, tc.priv)
+			d, root, _ := readOnlyRig(cluster, []datatype.AttributeID{attr}, tc.priv)
 			w := im.AttributeWrite{Path: concreteAttrPath(0, cluster, attr), Value: im.AttributeValue{Value: uint32(1)}}
 			if tc.stale {
 				w.DataVersion, w.HasDataVersion = 99, true
@@ -200,7 +207,7 @@ func TestWriteToWritableAttributeKeepsItsGates(t *testing.T) {
 // (AttributeWriteResponse.ts:227-229 at db021da0, before :231-234).
 func TestWriteToAnAbsentAttributeStaysUnsupportedAttribute(t *testing.T) {
 	t.Parallel()
-	d, root, _ := readOnlyRig(0x005B, []uint32{0x7777}, store.PrivilegeView)
+	d, root, _ := readOnlyRig(0x005B, []datatype.AttributeID{0x7777}, store.PrivilegeView)
 	w := im.AttributeWrite{Path: concreteAttrPath(0, 0x005B, 0x0000), Value: im.AttributeValue{Value: uint8(1)}, DataVersion: 99, HasDataVersion: true}
 	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, im.WriteRequest{Writes: []im.AttributeWrite{w}})
 	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != im.StatusUnsupportedAttribute {
@@ -240,11 +247,11 @@ func TestEveryReadOnlyAttributeOfTheSnapshotIsRefused(t *testing.T) {
 	}
 	clusters, refused := 0, 0
 	for _, c := range snap.Clusters {
-		var readOnly []uint32
+		var readOnly []datatype.AttributeID
 		for _, a := range c.Attributes {
 			rw := a.Effective.Access.RW
 			if rw == "" || rw == "R" || a.Effective.Quality.Fixed {
-				readOnly = append(readOnly, a.ID)
+				readOnly = append(readOnly, datatype.AttributeID(a.ID))
 			}
 		}
 		if len(readOnly) == 0 {
@@ -252,9 +259,9 @@ func TestEveryReadOnlyAttributeOfTheSnapshotIsRefused(t *testing.T) {
 			continue
 		}
 		clusters++
-		d, root, _ := readOnlyRig(c.ID, readOnly, store.PrivilegeOperate)
+		d, root, _ := readOnlyRig(datatype.ClusterID(c.ID), readOnly, store.PrivilegeOperate)
 		for _, id := range readOnly {
-			w := im.AttributeWrite{Path: concreteAttrPath(0, c.ID, id), Value: im.AttributeValue{Value: uint8(1)}, DataVersion: 99, HasDataVersion: true}
+			w := im.AttributeWrite{Path: concreteAttrPath(0, datatype.ClusterID(c.ID), id), Value: im.AttributeValue{Value: uint8(1)}, DataVersion: 99, HasDataVersion: true}
 			resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, im.WriteRequest{Writes: []im.AttributeWrite{w}})
 			if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != im.StatusUnsupportedWrite {
 				t.Errorf("%s (0x%04X) attribute 0x%04X: answered %+v, want one UNSUPPORTED_WRITE", c.Name, c.ID, id, resp.Responses)

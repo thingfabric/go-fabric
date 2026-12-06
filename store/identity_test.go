@@ -9,12 +9,13 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	store "thingfabric.dev/go-fabric/store"
 )
 
 // addTestFabric is a convenience wrapper that inserts a minimal fabric and
 // fails the test on error.
-func addTestFabric(t *testing.T, s *store.Store, fabricIndex uint8, seed byte) {
+func addTestFabric(t *testing.T, s *store.Store, fabricIndex datatype.FabricIndex, seed byte) {
 	t.Helper()
 	ctx := context.Background()
 	rec := newFabricRecord(fabricIndex, seed)

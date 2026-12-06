@@ -17,7 +17,7 @@ import (
 // release closes, so that two servers starting together both have read it
 // before either stores one.
 type keyGatedStore struct {
-	lock.AuthStore
+	lockdef.AuthStore
 	release chan struct{}
 }
 
@@ -39,7 +39,7 @@ func TestConcurrentLocksOnOneStoreShareOneCredentialKey(t *testing.T) {
 	t.Parallel()
 	st, _ := openStore(t)
 	ctx := withPairFabric()
-	newLock := func(as lock.AuthStore, key string) (*lock.DoorLockServer, error) {
+	newLock := func(as lockdef.AuthStore, key string) (*lock.DoorLockServer, error) {
 		cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		cfg.Auth, cfg.AuthKey = as, key
 		return lock.New(cfg)

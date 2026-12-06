@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // HookError is the refusal of a declaration's hook (OnWrite, a
@@ -32,7 +33,7 @@ func HookError(cluster, hook string, err error) error {
 // :270-278 for attributes; :301-318 for commands).
 type ClusterDeclaration struct {
 	// Cluster is the cluster id.
-	Cluster uint32
+	Cluster datatype.ClusterID
 	// Features is the FeatureMap selection, when HasFeatures; without it
 	// the device type's.
 	Features    uint32
@@ -40,7 +41,7 @@ type ClusterDeclaration struct {
 	// Initial are attribute values the server starts with, over the
 	// device type's defaults; each optional attribute among them is
 	// served.
-	Initial map[uint32]any
+	Initial map[datatype.AttributeID]any
 	// Elements are optional attributes, commands and events served beyond
 	// the ones the device type mandates (Features unused).
 	Elements Selection

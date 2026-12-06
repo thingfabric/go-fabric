@@ -8,7 +8,14 @@ import (
 	"slices"
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
+	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -45,7 +52,7 @@ func (flowReading) MatterFloatValue() (float64, bool) { return 1.5, true }
 // applicationDeviceCase is one device type and what the host supplies.
 type applicationDeviceCase struct {
 	name        string
-	deviceType  uint16
+	deviceType  datatype.DeviceTypeID
 	source      contract.EndpointSource
 	measurement contract.MeasurementSource
 }
@@ -78,12 +85,12 @@ func assembleApplicationDevice(t *testing.T, tc applicationDeviceCase) *Endpoint
 
 // assertMandatoryClusterSet checks one assembled endpoint against the
 // Device Library.
-func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType uint16) {
+func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.DeviceTypeID) {
 	t.Helper()
 	servers := ClusterServers(ep)
 	mounted := clusterIDs(servers)
 
-	mandatory, known := schema.DeviceTypeMandatoryServerClusters[schema.DeviceTypeID(deviceType)]
+	mandatory, known := schema.DeviceTypeMandatoryServerClusters[deviceType]
 	if !known {
 		t.Fatalf("device type 0x%04X has no mandatory-cluster entry in the snapshot", deviceType)
 	}
@@ -98,17 +105,17 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType uint16) {
 		if id == mattercore.BridgedDeviceBasicInformationClusterID {
 			continue
 		}
-		if ok, _ := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(deviceType), id); !ok {
+		if ok, _ := schema.DeviceTypeAllowsServerCluster(deviceType, id); !ok {
 			t.Errorf("device type 0x%04X: cluster 0x%04X is mounted but not a server cluster of the type", deviceType, id)
 		}
 	}
 	// Each cluster appears once.
 	seen := map[uint32]bool{}
 	for _, id := range mounted {
-		if seen[id] {
+		if seen[uint32(id)] {
 			t.Errorf("cluster 0x%04X mounted twice: %v", id, mounted)
 		}
-		seen[id] = true
+		seen[uint32(id)] = true
 	}
 
 	var desc *mattercore.Descriptor
@@ -121,13 +128,13 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType uint16) {
 		t.Fatal("no Descriptor mounted")
 	}
 	v, _ := desc.MatterRead(0x0001) // ServerList
-	if list, _ := v.([]uint32); !slices.Equal(list, mounted) {
+	if list, _ := v.([]datatype.ClusterID); !slices.Equal(list, mounted) {
 		t.Errorf("ServerList = %v, want the mounted set %v", list, mounted)
 	}
 	v, _ = desc.MatterRead(0x0000) // DeviceTypeList
-	types, _ := v.([]mattercore.DeviceTypeStruct)
-	wantRev, _ := schema.DeviceTypeRevision(schema.DeviceTypeID(deviceType))
-	if len(types) == 0 || types[0].DeviceType != uint32(deviceType) || types[0].Revision != wantRev {
+	types, _ := v.([]descdef.DeviceTypeStruct)
+	wantRev, _ := schema.DeviceTypeRevision(deviceType)
+	if len(types) == 0 || types[0].DeviceType != deviceType || types[0].Revision != wantRev {
 		t.Errorf("DeviceTypeList = %+v, want the primary 0x%04X rev %d first", types, deviceType, wantRev)
 	}
 }
@@ -144,7 +151,7 @@ func (fanReading) FanState() fandef.State                               { return
 func (fanReading) ApplyFanSettings(context.Context, fandef.Patch) error { return nil }
 
 func fanServer(dt uint16) contract.ClusterServer {
-	srv, err := fan.NewServer(fan.Config{Source: fanReading{}, Sequence: fan.SequenceOffLowMedHigh, DeviceType: dt})
+	srv, err := fan.NewServer(fan.Config{Source: fanReading{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, DeviceType: datatype.DeviceTypeID(dt)})
 	if err != nil {
 		panic(err)
 	}
@@ -154,15 +161,15 @@ func fanServer(dt uint16) contract.ClusterServer {
 // pumpReading is a host pump's port.
 type pumpReading struct{}
 
-func (pumpReading) PumpState() pump.State                                      { return pump.State{} }
-func (pumpReading) SetOperationMode(context.Context, pump.OperationMode) error { return nil }
+func (pumpReading) PumpState() pumpdef.State                                          { return pumpdef.State{} }
+func (pumpReading) SetOperationMode(context.Context, pumpdef.OperationModeEnum) error { return nil }
 
 // applianceServer is the OperationalState server a washer, dryer or
 // dishwasher host builds for its device type.
 func applianceServer(dt uint16) contract.ClusterServer {
 	srv, err := opstate.NewServer(opstate.Config{
 		States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}},
-		DeviceType: dt,
+		DeviceType: datatype.DeviceTypeID(dt),
 	})
 	if err != nil {
 		panic(err)
@@ -174,7 +181,7 @@ func applianceServer(dt uint16) contract.ClusterServer {
 type modeChanger struct{}
 
 func (modeChanger) ChangeToMode(context.Context, uint8) (modebase.Status, string, error) {
-	return modebase.StatusSuccess, "", nil
+	return modebase.Status(rvcrunmode.ModeChangeStatusSuccess), "", nil
 }
 
 // rvcServers is what a robotic vacuum cleaner host supplies: the
@@ -206,11 +213,11 @@ func rvcServers() []contract.ClusterServer {
 }
 
 func applicationDeviceCases() []applicationDeviceCase {
-	smoke, err := alarm.NewServer(alarm.Config{Source: smokeReading{}, Features: alarm.FeatureSmokeAlarm | alarm.FeatureCOAlarm})
+	smoke, err := alarm.NewServer(alarm.Config{Source: smokeReading{}, Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm})
 	if err != nil {
 		panic(err)
 	}
-	pumpServer, err := pump.NewServer(pump.Config{Source: pumpReading{}, Features: pump.FeatureConstantSpeed})
+	pumpServer, err := pump.NewServer(pump.Config{Source: pumpReading{}, Features: pumpdef.FeatureConstantSpeed})
 	if err != nil {
 		panic(err)
 	}
@@ -227,26 +234,26 @@ func applicationDeviceCases() []applicationDeviceCase {
 		// Fan mandates Groups, which the assembler mounts from the
 		// node's group state; the host supplies FanControl alone.
 		{name: "Fan", deviceType: fan.DeviceTypeFan, source: deviceTypeSource{
-			dt: fan.DeviceTypeFan, servers: []contract.ClusterServer{fanServer(fan.DeviceTypeFan)},
+			dt: fan.DeviceTypeFan, servers: []contract.ClusterServer{fanServer(uint16(fan.DeviceTypeFan))},
 		}},
 		// AirPurifier's HEPA / activated-carbon filter monitoring and
 		// ExtractorHood's are optional and not built here.
 		{name: "AirPurifier", deviceType: fan.DeviceTypeAirPurifier, source: deviceTypeSource{
-			dt: fan.DeviceTypeAirPurifier, servers: []contract.ClusterServer{fanServer(fan.DeviceTypeAirPurifier)},
+			dt: fan.DeviceTypeAirPurifier, servers: []contract.ClusterServer{fanServer(uint16(fan.DeviceTypeAirPurifier))},
 		}},
 		{name: "ExtractorHood", deviceType: fan.DeviceTypeExtractorHood, source: deviceTypeSource{
-			dt: fan.DeviceTypeExtractorHood, servers: []contract.ClusterServer{fanServer(fan.DeviceTypeExtractorHood)},
+			dt: fan.DeviceTypeExtractorHood, servers: []contract.ClusterServer{fanServer(uint16(fan.DeviceTypeExtractorHood))},
 		}},
 		// The appliances mandate OperationalState alone; their mode,
 		// controls, temperature and OnOff servers are optional.
 		{name: "LaundryWasher", deviceType: opstate.DeviceTypeLaundryWasher, source: deviceTypeSource{
-			dt: opstate.DeviceTypeLaundryWasher, servers: []contract.ClusterServer{applianceServer(opstate.DeviceTypeLaundryWasher)},
+			dt: opstate.DeviceTypeLaundryWasher, servers: []contract.ClusterServer{applianceServer(uint16(opstate.DeviceTypeLaundryWasher))},
 		}},
 		{name: "LaundryDryer", deviceType: opstate.DeviceTypeLaundryDryer, source: deviceTypeSource{
-			dt: opstate.DeviceTypeLaundryDryer, servers: []contract.ClusterServer{applianceServer(opstate.DeviceTypeLaundryDryer)},
+			dt: opstate.DeviceTypeLaundryDryer, servers: []contract.ClusterServer{applianceServer(uint16(opstate.DeviceTypeLaundryDryer))},
 		}},
 		{name: "Dishwasher", deviceType: opstate.DeviceTypeDishwasher, source: deviceTypeSource{
-			dt: opstate.DeviceTypeDishwasher, servers: []contract.ClusterServer{applianceServer(opstate.DeviceTypeDishwasher)},
+			dt: opstate.DeviceTypeDishwasher, servers: []contract.ClusterServer{applianceServer(uint16(opstate.DeviceTypeDishwasher))},
 		}},
 		// RoboticVacuumCleaner mandates Identify (the assembler's),
 		// RvcRunMode and RvcOperationalState; RvcCleanMode is optional and

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -30,13 +30,13 @@ func TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen(t *testing.T) {
 	caseCtx := im.WithFabricFilter(context.Background(), false, 2)
 	arm := func() core.ArmFailSafeResponse {
 		t.Helper()
-		resp, err := gc.MatterInvoke(caseCtx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+		resp, err := gc.MatterInvoke(caseCtx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return resp.(core.ArmFailSafeResponse)
 	}
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 		t.Fatal(err)
 	}
 	if r := arm(); r.ErrorCode != core.CommissioningErrorBusyWithOtherAdmin {

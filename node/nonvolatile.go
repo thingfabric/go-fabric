@@ -28,6 +28,7 @@ import (
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -47,7 +48,13 @@ const nonVolatileKeyRoot = "nonvolatile."
 // PresetStore) and Schedules (written in an atomic write that a command
 // commits, not by the write itself), and the ThreadNetworkDirectory's
 // PreferredExtendedPanId (a declared store).
-var keptElsewhere = map[[2]uint32]bool{
+// clusterAttribute names an attribute of a cluster.
+type clusterAttribute struct {
+	cluster   datatype.ClusterID
+	attribute datatype.AttributeID
+}
+
+var keptElsewhere = map[clusterAttribute]bool{
 	{basicdef.ClusterID, basicdef.AttrNodeLabel}:           true,
 	{basicdef.ClusterID, basicdef.AttrLocation}:            true,
 	{bdbidef.ClusterID, bdbidef.AttrNodeLabel}:             true,
@@ -63,7 +70,7 @@ var keptElsewhere = map[[2]uint32]bool{
 // attributeHolder is the endpoint source that says which attributes its
 // own servers hold: device.Device.HoldsAttribute.
 type attributeHolder interface {
-	HoldsAttribute(clusterID, attrID uint32) bool
+	HoldsAttribute(clusterID datatype.ClusterID, attrID datatype.AttributeID) bool
 }
 
 // nonVolatile is the node's one persister of the nonvolatile attributes
@@ -126,7 +133,7 @@ type nvKey struct {
 	// met last in the key's place, nil once forgotten; only restore and
 	// forget set them.
 	srv    contract.ClusterServer
-	attrID uint32
+	attrID datatype.AttributeID
 	// label: a bridged LabelList, kept in persistUserLabels' form;
 	// labelSrv: the UserLabel server whose list an owed label key is
 	// written from when the node stops (a change or a rollback the store
@@ -159,7 +166,7 @@ var _ endpoint.WritePersister = (*nonVolatile)(nil)
 
 // key is the settings key of attrID of srv on ep, false for an attribute
 // the persister does not keep.
-func (v *nonVolatile) key(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID uint32) (string, bool) {
+func (v *nonVolatile) key(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID) (string, bool) {
 	clusterID := srv.MatterClusterID()
 	if !nonVolatileWritable(clusterID, attrID) || !comparableServer(srv) {
 		return "", false
@@ -199,7 +206,7 @@ func comparableServer(srv contract.ClusterServer) bool {
 // nonVolatileWritable reports an attribute of the generated definition
 // with the N quality and write access, not fabric-scoped and not kept by
 // a store of its own.
-func nonVolatileWritable(clusterID, attrID uint32) bool {
+func nonVolatileWritable(clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
 	def := spec.Lookup(clusterID)
 	if def == nil {
 		return false
@@ -208,17 +215,17 @@ func nonVolatileWritable(clusterID, attrID uint32) bool {
 	if a == nil || !a.Quality.NonVolatile || !a.Writable() || a.Access.Fabric == "F" {
 		return false
 	}
-	return !keptElsewhere[[2]uint32{clusterID, attrID}]
+	return !keptElsewhere[clusterAttribute{clusterID, attrID}]
 }
 
 // nonVolatileKey is the settings key of clusterID's attrID on ep.
-func nonVolatileKey(ep *endpoint.Endpoint, clusterID, attrID uint32) string {
+func nonVolatileKey(ep *endpoint.Endpoint, clusterID datatype.ClusterID, attrID datatype.AttributeID) string {
 	return fmt.Sprintf("%s.%04x", nonVolatileSlot(ep, clusterID), attrID)
 }
 
 // nonVolatileSlot is the part of clusterID's keys on ep before the
 // attribute: one server holds it at a time.
-func nonVolatileSlot(ep *endpoint.Endpoint, clusterID uint32) string {
+func nonVolatileSlot(ep *endpoint.Endpoint, clusterID datatype.ClusterID) string {
 	at, ok := keyString(ep.SourceKey)
 	if !ok {
 		at = "@" + strconv.FormatUint(uint64(ep.ID), 10)
@@ -228,7 +235,7 @@ func nonVolatileSlot(ep *endpoint.Endpoint, clusterID uint32) string {
 
 // nonVolatileSlotAt is clusterID's slot at at, an endpoint's stable key
 // (or "@" and its number).
-func nonVolatileSlotAt(at string, clusterID uint32) string {
+func nonVolatileSlotAt(at string, clusterID datatype.ClusterID) string {
 	return fmt.Sprintf("%s%s.%04x", nonVolatileKeyRoot, at, clusterID)
 }
 
@@ -240,7 +247,7 @@ func nonVolatileSlotAt(at string, clusterID uint32) string {
 // may commit a normalised form: WindowCovering clears CalibrationMode
 // under MaintenanceMode), or one a change reported meanwhile. A write
 // that reaches a server no longer in the key's place is not stored.
-func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, srv contract.ClusterServer, attrID uint32, value im.AttributeValue) (func(applied bool), error) {
+func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) (func(applied bool), error) {
 	key, stored, ok := v.storedForm(ep, srv, attrID, value)
 	if !ok {
 		return nil, nil
@@ -420,7 +427,7 @@ func (v *nonVolatile) storeLabel(ctx context.Context, k *nvKey, key string) {
 // changed stores each attribute of keys that c reports, from the server's
 // change notification: a controller's write in progress of the attribute
 // stores it in its done.
-func (v *nonVolatile) changed(ctx context.Context, keys map[uint32]nvAttr, c contract.Change) {
+func (v *nonVolatile) changed(ctx context.Context, keys map[datatype.AttributeID]nvAttr, c contract.Change) {
 	for _, id := range c.Attributes {
 		a, ok := keys[id]
 		if !ok {
@@ -447,7 +454,7 @@ type nvAttr struct {
 
 // storedForm is the key and the settings value of a write the persister
 // keeps; false for one it does not.
-func (v *nonVolatile) storedForm(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID uint32, value im.AttributeValue) (key, stored string, ok bool) {
+func (v *nonVolatile) storedForm(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) (key, stored string, ok bool) {
 	if srv.MatterClusterID() == userlabeldef.ClusterID && attrID == userlabeldef.AttrLabelList && !ep.IsRoot() && !ep.IsAggregator() {
 		return v.bridgedUserLabel(ep, value)
 	}
@@ -493,7 +500,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	if def == nil {
 		return
 	}
-	keys := map[uint32]nvAttr{}
+	keys := map[datatype.AttributeID]nvAttr{}
 	for i := range def.Attributes {
 		if key, kept := v.key(ep, srv, def.Attributes[i].ID); kept {
 			keys[def.Attributes[i].ID] = nvAttr{key: key, k: v.keyState(key)}
@@ -522,7 +529,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	if release != nil {
 		release()
 	}
-	restored := map[uint32]any{}
+	restored := map[datatype.AttributeID]any{}
 	for _, id := range slices.Sorted(maps.Keys(keys)) {
 		a := keys[id]
 		raw, found, err := v.n.persisted.st.GetSetting(ctx, a.key)
@@ -574,13 +581,13 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 }
 
 // setRestored sets each of restored on srv, in attribute id order.
-func (v *nonVolatile) setRestored(srv contract.ClusterServer, keys map[uint32]nvAttr, restored map[uint32]any) {
+func (v *nonVolatile) setRestored(srv contract.ClusterServer, keys map[datatype.AttributeID]nvAttr, restored map[datatype.AttributeID]any) {
 	setter, ok := srv.(specserver.AttributeSetter)
 	if !ok {
 		return
 	}
 	for _, id := range slices.Sorted(maps.Keys(restored)) {
-		if err := setter.SetAttributes(map[uint32]any{id: restored[id]}); err != nil {
+		if err := setter.SetAttributes(map[datatype.AttributeID]any{id: restored[id]}); err != nil {
 			v.n.logger.Warn("nonvolatile.restore", slog.String("key", keys[id].key), slog.Any("err", err))
 		}
 	}
@@ -589,7 +596,7 @@ func (v *nonVolatile) setRestored(srv contract.ClusterServer, keys map[uint32]nv
 // restored ends restore's setting of keys: each one a change was reported
 // for meanwhile stores the value its server now holds, unless the node
 // stopped.
-func (v *nonVolatile) restored(ctx context.Context, keys map[uint32]nvAttr, stopped bool) {
+func (v *nonVolatile) restored(ctx context.Context, keys map[datatype.AttributeID]nvAttr, stopped bool) {
 	for _, id := range slices.Sorted(maps.Keys(keys)) {
 		a := keys[id]
 		a.k.store.Lock()

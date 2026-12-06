@@ -16,12 +16,16 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	_ "modernc.org/sqlite"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -81,7 +85,7 @@ type plug struct {
 
 func newPlug(t *testing.T, key string) *plug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,20 +97,20 @@ func (p *plug) Spec() endpoint.Spec {
 		StableKey:      endpoint.StringKey(p.key),
 		DeviceAddress:  p.key,
 		ChannelAddress: p.key + ":0",
-		DeviceType:     onoff.DeviceTypeOnOffPlugInUnit,
+		DeviceType:     device.OnOffPlugInUnitID,
 		FriendlyName:   p.key,
 		Source:         p,
 	}
 }
 
-func (p *plug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
 }
 
 // endpointOf returns the endpoint number the live topology gave key.
-func endpointOf(t *testing.T, n *node.Node, key string) (uint16, bool) {
+func endpointOf(t *testing.T, n *node.Node, key string) (datatype.EndpointNumber, bool) {
 	t.Helper()
 	topo := n.Bridge().Topology()
 	if topo == nil {
@@ -180,11 +184,11 @@ func TestNodeServesPASEReadAndSubscription(t *testing.T) {
 	if got, _ := root.Value(0, 0x001D, 0x0003); !slices.Equal(uintList(got), []uint64{1, uint64(plugEP)}) {
 		t.Errorf("root PartsList %v, want [1 %d]", uintList(got), plugEP)
 	}
-	bridged, err := s.Read(ctx, attr(plugEP, onoff.ClusterID, onoff.AttrOnOff))
+	bridged, err := s.Read(ctx, attr(plugEP, onoffdef.ClusterID, onoffdef.AttrOnOff))
 	if err != nil {
 		t.Fatalf("read bridged: %v", err)
 	}
-	if v, ok := bridged.Value(plugEP, onoff.ClusterID, onoff.AttrOnOff); !ok || v.Bool {
+	if v, ok := bridged.Value(plugEP, onoffdef.ClusterID, onoffdef.AttrOnOff); !ok || v.Bool {
 		t.Errorf("bridged OnOff %+v (%v), want false", v, ok)
 	}
 
@@ -449,7 +453,7 @@ func TestPersistedLabelAndConfigurationVersion(t *testing.T) {
 
 // readAttr reads one attribute of the root or the Aggregator off the live
 // topology's attached cluster set.
-func readAttr(t *testing.T, topo *endpoint.Topology, ep uint16, cluster, attr uint32) any {
+func readAttr(t *testing.T, topo *endpoint.Topology, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) any {
 	t.Helper()
 	e := topo.FindByID(ep)
 	if e == nil {
@@ -608,8 +612,8 @@ func TestBootReason(t *testing.T) {
 	startUpApplied := func(t *testing.T, n *node.Node) bool {
 		t.Helper()
 		srv, err := onoff.New(onoff.Config{
-			Features: onoff.FeatureLT, BootReason: n.BootReason,
-			Initial: map[uint32]any{onoff.AttrStartUpOnOff: onoff.StartUpOn},
+			Features: onoffdef.FeatureLighting, BootReason: n.BootReason,
+			Initial: map[datatype.AttributeID]any{onoffdef.AttrStartUpOnOff: onoffdef.StartUpOnOffOn},
 		})
 		if err != nil {
 			t.Fatal(err)

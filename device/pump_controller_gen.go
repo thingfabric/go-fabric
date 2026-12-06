@@ -8,13 +8,14 @@ package device
 import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // PumpController device type identity: 0x0304, revision 5.
 const (
-	PumpControllerID       schema.DeviceTypeID = 0x0304
-	PumpControllerRevision uint16              = 5
+	PumpControllerID       datatype.DeviceTypeID = 0x0304
+	PumpControllerRevision uint16                = 5
 )
 
 // PumpControllerType returns the PumpController device type, matter.js's packages/node/src/devices/pump-controller.ts;

@@ -10,13 +10,14 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	refrigeratoralarmdef "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
 	refrigeratorandtemperaturecontrolledcabinetmodedef "thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Refrigerator device type identity: 0x0070, revision 3.
 const (
-	RefrigeratorID       schema.DeviceTypeID = 0x0070
-	RefrigeratorRevision uint16              = 3
+	RefrigeratorID       datatype.DeviceTypeID = 0x0070
+	RefrigeratorRevision uint16                = 3
 )
 
 // RefrigeratorType returns the Refrigerator device type, matter.js's packages/node/src/devices/refrigerator.ts;

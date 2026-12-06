@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -34,13 +35,13 @@ func TestHostHooksAddToTheFacades(t *testing.T) {
 		events = append(events, e)
 		mu.Unlock()
 	}
-	cfg.Observers.OnCommissioningComplete = func(uint8) { record("facade complete") }
+	cfg.Observers.OnCommissioningComplete = func(datatype.FabricIndex) { record("facade complete") }
 	cfg.Observers.OnFabricRemoved = func(node.FabricInfo) { record("facade removed") }
 	n := newNode(t, cfg)
 	n.Bridge().CommissioningWindow().SetTransitionHook(func() { record("host transition") })
-	n.Root().GeneralCommissioning.SetOnCommissioningComplete(func(context.Context, uint8) { record("host complete") })
-	n.Root().OperationalCredentials.SetOnFabricRemoved(func(context.Context, uint8) { record("host removed") })
-	n.Root().OperationalCredentials.SetOnFabricUpdated(func(context.Context, uint8) { record("host updated") })
+	n.Root().GeneralCommissioning.SetOnCommissioningComplete(func(context.Context, datatype.FabricIndex) { record("host complete") })
+	n.Root().OperationalCredentials.SetOnFabricRemoved(func(context.Context, datatype.FabricIndex) { record("host removed") })
+	n.Root().OperationalCredentials.SetOnFabricUpdated(func(context.Context, datatype.FabricIndex) { record("host updated") })
 	if err := n.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}

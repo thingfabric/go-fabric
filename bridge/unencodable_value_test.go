@@ -5,9 +5,7 @@ package bridge
 
 import (
 	"bytes"
-	"fmt"
-	"log/slog"
-	"strings"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/im"
@@ -17,29 +15,63 @@ import (
 // hostOwnValue is a host server's own struct without EncodeTLV.
 type hostOwnValue struct{ A int }
 
-// TestUnencodableValueIsLoggedOnce (R2-P6-err-0447): a value the attribute
-// writer cannot encode is still served as null (a non-empty []any as an
-// empty list), and the writer says so once per Go type at Warn.
-func TestUnencodableValueIsLoggedOnce(t *testing.T) {
-	// The once is per process: a repeated run (-count) starts with the
-	// type unlogged again.
-	unencodableTypes.Delete(fmt.Sprintf("%T", hostOwnValue{}))
-	var buf bytes.Buffer
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
-	t.Cleanup(func() { slog.SetDefault(prev) })
-	for range 3 {
+// TestUnencodableValueIsAnError (E6): a value the attribute writer cannot
+// encode — a host's own struct, a non-empty []any — is
+// im.ErrUnencodableValue, and the writer has written nothing for it: no
+// null and no empty list stands in for the value. An empty []any is
+// still the empty list it states.
+func TestUnencodableValueIsAnError(t *testing.T) {
+	t.Parallel()
+	for _, v := range []any{hostOwnValue{A: 1}, []any{uint8(1)}} {
 		enc := tlv.NewEncoder()
-		defaultAttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: hostOwnValue{A: 1}})
-		b, err := enc.Bytes()
-		if err != nil {
-			t.Fatal(err)
+		err := defaultAttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: v})
+		if !errors.Is(err, im.ErrUnencodableValue) {
+			t.Errorf("%T: %v, want ErrUnencodableValue", v, err)
 		}
-		if el, err := tlv.NewDecoder(b).Next(); err != nil || !el.IsNull {
-			t.Fatalf("served %X, want null", b)
+		if b, _ := enc.Bytes(); len(b) != 0 {
+			t.Errorf("%T: wrote %X, want nothing", v, b)
 		}
 	}
-	if n := strings.Count(buf.String(), "bridge.hostOwnValue"); n != 1 {
-		t.Errorf("logged %d times, want once:\n%s", n, buf.String())
+	enc := tlv.NewEncoder()
+	if err := defaultAttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: []any{}}); err != nil {
+		t.Fatal(err)
+	}
+	want := tlv.NewEncoder()
+	want.StartArray(tlv.AnonymousTag())
+	_ = want.EndContainer()
+	wb, _ := want.Bytes()
+	if b, _ := enc.Bytes(); !bytes.Equal(b, wb) {
+		t.Errorf("empty []any: %X, want the empty array %X", b, wb)
+	}
+}
+
+// hostEnum and hostLabel are a host's named scalars without EncodeTLV.
+type (
+	hostEnum  uint8
+	hostLabel string
+)
+
+// TestNamedScalarIsItsValue (A5): a named scalar type without EncodeTLV is
+// written as the value of its kind, byte for byte as the plain value — no
+// FAILURE for an enum a host declares; only a form with no known encoding
+// (a struct, above) is unencodable.
+func TestNamedScalarIsItsValue(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ named, plain any }{
+		{hostEnum(3), uint8(3)},
+		{hostLabel("kitchen"), "kitchen"},
+	} {
+		got, want := tlv.NewEncoder(), tlv.NewEncoder()
+		if err := defaultAttributeValueWriter(got, tlv.AnonymousTag(), im.AttributeValue{Value: tc.named}); err != nil {
+			t.Fatalf("%T: %v", tc.named, err)
+		}
+		if err := defaultAttributeValueWriter(want, tlv.AnonymousTag(), im.AttributeValue{Value: tc.plain}); err != nil {
+			t.Fatal(err)
+		}
+		g, _ := got.Bytes()
+		w, _ := want.Bytes()
+		if !bytes.Equal(g, w) {
+			t.Errorf("%T: %X, want %X as the plain value", tc.named, g, w)
+		}
 	}
 }

@@ -21,6 +21,7 @@ import (
 	rvcrdef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -136,11 +137,11 @@ func (w *demoWasher) device(opts device.Options) (*device.LaundryWasher, error) 
 	d, err := device.NewLaundryWasher(opts,
 		opdef.Declare{
 			CommandHandler: w,
-			Commands:       []uint32{opdef.CmdPause, opdef.CmdResume, opdef.CmdStart, opdef.CmdStop},
-			Events:         []uint32{opdef.EventOperationCompletion},
+			Commands:       []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, opdef.CmdStart, opdef.CmdStop},
+			Events:         []datatype.EventID{opdef.EventOperationCompletion},
 			Initial: opdef.Patch{
 				OperationalStateList: &states, OperationalState: &stopped, PhaseList: &phases, CurrentPhase: &phase,
-				Null: []uint32{opdef.AttrCountdownTime},
+				Null: []datatype.AttributeID{opdef.AttrCountdownTime},
 			},
 		},
 		lwmdef.Declare{ModeChanger: w, Initial: lwmdef.Patch{SupportedModes: &modes, CurrentMode: &current}},
@@ -149,7 +150,7 @@ func (w *demoWasher) device(opts device.Options) (*device.LaundryWasher, error) 
 			Initial:  lwcdef.Patch{SpinSpeeds: &speeds, SpinSpeedCurrent: &spin, SupportedRinses: &rinses, NumberOfRinses: &rinse},
 			// The washer takes every spin speed and rinse count the server
 			// lets through.
-			OnWrite: func(_ context.Context, next lwcdef.State, attrID uint32) error {
+			OnWrite: func(_ context.Context, next lwcdef.State, attrID datatype.AttributeID) error {
 				switch attrID {
 				case lwcdef.AttrSpinSpeedCurrent:
 					v := -1
@@ -182,7 +183,7 @@ func (w *demoWasher) server() *opdef.Server {
 // setCountdown sets CountdownTime; nil is null.
 func (w *demoWasher) setCountdown(seconds *uint32) error {
 	if seconds == nil {
-		return w.server().Set(opdef.Patch{Null: []uint32{opdef.AttrCountdownTime}})
+		return w.server().Set(opdef.Patch{Null: []datatype.AttributeID{opdef.AttrCountdownTime}})
 	}
 	return w.server().Set(opdef.Patch{CountdownTime: seconds})
 }
@@ -190,7 +191,7 @@ func (w *demoWasher) setCountdown(seconds *uint32) error {
 // HandleOperationalCommand implements [opdef.CommandHandler]. The server
 // has already refused what is invalid in the current state; what arrives
 // here moves the cycle.
-func (w *demoWasher) HandleOperationalCommand(_ context.Context, cmd uint32) (opdef.ErrorStateStruct, error) {
+func (w *demoWasher) HandleOperationalCommand(_ context.Context, cmd datatype.CommandID) (opdef.ErrorStateStruct, error) {
 	var next opdef.OperationalStateEnum
 	switch cmd {
 	case opdef.CmdStart, opdef.CmdResume:
@@ -456,7 +457,7 @@ func (v *demoVacuum) declarations() []device.Declaration {
 	return []device.Declaration{
 		rvcopdef.Declare{
 			CommandHandler: v,
-			Commands:       []uint32{rvcopdef.CmdPause, rvcopdef.CmdResume, rvcopdef.CmdGoHome},
+			Commands:       []datatype.CommandID{rvcopdef.CmdPause, rvcopdef.CmdResume, rvcopdef.CmdGoHome},
 			Initial:        rvcopdef.Patch{OperationalStateList: &states, OperationalState: &stopped},
 		},
 		rvcrdef.Declare{ModeChanger: rvcRunChanger{v}, Initial: rvcrdef.Patch{SupportedModes: &runModes, CurrentMode: &idle}},
@@ -492,7 +493,7 @@ func (v *demoVacuum) setState(st rvcopdef.OperationalStateEnum) error {
 // matter.js's RVC test node does (TestRvcOperationalStateServer): Resume
 // is refused on the dock (Charging, Docked) and GoHome in Error, with
 // CommandInvalidInState.
-func (v *demoVacuum) HandleOperationalCommand(_ context.Context, cmd uint32) (rvcopdef.ErrorStateStruct, error) {
+func (v *demoVacuum) HandleOperationalCommand(_ context.Context, cmd datatype.CommandID) (rvcopdef.ErrorStateStruct, error) {
 	var next rvcopdef.OperationalStateEnum
 	current := v.state()
 	invalid := rvcopdef.ErrorStateStruct{ErrorStateId: rvcopdef.ErrorStateCommandInvalidInState}

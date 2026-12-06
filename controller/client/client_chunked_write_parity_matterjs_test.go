@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -69,7 +70,7 @@ func writeLabels(t *testing.T, value []userlabeldef.LabelStruct, opts client.Wri
 		if !ok {
 			t.Fatal("no version of UserLabel in the image")
 		}
-		v = version(v)
+		v = datatype.DataVersion(version(uint32(v)))
 		w.DataVersion = &v
 	}
 	var statuses interaction.WriteStatuses
@@ -155,7 +156,10 @@ func TestClientChunkedWriteParity(t *testing.T) {
 				req.Writes = append(req.Writes, im.AttributeWrite{Path: nodeLabel, Value: im.AttributeValue{Value: spec.String("")}})
 			}
 			e := tlv.NewEncoder()
-			req.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { v.Value.(spec.Encodable).EncodeTLV(e, tag) })
+			req.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+				v.Value.(spec.Encodable).EncodeTLV(e, tag)
+				return nil
+			})
 			b, _ := e.Bytes()
 			return len(b)
 		}

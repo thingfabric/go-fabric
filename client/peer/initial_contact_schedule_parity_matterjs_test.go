@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // sigma1Send is one attempt's Sigma1 on its own exchange.
@@ -69,7 +70,7 @@ func (r *scheduleRig) sendSigma1(t *testing.T, s *initialContactSchedule, isDela
 	if err != nil {
 		t.Fatal(err)
 	}
-	us, err := r.mgr.NewUnsecuredSession(&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}, nil)
+	us, err := r.mgr.NewUnsecuredSession(route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +89,7 @@ func (r *scheduleRig) sendSigma1(t *testing.T, s *initialContactSchedule, isDela
 	}
 	send.x = x
 	go func() {
-		send.outcome <- x.Send(context.Background(), mrp.SCOpcodeSigma1, []byte{1}, exchange.SendOptions{
+		send.outcome <- x.Send(context.Background(), uint8(mrp.SCOpcodeSigma1), []byte{1}, exchange.SendOptions{
 			ExpectedProcessingTime:    handshake.ExpectedCryptoProcessingTime,
 			MaxRetransmissions:        a.maxTransmissions,
 			MaxRetransmissionTime:     a.maxRetransmissionTime,
@@ -466,7 +467,7 @@ func TestInitialContactRefreshKickBeforeSend(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer a.dispose()
-		us, err := r.mgr.NewUnsecuredSession(&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}, nil)
+		us, err := r.mgr.NewUnsecuredSession(route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -485,7 +486,7 @@ func TestInitialContactRefreshKickBeforeSend(t *testing.T) {
 	t.Run("attemptOnce clears the previous try's exchange", func(t *testing.T) {
 		t.Parallel()
 		r := newScheduleRig(t)
-		us, err := r.mgr.NewUnsecuredSession(&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}, nil)
+		us, err := r.mgr.NewUnsecuredSession(route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

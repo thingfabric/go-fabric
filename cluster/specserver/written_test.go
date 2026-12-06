@@ -16,6 +16,7 @@ import (
 	locdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -47,13 +48,13 @@ func TestVerifyFieldMapsNamesAMissingField(t *testing.T) {
 // define and a raw Node are not judged.
 func TestCheckWrittenHoldsTheValueToTheDefinition(t *testing.T) {
 	t.Parallel()
-	peers := specserver.Siblings(func(attrID uint32) (any, bool) {
+	peers := specserver.Siblings(func(attrID datatype.AttributeID) (any, bool) {
 		if attrID == bscdef.AttrSupportedSensitivityLevels {
 			return uint8(3), true
 		}
 		return nil, false
 	})
-	locales := specserver.Siblings(func(attrID uint32) (any, bool) {
+	locales := specserver.Siblings(func(attrID datatype.AttributeID) (any, bool) {
 		if attrID == locdef.AttrSupportedLocales {
 			return []string{"en-US", "de-DE"}, true
 		}
@@ -62,7 +63,7 @@ func TestCheckWrittenHoldsTheValueToTheDefinition(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		def    *spec.Cluster
-		attrID uint32
+		attrID datatype.AttributeID
 		value  any
 		peers  specserver.Siblings
 		refuse bool

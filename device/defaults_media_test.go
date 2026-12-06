@@ -24,36 +24,37 @@ import (
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The rest of the media ports on mediaPort (media_test.go): each command
 // succeeds and changes nothing.
 
-func (mediaPort) ChangeChannel(context.Context, *media.ChannelState, channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
+func (mediaPort) ChangeChannel(context.Context, *channeldef.State, channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
 	return channeldef.ChangeChannelResponse{}, nil
 }
 
-func (mediaPort) ChangeChannelByNumber(context.Context, *media.ChannelState, channeldef.ChangeChannelByNumberRequest) error {
+func (mediaPort) ChangeChannelByNumber(context.Context, *channeldef.State, channeldef.ChangeChannelByNumberRequest) error {
 	return nil
 }
 
-func (mediaPort) SkipChannel(context.Context, *media.ChannelState, channeldef.SkipChannelRequest) error {
+func (mediaPort) SkipChannel(context.Context, *channeldef.State, channeldef.SkipChannelRequest) error {
 	return nil
 }
 
-func (mediaPort) NavigateTarget(context.Context, *media.TargetState, targetdef.NavigateTargetRequest) (targetdef.NavigateTargetResponse, error) {
+func (mediaPort) NavigateTarget(context.Context, *targetdef.State, targetdef.NavigateTargetRequest) (targetdef.NavigateTargetResponse, error) {
 	return targetdef.NavigateTargetResponse{}, nil
 }
 
 func (mediaPort) Sleep(context.Context) error { return nil }
 
 // Enable and Disable are the ContentControl port: Enable sets Enabled.
-func (mediaPort) Enable(_ context.Context, st *media.ContentControlState) error {
+func (mediaPort) Enable(_ context.Context, st *ccdef.State) error {
 	st.Enabled = true
 	return nil
 }
 
-func (mediaPort) Disable(_ context.Context, st *media.ContentControlState) error {
+func (mediaPort) Disable(_ context.Context, st *ccdef.State) error {
 	st.Enabled = false
 	return nil
 }
@@ -70,7 +71,7 @@ func (mediaPort) Logout(context.Context, logindef.LogoutRequest) error { return 
 // TestSelfHeldDefaults: each declared with its port (ApplicationBasic and
 // WakeOnLan with none) on a device type that lists the cluster.
 func mediaCases() []struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	build   func() (*Device, error)
 	want    any
 } {
@@ -82,9 +83,9 @@ func mediaCases() []struct {
 	outputs := []outputdef.OutputInfoStruct{{Index: 1, OutputType: outputdef.OutputTypeHdmi, Name: "HDMI"}}
 	targets := []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}}
 	catalogs := []uint16{123}
-	vendors := []uint16{0xFFF1}
+	vendors := []datatype.VendorID{0xFFF1}
 	return []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		build   func() (*Device, error)
 		want    any
 	}{
@@ -152,7 +153,7 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 // selectingInputs is a MediaInput port that selects a listed input.
 type selectingInputs struct{ mediaPort }
 
-func (selectingInputs) SelectInput(_ context.Context, st *media.InputState, req inputdef.SelectInputRequest) error {
+func (selectingInputs) SelectInput(_ context.Context, st *inputdef.State, req inputdef.SelectInputRequest) error {
 	for _, in := range st.InputList {
 		if in.Index == req.Index {
 			st.CurrentInput = req.Index

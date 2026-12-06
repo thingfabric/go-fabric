@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -38,15 +39,15 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, MembershipStruct{GroupId: uint16(1), Endpoints: spectest.Ptr([]uint16{uint16(1)}), KeySetId: uint16(1), HasAuxiliaryAcl: spectest.Ptr(true), McastAddrPolicy: MulticastAddrPolicyEnum(0), FabricIndex: uint8(1)}, spec.DecodeStruct[MembershipStruct])
-	spectest.RoundTripCommand(t, Definition, CmdJoinGroup, spec.Request, JoinGroupRequest{GroupId: uint16(1), Endpoints: []uint16{uint16(1)}, KeySetId: uint16(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), UseAuxiliaryAcl: spectest.Ptr(true), ReplaceEndpoints: spectest.Ptr(true), McastAddrPolicy: spectest.Ptr(MulticastAddrPolicyEnum(0))})
-	spectest.RoundTripCommand(t, Definition, CmdLeaveGroup, spec.Request, LeaveGroupRequest{GroupId: uint16(1), Endpoints: spectest.Ptr([]uint16{uint16(1)})})
-	spectest.RoundTripCommand(t, Definition, CmdLeaveGroupResponse, spec.Response, LeaveGroupResponse{GroupId: uint16(1), Endpoints: []uint16{uint16(1)}})
-	spectest.RoundTripCommand(t, Definition, CmdUpdateGroupKey, spec.Request, UpdateGroupKeyRequest{GroupId: uint16(1), KeySetId: uint16(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1})})
-	spectest.RoundTripCommand(t, Definition, CmdConfigureAuxiliaryAcl, spec.Request, ConfigureAuxiliaryAclRequest{GroupId: uint16(1), UseAuxiliaryAcl: true})
+	spectest.RoundTrip(t, MembershipStruct{GroupId: datatype.GroupID(1), Endpoints: spectest.Ptr([]datatype.EndpointNumber{datatype.EndpointNumber(1)}), KeySetId: uint16(1), HasAuxiliaryAcl: spectest.Ptr(true), McastAddrPolicy: MulticastAddrPolicyEnum(0), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[MembershipStruct])
+	spectest.RoundTripCommand(t, Definition, CmdJoinGroup, spec.Request, JoinGroupRequest{GroupId: datatype.GroupID(1), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}, KeySetId: uint16(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), UseAuxiliaryAcl: spectest.Ptr(true), ReplaceEndpoints: spectest.Ptr(true), McastAddrPolicy: spectest.Ptr(MulticastAddrPolicyEnum(0))})
+	spectest.RoundTripCommand(t, Definition, CmdLeaveGroup, spec.Request, LeaveGroupRequest{GroupId: datatype.GroupID(1), Endpoints: spectest.Ptr([]datatype.EndpointNumber{datatype.EndpointNumber(1)})})
+	spectest.RoundTripCommand(t, Definition, CmdLeaveGroupResponse, spec.Response, LeaveGroupResponse{GroupId: datatype.GroupID(1), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}})
+	spectest.RoundTripCommand(t, Definition, CmdUpdateGroupKey, spec.Request, UpdateGroupKeyRequest{GroupId: datatype.GroupID(1), KeySetId: uint16(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1})})
+	spectest.RoundTripCommand(t, Definition, CmdConfigureAuxiliaryAcl, spec.Request, ConfigureAuxiliaryAclRequest{GroupId: datatype.GroupID(1), UseAuxiliaryAcl: true})
 	spectest.RoundTripCommand(t, Definition, CmdGroupcastTesting, spec.Request, GroupcastTestingRequest{TestOperation: GroupcastTestingEnum(0), DurationSeconds: spectest.Ptr(uint16(10))})
-	spectest.RoundTripEvent(t, Definition, EventGroupcastTesting, GroupcastTestingEvent{SourceIpAddress: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), DestinationIpAddress: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), GroupId: spectest.Ptr(uint16(1)), EndpointId: spectest.Ptr(uint16(1)), ClusterId: spectest.Ptr(uint32(1)), ElementId: spectest.Ptr(uint32(1)), AccessAllowed: spectest.Ptr(true), GroupcastTestResult: GroupcastTestResultEnum(0), FabricIndex: uint8(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrMembership, spec.List[MembershipStruct]([]MembershipStruct{MembershipStruct{GroupId: uint16(1), Endpoints: spectest.Ptr([]uint16{uint16(1)}), KeySetId: uint16(1), HasAuxiliaryAcl: spectest.Ptr(true), McastAddrPolicy: MulticastAddrPolicyEnum(0), FabricIndex: uint8(1)}}))
+	spectest.RoundTripEvent(t, Definition, EventGroupcastTesting, GroupcastTestingEvent{SourceIpAddress: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), DestinationIpAddress: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), GroupId: spectest.Ptr(datatype.GroupID(1)), EndpointId: spectest.Ptr(datatype.EndpointNumber(1)), ClusterId: spectest.Ptr(datatype.ClusterID(1)), ElementId: spectest.Ptr(uint32(1)), AccessAllowed: spectest.Ptr(true), GroupcastTestResult: GroupcastTestResultEnum(0), FabricIndex: datatype.FabricIndex(1)})
+	spectest.RoundTripAttribute(t, Definition, AttrMembership, spec.List[MembershipStruct]([]MembershipStruct{MembershipStruct{GroupId: datatype.GroupID(1), Endpoints: spectest.Ptr([]datatype.EndpointNumber{datatype.EndpointNumber(1)}), KeySetId: uint16(1), HasAuxiliaryAcl: spectest.Ptr(true), McastAddrPolicy: MulticastAddrPolicyEnum(0), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -90,12 +91,12 @@ func TestTypedServer(t *testing.T) {
 		MaxMembershipCount: new(uint16),
 		MaxMcastAddrCount:  new(uint16),
 		UsedMcastAddrCount: new(uint16),
-		FabricUnderTest:    new(uint8),
+		FabricUnderTest:    new(datatype.FabricIndex),
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
@@ -103,11 +104,11 @@ func TestTypedServer(t *testing.T) {
 		MaxMembershipCount: spectest.Ptr(uint16(10)),
 		MaxMcastAddrCount:  spectest.Ptr(uint16(1)),
 		UsedMcastAddrCount: spectest.Ptr(uint16(1)),
-		FabricUnderTest:    spectest.Ptr(uint8(1)),
+		FabricUnderTest:    spectest.Ptr(datatype.FabricIndex(1)),
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -128,7 +129,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleJoinGroup(func(context.Context, JoinGroupRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
@@ -158,7 +159,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("Declare: NoFeatures beside Features is not refused")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -177,10 +178,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdJoinGroup}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdJoinGroup}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []uint32{EventGroupcastTesting}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: []datatype.EventID{EventGroupcastTesting}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

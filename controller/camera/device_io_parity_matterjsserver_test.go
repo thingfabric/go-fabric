@@ -14,6 +14,7 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -24,7 +25,7 @@ import (
 // fabrictest in device_fabrictest_internal_test.go.
 
 // dioAttrs are the AVSM attributes toCameraState reads.
-var dioAttrs = []uint32{
+var dioAttrs = []datatype.AttributeID{
 	csdef.AttrMaxConcurrentEncoders, csdef.AttrMaxEncodedPixelRate, csdef.AttrVideoSensorParams, csdef.AttrMinViewportResolution,
 	csdef.AttrRateDistortionTradeOffPoints, csdef.AttrMicrophoneCapabilities, csdef.AttrTwoWayTalkSupport, csdef.AttrSnapshotCapabilities,
 	csdef.AttrMaxNetworkBandwidth, csdef.AttrSupportedStreamUsages, csdef.AttrAllocatedVideoStreams, csdef.AttrAllocatedAudioStreams,
@@ -35,7 +36,7 @@ var dioAttrs = []uint32{
 // dioState is MINIMAL_STATE (MatterCameraDeviceIoTest.ts:17-21,
 // matterjs-server at 0bd06f2) changed by edit; stated are the attributes
 // the camera reports beyond it.
-func dioState(edit func(*csdef.State), stated ...uint32) (st csdef.State, absent []uint32) {
+func dioState(edit func(*csdef.State), stated ...datatype.AttributeID) (st csdef.State, absent []datatype.AttributeID) {
 	st = csdef.State{SupportedStreamUsages: []csdef.StreamUsageEnum{3}, StreamUsagePriorities: []csdef.StreamUsageEnum{3}, MaxNetworkBandwidth: 8000000}
 	if edit != nil {
 		edit(&st)
@@ -51,7 +52,7 @@ func dioState(edit func(*csdef.State), stated ...uint32) (st csdef.State, absent
 
 const dioFeatures = csdef.FeatureAudio | csdef.FeatureVideo | csdef.FeatureSnapshot
 
-func dioConvert(edit func(*csdef.State), features csdef.Feature, stated ...uint32) *cameraState {
+func dioConvert(edit func(*csdef.State), features csdef.Feature, stated ...datatype.AttributeID) *cameraState {
 	st, absent := dioState(edit, stated...)
 	return toCameraState(st, absent, features)
 }
@@ -198,7 +199,7 @@ func (dioNodes) providerRevision(target) (revision uint16, known bool, err error
 
 // dioRouted is a clientIO whose camera is send, over a session layer
 // with psFixture's requestor.
-func dioRouted(send func(ctx context.Context, t target, cluster, command uint32, fields spec.Encodable) (any, error)) (io *clientIO, f *psFixture) {
+func dioRouted(send func(ctx context.Context, t target, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error)) (io *clientIO, f *psFixture) {
 	f = newPSFixture()
 	io = &clientIO{svc: f.svc, log: slog.New(slog.DiscardHandler), send: send}
 	f.svc.io = io
@@ -212,14 +213,14 @@ func dioRouted(send func(ctx context.Context, t target, cluster, command uint32,
 // matterjs-server at 0bd06f2).
 func TestDeviceIORoutingParityMatterjsServer(t *testing.T) {
 	ctx := context.Background()
-	at := target{psCamera, psEndpoint}
+	at := target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}
 	usage := wpdef.StreamUsageLiveView
 	offer := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Null: true}, Sdp: "v=0", StreamUsage: &usage, VideoStreams: &[]uint16{1}}
 	t.Run("routes a provideOffer invoke through invokeWebRtcProviderCommand as ProvideOffer", func(t *testing.T) {
-		var sent []uint32
-		io, f := dioRouted(func(_ context.Context, _ target, cluster, command uint32, fields spec.Encodable) (any, error) {
+		var sent []datatype.CommandID
+		io, f := dioRouted(func(_ context.Context, _ target, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
 			sent = append(sent, command)
-			if o, ok := fields.(wpdef.ProvideOfferRequest); !ok || o.OriginatingEndpointId == nil || *o.OriginatingEndpointId != psRequestorEP || cluster != wpdef.ClusterID {
+			if o, ok := fields.(wpdef.ProvideOfferRequest); !ok || o.OriginatingEndpointId == nil || *o.OriginatingEndpointId != datatype.EndpointNumber(psRequestorEP) || cluster != wpdef.ClusterID {
 				t.Errorf("fields %+v", fields)
 			}
 			return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
@@ -227,12 +228,12 @@ func TestDeviceIORoutingParityMatterjsServer(t *testing.T) {
 		if _, err := io.invoke(ctx, deviceCall{target: at, cluster: clusterProvider, command: callProvideOffer, fields: offer}); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(sent, []uint32{wpdef.CmdProvideOffer}) || len(f.sessions()) != 1 {
+		if !slices.Equal(sent, []datatype.CommandID{wpdef.CmdProvideOffer}) || len(f.sessions()) != 1 {
 			t.Errorf("sent %v, requestor %v", sent, f.sessions())
 		}
 	})
 	t.Run("forwards the caller's session-establishing hook, which the session registry depends on", func(t *testing.T) {
-		io, _ := dioRouted(func(context.Context, target, uint32, uint32, spec.Encodable) (any, error) {
+		io, _ := dioRouted(func(context.Context, target, datatype.ClusterID, datatype.CommandID, spec.Encodable) (any, error) {
 			return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
 		})
 		var got []uint16
@@ -244,29 +245,31 @@ func TestDeviceIORoutingParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("routes a solicitOffer invoke through invokeWebRtcProviderCommand as SolicitOffer", func(t *testing.T) {
-		var sent []uint32
-		io, _ := dioRouted(func(_ context.Context, _ target, _, command uint32, _ spec.Encodable) (any, error) {
+		var sent []datatype.CommandID
+		io, _ := dioRouted(func(_ context.Context, _ target, _ datatype.ClusterID, command datatype.CommandID, _ spec.Encodable) (any, error) {
 			sent = append(sent, command)
 			return wpdef.SolicitOfferResponse{WebRtcSessionId: 9}, nil
 		})
 		if _, err := io.invoke(ctx, deviceCall{target: at, cluster: clusterProvider, command: callSolicitOffer, fields: wpdef.SolicitOfferRequest{StreamUsage: usage, VideoStreams: &[]uint16{1}}}); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(sent, []uint32{wpdef.CmdSolicitOffer}) {
+		if !slices.Equal(sent, []datatype.CommandID{wpdef.CmdSolicitOffer}) {
 			t.Errorf("sent %v", sent)
 		}
 	})
 	endWith := func(t *testing.T, answer error) ([]wrdef.WebRTCSessionStruct, error) {
 		t.Helper()
-		io, f := dioRouted(func(context.Context, target, uint32, uint32, spec.Encodable) (any, error) { return nil, answer })
+		io, f := dioRouted(func(context.Context, target, datatype.ClusterID, datatype.CommandID, spec.Encodable) (any, error) {
+			return nil, answer
+		})
 		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 7 }))
-		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.PeerNodeId = 7, psOtherCamera }))
+		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.PeerNodeId = 7, datatype.NodeID(psOtherCamera) }))
 		_, err := io.invoke(ctx, deviceCall{target: at, cluster: clusterProvider, command: callEndSession, fields: wpdef.EndSessionRequest{WebRtcSessionId: 7, Reason: 2}})
 		return f.sessions(), err
 	}
 	t.Run("untracks the session after a successful endSession invoke, naming the camera it was issued by", func(t *testing.T) {
 		left, err := endWith(t, nil)
-		if err != nil || len(left) != 1 || left[0].PeerNodeId != psOtherCamera {
+		if err != nil || len(left) != 1 || left[0].PeerNodeId != datatype.NodeID(psOtherCamera) {
 			t.Errorf("%v %+v", err, left)
 		}
 	})
@@ -289,21 +292,21 @@ func TestDeviceIORoutingParityMatterjsServer(t *testing.T) {
 // matterjs-server at 0bd06f2).
 func TestDeviceIOStreamListReadParityMatterjsServer(t *testing.T) {
 	ctx := context.Background()
-	at := target{psCamera, 2}
+	at := target{datatype.NodeID(psCamera), 2}
 	type event struct {
 		what string
-		attr uint32
+		attr datatype.AttributeID
 	}
 	routed := func(answer, readErr error) (*clientIO, *[]event) {
 		var events []event
-		io, _ := dioRouted(func(context.Context, target, uint32, uint32, spec.Encodable) (any, error) {
+		io, _ := dioRouted(func(context.Context, target, datatype.ClusterID, datatype.CommandID, spec.Encodable) (any, error) {
 			events = append(events, event{what: "invoke"})
 			if answer != nil {
 				return nil, answer
 			}
 			return csdef.VideoStreamAllocateResponse{VideoStreamId: 1}, nil
 		})
-		io.reread = func(_ context.Context, rt target, attr uint32) error {
+		io.reread = func(_ context.Context, rt target, attr datatype.AttributeID) error {
 			if rt != at {
 				t.Errorf("read target %+v", rt)
 			}
@@ -315,7 +318,7 @@ func TestDeviceIOStreamListReadParityMatterjsServer(t *testing.T) {
 	for _, c := range []struct {
 		command string
 		fields  spec.Encodable
-		attr    uint32
+		attr    datatype.AttributeID
 	}{
 		{cmdVideoStreamAllocate, csdef.VideoStreamAllocateRequest{}, csdef.AttrAllocatedVideoStreams},
 		{cmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{}, csdef.AttrAllocatedVideoStreams},

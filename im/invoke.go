@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/tlv"
@@ -523,13 +524,13 @@ func readCommandPathFields(dec *tlv.Decoder) (ConcreteCommandPath, error) {
 		// src/app/MessageDef/CommandPathIB.cpp:119-132 GetConcreteCommandPath.
 		switch uint8(el.Tag.Number & 0xFF) {
 		case tagCmdPathEndpoint:
-			p.Endpoint, err = uint16Field(el)
+			p.Endpoint, err = idField[datatype.EndpointNumber](el)
 			p.HasEndpoint = true
 		case tagCmdPathCluster:
-			p.Cluster, err = uint32Field(el)
+			p.Cluster, err = idField[datatype.ClusterID](el)
 			p.HasCluster = true
 		case tagCmdPathCommand:
-			p.Command, err = uint32Field(el)
+			p.Command, err = idField[datatype.CommandID](el)
 			p.HasCommand = true
 		default:
 			err = skipField(dec, el)
@@ -618,7 +619,7 @@ func ValidateInvokeBatchWithin(req InvokeRequest, maxPaths int) StatusCode {
 		if multiple && !inv.HasCommandRef {
 			return StatusInvalidAction
 		}
-		key := [3]uint32{uint32(inv.Path.Endpoint), inv.Path.Cluster, inv.Path.Command}
+		key := [3]uint32{uint32(inv.Path.Endpoint), uint32(inv.Path.Cluster), uint32(inv.Path.Command)}
 		if _, dup := seenPaths[key]; dup {
 			return StatusInvalidAction
 		}
@@ -717,7 +718,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, req InvokeRequest) I
 	// keyed on the auth mode alone (matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 at
 	// db91886c, `authMode === Pase && isCommissioning`).
-	ctx = WithAuthority(ctx, func(endpoint uint16, clusterID uint32, privilege uint8) StatusCode {
+	ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
 		if g.pase {
 			return StatusSuccess
 		}
@@ -793,7 +794,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, req InvokeRequest) I
 // failure as that endpoint's status); no target, no status.
 func undecodedWildcardEntries(ctx context.Context, wild AuthorizingInvoker, g *invokeGate, inv CommandInvocation) []InvokeResponseEntry {
 	var out []InvokeResponseEntry
-	wild.InvokeAuthorized(ctx, inv.Path, nil, func(endpoint uint16, clusterID, commandID uint32) StatusCode {
+	wild.InvokeAuthorized(ctx, inv.Path, nil, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
 		if status := g.wildcardTarget(endpoint, clusterID, commandID); !status.IsSuccess() {
 			return status
 		}
@@ -814,9 +815,9 @@ func undecodedWildcardEntries(ctx context.Context, wild AuthorizingInvoker, g *i
 // pass (packages/protocol/src/action/server/CommandInvokeResponse.ts:159-165
 // and :298 at db021da0) and handed to its dispatch hook before any command
 // runs (:101-103), the endpoints a DelayReportData defers.
-func DispatchEndpoints(ctx context.Context, d Dispatcher, req InvokeRequest) map[uint16]bool {
+func DispatchEndpoints(ctx context.Context, d Dispatcher, req InvokeRequest) map[datatype.EndpointNumber]bool {
 	g := newInvokeGate(ctx, d)
-	out := map[uint16]bool{}
+	out := map[datatype.EndpointNumber]bool{}
 	for _, inv := range req.Invokes {
 		if !inv.Path.HasEndpoint {
 			if t, ok := d.(CommandTargeter); ok {
@@ -837,7 +838,7 @@ func DispatchEndpoints(ctx context.Context, d Dispatcher, req InvokeRequest) map
 // name the endpoints a wildcard-endpoint command would run on, without
 // running it: those [AuthorizingInvoker.InvokeAuthorized] dispatches to.
 type CommandTargeter interface {
-	CommandTargets(path ConcreteCommandPath, authorize CommandAuthorizer) []uint16
+	CommandTargets(path ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber
 }
 
 // invokeGate holds what an invoke is checked against before a command is
@@ -846,8 +847,8 @@ type CommandTargeter interface {
 // sources.
 type invokeGate struct {
 	ctx             context.Context
-	fabricIndex     uint8
-	subjectNodeID   uint64
+	fabricIndex     datatype.FabricIndex
+	subjectNodeID   datatype.NodeID
 	subjectCATs     []uint32
 	pase            bool
 	aclChecker      ACLChecker
@@ -882,7 +883,7 @@ func newInvokeGate(ctx context.Context, d Dispatcher) *invokeGate {
 // refusesLargeMessage reports whether the command carries the Large
 // Message quality and the session stated it does not carry such messages
 // ([WithLargeMessageSession]); an unstated session refuses nothing.
-func (g *invokeGate) refusesLargeMessage(clusterID, commandID uint32) bool {
+func (g *invokeGate) refusesLargeMessage(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
 	return g.largeKnown && !g.largeMessage && schema.CommandLargeMessage(clusterID, commandID)
 }
 
@@ -980,7 +981,7 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 // endpoints: the command's privilege, its Large Message quality against the
 // session, its fabric scope and its timed quality at the endpoint (#wildcardTargetOf,
 // CommandInvokeResponse.ts:367-398 at db021da0).
-func (g *invokeGate) wildcardTarget(endpoint uint16, clusterID, commandID uint32) StatusCode {
+func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
 	at := ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID, HasEndpoint: true, HasCluster: true, HasCommand: true}
 	if g.hasACL && !g.pase {
 		if status := checkSubjectACL(g.ctx, g.aclChecker, g.fabricIndex, g.subjectNodeID, g.subjectCATs, endpoint, clusterID, g.invokePrivilege(at)); !status.IsSuccess() {

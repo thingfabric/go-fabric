@@ -9,41 +9,43 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"sync"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // Message is one message received on an exchange.
 type Message struct {
 	// Counter is the message counter of the packet header.
-	Counter uint32
+	Counter datatype.MessageCounter
 	// ProtocolID and Opcode name the message.
 	ProtocolID uint16
 	Opcode     uint8
 	// ExchangeID is the exchange the message belongs to.
-	ExchangeID uint16
+	ExchangeID datatype.ExchangeID
 	// Initiator is the sender's I flag.
 	Initiator bool
 	// RequiresAck is the R flag; HasAck and AckCounter the piggybacked
 	// acknowledgement.
 	RequiresAck bool
 	HasAck      bool
-	AckCounter  uint32
+	AckCounter  datatype.MessageCounter
 	// Payload is the application payload.
 	Payload []byte
 }
 
 func (m *Message) isStandaloneAck() bool {
-	return m.ProtocolID == mrp.SecureChannelProtocolID && m.Opcode == mrp.StandaloneAckOpcode
+	return m.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(m.Opcode) == mrp.StandaloneAckOpcode
 }
 
 func (m *Message) isStatusReport() bool {
-	return m.ProtocolID == mrp.SecureChannelProtocolID && m.Opcode == mrp.SCOpcodeStatusReport
+	return m.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(m.Opcode) == mrp.SCOpcodeStatusReport
 }
 
 // Options configures [Manager.Initiate] — matter.js
@@ -64,12 +66,14 @@ type Options struct {
 	// must not block for long or call back into the exchange.
 	OnSend func(retransmission int)
 
-	// AddressOverride sends the exchange's messages to this address instead
-	// of the session's, leaving the session's address and its other
+	// AddressOverride sends the exchange's messages to this route instead
+	// of the session's, leaving the session's route and its other
 	// exchanges alone — matter.js MessageExchange.Options.addressOverride
-	// (:1266-1270), stored at :297 and used for every transmission (:488,
-	// :771-774, :953). Nil sends to the session's address.
-	AddressOverride *net.UDPAddr
+	// (:1370 at db91886c), stored at :343 and used for every transmission
+	// (:531, :828-831, :1027). The zero route sends to the session's route; so
+	// does a route of another transport than the session's, and a session
+	// bound to a channel always sends on it.
+	AddressOverride route.Route
 
 	// PeerAdditionalMrpDelay, when set, is the peer-medium MRP margin of
 	// the exchange's sends, in place of the session's peer margins for the
@@ -163,10 +167,10 @@ type ReceiveOptions struct {
 
 // pending is the reliable message an exchange waits to have acknowledged.
 type pending struct {
-	counter    uint32
+	counter    datatype.MessageCounter
 	datagram   []byte
 	hasAck     bool
-	ackCounter uint32
+	ackCounter datatype.MessageCounter
 	started    time.Time
 	done       chan sendResult
 	resolved   bool
@@ -193,7 +197,7 @@ func (p *pending) resolve(msg *Message, err error) {
 type Exchange struct {
 	m                *Manager
 	session          *Session
-	id               uint16
+	id               datatype.ExchangeID
 	protocol         uint16
 	suppressPeerLoss bool
 	initiator        bool
@@ -209,7 +213,7 @@ type Exchange struct {
 	// It covers the delivery queue, the acknowledgement and retransmission
 	// state, the close state and the activity times.
 	mu              sync.Mutex
-	addressOverride *net.UDPAddr
+	addressOverride route.Route
 	// peerAdditional is [Options].PeerAdditionalMrpDelay.
 	peerAdditional *time.Duration
 	// onClosing is [Options].OnClosing, run once by notifyClosing.
@@ -293,7 +297,7 @@ func (x *Exchange) releaseHeldLocked() {
 
 // newExchange builds an exchange we initiate (initiator) or one the peer
 // opened; index is its key in the manager's table.
-func newExchange(m *Manager, s *Session, id, protocol uint16, initiator bool, opts Options) *Exchange {
+func newExchange(m *Manager, s *Session, id datatype.ExchangeID, protocol uint16, initiator bool, opts Options) *Exchange {
 	index := uint32(id)
 	if initiator {
 		index |= initiatedExchangeFlag
@@ -322,7 +326,7 @@ func newExchange(m *Manager, s *Session, id, protocol uint16, initiator bool, op
 }
 
 // ID is the exchange id.
-func (x *Exchange) ID() uint16 { return x.id }
+func (x *Exchange) ID() datatype.ExchangeID { return x.id }
 
 // SetQueueNotifier installs fn, called on the receive goroutine with every
 // message the exchange queues for [Exchange.Next], just before it is
@@ -357,12 +361,13 @@ func (x *Exchange) SetReceiveNotifier(fn func(msg *Message, duplicate bool)) {
 }
 
 // dest is where the exchange's messages go: the override, or the
-// session's current address.
-func (x *Exchange) dest() *net.UDPAddr {
-	if x.addressOverride != nil {
+// session's current route.
+func (x *Exchange) dest() route.Route {
+	r := x.session.Route()
+	if x.addressOverride.IsValid() && x.addressOverride.Transport() == r.Transport() {
 		return x.addressOverride
 	}
-	return x.session.Addr()
+	return r
 }
 
 // Session is the session the exchange runs on.
@@ -547,10 +552,16 @@ func (x *Exchange) reportsPeerLoss(suppressed bool) bool {
 	return !x.suppressPeerLoss && !x.session.suppressPeerLoss && !suppressed && x.receivedCount == 0
 }
 
+// transmitAckLocked sends a standalone ack of counter, its result
+// discarded as at every standalone ack of the exchange.
+func (x *Exchange) transmitAckLocked(counter *datatype.MessageCounter) {
+	_, _ = x.transmitLocked(uint8(mrp.StandaloneAckOpcode), nil, counter)
+}
+
 // transmitLocked frames and sends one message. ackFor is the counter a
 // standalone ack acknowledges, nil for any other message. It returns the
 // pending entry of a reliable message.
-func (x *Exchange) transmitLocked(opcode uint8, payload []byte, ackFor *uint32) (*pending, error) {
+func (x *Exchange) transmitLocked(opcode uint8, payload []byte, ackFor *datatype.MessageCounter) (*pending, error) {
 	isAck := ackFor != nil
 	// Without MRP nothing asks for an acknowledgement and no standalone
 	// ack is sent (MessageExchange.ts:660, :666-668).
@@ -560,7 +571,7 @@ func (x *Exchange) transmitLocked(opcode uint8, payload []byte, ackFor *uint32) 
 	}
 	requiresAck := !x.sendOpts.SuppressAck && !isAck && usesMRP
 	protocol := x.protocol
-	if isAck || opcode == mrp.SCOpcodeStatusReport {
+	if isAck || mrp.SCOpcode(opcode) == mrp.SCOpcodeStatusReport {
 		protocol = mrp.SecureChannelProtocolID
 	}
 	if x.sentToAck != nil && !isAck {
@@ -968,7 +979,7 @@ func (x *Exchange) onMessageReceived(msg *Message, duplicate bool) {
 		if old := x.receivedToAck; old != nil {
 			x.stopAckTimerLocked()
 			x.receivedToAck = nil
-			_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &old.Counter)
+			x.transmitAckLocked(&old.Counter)
 		}
 		x.receivedToAck = msg
 		x.ackTimer = x.m.clock.AfterFunc(StandaloneAckTimeout, func() { x.ackTimeout(msg) })
@@ -1031,7 +1042,7 @@ func (x *Exchange) onDuplicateLocked(msg *Message) {
 			}
 			x.mu.Lock()
 		}
-		_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &msg.Counter)
+		x.transmitAckLocked(&msg.Counter)
 	}
 	x.mu.Unlock()
 }
@@ -1046,7 +1057,7 @@ func (x *Exchange) ackTimeout(msg *Message) {
 	}
 	x.receivedToAck = nil
 	x.ackTimer = nil
-	_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &msg.Counter)
+	x.transmitAckLocked(&msg.Counter)
 }
 
 // sendStandaloneAckFor acknowledges msg when it asks for it
@@ -1057,7 +1068,7 @@ func (x *Exchange) sendStandaloneAckFor(msg *Message) {
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &msg.Counter)
+	x.transmitAckLocked(&msg.Counter)
 }
 
 // Next waits for the peer's next message on the exchange — matter.js
@@ -1143,7 +1154,7 @@ func (x *Exchange) Close() {
 	if old := x.receivedToAck; old != nil {
 		x.stopAckTimerLocked()
 		x.receivedToAck = nil
-		_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &old.Counter)
+		x.transmitAckLocked(&old.Counter)
 	}
 	if x.sentToAck == nil {
 		x.mu.Unlock()
@@ -1188,7 +1199,7 @@ func (x *Exchange) abort(cause error) {
 	if old := x.receivedToAck; old != nil && x.used {
 		x.stopAckTimerLocked()
 		x.receivedToAck = nil
-		_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &old.Counter)
+		x.transmitAckLocked(&old.Counter)
 	}
 	x.mu.Unlock()
 	x.finalClose(cause)

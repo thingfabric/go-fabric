@@ -51,7 +51,7 @@ func TestLoadOrdersAndChecks(t *testing.T) {
 	for _, want := range []string{
 		`"1.4",   // matter.js v1 (012345678), method model`, "0x0230: 0x02", "features:         map[uint8]LevelSet{0: 0x03, 2: 0x02}", "revisions:        [MaxLevels]uint16{5, 6}",
 		// A command id keyed by its direction (owner decision 227).
-		"requestCommands:  map[uint32]LevelSet{0x00: 0x03, 0x01: 0x02}", "responseCommands: map[uint32]LevelSet{0x02: 0x02}",
+		"requestCommands:  map[datatype.CommandID]LevelSet{0x00: 0x03, 0x01: 0x02}", "responseCommands: map[datatype.CommandID]LevelSet{0x02: 0x02}",
 	} {
 		if !bytes.Contains(src, []byte(want)) {
 			t.Errorf("generated source lacks %q:\n%s", want, src)
@@ -195,5 +195,16 @@ func TestLoadPinOfTheSnapshot(t *testing.T) {
 	}
 	if pin.Revision == "" || len(pin.Clusters) == 0 || pin.ClusterNames[6] != "OnOff" {
 		t.Fatalf("pin %s, %d clusters", pin.Revision, len(pin.Clusters))
+	}
+}
+
+// TestListOrNone: an empty name list renders as "none", any other joined.
+func TestListOrNone(t *testing.T) {
+	t.Parallel()
+	if got := listOrNone(nil); got != "none" {
+		t.Errorf("listOrNone(nil) = %q", got)
+	}
+	if got := listOrNone([]string{"a", "b"}); got != "a, b" {
+		t.Errorf("listOrNone = %q", got)
 	}
 }

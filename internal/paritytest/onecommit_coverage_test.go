@@ -34,7 +34,7 @@ var setIsOneCommitNotPerformable = map[string]string{
 	"*valve.Server":                  "SetAttributes refuses every attribute: the state is the StateSource's (cluster/valve/typed.go)",
 }
 
-// setters is every SetAttributes(map[uint32]any) error method declared
+// setters is every SetAttributes(map[datatype.AttributeID]any) error method declared
 // in a non-test file under root, as "*pkg.Type" (the receiver's type, as
 // %T prints a pointer to it) → its directory. The scan reads the syntax
 // tree — the method's name and signature — so a parameter's name or the
@@ -64,8 +64,14 @@ func setters(t *testing.T, root string) map[string]string {
 	return out
 }
 
+// isAttributeID reports whether e is the type datatype.AttributeID.
+func isAttributeID(e ast.Expr) bool {
+	sel, ok := e.(*ast.SelectorExpr)
+	return ok && isIdent(sel.X, "datatype") && sel.Sel.Name == "AttributeID"
+}
+
 // setterRecv is the receiver type name of decl when it is a method
-// SetAttributes(map[uint32]any) error.
+// SetAttributes(map[datatype.AttributeID]any) error.
 func setterRecv(decl ast.Decl) (string, bool) {
 	fn, ok := decl.(*ast.FuncDecl)
 	if !ok || fn.Recv == nil || len(fn.Recv.List) != 1 || fn.Name.Name != "SetAttributes" {
@@ -76,7 +82,7 @@ func setterRecv(decl ast.Decl) (string, bool) {
 		return "", false
 	}
 	m, ok := params[0].Type.(*ast.MapType)
-	if !ok || !isIdent(m.Key, "uint32") || (!isIdent(m.Value, "any") && !isEmptyInterface(m.Value)) || !isIdent(results.List[0].Type, "error") {
+	if !ok || !isAttributeID(m.Key) || (!isIdent(m.Value, "any") && !isEmptyInterface(m.Value)) || !isIdent(results.List[0].Type, "error") {
 		return "", false
 	}
 	recv := fn.Recv.List[0].Type
@@ -201,14 +207,14 @@ func TestEverySetterIsHeldToOneCommit(t *testing.T) {
 func TestSetterScanReadsTheSignature(t *testing.T) {
 	t.Parallel()
 	src := `package p
-func (s *A) SetAttributes(v map[uint32]any) error { return nil }
-func (B) SetAttributes(map[uint32]interface{}) error { return nil }
-func (s *G[T]) SetAttributes(x map[uint32]any) error { return nil }
-func (s *C) SetAttributes(v map[uint32]any) {}
-func (s *D) SetAttributes(v map[uint16]any) error { return nil }
-func (s *E) SetAttributes(ctx int, v map[uint32]any) error { return nil }
-func (s *F) Set(v map[uint32]any) error { return nil }
-func SetAttributes(v map[uint32]any) error { return nil }
+func (s *A) SetAttributes(v map[datatype.AttributeID]any) error { return nil }
+func (B) SetAttributes(map[datatype.AttributeID]interface{}) error { return nil }
+func (s *G[T]) SetAttributes(x map[datatype.AttributeID]any) error { return nil }
+func (s *C) SetAttributes(v map[datatype.AttributeID]any) {}
+func (s *D) SetAttributes(v map[uint32]any) error { return nil }
+func (s *E) SetAttributes(ctx int, v map[datatype.AttributeID]any) error { return nil }
+func (s *F) Set(v map[datatype.AttributeID]any) error { return nil }
+func SetAttributes(v map[datatype.AttributeID]any) error { return nil }
 `
 	f, err := parser.ParseFile(token.NewFileSet(), "p.go", src, 0)
 	if err != nil {

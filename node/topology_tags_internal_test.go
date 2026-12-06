@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	"thingfabric.dev/go-fabric/contract"
@@ -18,13 +20,13 @@ import (
 // FixedLabel server its entries. The endpoint publishes its servers as the
 // root does, the one place a Descriptor is not built per read.
 func TestTagsAndLabelsOfServers(t *testing.T) {
-	tag := core.SemanticTag{NamespaceId: 0x07, Tag: 0x02}
-	tagged, err := core.NewDescriptor([]core.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, nil, nil, nil)
+	tag := descdef.Semtag{NamespaceId: 0x07, Tag: 0x02}
+	tagged, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tagged.EnableTagList(tag)
-	plain, err := core.NewDescriptor([]core.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, nil, nil, nil)
+	plain, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

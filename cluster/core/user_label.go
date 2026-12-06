@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -66,7 +67,7 @@ func NewUserLabel(cfg UserLabelConfig) (*specserver.Server, error) {
 	}
 	srv, err := specserver.New(userlabeldef.Definition, specserver.Selection{}, specserver.Config{
 		Sink: userLabelSink{limit: limit, onWrite: cfg.OnWrite},
-		Initial: map[uint32]any{
+		Initial: map[datatype.AttributeID]any{
 			userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct](slices.Clone(cfg.Labels)),
 		},
 	})
@@ -84,7 +85,7 @@ type userLabelSink struct {
 }
 
 // MatterWriteAttribute implements [specserver.Sink].
-func (s userLabelSink) MatterWriteAttribute(ctx context.Context, _ uint32, value any) error {
+func (s userLabelSink) MatterWriteAttribute(ctx context.Context, _ datatype.AttributeID, value any) error {
 	// The bridge decodes a LabelList write into the generated list type
 	// (bridge/attribute_value_reader.go), the type the server reads back
 	// and encodes; any other shape would be stored unencodable.

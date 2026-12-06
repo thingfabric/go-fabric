@@ -21,8 +21,10 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/onoff"
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -45,12 +47,12 @@ func TestScenesManagementServerAddAndRecallOnOff(t *testing.T) {
 		t.Fatal("no light endpoint")
 	}
 	ctx := context.Background()
-	scenes := func(cmd uint32) im.ConcreteCommandPath {
+	scenes := func(cmd datatype.CommandID) im.ConcreteCommandPath {
 		return im.ConcreteCommandPath{Endpoint: ep, Cluster: scenesdef.ClusterID, Command: cmd}
 	}
 
 	// Ensure off.
-	if _, err := fabrictest.Invoke(ctx, pair, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: onoff.CmdOff}, nil); err != nil {
+	if _, err := fabrictest.Invoke(ctx, pair, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOff}, nil); err != nil {
 		t.Fatalf("Off: %v", err)
 	}
 
@@ -63,8 +65,8 @@ func TestScenesManagementServerAddAndRecallOnOff(t *testing.T) {
 		res, err := fabrictest.Invoke(ctx, pair, scenes(scenesdef.CmdAddScene), scenesdef.AddSceneRequest{
 			GroupId: 0, SceneId: s.id, TransitionTime: s.transition, SceneName: s.name,
 			ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{
-				ClusterId:          onoff.ClusterID,
-				AttributeValueList: []scenesdef.AttributeValuePairStruct{{AttributeId: onoff.AttrOnOff, ValueUnsigned8: &on}},
+				ClusterId:          onoffdef.ClusterID,
+				AttributeValueList: []scenesdef.AttributeValuePairStruct{{AttributeId: onoffdef.AttrOnOff, ValueUnsigned8: &on}},
 			}},
 		})
 		if err != nil {
@@ -85,7 +87,7 @@ func TestScenesManagementServerAddAndRecallOnOff(t *testing.T) {
 	site.Fake().Advance(1500 * time.Millisecond)
 
 	got, err := fabrictest.Read(ctx, pair, im.ConcreteAttributePath{
-		Endpoint: ep, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff,
+		Endpoint: ep, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnOff,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	})
 	if err != nil {

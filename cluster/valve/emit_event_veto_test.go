@@ -11,6 +11,7 @@ import (
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestEmitEventOnTheMountedEndpoint (R2-P5-apispec-07): EmitEvent — the
@@ -18,7 +19,7 @@ import (
 // server its emitter and endpoint, then emits there.
 func TestEmitEventOnTheMountedEndpoint(t *testing.T) {
 	t.Parallel()
-	srv := valve.NewServer(valve.Config{Source: fullyObservedHost(), Events: []uint32{valvedef.EventValveFault}})
+	srv := valve.NewServer(valve.Config{Source: fullyObservedHost(), Events: []datatype.EventID{valvedef.EventValveFault}})
 	if err := srv.EmitEvent(valvedef.EventValveFault, valvedef.ValveFaultEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Fatalf("EmitEvent before mounting: %v, want ErrNotMounted", err)
 	}
@@ -38,10 +39,10 @@ func TestEmitEventOnTheMountedEndpoint(t *testing.T) {
 func TestDefaultOpenLevelVetoHearsAChangeOnly(t *testing.T) {
 	t.Parallel()
 	host := newLevelHost()
-	srv := valve.NewServer(valve.Config{Source: host, Features: valve.FeatureLevel, Attributes: []uint32{valvedef.AttrDefaultOpenLevel}})
+	srv := valve.NewServer(valve.Config{Source: host, Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}})
 	refusal := errors.New("no")
 	calls := 0
-	srv.SetBeforeWrite(func(context.Context, uint32, any) error { calls++; return refusal })
+	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return refusal })
 	held := uint64(host.DefaultOpenLevel())
 	if err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenLevel, held); err != nil || calls != 0 {
 		t.Errorf("held level: %v, %d veto calls", err, calls)

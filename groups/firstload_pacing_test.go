@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestFirstLoadIsPacedOnTheReceivePath: while the store's ListFabrics
@@ -38,7 +39,7 @@ func TestFirstLoadIsPacedOnTheReceivePath(t *testing.T) {
 		t.Helper()
 		for range n {
 			counter++
-			if _, err := m.Decode(ctx, sealGroup(t, op1, sid1, 0x0101, 7, counter, true, imPayload([]byte("x")))); err == nil {
+			if _, err := m.Decode(ctx, sealGroup(t, op1, datatype.GroupID(sid1), 0x0101, 7, datatype.MessageCounter(counter), true, imPayload([]byte("x")))); err == nil {
 				t.Fatal("a group datagram decoded while the first load fails")
 			}
 		}
@@ -82,7 +83,7 @@ func TestFirstLoadIsPacedOnTheReceivePath(t *testing.T) {
 	}
 	fake.Advance(time.Minute)
 	counter++
-	if msg, err := m.Decode(ctx, sealGroup(t, op1, sid1, 0x0101, 7, counter, true, imPayload([]byte("x")))); err != nil || msg.Duplicate {
+	if msg, err := m.Decode(ctx, sealGroup(t, op1, datatype.GroupID(sid1), 0x0101, 7, datatype.MessageCounter(counter), true, imPayload([]byte("x")))); err != nil || msg.Duplicate {
 		t.Fatalf("a group datagram after the store recovered: err %v", err)
 	}
 	if got := lists() - before; got != 1 {
@@ -90,7 +91,7 @@ func TestFirstLoadIsPacedOnTheReceivePath(t *testing.T) {
 	}
 	before = lists()
 	counter++
-	if _, err := m.Decode(ctx, sealGroup(t, op1, sid1, 0x0101, 7, counter, true, imPayload([]byte("x")))); err != nil {
+	if _, err := m.Decode(ctx, sealGroup(t, op1, datatype.GroupID(sid1), 0x0101, 7, datatype.MessageCounter(counter), true, imPayload([]byte("x")))); err != nil {
 		t.Fatalf("a second datagram after the load: %v", err)
 	}
 	if got := lists() - before; got != 0 {
@@ -120,7 +121,7 @@ func TestFirstLoadPacingIsTheDatagramsOnly(t *testing.T) {
 	}
 	datagram := func() error {
 		counter++
-		_, err := m.Decode(ctx, sealGroup(t, op1, sid1, 0x0101, 7, counter, true, imPayload([]byte("x"))))
+		_, err := m.Decode(ctx, sealGroup(t, op1, datatype.GroupID(sid1), 0x0101, 7, datatype.MessageCounter(counter), true, imPayload([]byte("x"))))
 		return err
 	}
 	if err := datagram(); err == nil {
@@ -181,13 +182,13 @@ func TestFirstLoadDoesNotCacheACallersContextError(t *testing.T) {
 	op1, sid1 := opKeyOf(t, 0xA1)
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := m.Decode(cancelled, sealGroup(t, op1, sid1, 0x0101, 7, 1, true, imPayload([]byte("x")))); !errors.Is(err, context.Canceled) {
+	if _, err := m.Decode(cancelled, sealGroup(t, op1, datatype.GroupID(sid1), 0x0101, 7, 1, true, imPayload([]byte("x")))); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a datagram under a cancelled context: %v, want context.Canceled", err)
 	}
 	st.mu.Lock()
 	before := st.listCalls
 	st.mu.Unlock()
-	if _, err := m.Decode(context.Background(), sealGroup(t, op1, sid1, 0x0101, 7, 2, true, imPayload([]byte("x")))); err != nil {
+	if _, err := m.Decode(context.Background(), sealGroup(t, op1, datatype.GroupID(sid1), 0x0101, 7, 2, true, imPayload([]byte("x")))); err != nil {
 		t.Fatalf("a datagram under a live context after another's cancelled load: %v", err)
 	}
 	st.mu.Lock()

@@ -17,39 +17,40 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0104
-	Name             = "ClosureControl"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0104
+	Name                         = "ClosureControl"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrCountdownTime       uint32 = 0x0000 // elapsed-s, [PS & !IS], R V, X Q
-	AttrMainState           uint32 = 0x0001 // MainStateEnum, M, R V
-	AttrCurrentErrorList    uint32 = 0x0002 // list[ClosureErrorEnum], M, R V
-	AttrOverallCurrentState uint32 = 0x0003 // OverallCurrentStateStruct, M, R V, X
-	AttrOverallTargetState  uint32 = 0x0004 // OverallTargetStateStruct, M, R V, X
-	AttrLatchControlModes   uint32 = 0x0005 // LatchControlModesBitmap, LT, R V, F
+	AttrCountdownTime       datatype.AttributeID = 0x0000 // elapsed-s, [PS & !IS], R V, X Q
+	AttrMainState           datatype.AttributeID = 0x0001 // MainStateEnum, M, R V
+	AttrCurrentErrorList    datatype.AttributeID = 0x0002 // list[ClosureErrorEnum], M, R V
+	AttrOverallCurrentState datatype.AttributeID = 0x0003 // OverallCurrentStateStruct, M, R V, X
+	AttrOverallTargetState  datatype.AttributeID = 0x0004 // OverallTargetStateStruct, M, R V, X
+	AttrLatchControlModes   datatype.AttributeID = 0x0005 // LatchControlModesBitmap, LT, R V, F
 )
 
 // Command ids.
 const (
-	CmdStop      uint32 = 0x00 // request → status, !IS
-	CmdMoveTo    uint32 = 0x01 // request → status, timed, M
-	CmdCalibrate uint32 = 0x02 // request → status, timed, CL
+	CmdStop      datatype.CommandID = 0x00 // request → status, !IS
+	CmdMoveTo    datatype.CommandID = 0x01 // request → status, timed, M
+	CmdCalibrate datatype.CommandID = 0x02 // request → status, timed, CL
 )
 
 // Event ids.
 const (
-	EventOperationalError   uint32 = 0x00 // critical, M
-	EventMovementCompleted  uint32 = 0x01 // info, !IS
-	EventEngageStateChanged uint32 = 0x02 // info, MO
-	EventSecureStateChanged uint32 = 0x03 // info, M
+	EventOperationalError   datatype.EventID = 0x00 // critical, M
+	EventMovementCompleted  datatype.EventID = 0x01 // info, !IS
+	EventEngageStateChanged datatype.EventID = 0x02 // info, MO
+	EventSecureStateChanged datatype.EventID = 0x03 // info, M
 )
 
 // Feature is a ClosureControl FeatureMap bit.

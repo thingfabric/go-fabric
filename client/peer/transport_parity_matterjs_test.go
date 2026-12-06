@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // spec15 is a Matter 1.5 peer (TCP is defined from 1.5 on).
@@ -34,8 +35,8 @@ func reportOf(p *Peer, transports uint16) {
 
 func TestPeerTransportGateParity(t *testing.T) {
 	t.Parallel()
-	tcp := exchange.TransportTCP
-	both := []exchange.Transport{exchange.TransportTCP, exchange.TransportUDP}
+	tcp := route.TransportTCP
+	both := []route.Transport{route.TransportTCP, route.TransportUDP}
 	gatePeer := func(t *testing.T, txt ...string) (*harness, *Peer) {
 		t.Helper()
 		h := newHarness(t, nil)
@@ -98,11 +99,11 @@ func TestPeerTransportGateParity(t *testing.T) {
 	t.Run("a required transport is a hard constraint", func(t *testing.T) {
 		t.Parallel()
 		_, p := gatePeer(t)
-		udp := exchange.TransportUDP
-		if got := p.ResolveTransports(&tcp, nil); !slices.Equal(got, []exchange.Transport{tcp}) {
+		udp := route.TransportUDP
+		if got := p.ResolveTransports(&tcp, nil); !slices.Equal(got, []route.Transport{tcp}) {
 			t.Errorf("required TCP: %v", got)
 		}
-		if got := p.ResolveTransports(&udp, &tcp); !slices.Equal(got, []exchange.Transport{udp}) {
+		if got := p.ResolveTransports(&udp, &tcp); !slices.Equal(got, []route.Transport{udp}) {
 			t.Errorf("required UDP: %v", got)
 		}
 		if got := p.ResolveTransports(nil, nil); got != nil {
@@ -131,57 +132,58 @@ type fakeTCP struct {
 func newFakeTCP(port int) *fakeTCP {
 	return &fakeTCP{remote: &net.TCPAddr{IP: net.ParseIP("fd00::1"), Port: port}, closed: make(chan struct{})}
 }
-func (c *fakeTCP) Send([]byte) error       { return nil }
-func (c *fakeTCP) Reliable() bool          { return true }
-func (c *fakeTCP) MaxMessageSize() int     { return 64000 }
-func (c *fakeTCP) Remote() net.Addr        { return c.remote }
-func (c *fakeTCP) Close() error            { c.once.Do(func() { close(c.closed) }); return nil }
-func (c *fakeTCP) Closed() <-chan struct{} { return c.closed }
+func (c *fakeTCP) Send([]byte) error          { return nil }
+func (c *fakeTCP) Transport() route.Transport { return route.TransportTCP }
+func (c *fakeTCP) Reliable() bool             { return true }
+func (c *fakeTCP) MaxMessageSize() int        { return 64000 }
+func (c *fakeTCP) Remote() net.Addr           { return c.remote }
+func (c *fakeTCP) Close() error               { c.once.Do(func() { close(c.closed) }); return nil }
+func (c *fakeTCP) Closed() <-chan struct{}    { return c.closed }
 
 // TestPeerTCPSessionSelectionParity is the "TCP session selection" block
 // of matter.js TcpSessionBindingTest.ts:469-537 on a peer's sessions:
 // Peer.newestSession(ChannelType.TCP) (Peer.ts:581-601).
 func TestPeerTCPSessionSelectionParity(t *testing.T) {
 	t.Parallel()
-	adopt := func(t *testing.T, h *harness, id uint16, addr *net.UDPAddr) *exchange.Session {
+	adopt := func(t *testing.T, h *harness, id uint16, r route.Route) *exchange.Session {
 		t.Helper()
-		s := h.secureSession(t, id, addr)
+		s := h.secureSessionOn(t, id, r)
 		h.set.Adopt(s)
 		return s
 	}
 	t.Run("finds a TCP session among mixed sessions", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t, nil)
-		adopt(t, h, 1, udpAddr(addr1))
-		tcpSession := adopt(t, h, 2, h.mgr.AttachChannel(newFakeTCP(5540)))
-		if got := h.set.Get(testAddr).NewestSessionOn(exchange.TransportTCP); got != tcpSession {
+		adopt(t, h, 1, route.FromUDPAddr(udpAddr(addr1)))
+		tcpSession := adopt(t, h, 2, h.attach(t, newFakeTCP(5540)))
+		if got := h.set.Get(testAddr).NewestSessionOn(route.TransportTCP); got != tcpSession {
 			t.Errorf("selected %v", got)
 		}
 	})
 	t.Run("returns undefined when no TCP session exists", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t, nil)
-		adopt(t, h, 1, udpAddr(addr1))
-		if got := h.set.Get(testAddr).NewestSessionOn(exchange.TransportTCP); got != nil {
+		adopt(t, h, 1, route.FromUDPAddr(udpAddr(addr1)))
+		if got := h.set.Get(testAddr).NewestSessionOn(route.TransportTCP); got != nil {
 			t.Errorf("selected %v", got)
 		}
 	})
 	t.Run("skips closing TCP sessions", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t, nil)
-		closing := adopt(t, h, 1, h.mgr.AttachChannel(newFakeTCP(5540)))
-		active := adopt(t, h, 2, h.mgr.AttachChannel(newFakeTCP(5541)))
+		closing := adopt(t, h, 1, h.attach(t, newFakeTCP(5540)))
+		active := adopt(t, h, 2, h.attach(t, newFakeTCP(5541)))
 		closing.Close()
-		if got := h.set.Get(testAddr).NewestSessionOn(exchange.TransportTCP); got != active {
+		if got := h.set.Get(testAddr).NewestSessionOn(route.TransportTCP); got != active {
 			t.Errorf("selected %v", got)
 		}
 	})
 	t.Run("returns undefined when all TCP sessions are closing", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t, nil)
-		s := adopt(t, h, 1, h.mgr.AttachChannel(newFakeTCP(5540)))
+		s := adopt(t, h, 1, h.attach(t, newFakeTCP(5540)))
 		s.Close()
-		if got := h.set.Get(testAddr).NewestSessionOn(exchange.TransportTCP); got != nil {
+		if got := h.set.Get(testAddr).NewestSessionOn(route.TransportTCP); got != nil {
 			t.Errorf("selected %v", got)
 		}
 	})
@@ -201,14 +203,14 @@ func (c *harnessTCP) Send(b []byte) error {
 }
 
 // replyOn is reply for a Sigma1 that came over ch.
-func (h *harness) replyOn(ch exchange.Channel, to unsecured, opcode uint8, payload []byte) {
+func (h *harness) replyOn(ch exchange.Channel, to unsecured, opcode mrp.SCOpcode, payload []byte) {
 	h.mu.Lock()
 	h.counter++
 	c := h.counter
 	h.mu.Unlock()
 	hdr := message.Header{MessageCounter: c, DestSize: message.DestNodeID, DestNodeID: to.hdr.SourceNodeID}
-	proto := message.ProtocolHeader{Opcode: opcode, ExchangeID: to.proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: to.hdr.MessageCounter}
-	b := append(hdr.Marshal(), proto.Marshal()...)
+	proto := message.ProtocolHeader{Opcode: uint8(opcode), ExchangeID: to.proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: to.hdr.MessageCounter}
+	b := append(headerBytes(hdr), headerBytes(proto)...)
 	h.mgr.HandleChannelMessage(ch, append(b, payload...))
 }
 
@@ -219,7 +221,7 @@ func tcpOwnershipPeer(t *testing.T) (*harness, *Peer, chan *harnessTCP) {
 	dialed := make(chan *harnessTCP, 4)
 	var h *harness
 	h = newHarness(t, func(c *Context) {
-		c.TransportPreference = exchange.TransportTCP
+		c.TransportPreference = route.TransportTCP
 		c.DialTCP = func(_ context.Context, addr *net.UDPAddr) (exchange.Channel, error) {
 			ch := &harnessTCP{fakeTCP: newFakeTCP(addr.Port), h: h}
 			ch.remote.IP = addr.IP
@@ -249,8 +251,8 @@ func TestPeerConnectionSocketOwnershipParity(t *testing.T) {
 			connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
 			ch := <-dialed
 			s := h.sigma1(t, addr1)
-			h.replyOn(ch, s, mrp.SCOpcodeStatusReport, exchange.StatusReport{
-				GeneralCode: mrp.SCStatusGeneralFailure, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: mrp.SCStatusProtocolInvalidParameter,
+			h.replyOn(ch, s, mrp.SCOpcodeStatusReport, mrp.StatusReport{
+				General: mrp.GeneralStatusFailure, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusInvalidParam),
 			}.Encode())
 			select {
 			case <-ch.Closed():

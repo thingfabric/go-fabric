@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -47,19 +49,19 @@ func (c *noterConnW2B2b) counts() (notes, closes int) {
 
 // sessionReporterW2B2b names the session a handshake established.
 type sessionReporterW2B2b struct {
-	sid uint16
+	sid datatype.SessionID
 	ok  bool
 }
 
-func (r sessionReporterW2B2b) establishedSession() (uint16, bool) { return r.sid, r.ok }
+func (r sessionReporterW2B2b) establishedSession() (datatype.SessionID, bool) { return r.sid, r.ok }
 
 // failingRegistryW2B2b is a session registry whose Close always fails.
 type failingRegistryW2B2b struct{ fakeSessionRegistry }
 
-func (*failingRegistryW2B2b) Close(uint16) error { return errors.New("unknown session") }
+func (*failingRegistryW2B2b) Close(datatype.SessionID) error { return errors.New("unknown session") }
 
 // boundW2B2b reports whether sid has a recorded route.
-func boundW2B2b(b *Bridge, sid uint16) bool {
+func boundW2B2b(b *Bridge, sid datatype.SessionID) bool {
 	_, ok := b.sessionPeerAddrs.Load(sid)
 	return ok
 }
@@ -126,15 +128,15 @@ func TestRetransmittedFirstMessageKeepsTheHoldW2B2b(t *testing.T) {
 func TestSettleHandshakeBindsOnlyAnEstablishedSessionW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
-	success := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil)
-	failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), 0, nil)
+	success := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
+	failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusSuccess)
 	key := HandshakeKey{ExchangeID: 4, InitiatorNodeID: 0xA}
 
-	b.settleHandshake(&connRoute{conn: &fakeConn{}}, key, sessionReporterW2B2b{sid: 21, ok: true}, mrp.SCOpcodeStatusReport, failure, nil)
+	b.settleHandshake(&connRoute{conn: &fakeConn{}}, key, sessionReporterW2B2b{sid: 21, ok: true}, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
 	if boundW2B2b(b, 21) {
 		t.Error("a failure StatusReport bound the handshake's session to the connection")
 	}
-	b.settleHandshake(nil, key, sessionReporterW2B2b{sid: 22, ok: true}, mrp.SCOpcodeStatusReport, success, nil)
+	b.settleHandshake(nil, key, sessionReporterW2B2b{sid: 22, ok: true}, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: success}, nil)
 	if boundW2B2b(b, 22) {
 		t.Error("a handshake with no source bound its session")
 	}

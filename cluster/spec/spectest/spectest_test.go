@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -111,23 +112,23 @@ func TestCheckDefinitionEvents(t *testing.T) {
 type fake struct {
 	*specserver.Elements
 	featureMap  any
-	attrs       []uint32
-	generated   []uint32
+	attrs       []datatype.AttributeID
+	generated   []datatype.CommandID
 	writeErr    error
 	writePriv   uint8
 	invokePriv  uint8
-	events      []uint32
+	events      []datatype.EventID
 	spoilWrites bool
 }
 
-func (f *fake) MatterRead(id uint32) (any, bool) {
+func (f *fake) MatterRead(id datatype.AttributeID) (any, bool) {
 	if id == spec.AttrFeatureMap && f.featureMap != nil {
 		return f.featureMap, true
 	}
 	return f.ReadGlobal(id)
 }
 
-func (f *fake) MatterWrite(_ context.Context, id uint32, v any) error {
+func (f *fake) MatterWrite(_ context.Context, id datatype.AttributeID, v any) error {
 	if f.spoilWrites {
 		return f.writeErr
 	}
@@ -135,37 +136,37 @@ func (f *fake) MatterWrite(_ context.Context, id uint32, v any) error {
 	return err
 }
 
-func (*fake) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (*fake) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (f *fake) MatterAttributes() []uint32 {
+func (f *fake) MatterAttributes() []datatype.AttributeID {
 	if f.attrs != nil {
 		return f.attrs
 	}
 	return f.Elements.MatterAttributes()
 }
 
-func (f *fake) MatterGeneratedCommands() []uint32 {
+func (f *fake) MatterGeneratedCommands() []datatype.CommandID {
 	if f.generated != nil {
 		return f.generated
 	}
 	return f.Elements.MatterGeneratedCommands()
 }
 
-func (f *fake) MatterEvents() []uint32 {
+func (f *fake) MatterEvents() []datatype.EventID {
 	if f.events != nil {
 		return f.events
 	}
 	return f.Elements.MatterEvents()
 }
 
-func (f *fake) MinWritePrivilege(id uint32) uint8 {
+func (f *fake) MinWritePrivilege(id datatype.AttributeID) uint8 {
 	if f.writePriv != 0 {
 		return f.writePriv
 	}
 	return f.Elements.MinWritePrivilege(id)
 }
 
-func (f *fake) MinInvokePrivilege(id uint32) uint8 {
+func (f *fake) MinInvokePrivilege(id datatype.CommandID) uint8 {
 	if f.invokePriv != 0 {
 		return f.invokePriv
 	}
@@ -205,14 +206,14 @@ func TestCheckServer(t *testing.T) {
 		want  string
 	}{
 		{"FeatureMap", func(f *fake) { f.featureMap = uint32(0) }, "FeatureMap"},
-		{"missing attribute", func(f *fake) { f.attrs = []uint32{1} }, "mandatory attribute RO missing"},
-		{"disallowed attribute", func(f *fake) { f.attrs = []uint32{0, 1, 2} }, "attribute Never listed but disallowed"},
-		{"undefined attribute", func(f *fake) { f.attrs = []uint32{0, 1, 7} }, "undefined attribute"},
+		{"missing attribute", func(f *fake) { f.attrs = []datatype.AttributeID{1} }, "mandatory attribute RO missing"},
+		{"disallowed attribute", func(f *fake) { f.attrs = []datatype.AttributeID{0, 1, 2} }, "attribute Never listed but disallowed"},
+		{"undefined attribute", func(f *fake) { f.attrs = []datatype.AttributeID{0, 1, 7} }, "undefined attribute"},
 		{"read-only write", func(f *fake) { f.spoilWrites = true }, "UNSUPPORTED_WRITE"},
 		{"write privilege", func(f *fake) { f.writePriv = 3 }, "write privilege"},
-		{"generated list", func(f *fake) { f.generated = []uint32{} }, "GeneratedCommandList"},
+		{"generated list", func(f *fake) { f.generated = []datatype.CommandID{} }, "GeneratedCommandList"},
 		{"invoke privilege", func(f *fake) { f.invokePriv = 5 }, "invoke privilege"},
-		{"events", func(f *fake) { f.events = []uint32{} }, "mandatory event Happened missing"},
+		{"events", func(f *fake) { f.events = []datatype.EventID{} }, "mandatory event Happened missing"},
 	}
 	for _, s := range spoils {
 		f := newFake()
@@ -234,7 +235,9 @@ func (b broken) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
-func (*broken) ResponseCommand() (clusterID, commandID uint32) { return 0, 0 }
+func (*broken) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return 0, 0
+}
 
 func TestRoundTrips(t *testing.T) {
 	t.Parallel()

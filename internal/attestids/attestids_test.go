@@ -21,7 +21,7 @@ func attr(t asn1.ObjectIdentifier, v any) pkix.AttributeTypeAndValue {
 
 func dn(a ...pkix.AttributeTypeAndValue) pkix.Name { return pkix.Name{Names: a} }
 
-func idStr(p *uint16) string {
+func idStr[T ~uint16](p *T) string {
 	if p == nil {
 		return "-"
 	}

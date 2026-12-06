@@ -340,16 +340,16 @@ func TestPeerConnectionKickLocalAbort(t *testing.T) {
 			c.Timing = &Timing{KickRestartCooldown: KickRestartCooldown{Connect: time.Nanosecond}}
 		})
 		c, att, x := kickableTry(t, h, p)
-		ids := map[uint16]bool{x.ID(): true}
+		ids := map[uint16]bool{uint16(x.ID()): true}
 		for range 2 { // :366, three tries, the first two restarted
 			p.Kick()
 			ended(t, x, "a restarting kick")
 			h.sigma1(t, addr1)
 			eventually(t, "the next try", func() bool {
 				x = att.exchange.Load()
-				return x != nil && !ids[x.ID()]
+				return x != nil && !ids[uint16(x.ID())]
 			})
-			ids[x.ID()] = true
+			ids[uint16(x.ID())] = true
 			openKickGate(t, h, x, "the restarted try")
 		}
 		if len(ids) != 3 || att.ctx.Err() != nil || attemptAt(c, addr1) != att {

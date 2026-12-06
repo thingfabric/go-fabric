@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"testing/synctest"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // gatedStoreW2B5 is an internalFakeStore safe for concurrent use whose
@@ -30,7 +32,7 @@ func (s *gatedStoreW2B5) GetEndpoint(ctx context.Context, key SourceKey) (Record
 	return s.inner.GetEndpoint(ctx, key)
 }
 
-func (s *gatedStoreW2B5) UpsertEndpointAssigning(ctx context.Context, rec Record) (uint16, error) {
+func (s *gatedStoreW2B5) UpsertEndpointAssigning(ctx context.Context, rec Record) (datatype.EndpointNumber, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.inner.UpsertEndpointAssigning(ctx, rec)

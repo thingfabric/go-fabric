@@ -9,10 +9,11 @@ import (
 	"slices"
 	"testing"
 
+	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -39,7 +40,7 @@ func TestParityMatterJS_OvenCavityServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		spectest.CheckServer(t, srv, ovendef.Definition, 0)
-		if srv.MatterClusterID() != opstate.ClusterIDOvenCavityOperationalState || opstate.OvenCavityRevision() != ovendef.Revision {
+		if srv.MatterClusterID() != ovendef.ClusterID || opstate.OvenCavityRevision() != ovendef.Revision {
 			t.Errorf("cluster 0x%04X revision %d", srv.MatterClusterID(), opstate.OvenCavityRevision())
 		}
 	}
@@ -52,7 +53,7 @@ func TestParityMatterJS_OvenCavityServer(t *testing.T) {
 // MicrowaveOven mandates OperationalState with CountdownTime.
 func TestParityMatterJS_OvenCavitySnapshot(t *testing.T) {
 	t.Parallel()
-	js := paritytest.ClusterSnapshot(t, opstate.ClusterIDOvenCavityOperationalState)
+	js := paritytest.ClusterSnapshot(t, ovendef.ClusterID)
 	if js.Base != "OperationalState" {
 		t.Errorf("base %q", js.Base)
 	}
@@ -73,10 +74,10 @@ func TestParityMatterJS_OvenCavitySnapshot(t *testing.T) {
 			}
 		}
 	}
-	if allowed, known := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(opstate.DeviceTypeTemperatureControlledCabinet), opstate.ClusterIDOvenCavityOperationalState); !allowed || !known {
+	if allowed, known := schema.DeviceTypeAllowsServerCluster(opstate.DeviceTypeTemperatureControlledCabinet, ovendef.ClusterID); !allowed || !known {
 		t.Error("TemperatureControlledCabinet does not offer OvenCavityOperationalState")
 	}
-	if !schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(opstate.DeviceTypeMicrowaveOven), opstate.ClusterIDOperationalState) {
+	if !schema.DeviceTypeRequiresServerCluster(opstate.DeviceTypeMicrowaveOven, opdef.ClusterID) {
 		t.Error("MicrowaveOven does not mandate OperationalState")
 	}
 	srv, err := opstate.NewServer(opstate.Config{States: washerStates, DeviceType: opstate.DeviceTypeMicrowaveOven})
@@ -84,14 +85,14 @@ func TestParityMatterJS_OvenCavitySnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	// microwave-oven.element.ts: CountdownTime and OperationCompletion "M".
-	if !slices.Contains(srv.MatterAttributes(), opstate.AttrCountdownTime) || !slices.Contains(srv.MatterEvents(), opstate.EventOperationCompletion) {
+	if !slices.Contains(srv.MatterAttributes(), opdef.AttrCountdownTime) || !slices.Contains(srv.MatterEvents(), opdef.EventOperationCompletion) {
 		t.Errorf("microwave OperationalState attributes %v events %v", srv.MatterAttributes(), srv.MatterEvents())
 	}
 	cab, err := opstate.NewOvenCavityServer(opstate.Config{States: ovenStates, DeviceType: opstate.DeviceTypeTemperatureControlledCabinet})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(cab.MatterEvents(), opstate.EventOperationCompletion) {
+	if !slices.Contains(cab.MatterEvents(), opdef.EventOperationCompletion) {
 		t.Error("OperationCompletion is mandatory on the cabinet")
 	}
 	if _, err := opstate.NewOvenCavityServer(opstate.Config{States: ovenStates, DeviceType: opstate.DeviceTypeLaundryWasher}); !errors.Is(err, opstate.ErrDeviceType) {
@@ -112,7 +113,7 @@ func TestOvenCavityPhaseList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opstate.AttrPhaseList); !slices.Equal(v.([]string), []string{"pre-heating", "pre-heated", "cooling down"}) {
+	if v, _ := srv.MatterRead(opdef.AttrPhaseList); !slices.Equal(v.([]string), []string{"pre-heating", "pre-heated", "cooling down"}) {
 		t.Errorf("PhaseList %v", v)
 	}
 	// The base cluster has no such rule.
@@ -136,26 +137,26 @@ func TestOvenCavityCommands(t *testing.T) {
 	d.srv = srv
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
-	resp, err := srv.MatterInvoke(context.Background(), opstate.CmdStart, nil)
-	if err != nil || resp.(clusterwire.OperationalCommandResponse).CommandResponseState.ErrorStateID != 0 {
+	resp, err := srv.MatterInvoke(context.Background(), opdef.CmdStart, nil)
+	if err != nil || resp.(ovendef.OperationalCommandResponse).CommandResponseState.ErrorStateId != 0 {
 		t.Fatalf("Start: %v %v", resp, err)
 	}
-	if v, _ := srv.MatterRead(opstate.AttrOperationalState); v != uint8(opstate.StateRunning) {
+	if v, _ := srv.MatterRead(opdef.AttrOperationalState); v != uint8(opstate.StateRunning) {
 		t.Errorf("state %v", v)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), opstate.CmdPause, nil); err == nil {
+	if _, err := srv.MatterInvoke(context.Background(), opdef.CmdPause, nil); err == nil {
 		t.Error("Pause accepted")
 	}
 	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opstate.AttrOperationalState); v != uint8(opstate.StateError) || len(rec.all()) != 1 {
+	if v, _ := srv.MatterRead(opdef.AttrOperationalState); v != uint8(opstate.StateError) || len(rec.all()) != 1 {
 		t.Errorf("state %v, events %v", v, rec.all())
 	}
 	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opstate.AttrOperationalError); v.(clusterwire.ErrorStateStruct).ErrorStateID != 0 {
+	if v, _ := srv.MatterRead(opdef.AttrOperationalError); v.(ovendef.ErrorStateStruct).ErrorStateId != 0 {
 		t.Errorf("error %v not cleared", v)
 	}
 }

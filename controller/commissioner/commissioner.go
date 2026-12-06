@@ -26,9 +26,11 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // Defaults of the commissioner. Mirrors matter.js
@@ -96,15 +98,15 @@ type CommissionedScanner interface {
 // Channel is a commissioning channel other than the controller's UDP
 // socket: a BLE connection's BTP session (controller/ble.Channel) —
 // matter.js's BLE paseChannel (ControllerCommissioner.ts:442-449). PASE
-// runs on its exchange manager, whose carrier is reliable, so no MRP runs
-// (exchange.Config.Reliable).
+// runs on its exchange manager over the channel's BLE route, whose carrier
+// is reliable, so no MRP runs (exchange.Session.UsesMRP).
 type Channel interface {
 	// Exchanges is the manager whose sessions run over the channel. When
 	// the channel is lost during PASE the commissioner closes it, which
 	// ends the handshake at once (establishOverChannel).
 	Exchanges() *exchange.Manager
-	// PeerAddress is the address that manager names the peer by.
-	PeerAddress() *net.UDPAddr
+	// Route is the BLE route that manager names the peer by.
+	Route() route.Route
 	// Closed is closed when the channel is gone.
 	Closed() <-chan struct{}
 	// ClosedCause is the error the PASE session over a lost channel ends
@@ -124,7 +126,7 @@ type Options struct {
 	Passcode uint32
 	// NodeID is the node id to assign; 0 draws a random operational node
 	// id no peer of the fabric has (:569-582).
-	NodeID uint64
+	NodeID datatype.NodeID
 	// Addresses are the device's addresses. Required unless Channel is set.
 	Addresses []*net.UDPAddr
 	// Channel, when set, is the commissioning channel PASE runs over
@@ -148,7 +150,7 @@ type Options struct {
 	Timeout time.Duration
 	// ClaimNodeIDAfterPASE, when set, returns the node id once PASE is
 	// established; false cancels the commissioning (:283-292).
-	ClaimNodeIDAfterPASE func() (uint64, bool)
+	ClaimNodeIDAfterPASE func() (datatype.NodeID, bool)
 	// RegulatoryLocation is used when the device is IndoorOutdoor; nil is
 	// [DefaultRegulatoryLocation].
 	RegulatoryLocation *gencomm.RegulatoryLocationTypeEnum
@@ -212,7 +214,7 @@ type Result struct {
 	Address handshake.PeerAddress
 	// FabricIndexOnPeer is the fabric index the node assigned us, 0 when
 	// unknown.
-	FabricIndexOnPeer uint8
+	FabricIndexOnPeer datatype.FabricIndex
 	// AttestedVendorID and AttestedProductID are the node's
 	// BasicInformation VendorID and ProductID when device attestation
 	// validated them — [attestation.Validate] returned no error, so the
@@ -229,7 +231,8 @@ type Result struct {
 	// names the reason
 	// (matter.controller.commissioning.attested_identity_not_recorded).
 	// client.Record keeps them (review II decisions 105, 119, 192, 214).
-	AttestedVendorID, AttestedProductID *uint16
+	AttestedVendorID  *datatype.VendorID
+	AttestedProductID *uint16
 }
 
 // PASEOptions configures [Commissioner.EstablishPASE] — matter.js
@@ -298,7 +301,7 @@ func New(c Context) (*Commissioner, error) {
 		server, err := handshake.NewCASEServer(c.Exchanges, handshake.CASEServerConfig{
 			Fabrics:    fabrics,
 			Resumption: c.Resumption,
-			OnSession:  func(s *exchange.Session, _ uint8) { c.Peers.Adopt(s) },
+			OnSession:  func(s *exchange.Session, _ datatype.FabricIndex) { c.Peers.Adopt(s) },
 			Logger:     c.Logger,
 		})
 		if err != nil {
@@ -493,7 +496,7 @@ func (c *Commissioner) closePASE(s *exchange.Session, ch Channel, cause error) {
 // a device's candidates (CommissioningConnection.ts) — has no counterpart:
 // a Channel is the attempt's only address here.
 func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, timeout time.Duration, passcode uint32) (*exchange.Session, error) {
-	c.log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", ch.PeerAddress().String()), slog.String("channel", "ble"))
+	c.log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", ch.Route().String()), slog.String("channel", "ble"))
 	pctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	paired := make(chan struct{})
@@ -506,7 +509,7 @@ func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, tim
 		case <-paired:
 		}
 	}()
-	s, err := handshake.PASE(pctx, ch.Exchanges(), ch.PeerAddress(), passcode, handshake.PASEOptions{
+	s, err := handshake.PASE(pctx, ch.Exchanges(), ch.Route(), passcode, handshake.PASEOptions{
 		SuppressPeerLoss: true, Logger: c.log,
 		OnPBKDFParamResponse: func() { discovery.AttemptAnswered(pctx) },
 	})
@@ -601,7 +604,7 @@ func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*c
 // (:454-463); a wrong passcode is handshake.ErrPasscodeMismatch.
 func (c *Commissioner) establishEphemeralNodeSession(ctx context.Context, addr *net.UDPAddr, passcode uint32, cand *candidate, suppressPeerLoss bool, onPBKDF func()) (*exchange.Session, error) {
 	c.log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", addr.String()), slog.String("candidate", cand.identifier))
-	return handshake.PASE(ctx, c.ctx.Exchanges, addr, passcode, handshake.PASEOptions{
+	return handshake.PASE(ctx, c.ctx.Exchanges, route.FromUDPAddr(addr), passcode, handshake.PASEOptions{
 		PeerParameters:       txtParameters(cand.device.TXTData),
 		SuppressPeerLoss:     suppressPeerLoss,
 		OnPBKDFParamResponse: onPBKDF,
@@ -711,7 +714,7 @@ func addressesToCandidates(addrs []*net.UDPAddr, dd *discovery.Device) []*candid
 // the caller, who releases it ([Commissioner.releaseAddress]) when its
 // commissioning returns; a second claim is ErrNodeIDConflict
 // (R2-P6-conc-1810).
-func (c *Commissioner) determineAddress(f *Fabric, nodeID uint64) (handshake.PeerAddress, error) {
+func (c *Commissioner) determineAddress(f *Fabric, nodeID datatype.NodeID) (handshake.PeerAddress, error) {
 	for {
 		id := nodeID
 		if id == 0 {
@@ -719,7 +722,7 @@ func (c *Commissioner) determineAddress(f *Fabric, nodeID uint64) (handshake.Pee
 			if _, err := io.ReadFull(c.ctx.Rand, b[:]); err != nil {
 				return handshake.PeerAddress{}, err
 			}
-			if id = binary.BigEndian.Uint64(b[:]); !isOperationalNodeID(id) {
+			if id = datatype.NodeID(binary.BigEndian.Uint64(b[:])); !isOperationalNodeID(id) {
 				continue
 			}
 		}
@@ -756,7 +759,7 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 		return Result{}, err
 	}
 	defer c.releaseAddress(address)
-	c.log.Info("matter.controller.commissioning.start", slog.Uint64("node_id", address.NodeID), slog.Uint64("fabric_id", opts.Fabric.FabricID))
+	c.log.Info("matter.controller.commissioning.start", slog.Uint64("node_id", uint64(address.NodeID)), slog.Uint64("fabric_id", uint64(opts.Fabric.FabricID)))
 	mgr := c.ctx.Exchanges
 	if opts.Channel != nil {
 		mgr = opts.Channel.Exchanges()
@@ -783,7 +786,7 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 	c.forgetCommissioned(opts)
 	res := Result{Address: address, FabricIndexOnPeer: f.data.fabricIndex}
 	if a := f.attested; a != nil {
-		vid, pid := a[0], a[1]
+		vid, pid := datatype.VendorID(a[0]), a[1]
 		res.AttestedVendorID, res.AttestedProductID = &vid, &pid
 	}
 	return res, nil
@@ -896,7 +899,7 @@ func (c *Commissioner) sessionInteraction(mgr *exchange.Manager, s *exchange.Ses
 // (packages/protocol/src/peer/ControllerCommissioner.ts:701-708) at db021da0.
 func (c *Commissioner) handleNoSharedTrustRoots(err error) (time.Duration, bool, error) {
 	var sr *exchange.StatusReportError
-	if errors.As(err, &sr) && sr.Report.ProtocolCode == mrp.SCStatusProtocolNoSharedTrustRoots {
+	if errors.As(err, &sr) && mrp.SecureChannelStatusCode(sr.Report.Protocol) == mrp.SecureChannelStatusNoSharedTrustRoots {
 		c.log.Warn("matter.controller.commissioning.no_shared_trust_roots", slog.String("retry", noSharedTrustRootsRetry.String()))
 		return noSharedTrustRootsRetry, true, nil
 	}

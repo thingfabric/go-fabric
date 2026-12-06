@@ -13,6 +13,7 @@ import (
 	"net"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -53,18 +54,18 @@ type DecodeError struct {
 	// CandidateFabrics are the fabrics with at least one candidate key —
 	// a key with the message's session id whose key set GroupKeyMap maps
 	// to a group — ascending and each once; empty when there was none.
-	CandidateFabrics []uint8
+	CandidateFabrics []datatype.FabricIndex
 	// GroupID is the group id the message names (HasGroupID), to derive
 	// the address it arrived on — never to be reported as the group:
 	// the destination of the first candidate that authenticated the
 	// message, else the id of a plain header; unset behind privacy when
 	// no candidate authenticated it.
-	GroupID    uint16
+	GroupID    datatype.GroupID
 	HasGroupID bool
 	// GroupFabricIndex is the fabric whose candidate key authenticated
 	// GroupID, so it owns the id; 0 for an id from a plain header. It is
 	// not the fabric to report on.
-	GroupFabricIndex uint8
+	GroupFabricIndex datatype.FabricIndex
 }
 
 func (e *DecodeError) Error() string {
@@ -114,18 +115,18 @@ type Message struct {
 	// payload.
 	Payload []byte
 	// FabricIndex is the fabric whose key set authenticated the message.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// GroupID is the destination group — authoritative only now, since
 	// privacy obfuscates it on the wire.
-	GroupID uint16
+	GroupID datatype.GroupID
 	// SourceNodeID is the sender.
-	SourceNodeID uint64
+	SourceNodeID datatype.NodeID
 	// LocalNodeID is this node's operational node id on FabricIndex — the
 	// id a path of the message that names a node is compared with
 	// (matter.js DataResponse.nodeId, the node's id on the session's
 	// fabric, packages/protocol/src/action/server/DataResponse.ts:57-62 at
 	// db91886c).
-	LocalNodeID uint64
+	LocalNodeID datatype.NodeID
 	// KeySetID is the key set that authenticated the message.
 	KeySetID uint16
 	// HasValidMapping reports whether the key that authenticated the
@@ -139,7 +140,7 @@ type Message struct {
 	HasValidMapping bool
 	// Endpoints are the local endpoints that are members of GroupID on
 	// the fabric, in the order they joined.
-	Endpoints []uint16
+	Endpoints []datatype.EndpointNumber
 	// Duplicate reports a message counter the reception state has seen
 	// for this sender and key already. Mirrors matter.js
 	// ExchangeManager's DuplicateMessageError branch for group sessions.
@@ -186,7 +187,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 	if message.SessionType(secFlags&0x03) != message.SessionGroup {
 		return nil, ErrNotGroupMessage
 	}
-	sessionID := binary.LittleEndian.Uint16(datagram[1:3])
+	sessionID := datatype.SessionID(binary.LittleEndian.Uint16(datagram[1:3]))
 	if err := m.ensureAllLoaded(ctx, loadForDatagram); err != nil {
 		return nil, err
 	}
@@ -220,9 +221,9 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 		// The first candidate that opens the message owns the id it
 		// names (GroupSession.ts:429, `group ??=`).
 		if !rejected.HasGroupID {
-			rejected.GroupID, rejected.HasGroupID, rejected.GroupFabricIndex = msg.Header.DestGroupID, true, c.fabric.index
+			rejected.GroupID, rejected.HasGroupID, rejected.GroupFabricIndex = datatype.GroupID(msg.Header.DestGroupID), true, c.fabric.index
 		}
-		if !m.mappingAllows(c, msg.Header.DestGroupID) {
+		if !m.mappingAllows(c, datatype.GroupID(msg.Header.DestGroupID)) {
 			continue // GroupSession.ts:431-433
 		}
 		// An authenticated payload whose protocol header does not parse
@@ -249,7 +250,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 	// (GroupSession.ts:454-456).
 	if !rejected.HasGroupID && !privacy {
 		if hdr, _, err := message.UnmarshalHeader(datagram); err == nil && hdr.DestSize == message.DestGroup {
-			rejected.GroupID, rejected.HasGroupID = hdr.DestGroupID, true
+			rejected.GroupID, rejected.HasGroupID = datatype.GroupID(hdr.DestGroupID), true
 		}
 	}
 	return nil, rejected
@@ -261,7 +262,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 // matter.js Groups.mappingAllows and KeySets.containsOperationalKey
 // (packages/protocol/src/groups/Groups.ts:78-81,
 // packages/protocol/src/groups/KeySets.ts:44-49 at db91886c).
-func (m *Manager) mappingAllows(c candidate, groupID uint16) bool {
+func (m *Manager) mappingAllows(c candidate, groupID datatype.GroupID) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	mappedID, ok := c.fabric.idMap[groupID]
@@ -282,15 +283,15 @@ func (m *Manager) mappingAllows(c candidate, groupID uint16) bool {
 // is a walk of the fabrics whatever the datagram's session id (review II,
 // R2-C2-bound-0301). Mirrors matter.js GroupSession.ts:366-376 at
 // db021da0 (fabric.groups.isKeySetMapped).
-func (m *Manager) candidates(sessionID uint16) []candidate {
+func (m *Manager) candidates(sessionID datatype.SessionID) []candidate {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	idxs := make([]uint8, 0, len(m.fabrics))
+	idxs := make([]datatype.FabricIndex, 0, len(m.fabrics))
 	for idx := range m.fabrics {
 		idxs = append(idxs, idx)
 	}
 	slices.Sort(idxs)
-	var out []candidate
+	out := make([]candidate, 0, len(idxs))
 	for _, idx := range idxs {
 		out = append(out, m.fabrics[idx].bySession[sessionID]...)
 	}
@@ -298,7 +299,7 @@ func (m *Manager) candidates(sessionID uint16) []candidate {
 }
 
 // tryDecrypt attempts one candidate on a private copy of the datagram.
-func tryDecrypt(datagram []byte, sessionID uint16, privacy bool, c candidate) (*Message, bool) {
+func tryDecrypt(datagram []byte, sessionID datatype.SessionID, privacy bool, c candidate) (*Message, bool) {
 	buf := slices.Clone(datagram)
 	if len(buf) < 4+aesccm.TagSize {
 		return nil, false
@@ -321,7 +322,7 @@ func tryDecrypt(datagram []byte, sessionID uint16, privacy bool, c candidate) (*
 	}
 	nonce := make([]byte, aesccm.NonceSize)
 	nonce[0] = hdr.NonceSecurityFlags()
-	binary.LittleEndian.PutUint32(nonce[1:5], hdr.MessageCounter)
+	binary.LittleEndian.PutUint32(nonce[1:5], uint32(hdr.MessageCounter))
 	binary.LittleEndian.PutUint64(nonce[5:13], hdr.SourceNodeID)
 	plain, err := c.epoch.ccm.Open(nil, nonce, buf[hdrLen:], hdr.AAD())
 	if err != nil {
@@ -362,8 +363,8 @@ func protectedHeaderEnd(buf []byte) int {
 // m.mu while holding receptionMu.
 func (m *Manager) completeMessage(msg *Message, c candidate) error {
 	msg.FabricIndex = c.fabric.index
-	msg.GroupID = msg.Header.DestGroupID
-	msg.SourceNodeID = msg.Header.SourceNodeID
+	msg.GroupID = datatype.GroupID(msg.Header.DestGroupID)
+	msg.SourceNodeID = datatype.NodeID(msg.Header.SourceNodeID)
 	msg.KeySetID = c.keySetID
 	msg.HasValidMapping = true
 
@@ -376,7 +377,7 @@ func (m *Manager) completeMessage(msg *Message, c candidate) error {
 	if e, ok := c.fabric.table[msg.GroupID]; ok {
 		msg.Endpoints = slices.Clone(e.Endpoints)
 	}
-	w, ok := m.receptionWindow(c.epoch.key, msg.SourceNodeID)
+	w, ok := m.receptionWindow(c.epoch.key, uint64(msg.SourceNodeID))
 	if ok {
 		msg.Duplicate = !w.Accept(msg.Header.MessageCounter)
 	}
@@ -386,7 +387,7 @@ func (m *Manager) completeMessage(msg *Message, c candidate) error {
 			m.logger.Warn("groups.reception.full",
 				slog.Int("fabric_index", int(msg.FabricIndex)),
 				slog.Int("group_id", int(msg.GroupID)),
-				slog.Uint64("source_node_id", msg.SourceNodeID),
+				slog.Uint64("source_node_id", uint64(msg.SourceNodeID)),
 				slog.Int("max", maxGroupSendersPerKey))
 		}
 		return fmt.Errorf("%w: source node %#016x, group %#04x", errReceptionFull, msg.SourceNodeID, msg.GroupID)

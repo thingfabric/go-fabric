@@ -11,6 +11,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -46,7 +47,7 @@ func TestNodeBindingPersisted(t *testing.T) {
 
 	n, b := boot()
 	for i := range 2 {
-		rec := store.FabricRecord{FabricIndex: uint8(i + 1), FabricID: uint64(0x0A00 + i), NodeID: uint64(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}}
+		rec := store.FabricRecord{FabricIndex: datatype.FabricIndex(i + 1), FabricID: datatype.FabricID(0x0A00 + i), NodeID: datatype.NodeID(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}}
 		if _, err := n.Store().AddFabric(ctx, rec); err != nil {
 			t.Fatal(err)
 		}

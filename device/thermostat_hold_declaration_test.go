@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -26,7 +27,7 @@ type holdSink struct {
 
 func (*holdSink) SetSystemMode(context.Context, uint8) error { return nil }
 
-func (*holdSink) SetSetpoint(context.Context, uint32, int16, []thermostatdef.SetpointChange) error {
+func (*holdSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []thermostatdef.SetpointChange) error {
 	return nil
 }
 
@@ -60,10 +61,10 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 	}
 	srv := d.Thermostat()
 	for _, id := range []uint32{
-		thermostatdef.AttrTemperatureSetpointHold, thermostatdef.AttrTemperatureSetpointHoldDuration,
-		thermostatdef.AttrThermostatRunningState,
+		uint32(thermostatdef.AttrTemperatureSetpointHold), uint32(thermostatdef.AttrTemperatureSetpointHoldDuration),
+		uint32(thermostatdef.AttrThermostatRunningState),
 	} {
-		if _, ok := srv.Underlying().MatterRead(id); !ok {
+		if _, ok := srv.Underlying().MatterRead(datatype.AttributeID(id)); !ok {
 			t.Errorf("attribute 0x%04X not served", id)
 		}
 	}

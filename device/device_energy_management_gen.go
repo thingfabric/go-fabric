@@ -8,13 +8,14 @@ package device
 import (
 	deviceenergymanagementdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	deviceenergymanagementmodedef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // DeviceEnergyManagement device type identity: 0x050D, revision 3.
 const (
-	DeviceEnergyManagementID       schema.DeviceTypeID = 0x050D
-	DeviceEnergyManagementRevision uint16              = 3
+	DeviceEnergyManagementID       datatype.DeviceTypeID = 0x050D
+	DeviceEnergyManagementRevision uint16                = 3
 )
 
 // DeviceEnergyManagementType returns the DeviceEnergyManagement device type, matter.js's packages/node/src/endpoints/device-energy-management.ts;

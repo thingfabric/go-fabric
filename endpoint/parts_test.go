@@ -8,8 +8,10 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -51,14 +53,14 @@ func TestSpecPartsComposeAChildEndpoint(t *testing.T) {
 	if alarm.Part || !part.Part || part.ParentEndpointID != alarm.ID || !part.HasParentEndpointID || alarm.ParentEndpointID != 1 {
 		t.Fatalf("alarm %+v / part %+v: wrong parent chain", alarm, part)
 	}
-	if !slices.Equal(alarm.PartIDs, []uint16{part.ID}) {
+	if !slices.Equal(alarm.PartIDs, []datatype.EndpointNumber{part.ID}) {
 		t.Fatalf("alarm PartIDs = %v, want [%d]", alarm.PartIDs, part.ID)
 	}
 	if got := topo.Bridged(); len(got) != 1 || got[0] != alarm {
 		t.Fatalf("Bridged() = %v; a part is no bridged device", got)
 	}
 
-	read := func(ep *Endpoint, cluster, attr uint32) (any, bool) {
+	read := func(ep *Endpoint, cluster datatype.ClusterID, attr datatype.AttributeID) (any, bool) {
 		for _, srv := range ClusterServers(ep) {
 			if srv.MatterClusterID() == cluster {
 				return srv.MatterRead(attr)
@@ -66,10 +68,10 @@ func TestSpecPartsComposeAChildEndpoint(t *testing.T) {
 		}
 		return nil, false
 	}
-	if v, _ := read(alarm, 0x001D, 0x0003); !slices.Equal(v.([]uint16), []uint16{part.ID}) {
+	if v, _ := read(alarm, 0x001D, 0x0003); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{part.ID}) {
 		t.Errorf("alarm PartsList = %v, want [%d]", v, part.ID)
 	}
-	if v, _ := read(part, 0x001D, 0x0000); len(v.([]core.DeviceTypeStruct)) != 1 || v.([]core.DeviceTypeStruct)[0].DeviceType != dtPowerSource {
+	if v, _ := read(part, 0x001D, 0x0000); len(v.([]descdef.DeviceTypeStruct)) != 1 || v.([]descdef.DeviceTypeStruct)[0].DeviceType != dtPowerSource {
 		t.Errorf("part DeviceTypeList = %v, want PowerSource alone", v)
 	}
 	if _, ok := read(part, 0x002F, 0x0000); !ok {
@@ -95,7 +97,7 @@ func TestSpecPartsComposeAChildEndpoint(t *testing.T) {
 
 	// A wildcard read reaches the part like any endpoint.
 	resolved := NewTopologyDispatcher(topo).resolveEndpoints(im.ConcreteAttributePath{})
-	wild := make([]uint16, 0, len(resolved))
+	wild := make([]datatype.EndpointNumber, 0, len(resolved))
 	for _, ep := range resolved {
 		wild = append(wild, ep.ID)
 	}
@@ -135,13 +137,13 @@ func TestComposedSourceWithoutClustersIsBridged(t *testing.T) {
 	oven, cavity := topo.Endpoints[2], topo.Endpoints[3]
 	ids := clusterIDs(ClusterServers(oven))
 	for _, want := range []uint32{0x0003, 0x001D, 0x0039} {
-		if !slices.Contains(ids, want) {
+		if !slices.Contains(ids, datatype.ClusterID(want)) {
 			t.Errorf("oven mounts %v, missing 0x%04X", ids, want)
 		}
 	}
 	for _, srv := range ClusterServers(oven) {
 		if srv.MatterClusterID() == 0x001D {
-			if v, _ := srv.MatterRead(0x0003); !slices.Equal(v.([]uint16), []uint16{cavity.ID}) {
+			if v, _ := srv.MatterRead(0x0003); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{cavity.ID}) {
 				t.Errorf("oven PartsList = %v", v)
 			}
 		}
@@ -198,23 +200,23 @@ func TestBridgedNodePartsListIsFullFamily(t *testing.T) {
 	if battery.ParentEndpointID != cooler.ID || cooler.ParentEndpointID != fridge.ID || freezer.ParentEndpointID != fridge.ID {
 		t.Fatalf("parent chain: cooler→%d battery→%d freezer→%d", cooler.ParentEndpointID, battery.ParentEndpointID, freezer.ParentEndpointID)
 	}
-	partsList := func(ep *Endpoint) []uint16 {
+	partsList := func(ep *Endpoint) []datatype.EndpointNumber {
 		t.Helper()
 		for _, srv := range ClusterServers(ep) {
 			if srv.MatterClusterID() == 0x001D {
 				v, _ := srv.MatterRead(0x0003)
-				return v.([]uint16)
+				return v.([]datatype.EndpointNumber)
 			}
 		}
 		t.Fatalf("endpoint %d mounts no Descriptor", ep.ID)
 		return nil
 	}
-	want := []uint16{cooler.ID, battery.ID, freezer.ID}
+	want := []datatype.EndpointNumber{cooler.ID, battery.ID, freezer.ID}
 	slices.Sort(want)
 	if got := partsList(fridge); !slices.Equal(got, want) {
 		t.Errorf("bridged node PartsList = %v, want every descendant %v", got, want)
 	}
-	if got := partsList(cooler); !slices.Equal(got, []uint16{battery.ID}) {
+	if got := partsList(cooler); !slices.Equal(got, []datatype.EndpointNumber{battery.ID}) {
 		t.Errorf("intermediate part PartsList = %v, want its child [%d] only", got, battery.ID)
 	}
 	if got := partsList(battery); len(got) != 0 {

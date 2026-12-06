@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -19,7 +20,7 @@ import (
 // as null, an [spec.Encodable] by its EncodeTLV, a number at the smallest
 // width, a string as UTF-8, []byte as an octet string, any other slice as
 // an array of its entries.
-func WireValues(tb testing.TB, stored map[uint32]any) spec.AttributeValues {
+func WireValues(tb testing.TB, stored map[datatype.AttributeID]any) spec.AttributeValues {
 	tb.Helper()
 	out := spec.AttributeValues{}
 	for id, v := range stored {

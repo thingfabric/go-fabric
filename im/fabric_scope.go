@@ -6,6 +6,7 @@ package im
 import (
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -22,7 +23,7 @@ const fabricIndexFieldTag = 0xFE
 // [MaskFabricScoped] applies it to the encoded value.
 type FabricScope struct {
 	// Fabric is the accessing fabric; 0 for a session without one.
-	Fabric uint8
+	Fabric datatype.FabricIndex
 	// Filtered is the request's FabricFiltered flag.
 	Filtered bool
 	// Sensitive marks an attribute whose own access is fabric-sensitive
@@ -130,7 +131,7 @@ func MaskFabricScoped(element []byte, scope FabricScope) (masked []byte, ok bool
 // ([MaskFabricScoped]); ok is false when the value cannot be encoded or
 // scoped, and the path then answers FAILURE.
 func scopeAttributeValue(v AttributeValue, scope FabricScope, write AttributeValueWriter) (element []byte, ok bool) {
-	encoded, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) { write(enc, tag, v) })
+	encoded, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error { return write(enc, tag, v) })
 	if err != nil {
 		return nil, false
 	}
@@ -181,7 +182,7 @@ func maskEntry(dec *tlv.Decoder, buf []byte, begin int, scope FabricScope) (entr
 		fields = append(fields, span)
 	}
 	whole := buf[begin:dec.Pos()]
-	if !hasOwner || owner > 0xFF || !HasAccessingFabric(uint8(owner)) {
+	if !hasOwner || owner > 0xFF || !HasAccessingFabric(datatype.FabricIndex(owner)) {
 		return nil, false, false
 	}
 	if HasAccessingFabric(scope.Fabric) && owner == uint64(scope.Fabric) {

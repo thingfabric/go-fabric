@@ -9,6 +9,7 @@ import (
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func newHeatCool() *thermo.ThermostatServer {
@@ -73,7 +74,7 @@ func TestThermostatServer_COOL_AttributesGatedByCOOLFeature(t *testing.T) {
 
 	attrList := make(map[uint32]bool)
 	for _, id := range srv.MatterAttributes() {
-		attrList[id] = true
+		attrList[uint32(id)] = true
 	}
 	coolAttrs := []uint32{
 		0x0011, // OccupiedCoolingSetpoint
@@ -86,7 +87,7 @@ func TestThermostatServer_COOL_AttributesGatedByCOOLFeature(t *testing.T) {
 		if attrList[id] {
 			t.Errorf("MatterAttributes() contains COOL attr 0x%04X in HEAT-only mode", id)
 		}
-		_, ok := srv.MatterRead(id)
+		_, ok := srv.MatterRead(datatype.AttributeID(id))
 		if ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=true in HEAT-only mode", id)
 		}
@@ -101,7 +102,7 @@ func TestThermostatServer_HEAT_AttributesGatedByHEATFeature(t *testing.T) {
 
 	attrList := make(map[uint32]bool)
 	for _, id := range srv.MatterAttributes() {
-		attrList[id] = true
+		attrList[uint32(id)] = true
 	}
 	heatAttrs := []uint32{
 		0x0012, // OccupiedHeatingSetpoint
@@ -114,7 +115,7 @@ func TestThermostatServer_HEAT_AttributesGatedByHEATFeature(t *testing.T) {
 		if attrList[id] {
 			t.Errorf("MatterAttributes() contains HEAT attr 0x%04X in COOL-only mode", id)
 		}
-		_, ok := srv.MatterRead(id)
+		_, ok := srv.MatterRead(datatype.AttributeID(id))
 		if ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=true in COOL-only mode", id)
 		}
@@ -170,7 +171,7 @@ func invokeSetpointRaiseLower(t *testing.T, srv *thermo.ThermostatServer, mode t
 
 // readSetpoint reads an int16 attribute (e.g. occupHeat 0x0012 or
 // occupCool 0x0011) and fails the test if absent.
-func readSetpoint(t *testing.T, srv *thermo.ThermostatServer, attrID uint32, name string) int16 {
+func readSetpoint(t *testing.T, srv *thermo.ThermostatServer, attrID datatype.AttributeID, name string) int16 {
 	t.Helper()
 	raw, ok := srv.MatterRead(attrID)
 	if !ok {

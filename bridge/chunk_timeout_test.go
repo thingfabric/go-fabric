@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport"
@@ -135,10 +136,10 @@ func TestChunkStatusResponseTimeoutSumsThePeersSchedule(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lookup := NewOperationalSessionLookup(func(uint16) (*channel.Session, bool) { return nil, false }).
-			WithRetransmitIntervalResolver(func(uint16, time.Time) (time.Duration, bool) { return active, true })
+		lookup := NewOperationalSessionLookup(func(datatype.SessionID) (*channel.Session, bool) { return nil, false }).
+			WithRetransmitIntervalResolver(func(datatype.SessionID, time.Time) (time.Duration, bool) { return active, true })
 		if withSchedule {
-			lookup = lookup.WithPeerScheduleResolver(func(uint16) (time.Duration, time.Duration, time.Duration, bool, bool) {
+			lookup = lookup.WithPeerScheduleResolver(func(datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
 				return idle, active, threshold, true, true
 			})
 		}

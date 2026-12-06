@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 )
 
@@ -48,7 +49,7 @@ func (d *fabricScopedRecorder) WriteAuthorized(ctx context.Context, p ConcreteAt
 // CheckACL grants: the test is about the fabric scope, the gate after
 // the access check (R2-P6-sec-0560 made a dispatcher without a checker
 // deny).
-func (*fabricScopedRecorder) CheckACL(context.Context, uint8, uint64, []uint32, uint16, uint32, uint8) StatusCode {
+func (*fabricScopedRecorder) CheckACL(context.Context, datatype.FabricIndex, datatype.NodeID, []uint32, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
 	return StatusSuccess
 }
 
@@ -56,8 +57,8 @@ func (d *fabricScopedRecorder) Invoke(context.Context, ConcreteCommandPath, any)
 	return InvokeResult{}
 }
 
-func (d *fabricScopedRecorder) CurrentDataVersion(context.Context, uint16, uint32) (uint32, bool) {
-	return d.version, d.version != 0
+func (d *fabricScopedRecorder) CurrentDataVersion(context.Context, datatype.EndpointNumber, datatype.ClusterID) (datatype.DataVersion, bool) {
+	return datatype.DataVersion(d.version), d.version != 0
 }
 
 var (
@@ -100,7 +101,7 @@ func fabricScopedWritableOfSnapshot(t *testing.T) []ConcreteAttributePath {
 			if acc.RW == "" || acc.RW == "R" || (acc.Fabric != "F" && acc.Fabric != "S") {
 				continue
 			}
-			out = append(out, ConcreteAttributePath{Cluster: c.ID, Attribute: a.ID, HasEndpoint: true, HasCluster: true, HasAttribute: true})
+			out = append(out, ConcreteAttributePath{Cluster: datatype.ClusterID(c.ID), Attribute: datatype.AttributeID(a.ID), HasEndpoint: true, HasCluster: true, HasAttribute: true})
 		}
 	}
 	if len(out) == 0 {
@@ -109,7 +110,7 @@ func fabricScopedWritableOfSnapshot(t *testing.T) []ConcreteAttributePath {
 	return out
 }
 
-func fabricScopedCtx(fabricIndex uint8, pase bool) context.Context {
+func fabricScopedCtx(fabricIndex datatype.FabricIndex, pase bool) context.Context {
 	ctx := WithFabricFilter(context.Background(), false, fabricIndex)
 	ctx = WithSubject(ctx, 0, nil)
 	if pase {
@@ -135,7 +136,7 @@ func TestWriteFabricScopedAttributeNeedsAccessingFabric(t *testing.T) {
 	t.Parallel()
 	sessions := []struct {
 		name        string
-		fabricIndex uint8
+		fabricIndex datatype.FabricIndex
 		pase        bool
 		want        StatusCode
 	}{

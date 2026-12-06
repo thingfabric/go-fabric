@@ -5,8 +5,8 @@ package closure
 
 import (
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -27,7 +27,7 @@ import (
 // a manually operable closure is disengaged or engaged again.
 
 // OperationalErrorEvent is the OperationalError payload.
-type OperationalErrorEvent struct{ ErrorState wire.ClosureErrorList }
+type OperationalErrorEvent struct{ ErrorState []closuredef.ClosureErrorEnum }
 
 // EncodeTLV implements spec.Encodable.
 func (e OperationalErrorEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
@@ -40,41 +40,35 @@ func (e OperationalErrorEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
-// MovementCompletedEvent is the field-less MovementCompleted payload,
-// generated from the definition.
-type MovementCompletedEvent = closuredef.MovementCompletedEvent
-
-// EngageStateChangedEvent is the EngageStateChanged payload, generated from
-// the definition.
-type EngageStateChangedEvent = closuredef.EngageStateChangedEvent
-
-// SecureStateChangedEvent is the SecureStateChanged payload, generated from
-// the definition.
-type SecureStateChangedEvent = closuredef.SecureStateChangedEvent
-
 // MatterEvents implements [contract.ClusterEventLister]: the events the
 // advertised feature set carries — OperationalError and SecureStateChanged
 // (M), MovementCompleted (!IS), EngageStateChanged (MO).
-func (s *ControlServer) MatterEvents() []uint32 { return s.inst.MatterEvents() }
+func (s *ControlServer) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister]:
 // MoveTo (M) and Stop (!IS); Calibrate (CL) is never served. Without it the
 // dispatcher answered an empty AcceptedCommandList.
-func (s *ControlServer) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
+func (s *ControlServer) MatterAcceptedCommands() []datatype.CommandID {
+	return s.inst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]: every
 // ClosureControl command answers with a status.
-func (s *ControlServer) MatterGeneratedCommands() []uint32 { return s.inst.MatterGeneratedCommands() }
+func (s *ControlServer) MatterGeneratedCommands() []datatype.CommandID {
+	return s.inst.MatterGeneratedCommands()
+}
 
 // MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
 // Stop and MoveTo are Operate (MoveTo timed), Calibrate Manage.
-func (s *ControlServer) MinInvokePrivilege(cmdID uint32) uint8 {
+func (s *ControlServer) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
 	return s.inst.MinInvokePrivilege(cmdID)
 }
 
 // IsTimedCommand implements [contract.TimedCommander] from the generated
 // definition: MoveTo and Calibrate carry "T", Stop does not.
-func (s *ControlServer) IsTimedCommand(cmdID uint32) bool { return s.inst.IsTimedCommand(cmdID) }
+func (s *ControlServer) IsTimedCommand(cmdID datatype.CommandID) bool {
+	return s.inst.IsTimedCommand(cmdID)
+}
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *ControlServer) SetMatterEventEmitter(emitter contract.EventEmitter) {
@@ -86,7 +80,7 @@ func (s *ControlServer) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (s *ControlServer) SetEndpoint(endpoint uint16) {
+func (s *ControlServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = endpoint
 	s.mu.Unlock()
@@ -95,7 +89,7 @@ func (s *ControlServer) SetEndpoint(endpoint uint16) {
 
 // pendingEvent is an event decided under the lock and emitted after it.
 type pendingEvent struct {
-	id       uint32
+	id       datatype.EventID
 	data     any
 	priority contract.EventPriority
 }
@@ -119,26 +113,26 @@ func (s *ControlServer) emit(events []pendingEvent) {
 // ReportError puts the closure into the Error state with the errors that
 // caused it (CurrentErrorList, at most ten) and emits OperationalError. An
 // empty list is refused: the event carries at least one error.
-func (s *ControlServer) ReportError(errs wire.ClosureErrorList) {
+func (s *ControlServer) ReportError(errs []closuredef.ClosureErrorEnum) {
 	s.reportError(nil, errs)
 }
 
 // reportError is [ControlServer.ReportError] as a part of the host set tx
 // collects (internal/changetx); nil outside one.
-func (s *ControlServer) reportError(tx *changetx.Tx, errs wire.ClosureErrorList) {
+func (s *ControlServer) reportError(tx *changetx.Tx, errs []closuredef.ClosureErrorEnum) {
 	if len(errs) == 0 {
 		return
 	}
-	if len(errs) > wire.ClosureErrorListMax {
-		errs = errs[:wire.ClosureErrorListMax]
+	if len(errs) > errorListMax {
+		errs = errs[:errorListMax]
 	}
-	list := make(wire.ClosureErrorList, len(errs))
+	list := make([]closuredef.ClosureErrorEnum, len(errs))
 	copy(list, errs)
 	s.mu.Lock()
 	s.errorList = list
-	s.reportMainStateLocked(wire.ClosureMainStateError)
+	s.reportMainStateLocked(closuredef.MainStateError)
 	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrMainState, wire.ClosureControlAttrCurrentErrorList)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrMainState, closuredef.AttrCurrentErrorList)
 	s.emit([]pendingEvent{{closuredef.EventOperationalError, OperationalErrorEvent{ErrorState: list}, s.inst.EventPriority(closuredef.EventOperationalError)}})
 }
 
@@ -156,16 +150,16 @@ func (s *ControlServer) setEngaged(tx *changetx.Tx, engaged bool) {
 		return
 	}
 	s.mu.Lock()
-	was := s.mainState != wire.ClosureMainStateDisengaged
+	was := s.mainState != closuredef.MainStateDisengaged
 	switch {
 	case !engaged:
-		s.reportMainStateLocked(wire.ClosureMainStateDisengaged)
-	case s.mainState == wire.ClosureMainStateDisengaged:
-		s.reportMainStateLocked(wire.ClosureMainStateStopped)
+		s.reportMainStateLocked(closuredef.MainStateDisengaged)
+	case s.mainState == closuredef.MainStateDisengaged:
+		s.reportMainStateLocked(closuredef.MainStateStopped)
 	}
 	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrMainState)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrMainState)
 	if was != engaged {
-		s.emit([]pendingEvent{{closuredef.EventEngageStateChanged, EngageStateChangedEvent{EngageValue: engaged}, s.inst.EventPriority(closuredef.EventEngageStateChanged)}})
+		s.emit([]pendingEvent{{closuredef.EventEngageStateChanged, closuredef.EngageStateChangedEvent{EngageValue: engaged}, s.inst.EventPriority(closuredef.EventEngageStateChanged)}})
 	}
 }

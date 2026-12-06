@@ -20,7 +20,7 @@ func TestRequestEncodingOmitFalseFlags(t *testing.T) {
 		enc.StartStruct(tag)
 		_ = enc.EndContainer()
 	}
-	values := func(enc *tlv.Encoder, tag tlv.Tag, _ AttributeValue) { enc.PutBool(tag, true) }
+	values := func(enc *tlv.Encoder, tag tlv.Tag, _ AttributeValue) error { enc.PutBool(tag, true); return nil }
 	tags := func(t *testing.T, b []byte) map[uint64]bool {
 		t.Helper()
 		dec := tlv.NewDecoder(b)

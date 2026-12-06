@@ -18,6 +18,7 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
 )
@@ -152,7 +153,7 @@ const (
 // identifyInst is the definition bound to what the server serves: no
 // feature, both attributes, and the optional TriggerEffect, accepted as a
 // no-op.
-var identifyInst = mustInstance(identifydef.Definition, specserver.Selection{Commands: []uint32{identifyCmdTriggerEffect}})
+var identifyInst = mustInstance(identifydef.Definition, specserver.Selection{Commands: []datatype.CommandID{identifyCmdTriggerEffect}})
 
 // NewIdentify constructs a fresh Identify cluster instance with
 // IdentifyTime = 0 and IdentifyType = None.
@@ -364,16 +365,16 @@ func (i *Identify) attributeChanges() *cluster.AttributeChanges {
 }
 
 // MatterClusterID implements [contract.ClusterServer].
-func (i *Identify) MatterClusterID() uint32 { return identifyClusterID }
+func (i *Identify) MatterClusterID() datatype.ClusterID { return identifyClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped after every
 // successful IdentifyTime write or Identify command dispatch.
 // Mirrors matter.js IdentifyServer.ts DataVersion tracking.
-func (i *Identify) MatterDataVersion() uint32 { return i.dataVersion.Current() }
+func (i *Identify) MatterDataVersion() datatype.DataVersion { return i.dataVersion.Current() }
 
 // MatterRead implements [contract.ClusterServer].
-func (i *Identify) MatterRead(attrID uint32) (any, bool) {
+func (i *Identify) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case identifyAttrTime:
 		return uint16(i.identifyTime.Load() & 0xFFFF), true // value capped at uint16 by every writer
@@ -393,7 +394,7 @@ func (i *Identify) MatterRead(attrID uint32) (any, bool) {
 // whichever wrote it (IdentifyServer.ts:57-58 at db021da0), so the write
 // runs the handler as the Identify command does and a refusal refuses the
 // write with its status.
-func (i *Identify) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (i *Identify) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := i.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -403,7 +404,7 @@ func (i *Identify) MatterWrite(ctx context.Context, attrID uint32, value any) er
 // the comparison, made where the value is stored, that advances the
 // server's own version (matter.js Datasource.ts:1456-1457, :1479 at
 // db021da0: an equal value is no change).
-func (i *Identify) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (i *Identify) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != identifyAttrTime {
 		// IdentifyType is "R V": UNSUPPORTED_WRITE; any other id
 		// UNSUPPORTED_ATTRIBUTE, as the definition judges them.
@@ -459,7 +460,7 @@ func (i *Identify) setIdentifyTime(ctx context.Context, t uint16) (changed bool,
 }
 
 // MatterInvoke dispatches Identify and TriggerEffect commands.
-func (i *Identify) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (i *Identify) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	switch cmdID {
 	case identifyCmdIdentify:
 		// Identify command argument is a struct {IdentifyTime: uint16}
@@ -504,14 +505,14 @@ func (i *Identify) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (
 // subscription's lifetime. IdentifyTime ticks down once per second
 // while a software-driven identify is in progress; clients subscribe
 // to it to render the remaining-time indicator.
-func (i *Identify) MatterReportable() []uint32 {
-	return []uint32{identifyAttrTime}
+func (i *Identify) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{identifyAttrTime}
 }
 
 // MatterAttributes implements
 // [contract.ClusterAttributeLister] so wildcard subscribe /
 // read enumerates the full Identify surface.
-func (i *Identify) MatterAttributes() []uint32 { return identifyInst.MatterAttributes() }
+func (i *Identify) MatterAttributes() []datatype.AttributeID { return identifyInst.MatterAttributes() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
 // Returns the command IDs handled by MatterInvoke so the dispatcher
@@ -519,11 +520,13 @@ func (i *Identify) MatterAttributes() []uint32 { return identifyInst.MatterAttri
 // is optional per spec but accepted as a visual no-op; including it here
 // prevents strict commissioners from flagging an AcceptedCommandList
 // mismatch against the Identify element.ts command table.
-func (i *Identify) MatterAcceptedCommands() []uint32 { return identifyInst.MatterAcceptedCommands() }
+func (i *Identify) MatterAcceptedCommands() []datatype.CommandID {
+	return identifyInst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands returns nil; Identify commands carry no
 // response payload (the definition generates none).
-func (i *Identify) MatterGeneratedCommands() []uint32 { return nil }
+func (i *Identify) MatterGeneratedCommands() []datatype.CommandID { return nil }
 
 // maybeStartCountdown starts a background goroutine that decrements
 // IdentifyTime once per second per Matter §1.2.5.1, if one is not

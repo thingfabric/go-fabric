@@ -287,7 +287,7 @@ extraction — give both to one agent. C2 and H7 are the same defect.
 - **AdministratorCommissioning checks in another order** — closed
   2026-11-06, pin lift db021da0 wave P1: matter.js #4878 settled the order
   (`AdministratorCommissioningServer.ts:70-97`, `:164-177`, `:213-221` at
-  db021da0) and `cluster/wire/admincommissioning.go` follows it for both
+  db021da0) and `cluster/core/administrator_commissioning.go` follows it for both
   window commands — a session without fabric PAKEParameterError (as chip),
   Busy for an armed fail-safe or an administrator's open window before the
   PAKE parameters, the timeout and the discriminator INVALID_COMMAND.

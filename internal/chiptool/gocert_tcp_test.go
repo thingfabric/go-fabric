@@ -18,7 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // The TCP cases: matter.js's TC-SC-8.x run the device as the DUT and a
@@ -61,8 +63,8 @@ const largePayloadFloor = 1280
 // tcpFacts are TcpSessionFacts (:501-505): the TH's session over TCP, the
 // daemon's id for it, and the connection the daemon served it on.
 type tcpFacts struct {
-	thSession     uint16
-	daemonSession uint16
+	thSession     datatype.SessionID
+	daemonSession datatype.SessionID
 	channel       string
 }
 
@@ -117,7 +119,7 @@ func describeSessions(ss []*exchange.Session) string {
 func tcpSessionOf(ss []*exchange.Session) (*exchange.Session, error) {
 	var tcp []*exchange.Session
 	for _, s := range ss {
-		if s.Transport() == exchange.TransportTCP {
+		if s.Transport() == route.TransportTCP {
 			tcp = append(tcp, s)
 		}
 	}
@@ -157,7 +159,7 @@ func (r *tcpRun) establish(th *goTH) error {
 	var err error
 	r.ctrl, err = th.controllerWith("th", func(c *gocontroller.Config) {
 		c.TCP = gocontroller.TCPConfig{Outgoing: true}
-		c.TransportPreference = exchange.TransportTCP
+		c.TransportPreference = route.TransportTCP
 	})
 	if err != nil {
 		return err
@@ -217,14 +219,14 @@ func (r *tcpRun) capture(th *goTH, from int) (*tcpFacts, error) {
 
 // largePayload is largePayloadSessionCheck (:591-608): the session the TH
 // holds runs over TCP and allows payloads larger than MRP carries.
-func (r *tcpRun) largePayload(id uint16) (string, error) {
+func (r *tcpRun) largePayload(id datatype.SessionID) (string, error) {
 	ss := r.sessions()
 	for _, s := range ss {
 		if s.ID() != id {
 			continue
 		}
 		detail := fmt.Sprintf("the TH holds %v session %d with a maximum payload of %d bytes", s.Transport(), s.ID(), s.MaxPayloadSize())
-		if s.Transport() != exchange.TransportTCP || s.MaxPayloadSize() <= largePayloadFloor {
+		if s.Transport() != route.TransportTCP || s.MaxPayloadSize() <= largePayloadFloor {
 			return "", errors.New(detail)
 		}
 		return detail, nil
@@ -450,8 +452,8 @@ func caseSC86() goCertCase {
 			endpoints, clusters := map[uint16]bool{}, map[[2]uint32]bool{}
 			for i := range rep.Attributes {
 				p := &rep.Attributes[i].Path
-				endpoints[p.Endpoint] = true
-				clusters[[2]uint32{uint32(p.Endpoint), p.Cluster}] = true
+				endpoints[uint16(p.Endpoint)] = true
+				clusters[[2]uint32{uint32(p.Endpoint), uint32(p.Cluster)}] = true
 			}
 			if len(rep.Attributes) <= tcpMinAttributes || len(clusters) <= tcpMinClusters {
 				return fmt.Errorf("the TH received %d attributes of %d clusters on %d endpoints", len(rep.Attributes), len(clusters), len(endpoints))

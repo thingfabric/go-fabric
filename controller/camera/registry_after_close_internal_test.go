@@ -5,6 +5,8 @@ package camera
 
 import (
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestServiceOutlivingItsControllerDoesNotPanic (review II, rework of
@@ -32,5 +34,5 @@ func TestServiceOutlivingItsControllerDoesNotPanic(t *testing.T) {
 		}
 	})
 	try("Reports.attach", func() { d.rep.attach(d.svc) })
-	try("Reports.with", func() { d.rep.with(d.n.ID(), func(*Service, uint64) {}) })
+	try("Reports.with", func() { d.rep.with(d.n.ID(), func(*Service, datatype.NodeID) {}) })
 }

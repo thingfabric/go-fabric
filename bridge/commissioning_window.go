@@ -13,7 +13,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/clockvar"
@@ -28,7 +29,7 @@ import (
 // overwriting an active commissioning session.
 //
 // Returning true from FailSafeArmed causes OpenWindow to return
-// [wire.ErrAdmCommBusy]. Implementations must be goroutine-safe.
+// [core.ErrAdmCommBusy]. Implementations must be goroutine-safe.
 type FailSafeChecker interface {
 	FailSafeArmed() bool
 }
@@ -117,9 +118,9 @@ type CommissioningWindow struct {
 	expiresAt      time.Time
 	discriminator  uint16
 	durationSec    uint16
-	adminFabric    uint8
+	adminFabric    datatype.FabricIndex
 	adminFabricSet bool
-	adminVendor    uint16
+	adminVendor    datatype.VendorID
 	adminVendorSet bool
 	// own marks a window the node opened itself ([CommissioningWindow.OpenOwnWindow])
 	// rather than an administrator. It is open (IsOpen) but reads as
@@ -156,7 +157,7 @@ type CommissioningWindow struct {
 
 	// jointFabric records that the window is a Joint Fabric
 	// administrator's joint commissioning window
-	// ([wire.OpenWindowParams].JointFabric), advertised CM=3.
+	// ([core.OpenWindowParams].JointFabric), advertised CM=3.
 	jointFabric bool
 
 	// closeTimer fires when the window expires so the bridge auto-
@@ -228,7 +229,7 @@ func NewCommissioningWindow() *CommissioningWindow {
 
 // SetFailSafeChecker wires (or clears, when nil) the guard consulted at
 // the start of every [OpenWindow] call. When the checker reports an armed
-// FailSafe, OpenWindow returns [wire.ErrAdmCommBusy] rather than opening
+// FailSafe, OpenWindow returns [core.ErrAdmCommBusy] rather than opening
 // a second window that would overwrite the active commissioning session.
 // Safe to call concurrently with [OpenWindow].
 func (w *CommissioningWindow) SetFailSafeChecker(c FailSafeChecker) {
@@ -595,7 +596,7 @@ func (w *CommissioningWindow) adminOpenRefusedLocked() error {
 	case w.blocked != nil:
 		return w.blockedLocked()
 	case w.open && !w.own:
-		return wire.ErrAdmCommBusy
+		return core.ErrAdmCommBusy
 	}
 	return nil
 }
@@ -647,10 +648,10 @@ func runClose(hook, restore func()) {
 	}
 }
 
-// CurrentWindow implements [wire.WindowController]. Returns the
+// CurrentWindow implements [core.WindowController]. Returns the
 // snapshot the AdministratorCommissioning cluster reads attributes
 // from.
-func (w *CommissioningWindow) CurrentWindow() wire.WindowStatusSnapshot {
+func (w *CommissioningWindow) CurrentWindow() core.WindowStatusSnapshot {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return w.currentWindowLocked()
@@ -658,12 +659,12 @@ func (w *CommissioningWindow) CurrentWindow() wire.WindowStatusSnapshot {
 
 // currentWindowLocked is [CommissioningWindow.CurrentWindow] for a caller
 // that holds w.mu.
-func (w *CommissioningWindow) currentWindowLocked() wire.WindowStatusSnapshot {
+func (w *CommissioningWindow) currentWindowLocked() core.WindowStatusSnapshot {
 	if !w.open || w.own {
 		// The node's own window is not an administrator's: matter.js keeps
 		// AdministratorCommissioning state.windowStatus for those only.
-		return wire.WindowStatusSnapshot{
-			Status:            wire.WindowStatusClosed,
+		return core.WindowStatusSnapshot{
+			Status:            core.WindowStatusClosed,
 			AdminFabricIsNull: true,
 			AdminVendorIsNull: true,
 		}
@@ -673,11 +674,11 @@ func (w *CommissioningWindow) currentWindowLocked() wire.WindowStatusSnapshot {
 	// (#windowOpened) sets state.windowStatus to what its caller passes:
 	// BasicWindowOpen (2) for a basic window (:126) and EnhancedWindowOpen
 	// (1) for an enhanced one (:108-112).
-	status := wire.WindowStatusEnhanced
+	status := core.WindowStatusEnhanced
 	if w.isBasicWindow {
-		status = wire.WindowStatusBasic
+		status = core.WindowStatusBasic
 	}
-	snap := wire.WindowStatusSnapshot{
+	snap := core.WindowStatusSnapshot{
 		Status: status,
 	}
 	if w.adminFabricSet {
@@ -693,8 +694,8 @@ func (w *CommissioningWindow) currentWindowLocked() wire.WindowStatusSnapshot {
 	return snap
 }
 
-// OpenWindow implements [wire.WindowController]. The cluster command
-// path supplies the [wire.OpenWindowParams]. For an enhanced window (a
+// OpenWindow implements [core.WindowController]. The cluster command
+// path supplies the [core.OpenWindowParams]. For an enhanced window (a
 // PAKE passcode verifier, not a basic window) the attached
 // [PaseVerifierInstaller] installs a PASE acceptor built from that
 // verifier before OpenWindow returns, and the configured acceptor is
@@ -707,7 +708,7 @@ func (w *CommissioningWindow) currentWindowLocked() wire.WindowStatusSnapshot {
 // Opening a window arms no fail-safe (owner decision 47): the
 // commissioner's ArmFailSafe or the 60 s arm of its PASE session
 // (GeneralCommissioning.ArmOnPaseSession) does, as in matter.js.
-func (w *CommissioningWindow) OpenWindow(ctx context.Context, params wire.OpenWindowParams) error {
+func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWindowParams) error {
 	if err := w.openRefusedEarly(); err != nil {
 		return err
 	}
@@ -718,7 +719,7 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params wire.OpenWi
 	checker := w.failSafeChecker
 	w.mu.RUnlock()
 	if checker != nil && checker.FailSafeArmed() {
-		return wire.ErrAdmCommBusy
+		return core.ErrAdmCommBusy
 	}
 
 	w.mu.Lock()
@@ -857,7 +858,7 @@ func (w *CommissioningWindow) setRestore(restore func()) bool {
 	return true
 }
 
-// RevokeWindow implements [wire.WindowController]. Per Matter §11.19.7.3
+// RevokeWindow implements [core.WindowController]. Per Matter §11.19.7.3
 // step 1, any open PASE session is evicted first — by the host's
 // [PaseSessionCloser] when one is wired, and by the bridge the window is
 // attached to, which owns the sessions — regardless of whether a
@@ -914,7 +915,7 @@ func (w *CommissioningWindow) RevokeWindow(ctx context.Context) error {
 		// Idempotent — internal Bridge.RevokeWindow is callable from
 		// timer expiry, shutdown path, and the cluster wire handler.
 		// The wire-layer WindowNotOpenError check (Matter §11.19.8.3 Step 2)
-		// lives in cluster/wire/admincommissioning.go so the cluster server
+		// lives in cluster/core/administrator_commissioning.go so the cluster server
 		// can still call this method for PASE teardown without surfacing an
 		// error on a no-op revoke.
 		return nil
@@ -977,7 +978,7 @@ type CommissioningWindowOpener struct {
 	window        *CommissioningWindow
 	discriminator uint16
 	passcode      uint32
-	vendorID      uint16
+	vendorID      datatype.VendorID
 	productID     uint16
 
 	// mu guards ephemeral.
@@ -987,7 +988,7 @@ type CommissioningWindowOpener struct {
 
 // NewCommissioningWindowOpener wires the opener against an existing
 // window controller and the bridge's setup-payload parameters.
-func NewCommissioningWindowOpener(w *CommissioningWindow, discriminator uint16, passcode uint32, vendorID, productID uint16) *CommissioningWindowOpener {
+func NewCommissioningWindowOpener(w *CommissioningWindow, discriminator uint16, passcode uint32, vendorID datatype.VendorID, productID uint16) *CommissioningWindowOpener {
 	return &CommissioningWindowOpener{
 		window:        w,
 		discriminator: discriminator,
@@ -1067,14 +1068,14 @@ func (o *CommissioningWindowOpener) OpenCommissioningWindow(ctx context.Context,
 		return OpenCommissioningWindowResult{}, ErrCommissioningWindowNotConfigured
 	}
 
-	if err := o.window.OpenWindow(ctx, wire.OpenWindowParams{
+	if err := o.window.OpenWindow(ctx, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: durationSeconds,
 		Discriminator:               disc,
 	}); err != nil {
 		if restore != nil {
 			restore()
 		}
-		if errors.Is(err, wire.ErrAdmCommBusy) {
+		if errors.Is(err, core.ErrAdmCommBusy) {
 			return OpenCommissioningWindowResult{}, ErrCommissioningWindowAlreadyOpen
 		}
 		return OpenCommissioningWindowResult{}, err
@@ -1245,7 +1246,7 @@ func (w *CommissioningWindow) EndCommissioning() {
 // matter.js AdministratorCommissioningServer #fabricRemovedCallback, wired
 // to the admin fabric's deleting event when the window opens; the window
 // itself and AdminVendorId stay (TC-CADMIN-1.25 step 29).
-func (w *CommissioningWindow) FabricRemoved(fabricIndex uint8) {
+func (w *CommissioningWindow) FabricRemoved(fabricIndex datatype.FabricIndex) {
 	w.mu.Lock()
 	if !w.open || !w.adminFabricSet || w.adminFabric != fabricIndex {
 		w.mu.Unlock()

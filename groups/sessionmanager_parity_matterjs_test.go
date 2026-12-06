@@ -15,6 +15,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -92,10 +94,10 @@ func TestSessionManagerGroupDataMessageCounter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return v
+		return uint32(v)
 	}
 	// updateMessageCounter throws DuplicateMessageError where Accept is false.
-	accepts := func(m *Manager, key []byte, counter uint32) bool {
+	accepts := func(m *Manager, key []byte, counter datatype.MessageCounter) bool {
 		return window(m, key, source).Accept(counter)
 	}
 

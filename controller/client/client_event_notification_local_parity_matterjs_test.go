@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 )
@@ -33,7 +34,7 @@ func (e *eventNumbers) updated(r *interaction.Report) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for i := range r.Events {
-		e.n = append(e.n, r.Events[i].Number)
+		e.n = append(e.n, uint64(r.Events[i].Number))
 	}
 	return nil
 }
@@ -131,7 +132,7 @@ func TestClientEventNotificationLocalParity(t *testing.T) {
 		}
 		got := numbers.get()
 		maxEvent, ok := s.MaxEventNumber()
-		if len(got) != 2 || got[1] <= got[0] || !ok || maxEvent != got[1] || client.MaxEventNumber(sp.node) != before {
+		if len(got) != 2 || got[1] <= got[0] || !ok || maxEvent != datatype.EventNumber(got[1]) || client.MaxEventNumber(sp.node) != before {
 			t.Fatalf("numbers %v, subscription max %d %v, node %d (before %d)", got, maxEvent, ok, client.MaxEventNumber(sp.node), before)
 		}
 	})

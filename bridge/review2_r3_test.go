@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -76,8 +78,8 @@ func TestBusyPaseRequestsRecordOneRingEventPerClaim(t *testing.T) {
 			return n
 		}
 		for i := range 300 {
-			hdr := &message.Header{MessageCounter: uint32(i + 1), HasSourceNodeID: true, SourceNodeID: 0x2222}
-			if err := b.dispatchPase(loopbackSrc(), hdr, scProto(mrp.SCOpcodePBKDFParamRequest, uint16(100+i), false, 0), nil); err != nil {
+			hdr := &message.Header{MessageCounter: datatype.MessageCounter(i + 1), HasSourceNodeID: true, SourceNodeID: 0x2222}
+			if err := b.dispatchPase(loopbackSrc(), hdr, scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(100+i), false, 0), nil); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -112,11 +114,11 @@ func TestBusyPaseRequestsRecordOneRingEventPerClaim(t *testing.T) {
 // between the Sigma3 step and the bridge's read-back.
 type resumedBetweenHandler struct {
 	sigma2ThenSuccessHandler
-	sid, other uint16
+	sid, other datatype.SessionID
 	reads      *atomic.Int32
 }
 
-func (h resumedBetweenHandler) establishedSession() (uint16, bool) {
+func (h resumedBetweenHandler) establishedSession() (datatype.SessionID, bool) {
 	if h.reads.Add(1) == 1 {
 		return h.sid, true
 	}

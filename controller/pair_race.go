@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The sub-steps of "Discovery" 2.1 a Pair over both transports reports,
@@ -135,7 +136,7 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 	}
 	o := c.pairOptions(passcode, channel, opts, r.attemptProgress)
 	claim, nodeID := o.ClaimNodeIDAfterPASE, o.NodeID
-	o.ClaimNodeIDAfterPASE = func() (uint64, bool) {
+	o.ClaimNodeIDAfterPASE = func() (datatype.NodeID, bool) {
 		if !win() {
 			return 0, false
 		}

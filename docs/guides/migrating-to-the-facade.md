@@ -42,6 +42,31 @@ still held there. Each row names the facade route, or the section of
 | `cluster/core` | `SoftwareVersionFromString` (`daemon_matter.go:527`) | `node.SoftwareVersionFromString` |
 | `cluster/core` | `RegulatoryIndoorOutdoor` (`daemon_matter.go:506`) | `node.RegulatoryIndoorOutdoor` for `Commissioning.LocationCapability` |
 
+## Changed after v0.35.0: typed identifiers, one transport seam, the generated vocabulary
+
+The wave released as v0.36.0 breaks signatures across the module; the
+`[Unreleased]` section of the [CHANGELOG](../../CHANGELOG.md) names every
+break with its migration, and
+[ADR 0034](../adr/0034-one-transport-seam.md) and the amendment of
+2026-12-06 to [ADR 0013](../adr/0013-generated-cluster-definitions.md)
+give the reasons. The routes a host meets most:
+
+| Before | Now |
+| --- | --- |
+| a cluster, attribute, command or event id, an endpoint number, fabric index, node id, device type id, vendor id, group id, fabric id, event number or data version as a bare integer | its `datatype` type (`datatype.ClusterID`, `datatype.EndpointNumber`, …); a constant fits as it is, a variable converts once where it enters |
+| a session id, exchange id or message counter as `uint16` / `uint32` | `datatype.SessionID`, `datatype.ExchangeID`, `datatype.MessageCounter` |
+| `im.AttributeValueWriter` / `im.EventDataWriter` without a result | they return `error`; `im.ErrUnencodableValue` for a value with no encoding |
+| `exchange.StatusReport`, `bdx.StatusReport`, `mrp.EncodeStatusReport` | `mrp.StatusReport{…}.Encode()`, `mrp.DecodeStatusReport` |
+| a `bridge.PaseHandler` / `CaseHandler` method returning `(uint8, []byte, error)` | `(mrp.HandshakeReply, error)` |
+| `node.SessionIntervals`, `controller.SessionIntervals` with their own checks | aliases of `sessionparams.Intervals`; `Validate` names the reason |
+| `mdns.OperationalResolver` on a bare bridge | `br.AttachOperationalResolver(names)` with a `*discovery.Names`; a node attaches its own |
+| `exchange.Session.Addr`, `SetAddr`, `exchange.TransportTCP`, `Manager.HandleDatagram`, an `AddressOverride` `*net.UDPAddr` | `Session.Route`, `SetRoute`, `route.TransportTCP`, `Manager.HandleMessage(buf, route)`, `route.FromUDPAddr(addr)` |
+| `message.Header.Marshal()` | `MarshalPacket()` (`ProtocolHeader.MarshalPayload()`), with its error |
+| a `cluster/wire` identifier or request type, a second name of a generated identifier in a `cluster/` server package (`onoff.FeatureLT`, `energy.EvseState`, `camera.ZonePort`, `levelcontrol.LevelSource`, …) | the identifier of `cluster/spec/<cluster>` (`onoffdef.FeatureLighting`, `energyevsedef.StateEnum`, `zonemanagementdef.ZonePort`, `levelcontroldef.LevelSource`; the CHANGELOG lists every name); a server takes the generated request (`lvldef.MoveToLevelRequest{…}`), not a tag map |
+| `wire.NewAdministratorCommissioning`, `wire.WindowController`, `wire.OpenWindowParams` … | the same names in `cluster/core` |
+| `core.ArmFailSafeRequest`, `core.AddNOCRequest`, `core.KeySetWriteRequest` and the other `cluster/core` request structs | the generated requests (`gencommdef.ArmFailSafeRequest`, `opcredsdef.AddNocRequest`, `gkmdef.KeySetWriteRequest`, …) |
+| `bridge.Bridge.FailSafeExpired`, a host GeneralCommissioning server the bridge asserted on | the server implements `contract.GeneralCommissioningServer` (the fail-safe's and the completion's PASE session closers, the attempt tracker, the window's end and state); `AttachRootClusters` refuses one that does not, and attaches nothing |
+
 ## Moved after v0.33.0: the server runtime to `cluster/specserver`
 
 `cluster/spec` is the model vocabulary alone; the server runtime — what a
@@ -260,7 +285,7 @@ facade one shape. Each row names what a host writes now.
 | `node.OTAConfig.Harness`, `node.Network.WiFiCommissioning`, `node.WiFiCommissioning`, `node.Config.BootID`, `node.BootID` | not public (`internal/nodeseam`); `node.Network.WiFi.Driver` since milestone 7 ([above](#removed-in-v0220-fabrictestusewificommissioning)); `bootid.EnableRotation()` before `node.New` |
 | `contract.InitialDataVersion`, `contract.SetMeasurementMaterializer` | none: unexported; a host kind is `contract.RegisterMeasurementKind` |
 | `device.AheadRows` | `node.AheadRows()` (the root's and the devices' rows) |
-| `contract.DeviceTypeName` | `schema.DeviceTypeName(schema.DeviceTypeID(id))`; operator labels are the host's |
+| `contract.DeviceTypeName` | `schema.DeviceTypeName(datatype.DeviceTypeID(id))`; operator labels are the host's |
 | `node.Config.Topology`, `node.OtaConfig`, `surface.Origin` (`OriginClusterMandatory`, `OriginDeviceType`, `OriginHostDeclared`, `OriginKitDefault`, `Element.Origin`) | `node.Config.Snapshotter`, `node.OTAConfig`, `surface.Provenance` (`Provenance…`, `Element.Provenance`) |
 | `device.<Name>Type` (the 91 generated variables) | `device.<Name>Type()`, a `*device.Type`; copy with `*` before modifying |
 | `device.Options.Surface *surface.Policies` | `device.Options.Surface surface.Policies` (the zero value is no policy) |
@@ -281,8 +306,8 @@ schedule instead of a periodic re-announce loop.
 | `node.Network.Reannounce` (`Interval`, `Off`), `node.Reannounce`, `node.DefaultReannounceInterval` | drop them: the responder announces on matter.js's broadcast schedule (1 s doubling to 90 s, until a CASE connection or two days) |
 | `mdns.Reannouncer`, `Zeroconf.StartReannounceLoop` | drop them; `Node.TriggerReannounce(ctx)` and `Responder.TriggerReannounce(ctx)` stay, one announcement of every service now |
 | `bridge.Bridge.AnnounceFabric(ctx, compressedFabricID, nodeID)`, `bridge.Bridge.WithdrawFabric(ctx, compressedFabricID, nodeID)` | `AnnounceFabric(ctx, fabricIndex, compressedFabricID, nodeID)`, `WithdrawFabric(ctx, fabricIndex, compressedFabricID, nodeID)`: the fabric the identity belongs to, so the broadcast events reach its service only |
-| `operational.Manager.SetReannounceTrigger(func())` | `SetReannounceTrigger(func(fabricIndex uint8))`: fired once per (fabric, peer) pair a sweep leaves without a session, 0 for a PASE session |
-| `subscription.Manager.SetOnSubscriptionTerminated(func(subID uint32))` | `SetOnSubscriptionTerminated(func(subID uint32, fabricIndex uint8))`: the subscription's fabric |
+| `operational.Manager.SetReannounceTrigger(func())` | `SetReannounceTrigger(func(fabricIndex datatype.FabricIndex))`: fired once per (fabric, peer) pair a sweep leaves without a session, 0 for a PASE session |
+| `subscription.Manager.SetOnSubscriptionTerminated(func(subID uint32))` | `SetOnSubscriptionTerminated(func(subID uint32, fabricIndex datatype.FabricIndex))`: the subscription's fabric |
 
 ## Changed in v0.13.12: `CommissionerReach` takes the peer
 
@@ -783,7 +808,7 @@ import; a host that uses none of them changes nothing.
 | `levelcontrol.LevelMin`, `LevelMax`, `LightingLevelMin` | `levelcontroldef.LevelMin`, `LevelMax`, `LightingLevelMin` |
 | `light.HSVToXY`, `XYToHSV`, `HSVToMireds`, `MiredsToHSV`, `HSVToRGB`, `RGBToHSV`, `RGBToXY`, `XYToRGB`, `MiredsToKelvin`, `KelvinToMireds`, `XYToMireds`, `MiredsToXY` | the same names in `colorcontroldef` (`cluster/spec/colorcontrol`) |
 | `light.SaturationPercentToAttr`, `AttrToSaturationPercent`, `CropMireds` | the same names in `colorcontroldef`; `light.HueDegreesToAttr` and `AttrToHueDegrees` stay |
-| `modeselect.LabelMaxBytes`, `SemanticTagsMaxEntries`, `SupportedModesMaxEntries` | the same names in `modeselectdef` (`cluster/spec/modeselect`); `modeselect.DescriptionMaxBytes` stays |
+| `modeselect.LabelMaxBytes`, `SemanticTagsMaxEntries`, `SupportedModesMaxEntries` | the generated definition's constraints in `modeselectdef` (`cluster/spec/modeselect`): `Definition.Attribute(AttrSupportedModes).Constraint.Max.Int` (255), `ModeOptionStructDef` field `Label` (64 bytes) and `SemanticTags` (64 entries), `Constraint.Max.Int`; `modeselect.DescriptionMaxBytes` stayed until v0.36.0, which removed it (the definition's `AttrDescription` constraint; see [Changed after v0.35.0](#changed-after-v0350-typed-identifiers-one-transport-seam-the-generated-vocabulary)) |
 | `levelcontrol.NativeRamp`, `NativeMover`, `NativeSwitcher` | `levelcontroldef.NativeRamp`, `NativeMover`, `NativeSwitcher`; `levelcontrol.NewNativeSource` stays for the seam route and takes a `levelcontroldef.NativeRamp` |
 | `levelcontrol.NewNativeSource(ramp, onOff, NativeConfig{…})` on a device the kit builds | `levelcontroldef.Declare{Ramp: ramp}`: the kit builds the source, couples it under the OO feature to the device's OnOff server (no `levelcontrol.OnOff` to implement), takes Options and OnLevel from `Initial`, MinLevel from the Lighting feature, and `NativeConfig.Persist` from the ramp's optional `levelcontroldef.NativePersister` (`PersistLevel(ctx, options, onLevel)`). `Ramp` beside `LevelSource` or `Transitions` is `device.ErrConfiguration` |
 
@@ -842,8 +867,8 @@ without a type; each has one form now.
 | --- | --- |
 | `<cluster>def.Server.OnChangedAsync(fn) (unsubscribe, error)`, `spec.OnChangedAsyncOf(w, fn) (unsubscribe, error)`, `spec.ErrNoQueue` | `OnChangedAsync(fn) (unsubscribe func())`, as `OnChanged` and `Device.OnChangedAsync`: a server wrapped outside a device has no queue and delivers nothing, as a device not added delivers nothing |
 | `device.Options.NodeLabel` | `Device.Rename(ctx, name)`: the node persists the label a controller or `Rename` set and restores it itself |
-| `device.Spec.Type uint16`, the device-type constants (`device.DimmableLightID`, …) as `uint16`, `device.Type.ID uint16`, `device.TypeByID(uint16)` | `schema.DeviceTypeID` (a named `uint16`) for all of them; an untyped constant (`0x0101`) still fits, a `uint16` variable converts: `schema.DeviceTypeID(v)` |
-| `schema.DeviceTypeRevision`, `DeviceTypeName`, `DeviceTypeAllowsServerCluster`, `DeviceTypeRequiresServerCluster`, `DeviceTypeDefinitionOf`, `DeviceTypeConditions`, `DeviceTypeConditionScope`, `DeviceTypeClusterRequirement`, `DeviceTypeElementRequirements` and the `DeviceType*` tables over `uint32` | the same over `schema.DeviceTypeID`; a Descriptor's 32-bit devtype-id converts with `schema.DeviceTypeIDOf(id)` (false for a manufacturer-specific one) |
+| `device.Spec.Type uint16`, the device-type constants (`device.DimmableLightID`, …) as `uint16`, `device.Type.ID uint16`, `device.TypeByID(uint16)` | `datatype.DeviceTypeID` (a named `uint32`, matter.js's `DeviceTypeId`) for all of them, `device.Lookup` in place of `TypeByID`; an untyped constant (`0x0101`) still fits, an integer variable converts: `datatype.DeviceTypeID(v)` |
+| `schema.DeviceTypeRevision`, `DeviceTypeName`, `DeviceTypeAllowsServerCluster`, `DeviceTypeRequiresServerCluster`, `DeviceTypeDefinitionOf`, `DeviceTypeConditions`, `DeviceTypeConditionScope`, `DeviceTypeClusterRequirement`, `DeviceTypeElementRequirements` and the `DeviceType*` tables over `uint32` | the same over `datatype.DeviceTypeID`; a Descriptor's 32-bit devtype-id is one already (`DeviceTypeStruct.DeviceType`), no conversion |
 | `spec.PatchValues(patch any)` | `Patch.AttributeValues()` (the generated `spec.PatchValuer`); `spec.SetPatch` takes a `spec.PatchValuer` |
 | `spec.StateOf[S]`, `OnChangedOf`, `OnChangedAsyncOf`, `OnWriteOf` over any struct with `matter` tags | the same over a generated `State` (its `FromAttributeValues`, the `spec.StateReader` the generator writes per field); a call with a generated type compiles unchanged, a hand-written struct writes its own `FromAttributeValues`. The generated `State` and `Patch` carry no `matter` struct tags any more |
 | `lock.New` and `device.NewDoorLock` with an empty feature selection, which served Unbolting | an empty selection is none, matter.js's DoorLockServer without features; a lock that relied on Unbolting states it: `lock.DoorLockConfig{Features: lock.FeatureUBOLT}`, on the device kit `doorlockdef.Declare{Features: lock.FeatureUBOLT}` (`lock.Feature` is `doorlockdef.Feature`, the bit `doorlockdef.FeatureUnbolting`); without it UnboltDoor is refused and FeatureMap lacks the bit |
@@ -895,7 +920,7 @@ groups follow the deprecation table the README carried until `v0.9.x`.
 | `wire.MoveToRequest` | `cluster/spec/closurecontrol`'s: `closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(&pos)}` |
 | `wire.ChangeToModeRequest` | the mode derivation's `cluster/spec/<mode>.ChangeToModeRequest` |
 | `wire.DecodeMoveToHue`, `DecodeMoveToSaturation`, `DecodeMoveToHueAndSaturation`, `DecodeMoveHue`, `DecodeStepHue`, `DecodeMoveSaturation`, `DecodeStepSaturation`, `DecodeMoveToColorTemperature`, `DecodeGoToLiftPercentage`, `DecodeGoToTiltPercentage`, `DecodeSetpointRaiseLower`, `DecodeClosureMoveTo`, and their errors `wire.ErrColorControlMalformed`, `wire.ErrThermostatMalformed` | the bridge decodes the payload through the generated definition; an in-process caller hands the server the generated request. ClosureControl's MoveTo and Thermostat's SetpointRaiseLower no longer take the raw TLV (`[]byte`) |
-| `wire.GenericSwitch`, `wire.NewGenericSwitch` | `cluster/switch`: `switchserver.New(switchserver.Config{…})`, which the MomentarySwitch materialiser builds; `wire.GenericSwitchSource` and the `wire.Switch…Event` aliases stay |
+| `wire.GenericSwitch`, `wire.NewGenericSwitch` | `cluster/switch`: `switchserver.New(switchserver.Config{…})`, which the MomentarySwitch materialiser builds; `wire.GenericSwitchSource` and the `wire.Switch…Event` aliases stayed until v0.36.0, which moved the sources to `cluster/switch` and the events to `switchcluster` (see [Changed after v0.35.0](#changed-after-v0350-typed-identifiers-one-transport-seam-the-generated-vocabulary)) |
 
 ### Clock forms
 

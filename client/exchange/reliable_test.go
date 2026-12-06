@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestReliableManagerRunsNoMRP: on a reliable carrier (BTP) nothing asks
@@ -21,16 +22,13 @@ import (
 func TestReliableManagerRunsNoMRP(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clock := newTestManager(t, Config{Reliable: true})
-		if !m.Reliable() {
-			t.Fatal("Reliable false")
-		}
-		s, p := newUnsecured(t, m)
-		if s.UsesMRP() {
-			t.Fatal("UsesMRP on a reliable manager")
+		m, conn, clock := newTestManager(t, Config{})
+		s, p := newUnsecuredOn(t, m, bleRoute)
+		if s.UsesMRP() || s.Transport() != route.TransportBLE {
+			t.Fatalf("UsesMRP %v on the %s route", s.UsesMRP(), s.Transport())
 		}
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
-		if err := x.Send(context.Background(), mrp.SCOpcodePBKDFParamRequest, []byte{1}, SendOptions{}); err != nil {
+		if err := x.Send(context.Background(), uint8(mrp.SCOpcodePBKDFParamRequest), []byte{1}, SendOptions{}); err != nil {
 			t.Fatal(err)
 		}
 		first := decodeUnsecured(t, conn.nextOn(t, x).bytes)
@@ -41,14 +39,14 @@ func TestReliableManagerRunsNoMRP(t *testing.T) {
 			t.Fatal("a message waits for an ack")
 		}
 		// The peer's reply asks for an ack; none is sent, then or later.
-		p.reply(x.ID(), 0, mrp.SCOpcodePBKDFParamResponse, true, nil, []byte{2})
+		p.reply(x.ID(), 0, uint8(mrp.SCOpcodePBKDFParamResponse), true, nil, []byte{2})
 		msg, err := x.Next(context.Background(), ReceiveOptions{})
 		if err != nil || msg.RequiresAck {
 			t.Fatalf("Next = %+v, %v", msg, err)
 		}
 		clock.Advance(StandaloneAckTimeout)
 		conn.none(t)
-		if err := x.Send(context.Background(), mrp.SCOpcodePake1, nil, SendOptions{}); err != nil {
+		if err := x.Send(context.Background(), uint8(mrp.SCOpcodePake1), nil, SendOptions{}); err != nil {
 			t.Fatal(err)
 		}
 		if second := decodeUnsecured(t, conn.nextOn(t, x).bytes); second.proto.HasAck || second.proto.NeedsAck {

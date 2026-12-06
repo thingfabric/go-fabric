@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // Peer is a node on one of our fabrics: its descriptor, its sessions, its
@@ -442,7 +443,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 	// MessageChannel.networkAddressChanged, which the socket swap of
 	// ExchangeManager.ts:484-486 at db021da0 emits (W4-ctlnet-02;
 	// R2-P6-doc-2906).
-	s.OnAddressChanged(func(*net.UDPAddr) { p.followAddress(s) })
+	s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
 	// Only a known medium pads the session's exchanges: the unknown
 	// fallback would inflate every exchange of a peer never characterised
 	// (Peer.ts:182-186).
@@ -494,11 +495,11 @@ func (p *Peer) addSession(s *exchange.Session) {
 // addrs are the service's discovered addresses, read by the caller before
 // it took the lock (addSession).
 func (p *Peer) followAddressLocked(s *exchange.Session, addrs []discovery.Address) {
-	a := s.Addr()
+	a := s.Route().UDPAddr()
 	if a == nil {
 		return
 	}
-	if s.Transport() == exchange.TransportTCP {
+	if s.Transport() == route.TransportTCP {
 		if len(addrs) == 0 {
 			return
 		}
@@ -623,18 +624,18 @@ func (p *Peer) NewestSession() *exchange.Session { return p.newestOn(nil) }
 
 // NewestSessionOn is [Peer.NewestSession] among the sessions over t —
 // Peer.newestSession(type) (Peer.ts:582-602 at db021da0).
-func (p *Peer) NewestSessionOn(t exchange.Transport) *exchange.Session { return p.newestOn(&t) }
+func (p *Peer) NewestSessionOn(t route.Transport) *exchange.Session { return p.newestOn(&t) }
 
 // SessionFor is the newest session over the first transport
 // [Peer.ResolveTransports] lists for required and preferred that has one,
 // the newest of all without a list — Peer.connect's lookup
 // (Peer.ts:438-447), which PeerExchangeProvider repeats for each exchange
 // (PeerExchangeProvider.ts:104-115).
-func (p *Peer) SessionFor(required, preferred *exchange.Transport) *exchange.Session {
+func (p *Peer) SessionFor(required, preferred *route.Transport) *exchange.Session {
 	return p.sessionFor(p.ResolveTransports(required, preferred))
 }
 
-func (p *Peer) sessionFor(transports []exchange.Transport) *exchange.Session {
+func (p *Peer) sessionFor(transports []route.Transport) *exchange.Session {
 	if transports == nil {
 		return p.NewestSession()
 	}
@@ -648,7 +649,7 @@ func (p *Peer) sessionFor(transports []exchange.Transport) *exchange.Session {
 
 // liveSessionLocked reports whether the peer holds a live session over
 // one of transports, any transport for nil. The caller holds p.mu.
-func (p *Peer) liveSessionLocked(transports []exchange.Transport) bool {
+func (p *Peer) liveSessionLocked(transports []route.Transport) bool {
 	for _, s := range p.sessions {
 		if s.IsClosing() {
 			continue
@@ -660,7 +661,7 @@ func (p *Peer) liveSessionLocked(transports []exchange.Transport) bool {
 	return false
 }
 
-func (p *Peer) newestOn(t *exchange.Transport) *exchange.Session {
+func (p *Peer) newestOn(t *route.Transport) *exchange.Session {
 	// The order is the monotonic reading of the last message heard
 	// (exchange.Session.ActiveMonotonic), so a wall-clock step between
 	// two sessions' traffic does not reverse it — matter.js keeps

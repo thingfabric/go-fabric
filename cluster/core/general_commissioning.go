@@ -16,6 +16,7 @@ import (
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -59,7 +60,7 @@ type GeneralCommissioning struct {
 	// FailSafe state.
 	failSafeArmed       bool
 	failSafeExpiresAt   time.Time
-	failSafeFabricIndex uint8
+	failSafeFabricIndex datatype.FabricIndex
 	// failSafeFabricAdded records that SetCurrentFabric re-stamped the
 	// armed window with a fabric — AddNOC does, with the fabric it
 	// installed (OpcredsConfig.RearmFailSafeForFabric) — so the window's
@@ -68,7 +69,7 @@ type GeneralCommissioning struct {
 	// failSafeArmedFabric is the fabric of the session whose arm started
 	// the fail-safe context, 0 for a PASE session or none; an expiry
 	// reports it as FailSafeExpiry.ArmedFabric. Set by the fresh arm only.
-	failSafeArmedFabric uint8
+	failSafeArmedFabric datatype.FabricIndex
 	// failSafeOverPASE records that the armed fail-safe was armed, from
 	// the disarmed state, over a PASE session — the commissioner's own,
 	// not an administrator's over CASE. Kept by a re-arm, cleared when the
@@ -94,17 +95,17 @@ type GeneralCommissioning struct {
 	// arm compares them across its settle to learn whether a rollback it
 	// waited for ended its own session (review II, R2-P1-rw-05).
 	rollbackPaseCloses     uint64
-	rollbackFabricRemovals map[uint8]uint64
+	rollbackFabricRemovals map[datatype.FabricIndex]uint64
 	// rollbackClosedPase are the PASE session ids the session closer
 	// (SetFailSafeSessionCloser) closed in the finished expiry hooks, in
 	// order; an arm for a named PASE session looks for its own id among
 	// those closed across its settle (ArmOnPaseSession). Emptied when no
 	// arm waits (pendingPaseArms).
-	rollbackClosedPase []uint16
+	rollbackClosedPase []datatype.SessionID
 	pendingPaseArms    int
 	// onFailSafeStarting runs before a fresh arm is recorded
 	// ([GeneralCommissioning.SetOnFailSafeStarting]).
-	onFailSafeStarting func(ctx context.Context) (removedFabrics []uint8)
+	onFailSafeStarting func(ctx context.Context) (removedFabrics []datatype.FabricIndex)
 
 	// Cumulative FailSafe tracking: once the cumulative cap is hit the
 	// bridge must refuse further ArmFailSafe calls with BusyWithOtherAdmin.
@@ -149,7 +150,7 @@ type GeneralCommissioning struct {
 
 	// Hooks invoked when the fail-safe expires without a
 	// CommissioningComplete. Optional.
-	onFailSafeExpired func(ctx context.Context, fabricIndex uint8)
+	onFailSafeExpired func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// Hook invoked on a successful CommissioningComplete. chip's
 	// `CommissioningWindowManager` revokes the open commissioning window
 	// automatically at this point — go-fabric exposes the same hook
@@ -157,10 +158,10 @@ type GeneralCommissioning struct {
 	// `CommissioningWindow.RevokeWindow(ctx)`. Otherwise the window
 	// stays open for the full duration (typ. 180 s) and a second,
 	// unintended fabric can be admitted.
-	onCommissioningComplete func(ctx context.Context, fabricIndex uint8)
+	onCommissioningComplete func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// facadeOnCommissioningComplete is the node facade's slot of the
 	// same hook (internal/facadeseam), run before the host's.
-	facadeOnCommissioningComplete func(ctx context.Context, fabricIndex uint8)
+	facadeOnCommissioningComplete func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// failSafeCommit is CommissioningComplete's durable commit
 	// ([GeneralCommissioning.SetFailSafeCommit]); nil commits the terms
 	// acceptance only.
@@ -169,12 +170,16 @@ type GeneralCommissioning struct {
 	// CommissioningComplete; the bridge wires it (bridge.AttachRootClusters
 	// / AttachCommissioningWindow), separately from the host's hook.
 	onCommissioned func()
+	// completeSessionCloser clears the PASE sessions after a successful
+	// CommissioningComplete
+	// ([GeneralCommissioning.SetCommissioningCompleteSessionCloser]).
+	completeSessionCloser func()
 	// onFailSafeExpiry is the host's expiry hook with the fail-safe's
 	// arming and adding fabrics ([GeneralCommissioning.SetOnFailSafeExpiry]).
 	onFailSafeExpiry func(ctx context.Context, e FailSafeExpiry)
 	// failSafeSessionCloser closes the PASE sessions when the fail-safe
 	// expires and names them ([GeneralCommissioning.SetFailSafeSessionCloser]).
-	failSafeSessionCloser func(ctx context.Context) (closed []uint16)
+	failSafeSessionCloser func(ctx context.Context) (closed []datatype.SessionID)
 	// failSafeAttemptTracker is told when a fail-safe context starts and
 	// when the server closes ([GeneralCommissioning.SetFailSafeAttemptTracker]).
 	failSafeAttemptTracker func(ctx context.Context, started bool)
@@ -191,7 +196,7 @@ type GeneralCommissioning struct {
 	// the iPhone fabric is installed) fails with CONSTRAINT_ERROR on
 	// AddTrustedRootCertificate ("NOC command already invoked in this
 	// FailSafe window") because the prior AddNOC's flags carry over.
-	onFailSafeArmed func(ctx context.Context, fabricIndex uint8)
+	onFailSafeArmed func(ctx context.Context, fabricIndex datatype.FabricIndex)
 
 	// isCommissioningWindowOpen, when non-nil, reports whether an enhanced
 	// commissioning window (PASE) is currently open. Used by ArmFailSafe to
@@ -226,10 +231,9 @@ const (
 // Cluster ID, revision, attribute and command ids: the generated
 // definition's (cluster/spec/generalcommissioning, ADR 0013, from matter.js
 // general-commissioning.element.ts). The lists, the read, write and invoke
-// privileges and the statuses of a refused write come from it as well. The
-// requests keep the bridge's hand-written decoders into the request
-// structs below (notes/parity/by_design.md
-// BD-Matter-Commissioning-HandDecoders); the fail-safe is this server's.
+// privileges and the statuses of a refused write come from it as well, and
+// the requests decode through it into the generated request structs (O6);
+// the fail-safe is this server's.
 const (
 	gencommClusterID       = gencommdef.ClusterID
 	gencommClusterRevision = gencommdef.Revision
@@ -286,12 +290,12 @@ type GeneralCommissioningConfig struct {
 	// commissioning state (NOC install, network config) — the
 	// detailed action depends on what the commissioner had written.
 	// May be nil for tests or stub setups.
-	OnFailSafeExpired func(ctx context.Context, fabricIndex uint8)
+	OnFailSafeExpired func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// OnCommissioningComplete fires on a successful
 	// CommissioningComplete invoke. The bridge wires this to
 	// `CommissioningWindow.RevokeWindow` so a successful pair-completion
 	// auto-closes the open commissioning window.
-	OnCommissioningComplete func(ctx context.Context, fabricIndex uint8)
+	OnCommissioningComplete func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// OnFailSafeArmed fires after an arm from the disarmed state is
 	// recorded. The node starts the new fail-safe context before the arm
 	// instead ([GeneralCommissioning.SetOnFailSafeStarting] with
@@ -299,7 +303,7 @@ type GeneralCommissioningConfig struct {
 	// commissioning attempt does not see pending NOC / trust-root flags
 	// from a prior attempt. May be nil for tests that exercise the
 	// FailSafe machinery in isolation.
-	OnFailSafeArmed func(ctx context.Context, fabricIndex uint8)
+	OnFailSafeArmed func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// IsCommissioningWindowOpen, when non-nil, is queried by ArmFailSafe
 	// to detect CASE-steal attempts. When a commissioning window is open
 	// (PASE) and an armed fail-safe is owned by a different CASE fabric,
@@ -368,7 +372,7 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 // SetOnFailSafeArmed wires the post-arm hook after construction. Used
 // when the OperationalCredentials cluster the hook resets is built
 // after GeneralCommissioning (avoids a constructor ordering cycle).
-func (g *GeneralCommissioning) SetOnFailSafeArmed(fn func(ctx context.Context, fabricIndex uint8)) {
+func (g *GeneralCommissioning) SetOnFailSafeArmed(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
 	g.mu.Lock()
 	g.onFailSafeArmed = fn
 	g.mu.Unlock()
@@ -383,7 +387,7 @@ func (g *GeneralCommissioning) SetOnFailSafeArmed(fn func(ctx context.Context, f
 // an arm whose session an expired fail-safe's rollback ended does (review
 // II, R2-P2-dr-noc-04, R2-P2-rr-dev-01). The node wires
 // [OperationalCredentials.PrepareFreshFailSafe]. Pass nil to detach.
-func (g *GeneralCommissioning) SetOnFailSafeStarting(fn func(ctx context.Context) (removedFabrics []uint8)) {
+func (g *GeneralCommissioning) SetOnFailSafeStarting(fn func(ctx context.Context) (removedFabrics []datatype.FabricIndex)) {
 	g.mu.Lock()
 	g.onFailSafeStarting = fn
 	g.mu.Unlock()
@@ -394,12 +398,12 @@ func (g *GeneralCommissioning) SetOnFailSafeStarting(fn func(ctx context.Context
 type FailSafeExpiry struct {
 	// ArmedFabric is the fabric of the session whose arm started the
 	// fail-safe context; 0 when a PASE session armed it.
-	ArmedFabric uint8
+	ArmedFabric datatype.FabricIndex
 	// AddedFabric is the fabric an AddNOC under the fail-safe installed,
 	// which the rollback removes; 0 when none was added, and 0 for an
 	// AddNOC the expiry overtook before it re-stamped the fail-safe — its
 	// row is pending and the rollback removes it all the same.
-	AddedFabric uint8
+	AddedFabric datatype.FabricIndex
 	// OverPASE is whether the fail-safe was armed over a PASE session.
 	OverPASE bool
 }
@@ -428,7 +432,7 @@ func (g *GeneralCommissioning) SetOnFailSafeExpiry(fn func(ctx context.Context, 
 // the close arms. ctx is the expiring command's context, or — on the timer
 // — the context of the ArmFailSafe that armed the fail-safe. Pass nil to
 // detach.
-func (g *GeneralCommissioning) SetFailSafeSessionCloser(fn func(ctx context.Context) (closed []uint16)) {
+func (g *GeneralCommissioning) SetFailSafeSessionCloser(fn func(ctx context.Context) (closed []datatype.SessionID)) {
 	g.mu.Lock()
 	g.failSafeSessionCloser = fn
 	g.mu.Unlock()
@@ -467,7 +471,7 @@ func (g *GeneralCommissioning) SetFailSafeAttemptTracker(fn func(ctx context.Con
 // packages/protocol/src/protocol/DeviceCommissioner.ts:156-176 at
 // db91886c, beginTimed, which GeneralCommissioningServer.ts:101-113 calls
 // only where it creates a new fail-safe context). Caller holds g.mu.
-func (g *GeneralCommissioning) setArmFabricLocked(ctx context.Context, fabric uint8, fresh bool) {
+func (g *GeneralCommissioning) setArmFabricLocked(ctx context.Context, fabric datatype.FabricIndex, fresh bool) {
 	g.failSafeFabricIndex = fabric
 	if fresh {
 		g.failSafeArmedFabric = fabric
@@ -489,7 +493,7 @@ func (g *GeneralCommissioning) expiryLocked() FailSafeExpiry {
 
 // expiryHook is what runs when the fail-safe expires; it returns the PASE
 // session ids the session closer closed.
-type expiryHook func(ctx context.Context, fabricIndex uint8) (closed []uint16)
+type expiryHook func(ctx context.Context, fabricIndex datatype.FabricIndex) (closed []datatype.SessionID)
 
 // failSafeExpiryHooksLocked returns what runs when the fail-safe expires:
 // the host's hooks (the configured OnFailSafeExpired, then
@@ -501,7 +505,7 @@ func (g *GeneralCommissioning) failSafeExpiryHooksLocked(e FailSafeExpiry) expir
 	if host == nil && hostWith == nil && closer == nil {
 		return nil
 	}
-	return func(ctx context.Context, fabricIndex uint8) []uint16 {
+	return func(ctx context.Context, fabricIndex datatype.FabricIndex) []datatype.SessionID {
 		if host != nil {
 			host(ctx, fabricIndex)
 		}
@@ -527,6 +531,18 @@ func (g *GeneralCommissioning) SetOnCommissioned(fn func()) {
 	g.mu.Unlock()
 }
 
+// SetCommissioningCompleteSessionCloser wires what clears the PASE sessions
+// open after a successful CommissioningComplete — step 4 of the
+// commissioning's completion — at once and before the response goes out,
+// after the commissioned hook ([GeneralCommissioning.SetOnCommissioned]).
+// The bridge wires it ([bridge.Bridge.AttachRootClusters]). Pass nil to
+// detach.
+func (g *GeneralCommissioning) SetCommissioningCompleteSessionCloser(fn func()) {
+	g.mu.Lock()
+	g.completeSessionCloser = fn
+	g.mu.Unlock()
+}
+
 // SetOnCommissioningComplete replaces the commissioning-complete hook after
 // construction. It runs after a successful CommissioningComplete has
 // committed ([GeneralCommissioning.SetFailSafeCommit]) and disarmed the
@@ -537,7 +553,7 @@ func (g *GeneralCommissioning) SetOnCommissioned(fn func()) {
 // :559-560 at 6170af84). The node facade wires a handler of its own in a
 // separate slot, which runs first; this one is the host's and replacing it
 // leaves the facade's in place.
-func (g *GeneralCommissioning) SetOnCommissioningComplete(fn func(ctx context.Context, fabricIndex uint8)) {
+func (g *GeneralCommissioning) SetOnCommissioningComplete(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
 	g.mu.Lock()
 	g.onCommissioningComplete = fn
 	g.mu.Unlock()
@@ -557,6 +573,7 @@ func (g *GeneralCommissioning) SetIsCommissioningWindowOpen(fn func() bool) {
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer                  = (*GeneralCommissioning)(nil)
+	_ contract.GeneralCommissioningServer     = (*GeneralCommissioning)(nil)
 	_ contract.ClusterCommandLister           = (*GeneralCommissioning)(nil)
 	_ contract.ClusterDataVersion             = (*GeneralCommissioning)(nil)
 	_ contract.ClusterCommandInvokePrivilege  = (*GeneralCommissioning)(nil)
@@ -570,21 +587,23 @@ var (
 // and matter.js packages/node/src/behaviors/general-commissioning/
 // GeneralCommissioningServer.ts state.breadcrumb / state.regulatoryConfig
 // mutations that bump the cluster-level DataVersion automatically.
-func (g *GeneralCommissioning) MatterDataVersion() uint32 { return g.dataVersion.Current() }
+func (g *GeneralCommissioning) MatterDataVersion() datatype.DataVersion {
+	return g.dataVersion.Current()
+}
 
 // MatterClusterID implements [contract.ClusterServer].
-func (g *GeneralCommissioning) MatterClusterID() uint32 { return gencommClusterID }
+func (g *GeneralCommissioning) MatterClusterID() datatype.ClusterID { return gencommClusterID }
 
 // MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
 // the definition's — ArmFailSafe, SetRegulatoryConfig and
 // CommissioningComplete require Administer (access "A").
-func (g *GeneralCommissioning) MinInvokePrivilege(cmdID uint32) uint8 {
+func (g *GeneralCommissioning) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
 	return g.inst.MinInvokePrivilege(cmdID)
 }
 
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
 // the definition's — Breadcrumb requires Administer ("RW VA").
-func (g *GeneralCommissioning) MinWritePrivilege(attrID uint32) uint8 {
+func (g *GeneralCommissioning) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
 	return g.inst.MinWritePrivilege(attrID)
 }
 
@@ -595,7 +614,7 @@ type BasicCommissioningInfoStruct struct {
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (g *GeneralCommissioning) MatterRead(attrID uint32) (any, bool) {
+func (g *GeneralCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
 	switch attrID {
@@ -620,7 +639,7 @@ func (g *GeneralCommissioning) MatterRead(attrID uint32) (any, bool) {
 
 // MatterWrite handles Breadcrumb writes (Matter §11.10.6.1). Other
 // attributes are read-only.
-func (g *GeneralCommissioning) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (g *GeneralCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := g.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -628,7 +647,7 @@ func (g *GeneralCommissioning) MatterWrite(ctx context.Context, attrID uint32, v
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // write of [GeneralCommissioning.MatterWrite], changed when it moved
 // Breadcrumb — the comparison that advances the server's own version.
-func (g *GeneralCommissioning) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (g *GeneralCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != gencommAttrBreadcrumb {
 		// UNSUPPORTED_WRITE for a served read-only attribute,
 		// UNSUPPORTED_ATTRIBUTE otherwise, as the definition judges them.
@@ -637,7 +656,7 @@ func (g *GeneralCommissioning) MatterWriteChanged(ctx context.Context, attrID ui
 	}
 	v, ok := value.(uint64)
 	if !ok {
-		return false, fmt.Errorf("%w: Breadcrumb expected uint64, got %T", errGencommInvalidValue, value)
+		return false, fmt.Errorf("%w: Breadcrumb expected, got %T", errGencommInvalidValue, value)
 	}
 	g.mu.Lock()
 	changed := g.breadcrumb != v
@@ -669,23 +688,10 @@ func (g *GeneralCommissioning) OnAttributeChange(cb func(change contract.Change)
 	return g.changes.OnAttributeChange(cb)
 }
 
-// ArmFailSafeRequest mirrors Matter §11.10.6.2.
-type ArmFailSafeRequest struct {
-	ExpiryLengthSeconds uint16
-	Breadcrumb          uint64
-}
-
 // ArmFailSafeResponse mirrors Matter §11.10.6.3.
 type ArmFailSafeResponse struct {
 	ErrorCode uint8
 	DebugText string
-}
-
-// SetRegulatoryConfigRequest mirrors Matter §11.10.6.4.
-type SetRegulatoryConfigRequest struct {
-	NewRegulatoryConfig uint8
-	CountryCode         string
-	Breadcrumb          uint64
 }
 
 // SetRegulatoryConfigResponse mirrors Matter §11.10.6.5.
@@ -701,12 +707,21 @@ type CommissioningCompleteResponse struct {
 }
 
 // MatterInvoke implements [contract.ClusterServer].
-func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	cmdName := gencommCmdName(cmdID)
 	g.logger().Info("matter.gencomm.cmd",
 		slog.String("command_name", cmdName),
 		slog.String("command", fmt.Sprintf("0x%02X", cmdID)))
-	resp, err := g.dispatchCmd(ctx, cmdID, fields)
+	var (
+		resp      any
+		err       error
+		completed func()
+	)
+	if cmdID == gencommCmdCommissioningComplete {
+		resp, completed, err = g.handleCommissioningComplete(ctx)
+	} else {
+		resp, err = g.dispatchCmd(ctx, cmdID, fields)
+	}
 	if err != nil {
 		g.logger().Warn("matter.gencomm.cmd_err",
 			slog.String("command_name", cmdName),
@@ -716,17 +731,28 @@ func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID uint32, f
 			slog.String("command_name", cmdName),
 			slog.String("response_type", fmt.Sprintf("%T", resp)))
 	}
+	// A successful CommissioningComplete's completion — the host's hook,
+	// the window's end, the PASE sessions' close — runs after the command
+	// logged its success and before the response goes out: the reference
+	// daemon's log then reads in the order a commissioning runs
+	// (CommissioningComplete answered OK, then
+	// matter.session.pase_close reason=commissioning_complete), the order
+	// TC-DD-3.5 steps 14 and 15 read it in (internal/chiptool,
+	// caseDD35). Run inside the handler, the close logged before cmd_ok,
+	// and step 15, which reads on from step 14's line, missed it
+	// (chip-tool run 47657946577).
+	if completed != nil {
+		completed()
+	}
 	return resp, err
 }
 
-func (g *GeneralCommissioning) dispatchCmd(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (g *GeneralCommissioning) dispatchCmd(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	switch cmdID {
 	case gencommCmdArmFailSafe:
 		return g.handleArmFailSafe(ctx, fields)
 	case gencommCmdSetRegulatoryConfig:
 		return g.handleSetRegulatoryConfig(fields)
-	case gencommCmdCommissioningComplete:
-		return g.handleCommissioningComplete(ctx)
 	case gencommdef.CmdSetTcAcknowledgements:
 		if g.tc != nil {
 			return g.handleSetTCAcknowledgements(ctx, fields)
@@ -735,7 +761,7 @@ func (g *GeneralCommissioning) dispatchCmd(ctx context.Context, cmdID uint32, fi
 	return nil, im.UnsupportedCommandf("core: GeneralCommissioning command 0x%02X not supported", cmdID)
 }
 
-func gencommCmdName(cmdID uint32) string {
+func gencommCmdName(cmdID datatype.CommandID) string {
 	switch cmdID {
 	case gencommCmdArmFailSafe:
 		return "ArmFailSafe"
@@ -749,33 +775,35 @@ func gencommCmdName(cmdID uint32) string {
 }
 
 // MatterReportable lists the subscribe-able attributes.
-func (g *GeneralCommissioning) MatterReportable() []uint32 {
+func (g *GeneralCommissioning) MatterReportable() []datatype.AttributeID {
 	if g.tc != nil {
-		return append([]uint32{gencommAttrBreadcrumb, gencommAttrRegulatoryConfig}, gencommTCAttrs...)
+		return append([]datatype.AttributeID{gencommAttrBreadcrumb, gencommAttrRegulatoryConfig}, gencommTCAttrs...)
 	}
-	return []uint32{gencommAttrBreadcrumb, gencommAttrRegulatoryConfig}
+	return []datatype.AttributeID{gencommAttrBreadcrumb, gencommAttrRegulatoryConfig}
 }
 
 // MatterAttributes implements [contract.ClusterAttributeLister]
 // so wildcard subscribe enumerates the full cluster surface.
-func (g *GeneralCommissioning) MatterAttributes() []uint32 { return g.inst.MatterAttributes() }
+func (g *GeneralCommissioning) MatterAttributes() []datatype.AttributeID {
+	return g.inst.MatterAttributes()
+}
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister]:
 // ArmFailSafe, SetRegulatoryConfig and CommissioningComplete.
 // SetTCAcknowledgements (0x06) joins them with the TC feature
 // (general_commissioning_tc.go).
-func (g *GeneralCommissioning) MatterAcceptedCommands() []uint32 {
+func (g *GeneralCommissioning) MatterAcceptedCommands() []datatype.CommandID {
 	return g.inst.MatterAcceptedCommands()
 }
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
 // three responses.
-func (g *GeneralCommissioning) MatterGeneratedCommands() []uint32 {
+func (g *GeneralCommissioning) MatterGeneratedCommands() []datatype.CommandID {
 	return g.inst.MatterGeneratedCommands()
 }
 
 func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(ArmFailSafeRequest)
+	req, ok := specserver.RequestOf[gencommdef.ArmFailSafeRequest](fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: ArmFailSafeRequest expected, got %T", errGencommInvalidArg, fields)
 	}
@@ -885,7 +913,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		// OpCreds.OnFailSafeExpiry (which acquires its own lock to perform
 		// the AddNOC rollback) runs without our mutex held — matching the
 		// timeout path in watchFailSafeExpiry.
-		var hook func(ctx context.Context, fabricIndex uint8)
+		var hook func(ctx context.Context, fabricIndex datatype.FabricIndex)
 		if wasArmed {
 			hook = g.trackRollbackLocked(g.failSafeExpiryHooksLocked(expiry), expiredFabric)
 		}
@@ -988,7 +1016,7 @@ type failSafeWatch struct {
 	timer clock.Timer
 	stop  chan struct{}
 	// fabricIndex is what its expiry hook is called with.
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 }
 
 // startFailSafeWatchLocked replaces the expiry watcher by one for a
@@ -1001,7 +1029,7 @@ type failSafeWatch struct {
 // goroutine that slept to its own deadline, so a commissioner that
 // re-armed every few seconds left one parked per re-arm until that
 // deadline (review II, W2-conc-15). Caller holds g.mu.
-func (g *GeneralCommissioning) startFailSafeWatchLocked(ctx context.Context, fabricIndex uint8, expiresAt time.Time) {
+func (g *GeneralCommissioning) startFailSafeWatchLocked(ctx context.Context, fabricIndex datatype.FabricIndex, expiresAt time.Time) {
 	g.stopFailSafeWatchLocked()
 	w := &failSafeWatch{
 		timer:       g.clock.NewTimer(clock.Until(g.clock, expiresAt)),
@@ -1063,7 +1091,7 @@ func (g *GeneralCommissioning) stopFailSafeWatchLocked() {
 // ctx is cancelled) and fires onFailSafeExpired iff the fail-safe is
 // still armed and due at that moment. Runs in the one goroutine
 // [GeneralCommissioning.startFailSafeWatchLocked] starts per window.
-func (g *GeneralCommissioning) watchFailSafeExpiry(ctx context.Context, fabricIndex uint8, w *failSafeWatch) {
+func (g *GeneralCommissioning) watchFailSafeExpiry(ctx context.Context, fabricIndex datatype.FabricIndex, w *failSafeWatch) {
 	defer w.timer.Stop()
 	select {
 	case <-ctx.Done():
@@ -1089,7 +1117,7 @@ func (g *GeneralCommissioning) watchFailSafeExpiry(ctx context.Context, fabricIn
 // what then runs without g.mu: the change notifications and the expiry
 // hook, recorded as a rollback in flight until it returns. Caller holds
 // g.mu.
-func (g *GeneralCommissioning) expireLocked(fabricIndex uint8) func(ctx context.Context) {
+func (g *GeneralCommissioning) expireLocked(fabricIndex datatype.FabricIndex) func(ctx context.Context) {
 	hadBreadcrumb := g.breadcrumb != 0
 	expiry := g.expiryLocked()
 	g.failSafeArmed = false
@@ -1131,10 +1159,18 @@ func (g *GeneralCommissioning) expireLocked(fabricIndex uint8) func(ctx context.
 }
 
 func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error) {
-	req, ok := fields.(SetRegulatoryConfigRequest)
+	in, ok := specserver.RequestOf[gencommdef.SetRegulatoryConfigRequest](fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: SetRegulatoryConfigRequest expected, got %T", errGencommInvalidArg, fields)
 	}
+	// The server reads the location as the uint8 its attributes hold. The
+	// definition held CountryCode to its length before the server runs; the
+	// server checks it again and does not store it.
+	req := struct {
+		NewRegulatoryConfig uint8
+		CountryCode         string
+		Breadcrumb          uint64
+	}{uint8(in.NewRegulatoryConfig), in.CountryCode, in.Breadcrumb}
 	if req.NewRegulatoryConfig > RegulatoryIndoorOutdoor {
 		return SetRegulatoryConfigResponse{
 			ErrorCode: CommissioningErrorValueOutsideRange,
@@ -1172,7 +1208,10 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 	return SetRegulatoryConfigResponse{ErrorCode: CommissioningErrorOK}, nil
 }
 
-func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) (any, error) {
+// handleCommissioningComplete answers CommissioningComplete; completed,
+// non-nil on success, is what completes the commissioning — the caller
+// runs it after logging the answer and before the response goes out.
+func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) (resp any, completed func(), err error) {
 	// The durable commit holds off what it must not interleave with — the
 	// NOC commands, RemoveFabric, the fail-safe's rollback — before this
 	// cluster's lock is taken, so the lock order is the commit's, then
@@ -1196,24 +1235,17 @@ func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) 
 		return g.failSafeCommit, nil
 	}()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var (
-		resp  any
-		hooks func()
-	)
 	complete := func(commit func(ctx context.Context) error) {
-		resp, hooks, err = g.completeCommissioning(ctx, commit)
+		resp, completed, err = g.completeCommissioning(ctx, commit)
 	}
 	if commitFn != nil {
 		commitFn(ctx, complete)
 	} else {
 		complete(nil)
 	}
-	if hooks != nil {
-		hooks()
-	}
-	return resp, err
+	return resp, completed, err
 }
 
 // completeCommissioning is CommissioningComplete under the durable
@@ -1340,11 +1372,37 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	g.dataVersion.Bump()
 	hook := chainFabricHooks(g.facadeOnCommissioningComplete, g.onCommissioningComplete)
 	commissioned := g.onCommissioned
+	closePASE := g.completeSessionCloser
 	// The hooks run without the lock — they may take arbitrary locks
 	// (commissioning window mutex, mDNS unpublish, …) — and after the
 	// commit's hold is released.
 	g.mu.Unlock()
 	return CommissioningCompleteResponse{ErrorCode: CommissioningErrorOK}, func() {
+		// The window's end and the PASE sessions' clearing are deferred,
+		// in that order, so a host hook that panics skips neither — the
+		// fail-safe is already disarmed and its closer will not run — and
+		// the panic goes on to the caller after them (review of PR A, low 2
+		// of Fable's read).
+		//
+		// Step 4 of the commissioning's completion: the PASE sessions
+		// still established are cleared, at once and before the response
+		// goes out, after the window ended (onCommissioned) — through
+		// the closer the bridge wired
+		// (contract.GeneralCommissioningServer).
+		//
+		// Mirrors matter.js packages/protocol/src/common/FailsafeContext.ts:138-160
+		// at db91886c (completeCommission), which
+		// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:255
+		// awaits before :268 builds the response. Its step 4 at :156-157 ("The
+		// Secure Session Context of any PASE session still established at the
+		// Server SHALL be cleared") calls :191-196 (closePaseSession →
+		// initiateForceClose, no current exchange).
+		if closePASE != nil {
+			defer closePASE()
+		}
+		if commissioned != nil {
+			defer commissioned()
+		}
 		if hook != nil {
 			// chip's CommissioningWindowManager auto-closes the open
 			// enhanced-commissioning window on a successful
@@ -1354,9 +1412,6 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 			// a second, unintended fabric.
 			hook(ctx, sessFabric)
 		}
-		if commissioned != nil {
-			commissioned()
-		}
 	}, nil
 }
 
@@ -1365,7 +1420,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 // it without its rollback. A fail-safe armed for another fabric is
 // refused with an error and left as it is; the Breadcrumb is kept. Opening
 // a commissioning window no longer calls it (owner decision 47).
-func (g *GeneralCommissioning) ArmFailSafeFor(ctx context.Context, seconds uint32, fabricIndex uint8) error {
+func (g *GeneralCommissioning) ArmFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex) error {
 	return g.armFailSafeFor(ctx, seconds, fabricIndex, false, 0)
 }
 
@@ -1374,7 +1429,7 @@ func (g *GeneralCommissioning) ArmFailSafeFor(ctx context.Context, seconds uint3
 // rollback of a due window, or one in flight it waits for, may end — then
 // nothing is armed. An arm for a
 // session to come (OpenCommissioningWindow's) arms either way.
-func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex uint8, forSession bool, paseSession uint16) error {
+func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex, forSession bool, paseSession datatype.SessionID) error {
 	if seconds == 0 {
 		// A zero-second arm is a DISARM request, a pure state reset: it
 		// does NOT run the arm logic below (now+0 is immediately expired,
@@ -1546,7 +1601,7 @@ func (g *GeneralCommissioning) ExpireFailSafeArmedOverPASE(ctx context.Context) 
 // leaves the fail-safe as it is
 // (src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:357-375
 // at 6170af84).
-func (g *GeneralCommissioning) FabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (g *GeneralCommissioning) FabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	g.mu.Lock()
 	if fabricIndex == 0 || !g.failSafeArmed || g.failSafeFabricIndex != fabricIndex {
 		g.mu.Unlock()
@@ -1584,7 +1639,7 @@ func (g *GeneralCommissioning) expireNowLocked(ctx context.Context) {
 // fail-safe is armed: a fail-safe that expired before the re-stamp has
 // already reported its expiry, and its rollback removes the AddNOC's
 // pending row all the same (review II, R2-P6-fsm-1024).
-func (g *GeneralCommissioning) SetCurrentFabric(idx uint8) {
+func (g *GeneralCommissioning) SetCurrentFabric(idx datatype.FabricIndex) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.failSafeArmed {
@@ -1609,7 +1664,7 @@ func (g *GeneralCommissioning) FailSafeArmed() bool {
 // answers connectedhomeip's IsFailSafeArmed(accessingFabricIndex) with
 // [FailSafeArmedFor] over it (src/app/FailSafeContext.h:76-79 at
 // 6170af84), and a check that needs the armed state alone reads armed.
-func (g *GeneralCommissioning) FailSafeFabric() (fabricIndex uint8, armed bool) {
+func (g *GeneralCommissioning) FailSafeFabric() (fabricIndex datatype.FabricIndex, armed bool) {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
 	if !g.failSafeArmed || !g.failSafeExpiresAt.After(g.clock.Now()) {
@@ -1624,7 +1679,7 @@ func (g *GeneralCommissioning) FailSafeFabric() (fabricIndex uint8, armed bool) 
 // port: armed, and armed for the accessing fabric (0 is a PASE session
 // before AddNOC, which matches a window armed over PASE). A nil port is
 // disarmed.
-func FailSafeArmedFor(failSafe func() (fabricIndex uint8, armed bool), accessingFabricIndex uint8) bool {
+func FailSafeArmedFor(failSafe func() (datatype.FabricIndex, bool), accessingFabricIndex datatype.FabricIndex) bool {
 	if failSafe == nil {
 		return false
 	}
@@ -1659,7 +1714,7 @@ const PaseSessionAutoArmSeconds uint16 = 60
 // fail-safe", src/app/server/CommissioningWindowManager.cpp:240-241 at
 // 6170af84): without the close the session kept its implicit Administer
 // with no fail-safe to end it (review II, R2-P3-pase-03).
-func (g *GeneralCommissioning) ArmOnPaseSession(ctx context.Context, sessionID uint16) error {
+func (g *GeneralCommissioning) ArmOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error {
 	return g.armFailSafeFor(ctx, uint32(PaseSessionAutoArmSeconds), 0, true, sessionID)
 }
 

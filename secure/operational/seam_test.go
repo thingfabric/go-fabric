@@ -6,6 +6,7 @@ package operational
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
 )
 
@@ -17,15 +18,15 @@ func TestSessionSeamOpenAtInstallsUnderTheChosenID(t *testing.T) {
 	m := NewManager(newMinimalFakeStore())
 	for i, initiator := range []bool{false, true} {
 		id := uint16(0x0A01 + i)
-		got, err := sessionseam.OpenAt(m, id, initiator, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(byte(i)))
+		got, err := sessionseam.OpenAt(m, datatype.SessionID(id), initiator, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(byte(i)))
 		if err != nil {
 			t.Fatalf("OpenAt(%#x, initiator %t): %v", id, initiator, err)
 		}
 		e, ok := got.(*Entry)
-		if !ok || e.SessionID != id || e.isInitiator != initiator {
+		if !ok || e.SessionID != datatype.SessionID(id) || e.isInitiator != initiator {
 			t.Fatalf("OpenAt(%#x, initiator %t) = %+v, want an entry under the id with that role", id, initiator, got)
 		}
-		if cur, err := m.Get(id); err != nil || cur != e {
+		if cur, err := m.Get(datatype.SessionID(id)); err != nil || cur != e {
 			t.Fatalf("Get(%#x) = (%p, %v), want the installed entry", id, cur, err)
 		}
 	}

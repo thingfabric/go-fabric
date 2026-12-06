@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestValidateDeviceTypesReturnsOnAParentCycle (review II,
@@ -33,8 +35,8 @@ func TestValidateDeviceTypesReturnsOnAParentCycle(t *testing.T) {
 		t.Fatal("ValidateDeviceTypes did not return on a parent cycle")
 	}
 	facts := newTopologyFacts(topo)
-	for _, ep := range []uint16{5, 6} {
-		seen := map[uint16]bool{}
+	for _, ep := range []datatype.EndpointNumber{5, 6} {
+		seen := map[datatype.EndpointNumber]bool{}
 		for cur, ok := ep, true; ok; cur, ok = facts.parentOf(cur) {
 			if seen[cur] {
 				t.Fatalf("endpoint %d's parent chain loops through %d", ep, cur)

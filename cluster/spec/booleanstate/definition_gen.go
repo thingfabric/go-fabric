@@ -15,24 +15,25 @@ package booleanstate
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0045
-	Name             = "BooleanState"
-	Revision  uint16 = 3
+	ClusterID datatype.ClusterID = 0x0045
+	Name                         = "BooleanState"
+	Revision  uint16             = 3
 )
 
 // Attribute ids.
 const (
-	AttrStateValue uint32 = 0x0000 // bool, M, R V
+	AttrStateValue datatype.AttributeID = 0x0000 // bool, M, R V
 )
 
 // Event ids.
 const (
-	EventStateChange uint32 = 0x00 // info, CHGEVENT, O
+	EventStateChange datatype.EventID = 0x00 // info, CHGEVENT, O
 )
 
 // Feature is a BooleanState FeatureMap bit.

@@ -26,6 +26,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 )
 
@@ -332,14 +333,14 @@ func (s *CertificateStore) fetchAndValidateRevocation(ctx context.Context, akid 
 // boundPoints is points up to maxCRLPointsPerIssuer — cut when some were
 // dropped, logged once — and the number of them per vendor, counted once
 // for step 7.2.
-func (s *CertificateStore) boundPoints(akid string, points []dcl.RevocationPoint) (_ []dcl.RevocationPoint, perVID map[uint16]int, cut bool) {
+func (s *CertificateStore) boundPoints(akid string, points []dcl.RevocationPoint) (_ []dcl.RevocationPoint, perVID map[datatype.VendorID]int, cut bool) {
 	if cut = len(points) > maxCRLPointsPerIssuer; cut {
 		s.log.Warn("dcl.revocation.too_many_points", slog.String("akid", akid), slog.Int("count", len(points)),
 			slog.Int("max", maxCRLPointsPerIssuer),
 			slog.String("message", fmt.Sprintf("DCL lists %d CRL points for AKID %s; the first %d are used and the lookup is incomplete", len(points), akid, maxCRLPointsPerIssuer)))
 		points = points[:maxCRLPointsPerIssuer]
 	}
-	perVID = map[uint16]int{}
+	perVID = map[datatype.VendorID]int{}
 	for i := range points {
 		perVID[points[i].VID]++
 	}
@@ -657,7 +658,7 @@ func (s *CertificateStore) trustedPAA(skid string) (*trustCert, error) {
 	return parseCert(der, true)
 }
 
-func idText(id *uint16) string {
+func idText(id *datatype.VendorID) string {
 	if id == nil {
 		return "undefined"
 	}

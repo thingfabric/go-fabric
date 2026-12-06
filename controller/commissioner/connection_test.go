@@ -16,7 +16,9 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // attemptCall is one call of the fake establish function.
@@ -127,7 +129,7 @@ func (h *connectionHarness) session(t *testing.T) *exchange.Session {
 	id := h.nextID
 	h.mu.Unlock()
 	key := make([]byte, 16)
-	s, err := h.mgr.NewSecureSession(exchange.SecureSessionConfig{ID: id, Addr: deviceAddr, Channel: channel.Config{EncryptKey: key, DecryptKey: key, PeerSessionID: id}, PeerParameters: exchange.PeerParameters(nil)})
+	s, err := h.mgr.NewSecureSession(exchange.SecureSessionConfig{ID: datatype.SessionID(id), Route: route.FromUDPAddr(deviceAddr), Channel: channel.Config{EncryptKey: key, DecryptKey: key, PeerSessionID: datatype.SessionID(id)}, PeerParameters: exchange.PeerParameters(nil)})
 	if err != nil {
 		t.Fatal(err)
 	}

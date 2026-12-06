@@ -9,6 +9,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/im"
@@ -25,12 +27,15 @@ func pushedReport(t *testing.T, id uint32, withData, more, suppress, value bool)
 		rd.Reports = []im.AttributeReport{{Path: onOff, Value: im.AttributeValue{Value: value}, DataVersion: 3}}
 	}
 	return encode(t, func(e *tlv.Encoder) {
-		rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { e.PutBool(tag, v.Value.(bool)) })
+		rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+			e.PutBool(tag, v.Value.(bool))
+			return nil
+		})
 	})
 }
 
 // push opens exchange xid with the peer's first message.
-func (s *scripted) push(t *testing.T, xid uint16, opcode uint8, payload []byte) {
+func (s *scripted) push(t *testing.T, xid datatype.ExchangeID, opcode uint8, payload []byte) {
 	t.Helper()
 	s.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: opcode, ExchangeID: xid, ProtocolID: im.InteractionModelProtocolID}, payload)
 }

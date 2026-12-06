@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acl "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -24,7 +25,7 @@ import (
 
 // onOffSubscription is a subscription to the plug's OnOff attribute with a
 // one-minute ceiling.
-func onOffSubscription(ep uint16) interaction.SubscribeRequest {
+func onOffSubscription(ep datatype.EndpointNumber) interaction.SubscribeRequest {
 	return interaction.SubscribeRequest{
 		Attributes:       []im.ConcreteAttributePath{onOffPath(ep)},
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Minute),
@@ -183,7 +184,10 @@ func TestChunkedACLRewriteKeepsTheFabricsSubscriptions(t *testing.T) {
 		t.Helper()
 		enc := tlv.NewEncoder()
 		im.WriteRequest{MoreChunkedMessages: more, Writes: []im.AttributeWrite{w}}.MarshalTLV(enc,
-			func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { v.Value.(encodeFunc).EncodeTLV(e, tag) })
+			func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+				v.Value.(encodeFunc).EncodeTLV(e, tag)
+				return nil
+			})
 		payload, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)

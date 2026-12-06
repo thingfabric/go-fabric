@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Provider is the raw route to one camera's WebRtcTransportProvider: the
@@ -25,7 +26,7 @@ type Provider struct {
 }
 
 // Provider is the raw route to the camera endpoint.
-func (s *Service) Provider(node *client.Node, endpoint uint16) (*Provider, error) {
+func (s *Service) Provider(node *client.Node, endpoint datatype.EndpointNumber) (*Provider, error) {
 	t, err := targetOf(node, endpoint)
 	if err != nil {
 		return nil, err

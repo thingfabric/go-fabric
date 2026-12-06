@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/schema"
@@ -60,7 +61,7 @@ var (
 // events (matter.js packages/node/src/node/server/ServerSubscription.ts
 // :391-394, :541-542), so without a source no event report is sent.
 type EventSource interface {
-	Query(endpoint uint16, cluster, eventID uint32, minNumber uint64) []im.EventRecord
+	Query(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, eventID datatype.EventID, minNumber datatype.EventNumber) []im.EventRecord
 }
 
 // The defaults a zero [Config] field takes.
@@ -134,7 +135,7 @@ type Manager struct {
 	// nextID, onClosed, onTerminated and perFabric.
 	mu        sync.RWMutex
 	byID      map[uint32]*Subscription
-	perFabric map[uint8]int
+	perFabric map[datatype.FabricIndex]int
 	nextID    uint32
 	// admissions counts the subscriptions admitted, the source of
 	// [Subscription.admitted].
@@ -142,10 +143,10 @@ type Manager struct {
 	onClosed   func(subID uint32)
 	// onSessionChanged observes a change of one session's subscription
 	// set: a subscription added to it or closed on it.
-	onSessionChanged func(sessionID uint16)
+	onSessionChanged func(sessionID datatype.SessionID)
 	// onTerminated observes the subset of closes that end a subscription
 	// for good — see [Manager.SetOnSubscriptionTerminated].
-	onTerminated func(subID uint32, fabricIndex uint8)
+	onTerminated func(subID uint32, fabricIndex datatype.FabricIndex)
 
 	startOnce sync.Once
 	stopOnce  sync.Once
@@ -217,7 +218,7 @@ func (m *Manager) SetOnSubscriptionClosed(fn func(subID uint32)) {
 // observer does when the subscription isTerminated
 // (packages/protocol/src/protocol/DeviceAdvertiser.ts:174-179 at
 // db021da0). Pass nil to detach.
-func (m *Manager) SetOnSubscriptionTerminated(fn func(subID uint32, fabricIndex uint8)) {
+func (m *Manager) SetOnSubscriptionTerminated(fn func(subID uint32, fabricIndex datatype.FabricIndex)) {
 	m.mu.Lock()
 	m.onTerminated = fn
 	m.mu.Unlock()
@@ -231,7 +232,7 @@ func (m *Manager) SetOnSubscriptionTerminated(fn func(subID uint32, fabricIndex 
 // db021da0), which SessionsBehavior observes
 // (packages/node/src/behavior/system/sessions/SessionsBehavior.ts:54,
 // :75-93). Pass nil to detach.
-func (m *Manager) SetOnSessionSubscriptionsChanged(fn func(sessionID uint16)) {
+func (m *Manager) SetOnSessionSubscriptionsChanged(fn func(sessionID datatype.SessionID)) {
 	m.mu.Lock()
 	m.onSessionChanged = fn
 	m.mu.Unlock()
@@ -292,7 +293,7 @@ func NewManager(cfg Config, logger *slog.Logger) *Manager {
 		logger:    logger,
 		inflight:  inflight.Of(cfg.Clock),
 		byID:      make(map[uint32]*Subscription),
-		perFabric: make(map[uint8]int),
+		perFabric: make(map[datatype.FabricIndex]int),
 		// SubscriptionId is a uint32 carried on every ReportData chunk
 		// and on the SubscribeResponse. matter.js Sample uses a random
 		// uint32 (observed: 1561508961 / 5f7d1e3c hex) — Apple's
@@ -495,7 +496,7 @@ func (m *Manager) admitLocked(sub *Subscription) {
 // does not keep, so no subscription here is over it. A subscription still
 // priming is a candidate as there: connectedhomeip walks every
 // subscribe-type handler of the fabric (:1198-1202). Callers hold m.mu.
-func (m *Manager) evictOldestLocked(fabricIndex uint8) []*Subscription {
+func (m *Manager) evictOldestLocked(fabricIndex datatype.FabricIndex) []*Subscription {
 	var oldest *Subscription
 	for _, sub := range m.byID {
 		if sub.FabricIndex != fabricIndex {
@@ -573,7 +574,7 @@ func (m *Manager) closeOne(id uint32, terminated bool) error {
 // says nothing about whether the peer still wants them, so a persisted
 // record survives (matter.js SubscriptionsServer keeps a cancelled but
 // not terminated subscription).
-func (m *Manager) CloseSession(sessionID uint16) {
+func (m *Manager) CloseSession(sessionID datatype.SessionID) {
 	m.closeSession(sessionID, false)
 }
 
@@ -598,7 +599,7 @@ func (m *Manager) CloseSession(sessionID uint16) {
 // activated, so it announces the change for an established one only;
 // this manager counts a priming one too ([Manager.CountBySession]) and
 // announces its move.
-func (m *Manager) MoveSession(olderID, newerID uint16) []uint32 {
+func (m *Manager) MoveSession(olderID, newerID datatype.SessionID) []uint32 {
 	if olderID == newerID {
 		return nil
 	}
@@ -630,7 +631,7 @@ func (m *Manager) MoveSession(olderID, newerID uint16) []uint32 {
 // closeSessionEstablished terminates the subscriptions of sessionID that
 // are no longer priming — the replacement [SubscribeArgs.ReplaceSessionDuplicate]
 // asks for, which leaves one still priming as [Manager.ClosePeer] does.
-func (m *Manager) closeSessionEstablished(sessionID uint16) {
+func (m *Manager) closeSessionEstablished(sessionID datatype.SessionID) {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
 	for id, sub := range m.byID {
@@ -647,7 +648,7 @@ func (m *Manager) closeSessionEstablished(sessionID uint16) {
 	m.finishClose(victims, true)
 }
 
-func (m *Manager) closeSession(sessionID uint16, terminated bool) {
+func (m *Manager) closeSession(sessionID datatype.SessionID, terminated bool) {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
 	for id, sub := range m.byID {
@@ -681,7 +682,7 @@ func (m *Manager) closeSession(sessionID uint16, terminated bool) {
 // (InteractionServer.ts:647-662), so a controller that subscribes twice
 // at once keeps the first; closing it here ended its priming report
 // under it (review II, R2-P1-req2-01 follow-on).
-func (m *Manager) ClosePeer(fabricIndex uint8, peerNodeID uint64) int {
+func (m *Manager) ClosePeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) int {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
 	for id, sub := range m.byID {
@@ -701,7 +702,7 @@ func (m *Manager) ClosePeer(fabricIndex uint8, peerNodeID uint64) int {
 
 // CloseFabric terminates every subscription on fabricIndex. Used
 // when OperationalCredentials.RemoveFabric fires.
-func (m *Manager) CloseFabric(fabricIndex uint8) {
+func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
 	for id, sub := range m.byID {
@@ -746,7 +747,7 @@ func (m *Manager) CloseFabric(fabricIndex uint8) {
 // FlushFabric leaves the subscriptions open; they close with their
 // sessions right after, when the fabric is removed. In that window only
 // an ongoing report can go out, and none waits for its answer.
-func (m *Manager) FlushFabric(ctx context.Context, fabricIndex uint8, exceptSessionID uint16) {
+func (m *Manager) FlushFabric(ctx context.Context, fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	m.flush(ctx, func(sub *Subscription) bool {
 		return sub.FabricIndex == fabricIndex && sub.CurrentSessionID() != exceptSessionID
 	})
@@ -765,7 +766,7 @@ func (m *Manager) FlushFabric(ctx context.Context, fabricIndex uint8, exceptSess
 // newer session is flushed with that one, as matter.js's #follow moves
 // it into the newer session's set (ServerSubscription.ts:820-834 at
 // db91886c).
-func (m *Manager) FlushSession(ctx context.Context, sessionID uint16) {
+func (m *Manager) FlushSession(ctx context.Context, sessionID datatype.SessionID) {
 	m.flush(ctx, func(sub *Subscription) bool { return sub.CurrentSessionID() == sessionID })
 }
 
@@ -857,7 +858,7 @@ func (m *Manager) claimReport(ctx context.Context, sub *Subscription) (claimed, 
 // it carries) so its NOCResponse reaches the wire and it can re-CASE. Mirrors
 // chip FabricTable::AbortAllOtherCommunicationOnFabric pinning the invoking
 // session. exceptSessionID==0 terminates every subscription on the fabric.
-func (m *Manager) CloseFabricExcept(fabricIndex uint8, exceptSessionID uint16) {
+func (m *Manager) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
 	for id, sub := range m.byID {
@@ -891,7 +892,7 @@ func (m *Manager) Active() int {
 // by the IM engine to decide whether to emit a Busy status when a
 // subscription request arrives from a peer that is already subscribed
 // at quota.
-func (m *Manager) SubjectHasActiveSubscription(fabricIndex uint8, peerNodeID uint64) bool {
+func (m *Manager) SubjectHasActiveSubscription(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	for _, sub := range m.byID {
@@ -908,7 +909,7 @@ func (m *Manager) SubjectHasActiveSubscription(fabricIndex uint8, peerNodeID uin
 // by the IM engine to determine whether a fabric is still "in use"
 // before accepting a KeepSubscriptions=false request that would evict
 // all subscriptions for that fabric.
-func (m *Manager) FabricHasAtLeastOneActiveSubscription(fabricIndex uint8) bool {
+func (m *Manager) FabricHasAtLeastOneActiveSubscription(fabricIndex datatype.FabricIndex) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.perFabric[fabricIndex] > 0
@@ -948,7 +949,7 @@ func (m *Manager) OnAttributeChanged(path im.ConcreteAttributePath) {
 // InteractionServer #deferReports for an InvokeRequest's DelayReportData
 // (DelayMinMs plus the jitter the caller picked), run before the invoke
 // dispatches, whether or not its commands succeed.
-func (m *Manager) DeferReports(endpoints map[uint16]bool, delay time.Duration) {
+func (m *Manager) DeferReports(endpoints map[datatype.EndpointNumber]bool, delay time.Duration) {
 	if len(endpoints) == 0 {
 		return
 	}
@@ -962,9 +963,9 @@ func (m *Manager) DeferReports(endpoints map[uint16]bool, delay time.Duration) {
 
 // SubscribeArgs is the input to [Manager.Subscribe].
 type SubscribeArgs struct {
-	FabricIndex        uint8
-	PeerNodeID         uint64
-	SessionID          uint16
+	FabricIndex        datatype.FabricIndex
+	PeerNodeID         datatype.NodeID
+	SessionID          datatype.SessionID
 	MinIntervalFloor   uint16
 	MaxIntervalCeiling uint16
 	KeepSubscriptions  bool
@@ -1018,7 +1019,7 @@ type EventFiring struct {
 	// a subscription.
 	Path im.ConcreteEventPath
 	// Number is the monotonic event number per cluster instance.
-	Number uint64
+	Number datatype.EventNumber
 	// Priority is the event's priority. It does not decide when the
 	// event is reported — the subscriber's urgent paths do — and the
 	// report reads the priority it carries from the event log's record.
@@ -1133,9 +1134,9 @@ func (m *Manager) snapshot() []*Subscription {
 // SubscriptionStore.save (:212).
 type Info struct {
 	ID          uint32
-	FabricIndex uint8
-	PeerNodeID  uint64
-	SessionID   uint16
+	FabricIndex datatype.FabricIndex
+	PeerNodeID  datatype.NodeID
+	SessionID   datatype.SessionID
 	// MinIntervalFloor and MaxIntervalCeiling are the request's, in
 	// seconds.
 	MinIntervalFloor, MaxIntervalCeiling uint16
@@ -1183,10 +1184,10 @@ func (m *Manager) Snapshot() []Info {
 // outside: the manager counted subscriptions only to enforce its
 // per-fabric quota. Read-only snapshot; the returned map is the
 // caller's.
-func (m *Manager) CountBySession() map[uint16]int {
+func (m *Manager) CountBySession() map[datatype.SessionID]int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	out := make(map[uint16]int, len(m.byID))
+	out := make(map[datatype.SessionID]int, len(m.byID))
 	for _, sub := range m.byID {
 		if sub == nil {
 			continue

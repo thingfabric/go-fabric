@@ -17,6 +17,7 @@ import (
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -25,27 +26,6 @@ import (
 // src/app/clusters/thread-network-directory-server/
 // ThreadNetworkDirectoryCluster.cpp at 6170af84, cited below by line; the
 // store after ThreadNetworkDirectoryStorage.h there.
-
-// ThreadNetwork is the ThreadNetworkStruct of the generated definition.
-type ThreadNetwork = tdir.ThreadNetworkStruct
-
-// ThreadNetworkStore is the host's persistence of the directory's
-// datasets (= threadnetworkdirectorydef.ThreadNetworkStore, generated,
-// Declare.ThreadNetworkStore), in the spirit of chip's
-// ThreadNetworkDirectoryStorage (ThreadNetworkDirectoryStorage.h:31-124):
-// Capacity is the table size (:73), LoadNetworks the stored datasets in a
-// stable order (:86, :95), SaveNetwork adds or replaces the dataset of an
-// Extended PAN ID (:106) and RemoveNetwork drops one (:114). LoadPreferred
-// and SavePreferred keep PreferredExtendedPanID, which chip keeps in
-// attribute storage (ThreadNetworkDirectoryCluster.cpp:113, :150), as
-// thermo.PresetStore keeps the presets with their active handle; nil or
-// empty is null. The server validates every dataset before it saves it,
-// treats it as an opaque blob otherwise (:98-100) and checks the capacity
-// and the presence itself, so a store has no sentinel errors to answer; an
-// error it returns answers the command or the write FAILURE and changes
-// nothing. The calls run under the server's lock: the store must not call
-// back into the server.
-type ThreadNetworkStore = tdir.ThreadNetworkStore
 
 // ExtendedPanIDLen is the size of a Thread Extended PAN ID
 // (ThreadNetworkDirectoryStorage.h:43-46).
@@ -70,7 +50,7 @@ var ErrStoreFull = errors.New("netinfra: the Thread network store is full")
 // Extended PAN ID, or more than the capacity.
 var ErrInvalidThreadNetworks = errors.New("netinfra: the Thread network store holds invalid datasets")
 
-// MemoryThreadNetworkStore is a [ThreadNetworkStore] in memory, the
+// MemoryThreadNetworkStore is a [tdir.ThreadNetworkStore] in memory, the
 // server's default: networks in the order they were first added, an
 // update keeping its place, and the preferred network.
 type MemoryThreadNetworkStore struct {
@@ -93,10 +73,10 @@ func NewMemoryThreadNetworkStore(capacity uint8) *MemoryThreadNetworkStore {
 	return &MemoryThreadNetworkStore{capacity: capacity, datasets: map[string][]byte{}}
 }
 
-// Capacity implements [ThreadNetworkStore].
+// Capacity implements [tdir.ThreadNetworkStore].
 func (m *MemoryThreadNetworkStore) Capacity() uint8 { return m.capacity }
 
-// LoadNetworks implements [ThreadNetworkStore].
+// LoadNetworks implements [tdir.ThreadNetworkStore].
 func (m *MemoryThreadNetworkStore) LoadNetworks(context.Context) ([][]byte, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -107,7 +87,7 @@ func (m *MemoryThreadNetworkStore) LoadNetworks(context.Context) ([][]byte, erro
 	return out, nil
 }
 
-// SaveNetwork implements [ThreadNetworkStore]: [ErrStoreFull] for a new
+// SaveNetwork implements [tdir.ThreadNetworkStore]: [ErrStoreFull] for a new
 // network beyond the capacity, as chip's default storage refuses one
 // (DefaultThreadNetworkDirectoryStorage.cpp:90-92).
 func (m *MemoryThreadNetworkStore) SaveNetwork(_ context.Context, extendedPanID, dataset []byte) error {
@@ -127,7 +107,7 @@ func (m *MemoryThreadNetworkStore) SaveNetwork(_ context.Context, extendedPanID,
 	return nil
 }
 
-// LoadPreferred implements [ThreadNetworkStore]: ok false until a
+// LoadPreferred implements [tdir.ThreadNetworkStore]: ok false until a
 // SavePreferred.
 func (m *MemoryThreadNetworkStore) LoadPreferred(context.Context) (extendedPanID []byte, ok bool, err error) {
 	m.mu.Lock()
@@ -135,7 +115,7 @@ func (m *MemoryThreadNetworkStore) LoadPreferred(context.Context) (extendedPanID
 	return slices.Clone(m.preferred), m.hasPreferred, nil
 }
 
-// SavePreferred implements [ThreadNetworkStore]; nil or empty is null.
+// SavePreferred implements [tdir.ThreadNetworkStore]; nil or empty is null.
 func (m *MemoryThreadNetworkStore) SavePreferred(_ context.Context, extendedPanID []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -146,7 +126,7 @@ func (m *MemoryThreadNetworkStore) SavePreferred(_ context.Context, extendedPanI
 	return nil
 }
 
-// RemoveNetwork implements [ThreadNetworkStore]; a network not stored is
+// RemoveNetwork implements [tdir.ThreadNetworkStore]; a network not stored is
 // no error.
 func (m *MemoryThreadNetworkStore) RemoveNetwork(_ context.Context, extendedPanID []byte) error {
 	m.mu.Lock()
@@ -162,7 +142,7 @@ func (m *MemoryThreadNetworkStore) RemoveNetwork(_ context.Context, extendedPanI
 type ThreadDirectoryConfig struct {
 	// Store persists the datasets; a [MemoryThreadNetworkStore] of
 	// [DefaultThreadNetworkCapacity] when nil.
-	Store ThreadNetworkStore
+	Store tdir.ThreadNetworkStore
 	// PreferredExtendedPanID is the preferred network the server starts
 	// with when the store has none saved (LoadPreferred ok false), nil for
 	// none; it must name a stored network.
@@ -176,7 +156,7 @@ type ThreadDirectoryConfig struct {
 // ThreadNetworks and the timestamp check read from it.
 type directoryEntry struct {
 	dataset   []byte
-	network   ThreadNetwork
+	network   tdir.ThreadNetworkStruct
 	timestamp uint64
 }
 
@@ -195,7 +175,7 @@ type ThreadDirectoryServer struct {
 	specserver.SelfHeld
 
 	srv    *specserver.Server
-	store  ThreadNetworkStore
+	store  tdir.ThreadNetworkStore
 	logger *slog.Logger
 
 	// mu guards order and entries and serialises the commands, the
@@ -241,12 +221,12 @@ func NewThreadDirectory(ctx context.Context, cfg ThreadDirectoryConfig) (*Thread
 		return nil, err
 	}
 	srv, err := specserver.New(tdir.Definition, specserver.Selection{}, specserver.Config{
-		Initial: map[uint32]any{
+		Initial: map[datatype.AttributeID]any{
 			tdir.AttrPreferredExtendedPanId: preferred,
 			tdir.AttrThreadNetworkTableSize: s.store.Capacity(),
 			tdir.AttrThreadNetworks:         s.networksLocked(),
 		},
-		Handlers: map[uint32]specserver.CommandHandler{
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{
 			tdir.CmdAddNetwork:            s.addNetwork,
 			tdir.CmdRemoveNetwork:         s.removeNetwork,
 			tdir.CmdGetOperationalDataset: s.getOperationalDataset,
@@ -349,7 +329,7 @@ func (s *ThreadDirectoryServer) ReloadNetworks(ctx context.Context) error {
 	if err := s.load(ctx); err != nil {
 		return err
 	}
-	changes := map[uint32]any{}
+	changes := map[datatype.AttributeID]any{}
 	if cur, _ := s.srv.Value(tdir.AttrThreadNetworks); !sameNetworks(cur, s.networksLocked()) {
 		changes[tdir.AttrThreadNetworks] = s.networksLocked()
 	}
@@ -369,8 +349,8 @@ func (s *ThreadDirectoryServer) ReloadNetworks(ctx context.Context) error {
 }
 
 // sameNetworks compares a stored ThreadNetworks value with a new list.
-func sameNetworks(cur any, next spec.List[ThreadNetwork]) bool {
-	list, ok := cur.(spec.List[ThreadNetwork])
+func sameNetworks(cur any, next spec.List[tdir.ThreadNetworkStruct]) bool {
+	list, ok := cur.(spec.List[tdir.ThreadNetworkStruct])
 	if !ok || len(list) != len(next) {
 		return false
 	}
@@ -387,8 +367,8 @@ func sameNetworks(cur any, next spec.List[ThreadNetwork]) bool {
 // networksLocked is ThreadNetworks from the table, in the store's order
 // (:155-178: the Extended PAN ID, the network name, the channel and the
 // active timestamp of each dataset).
-func (s *ThreadDirectoryServer) networksLocked() spec.List[ThreadNetwork] {
-	out := make(spec.List[ThreadNetwork], 0, len(s.order))
+func (s *ThreadDirectoryServer) networksLocked() spec.List[tdir.ThreadNetworkStruct] {
+	out := make(spec.List[tdir.ThreadNetworkStruct], 0, len(s.order))
 	for _, id := range s.order {
 		n := s.entries[id].network
 		n.ExtendedPanId = slices.Clone(n.ExtendedPanId)
@@ -459,7 +439,7 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 	return directoryEntry{
 		dataset:   slices.Clone(blob),
 		timestamp: timestamp,
-		network: ThreadNetwork{
+		network: tdir.ThreadNetworkStruct{
 			ExtendedPanId:   slices.Clone(extPANID),
 			NetworkName:     name,
 			Channel:         channel,
@@ -505,7 +485,7 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 	if !exists {
 		s.order = append(s.order, id)
 	}
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[uint32]any{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // removeNetwork is HandleRemoveNetworkRequest (:278-307): an Extended PAN
@@ -536,7 +516,7 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 	}
 	delete(s.entries, id)
 	s.order = slices.DeleteFunc(s.order, func(o string) bool { return o == id })
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[uint32]any{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // getOperationalDataset is HandleOperationalDatasetRequest (:309-335): a
@@ -591,17 +571,17 @@ func (s *ThreadDirectoryServer) checkPreferredLocked(value any) (any, error) {
 // SetPreferredExtendedPanID sets the preferred network from the host,
 // nil for none, under the write's rule; the store saves it.
 func (s *ThreadDirectoryServer) SetPreferredExtendedPanID(extendedPanID []byte) error {
-	return s.SetAttributes(map[uint32]any{tdir.AttrPreferredExtendedPanId: extendedPanID})
+	return s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrPreferredExtendedPanId: extendedPanID})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: PreferredExtendedPanID
 // under the write's rule, saved through the store; ThreadNetworks and
 // ThreadNetworkTableSize are the store's ([specserver.ErrNotHeld] for a value
 // other than the one served).
-func (s *ThreadDirectoryServer) SetAttributes(values map[uint32]any) error {
+func (s *ThreadDirectoryServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	set := map[uint32]any{}
+	set := map[datatype.AttributeID]any{}
 	undo := func() {}
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		switch v := values[id]; id {
@@ -615,7 +595,7 @@ func (s *ThreadDirectoryServer) SetAttributes(values map[uint32]any) error {
 			}
 			set[id] = stored
 		case tdir.AttrThreadNetworks:
-			if next, ok := v.(spec.List[ThreadNetwork]); ok {
+			if next, ok := v.(spec.List[tdir.ThreadNetworkStruct]); ok {
 				cur, _ := s.srv.Value(id)
 				if sameNetworks(cur, next) {
 					continue
@@ -646,7 +626,9 @@ func (s *ThreadDirectoryServer) SetAttributes(values map[uint32]any) error {
 // --- plumbing -------------------------------------------------------------
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *ThreadDirectoryServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *ThreadDirectoryServer) MatterDataVersion() datatype.DataVersion {
+	return s.srv.MatterDataVersion()
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *ThreadDirectoryServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -654,7 +636,7 @@ func (s *ThreadDirectoryServer) OnAttributeChange(cb func(change contract.Change
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *ThreadDirectoryServer) MatterRead(attrID uint32) (any, bool) {
+func (s *ThreadDirectoryServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return s.srv.MatterRead(attrID)
 }
 
@@ -663,7 +645,7 @@ func (s *ThreadDirectoryServer) MatterRead(attrID uint32) (any, bool) {
 // attribute storage (:150) — a store's error answers FAILURE — then the
 // definition's checks and the host's veto, whose refusal puts the store
 // back; every other attribute is read-only (:97-106).
-func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -671,7 +653,7 @@ func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID uint32, 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // write of [ThreadDirectoryServer.MatterWrite] with the generated server's
 // verdict on the value it stores.
-func (s *ThreadDirectoryServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *ThreadDirectoryServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != tdir.AttrPreferredExtendedPanId {
 		return s.srv.MatterWriteChanged(ctx, attrID, value)
 	}
@@ -695,17 +677,17 @@ func (s *ThreadDirectoryServer) MatterWriteChanged(ctx context.Context, attrID u
 
 // MatterInvoke implements [contract.ClusterServer]: a host's handler
 // first ([specserver.SelfHeld.Handle]), then the server's own.
-func (s *ThreadDirectoryServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *ThreadDirectoryServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *ThreadDirectoryServer) MatterAcceptedCommands() []uint32 {
+func (s *ThreadDirectoryServer) MatterAcceptedCommands() []datatype.CommandID {
 	return s.srv.MatterAcceptedCommands()
 }
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *ThreadDirectoryServer) MatterGeneratedCommands() []uint32 {
+func (s *ThreadDirectoryServer) MatterGeneratedCommands() []datatype.CommandID {
 	return s.srv.MatterGeneratedCommands()
 }
 

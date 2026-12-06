@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -328,7 +329,7 @@ func (n *Node) recordCacheFabricFilteredLocked(filtered bool) error {
 	e.PutBool(tlv.AnonymousTag(), filtered)
 	b, err := e.Bytes()
 	if err == nil {
-		err = n.store.Save(n.cfg.ID, 0, settingsCluster, map[uint32][]byte{settingCacheFabricFiltered: b}, nil)
+		err = n.store.Save(n.cfg.ID, 0, settingsCluster, map[datatype.AttributeID][]byte{settingCacheFabricFiltered: b}, nil)
 	}
 	if err != nil {
 		return err
@@ -735,7 +736,7 @@ const maxUnknownWarned = 256
 
 // noteUnknown logs an unknown cluster, or an unknown event of a cluster,
 // once (ClientEventEmitter.ts:138-156), up to maxUnknownWarned of them.
-func (n *Node) noteUnknown(cluster, event uint32, isEvent bool) {
+func (n *Node) noteUnknown(cluster datatype.ClusterID, event datatype.EventID, isEvent bool) {
 	key := [2]uint64{uint64(cluster), 1 << 32}
 	if isEvent {
 		key[1] = uint64(event)
@@ -790,7 +791,7 @@ func (n *Node) evaluateSeeded() {
 	parts, partsReported := reportedParts(desc)
 	if partsReported {
 		for _, no := range parts {
-			if ep := n.s.endpoints[no]; ep == nil || !ep.installed {
+			if ep := n.s.endpoints[datatype.EndpointNumber(no)]; ep == nil || !ep.installed {
 				n.mu.Unlock()
 				return
 			}

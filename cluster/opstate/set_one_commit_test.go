@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -21,13 +22,13 @@ func TestSetIsOneCommit(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name   string
-		values map[uint32]any
+		values map[datatype.AttributeID]any
 	}{
-		{"an error and its state", map[uint32]any{
+		{"an error and its state", map[datatype.AttributeID]any{
 			opdef.AttrOperationalError: opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateUnableToStartOrResume},
 			opdef.AttrOperationalState: uint8(opstate.StateError),
 		}},
-		{"phases, a phase, a state and a countdown", map[uint32]any{
+		{"phases, a phase, a state and a countdown", map[datatype.AttributeID]any{
 			opdef.AttrPhaseList:        []string{"wash", "rinse"},
 			opdef.AttrCurrentPhase:     uint8(1),
 			opdef.AttrOperationalState: uint8(opstate.StateStopped),

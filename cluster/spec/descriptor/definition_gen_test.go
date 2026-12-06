@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -36,10 +37,10 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, DeviceTypeStruct{DeviceType: uint32(1), Revision: uint16(1)}, spec.DecodeStruct[DeviceTypeStruct])
-	spectest.RoundTrip(t, Semtag{MfgCode: spec.ValueOf(uint16(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}, spec.DecodeStruct[Semtag])
-	spectest.RoundTripAttribute(t, Definition, AttrDeviceTypeList, spec.List[DeviceTypeStruct]([]DeviceTypeStruct{DeviceTypeStruct{DeviceType: uint32(1), Revision: uint16(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrTagList, spec.List[Semtag]([]Semtag{Semtag{MfgCode: spec.ValueOf(uint16(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}}))
+	spectest.RoundTrip(t, DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}, spec.DecodeStruct[DeviceTypeStruct])
+	spectest.RoundTrip(t, Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}, spec.DecodeStruct[Semtag])
+	spectest.RoundTripAttribute(t, Definition, AttrDeviceTypeList, spec.List[DeviceTypeStruct]([]DeviceTypeStruct{DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrTagList, spec.List[Semtag]([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -75,30 +76,30 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		DeviceTypeList:   new([]DeviceTypeStruct),
-		ServerList:       new([]uint32),
-		ClientList:       new([]uint32),
-		PartsList:        new([]uint16),
+		ServerList:       new([]datatype.ClusterID),
+		ClientList:       new([]datatype.ClusterID),
+		PartsList:        new([]datatype.EndpointNumber),
 		TagList:          new([]Semtag),
 		EndpointUniqueId: new(string),
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		DeviceTypeList:   spectest.Ptr([]DeviceTypeStruct{DeviceTypeStruct{DeviceType: uint32(1), Revision: uint16(1)}}),
-		ServerList:       spectest.Ptr([]uint32{uint32(1)}),
-		ClientList:       spectest.Ptr([]uint32{uint32(1)}),
-		PartsList:        spectest.Ptr([]uint16{uint16(1)}),
-		TagList:          spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(uint16(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}}),
+		DeviceTypeList:   spectest.Ptr([]DeviceTypeStruct{DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}}),
+		ServerList:       spectest.Ptr([]datatype.ClusterID{datatype.ClusterID(1)}),
+		ClientList:       spectest.Ptr([]datatype.ClusterID{datatype.ClusterID(1)}),
+		PartsList:        spectest.Ptr([]datatype.EndpointNumber{datatype.EndpointNumber(1)}),
+		TagList:          spectest.Ptr([]Semtag{Semtag{MfgCode: spec.ValueOf(datatype.VendorID(1)), NamespaceId: Namespace(1), Tag: uint8(1), Label: spectest.Ptr(spec.ValueOf("x"))}}),
 		EndpointUniqueId: spectest.Ptr("x"),
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -125,7 +126,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {
@@ -135,7 +136,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("Declare: NoFeatures beside Features is not refused")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)

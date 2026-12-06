@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -17,7 +18,7 @@ import (
 // fails closed without one for its own reasons.
 type emptyACLLister struct{}
 
-func (emptyACLLister) ListACL(context.Context, uint8) ([]store.ACLEntry, error) {
+func (emptyACLLister) ListACL(context.Context, datatype.FabricIndex) ([]store.ACLEntry, error) {
 	return nil, nil
 }
 
@@ -106,8 +107,8 @@ func TestFabricZeroWithoutPASEIsDenied(t *testing.T) {
 	if got := d.CheckACL(context.Background(), 1, 1, nil, 1, 0x0006, 1); got != im.StatusSuccess {
 		t.Fatalf("UnenforcedACL CheckACL(fabric 1) = %v, want Success — the control does not reach the ACL", got)
 	}
-	for _, fabric := range []uint8{0, endpoint.FabricIndexUnresolvable} {
-		if got := d.CheckACL(context.Background(), fabric, 1, nil, 1, 0x0006, 1); got != im.StatusUnsupportedAccess {
+	for _, fabric := range []uint8{0, uint8(endpoint.FabricIndexUnresolvable)} {
+		if got := d.CheckACL(context.Background(), datatype.FabricIndex(fabric), 1, nil, 1, 0x0006, 1); got != im.StatusUnsupportedAccess {
 			t.Errorf("UnenforcedACL CheckACL(fabric %d, not PASE) = %v, want UnsupportedAccess", fabric, got)
 		}
 	}

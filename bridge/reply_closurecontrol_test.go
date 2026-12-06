@@ -13,12 +13,26 @@
 package bridge
 
 import (
+	"slices"
 	"testing"
 
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
+
+// closureStateField is the field id of name in OverallCurrentStateStruct,
+// read from the generated definition.
+func closureStateField(t *testing.T, name string) uint32 {
+	t.Helper()
+	fields := closuredef.Definition.Attribute(closuredef.AttrOverallCurrentState).Type.Struct.Fields
+	if i := slices.IndexFunc(fields, func(f spec.Field) bool { return f.Name == name }); i >= 0 {
+		return fields[i].ID
+	}
+	t.Fatalf("OverallCurrentStateStruct has no field %s", name)
+	return 0
+}
 
 // decodeClosureStructFields encodes v and returns its context-tagged child
 // elements, failing when the value did not encode as a structure.
@@ -59,22 +73,20 @@ func decodeClosureStructFields(t *testing.T, v im.AttributeValue) map[uint32]tlv
 // SecureState under their spec field tags.
 func TestDefaultAttrWriter_ClosureOverallCurrentState(t *testing.T) {
 	t.Parallel()
-	pos := clusterwire.ClosureCurrentPositionOpenedForVentilation
-	secure := false
-	fields := decodeClosureStructFields(t, im.AttributeValue{Value: &clusterwire.ClosureOverallCurrentState{
-		Position:    &pos,
-		SecureState: &secure,
+	fields := decodeClosureStructFields(t, im.AttributeValue{Value: &closuredef.OverallCurrentStateStruct{
+		Position:    &spec.Nullable[closuredef.CurrentPositionEnum]{Value: closuredef.CurrentPositionOpenedForVentilation},
+		SecureState: spec.ValueOf(false),
 	}})
 
-	position, ok := fields[uint32(clusterwire.ClosureOverallStateFieldPosition)]
+	position, ok := fields[closureStateField(t, "Position")]
 	if !ok {
 		t.Fatal("no Position field (tag 0) in the encoded struct")
 	}
-	if position.Uint != uint64(clusterwire.ClosureCurrentPositionOpenedForVentilation) {
+	if position.Uint != uint64(closuredef.CurrentPositionOpenedForVentilation) {
 		t.Errorf("Position = %d, want %d (OpenedForVentilation)",
-			position.Uint, clusterwire.ClosureCurrentPositionOpenedForVentilation)
+			position.Uint, closuredef.CurrentPositionOpenedForVentilation)
 	}
-	secureState, ok := fields[uint32(clusterwire.ClosureOverallStateFieldSecureState)]
+	secureState, ok := fields[closureStateField(t, "SecureState")]
 	if !ok {
 		t.Fatal("no SecureState field (tag 3) in the encoded struct")
 	}
@@ -85,10 +97,10 @@ func TestDefaultAttrWriter_ClosureOverallCurrentState(t *testing.T) {
 	// Latch and Speed belong to features this profile does not advertise
 	// and must be absent, not null: a null claims the field exists and
 	// has no value, which is a different statement about conformance.
-	if _, present := fields[uint32(clusterwire.ClosureOverallStateFieldLatch)]; present {
+	if _, present := fields[closureStateField(t, "Latch")]; present {
 		t.Error("Latch (tag 1) is encoded, but MotionLatching is not advertised")
 	}
-	if _, present := fields[uint32(clusterwire.ClosureOverallStateFieldSpeed)]; present {
+	if _, present := fields[closureStateField(t, "Speed")]; present {
 		t.Error("Speed (tag 2) is encoded, but Speed is not advertised")
 	}
 }
@@ -98,16 +110,19 @@ func TestDefaultAttrWriter_ClosureOverallCurrentState(t *testing.T) {
 // as the zero enum value, which reads as FullyClosed.
 func TestDefaultAttrWriter_ClosureOverallCurrentStateNullFields(t *testing.T) {
 	t.Parallel()
-	fields := decodeClosureStructFields(t, im.AttributeValue{Value: &clusterwire.ClosureOverallCurrentState{}})
+	fields := decodeClosureStructFields(t, im.AttributeValue{Value: &closuredef.OverallCurrentStateStruct{
+		Position:    &spec.Nullable[closuredef.CurrentPositionEnum]{Null: true},
+		SecureState: spec.NullOf[bool](),
+	}})
 
-	position, ok := fields[uint32(clusterwire.ClosureOverallStateFieldPosition)]
+	position, ok := fields[closureStateField(t, "Position")]
 	if !ok {
 		t.Fatal("no Position field (tag 0) in the encoded struct")
 	}
 	if !position.IsNull {
 		t.Errorf("Position encoded as %d, want null — the zero value reads as FullyClosed", position.Uint)
 	}
-	secureState, ok := fields[uint32(clusterwire.ClosureOverallStateFieldSecureState)]
+	secureState, ok := fields[closureStateField(t, "SecureState")]
 	if !ok {
 		t.Fatal("no SecureState field (tag 3) in the encoded struct")
 	}
@@ -120,34 +135,35 @@ func TestDefaultAttrWriter_ClosureOverallCurrentStateNullFields(t *testing.T) {
 // struct encoding.
 func TestDefaultAttrWriter_ClosureOverallTargetState(t *testing.T) {
 	t.Parallel()
-	pos := clusterwire.ClosureTargetPositionMoveToVentilationPosition
 	fields := decodeClosureStructFields(t, im.AttributeValue{
-		Value: &clusterwire.ClosureOverallTargetState{Position: &pos},
+		Value: &closuredef.OverallTargetStateStruct{
+			Position: &spec.Nullable[closuredef.TargetPositionEnum]{Value: closuredef.TargetPositionMoveToVentilationPosition},
+		},
 	})
-	position, ok := fields[uint32(clusterwire.ClosureOverallStateFieldPosition)]
+	position, ok := fields[closureStateField(t, "Position")]
 	if !ok {
 		t.Fatal("no Position field (tag 0) in the encoded struct")
 	}
-	if position.Uint != uint64(clusterwire.ClosureTargetPositionMoveToVentilationPosition) {
+	if position.Uint != uint64(closuredef.TargetPositionMoveToVentilationPosition) {
 		t.Errorf("Position = %d, want %d (MoveToVentilationPosition)",
-			position.Uint, clusterwire.ClosureTargetPositionMoveToVentilationPosition)
+			position.Uint, closuredef.TargetPositionMoveToVentilationPosition)
 	}
 }
 
 // TestDefaultAttrWriter_ClosureErrorListEncodesAsAnArray pins that
 // CurrentErrorList reaches the wire as a TLV array.
 //
-// ClosureErrorList is a named slice type precisely so it does not land in
-// the writer's `case []byte`: []uint8 is []byte in Go, and an octet
+// []ClosureErrorEnum is a slice of a named type, so it does not land in
+// the writer's `case []byte` the way a []uint8 would: an octet
 // string where a controller expects an array is a wire-shape error that
 // some stacks accept quietly and others abort the read on.
 func TestDefaultAttrWriter_ClosureErrorListEncodesAsAnArray(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()
 	defaultAttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{
-		Value: clusterwire.ClosureErrorList{
-			clusterwire.ClosureErrorPhysicallyBlocked,
-			clusterwire.ClosureErrorBlockedBySensor,
+		Value: []closuredef.ClosureErrorEnum{
+			closuredef.ClosureErrorPhysicallyBlocked,
+			closuredef.ClosureErrorBlockedBySensor,
 		},
 	})
 	b, err := enc.Bytes()
@@ -187,8 +203,8 @@ func TestDefaultAttrWriter_ClosureNilStructEncodesAsNull(t *testing.T) {
 		name  string
 		value any
 	}{
-		{"OverallCurrentState", (*clusterwire.ClosureOverallCurrentState)(nil)},
-		{"OverallTargetState", (*clusterwire.ClosureOverallTargetState)(nil)},
+		{"OverallCurrentState", (*closuredef.OverallCurrentStateStruct)(nil)},
+		{"OverallTargetState", (*closuredef.OverallTargetStateStruct)(nil)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

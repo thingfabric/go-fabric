@@ -20,6 +20,7 @@ import (
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -27,7 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-func attributePath(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+func attributePath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 

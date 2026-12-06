@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/im"
@@ -87,7 +88,7 @@ func TestParityMatterJS_Thermostat_SetpointConstraintError(t *testing.T) {
 	cases := []struct {
 		name   string
 		srv    *thermo.ThermostatServer
-		attrID uint32
+		attrID datatype.AttributeID
 		value  int16
 	}{
 		{
@@ -211,11 +212,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerInvalidCommand(t *testing.T
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			// The bridge's generic salvage path shape: field 0 Mode, field
-			// 1 Amount (thermostat-cluster.element.ts:322-323), unsigned as
-			// uint64 and signed as int64 (bridge/fields_reader.go
-			// decodeGenericTagMap).
-			fields := map[uint8]any{0: uint64(tc.mode), 1: int64(10)}
+			fields := tdef.SetpointRaiseLowerRequest{Mode: tc.mode, Amount: 10}
 			_, err := tc.srv.MatterInvoke(ctx, 0x00, fields)
 			if err == nil {
 				t.Fatal("expected InvalidCommand, got nil")
@@ -239,8 +236,8 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerAppliesDelta(t *testing.T) 
 	ctx := context.Background()
 	srv := newHeatOnly() // initial occupHeat = 2000
 	// mode=Heat (0x0, thermostat-cluster.element.ts:511), amount=5 →
-	// delta = 5*10 = 50 → new = 2050. Bridge tag-map shape.
-	fields := map[uint8]any{0: uint64(tdef.SetpointRaiseLowerModeHeat), 1: int64(5)}
+	// delta = 5*10 = 50 → new = 2050.
+	fields := tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 5}
 	if _, err := srv.MatterInvoke(ctx, 0x00, fields); err != nil {
 		t.Fatalf("SetpointRaiseLower: %v", err)
 	}
@@ -260,7 +257,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerClampsToLimits(t *testing.T
 	// amount=100 → delta=1000 → 2000+1000=3000; with mode=Heat (0x0)
 	// this is the boundary, so drive further with a second call that
 	// must clamp: 3000+1000=4000 > 3000 → 3000.
-	fields := map[uint8]any{0: uint64(tdef.SetpointRaiseLowerModeHeat), 1: int64(100)}
+	fields := tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 100}
 	if _, err := srv.MatterInvoke(ctx, 0x00, fields); err != nil {
 		t.Fatalf("SetpointRaiseLower clamp (first): %v", err)
 	}
@@ -298,7 +295,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerModeEnum(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv := newHeatCool() // heat 2000, cool 2600
-			fields := map[uint8]any{0: uint64(tc.mode), 1: int64(3)}
+			fields := tdef.SetpointRaiseLowerRequest{Mode: tc.mode, Amount: 3}
 			if _, err := srv.MatterInvoke(ctx, 0x00, fields); err != nil {
 				t.Fatalf("SetpointRaiseLower(mode=%d): %v", tc.mode, err)
 			}
@@ -324,7 +321,6 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerAcceptsEveryPayloadShape(t 
 	}{
 		{"typed request", tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 5}},
 		{"typed request pointer", &tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 5}},
-		{"bridge tag map", map[uint8]any{0: uint64(tdef.SetpointRaiseLowerModeHeat), 1: int64(5)}},
 	}
 	for _, tc := range shapes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -348,9 +344,10 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerAcceptsEveryPayloadShape(t 
 func TestParityMatterJS_Thermostat_SetpointRaiseLowerWithoutModeIsRefused(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()
-	var empty map[uint8]any
-	if _, err := srv.MatterInvoke(context.Background(), 0x00, empty); err == nil {
-		t.Fatal("SetpointRaiseLower(empty tag map) = Success, want an error for the missing mandatory Mode")
+	for _, fields := range []any{nil, map[uint8]any{}} {
+		if _, err := srv.MatterInvoke(context.Background(), 0x00, fields); err == nil {
+			t.Fatalf("SetpointRaiseLower(%T) = Success, want an error for the missing mandatory Mode", fields)
+		}
 	}
 }
 
@@ -362,7 +359,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerWithoutModeIsRefused(t *tes
 func TestParityMatterJS_ThermostatAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	srv := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
-	if got, want := srv.MatterAcceptedCommands(), []uint32{0x00}; !slices.Equal(got, want) {
+	if got, want := srv.MatterAcceptedCommands(), []datatype.CommandID{0x00}; !slices.Equal(got, want) {
 		t.Errorf("AcceptedCommandList = %v, want %v", got, want)
 	}
 	if got := srv.MatterGeneratedCommands(); len(got) != 0 {

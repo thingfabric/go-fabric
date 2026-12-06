@@ -12,59 +12,15 @@ import (
 	"slices"
 	"sync"
 
-	"thingfabric.dev/go-fabric/internal/deepcopy"
-
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/store"
-)
-
-// DatastoreClusterID is the JointFabricDatastore cluster id.
-const DatastoreClusterID = dsdef.ClusterID
-
-// Generated types the datastore speaks.
-type (
-	// DatastoreSync carries the entries to the member nodes and fetches
-	// their lists.
-	DatastoreSync = dsdef.DatastoreSync
-	// DatastoreStore persists the tables.
-	DatastoreStore = dsdef.DatastoreStore
-	// GroupKeySet is a GroupKeySetList entry.
-	GroupKeySet = dsdef.DatastoreGroupKeySetStruct
-	// AdminEntry is an AdminList entry.
-	AdminEntry = dsdef.DatastoreAdministratorInformationEntryStruct
-	// NodeEntry is a NodeList entry.
-	NodeEntry = dsdef.DatastoreNodeInformationEntryStruct
-	// GroupEntry is a GroupList entry.
-	GroupEntry = dsdef.DatastoreGroupInformationEntryStruct
-	// EndpointGroupIDEntry is an EndpointGroupIDList entry.
-	EndpointGroupIDEntry = dsdef.DatastoreEndpointGroupIDEntryStruct
-	// EndpointBindingEntry is an EndpointBindingList entry.
-	EndpointBindingEntry = dsdef.DatastoreEndpointBindingEntryStruct
-	// NodeKeySetEntry is a NodeKeySetList entry.
-	NodeKeySetEntry = dsdef.DatastoreNodeKeySetEntryStruct
-	// ACLEntry is a NodeACLList entry.
-	ACLEntry = dsdef.DatastoreACLEntryStruct
-	// AccessControlEntry is the access control entry of an ACLEntry.
-	AccessControlEntry = dsdef.DatastoreAccessControlEntryStruct
-	// AccessControlTarget is a target of an AccessControlEntry.
-	AccessControlTarget = dsdef.DatastoreAccessControlTargetStruct
-	// EndpointEntry is a NodeEndpointList entry.
-	EndpointEntry = dsdef.DatastoreEndpointEntryStruct
-	// BindingTarget is the binding of an EndpointBindingEntry.
-	BindingTarget = dsdef.DatastoreBindingTargetStruct
-	// StatusEntry is an entry's state, the time it changed and its failure.
-	StatusEntry = dsdef.DatastoreStatusEntryStruct
-	// State is a StatusEntry's state.
-	State = dsdef.DatastoreStateEnum
-	// AddGroupRequest is an AddGroup command's payload.
-	AddGroupRequest = dsdef.AddGroupRequest
-	// UpdateGroupRequest is an UpdateGroup command's payload.
-	UpdateGroupRequest = dsdef.UpdateGroupRequest
 )
 
 // The datastore's capacities, connectedhomeip's
@@ -103,7 +59,7 @@ const (
 // (ClusterStatusCode(CHIP_ERROR), StatusCode.cpp:41-62).
 var (
 	// ErrNoSync is an operation that pushes to a node without a
-	// [DatastoreSync] (CHIP_ERROR_INCORRECT_STATE).
+	// [dsdef.DatastoreSync] (CHIP_ERROR_INCORRECT_STATE).
 	ErrNoSync = errors.New("jointfabric: the datastore has no DatastoreSync")
 	// ErrRefreshBusy is a RefreshNode while one runs
 	// (CHIP_ERROR_INCORRECT_STATE, JointFabricDatastore.cpp:243-245).
@@ -135,9 +91,9 @@ type DatastoreConfig struct {
 	// Sync carries the entries to the member nodes; without one the
 	// operations that push answer FAILURE, as connectedhomeip without a
 	// delegate does.
-	Sync DatastoreSync
+	Sync dsdef.DatastoreSync
 	// Store persists the tables under Key; nil keeps them in memory.
-	Store DatastoreStore
+	Store dsdef.DatastoreStore
 	// Key names the persisted record (the device's StableKey).
 	Key string
 }
@@ -146,22 +102,22 @@ type DatastoreConfig struct {
 // and targets as lists (datastore::ACLEntryStruct,
 // JointFabricDatastore.h:46-62).
 type aclEntry struct {
-	NodeID      uint64
+	NodeID      datatype.NodeID
 	ListID      uint16
 	Privilege   dsdef.DatastoreAccessControlEntryPrivilegeEnum
 	AuthMode    dsdef.DatastoreAccessControlEntryAuthModeEnum
 	Subjects    []uint64
-	Targets     []AccessControlTarget
-	StatusEntry StatusEntry
+	Targets     []dsdef.DatastoreAccessControlTargetStruct
+	StatusEntry dsdef.DatastoreStatusEntryStruct
 }
 
 // encode is the entry as the attribute and a sync carry it
 // (joint-fabric-datastore-server.cpp:250-271).
-func (a aclEntry) encode() ACLEntry {
-	return ACLEntry{NodeId: a.NodeID, ListId: a.ListID, StatusEntry: a.StatusEntry, AclEntry: AccessControlEntry{
+func (a aclEntry) encode() dsdef.DatastoreACLEntryStruct {
+	return dsdef.DatastoreACLEntryStruct{NodeId: a.NodeID, ListId: a.ListID, StatusEntry: a.StatusEntry, AclEntry: dsdef.DatastoreAccessControlEntryStruct{
 		Privilege: a.Privilege, AuthMode: a.AuthMode,
 		Subjects: spec.Nullable[[]uint64]{Value: slices.Clone(a.Subjects)},
-		Targets:  spec.Nullable[[]AccessControlTarget]{Value: slices.Clone(a.Targets)},
+		Targets:  spec.Nullable[[]dsdef.DatastoreAccessControlTargetStruct]{Value: slices.Clone(a.Targets)},
 	}}
 }
 
@@ -169,26 +125,26 @@ func (a aclEntry) encode() ACLEntry {
 // :562-577): the anchor, the status and the lists. They are the persisted
 // record.
 type tables struct {
-	AnchorRootCA      []byte `json:"anchorRootCA,omitempty"`
-	AnchorNodeID      uint64 `json:"anchorNodeID,omitempty"`
-	AnchorVendorID    uint16 `json:"anchorVendorID,omitempty"`
-	AnchorFabricIndex uint8  `json:"anchorFabricIndex,omitempty"`
+	AnchorRootCA      []byte               `json:"anchorRootCA,omitempty"`
+	AnchorNodeID      datatype.NodeID      `json:"anchorNodeID,omitempty"`
+	AnchorVendorID    datatype.VendorID    `json:"anchorVendorID,omitempty"`
+	AnchorFabricIndex datatype.FabricIndex `json:"anchorFabricIndex,omitempty"`
 	// AnchorRootPublicKey and AnchorFabricID are the anchor fabric's
 	// identity as the node's fabric table holds it: an index alone names
 	// whichever fabric holds it now (R2-P6 RECORD-13).
-	AnchorRootPublicKey []byte                 `json:"anchorRootPublicKey,omitempty"`
-	AnchorFabricID      uint64                 `json:"anchorFabricID,omitempty"`
-	FriendlyName        string                 `json:"friendlyName,omitempty"`
-	Status              StatusEntry            `json:"status"`
-	Nodes               []NodeEntry            `json:"nodes,omitempty"`
-	GroupKeySets        []GroupKeySet          `json:"groupKeySets,omitempty"`
-	Admins              []AdminEntry           `json:"admins,omitempty"`
-	Groups              []GroupEntry           `json:"groups,omitempty"`
-	EndpointGroupIDs    []EndpointGroupIDEntry `json:"endpointGroupIDs,omitempty"`
-	Bindings            []EndpointBindingEntry `json:"bindings,omitempty"`
-	NodeKeySets         []NodeKeySetEntry      `json:"nodeKeySets,omitempty"`
-	ACLs                []aclEntry             `json:"acls,omitempty"`
-	Endpoints           []EndpointEntry        `json:"endpoints,omitempty"`
+	AnchorRootPublicKey []byte                                               `json:"anchorRootPublicKey,omitempty"`
+	AnchorFabricID      datatype.FabricID                                    `json:"anchorFabricID,omitempty"`
+	FriendlyName        string                                               `json:"friendlyName,omitempty"`
+	Status              dsdef.DatastoreStatusEntryStruct                     `json:"status"`
+	Nodes               []dsdef.DatastoreNodeInformationEntryStruct          `json:"nodes,omitempty"`
+	GroupKeySets        []dsdef.DatastoreGroupKeySetStruct                   `json:"groupKeySets,omitempty"`
+	Admins              []dsdef.DatastoreAdministratorInformationEntryStruct `json:"admins,omitempty"`
+	Groups              []dsdef.DatastoreGroupInformationEntryStruct         `json:"groups,omitempty"`
+	EndpointGroupIDs    []dsdef.DatastoreEndpointGroupIDEntryStruct          `json:"endpointGroupIDs,omitempty"`
+	Bindings            []dsdef.DatastoreEndpointBindingEntryStruct          `json:"bindings,omitempty"`
+	NodeKeySets         []dsdef.DatastoreNodeKeySetEntryStruct               `json:"nodeKeySets,omitempty"`
+	ACLs                []aclEntry                                           `json:"acls,omitempty"`
+	Endpoints           []dsdef.DatastoreEndpointEntryStruct                 `json:"endpoints,omitempty"`
 }
 
 // settingPrefix keys the persisted record, followed by the device's
@@ -199,7 +155,7 @@ const settingPrefix = "jointfabric.datastore:"
 // the Joint Fabric's registry of its nodes, administrators, groups, key
 // sets, endpoints, bindings and ACLs, with each entry's pending/committed
 // state; the commands change it and push the change to the node through
-// the [DatastoreSync]; RefreshNode reconciles a node's lists with what the
+// the [dsdef.DatastoreSync]; RefreshNode reconciles a node's lists with what the
 // node holds. The rules are connectedhomeip's JointFabricDatastore.cpp and
 // joint-fabric-datastore-server.cpp at 6170af84; matter.js's
 // JointFabricDatastoreServer is the generated behaviour
@@ -231,14 +187,14 @@ type Datastore struct {
 	specserver.SelfHeld
 
 	srv   *specserver.Server
-	sync  DatastoreSync
-	store DatastoreStore
+	sync  dsdef.DatastoreSync
+	store dsdef.DatastoreStore
 	key   string
 
 	// mu guards t, dirty, saved, gen and the refresh state.
 	mu    sync.Mutex
 	t     tables
-	dirty map[uint32]struct{}
+	dirty map[datatype.AttributeID]struct{}
 	// saved is the record the store holds: an update saves only when the
 	// tables differ from it.
 	saved []byte
@@ -266,7 +222,7 @@ type Datastore struct {
 	// wiping marks the update that wipes: its attributes are reported even
 	// when its save is refused (the tables are wiped either way).
 	wiping     bool
-	refreshing uint64 // 0: no refresh (kUndefinedNodeId)
+	refreshing datatype.NodeID // 0: no refresh (kUndefinedNodeId)
 	inRefresh  bool
 
 	// pushes are the pushes the commands started.
@@ -283,7 +239,7 @@ type Datastore struct {
 // bindingEndpoint keys a binding lock: the node, whose endpoints' binding
 // lists the lock guards together ([Datastore.lockNodeBindings]).
 type bindingEndpoint struct {
-	node uint64
+	node datatype.NodeID
 }
 
 // endpointLock is a lock a waiter can leave when its context ends; refs
@@ -331,7 +287,7 @@ func (d *Datastore) lockEndpoint(ctx context.Context, k bindingEndpoint) (func()
 // keyed by the node alone): a push to any of its endpoints and the
 // refresh's write of its whole list hold it, so neither writes a list read
 // before the other wrote (review II, R2-P1-clu-05).
-func (d *Datastore) lockNodeBindings(ctx context.Context, nodeID uint64) (func(), error) {
+func (d *Datastore) lockNodeBindings(ctx context.Context, nodeID datatype.NodeID) (func(), error) {
 	return d.lockEndpoint(ctx, bindingEndpoint{node: nodeID})
 }
 
@@ -351,7 +307,7 @@ var (
 // NewDatastore builds a JointFabricDatastore server; with a Store the
 // persisted tables are loaded.
 func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) {
-	d := &Datastore{sync: cfg.Sync, store: cfg.Store, key: settingPrefix + cfg.Key, dirty: map[uint32]struct{}{}}
+	d := &Datastore{sync: cfg.Sync, store: cfg.Store, key: settingPrefix + cfg.Key, dirty: map[datatype.AttributeID]struct{}{}}
 	if d.store != nil {
 		v, ok, err := d.store.GetSetting(ctx, d.key)
 		if err != nil {
@@ -367,7 +323,7 @@ func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) 
 		}
 		d.restore = d.saved
 	}
-	handlers := map[uint32]specserver.CommandHandler{}
+	handlers := map[datatype.CommandID]specserver.CommandHandler{}
 	for id, h := range d.commands() {
 		handlers[id] = h
 	}
@@ -382,18 +338,18 @@ func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) 
 }
 
 // markLocked records changed attributes; the caller holds d.mu.
-func (d *Datastore) markLocked(attrIDs ...uint32) {
+func (d *Datastore) markLocked(attrIDs ...datatype.AttributeID) {
 	for _, id := range attrIDs {
 		d.dirty[id] = struct{}{}
 	}
 }
 
 // takeDirtyLocked returns and clears the changed attributes.
-func (d *Datastore) takeDirtyLocked() []uint32 {
+func (d *Datastore) takeDirtyLocked() []datatype.AttributeID {
 	if len(d.dirty) == 0 {
 		return nil
 	}
-	ids := make([]uint32, 0, len(d.dirty))
+	ids := make([]datatype.AttributeID, 0, len(d.dirty))
 	for id := range d.dirty {
 		ids = append(ids, id)
 	}
@@ -567,7 +523,7 @@ func (d *Datastore) Wait() { d.pushes.Wait() }
 // connectedhomeip detail::MarkEntryCommittedIfFound
 // (JointFabricDatastore.h:75-85): the entry is found again by its stable
 // key once the push returned, not by a position taken before.
-func markCommitted[T any](entries []T, status func(*T) *StatusEntry, pred func(T) bool) bool {
+func markCommitted[T any](entries []T, status func(*T) *dsdef.DatastoreStatusEntryStruct, pred func(T) bool) bool {
 	for i := range entries {
 		if pred(entries[i]) {
 			status(&entries[i]).State = dsdef.DatastoreStateCommitted
@@ -591,7 +547,7 @@ func friendlyName(name string) string {
 type datastoreAttrs struct{ d *Datastore }
 
 // MatterAttribute implements [specserver.Source].
-func (a datastoreAttrs) MatterAttribute(attrID uint32) (any, bool) {
+func (a datastoreAttrs) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	d := a.d
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -606,31 +562,31 @@ func (a datastoreAttrs) MatterAttribute(attrID uint32) (any, bool) {
 	case dsdef.AttrFriendlyName:
 		return t.FriendlyName, true
 	case dsdef.AttrGroupKeySetList:
-		return spec.List[GroupKeySet](deepcopy.Each(t.GroupKeySets)), true
+		return spec.List[dsdef.DatastoreGroupKeySetStruct](deepcopy.Each(t.GroupKeySets)), true
 	case dsdef.AttrGroupList:
-		return spec.List[GroupEntry](slices.Clone(t.Groups)), true
+		return spec.List[dsdef.DatastoreGroupInformationEntryStruct](slices.Clone(t.Groups)), true
 	case dsdef.AttrNodeList:
-		return spec.List[NodeEntry](slices.Clone(t.Nodes)), true
+		return spec.List[dsdef.DatastoreNodeInformationEntryStruct](slices.Clone(t.Nodes)), true
 	case dsdef.AttrAdminList:
-		return spec.List[AdminEntry](deepcopy.Each(t.Admins)), true
+		return spec.List[dsdef.DatastoreAdministratorInformationEntryStruct](deepcopy.Each(t.Admins)), true
 	case dsdef.AttrStatus:
 		return t.Status, true
 	case dsdef.AttrEndpointGroupIdList:
-		return spec.List[EndpointGroupIDEntry](slices.Clone(t.EndpointGroupIDs)), true
+		return spec.List[dsdef.DatastoreEndpointGroupIDEntryStruct](slices.Clone(t.EndpointGroupIDs)), true
 	case dsdef.AttrEndpointBindingList:
-		return spec.List[EndpointBindingEntry](slices.Clone(t.Bindings)), true
+		return spec.List[dsdef.DatastoreEndpointBindingEntryStruct](slices.Clone(t.Bindings)), true
 	case dsdef.AttrNodeKeySetList:
-		return spec.List[NodeKeySetEntry](slices.Clone(t.NodeKeySets)), true
+		return spec.List[dsdef.DatastoreNodeKeySetEntryStruct](slices.Clone(t.NodeKeySets)), true
 	case dsdef.AttrNodeAclList:
-		return spec.List[ACLEntry](encodeACLs(t.ACLs)), true
+		return spec.List[dsdef.DatastoreACLEntryStruct](encodeACLs(t.ACLs)), true
 	case dsdef.AttrNodeEndpointList:
-		return spec.List[EndpointEntry](slices.Clone(t.Endpoints)), true
+		return spec.List[dsdef.DatastoreEndpointEntryStruct](slices.Clone(t.Endpoints)), true
 	}
 	return nil, false
 }
 
-func encodeACLs(acls []aclEntry) []ACLEntry {
-	out := make([]ACLEntry, len(acls))
+func encodeACLs(acls []aclEntry) []dsdef.DatastoreACLEntryStruct {
+	out := make([]dsdef.DatastoreACLEntryStruct, len(acls))
 	for i, a := range acls {
 		out[i] = a.encode()
 	}
@@ -648,14 +604,14 @@ func (d *Datastore) AnchorRootCA() []byte {
 }
 
 // AnchorNodeID returns the anchor's node id, 0 when unset.
-func (d *Datastore) AnchorNodeID() uint64 {
+func (d *Datastore) AnchorNodeID() datatype.NodeID {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.t.AnchorNodeID
 }
 
 // AnchorVendorID returns the anchor's vendor id, 0 when unset.
-func (d *Datastore) AnchorVendorID() uint16 {
+func (d *Datastore) AnchorVendorID() datatype.VendorID {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.t.AnchorVendorID
@@ -663,7 +619,7 @@ func (d *Datastore) AnchorVendorID() uint16 {
 
 // AnchorFabricIndex returns the Joint Fabric's index on this node, 0 when
 // unset.
-func (d *Datastore) AnchorFabricIndex() uint8 {
+func (d *Datastore) AnchorFabricIndex() datatype.FabricIndex {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.t.AnchorFabricIndex
@@ -677,70 +633,70 @@ func (d *Datastore) FriendlyName() string {
 }
 
 // Status returns the datastore's status.
-func (d *Datastore) Status() StatusEntry {
+func (d *Datastore) Status() dsdef.DatastoreStatusEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.t.Status
 }
 
 // NodeList returns the nodes.
-func (d *Datastore) NodeList() []NodeEntry {
+func (d *Datastore) NodeList() []dsdef.DatastoreNodeInformationEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.t.Nodes)
 }
 
 // GroupKeySetList returns the group key sets.
-func (d *Datastore) GroupKeySetList() []GroupKeySet {
+func (d *Datastore) GroupKeySetList() []dsdef.DatastoreGroupKeySetStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return deepcopy.Each(d.t.GroupKeySets)
 }
 
 // AdminList returns the administrators.
-func (d *Datastore) AdminList() []AdminEntry {
+func (d *Datastore) AdminList() []dsdef.DatastoreAdministratorInformationEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return deepcopy.Each(d.t.Admins)
 }
 
 // GroupList returns the groups.
-func (d *Datastore) GroupList() []GroupEntry {
+func (d *Datastore) GroupList() []dsdef.DatastoreGroupInformationEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.t.Groups)
 }
 
 // EndpointGroupIDList returns the endpoints' group memberships.
-func (d *Datastore) EndpointGroupIDList() []EndpointGroupIDEntry {
+func (d *Datastore) EndpointGroupIDList() []dsdef.DatastoreEndpointGroupIDEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.t.EndpointGroupIDs)
 }
 
 // EndpointBindingList returns the endpoints' bindings.
-func (d *Datastore) EndpointBindingList() []EndpointBindingEntry {
+func (d *Datastore) EndpointBindingList() []dsdef.DatastoreEndpointBindingEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.t.Bindings)
 }
 
 // NodeKeySetList returns the nodes' key sets.
-func (d *Datastore) NodeKeySetList() []NodeKeySetEntry {
+func (d *Datastore) NodeKeySetList() []dsdef.DatastoreNodeKeySetEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.t.NodeKeySets)
 }
 
 // NodeACLList returns the nodes' ACL entries.
-func (d *Datastore) NodeACLList() []ACLEntry {
+func (d *Datastore) NodeACLList() []dsdef.DatastoreACLEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return encodeACLs(d.t.ACLs)
 }
 
 // NodeEndpointList returns the nodes' endpoints.
-func (d *Datastore) NodeEndpointList() []EndpointEntry {
+func (d *Datastore) NodeEndpointList() []dsdef.DatastoreEndpointEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.t.Endpoints)
@@ -762,7 +718,7 @@ func (d *Datastore) SetAnchorRootCA(ctx context.Context, rcac []byte) error {
 }
 
 // SetAnchorNodeID sets the anchor's node id (:299-303).
-func (d *Datastore) SetAnchorNodeID(ctx context.Context, nodeID uint64) error {
+func (d *Datastore) SetAnchorNodeID(ctx context.Context, nodeID datatype.NodeID) error {
 	return d.update(ctx, func() error {
 		d.t.AnchorNodeID = nodeID
 		d.markLocked(dsdef.AttrAnchorNodeId)
@@ -771,7 +727,7 @@ func (d *Datastore) SetAnchorNodeID(ctx context.Context, nodeID uint64) error {
 }
 
 // SetAnchorVendorID sets the anchor's vendor id (:306-310).
-func (d *Datastore) SetAnchorVendorID(ctx context.Context, vendorID uint16) error {
+func (d *Datastore) SetAnchorVendorID(ctx context.Context, vendorID datatype.VendorID) error {
 	return d.update(ctx, func() error {
 		d.t.AnchorVendorID = vendorID
 		d.markLocked(dsdef.AttrAnchorVendorId)
@@ -814,7 +770,7 @@ func (d *Datastore) recordAnchor(ctx context.Context, f store.FabricRecord) erro
 // key, fabric id) is taken from the fabric table — now, when one is
 // attached, else at [Datastore.AttachNode]; until then no peer is
 // admitted.
-func (d *Datastore) SetAnchorFabricIndex(ctx context.Context, fabricIndex uint8) error {
+func (d *Datastore) SetAnchorFabricIndex(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	err := d.update(ctx, func() error {
 		if d.t.AnchorFabricIndex != fabricIndex {
 			// Who may read every attribute changed: each is reported, so
@@ -849,7 +805,7 @@ func (d *Datastore) SetAnchorFabricIndex(ctx context.Context, fabricIndex uint8)
 // outside the node must forward them too, or a fabric that took the
 // anchor's index after a removal it did not forward is held against the
 // cached verdict (Fable RECORD-16).
-func (d *Datastore) AttachNode(fabrics FabricTable, _ wire.WindowController) {
+func (d *Datastore) AttachNode(fabrics FabricTable, _ core.WindowController) {
 	d.mu.Lock()
 	d.fabrics, d.checked = fabrics, false
 	d.version++
@@ -880,7 +836,7 @@ func (d *Datastore) AttachNode(fabrics FabricTable, _ wire.WindowController) {
 //     did not hear of it (an endpoint absent at the removal and at the
 //     reuse) — the datastore is wiped, as the removal would have
 //     (R2-P6 RECORD-13).
-func (d *Datastore) checkAnchor(ctx context.Context, table FabricTable) uint8 {
+func (d *Datastore) checkAnchor(ctx context.Context, table FabricTable) datatype.FabricIndex {
 	d.mu.Lock()
 	anchor, rpk, fid := d.t.AnchorFabricIndex, slices.Clone(d.t.AnchorRootPublicKey), d.t.AnchorFabricID
 	d.mu.Unlock()
@@ -929,9 +885,9 @@ func (d *Datastore) SetFriendlyName(ctx context.Context, name string) error {
 }
 
 // SetStatus sets the datastore's status (:358-363).
-func (d *Datastore) SetStatus(ctx context.Context, state State, updateTimestamp uint32, failureCode uint8) error {
+func (d *Datastore) SetStatus(ctx context.Context, state dsdef.DatastoreStateEnum, updateTimestamp uint32, failureCode uint8) error {
 	return d.update(ctx, func() error {
-		d.t.Status = StatusEntry{State: state, UpdateTimestamp: updateTimestamp, FailureCode: dsdef.Status(failureCode)}
+		d.t.Status = dsdef.DatastoreStatusEntryStruct{State: state, UpdateTimestamp: updateTimestamp, FailureCode: dsdef.Status(failureCode)}
 		d.markLocked(dsdef.AttrStatus)
 		return nil
 	})
@@ -939,7 +895,7 @@ func (d *Datastore) SetStatus(ctx context.Context, state State, updateTimestamp 
 
 // OnFabricRemoved is [Datastore.MatterDropFabric] without its error. The
 // node reaches the datastore through [contract.FabricScopedState] alone.
-func (d *Datastore) OnFabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (d *Datastore) OnFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	_ = d.MatterDropFabric(ctx, fabricIndex)
 }
 
@@ -953,7 +909,7 @@ func (d *Datastore) OnFabricRemoved(ctx context.Context, fabricIndex uint8) {
 // :532-559); as a [contract.FabricScopedState] the node also wipes at its
 // reconcile the record of an anchor fabric removed while the datastore
 // did not hear of it (R2-P6-store-1114).
-func (d *Datastore) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (d *Datastore) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return d.update(ctx, func() error {
 		if d.t.AnchorFabricIndex == 0 || fabricIndex != d.t.AnchorFabricIndex {
 			return nil
@@ -968,8 +924,8 @@ func (d *Datastore) MatterDropFabric(ctx context.Context, fabricIndex uint8) err
 }
 
 // allAttrs are the cluster's attributes, from the generated definition.
-var allAttrs = func() []uint32 {
-	out := make([]uint32, 0, len(dsdef.Definition.Attributes))
+var allAttrs = func() []datatype.AttributeID {
+	out := make([]datatype.AttributeID, 0, len(dsdef.Definition.Attributes))
 	for _, a := range dsdef.Definition.Attributes {
 		out = append(out, a.ID)
 	}
@@ -984,7 +940,7 @@ var allAttrs = func() []uint32 {
 // ways the anchor or the table's view can change under the datastore
 // (a fabric's removal or install of the index reaches it as
 // MatterDropFabric, an update).
-func (d *Datastore) admits(ctx context.Context, fabric uint8) bool {
+func (d *Datastore) admits(ctx context.Context, fabric datatype.FabricIndex) bool {
 	d.mu.Lock()
 	anchor, rpk, fid, table, version := d.t.AnchorFabricIndex, slices.Clone(d.t.AnchorRootPublicKey), d.t.AnchorFabricID, d.fabrics, d.version
 	if anchor == 0 || fabric != anchor || table == nil || len(rpk) == 0 {
@@ -1018,7 +974,7 @@ func (d *Datastore) admits(ctx context.Context, fabric uint8) bool {
 // UNSUPPORTED_ACCESS and leaves the attribute out of a wildcard (decision
 // 152, R2-P6-sec-1103). A read without a request — the host's — is
 // admitted.
-func (d *Datastore) MatterReadAllowed(ctx context.Context, attrID uint32) bool {
+func (d *Datastore) MatterReadAllowed(ctx context.Context, attrID datatype.AttributeID) bool {
 	_, fabric, request := im.LookupFabricFilter(ctx)
 	if !request || (attrID >= 0xFFF8 && attrID <= 0xFFFD) {
 		return true
@@ -1035,7 +991,7 @@ func (d *Datastore) MatterReadAllowed(ctx context.Context, attrID uint32) bool {
 // [contract.ReadAccessDeclarer] — no attribute content leaves either way.
 // No attribute of the cluster is nullable. Owner decision 129,
 // R2-P6-sec-1103.
-func (d *Datastore) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (d *Datastore) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if _, fabric, request := im.LookupFabricFilter(ctx); request && !d.admits(ctx, fabric) {
 		if v, ok := withheld(attrID); ok {
 			return v, true
@@ -1050,7 +1006,7 @@ func (d *Datastore) MatterReadFiltered(ctx context.Context, attrID uint32) (any,
 // withheld too — deny by default. A list reads empty, another attribute
 // of today's definition its zero value; an attribute this switch does not
 // know yet reads null (R2-P6-sec-1103, Fable RECORD-11).
-func withheld(attrID uint32) (any, bool) {
+func withheld(attrID datatype.AttributeID) (any, bool) {
 	if attrID >= 0xFFF8 && attrID <= 0xFFFD {
 		return nil, false
 	}
@@ -1064,25 +1020,25 @@ func withheld(attrID uint32) (any, bool) {
 	case dsdef.AttrFriendlyName:
 		return "", true
 	case dsdef.AttrStatus:
-		return StatusEntry{}, true
+		return dsdef.DatastoreStatusEntryStruct{}, true
 	case dsdef.AttrGroupKeySetList:
-		return spec.List[GroupKeySet]{}, true
+		return spec.List[dsdef.DatastoreGroupKeySetStruct]{}, true
 	case dsdef.AttrGroupList:
-		return spec.List[GroupEntry]{}, true
+		return spec.List[dsdef.DatastoreGroupInformationEntryStruct]{}, true
 	case dsdef.AttrNodeList:
-		return spec.List[NodeEntry]{}, true
+		return spec.List[dsdef.DatastoreNodeInformationEntryStruct]{}, true
 	case dsdef.AttrAdminList:
-		return spec.List[AdminEntry]{}, true
+		return spec.List[dsdef.DatastoreAdministratorInformationEntryStruct]{}, true
 	case dsdef.AttrEndpointGroupIdList:
-		return spec.List[EndpointGroupIDEntry]{}, true
+		return spec.List[dsdef.DatastoreEndpointGroupIDEntryStruct]{}, true
 	case dsdef.AttrEndpointBindingList:
-		return spec.List[EndpointBindingEntry]{}, true
+		return spec.List[dsdef.DatastoreEndpointBindingEntryStruct]{}, true
 	case dsdef.AttrNodeKeySetList:
-		return spec.List[NodeKeySetEntry]{}, true
+		return spec.List[dsdef.DatastoreNodeKeySetEntryStruct]{}, true
 	case dsdef.AttrNodeAclList:
-		return spec.List[ACLEntry]{}, true
+		return spec.List[dsdef.DatastoreACLEntryStruct]{}, true
 	case dsdef.AttrNodeEndpointList:
-		return spec.List[EndpointEntry]{}, true
+		return spec.List[dsdef.DatastoreEndpointEntryStruct]{}, true
 	}
 	return nil, true
 }
@@ -1090,17 +1046,17 @@ func withheld(attrID uint32) (any, bool) {
 // MatterHeldFabrics implements [contract.FabricScopedState]: the anchor
 // fabric, when one is recorded — everything the datastore holds is the
 // Joint Fabric's.
-func (d *Datastore) MatterHeldFabrics() []uint8 {
+func (d *Datastore) MatterHeldFabrics() []datatype.FabricIndex {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.t.AnchorFabricIndex == 0 {
 		return nil
 	}
-	return []uint8{d.t.AnchorFabricIndex}
+	return []datatype.FabricIndex{d.t.AnchorFabricIndex}
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (d *Datastore) MatterDataVersion() uint32 { return d.srv.MatterDataVersion() }
+func (d *Datastore) MatterDataVersion() datatype.DataVersion { return d.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (d *Datastore) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -1108,21 +1064,23 @@ func (d *Datastore) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 }
 
 // MatterRead resolves an attribute.
-func (d *Datastore) MatterRead(attrID uint32) (any, bool) { return d.srv.MatterRead(attrID) }
+func (d *Datastore) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return d.srv.MatterRead(attrID)
+}
 
 // MatterWrite refuses a write: every attribute is read-only.
-func (d *Datastore) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (d *Datastore) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return d.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (d *Datastore) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (d *Datastore) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return d.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the commands; a host's handler runs in its
 // place ([specserver.SelfHeld.Handle]).
-func (d *Datastore) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (d *Datastore) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &d.SelfHeld, cmdID, fields)
 }

@@ -16,13 +16,14 @@ import (
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // energyEvent is one emitted event.
 type energyEvent struct {
-	cluster uint32
-	id      uint32
+	cluster datatype.ClusterID
+	id      datatype.EventID
 	data    any
 }
 
@@ -32,7 +33,7 @@ type energyEvents struct {
 	events []energyEvent
 }
 
-func (e *energyEvents) MatterEmitEvent(_ uint16, cluster, id uint32, data any, _ contract.EventPriority) {
+func (e *energyEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
 	e.mu.Lock()
 	e.events = append(e.events, energyEvent{cluster, id, data})
 	e.mu.Unlock()
@@ -47,9 +48,9 @@ func (e *energyEvents) take() []energyEvent {
 }
 
 // ids returns the event ids taken.
-func (e *energyEvents) ids() []uint32 {
+func (e *energyEvents) ids() []datatype.EventID {
 	taken := e.take()
-	out := make([]uint32, 0, len(taken))
+	out := make([]datatype.EventID, 0, len(taken))
 	for _, ev := range taken {
 		out = append(out, ev.id)
 	}
@@ -77,32 +78,32 @@ func (h *demHost) count(name string) error {
 
 func (h *demHost) ApproxEnergyDuringSession() int64 { return h.energyUs }
 
-func (h *demHost) PowerAdjust(context.Context, int64, uint32, energy.AdjustmentCause) error {
+func (h *demHost) PowerAdjust(context.Context, int64, uint32, dem.AdjustmentCauseEnum) error {
 	return h.count("PowerAdjust")
 }
 
-func (h *demHost) Pause(context.Context, uint32, energy.AdjustmentCause) error {
+func (h *demHost) Pause(context.Context, uint32, dem.AdjustmentCauseEnum) error {
 	return h.count("Pause")
 }
 
-func (h *demHost) StartTimeAdjust(context.Context, uint32, energy.AdjustmentCause) error {
+func (h *demHost) StartTimeAdjust(context.Context, uint32, dem.AdjustmentCauseEnum) error {
 	return h.count("StartTimeAdjust")
 }
 
-func (h *demHost) RequestConstraintBasedForecast(context.Context, []energy.ForecastConstraint, energy.AdjustmentCause) error {
+func (h *demHost) RequestConstraintBasedForecast(context.Context, []dem.ConstraintsStruct, dem.AdjustmentCauseEnum) error {
 	return h.count("RequestConstraintBasedForecast")
 }
 
-func (h *demHost) ModifyForecast(context.Context, uint32, []energy.SlotAdjustment, energy.AdjustmentCause) error {
+func (h *demHost) ModifyForecast(context.Context, uint32, []dem.SlotAdjustmentStruct, dem.AdjustmentCauseEnum) error {
 	return h.count("ModifyForecast")
 }
 
 func demEpoch(t time.Time) uint32 { return uint32(t.Unix() - 946684800) } //nolint:gosec // test clock after 2000
 
-func newDEM(t *testing.T, features energy.DemFeature, host *demHost) (*energy.DeviceEnergyManagementServer, *energyEvents) {
+func newDEM(t *testing.T, features dem.Feature, host *demHost) (*energy.DeviceEnergyManagementServer, *energyEvents) {
 	t.Helper()
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
-		Features: features, EsaType: dem.ESATypeEvse, EsaState: energy.EsaStateOnline,
+		Features: features, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: host,
 	})
 	if err != nil {
@@ -124,7 +125,7 @@ func demWantStatus(t *testing.T, what string, err error, status im.StatusCode) {
 	}
 }
 
-func demInvoke(srv contract.ClusterServer, cmd uint32, fields any) error {
+func demInvoke(srv contract.ClusterServer, cmd datatype.CommandID, fields any) error {
 	_, err := srv.MatterInvoke(context.Background(), cmd, fields)
 	return err
 }
@@ -132,16 +133,16 @@ func demInvoke(srv contract.ClusterServer, cmd uint32, fields any) error {
 // The PowerAdjustment trigger's capability (connectedhomeip
 // examples/energy-management/energy-management-triggers/
 // DEMTestEventTriggers.cpp:137-155): 5 kW to 30 kW for 10 s to 60 s.
-func triggerCapability() *energy.PowerAdjustCapability {
-	return &energy.PowerAdjustCapability{
-		PowerAdjustCapability: spec.ValueOf([]energy.PowerAdjustRange{{MinPower: 5000000, MaxPower: 30000000, MinDuration: 10, MaxDuration: 60}}),
+func triggerCapability() *dem.PowerAdjustCapabilityStruct {
+	return &dem.PowerAdjustCapabilityStruct{
+		PowerAdjustCapability: spec.ValueOf([]dem.PowerAdjustStruct{{MinPower: 5000000, MaxPower: 30000000, MinDuration: 10, MaxDuration: 60}}),
 		Cause:                 dem.PowerAdjustReasonNoAdjustment,
 	}
 }
 
 // The ConfigureForecast(2) shape (DEMTestEventTriggers.cpp:51-135), for
 // the PFR features: slot 0 pausable 10 s to 60 s, slot 1 not pausable.
-func triggerForecast(now uint32) *energy.Forecast {
+func triggerForecast(now uint32) *dem.ForecastStruct {
 	yes, no := true, false
 	nominal, lo, hi := int64(2500000), int64(1200000), int64(7600000)
 	energy0, energy1 := int64(2000), int64(4000)
@@ -150,10 +151,10 @@ func triggerForecast(now uint32) *energy.Forecast {
 	// Under FA and PFR each slot states its adjustment range, "FA & PFR"
 	// and "FA" (review II, R2-P6-par-1304).
 	adjLo, adjHi, durLo, durHi := int64(1000000), int64(7600000), uint32(5), uint32(30)
-	return &energy.Forecast{
+	return &dem.ForecastStruct{
 		StartTime: now + 60, EarliestStartTime: &earliest, EndTime: now * 3, LatestEndTime: &latest,
 		IsPausable: true, ActiveSlotNumber: spec.ValueOf(uint16(0)),
-		Slots: []energy.ForecastSlot{
+		Slots: []dem.SlotStruct{
 			{
 				MinDuration: 10, MaxDuration: 20, DefaultDuration: 15, SlotIsPausable: &yes, MinPauseDuration: &minP0, MaxPauseDuration: &maxP0, NominalPower: &nominal, MinPower: &lo, MaxPower: &hi, NominalEnergy: &energy0,
 				MinPowerAdjustment: &adjLo, MaxPowerAdjustment: &adjHi, MinDurationAdjustment: &durLo, MaxDurationAdjustment: &durHi,
@@ -166,8 +167,8 @@ func triggerForecast(now uint32) *energy.Forecast {
 	}
 }
 
-const demPFRSet = energy.DemFeaturePowerAdjustment | energy.DemFeaturePowerForecastReporting | energy.DemFeatureStartTimeAdjustment |
-	energy.DemFeaturePausable | energy.DemFeatureForecastAdjustment | energy.DemFeatureConstraintBasedAdjustment
+const demPFRSet = dem.FeaturePowerAdjustment | dem.FeaturePowerForecastReporting | dem.FeatureStartTimeAdjustment |
+	dem.FeaturePausable | dem.FeatureForecastAdjustment | dem.FeatureConstraintBasedAdjustment
 
 // TestDEMPowerAdjustLifecycle follows chip's PowerAdjustRequest
 // (DeviceEnergyManagementCluster.cpp:324-379, DelegateImpl.cpp:100-241):
@@ -191,7 +192,7 @@ func TestDEMPowerAdjustLifecycle(t *testing.T) {
 		if err := demInvoke(srv, dem.CmdPowerAdjustRequest, req); err != nil {
 			t.Fatal(err)
 		}
-		if srv.EsaState() != energy.EsaStatePowerAdjustActive || srv.PowerAdjustmentCapability().Cause != dem.PowerAdjustReasonLocalOptimizationAdjustment {
+		if srv.EsaState() != dem.ESAStatePowerAdjustActive || srv.PowerAdjustmentCapability().Cause != dem.PowerAdjustReasonLocalOptimizationAdjustment {
 			t.Errorf("after request: ESAState %d, cause %d", srv.EsaState(), srv.PowerAdjustmentCapability().Cause)
 		}
 		if err := demInvoke(srv, dem.CmdPowerAdjustRequest, &req); err != nil {
@@ -209,7 +210,7 @@ func TestDEMPowerAdjustLifecycle(t *testing.T) {
 		if end := evs[0].data.(dem.PowerAdjustEndEvent); end.Cause != dem.CauseNormalCompletion || end.EnergyUse != 300 || end.Duration < 20 {
 			t.Errorf("PowerAdjustEnd %+v", end)
 		}
-		if srv.EsaState() != energy.EsaStateOnline || srv.PowerAdjustmentCapability().Cause != dem.PowerAdjustReasonNoAdjustment {
+		if srv.EsaState() != dem.ESAStateOnline || srv.PowerAdjustmentCapability().Cause != dem.PowerAdjustReasonNoAdjustment {
 			t.Errorf("after expiry: ESAState %d", srv.EsaState())
 		}
 
@@ -232,10 +233,10 @@ func TestDEMPowerAdjustLifecycle(t *testing.T) {
 		if err := demInvoke(srv, dem.CmdPowerAdjustRequest, req); specserver.StatusOf(err) != im.StatusBusy {
 			t.Errorf("PowerAdjustRequest refused with a host status answered %v, want BUSY", err)
 		}
-		if srv.EsaState() != energy.EsaStateOnline {
+		if srv.EsaState() != dem.ESAStateOnline {
 			t.Errorf("after refusal: ESAState %d", srv.EsaState())
 		}
-		if err := srv.SetEsaState(energy.EsaStateOffline); err != nil {
+		if err := srv.SetEsaState(dem.ESAStateOffline); err != nil {
 			t.Fatal(err)
 		}
 		host.fail = nil
@@ -261,7 +262,7 @@ func TestDEMOptOut(t *testing.T) {
 	}
 	ev.take()
 	// A Local opt-out cancels the running Local adjustment.
-	if err := srv.SetOptOutState(energy.OptOutLocal); err != nil {
+	if err := srv.SetOptOutState(dem.OptOutStateLocalOptOut); err != nil {
 		t.Fatal(err)
 	}
 	evs := ev.take()
@@ -273,14 +274,14 @@ func TestDEMOptOut(t *testing.T) {
 		t.Errorf("grid while local opted out: %v", err)
 	}
 	// Grid over Local is OptOut.
-	if err := srv.SetOptOutState(energy.OptOutGrid); err != nil {
+	if err := srv.SetOptOutState(dem.OptOutStateGridOptOut); err != nil {
 		t.Fatal(err)
 	}
-	if srv.OptOutState() != energy.OptOutAll {
+	if srv.OptOutState() != dem.OptOutStateOptOut {
 		t.Errorf("OptOutState %d, want OptOut", srv.OptOutState())
 	}
 	demWantStatus(t, "all opted out", demInvoke(srv, dem.CmdPowerAdjustRequest, grid), im.StatusConstraintError)
-	if err := srv.SetOptOutState(energy.OptOutNone); err != nil {
+	if err := srv.SetOptOutState(dem.OptOutStateNoOptOut); err != nil {
 		t.Fatal(err)
 	}
 	if err := demInvoke(srv, dem.CmdPowerAdjustRequest, local); err != nil {
@@ -305,7 +306,7 @@ func TestDEMPauseResume(t *testing.T) {
 		if err := demInvoke(srv, dem.CmdPauseRequest, pause); err != nil {
 			t.Fatal(err)
 		}
-		if srv.EsaState() != energy.EsaStatePaused || srv.Forecast().ForecastUpdateReason != dem.ForecastUpdateReasonLocalOptimization {
+		if srv.EsaState() != dem.ESAStatePaused || srv.Forecast().ForecastUpdateReason != dem.ForecastUpdateReasonLocalOptimization {
 			t.Errorf("paused: ESAState %d, reason %d", srv.EsaState(), srv.Forecast().ForecastUpdateReason)
 		}
 		if err := demInvoke(srv, dem.CmdResumeRequest, dem.ResumeRequestRequest{}); err != nil {
@@ -315,7 +316,7 @@ func TestDEMPauseResume(t *testing.T) {
 		if len(evs) != 2 || evs[0].id != dem.EventPaused || evs[1].data.(dem.ResumedEvent).Cause != dem.CauseCancelled {
 			t.Errorf("events %+v, want Paused, Resumed(Cancelled)", evs)
 		}
-		if srv.EsaState() != energy.EsaStateOnline || srv.Forecast().ForecastUpdateReason != dem.ForecastUpdateReasonInternalOptimization {
+		if srv.EsaState() != dem.ESAStateOnline || srv.Forecast().ForecastUpdateReason != dem.ForecastUpdateReasonInternalOptimization {
 			t.Errorf("resumed: ESAState %d", srv.EsaState())
 		}
 		// The pause timer resumes with NormalCompletion.
@@ -388,17 +389,17 @@ func TestDEMModifyAndConstraints(t *testing.T) {
 		t.Fatal(err)
 	}
 	power := int64(1000)
-	ok := dem.ModifyForecastRequestRequest{SlotAdjustments: []energy.SlotAdjustment{{SlotIndex: 0, NominalPower: &power, Duration: 180}}, Cause: dem.AdjustmentCauseLocalOptimization}
+	ok := dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 0, NominalPower: &power, Duration: 180}}, Cause: dem.AdjustmentCauseLocalOptimization}
 	bad := power * 10
 	for name, c := range map[string]struct {
 		req    dem.ModifyForecastRequestRequest
 		status im.StatusCode
 	}{
-		"slot index":   {dem.ModifyForecastRequestRequest{SlotAdjustments: []energy.SlotAdjustment{{SlotIndex: 5, NominalPower: &power, Duration: 180}}}, im.StatusFailure},
-		"power":        {dem.ModifyForecastRequestRequest{SlotAdjustments: []energy.SlotAdjustment{{SlotIndex: 0, NominalPower: &bad, Duration: 180}}}, im.StatusConstraintError},
-		"no power":     {dem.ModifyForecastRequestRequest{SlotAdjustments: []energy.SlotAdjustment{{SlotIndex: 0, Duration: 180}}}, im.StatusConstraintError},
-		"duration":     {dem.ModifyForecastRequestRequest{SlotAdjustments: []energy.SlotAdjustment{{SlotIndex: 0, NominalPower: &power, Duration: 60}}}, im.StatusConstraintError},
-		"unadjustable": {dem.ModifyForecastRequestRequest{SlotAdjustments: []energy.SlotAdjustment{{SlotIndex: 1, NominalPower: &power, Duration: 180}}}, im.StatusConstraintError},
+		"slot index":   {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 5, NominalPower: &power, Duration: 180}}}, im.StatusFailure},
+		"power":        {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 0, NominalPower: &bad, Duration: 180}}}, im.StatusConstraintError},
+		"no power":     {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 0, Duration: 180}}}, im.StatusConstraintError},
+		"duration":     {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 0, NominalPower: &power, Duration: 60}}}, im.StatusConstraintError},
+		"unadjustable": {dem.ModifyForecastRequestRequest{SlotAdjustments: []dem.SlotAdjustmentStruct{{SlotIndex: 1, NominalPower: &power, Duration: 180}}}, im.StatusConstraintError},
 		"forecast id":  {dem.ModifyForecastRequestRequest{ForecastId: 9, SlotAdjustments: ok.SlotAdjustments}, im.StatusFailure},
 	} {
 		demWantStatus(t, name, demInvoke(srv, dem.CmdModifyForecastRequest, c.req), c.status)
@@ -411,22 +412,22 @@ func TestDEMModifyAndConstraints(t *testing.T) {
 	}
 
 	nominal, maxEnergy := int64(2000000), int64(1000)
-	good := energy.ForecastConstraint{StartTime: now + 120, Duration: 60, NominalPower: &nominal, MaximumEnergy: &maxEnergy}
+	good := dem.ConstraintsStruct{StartTime: now + 120, Duration: 60, NominalPower: &nominal, MaximumEnergy: &maxEnergy}
 	tooLow := int64(1)
 	for name, c := range map[string]struct {
-		cons   []energy.ForecastConstraint
+		cons   []dem.ConstraintsStruct
 		status im.StatusCode
 	}{
-		"past":        {[]energy.ForecastConstraint{{StartTime: now - 10, Duration: 60, NominalPower: &nominal, MaximumEnergy: &maxEnergy}}, im.StatusConstraintError},
-		"no power":    {[]energy.ForecastConstraint{{StartTime: now + 120, Duration: 60, MaximumEnergy: &maxEnergy}}, im.StatusInvalidCommand},
-		"power range": {[]energy.ForecastConstraint{{StartTime: now + 120, Duration: 60, NominalPower: &tooLow, MaximumEnergy: &maxEnergy}}, im.StatusConstraintError},
-		"no energy":   {[]energy.ForecastConstraint{{StartTime: now + 120, Duration: 60, NominalPower: &nominal}}, im.StatusInvalidCommand},
-		"overlap":     {[]energy.ForecastConstraint{good, {StartTime: now + 150, Duration: 60}}, im.StatusConstraintError},
+		"past":        {[]dem.ConstraintsStruct{{StartTime: now - 10, Duration: 60, NominalPower: &nominal, MaximumEnergy: &maxEnergy}}, im.StatusConstraintError},
+		"no power":    {[]dem.ConstraintsStruct{{StartTime: now + 120, Duration: 60, MaximumEnergy: &maxEnergy}}, im.StatusInvalidCommand},
+		"power range": {[]dem.ConstraintsStruct{{StartTime: now + 120, Duration: 60, NominalPower: &tooLow, MaximumEnergy: &maxEnergy}}, im.StatusConstraintError},
+		"no energy":   {[]dem.ConstraintsStruct{{StartTime: now + 120, Duration: 60, NominalPower: &nominal}}, im.StatusInvalidCommand},
+		"overlap":     {[]dem.ConstraintsStruct{good, {StartTime: now + 150, Duration: 60}}, im.StatusConstraintError},
 	} {
 		demWantStatus(t, name, demInvoke(srv, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{Constraints: c.cons}), c.status)
 	}
 	if err := demInvoke(srv, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{
-		Constraints: []energy.ForecastConstraint{good, {StartTime: now + 300, Duration: 60}}, Cause: dem.AdjustmentCauseGridOptimization,
+		Constraints: []dem.ConstraintsStruct{good, {StartTime: now + 300, Duration: 60}}, Cause: dem.AdjustmentCauseGridOptimization,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -445,7 +446,7 @@ func TestDEMConfig(t *testing.T) {
 	}
 	// SFR and PFR are exclusive without PA ("[!PA].a").
 	if _, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
-		Features: energy.DemFeaturePowerForecastReporting | energy.DemFeatureStateForecastReporting, Manager: energy.NopDemManager{},
+		Features: dem.FeaturePowerForecastReporting | dem.FeatureStateForecastReporting, Manager: energy.NopDemManager{},
 	}); err == nil {
 		t.Error("PFR and SFR without PA was built")
 	}

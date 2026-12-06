@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -34,7 +35,7 @@ func TestFlaggedReportReadsTheConfigurationVersionOnce(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		d := &flagReadCounter{Dispatcher: b.Dispatcher()}
-		flagged := func(ep uint16) im.ConcreteAttributePath {
+		flagged := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 			return im.ConcreteAttributePath{
 				Endpoint: ep, HasEndpoint: true,
 				WildcardPathFlags: im.WildcardSkipDiagnosticsClusters, WildcardFilterConfigurationVersion: 1, HasWildcardFilterConfigurationVersion: true,
@@ -43,7 +44,7 @@ func TestFlaggedReportReadsTheConfigurationVersionOnce(t *testing.T) {
 		sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{flagged(1), flagged(1), flagged(1)}}
 		changed := make([]im.ConcreteAttributePath, 0, 10)
 		for attr := range uint32(10) {
-			changed = append(changed, im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true})
+			changed = append(changed, im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: datatype.AttributeID(attr), HasEndpoint: true, HasCluster: true, HasAttribute: true})
 		}
 		_ = b.unskippedChangedPaths(context.Background(), d, sub, changed)
 		if n := d.reads.Load(); n != 1 {
@@ -60,7 +61,7 @@ func TestFlaggedSubscriptionChangeReportOmitsSkippedPaths(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		at := func(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+		at := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 			return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
 		sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{

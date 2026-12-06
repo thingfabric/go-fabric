@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -17,7 +18,7 @@ import (
 // wireSource serves one cluster server on an endpoint.
 type wireSource struct{ srv contract.ClusterServer }
 
-func (wireSource) MatterDeviceType() uint16 { return 0x0100 }
+func (wireSource) MatterDeviceType() datatype.DeviceTypeID { return 0x0100 }
 func (s wireSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
@@ -27,7 +28,7 @@ func (s wireSource) MatterClusterServers() []contract.ClusterServer {
 // attaches the scope of a fabric-scoped attribute to a request's result)
 // written by the bridge's writer with that scope applied
 // (im.MaskFabricScoped), as an attribute report's encoder applies it.
-func readWire(ctx context.Context, t *testing.T, srv contract.ClusterServer, attr uint32) []byte {
+func readWire(ctx context.Context, t *testing.T, srv contract.ClusterServer, attr datatype.AttributeID) []byte {
 	t.Helper()
 	ep := &endpoint.Endpoint{ID: 1, DeviceType: 0x0100, SourceKey: endpoint.StringKey("wire"), Scope: "s", DeviceAddress: "d", Source: wireSource{srv}}
 	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Endpoints: []*endpoint.Endpoint{ep}})
@@ -52,7 +53,7 @@ func readWire(ctx context.Context, t *testing.T, srv contract.ClusterServer, att
 // wireEntry is one entry of a list on the wire: its FabricIndex and the
 // context tags of its fields.
 type wireEntry struct {
-	fabric uint8
+	fabric datatype.FabricIndex
 	tags   []uint32
 }
 
@@ -85,7 +86,7 @@ func wireEntries(t *testing.T, b []byte) []wireEntry {
 			case depth == 1:
 				e.tags = append(e.tags, f.Tag.Number)
 				if f.Tag.Number == 0xFE {
-					e.fabric = uint8(f.Uint)
+					e.fabric = datatype.FabricIndex(f.Uint)
 				}
 			}
 			if f.IsContainer {

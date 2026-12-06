@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // memStorage is a bdx.Storage over named byte slices.
@@ -62,14 +64,14 @@ func newBDXSessionHarness(t *testing.T, responder BDXResponder) (*fakeController
 	// reaches its provider; the peer then opens BDX exchanges on it.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode); err != nil {
+	if _, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, datatype.NodeID(resumeCtrlNode)); err != nil {
 		t.Fatalf("CASE to the peer: %v", err)
 	}
 	return peer, log
 }
 
 // sendBDX sends a BDX message as the initiator of exchange id.
-func sendBDX(peer *fakeController, exchangeID uint16, t bdx.MessageType, payload []byte) {
+func sendBDX(peer *fakeController, exchangeID datatype.ExchangeID, t bdx.MessageType, payload []byte) {
 	peer.sendSecure(message.ProtocolHeader{Initiator: false, ExchangeID: exchangeID, ProtocolID: bdx.ProtocolID}, uint8(t), payload)
 }
 
@@ -91,7 +93,7 @@ func TestBDXResponder_RoutesReceiveInit(t *testing.T) {
 		image := bytes.Repeat([]byte{0xA5, 0x5A, 0x01}, 700) // 2100 bytes
 		responder := bdx.NewResponder(nil)
 		peer, log := newBDXSessionHarness(t, responder)
-		responder.EnablePeerForScope(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: resumeCtrlNode}, "ota", memStorage{"image.bin": image},
+		responder.EnablePeerForScope(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)}, "ota", memStorage{"image.bin": image},
 			bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}})
 
 		const exchangeID = 0x4242
@@ -133,7 +135,7 @@ func TestBDXResponder_RoutesReceiveInit(t *testing.T) {
 			t.Fatalf("received %d bytes, served %d", len(got), len(image))
 		}
 		settle(t, "the BDX session's end after BlockAckEof", func() bool {
-			return responder.SessionFor(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: resumeCtrlNode}, "ota") == nil
+			return responder.SessionFor(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)}, "ota") == nil
 		})
 	})
 }
@@ -158,7 +160,7 @@ func TestBDXResponder_RefusedWithoutResponder(t *testing.T) {
 		if b.deliverRespondedBDX(context.Background(), &hdr, proto, init) {
 			t.Fatal("a bridge without a responder took a BDX exchange")
 		}
-		buf := buildDatagram(buildHeader(0, 3), proto.Marshal(), init)
+		buf := buildDatagram(buildHeader(0, 3), headerBytes(proto), init)
 		if err := b.dispatch(context.Background(), buf, nil); !errors.Is(err, ErrUnknownProtocol) {
 			t.Fatalf("dispatch = %v, want ErrUnknownProtocol", err)
 		}
@@ -179,9 +181,9 @@ func TestBDXResponder_UnknownScope(t *testing.T) {
 		if m.ProtocolID != bdx.SecureChannelProtocolID || m.Opcode != bdx.OpcodeStatusReport {
 			t.Fatalf("answer %+v, want a StatusReport", m)
 		}
-		sr, err := bdx.DecodeStatusReport(m.Payload)
-		if err != nil || sr.GeneralStatus != bdx.GeneralFailure || sr.ProtocolStatus != bdx.StatusFileDesignatorUnknown || sr.ProtocolID != bdx.ProtocolID {
-			t.Fatalf("StatusReport %+v, %v", sr, err)
+		sr, ok := mrp.DecodeStatusReport(m.Payload)
+		if !ok || sr.General != mrp.GeneralStatusFailure || bdx.StatusCode(sr.Protocol) != bdx.StatusFileDesignatorUnknown || sr.ProtocolID != bdx.ProtocolID {
+			t.Fatalf("StatusReport %+v, %v", sr, ok)
 		}
 	})
 }

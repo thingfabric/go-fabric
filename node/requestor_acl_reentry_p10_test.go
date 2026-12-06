@@ -11,8 +11,11 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -93,11 +96,16 @@ func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 // every mode (as aggregator_refused_p10_test.go's p10Singleton).
 type healableSingleton struct{}
 
-func (healableSingleton) MatterClusterID() uint32                                { return 0x0028 }
-func (healableSingleton) MatterRead(uint32) (any, bool)                          { return nil, false }
-func (healableSingleton) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (healableSingleton) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (healableSingleton) MatterReportable() []uint32                             { return nil }
+func (healableSingleton) MatterClusterID() datatype.ClusterID         { return 0x0028 }
+func (healableSingleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+
+func (healableSingleton) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (healableSingleton) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (healableSingleton) MatterReportable() []datatype.AttributeID { return nil }
 
 // healablePlug is an OnOff plug whose source serves the misplaced
 // singleton until heal.
@@ -109,7 +117,9 @@ type healablePlug struct {
 
 func (p *healablePlug) Spec() endpoint.Spec { return p.spec }
 
-func (p *healablePlug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *healablePlug) MatterDeviceType() datatype.DeviceTypeID {
+	return device.OnOffPlugInUnitID
+}
 
 func (p *healablePlug) MatterClusterServers() []contract.ClusterServer {
 	p.mu.Lock()
@@ -125,13 +135,13 @@ func (p *healablePlug) heal() {
 
 func newHealablePlug(t *testing.T, key string) *healablePlug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
 	p := &healablePlug{srv: []contract.ClusterServer{srv, healableSingleton{}}}
 	p.spec = endpoint.Spec{
-		StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: onoff.DeviceTypeOnOffPlugInUnit,
+		StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: device.OnOffPlugInUnitID,
 		FriendlyName: key, ChannelAddress: key + ":1", Source: p,
 	}
 	return p

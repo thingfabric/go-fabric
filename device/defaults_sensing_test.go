@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	acsdef "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // acsType is ContactSensor with AmbientContextSensing as an optional
@@ -34,12 +35,12 @@ func acsHA() acsdef.Declare {
 
 // sensingCases are the TestSelfHeldDefaults cases of cluster/sensing.
 func sensingCases() []struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	build   func() (*Device, error)
 	want    any
 } {
 	return []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		build   func() (*Device, error)
 		want    any
 	}{
@@ -110,7 +111,7 @@ func TestOccupancyKit(t *testing.T) {
 	if srv == nil || srv.HoldTime() != 10 {
 		t.Fatalf("server %T, HoldTime from Initial", d.Server(occdef.ClusterID))
 	}
-	for _, id := range []uint32{occdef.AttrHoldTime, occdef.AttrHoldTimeLimits, occdef.AttrPirOccupiedToUnoccupiedDelay} {
+	for _, id := range []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrHoldTimeLimits, occdef.AttrPirOccupiedToUnoccupiedDelay} {
 		if !slices.Contains(srv.MatterAttributes(), id) {
 			t.Errorf("attribute 0x%04X not served", id)
 		}

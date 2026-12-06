@@ -18,15 +18,17 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 const (
-	testFabricID uint64 = 0x0000_0000_0000_0F0B
-	testNodeID   uint64 = 0x0000_0000_0000_1234
+	testFabricID datatype.FabricID = 0x0000_0000_0000_0F0B
+	testNodeID   datatype.NodeID   = 0x0000_0000_0000_1234
 )
 
 // commissionedFabric starts a node, commissions it with the test
@@ -112,7 +114,7 @@ func TestCASEAndResumption(t *testing.T) {
 	// OnExchange): the connection process's notifiers.
 	var sends, receipts atomic.Int32
 	var opened atomic.Pointer[exchange.Exchange]
-	s, resumed, err := handshake.CASE(ctx, m, addr, fabric, testNodeID, handshake.CASEOptions{
+	s, resumed, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID, handshake.CASEOptions{
 		Resumption: store,
 		Exchange: exchange.Options{
 			OnSend:    func(int) { sends.Add(1) },
@@ -139,7 +141,7 @@ func TestCASEAndResumption(t *testing.T) {
 	}
 	awaitNodeRecord(t, n, record.ResumptionID)
 
-	s2, resumed, err := handshake.CASE(ctx, m, addr, fabric, testNodeID, handshake.CASEOptions{Resumption: store})
+	s2, resumed, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID, handshake.CASEOptions{Resumption: store})
 	if err != nil {
 		t.Fatalf("second CASE: %v", err)
 	}
@@ -185,7 +187,7 @@ func TestCASEStaleRecordFallsBackToFullHandshake(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			s, resumed, err := handshake.CASE(ctx, m, addr, fabric, testNodeID, handshake.CASEOptions{Resumption: store})
+			s, resumed, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID, handshake.CASEOptions{Resumption: store})
 			if err != nil {
 				t.Fatalf("CASE: %v", err)
 			}
@@ -204,7 +206,7 @@ func TestCASEStaleRecordFallsBackToFullHandshake(t *testing.T) {
 			}
 			readNodeLabel(t, m, s)
 			awaitNodeRecord(t, n, rec.ResumptionID)
-			s2, resumed, err := handshake.CASE(ctx, m, addr, fabric, testNodeID, handshake.CASEOptions{Resumption: store})
+			s2, resumed, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID, handshake.CASEOptions{Resumption: store})
 			if err != nil {
 				t.Fatalf("second CASE: %v", err)
 			}
@@ -230,7 +232,7 @@ func TestCASEUnknownDestination(t *testing.T) {
 	m, rec := newManager(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	_, _, err := handshake.CASE(ctx, m, addr, fabric, testNodeID+1, handshake.CASEOptions{})
+	_, _, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID+1, handshake.CASEOptions{})
 	var se *exchange.StatusReportError
 	if !errors.As(err, &se) || !errors.Is(err, exchange.ErrTransient) {
 		t.Fatalf("CASE to an unknown node = %v, want a StatusReportError", err)
@@ -256,14 +258,14 @@ func TestCASEPeerChainDoesNotVerify(t *testing.T) {
 		t.Fatal(err)
 	}
 	fabric.Verifier = wrongRoot
-	_, _, err = handshake.CASE(ctx, m, addr, fabric, testNodeID, handshake.CASEOptions{})
+	_, _, err = handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID, handshake.CASEOptions{})
 	if !errors.Is(err, sigma.ErrSignatureInvalid) || errors.Is(err, exchange.ErrTransient) {
 		t.Fatalf("CASE with a verifier of another root = %v, want sigma.ErrSignatureInvalid", err)
 	}
 	if n := invalidParams(rec.unsecuredStatusReports()); n != 1 {
 		t.Fatalf("%d InvalidParam reports sent, want 1", n)
 	}
-	if _, _, err := handshake.CASE(ctx, m, addr, handshake.Fabric{}, testNodeID, handshake.CASEOptions{}); err == nil {
+	if _, _, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), handshake.Fabric{}, testNodeID, handshake.CASEOptions{}); err == nil {
 		t.Fatal("CASE without an identity accepted")
 	}
 }

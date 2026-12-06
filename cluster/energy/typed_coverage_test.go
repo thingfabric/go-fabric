@@ -19,14 +19,15 @@ import (
 	ep "thingfabric.dev/go-fabric/cluster/spec/energypreference"
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // tariffValues is a Tariff as the attribute values SetAttributes takes.
-func tariffValues(tb testing.TB, t energy.Tariff) map[uint32]any {
+func tariffValues(tb testing.TB, t energy.Tariff) map[datatype.AttributeID]any {
 	tb.Helper()
-	values := map[uint32]any{
+	values := map[datatype.AttributeID]any{
 		ct.AttrTariffUnit:                 uint8(*t.TariffUnit),
 		ct.AttrStartDate:                  *t.StartDate,
 		ct.AttrDefaultRandomizationOffset: *t.DefaultRandomizationOffset,
@@ -58,18 +59,18 @@ func TestTariffSetAttributes(t *testing.T) {
 		t.Errorf("TariffUnit = %v after the update", v)
 	}
 
-	if err := srv.SetAttributes(map[uint32]any{ct.AttrCurrentDay: nil}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{ct.AttrCurrentDay: nil}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("CurrentDay = %v, want ErrNotHeld", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{ct.AttrTariffUnit: "kWh"}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{ct.AttrTariffUnit: "kWh"}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("TariffUnit of the wrong type = %v, want ErrInvalidValue", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("unserved attribute = %v, want ErrNotServed", err)
 	}
 	// A partial update with a null list in it is one update, refused as a
 	// whole by the cross validation; it must not clear the stored tariff.
-	partial := map[uint32]any{ct.AttrTariffUnit: uint8(ct.TariffUnitKWh), ct.AttrDayEntries: nil}
+	partial := map[datatype.AttributeID]any{ct.AttrTariffUnit: uint8(ct.TariffUnitKWh), ct.AttrDayEntries: nil}
 	if err := srv.SetAttributes(partial); !errors.Is(err, energy.ErrTariffMissing) {
 		t.Errorf("a partial tariff: %v, want %v", err, energy.ErrTariffMissing)
 	}
@@ -77,7 +78,7 @@ func TestTariffSetAttributes(t *testing.T) {
 		t.Errorf("TariffUnit = %v after a refused update", v)
 	}
 
-	if err := srv.SetAttributes(map[uint32]any{ct.AttrTariffUnit: nil}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{ct.AttrTariffUnit: nil}); err != nil {
 		t.Fatalf("all null = %v", err)
 	}
 	if v := read(t, srv, ct.AttrTariffUnit); v != nil {
@@ -106,7 +107,7 @@ func TestTariffTimeSyncRunsOnTheClock(t *testing.T) {
 	delayed := sample2()
 	start := uint32(1748736000-946684800) + 45
 	delayed.StartDate = &start
-	delayed.CalendarPeriods = []energy.TariffCalendarPeriod{{StartDate: spec.ValueOf(start), DayPatternIds: []uint32{0}}}
+	delayed.CalendarPeriods = []ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(start), DayPatternIds: []uint32{0}}}
 	if err := srv.UpdateTariff(delayed); err != nil {
 		t.Fatal(err)
 	}
@@ -154,34 +155,34 @@ func TestDemSetAttributes(t *testing.T) {
 	if err := srv.SetAttributes(nil); err != nil {
 		t.Fatalf("empty call = %v", err)
 	}
-	err := srv.SetAttributes(map[uint32]any{
-		dem.AttrEsaState:                  uint8(energy.EsaStateOffline),
+	err := srv.SetAttributes(map[datatype.AttributeID]any{
+		dem.AttrEsaState:                  uint8(dem.ESAStateOffline),
 		dem.AttrAbsMinPower:               int64(1000000),
 		dem.AttrAbsMaxPower:               int64(8000000),
 		dem.AttrPowerAdjustmentCapability: nil,
 		dem.AttrForecast:                  nil,
-		dem.AttrOptOutState:               uint8(energy.OptOutLocal),
+		dem.AttrOptOutState:               uint8(dem.OptOutStateLocalOptOut),
 	})
 	if err != nil {
 		t.Fatalf("SetAttributes = %v", err)
 	}
-	if got := srv.EsaState(); got != energy.EsaStateOffline {
+	if got := srv.EsaState(); got != dem.ESAStateOffline {
 		t.Errorf("EsaState = %v, want Offline", got)
 	}
-	if got := srv.OptOutState(); got != energy.OptOutLocal {
+	if got := srv.OptOutState(); got != dem.OptOutStateLocalOptOut {
 		t.Errorf("OptOutState = %v, want LocalOptOut", got)
 	}
 	if v := read(t, srv, dem.AttrAbsMaxPower); v != int64(8000000) {
 		t.Errorf("AbsMaxPower = %v", v)
 	}
 
-	if err := srv.SetAttributes(map[uint32]any{dem.AttrEsaType: uint8(0)}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{dem.AttrEsaType: uint8(0)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("EsaType = %v, want ErrNotHeld", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{dem.AttrEsaState: "online"}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{dem.AttrEsaState: "online"}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("EsaState of the wrong type = %v, want ErrInvalidValue", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("unserved attribute = %v, want ErrNotServed", err)
 	}
 }
@@ -194,7 +195,7 @@ func TestEvseSetAttributes(t *testing.T) {
 	srv, _, _ := newEvse(t, evsedef.FeatureChargingPreferences|evsedef.FeatureSoCReporting|evsedef.FeaturePlugAndCharge)
 	basicFunctionality(t, srv)
 
-	if err := srv.SetAttributes(map[uint32]any{
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{
 		evsedef.AttrCircuitCapacity:          int64(20000),
 		evsedef.AttrUserMaximumChargeCurrent: int64(10000),
 		evsedef.AttrVehicleId:                "VIN-1",
@@ -207,7 +208,7 @@ func TestEvseSetAttributes(t *testing.T) {
 	if v := read(t, srv, evsedef.AttrUserMaximumChargeCurrent); v != int64(10000) {
 		t.Errorf("UserMaximumChargeCurrent = %v", v)
 	}
-	if err := srv.SetAttributes(map[uint32]any{evsedef.AttrVehicleId: ""}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{evsedef.AttrVehicleId: ""}); err != nil {
 		t.Fatalf("empty VehicleId = %v", err)
 	}
 	if v := read(t, srv, evsedef.AttrVehicleId); v != nil {
@@ -216,14 +217,14 @@ func TestEvseSetAttributes(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		values map[uint32]any
+		values map[datatype.AttributeID]any
 		is     error
 	}{
-		{"derived attribute", map[uint32]any{evsedef.AttrMaximumChargeCurrent: int64(5000)}, specserver.ErrNotHeld},
-		{"negative circuit capacity", map[uint32]any{evsedef.AttrCircuitCapacity: int64(-1)}, specserver.ErrInvalidValue},
-		{"negative user maximum", map[uint32]any{evsedef.AttrUserMaximumChargeCurrent: int64(-1)}, specserver.ErrInvalidValue},
-		{"vehicle id too long", map[uint32]any{evsedef.AttrVehicleId: strings.Repeat("x", 33)}, specserver.ErrInvalidValue},
-		{"unserved attribute", map[uint32]any{0x7F: uint8(1)}, specserver.ErrNotServed},
+		{"derived attribute", map[datatype.AttributeID]any{evsedef.AttrMaximumChargeCurrent: int64(5000)}, specserver.ErrNotHeld},
+		{"negative circuit capacity", map[datatype.AttributeID]any{evsedef.AttrCircuitCapacity: int64(-1)}, specserver.ErrInvalidValue},
+		{"negative user maximum", map[datatype.AttributeID]any{evsedef.AttrUserMaximumChargeCurrent: int64(-1)}, specserver.ErrInvalidValue},
+		{"vehicle id too long", map[datatype.AttributeID]any{evsedef.AttrVehicleId: strings.Repeat("x", 33)}, specserver.ErrInvalidValue},
+		{"unserved attribute", map[datatype.AttributeID]any{0x7F: uint8(1)}, specserver.ErrNotServed},
 	}
 	for _, tt := range tests {
 		err := srv.SetAttributes(tt.values)
@@ -244,20 +245,20 @@ func TestWaterHeaterSetAttributes(t *testing.T) {
 	t.Parallel()
 
 	host := &booster{}
-	srv := newWaterHeater(t, energy.WaterHeaterFeatureEnergyManagement|energy.WaterHeaterFeatureTankPercent, host)
+	srv := newWaterHeater(t, whm.FeatureEnergyManagement|whm.FeatureTankPercent, host)
 	em := &emitter{}
 	srv.SetMatterEventEmitter(em)
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
 
 	before := srv.MatterDataVersion()
-	if err := srv.SetAttributes(map[uint32]any{
-		whm.AttrHeatDemand:     uint8(energy.HeatSourceImmersionElement1),
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+		whm.AttrHeatDemand:     uint8(whm.WaterHeaterHeatSourceImmersionElement1),
 		whm.AttrTankPercentage: uint8(55),
 		whm.AttrTankVolume:     uint16(120),
 	}); err != nil {
 		t.Fatalf("SetAttributes = %v", err)
 	}
-	if st := srv.State(); st.HeatDemand != energy.HeatSourceImmersionElement1 || st.TankPercentage != 55 || st.TankVolume != 120 {
+	if st := srv.State(); st.HeatDemand != whm.WaterHeaterHeatSourceImmersionElement1 || st.TankPercentage != 55 || st.TankVolume != 120 {
 		t.Errorf("State = %+v", st)
 	}
 	if srv.MatterDataVersion() == before {
@@ -265,35 +266,35 @@ func TestWaterHeaterSetAttributes(t *testing.T) {
 	}
 
 	// A boost ends with Inactive; one that does not run is no error.
-	if err := srv.SetAttributes(map[uint32]any{whm.AttrBoostState: uint8(energy.BoostStateInactive)}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{whm.AttrBoostState: uint8(whm.BoostStateInactive)}); err != nil {
 		t.Errorf("Inactive without a boost = %v", err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 60}}); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 60}}); err != nil {
 		t.Fatal(err)
 	}
 	em.take()
-	if err := srv.SetAttributes(map[uint32]any{
-		whm.AttrBoostState: uint8(energy.BoostStateInactive), whm.AttrTankPercentage: uint8(60),
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+		whm.AttrBoostState: uint8(whm.BoostStateInactive), whm.AttrTankPercentage: uint8(60),
 	}); err != nil {
 		t.Fatalf("ending the boost = %v", err)
 	}
-	if srv.BoostState() != energy.BoostStateInactive {
+	if srv.BoostState() != whm.BoostStateInactive {
 		t.Errorf("BoostState = %v, want Inactive", srv.BoostState())
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != whm.EventBoostEnded {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != whm.EventBoostEnded {
 		t.Errorf("events = %+v, want BoostEnded", evs)
 	}
 
 	tests := []struct {
 		name   string
-		values map[uint32]any
+		values map[datatype.AttributeID]any
 		is     error
 	}{
-		{"BoostState Active", map[uint32]any{whm.AttrBoostState: uint8(energy.BoostStateActive)}, specserver.ErrNotHeld},
-		{"HeaterTypes", map[uint32]any{whm.AttrHeaterTypes: uint8(energy.HeatSourceBoiler)}, specserver.ErrNotHeld},
-		{"BoostState of the wrong type", map[uint32]any{whm.AttrBoostState: "off"}, specserver.ErrInvalidValue},
-		{"TankPercentage of the wrong type", map[uint32]any{whm.AttrTankPercentage: "full"}, specserver.ErrInvalidValue},
-		{"HeatDemand outside HeaterTypes", map[uint32]any{whm.AttrHeatDemand: uint8(energy.HeatSourceBoiler)}, energy.ErrInvalidValue},
+		{"BoostState Active", map[datatype.AttributeID]any{whm.AttrBoostState: uint8(whm.BoostStateActive)}, specserver.ErrNotHeld},
+		{"HeaterTypes", map[datatype.AttributeID]any{whm.AttrHeaterTypes: uint8(whm.WaterHeaterHeatSourceBoiler)}, specserver.ErrNotHeld},
+		{"BoostState of the wrong type", map[datatype.AttributeID]any{whm.AttrBoostState: "off"}, specserver.ErrInvalidValue},
+		{"TankPercentage of the wrong type", map[datatype.AttributeID]any{whm.AttrTankPercentage: "full"}, specserver.ErrInvalidValue},
+		{"HeatDemand outside HeaterTypes", map[datatype.AttributeID]any{whm.AttrHeatDemand: uint8(whm.WaterHeaterHeatSourceBoiler)}, energy.ErrInvalidValue},
 	}
 	for _, tt := range tests {
 		if err := srv.SetAttributes(tt.values); !errors.Is(err, tt.is) {
@@ -320,7 +321,7 @@ func TestWaterHeaterBoostErrorMessage(t *testing.T) {
 func TestPreferenceDataVersionAndPriorityEncoding(t *testing.T) {
 	t.Parallel()
 
-	cfg := preferenceConfig(energy.PreferenceFeatureEnergyBalance)
+	cfg := preferenceConfig(ep.FeatureEnergyBalance)
 	cfg.Changer = &changer{}
 	srv, err := energy.NewEnergyPreference(cfg)
 	if err != nil {
@@ -364,7 +365,7 @@ func TestPreferenceDataVersionAndPriorityEncoding(t *testing.T) {
 		}
 		got = append(got, el.Uint)
 	}
-	if len(got) != 2 || got[0] != uint64(energy.PriorityEfficiency) || got[1] != uint64(energy.PriorityComfort) {
+	if len(got) != 2 || got[0] != uint64(ep.EnergyPriorityEfficiency) || got[1] != uint64(ep.EnergyPriorityComfort) {
 		t.Errorf("priorities = %v, want [Efficiency Comfort]", got)
 	}
 }

@@ -17,63 +17,64 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0099
-	Name             = "EnergyEvse"
-	Revision  uint16 = 4
+	ClusterID datatype.ClusterID = 0x0099
+	Name                         = "EnergyEvse"
+	Revision  uint16             = 4
 )
 
 // Attribute ids.
 const (
-	AttrState                    uint32 = 0x0000 // StateEnum, M, R V, X
-	AttrSupplyState              uint32 = 0x0001 // SupplyStateEnum, M, R V
-	AttrFaultState               uint32 = 0x0002 // FaultStateEnum, M, R V
-	AttrChargingEnabledUntil     uint32 = 0x0003 // epoch-s, M, R V, X N
-	AttrDischargingEnabledUntil  uint32 = 0x0004 // epoch-s, V2X, R V, X N
-	AttrCircuitCapacity          uint32 = 0x0005 // amperage-mA, M, R V, N
-	AttrMinimumChargeCurrent     uint32 = 0x0006 // amperage-mA, M, R V, N
-	AttrMaximumChargeCurrent     uint32 = 0x0007 // amperage-mA, M, R V, N
-	AttrMaximumDischargeCurrent  uint32 = 0x0008 // amperage-mA, V2X, R V, N
-	AttrUserMaximumChargeCurrent uint32 = 0x0009 // amperage-mA, O, RW VM, N
-	AttrRandomizationDelayWindow uint32 = 0x000A // elapsed-s, O, RW VM, N
-	AttrNextChargeStartTime      uint32 = 0x0023 // epoch-s, PREF, R V, X
-	AttrNextChargeTargetTime     uint32 = 0x0024 // epoch-s, PREF, R V, X
-	AttrNextChargeRequiredEnergy uint32 = 0x0025 // energy-mWh, PREF, R V, X
-	AttrNextChargeTargetSoC      uint32 = 0x0026 // percent, PREF, R V, X
-	AttrApproximateEvEfficiency  uint32 = 0x0027 // uint16, [PREF], RW VM, X N
-	AttrStateOfCharge            uint32 = 0x0030 // percent, SOC, R V, X
-	AttrBatteryCapacity          uint32 = 0x0031 // energy-mWh, SOC, R V, X
-	AttrVehicleId                uint32 = 0x0032 // string, PNC, R V, X
-	AttrSessionId                uint32 = 0x0040 // uint32, M, R V, X N
-	AttrSessionDuration          uint32 = 0x0041 // elapsed-s, M, R V, X N Q
-	AttrSessionEnergyCharged     uint32 = 0x0042 // energy-mWh, M, R V, X N Q
-	AttrSessionEnergyDischarged  uint32 = 0x0043 // energy-mWh, V2X, R V, X N Q
+	AttrState                    datatype.AttributeID = 0x0000 // StateEnum, M, R V, X
+	AttrSupplyState              datatype.AttributeID = 0x0001 // SupplyStateEnum, M, R V
+	AttrFaultState               datatype.AttributeID = 0x0002 // FaultStateEnum, M, R V
+	AttrChargingEnabledUntil     datatype.AttributeID = 0x0003 // epoch-s, M, R V, X N
+	AttrDischargingEnabledUntil  datatype.AttributeID = 0x0004 // epoch-s, V2X, R V, X N
+	AttrCircuitCapacity          datatype.AttributeID = 0x0005 // amperage-mA, M, R V, N
+	AttrMinimumChargeCurrent     datatype.AttributeID = 0x0006 // amperage-mA, M, R V, N
+	AttrMaximumChargeCurrent     datatype.AttributeID = 0x0007 // amperage-mA, M, R V, N
+	AttrMaximumDischargeCurrent  datatype.AttributeID = 0x0008 // amperage-mA, V2X, R V, N
+	AttrUserMaximumChargeCurrent datatype.AttributeID = 0x0009 // amperage-mA, O, RW VM, N
+	AttrRandomizationDelayWindow datatype.AttributeID = 0x000A // elapsed-s, O, RW VM, N
+	AttrNextChargeStartTime      datatype.AttributeID = 0x0023 // epoch-s, PREF, R V, X
+	AttrNextChargeTargetTime     datatype.AttributeID = 0x0024 // epoch-s, PREF, R V, X
+	AttrNextChargeRequiredEnergy datatype.AttributeID = 0x0025 // energy-mWh, PREF, R V, X
+	AttrNextChargeTargetSoC      datatype.AttributeID = 0x0026 // percent, PREF, R V, X
+	AttrApproximateEvEfficiency  datatype.AttributeID = 0x0027 // uint16, [PREF], RW VM, X N
+	AttrStateOfCharge            datatype.AttributeID = 0x0030 // percent, SOC, R V, X
+	AttrBatteryCapacity          datatype.AttributeID = 0x0031 // energy-mWh, SOC, R V, X
+	AttrVehicleId                datatype.AttributeID = 0x0032 // string, PNC, R V, X
+	AttrSessionId                datatype.AttributeID = 0x0040 // uint32, M, R V, X N
+	AttrSessionDuration          datatype.AttributeID = 0x0041 // elapsed-s, M, R V, X N Q
+	AttrSessionEnergyCharged     datatype.AttributeID = 0x0042 // energy-mWh, M, R V, X N Q
+	AttrSessionEnergyDischarged  datatype.AttributeID = 0x0043 // energy-mWh, V2X, R V, X N Q
 )
 
 // Command ids.
 const (
-	CmdGetTargetsResponse uint32 = 0x00 // response, PREF
-	CmdDisable            uint32 = 0x01 // request → status, timed, M
-	CmdEnableCharging     uint32 = 0x02 // request → status, timed, M
-	CmdEnableDischarging  uint32 = 0x03 // request → status, timed, V2X
-	CmdStartDiagnostics   uint32 = 0x04 // request → status, timed, O
-	CmdSetTargets         uint32 = 0x05 // request → status, timed, PREF
-	CmdGetTargets         uint32 = 0x06 // request → GetTargetsResponse, timed, PREF
-	CmdClearTargets       uint32 = 0x07 // request → status, timed, PREF
+	CmdGetTargetsResponse datatype.CommandID = 0x00 // response, PREF
+	CmdDisable            datatype.CommandID = 0x01 // request → status, timed, M
+	CmdEnableCharging     datatype.CommandID = 0x02 // request → status, timed, M
+	CmdEnableDischarging  datatype.CommandID = 0x03 // request → status, timed, V2X
+	CmdStartDiagnostics   datatype.CommandID = 0x04 // request → status, timed, O
+	CmdSetTargets         datatype.CommandID = 0x05 // request → status, timed, PREF
+	CmdGetTargets         datatype.CommandID = 0x06 // request → GetTargetsResponse, timed, PREF
+	CmdClearTargets       datatype.CommandID = 0x07 // request → status, timed, PREF
 )
 
 // Event ids.
 const (
-	EventEvConnected           uint32 = 0x00 // info, M
-	EventEvNotDetected         uint32 = 0x01 // info, M
-	EventEnergyTransferStarted uint32 = 0x02 // info, M
-	EventEnergyTransferStopped uint32 = 0x03 // info, M
-	EventFault                 uint32 = 0x04 // critical, M
-	EventRfid                  uint32 = 0x05 // info, [RFID]
+	EventEvConnected           datatype.EventID = 0x00 // info, M
+	EventEvNotDetected         datatype.EventID = 0x01 // info, M
+	EventEnergyTransferStarted datatype.EventID = 0x02 // info, M
+	EventEnergyTransferStopped datatype.EventID = 0x03 // info, M
+	EventFault                 datatype.EventID = 0x04 // critical, M
+	EventRfid                  datatype.EventID = 0x05 // info, [RFID]
 )
 
 // Feature is a EnergyEvse FeatureMap bit.
@@ -362,7 +363,7 @@ func (v GetTargetsResponse) Clone() GetTargetsResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetTargetsResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetTargetsResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetTargetsResponse
 }
 

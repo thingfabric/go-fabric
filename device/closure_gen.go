@@ -9,13 +9,14 @@ import (
 	closurecontroldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Closure device type identity: 0x0230, revision 1.
 const (
-	ClosureID       schema.DeviceTypeID = 0x0230
-	ClosureRevision uint16              = 1
+	ClosureID       datatype.DeviceTypeID = 0x0230
+	ClosureRevision uint16                = 1
 )
 
 // ClosureType returns the Closure device type, matter.js's packages/node/src/devices/closure.ts;

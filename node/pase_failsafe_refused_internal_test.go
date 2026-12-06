@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -37,8 +38,8 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	// close here): this closer names each PASE session the manager holds,
 	// the new one included, and leaves the close itself to the node.
 	var sessions *operational.Manager
-	gc.SetFailSafeSessionCloser(func(context.Context) []uint16 {
-		var named []uint16
+	gc.SetFailSafeSessionCloser(func(context.Context) []datatype.SessionID {
+		var named []datatype.SessionID
 		for _, s := range sessions.Sessions() {
 			if s.IsPASE {
 				named = append(named, s.SessionID)
@@ -62,7 +63,8 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := pbkdfParamRequest()
-	_, resp, err := pa.ProcessPBKDFParamRequest(req)
+	respReply, err := pa.ProcessPBKDFParamRequest(req)
+	resp := respReply.Payload
 	if err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
 	}
@@ -78,7 +80,8 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, pake2, err := pa.ProcessPake1(spake2.EncodePake1(pA))
+	pake2Reply, err := pa.ProcessPake1(spake2.EncodePake1(pA))
+	pake2 := pake2Reply.Payload
 	if err != nil {
 		t.Fatalf("ProcessPake1: %v", err)
 	}
@@ -90,7 +93,7 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, pake3Err := pa.ProcessPake3(spake2.EncodePake3(cA))
+	_, pake3Err := pa.ProcessPake3(spake2.EncodePake3(cA))
 
 	for _, s := range sessions.Sessions() {
 		if s.IsPASE {

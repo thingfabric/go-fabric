@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -21,29 +23,29 @@ import (
 // malformed request does, and counts the calls.
 type failingPaseHandler struct{ calls *atomic.Int32 }
 
-func (h failingPaseHandler) fail() (opcode uint8, reply []byte, err error) {
+func (h failingPaseHandler) fail() (mrp.HandshakeReply, error) {
 	h.calls.Add(1)
-	return 0, nil, errors.New("refused by the test")
+	return mrp.HandshakeReply{}, errors.New("refused by the test")
 }
 
-func (h failingPaseHandler) ProcessPBKDFParamRequest([]byte) (opcode uint8, reply []byte, err error) {
+func (h failingPaseHandler) ProcessPBKDFParamRequest([]byte) (mrp.HandshakeReply, error) {
 	return h.fail()
 }
 
-func (h failingPaseHandler) ProcessPake1([]byte) (opcode uint8, reply []byte, err error) {
+func (h failingPaseHandler) ProcessPake1([]byte) (mrp.HandshakeReply, error) {
 	return h.fail()
 }
 
-func (h failingPaseHandler) ProcessPake3([]byte) (opcode uint8, reply []byte, err error) {
+func (h failingPaseHandler) ProcessPake3([]byte) (mrp.HandshakeReply, error) {
 	return h.fail()
 }
 
 // pbkdfParamRequest is an unsecured PBKDFParamRequest from source node src
 // on exchange xid; its body does not matter to a handler that refuses it.
-func pbkdfParamRequest(src uint64, xid uint16) []byte {
-	hdr := message.Header{MessageCounter: uint32(xid), HasSourceNodeID: true, SourceNodeID: src}
-	proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
-	return append(hdr.Marshal(), proto.Marshal()...)
+func pbkdfParamRequest(src uint64, xid datatype.ExchangeID) []byte {
+	hdr := message.Header{MessageCounter: datatype.MessageCounter(xid), HasSourceNodeID: true, SourceNodeID: src}
+	proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodePBKDFParamRequest), ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
+	return append(headerBytes(hdr), headerBytes(proto)...)
 }
 
 // unsecuredOpcode is the secure-channel opcode of an unsecured reply.
@@ -94,7 +96,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	}
 	buf := make([]byte, 1500)
 	n := readFromPeer(t, udp, bridgeAddr, buf, "no reply over UDP")
-	if proto := unsecuredOpcode(t, buf[:n]); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x101 {
+	if proto := unsecuredOpcode(t, buf[:n]); mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x101 {
 		t.Fatalf("UDP reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x101", proto.Opcode, proto.ExchangeID)
 	}
 	// The StatusReport goes out before the failure is counted and the
@@ -108,7 +110,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	if err := tcpConn.Send(pbkdfParamRequest(0xA002, 0x102)); err != nil {
 		t.Fatal(err)
 	}
-	if proto := unsecuredOpcode(t, recvWall(t, tcpReplies, "no reply over TCP")); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x102 {
+	if proto := unsecuredOpcode(t, recvWall(t, tcpReplies, "no reply over TCP")); mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x102 {
 		t.Fatalf("TCP reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x102", proto.Opcode, proto.ExchangeID)
 	}
 	paseFailureSettled(t, b, 2, "after TCP")
@@ -117,7 +119,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	if err := central.s.Send(pbkdfParamRequest(0xA003, 0x103)); err != nil {
 		t.Fatal(err)
 	}
-	if proto := unsecuredOpcode(t, recvWall(t, central.replies, "no reply over BLE")); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x103 {
+	if proto := unsecuredOpcode(t, recvWall(t, central.replies, "no reply over BLE")); mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x103 {
 		t.Fatalf("BLE reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x103", proto.Opcode, proto.ExchangeID)
 	}
 	paseFailureSettled(t, b, 3, "after BLE")
@@ -142,7 +144,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 		name    string
 		send    func([]byte) error
 		replies <-chan []byte
-		xid     uint16
+		xid     datatype.ExchangeID
 	}{
 		{"TCP", tcpConn.Send, tcpReplies, 0x105},
 		{"BLE", central.s.Send, central.replies, 0x106},

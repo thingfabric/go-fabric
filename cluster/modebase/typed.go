@@ -8,7 +8,10 @@ import (
 	"maps"
 	"slices"
 
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -25,7 +28,7 @@ var (
 // all or nothing. CurrentMode follows [Server.SetCurrentMode] (a supported
 // mode, [ErrUnsupportedMode] otherwise); SupportedModes is the
 // configuration's ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	var mode uint8
 	set := false
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -33,7 +36,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		if err != nil {
 			return err
 		}
-		if id != AttrCurrentMode {
+		if id != rvcrunmode.AttrCurrentMode {
 			return fmt.Errorf("%w: modebase: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 		mode, _ = v.(uint8)

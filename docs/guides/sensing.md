@@ -25,7 +25,7 @@ mount it on any device as the declaration's `HostServer`:
 
 ```go
 acs, err := sensing.NewAmbientContext(sensing.AmbientContextConfig{
-	Features: sensing.FeatureHumanActivity | sensing.FeatureObjectCounting | sensing.FeatureObjectIdentification,
+	Features: acsdef.FeatureHumanActivity | acsdef.FeatureObjectCounting | acsdef.FeatureObjectIdentification,
 	AmbientContextTypeSupported: supported, // the tags the sensor detects
 	HoldTime: persistedHoldTime,            // nil: HoldTimeLimits' default
 	Clock: clk,

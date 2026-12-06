@@ -3,7 +3,11 @@
 
 package contract
 
-import "context"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Origin names where a change of a cluster server's state came from: the
 // host's own Set, a controller's write, or a command (with the work the
@@ -53,7 +57,7 @@ func (o Origin) String() string {
 // changed and where the change came from.
 type Change struct {
 	// Attributes are the ids of the attributes that changed, ascending.
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 	// Origin is where the change came from.
 	Origin Origin
 }

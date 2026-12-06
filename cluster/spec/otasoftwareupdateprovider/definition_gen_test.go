@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -38,7 +39,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTripCommand(t, Definition, CmdQueryImage, spec.Request, QueryImageRequest{VendorId: uint16(1), ProductId: uint16(1), SoftwareVersion: uint32(1), ProtocolsSupported: []DownloadProtocolEnum{DownloadProtocolEnum(0)}, HardwareVersion: spectest.Ptr(uint16(1)), Location: spectest.Ptr("xx"), RequestorCanConsent: spectest.Ptr(true), MetadataForProvider: spectest.Ptr([]byte{1})})
+	spectest.RoundTripCommand(t, Definition, CmdQueryImage, spec.Request, QueryImageRequest{VendorId: datatype.VendorID(1), ProductId: uint16(1), SoftwareVersion: uint32(1), ProtocolsSupported: []DownloadProtocolEnum{DownloadProtocolEnum(0)}, HardwareVersion: spectest.Ptr(uint16(1)), Location: spectest.Ptr("xx"), RequestorCanConsent: spectest.Ptr(true), MetadataForProvider: spectest.Ptr([]byte{1})})
 	spectest.RoundTripCommand(t, Definition, CmdQueryImageResponse, spec.Response, QueryImageResponse{Status: StatusEnum(0), DelayedActionTime: spectest.Ptr(uint32(1)), ImageUri: spectest.Ptr("x"), SoftwareVersion: spectest.Ptr(uint32(1)), SoftwareVersionString: spectest.Ptr("x"), UpdateToken: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1}), UserConsentNeeded: spectest.Ptr(true), MetadataForRequestor: spectest.Ptr([]byte{1})})
 	spectest.RoundTripCommand(t, Definition, CmdApplyUpdateRequest, spec.Request, ApplyUpdateRequestRequest{UpdateToken: []byte{1, 1, 1, 1, 1, 1, 1, 1}, NewVersion: uint32(1)})
 	spectest.RoundTripCommand(t, Definition, CmdApplyUpdateResponse, spec.Response, ApplyUpdateResponse{Action: ApplyUpdateActionEnum(0), DelayedActionTime: uint32(1)})
@@ -90,7 +91,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleQueryImage(func(context.Context, QueryImageRequest) (QueryImageResponse, error) { return QueryImageResponse{}, nil }); err == nil {
@@ -105,7 +106,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleNotifyUpdateApplied: a command the server does not accept was registered")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -124,7 +125,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdQueryImage}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdQueryImage}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

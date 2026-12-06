@@ -18,11 +18,12 @@ import (
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
 )
 
-const clusterWiFiNetworkDiagnostics uint32 = 0x0036
+const clusterWiFiNetworkDiagnostics datatype.ClusterID = 0x0036
 
 var testBSSID = []byte{0x02, 0x00, 0x5E, 0x10, 0x00, 0x01}
 

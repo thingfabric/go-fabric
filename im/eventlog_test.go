@@ -5,6 +5,8 @@ package im
 
 import (
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ---- TestEventLog_AppendMonotonic ----------------------------------------
@@ -24,7 +26,7 @@ func TestEventLog_AppendMonotonic(t *testing.T) {
 			Payload:  nil,
 		})
 		want := uint64(i + 1)
-		if num != want {
+		if num != datatype.EventNumber(want) {
 			t.Errorf("Append #%d: got Number=%d, want %d", i+1, num, want)
 		}
 	}
@@ -36,7 +38,7 @@ func TestEventLog_AppendMonotonic(t *testing.T) {
 	}
 	for i, r := range records {
 		want := uint64(i + 1)
-		if r.Number != want {
+		if r.Number != datatype.EventNumber(want) {
 			t.Errorf("records[%d].Number=%d, want %d", i, r.Number, want)
 		}
 	}
@@ -117,7 +119,7 @@ func harvestLog(minAllowance, maxAllowance, minInfo, minDebug int) *EventLog {
 	})
 }
 
-func appendN(log *EventLog, n int, priority EventPriority, cluster, event uint32) {
+func appendN(log *EventLog, n int, priority EventPriority, cluster datatype.ClusterID, event datatype.EventID) {
 	for range n {
 		log.Append(EventRecord{Priority: priority, Endpoint: 0, Cluster: cluster, EventID: event})
 	}
@@ -389,7 +391,7 @@ func TestEventLog_SeedNumber_IgnoresLowerBase(t *testing.T) {
 	log := NewEventLog()
 
 	// Advance the counter to 5 via five appends.
-	var last uint64
+	var last datatype.EventNumber
 	for range 5 {
 		last = log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00})
 	}
@@ -411,7 +413,7 @@ func TestEventLog_SeedNumber_IgnoresLowerBase(t *testing.T) {
 // [EventLog.SetCeilingPersistence] as a store that never refuses a
 // ceiling.
 func setStoredCeilingPersistence(l *EventLog, persist func(ceiling uint64), epoch uint64) {
-	l.SetCeilingPersistence(func(ceiling uint64) error { persist(ceiling); return nil }, epoch)
+	l.SetCeilingPersistence(func(ceiling datatype.EventNumber) error { persist(uint64(ceiling)); return nil }, datatype.EventNumber(epoch))
 }
 
 // TestEventLog_SetCeilingPersistence_CeilingAheadOfHandedOutNumber verifies
@@ -429,9 +431,9 @@ func TestEventLog_SetCeilingPersistence_CeilingAheadOfHandedOutNumber(t *testing
 		ceiling  uint64
 	}
 	var calls []call
-	var lastNumber uint64
+	var lastNumber datatype.EventNumber
 	setStoredCeilingPersistence(log, func(ceiling uint64) {
-		calls = append(calls, call{atNumber: lastNumber + 1, ceiling: ceiling})
+		calls = append(calls, call{atNumber: uint64(lastNumber + 1), ceiling: ceiling})
 	}, 16)
 
 	const n = 40
@@ -491,7 +493,7 @@ func TestEventLog_CrashRestart_NeverReusesNumber(t *testing.T) {
 	var lastCeiling uint64
 	setStoredCeilingPersistence(log1, func(ceiling uint64) { lastCeiling = ceiling }, 16)
 
-	var lastHandedOut uint64
+	var lastHandedOut datatype.EventNumber
 	// Stop right before the second ceiling would be persisted (that
 	// happens on the 17th append) — the tightest margin between the
 	// persisted ceiling (17, from the first append) and the last
@@ -506,7 +508,7 @@ func TestEventLog_CrashRestart_NeverReusesNumber(t *testing.T) {
 	// log1 "crashes" here — its in-memory counter is lost, only the
 	// last persisted ceiling survives.
 	log2 := NewEventLog()
-	log2.SeedNumber(lastCeiling)
+	log2.SeedNumber(datatype.EventNumber(lastCeiling))
 	next := log2.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00})
 
 	if next <= lastHandedOut {

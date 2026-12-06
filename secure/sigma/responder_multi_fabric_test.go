@@ -7,6 +7,8 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // buildSigma1ForFabric constructs a Sigma1 whose DestinationID correctly
@@ -19,7 +21,7 @@ import (
 // nonce first, derives the DestinationID from it, then builds the Sigma1
 // message manually so the stored sigma1Bytes in the Initiator are consistent
 // with the wire bytes delivered to the Responder.
-func buildSigma1ForFabric(t *testing.T, fabricID *Identity, rootPub []byte, sessionID uint16) (sigma1Bytes []byte, ephPriv *ecdh.PrivateKey, random [RandomSize]byte) {
+func buildSigma1ForFabric(t *testing.T, fabricID *Identity, rootPub []byte, sessionID datatype.SessionID) (sigma1Bytes []byte, ephPriv *ecdh.PrivateKey, random [RandomSize]byte) {
 	t.Helper()
 
 	if _, err := rand.Read(random[:]); err != nil {

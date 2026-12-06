@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/attestids"
 	"thingfabric.dev/go-fabric/internal/forward"
 )
@@ -38,7 +39,7 @@ var nonWellDefined = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
 // attCert is a parsed attestation certificate.
 type attCert struct {
 	x509      *x509.Certificate
-	vendorID  *uint16 // nil when the DN carries none
+	vendorID  *datatype.VendorID // nil when the DN carries none
 	productID *uint16
 	notBefore int64 // Matter epoch seconds, 0 for the non-well-defined date
 	notAfter  int64
@@ -148,7 +149,7 @@ func matterTime(t time.Time) int64 {
 // MatterIDs reads the vendor and product id of the subject DN by
 // matter.js's rule for a parse without acceptMalformedVidPid (db021da0;
 // the rule is [matterIDsOfRaw]'s).
-func MatterIDs(c *x509.Certificate) (vid, pid *uint16, err error) {
+func MatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err error) {
 	return matterIDsOfRaw(c.RawSubject)
 }
 
@@ -157,7 +158,7 @@ func MatterIDs(c *x509.Certificate) (vid, pid *uint16, err error) {
 // (Certificate.ts:729 at db91886c), so a DAC whose PAI carries its vendor
 // id only in a `Mvid:` commonName still names its issuer's vendor
 // (CertificatesTest.ts:319-324, the Nuki DAC).
-func IssuerMatterIDs(c *x509.Certificate) (vid, pid *uint16, err error) {
+func IssuerMatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err error) {
 	return matterIDsOfRaw(c.RawIssuer)
 }
 
@@ -168,7 +169,7 @@ func IssuerMatterIDs(c *x509.Certificate) (vid, pid *uint16, err error) {
 // CertificateProfileError; a malformed commonName fallback is an ordinary
 // error. The values are read from their content bytes whatever their
 // string tag (review II, R2-P6-par-2904).
-func matterIDsOfRaw(raw []byte) (vid, pid *uint16, err error) {
+func matterIDsOfRaw(raw []byte) (vid *datatype.VendorID, pid *uint16, err error) {
 	vid, pid, err = attestids.FromRawName(raw, false)
 	if errors.Is(err, attestids.ErrMalformedAttribute) {
 		return nil, nil, &profileError{msg: err.Error()}

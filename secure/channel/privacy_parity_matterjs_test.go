@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
@@ -59,7 +60,7 @@ func TestPrivacyMask_ChipObfuscateVector(t *testing.T) {
 	cleartext := mustHex(t, "7956341201000000000000000200")
 	obfuscated := mustHex(t, "d926afce24c8a0981bdd44f4e730")
 
-	mask, err := channel.PrivacyMask(privacyKey, sessionID, mic)
+	mask, err := channel.PrivacyMask(privacyKey, datatype.SessionID(sessionID), mic)
 	if err != nil {
 		t.Fatalf("PrivacyMask: %v", err)
 	}

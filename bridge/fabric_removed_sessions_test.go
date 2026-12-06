@@ -8,7 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -19,10 +20,10 @@ type fabricClosingRegistry struct {
 	closed []uint8
 }
 
-func (r *fabricClosingRegistry) CloseFabric(fabricIndex uint8) {
+func (r *fabricClosingRegistry) CloseFabric(fabricIndex datatype.FabricIndex) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.closed = append(r.closed, fabricIndex)
+	r.closed = append(r.closed, uint8(fabricIndex))
 }
 
 func (r *fabricClosingRegistry) closedFabrics() []uint8 {
@@ -60,16 +61,16 @@ func TestEmitFabricRemovedContextClosesTheFabricsSessions(t *testing.T) {
 type adoptingRegistry struct {
 	fakeSessionRegistry
 	mu      sync.Mutex
-	adopted map[uint16]uint8
+	adopted map[datatype.SessionID]uint8
 }
 
-func (r *adoptingRegistry) AdoptFabricIndex(sessionID uint16, fabricIndex uint8) error {
+func (r *adoptingRegistry) AdoptFabricIndex(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.adopted == nil {
-		r.adopted = map[uint16]uint8{}
+		r.adopted = map[datatype.SessionID]uint8{}
 	}
-	r.adopted[sessionID] = fabricIndex
+	r.adopted[sessionID] = uint8(fabricIndex)
 	return nil
 }
 
@@ -83,22 +84,26 @@ func TestAddNOCOverPASEAdoptsTheSession(t *testing.T) {
 	b := newUnstartedBridge(t)
 	reg := &adoptingRegistry{}
 	b.AttachSessionRegistry(reg)
-	b.AttachSessionLookup(NewOperationalSessionLookup(nil).WithPASEResolver(func(id uint16) (bool, bool) {
+	b.AttachSessionLookup(NewOperationalSessionLookup(nil).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
 		return id == 5, true
 	}))
-	nocResp := func(status, idx uint8) im.InvokeResponse {
-		return im.InvokeResponse{Responses: []im.InvokeResponseEntry{{
-			Path:        im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003E, Command: 0x08},
-			Response:    core.NOCResponse{StatusCode: status, FabricIndex: idx},
-			HasResponse: true,
-		}}}
+	if err := b.AttachRootClusters([]contract.ClusterServer{fabricsOperationalCredentials{fabrics: []datatype.FabricIndex{3}}}); err != nil {
+		t.Fatal(err)
 	}
-	b.adoptPASESessionOnAddNOC(6, nocResp(core.NOCStatusOK, 3))
-	b.adoptPASESessionOnAddNOC(5, nocResp(core.NOCStatusInvalidNOC, 3))
+	// OperationalCredentials calls AdoptFabric only for a successful
+	// AddNOC (cluster/core); the bridge moves a PASE session only.
+	if err := (commissioningSession{b: b, sessionID: 6}).AdoptFabric(3); err != nil {
+		t.Fatalf("a CASE session: %v, want it left as it is without an error", err)
+	}
+	if err := (commissioningSession{b: b, sessionID: 0}).AdoptFabric(3); err != nil {
+		t.Fatalf("the unsecured id: %v, want it left as it is without an error", err)
+	}
 	if len(reg.adopted) != 0 {
-		t.Fatalf("adopted %v from a CASE session or a failed AddNOC", reg.adopted)
+		t.Fatalf("adopted %v from a CASE session or the unsecured id", reg.adopted)
 	}
-	b.adoptPASESessionOnAddNOC(5, nocResp(core.NOCStatusOK, 3))
+	if err := (commissioningSession{b: b, sessionID: 5}).AdoptFabric(3); err != nil {
+		t.Fatal(err)
+	}
 	if reg.adopted[5] != 3 {
 		t.Fatalf("adopted %v, want PASE session 5 on fabric 3", reg.adopted)
 	}

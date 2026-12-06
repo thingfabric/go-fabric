@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -22,8 +23,8 @@ type fencedCounter struct {
 	n  uint8
 }
 
-func (*fencedCounter) MatterClusterID() uint32 { return 0xFFF1FC08 }
-func (s *fencedCounter) MatterRead(attr uint32) (any, bool) {
+func (*fencedCounter) MatterClusterID() datatype.ClusterID { return 0xFFF1FC08 }
+func (s *fencedCounter) MatterRead(attr datatype.AttributeID) (any, bool) {
 	if attr != 0 {
 		return nil, false
 	}
@@ -31,23 +32,24 @@ func (s *fencedCounter) MatterRead(attr uint32) (any, bool) {
 	defer s.mu.Unlock()
 	return s.n, true
 }
-func (*fencedCounter) MatterAttributes() []uint32                     { return []uint32{0} }
-func (*fencedCounter) MatterWrite(context.Context, uint32, any) error { return nil }
-func (s *fencedCounter) MatterInvoke(context.Context, uint32, any) (any, error) {
+
+func (*fencedCounter) MatterAttributes() []datatype.AttributeID                     { return []datatype.AttributeID{0} }
+func (*fencedCounter) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (s *fencedCounter) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.mu.Lock()
 	s.n++
 	s.mu.Unlock()
 	return nil, nil
 }
-func (*fencedCounter) MatterReportable() []uint32 { return nil }
-func (*fencedCounter) MatterReadAllowed(ctx context.Context, _ uint32) bool {
+func (*fencedCounter) MatterReportable() []datatype.AttributeID { return nil }
+func (*fencedCounter) MatterReadAllowed(ctx context.Context, _ datatype.AttributeID) bool {
 	fabric, _, _ := contract.AccessingFabric(ctx)
 	return fabric == 1
 }
 
 type fencedSource struct{ srv contract.ClusterServer }
 
-func (fencedSource) MatterDeviceType() uint16 { return 0x010A }
+func (fencedSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
 func (s fencedSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }

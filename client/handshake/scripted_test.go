@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
@@ -23,12 +25,13 @@ import (
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // reply is one scripted answer: opcode and payload, acknowledging the
 // message it answers.
 type reply struct {
-	opcode  uint8
+	opcode  mrp.SCOpcode
 	payload []byte
 }
 
@@ -36,11 +39,11 @@ type reply struct {
 // message with what script returns (nothing for ok false).
 type scripted struct {
 	m       *exchange.Manager
-	script  func(opcode uint8, payload []byte) (reply, bool)
+	script  func(opcode mrp.SCOpcode, payload []byte) (reply, bool)
 	mu      sync.Mutex
-	counter uint32
-	sent    []uint8
-	reports []exchange.StatusReport
+	counter datatype.MessageCounter
+	sent    []mrp.SCOpcode
+	reports []mrp.StatusReport
 }
 
 func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
@@ -52,20 +55,21 @@ func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
 	if err != nil {
 		return err
 	}
-	if proto.Opcode == mrp.StandaloneAckOpcode {
+	op := mrp.SCOpcode(proto.Opcode)
+	if op == mrp.StandaloneAckOpcode {
 		return nil
 	}
 	c.mu.Lock()
-	c.sent = append(c.sent, proto.Opcode)
-	if proto.Opcode == mrp.SCOpcodeStatusReport {
-		if r, ok := exchange.DecodeStatusReport(d[hl+pl:]); ok {
+	c.sent = append(c.sent, op)
+	if op == mrp.SCOpcodeStatusReport {
+		if r, ok := mrp.DecodeStatusReport(d[hl+pl:]); ok {
 			c.reports = append(c.reports, r)
 		}
 	}
 	c.counter++
 	counter := c.counter
 	c.mu.Unlock()
-	r, ok := c.script(proto.Opcode, d[hl+pl:])
+	r, ok := c.script(op, d[hl+pl:])
 	if !ok {
 		// Acknowledge only.
 		r = reply{opcode: mrp.StandaloneAckOpcode}
@@ -73,14 +77,14 @@ func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
 	out := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
 	p := message.ProtocolHeader{
 		NeedsAck: r.opcode != mrp.StandaloneAckOpcode, HasAck: true, AckCounter: hdr.MessageCounter,
-		Opcode: r.opcode, ExchangeID: proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+		Opcode: uint8(r.opcode), ExchangeID: proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
-	datagram := append(append(out.Marshal(), p.Marshal()...), r.payload...)
-	go c.m.HandleDatagram(datagram, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540})
+	datagram := append(append(headerBytes(out), headerBytes(p)...), r.payload...)
+	go c.m.HandleMessage(datagram, route.FromUDPAddr(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}))
 	return nil
 }
 
-func newScripted(t *testing.T, script func(opcode uint8, payload []byte) (reply, bool)) (*exchange.Manager, *scripted) {
+func newScripted(t *testing.T, script func(opcode mrp.SCOpcode, payload []byte) (reply, bool)) (*exchange.Manager, *scripted) {
 	t.Helper()
 	c := &scripted{script: script}
 	m, err := exchange.NewManager(c, exchange.Config{})
@@ -115,7 +119,7 @@ func pbkdfResponse(withParams bool) []byte {
 // :158-160; SecureChannelMessenger.ts:83-100).
 func TestPASEScriptedFailures(t *testing.T) {
 	t.Parallel()
-	failure := exchange.StatusReport{GeneralCode: mrp.SCStatusGeneralFailure, ProtocolCode: mrp.SCStatusProtocolInvalidParameter}.Encode()
+	failure := mrp.StatusReport{General: mrp.GeneralStatusFailure, Protocol: uint16(mrp.SecureChannelStatusInvalidParam)}.Encode()
 	for _, tc := range []struct {
 		name         string
 		answer       reply
@@ -129,7 +133,7 @@ func TestPASEScriptedFailures(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			m, c := newScripted(t, func(opcode uint8, _ []byte) (reply, bool) {
+			m, c := newScripted(t, func(opcode mrp.SCOpcode, _ []byte) (reply, bool) {
 				if opcode == mrp.SCOpcodePBKDFParamRequest {
 					return tc.answer, true
 				}
@@ -137,7 +141,7 @@ func TestPASEScriptedFailures(t *testing.T) {
 			})
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			if _, err := handshake.PASE(ctx, m, scriptAddr, testPasscode, handshake.PASEOptions{}); !errors.Is(err, tc.want) {
+			if _, err := handshake.PASE(ctx, m, route.FromUDPAddr(scriptAddr), testPasscode, handshake.PASEOptions{}); !errors.Is(err, tc.want) {
 				t.Fatalf("PASE = %v, want %v", err, tc.want)
 			}
 			if n := c.invalidParams(); n != tc.invalidParam {
@@ -152,17 +156,18 @@ func TestPASEScriptedFailures(t *testing.T) {
 func TestPASEScriptedPake2(t *testing.T) {
 	t.Parallel()
 	for _, pake2 := range [][]byte{{0x15, 0x18}, spake2.EncodePake2(&spake2.Pake2Output{Y: make([]byte, 65), CB: make([]byte, 32)})} {
-		m, c := newScripted(t, func(opcode uint8, _ []byte) (reply, bool) {
+		m, c := newScripted(t, func(opcode mrp.SCOpcode, _ []byte) (reply, bool) {
 			switch opcode {
 			case mrp.SCOpcodePBKDFParamRequest:
 				return reply{mrp.SCOpcodePBKDFParamResponse, pbkdfResponse(true)}, true
 			case mrp.SCOpcodePake1:
 				return reply{mrp.SCOpcodePake2, pake2}, true
+			default:
 			}
 			return reply{}, false
 		})
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		_, err := handshake.PASE(ctx, m, scriptAddr, testPasscode, handshake.PASEOptions{})
+		_, err := handshake.PASE(ctx, m, route.FromUDPAddr(scriptAddr), testPasscode, handshake.PASEOptions{})
 		cancel()
 		if !errors.Is(err, handshake.ErrUnexpectedData) || c.invalidParams() != 1 {
 			t.Fatalf("PASE = %v with %d InvalidParam, want ErrUnexpectedData and one", err, c.invalidParams())
@@ -188,7 +193,7 @@ func TestCASEScriptedFailures(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			m, c := newScripted(t, func(opcode uint8, _ []byte) (reply, bool) {
+			m, c := newScripted(t, func(opcode mrp.SCOpcode, _ []byte) (reply, bool) {
 				if opcode == mrp.SCOpcodeSigma1 {
 					return tc.answer, true
 				}
@@ -196,7 +201,7 @@ func TestCASEScriptedFailures(t *testing.T) {
 			})
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			_, _, err := handshake.CASE(ctx, m, scriptAddr, fabric, testNodeID, handshake.CASEOptions{ExpectedProcessingTime: time.Second})
+			_, _, err := handshake.CASE(ctx, m, route.FromUDPAddr(scriptAddr), fabric, testNodeID, handshake.CASEOptions{ExpectedProcessingTime: time.Second})
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("CASE = %v, want %v", err, tc.want)
 			}

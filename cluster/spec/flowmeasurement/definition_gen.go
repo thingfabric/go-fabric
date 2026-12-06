@@ -13,21 +13,24 @@
 // bridge decodes the cluster's request payloads.
 package flowmeasurement
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0404
-	Name             = "FlowMeasurement"
-	Revision  uint16 = 5
+	ClusterID datatype.ClusterID = 0x0404
+	Name                         = "FlowMeasurement"
+	Revision  uint16             = 5
 )
 
 // Attribute ids.
 const (
-	AttrMeasuredValue    uint32 = 0x0000 // uint16, M, R V, X
-	AttrMinMeasuredValue uint32 = 0x0001 // uint16, M, R V, X F
-	AttrMaxMeasuredValue uint32 = 0x0002 // uint16, M, R V, X F
-	AttrTolerance        uint32 = 0x0003 // uint16, O, R V, F
+	AttrMeasuredValue    datatype.AttributeID = 0x0000 // uint16, M, R V, X
+	AttrMinMeasuredValue datatype.AttributeID = 0x0001 // uint16, M, R V, X F
+	AttrMaxMeasuredValue datatype.AttributeID = 0x0002 // uint16, M, R V, X F
+	AttrTolerance        datatype.AttributeID = 0x0003 // uint16, O, R V, F
 )
 
 // Definition is the FlowMeasurement cluster definition.

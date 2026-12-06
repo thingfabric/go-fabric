@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -66,9 +67,10 @@ type CommissioningWindow struct {
 	Passcode   uint32
 	// Discriminator is the 12-bit long discriminator the node advertises
 	// while the window is open.
-	Discriminator       uint16
-	VendorID, ProductID uint16
-	Timeout             time.Duration
+	Discriminator uint16
+	VendorID      datatype.VendorID
+	ProductID     uint16
+	Timeout       time.Duration
 }
 
 // OpenCommissioningWindow opens a commissioning window on the peer so
@@ -143,7 +145,7 @@ func (n *Node) OpenCommissioningWindow(ctx context.Context, timeout time.Duratio
 	}
 	w := CommissioningWindow{
 		ManualCode: manual, Passcode: passcode, Discriminator: discriminator,
-		VendorID: uint16(vendor), ProductID: uint16(product), Timeout: time.Duration(t) * time.Second, //nolint:gosec // 16-bit attributes
+		VendorID: datatype.VendorID(vendor), ProductID: uint16(product), Timeout: time.Duration(t) * time.Second, //nolint:gosec // 16-bit attributes
 	}
 	if w.QRCode, err = setup.QRCode(setup.Payload{
 		VendorID: w.VendorID, ProductID: w.ProductID, DiscoveryCaps: setup.DiscoveryOnIP, Discriminator: discriminator, Passcode: passcode,
@@ -193,7 +195,7 @@ func (n *Node) RevokeCommissioningWindow(ctx context.Context) (open bool, err er
 // rootUint is an unsigned attribute of the root endpoint: the image's, or
 // read from the peer (the read applies it to the image) when the image
 // lacks it.
-func (n *Node) rootUint(ctx context.Context, cluster, attribute uint32) (uint64, error) {
+func (n *Node) rootUint(ctx context.Context, cluster datatype.ClusterID, attribute datatype.AttributeID) (uint64, error) {
 	if ep := n.Endpoint(0); ep != nil {
 		if v, ok := ep.Cluster(cluster).Value(attribute); ok && isUint(v) {
 			return v.El.Uint, nil

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -32,9 +33,11 @@ func FlushingBatches(c *Interaction) int { return int(c.flushing.Load()) }
 // SetTimedWrite makes isTimedWrite name (cluster, attribute) timed and
 // returns the restore; for a sequential test only (no attribute of the
 // snapshot carries the timed quality at the pin).
-func SetTimedWrite(cluster, attribute uint32) (restore func()) {
+func SetTimedWrite(cluster datatype.ClusterID, attribute datatype.AttributeID) (restore func()) {
 	prev := isTimedWrite
-	isTimedWrite = func(c, a uint32) bool { return (c == cluster && a == attribute) || prev(c, a) }
+	isTimedWrite = func(c datatype.ClusterID, a datatype.AttributeID) bool {
+		return (c == cluster && a == attribute) || prev(c, a)
+	}
 	return func() { isTimedWrite = prev }
 }
 

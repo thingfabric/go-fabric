@@ -9,6 +9,7 @@ import (
 
 	ethdiagdef "thingfabric.dev/go-fabric/cluster/spec/ethernetnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // EthernetReporter is the host port for EthernetNetworkDiagnostics, read
@@ -39,7 +40,7 @@ type EthernetNetworkDiagnosticsConfig struct {
 	// AttrPhyRate, AttrFullDuplex, AttrCarrierDetect and
 	// AttrTimeSinceReset. The packet and error counters (PKTCNT, ERRCNT)
 	// and ResetCounts are not offered.
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 }
 
 // NewEthernetNetworkDiagnostics builds an EthernetNetworkDiagnostics
@@ -75,7 +76,7 @@ var ErrNilReporter = errors.New("core: a reporter is required")
 type ethernetSource struct{ r EthernetReporter }
 
 // MatterAttribute implements [specserver.Source].
-func (s ethernetSource) MatterAttribute(attrID uint32) (any, bool) {
+func (s ethernetSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case ethdiagdef.AttrPhyRate:
 		if v, ok := s.r.PHYRate(); ok {

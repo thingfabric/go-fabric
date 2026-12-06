@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
@@ -50,7 +51,7 @@ var (
 // Source is the optional read port for attributes the device owns: a
 // value it answers takes precedence over the server's stored one.
 type Source interface {
-	MatterAttribute(attrID uint32) (any, bool)
+	MatterAttribute(attrID datatype.AttributeID) (any, bool)
 }
 
 // Sink is the optional write port: told about every controller write that
@@ -67,7 +68,7 @@ type Source interface {
 // for null, a struct or list as decoded — not the uint64 / int64 /
 // float64 [Elements.ValidateWrite] normalises to.
 type Sink interface {
-	MatterWriteAttribute(ctx context.Context, attrID uint32, value any) error
+	MatterWriteAttribute(ctx context.Context, attrID datatype.AttributeID, value any) error
 }
 
 // CommandHandler carries out one accepted command. fields is the decoded
@@ -92,10 +93,10 @@ type Config struct {
 	// It is the shape of a schema validator; a rule ported from a matter.js
 	// `$Changing` reactor, which a held value never reaches, belongs behind
 	// the comparison — in the veto ([Server.SetBeforeWrite]).
-	WriteRule func(ctx context.Context, attrID uint32, value any) error
+	WriteRule func(ctx context.Context, attrID datatype.AttributeID, value any) error
 	// Initial holds the values the server starts with, checked as
 	// [Server.Set] checks a value.
-	Initial map[uint32]any
+	Initial map[datatype.AttributeID]any
 	// Handlers holds the command handlers, by request command id. Every
 	// command the conformance makes mandatory for the feature selection,
 	// and every optional one [Selection.Commands] selects, must have one, or
@@ -106,7 +107,7 @@ type Config struct {
 	// allowed and left out of AcceptedCommandList (and its response out of
 	// GeneratedCommandList) until [Server.Handle] registers one: the lists
 	// name the commands the server implements.
-	Handlers map[uint32]CommandHandler
+	Handlers map[datatype.CommandID]CommandHandler
 	// Clock is the time source of the quieter attributes' report throttles
 	// ([spec.Attribute.QuietInterval]); nil is [clock.System].
 	Clock clock.Clock
@@ -153,37 +154,37 @@ type Server struct {
 
 	// rule is the cluster author's write rule ([Config.WriteRule]);
 	// set once at construction, never replaced.
-	rule func(ctx context.Context, attrID uint32, value any) error
+	rule func(ctx context.Context, attrID datatype.AttributeID, value any) error
 
 	// mu guards beforeWrite, emitter, endpoint, mounted, handlers and
 	// values.
 	mu          sync.Mutex
-	beforeWrite func(ctx context.Context, attrID uint32, value any) error
-	values      map[uint32]any
+	beforeWrite func(ctx context.Context, attrID datatype.AttributeID, value any) error
+	values      map[datatype.AttributeID]any
 	// gen counts the stores that changed values; a check against the
 	// state takes it first and stores only while it has not moved
 	// ([Server.storeWith]), so a value is judged against the state it
 	// enters (review II, R2-C2-conc-1302).
 	gen      uint64
-	handlers map[uint32]CommandHandler
+	handlers map[datatype.CommandID]CommandHandler
 	// own are the handlers construction was given ([Config.Handlers]),
 	// which [Server.Handle] with a nil handler restores.
-	own map[uint32]CommandHandler
+	own map[datatype.CommandID]CommandHandler
 	// stubs are the mandatory commands construction found unimplemented
 	// ([Config.Unimplemented]) — the ones
 	// [Server.UnimplementedMandatoryCommands] reports while they have no
 	// handler. Every accepted command without a handler is unlisted
 	// ([Server.unimplementedLocked]), a stub or not.
-	stubs   []uint32
+	stubs   []datatype.CommandID
 	emitter contract.EventEmitter
 	// endpoint is the endpoint the server is mounted on, known once
 	// mounted ([Server.SetEndpoint]).
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	mounted  bool
 
 	// quiet holds the report throttle of every served quieter attribute,
 	// by id; set at construction, read-only after.
-	quiet map[uint32]*quietAttr
+	quiet map[datatype.AttributeID]*quietAttr
 
 	// commit, guarded by mu, collects while a controller's write runs its
 	// host veto and Sink the attributes a Set made meanwhile changed: they
@@ -244,8 +245,8 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 		Elements: inst,
 		source:   cfg.Source,
 		sink:     cfg.Sink,
-		values:   map[uint32]any{},
-		handlers: map[uint32]CommandHandler{},
+		values:   map[datatype.AttributeID]any{},
+		handlers: map[datatype.CommandID]CommandHandler{},
 
 		rule: cfg.WriteRule,
 	}
@@ -324,7 +325,7 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 
 // checkIn holds v to attrID's "in" constraint, if it states one; a null or
 // absent value is not judged.
-func (s *Server) checkIn(attrID uint32, v any, peers Siblings) error {
+func (s *Server) checkIn(attrID datatype.AttributeID, v any, peers Siblings) error {
 	a := s.def.Attribute(attrID)
 	if a == nil || a.Constraint.In == "" || v == nil {
 		return nil
@@ -356,12 +357,12 @@ func (s *Server) OnAttributeReport(cb func(change contract.Change)) (unsubscribe
 // MatterDataVersion implements [contract.ClusterDataVersion]: the
 // server's own version, the wire's on the
 // root endpoint and the Aggregator only.
-func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
 // MatterRead implements [contract.ClusterServer]: FeatureMap and
 // ClusterRevision, then — for a served attribute — the Source's value,
 // then the stored one. An attribute neither answers is absent.
-func (s *Server) MatterRead(attrID uint32) (any, bool) {
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -377,7 +378,7 @@ func (s *Server) MatterRead(attrID uint32) (any, bool) {
 }
 
 // Value returns the stored value of attrID; false when none is stored.
-func (s *Server) Value(attrID uint32) (any, bool) {
+func (s *Server) Value(attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v, ok := s.values[attrID]
@@ -394,14 +395,14 @@ func (s *Server) Value(attrID uint32) (any, bool) {
 // carries, FAILURE when it carries none. It is the hook the generated typed
 // server exposes as OnWrite. The server's own rule
 // ([Config.WriteRule]) is not touched.
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.mu.Lock()
 	s.beforeWrite = fn
 	s.mu.Unlock()
 }
 
 // peers resolves a sibling attribute a constraint names.
-func (s *Server) peers(attrID uint32) (any, bool) { return s.MatterRead(attrID) }
+func (s *Server) peers(attrID datatype.AttributeID) (any, bool) { return s.MatterRead(attrID) }
 
 // MatterWrite implements [contract.ClusterServer]: [Elements.ValidateWrite]
 // answers the status of a write the definition refuses; the
@@ -410,7 +411,7 @@ func (s *Server) peers(attrID uint32) (any, bool) { return s.MatterRead(attrID) 
 // veto ([Server.SetBeforeWrite]), when set, and to the Sink, each handed
 // the value in its stored form, and is stored, and a change bumps the
 // data version and is notified.
-func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -420,7 +421,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) erro
 // comparison that bumps the data version, made under the lock that stores
 // it (matter.js Datasource.ts:1479 at db021da0: an equal value, a list
 // deep-equal to the one held included, is no change).
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	changed, err := s.MatterWriteCommit(ctx, attrID, value)
 	return len(changed) > 0, err
 }
@@ -432,7 +433,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 // of the value the server holds (matter.js Datasource.ts:1476-1484 at
 // db021da0: a name is noted only when its value differs). The version
 // advances once for the whole list ([writeCommit]).
-func (s *Server) MatterWriteCommit(ctx context.Context, attrID uint32, value any) ([]uint32, error) {
+func (s *Server) MatterWriteCommit(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	// The write runs inside the server's commit window: one write's at a
 	// time, or the open one of the write whose veto or Sink makes this one
 	// ([Server.enterWindow]).
@@ -459,7 +460,7 @@ func (s *Server) MatterWriteCommit(ctx context.Context, attrID uint32, value any
 			notify()
 		}
 	}()
-	changed, wrote, err := func() ([]uint32, bool, error) {
+	changed, wrote, err := func() ([]datatype.AttributeID, bool, error) {
 		defer s.leaveWindow(c)
 		return s.writeIn(context.WithValue(ctx, commitKey{}, c), attrID, value, c)
 	}()
@@ -494,7 +495,7 @@ func (s *Server) MatterWriteCommit(ctx context.Context, attrID uint32, value any
 // write stored nothing of its own (refused, or the held value). own is the
 // commit of the window this write entered, nil for a write that joined an
 // open one.
-func (s *Server) writeIn(ctx context.Context, attrID uint32, value any, own *writeCommit) (changed []uint32, wrote bool, err error) {
+func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value any, own *writeCommit) (changed []datatype.AttributeID, wrote bool, err error) {
 	at := s.stateGen()
 	v, err := s.judgeWrite(attrID, value)
 	if err != nil {
@@ -521,7 +522,7 @@ func (s *Server) writeIn(ctx context.Context, attrID uint32, value any, own *wri
 	// the value, so a write it lets through at worst stores an equal value
 	// and answers unchanged.
 	if s.holds(attrID, v) {
-		return []uint32{}, false, nil
+		return []datatype.AttributeID{}, false, nil
 	}
 	if err := s.runWriteHooks(ctx, attrID, v); err != nil {
 		return nil, false, err
@@ -540,7 +541,7 @@ func (s *Server) writeIn(ctx context.Context, attrID uint32, value any, own *wri
 		// A joined write's store: while the commit it joined is open,
 		// its notification joins that commit's ([Server.storeWith]).
 		for {
-			all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[uint32]any{attrID: v}, nil, &at, nil)
+			all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, nil, &at, nil)
 			if !stale {
 				if notify != nil {
 					notify()
@@ -558,7 +559,7 @@ func (s *Server) writeIn(ctx context.Context, attrID uint32, value any, own *wri
 		s.commit = nil
 		earlier := own.changed
 		s.mu.Unlock()
-		all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[uint32]any{attrID: v}, earlier, &at, nil)
+		all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, earlier, &at, nil)
 		if !stale {
 			if notify != nil {
 				own.notifies = append(own.notifies, notify)
@@ -575,7 +576,7 @@ func (s *Server) writeIn(ctx context.Context, attrID uint32, value any, own *wri
 // judgeWrite holds a controller's write of attrID to the definition
 // against the state as it reads now: [Elements.ValidateWrite] and the
 // conformance of a struct's fields; v is the value in its stored form.
-func (s *Server) judgeWrite(attrID uint32, value any) (any, error) {
+func (s *Server) judgeWrite(attrID datatype.AttributeID, value any) (any, error) {
 	v, err := s.ValidateWrite(attrID, value, s.peers)
 	if err != nil {
 		return nil, err
@@ -591,7 +592,7 @@ func (s *Server) judgeWrite(attrID uint32, value any) (any, error) {
 
 // runWriteHooks runs the host's veto and the Sink of a controller's write
 // of attrID, in that order; the first error refuses the write.
-func (s *Server) runWriteHooks(ctx context.Context, attrID uint32, v any) error {
+func (s *Server) runWriteHooks(ctx context.Context, attrID datatype.AttributeID, v any) error {
 	s.mu.Lock()
 	veto := s.beforeWrite
 	s.mu.Unlock()
@@ -609,7 +610,7 @@ func (s *Server) runWriteHooks(ctx context.Context, attrID uint32, v any) error 
 // holds reports whether the server holds v for attrID: its stored value
 // is v (the comparison [Server.storeWith] makes) and, when a Source answers
 // the attribute, the Source's answer is v too.
-func (s *Server) holds(attrID uint32, v any) bool {
+func (s *Server) holds(attrID datatype.AttributeID, v any) bool {
 	s.mu.Lock()
 	old, ok := s.values[attrID]
 	s.mu.Unlock()
@@ -631,15 +632,15 @@ func (s *Server) holds(attrID uint32, v any) bool {
 // attribute the [Source] answers, the Source wins on read: Set stores and
 // reports a value no read shows — report such an attribute with
 // [Server.MarkChanged] instead.
-func (s *Server) Set(attrID uint32, value any) error {
-	return s.SetAttributes(map[uint32]any{attrID: value})
+func (s *Server) Set(attrID datatype.AttributeID, value any) error {
+	return s.SetAttributes(map[datatype.AttributeID]any{attrID: value})
 }
 
 // SetAttributes is [Server.Set] for several attributes at once: every
 // value is checked before any is stored, and the changes are reported
 // with one data-version bump and one notification, in id order, as the
 // host's ([contract.OriginHostSet]).
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	return s.SetAttributesFrom(contract.OriginHostSet, values)
 }
 
@@ -662,7 +663,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 // sibling stored meanwhile can refuse the patch (review II,
 // R2-C2-conc-1302). A sibling the [Source] answers is read as the Source
 // answers it; a change of it is the host's and not tracked here.
-func (s *Server) SetAttributesFrom(origin contract.Origin, values map[uint32]any) error {
+func (s *Server) SetAttributesFrom(origin contract.Origin, values map[datatype.AttributeID]any) error {
 	return s.setAttributesStored(nil, origin, values, nil)
 }
 
@@ -680,8 +681,8 @@ func (s *Server) SetAttributesFrom(origin contract.Origin, values map[uint32]any
 // tx, when it collects for this server (internal/changetx), is the host
 // set the Set belongs to: the change is stored now and told — and the
 // data version advanced — when the set closes tx ([Server.storeWith]).
-func (s *Server) setAttributesStored(tx *changetx.Tx, origin contract.Origin, values map[uint32]any, stored func()) error {
-	checked := make(map[uint32]any, len(values))
+func (s *Server) setAttributesStored(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, stored func()) error {
+	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.check(id, values[id])
 		if err != nil {
@@ -691,7 +692,7 @@ func (s *Server) setAttributesStored(tx *changetx.Tx, origin contract.Origin, va
 	}
 	// The siblings a bound, an "in" constraint or a field's conformance
 	// reads are the state with this change applied.
-	pending := func(attrID uint32) (any, bool) {
+	pending := func(attrID datatype.AttributeID) (any, bool) {
 		if v, ok := checked[attrID]; ok {
 			return v, true
 		}
@@ -730,7 +731,7 @@ func (s *Server) stateGen() uint64 {
 // The value is first patched with the defaults the feature selection
 // makes storage hold ([Elements.PatchDefaults]), as matter.js patches a
 // behavior's state over its defaults before it validates it.
-func (s *Server) check(attrID uint32, value any) (any, error) {
+func (s *Server) check(attrID datatype.AttributeID, value any) (any, error) {
 	if s.Serves(attrID) {
 		patched, err := s.PatchDefaults(attrID, value)
 		if err != nil {
@@ -743,14 +744,14 @@ func (s *Server) check(attrID uint32, value any) (any, error) {
 
 // unresolvedPeers resolves no sibling: a bound computed from a sibling's
 // name admits every value ([Siblings]).
-func unresolvedPeers(uint32) (any, bool) { return nil, false }
+func unresolvedPeers(datatype.AttributeID) (any, bool) { return nil, false }
 
 // checkInState holds a device-side value in its stored form to every check
 // that reads the state it enters, with peers resolving that state: its
 // type and constraint with the sibling bounds resolved
 // ([Elements.CheckValue]) and an "in" constraint. A refusal wraps
 // [ErrInvalidValue].
-func (s *Server) checkInState(attrID uint32, v any, peers Siblings) error {
+func (s *Server) checkInState(attrID datatype.AttributeID, v any, peers Siblings) error {
 	a := s.def.Attribute(attrID)
 	if a == nil {
 		return fmt.Errorf("%w: %s attribute 0x%04X is not defined", ErrInvalidValue, s.def.Name, attrID)
@@ -770,7 +771,7 @@ func (s *Server) checkInState(attrID uint32, v any, peers Siblings) error {
 // and returns it in its stored form (nil for null, the Go type of the
 // attribute's width). It is the check [Server.Set] applies, for a
 // self-held server's [AttributeSetter].
-func (i *Elements) CheckSet(attrID uint32, value any, peers Siblings) (any, error) {
+func (i *Elements) CheckSet(attrID datatype.AttributeID, value any, peers Siblings) (any, error) {
 	if !i.Serves(attrID) {
 		return nil, fmt.Errorf("%w: %s attribute 0x%04X", ErrNotServed, i.def.Name, attrID)
 	}
@@ -833,7 +834,7 @@ func defaultOf(t spec.Type, d any) (any, bool) {
 // without an earlier list); false, with nothing stored, when a change was
 // stored since. stored, when not nil, runs between the store and the
 // notification, under the server's lock ([Server.setAttributesStored]).
-func (s *Server) storeAt(tx *changetx.Tx, origin contract.Origin, values map[uint32]any, at uint64, stored func()) bool {
+func (s *Server) storeAt(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, at uint64, stored func()) bool {
 	_, notify, stale := s.storeWith(tx, origin, values, nil, &at, stored)
 	if stale {
 		return false
@@ -892,14 +893,14 @@ func (s *Server) told(notify func()) {
 // quieter throttles run after tx told its listeners, and the version
 // advances once when tx closes, before any listener is told — one host
 // set, one advance (F-db91886c-10).
-func (s *Server) storeWith(tx *changetx.Tx, origin contract.Origin, values map[uint32]any, earlier []uint32, at *uint64, stored func()) (all []uint32, notify func(), stale bool) {
+func (s *Server) storeWith(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, earlier []datatype.AttributeID, at *uint64, stored func()) (all []datatype.AttributeID, notify func(), stale bool) {
 	type quietChange struct {
 		qa              *quietAttr
 		wasNull, isNull bool
 	}
 	var (
-		changed, plain []uint32
-		quiets         = map[uint32]quietChange{}
+		changed, plain []datatype.AttributeID
+		quiets         = map[datatype.AttributeID]quietChange{}
 	)
 	s.mu.Lock()
 	if at != nil && *at != s.gen {
@@ -963,7 +964,7 @@ func (s *Server) storeWith(tx *changetx.Tx, origin contract.Origin, values map[u
 	s.mu.Unlock()
 	all = slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(changed), earlier...))))
 	if all == nil {
-		all = []uint32{}
+		all = []datatype.AttributeID{}
 	}
 	switch {
 	case len(all) == 0 || open != nil:
@@ -986,7 +987,7 @@ func (s *Server) storeWith(tx *changetx.Tx, origin contract.Origin, values map[u
 // before the server is mounted: it changes AcceptedCommandList and
 // GeneratedCommandList, and a change made later advances no data version
 // and reaches no subscriber.
-func (s *Server) Handle(cmdID uint32, fn CommandHandler) error {
+func (s *Server) Handle(cmdID datatype.CommandID, fn CommandHandler) error {
 	if !s.Elements.Accepts(cmdID) {
 		return fmt.Errorf("%w: %s command 0x%02X", ErrNotAccepted, s.def.Name, cmdID)
 	}
@@ -1000,7 +1001,7 @@ func (s *Server) Handle(cmdID uint32, fn CommandHandler) error {
 }
 
 // Handles reports whether an accepted command has a handler.
-func (s *Server) Handles(cmdID uint32) bool {
+func (s *Server) Handles(cmdID datatype.CommandID) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.Elements.Accepts(cmdID) && s.handlers[cmdID] != nil
@@ -1013,7 +1014,9 @@ func (s *Server) Handles(cmdID uint32) bool {
 // commands a behavior implements
 // (packages/node/src/behavior/cluster/ValidatedElements.ts:341-343,
 // behavior/internal/ServerBehaviorBacking.ts:122-136 at db021da0).
-func (s *Server) unimplementedLocked(cmdID uint32) bool { return s.handlers[cmdID] == nil }
+func (s *Server) unimplementedLocked(cmdID datatype.CommandID) bool {
+	return s.handlers[cmdID] == nil
+}
 
 // UnimplementedMandatoryCommands returns the request commands the
 // conformance requires for the feature selection that are still the
@@ -1024,10 +1027,10 @@ func (s *Server) unimplementedLocked(cmdID uint32) bool { return s.handlers[cmdI
 // (packages/node/src/behavior/cluster/ValidatedElements.ts:357-372 at
 // db91886c, #validateRequiredCommands). The device-type validator reports
 // each as a violation of the endpoint (endpoint.ViolationUnimplemented).
-func (s *Server) UnimplementedMandatoryCommands() []uint32 {
+func (s *Server) UnimplementedMandatoryCommands() []datatype.CommandID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []uint32
+	var out []datatype.CommandID
 	for _, id := range s.stubs {
 		if slices.Contains(s.required, id) && s.handlers[id] == nil {
 			out = append(out, id)
@@ -1038,7 +1041,7 @@ func (s *Server) UnimplementedMandatoryCommands() []uint32 {
 
 // Accepts reports whether the server accepts the request command: the
 // instance accepts it and it has a handler.
-func (s *Server) Accepts(cmdID uint32) bool {
+func (s *Server) Accepts(cmdID datatype.CommandID) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.Elements.Accepts(cmdID) && !s.unimplementedLocked(cmdID)
@@ -1048,7 +1051,7 @@ func (s *Server) Accepts(cmdID uint32) bool {
 // instance's accepted commands that have a handler
 // (ServerBehaviorBacking.ts:119-135 at db021da0 lists the implemented
 // commands only).
-func (s *Server) MatterAcceptedCommands() []uint32 {
+func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.DeleteFunc(s.Elements.MatterAcceptedCommands(), s.unimplementedLocked)
@@ -1056,10 +1059,10 @@ func (s *Server) MatterAcceptedCommands() []uint32 {
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
 // responses of the listed accepted commands (ServerBehaviorBacking.ts:137-148).
-func (s *Server) MatterGeneratedCommands() []uint32 {
+func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := []uint32{}
+	out := []datatype.CommandID{}
 	for _, id := range s.Elements.MatterAcceptedCommands() {
 		if s.unimplementedLocked(id) {
 			continue
@@ -1080,12 +1083,12 @@ func (s *Server) MatterGeneratedCommands() []uint32 {
 // MatterInvoke, as is the check of the response it answers
 // ([CheckResponse]); a direct call is a local one and is validated by
 // neither.
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return s.dispatch(ctx, cmdID, fields)
 }
 
 // dispatch runs the handler of an admitted request ([Server.MatterInvoke]).
-func (s *Server) dispatch(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) dispatch(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	s.mu.Lock()
 	fn := s.handlers[cmdID]
 	s.mu.Unlock()
@@ -1107,7 +1110,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the
 // server is mounted on, which [Server.EmitEvent] emits on. The bridge
 // calls it when it mounts the server.
-func (s *Server) SetEndpoint(endpoint uint16) {
+func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint, s.mounted = endpoint, true
 	s.mu.Unlock()
@@ -1121,7 +1124,7 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 // — and while it has no emitter: before mounting, or after the bridge
 // withdrew it from a server that left the topology
 // (SetMatterEventEmitter(nil)).
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	if !s.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, s.def.Name, eventID)
 	}
@@ -1139,7 +1142,7 @@ func (s *Server) EmitEvent(eventID uint32, data any) error {
 // it. An event outside EventList is an error ([ErrNotEmitted]); without
 // an emitter the event is dropped. It is [SelfHeld.Emit]'s
 // ([EventEmitting]).
-func (s *Server) emitOn(endpoint uint16, eventID uint32, data any) error {
+func (s *Server) emitOn(endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
 	if !s.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, s.def.Name, eventID)
 	}

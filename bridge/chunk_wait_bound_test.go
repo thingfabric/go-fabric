@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -35,14 +36,14 @@ type chunkWaitPeer struct {
 
 // pasePeersLookup resolves every session it holds and marks each one
 // PASE, so a wildcard read is served in full without an ACL.
-type pasePeersLookup map[uint16]*channel.Session
+type pasePeersLookup map[datatype.SessionID]*channel.Session
 
-func (l pasePeersLookup) Lookup(id uint16) (*channel.Session, bool) {
+func (l pasePeersLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
 	s, ok := l[id]
 	return s, ok
 }
 
-func (l pasePeersLookup) IsPASE(id uint16) (pase, ok bool) {
+func (l pasePeersLookup) IsPASE(id datatype.SessionID) (pase, ok bool) {
 	_, ok = l[id]
 	return ok, ok
 }
@@ -54,14 +55,14 @@ func chunkWaitPeers(t *testing.T, b *Bridge, n *memnet.Network, ids ...uint16) [
 	lookup := pasePeersLookup{}
 	peers := make([]chunkWaitPeer, 0, len(ids))
 	for _, id := range ids {
-		conn, peerSess, addr := chunkTestPeer(t, b, n, id)
+		conn, peerSess, addr := chunkTestPeer(t, b, n, datatype.SessionID(id))
 		b.mu.RLock()
-		bridgeSess, ok := b.sessions.Lookup(id)
+		bridgeSess, ok := b.sessions.Lookup(datatype.SessionID(id))
 		b.mu.RUnlock()
 		if !ok {
 			t.Fatalf("session %d not attached", id)
 		}
-		lookup[id] = bridgeSess
+		lookup[datatype.SessionID(id)] = bridgeSess
 		peers = append(peers, chunkWaitPeer{id: id, conn: conn, sess: peerSess, addr: addr})
 	}
 	b.AttachSessionLookup(lookup)
@@ -83,9 +84,9 @@ func sendToBridge(t *testing.T, b *Bridge, p chunkWaitPeer, datagram []byte) {
 }
 
 // wildcardRead seals a wildcard ReadRequest from p on exchange.
-func wildcardRead(t *testing.T, p chunkWaitPeer, exchange uint16) []byte {
+func wildcardRead(t *testing.T, p chunkWaitPeer, exchange datatype.ExchangeID) []byte {
 	t.Helper()
-	return encryptIMFromPeer(t, p.sess, p.id, message.ProtocolHeader{
+	return encryptIMFromPeer(t, p.sess, datatype.SessionID(p.id), message.ProtocolHeader{
 		Opcode: im.OpcodeReadRequest, ExchangeID: exchange, Initiator: true,
 	}, buildWildcardReadRequestPayload(t))
 }
@@ -106,7 +107,7 @@ func TestChunkWaitsOfOneSessionAreBounded(t *testing.T) {
 
 		const extra = 2
 		for i := range maxChunkWaitsPerSession + extra {
-			sendToBridge(t, b, a, wildcardRead(t, a, uint16(0x3100+i)))
+			sendToBridge(t, b, a, wildcardRead(t, a, datatype.ExchangeID(0x3100+i)))
 		}
 		var parked, busy int
 		for range maxChunkWaitsPerSession + extra {
@@ -148,7 +149,7 @@ func TestStopEndsPendingChunkWaits(t *testing.T) {
 		b.chunkStatusResponseTimeoutOverride = time.Minute
 		a := chunkWaitPeers(t, b, nw, 63)[0]
 		for i := range 2 {
-			sendToBridge(t, b, a, wildcardRead(t, a, uint16(0x3300+i)))
+			sendToBridge(t, b, a, wildcardRead(t, a, datatype.ExchangeID(0x3300+i)))
 		}
 		for range 2 {
 			if _, _, ok := readOneIMDatagram(t, a.conn, a.sess, 3*time.Second); !ok {
@@ -187,7 +188,7 @@ func TestSessionCloseEndsItsChunkWaits(t *testing.T) {
 		if _, _, ok := readOneIMDatagram(t, a.conn, a.sess, 3*time.Second); !ok {
 			t.Fatal("the read's first chunk did not reach the peer")
 		}
-		b.SessionClosed(a.id)
+		b.SessionClosed(datatype.SessionID(a.id))
 
 		wait, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
@@ -219,7 +220,7 @@ func TestSubscriptionCloseEndsItsPrimingWait(t *testing.T) {
 		if err != nil {
 			t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)
 		}
-		subscribe := encryptIMFromPeer(t, a.sess, a.id, message.ProtocolHeader{
+		subscribe := encryptIMFromPeer(t, a.sess, datatype.SessionID(a.id), message.ProtocolHeader{
 			Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x3500, Initiator: true,
 		}, payload)
 		priming := make(chan error, 1)
@@ -268,7 +269,7 @@ func TestReestablishPrimingWaitEnds(t *testing.T) {
 			b.mu.RUnlock()
 			cancel()
 		}, errChunkWaitAborted},
-		{"the session closes", func(b *Bridge, id uint16) { b.SessionClosed(id) }, errPeerGone},
+		{"the session closes", func(b *Bridge, id uint16) { b.SessionClosed(datatype.SessionID(id)) }, errPeerGone},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -276,11 +277,11 @@ func TestReestablishPrimingWaitEnds(t *testing.T) {
 				b, nw := newStartedBridgeNet(t)
 				b.chunkStatusResponseTimeoutOverride = time.Minute
 				p := chunkWaitPeers(t, b, nw, 65)[0]
-				target := subTarget{src: p.addr, sessionID: p.id, exchangeID: 0x3500}
+				target := subTarget{src: p.addr, sessionID: datatype.SessionID(p.id), exchangeID: 0x3500}
 				reports := make([]im.AttributeReport, 200)
 				for i := range reports {
 					reports[i] = im.AttributeReport{
-						Path:  im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: uint32(i), HasEndpoint: true, HasCluster: true, HasAttribute: true},
+						Path:  im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: datatype.AttributeID(i), HasEndpoint: true, HasCluster: true, HasAttribute: true},
 						Value: im.AttributeValue{Value: uint32(i)},
 					}
 				}
@@ -328,12 +329,12 @@ func TestChunkWaitsBoundTheBatchInvoke(t *testing.T) {
 		}
 		on := im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
 		off := im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true}
-		invoke := func(exchange uint16, payload []byte) uint8 {
+		invoke := func(exchange datatype.ExchangeID, payload []byte) uint8 {
 			t.Helper()
-			proto := message.ProtocolHeader{
+			proto := headerBytes(message.ProtocolHeader{
 				ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest,
 				ExchangeID: exchange, Initiator: true,
-			}.Marshal()
+			})
 			got, ok := dispatchInvokeCapture(t, b, nw, secureTestDatagram(t, b, proto, payload), 2*time.Second)
 			if !ok {
 				t.Fatalf("the invoke on exchange %#x was not answered", exchange)

@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/camera"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -201,7 +200,7 @@ func TestCameraPortRefusalTrace(t *testing.T) {
 	ring := diagevent.NewRing(8)
 	p := cameraPort{s: &served{listeners: map[uint64]func(CameraSignal){}}, ring: ring}
 	p.Refused(context.Background(), wrdef.SignalOffer, 7, 1, 0x55)
-	p.Refused(context.Background(), camera.Signal("end"), 8, 1, 0x55)
+	p.Refused(context.Background(), wrdef.Signal("end"), 8, 1, 0x55)
 	events := ring.Snapshot()
 	if len(events) != 2 {
 		t.Fatalf("events %+v", events)

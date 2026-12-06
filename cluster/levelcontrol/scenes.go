@@ -7,9 +7,10 @@ import (
 	"context"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // scenesRef boxes the scenes port for the atomic pointer.
@@ -95,8 +96,8 @@ func (s *Server) handOffExecutes(withOnOff bool, mask, override uint8) bool {
 // the recalled scene current afterwards. On the hand-off path the level
 // reaches the port as such a MoveToLevel, its TransitionTime in whole
 // tenths.
-func (s *Server) MatterApplySceneValues(ctx context.Context, values map[uint32]uint64, transitionMs uint32) {
-	v, ok := values[AttrCurrentLevel]
+func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
+	v, ok := values[lvldef.AttrCurrentLevel]
 	if !ok || s.src == nil || v < uint64(s.minLevel()) || v > uint64(lvldef.LevelMax) {
 		return
 	}
@@ -121,9 +122,9 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[uint32]u
 		return
 	}
 	tenths := uint16(min(transitionMs/100, maxTransitionTenths)) //nolint:gosec // bounded by maxTransitionTenths (native.go)
-	req := wire.MoveToLevelRequest{
-		Level: level, TransitionTime: &tenths,
-		OptionsMask: OptionExecuteIfOff, OptionsOverride: OptionExecuteIfOff,
+	req := lvldef.MoveToLevelRequest{
+		Level: level, TransitionTime: spec.Nullable[uint16]{Value: tenths},
+		OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
 	}
 	s.forwarding.Add(1)
 	err := s.src.MoveToLevel(ctx, req)

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 )
@@ -507,7 +508,7 @@ type RetainedEndpoint struct {
 	// EndpointID is the number stored for Key. It is informational: an
 	// Add of Key gets it back, a Forget of Key (or of the endpoint whose
 	// part Key was) frees it, and the number then no longer names Key.
-	EndpointID uint16
+	EndpointID datatype.EndpointNumber
 }
 
 // Retained returns the keys of the default partition that hold a stored

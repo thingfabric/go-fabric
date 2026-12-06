@@ -22,6 +22,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -52,49 +53,49 @@ func (s *faultingReadStore) ListFabrics(ctx context.Context) ([]store.FabricReco
 	return s.Store.ListFabrics(ctx)
 }
 
-func (s *faultingReadStore) GetFabric(ctx context.Context, fabric uint8) (store.FabricRecord, error) {
+func (s *faultingReadStore) GetFabric(ctx context.Context, fabric datatype.FabricIndex) (store.FabricRecord, error) {
 	if err := s.fault(); err != nil {
 		return store.FabricRecord{}, err
 	}
 	return s.Store.GetFabric(ctx, fabric)
 }
 
-func (s *faultingReadStore) GetIdentity(ctx context.Context, fabric uint8) (store.IdentityRecord, error) {
+func (s *faultingReadStore) GetIdentity(ctx context.Context, fabric datatype.FabricIndex) (store.IdentityRecord, error) {
 	if err := s.fault(); err != nil {
 		return store.IdentityRecord{}, err
 	}
 	return s.Store.GetIdentity(ctx, fabric)
 }
 
-func (s *faultingReadStore) ListACL(ctx context.Context, fabric uint8) ([]store.ACLEntry, error) {
+func (s *faultingReadStore) ListACL(ctx context.Context, fabric datatype.FabricIndex) ([]store.ACLEntry, error) {
 	if err := s.fault(); err != nil {
 		return nil, err
 	}
 	return s.Store.ListACL(ctx, fabric)
 }
 
-func (s *faultingReadStore) ListGroupKeySets(ctx context.Context, fabric uint8) ([]store.GroupKeySet, error) {
+func (s *faultingReadStore) ListGroupKeySets(ctx context.Context, fabric datatype.FabricIndex) ([]store.GroupKeySet, error) {
 	if err := s.fault(); err != nil {
 		return nil, err
 	}
 	return s.Store.ListGroupKeySets(ctx, fabric)
 }
 
-func (s *faultingReadStore) ListGroupKeyMappings(ctx context.Context, fabric uint8) ([]store.GroupKeyMapping, error) {
+func (s *faultingReadStore) ListGroupKeyMappings(ctx context.Context, fabric datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	if err := s.fault(); err != nil {
 		return nil, err
 	}
 	return s.Store.ListGroupKeyMappings(ctx, fabric)
 }
 
-func (s *faultingReadStore) ListGroupTable(ctx context.Context, fabric uint8) ([]store.GroupTableEntry, error) {
+func (s *faultingReadStore) ListGroupTable(ctx context.Context, fabric datatype.FabricIndex) ([]store.GroupTableEntry, error) {
 	if err := s.fault(); err != nil {
 		return nil, err
 	}
 	return s.Store.ListGroupTable(ctx, fabric)
 }
 
-func (s *faultingReadStore) ListGroupcastGroups(ctx context.Context, fabric uint8) ([]store.GroupcastGroup, error) {
+func (s *faultingReadStore) ListGroupcastGroups(ctx context.Context, fabric datatype.FabricIndex) ([]store.GroupcastGroup, error) {
 	if err := s.fault(); err != nil {
 		return nil, err
 	}
@@ -121,14 +122,14 @@ func twoFabricStore(t *testing.T) *store.Store {
 		root[0] = 0x04
 		root[1] = byte(id)
 		f, err := st.AddFabric(ctx, store.FabricRecord{
-			FabricID: id, NodeID: 0x0B0B, RootPublicKey: root, VendorID: 0xFFF1,
+			FabricID: datatype.FabricID(id), NodeID: 0x0B0B, RootPublicKey: root, VendorID: 0xFFF1,
 			CompressedID: [8]byte{byte(id)},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := st.UpsertIdentity(ctx, store.IdentityRecord{
-			FabricIndex: f, NOC: []byte{0x15, f, 0x18}, PrivateKey: make([]byte, 32), IPK: make([]byte, 16),
+			FabricIndex: f, NOC: []byte{0x15, byte(f), 0x18}, PrivateKey: make([]byte, 32), IPK: make([]byte, 16),
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -145,10 +146,10 @@ func twoFabricStore(t *testing.T) *store.Store {
 		if err := st.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: f, GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStart0: 1}); err != nil {
 			t.Fatal(err)
 		}
-		if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: uint16(f), GroupKeySetID: 7}); err != nil {
+		if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: datatype.GroupID(f), GroupKeySetID: 7}); err != nil {
 			t.Fatal(err)
 		}
-		if err := st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: uint16(f), Endpoints: []uint16{1}}); err != nil {
+		if err := st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: datatype.GroupID(f), Endpoints: []datatype.EndpointNumber{1}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -190,27 +191,27 @@ func fabricsOfList(t *testing.T, v any) []uint8 {
 	switch x := v.(type) {
 	case []mattercore.AccessControlEntryStruct:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	case []mattercore.AccessControlExtensionEntry:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	case []mattercore.GroupKeyMapStruct:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	case []mattercore.GroupInfoMapStruct:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	case []mattercore.FabricDescriptorStruct:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	case []mattercore.NOCStruct:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	default:
 		t.Fatalf("value %T is not a fabric-scoped list this test knows", v)
@@ -229,8 +230,8 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 	st := twoFabricStore(t)
 	for _, tc := range []struct {
 		name      string
-		cluster   uint32
-		attribute uint32
+		cluster   datatype.ClusterID
+		attribute datatype.AttributeID
 	}{
 		{"Acl", 0x001F, 0x0000},
 		{"Extension", 0x001F, 0x0001},
@@ -282,25 +283,29 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 // false) for every attribute, and its MatterRead answers every one.
 type hostScopedReader struct{}
 
-func (hostScopedReader) MatterClusterID() uint32 { return 0x003E }
+func (hostScopedReader) MatterClusterID() datatype.ClusterID { return 0x003E }
 
-func (hostScopedReader) MatterRead(attrID uint32) (any, bool) {
+func (hostScopedReader) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return []uint8{1, 2}, true
 }
 
-func (hostScopedReader) MatterReadFiltered(context.Context, uint32) (any, bool) {
+func (hostScopedReader) MatterReadFiltered(context.Context, datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (hostScopedReader) MatterWrite(context.Context, uint32, any) error { return nil }
+func (hostScopedReader) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
 
-func (hostScopedReader) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (hostScopedReader) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
-func (hostScopedReader) MatterReportable() []uint32 { return nil }
+func (hostScopedReader) MatterReportable() []datatype.AttributeID { return nil }
 
 // MatterAttributes lists Fabrics (0x0001, fabric-scoped) and
 // SupportedFabrics (0x0002), not NOCs (0x0000, fabric-scoped).
-func (hostScopedReader) MatterAttributes() []uint32 { return []uint32{0x0001, 0x0002} }
+func (hostScopedReader) MatterAttributes() []datatype.AttributeID {
+	return []datatype.AttributeID{0x0001, 0x0002}
+}
 
 var (
 	_ contract.FabricScopedReader     = hostScopedReader{}
@@ -322,7 +327,7 @@ func TestFabricScopedReaderNotOkOnARequest(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		ctx       context.Context
-		attribute uint32
+		attribute datatype.AttributeID
 		want      im.StatusCode
 	}{
 		{"served fabric-scoped attribute", request, 0x0001, im.StatusFailure},

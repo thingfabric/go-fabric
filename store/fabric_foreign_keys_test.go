@@ -12,6 +12,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -38,15 +39,15 @@ func seedEveryFabricTable(t *testing.T, s *store.Store, f uint8) {
 	t.Helper()
 	ctx := t.Context()
 	for what, err := range map[string]error{
-		"identity":   s.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: f, NOC: []byte{f}, PrivateKey: randomSecret(32), IPK: randomSecret(16)}),
-		"acl":        s.ReplaceACL(ctx, f, []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}}}),
-		"key set":    s.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: f, GroupKeySetID: 1, EpochKey0: randomSecret(16), EpochStart0: 1}),
-		"key map":    s.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: 1, GroupKeySetID: 1}),
-		"group":      s.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 1, Endpoints: []uint16{1}}),
-		"groupcast":  s.UpsertGroupcastGroup(ctx, store.GroupcastGroup{FabricIndex: f, GroupID: 1}),
-		"resumption": s.UpsertResumption(ctx, store.ResumptionRecord{FabricIndex: f, PeerNodeID: 7, ResumptionID: bytes.Repeat([]byte{f}, 16), SharedSecret: randomSecret(32)}),
-		"ota":        s.ReplaceDefaultOTAProviders(ctx, f, []store.OTAProviderLocation{{ProviderNodeID: 1}}),
-		"icd":        s.ReplaceICDRegistrations(ctx, f, []store.ICDRegistration{{CheckInNodeID: 1, MonitoredSubject: 1, Key: randomSecret(16)}}),
+		"identity":   s.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: datatype.FabricIndex(f), NOC: []byte{f}, PrivateKey: randomSecret(32), IPK: randomSecret(16)}),
+		"acl":        s.ReplaceACL(ctx, datatype.FabricIndex(f), []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}}}),
+		"key set":    s.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: datatype.FabricIndex(f), GroupKeySetID: 1, EpochKey0: randomSecret(16), EpochStart0: 1}),
+		"key map":    s.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: datatype.FabricIndex(f), GroupID: 1, GroupKeySetID: 1}),
+		"group":      s.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: datatype.FabricIndex(f), GroupID: 1, Endpoints: []datatype.EndpointNumber{1}}),
+		"groupcast":  s.UpsertGroupcastGroup(ctx, store.GroupcastGroup{FabricIndex: datatype.FabricIndex(f), GroupID: 1}),
+		"resumption": s.UpsertResumption(ctx, store.ResumptionRecord{FabricIndex: datatype.FabricIndex(f), PeerNodeID: 7, ResumptionID: bytes.Repeat([]byte{f}, 16), SharedSecret: randomSecret(32)}),
+		"ota":        s.ReplaceDefaultOTAProviders(ctx, datatype.FabricIndex(f), []store.OTAProviderLocation{{ProviderNodeID: 1}}),
+		"icd":        s.ReplaceICDRegistrations(ctx, datatype.FabricIndex(f), []store.ICDRegistration{{CheckInNodeID: 1, MonitoredSubject: 1, Key: randomSecret(16)}}),
 	} {
 		if err != nil {
 			t.Fatalf("seed %s: %v", what, err)
@@ -110,23 +111,23 @@ func TestFabricRemovalWithoutForeignKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []uint8{removed, kept, pending} {
+	for _, f := range []uint8{uint8(removed), uint8(kept), uint8(pending)} {
 		seedEveryFabricTable(t, s, f)
 	}
 
 	if err := s.RemoveFabric(ctx, removed); err != nil {
 		t.Fatal(err)
 	}
-	if left := fabricRowsLeft(t, db, removed); len(left) > 0 {
+	if left := fabricRowsLeft(t, db, uint8(removed)); len(left) > 0 {
 		t.Errorf("after RemoveFabric the fabric's rows are left: %v", left)
 	}
 	if was, err := s.RollbackFabric(ctx, pending); err != nil || was != store.FabricPendingAdd {
 		t.Fatalf("RollbackFabric = %v, %v", was, err)
 	}
-	if left := fabricRowsLeft(t, db, pending); len(left) > 0 {
+	if left := fabricRowsLeft(t, db, uint8(pending)); len(left) > 0 {
 		t.Errorf("after the rollback of a pending add the fabric's rows are left: %v", left)
 	}
-	if left := fabricRowsLeft(t, db, kept); len(left) != len(store.FabricOwnedTables()) {
+	if left := fabricRowsLeft(t, db, uint8(kept)); len(left) != len(store.FabricOwnedTables()) {
 		t.Errorf("the other fabric's rows = %v, want one in each of %v", left, store.FabricOwnedTables())
 	}
 	if err := s.RemoveFabric(ctx, removed); !errors.Is(err, store.ErrFabricNotFound) {
@@ -184,8 +185,8 @@ func TestFabricRemovalRollsBackAFailedDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []uint8{idx, pending} {
-		if err := s.ReplaceACL(ctx, f, []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}}}); err != nil {
+	for _, f := range []uint8{uint8(idx), uint8(pending)} {
+		if err := s.ReplaceACL(ctx, datatype.FabricIndex(f), []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -198,11 +199,11 @@ func TestFabricRemovalRollsBackAFailedDelete(t *testing.T) {
 	if _, err := s.RollbackFabric(ctx, pending); err == nil {
 		t.Error("RollbackFabric of a pending add with a fabric-owned table gone succeeded")
 	}
-	for _, f := range []uint8{idx, pending} {
-		if _, err := s.GetFabric(ctx, f); err != nil {
+	for _, f := range []uint8{uint8(idx), uint8(pending)} {
+		if _, err := s.GetFabric(ctx, datatype.FabricIndex(f)); err != nil {
 			t.Errorf("fabric %d after the failed removal: %v", f, err)
 		}
-		if acl, err := s.ListACL(ctx, f); err != nil || len(acl) != 1 {
+		if acl, err := s.ListACL(ctx, datatype.FabricIndex(f)); err != nil || len(acl) != 1 {
 			t.Errorf("fabric %d's ACL after the failed removal = %d entries, %v", f, len(acl), err)
 		}
 	}

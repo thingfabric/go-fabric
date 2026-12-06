@@ -11,6 +11,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -18,7 +19,7 @@ import (
 // ---- helpers ----
 
 // mkPath builds a fully-concrete ConcreteAttributePath (all Has* = true).
-func mkPath(endpoint uint16, cluster, attribute uint32) im.ConcreteAttributePath {
+func mkPath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Endpoint:     endpoint,
 		Cluster:      cluster,
@@ -32,7 +33,7 @@ func mkPath(endpoint uint16, cluster, attribute uint32) im.ConcreteAttributePath
 // mkWildcardPath builds a path where only the supplied dimensions are
 // constrained. Pass 0 for a dimension to leave it as a wildcard
 // (HasX = false). Use the named helpers below for clarity.
-func mkWildcardCluster(cluster uint32) im.ConcreteAttributePath {
+func mkWildcardCluster(cluster datatype.ClusterID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Cluster:    cluster,
 		HasCluster: true,
@@ -201,7 +202,7 @@ func TestSubscribe_MultipleIDs_AreUnique(t *testing.T) {
 	seen := make(map[uint32]bool)
 	for i := range 5 {
 		args := defaultArgs()
-		args.SessionID = uint16(i + 1) //nolint:gosec // G115: i bounded by loop constant
+		args.SessionID = datatype.SessionID(i + 1) //nolint:gosec // G115: i bounded by loop constant
 		sub, err := m.Subscribe(args)
 		if err != nil {
 			t.Fatalf("Subscribe #%d: %v", i, err)
@@ -267,7 +268,7 @@ func TestSubscribe_FabricQuotaExceeded(t *testing.T) {
 	m := newManager(cfg, nil)
 	for i := range 2 {
 		args := defaultArgs()
-		args.SessionID = uint16(i + 1) //nolint:gosec // G115: i bounded by loop constant
+		args.SessionID = datatype.SessionID(i + 1) //nolint:gosec // G115: i bounded by loop constant
 		if _, err := m.Subscribe(args); err != nil {
 			t.Fatalf("Subscribe #%d: %v", i, err)
 		}
@@ -290,10 +291,10 @@ func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 	t.Parallel()
 	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
 	var terminated []uint32
-	m.SetOnSubscriptionTerminated(func(id uint32, _ uint8) { terminated = append(terminated, id) })
-	subscribe := func(fabric uint8, peer uint64, session uint16, evict bool) (*subscription.Subscription, error) {
+	m.SetOnSubscriptionTerminated(func(id uint32, _ datatype.FabricIndex) { terminated = append(terminated, id) })
+	subscribe := func(fabric datatype.FabricIndex, peer uint64, session uint16, evict bool) (*subscription.Subscription, error) {
 		args := defaultArgs()
-		args.FabricIndex, args.PeerNodeID, args.SessionID, args.EvictAtQuota = fabric, peer, session, evict
+		args.FabricIndex, args.PeerNodeID, args.SessionID, args.EvictAtQuota = fabric, datatype.NodeID(peer), datatype.SessionID(session), evict
 		return m.Subscribe(args)
 	}
 	other, err := subscribe(2, 0xB001, 50, false)
@@ -919,7 +920,7 @@ func TestConcurrent_OnAttributeChanged_Tick_Subscribe_Close(t *testing.T) {
 	subs := make([]*subscription.Subscription, 8)
 	for i := range 8 {
 		args := defaultArgs()
-		args.SessionID = uint16(i + 1) //nolint:gosec // G115: i bounded by 8
+		args.SessionID = datatype.SessionID(i + 1) //nolint:gosec // G115: i bounded by 8
 		sub, err := m.Subscribe(args)
 		if err != nil {
 			t.Fatalf("pre-populate Subscribe #%d: %v", i, err)
@@ -951,8 +952,8 @@ func TestConcurrent_OnAttributeChanged_Tick_Subscribe_Close(t *testing.T) {
 		go func(idx int) {
 			defer wg.Done()
 			args := defaultArgs()
-			args.FabricIndex = uint8(idx + 2)  //nolint:gosec // G115: idx bounded by 4
-			args.SessionID = uint16(100 + idx) //nolint:gosec // G115: idx bounded by 4
+			args.FabricIndex = datatype.FabricIndex(idx + 2) //nolint:gosec // G115: idx bounded by 4
+			args.SessionID = datatype.SessionID(100 + idx)   //nolint:gosec // G115: idx bounded by 4
 			_, _ = m.Subscribe(args)
 		}(i)
 	}
@@ -1871,10 +1872,10 @@ func TestDeferReports(t *testing.T) {
 	}
 	start := time.Now()
 	sub.TouchLastReport(start)
-	m.DeferReports(map[uint16]bool{9: true}, time.Hour) // endpoint 1 is not selected
+	m.DeferReports(map[datatype.EndpointNumber]bool{9: true}, time.Hour) // endpoint 1 is not selected
 	m.OnAttributeChanged(p)
 	m.Tick(context.Background(), start.Add(100*time.Millisecond))
-	m.DeferReports(map[uint16]bool{1: true}, time.Hour)
+	m.DeferReports(map[datatype.EndpointNumber]bool{1: true}, time.Hour)
 	m.OnAttributeChanged(p)
 	m.Tick(context.Background(), start.Add(200*time.Millisecond))
 	mu.Lock()

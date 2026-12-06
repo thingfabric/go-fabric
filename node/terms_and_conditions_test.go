@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -79,7 +80,7 @@ func TestNodeTermsAndConditionsServed(t *testing.T) {
 	// The report lists the row's decision on the root.
 	var found bool
 	for _, c := range m.pair.Device.Node().Surface().Effective.Root.Clusters {
-		if c.ID == gencommdef.ClusterID {
+		if datatype.ClusterID(c.ID) == gencommdef.ClusterID {
 			found = c.FeatureMap&uint32(gencommdef.FeatureTermsAndConditions) != 0
 		}
 	}

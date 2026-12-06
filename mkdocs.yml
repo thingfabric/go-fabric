@@ -138,6 +138,7 @@ nav:
           - "ADR 0031 — BLE and Wi-Fi provisioning on the device side": adr/0031-ble-and-wifi-provisioning-on-the-device-side.md
           - "ADR 0032 — The device side's peer path: established on client/, reused where the session lives, composed in node": adr/0032-the-device-sides-peer-path.md
           - "ADR 0033 — cluster/spec split: the model vocabulary stays, the server runtime moves to cluster/specserver": adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md
+          - "ADR 0034 — One transport seam: one StatusReport, one handshake reply, one set of session intervals, one resolver, one carrier, a checking encoder, typed transport ids": adr/0034-one-transport-seam.md
       - Glossary: reference/glossary.md
       - Device types: reference/device-types.md
       - Specification levels: reference/spec-levels.md

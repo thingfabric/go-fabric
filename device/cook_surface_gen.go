@@ -9,13 +9,14 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	temperaturecontroldef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // CookSurface device type identity: 0x0077, revision 2.
 const (
-	CookSurfaceID       schema.DeviceTypeID = 0x0077
-	CookSurfaceRevision uint16              = 2
+	CookSurfaceID       datatype.DeviceTypeID = 0x0077
+	CookSurfaceRevision uint16                = 2
 )
 
 // CookSurfaceType returns the CookSurface device type, matter.js's packages/node/src/devices/cook-surface.ts;

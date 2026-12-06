@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The ICD client cases in matter.js's own direction: the module's
@@ -140,7 +141,7 @@ func (r *icdRun) commission(th *goTH) error {
 
 // served is the TH's log of an invoke of an IcdManagement command on the
 // root since a mark (bridge's matter.rx.im.invoke req_paths).
-func served(th *goTH, from int, cluster, cmd uint32) bool {
+func served(th *goTH, from int, cluster datatype.ClusterID, cmd datatype.CommandID) bool {
 	return strings.Contains(thLogSince(th, from), fmt.Sprintf(`req_paths="ep=0 cl=0x%04X cmd=0x%X"`, cluster, cmd))
 }
 
@@ -166,7 +167,7 @@ func registeredClients(th *goTH, n *client.Node) ([][3]uint64, error) {
 }
 
 // ownNodeID is the DUT's operational node id on its fabric.
-func (r *icdRun) ownNodeID() uint64 { return r.ctrl.Fabric().RootNodeID }
+func (r *icdRun) ownNodeID() datatype.NodeID { return r.ctrl.Fabric().RootNodeID }
 
 // register is the RegisterClient half of TC-ICDM-6.1 step 1 and
 // TC-ICDB-1.3 step 1: the DUT registers, the TH served RegisterClient and
@@ -192,7 +193,7 @@ func (r *icdRun) register(th *goTH, opts client.ICDRegisterOptions) (client.ICDR
 		return reg, err
 	}
 	own := r.ownNodeID()
-	if len(clients) != 1 || clients[0][0] != own || clients[0][1] != own || clients[0][2] != uint64(icdmanagement.ClientTypePermanent) {
+	if len(clients) != 1 || datatype.NodeID(clients[0][0]) != own || datatype.NodeID(clients[0][1]) != own || clients[0][2] != uint64(icdmanagement.ClientTypePermanent) {
 		return reg, fmt.Errorf("the TH lists %v (CheckInNodeID, MonitoredSubject, ClientType), want the DUT's node %d as both, Permanent", clients, own)
 	}
 	th.note("RegisterClient answered with ICDCounter=%d; the TH served it and lists CheckInNodeID=MonitoredSubject=%d (the DUT), ClientType Permanent; the DUT's Key has %d bytes",

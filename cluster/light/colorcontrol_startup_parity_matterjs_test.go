@@ -25,7 +25,7 @@ func TestStartUpColorTemperatureMiredsIsApplied(t *testing.T) {
 	xy := light.ColorModeXY
 	u16 := func(v uint16) *uint16 { return &v }
 	base := light.ColorControlServerConfig{
-		Features:  light.ColorFeatureColorTemperature | light.ColorFeatureXY,
+		Features:  ccdef.FeatureColorTemperature | ccdef.FeatureXy,
 		MinMireds: 153, MaxMireds: 370, InitialMireds: 370, InitialColorMode: &xy,
 	}
 	read := func(srv *light.ColorControlServer) string {
@@ -91,7 +91,7 @@ func TestInitialMiredsCropsToTheEffectiveRange(t *testing.T) {
 		{153, 0, 100, 153},
 	} {
 		srv, err := light.NewColorControl(light.ColorControlServerConfig{
-			Features:  light.ColorFeatureColorTemperature,
+			Features:  ccdef.FeatureColorTemperature,
 			MinMireds: c.min, MaxMireds: c.max, InitialMireds: c.initial,
 		})
 		if err != nil {

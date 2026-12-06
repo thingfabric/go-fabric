@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/surface/surfacetest"
 )
@@ -17,7 +18,7 @@ import (
 // type-mandated one with the rewritten reason; a warn rule keeps an
 // element with its warning row.
 func TestSurfaceProfile(t *testing.T) {
-	r, _ := OnOffLightType().Server(onOffID)
+	r, _ := OnOffLightType().Server(datatype.ClusterID(onOffID))
 	base, bit := optionalFeature(t, r)
 	mandated := uint32(1) << bits.TrailingZeros32(r.Features)
 	feature := func(id uint32) surface.ElementPattern {
@@ -31,7 +32,7 @@ func TestSurfaceProfile(t *testing.T) {
 	policies := surfacetest.WithProfiles(surface.Policies{}, prof)
 	opts := testOptions("light")
 	opts.Surface = policies
-	d, err := New(OnOffLightType(), opts, withFeatures(onOffID, base|bit))
+	d, err := New(OnOffLightType(), opts, withFeatures(datatype.ClusterID(onOffID), base|bit))
 	if err != nil {
 		t.Fatal(err)
 	}

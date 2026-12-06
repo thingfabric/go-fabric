@@ -13,9 +13,12 @@ import (
 	"sync"
 	"time"
 
+	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -67,7 +70,7 @@ type SessionLookup interface {
 	// (core.WithInvokeSession) — a CSRRequest binds to it and AddNOC must
 	// come on it — so a fresh object per call would leave a CSR that its
 	// own session cannot consume (review II, Fable R3-1b).
-	Lookup(sessionID uint16) (*channel.Session, bool)
+	Lookup(sessionID datatype.SessionID) (*channel.Session, bool)
 }
 
 // noopSessionLookup is the default when the bridge starts without a
@@ -77,7 +80,7 @@ type SessionLookup interface {
 // operational manager).
 type noopSessionLookup struct{}
 
-func (noopSessionLookup) Lookup(uint16) (*channel.Session, bool) { return nil, false }
+func (noopSessionLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
 // AttachSessionLookup wires a session lookup into the bridge after
 // construction. Calling this twice replaces the previous lookup.
@@ -378,7 +381,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 // messages name the exchange of a live handshake can fill it.
 type unsecuredWindowTable struct {
 	mu      sync.Mutex
-	entries map[uint64]*unsecuredWindowEntry
+	entries map[datatype.NodeID]*unsecuredWindowEntry
 }
 
 // unsecuredWindowEntry is one source's window and what holds it.
@@ -391,7 +394,7 @@ type unsecuredWindowEntry struct {
 	// A message's end prunes those that hold no state any more, so the
 	// set stays within the live handshakes and the messages in dispatch,
 	// and it never holds more than [maxUnsecuredWindowExchanges].
-	exchanges []uint16
+	exchanges []datatype.ExchangeID
 	// inUse counts the source's messages between their window lookup and
 	// the end of their dispatch; such a window is never swept.
 	inUse int
@@ -409,7 +412,7 @@ func (t *unsecuredWindowTable) len() int {
 // ([Bridge.releaseUnsecuredWindow] ends it). Before it creates a window it
 // sweeps those whose handshake is over; past [maxUnsecuredWindows] it
 // returns nil and the message is treated as fresh.
-func (b *Bridge) acquireUnsecuredWindow(id uint64, use bool) *mrp.Window {
+func (b *Bridge) acquireUnsecuredWindow(id datatype.NodeID, use bool) *mrp.Window {
 	t := &b.unsecuredWindows
 	t.mu.Lock()
 	if e, ok := t.entries[id]; ok {
@@ -433,7 +436,7 @@ func (b *Bridge) acquireUnsecuredWindow(id uint64, use bool) *mrp.Window {
 		return nil
 	}
 	if t.entries == nil {
-		t.entries = make(map[uint64]*unsecuredWindowEntry)
+		t.entries = make(map[datatype.NodeID]*unsecuredWindowEntry)
 	}
 	e := &unsecuredWindowEntry{window: mrp.NewWindow()}
 	if use {
@@ -467,7 +470,7 @@ const maxUnsecuredWindowExchanges = 4
 // bindUnsecuredWindow adds exchangeID to the exchanges of hdr's unsecured
 // source, up to [maxUnsecuredWindowExchanges]; the caller binds new
 // messages only, so a replayed datagram moves nothing.
-func (b *Bridge) bindUnsecuredWindow(hdr *message.Header, exchangeID uint16) {
+func (b *Bridge) bindUnsecuredWindow(hdr *message.Header, exchangeID datatype.ExchangeID) {
 	id, ok := unsecuredSource(hdr)
 	if !ok {
 		return
@@ -475,7 +478,7 @@ func (b *Bridge) bindUnsecuredWindow(hdr *message.Header, exchangeID uint16) {
 	t := &b.unsecuredWindows
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if e, ok := t.entries[id]; ok && len(e.exchanges) < maxUnsecuredWindowExchanges && !slices.Contains(e.exchanges, exchangeID) {
+	if e, ok := t.entries[datatype.NodeID(id)]; ok && len(e.exchanges) < maxUnsecuredWindowExchanges && !slices.Contains(e.exchanges, exchangeID) {
 		e.exchanges = append(e.exchanges, exchangeID)
 	}
 }
@@ -483,8 +486,8 @@ func (b *Bridge) bindUnsecuredWindow(hdr *message.Header, exchangeID uint16) {
 // liveUnsecuredExchanges returns those of source id's exchanges that hold
 // handshake state of that source. The caller must not hold the window
 // table's lock.
-func (b *Bridge) liveUnsecuredExchanges(id uint64, exchanges []uint16) []uint16 {
-	var live []uint16
+func (b *Bridge) liveUnsecuredExchanges(id datatype.NodeID, exchanges []datatype.ExchangeID) []datatype.ExchangeID {
+	var live []datatype.ExchangeID
 	for _, exchange := range exchanges {
 		if b.unsecuredExchangeLive(HandshakeKey{InitiatorNodeID: id, ExchangeID: exchange}) {
 			live = append(live, exchange)
@@ -505,7 +508,7 @@ func (b *Bridge) releaseUnsecuredWindow(hdr *message.Header) {
 	}
 	t := &b.unsecuredWindows
 	t.mu.Lock()
-	e, ok := t.entries[id]
+	e, ok := t.entries[datatype.NodeID(id)]
 	if !ok {
 		t.mu.Unlock()
 		return
@@ -518,17 +521,17 @@ func (b *Bridge) releaseUnsecuredWindow(hdr *message.Header) {
 	if !idle {
 		return
 	}
-	live := b.liveUnsecuredExchanges(id, exchanges)
+	live := b.liveUnsecuredExchanges(datatype.NodeID(id), exchanges)
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if cur, ok := t.entries[id]; !ok || cur != e || e.inUse != 0 || !slices.Equal(e.exchanges, exchanges) {
+	if cur, ok := t.entries[datatype.NodeID(id)]; !ok || cur != e || e.inUse != 0 || !slices.Equal(e.exchanges, exchanges) {
 		return
 	}
 	if len(exchanges) > 0 && len(live) > 0 {
 		e.exchanges = live
 		return
 	}
-	delete(t.entries, id)
+	delete(t.entries, datatype.NodeID(id))
 }
 
 // sweepUnsecuredWindows drops every window that no message is in dispatch
@@ -637,7 +640,7 @@ func (b *Bridge) decryptIfNeeded(hdr *message.Header, body []byte) (plaintext []
 		// source node id there is nothing stable to key on — treat as fresh
 		// (the handshake handler's own state-replay guard still catches it).
 		if hdr.HasSourceNodeID && hdr.SourceNodeID != 0 {
-			if w := b.acquireUnsecuredWindow(hdr.SourceNodeID, true); w != nil && !w.Accept(hdr.MessageCounter) {
+			if w := b.acquireUnsecuredWindow(datatype.NodeID(hdr.SourceNodeID), true); w != nil && !w.Accept(hdr.MessageCounter) {
 				return body, true, nil
 			}
 		}
@@ -705,7 +708,7 @@ func (b *Bridge) decryptIfNeeded(hdr *message.Header, body []byte) (plaintext []
 // rx=false marks an outbound secure send (idle-reaper timestamp only).
 // The Go translation of matter.js Session.ts:127 notifyActivity — a
 // lookup without the capability (test fakes) degrades to a no-op.
-func (b *Bridge) notifySessionActivity(sessionID uint16, rx bool) {
+func (b *Bridge) notifySessionActivity(sessionID datatype.SessionID, rx bool) {
 	b.mu.RLock()
 	lookup := b.sessions
 	b.mu.RUnlock()
@@ -876,7 +879,7 @@ func (b *Bridge) unsolicitedRequest(src net.Addr, requestHdr *message.Header, pr
 // src/app/TimedHandler.cpp:61-72 at 6170af84 answers Timeout before it
 // looks at the message. The mismatch for a set flag without a window was
 // found by the CHIP Python harness (TC-IDM-1.2 step 8).
-func (b *Bridge) checkTimedGate(timedFlag bool, sessionID, exchangeID uint16) (im.StatusCode, bool) {
+func (b *Bridge) checkTimedGate(timedFlag bool, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) (im.StatusCode, bool) {
 	raw, window := b.routing.timedDeadlines.LoadAndDelete(timedKey{sessionID: sessionID, exchangeID: exchangeID})
 	if window {
 		if deadline, isTime := raw.(time.Time); !isTime || b.clk().Now().After(deadline) {
@@ -893,7 +896,7 @@ func (b *Bridge) checkTimedGate(timedFlag bool, sessionID, exchangeID uint16) (i
 // has not expired, without consuming it — matter.js
 // exchange.hasActiveTimedInteraction()
 // (packages/protocol/src/protocol/MessageExchange.ts:1101-1103 at db021da0).
-func (b *Bridge) timedWindowRunning(sessionID, exchangeID uint16) bool {
+func (b *Bridge) timedWindowRunning(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) bool {
 	raw, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionID, exchangeID: exchangeID})
 	if !ok {
 		return false
@@ -948,7 +951,7 @@ func (b *Bridge) NotifyDeviceReachable(scope, deviceAddress string, reachable bo
 // BridgedDeviceBasicInformationServer, which reacts to a change of its
 // Reachable with the event (BridgedDeviceBasicInformationServer.ts:37
 // reactTo, #emitReachableChange at :100-102).
-func (b *Bridge) NotifyEndpointReachable(endpointID uint16, reachable bool) bool {
+func (b *Bridge) NotifyEndpointReachable(endpointID datatype.EndpointNumber, reachable bool) bool {
 	if b == nil {
 		return false
 	}
@@ -973,7 +976,7 @@ func (b *Bridge) NotifyEndpointReachable(endpointID uint16, reachable bool) bool
 // name. It reports false when no bridged endpoint has the id; a refused
 // store serves nothing, reports nothing and is returned
 // (R2-P5-apidev-16, decision 226).
-func (b *Bridge) NotifyEndpointNodeLabel(endpointID uint16, label string) (bool, error) {
+func (b *Bridge) NotifyEndpointNodeLabel(endpointID datatype.EndpointNumber, label string) (bool, error) {
 	ep := b.bridgedEndpoint(endpointID)
 	if ep == nil {
 		return false, nil
@@ -991,7 +994,7 @@ func (b *Bridge) NotifyEndpointNodeLabel(endpointID uint16, label string) (bool,
 // When it is served, the cluster's DataVersion is bumped and the attribute
 // marked dirty, as for a rename; a written label keeps winning and nothing
 // is reported. It reports false when no bridged endpoint has the id.
-func (b *Bridge) NotifyEndpointHostName(endpointID uint16, name string) bool {
+func (b *Bridge) NotifyEndpointHostName(endpointID datatype.EndpointNumber, name string) bool {
 	ep := b.bridgedEndpoint(endpointID)
 	if ep == nil {
 		return false
@@ -1004,7 +1007,7 @@ func (b *Bridge) NotifyEndpointHostName(endpointID uint16, name string) bool {
 
 // bridgedEndpoint is the bridged endpoint with id endpointID of the
 // running topology, nil when there is none.
-func (b *Bridge) bridgedEndpoint(endpointID uint16) *endpoint.Endpoint {
+func (b *Bridge) bridgedEndpoint(endpointID datatype.EndpointNumber) *endpoint.Endpoint {
 	if b == nil {
 		return nil
 	}
@@ -1044,7 +1047,7 @@ func (b *Bridge) notifyReachable(ep *endpoint.Endpoint, reachable bool) {
 	b.MatterEmitEvent(ep.ID,
 		core.BridgedDeviceBasicInformationClusterID,
 		core.EventReachableChanged,
-		core.ReachableChangedEvent{ReachableNewValue: reachable},
+		bdbidef.ReachableChangedEvent{ReachableNewValue: reachable},
 		contract.EventPriorityInfo)
 	// Advance the endpoint-hosted BDBI DataVersion — the reachability
 	// flip is a cluster state change, so DataVersionFilters must miss
@@ -1142,7 +1145,7 @@ func (b *Bridge) replyTimedStatus(src net.Addr, requestHdr *message.Header, prot
 
 // protocolHeaderSize returns the wire size of a decoded
 // ProtocolHeader. Matches the encode-side layout in
-// [message.ProtocolHeader.Marshal].
+// [message.ProtocolHeader.MarshalPayload].
 func protocolHeaderSize(p message.ProtocolHeader) int {
 	size := 6 // flags + opcode + exchange-id + protocol-id
 	if p.HasVendorID {
@@ -1183,7 +1186,7 @@ func srcString(src net.Addr) string {
 // A version may never decrease, so a host that raises one keeps it.
 type ConfigurationVersions struct {
 	Node    uint32
-	Bridged map[uint16]uint32
+	Bridged map[datatype.EndpointNumber]uint32
 }
 
 // IncreaseConfigurationVersion raises the BridgedDeviceBasicInformation
@@ -1197,7 +1200,7 @@ type ConfigurationVersions struct {
 // raises the root's BasicInformationServer version when called standalone
 // (TC-BRBINFO-3.2).
 func (b *Bridge) IncreaseConfigurationVersion(scope, deviceAddress string) ConfigurationVersions {
-	out := ConfigurationVersions{Bridged: map[uint16]uint32{}}
+	out := ConfigurationVersions{Bridged: map[datatype.EndpointNumber]uint32{}}
 	if b.increaseBridgedConfigurationVersion(scope, deviceAddress, out.Bridged) > 0 {
 		out.Node = b.IncreaseNodeConfigurationVersion()
 	}
@@ -1210,7 +1213,7 @@ func (b *Bridge) IncreaseConfigurationVersion(scope, deviceAddress string) Confi
 // and leave the node's to the enclosing call, which raises it once.
 type ConfigurationChange struct {
 	b       *Bridge
-	bridged map[uint16]uint32
+	bridged map[datatype.EndpointNumber]uint32
 }
 
 // IncreaseConfigurationVersion raises the BridgedDeviceBasicInformation
@@ -1219,8 +1222,8 @@ type ConfigurationChange struct {
 // returns the endpoints it raised with their new versions.
 // Mirrors matter.js BridgedDeviceBasicInformationServer.ts:79 (no root
 // increment under a shared context).
-func (c *ConfigurationChange) IncreaseConfigurationVersion(scope, deviceAddress string) map[uint16]uint32 {
-	raised := map[uint16]uint32{}
+func (c *ConfigurationChange) IncreaseConfigurationVersion(scope, deviceAddress string) map[datatype.EndpointNumber]uint32 {
+	raised := map[datatype.EndpointNumber]uint32{}
 	c.b.increaseBridgedConfigurationVersion(scope, deviceAddress, raised)
 	for id, v := range raised {
 		c.bridged[id] = v
@@ -1236,7 +1239,7 @@ func (c *ConfigurationChange) IncreaseConfigurationVersion(scope, deviceAddress 
 // and a part carry no BridgedDeviceBasicInformation). The node raises it
 // for an endpoint whose served surface changed (node.Node, ADR 0030
 // decision 6).
-func (c *ConfigurationChange) IncreaseEndpointConfigurationVersion(id uint16) (uint32, bool) {
+func (c *ConfigurationChange) IncreaseEndpointConfigurationVersion(id datatype.EndpointNumber) (uint32, bool) {
 	topo := c.b.Topology()
 	if topo == nil {
 		return 0, false
@@ -1263,7 +1266,7 @@ func (c *ConfigurationChange) IncreaseEndpointConfigurationVersion(id uint16) (u
 // afterwards) and BridgedDeviceBasicInformationServer.increaseConfigurationVersion
 // with the shared context (BridgedDeviceBasicInformationServer.ts:72-90).
 func (b *Bridge) IncreaseNodeConfigurationVersionWith(change func(*ConfigurationChange)) ConfigurationVersions {
-	out := ConfigurationVersions{Bridged: map[uint16]uint32{}}
+	out := ConfigurationVersions{Bridged: map[datatype.EndpointNumber]uint32{}}
 	if b == nil {
 		return out
 	}
@@ -1276,7 +1279,7 @@ func (b *Bridge) IncreaseNodeConfigurationVersionWith(change func(*Configuration
 
 // increaseBridgedConfigurationVersion raises the device's bridged
 // endpoints into raised, marks each dirty and returns how many it raised.
-func (b *Bridge) increaseBridgedConfigurationVersion(scope, deviceAddress string, raised map[uint16]uint32) int {
+func (b *Bridge) increaseBridgedConfigurationVersion(scope, deviceAddress string, raised map[datatype.EndpointNumber]uint32) int {
 	if b == nil {
 		return 0
 	}
@@ -1316,16 +1319,16 @@ func (b *Bridge) IncreaseNodeConfigurationVersion() uint32 {
 		return 0
 	}
 	for _, srv := range endpoint.ClusterServers(root) {
-		if bi, ok := srv.(*core.BasicInformation); ok {
+		if bi, ok := srv.(contract.ConfigurationVersionServer); ok && srv.MatterClusterID() == bidef.ClusterID {
 			v := bi.IncreaseConfigurationVersion()
-			markConfigurationVersionDirty(b.subscriptionManagerLocked(), 0, 0x0028) // BasicInformation
+			markConfigurationVersionDirty(b.subscriptionManagerLocked(), 0, bidef.ClusterID)
 			return v
 		}
 	}
 	return 0
 }
 
-func markConfigurationVersionDirty(mgr *subscription.Manager, ep uint16, clusterID uint32) {
+func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.EndpointNumber, clusterID datatype.ClusterID) {
 	if mgr == nil {
 		return
 	}
@@ -1335,37 +1338,21 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep uint16, cluster
 	})
 }
 
-// wireAdminEntryEvents connects the root's OperationalCredentials to its
-// AccessControl: the default Administer entry AddNOC installs is an ACL
-// change the AccessControl cluster reports (DataVersion and
-// AccessControlEntryChanged), as matter.js's AccessControlServer does for
-// the entry it adds on fabric creation.
-func wireAdminEntryEvents(servers []contract.ClusterServer) {
-	var opcreds *core.OperationalCredentials
-	var acl *core.AccessControl
-	for _, s := range servers {
-		switch v := s.(type) {
-		case *core.OperationalCredentials:
-			opcreds = v
-		case *core.AccessControl:
-			acl = v
-		}
-	}
-	if opcreds != nil && acl != nil {
-		opcreds.SetOnAdminEntryInstalled(acl.NotifyAdminEntryInstalled)
-	}
-}
-
 // wireCommissioned has the root's GeneralCommissioning end the
 // commissioning window after a successful CommissioningComplete, as matter.js
 // DeviceCommissioner does on failsafeContext.commissioned. Wired from
-// whichever of AttachRootClusters / AttachCommissioningWindow comes second.
+// whichever of AttachRootClusters / AttachCommissioningWindow comes second;
+// AttachRootClusters refused a GeneralCommissioning server without
+// [contract.GeneralCommissioningServer] before it got here.
 func wireCommissioned(servers []contract.ClusterServer, w *CommissioningWindow) {
 	if w == nil {
 		return
 	}
 	for _, s := range servers {
-		if gc, ok := s.(*core.GeneralCommissioning); ok {
+		if s.MatterClusterID() != generalCommissioningClusterID {
+			continue
+		}
+		if gc, ok := s.(contract.GeneralCommissioningServer); ok {
 			gc.SetOnCommissioned(w.EndCommissioning)
 			// ArmFailSafe over CASE answers BusyWithOtherAdmin while a
 			// window is open and the fail-safe is not armed: matter.js
@@ -1444,7 +1431,7 @@ func (b *Bridge) refuseUnacknowledging(src net.Addr, hdr *message.Header, proto 
 		return fmt.Errorf("%w: session=%d exchange=%d", errPreviousAckMissing, hdr.SessionID, proto.ExchangeID)
 	case slices.Contains(expected, proto.AckCounter):
 		return nil
-	case proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode:
+	case isStandaloneAck(proto):
 		return nil
 	default:
 		attrs = append(attrs,
@@ -1453,4 +1440,11 @@ func (b *Bridge) refuseUnacknowledging(src net.Addr, hdr *message.Header, proto 
 		b.logger.Debug("matter.rx.incorrect_ack", attrs...)
 		return fmt.Errorf("%w: session=%d exchange=%d expected=%d received=%d", errIncorrectAck, hdr.SessionID, proto.ExchangeID, expected[len(expected)-1], proto.AckCounter)
 	}
+}
+
+// isStandaloneAck reports whether proto names a Secure Channel standalone
+// ack: the one place the header's opcode byte meets
+// [mrp.StandaloneAckOpcode] outside the Secure Channel dispatcher.
+func isStandaloneAck(proto message.ProtocolHeader) bool {
+	return proto.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(proto.Opcode) == mrp.StandaloneAckOpcode
 }

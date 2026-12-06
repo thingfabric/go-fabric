@@ -17,6 +17,7 @@ import (
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	tempdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -106,7 +107,10 @@ func TestMandatoryDefaultsOnTheWire(t *testing.T) {
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{temp, fan, occ, smoke}}})
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	read := func(d interface{ EndpointNumber() (uint16, bool) }, cluster uint32) spec.Values {
+	read := func(d interface {
+		EndpointNumber() (datatype.EndpointNumber, bool)
+	}, cluster datatype.ClusterID,
+	) spec.Values {
 		ep, _ := d.EndpointNumber()
 		v, err := fabrictest.ReadCluster(ctx, pair, ep, cluster)
 		if err != nil {

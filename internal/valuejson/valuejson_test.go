@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/valuejson"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -43,7 +44,7 @@ func TestDecodeForms(t *testing.T) {
 	t.Parallel()
 	label := spec.Nullable[string]{Value: "<L&R>"}
 	tags := node(t, func(e *tlv.Encoder) {
-		spec.List[descdef.Semtag]{{MfgCode: spec.Nullable[uint16]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label}}.EncodeTLV(e, tlv.AnonymousTag())
+		spec.List[descdef.Semtag]{{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label}}.EncodeTLV(e, tlv.AnonymousTag())
 	})
 	f := spec.AttributeField(descdef.Definition.Attribute(descdef.AttrTagList))
 	for _, c := range []struct {

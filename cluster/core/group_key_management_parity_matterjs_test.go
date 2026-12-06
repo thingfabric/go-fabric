@@ -10,11 +10,17 @@ package core_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	mstore "thingfabric.dev/go-fabric/store"
 )
 
 func gkmStatus(t *testing.T, err error) im.StatusCode {
@@ -33,9 +39,9 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 	t.Parallel()
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	write := func(gkm *core.GroupKeyManagement, id uint16, policy uint8) error {
-		_, err := gkm.MatterInvoke(ctx, 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
+		_, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(core.GroupKeySetStruct{
 			GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1, GroupKeyMulticastPolicy: policy,
-		}})
+		}))
 		return err
 	}
 
@@ -53,7 +59,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 		if err := write(gkm, 7, 1); err != nil {
 			t.Fatal(err)
 		}
-		resp, err := gkm.MatterInvoke(ctx, 0x01, core.KeySetReadRequest{GroupKeySetID: 7})
+		resp, err := gkm.MatterInvoke(ctx, 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -154,11 +160,11 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 // local write — no request context — has no fabric and is refused too.
 func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T) {
 	t.Parallel()
-	keySet := func(t *testing.T, gkm *core.GroupKeyManagement, fabric uint8) {
+	keySet := func(t *testing.T, gkm *core.GroupKeyManagement, fabric datatype.FabricIndex) {
 		t.Helper()
-		if _, err := gkm.MatterInvoke(im.WithFabricFilter(context.Background(), true, fabric), 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
+		if _, err := gkm.MatterInvoke(im.WithFabricFilter(context.Background(), true, fabric), 0x00, keySetWrite(core.GroupKeySetStruct{
 			GroupKeySetID: 1, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
-		}}); err != nil {
+		})); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -166,7 +172,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		t.Helper()
 		n := 0
 		for fabric := range 4 {
-			list, err := fs.ListGroupKeyMappings(context.Background(), uint8(fabric))
+			list, err := fs.ListGroupKeyMappings(context.Background(), datatype.FabricIndex(fabric))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -204,6 +210,117 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		}
 		if n := mappings(t, fs); n != 0 {
 			t.Errorf("%d mappings stored, want 0", n)
+		}
+	})
+}
+
+// TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel pins the order of
+// matter.js's KeySetWrite: the request's fields are read into locals
+// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:294-303
+// at db91886c) before the MAX_64BIT_TIME rule nulls a disabled slot of the
+// key set it stores (:308-319), and the checks read the locals (:321-357).
+// A null EpochKey1 with an EpochStartTime1 of MAX_64BIT_TIME is refused
+// INVALID_COMMAND (:335-337). An EpochStartTime0 of MAX_64BIT_TIME with
+// EpochKey0 passes the checks (:321, :324) and then fails: the key set it
+// stores has no EpochKey0, the fabric's group manager throws
+// (packages/protocol/src/groups/FabricGroups.ts:144-146), and the invoke
+// answers FAILURE with its transaction rolled back
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:509-520) —
+// nothing is stored, and an existing key set of that id stays as it was.
+// A new id on a full fabric is RESOURCE_EXHAUSTED first: the budget
+// (:373-380) comes before the group manager sees the set (:384) (review of
+// PR A, R5 and R7).
+func TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel(t *testing.T) {
+	t.Parallel()
+	const max64 = uint64(0xFFFFFFFFFFFFFFFF)
+	ctx := im.WithFabricFilter(context.Background(), true, 1)
+
+	t.Run("EpochStartTime0 at the sentinel with its key is FAILURE and stores nothing", func(t *testing.T) {
+		t.Parallel()
+		fs := newFakeStore()
+		gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{})
+		gks := validCoreKeySet(7)
+		gks.EpochStartTime0 = max64
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != im.StatusFailure {
+			t.Fatalf("KeySetWrite: %v, want FAILURE", err)
+		}
+		if _, err := fs.GetGroupKeySet(context.Background(), 1, 7); !errors.Is(err, mstore.ErrGroupKeySetNotFound) {
+			t.Fatalf("GetGroupKeySet after the FAILURE: %v, want ErrGroupKeySetNotFound", err)
+		}
+	})
+
+	t.Run("EpochStartTime0 at the sentinel leaves an existing key set as it was", func(t *testing.T) {
+		t.Parallel()
+		fs := newFakeStore()
+		gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{})
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(validCoreKeySet(7))); err != nil {
+			t.Fatalf("first KeySetWrite: %v", err)
+		}
+		before, err := fs.GetGroupKeySet(context.Background(), 1, 7)
+		if err != nil {
+			t.Fatalf("GetGroupKeySet: %v", err)
+		}
+		gks := validCoreKeySet(7)
+		gks.EpochStartTime0 = max64
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != im.StatusFailure {
+			t.Fatalf("KeySetWrite: %v, want FAILURE", err)
+		}
+		after, err := fs.GetGroupKeySet(context.Background(), 1, 7)
+		if err != nil {
+			t.Fatalf("GetGroupKeySet after the FAILURE: %v", err)
+		}
+		if !reflect.DeepEqual(before, after) {
+			t.Fatalf("key set 7 changed by the refused write:\nbefore %+v\nafter  %+v", before, after)
+		}
+	})
+
+	t.Run("a new id at the sentinel on a full fabric is RESOURCE_EXHAUSTED", func(t *testing.T) {
+		t.Parallel()
+		fs := newFakeStore()
+		// The implicit IPK and key set 7 fill a budget of 2.
+		gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{MaxGroupKeysPerFabric: 2})
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(validCoreKeySet(7))); err != nil {
+			t.Fatalf("first KeySetWrite: %v", err)
+		}
+		gks := validCoreKeySet(8)
+		gks.EpochStartTime0 = max64
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != im.StatusResourceExhausted {
+			t.Fatalf("KeySetWrite: %v, want RESOURCE_EXHAUSTED", err)
+		}
+		if _, err := fs.GetGroupKeySet(context.Background(), 1, 8); !errors.Is(err, mstore.ErrGroupKeySetNotFound) {
+			t.Fatalf("GetGroupKeySet after the refusal: %v, want ErrGroupKeySetNotFound", err)
+		}
+	})
+
+	t.Run("an existing id at the sentinel on a full fabric is FAILURE", func(t *testing.T) {
+		t.Parallel()
+		gkm, _ := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{MaxGroupKeysPerFabric: 2})
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(validCoreKeySet(7))); err != nil {
+			t.Fatalf("first KeySetWrite: %v", err)
+		}
+		gks := validCoreKeySet(7)
+		gks.EpochStartTime0 = max64
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != im.StatusFailure {
+			t.Fatalf("KeySetWrite: %v, want FAILURE", err)
+		}
+	})
+
+	t.Run("a null EpochKey1 with EpochStartTime1 at the sentinel is refused", func(t *testing.T) {
+		t.Parallel()
+		gkm, _ := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{})
+		req := validKeySet(7)
+		req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: max64}
+		if _, err := gkm.MatterInvoke(ctx, 0x00, req); gkmStatus(t, err) != im.StatusInvalidCommand {
+			t.Fatalf("KeySetWrite: %v, want INVALID_COMMAND", err)
+		}
+	})
+
+	t.Run("the generated request by pointer is the same request", func(t *testing.T) {
+		t.Parallel()
+		gkm, _ := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{})
+		req := validKeySet(7)
+		if _, err := gkm.MatterInvoke(ctx, 0x00, &req); err != nil {
+			t.Fatalf("KeySetWrite by pointer: %v, want it accepted as by value", err)
 		}
 	})
 }

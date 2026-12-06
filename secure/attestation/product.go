@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/attestids"
 )
 
@@ -28,7 +29,7 @@ var ErrProductMismatch = errors.New("attestation: the chain's vendor or product 
 // acceptMalformedVidPid (:116-120): see [productIDsOf]; the issuer of
 // each is read too (Certificate.ts:729 at db021da0), so a malformed
 // `Mvid:`/`Mpid:` prefix there refuses the chain.
-func ValidateProduct(chain *Chain, vendorID, productID uint16) error {
+func ValidateProduct(chain *Chain, vendorID datatype.VendorID, productID uint16) error {
 	if chain == nil {
 		return errors.New("attestation: ValidateProduct: nil chain")
 	}
@@ -63,7 +64,7 @@ func ValidateProduct(chain *Chain, vendorID, productID uint16) error {
 // certificateIDs reads the issuer's ids, then the subject's, as the DER
 // parse does (Certificate.ts:729, :740 at db021da0), and returns the
 // subject's.
-func certificateIDs(c *x509.Certificate) (vid, pid *uint16, err error) {
+func certificateIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err error) {
 	if _, _, err := attestids.FromRawName(c.RawIssuer, true); err != nil {
 		return nil, nil, err
 	}
@@ -79,6 +80,6 @@ func certificateIDs(c *x509.Certificate) (vid, pid *uint16, err error) {
 // fallback is still an error. controller/attestation reads the same rule
 // without acceptMalformedVidPid, where a malformed or repeated id is a
 // profile violation.
-func productIDsOf(name pkix.Name) (vid, pid *uint16, err error) {
+func productIDsOf(name pkix.Name) (vid *datatype.VendorID, pid *uint16, err error) {
 	return attestids.FromName(name, true)
 }

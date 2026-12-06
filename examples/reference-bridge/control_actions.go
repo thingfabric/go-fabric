@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -36,7 +37,7 @@ var errWrongSoilEndpoint = errors.New("not the soil sensor's endpoint")
 // control.go's applyPipeCommand dispatches it as the app-pipe command
 // SetSimulatedSoilMoisture, with pipeCommand's SoilMoistureValue (JSON
 // "SoilMoistureValue").
-func (f *fleet) setSimulatedSoilMoisture(endpointID uint16, value *uint8) error {
+func (f *fleet) setSimulatedSoilMoisture(endpointID datatype.EndpointNumber, value *uint8) error {
 	if f.endpointOf != nil {
 		if id, ok := f.endpointOf(soilKey); !ok || id != endpointID {
 			return fmt.Errorf("SetSimulatedSoilMoisture: endpoint %d: %w", endpointID, errWrongSoilEndpoint)

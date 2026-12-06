@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -15,19 +17,19 @@ import (
 
 // sealHarnessStatusResponse seals one StatusResponse on the harness session
 // with the controller half's next message counter and returns the datagram.
-func sealHarnessStatusResponse(t *testing.T, h *secureHarness, xid uint16) []byte {
+func sealHarnessStatusResponse(t *testing.T, h *secureHarness, xid datatype.ExchangeID) []byte {
 	t.Helper()
 	proto := message.ProtocolHeader{
 		Initiator: true, NeedsAck: true, Opcode: im.OpcodeStatusResponse,
 		ExchangeID: xid, ProtocolID: im.InteractionModelProtocolID,
 	}
-	plain := append(proto.Marshal(), 0x15, 0x24, 0x00, 0x00, 0x24, 0xFF, 0x0C, 0x18)
+	plain := append(headerBytes(proto), 0x15, 0x24, 0x00, 0x00, 0x24, 0xFF, 0x0C, 0x18)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
 	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
-	return append(hdr.Marshal(), sealed.Ciphertext...)
+	return append(headerBytes(hdr), sealed.Ciphertext...)
 }
 
 // assertHarnessRoute fails unless the harness session's outbound route is want.
@@ -114,7 +116,7 @@ func TestReceive_ReplayDoesNotMoveExchangeAckRoute(t *testing.T) {
 
 // receivesAckFor reads conn until a standalone acknowledgement of counter
 // arrives (true) or the read deadline passes (false).
-func receivesAckFor(t *testing.T, h *secureHarness, conn deadlineConn, counter uint32) bool {
+func receivesAckFor(t *testing.T, h *secureHarness, conn deadlineConn, counter datatype.MessageCounter) bool {
 	t.Helper()
 	buf := make([]byte, 1500)
 	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
@@ -135,7 +137,7 @@ func receivesAckFor(t *testing.T, h *secureHarness, conn deadlineConn, counter u
 		if err != nil {
 			continue
 		}
-		if proto.Opcode == mrp.StandaloneAckOpcode && proto.HasAck && proto.AckCounter == counter {
+		if mrp.SCOpcode(proto.Opcode) == mrp.StandaloneAckOpcode && proto.HasAck && proto.AckCounter == counter {
 			return true
 		}
 	}

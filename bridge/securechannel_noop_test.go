@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -20,7 +21,7 @@ import (
 func TestNoopPaseHandler_ProcessPBKDFParamRequest(t *testing.T) {
 	t.Parallel()
 	h := noopPaseHandler{}
-	_, _, err := h.ProcessPBKDFParamRequest(nil)
+	_, err := h.ProcessPBKDFParamRequest(nil)
 	if !errors.Is(err, ErrPaseHandlerMissing) {
 		t.Errorf("expected ErrPaseHandlerMissing, got %v", err)
 	}
@@ -29,7 +30,7 @@ func TestNoopPaseHandler_ProcessPBKDFParamRequest(t *testing.T) {
 func TestNoopPaseHandler_ProcessPake1(t *testing.T) {
 	t.Parallel()
 	h := noopPaseHandler{}
-	_, _, err := h.ProcessPake1(nil)
+	_, err := h.ProcessPake1(nil)
 	if !errors.Is(err, ErrPaseHandlerMissing) {
 		t.Errorf("expected ErrPaseHandlerMissing, got %v", err)
 	}
@@ -38,7 +39,7 @@ func TestNoopPaseHandler_ProcessPake1(t *testing.T) {
 func TestNoopPaseHandler_ProcessPake3(t *testing.T) {
 	t.Parallel()
 	h := noopPaseHandler{}
-	_, _, err := h.ProcessPake3(nil)
+	_, err := h.ProcessPake3(nil)
 	if !errors.Is(err, ErrPaseHandlerMissing) {
 		t.Errorf("expected ErrPaseHandlerMissing, got %v", err)
 	}
@@ -49,7 +50,7 @@ func TestNoopPaseHandler_ProcessPake3(t *testing.T) {
 func TestNoopCaseHandler_ProcessSigma1(t *testing.T) {
 	t.Parallel()
 	h := noopCaseHandler{}
-	_, _, err := h.ProcessSigma1(nil)
+	_, err := h.ProcessSigma1(nil)
 	if !errors.Is(err, ErrCaseHandlerMissing) {
 		t.Errorf("expected ErrCaseHandlerMissing, got %v", err)
 	}
@@ -58,7 +59,7 @@ func TestNoopCaseHandler_ProcessSigma1(t *testing.T) {
 func TestNoopCaseHandler_ProcessSigma3(t *testing.T) {
 	t.Parallel()
 	h := noopCaseHandler{}
-	_, _, err := h.ProcessSigma3(nil)
+	_, err := h.ProcessSigma3(nil)
 	if !errors.Is(err, ErrCaseHandlerMissing) {
 		t.Errorf("expected ErrCaseHandlerMissing, got %v", err)
 	}
@@ -67,7 +68,7 @@ func TestNoopCaseHandler_ProcessSigma3(t *testing.T) {
 func TestNoopCaseHandler_ProcessSigma2Resume(t *testing.T) {
 	t.Parallel()
 	h := noopCaseHandler{}
-	_, _, err := h.ProcessSigma2Resume(nil)
+	_, err := h.ProcessSigma2Resume(nil)
 	if !errors.Is(err, ErrCaseHandlerMissing) {
 		t.Errorf("expected ErrCaseHandlerMissing, got %v", err)
 	}
@@ -128,7 +129,7 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 	} {
 		for _, tc := range []struct {
 			name   string
-			opcode uint8
+			opcode mrp.SCOpcode
 			want   error
 		}{
 			{"PBKDFParamRequest", mrp.SCOpcodePBKDFParamRequest, ErrPaseHandlerMissing},
@@ -146,11 +147,12 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 					const exchange = uint16(5)
 					switch tc.opcode {
 					case mrp.SCOpcodePake1, mrp.SCOpcodePake3:
-						beginPase(t, b, scKey(exchange))
+						beginPase(t, b, scKey(datatype.ExchangeID(exchange)))
 					case mrp.SCOpcodeSigma3:
-						b.markSigma1Replied(scKey(exchange), sha256.Sum256([]byte("Sigma1")))
+						b.markSigma1Replied(scKey(datatype.ExchangeID(exchange)), sha256.Sum256([]byte("Sigma1")))
+					default:
 					}
-					err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(tc.opcode, exchange, false, 0), []byte{0x15, 0x18})
+					err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(tc.opcode, datatype.ExchangeID(exchange), false, 0), []byte{0x15, 0x18})
 					if !errors.Is(err, tc.want) {
 						t.Fatalf("dispatch %v, want %v", err, tc.want)
 					}
@@ -160,7 +162,7 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 					if records != 0 {
 						t.Fatalf("%d Sigma1 records held, want none", records)
 					}
-					if got := pendingOnUnsecuredExchange(b, exchange); got != 0 {
+					if got := pendingOnUnsecuredExchange(b, datatype.ExchangeID(exchange)); got != 0 {
 						t.Fatalf("%d replies wait for an acknowledgement, want none", got)
 					}
 				})
@@ -181,13 +183,13 @@ func TestSigma3WithoutABegunRecordAsksNoProvider(t *testing.T) {
 		var asked int
 		b.AttachCaseHandlerProvider(func(HandshakeKey) CaseHandler { asked++; return h })
 		const exchange = uint16(6)
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, exchange, false, 0), []byte{0x15, 0x18}); err != nil {
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, datatype.ExchangeID(exchange), false, 0), []byte{0x15, 0x18}); err != nil {
 			t.Fatalf("dispatch %v, want nil", err)
 		}
 		if asked != 0 || h.sigma3Calls.Load() != 0 {
 			t.Fatalf("the provider was asked %d times and the handler handed %d Sigma3s, want none", asked, h.sigma3Calls.Load())
 		}
-		if got := pendingOnUnsecuredExchange(b, exchange); got != 0 {
+		if got := pendingOnUnsecuredExchange(b, datatype.ExchangeID(exchange)); got != 0 {
 			t.Fatalf("%d replies wait for an acknowledgement, want none", got)
 		}
 	})

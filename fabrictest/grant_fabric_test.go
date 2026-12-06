@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -40,17 +41,17 @@ func TestGrantRewritesThePairsFabricOnly(t *testing.T) {
 	var idxA uint8
 	for _, f := range fabrics {
 		if f.CompressedFabricID == a.Controller.Fabric().Identity.CompressedFabricID {
-			idxA = f.FabricIndex
+			idxA = uint8(f.FabricIndex)
 		}
 	}
-	before, err := dev.Node().Store().ListACL(ctx, idxA)
+	before, err := dev.Node().Store().ListACL(ctx, datatype.FabricIndex(idxA))
 	if err != nil || len(before) == 0 {
 		t.Fatalf("fabric A's ACL before: %v, %v", before, err)
 	}
 	if err := b.Grant(ctx, store.PrivilegeView); err != nil {
 		t.Fatal(err)
 	}
-	after, err := dev.Node().Store().ListACL(ctx, idxA)
+	after, err := dev.Node().Store().ListACL(ctx, datatype.FabricIndex(idxA))
 	if err != nil {
 		t.Fatal(err)
 	}

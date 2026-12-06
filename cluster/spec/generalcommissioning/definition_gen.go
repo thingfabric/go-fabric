@@ -15,43 +15,44 @@ package generalcommissioning
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0030
-	Name             = "GeneralCommissioning"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0030
+	Name                         = "GeneralCommissioning"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrBreadcrumb                   uint32 = 0x0000 // uint64, M, RW VA
-	AttrBasicCommissioningInfo       uint32 = 0x0001 // BasicCommissioningInfo, M, R V, F
-	AttrRegulatoryConfig             uint32 = 0x0002 // RegulatoryLocationTypeEnum, M, R V
-	AttrLocationCapability           uint32 = 0x0003 // RegulatoryLocationTypeEnum, M, R V, F
-	AttrSupportsConcurrentConnection uint32 = 0x0004 // bool, M, R V, F
-	AttrTcAcceptedVersion            uint32 = 0x0005 // uint16, TC, R A, N
-	AttrTcMinRequiredVersion         uint32 = 0x0006 // uint16, TC, R A, N
-	AttrTcAcknowledgements           uint32 = 0x0007 // map16, TC, R A, N
-	AttrTcAcknowledgementsRequired   uint32 = 0x0008 // bool, TC, R A, N
-	AttrTcUpdateDeadline             uint32 = 0x0009 // uint32, TC, R A, X N
-	AttrRecoveryIdentifier           uint32 = 0x000A // octstr, P, NR, R M, N
-	AttrNetworkRecoveryReason        uint32 = 0x000B // NetworkRecoveryReasonEnum, P, NR, R M, X
-	AttrIsCommissioningWithoutPower  uint32 = 0x000C // bool, O, R V
+	AttrBreadcrumb                   datatype.AttributeID = 0x0000 // uint64, M, RW VA
+	AttrBasicCommissioningInfo       datatype.AttributeID = 0x0001 // BasicCommissioningInfo, M, R V, F
+	AttrRegulatoryConfig             datatype.AttributeID = 0x0002 // RegulatoryLocationTypeEnum, M, R V
+	AttrLocationCapability           datatype.AttributeID = 0x0003 // RegulatoryLocationTypeEnum, M, R V, F
+	AttrSupportsConcurrentConnection datatype.AttributeID = 0x0004 // bool, M, R V, F
+	AttrTcAcceptedVersion            datatype.AttributeID = 0x0005 // uint16, TC, R A, N
+	AttrTcMinRequiredVersion         datatype.AttributeID = 0x0006 // uint16, TC, R A, N
+	AttrTcAcknowledgements           datatype.AttributeID = 0x0007 // map16, TC, R A, N
+	AttrTcAcknowledgementsRequired   datatype.AttributeID = 0x0008 // bool, TC, R A, N
+	AttrTcUpdateDeadline             datatype.AttributeID = 0x0009 // uint32, TC, R A, X N
+	AttrRecoveryIdentifier           datatype.AttributeID = 0x000A // octstr, P, NR, R M, N
+	AttrNetworkRecoveryReason        datatype.AttributeID = 0x000B // NetworkRecoveryReasonEnum, P, NR, R M, X
+	AttrIsCommissioningWithoutPower  datatype.AttributeID = 0x000C // bool, O, R V
 )
 
 // Command ids.
 const (
-	CmdArmFailSafe                   uint32 = 0x00 // request → ArmFailSafeResponse, M
-	CmdArmFailSafeResponse           uint32 = 0x01 // response, M
-	CmdSetRegulatoryConfig           uint32 = 0x02 // request → SetRegulatoryConfigResponse, M
-	CmdSetRegulatoryConfigResponse   uint32 = 0x03 // response, M
-	CmdCommissioningComplete         uint32 = 0x04 // request → CommissioningCompleteResponse, M
-	CmdCommissioningCompleteResponse uint32 = 0x05 // response, M
-	CmdSetTcAcknowledgements         uint32 = 0x06 // request → SetTcAcknowledgementsResponse, TC
-	CmdSetTcAcknowledgementsResponse uint32 = 0x07 // response, TC
+	CmdArmFailSafe                   datatype.CommandID = 0x00 // request → ArmFailSafeResponse, M
+	CmdArmFailSafeResponse           datatype.CommandID = 0x01 // response, M
+	CmdSetRegulatoryConfig           datatype.CommandID = 0x02 // request → SetRegulatoryConfigResponse, M
+	CmdSetRegulatoryConfigResponse   datatype.CommandID = 0x03 // response, M
+	CmdCommissioningComplete         datatype.CommandID = 0x04 // request → CommissioningCompleteResponse, M
+	CmdCommissioningCompleteResponse datatype.CommandID = 0x05 // response, M
+	CmdSetTcAcknowledgements         datatype.CommandID = 0x06 // request → SetTcAcknowledgementsResponse, TC
+	CmdSetTcAcknowledgementsResponse datatype.CommandID = 0x07 // response, TC
 )
 
 // Feature is a GeneralCommissioning FeatureMap bit.
@@ -197,7 +198,7 @@ func (v *ArmFailSafeResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ArmFailSafeResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ArmFailSafeResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdArmFailSafeResponse
 }
 
@@ -250,7 +251,7 @@ func (v *SetRegulatoryConfigResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (SetRegulatoryConfigResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (SetRegulatoryConfigResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdSetRegulatoryConfigResponse
 }
 
@@ -291,7 +292,7 @@ func (v *CommissioningCompleteResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (CommissioningCompleteResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (CommissioningCompleteResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdCommissioningCompleteResponse
 }
 
@@ -337,7 +338,7 @@ func (v *SetTcAcknowledgementsResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (SetTcAcknowledgementsResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (SetTcAcknowledgementsResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdSetTcAcknowledgementsResponse
 }
 

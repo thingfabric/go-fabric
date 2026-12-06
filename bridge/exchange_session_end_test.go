@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/mdns"
@@ -47,8 +48,8 @@ type exchangeSessionRig struct {
 	dev       *resumeDevice
 	peer      *fakeController
 	responder *endingResponder
-	sid       uint16
-	peerXID   uint16
+	sid       datatype.SessionID
+	peerXID   datatype.ExchangeID
 	nodeEx    bdx.Exchange
 }
 
@@ -66,7 +67,7 @@ func newExchangeSessionRig(t *testing.T) *exchangeSessionRig {
 	peer.setBridge(dev.addr(t))
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
+	s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 	if err != nil {
 		t.Fatalf("CASE to the peer: %v", err)
 	}
@@ -176,7 +177,7 @@ func TestExchangesRefuseASessionTheyWereNotOpenedOn(t *testing.T) {
 		if err := r.nodeEx.Send(context.Background(), bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); !errors.Is(err, ErrExchangeClosed) {
 			t.Fatalf("Send on an exchange whose session id another session holds: %v, want ErrExchangeClosed", err)
 		}
-		if _, held := r.dev.br.resumption.initiated.Load(secureExchangeKey{sessionID: r.sid, exchangeID: exchangeIDOf(t, r.nodeEx)}); held {
+		if _, held := r.dev.br.resumption.initiated.Load(secureExchangeKey{sessionID: r.sid, exchangeID: datatype.ExchangeID(exchangeIDOf(t, r.nodeEx))}); held {
 			t.Fatal("the refused exchange stayed in the table")
 		}
 	})
@@ -188,7 +189,7 @@ func exchangeIDOf(t *testing.T, ex bdx.Exchange) uint16 {
 	if !ok {
 		t.Fatalf("exchange of type %T", ex)
 	}
-	return e.exchangeID
+	return uint16(e.exchangeID)
 }
 
 // TestOpenedExchangeSkipsAnIDALiveExchangeHolds: the id of an exchange this
@@ -209,7 +210,7 @@ func TestOpenedExchangeSkipsAnIDALiveExchangeHolds(t *testing.T) {
 			t.Fatalf("the new exchange took id %#x, which an open exchange holds", got)
 		}
 		_ = r.nodeEx.Close()
-		if _, ok := r.dev.br.resumption.initiated.Load(secureExchangeKey{sessionID: r.sid, exchangeID: exchangeIDOf(t, next)}); !ok {
+		if _, ok := r.dev.br.resumption.initiated.Load(secureExchangeKey{sessionID: r.sid, exchangeID: datatype.ExchangeID(exchangeIDOf(t, next))}); !ok {
 			t.Fatal("the older exchange's Close removed the newer one")
 		}
 	})
@@ -227,7 +228,7 @@ func TestExchangeHooksTakeOnlyTheirDirection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const sid, xid = uint16(0x0101), uint16(0x0202)
+	const sid, xid = datatype.SessionID(0x0101), datatype.ExchangeID(0x0202)
 	newEx := func(responder bool) *initiatedSecureExchange {
 		return &initiatedSecureExchange{b: b, sessionID: sid, exchangeID: xid, responder: responder, turn: newResponderTurn(nil), in: make(chan bdx.Message, 4), done: make(chan struct{})}
 	}
@@ -364,7 +365,7 @@ func TestRespondedExchangeIsNeverStoredUnbound(t *testing.T) {
 		return sess, true
 	}))
 	b.AttachBDXResponder(newEndingResponder())
-	const sid, xid = uint16(0x0303), uint16(0x0404)
+	const sid, xid = datatype.SessionID(0x0303), datatype.ExchangeID(0x0404)
 	init := message.ProtocolHeader{Initiator: true, ExchangeID: xid, ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit)}
 	if b.deliverRespondedBDX(context.Background(), &message.Header{SessionID: sid}, init, []byte{0x00}) {
 		t.Error("a BDX init on a session the delivery did not find was taken")
@@ -397,7 +398,7 @@ func TestSendRacingTheSessionCloseLeavesNoEntry(t *testing.T) {
 			}
 			return nil, false // closed right after it
 		}))
-		const sid = uint16(0x0505)
+		const sid = datatype.SessionID(0x0505)
 		ex := &initiatedSecureExchange{b: b, sessionID: sid, addr: loopbackSrc(), session: sess, exchangeID: 0x0606, in: make(chan bdx.Message, 1), done: make(chan struct{})}
 		if err := ex.Send(context.Background(), bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); !errors.Is(err, ErrExchangeClosed) {
 			t.Fatalf("Send across its session's close: %v, want ErrExchangeClosed", err)

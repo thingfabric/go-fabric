@@ -14,8 +14,10 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/bridgeseam"
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/client/discovery"
@@ -27,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -157,7 +160,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		// In arrival order per secure session, as controller.New serves
 		// its socket (controller/controller.go, openNetwork).
 		mgr := cs.exchanges
-		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleDatagram(buf, src) })
+		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	return cs, nil
 }
@@ -337,6 +340,52 @@ func (cs *clientStack) close(ctx context.Context) {
 	}
 }
 
+// attachOperationalResolver attaches the node's one operational
+// resolution to the bridge's port: a [discovery.Names] implements
+// bridge.OperationalResolver itself. The cache is the configured client
+// stack's ([ClientConfig].Names, or the one that stack opened), else the
+// one a site gave the peer path (internal/nodeseam.UsePeerClient), else one
+// the node opens now, keeps for its lifetime and closes at Stop — the peer
+// path's own stack, when built later, looks its peers up in it too. A
+// cache that cannot be opened leaves the port unattached: the former
+// subscriptions are dropped (bridge.ErrOperationalResolverMissing) and an
+// ICD check-in finds no address beyond a live session's. A resolver the
+// host attached before Start stays, and the node opens no cache for it.
+func (n *Node) attachOperationalResolver() {
+	if attached, _ := bridgeseam.OperationalResolverAttached(n.br); attached {
+		return // the host's, attached before Start
+	}
+	n.peerClient.mu.Lock()
+	defer n.peerClient.mu.Unlock()
+	names := n.resolverCacheLocked()
+	if names == nil {
+		own, err := discovery.Open(n.logger)
+		if err != nil {
+			n.logger.Warn("operational_resolver.open_failed", slog.Any("err", err))
+			return
+		}
+		n.resolverNames, names = own, own
+		n.peerClient.template.Names = own
+	}
+	n.br.AttachOperationalResolver(names)
+}
+
+// resolverCacheLocked is the DNS-SD cache a client stack brings for the
+// operational resolver, nil when none does (attachOperationalResolver);
+// n.peerClient.mu is held.
+func (n *Node) resolverCacheLocked() *discovery.Names {
+	if n.client != nil && n.client.names != nil {
+		return n.client.names
+	}
+	if n.peerClient.template.Names != nil {
+		return n.peerClient.template.Names
+	}
+	if n.peerClient.cs != nil {
+		return n.peerClient.cs.names
+	}
+	return nil
+}
+
 // clientFabric is our side of a peer's fabric: the node's CASE identity
 // on it, its root key and a verifier rooted there — matter.js
 // SessionManager.fabricFor (peer.Context.Fabrics).
@@ -367,7 +416,7 @@ func (n *Node) clientFabric(addr handshake.PeerAddress) (handshake.Fabric, bool)
 // gets its response first: that peer is deleted once the response is out
 // ([im.DeferAfterResponse]), as the bridge closes its invoking session
 // after the response (review II, Fable R2-1).
-func (n *Node) forgetClientPeers(ctx context.Context, fabricIndex uint8) {
+func (n *Node) forgetClientPeers(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	invoking := invokingClientSession(ctx)
 	for _, cs := range n.clientStacks() {
 		for _, p := range cs.peers.Peers() {
@@ -405,7 +454,7 @@ func invokingClientSession(ctx context.Context) *exchange.Session {
 // to the old fabric and just leave the one with this exchange open"
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:372-373
 // at db021da0; review II, R2-P6-doc-2910).
-func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex uint8) {
+func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	invoking := invokingClientSession(ctx)
 	for _, cs := range n.clientStacks() {
 		for _, p := range cs.peers.Peers() {
@@ -460,7 +509,7 @@ func (n *Node) newBindings() (*binding.Manager, error) {
 	cfg := binding.Config{Topology: nodeTopology{n}, Logger: n.logger, Interaction: interaction.Config{Logger: n.logger, Clock: n.cfg.Clock}}
 	// A group entry resolves through the node's group sender (brief AN):
 	// the target invokes without an endpoint, suppressResponse forced.
-	cfg.Groups = binding.GroupSenderFunc(func(ctx context.Context, fabricIndex uint8, groupID uint16) (binding.GroupTarget, error) {
+	cfg.Groups = binding.GroupSenderFunc(func(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (binding.GroupTarget, error) {
 		s, err := n.groups.Sender(ctx, fabricIndex, groupID)
 		if err != nil {
 			return nil, err
@@ -477,7 +526,7 @@ func (n *Node) newBindings() (*binding.Manager, error) {
 	}
 	// A GroupKeyMap or key-set change reloads the fabric's group state,
 	// which the group manager announces; the group entries recheck.
-	n.groups.OnGroupcastChanged(func(_ context.Context, fabricIndex uint8) { m.GroupKeysChanged(fabricIndex) })
+	n.groups.OnGroupcastChanged(func(_ context.Context, fabricIndex datatype.FabricIndex) { m.GroupKeysChanged(fabricIndex) })
 	return m, nil
 }
 
@@ -630,8 +679,8 @@ func (n *Node) persistBindings(ctx context.Context, t *endpoint.Topology) error 
 }
 
 // bindingServers are the Binding servers of a topology by endpoint.
-func bindingServers(t *endpoint.Topology) map[uint16]*mattercore.Binding {
-	out := map[uint16]*mattercore.Binding{}
+func bindingServers(t *endpoint.Topology) map[datatype.EndpointNumber]*mattercore.Binding {
+	out := map[datatype.EndpointNumber]*mattercore.Binding{}
 	if t == nil {
 		return out
 	}
@@ -672,7 +721,7 @@ func (t nodeTopology) topology() *endpoint.Topology {
 	return topo
 }
 
-func (t nodeTopology) endpoint(id uint16) *endpoint.Endpoint {
+func (t nodeTopology) endpoint(id datatype.EndpointNumber) *endpoint.Endpoint {
 	topo := t.topology()
 	if topo == nil {
 		return nil
@@ -682,7 +731,7 @@ func (t nodeTopology) endpoint(id uint16) *endpoint.Endpoint {
 
 // NodeID implements [binding.Topology]: our node id on the fabric, from
 // its CASE identity.
-func (t nodeTopology) NodeID(fabricIndex uint8) (uint64, bool) {
+func (t nodeTopology) NodeID(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool) {
 	f, ok := t.n.caseIDs.forFabric(fabricIndex)
 	if !ok {
 		return 0, false
@@ -691,10 +740,10 @@ func (t nodeTopology) NodeID(fabricIndex uint8) (uint64, bool) {
 }
 
 // HasEndpoint implements [binding.Topology].
-func (t nodeTopology) HasEndpoint(id uint16) bool { return t.endpoint(id) != nil }
+func (t nodeTopology) HasEndpoint(id datatype.EndpointNumber) bool { return t.endpoint(id) != nil }
 
 // HasServer implements [binding.Topology].
-func (t nodeTopology) HasServer(id uint16, cluster uint32) bool {
+func (t nodeTopology) HasServer(id datatype.EndpointNumber, cluster datatype.ClusterID) bool {
 	ep := t.endpoint(id)
 	if ep == nil {
 		return false
@@ -708,17 +757,17 @@ func (t nodeTopology) HasServer(id uint16, cluster uint32) bool {
 }
 
 // ClientClusters implements [binding.Topology].
-func (t nodeTopology) ClientClusters(id uint16) []uint32 {
+func (t nodeTopology) ClientClusters(id datatype.EndpointNumber) []datatype.ClusterID {
 	ep := t.endpoint(id)
 	if ep == nil {
 		return nil
 	}
-	return append([]uint32(nil), ep.ClientClusters...)
+	return slices.Clone(ep.ClientClusters)
 }
 
 // HasGroupKey implements [binding.Topology]: the fabric's GroupKeyMap maps
 // the group to a key set it holds (groups.Manager.HasUsableKey).
-func (t nodeTopology) HasGroupKey(fabricIndex uint8, groupID uint16) bool {
+func (t nodeTopology) HasGroupKey(fabricIndex datatype.FabricIndex, groupID datatype.GroupID) bool {
 	ok, err := t.n.groups.HasUsableKey(context.Background(), fabricIndex, groupID)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		t.n.logger.Debug("binding.group_key.lookup_failed", slog.Any("err", err))

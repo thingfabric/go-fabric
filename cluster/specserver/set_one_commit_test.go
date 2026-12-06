@@ -11,6 +11,7 @@ import (
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
@@ -21,7 +22,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
 	v0 := srv.MatterDataVersion()
-	paritytest.SetIsOneCommit(t, "*specserver.Server", srv, map[uint32]any{
+	paritytest.SetIsOneCommit(t, "*specserver.Server", srv, map[datatype.AttributeID]any{
 		hepa.AttrCondition:        uint8(10),
 		hepa.AttrChangeIndication: hepa.ChangeIndicationOk,
 	})
@@ -44,7 +45,7 @@ func TestCollectorIsOneCommit(t *testing.T) {
 	var (
 		mu      sync.Mutex
 		changes []contract.Change
-		seen    []uint32 // the data version each listener call saw
+		seen    []datatype.DataVersion // the data version each listener call saw
 	)
 	defer srv.OnAttributeChange(func(c contract.Change) {
 		mu.Lock()
@@ -52,7 +53,7 @@ func TestCollectorIsOneCommit(t *testing.T) {
 		seen = append(seen, srv.MatterDataVersion())
 		mu.Unlock()
 	})()
-	told := func() ([]contract.Change, []uint32) {
+	told := func() ([]contract.Change, []datatype.DataVersion) {
 		mu.Lock()
 		defer mu.Unlock()
 		out, at := changes, seen
@@ -61,7 +62,7 @@ func TestCollectorIsOneCommit(t *testing.T) {
 	}
 	v0 := srv.MatterDataVersion()
 	tx := specseam.Begin(srv)
-	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[uint32]any{hepa.AttrCondition: uint8(20)}); err != nil {
+	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(20)}); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() != v0 {
@@ -70,14 +71,14 @@ func TestCollectorIsOneCommit(t *testing.T) {
 	if got, _ := told(); len(got) != 0 {
 		t.Errorf("a Set collected in the host set was told before the close: %v", got)
 	}
-	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[uint32]any{hepa.AttrLastChangedTime: uint32(5)}); err != nil {
+	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrLastChangedTime: uint32(5)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := specseam.MarkChangedIn(srv, tx, hepa.AttrChangeIndication); err != nil {
 		t.Fatal(err)
 	}
 	// A collector for another server collects nothing here.
-	if err := specseam.SetAttributesIn(other, tx, contract.OriginHostSet, map[uint32]any{hepa.AttrCondition: uint8(21)}); err != nil {
+	if err := specseam.SetAttributesIn(other, tx, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(21)}); err != nil {
 		t.Fatal(err)
 	}
 	tx.Close()
@@ -85,7 +86,7 @@ func TestCollectorIsOneCommit(t *testing.T) {
 		t.Errorf("the host set advanced the data version %d times, want 1", got)
 	}
 	got, at := told()
-	want := slices.Sorted(slices.Values([]uint32{hepa.AttrChangeIndication, hepa.AttrCondition, hepa.AttrLastChangedTime}))
+	want := slices.Sorted(slices.Values([]datatype.AttributeID{hepa.AttrChangeIndication, hepa.AttrCondition, hepa.AttrLastChangedTime}))
 	if len(got) != 1 || !slices.Equal(got[0].Attributes, want) || got[0].Origin != contract.OriginHostSet {
 		t.Errorf("the host set told %v, want one host change of %v", got, want)
 	}
@@ -93,14 +94,14 @@ func TestCollectorIsOneCommit(t *testing.T) {
 		t.Errorf("the listener saw data version %d, want the advanced %d: the advance comes before the listeners", at[0], v0+1)
 	}
 	tx = specseam.Begin(srv)
-	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[uint32]any{hepa.AttrCondition: uint8(20)}); err != nil {
+	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(20)}); err != nil {
 		t.Fatal(err)
 	}
 	tx.Close()
 	if got, _ := told(); srv.MatterDataVersion()-v0 != 1 || len(got) != 0 {
 		t.Errorf("a host set that changed nothing advanced the version to +%d or was told %v", srv.MatterDataVersion()-v0, got)
 	}
-	if err := specseam.SetAttributesIn(srv, nil, contract.OriginHostSet, map[uint32]any{hepa.AttrCondition: uint8(30)}); err != nil {
+	if err := specseam.SetAttributesIn(srv, nil, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(30)}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := told(); srv.MatterDataVersion()-v0 != 2 || len(got) != 1 {
@@ -145,7 +146,7 @@ func TestConcurrentSetIsNotHeld(t *testing.T) {
 	}
 	v0 := srv.MatterDataVersion()
 	tx := specseam.Begin(srv)
-	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[uint32]any{hepa.AttrCondition: uint8(20)}); err != nil {
+	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(20)}); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error)
@@ -154,7 +155,7 @@ func TestConcurrentSetIsNotHeld(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := told()
-	if len(got) != 1 || !slices.Equal(got[0].Attributes, []uint32{hepa.AttrLastChangedTime}) {
+	if len(got) != 1 || !slices.Equal(got[0].Attributes, []datatype.AttributeID{hepa.AttrLastChangedTime}) {
 		t.Errorf("the concurrent Set told %v while the host set was open, want LastChangedTime at once", got)
 	}
 	if d := srv.MatterDataVersion() - v0; d != 1 {
@@ -162,7 +163,7 @@ func TestConcurrentSetIsNotHeld(t *testing.T) {
 	}
 	tx.Close()
 	got = told()
-	if len(got) != 1 || !slices.Equal(got[0].Attributes, []uint32{hepa.AttrCondition}) {
+	if len(got) != 1 || !slices.Equal(got[0].Attributes, []datatype.AttributeID{hepa.AttrCondition}) {
 		t.Errorf("the host set told %v at its close, want Condition alone", got)
 	}
 	if d := srv.MatterDataVersion() - v0; d != 2 {

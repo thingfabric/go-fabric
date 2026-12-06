@@ -29,6 +29,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -38,6 +40,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -47,7 +50,7 @@ import (
 // not an attribute.
 type computedOnOff struct{ source atomic.Bool }
 
-func (c *computedOnOff) MatterAttribute(attrID uint32) (any, bool) {
+func (c *computedOnOff) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	if attrID == onoffdef.AttrOnOff {
 		return c.source.Load(), true
 	}
@@ -60,10 +63,10 @@ type computedServer struct {
 	srv      *specserver.Server
 	computed *computedOnOff
 	mu       sync.Mutex
-	reported []uint32
+	reported []datatype.AttributeID
 }
 
-func (c *computedServer) seen() []uint32 {
+func (c *computedServer) seen() []datatype.AttributeID {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return slices.Clone(c.reported)
@@ -98,11 +101,11 @@ func serverOf(t *testing.T, def *spec.Cluster) *specserver.Server {
 // computedPair commissions a device whose bridged light serves the
 // computed OnOff server and subscribes to onOff; the reports arrive on
 // the returned channel.
-func computedPair(t *testing.T, c *computedServer) (site *fabrictest.Site, p *fabrictest.Pair, ep uint16, reports chan *interaction.Report) {
+func computedPair(t *testing.T, c *computedServer) (site *fabrictest.Site, p *fabrictest.Pair, ep datatype.EndpointNumber, reports chan *interaction.Report) {
 	t.Helper()
 	site = quietSite(t)
 	p = site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-		Bridged: []node.Endpoint{fabrictest.Endpoint("computed:1", onoff.DeviceTypeOnOffLight, c.srv)},
+		Bridged: []node.Endpoint{fabrictest.Endpoint("computed:1", device.OnOffLightID, c.srv)},
 	}})
 	ep, ok := p.Device.EndpointOf("computed:1")
 	if !ok {
@@ -121,7 +124,7 @@ func computedPair(t *testing.T, c *computedServer) (site *fabrictest.Site, p *fa
 }
 
 // awaitOnOff waits for a report of onOff = want and returns its entry.
-func awaitOnOff(t *testing.T, site *fabrictest.Site, ep uint16, reports chan *interaction.Report, want bool) interaction.AttributeData {
+func awaitOnOff(t *testing.T, site *fabrictest.Site, ep datatype.EndpointNumber, reports chan *interaction.Report, want bool) interaction.AttributeData {
 	t.Helper()
 	var got interaction.AttributeData
 	err := site.Eventually(parityCtx(t), "the onOff report", func() bool {
@@ -151,7 +154,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 		if err := c.srv.MarkChanged(onoffdef.AttrOnOff); err != nil {
 			t.Fatal(err)
 		}
-		if got := c.seen(); !slices.Equal(got, []uint32{onoffdef.AttrOnOff}) {
+		if got := c.seen(); !slices.Equal(got, []datatype.AttributeID{onoffdef.AttrOnOff}) {
 			t.Fatalf("reported %v, want [onOff]", got)
 		}
 		awaitOnOff(t, site, ep, reports, true)

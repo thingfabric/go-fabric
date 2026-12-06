@@ -7,13 +7,14 @@ package device
 
 import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // VideoRemoteControl device type identity: 0x002A, revision 2.
 const (
-	VideoRemoteControlID       schema.DeviceTypeID = 0x002A
-	VideoRemoteControlRevision uint16              = 2
+	VideoRemoteControlID       datatype.DeviceTypeID = 0x002A
+	VideoRemoteControlRevision uint16                = 2
 )
 
 // VideoRemoteControlType returns the VideoRemoteControl device type, matter.js's packages/node/src/devices/video-remote-control.ts;

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -24,14 +25,14 @@ import (
 func TestNewRefusesWhatTheModelRefuses(t *testing.T) {
 	t.Parallel()
 	for name, cfg := range map[string]Config{
-		"LS and MS":             {Features: FeatureLS | FeatureMS},
+		"LS and MS":             {Features: swdef.FeatureLatchingSwitch | swdef.FeatureMomentarySwitch},
 		"neither LS nor MS":     {},
-		"MSR with AS":           {Features: FeatureMS | FeatureMSR | FeatureAS | FeatureMSM},
-		"one position":          {Features: FeatureMS, NumberOfPositions: 1},
-		"MultiPressMax 1":       {Features: FeatureMS | FeatureMSR | FeatureMSM, MultiPressMax: 1},
-		"start out of range":    {Features: FeatureMS, CurrentPosition: 2},
-		"neutral out of range":  {Features: FeatureMS, MomentaryNeutralPosition: 2},
-		"AS without MSM (M/AS)": {Features: FeatureMS | FeatureAS},
+		"MSR with AS":           {Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureActionSwitch | swdef.FeatureMomentarySwitchMultiPress},
+		"one position":          {Features: swdef.FeatureMomentarySwitch, NumberOfPositions: 1},
+		"MultiPressMax 1":       {Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchMultiPress, MultiPressMax: 1},
+		"start out of range":    {Features: swdef.FeatureMomentarySwitch, CurrentPosition: 2},
+		"neutral out of range":  {Features: swdef.FeatureMomentarySwitch, MomentaryNeutralPosition: 2},
+		"AS without MSM (M/AS)": {Features: swdef.FeatureMomentarySwitch | swdef.FeatureActionSwitch},
 	} {
 		if _, err := New(cfg); !errors.Is(err, ErrConfig) {
 			t.Errorf("%s: err = %v, want ErrConfig", name, err)
@@ -43,14 +44,14 @@ func TestNewRefusesWhatTheModelRefuses(t *testing.T) {
 // :465-475) and the attributes they serve.
 func TestDefaultsAreMatterJSs(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: FeatureMS | FeatureMSR | FeatureMSL | FeatureMSM})
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if s.longPressDelay != 2*time.Second || s.multiPressDelay != 300*time.Millisecond || s.debounceDelay != 0 {
 		t.Errorf("delays = %v / %v / %v, want 2s / 300ms / none", s.longPressDelay, s.multiPressDelay, s.debounceDelay)
 	}
-	for id, want := range map[uint32]uint8{swdef.AttrNumberOfPositions: 2, swdef.AttrCurrentPosition: 0, swdef.AttrMultiPressMax: 2} {
+	for id, want := range map[datatype.AttributeID]uint8{swdef.AttrNumberOfPositions: 2, swdef.AttrCurrentPosition: 0, swdef.AttrMultiPressMax: 2} {
 		if v, ok := s.MatterRead(id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %d", id, v, ok, want)
 		}
@@ -73,12 +74,12 @@ func TestDefaultsAreMatterJSs(t *testing.T) {
 // definition for each feature selection the daemon and the bridge build.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	for _, f := range []Feature{
-		FeatureLS,
-		FeatureMS | FeatureMSR,
-		FeatureMS | FeatureMSR | FeatureMSL,
-		FeatureMS | FeatureMSR | FeatureMSL | FeatureMSM,
-		FeatureMS | FeatureAS | FeatureMSL | FeatureMSM,
+	for _, f := range []swdef.Feature{
+		swdef.FeatureLatchingSwitch,
+		swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease,
+		swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress,
+		swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress,
+		swdef.FeatureMomentarySwitch | swdef.FeatureActionSwitch | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress,
 	} {
 		s, err := New(Config{Features: f})
 		if err != nil {
@@ -93,7 +94,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // (matter.js refuses a write to a read-only attribute before the state).
 func TestWireWriteIsRefused(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: FeatureMS})
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,12 +110,12 @@ func TestWireWriteIsRefused(t *testing.T) {
 
 // emitted records the events a server emits, by id.
 type emitted struct {
-	ids      []uint32
+	ids      []datatype.EventID
 	payloads []any
-	eps      []uint16
+	eps      []datatype.EndpointNumber
 }
 
-func (e *emitted) MatterEmitEvent(ep uint16, _, id uint32, data any, prio contract.EventPriority) {
+func (e *emitted) MatterEmitEvent(ep datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, data any, prio contract.EventPriority) {
 	if prio != contract.EventPriorityInfo {
 		panic("every Switch event is info")
 	}
@@ -128,11 +129,11 @@ func (e *emitted) MatterEmitEvent(ep uint16, _, id uint32, data any, prio contra
 // to the pressed position and back to the neutral one.
 func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: FeatureMS | FeatureMSR, Endpoint: 4})
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease, Endpoint: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var changed [][]uint32
+	var changed [][]datatype.AttributeID
 	s.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })
 	e := &emitted{}
 	s.SetMatterEventEmitter(e)
@@ -148,7 +149,7 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 	if s.CurrentPosition() != 0 {
 		t.Fatalf("CurrentPosition after the release = %d, want 0", s.CurrentPosition())
 	}
-	want := []uint32{swdef.EventInitialPress, swdef.EventInitialPress, swdef.EventShortRelease}
+	want := []datatype.EventID{swdef.EventInitialPress, swdef.EventInitialPress, swdef.EventShortRelease}
 	if !slices.Equal(e.ids, want) {
 		t.Fatalf("events %v, want %v", e.ids, want)
 	}
@@ -176,7 +177,7 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 // and a stopped timer that already began does nothing.
 func TestTimersRunOnTheSystemClock(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: FeatureMS | FeatureMSR | FeatureMSL, LongPressDelay: 5 * time.Millisecond})
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, LongPressDelay: 5 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,10 +187,10 @@ func TestTimersRunOnTheSystemClock(t *testing.T) {
 	if err := s.SetCurrentPosition(1); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []uint32{swdef.EventInitialPress, swdef.EventLongPress} {
+	for _, want := range []datatype.EventID{swdef.EventInitialPress, swdef.EventLongPress} {
 		select {
 		case id := <-got:
-			if id != want {
+			if datatype.EventID(id) != want {
 				t.Fatalf("event 0x%02X, want 0x%02X", id, want)
 			}
 		case <-time.After(5 * time.Second):
@@ -200,8 +201,8 @@ func TestTimersRunOnTheSystemClock(t *testing.T) {
 
 type emitFunc func(id uint32)
 
-func (f emitFunc) MatterEmitEvent(_ uint16, _, id uint32, _ any, _ contract.EventPriority) {
-	f(id)
+func (f emitFunc) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, _ any, _ contract.EventPriority) {
+	f(uint32(id))
 }
 
 // TestStaleTimerRunDoesNothing: a timer run that began before its timer was
@@ -209,7 +210,7 @@ func (f emitFunc) MatterEmitEvent(_ uint16, _, id uint32, _ any, _ contract.Even
 func TestStaleTimerRunDoesNothing(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(0, 0))
-	s, err := New(Config{Features: FeatureMS | FeatureMSR | FeatureMSL, Clock: clk})
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}

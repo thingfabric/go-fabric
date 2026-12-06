@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/node"
@@ -75,7 +76,7 @@ func TestBatchIsJudgedAgainstItsEndState(t *testing.T) {
 	}
 	type outcome struct {
 		duplicate             bool
-		owner, part, fresh    uint16
+		owner, part, fresh    datatype.EndpointNumber
 		ownerOK, partOK, frOK bool
 	}
 	run := func(t *testing.T, tk take, lv leave, takeFirst bool) (outcome, error) {

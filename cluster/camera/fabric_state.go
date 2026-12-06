@@ -9,9 +9,12 @@ import (
 	"fmt"
 	"slices"
 
+	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
+
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Compile-time assertions: the three servers whose lists are
@@ -23,8 +26,8 @@ var (
 )
 
 // heldFabrics returns the distinct fabric indices of entries, ascending.
-func heldFabrics[T any](entries []T, fabric func(T) uint8) []uint8 {
-	var out []uint8
+func heldFabrics[T any](entries []T, fabric func(T) datatype.FabricIndex) []datatype.FabricIndex {
+	var out []datatype.FabricIndex
 	for _, e := range entries {
 		if f := fabric(e); !slices.Contains(out, f) {
 			out = append(out, f)
@@ -44,7 +47,7 @@ func heldFabrics[T any](entries []T, fabric func(T) uint8) []uint8 {
 // Ends still queued for its refused SolicitOffers and evicted sessions
 // are dropped and their share of the End queue given back; an End in
 // flight is not stopped.
-func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	p.op.Lock()
 	defer p.op.Unlock()
 	p.mu.Lock()
@@ -73,10 +76,10 @@ func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex uint8) erro
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // of CurrentSessions.
-func (p *Provider) MatterHeldFabrics() []uint8 {
+func (p *Provider) MatterHeldFabrics() []datatype.FabricIndex {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return heldFabrics(p.sessions, func(s ProviderSession) uint8 { return s.FabricIndex })
+	return heldFabrics(p.sessions, func(s wpdef.WebRTCSessionStruct) datatype.FabricIndex { return s.FabricIndex })
 }
 
 // MatterDropFabric implements [contract.FabricScopedState]: the removed
@@ -88,14 +91,14 @@ func (p *Provider) MatterHeldFabrics() []uint8 {
 // session nor a [Requestor.HoldUnknownSignals] hold has nothing to strip
 // and returns at once, without waiting for the signals at the port — the
 // node calls it at every fabric's addition too (P10S-conc-7401).
-func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if !r.holdsFabric(fabricIndex) {
 		return nil
 	}
-	var gone []WebRTCSession
+	var gone []wrdef.WebRTCSessionStruct
 	r.deliver.Lock() // after the fabric's signals at the port, as End (P10-conc-6601)
-	err := r.change(contract.OriginUnknown, func(sessions []WebRTCSession) ([]WebRTCSession, bool) {
-		kept := slices.DeleteFunc(slices.Clone(sessions), func(s WebRTCSession) bool {
+	err := r.change(contract.OriginUnknown, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
+		kept := slices.DeleteFunc(slices.Clone(sessions), func(s wrdef.WebRTCSessionStruct) bool {
 			if s.FabricIndex == fabricIndex {
 				gone = append(gone, s)
 				return true
@@ -120,10 +123,10 @@ func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex uint8) err
 // a signal of the fabric at the port has a tracked session, or one the
 // host removed, which is owed no End; a held signal of the fabric may
 // still find its session registered.
-func (r *Requestor) holdsFabric(fabricIndex uint8) bool {
+func (r *Requestor) holdsFabric(fabricIndex datatype.FabricIndex) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if slices.ContainsFunc(r.sessions, func(s WebRTCSession) bool { return s.FabricIndex == fabricIndex }) {
+	if slices.ContainsFunc(r.sessions, func(s wrdef.WebRTCSessionStruct) bool { return s.FabricIndex == fabricIndex }) {
 		return true
 	}
 	for h := range r.holds {
@@ -136,8 +139,8 @@ func (r *Requestor) holdsFabric(fabricIndex uint8) bool {
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // of CurrentSessions.
-func (r *Requestor) MatterHeldFabrics() []uint8 {
-	return heldFabrics(r.Sessions(), func(s WebRTCSession) uint8 { return s.FabricIndex })
+func (r *Requestor) MatterHeldFabrics() []datatype.FabricIndex {
+	return heldFabrics(r.Sessions(), func(s wrdef.WebRTCSessionStruct) datatype.FabricIndex { return s.FabricIndex })
 }
 
 // MatterDropFabric implements [contract.FabricScopedState]: every
@@ -147,7 +150,7 @@ func (r *Requestor) MatterHeldFabrics() []uint8 {
 // CurrentConnections entries on its deletion
 // (FabricScopedDataHandler.ts:41-73 at db91886c); the port is told, so
 // the camera stops uploading for the removed fabric.
-func (p *PushTransport) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (p *PushTransport) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	p.op.Lock()
 	defer p.op.Unlock()
 	p.mu.Lock()
@@ -172,8 +175,8 @@ func (p *PushTransport) MatterDropFabric(ctx context.Context, fabricIndex uint8)
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // of CurrentConnections.
-func (p *PushTransport) MatterHeldFabrics() []uint8 {
+func (p *PushTransport) MatterHeldFabrics() []datatype.FabricIndex {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return heldFabrics(p.conns, func(c TransportConfiguration) uint8 { return c.FabricIndex })
+	return heldFabrics(p.conns, func(c padef.TransportConfigurationStruct) datatype.FabricIndex { return c.FabricIndex })
 }

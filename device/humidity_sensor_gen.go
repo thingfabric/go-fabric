@@ -8,13 +8,14 @@ package device
 import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	relativehumiditymeasurementdef "thingfabric.dev/go-fabric/cluster/spec/relativehumiditymeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // HumiditySensor device type identity: 0x0307, revision 3.
 const (
-	HumiditySensorID       schema.DeviceTypeID = 0x0307
-	HumiditySensorRevision uint16              = 3
+	HumiditySensorID       datatype.DeviceTypeID = 0x0307
+	HumiditySensorRevision uint16                = 3
 )
 
 // HumiditySensorType returns the HumiditySensor device type, matter.js's packages/node/src/devices/humidity-sensor.ts;

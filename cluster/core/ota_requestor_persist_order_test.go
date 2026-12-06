@@ -12,6 +12,7 @@ import (
 	"testing/synctest"
 
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // firstSaveBlocks holds the first state save until released and counts
@@ -50,7 +51,7 @@ func TestOTARequestorPersistsInSnapshotOrder(t *testing.T) {
 		go func() { defer wg.Done(); h.r.persist(ctx) }() // the older snapshot: nothing in progress
 		<-st.entered
 
-		loc := otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: testProvider}
+		loc := otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: datatype.NodeID(testProvider)}
 		h.r.mu.Lock()
 		h.r.inProgress = &updateInProgress{NewSoftwareVersion: 2, Location: &loc, UpdateToken: []byte("token-12345678")}
 		h.r.mu.Unlock()

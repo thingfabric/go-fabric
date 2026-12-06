@@ -24,9 +24,11 @@ import (
 	"time"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -75,7 +77,7 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	// CSRRequest signs over the invoking session's attestation challenge,
 	// which the bridge stamps on a real invoke.
 	csrCtx := mattercore.WithInvokeAttestationChallenge(im.WithFabricFilter(ctx, false, fabric), make([]byte, 16))
-	if _, err := root.OperationalCredentials.MatterInvoke(csrCtx, 0x04, mattercore.CSRRequest{CSRNonce: make([]byte, 32)}); err != nil {
+	if _, err := root.OperationalCredentials.MatterInvoke(csrCtx, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 
@@ -102,11 +104,11 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ca.New: %v", err)
 	}
-	if _, err := root.OperationalCredentials.MatterInvoke(ctx, 0x0B, mattercore.AddTrustedRootCertificateRequest{RootCACertificate: authority.RootCert()}); err != nil {
+	if _, err := root.OperationalCredentials.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: authority.RootCert()}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 
-	raw, err = root.OperationalCredentials.MatterInvoke(ctx, 0x06, mattercore.AddNOCRequest{NOCValue: []byte{0x15}, IPKValue: make([]byte, 16), AdminVendorID: 0xFFF1})
+	raw, err = root.OperationalCredentials.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{NocValue: []byte{0x15}, IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1})
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
@@ -136,7 +138,7 @@ func TestRootPartsListNamesEveryDescendantEndpoint(t *testing.T) {
 	if topology == nil {
 		t.Fatal("bridge has no topology after Start")
 	}
-	var wantRoot, wantAggregator []uint16
+	var wantRoot, wantAggregator []datatype.EndpointNumber
 	for _, ep := range topology.Endpoints {
 		if ep == nil || ep.IsRoot() {
 			continue
@@ -161,7 +163,7 @@ func TestRootPartsListNamesEveryDescendantEndpoint(t *testing.T) {
 }
 
 // partsList reads Descriptor.PartsList off the cluster server mounted on ep.
-func partsList(t *testing.T, ep *endpoint.Endpoint) []uint16 {
+func partsList(t *testing.T, ep *endpoint.Endpoint) []datatype.EndpointNumber {
 	t.Helper()
 	if ep == nil {
 		t.Fatal("endpoint is not in the topology")
@@ -174,9 +176,9 @@ func partsList(t *testing.T, ep *endpoint.Endpoint) []uint16 {
 		if !ok {
 			t.Fatalf("endpoint %d: Descriptor.PartsList unreadable", ep.ID)
 		}
-		ids, ok := raw.([]uint16)
+		ids, ok := raw.([]datatype.EndpointNumber)
 		if !ok {
-			t.Fatalf("endpoint %d: Descriptor.PartsList is %T, want []uint16", ep.ID, raw)
+			t.Fatalf("endpoint %d: Descriptor.PartsList is %T, want []datatype.EndpointNumber", ep.ID, raw)
 		}
 		return ids
 	}
@@ -197,11 +199,11 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 	for _, srv := range servers {
 		if v, ok := srv.MatterRead(0xFFFC); ok {
 			if fm, isU32 := v.(uint32); isU32 {
-				features[srv.MatterClusterID()] = fm
+				features[uint32(srv.MatterClusterID())] = fm
 			}
 		}
 	}
-	if fm, ok := features[mattercore.GroupcastClusterID]; !ok || fm != 0x7 {
+	if fm, ok := features[uint32(mattercore.GroupcastClusterID)]; !ok || fm != 0x7 {
 		t.Errorf("Groupcast FeatureMap = %#x (mounted %v), want Listener|Sender|PerGroup 0x7", fm, ok)
 	}
 	if fm := features[0x001F]; fm != 0x5 {
@@ -212,7 +214,7 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 			continue
 		}
 		raw, _ := srv.MatterRead(0x0001)
-		if list, _ := raw.([]uint32); !slices.Contains(list, mattercore.GroupcastClusterID) {
+		if list, _ := raw.([]datatype.ClusterID); !slices.Contains(list, mattercore.GroupcastClusterID) {
 			t.Errorf("root ServerList %v does not name Groupcast", list)
 		}
 	}
@@ -243,7 +245,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := firstDevice.Server(wcdef.ClusterID)
-	if _, err := srv.MatterInvoke(ctx, wcdef.CmdGoToLiftPercentage, uint16(9000)); err != nil {
+	if _, err := srv.MatterInvoke(ctx, wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 9000}); err != nil {
 		t.Fatalf("GoToLiftPercentage: %v", err)
 	}
 	deadline := time.After(20 * time.Second)
@@ -319,14 +321,14 @@ func TestTopologyBlockIsTheAssembledTree(t *testing.T) {
 	ids := make([]uint16, 0, len(topology.Endpoints))
 	for _, ep := range topology.Endpoints {
 		if ep != nil {
-			ids = append(ids, ep.ID)
+			ids = append(ids, uint16(ep.ID))
 		}
 	}
 	slices.Sort(ids)
 	var want strings.Builder
 	want.WriteString("  topology\n")
 	for _, id := range ids {
-		fmt.Fprintf(&want, "    endpoint %3d  device types 0x%04X\n", id, topology.FindByID(id).DeviceType)
+		fmt.Fprintf(&want, "    endpoint %3d  device types 0x%04X\n", id, topology.FindByID(datatype.EndpointNumber(id)).DeviceType)
 	}
 	want.WriteString("  topology end\n\n")
 	if got := topologyBlock(n.Endpoints()); got != want.String() {

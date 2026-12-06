@@ -23,9 +23,9 @@ import (
 // 27-37 at db021da0); node's TestIntentionallyEnabledFeaturesParityMatterJS
 // holds each row's features.
 var intentionallyEnabled = map[uint32]bool{
-	accesscontroldef.ClusterID: true, booleanstatedef.ClusterID: true, generaldiagnosticsdef.ClusterID: true,
-	groupcastdef.ClusterID: true, groupsdef.ClusterID: true, icdmanagementdef.ClusterID: true,
-	scenesmanagementdef.ClusterID: true, timeformatlocalizationdef.ClusterID: true, unitlocalizationdef.ClusterID: true,
+	uint32(accesscontroldef.ClusterID): true, uint32(booleanstatedef.ClusterID): true, uint32(generaldiagnosticsdef.ClusterID): true,
+	uint32(groupcastdef.ClusterID): true, uint32(groupsdef.ClusterID): true, uint32(icdmanagementdef.ClusterID): true,
+	uint32(scenesmanagementdef.ClusterID): true, uint32(timeformatlocalizationdef.ClusterID): true, uint32(unitlocalizationdef.ClusterID): true,
 }
 
 // TestBareDevicesServeTheDefaultSelection (R2-P5-apidev-12, the second half
@@ -37,7 +37,7 @@ var intentionallyEnabled = map[uint32]bool{
 func TestBareDevicesServeTheDefaultSelection(t *testing.T) {
 	t.Parallel()
 	for id := range serverEnabledFeatures {
-		if !intentionallyEnabled[id] {
+		if !intentionallyEnabled[uint32(id)] {
 			t.Errorf("cluster 0x%04X enables features of its own and is not in INTENTIONALLY_ENABLED", id)
 		}
 	}

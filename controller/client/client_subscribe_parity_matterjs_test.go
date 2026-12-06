@@ -35,17 +35,17 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 )
 
 // accessControlCluster is the AccessControl cluster id.
-const accessControlCluster uint32 = 0x001F
+const accessControlCluster datatype.ClusterID = 0x001F
 
 func TestClientSubscribeParity(t *testing.T) {
 	t.Parallel()
@@ -178,16 +178,16 @@ func maps(m map[uint32]uint32) map[uint32]uint32 {
 }
 
 // has reports whether the report clusters contain cluster.
-func has(m map[uint32]uint32, cluster uint32) bool {
-	_, ok := m[cluster]
+func has(m map[uint32]uint32, cluster datatype.ClusterID) bool {
+	_, ok := m[uint32(cluster)]
 	return ok
 }
 
 // filteredClusters is ClientSubscribeTest.ts:351-356 filteredClusters: the
 // clusters a read of endpoint 0 with the fabric filter would filter.
-func filteredClusters(n *client.Node, fabricFiltered bool) []uint32 {
+func filteredClusters(n *client.Node, fabricFiltered bool) []datatype.ClusterID {
 	filters := client.KnownVersions(n, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{rootPath()}, NoFabricFilter: !fabricFiltered})
-	out := make([]uint32, 0, len(filters))
+	out := make([]datatype.ClusterID, 0, len(filters))
 	for _, f := range filters {
 		out = append(out, f.Cluster)
 	}
@@ -330,7 +330,7 @@ func TestClientSubscribeDataVersionFiltersParity(t *testing.T) {
 		if !has(all, basicinfo.ClusterID) || !has(all, accesscontrol.ClusterID) {
 			t.Fatalf("priming clusters %v, want BasicInformation and AccessControl", all)
 		}
-		filters := []im.DataVersionFilter{{Endpoint: 0, Cluster: basicinfo.ClusterID, DataVersion: all[basicinfo.ClusterID]}}
+		filters := []im.DataVersionFilter{{Endpoint: 0, Cluster: basicinfo.ClusterID, DataVersion: datatype.DataVersion(all[uint32(basicinfo.ClusterID)])}}
 		filtered := primingClustersOf(t, cp, client.SubscribeRequest{
 			SubscribeRequest: interaction.SubscribeRequest{DataVersionFilters: filters}, IncludeKnownVersions: true,
 		})
@@ -391,7 +391,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		// fills the hook, and RefreshRequest runs after it as after
 		// matter.js's bootstrap read.
 		req := interaction.SubscribeRequest{
-			Attributes:     []im.ConcreteAttributePath{clusterPath(cp.lightEP, onoff.ClusterID)},
+			Attributes:     []im.ConcreteAttributePath{clusterPath(cp.lightEP, onoffdef.ClusterID)},
 			NoFabricFilter: true,
 			Sustain:        true,
 			BootstrapRead:  func(context.Context) error { return nil },
@@ -401,7 +401,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 			},
 			Updated: func(r *interaction.Report) error {
 				for _, a := range r.Attributes {
-					if a.Path.Attribute == onoff.AttrOnOff && a.Value.El.Bool {
+					if a.Path.Attribute == onoffdef.AttrOnOff && a.Value.El.Bool {
 						once.Do(func() { close(reported) })
 					}
 				}
@@ -417,7 +417,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		defer s.Close()
 		cp.eventually(t, "the sustained subscription", s.Active)
 		onOffOf := func() any {
-			v, _ := cp.node.Endpoint(cp.lightEP).Cluster(onoff.ClusterID).Decoded(onoff.AttrOnOff)
+			v, _ := cp.node.Endpoint(cp.lightEP).Cluster(onoffdef.ClusterID).Decoded(onoffdef.AttrOnOff)
 			return v
 		}
 		if v := onOffOf(); v != false {

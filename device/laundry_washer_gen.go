@@ -12,13 +12,14 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	operationalstatedef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	temperaturecontroldef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // LaundryWasher device type identity: 0x0073, revision 2.
 const (
-	LaundryWasherID       schema.DeviceTypeID = 0x0073
-	LaundryWasherRevision uint16              = 2
+	LaundryWasherID       datatype.DeviceTypeID = 0x0073
+	LaundryWasherRevision uint16                = 2
 )
 
 // LaundryWasherType returns the LaundryWasher device type, matter.js's packages/node/src/devices/laundry-washer.ts;

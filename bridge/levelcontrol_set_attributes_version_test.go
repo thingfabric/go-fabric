@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -49,14 +50,14 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 				spy := &reachAttrReporterSpy{}
 				mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 				attachSpied(h.bridge, mgr)
-				ep := h.bridge.Topology().FindByID(h.endpoints[0x0101])
-				path := func(attr uint32) im.ConcreteAttributePath {
+				ep := h.bridge.Topology().FindByID(datatype.EndpointNumber(h.endpoints[0x0101]))
+				path := func(attr datatype.AttributeID) im.ConcreteAttributePath {
 					return im.ConcreteAttributePath{
 						Endpoint: ep.ID, Cluster: lvldef.ClusterID, Attribute: attr,
 						HasEndpoint: true, HasCluster: true, HasAttribute: true,
 					}
 				}
-				current, onLevel := path(levelcontrol.AttrCurrentLevel), path(levelcontrol.AttrOnLevel)
+				current, onLevel := path(lvldef.AttrCurrentLevel), path(lvldef.AttrOnLevel)
 				if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 					PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 					AttributePaths: []im.ConcreteAttributePath{current, onLevel},
@@ -66,17 +67,17 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 				v0 := ep.ClusterDataVersion(lvldef.ClusterID)
 				step := func(when string, advance uint32) {
 					t.Helper()
-					if got := ep.ClusterDataVersion(lvldef.ClusterID); got != v0+advance {
+					if got := ep.ClusterDataVersion(lvldef.ClusterID); got != v0+datatype.DataVersion(advance) {
 						t.Fatalf("%s: DataVersion advanced %d, want %d", when, got-v0, advance)
 					}
 				}
-				set := func(values map[uint32]any) {
+				set := func(values map[datatype.AttributeID]any) {
 					t.Helper()
 					if err := srv.SetAttributes(values); err != nil {
 						t.Fatal(err)
 					}
 				}
-				set(map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60)})
+				set(map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(30), lvldef.AttrOnLevel: uint8(60)})
 				step("one SetAttributes of CurrentLevel and OnLevel", 1)
 				clk.Advance(cluster.QuietMinimumInterval)
 				step("the throttle's report after it", 1)
@@ -93,11 +94,11 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 					t.Errorf("the subscriber was reported %v, want CurrentLevel and OnLevel", reported)
 				}
 
-				set(map[uint32]any{levelcontrol.AttrOnLevel: uint8(70)})
-				set(map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(40)})
+				set(map[datatype.AttributeID]any{lvldef.AttrOnLevel: uint8(70)})
+				set(map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(40)})
 				step("two separate sets", 3)
 				clk.Advance(cluster.QuietMinimumInterval)
-				set(map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(40), levelcontrol.AttrOnLevel: uint8(70)})
+				set(map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(40), lvldef.AttrOnLevel: uint8(70)})
 				step("a set that changes nothing", 3)
 			})
 		})

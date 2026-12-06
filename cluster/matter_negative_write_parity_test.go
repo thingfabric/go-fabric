@@ -29,7 +29,10 @@ import (
 	"errors"
 	"testing"
 
+	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
@@ -50,7 +53,6 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -65,7 +67,7 @@ type statusCoder interface {
 // newSensitivityServer is a BooleanStateConfiguration with SENSLVL and
 // three sensitivity levels.
 func newSensitivityServer() *boolcfg.Server {
-	srv, err := boolcfg.New(boolcfg.Config{Features: boolcfg.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
+	srv, err := boolcfg.New(boolcfg.Config{Features: boolcfgdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
 	if err != nil {
 		panic(err)
 	}
@@ -99,7 +101,7 @@ func (refusingThermostatSink) SetSystemMode(context.Context, uint8) error {
 	return errors.New("device refused")
 }
 
-func (refusingThermostatSink) SetSetpoint(context.Context, uint32, int16, []thermo.SetpointChange) error {
+func (refusingThermostatSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []tdef.SetpointChange) error {
 	return errors.New("device refused")
 }
 
@@ -137,15 +139,15 @@ type smokeAlarmSource struct{ st smokedef.State }
 
 func (s *smokeAlarmSource) SmokeCOState() smokedef.State { return s.st }
 
-func (s *smokeAlarmSource) SetSmokeSensitivityLevel(_ context.Context, level alarm.Sensitivity) error {
+func (s *smokeAlarmSource) SetSmokeSensitivityLevel(_ context.Context, level smokedef.SensitivityEnum) error {
 	s.st.SmokeSensitivityLevel = level
 	return nil
 }
 
 func newSmokeAlarmServer() *alarm.Server {
 	srv, err := alarm.NewServer(alarm.Config{
-		Source:   &smokeAlarmSource{st: smokedef.State{SmokeSensitivityLevel: alarm.SensitivityStandard}},
-		Features: alarm.FeatureSmokeAlarm,
+		Source:   &smokeAlarmSource{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}},
+		Features: smokedef.FeatureSmokeAlarm,
 		Optional: alarm.OptionalSmokeSensitivityLevel,
 	})
 	if err != nil {
@@ -180,10 +182,10 @@ func (f *fanSource) ApplyFanSettings(_ context.Context, p fandef.Patch) error {
 func newFanServer() *fan.Server {
 	srv, err := fan.NewServer(fan.Config{
 		Source:      &fanSource{},
-		Features:    fan.FeatureMultiSpeed | fan.FeatureRocking | fan.FeatureStep,
-		Sequence:    fan.SequenceOffLowHigh,
+		Features:    fandef.FeatureMultiSpeed | fandef.FeatureRocking | fandef.FeatureStep,
+		Sequence:    fandef.FanModeSequenceOffLowHigh,
 		SpeedMax:    4,
-		RockSupport: fan.RockLeftRight,
+		RockSupport: fandef.RockRockLeftRight,
 	})
 	if err != nil {
 		panic(err)
@@ -218,7 +220,7 @@ func newOpStateServer(rvc bool) *opstate.Server {
 type modeHost struct{}
 
 func (modeHost) ChangeToMode(context.Context, uint8) (modebase.Status, string, error) {
-	return modebase.StatusSuccess, "", nil
+	return modebase.Status(rvcrundef.ModeChangeStatusSuccess), "", nil
 }
 
 // newDishwasherModeServer is a DishwasherMode with Normal (0) and Heavy (1).
@@ -235,16 +237,16 @@ func newDishwasherModeServer() *modebase.Server {
 
 // pumpSource is a PumpConfigurationAndControl host that accepts every
 // write.
-type pumpSource struct{ st pump.State }
+type pumpSource struct{ st pumpdef.State }
 
-func (p *pumpSource) PumpState() pump.State { return p.st }
+func (p *pumpSource) PumpState() pumpdef.State { return p.st }
 
-func (p *pumpSource) SetOperationMode(_ context.Context, m pump.OperationMode) error {
+func (p *pumpSource) SetOperationMode(_ context.Context, m pumpdef.OperationModeEnum) error {
 	p.st.OperationMode = m
 	return nil
 }
 
-func (p *pumpSource) SetControlMode(_ context.Context, m pump.ControlMode) error {
+func (p *pumpSource) SetControlMode(_ context.Context, m pumpdef.ControlModeEnum) error {
 	p.st.ControlMode = m
 	return nil
 }
@@ -259,7 +261,7 @@ func (p *pumpSource) SetLifetimeRunningHours(_ context.Context, h *uint32) error
 func newPumpServer() *pump.Server {
 	srv, err := pump.NewServer(pump.Config{
 		Source:   &pumpSource{},
-		Features: pump.FeatureConstantPressure,
+		Features: pumpdef.FeatureConstantPressure,
 		Optional: pump.OptionalControlMode | pump.OptionalLifetimeRunningHours,
 	})
 	if err != nil {
@@ -273,9 +275,9 @@ func newPumpServer() *pump.Server {
 type negativeWriteCase struct {
 	name  string
 	build func() interface {
-		MatterWrite(context.Context, uint32, any) error
+		MatterWrite(context.Context, datatype.AttributeID, any) error
 	}
-	attrID     uint32
+	attrID     datatype.AttributeID
 	value      any
 	wantStatus im.StatusCode
 }
@@ -299,7 +301,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			// BooleanStateConfiguration .cpp:324 refuses it.
 			name: "BooleanStateConfiguration/CurrentSensitivityLevel at SupportedSensitivityLevels → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newSensitivityServer()
 			},
@@ -312,7 +314,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			// #assertSetpointWithinLimits — rejects values above MaxHeatSetpointLimit.
 			name: "Thermostat/OccupiedHeatingSetpoint above maxHeat → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newHeatOnlyServer()
 			},
@@ -325,7 +327,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			// #assertSetpointWithinLimits — rejects values below MinHeatSetpointLimit.
 			name: "Thermostat/OccupiedHeatingSetpoint below minHeat → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newHeatOnlyServer()
 			},
@@ -338,7 +340,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			// #assertSystemModeChanging — CoolingOnly sequence forbids SystemMode=Heat(4).
 			name: "Thermostat/SystemMode=Heat(4) on CoolingOnly server → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newCoolOnlyServer()
 			},
@@ -352,7 +354,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			// fails the write; thermo.Sink is its Go form, a plain error → Failure.
 			name: "Thermostat/OccupiedHeatingSetpoint refused by the host Sink → Failure",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newRefusingThermostatServer()
 			},
@@ -365,7 +367,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			// (0ceb202d): a host refusing in systemMode$Changing fails the write.
 			name: "Thermostat/SystemMode refused by the host Sink → Failure",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newRefusingThermostatServer()
 			},
@@ -378,7 +380,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			// liftPercent100thsValue constraint "max 10000".
 			name: "WindowCovering/GoToLiftPercentage liftPercent100ths > 10000 → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				// WindowCovering has no direct MatterWrite path for GoToLiftPercentage;
 				// the constraint is enforced inside MatterInvoke via extractPercent100ths.
@@ -395,7 +397,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			// Mode attribute constraint "max 15".
 			name: "WindowCovering/Mode write > 15 → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newWindowCoveringServer()
 			},
@@ -409,7 +411,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			// supportsCalibration (default false, :620).
 			name: "WindowCovering/Mode CalibrationMode without calibration → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newWindowCoveringServer()
 			},
@@ -424,12 +426,12 @@ func TestNegativeWriteParity(t *testing.T) {
 			// (EnumValueConformanceError, protocol/src/action/errors.ts).
 			name: "FanControl/FanMode=Auto without AUT → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrFanMode,
-			value:      uint64(fan.FanModeAuto),
+			attrID:     fandef.AttrFanMode,
+			value:      uint64(fandef.FanModeAuto),
 			wantStatus: im.StatusConstraintError,
 		},
 		{
@@ -437,23 +439,23 @@ func TestNegativeWriteParity(t *testing.T) {
 			// only by sequences 0 and 2; any other value is CONSTRAINT_ERROR.
 			name: "FanControl/FanMode=Medium on OffLowHigh → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrFanMode,
-			value:      uint64(fan.FanModeMedium),
+			attrID:     fandef.AttrFanMode,
+			value:      uint64(fandef.FanModeMedium),
 			wantStatus: im.StatusConstraintError,
 		},
 		{
 			// fan-control.element.ts:39 — PercentSetting "max 100".
 			name: "FanControl/PercentSetting=101 → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrPercentSetting,
+			attrID:     fandef.AttrPercentSetting,
 			value:      uint64(101),
 			wantStatus: im.StatusConstraintError,
 		},
@@ -461,11 +463,11 @@ func TestNegativeWriteParity(t *testing.T) {
 			// fan-control.element.ts:48 — SpeedSetting "max speedMax".
 			name: "FanControl/SpeedSetting > SpeedMax → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrSpeedSetting,
+			attrID:     fandef.AttrSpeedSetting,
 			value:      uint64(5),
 			wantStatus: im.StatusConstraintError,
 		},
@@ -474,23 +476,23 @@ func TestNegativeWriteParity(t *testing.T) {
 			// RockSupport is CONSTRAINT_ERROR.
 			name: "FanControl/RockSetting outside RockSupport → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrRockSetting,
-			value:      uint64(fan.RockUpDown),
+			attrID:     fandef.AttrRockSetting,
+			value:      uint64(fandef.RockRockUpDown),
 			wantStatus: im.StatusConstraintError,
 		},
 		{
 			// fan-control.element.ts:41 — PercentCurrent is access "R V".
 			name: "FanControl/PercentCurrent write → UnsupportedWrite",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrPercentCurrent,
+			attrID:     fandef.AttrPercentCurrent,
 			value:      uint64(10),
 			wantStatus: im.StatusUnsupportedWrite,
 		},
@@ -501,12 +503,12 @@ func TestNegativeWriteParity(t *testing.T) {
 			// CONSTRAINT_ERROR.
 			name: "PumpConfigurationAndControl/OperationMode=Minimum without SPD → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newPumpServer()
 			},
-			attrID:     pump.AttrOperationMode,
-			value:      uint64(pump.OperationMinimum),
+			attrID:     pumpdef.AttrOperationMode,
+			value:      uint64(pumpdef.OperationModeMinimum),
 			wantStatus: im.StatusConstraintError,
 		},
 		{
@@ -514,12 +516,12 @@ func TestNegativeWriteParity(t *testing.T) {
 			// ConstantFlow is conformance "FLW" (resource :264-266).
 			name: "PumpConfigurationAndControl/ControlMode=ConstantFlow without FLW → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newPumpServer()
 			},
-			attrID:     pump.AttrControlMode,
-			value:      uint64(pump.ControlConstantFlow),
+			attrID:     pumpdef.AttrControlMode,
+			value:      uint64(pumpdef.ControlModeConstantFlow),
 			wantStatus: im.StatusConstraintError,
 		},
 		{
@@ -528,11 +530,11 @@ func TestNegativeWriteParity(t *testing.T) {
 			// null sentinel, outside the value range (resource :217).
 			name: "PumpConfigurationAndControl/LifetimeRunningHours=0xFFFFFF → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newPumpServer()
 			},
-			attrID:     pump.AttrLifetimeRunningHours,
+			attrID:     pumpdef.AttrLifetimeRunningHours,
 			value:      uint64(0xFFFFFF),
 			wantStatus: im.StatusConstraintError,
 		},
@@ -543,11 +545,11 @@ func TestNegativeWriteParity(t *testing.T) {
 			// TlvEnum validation with ConstraintError.
 			name: "SmokeCoAlarm/SmokeSensitivityLevel=3 → ConstraintError",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newSmokeAlarmServer()
 			},
-			attrID:     alarm.AttrSmokeSensitivityLevel,
+			attrID:     smokedef.AttrSmokeSensitivityLevel,
 			value:      uint64(3),
 			wantStatus: im.StatusConstraintError,
 		},
@@ -556,11 +558,11 @@ func TestNegativeWriteParity(t *testing.T) {
 			// access "R V".
 			name: "SmokeCoAlarm/ExpressedState write → UnsupportedWrite",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newSmokeAlarmServer()
 			},
-			attrID:     alarm.AttrExpressedState,
+			attrID:     smokedef.AttrExpressedState,
 			value:      uint64(0),
 			wantStatus: im.StatusUnsupportedWrite,
 		},
@@ -570,11 +572,11 @@ func TestNegativeWriteParity(t *testing.T) {
 			// UnsupportedWrite.
 			name: "OperationalState/OperationalState write → UnsupportedWrite",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newOpStateServer(false)
 			},
-			attrID:     opstate.AttrOperationalState,
+			attrID:     opdef.AttrOperationalState,
 			value:      uint64(opstate.StateStopped),
 			wantStatus: im.StatusUnsupportedWrite,
 		},
@@ -583,11 +585,11 @@ func TestNegativeWriteParity(t *testing.T) {
 			// inherited "R V".
 			name: "RvcOperationalState/OperationalError write → UnsupportedWrite",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newOpStateServer(true)
 			},
-			attrID:     opstate.AttrOperationalError,
+			attrID:     opdef.AttrOperationalError,
 			value:      map[uint8]any{0: uint64(0)},
 			wantStatus: im.StatusUnsupportedWrite,
 		},
@@ -595,11 +597,11 @@ func TestNegativeWriteParity(t *testing.T) {
 			// mode-base.element.ts:34 — CurrentMode is "R V".
 			name: "DishwasherMode/CurrentMode write → UnsupportedWrite",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newDishwasherModeServer()
 			},
-			attrID:     modebase.AttrCurrentMode,
+			attrID:     rvcrundef.AttrCurrentMode,
 			value:      uint64(1),
 			wantStatus: im.StatusUnsupportedWrite,
 		},
@@ -608,7 +610,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			// attribute of the server.
 			name: "DishwasherMode/StartUpMode write → UnsupportedAttribute",
 			build: func() interface {
-				MatterWrite(context.Context, uint32, any) error
+				MatterWrite(context.Context, datatype.AttributeID, any) error
 			} {
 				return newDishwasherModeServer()
 			},
@@ -648,9 +650,9 @@ func TestNegativeWriteParity(t *testing.T) {
 type negativeInvokeCase struct {
 	name  string
 	build func() interface {
-		MatterInvoke(context.Context, uint32, any) (any, error)
+		MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 	}
-	cmdID      uint32
+	cmdID      datatype.CommandID
 	fields     any
 	wantStatus im.StatusCode
 }
@@ -667,28 +669,27 @@ func TestNegativeInvokeParity(t *testing.T) {
 			// member is UnknownEnumValueError, ConstraintError.
 			name: "FanControl/Step Direction=2 → ConstraintError",
 			build: func() interface {
-				MatterInvoke(context.Context, uint32, any) (any, error)
+				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
 				return newFanServer()
 			},
-			cmdID:      fan.CmdStep,
-			fields:     wire.FanStepRequest{Direction: 2},
+			cmdID:      fandef.CmdStep,
+			fields:     fandef.StepRequest{Direction: 2},
 			wantStatus: im.StatusConstraintError,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:189-193
 			// setpointRaiseLower — mode=Heat without HEAT feature → InvalidCommand.
 			// Heat is 0x0 per SetpointRaiseLowerModeEnum
-			// (thermostat-cluster.element.ts:511); the payload is the bridge's
-			// tag-map shape (field 0 Mode, field 1 Amount, element :322-323).
+			// (thermostat-cluster.element.ts:511).
 			name: "Thermostat/SetpointRaiseLower mode=Heat without HEAT feature → InvalidCommand",
 			build: func() interface {
-				MatterInvoke(context.Context, uint32, any) (any, error)
+				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
 				return newCoolOnlyServer()
 			},
 			cmdID:      0x00, // SetpointRaiseLower
-			fields:     map[uint8]any{0: uint64(tdef.SetpointRaiseLowerModeHeat), 1: int64(5)},
+			fields:     tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 5},
 			wantStatus: im.StatusInvalidCommand,
 		},
 		{
@@ -697,12 +698,12 @@ func TestNegativeInvokeParity(t *testing.T) {
 			// occupied*Setpoint$Changing (:594-601) where a host refuses.
 			name: "Thermostat/SetpointRaiseLower refused by the host Sink → Failure",
 			build: func() interface {
-				MatterInvoke(context.Context, uint32, any) (any, error)
+				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
 				return newRefusingThermostatServer()
 			},
 			cmdID:      0x00, // SetpointRaiseLower
-			fields:     map[uint8]any{0: uint64(tdef.SetpointRaiseLowerModeBoth), 1: int64(5)},
+			fields:     tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeBoth, Amount: 5},
 			wantStatus: im.StatusFailure,
 		},
 		{
@@ -710,14 +711,12 @@ func TestNegativeInvokeParity(t *testing.T) {
 			// GoToLiftPercentage LiftPercent100thsValue: constraint "desc", its percent100ths type bounds it at 10000.
 			name: "WindowCovering/GoToLiftPercentage liftPercent100ths > 10000 → ConstraintError",
 			build: func() interface {
-				MatterInvoke(context.Context, uint32, any) (any, error)
+				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
 				return newWindowCoveringServer()
 			},
-			cmdID: wcdef.CmdGoToLiftPercentage, // 0x05
-			fields: map[string]any{
-				"percent": uint16(10001),
-			},
+			cmdID:      wcdef.CmdGoToLiftPercentage, // 0x05
+			fields:     wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10001},
 			wantStatus: im.StatusConstraintError,
 		},
 		{
@@ -725,7 +724,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			// (0ceb202d): #assertMotionLockStatus answers Busy in MaintenanceMode.
 			name: "WindowCovering/DownOrClose in MaintenanceMode → Busy",
 			build: func() interface {
-				MatterInvoke(context.Context, uint32, any) (any, error)
+				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
 				srv := newWindowCoveringServer()
 				if err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(0x04)); err != nil {
@@ -743,7 +742,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			// cover.Mover is its Go form, an error → Failure.
 			name: "WindowCovering/UpOrOpen refused by the host Mover → Failure",
 			build: func() interface {
-				MatterInvoke(context.Context, uint32, any) (any, error)
+				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
 				return cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0x05, Mover: refusingMover{}})
 			},
@@ -755,11 +754,11 @@ func TestNegativeInvokeParity(t *testing.T) {
 			// derivation: not in AcceptedCommandList, UnsupportedCommand.
 			name: "RvcOperationalState/Start → UnsupportedCommand",
 			build: func() interface {
-				MatterInvoke(context.Context, uint32, any) (any, error)
+				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
 				return newOpStateServer(true)
 			},
-			cmdID:      opstate.CmdStart,
+			cmdID:      opdef.CmdStart,
 			wantStatus: im.StatusUnsupportedCommand,
 		},
 		{
@@ -767,11 +766,11 @@ func TestNegativeInvokeParity(t *testing.T) {
 			// that does not support it does not accept it.
 			name: "OperationalState/Start on a Stop-only server → UnsupportedCommand",
 			build: func() interface {
-				MatterInvoke(context.Context, uint32, any) (any, error)
+				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
 				return newOpStateServer(false)
 			},
-			cmdID:      opstate.CmdStart,
+			cmdID:      opdef.CmdStart,
 			wantStatus: im.StatusUnsupportedCommand,
 		},
 		{
@@ -779,11 +778,11 @@ func TestNegativeInvokeParity(t *testing.T) {
 			// schema does not decode is InvalidCommand.
 			name: "DishwasherMode/ChangeToMode without NewMode → InvalidCommand",
 			build: func() interface {
-				MatterInvoke(context.Context, uint32, any) (any, error)
+				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
 				return newDishwasherModeServer()
 			},
-			cmdID:      modebase.CmdChangeToMode,
+			cmdID:      rvcrundef.CmdChangeToMode,
 			fields:     map[uint8]any{},
 			wantStatus: im.StatusInvalidCommand,
 		},
@@ -869,13 +868,13 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 	t.Run("FanControl/PercentSetting == 100 and SpeedSetting == SpeedMax accepted", func(t *testing.T) {
 		t.Parallel()
 		srv := newFanServer()
-		if err := srv.MatterWrite(context.Background(), fan.AttrPercentSetting, uint64(100)); err != nil {
+		if err := srv.MatterWrite(context.Background(), fandef.AttrPercentSetting, uint64(100)); err != nil {
 			t.Fatalf("PercentSetting 100: %v", err)
 		}
-		if err := srv.MatterWrite(context.Background(), fan.AttrSpeedSetting, uint64(4)); err != nil {
+		if err := srv.MatterWrite(context.Background(), fandef.AttrSpeedSetting, uint64(4)); err != nil {
 			t.Fatalf("SpeedSetting 4 (SpeedMax): %v", err)
 		}
-		if v, _ := srv.MatterRead(fan.AttrPercentSetting); v != uint8(100) {
+		if v, _ := srv.MatterRead(fandef.AttrPercentSetting); v != uint8(100) {
 			t.Errorf("PercentSetting after SpeedSetting=SpeedMax = %v, want 100 (speed rule)", v)
 		}
 	})
@@ -883,13 +882,13 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 	t.Run("PumpConfigurationAndControl/ControlMode == ConstantPressure and LifetimeRunningHours == 0xFFFFFE accepted", func(t *testing.T) {
 		t.Parallel()
 		srv := newPumpServer()
-		if err := srv.MatterWrite(context.Background(), pump.AttrControlMode, uint64(pump.ControlConstantPressure)); err != nil {
+		if err := srv.MatterWrite(context.Background(), pumpdef.AttrControlMode, uint64(pumpdef.ControlModeConstantPressure)); err != nil {
 			t.Fatalf("ControlMode ConstantPressure: %v", err)
 		}
-		if err := srv.MatterWrite(context.Background(), pump.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil {
+		if err := srv.MatterWrite(context.Background(), pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil {
 			t.Fatalf("LifetimeRunningHours 0xFFFFFE: %v", err)
 		}
-		if v, _ := srv.MatterRead(pump.AttrLifetimeRunningHours); v != uint32(0xFFFFFE) {
+		if v, _ := srv.MatterRead(pumpdef.AttrLifetimeRunningHours); v != uint32(0xFFFFFE) {
 			t.Errorf("LifetimeRunningHours = %v", v)
 		}
 	})
@@ -897,10 +896,10 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 	t.Run("SmokeCoAlarm/SmokeSensitivityLevel == Low(2) accepted", func(t *testing.T) {
 		t.Parallel()
 		srv := newSmokeAlarmServer()
-		if err := srv.MatterWrite(context.Background(), alarm.AttrSmokeSensitivityLevel, uint64(alarm.SensitivityLow)); err != nil {
+		if err := srv.MatterWrite(context.Background(), smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
 			t.Fatalf("write Low: %v", err)
 		}
-		if v, _ := srv.MatterRead(alarm.AttrSmokeSensitivityLevel); v != uint8(alarm.SensitivityLow) {
+		if v, _ := srv.MatterRead(smokedef.AttrSmokeSensitivityLevel); v != uint8(smokedef.SensitivityLow) {
 			t.Errorf("SmokeSensitivityLevel = %v, want 2", v)
 		}
 	})
@@ -914,22 +913,22 @@ func TestPositiveInvokeControl(t *testing.T) {
 	t.Run("DishwasherMode/ChangeToMode Heavy answered Success", func(t *testing.T) {
 		t.Parallel()
 		srv := newDishwasherModeServer()
-		resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, dishdef.ChangeToModeRequest{NewMode: 1})
-		if err != nil || resp.(wire.ChangeToModeResponse).Status != 0 {
+		resp, err := srv.MatterInvoke(context.Background(), rvcrundef.CmdChangeToMode, dishdef.ChangeToModeRequest{NewMode: 1})
+		if err != nil || resp.(dishdef.ChangeToModeResponse).Status != 0 {
 			t.Fatalf("ChangeToMode 1: %+v, %v", resp, err)
 		}
-		if v, _ := srv.MatterRead(modebase.AttrCurrentMode); v != uint8(1) {
+		if v, _ := srv.MatterRead(rvcrundef.AttrCurrentMode); v != uint8(1) {
 			t.Errorf("CurrentMode = %v", v)
 		}
 	})
 
 	t.Run("RvcOperationalState/GoHome while Running answered NoError", func(t *testing.T) {
 		t.Parallel()
-		resp, err := newOpStateServer(true).MatterInvoke(context.Background(), opstate.CmdGoHome, nil)
+		resp, err := newOpStateServer(true).MatterInvoke(context.Background(), rvcopdef.CmdGoHome, nil)
 		if err != nil {
 			t.Fatalf("GoHome: %v", err)
 		}
-		if r := resp.(wire.OperationalCommandResponse); r.CommandResponseState.ErrorStateID != 0 {
+		if r := resp.(rvcopdef.OperationalCommandResponse); r.CommandResponseState.ErrorStateId != 0 {
 			t.Errorf("GoHome = %+v, want NoError", r)
 		}
 	})
@@ -941,7 +940,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 		_, err := srv.MatterInvoke(
 			context.Background(),
 			wcdef.CmdGoToLiftPercentage,
-			map[string]any{"percent": uint16(10000)},
+			wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10000},
 		)
 		if err != nil {
 			t.Fatalf("GoToLiftPercentage(10000) boundary: %v", err)

@@ -15,45 +15,46 @@ package commoditytariff
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0700
-	Name             = "CommodityTariff"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0700
+	Name                         = "CommodityTariff"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrTariffInfo                 uint32 = 0x0000 // TariffInformationStruct, M, R V, X
-	AttrTariffUnit                 uint32 = 0x0001 // TariffUnitEnum, M, R V, X
-	AttrStartDate                  uint32 = 0x0002 // epoch-s, M, R V, X
-	AttrDayEntries                 uint32 = 0x0003 // list[DayEntryStruct], M, R V, X
-	AttrDayPatterns                uint32 = 0x0004 // list[DayPatternStruct], M, R V, X
-	AttrCalendarPeriods            uint32 = 0x0005 // list[CalendarPeriodStruct], M, R V, X
-	AttrIndividualDays             uint32 = 0x0006 // list[DayStruct], M, R V, X
-	AttrCurrentDay                 uint32 = 0x0007 // DayStruct, M, R V, X
-	AttrNextDay                    uint32 = 0x0008 // DayStruct, M, R V, X
-	AttrCurrentDayEntry            uint32 = 0x0009 // DayEntryStruct, M, R V, X
-	AttrCurrentDayEntryDate        uint32 = 0x000A // epoch-s, M, R V, X
-	AttrNextDayEntry               uint32 = 0x000B // DayEntryStruct, M, R V, X
-	AttrNextDayEntryDate           uint32 = 0x000C // epoch-s, M, R V, X
-	AttrTariffComponents           uint32 = 0x000D // list[TariffComponentStruct], M, R V, X
-	AttrTariffPeriods              uint32 = 0x000E // list[TariffPeriodStruct], M, R V, X
-	AttrCurrentTariffComponents    uint32 = 0x000F // list[TariffComponentStruct], M, R V, X
-	AttrNextTariffComponents       uint32 = 0x0010 // list[TariffComponentStruct], M, R V, X
-	AttrDefaultRandomizationOffset uint32 = 0x0011 // int16, RNDM, R V, X
-	AttrDefaultRandomizationType   uint32 = 0x0012 // DayEntryRandomizationTypeEnum, RNDM, R V, X
+	AttrTariffInfo                 datatype.AttributeID = 0x0000 // TariffInformationStruct, M, R V, X
+	AttrTariffUnit                 datatype.AttributeID = 0x0001 // TariffUnitEnum, M, R V, X
+	AttrStartDate                  datatype.AttributeID = 0x0002 // epoch-s, M, R V, X
+	AttrDayEntries                 datatype.AttributeID = 0x0003 // list[DayEntryStruct], M, R V, X
+	AttrDayPatterns                datatype.AttributeID = 0x0004 // list[DayPatternStruct], M, R V, X
+	AttrCalendarPeriods            datatype.AttributeID = 0x0005 // list[CalendarPeriodStruct], M, R V, X
+	AttrIndividualDays             datatype.AttributeID = 0x0006 // list[DayStruct], M, R V, X
+	AttrCurrentDay                 datatype.AttributeID = 0x0007 // DayStruct, M, R V, X
+	AttrNextDay                    datatype.AttributeID = 0x0008 // DayStruct, M, R V, X
+	AttrCurrentDayEntry            datatype.AttributeID = 0x0009 // DayEntryStruct, M, R V, X
+	AttrCurrentDayEntryDate        datatype.AttributeID = 0x000A // epoch-s, M, R V, X
+	AttrNextDayEntry               datatype.AttributeID = 0x000B // DayEntryStruct, M, R V, X
+	AttrNextDayEntryDate           datatype.AttributeID = 0x000C // epoch-s, M, R V, X
+	AttrTariffComponents           datatype.AttributeID = 0x000D // list[TariffComponentStruct], M, R V, X
+	AttrTariffPeriods              datatype.AttributeID = 0x000E // list[TariffPeriodStruct], M, R V, X
+	AttrCurrentTariffComponents    datatype.AttributeID = 0x000F // list[TariffComponentStruct], M, R V, X
+	AttrNextTariffComponents       datatype.AttributeID = 0x0010 // list[TariffComponentStruct], M, R V, X
+	AttrDefaultRandomizationOffset datatype.AttributeID = 0x0011 // int16, RNDM, R V, X
+	AttrDefaultRandomizationType   datatype.AttributeID = 0x0012 // DayEntryRandomizationTypeEnum, RNDM, R V, X
 )
 
 // Command ids.
 const (
-	CmdGetTariffComponent         uint32 = 0x00 // request → GetTariffComponentResponse, M
-	CmdGetTariffComponentResponse uint32 = 0x00 // response, M
-	CmdGetDayEntry                uint32 = 0x01 // request → GetDayEntryResponse, M
-	CmdGetDayEntryResponse        uint32 = 0x01 // response, M
+	CmdGetTariffComponent         datatype.CommandID = 0x00 // request → GetTariffComponentResponse, M
+	CmdGetTariffComponentResponse datatype.CommandID = 0x00 // response, M
+	CmdGetDayEntry                datatype.CommandID = 0x01 // request → GetDayEntryResponse, M
+	CmdGetDayEntryResponse        datatype.CommandID = 0x01 // response, M
 )
 
 // Feature is a CommodityTariff FeatureMap bit.
@@ -963,7 +964,7 @@ func (v GetTariffComponentResponse) Clone() GetTariffComponentResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetTariffComponentResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetTariffComponentResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetTariffComponentResponse
 }
 
@@ -1015,7 +1016,7 @@ func (v GetDayEntryResponse) Clone() GetDayEntryResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetDayEntryResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetDayEntryResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetDayEntryResponse
 }
 

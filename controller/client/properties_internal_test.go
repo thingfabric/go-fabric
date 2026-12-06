@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/cluster/spec/powersource"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -49,7 +50,7 @@ func TestIntervalBounds(t *testing.T) {
 		{"sleepy Thread", Properties{ThreadSleepyEndDevice: true}, nil, nil, 0, time.Second, 3 * time.Minute, ""},
 		{"Thread before 1.3: 1 s floor", thread, nil, nil, 0, time.Second, time.Minute, ""},
 		{"Thread at 1.3", Properties{SupportsThread: true, SpecificationVersion: ptr(uint32(0x0103_0000))}, nil, nil, 0, 0, time.Minute, ""},
-		{"Thread with a Generic Switch", Properties{SupportsThread: true, DeviceTypes: []uint32{0x000F}}, nil, nil, 0, 0, time.Minute, ""},
+		{"Thread with a Generic Switch", Properties{SupportsThread: true, DeviceTypes: []datatype.DeviceTypeID{0x000F}}, nil, nil, 0, 0, time.Minute, ""},
 		{"Thread supported, inactive", Properties{SupportsThread: true, ThreadActive: ptr(false)}, nil, nil, 0, 0, time.Minute, ""},
 		{"Thread active", Properties{ThreadActive: ptr(true)}, nil, nil, 0, time.Second, time.Minute, ""},
 	}
@@ -91,15 +92,15 @@ func TestProperties(t *testing.T) {
 	n, _, _ := testNode(t, &MemoryStore{})
 	b := &report{}
 	b.endpoint(0, []uint64{dtRootNode}, []uint32{
-		descriptor.ClusterID, basicinformation.ClusterID, icdmanagement.ClusterID,
-		networkcommissioning.ClusterID, generaldiagnostics.ClusterID, powersource.ClusterID,
+		uint32(descriptor.ClusterID), uint32(basicinformation.ClusterID), uint32(icdmanagement.ClusterID),
+		uint32(networkcommissioning.ClusterID), uint32(generaldiagnostics.ClusterID), uint32(powersource.ClusterID),
 	}, 1, 2)
-	b.cluster(0, basicinformation.ClusterID, 0, map[uint32]spec.Node{basicinformation.AttrSpecificationVersion: uintNode(0x0104_0000)})
-	b.cluster(0, icdmanagement.ClusterID, uint64(icdmanagement.FeatureLongIdleTimeSupport), map[uint32]spec.Node{
+	b.cluster(0, basicinformation.ClusterID, 0, map[datatype.AttributeID]spec.Node{basicinformation.AttrSpecificationVersion: uintNode(0x0104_0000)})
+	b.cluster(0, icdmanagement.ClusterID, uint64(icdmanagement.FeatureLongIdleTimeSupport), map[datatype.AttributeID]spec.Node{
 		icdmanagement.AttrIdleModeDuration: uintNode(120), icdmanagement.AttrOperatingMode: uintNode(1),
 	})
-	b.cluster(0, networkcommissioning.ClusterID, uint64(networkcommissioning.FeatureWiFiNetworkInterface), map[uint32]spec.Node{0: uintNode(1)})
-	b.cluster(0, generaldiagnostics.ClusterID, 0, map[uint32]spec.Node{generaldiagnostics.AttrNetworkInterfaces: networkInterfaces(t,
+	b.cluster(0, networkcommissioning.ClusterID, uint64(networkcommissioning.FeatureWiFiNetworkInterface), map[datatype.AttributeID]spec.Node{0: uintNode(1)})
+	b.cluster(0, generaldiagnostics.ClusterID, 0, map[datatype.AttributeID]spec.Node{generaldiagnostics.AttrNetworkInterfaces: networkInterfaces(t,
 		generaldiagnostics.NetworkInterface{
 			Name: "wlan0", Type: generaldiagnostics.InterfaceTypeWiFi, IsOperational: true, HardwareAddress: make([]byte, 6),
 			OffPremiseServicesReachableIPv4: spec.NullOf[bool](), OffPremiseServicesReachableIPv6: spec.NullOf[bool](),
@@ -109,11 +110,11 @@ func TestProperties(t *testing.T) {
 			OffPremiseServicesReachableIPv4: spec.NullOf[bool](), OffPremiseServicesReachableIPv6: spec.NullOf[bool](),
 		},
 	)})
-	b.cluster(0, powersource.ClusterID, uint64(powersource.FeatureWired), map[uint32]spec.Node{powersource.AttrStatus: uintNode(1)})
-	b.endpoint(1, []uint64{dtAggregator}, []uint32{descriptor.ClusterID}, 2)
-	b.endpoint(2, []uint64{dtBridged, dtPlug}, []uint32{descriptor.ClusterID, powersource.ClusterID, threadDiagnostics})
-	b.cluster(2, powersource.ClusterID, uint64(powersource.FeatureBattery), map[uint32]spec.Node{powersource.AttrStatus: uintNode(1)})
-	b.cluster(2, threadDiagnostics, 0, map[uint32]spec.Node{threadAttrRoutingRole: uintNode(2), threadAttrExtendedPanID: uintNode(7)})
+	b.cluster(0, powersource.ClusterID, uint64(powersource.FeatureWired), map[datatype.AttributeID]spec.Node{powersource.AttrStatus: uintNode(1)})
+	b.endpoint(1, []uint64{dtAggregator}, []uint32{uint32(descriptor.ClusterID)}, 2)
+	b.endpoint(2, []uint64{dtBridged, dtPlug}, []uint32{uint32(descriptor.ClusterID), uint32(powersource.ClusterID), uint32(threadDiagnostics)})
+	b.cluster(2, powersource.ClusterID, uint64(powersource.FeatureBattery), map[datatype.AttributeID]spec.Node{powersource.AttrStatus: uintNode(1)})
+	b.cluster(2, threadDiagnostics, 0, map[datatype.AttributeID]spec.Node{threadAttrRoutingRole: uintNode(2), threadAttrExtendedPanID: uintNode(7)})
 	n.apply(wildcard, &b.r, true)
 	p := n.Properties()
 	if !p.IntermittentlyConnected || !p.LongIdleTimeOperating || p.IdleModeDuration == nil || *p.IdleModeDuration != 2*time.Minute ||
@@ -122,7 +123,7 @@ func TestProperties(t *testing.T) {
 		p.ThreadSleepyEndDevice || p.ThreadActive != nil {
 		t.Fatalf("properties %+v", p)
 	}
-	if !slices.Equal(p.DeviceTypes, []uint32{dtAggregator, dtBridged, dtRootNode, dtPlug}) || len(p.RootEndpointServerList) != 6 {
+	if !slices.Equal(p.DeviceTypes, []datatype.DeviceTypeID{dtAggregator, dtBridged, dtRootNode, dtPlug}) || len(p.RootEndpointServerList) != 6 {
 		t.Fatalf("device types %v server list %v", p.DeviceTypes, p.RootEndpointServerList)
 	}
 	floor, ceiling := n.IntervalBounds(nil, nil)
@@ -154,9 +155,9 @@ func TestPropertiesFromDiagnostics(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNode(t, &MemoryStore{})
 	b := &report{}
-	b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID, threadDiagnostics, powersource.ClusterID})
-	b.cluster(0, threadDiagnostics, 0, map[uint32]spec.Node{threadAttrChannel: uintNode(15), threadAttrExtendedPanID: nullNode, threadAttrRoutingRole: uintNode(2)})
-	b.cluster(0, powersource.ClusterID, 0, map[uint32]spec.Node{powersource.AttrStatus: uintNode(0)})
+	b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID), uint32(threadDiagnostics), uint32(powersource.ClusterID)})
+	b.cluster(0, threadDiagnostics, 0, map[datatype.AttributeID]spec.Node{threadAttrChannel: uintNode(15), threadAttrExtendedPanID: nullNode, threadAttrRoutingRole: uintNode(2)})
+	b.cluster(0, powersource.ClusterID, 0, map[datatype.AttributeID]spec.Node{powersource.AttrStatus: uintNode(0)})
 	n.apply(wildcard, &b.r, true)
 	p := n.Properties()
 	if !p.SupportsThread || p.ThreadActive == nil || !*p.ThreadActive || p.ThreadChannel == nil || *p.ThreadChannel != 15 ||
@@ -165,9 +166,9 @@ func TestPropertiesFromDiagnostics(t *testing.T) {
 	}
 	n2, _, _ := testNode(t, &MemoryStore{})
 	b = &report{}
-	b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID, wifiDiagnostics, threadDiagnostics})
-	b.cluster(0, wifiDiagnostics, 0, map[uint32]spec.Node{wifiAttrBssid: {El: tlv.Element{Type: tlv.TypeOctetStr1, Octets: make([]byte, 6)}}})
-	b.cluster(0, threadDiagnostics, 0, map[uint32]spec.Node{threadAttrNetworkName: {El: tlv.Element{Type: tlv.TypeUTF8Str1, String: "mesh"}}, threadAttrExtendedPanID: uintNode(9), threadAttrChannel: uintNode(20)})
+	b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID), uint32(wifiDiagnostics), uint32(threadDiagnostics)})
+	b.cluster(0, wifiDiagnostics, 0, map[datatype.AttributeID]spec.Node{wifiAttrBssid: {El: tlv.Element{Type: tlv.TypeOctetStr1, Octets: make([]byte, 6)}}})
+	b.cluster(0, threadDiagnostics, 0, map[datatype.AttributeID]spec.Node{threadAttrNetworkName: {El: tlv.Element{Type: tlv.TypeUTF8Str1, String: "mesh"}}, threadAttrExtendedPanID: uintNode(9), threadAttrChannel: uintNode(20)})
 	n2.apply(wildcard, &b.r, true)
 	p = n2.Properties()
 	if !p.SupportsWifi || !p.SupportsThread || p.ThreadPan == nil || *p.ThreadPan != 9 || *p.ThreadChannel != 20 || !*p.ThreadActive {

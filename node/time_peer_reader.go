@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -30,7 +31,7 @@ var _ mattercore.TimePeerReader = timePeerReader{}
 
 // ReadPeerAttributes reads paths of the node nodeID of fabric fabricIndex
 // in one Read; a path answered with a status is absent from the result.
-func (r timePeerReader) ReadPeerAttributes(ctx context.Context, fabricIndex uint8, nodeID uint64, paths []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error) {
+func (r timePeerReader) ReadPeerAttributes(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, paths []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error) {
 	ia, err := r.n.peerInteraction(ctx, fabricIndex, nodeID)
 	if err != nil {
 		return nil, err
@@ -50,7 +51,7 @@ func (r timePeerReader) ReadPeerAttributes(ctx context.Context, fabricIndex uint
 
 // peerInteraction opens the interaction with the node nodeID of fabric
 // fabricIndex over the client stack, connecting first.
-func (n *Node) peerInteraction(ctx context.Context, fabricIndex uint8, nodeID uint64) (*interaction.Interaction, error) {
+func (n *Node) peerInteraction(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) (*interaction.Interaction, error) {
 	pr, err := n.connectedPeer(ctx, fabricIndex, nodeID)
 	if err != nil {
 		return nil, err
@@ -60,7 +61,7 @@ func (n *Node) peerInteraction(ctx context.Context, fabricIndex uint8, nodeID ui
 
 // connectedPeer is the peer of nodeID on fabricIndex in the node's peer
 // set, connected.
-func (n *Node) connectedPeer(ctx context.Context, fabricIndex uint8, nodeID uint64) (*peer.Peer, error) {
+func (n *Node) connectedPeer(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) (*peer.Peer, error) {
 	set := n.Peers()
 	if set == nil {
 		return nil, errNoClientStack

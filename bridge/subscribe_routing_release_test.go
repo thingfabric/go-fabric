@@ -14,6 +14,7 @@ import (
 	"net"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -22,12 +23,12 @@ import (
 // subscribeAndCapture registers one subscription through the manager
 // the bridge holds and records its routing target the same way a
 // successful SubscribeRequest does.
-func subscribeAndCapture(t *testing.T, b *Bridge, m *subscription.Manager, sessionID, endpoint uint16) uint32 {
+func subscribeAndCapture(t *testing.T, b *Bridge, m *subscription.Manager, sessionID, endpoint datatype.EndpointNumber) uint32 {
 	t.Helper()
 	sub, err := m.Subscribe(subscription.SubscribeArgs{
 		FabricIndex:        1,
 		PeerNodeID:         0xBEEF,
-		SessionID:          sessionID,
+		SessionID:          datatype.SessionID(sessionID),
 		MinIntervalFloor:   1,
 		MaxIntervalCeiling: 60,
 		AttributePaths: []im.ConcreteAttributePath{{
@@ -42,7 +43,7 @@ func subscribeAndCapture(t *testing.T, b *Bridge, m *subscription.Manager, sessi
 	b.captureSubTarget(
 		sub.ID,
 		&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5555},
-		&message.Header{SessionID: sessionID},
+		&message.Header{SessionID: datatype.SessionID(sessionID)},
 		message.ProtocolHeader{ExchangeID: 21, Initiator: true},
 		false,
 	)

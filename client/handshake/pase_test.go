@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestPASEEstablishesSession: PASE against a node in its commissioning
@@ -23,7 +24,7 @@ func TestPASEEstablishesSession(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	called := false
-	s, err := handshake.PASE(ctx, m, addr, testPasscode, handshake.PASEOptions{SuppressPeerLoss: true, OnPBKDFParamResponse: func() { called = true }})
+	s, err := handshake.PASE(ctx, m, route.FromUDPAddr(addr), testPasscode, handshake.PASEOptions{SuppressPeerLoss: true, OnPBKDFParamResponse: func() { called = true }})
 	if err != nil {
 		t.Fatalf("PASE: %v", err)
 	}
@@ -38,8 +39,8 @@ func TestPASEEstablishesSession(t *testing.T) {
 	if r := s.ReportedParameters(); r == nil || r.MaxPathsPerInvoke == 0 || s.Parameters().SessionIdleInterval == 0 {
 		t.Fatalf("reported parameters %+v, parameters %+v", r, s.Parameters())
 	}
-	want := []uint8{mrp.SCOpcodePBKDFParamRequest, mrp.SCOpcodePake1, mrp.SCOpcodePake3}
-	var got []uint8
+	want := []mrp.SCOpcode{mrp.SCOpcodePBKDFParamRequest, mrp.SCOpcodePake1, mrp.SCOpcodePake3}
+	var got []mrp.SCOpcode
 	for _, op := range rec.opcodesSent() {
 		if op != mrp.StandaloneAckOpcode {
 			got = append(got, op)
@@ -61,13 +62,13 @@ func TestPASEWrongPasscode(t *testing.T) {
 	m, rec := newManager(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if _, err := handshake.PASE(ctx, m, addr, testPasscode+1, handshake.PASEOptions{}); !errors.Is(err, handshake.ErrPasscodeMismatch) {
+	if _, err := handshake.PASE(ctx, m, route.FromUDPAddr(addr), testPasscode+1, handshake.PASEOptions{}); !errors.Is(err, handshake.ErrPasscodeMismatch) {
 		t.Fatalf("PASE with a wrong passcode = %v, want ErrPasscodeMismatch", err)
 	}
 	if n := invalidParams(rec.unsecuredStatusReports()); n != 1 {
 		t.Fatalf("%d InvalidParam reports sent, want 1", n)
 	}
-	s, err := handshake.PASE(ctx, m, addr, testPasscode, handshake.PASEOptions{})
+	s, err := handshake.PASE(ctx, m, route.FromUDPAddr(addr), testPasscode, handshake.PASEOptions{})
 	if err != nil {
 		t.Fatalf("PASE after the mismatch: %v", err)
 	}
@@ -84,7 +85,7 @@ func TestPASECancelledBeforePake3(t *testing.T) {
 	m, rec := newManager(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	_, err := handshake.PASE(ctx, m, addr, testPasscode, handshake.PASEOptions{OnPBKDFParamResponse: cancel})
+	_, err := handshake.PASE(ctx, m, route.FromUDPAddr(addr), testPasscode, handshake.PASEOptions{OnPBKDFParamResponse: cancel})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("PASE = %v, want context.Canceled", err)
 	}
@@ -110,7 +111,7 @@ func TestPASECancelledAfterPake3(t *testing.T) {
 			cancel()
 		}
 	})
-	s, err := handshake.PASE(ctx, m, addr, testPasscode, handshake.PASEOptions{})
+	s, err := handshake.PASE(ctx, m, route.FromUDPAddr(addr), testPasscode, handshake.PASEOptions{})
 	if err != nil {
 		t.Fatalf("PASE = %v, want the session despite the cancellation", err)
 	}

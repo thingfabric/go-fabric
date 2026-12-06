@@ -9,12 +9,13 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
 func groupEntry(f uint8, priv store.Privilege, subjects []uint64, targets []store.ACLTarget) store.ACLEntry {
-	return store.ACLEntry{FabricIndex: f, Privilege: priv, AuthMode: store.AuthModeGroup, Subjects: subjects, Targets: targets}
+	return store.ACLEntry{FabricIndex: datatype.FabricIndex(f), Privilege: priv, AuthMode: store.AuthModeGroup, Subjects: subjects, Targets: targets}
 }
 
 // TestCheckACLForAGroupMessage pins the Group auth mode of matter.js
@@ -23,10 +24,10 @@ func groupEntry(f uint8, priv store.Privilege, subjects []uint64, targets []stor
 // mapping matches nothing, and a Group entry granting Administer denies.
 func TestCheckACLForAGroupMessage(t *testing.T) {
 	t.Parallel()
-	ep3 := uint16(3)
-	onOff := uint32(0x0006)
+	ep3 := datatype.EndpointNumber(3)
+	onOff := datatype.ClusterID(0x0006)
 	group := func(id uint16, valid bool) context.Context {
-		return im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: id, HasValidMapping: valid, Endpoints: []uint16{3}})
+		return im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: datatype.GroupID(id), HasValidMapping: valid, Endpoints: []datatype.EndpointNumber{3}})
 	}
 	cases := []struct {
 		name    string
@@ -54,9 +55,9 @@ func TestCheckACLForAGroupMessage(t *testing.T) {
 		d.SetACLLister(fakeACLLister{entries: tc.entries})
 		cluster := uint32(0x0008)
 		if tc.name == "targets still apply" {
-			cluster = onOff
+			cluster = uint32(onOff)
 		}
-		if got := d.CheckACL(tc.ctx, 1, 0x1B669, nil, 3, cluster, tc.priv); got != tc.want {
+		if got := d.CheckACL(tc.ctx, 1, 0x1B669, nil, 3, datatype.ClusterID(cluster), tc.priv); got != tc.want {
 			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
 	}
@@ -65,15 +66,15 @@ func TestCheckACLForAGroupMessage(t *testing.T) {
 // commandServer is a cluster server accepting a fixed command set.
 type commandServer struct {
 	fakeServer
-	accepted []uint32
+	accepted []datatype.CommandID
 	invoked  *[]uint16
-	ep       uint16
+	ep       datatype.EndpointNumber
 }
 
-func (c commandServer) MatterAcceptedCommands() []uint32  { return c.accepted }
-func (c commandServer) MatterGeneratedCommands() []uint32 { return nil }
-func (c commandServer) MatterInvoke(context.Context, uint32, any) (any, error) {
-	*c.invoked = append(*c.invoked, c.ep)
+func (c commandServer) MatterAcceptedCommands() []datatype.CommandID  { return c.accepted }
+func (c commandServer) MatterGeneratedCommands() []datatype.CommandID { return nil }
+func (c commandServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	*c.invoked = append(*c.invoked, uint16(c.ep))
 	return nil, nil
 }
 
@@ -85,17 +86,17 @@ func (c commandServer) MatterInvoke(context.Context, uint32, any) (any, error) {
 func TestInvokeAuthorizedExpandsToHostingEndpoints(t *testing.T) {
 	t.Parallel()
 	var invoked []uint16
-	mk := func(id uint16, accepted []uint32) *Endpoint {
-		srv := commandServer{fakeServer: fakeServer{id: 0x0006}, accepted: accepted, invoked: &invoked, ep: id}
+	mk := func(id uint16, accepted []datatype.CommandID) *Endpoint {
+		srv := commandServer{fakeServer: fakeServer{id: 0x0006}, accepted: accepted, invoked: &invoked, ep: datatype.EndpointNumber(id)}
 		return &Endpoint{
-			ID: id, DeviceType: 0x0100, FriendlyName: "L", SourceKey: StringKey("k"),
+			ID: datatype.EndpointNumber(id), DeviceType: 0x0100, FriendlyName: "L", SourceKey: StringKey("k"),
 			Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{srv}},
 		}
 	}
-	topo := &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}, mk(2, []uint32{2}), mk(3, []uint32{0}), mk(4, []uint32{2}), mk(5, []uint32{2})}}
+	topo := &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}, mk(2, []datatype.CommandID{2}), mk(3, []datatype.CommandID{0}), mk(4, []datatype.CommandID{2}), mk(5, []datatype.CommandID{2})}}
 	d := NewTopologyDispatcher(topo)
 	path := im.ConcreteCommandPath{Cluster: 0x0006, Command: 2, HasCluster: true, HasCommand: true}
-	res := d.InvokeAuthorized(context.Background(), path, nil, func(ep uint16, _, _ uint32) im.StatusCode {
+	res := d.InvokeAuthorized(context.Background(), path, nil, func(ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.CommandID) im.StatusCode {
 		if ep == 5 {
 			return im.StatusUnsupportedAccess
 		}
@@ -123,7 +124,7 @@ func TestInvokeAuthorizedExpandsToHostingEndpoints(t *testing.T) {
 func TestCheckGroupACLIgnoresCASEEntries(t *testing.T) {
 	t.Parallel()
 	const groupID = 5
-	group := im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: groupID, HasValidMapping: true, Endpoints: []uint16{3}})
+	group := im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: groupID, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{3}})
 	onOff := uint32(0x0006)
 	cases := []struct {
 		name    string
@@ -141,7 +142,7 @@ func TestCheckGroupACLIgnoresCASEEntries(t *testing.T) {
 	for _, tc := range cases {
 		d := NewTopologyDispatcher(&Topology{})
 		d.SetACLLister(fakeACLLister{entries: tc.entries})
-		if got := d.CheckACL(group, 1, 0, nil, 3, onOff, tc.priv); got != tc.want {
+		if got := d.CheckACL(group, 1, 0, nil, 3, datatype.ClusterID(onOff), tc.priv); got != tc.want {
 			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
 	}

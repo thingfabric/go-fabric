@@ -12,6 +12,8 @@ import (
 	"encoding/hex"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -32,7 +34,7 @@ const (
 // secureSession is SecureSessionTest.ts:59-71: node ids unspecified (0), peer
 // session id 0x8d4b. initialCounter primes the outbound counter, which the
 // Go Session numbers itself.
-func secureSession(t *testing.T, initialCounter uint32) *channel.Session {
+func secureSession(t *testing.T, initialCounter datatype.MessageCounter) *channel.Session {
 	t.Helper()
 	s, err := channel.New(channel.Config{
 		EncryptKey: mustHex(t, secureSessionEncryptKey), DecryptKey: mustHex(t, secureSessionDecryptKey),
@@ -96,7 +98,7 @@ func TestSecureSessionEncrypt(t *testing.T) {
 			NeedsAck: true, HasAck: true, AckCounter: 0x00531422,
 			Opcode: 0x05, ExchangeID: 0x048d, ProtocolID: 0x0001,
 		}
-		plain := append(ph.Marshal(), mustHex(t, secureSessionPayload)...)
+		plain := append(headerBytes(ph), mustHex(t, secureSessionPayload)...)
 		res, err := s.Encrypt(&hdr, hdr.SecurityFlags(), plain)
 		if err != nil {
 			t.Fatal(err)

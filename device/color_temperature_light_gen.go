@@ -12,13 +12,14 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ColorTemperatureLight device type identity: 0x010C, revision 5.
 const (
-	ColorTemperatureLightID       schema.DeviceTypeID = 0x010C
-	ColorTemperatureLightRevision uint16              = 5
+	ColorTemperatureLightID       datatype.DeviceTypeID = 0x010C
+	ColorTemperatureLightRevision uint16                = 5
 )
 
 // ColorTemperatureLightType returns the ColorTemperatureLight device type, matter.js's packages/node/src/devices/color-temperature-light.ts;

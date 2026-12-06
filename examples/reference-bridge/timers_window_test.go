@@ -11,6 +11,7 @@ import (
 
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -113,7 +114,7 @@ func TestGarageReportsActUnderTheLockThatTookThem(t *testing.T) {
 	}
 	srv := d.Server(ccldef.ClusterID)
 	ctx := context.Background()
-	invoke := func(cmd uint32, req any) {
+	invoke := func(cmd datatype.CommandID, req any) {
 		if _, err := srv.MatterInvoke(ctx, cmd, req); err != nil {
 			t.Error(err)
 		}

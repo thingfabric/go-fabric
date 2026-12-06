@@ -3,7 +3,12 @@
 
 package paritytest
 
-import "testing"
+import (
+	"slices"
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 func TestConformance(t *testing.T) {
 	t.Parallel()
@@ -118,5 +123,17 @@ func TestConformanceChoiceAndRevisionForms(t *testing.T) {
 		if !rec.failed {
 			t.Errorf("Conformance(%q) did not fail", expr)
 		}
+	}
+}
+
+// TestUint32s: a typed id list compares with the snapshot's plain ids
+// element by element; an empty list is empty, not nil.
+func TestUint32s(t *testing.T) {
+	t.Parallel()
+	if got := Uint32s([]datatype.AttributeID{0, 0xFFFB}); !slices.Equal(got, []uint32{0, 0xFFFB}) {
+		t.Errorf("Uint32s = %v", got)
+	}
+	if got := Uint32s([]datatype.CommandID(nil)); got == nil || len(got) != 0 {
+		t.Errorf("Uint32s(nil) = %#v, want an empty list", got)
 	}
 }

@@ -39,6 +39,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	specgroups "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -54,7 +55,7 @@ type gcNode struct {
 	site   *fabrictest.Site
 	pair   *fabrictest.Pair
 	dev    *fabrictest.Device
-	fabric uint8
+	fabric datatype.FabricIndex
 }
 
 func newGCNode(t *testing.T, site *fabrictest.Site, topo fabrictest.Topology) *gcNode {
@@ -64,7 +65,7 @@ func newGCNode(t *testing.T, site *fabrictest.Site, topo fabrictest.Topology) *g
 }
 
 // fabricOf is the index of the fabric pair's controller commissioned.
-func fabricOf(t *testing.T, p *fabrictest.Pair) uint8 {
+func fabricOf(t *testing.T, p *fabrictest.Pair) datatype.FabricIndex {
 	t.Helper()
 	fabrics, err := p.Device.Node().FabricInfos(context.Background())
 	if err != nil {
@@ -81,18 +82,18 @@ func fabricOf(t *testing.T, p *fabrictest.Pair) uint8 {
 
 // ianaJoin is the file's usual JoinGroup: one endpoint, key set 1, the
 // key when it creates the set, the IanaAddr policy.
-func ianaJoin(groupID uint16, endpoints []uint16, withKey bool) core.JoinGroupRequest {
+func ianaJoin(groupID datatype.GroupID, endpoints []datatype.EndpointNumber, withKey bool) groupcast.JoinGroupRequest {
 	policy := groups.PolicyIanaAddr
-	req := core.JoinGroupRequest{GroupID: groupID, Endpoints: endpoints, KeySetID: 1, McastAddrPolicy: &policy}
+	req := groupcast.JoinGroupRequest{GroupId: groupID, Endpoints: endpoints, KeySetId: 1, McastAddrPolicy: new(groupcast.MulticastAddrPolicyEnum(policy))}
 	if withKey {
-		req.Key = gcTestKey
+		req.Key = new(gcTestKey)
 	}
 	return req
 }
 
 // invoke runs a Groupcast command on the device's root as the fabric's
 // administrator.
-func (g *gcNode) invoke(fabric uint8, cmd uint32, fields any) (any, error) {
+func (g *gcNode) invoke(fabric datatype.FabricIndex, cmd datatype.CommandID, fields any) (any, error) {
 	var resp any
 	err := g.dev.Act(func(n *node.Node) error {
 		var err error
@@ -102,16 +103,16 @@ func (g *gcNode) invoke(fabric uint8, cmd uint32, fields any) (any, error) {
 	return resp, err
 }
 
-func (g *gcNode) join(t *testing.T, fabric uint8, req core.JoinGroupRequest) {
+func (g *gcNode) join(t *testing.T, fabric datatype.FabricIndex, req groupcast.JoinGroupRequest) {
 	t.Helper()
 	if _, err := g.invoke(fabric, 0x00, req); err != nil {
-		t.Fatalf("JoinGroup %d on fabric %d: %v", req.GroupID, fabric, err)
+		t.Fatalf("JoinGroup %d on fabric %d: %v", req.GroupId, fabric, err)
 	}
 }
 
-func (g *gcNode) leave(t *testing.T, fabric uint8, groupID uint16) {
+func (g *gcNode) leave(t *testing.T, fabric datatype.FabricIndex, groupID datatype.GroupID) {
 	t.Helper()
-	if _, err := g.invoke(fabric, 0x01, core.LeaveGroupRequest{GroupID: groupID}); err != nil {
+	if _, err := g.invoke(fabric, 0x01, groupcast.LeaveGroupRequest{GroupId: groupID}); err != nil {
 		t.Fatalf("LeaveGroup %d on fabric %d: %v", groupID, fabric, err)
 	}
 }
@@ -126,7 +127,7 @@ func (g *gcNode) membership(t *testing.T) []core.GroupcastMembershipStruct {
 	return v.([]core.GroupcastMembershipStruct)
 }
 
-func (g *gcNode) member(t *testing.T, groupID uint16) (core.GroupcastMembershipStruct, bool) {
+func (g *gcNode) member(t *testing.T, groupID datatype.GroupID) (core.GroupcastMembershipStruct, bool) {
 	t.Helper()
 	for _, m := range g.membership(t) {
 		if m.FabricIndex == g.fabric && m.GroupID == groupID {
@@ -138,7 +139,7 @@ func (g *gcNode) member(t *testing.T, groupID uint16) (core.GroupcastMembershipS
 
 // groupProperties is node.stateOf(GroupcastServer).groupProperties of the
 // fabric, as the store holds it.
-func (g *gcNode) groupProperties(t *testing.T, fabric uint8) []uint16 {
+func (g *gcNode) groupProperties(t *testing.T, fabric datatype.FabricIndex) []uint16 {
 	t.Helper()
 	rows, err := g.dev.Node().Store().ListGroupcastGroups(context.Background(), fabric)
 	if err != nil {
@@ -146,12 +147,12 @@ func (g *gcNode) groupProperties(t *testing.T, fabric uint8) []uint16 {
 	}
 	ids := make([]uint16, 0, len(rows))
 	for _, r := range rows {
-		ids = append(ids, r.GroupID)
+		ids = append(ids, uint16(r.GroupID))
 	}
 	return ids
 }
 
-func (g *gcNode) address(t *testing.T, groupID uint16) net.IP {
+func (g *gcNode) address(t *testing.T, groupID datatype.GroupID) net.IP {
 	t.Helper()
 	addr, err := g.dev.Node().Groups().MulticastAddressFor(context.Background(), g.fabric, groupID)
 	if err != nil {
@@ -254,7 +255,7 @@ func TestGroupcastMulticastPolicyOrderingParityMatterJS(t *testing.T) {
 	t.Run("sets policy before groupKeyIdMap.added fires (listeners see correct address immediately)", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
 		changes := watchMemberships(t, g.site)
-		g.join(t, g.fabric, ianaJoin(0x0001, []uint16{1}, true))
+		g.join(t, g.fabric, ianaJoin(0x0001, []datatype.EndpointNumber{1}, true))
 		if got := changes(); !slices.Equal(got, []string{"join ff05::fa"}) {
 			t.Errorf("membership changes %v, want [join ff05::fa]", got)
 		}
@@ -267,7 +268,7 @@ func TestGroupcastMulticastPolicyOrderingParityMatterJS(t *testing.T) {
 	// fabric ID — matter.js FabricManager.replaceFabric.
 	t.Run("keeps multicast policy and membership when a fabric is replaced", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
-		g.join(t, g.fabric, ianaJoin(0x0001, []uint16{1}, true))
+		g.join(t, g.fabric, ianaJoin(0x0001, []datatype.EndpointNumber{1}, true))
 		changes := watchMemberships(t, g.site)
 		if !holdsGroup(g.dev, groups.IANAGroupcastAddress) {
 			t.Fatalf("the device holds %v, want the IANA address", g.dev.MulticastGroups())
@@ -307,7 +308,7 @@ func TestGroupcastMulticastRebindParityMatterJS(t *testing.T) {
 		if defaultAddress.Equal(groups.IANAGroupcastAddress) {
 			t.Fatalf("the default address of a group without policy is %v", defaultAddress)
 		}
-		g.join(t, g.fabric, ianaJoin(0x0001, []uint16{1}, true))
+		g.join(t, g.fabric, ianaJoin(0x0001, []datatype.EndpointNumber{1}, true))
 		if !holdsGroup(g.dev, groups.IANAGroupcastAddress) || holdsGroup(g.dev, defaultAddress) {
 			t.Fatalf("before the reload the device holds %v", g.dev.MulticastGroups())
 		}
@@ -326,7 +327,7 @@ func TestGroupcastShutdownCleanupParityMatterJS(t *testing.T) {
 	holdSite(t)
 	t.Run("drops joined multicast memberships on shutdown so the socket can close", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
-		g.join(t, g.fabric, ianaJoin(0x0001, []uint16{1}, true))
+		g.join(t, g.fabric, ianaJoin(0x0001, []datatype.EndpointNumber{1}, true))
 		if !holdsGroup(g.dev, groups.IANAGroupcastAddress) {
 			t.Fatalf("the device holds %v, want the IANA address", g.dev.MulticastGroups())
 		}
@@ -347,8 +348,8 @@ func TestGroupcastMulticastAcrossFabricsParityMatterJS(t *testing.T) {
 	t.Run("keeps a shared IANA address joined while another fabric still uses it", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
 		fabric2 := fabricOf(t, secondFabric(t, g.site, g.pair))
-		g.join(t, g.fabric, ianaJoin(0x0001, []uint16{1}, true))
-		g.join(t, fabric2, ianaJoin(0x0001, []uint16{1}, true))
+		g.join(t, g.fabric, ianaJoin(0x0001, []datatype.EndpointNumber{1}, true))
+		g.join(t, fabric2, ianaJoin(0x0001, []datatype.EndpointNumber{1}, true))
 		if !holdsGroup(g.dev, groups.IANAGroupcastAddress) {
 			t.Fatalf("the device holds %v", g.dev.MulticastGroups())
 		}
@@ -404,7 +405,7 @@ func TestGroupcastMulticastJoinFailuresParityMatterJS(t *testing.T) {
 
 	t.Run("retries a failed multicast join without another group change", func(t *testing.T) {
 		s := nodeWithFailingJoins(t)
-		s.join(t, s.fabric, ianaJoin(0x0001, []uint16{1}, true))
+		s.join(t, s.fabric, ianaJoin(0x0001, []datatype.EndpointNumber{1}, true))
 		if holdsGroup(s.dev, groups.IANAGroupcastAddress) {
 			t.Fatal("a failing join joined")
 		}
@@ -417,7 +418,7 @@ func TestGroupcastMulticastJoinFailuresParityMatterJS(t *testing.T) {
 
 	t.Run("logs a failing multicast join at info once per failure streak", func(t *testing.T) {
 		s := nodeWithFailingJoins(t)
-		s.join(t, s.fabric, ianaJoin(0x0001, []uint16{1}, true))
+		s.join(t, s.fabric, ianaJoin(0x0001, []datatype.EndpointNumber{1}, true))
 		retry(t, s)
 		retry(t, s)
 		if got := joinFailures(s); got != 1 {
@@ -430,7 +431,7 @@ func TestGroupcastMulticastJoinFailuresParityMatterJS(t *testing.T) {
 		}
 		s.leave(t, s.fabric, 0x0001)
 		s.failing.Store(true)
-		s.join(t, s.fabric, ianaJoin(0x0001, []uint16{1}, false))
+		s.join(t, s.fabric, ianaJoin(0x0001, []datatype.EndpointNumber{1}, false))
 		retry(t, s)
 		if got := joinFailures(s); got != 2 {
 			t.Errorf("join failures at info after the second streak: %d, want 2", got)
@@ -439,12 +440,12 @@ func TestGroupcastMulticastJoinFailuresParityMatterJS(t *testing.T) {
 
 	t.Run("starts a new failure streak for an address that was not wanted in between", func(t *testing.T) {
 		s := nodeWithFailingJoins(t)
-		s.join(t, s.fabric, ianaJoin(0x0001, []uint16{1}, true))
+		s.join(t, s.fabric, ianaJoin(0x0001, []datatype.EndpointNumber{1}, true))
 		if got := joinFailures(s); got != 1 {
 			t.Errorf("join failures at info: %d, want 1", got)
 		}
 		s.leave(t, s.fabric, 0x0001)
-		s.join(t, s.fabric, ianaJoin(0x0001, []uint16{1}, false))
+		s.join(t, s.fabric, ianaJoin(0x0001, []datatype.EndpointNumber{1}, false))
 		if got := joinFailures(s); got != 2 {
 			t.Errorf("join failures at info after the address was unwanted: %d, want 2", got)
 		}
@@ -460,7 +461,7 @@ func TestGroupcastFabricRemovalParityMatterJS(t *testing.T) {
 
 	t.Run("removes groupProperties when the owning fabric departs", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
-		g.join(t, g.fabric, ianaJoin(0x0105, []uint16{1}, true))
+		g.join(t, g.fabric, ianaJoin(0x0105, []datatype.EndpointNumber{1}, true))
 		if len(g.groupProperties(t, g.fabric)) == 0 {
 			t.Fatal("JoinGroup recorded no groupProperties")
 		}
@@ -482,8 +483,8 @@ func TestGroupcastFabricRemovalParityMatterJS(t *testing.T) {
 		site, log := capturedSite(t)
 		g := newGCNode(t, site, fabrictest.Topology{})
 		secondFabric(t, g.site, g.pair)
-		req := ianaJoin(0x0108, []uint16{1}, true)
-		req.UseAuxiliaryACL = &[]bool{true}[0]
+		req := ianaJoin(0x0108, []datatype.EndpointNumber{1}, true)
+		req.UseAuxiliaryAcl = &[]bool{true}[0]
 		g.join(t, g.fabric, req)
 		if _, ok := g.member(t, 0x0108); !ok {
 			t.Fatal("the group is no member")
@@ -519,8 +520,8 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 
 	t.Run("Membership survives reload via derived sources", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
-		req := ianaJoin(0x0102, []uint16{1}, true)
-		req.KeySetID, req.UseAuxiliaryACL = 3, &[]bool{true}[0]
+		req := ianaJoin(0x0102, []datatype.EndpointNumber{1}, true)
+		req.KeySetId, req.UseAuxiliaryAcl = 3, &[]bool{true}[0]
 		g.join(t, g.fabric, req)
 		before := g.membership(t)
 		if err := g.dev.Restart(parityCtx(t)); err != nil {
@@ -533,7 +534,7 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 
 	t.Run("groupcast group with unmapped key persists across reload", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
-		g.join(t, g.fabric, ianaJoin(0x0202, []uint16{1}, true))
+		g.join(t, g.fabric, ianaJoin(0x0202, []datatype.EndpointNumber{1}, true))
 		if err := g.dev.Act(func(n *node.Node) error {
 			return n.Root().GroupKeyManagement.MatterWrite(adminContext(g.fabric), 0x0000, []core.GroupKeyMapStruct{})
 		}); err != nil {
@@ -553,12 +554,12 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 	t.Run("networking and auxiliary ACLs reconstruct identically after reload", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
 		perGroup := groups.PolicyPerGroup
-		g.join(t, g.fabric, core.JoinGroupRequest{
-			GroupID: 0x0203, Endpoints: []uint16{1, 2}, KeySetID: 1, Key: gcTestKey,
-			UseAuxiliaryACL: &[]bool{true}[0], McastAddrPolicy: &perGroup,
+		g.join(t, g.fabric, groupcast.JoinGroupRequest{
+			GroupId: 0x0203, Endpoints: []datatype.EndpointNumber{1, 2}, KeySetId: 1, Key: new(gcTestKey),
+			UseAuxiliaryAcl: &[]bool{true}[0], McastAddrPolicy: new(groupcast.MulticastAddrPolicyEnum(perGroup)),
 		})
-		g.join(t, g.fabric, ianaJoin(0x0205, []uint16{1}, false))
-		g.join(t, g.fabric, ianaJoin(0x0204, []uint16{1}, false))
+		g.join(t, g.fabric, ianaJoin(0x0205, []datatype.EndpointNumber{1}, false))
+		g.join(t, g.fabric, ianaJoin(0x0204, []datatype.EndpointNumber{1}, false))
 		// GroupKeyManagementServer.removeEndpoint(fabric, 1, 0x0204), the
 		// path Groups.RemoveGroup takes.
 		if err := g.dev.Act(func(n *node.Node) error {
@@ -570,13 +571,13 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 		if _, ok := g.member(t, 0x0204); ok {
 			t.Fatal("the removed group is still a member")
 		}
-		snapshot := func() (map[uint16][]uint16, net.IP, net.IP, []core.AccessControlAuxiliaryEntryStruct) {
+		snapshot := func() (map[datatype.GroupID][]datatype.EndpointNumber, net.IP, net.IP, []core.AccessControlAuxiliaryEntryStruct) {
 			t.Helper()
 			table, err := g.dev.Node().Groups().GroupTable(context.Background(), g.fabric)
 			if err != nil {
 				t.Fatal(err)
 			}
-			eps := map[uint16][]uint16{}
+			eps := map[datatype.GroupID][]datatype.EndpointNumber{}
 			for _, e := range table {
 				eps[e.GroupID] = slices.Sorted(slices.Values(e.Endpoints))
 			}
@@ -593,7 +594,7 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 			return eps, g.address(t, 0x0203), g.address(t, 0x0205), aux
 		}
 		epsBefore, perGroupBefore, ianaBefore, auxBefore := snapshot()
-		if want := map[uint16][]uint16{0x0203: {1, 2}, 0x0205: {1}}; !reflect.DeepEqual(epsBefore, want) {
+		if want := map[datatype.GroupID][]datatype.EndpointNumber{0x0203: {1, 2}, 0x0205: {1}}; !reflect.DeepEqual(epsBefore, want) {
 			t.Fatalf("endpoints before the reload %v, want %v", epsBefore, want)
 		}
 		if !strings.HasPrefix(perGroupBefore.String(), "ff35:") || !ianaBefore.Equal(groups.IANAGroupcastAddress) || len(auxBefore) != 1 {
@@ -660,7 +661,7 @@ func TestGroupcastAuxiliaryAccessUpdatedAdminParityMatterJS(t *testing.T) {
 		ctx := parityCtx(t)
 		key, aux, policy := gcTestKey, true, groupcast.MulticastAddrPolicyEnum(groups.PolicyIanaAddr)
 		if _, err := fabrictest.Invoke(ctx, g.pair, im.ConcreteCommandPath{Endpoint: 0, Cluster: groupcast.ClusterID, Command: groupcast.CmdJoinGroup},
-			groupcast.JoinGroupRequest{GroupId: 0x0101, Endpoints: []uint16{ep}, KeySetId: 1, Key: &key, UseAuxiliaryAcl: &aux, McastAddrPolicy: &policy}); err != nil {
+			groupcast.JoinGroupRequest{GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{ep}, KeySetId: 1, Key: &key, UseAuxiliaryAcl: &aux, McastAddrPolicy: &policy}); err != nil {
 			t.Fatalf("JoinGroup over CASE: %v", err)
 		}
 		seen := len(auxiliaryAccessUpdated(g.dev.Node()))

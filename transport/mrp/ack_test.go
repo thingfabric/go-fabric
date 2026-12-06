@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -109,14 +110,14 @@ func TestAckTrackerOweFlushesTheDisplacedObligation(t *testing.T) {
 	for name, counters := range map[string][2]uint32{"newer": {100, 150}, "older": {150, 100}} {
 		t.Run(name, func(t *testing.T) {
 			tracker := mrp.NewAckTracker(delay)
-			tracker.Owe(counters[0], 0, 1, true, t0)
-			tracker.Owe(counters[1], 0, 1, true, t0)
+			tracker.Owe(datatype.MessageCounter(counters[0]), 0, 1, true, t0)
+			tracker.Owe(datatype.MessageCounter(counters[1]), 0, 1, true, t0)
 			if tracker.Pending() != 2 {
 				t.Fatalf("Pending() = %d, want 2 (the displaced one awaits its standalone ack)", tracker.Pending())
 			}
 			// Before the grace window ends only the displaced obligation is due.
 			due := tracker.Due(t0)
-			if len(due) != 1 || due[0].AckCounter != counters[0] {
+			if len(due) != 1 || due[0].AckCounter != datatype.MessageCounter(counters[0]) {
 				t.Fatalf("Due(t0) = %+v, want the displaced counter %d", due, counters[0])
 			}
 			// The exchange still owes the new counter's ack, on its own role only.
@@ -124,7 +125,7 @@ func TestAckTrackerOweFlushesTheDisplacedObligation(t *testing.T) {
 				t.Fatal("Owes: want the newer obligation pending for the initiator role only")
 			}
 			// The new counter is the pending one: a piggyback takes it.
-			if c, ok := tracker.LookupAndDischarge(0, 1, true); !ok || c != counters[1] {
+			if c, ok := tracker.LookupAndDischarge(0, 1, true); !ok || c != datatype.MessageCounter(counters[1]) {
 				t.Fatalf("LookupAndDischarge = %d, %v, want %d", c, ok, counters[1])
 			}
 			if tracker.Pending() != 0 || tracker.Owes(0, 1, true) {
@@ -170,7 +171,7 @@ func TestAckTrackerMultipleExchangesIndependent(t *testing.T) {
 	// Build a map for order-independent assertion.
 	byExchange := make(map[uint16]mrp.AckObligation, 2)
 	for _, obl := range obligations {
-		byExchange[obl.ExchangeID] = obl
+		byExchange[uint16(obl.ExchangeID)] = obl
 	}
 
 	obl1, ok1 := byExchange[1]
@@ -207,15 +208,15 @@ func TestAckTrackerMultipleExchangesIndependent(t *testing.T) {
 func TestAckTrackerSessionScopedExchangeCollision(t *testing.T) {
 	tracker := mrp.NewAckTracker(0)
 	const exch = uint16(5)
-	tracker.Owe(111, 10, exch, true, t0)
-	tracker.Owe(222, 20, exch, false, t0)
+	tracker.Owe(111, 10, datatype.ExchangeID(exch), true, t0)
+	tracker.Owe(222, 20, datatype.ExchangeID(exch), false, t0)
 
 	if got := tracker.Pending(); got != 2 {
 		t.Fatalf("Pending() = %d after two sessions on the same exchange, want 2", got)
 	}
 
 	// Discharging session 10's obligation must not touch session 20's.
-	if !tracker.Discharge(10, exch, true) {
+	if !tracker.Discharge(10, datatype.ExchangeID(exch), true) {
 		t.Fatal("Discharge(10, 5) = false, want true (obligation existed)")
 	}
 	if got := tracker.Pending(); got != 1 {
@@ -224,7 +225,7 @@ func TestAckTrackerSessionScopedExchangeCollision(t *testing.T) {
 
 	// LookupAndDischarge on the surviving session returns its own counter,
 	// not session 10's (already-discharged) one.
-	counter, ok := tracker.LookupAndDischarge(20, exch, false)
+	counter, ok := tracker.LookupAndDischarge(20, datatype.ExchangeID(exch), false)
 	if !ok {
 		t.Fatal("LookupAndDischarge(20, 5) = (_, false), want (_, true)")
 	}
@@ -289,8 +290,8 @@ func TestAckTrackerRoleScopedExchangeCollision(t *testing.T) {
 		sess = uint16(3)
 		exch = uint16(5)
 	)
-	tracker.Owe(111, sess, exch, true, t0)  // exchange the bridge opened
-	tracker.Owe(222, sess, exch, false, t0) // exchange the peer opened
+	tracker.Owe(111, datatype.SessionID(sess), datatype.ExchangeID(exch), true, t0)  // exchange the bridge opened
+	tracker.Owe(222, datatype.SessionID(sess), datatype.ExchangeID(exch), false, t0) // exchange the peer opened
 
 	if got := tracker.Pending(); got != 2 {
 		t.Fatalf("Pending() = %d for both roles on one (session, exchange), want 2", got)
@@ -303,19 +304,19 @@ func TestAckTrackerRoleScopedExchangeCollision(t *testing.T) {
 	}
 	roles := map[bool]uint32{}
 	for _, obl := range due {
-		roles[obl.Initiator] = obl.AckCounter
+		roles[obl.Initiator] = uint32(obl.AckCounter)
 	}
 	if roles[true] != 111 || roles[false] != 222 {
 		t.Fatalf("obligations by role = %v, want {true:111, false:222}", roles)
 	}
 
 	// Discharging one role must leave the other intact.
-	tracker.Owe(333, sess, exch, true, t0)
-	tracker.Owe(444, sess, exch, false, t0)
-	if !tracker.Discharge(sess, exch, true) {
+	tracker.Owe(333, datatype.SessionID(sess), datatype.ExchangeID(exch), true, t0)
+	tracker.Owe(444, datatype.SessionID(sess), datatype.ExchangeID(exch), false, t0)
+	if !tracker.Discharge(datatype.SessionID(sess), datatype.ExchangeID(exch), true) {
 		t.Fatal("Discharge(role=initiator) = false, want true")
 	}
-	counter, ok := tracker.LookupAndDischarge(sess, exch, false)
+	counter, ok := tracker.LookupAndDischarge(datatype.SessionID(sess), datatype.ExchangeID(exch), false)
 	if !ok || counter != 444 {
 		t.Fatalf("LookupAndDischarge(role=responder) = (%d, %v), want (444, true)", counter, ok)
 	}

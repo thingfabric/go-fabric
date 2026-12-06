@@ -3,21 +3,25 @@
 
 package schema
 
-import "slices"
+import (
+	"slices"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // ClusterRevision returns the matter.js HEAD revision for the given cluster
 // id, or (0, false) if the cluster is not present in the snapshot.
 //
 // Mirrors matter.js packages/model/src/standard/elements/<name>.element.ts
 // ClusterRevision attribute defaults.
-func ClusterRevision(id uint32) (uint16, bool) {
+func ClusterRevision(id datatype.ClusterID) (uint16, bool) {
 	rev, ok := ClusterRevisions[id]
 	return rev, ok
 }
 
 // ClusterName returns the canonical matter.js cluster name for the given id,
 // or ("", false) if the cluster is not present in the snapshot.
-func ClusterName(id uint32) (string, bool) {
+func ClusterName(id datatype.ClusterID) (string, bool) {
 	name, ok := ClusterNames[id]
 	return name, ok
 }
@@ -32,25 +36,14 @@ func ClusterName(id uint32) (string, bool) {
 // automatically on the next `go generate ./schema/...` run.
 //
 // Mirrors matter.js packages/node/src/devices/<name>.ts revision fields.
-func DeviceTypeRevision(id DeviceTypeID) (uint16, bool) {
+func DeviceTypeRevision(id datatype.DeviceTypeID) (uint16, bool) {
 	rev, ok := DeviceTypeRevisions[id]
 	return rev, ok
 }
 
-// DeviceTypeIDOf returns the device type id a Descriptor's 32-bit
-// devtype-id carries: the id and true for one whose upper half is zero (a
-// standard device type), false for a manufacturer-specific id, which no
-// table here holds.
-func DeviceTypeIDOf(devtype uint32) (DeviceTypeID, bool) {
-	if devtype > 0xFFFF {
-		return 0, false
-	}
-	return DeviceTypeID(devtype), true
-}
-
 // DeviceTypeName returns the canonical matter.js device-type name for the
 // given id, or ("", false) if the device type is not present in the snapshot.
-func DeviceTypeName(id DeviceTypeID) (string, bool) {
+func DeviceTypeName(id datatype.DeviceTypeID) (string, bool) {
 	name, ok := DeviceTypeNames[id]
 	return name, ok
 }
@@ -69,7 +62,7 @@ func DeviceTypeName(id DeviceTypeID) (string, bool) {
 // Callers must distinguish the two return values: an unknown device type
 // (known=false) means the snapshot cannot answer the question, which is not
 // the same as a definite "no".
-func DeviceTypeAllowsServerCluster(deviceType DeviceTypeID, clusterID uint32) (allowed, known bool) {
+func DeviceTypeAllowsServerCluster(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID) (allowed, known bool) {
 	ids, ok := DeviceTypeServerClusters[deviceType]
 	if !ok {
 		return false, false
@@ -86,7 +79,7 @@ func DeviceTypeAllowsServerCluster(deviceType DeviceTypeID, clusterID uint32) (a
 // endpoint of that type by default (packages/node/src/devices/<name>.ts,
 // `requirements.server.mandatory`). An unknown device type requires
 // nothing.
-func DeviceTypeRequiresServerCluster(deviceType DeviceTypeID, clusterID uint32) bool {
+func DeviceTypeRequiresServerCluster(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID) bool {
 	return slices.Contains(DeviceTypeMandatoryServerClusters[deviceType], clusterID)
 }
 
@@ -100,7 +93,7 @@ func DeviceTypeRequiresServerCluster(deviceType DeviceTypeID, clusterID uint32) 
 // (feature-map.element.ts:13) and ClusterRevision
 // (cluster-revision.element.ts:13), all under
 // packages/model/src/standard/elements/ at db91886c.
-var globalAttributeNames = map[uint32]string{
+var globalAttributeNames = map[datatype.AttributeID]string{
 	0xFFF8: "GeneratedCommandList",
 	0xFFF9: "AcceptedCommandList",
 	0xFFFA: "EventList",
@@ -112,7 +105,7 @@ var globalAttributeNames = map[uint32]string{
 // AttributeName returns the matter.js name of a cluster's attribute — a
 // global attribute (AttributeList, FeatureMap, …) for any cluster id — or
 // ("", false) for an attribute the snapshot does not name.
-func AttributeName(cluster, attribute uint32) (string, bool) {
+func AttributeName(cluster datatype.ClusterID, attribute datatype.AttributeID) (string, bool) {
 	if name, ok := attributeNames[cluster][attribute]; ok {
 		return name, true
 	}
@@ -132,7 +125,7 @@ func AttributeName(cluster, attribute uint32) (string, bool) {
 // matter.js appends them to a model that defines none
 // (globalAttributeOrder). An attribute of the cluster the order does not
 // list — a vendor attribute, a host cluster's own — has no place here.
-func AttributeOrder(cluster, attribute uint32) (int, bool) {
+func AttributeOrder(cluster datatype.ClusterID, attribute datatype.AttributeID) (int, bool) {
 	if order, ok := attributeOrder[cluster]; ok {
 		rank, listed := order[attribute]
 		return rank, listed
@@ -145,7 +138,7 @@ func AttributeOrder(cluster, attribute uint32) (int, bool) {
 // one a client invokes, as AcceptedCommandList lists it — or ("", false)
 // for a command the snapshot does not name. A response command's id lives
 // in its own space: [ResponseCommandName].
-func CommandName(cluster, command uint32) (string, bool) {
+func CommandName(cluster datatype.ClusterID, command datatype.CommandID) (string, bool) {
 	name, ok := commandNames[cluster][command]
 	return name, ok
 }
@@ -153,14 +146,14 @@ func CommandName(cluster, command uint32) (string, bool) {
 // ResponseCommandName returns the matter.js name of a cluster's response
 // command — one a server answers with, as GeneratedCommandList lists it —
 // or ("", false) for a response the snapshot does not name.
-func ResponseCommandName(cluster, command uint32) (string, bool) {
+func ResponseCommandName(cluster datatype.ClusterID, command datatype.CommandID) (string, bool) {
 	name, ok := responseCommandNames[cluster][command]
 	return name, ok
 }
 
 // EventName returns the matter.js name of a cluster's event, or ("", false)
 // for an event the snapshot does not name.
-func EventName(cluster, event uint32) (string, bool) {
+func EventName(cluster datatype.ClusterID, event datatype.EventID) (string, bool) {
 	name, ok := eventNames[cluster][event]
 	return name, ok
 }

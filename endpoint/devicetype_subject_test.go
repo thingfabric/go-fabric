@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -17,23 +18,25 @@ import (
 // hands the validator.
 type plainSubject struct {
 	number  uint16
-	types   []uint32
-	servers []uint32
-	clients []uint32
+	types   []datatype.DeviceTypeID
+	servers []datatype.ClusterID
+	clients []datatype.ClusterID
 	shapes  map[uint32]ClusterShape
 	stated  []string
-	parts   []uint16
+	parts   []datatype.EndpointNumber
 }
 
-func (s *plainSubject) EndpointNumber() uint16     { return s.number }
-func (s *plainSubject) DeviceTypeIDs() []uint32    { return s.types }
-func (s *plainSubject) ServerClusterIDs() []uint32 { return s.servers }
-func (s *plainSubject) ClientClusterIDs() []uint32 { return s.clients }
-func (s *plainSubject) StatedConditions() []string { return s.stated }
-func (s *plainSubject) PartNumbers() []uint16      { return s.parts }
+func (s *plainSubject) EndpointNumber() datatype.EndpointNumber {
+	return datatype.EndpointNumber(s.number)
+}
+func (s *plainSubject) DeviceTypeIDs() []datatype.DeviceTypeID { return s.types }
+func (s *plainSubject) ServerClusterIDs() []datatype.ClusterID { return s.servers }
+func (s *plainSubject) ClientClusterIDs() []datatype.ClusterID { return s.clients }
+func (s *plainSubject) StatedConditions() []string             { return s.stated }
+func (s *plainSubject) PartNumbers() []datatype.EndpointNumber { return s.parts }
 
-func (s *plainSubject) ServerClusterShape(cluster uint32) (ClusterShape, bool) {
-	sh, ok := s.shapes[cluster]
+func (s *plainSubject) ServerClusterShape(cluster datatype.ClusterID) (ClusterShape, bool) {
+	sh, ok := s.shapes[uint32(cluster)]
 	return sh, ok
 }
 
@@ -43,13 +46,13 @@ func copySubjects(tree DeviceTypeTree) []*plainSubject {
 	out := make([]*plainSubject, 0, len(tree.Endpoints))
 	for _, s := range tree.Endpoints {
 		p := &plainSubject{
-			number: s.EndpointNumber(), types: s.DeviceTypeIDs(), servers: s.ServerClusterIDs(),
+			number: uint16(s.EndpointNumber()), types: s.DeviceTypeIDs(), servers: s.ServerClusterIDs(),
 			clients: s.ClientClusterIDs(), stated: s.StatedConditions(), parts: s.PartNumbers(),
 			shapes: map[uint32]ClusterShape{},
 		}
 		for _, c := range p.servers {
 			if sh, ok := s.ServerClusterShape(c); ok {
-				p.shapes[c] = sh
+				p.shapes[uint32(c)] = sh
 			}
 		}
 		out = append(out, p)
@@ -57,7 +60,7 @@ func copySubjects(tree DeviceTypeTree) []*plainSubject {
 	return out
 }
 
-func treeOf(subjects []*plainSubject, node func(uint16) []string) DeviceTypeTree {
+func treeOf(subjects []*plainSubject, node func(datatype.EndpointNumber) []string) DeviceTypeTree {
 	tree := DeviceTypeTree{NodeConditions: node}
 	for _, s := range subjects {
 		tree.Endpoints = append(tree.Endpoints, s)
@@ -65,7 +68,7 @@ func treeOf(subjects []*plainSubject, node func(uint16) []string) DeviceTypeTree
 	return tree
 }
 
-func keysOf(vs []DeviceTypeViolation, ep uint16) []string {
+func keysOf(vs []DeviceTypeViolation, ep datatype.EndpointNumber) []string {
 	var out []string
 	for i := range vs {
 		if vs[i].Endpoint == ep {
@@ -124,10 +127,10 @@ func TestDeviceTypeSubjectSameVerdicts(t *testing.T) {
 func TestDeviceTypeSubjectUnknownShape(t *testing.T) {
 	t.Parallel()
 	light := func(shapes map[uint32]ClusterShape) []string {
-		root := &plainSubject{number: 0, types: []uint32{dtRootNode}, servers: []uint32{clDescriptor}, parts: []uint16{1}, shapes: map[uint32]ClusterShape{}}
+		root := &plainSubject{number: 0, types: []datatype.DeviceTypeID{dtRootNode}, servers: []datatype.ClusterID{clDescriptor}, parts: []datatype.EndpointNumber{1}, shapes: map[uint32]ClusterShape{}}
 		lamp := &plainSubject{
-			number: 1, types: []uint32{dtOnOffLight},
-			servers: []uint32{clDescriptor, clIdentify, clGroups, clOnOff, clScenes}, shapes: shapes,
+			number: 1, types: []datatype.DeviceTypeID{dtOnOffLight},
+			servers: []datatype.ClusterID{clDescriptor, clIdentify, clGroups, clOnOff, clScenes}, shapes: shapes,
 		}
 		return keysOf(treeOf([]*plainSubject{root, lamp}, nil).Validate(), 1)
 	}
@@ -162,12 +165,12 @@ func TestDeviceTypeSubjectUnknownShape(t *testing.T) {
 // claim own nothing; a duplicate number keeps the first subject.
 func TestSubjectFactsTree(t *testing.T) {
 	t.Parallel()
-	a := &plainSubject{number: 0, parts: []uint16{1, 2, 0, 9, 1}}
-	b := &plainSubject{number: 1, parts: []uint16{2}}
-	c := &plainSubject{number: 2, parts: []uint16{1}}
-	dup := &plainSubject{number: 1, types: []uint32{7}}
+	a := &plainSubject{number: 0, parts: []datatype.EndpointNumber{1, 2, 0, 9, 1}}
+	b := &plainSubject{number: 1, parts: []datatype.EndpointNumber{2}}
+	c := &plainSubject{number: 2, parts: []datatype.EndpointNumber{1}}
+	dup := &plainSubject{number: 1, types: []datatype.DeviceTypeID{7}}
 	f := newSubjectFacts(DeviceTypeTree{Endpoints: []DeviceTypeSubject{a, b, nil, c, dup}})
-	if got := f.partsOf(0); !slices.Equal(got, []uint16{1, 2}) {
+	if got := f.partsOf(0); !slices.Equal(got, []datatype.EndpointNumber{1, 2}) {
 		t.Errorf("parts of 0 = %v", got)
 	}
 	if got := f.partsOf(1); got != nil {

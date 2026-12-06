@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -47,17 +47,17 @@ func TestCommissioningWindowLifetime_AdministratorBasicWindow(t *testing.T) {
 	if _, err := fabrictest.InvokeTimed(parityCtx(t), p, openBasicCommissioningWindowPath, openBasicWindowRequest{timeout: 180}); err != nil {
 		t.Fatalf("OpenBasicCommissioningWindow: %v", err)
 	}
-	if got := windowStatusOf(p.Device); got != wire.WindowStatusBasic {
+	if got := windowStatusOf(p.Device); got != core.WindowStatusBasic {
 		t.Errorf("window status %v, want BasicWindowOpen", got)
 	}
-	var cluster wire.WindowStatusSnapshot
+	var cluster core.WindowStatusSnapshot
 	if err := p.Device.Act(func(n *node.Node) error {
 		cluster = n.Bridge().CommissioningWindow().CurrentWindow()
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if cluster.Status != wire.WindowStatusBasic || cluster.AdminFabricIsNull {
+	if cluster.Status != core.WindowStatusBasic || cluster.AdminFabricIsNull {
 		t.Errorf("cluster window %+v, want BasicWindowOpen by the administrator's fabric", cluster)
 	}
 	// The facade names it so, not WindowEnhanced (issue 539).
@@ -73,7 +73,7 @@ func TestCommissioningWindowLifetime_AdministratorBasicWindow(t *testing.T) {
 	}
 
 	site.Fake().Advance(181 * time.Second)
-	if got := windowStatusOf(p.Device); got != wire.WindowStatusClosed {
+	if got := windowStatusOf(p.Device); got != core.WindowStatusClosed {
 		t.Errorf("181 s later: %v, want WindowNotOpen", got)
 	}
 }

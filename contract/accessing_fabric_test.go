@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestAccessingFabric: a context without a request reports ok false — a
@@ -22,9 +23,9 @@ func TestAccessingFabric(t *testing.T) {
 		idx      uint8
 		filtered bool
 	}{{0, false}, {0, true}, {3, true}, {254, false}} {
-		ctx := contract.WithAccessingFabric(context.Background(), c.idx, c.filtered)
+		ctx := contract.WithAccessingFabric(context.Background(), datatype.FabricIndex(c.idx), c.filtered)
 		idx, filtered, ok := contract.AccessingFabric(ctx)
-		if !ok || idx != c.idx || filtered != c.filtered {
+		if !ok || idx != datatype.FabricIndex(c.idx) || filtered != c.filtered {
 			t.Errorf("stamped (%d, %t): got (%d, %t, %t)", c.idx, c.filtered, idx, filtered, ok)
 		}
 	}

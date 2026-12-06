@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -25,9 +26,9 @@ type changingOnRead struct {
 	onChange func()
 }
 
-func (*changingOnRead) MatterClusterID() uint32 { return 0x0006 }
+func (*changingOnRead) MatterClusterID() datatype.ClusterID { return 0x0006 }
 
-func (c *changingOnRead) MatterRead(attrID uint32) (any, bool) {
+func (c *changingOnRead) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -35,9 +36,13 @@ func (c *changingOnRead) MatterRead(attrID uint32) (any, bool) {
 	return false, true
 }
 
-func (*changingOnRead) MatterReportable() []uint32                             { return []uint32{0} }
-func (*changingOnRead) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*changingOnRead) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (*changingOnRead) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+
+func (*changingOnRead) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*changingOnRead) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
 func changingPath() im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
@@ -63,7 +68,7 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 		srv := &changingOnRead{}
 		srv.onChange = func() { mgr.OnAttributeChanged(changingPath()) }
 		b, nw := newStartedBridgeNet(t)
-		b.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, b, []contract.ClusterServer{srv})
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}
@@ -112,9 +117,9 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 // panics once armed.
 type panickingOnRead struct{ armed atomic.Bool }
 
-func (*panickingOnRead) MatterClusterID() uint32 { return 0x0006 }
+func (*panickingOnRead) MatterClusterID() datatype.ClusterID { return 0x0006 }
 
-func (p *panickingOnRead) MatterRead(attrID uint32) (any, bool) {
+func (p *panickingOnRead) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -124,9 +129,13 @@ func (p *panickingOnRead) MatterRead(attrID uint32) (any, bool) {
 	return false, true
 }
 
-func (*panickingOnRead) MatterReportable() []uint32                             { return []uint32{0} }
-func (*panickingOnRead) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*panickingOnRead) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (*panickingOnRead) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+
+func (*panickingOnRead) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*panickingOnRead) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
 // TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription (review II,
 // R2-P1-dr-req-07): a Subscribe whose handler ends in a panic between the
@@ -141,7 +150,7 @@ func TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		srv := &panickingOnRead{}
-		b.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, b, []contract.ClusterServer{srv})
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}

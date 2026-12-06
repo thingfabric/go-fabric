@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -265,11 +266,11 @@ func TestAddMoreTime(t *testing.T) {
 // washerListener records the controller changes it hears of.
 type washerListener struct {
 	spins  []*uint8
-	rinses []appliance.NumberOfRinses
+	rinses []lwc.NumberOfRinsesEnum
 }
 
 func (l *washerListener) SpinSpeedCurrentChanged(s *uint8) { l.spins = append(l.spins, s) }
-func (l *washerListener) NumberOfRinsesChanged(r appliance.NumberOfRinses) {
+func (l *washerListener) NumberOfRinsesChanged(r lwc.NumberOfRinsesEnum) {
 	l.rinses = append(l.rinses, r)
 }
 
@@ -280,7 +281,7 @@ func TestLaundryWasherControls(t *testing.T) {
 	srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
 		Features: appliance.WasherFeatureSpin | appliance.WasherFeatureRinse, Listener: l,
 		SpinSpeeds: []string{"Off", "800", "1200"}, SpinSpeedCurrent: ptr(uint8(1)),
-		SupportedRinses: []appliance.NumberOfRinses{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra}, NumberOfRinses: lwc.NumberOfRinsesNormal,
+		SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra}, NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -343,7 +344,7 @@ func TestLaundryWasherControls(t *testing.T) {
 	if err := spinOnly.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(1)); status(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write rinses without RINSE: %v", err)
 	}
-	rinseOnly, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: appliance.WasherFeatureRinse, SupportedRinses: []appliance.NumberOfRinses{0}})
+	rinseOnly, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: appliance.WasherFeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,8 +353,8 @@ func TestLaundryWasherControls(t *testing.T) {
 	}
 	for name, cfg := range map[string]appliance.WasherConfig{
 		"spin index past list": {Features: appliance.WasherFeatureSpin, SpinSpeeds: []string{"Off"}, SpinSpeedCurrent: ptr(uint8(1))},
-		"rinses not supported": {Features: appliance.WasherFeatureRinse, SupportedRinses: []appliance.NumberOfRinses{0}, NumberOfRinses: 1},
-		"five rinses":          {Features: appliance.WasherFeatureRinse, SupportedRinses: []appliance.NumberOfRinses{0, 1, 2, 3, 0}},
+		"rinses not supported": {Features: appliance.WasherFeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0}, NumberOfRinses: 1},
+		"five rinses":          {Features: appliance.WasherFeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0, 1, 2, 3, 0}},
 		"no feature":           {},
 	} {
 		if _, err := appliance.NewLaundryWasherControls(cfg); err == nil {
@@ -362,9 +363,9 @@ func TestLaundryWasherControls(t *testing.T) {
 	}
 }
 
-type dryerListener struct{ levels []*appliance.DrynessLevel }
+type dryerListener struct{ levels []*ldc.DrynessLevelEnum }
 
-func (l *dryerListener) SelectedDrynessLevelChanged(level *appliance.DrynessLevel) {
+func (l *dryerListener) SelectedDrynessLevelChanged(level *ldc.DrynessLevelEnum) {
 	l.levels = append(l.levels, level)
 }
 
@@ -373,7 +374,7 @@ func TestLaundryDryerControls(t *testing.T) {
 	ctx := context.Background()
 	l := &dryerListener{}
 	srv, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{
-		SupportedDrynessLevels: []appliance.DrynessLevel{ldc.DrynessLevelLow, ldc.DrynessLevelNormal},
+		SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelNormal},
 		SelectedDrynessLevel:   ptr(ldc.DrynessLevelNormal), Listener: l,
 	})
 	if err != nil {
@@ -404,7 +405,7 @@ func TestLaundryDryerControls(t *testing.T) {
 	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{}); err == nil {
 		t.Error("no levels built")
 	}
-	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []appliance.DrynessLevel{0}, SelectedDrynessLevel: ptr(ldc.DrynessLevelMax)}); err == nil {
+	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{0}, SelectedDrynessLevel: ptr(ldc.DrynessLevelMax)}); err == nil {
 		t.Error("unsupported initial level built")
 	}
 	if _, err := srv.MatterInvoke(ctx, 0, nil); status(t, err) != im.StatusUnsupportedCommand {
@@ -418,7 +419,7 @@ func TestChangeReporting(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	type server interface {
-		MatterDataVersion() uint32
+		MatterDataVersion() datatype.DataVersion
 		OnAttributeChange(func(contract.Change)) func()
 	}
 	mw := newMicrowave(t, &oven{}, appliance.MicrowaveFeaturePowerAsNumber)
@@ -426,20 +427,20 @@ func TestChangeReporting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []appliance.DrynessLevel{0, 1}})
+	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{0, 1}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
 		srv    server
 		change func() error
-		attr   uint32
+		attr   datatype.AttributeID
 	}{
 		{mw, func() error { return mw.SetCookTime(60) }, mwo.AttrCookTime},
 		{washer, func() error { return washer.SetSpinSpeedCurrent(ptr(uint8(1))) }, lwc.AttrSpinSpeedCurrent},
-		{dryer, func() error { return dryer.SetSelectedDrynessLevel(ptr(appliance.DrynessLevel(1))) }, ldc.AttrSelectedDrynessLevel},
+		{dryer, func() error { return dryer.SetSelectedDrynessLevel(ptr(ldc.DrynessLevelEnum(1))) }, ldc.AttrSelectedDrynessLevel},
 	} {
-		var seen []uint32
+		var seen []datatype.AttributeID
 		stop := c.srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; seen = append(seen, ids...) })
 		before := c.srv.MatterDataVersion()
 		if err := c.change(); err != nil {
@@ -464,7 +465,7 @@ func TestChangeReporting(t *testing.T) {
 	if err := watts.SetSelectedWattIndex(1); err != nil {
 		t.Error(err)
 	}
-	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []appliance.DrynessLevel{9}}); err == nil {
+	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{9}}); err == nil {
 		t.Error("undefined dryness level built")
 	}
 }
@@ -507,7 +508,7 @@ func TestLaundryWasherControlsCertificationStep(t *testing.T) {
 	ctx := context.Background()
 	srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
 		Features:        appliance.WasherFeatureRinse,
-		SupportedRinses: []appliance.NumberOfRinses{lwc.NumberOfRinsesNormal}, NumberOfRinses: lwc.NumberOfRinsesNormal,
+		SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal}, NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -524,7 +525,7 @@ func TestLaundryWasherControlsCertificationStep(t *testing.T) {
 
 	srv, err = appliance.NewLaundryWasherControls(appliance.WasherConfig{
 		Features:        appliance.WasherFeatureRinse,
-		SupportedRinses: []appliance.NumberOfRinses{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra}, NumberOfRinses: lwc.NumberOfRinsesNormal,
+		SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra}, NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
 	if err != nil {
 		t.Fatal(err)

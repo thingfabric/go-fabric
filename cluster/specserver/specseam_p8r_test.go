@@ -9,6 +9,7 @@ import (
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
@@ -32,14 +33,14 @@ func TestSetAttributesStoredRunsBetweenStoreAndNotification(t *testing.T) {
 		}
 		order = append(order, "stored")
 	}
-	if err := specseam.SetAttributesStored(srv, contract.OriginHostSet, map[uint32]any{hepa.AttrCondition: uint8(41)}, stored); err != nil {
+	if err := specseam.SetAttributesStored(srv, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(41)}, stored); err != nil {
 		t.Fatal(err)
 	}
 	if len(order) != 2 || order[0] != "stored" || order[1] != "told" {
 		t.Fatalf("order %v, want [stored told]", order)
 	}
 	order = nil
-	if err := specseam.SetAttributesStored(srv, contract.OriginHostSet, map[uint32]any{hepa.AttrCondition: uint8(101)}, stored); err == nil {
+	if err := specseam.SetAttributesStored(srv, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(101)}, stored); err == nil {
 		t.Fatal("Condition 101 accepted, want the bound's refusal")
 	}
 	if len(order) != 0 {

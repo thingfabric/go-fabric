@@ -13,6 +13,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func ptrOf[T any](v T) *T { return &v }
@@ -22,7 +23,7 @@ func ptrOf[T any](v T) *T { return &v }
 func typedColorControl(t *testing.T) *ccdef.Server {
 	t.Helper()
 	srv, err := light.NewColorControl(light.ColorControlServerConfig{
-		Features:  light.ColorFeatureHueSaturation | light.ColorFeatureColorTemperature,
+		Features:  ccdef.FeatureHueSaturation | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 500, InitialMireds: 250,
 	})
 	if err != nil {
@@ -34,7 +35,7 @@ func typedColorControl(t *testing.T) *ccdef.Server {
 func TestColorControlTypedSetGetOnChanged(t *testing.T) {
 	t.Parallel()
 	s := typedColorControl(t)
-	var changes [][]uint32
+	var changes [][]datatype.AttributeID
 	unsubscribe := s.OnChanged(func(_ ccdef.State, change contract.Change) {
 		changed := change.Attributes
 		changes = append(changes, changed)
@@ -54,11 +55,11 @@ func TestColorControlTypedSetGetOnChanged(t *testing.T) {
 	if st.EnhancedColorMode != ccdef.EnhancedColorModeEnum(st.ColorMode) {
 		t.Errorf("EnhancedColorMode %v did not follow ColorMode %v", st.EnhancedColorMode, st.ColorMode)
 	}
-	var reported []uint32
+	var reported []datatype.AttributeID
 	for _, c := range changes {
 		reported = append(reported, c...)
 	}
-	for _, id := range []uint32{ccdef.AttrColorMode, ccdef.AttrOptions} {
+	for _, id := range []datatype.AttributeID{ccdef.AttrColorMode, ccdef.AttrOptions} {
 		if !slices.Contains(reported, id) {
 			t.Errorf("0x%04X not reported: %v", id, changes)
 		}
@@ -130,7 +131,7 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	}
 	refusal := errors.New("the lamp stays as it is")
 	var seen []ccdef.OptionsBitmap
-	if err := s.OnWrite(func(_ context.Context, next ccdef.State, attrID uint32) error {
+	if err := s.OnWrite(func(_ context.Context, next ccdef.State, attrID datatype.AttributeID) error {
 		if attrID == ccdef.AttrOptions {
 			seen = append(seen, next.Options)
 			return refusal

@@ -13,11 +13,14 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 type nopEmitter struct{ n int }
 
-func (e *nopEmitter) MatterEmitEvent(uint16, uint32, uint32, any, contract.EventPriority) { e.n++ }
+func (e *nopEmitter) MatterEmitEvent(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
+	e.n++
+}
 
 func lightingServer(t *testing.T, sink onoff.Sink) *onoff.Server {
 	t.Helper()
@@ -40,7 +43,7 @@ func TestTypedOnOffServer(t *testing.T) {
 	s := onoffdef.Wrap(srv)
 	ctx := context.Background()
 
-	var changed [][]uint32
+	var changed [][]datatype.AttributeID
 	defer s.OnChanged(func(_ onoffdef.State, change contract.Change) {
 		ids := change.Attributes
 		changed = append(changed, ids)
@@ -66,7 +69,7 @@ func TestTypedOnOffServer(t *testing.T) {
 	if err := s.HandleToggle(func(context.Context, onoffdef.ToggleRequest) (struct{}, error) { toggled++; return struct{}{}, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(ctx, onoff.CmdToggle, nil); err != nil {
+	if _, err := srv.MatterInvoke(ctx, onoffdef.CmdToggle, nil); err != nil {
 		t.Fatal(err)
 	}
 	if toggled != 1 || !s.Get().OnOff || len(sink.calls) != 0 {
@@ -75,7 +78,7 @@ func TestTypedOnOffServer(t *testing.T) {
 	if err := s.HandleToggle(nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(ctx, onoff.CmdToggle, nil); err != nil {
+	if _, err := srv.MatterInvoke(ctx, onoffdef.CmdToggle, nil); err != nil {
 		t.Fatal(err)
 	}
 	if s.Get().OnOff {
@@ -89,7 +92,7 @@ func TestTypedOnOffServer(t *testing.T) {
 	}
 
 	refusal := errors.New("not now")
-	if err := s.OnWrite(func(_ context.Context, next onoffdef.State, attrID uint32) error {
+	if err := s.OnWrite(func(_ context.Context, next onoffdef.State, attrID datatype.AttributeID) error {
 		if attrID == onoffdef.AttrOnTime && next.OnTime > 100 {
 			return refusal
 		}
@@ -125,13 +128,13 @@ func TestOnWithTimedOffTakesAPointer(t *testing.T) {
 	t.Parallel()
 	srv := lightingServer(t, nil)
 	ctx := context.Background()
-	if _, err := srv.MatterInvoke(ctx, onoff.CmdOnWithTimedOff, &onoffdef.OnWithTimedOffRequest{OnTime: 3}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, onoffdef.CmdOnWithTimedOff, &onoffdef.OnWithTimedOffRequest{OnTime: 3}); err != nil {
 		t.Fatal(err)
 	}
 	if !srv.OnOff() {
 		t.Error("OnWithTimedOff by pointer left the light off")
 	}
-	if _, err := srv.MatterInvoke(ctx, onoff.CmdOnWithTimedOff, (*onoffdef.OnWithTimedOffRequest)(nil)); err == nil {
+	if _, err := srv.MatterInvoke(ctx, onoffdef.CmdOnWithTimedOff, (*onoffdef.OnWithTimedOffRequest)(nil)); err == nil {
 		t.Error("a nil request accepted")
 	}
 }

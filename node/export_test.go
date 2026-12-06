@@ -6,8 +6,10 @@ package node
 import (
 	"context"
 
+	jointfabricadministrator "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
+
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/jointfabric"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // SetAfterFailedReassembly runs f in a batch whose reassembly failed,
@@ -20,7 +22,7 @@ func Reassemble(ctx context.Context, a *Aggregator) error { return a.reassemble(
 // RemoveFabricBindings is the node's removal of a fabric's server state —
 // its Binding entries among it — what OperationalCredentials' RemoveFabric
 // runs first (fabricRemoved → dropFabricState).
-func RemoveFabricBindings(n *Node, fabricIndex uint8) {
+func RemoveFabricBindings(n *Node, fabricIndex datatype.FabricIndex) {
 	n.dropFabricState(context.Background(), fabricIndex)
 }
 
@@ -28,9 +30,9 @@ func RemoveFabricBindings(n *Node, fabricIndex uint8) {
 // SignVIDVerification of the node nodeID of fabric fabricIndex over n's
 // client stack and returns the attestation challenges of every session the
 // node holds to that peer once it returned, beside its own result.
-func CommissionerReachSign(ctx context.Context, n *Node, fabricIndex uint8, nodeID uint64, signFabric uint8, clientChallenge []byte) (challenge []byte, sessions [][]byte, err error) {
+func CommissionerReachSign(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, signFabric uint8, clientChallenge []byte) (challenge []byte, sessions [][]byte, err error) {
 	r := commissionerReach{n: n}
-	_, challenge, err = r.SignVIDVerification(ctx, jointfabric.CommissionerPeer{FabricIndex: fabricIndex, NodeID: nodeID}, signFabric, clientChallenge)
+	_, challenge, err = r.SignVIDVerification(ctx, jointfabricadministrator.Peer{FabricIndex: fabricIndex, NodeID: nodeID}, datatype.FabricIndex(signFabric), clientChallenge)
 	if pr, perr := n.connectedPeer(ctx, fabricIndex, nodeID); perr == nil {
 		for _, s := range pr.Sessions() {
 			sessions = append(sessions, s.AttestationChallenge())
@@ -47,10 +49,10 @@ func Reassemblies(a *Aggregator) int64 { return a.reassemblies.Load() }
 // ReadAdministratorFabricIndex on adminEndpoint, ReadFabrics,
 // ReadTrustedRootCertificates and ReadNOCs, in that order — and returns
 // the report each received, with each read's error.
-func CommissionerReachReports(ctx context.Context, n *Node, fabricIndex uint8, nodeID uint64, adminEndpoint uint16) (reports []*interaction.Report, errs []error) {
+func CommissionerReachReports(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, adminEndpoint uint16) (reports []*interaction.Report, errs []error) {
 	r := commissionerReach{n: n, observe: func(rep *interaction.Report) { reports = append(reports, rep) }}
-	p := jointfabric.CommissionerPeer{FabricIndex: fabricIndex, NodeID: nodeID}
-	_, _, err := r.ReadAdministratorFabricIndex(ctx, p, adminEndpoint)
+	p := jointfabricadministrator.Peer{FabricIndex: fabricIndex, NodeID: nodeID}
+	_, _, err := r.ReadAdministratorFabricIndex(ctx, p, datatype.EndpointNumber(adminEndpoint))
 	errs = append(errs, err)
 	_, err = r.ReadFabrics(ctx, p)
 	errs = append(errs, err)
@@ -88,14 +90,14 @@ type FailSafeHooksForTest = failSafeHooks
 func ReopenPending(n *Node) bool { return n.reopenPending.Load() }
 
 // HasCASEIdentity reports whether the node answers CASE for fabricIndex.
-func HasCASEIdentity(n *Node, fabricIndex uint8) bool {
+func HasCASEIdentity(n *Node, fabricIndex datatype.FabricIndex) bool {
 	_, ok := n.caseIDs.forFabric(fabricIndex)
 	return ok
 }
 
 // FabricUpdated runs the node's UpdateNOC hook for fabricIndex
 // (OperationalCredentials' OnFabricUpdated → fabricUpdated).
-func FabricUpdated(ctx context.Context, n *Node, fabricIndex uint8) {
+func FabricUpdated(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) {
 	n.fabricUpdated(ctx, fabricIndex)
 }
 
@@ -105,7 +107,7 @@ func BeforeStartBindingSync(n *Node, fn func()) { n.bindSync.testBeforeStartSync
 
 // AttachedBindings is the endpoints whose Binding server the binding
 // manager listens to.
-func AttachedBindings(n *Node) []uint16 { return n.bindings.Attached() }
+func AttachedBindings(n *Node) []datatype.EndpointNumber { return n.bindings.Attached() }
 
 // FloodCallbacks queues k no-op callbacks on n's callback queue, as k
 // ObserveAsync deliveries would (review II, R4-err-4751).

@@ -16,6 +16,10 @@ import (
 	"sync"
 	"testing"
 
+	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
@@ -55,6 +59,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -67,7 +72,7 @@ type verdictCase struct {
 	typ   string
 	root  bool // on the root endpoint, where the server keeps its own version
 	build func(t *testing.T) contract.ClusterServer
-	attr  uint32
+	attr  datatype.AttributeID
 	value any
 }
 
@@ -137,13 +142,13 @@ func verdictCases() []verdictCase {
 		{
 			"core.Binding", false, func(*testing.T) contract.ClusterServer { return sourcedBinding() },
 			bindingdef.AttrBinding,
-			spec.List[bindingdef.TargetStruct]{{Node: ptr(uint64(0x1234)), Endpoint: ptr(uint16(1)), Cluster: ptr(uint32(6))}},
+			spec.List[bindingdef.TargetStruct]{{Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6))}},
 		},
 		// boolcfg.Server re-publishes the field after an accepted
 		// CurrentSensitivityLevel write (R3-conc-3203): its own verdict.
 		{"boolcfg.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := boolcfg.New(boolcfg.Config{Features: boolcfg.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
+			s, err := boolcfg.New(boolcfg.Config{Features: boolcfgdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
 			return must(t, s, err)
 		}, boolcfgdef.AttrCurrentSensitivityLevel, uint8(2)},
 		{"cover.WindowCoveringServer", false, func(*testing.T) contract.ClusterServer {
@@ -156,7 +161,7 @@ func verdictCases() []verdictCase {
 			t.Helper()
 			s, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureOnOff})
 			return must(t, s, err)
-		}, levelcontrol.AttrOptions, uint8(1)},
+		}, levelcontroldef.AttrOptions, uint8(1)},
 		{"thermo.ThermostatServer", false, func(*testing.T) contract.ClusterServer {
 			return thermo.NewThermostatServer(thermo.ThermostatConfig{
 				Features: thermo.ThermostatFeatureHEAT, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000,
@@ -172,26 +177,26 @@ func verdictCases() []verdictCase {
 		}, valvedef.AttrDefaultOpenDuration, uint32(30)},
 		{"fan.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := fan.NewServer(fan.Config{Source: &heldFan{}, Sequence: fan.SequenceOffLowMedHigh, SpeedMax: 3})
+			s, err := fan.NewServer(fan.Config{Source: &heldFan{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, SpeedMax: 3})
 			return must(t, s, err)
-		}, fan.AttrFanMode, uint8(fan.FanModeHigh)},
+		}, fandef.AttrFanMode, uint8(fandef.FanModeHigh)},
 		{"sensing.Occupancy", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared, Attributes: []uint32{occdef.AttrHoldTime}})
+			s, err := sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared, Attributes: []datatype.AttributeID{occdef.AttrHoldTime}})
 			return must(t, s, err)
 		}, occdef.AttrHoldTime, uint16(5)},
 		{"appliance.WasherServer", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
 				Features:        uint32(lwc.FeatureRinse),
-				SupportedRinses: []appliance.NumberOfRinses{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
+				SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
 				NumberOfRinses:  lwc.NumberOfRinsesNormal,
 			})
 			return must(t, s, err)
 		}, lwc.AttrNumberOfRinses, uint8(lwc.NumberOfRinsesExtra)},
 		{"appliance.DryerServer", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []appliance.DrynessLevel{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
+			s, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
 			return must(t, s, err)
 		}, ldc.AttrSelectedDrynessLevel, uint8(ldc.DrynessLevelExtra)},
 		{"netinfra.ThreadDirectoryServer", false, func(t *testing.T) contract.ClusterServer {
@@ -209,21 +214,21 @@ func verdictCases() []verdictCase {
 			u := func(v uint16) *uint16 { return &v }
 			s, err := pump.NewServer(pump.Config{
 				Source:   &heldPump{},
-				Features: pump.FeatureConstantSpeed,
+				Features: pumpdef.FeatureConstantSpeed,
 				Limits:   pump.Limits{MaxPressure: p(1000), MaxSpeed: u(3000), MinConstSpeed: u(500), MaxConstSpeed: u(2500)},
 			})
 			return must(t, s, err)
-		}, pump.AttrOperationMode, uint8(pump.OperationMaximum)},
+		}, pumpdef.AttrOperationMode, uint8(pumpdef.OperationModeMaximum)},
 		{"alarm.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := alarm.NewServer(alarm.Config{Source: &heldAlarm{}, Features: alarm.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel})
+			s, err := alarm.NewServer(alarm.Config{Source: &heldAlarm{}, Features: smokedef.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel})
 			return must(t, s, err)
-		}, alarm.AttrSmokeSensitivityLevel, uint8(alarm.SensitivityLow)},
+		}, smokedef.AttrSmokeSensitivityLevel, uint8(smokedef.SensitivityLow)},
 		{"onoff.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+			s, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
 			return must(t, s, err)
-		}, onoff.AttrOnTime, uint16(7)},
+		}, onoffdef.AttrOnTime, uint16(7)},
 		{"specserver.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewUserLabel(mattercore.UserLabelConfig{})
@@ -262,9 +267,9 @@ func TestKitWriteVerdictParity(t *testing.T) {
 			}
 			d := NewTopologyDispatcher(&Topology{Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000})
 			d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}})
-			path := concreteAttrPath(ep, srv.MatterClusterID(), c.attr)
+			path := concreteAttrPath(datatype.EndpointNumber(ep), srv.MatterClusterID(), c.attr)
 			for i, want := range []bool{true, false} {
-				before, ok := d.CurrentDataVersion(context.Background(), ep, path.Cluster)
+				before, ok := d.CurrentDataVersion(context.Background(), datatype.EndpointNumber(ep), path.Cluster)
 				if !ok {
 					t.Fatalf("no DataVersion for 0x%04X on endpoint %d", path.Cluster, ep)
 				}
@@ -273,9 +278,9 @@ func TestKitWriteVerdictParity(t *testing.T) {
 					t.Fatalf("write %d of %v: %+v", i+1, c.value, out.Results)
 				}
 				changed := len(out.Results[0].Commit.Changed) > 0
-				after, _ := d.CurrentDataVersion(context.Background(), ep, path.Cluster)
+				after, _ := d.CurrentDataVersion(context.Background(), datatype.EndpointNumber(ep), path.Cluster)
 				advances := after - before
-				if wantAdv := map[bool]uint32{true: 1, false: 0}[want]; advances != wantAdv || changed != want {
+				if wantAdv := map[bool]uint32{true: 1, false: 0}[want]; advances != datatype.DataVersion(wantAdv) || changed != want {
 					t.Errorf("write %d of %v: DataVersion %d → %d, Commit names %v; want changed %v (%d advance)",
 						i+1, c.value, before, after, out.Results[0].Commit.Changed, want, wantAdv)
 				}
@@ -358,7 +363,7 @@ var verdictExempt = map[string]string{
 	"threadbr.ManagementServer":           exemptDelegates,
 	"tls.CertificateManagement":           exemptDelegates,
 	"tls.ClientManagement":                exemptDelegates,
-	"wire.AdministratorCommissioning":     exemptRefuses,
+	"core.AdministratorCommissioning":     exemptRefuses,
 }
 
 // TestEveryWriteVerdictIsInTheTable: every type under cluster/ that
@@ -434,8 +439,6 @@ func TestEveryWriteVerdictIsInTheTable(t *testing.T) {
 	}
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // bodyShape names a MatterWriteChanged body that is one of the two exempt
 // shapes, and "its own verdict" for any other.
 func bodyShape(body *ast.BlockStmt) string {
@@ -487,19 +490,19 @@ type memACL struct {
 	acls map[uint8][]store.ACLEntry
 }
 
-func (m *memACL) ListACL(_ context.Context, f uint8) ([]store.ACLEntry, error) {
+func (m *memACL) ListACL(_ context.Context, f datatype.FabricIndex) ([]store.ACLEntry, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return append([]store.ACLEntry(nil), m.acls[f]...), nil
+	return append([]store.ACLEntry(nil), m.acls[uint8(f)]...), nil
 }
 
-func (m *memACL) ReplaceACL(_ context.Context, f uint8, e []store.ACLEntry) error {
+func (m *memACL) ReplaceACL(_ context.Context, f datatype.FabricIndex, e []store.ACLEntry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.acls == nil {
 		m.acls = map[uint8][]store.ACLEntry{}
 	}
-	m.acls[f] = append([]store.ACLEntry(nil), e...)
+	m.acls[uint8(f)] = append([]store.ACLEntry(nil), e...)
 	return nil
 }
 
@@ -510,14 +513,18 @@ type memGroupKeys struct {
 }
 
 func (m *memGroupKeys) UpsertGroupKeySet(context.Context, store.GroupKeySet) error { return nil }
-func (m *memGroupKeys) GetGroupKeySet(context.Context, uint8, uint16) (store.GroupKeySet, error) {
+func (m *memGroupKeys) GetGroupKeySet(context.Context, datatype.FabricIndex, uint16) (store.GroupKeySet, error) {
 	return store.GroupKeySet{}, store.ErrGroupKeySetNotFound
 }
 
-func (m *memGroupKeys) ListGroupKeySets(context.Context, uint8) ([]store.GroupKeySet, error) {
+func (m *memGroupKeys) ListGroupKeySets(context.Context, datatype.FabricIndex) ([]store.GroupKeySet, error) {
 	return nil, nil
 }
-func (m *memGroupKeys) RemoveGroupKeySet(context.Context, uint8, uint16) error { return nil }
+
+func (m *memGroupKeys) RemoveGroupKeySet(context.Context, datatype.FabricIndex, uint16) error {
+	return nil
+}
+
 func (m *memGroupKeys) SetGroupKeyMapping(_ context.Context, g store.GroupKeyMapping) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -531,7 +538,7 @@ func (m *memGroupKeys) SetGroupKeyMapping(_ context.Context, g store.GroupKeyMap
 	return nil
 }
 
-func (m *memGroupKeys) RemoveGroupKeyMapping(_ context.Context, f uint8, group uint16) error {
+func (m *memGroupKeys) RemoveGroupKeyMapping(_ context.Context, f datatype.FabricIndex, group datatype.GroupID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i, h := range m.maps {
@@ -543,7 +550,7 @@ func (m *memGroupKeys) RemoveGroupKeyMapping(_ context.Context, f uint8, group u
 	return nil
 }
 
-func (m *memGroupKeys) ReplaceGroupKeyMappings(_ context.Context, f uint8, mappings []store.GroupKeyMapping) error {
+func (m *memGroupKeys) ReplaceGroupKeyMappings(_ context.Context, f datatype.FabricIndex, mappings []store.GroupKeyMapping) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	kept := m.maps[:0]
@@ -560,7 +567,7 @@ func (m *memGroupKeys) ReplaceGroupKeyMappings(_ context.Context, f uint8, mappi
 	return nil
 }
 
-func (m *memGroupKeys) ListGroupKeyMappings(_ context.Context, f uint8) ([]store.GroupKeyMapping, error) {
+func (m *memGroupKeys) ListGroupKeyMappings(_ context.Context, f datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []store.GroupKeyMapping
@@ -666,12 +673,12 @@ func (a *heldAlarm) SmokeCOState() smokedef.State {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.set {
-		a.st.SmokeSensitivityLevel, a.set = alarm.SensitivityStandard, true
+		a.st.SmokeSensitivityLevel, a.set = smokedef.SensitivityStandard, true
 	}
 	return a.st
 }
 
-func (a *heldAlarm) SetSmokeSensitivityLevel(_ context.Context, level alarm.Sensitivity) error {
+func (a *heldAlarm) SetSmokeSensitivityLevel(_ context.Context, level smokedef.SensitivityEnum) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.st.SmokeSensitivityLevel, a.set = level, true

@@ -12,6 +12,7 @@ import (
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // originOf records the origin of every change the server reports.
@@ -36,7 +37,7 @@ func TestTheChangesOrigin(t *testing.T) {
 			if err := opdef.Wrap(srv).Set(opdef.Patch{OperationalState: &running}); err != nil {
 				t.Fatal(err)
 			}
-		}, []contract.Change{{Attributes: []uint32{opdef.AttrOperationalState}, Origin: contract.OriginHostSet}}},
+		}, []contract.Change{{Attributes: []datatype.AttributeID{opdef.AttrOperationalState}, Origin: contract.OriginHostSet}}},
 		{"command", func(t *testing.T, srv *opstate.Server) {
 			t.Helper()
 			if err := srv.SetOperationalState(opstate.StateRunning); err != nil {
@@ -46,8 +47,8 @@ func TestTheChangesOrigin(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, []contract.Change{
-			{Attributes: []uint32{opdef.AttrOperationalState}, Origin: contract.OriginHostSet},
-			{Attributes: []uint32{opdef.AttrOperationalState}, Origin: contract.OriginCommand},
+			{Attributes: []datatype.AttributeID{opdef.AttrOperationalState}, Origin: contract.OriginHostSet},
+			{Attributes: []datatype.AttributeID{opdef.AttrOperationalState}, Origin: contract.OriginCommand},
 		}},
 		{"controller write", func(t *testing.T, srv *opstate.Server) {
 			t.Helper()
@@ -122,7 +123,7 @@ func TestTypedServer(t *testing.T) {
 	if err := typed.Set(opdef.Patch{OperationalStateList: &list}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of OperationalStateList: %v, want ErrNotHeld", err)
 	}
-	if err := typed.Set(opdef.Patch{Null: []uint32{opdef.AttrPhaseList}}); err != nil {
+	if err := typed.Set(opdef.Patch{Null: []datatype.AttributeID{opdef.AttrPhaseList}}); err != nil {
 		t.Errorf("Set PhaseList null: %v", err)
 	}
 	if st := typed.Get(); st.PhaseList != nil || st.CurrentPhase != nil {
@@ -154,7 +155,7 @@ func TestTypedServer(t *testing.T) {
 	if len(d.commands()) != 0 {
 		t.Errorf("the server's handler saw %v, want nothing", d.commands())
 	}
-	if err := typed.OnWrite(func(context.Context, opdef.State, uint32) error { return nil }); err != nil {
+	if err := typed.OnWrite(func(context.Context, opdef.State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Errorf("OnWrite: %v", err)
 	}
 }

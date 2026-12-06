@@ -3,7 +3,11 @@
 
 package eligibility
 
-import "fmt"
+import (
+	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // vendorNames maps the CSA-assigned vendor id a controller writes into
 // its fabric to a name an operator recognises.
@@ -19,7 +23,7 @@ import "fmt"
 // What the table has to cover is therefore not "every vendor" but "every
 // vendor that commissions a bridge", which is the same short list the
 // ecosystem classifier carries. Anything else renders as its id.
-var vendorNames = map[uint16]string{
+var vendorNames = map[datatype.VendorID]string{
 	0x1349: "Apple Home",
 	0x1384: "Apple Keychain",
 	0x6006: "Google",
@@ -38,7 +42,7 @@ var vendorNames = map[uint16]string{
 // every Matter tool prints it, so it stays searchable. Returning nothing
 // would make the row look like a defect in the bridge rather than a
 // controller nobody has a name for.
-func VendorName(vendorID uint16) string {
+func VendorName(vendorID datatype.VendorID) string {
 	if name, ok := vendorNames[vendorID]; ok {
 		return name
 	}

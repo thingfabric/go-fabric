@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/udpseam"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // MatterPort is the IANA-registered Matter operational port (5540).
@@ -364,6 +365,10 @@ func (l *Listener) OnPanicRecovered(fn func()) {
 	}
 	l.panicHook.Store(&fn)
 }
+
+// Transport is the listener's transport, [route.TransportUDP]: the
+// client stack's exchange manager binds UDP routes only to it.
+func (l *Listener) Transport() route.Transport { return route.TransportUDP }
 
 // Send transmits a datagram to dst. Returns [ErrPayloadTooLarge] if
 // the payload exceeds [MaxDatagramSize] and [ErrListenerClosed] after

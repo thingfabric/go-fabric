@@ -3,7 +3,11 @@
 
 package client
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // TestUnknownEventsLoggedAreBounded (review II, R2-P6-bound-2357, owner
 // decision 223): a peer that reports events under ever new ids grows the
@@ -13,7 +17,7 @@ func TestUnknownEventsLoggedAreBounded(t *testing.T) {
 	t.Parallel()
 	n, _, logs := testNode(t, &MemoryStore{})
 	for id := range uint32(10_000) {
-		n.noteUnknown(0xFFF1_FC00, id, true)
+		n.noteUnknown(0xFFF1_FC00, datatype.EventID(id), true)
 	}
 	n.mu.RLock()
 	size := len(n.warned)

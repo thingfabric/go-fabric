@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -51,7 +52,7 @@ func listN(vs ...uint64) spec.Node {
 	})
 }
 
-func attrPath(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+func attrPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -60,14 +61,15 @@ func dataReport(t *testing.T, subscription uint32, reports []im.AttributeReport,
 	t.Helper()
 	return encode(t, func(e *tlv.Encoder) {
 		im.ReportData{SubscriptionID: subscription, HasSubscription: subscription != 0, Reports: reports, EventReports: events, SuppressResponse: true}.MarshalTLV(e,
-			func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+			func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 				interaction.Raw(v.Value.(spec.Node)).EncodeTLV(e, tag)
+				return nil
 			})
 	})
 }
 
-func value(ep uint16, cluster, attr, version uint32, v spec.Node) im.AttributeReport {
-	return im.AttributeReport{Path: attrPath(ep, cluster, attr), DataVersion: version, Value: im.AttributeValue{Value: v}}
+func value(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, version uint32, v spec.Node) im.AttributeReport {
+	return im.AttributeReport{Path: attrPath(ep, cluster, attr), DataVersion: datatype.DataVersion(version), Value: im.AttributeValue{Value: v}}
 }
 
 // image is a node's report: a root with Descriptor and BasicInformation, a
@@ -99,7 +101,7 @@ func image(onOffVersion uint32) []im.AttributeReport {
 func startUp(number uint64) im.EventReport {
 	return im.EventReport{
 		Path:   im.ConcreteEventPath{Endpoint: 0, Cluster: basicinfo.ClusterID, Event: basicinfo.EventStartUp, HasEndpoint: true, HasCluster: true, HasEvent: true},
-		Number: number, Priority: im.EventPriorityCritical, Timestamp: 1,
+		Number: datatype.EventNumber(number), Priority: im.EventPriorityCritical, Timestamp: 1,
 		Data: im.AttributeValue{Value: tlvNode(func(e *tlv.Encoder, tag tlv.Tag) { basicinfo.StartUpEvent{SoftwareVersion: 3}.EncodeTLV(e, tag) })},
 	}
 }
@@ -133,9 +135,9 @@ func subscribeRequestOf(t *testing.T, m msg) im.SubscribeRequest {
 	return r
 }
 
-func hasFilter(fs []im.DataVersionFilter, ep uint16, cluster, version uint32) bool {
+func hasFilter(fs []im.DataVersionFilter, ep datatype.EndpointNumber, cluster datatype.ClusterID, version uint32) bool {
 	return slices.ContainsFunc(fs, func(f im.DataVersionFilter) bool {
-		return f.Endpoint == ep && f.Cluster == cluster && f.DataVersion == version
+		return f.Endpoint == ep && f.Cluster == cluster && f.DataVersion == datatype.DataVersion(version)
 	})
 }
 
@@ -160,7 +162,7 @@ func (h *hookLog) hooks() client.Hooks {
 			h.mu.Unlock()
 			h.state <- s
 		},
-		Event: func(_ uint16, _, _ uint32, _ interaction.EventData, v any) {
+		Event: func(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, _ interaction.EventData, v any) {
 			h.mu.Lock()
 			h.events = append(h.events, v)
 			h.mu.Unlock()

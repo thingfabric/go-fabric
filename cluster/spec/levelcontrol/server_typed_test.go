@@ -14,6 +14,7 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,9 +27,9 @@ func typedServer(t *testing.T) *levelcontroldef.Server {
 	t.Helper()
 	srv, err := specserver.New(levelcontroldef.Definition, specserver.Selection{
 		Features:   uint32(levelcontroldef.FeatureOnOff),
-		Attributes: []uint32{levelcontroldef.AttrMinLevel, levelcontroldef.AttrMaxLevel},
+		Attributes: []datatype.AttributeID{levelcontroldef.AttrMinLevel, levelcontroldef.AttrMaxLevel},
 	}, specserver.Config{
-		Initial:       map[uint32]any{levelcontroldef.AttrMinLevel: uint8(10), levelcontroldef.AttrMaxLevel: uint8(200)},
+		Initial:       map[datatype.AttributeID]any{levelcontroldef.AttrMinLevel: uint8(10), levelcontroldef.AttrMaxLevel: uint8(200)},
 		Unimplemented: true,
 	})
 	if err != nil {
@@ -40,7 +41,7 @@ func typedServer(t *testing.T) *levelcontroldef.Server {
 func TestTypedSetGetOnChanged(t *testing.T) {
 	t.Parallel()
 	s := typedServer(t)
-	var changes [][]uint32
+	var changes [][]datatype.AttributeID
 	var states []levelcontroldef.State
 	unsubscribe := s.OnChanged(func(st levelcontroldef.State, change contract.Change) {
 		changed := change.Attributes
@@ -56,7 +57,7 @@ func TestTypedSetGetOnChanged(t *testing.T) {
 	if st.CurrentLevel == nil || *st.CurrentLevel != 128 || st.OnLevel == nil || *st.OnLevel != 100 || st.MinLevel != 10 || st.MaxLevel != 200 {
 		t.Errorf("state %+v", st)
 	}
-	if len(changes) != 1 || !slices.Equal(changes[0], []uint32{levelcontroldef.AttrCurrentLevel, levelcontroldef.AttrOnLevel}) {
+	if len(changes) != 1 || !slices.Equal(changes[0], []datatype.AttributeID{levelcontroldef.AttrCurrentLevel, levelcontroldef.AttrOnLevel}) {
 		t.Fatalf("changes %v", changes)
 	}
 	if !reflect.DeepEqual(states[0], st) {
@@ -71,7 +72,7 @@ func TestTypedSetGetOnChanged(t *testing.T) {
 		t.Errorf("a refused patch stored %+v (%d changes)", got, len(changes))
 	}
 
-	if err := s.Set(levelcontroldef.Patch{Null: []uint32{levelcontroldef.AttrOnLevel}}); err != nil {
+	if err := s.Set(levelcontroldef.Patch{Null: []datatype.AttributeID{levelcontroldef.AttrOnLevel}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.Get(); got.OnLevel != nil {
@@ -141,7 +142,7 @@ func TestTypedOnWrite(t *testing.T) {
 	s := typedServer(t)
 	refusal := errors.New("the dimmer is locked")
 	var next []levelcontroldef.State
-	if err := s.OnWrite(func(_ context.Context, st levelcontroldef.State, attrID uint32) error {
+	if err := s.OnWrite(func(_ context.Context, st levelcontroldef.State, attrID datatype.AttributeID) error {
 		next = append(next, st)
 		if attrID == levelcontroldef.AttrOnLevel && *st.OnLevel > 150 {
 			return refusal

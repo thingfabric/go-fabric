@@ -17,57 +17,58 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x002F
-	Name             = "PowerSource"
-	Revision  uint16 = 3
+	ClusterID datatype.ClusterID = 0x002F
+	Name                         = "PowerSource"
+	Revision  uint16             = 3
 )
 
 // Attribute ids.
 const (
-	AttrStatus                      uint32 = 0x0000 // PowerSourceStatusEnum, M, R V
-	AttrOrder                       uint32 = 0x0001 // uint8, M, R V, N
-	AttrDescription                 uint32 = 0x0002 // string, M, R V, F
-	AttrWiredAssessedInputVoltage   uint32 = 0x0003 // uint32, [WIRED], R V, X C
-	AttrWiredAssessedInputFrequency uint32 = 0x0004 // uint16, [WIRED], R V, X C
-	AttrWiredCurrentType            uint32 = 0x0005 // WiredCurrentTypeEnum, WIRED, R V, F
-	AttrWiredAssessedCurrent        uint32 = 0x0006 // uint32, [WIRED], R V, X C
-	AttrWiredNominalVoltage         uint32 = 0x0007 // uint32, [WIRED], R V, F
-	AttrWiredMaximumCurrent         uint32 = 0x0008 // uint32, [WIRED], R V, F
-	AttrWiredPresent                uint32 = 0x0009 // bool, [WIRED], R V
-	AttrActiveWiredFaults           uint32 = 0x000A // list[WiredFaultEnum], [WIRED], R V
-	AttrBatVoltage                  uint32 = 0x000B // uint32, [BAT], R V, X C
-	AttrBatPercentRemaining         uint32 = 0x000C // uint8, [BAT], R V, X Q
-	AttrBatTimeRemaining            uint32 = 0x000D // uint32, [BAT], R V, X Q
-	AttrBatChargeLevel              uint32 = 0x000E // BatChargeLevelEnum, BAT, R V
-	AttrBatReplacementNeeded        uint32 = 0x000F // bool, BAT, R V
-	AttrBatReplaceability           uint32 = 0x0010 // BatReplaceabilityEnum, BAT, R V, F
-	AttrBatPresent                  uint32 = 0x0011 // bool, [BAT], R V
-	AttrActiveBatFaults             uint32 = 0x0012 // list[BatFaultEnum], [BAT], R V
-	AttrBatReplacementDescription   uint32 = 0x0013 // string, REPLC, R V, F
-	AttrBatCommonDesignation        uint32 = 0x0014 // BatCommonDesignationEnum, [REPLC], R V, F
-	AttrBatAnsiDesignation          uint32 = 0x0015 // string, [REPLC], R V, F
-	AttrBatIecDesignation           uint32 = 0x0016 // string, [REPLC], R V, F
-	AttrBatApprovedChemistry        uint32 = 0x0017 // BatApprovedChemistryEnum, [REPLC], R V, F
-	AttrBatCapacity                 uint32 = 0x0018 // uint32, [REPLC | RECHG], R V, F
-	AttrBatQuantity                 uint32 = 0x0019 // uint8, REPLC, R V, F
-	AttrBatChargeState              uint32 = 0x001A // BatChargeStateEnum, RECHG, R V
-	AttrBatTimeToFullCharge         uint32 = 0x001B // uint32, [RECHG], R V, X Q
-	AttrBatFunctionalWhileCharging  uint32 = 0x001C // bool, RECHG, R V
-	AttrBatChargingCurrent          uint32 = 0x001D // uint32, [RECHG], R V, X C
-	AttrActiveBatChargeFaults       uint32 = 0x001E // list[BatChargeFaultEnum], [RECHG], R V
-	AttrEndpointList                uint32 = 0x001F // list[endpoint-no], M, R V
+	AttrStatus                      datatype.AttributeID = 0x0000 // PowerSourceStatusEnum, M, R V
+	AttrOrder                       datatype.AttributeID = 0x0001 // uint8, M, R V, N
+	AttrDescription                 datatype.AttributeID = 0x0002 // string, M, R V, F
+	AttrWiredAssessedInputVoltage   datatype.AttributeID = 0x0003 // uint32, [WIRED], R V, X C
+	AttrWiredAssessedInputFrequency datatype.AttributeID = 0x0004 // uint16, [WIRED], R V, X C
+	AttrWiredCurrentType            datatype.AttributeID = 0x0005 // WiredCurrentTypeEnum, WIRED, R V, F
+	AttrWiredAssessedCurrent        datatype.AttributeID = 0x0006 // uint32, [WIRED], R V, X C
+	AttrWiredNominalVoltage         datatype.AttributeID = 0x0007 // uint32, [WIRED], R V, F
+	AttrWiredMaximumCurrent         datatype.AttributeID = 0x0008 // uint32, [WIRED], R V, F
+	AttrWiredPresent                datatype.AttributeID = 0x0009 // bool, [WIRED], R V
+	AttrActiveWiredFaults           datatype.AttributeID = 0x000A // list[WiredFaultEnum], [WIRED], R V
+	AttrBatVoltage                  datatype.AttributeID = 0x000B // uint32, [BAT], R V, X C
+	AttrBatPercentRemaining         datatype.AttributeID = 0x000C // uint8, [BAT], R V, X Q
+	AttrBatTimeRemaining            datatype.AttributeID = 0x000D // uint32, [BAT], R V, X Q
+	AttrBatChargeLevel              datatype.AttributeID = 0x000E // BatChargeLevelEnum, BAT, R V
+	AttrBatReplacementNeeded        datatype.AttributeID = 0x000F // bool, BAT, R V
+	AttrBatReplaceability           datatype.AttributeID = 0x0010 // BatReplaceabilityEnum, BAT, R V, F
+	AttrBatPresent                  datatype.AttributeID = 0x0011 // bool, [BAT], R V
+	AttrActiveBatFaults             datatype.AttributeID = 0x0012 // list[BatFaultEnum], [BAT], R V
+	AttrBatReplacementDescription   datatype.AttributeID = 0x0013 // string, REPLC, R V, F
+	AttrBatCommonDesignation        datatype.AttributeID = 0x0014 // BatCommonDesignationEnum, [REPLC], R V, F
+	AttrBatAnsiDesignation          datatype.AttributeID = 0x0015 // string, [REPLC], R V, F
+	AttrBatIecDesignation           datatype.AttributeID = 0x0016 // string, [REPLC], R V, F
+	AttrBatApprovedChemistry        datatype.AttributeID = 0x0017 // BatApprovedChemistryEnum, [REPLC], R V, F
+	AttrBatCapacity                 datatype.AttributeID = 0x0018 // uint32, [REPLC | RECHG], R V, F
+	AttrBatQuantity                 datatype.AttributeID = 0x0019 // uint8, REPLC, R V, F
+	AttrBatChargeState              datatype.AttributeID = 0x001A // BatChargeStateEnum, RECHG, R V
+	AttrBatTimeToFullCharge         datatype.AttributeID = 0x001B // uint32, [RECHG], R V, X Q
+	AttrBatFunctionalWhileCharging  datatype.AttributeID = 0x001C // bool, RECHG, R V
+	AttrBatChargingCurrent          datatype.AttributeID = 0x001D // uint32, [RECHG], R V, X C
+	AttrActiveBatChargeFaults       datatype.AttributeID = 0x001E // list[BatChargeFaultEnum], [RECHG], R V
+	AttrEndpointList                datatype.AttributeID = 0x001F // list[endpoint-no], M, R V
 )
 
 // Event ids.
 const (
-	EventWiredFaultChange     uint32 = 0x00 // info, [WIRED]
-	EventBatFaultChange       uint32 = 0x01 // info, [BAT]
-	EventBatChargeFaultChange uint32 = 0x02 // info, [RECHG]
+	EventWiredFaultChange     datatype.EventID = 0x00 // info, [WIRED]
+	EventBatFaultChange       datatype.EventID = 0x01 // info, [BAT]
+	EventBatChargeFaultChange datatype.EventID = 0x02 // info, [RECHG]
 )
 
 // Feature is a PowerSource FeatureMap bit.

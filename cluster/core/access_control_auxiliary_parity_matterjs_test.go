@@ -51,8 +51,11 @@ import (
 	"sync"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -62,11 +65,11 @@ import (
 
 const (
 	// auxGroup is auxEntry's default group, 0x0101 (AccessControlAuxiliaryTest.ts:37).
-	auxGroup uint16 = 0x0101
+	auxGroup datatype.GroupID = 0x0101
 	// auxViewSubject is the CASE subject of the cases' View entry (:150).
-	auxViewSubject uint64 = 0x1234
+	auxViewSubject datatype.NodeID = 0x1234
 	// auxOnOff is the cluster an access check of a group asks for.
-	auxOnOff uint32 = 0x0006
+	auxOnOff datatype.ClusterID = 0x0006
 )
 
 // auxSource is a free provider of auxiliary entries — the test's
@@ -74,11 +77,11 @@ const (
 type auxSource struct {
 	mu      sync.Mutex
 	entries []mstore.ACLEntry
-	fabrics []uint8
-	notify  []func(context.Context, uint8)
+	fabrics []datatype.FabricIndex
+	notify  []func(context.Context, datatype.FabricIndex)
 }
 
-func (s *auxSource) AuxiliaryACL(_ context.Context, fabricIndex uint8) ([]mstore.ACLEntry, error) {
+func (s *auxSource) AuxiliaryACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []mstore.ACLEntry
@@ -90,13 +93,13 @@ func (s *auxSource) AuxiliaryACL(_ context.Context, fabricIndex uint8) ([]mstore
 	return out, nil
 }
 
-func (s *auxSource) Fabrics(context.Context) ([]uint8, error) {
+func (s *auxSource) Fabrics(context.Context) ([]datatype.FabricIndex, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.fabrics), nil
 }
 
-func (s *auxSource) OnGroupcastChanged(fn func(context.Context, uint8)) {
+func (s *auxSource) OnGroupcastChanged(fn func(context.Context, datatype.FabricIndex)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.notify = append(s.notify, fn)
@@ -115,7 +118,7 @@ func (s *auxSource) emit(entries ...mstore.ACLEntry) {
 
 // auxEntry is the test's auxEntry (:36-45): Operate for the groups on the
 // endpoints.
-func auxEntry(fabric uint8, endpoints []uint16, groups ...uint64) mstore.ACLEntry {
+func auxEntry(fabric datatype.FabricIndex, endpoints []datatype.EndpointNumber, groups ...uint64) mstore.ACLEntry {
 	if len(groups) == 0 {
 		groups = []uint64{uint64(auxGroup)}
 	}
@@ -139,16 +142,16 @@ func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 	}
 	emitter := &gcRecordingEmitter{}
 	acl.SetMatterEventEmitter(emitter)
-	src := &auxSource{fabrics: []uint8{1, 2}}
+	src := &auxSource{fabrics: []datatype.FabricIndex{1, 2}}
 	acl.RegisterAuxiliaryProvider(context.Background(), src)
 
-	src.emit(auxEntry(1, []uint16{1}), auxEntry(2, []uint16{1}))
-	src.emit(auxEntry(1, []uint16{1}), auxEntry(2, []uint16{2}))
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1}), auxEntry(2, []datatype.EndpointNumber{1}))
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1}), auxEntry(2, []datatype.EndpointNumber{2}))
 
 	var updated []uint8
 	for _, e := range emitter.take() {
 		if ev, ok := e.data.(core.AuxiliaryAccessUpdatedEvent); ok && e.cluster == 0x001F && e.event == 0x0003 {
-			updated = append(updated, ev.FabricIndex)
+			updated = append(updated, uint8(ev.FabricIndex))
 		}
 	}
 	if !slices.Equal(updated, []uint8{1, 2, 2}) {
@@ -170,16 +173,16 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := &auxSource{fabrics: []uint8{1}}
+	src := &auxSource{fabrics: []datatype.FabricIndex{1}}
 	acl.RegisterAuxiliaryProvider(context.Background(), src)
 
-	src.emit(auxEntry(1, []uint16{1, 2, 3, 4, 5, 6}, 1, 2, 3, 4, 5))
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1, 2, 3, 4, 5, 6}, 1, 2, 3, 4, 5))
 
 	want := []mstore.ACLEntry{
-		auxEntry(1, []uint16{1, 2, 3, 4}, 1, 2, 3, 4),
-		auxEntry(1, []uint16{5, 6}, 1, 2, 3, 4),
-		auxEntry(1, []uint16{1, 2, 3, 4}, 5),
-		auxEntry(1, []uint16{5, 6}, 5),
+		auxEntry(1, []datatype.EndpointNumber{1, 2, 3, 4}, 1, 2, 3, 4),
+		auxEntry(1, []datatype.EndpointNumber{5, 6}, 1, 2, 3, 4),
+		auxEntry(1, []datatype.EndpointNumber{1, 2, 3, 4}, 5),
+		auxEntry(1, []datatype.EndpointNumber{5, 6}, 5),
 	}
 	v, ok := acl.MatterRead(0x0007)
 	if !ok {
@@ -191,11 +194,11 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 	}
 	for i, w := range want {
 		g := got[i]
-		var eps []uint16
+		var eps []datatype.EndpointNumber
 		for _, tg := range g.Entry.Targets {
 			eps = append(eps, *tg.Endpoint)
 		}
-		var wantEps []uint16
+		var wantEps []datatype.EndpointNumber
 		for _, tg := range w.Targets {
 			wantEps = append(wantEps, *tg.Endpoint)
 		}
@@ -222,10 +225,10 @@ func TestAccessControlAuxiliarySplitsByTheConfiguredLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := &auxSource{fabrics: []uint8{1}}
+	src := &auxSource{fabrics: []datatype.FabricIndex{1}}
 	acl.RegisterAuxiliaryProvider(context.Background(), src)
 
-	src.emit(auxEntry(1, []uint16{1, 2, 3, 4, 5, 6}, 1, 2, 3, 4, 5, 6))
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1, 2, 3, 4, 5, 6}, 1, 2, 3, 4, 5, 6))
 
 	v, ok := acl.MatterRead(0x0007)
 	if !ok {
@@ -248,7 +251,7 @@ func auxDevice(t *testing.T) *fabrictest.Pair {
 }
 
 // auxFabric is the device's one fabric index.
-func auxFabric(t *testing.T, p *fabrictest.Pair) uint8 {
+func auxFabric(t *testing.T, p *fabrictest.Pair) datatype.FabricIndex {
 	t.Helper()
 	fabrics, err := p.Device.Node().FabricInfos(context.Background())
 	if err != nil || len(fabrics) != 1 {
@@ -260,11 +263,11 @@ func auxFabric(t *testing.T, p *fabrictest.Pair) uint8 {
 // joinAuxiliary is the provider's emit on the node: a Groupcast JoinGroup
 // of auxGroup on endpoint 1 with UseAuxiliaryACL, which yields
 // auxEntry(fabric, [1]).
-func joinAuxiliary(t *testing.T, p *fabrictest.Pair, fabric uint8) {
+func joinAuxiliary(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) {
 	t.Helper()
 	err := p.Device.Act(func(n *node.Node) error {
-		_, err := n.Root().Groupcast.MatterInvoke(as(fabric, 5), 0x00, core.JoinGroupRequest{
-			GroupID: auxGroup, Endpoints: []uint16{1}, KeySetID: 1, Key: testKey, UseAuxiliaryACL: boolp(true),
+		_, err := n.Root().Groupcast.MatterInvoke(as(fabric, 5), 0x00, groupcastdef.JoinGroupRequest{
+			GroupId: auxGroup, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(testKey), UseAuxiliaryAcl: boolp(true),
 		})
 		return err
 	})
@@ -275,26 +278,26 @@ func joinAuxiliary(t *testing.T, p *fabrictest.Pair, fabric uint8) {
 
 // auxAccess is the device's access check of the installed list: whether a
 // group message of auxGroup may Operate endpoint ep.
-func auxAccess(t *testing.T, p *fabrictest.Pair, fabric uint8, ep uint16) bool {
+func auxAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex, ep datatype.EndpointNumber) bool {
 	t.Helper()
 	checker, ok := p.Device.Node().Bridge().Dispatcher().(im.ACLChecker)
 	if !ok {
 		t.Fatal("the dispatcher checks no ACL")
 	}
-	ctx := im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: auxGroup, HasValidMapping: true, Endpoints: []uint16{ep}})
+	ctx := im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: auxGroup, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{ep}})
 	return checker.CheckACL(ctx, fabric, 0, nil, ep, auxOnOff, 3) == im.StatusSuccess
 }
 
 // viewAccess is the device's access check for the cases' CASE subject: View
 // on the root.
-func viewAccess(t *testing.T, p *fabrictest.Pair, fabric uint8) bool {
+func viewAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) bool {
 	t.Helper()
 	checker := p.Device.Node().Bridge().Dispatcher().(im.ACLChecker)
 	return checker.CheckACL(context.Background(), fabric, auxViewSubject, nil, 0, 0x0028, 1) == im.StatusSuccess
 }
 
 // realACL is node.stateOf(AccessControlServer).acl of the fabric.
-func realACL(t *testing.T, p *fabrictest.Pair, fabric uint8) []core.AccessControlEntryStruct {
+func realACL(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) []core.AccessControlEntryStruct {
 	t.Helper()
 	var out []core.AccessControlEntryStruct
 	if err := p.Device.Act(func(n *node.Node) error {
@@ -328,7 +331,7 @@ func auxiliaryACL(t *testing.T, p *fabrictest.Pair) []core.AccessControlAuxiliar
 }
 
 // isAuxEntry reports whether e is auxEntry(fabric, [1]).
-func isAuxEntry(e core.AccessControlAuxiliaryEntryStruct, fabric uint8) bool {
+func isAuxEntry(e core.AccessControlAuxiliaryEntryStruct, fabric datatype.FabricIndex) bool {
 	return e.AuxiliaryType == core.AccessControlAuxiliaryTypeGroupcast && e.Entry.FabricIndex == fabric &&
 		e.Entry.Privilege == 3 && e.Entry.AuthMode == 3 && slices.Equal(e.Entry.Subjects, []uint64{uint64(auxGroup)}) &&
 		len(e.Entry.Targets) == 1 && e.Entry.Targets[0].Endpoint != nil && *e.Entry.Targets[0].Endpoint == 1 &&
@@ -336,8 +339,8 @@ func isAuxEntry(e core.AccessControlAuxiliaryEntryStruct, fabric uint8) bool {
 }
 
 // viewEntry is the cases' View entry for the CASE subject 0x1234 (:146-152).
-func viewEntry(fabric uint8) core.AccessControlEntryStruct {
-	return core.AccessControlEntryStruct{Privilege: 1, AuthMode: 2, Subjects: []uint64{auxViewSubject}, FabricIndex: fabric}
+func viewEntry(fabric datatype.FabricIndex) core.AccessControlEntryStruct {
+	return core.AccessControlEntryStruct{Privilege: 1, AuthMode: 2, Subjects: []uint64{uint64(auxViewSubject)}, FabricIndex: fabric}
 }
 
 // TestAccessControlAuxiliaryRestart ports "installs unchanged provider
@@ -391,7 +394,7 @@ func TestAccessControlAuxiliaryLocalWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got := realACL(t, p, fabric); len(got) != len(acl) || !slices.Equal(got[len(got)-1].Subjects, []uint64{auxViewSubject}) {
+		if got := realACL(t, p, fabric); len(got) != len(acl) || !slices.Equal(got[len(got)-1].Subjects, []uint64{uint64(auxViewSubject)}) {
 			t.Errorf("acl = %+v, want the written list", got)
 		}
 		if !viewAccess(t, p, fabric) {
@@ -465,7 +468,7 @@ func (l aclList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
-func putNullableUint[T uint16 | uint32](enc *tlv.Encoder, tag uint8, v *T) {
+func putNullableUint[T ~uint16 | ~uint32](enc *tlv.Encoder, tag uint8, v *T) {
 	if v == nil {
 		enc.PutNull(tlv.ContextTag(tag))
 		return

@@ -59,6 +59,18 @@
 // moving the code both sides need to a role-neutral package, as the ledger
 // client moved from controller/dcl to dcl.
 //
+// # Only rules
+//
+// A layer bounds a package from above; it cannot say that a package imports
+// next to nothing. The "only" list of layers.json can: each rule names an
+// exact package, the repository packages it may import ("may", empty for a
+// leaf) and a reason, and TestLayering fails on every other repository
+// import of it, "only: from -> to, but from may import only [...]". The
+// standard library is not judged. Two rules stand: datatype, the Matter
+// identifier types, is a leaf, and contract imports datatype and nothing
+// else from the repository, so a host that implements the port contracts
+// gains no other dependency.
+//
 // # Changing the rules
 //
 // An exception needs a reason and is added only in the commit that explains

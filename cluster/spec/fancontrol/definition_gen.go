@@ -15,35 +15,36 @@ package fancontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0202
-	Name             = "FanControl"
-	Revision  uint16 = 6
+	ClusterID datatype.ClusterID = 0x0202
+	Name                         = "FanControl"
+	Revision  uint16             = 6
 )
 
 // Attribute ids.
 const (
-	AttrFanMode          uint32 = 0x0000 // FanModeEnum, M, RW VO, N
-	AttrFanModeSequence  uint32 = 0x0001 // FanModeSequenceEnum, M, R V, F
-	AttrPercentSetting   uint32 = 0x0002 // percent, M, RW VO, X
-	AttrPercentCurrent   uint32 = 0x0003 // percent, M, R V
-	AttrSpeedMax         uint32 = 0x0004 // uint8, SPD, R V, F
-	AttrSpeedSetting     uint32 = 0x0005 // uint8, SPD, RW VO, X
-	AttrSpeedCurrent     uint32 = 0x0006 // uint8, SPD, R V
-	AttrRockSupport      uint32 = 0x0007 // RockBitmap, RCK, R V, F
-	AttrRockSetting      uint32 = 0x0008 // RockBitmap, RCK, RW VO
-	AttrWindSupport      uint32 = 0x0009 // WindBitmap, WND, R V, F
-	AttrWindSetting      uint32 = 0x000A // WindBitmap, WND, RW VO
-	AttrAirflowDirection uint32 = 0x000B // AirflowDirectionEnum, DIR, RW VO
+	AttrFanMode          datatype.AttributeID = 0x0000 // FanModeEnum, M, RW VO, N
+	AttrFanModeSequence  datatype.AttributeID = 0x0001 // FanModeSequenceEnum, M, R V, F
+	AttrPercentSetting   datatype.AttributeID = 0x0002 // percent, M, RW VO, X
+	AttrPercentCurrent   datatype.AttributeID = 0x0003 // percent, M, R V
+	AttrSpeedMax         datatype.AttributeID = 0x0004 // uint8, SPD, R V, F
+	AttrSpeedSetting     datatype.AttributeID = 0x0005 // uint8, SPD, RW VO, X
+	AttrSpeedCurrent     datatype.AttributeID = 0x0006 // uint8, SPD, R V
+	AttrRockSupport      datatype.AttributeID = 0x0007 // RockBitmap, RCK, R V, F
+	AttrRockSetting      datatype.AttributeID = 0x0008 // RockBitmap, RCK, RW VO
+	AttrWindSupport      datatype.AttributeID = 0x0009 // WindBitmap, WND, R V, F
+	AttrWindSetting      datatype.AttributeID = 0x000A // WindBitmap, WND, RW VO
+	AttrAirflowDirection datatype.AttributeID = 0x000B // AirflowDirectionEnum, DIR, RW VO
 )
 
 // Command ids.
 const (
-	CmdStep uint32 = 0x00 // request → status, STEP
+	CmdStep datatype.CommandID = 0x00 // request → status, STEP
 )
 
 // Feature is a FanControl FeatureMap bit.

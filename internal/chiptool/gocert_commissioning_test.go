@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -369,7 +370,9 @@ func checkFabricList(th *goTH, reader *client.Node, who string, expected map[str
 	for _, role := range roles {
 		e := expected[role]
 		want = append(want, fmt.Sprintf("%s#%d as %s", role, e.index, e.instance))
-		i := slices.IndexFunc(fabrics, func(f operationalcredentials.FabricDescriptorStruct) bool { return f.FabricIndex == e.index })
+		i := slices.IndexFunc(fabrics, func(f operationalcredentials.FabricDescriptorStruct) bool {
+			return f.FabricIndex == datatype.FabricIndex(e.index)
+		})
 		if i < 0 {
 			mismatches = append(mismatches, fmt.Sprintf("no entry for %s's fabric index %d", role, e.index))
 			continue
@@ -1089,7 +1092,9 @@ func caseCADMIN118() goCertCase {
 					return err
 				}
 				cr2Index = f.index
-				if !slices.ContainsFunc(fabrics, func(e operationalcredentials.FabricDescriptorStruct) bool { return e.FabricIndex == cr2Index }) {
+				if !slices.ContainsFunc(fabrics, func(e operationalcredentials.FabricDescriptorStruct) bool {
+					return e.FabricIndex == datatype.FabricIndex(cr2Index)
+				}) {
 					return fmt.Errorf("TH_CR2 reports fabric index %d, absent from DUT_CR1's own read: %s", cr2Index, describeFabricEntries(fabrics))
 				}
 				if len(fabrics) != 3 {
@@ -1105,7 +1110,7 @@ func caseCADMIN118() goCertCase {
 				cr2Instance = cr2.instance()
 				from := mark(th)
 				r, err := th.invoke(dut.node, cmdPath(0, operationalcredentials.ClusterID, operationalcredentials.CmdRemoveFabric),
-					operationalcredentials.RemoveFabricRequest{FabricIndex: cr2Index}, false, client.InvokeOptions{})
+					operationalcredentials.RemoveFabricRequest{FabricIndex: datatype.FabricIndex(cr2Index)}, false, client.InvokeOptions{})
 				if err != nil {
 					return err
 				}
@@ -1157,7 +1162,9 @@ func caseCADMIN118() goCertCase {
 				if err != nil {
 					return err
 				}
-				if len(fabrics) != 2 || slices.ContainsFunc(fabrics, func(e operationalcredentials.FabricDescriptorStruct) bool { return e.FabricIndex == cr2Index }) {
+				if len(fabrics) != 2 || slices.ContainsFunc(fabrics, func(e operationalcredentials.FabricDescriptorStruct) bool {
+					return e.FabricIndex == datatype.FabricIndex(cr2Index)
+				}) {
 					return fmt.Errorf("expected 2 fabrics with index %d (TH_CR2) removed, got %s", cr2Index, describeFabricEntries(fabrics))
 				}
 				th.note("%d fabrics after removing index %d: %s", len(fabrics), cr2Index, describeFabricEntries(fabrics))
@@ -1328,7 +1335,7 @@ func caseCNET420() goCertCase {
 	var node *client.Node
 	var ctrl *gocontroller.Controller
 	bc := func(step uint64) *uint64 { return &step } // each step's number as Breadcrumb (:68-69)
-	send := func(cmd uint32, name string, fields spec.Encodable) func(th *goTH) error {
+	send := func(cmd datatype.CommandID, name string, fields spec.Encodable) func(th *goTH) error {
 		return func(th *goTH) error {
 			from := mark(th)
 			// sendNetworkCommand (:71-91): the answer's NetworkingStatus (tag 0)

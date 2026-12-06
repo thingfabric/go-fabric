@@ -16,10 +16,11 @@ import (
 	"encoding/hex"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
-func fabricTestDestinationID(t *testing.T, ipkHex, randomHex, rootPubHex string, fabricID, nodeID uint64) string {
+func fabricTestDestinationID(t *testing.T, ipkHex, randomHex, rootPubHex string, fabricID datatype.FabricID, nodeID datatype.NodeID) string {
 	t.Helper()
 	var ipk [16]byte
 	copy(ipk[:], mustHex(t, ipkHex))

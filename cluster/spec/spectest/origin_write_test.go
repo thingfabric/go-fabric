@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // writing is a notifying server whose MatterWrite reports what notify
@@ -20,11 +21,11 @@ type writing struct {
 	err    error
 }
 
-func (w *writing) MatterWrite(ctx context.Context, id uint32, _ any) error {
+func (w *writing) MatterWrite(ctx context.Context, id datatype.AttributeID, _ any) error {
 	if w.err != nil {
 		return w.err
 	}
-	w.notify(w.notifying, ctx, id)
+	w.notify(w.notifying, ctx, uint32(id))
 	return nil
 }
 
@@ -45,7 +46,9 @@ func newWriting(notify func(n *notifying, ctx context.Context, id uint32), err e
 // names no attribute.
 func TestCheckOriginsWrite(t *testing.T) {
 	t.Parallel()
-	asWritten := func(n *notifying, ctx context.Context, id uint32) { n.NotifyFrom(contract.OriginFrom(ctx), id) }
+	asWritten := func(n *notifying, ctx context.Context, id uint32) {
+		n.NotifyFrom(contract.OriginFrom(ctx), datatype.AttributeID(id))
+	}
 	if errs := run(t, func(tb *recorder) {
 		spectest.CheckOrigins(tb, newWriting(asWritten, nil), spectest.Write(0, uint64(1)))
 	}); len(errs) != 0 {

@@ -32,6 +32,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	matterparity "thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/tlv"
@@ -44,7 +45,7 @@ import (
 func TestParityMatterJS_BasicInfoServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	const wantID uint32 = 0x0028
+	const wantID datatype.ClusterID = 0x0028
 	if got := b.MatterClusterID(); got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
 	}
@@ -404,7 +405,7 @@ func TestParityMatterJS_BasicInfoServer_StartUpShutDownLeaveEvents(t *testing.T)
 	}
 	got := make(map[uint32]bool, len(events))
 	for _, ev := range events {
-		got[ev] = true
+		got[uint32(ev)] = true
 	}
 	for id, name := range want {
 		if !got[id] {
@@ -513,7 +514,7 @@ func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T)
 	if v, ok := b.MatterRead(0x000F); ok {
 		t.Errorf("SerialNumber = %v served although the host stated none", v)
 	}
-	if slices.Contains(b.MatterAttributes(), uint32(0x000F)) {
+	if slices.Contains(b.MatterAttributes(), datatype.AttributeID(0x000F)) {
 		t.Error("SerialNumber listed although the host stated none")
 	}
 	cfg.SerialNumber = "SN-ROOT"
@@ -524,7 +525,7 @@ func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T)
 	if v, ok := b.MatterRead(0x000F); !ok || v != "SN-ROOT" {
 		t.Errorf("stated SerialNumber = %v, %v", v, ok)
 	}
-	if !slices.Contains(b.MatterAttributes(), uint32(0x000F)) {
+	if !slices.Contains(b.MatterAttributes(), datatype.AttributeID(0x000F)) {
 		t.Error("stated SerialNumber not listed")
 	}
 }

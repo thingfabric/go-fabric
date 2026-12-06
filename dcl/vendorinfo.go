@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // VendorInfo is one vendor — matter.js VendorInfo
@@ -20,12 +21,12 @@ import (
 // the ledger's vendor record normalised, an unset preferred name or
 // landing page "" (#normalizeDclVendor, :390-401).
 type VendorInfo struct {
-	VendorID             uint16 `json:"vendorId"`
-	VendorName           string `json:"vendorName"`
-	CompanyLegalName     string `json:"companyLegalName"`
-	CompanyPreferredName string `json:"companyPreferredName"`
-	VendorLandingPageURL string `json:"vendorLandingPageUrl"`
-	Creator              string `json:"creator"`
+	VendorID             datatype.VendorID `json:"vendorId"`
+	VendorName           string            `json:"vendorName"`
+	CompanyLegalName     string            `json:"companyLegalName"`
+	CompanyPreferredName string            `json:"companyPreferredName"`
+	VendorLandingPageURL string            `json:"vendorLandingPageUrl"`
+	Creator              string            `json:"creator"`
 }
 
 // ProductInfo is a product as a commissioning UI shows it — matter.js
@@ -34,7 +35,7 @@ type VendorInfo struct {
 // them into flag objects) and the maintenance URL under its ProductInfo
 // name. An unset URL is "", an unset revision 0.
 type ProductInfo struct {
-	DeviceTypeID                               uint32
+	DeviceTypeID                               datatype.DeviceTypeID
 	ProductName                                string
 	ProductLabel                               string
 	PartNumber                                 string
@@ -71,7 +72,7 @@ type VendorSeed struct {
 // 0xFFF1–0xFFF4 and Nabu Casa.
 func staticVendors() []VendorInfo {
 	out := make([]VendorInfo, 0, 5)
-	for _, id := range []uint16{0xFFF1, 0xFFF2, 0xFFF3, 0xFFF4} {
+	for _, id := range []datatype.VendorID{0xFFF1, 0xFFF2, 0xFFF3, 0xFFF4} {
 		out = append(out, VendorInfo{
 			VendorID: id, VendorName: "Test Vendor", CompanyLegalName: "Test Vendor Inc.", CompanyPreferredName: "Test Vendor",
 			VendorLandingPageURL: "https://test.example.com", Creator: "System",
@@ -132,7 +133,7 @@ type VendorInfoService struct {
 	log    *slog.Logger
 
 	mu     sync.Mutex
-	index  map[uint16]VendorInfo
+	index  map[datatype.VendorID]VendorInfo
 	closed bool
 	ticker clock.Ticker
 	stop   chan struct{}
@@ -160,7 +161,7 @@ type VendorInfoService struct {
 // a store that does not load is the error, one whose content does not
 // parse is logged and read as empty.
 func NewVendorInfoService(ctx context.Context, opts VendorInfoOptions) (*VendorInfoService, error) {
-	s := &VendorInfoService{opts: opts, client: opts.Client, store: opts.Store, log: opts.Logger, index: map[uint16]VendorInfo{}, stop: make(chan struct{})}
+	s := &VendorInfoService{opts: opts, client: opts.Client, store: opts.Store, log: opts.Logger, index: map[datatype.VendorID]VendorInfo{}, stop: make(chan struct{})}
 	s.periodic, s.cancelPeriodic = context.WithCancel(context.Background())
 	if s.client == nil {
 		s.client = NewClient(ProductionURL)
@@ -224,7 +225,7 @@ func (s *VendorInfoService) Offline() bool { return s.opts.Offline }
 
 // InfoFor is the vendor of id; false when the service knows none
 // (infoFor, :221-224).
-func (s *VendorInfoService) InfoFor(id uint16) (VendorInfo, bool) {
+func (s *VendorInfoService) InfoFor(id datatype.VendorID) (VendorInfo, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v, ok := s.index[id]
@@ -309,7 +310,7 @@ func (s *VendorInfoService) fetchVendors(ctx context.Context) (int, error) {
 // (:264-279) with #normalizeProductModel (:281-342): false on a closed or
 // offline service and for a product the ledger does not have (NOT_FOUND);
 // another error of the ledger is returned.
-func (s *VendorInfoService) ProductInfoFor(ctx context.Context, vid, pid uint16) (ProductInfo, bool, error) {
+func (s *VendorInfoService) ProductInfoFor(ctx context.Context, vid datatype.VendorID, pid uint16) (ProductInfo, bool, error) {
 	s.mu.Lock()
 	closed := s.closed
 	s.mu.Unlock()
@@ -373,7 +374,7 @@ func (s *VendorInfoService) consumeSeed(ctx context.Context, seed VendorSeed) er
 	if len(seed.Vendors) == 0 {
 		return nil
 	}
-	s.index = map[uint16]VendorInfo{}
+	s.index = map[datatype.VendorID]VendorInfo{}
 	for _, v := range seed.Vendors {
 		s.index[v.VendorID] = v
 	}

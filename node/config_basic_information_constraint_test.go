@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -21,15 +22,15 @@ import (
 func TestValidateRefusesBasicInformationBeyondItsConstraint(t *testing.T) {
 	t.Parallel()
 	for attr, set := range map[uint32]func(*node.BasicInformation, string){
-		basicdef.AttrVendorName:            func(b *node.BasicInformation, v string) { b.VendorName = v },
-		basicdef.AttrProductName:           func(b *node.BasicInformation, v string) { b.ProductName = v },
-		basicdef.AttrProductLabel:          func(b *node.BasicInformation, v string) { b.ProductLabel = v },
-		basicdef.AttrNodeLabel:             func(b *node.BasicInformation, v string) { b.NodeLabel = v },
-		basicdef.AttrSerialNumber:          func(b *node.BasicInformation, v string) { b.SerialNumber = v },
-		basicdef.AttrHardwareVersionString: func(b *node.BasicInformation, v string) { b.HardwareVersionString = v },
-		basicdef.AttrSoftwareVersionString: func(b *node.BasicInformation, v string) { b.SoftwareVersionString = v },
+		uint32(basicdef.AttrVendorName):            func(b *node.BasicInformation, v string) { b.VendorName = v },
+		uint32(basicdef.AttrProductName):           func(b *node.BasicInformation, v string) { b.ProductName = v },
+		uint32(basicdef.AttrProductLabel):          func(b *node.BasicInformation, v string) { b.ProductLabel = v },
+		uint32(basicdef.AttrNodeLabel):             func(b *node.BasicInformation, v string) { b.NodeLabel = v },
+		uint32(basicdef.AttrSerialNumber):          func(b *node.BasicInformation, v string) { b.SerialNumber = v },
+		uint32(basicdef.AttrHardwareVersionString): func(b *node.BasicInformation, v string) { b.HardwareVersionString = v },
+		uint32(basicdef.AttrSoftwareVersionString): func(b *node.BasicInformation, v string) { b.SoftwareVersionString = v },
 	} {
-		a := basicdef.Definition.Attribute(attr)
+		a := basicdef.Definition.Attribute(datatype.AttributeID(attr))
 		limit := maxLength(t, a)
 		t.Run(a.Name, func(t *testing.T) {
 			t.Parallel()

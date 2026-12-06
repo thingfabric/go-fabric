@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -812,12 +813,12 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 func TestSliceCCameraNotSupportedParityMatterjsServer(t *testing.T) {
 	t.Run("reports a missing WebRTC provider cluster rather than allocating a stream first", func(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), allocateVideo(9))
-		io.missing, io.hasMiss = []uint32{wpdef.ClusterID}, true
+		io.missing, io.hasMiss = []datatype.ClusterID{wpdef.ClusterID}, true
 		args := startDefaults(videoOffer)
 		args.videoState, args.video, args.audioState = trackDemanded, &videoHints{}, trackDeclined
 		_, err := m.startStream(t.Context(), args)
 		e := sliceCAs[*NotSupportedError](t, err)
-		sliceCSlice(t, "missing", e.Missing, []uint32{wpdef.ClusterID})
+		sliceCSlice(t, "missing", e.Missing, []datatype.ClusterID{wpdef.ClusterID})
 		sliceCEq(t, "invokes", len(io.recorded()), 0)
 	})
 
@@ -825,7 +826,7 @@ func TestSliceCCameraNotSupportedParityMatterjsServer(t *testing.T) {
 		m, _, _ := managerWith(nil, nil)
 		_, err := m.capabilities(t.Context(), tTarget)
 		e := sliceCAs[*NotSupportedError](t, err)
-		sliceCSlice(t, "missing", e.Missing, []uint32{csdef.ClusterID, wpdef.ClusterID})
+		sliceCSlice(t, "missing", e.Missing, []datatype.ClusterID{csdef.ClusterID, wpdef.ClusterID})
 	})
 }
 

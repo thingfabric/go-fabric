@@ -23,11 +23,13 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -35,12 +37,12 @@ import (
 const (
 	// DefaultControllerNodeID is chip-tool's own node id, kTestControllerNodeId
 	// (connectedhomeip examples/chip-tool/commands/common/CHIPCommand.h:82).
-	DefaultControllerNodeID uint64 = 112233
+	DefaultControllerNodeID datatype.NodeID = 112233
 
 	// DefaultAdminVendorID is the test vendor id chip-tool commissions
 	// with, which AddNOC accepts as an AdminVendorID
 	// (cluster/core/operational_credentials.go:2366-2384).
-	DefaultAdminVendorID uint16 = 0xFFF1
+	DefaultAdminVendorID datatype.VendorID = 0xFFF1
 
 	// DefaultFailSafeSeconds is chip's kDefaultFailsafeTimeout
 	// (connectedhomeip src/controller/CommissioningDelegate.h:208).
@@ -55,9 +57,9 @@ const (
 // the cluster's schema (parity/schema.json, ADR 0013 generates no
 // definition for it).
 const (
-	opCredsCluster  uint32 = 0x003E
-	cmdNOCResponse  uint32 = 0x08
-	cmdRemoveFabric uint32 = 0x0A
+	opCredsCluster  datatype.ClusterID = 0x003E
+	cmdNOCResponse  datatype.CommandID = 0x08
+	cmdRemoveFabric datatype.CommandID = 0x0A
 )
 
 // certificateInstant is the issuing instant of every certificate the
@@ -74,14 +76,14 @@ type Options struct {
 	// Advertiser, to find the device's commissionable record.
 	Discriminator uint16
 	// FabricID is the fabric the commissioner creates. Required, non-zero.
-	FabricID uint64
+	FabricID datatype.FabricID
 	// NodeID is the operational node id the commissioner assigns the
 	// device — chip-tool's `pairing onnetwork <node-id>`. Required.
-	NodeID uint64
+	NodeID datatype.NodeID
 	// ControllerNodeID is the commissioner's own node id on the fabric —
 	// the fabric's root node id, AddNOC's CaseAdminSubject; 0 is
 	// [DefaultControllerNodeID].
-	ControllerNodeID uint64
+	ControllerNodeID datatype.NodeID
 	// CAT are the CASE Authenticated Tags of the commissioner's NOC.
 	CAT []uint32
 	// DeviceCAT are the CASE Authenticated Tags the commissioner puts into
@@ -92,9 +94,9 @@ type Options struct {
 	// ControllerNodeID, the fabric's root node id, as matter.js's
 	// commissioning flow sends it (controller/commissioner.FabricConfig
 	// RootNodeID). It keeps its default, ControllerNodeID.
-	AdminSubject uint64
+	AdminSubject datatype.NodeID
 	// AdminVendorID is AddNOC's AdminVendorID; 0 is [DefaultAdminVendorID].
-	AdminVendorID uint16
+	AdminVendorID datatype.VendorID
 	// FailSafeSeconds has no effect: the commissioning flow arms the
 	// failsafe with matter.js's budget (controller/commissioner
 	// DefaultFailSafeTime). It keeps its default, [DefaultFailSafeSeconds].
@@ -154,11 +156,11 @@ type Commissioner struct {
 
 	// mu guards identities, minted, sessions and fabricIndex.
 	mu          sync.Mutex
-	identities  map[uint64]*sigma.Identity
-	minted      []uint64 // identity node ids in minting order
+	identities  map[datatype.NodeID]*sigma.Identity
+	minted      []datatype.NodeID // identity node ids in minting order
 	sessions    map[*exchange.Session]*Session
 	accepted    chan *Session
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 
 	closeOnce sync.Once
 }
@@ -197,7 +199,7 @@ func Dial(tb testing.TB, addr string, opts Options) *Commissioner {
 		opts:       opts,
 		device:     device,
 		rand:       newSeededStream(opts.Seed, "rand"),
-		identities: make(map[uint64]*sigma.Identity),
+		identities: make(map[datatype.NodeID]*sigma.Identity),
 		sessions:   make(map[*exchange.Session]*Session),
 		accepted:   make(chan *Session, 8),
 	}
@@ -233,7 +235,7 @@ func (c *Commissioner) start() error {
 		// In arrival order per secure session, as controller.New serves
 		// its socket (controller/controller.go, openNetwork).
 		mgr := c.mgr
-		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleDatagram(buf, src) })
+		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	c.conn = &queryConn{out: make(chan mdns.QueryResponse, 64), onQuery: c.feedOperational}
 	c.names = discovery.NewNames(c.conn, discard)
@@ -314,7 +316,7 @@ func (c *Commissioner) Close() {
 func (c *Commissioner) Addr() *net.UDPAddr { return c.listener.LocalAddr() }
 
 // FabricIndex is the fabric index AddNOC reported; 0 before Commission.
-func (c *Commissioner) FabricIndex() uint8 {
+func (c *Commissioner) FabricIndex() datatype.FabricIndex {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.fabricIndex
@@ -331,7 +333,7 @@ func (c *Commissioner) RootPublicKey() []byte { return c.ca.RootPublicKey() }
 // commissioner's own address for a controller of its fabric. A device
 // under test attaches it (Bridge.AttachOperationalResolver) to reach the
 // commissioner when it re-establishes a former subscription.
-func (c *Commissioner) ResolveOperational(_ context.Context, compressedFabricID [8]byte, nodeID uint64) ([]*net.UDPAddr, error) {
+func (c *Commissioner) ResolveOperational(_ context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
 	c.mu.Lock()
 	_, known := c.identities[nodeID]
 	c.mu.Unlock()
@@ -411,14 +413,14 @@ func (c *Commissioner) CASE(ctx context.Context) (*Session, error) {
 // commissioner's fabric: nodeID with cats, under a NOC the commissioner's
 // root signs. The ACL decides what that controller may do. Every call is
 // a new session without resumption; it does not join the peer set.
-func (c *Commissioner) CASEAs(ctx context.Context, nodeID uint64, cats ...uint32) (*Session, error) {
+func (c *Commissioner) CASEAs(ctx context.Context, nodeID datatype.NodeID, cats ...uint32) (*Session, error) {
 	addr, err := c.operationalAddr()
 	if err != nil {
 		return nil, err
 	}
 	c.feedOperational()
 	id := c.ControllerIdentity(nodeID, cats...)
-	s, _, err := handshake.CASE(ctx, c.mgr, addr, handshake.Fabric{
+	s, _, err := handshake.CASE(ctx, c.mgr, route.FromUDPAddr(addr), handshake.Fabric{
 		Identity: &id, RootPublicKey: c.ca.RootPublicKey(), Verifier: c.ca.Verifier(),
 	}, c.opts.NodeID, handshake.CASEOptions{})
 	if err != nil {
@@ -464,7 +466,7 @@ func (c *Commissioner) RemoveFabric(ctx context.Context, s *Session) (uint8, err
 // this package (client/handshake's tests). The IPK is the operational
 // one, the fabric index 1. ControllerNodeID's is the fabric's own identity,
 // the NOC the commissioning flow presents.
-func (c *Commissioner) ControllerIdentity(nodeID uint64, cats ...uint32) sigma.Identity {
+func (c *Commissioner) ControllerIdentity(nodeID datatype.NodeID, cats ...uint32) sigma.Identity {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if id, ok := c.identities[nodeID]; ok {
@@ -517,7 +519,7 @@ func (r identityFabrics) FabricForDestination(destinationID [32]byte, initiatorR
 	return r.c.fabrics().FabricForDestination(destinationID, initiatorRandom)
 }
 
-func (r identityFabrics) FabricByIndex(fabricIndex uint8) (handshake.Fabric, bool) {
+func (r identityFabrics) FabricByIndex(fabricIndex datatype.FabricIndex) (handshake.Fabric, bool) {
 	return r.c.fabric.Lookup(handshake.PeerAddress{FabricIndex: fabricIndex})
 }
 
@@ -525,7 +527,7 @@ func (r identityFabrics) FabricByIndex(fabricIndex uint8) (handshake.Fabric, boo
 // beyond the unconsumed ones Accept holds is dropped, and logged: a test
 // that waits for it would otherwise wait out Accept's timeout with no hint
 // (review II, R2-P6-test-0613).
-func (c *Commissioner) onSession(s *exchange.Session, _ uint8) {
+func (c *Commissioner) onSession(s *exchange.Session, _ datatype.FabricIndex) {
 	w := c.wrap(s)
 	select {
 	case c.accepted <- w:

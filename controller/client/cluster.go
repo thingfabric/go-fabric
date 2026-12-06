@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -34,7 +35,7 @@ type Cluster struct {
 	// every Endpoint and Cluster of the image; it guards this cluster's
 	// fields.
 	mu    *sync.RWMutex
-	id    uint32
+	id    datatype.ClusterID
 	name  string
 	def   *spec.Cluster
 	cache *cache
@@ -61,9 +62,9 @@ type shapeInput struct {
 	hasFeatures bool
 	// attributes is the sorted AttributeList, or the ids received; nil
 	// while there is neither.
-	attributes            []uint32
+	attributes            []datatype.AttributeID
 	attributeListReported bool
-	commands, generated   []uint32
+	commands, generated   []datatype.CommandID
 }
 
 // shape is a cluster's analysed shape — DiscoveredShapeAnalysis
@@ -72,17 +73,18 @@ type shape struct {
 	revision              uint16
 	featureMap            uint32
 	features              []string
-	attributes            []uint32
+	attributes            []datatype.AttributeID
 	attributeListReported bool
-	accepted, generated   []uint32
-	extraAttrs, extraCmds []uint32
+	accepted, generated   []datatype.CommandID
+	extraAttrs            []datatype.AttributeID
+	extraCmds             []datatype.CommandID
 }
 
 // newCluster is the structure of cluster id over its cache — #clusterFor
 // (ClientStructure.ts:1039-1057) — named as D3 of the brief: the
 // definition's name, schema's, or "Cluster$<hex>" (PeerBehavior.ts:399-401,
 // :426-427).
-func newCluster(mu *sync.RWMutex, id uint32, c *cache) *Cluster {
+func newCluster(mu *sync.RWMutex, id datatype.ClusterID, c *cache) *Cluster {
 	cl := &Cluster{mu: mu, id: id, cache: c, def: spec.Lookup(id)}
 	switch name, ok := schema.ClusterName(id); {
 	case cl.def != nil:
@@ -96,7 +98,7 @@ func newCluster(mu *sync.RWMutex, id uint32, c *cache) *Cluster {
 }
 
 // unknownName is createUnknownName (PeerBehavior.ts:399-401).
-func unknownName(prefix string, id uint32) string {
+func unknownName[T ~uint32](prefix string, id T) string {
 	return prefix + "$" + strconv.FormatUint(uint64(id), 16)
 }
 
@@ -114,12 +116,12 @@ func (c *Cluster) readInput() {
 	if v, ok := values[spec.AttrFeatureMap]; ok && isUint(v) && v.El.Uint <= 0xFFFF_FFFF {
 		c.in.featureMap, c.in.hasFeatures = uint32(v.El.Uint), true
 	}
-	reported := idList(values[spec.AttrAttributeList])
+	reported := idList[datatype.AttributeID](values[spec.AttrAttributeList])
 	c.in.attributeListReported = len(reported) > 0
 	if c.in.attributeListReported {
 		c.in.attributes = reported
 	} else if len(values) > 0 {
-		received := make([]uint32, 0, len(values))
+		received := make([]datatype.AttributeID, 0, len(values))
 		for id := range values {
 			received = append(received, id)
 		}
@@ -127,10 +129,10 @@ func (c *Cluster) readInput() {
 		c.in.attributes = received
 	}
 	if v, ok := values[spec.AttrAcceptedCommandList]; ok && isList(v) {
-		c.in.commands = idList(v)
+		c.in.commands = idList[datatype.CommandID](v)
 	}
 	if v, ok := values[spec.AttrGeneratedCommandList]; ok && isList(v) {
-		c.in.generated = idList(v)
+		c.in.generated = idList[datatype.CommandID](v)
 	}
 }
 
@@ -176,7 +178,7 @@ func (c *Cluster) analyse() *shape {
 
 // isGlobal is AttributeModel.isGlobal / AttributeId.isGlobal: the global
 // attribute ids (Matter Core §7.13).
-func isGlobal(id uint32) bool {
+func isGlobal(id datatype.AttributeID) bool {
 	return id >= spec.AttrGeneratedCommandList && id <= spec.AttrClusterRevision
 }
 
@@ -189,14 +191,14 @@ func isList(n spec.Node) bool { return n.El.Type == tlv.TypeArray || n.El.Type =
 // idList is the sorted numeric entries of a list node — the
 // filter(typeof === "number") and sort of ClientStructure.ts:782-806; nil
 // for a node that is not a list.
-func idList(n spec.Node) []uint32 {
+func idList[T ~uint32](n spec.Node) []T {
 	if !isList(n) {
 		return nil
 	}
-	out := make([]uint32, 0, len(n.Children))
+	out := make([]T, 0, len(n.Children))
 	for _, e := range n.Children {
 		if isUint(e) && e.El.Uint <= 0xFFFF_FFFF {
-			out = append(out, uint32(e.El.Uint))
+			out = append(out, T(e.El.Uint))
 		}
 	}
 	slices.Sort(out)
@@ -204,7 +206,7 @@ func idList(n spec.Node) []uint32 {
 }
 
 // ID is the cluster id.
-func (c *Cluster) ID() uint32 { return c.id }
+func (c *Cluster) ID() datatype.ClusterID { return c.id }
 
 // Name is the cluster's name: its definition's, the schema's for a named
 // cluster, "Cluster$<hex>" for an unknown one.
@@ -267,7 +269,7 @@ func (c *Cluster) Features() []string {
 // AttributeList is the peer's AttributeList, sorted — or, when
 // AttributeListReported is false, the ids of the values received
 // (ClientStructure.ts:779-795).
-func (c *Cluster) AttributeList() []uint32 {
+func (c *Cluster) AttributeList() []datatype.AttributeID {
 	if s := c.exposed(); s != nil {
 		return slices.Clone(s.attributes)
 	}
@@ -283,7 +285,7 @@ func (c *Cluster) AttributeListReported() bool {
 }
 
 // AcceptedCommands is the peer's AcceptedCommandList, sorted.
-func (c *Cluster) AcceptedCommands() []uint32 {
+func (c *Cluster) AcceptedCommands() []datatype.CommandID {
 	if s := c.exposed(); s != nil {
 		return slices.Clone(s.accepted)
 	}
@@ -291,7 +293,7 @@ func (c *Cluster) AcceptedCommands() []uint32 {
 }
 
 // GeneratedCommands is the peer's GeneratedCommandList, sorted.
-func (c *Cluster) GeneratedCommands() []uint32 {
+func (c *Cluster) GeneratedCommands() []datatype.CommandID {
 	if s := c.exposed(); s != nil {
 		return slices.Clone(s.generated)
 	}
@@ -309,7 +311,7 @@ func (c *Cluster) GeneratedCommands() []uint32 {
 // exclude before a trailing "D" stays out (PeerBehaviorTest "omits a
 // disallowed attribute the peer reports", "omits an attribute the peer
 // reports whose conformance before a trailing deprecation excludes it").
-func (c *Cluster) Supports(attr uint32) bool {
+func (c *Cluster) Supports(attr datatype.AttributeID) bool {
 	if isGlobal(attr) {
 		return true
 	}
@@ -343,7 +345,7 @@ func (p peerContext) Revision() uint16 { return p.revision }
 // SupportsCommand reports whether the peer accepts the command: it lists
 // it in its AcceptedCommandList (PeerBehavior.ts:450-455,
 // ClientBehaviorBacking.ts:37-43).
-func (c *Cluster) SupportsCommand(cmd uint32) bool {
+func (c *Cluster) SupportsCommand(cmd datatype.CommandID) bool {
 	s := c.exposed()
 	return s != nil && slices.Contains(s.accepted, cmd)
 }
@@ -352,7 +354,7 @@ func (c *Cluster) SupportsCommand(cmd uint32) bool {
 // definition does not know — every id of a named or unknown cluster
 // (PeerBehavior.ts:444-455), global attributes aside. matter.js names them
 // "attr$<hex>" (:252-255).
-func (c *Cluster) Extra() (attrs, cmds []uint32) {
+func (c *Cluster) Extra() (attrs []datatype.AttributeID, cmds []datatype.CommandID) {
 	if s := c.exposed(); s != nil {
 		return slices.Clone(s.extraAttrs), slices.Clone(s.extraCmds)
 	}
@@ -361,7 +363,7 @@ func (c *Cluster) Extra() (attrs, cmds []uint32) {
 
 // Version is the cluster's DataVersion; ok false is an unknown version
 // (DatasourceCache.ts:47-48).
-func (c *Cluster) Version() (version uint32, ok bool) {
+func (c *Cluster) Version() (version datatype.DataVersion, ok bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.cache.version, c.cache.hasVersion
@@ -371,7 +373,7 @@ func (c *Cluster) Version() (version uint32, ok bool) {
 // a nil Cluster — an [Endpoint.Cluster] the image does not hold — so a
 // generated <cluster>def.StateFrom over it reports every attribute absent.
 // It implements [spec.Values].
-func (c *Cluster) Value(attr uint32) (spec.Node, bool) {
+func (c *Cluster) Value(attr datatype.AttributeID) (spec.Node, bool) {
 	if c == nil {
 		return spec.Node{}, false
 	}
@@ -395,7 +397,7 @@ func (c *Cluster) Value(attr uint32) (spec.Node, bool) {
 // attribute at a time. The typed form is the generated package's
 // StateFrom over the cluster (onoffdef.StateFrom(ep.Cluster(onoffdef.ClusterID))):
 // every attribute in its field's type, and the ones the image lacks.
-func (c *Cluster) Decoded(attr uint32) (any, error) {
+func (c *Cluster) Decoded(attr datatype.AttributeID) (any, error) {
 	n, ok := c.Value(attr)
 	if !ok {
 		return nil, ErrNoValue

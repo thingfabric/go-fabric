@@ -8,17 +8,11 @@ import (
 
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
-// WakeOnLanState is the WakeOnLan attribute state (wake-on-lan.element.ts:
-// 15-22), the cluster's generated State; both attributes are optional and
-// served when the configuration lists them: MacAddress, the 48-bit MAC as
-// 12 hex digits (max 12), and LinkLocalAddress, the 16-byte IPv6
-// link-local address.
-type WakeOnLanState = woldef.State
-
-func wakeOnLanValues(st WakeOnLanState) map[uint32]any {
-	return map[uint32]any{
+func wakeOnLanValues(st woldef.State) map[datatype.AttributeID]any {
+	return map[datatype.AttributeID]any{
 		woldef.AttrMacAddress:       st.MacAddress,
 		woldef.AttrLinkLocalAddress: st.LinkLocalAddress,
 	}
@@ -29,15 +23,15 @@ func wakeOnLanValues(st WakeOnLanState) map[uint32]any {
 type WakeOnLanConfig struct {
 	// Attributes lists the optional attributes served: AttrMacAddress,
 	// AttrLinkLocalAddress.
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 	// Initial is the state the server starts with.
-	Initial WakeOnLanState
+	Initial woldef.State
 }
 
 // WakeOnLanServer is a WakeOnLan (0x0503) server.
 type WakeOnLanServer struct {
 	*specserver.Server
-	stateful[WakeOnLanState]
+	stateful[woldef.State]
 }
 
 // NewWakeOnLan builds a WakeOnLan server.
@@ -48,11 +42,13 @@ func NewWakeOnLan(cfg WakeOnLanConfig) (*WakeOnLanServer, error) {
 		return nil, fmt.Errorf("media: WakeOnLan: %w", err)
 	}
 	s := &WakeOnLanServer{Server: srv}
-	if err := s.init(srv, cfg.Initial, wakeOnLanValues, WakeOnLanState.Clone, storeState[WakeOnLanState]); err != nil {
+	if err := s.init(srv, cfg.Initial, wakeOnLanValues, woldef.State.Clone, storeState[woldef.State]); err != nil {
 		return nil, fmt.Errorf("media: WakeOnLan: %w", err)
 	}
 	return s, nil
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *WakeOnLanServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }
+func (s *WakeOnLanServer) SetAttributes(values map[datatype.AttributeID]any) error {
+	return s.setAttributes(values)
+}

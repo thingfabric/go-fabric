@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -98,7 +99,7 @@ func TestFabricScopeTableMatchesSnapshot(t *testing.T) {
 		}
 		for _, a := range c.Attributes {
 			acc := a.Effective.Access
-			got, ok := schema.AttributeFabricScope(c.ID, a.ID)
+			got, ok := schema.AttributeFabricScope(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID))
 			if acc.Fabric == "" || acc.RW == "W" {
 				if ok {
 					t.Errorf("%s.%s: a scope row for an attribute that is not fabric-scoped", c.Name, a.Name)
@@ -146,7 +147,7 @@ func TestFabricScopeTableMatchesSnapshot(t *testing.T) {
 		}
 		for _, e := range c.Events {
 			acc := e.Effective.Access
-			got, ok := schema.EventReadScope(c.ID, e.ID)
+			got, ok := schema.EventReadScope(datatype.ClusterID(c.ID), datatype.EventID(e.ID))
 			if !ok {
 				t.Errorf("%s.%s: no event row", c.Name, e.Name)
 				continue

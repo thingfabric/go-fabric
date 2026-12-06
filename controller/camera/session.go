@@ -17,6 +17,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // clientSessionKeyMaxLength bounds an owner's key for a session. Mirrors
@@ -29,7 +30,7 @@ const clientSessionKeyMaxLength = 128
 // pointer are unstated.
 type StartRequest struct {
 	Node     *client.Node
-	Endpoint uint16
+	Endpoint datatype.EndpointNumber
 	// Usage is the session's stream usage: Recording, Analysis or
 	// LiveView (Internal is the camera's own).
 	Usage csdef.StreamUsageEnum
@@ -167,7 +168,7 @@ func leaseOf(kind StreamKind, r *resolvedStream) Lease {
 type Session struct {
 	ID       uint16
 	Node     *client.Node
-	Endpoint uint16
+	Endpoint datatype.EndpointNumber
 	Mode     Mode
 	// Streams are the session's video and audio streams.
 	Streams []Lease
@@ -777,7 +778,7 @@ type ResolutionTarget struct {
 // SnapshotRequest is one still frame. Nil fields are unstated.
 type SnapshotRequest struct {
 	Node     *client.Node
-	Endpoint uint16
+	Endpoint datatype.EndpointNumber
 	// MaxResolution is a ceiling on the frame.
 	MaxResolution *csdef.VideoResolutionStruct
 	// Resolution is the size the host wants; the camera gets the closest

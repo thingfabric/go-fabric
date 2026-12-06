@@ -8,13 +8,14 @@ package device
 import (
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Chime device type identity: 0x0146, revision 2.
 const (
-	ChimeID       schema.DeviceTypeID = 0x0146
-	ChimeRevision uint16              = 2
+	ChimeID       datatype.DeviceTypeID = 0x0146
+	ChimeRevision uint16                = 2
 )
 
 // ChimeType returns the Chime device type, matter.js's packages/node/src/devices/chime.ts;

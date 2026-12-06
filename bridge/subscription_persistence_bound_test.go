@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -34,17 +35,17 @@ func persistedIDs(t *testing.T, st *memstore.Store) []uint32 {
 }
 
 // seedRow saves a former subscription's row the manager does not hold.
-func seedRow(t *testing.T, st *memstore.Store, id uint32, fabric uint8, peer uint64) {
+func seedRow(t *testing.T, st *memstore.Store, id uint32, fabric datatype.FabricIndex, peer uint64) {
 	t.Helper()
 	payload, err := subscription.MarshalPeerSubscription(subscription.PeerSubscription{
-		SubscriptionID: id, FabricIndex: fabric, PeerNodeID: peer,
+		SubscriptionID: id, FabricIndex: fabric, PeerNodeID: datatype.NodeID(peer),
 		AttributeRequests: []im.ConcreteAttributePath{{}},
 		MinIntervalFloor:  1, MaxIntervalCeiling: 60, MaxInterval: 60, SendInterval: 48 * time.Second,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SaveServerSubscription(context.Background(), id, fabric, peer, payload); err != nil {
+	if err := st.SaveServerSubscription(context.Background(), id, fabric, datatype.NodeID(peer), payload); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -66,13 +67,13 @@ func boundTestBridge(t *testing.T) (*Bridge, *subscription.Manager, *memstore.St
 func liveSubscription(t *testing.T, b *Bridge, m *subscription.Manager, peer uint64, keep bool) uint32 {
 	t.Helper()
 	sub, err := m.Subscribe(subscription.SubscribeArgs{
-		FabricIndex: 1, PeerNodeID: peer, SessionID: 0x10, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
+		FabricIndex: 1, PeerNodeID: datatype.NodeID(peer), SessionID: 0x10, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
 		KeepSubscriptions: keep, AttributePaths: []im.ConcreteAttributePath{{}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, fabricIndex: 1, subjectNodeID: peer, fabricFiltered: true})
+	b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, fabricIndex: 1, subjectNodeID: datatype.NodeID(peer), fabricFiltered: true})
 	b.activateSubscription(sub, time.Now())
 	return sub.ID
 }

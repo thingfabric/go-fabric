@@ -8,11 +8,14 @@ import (
 	"testing"
 	"time"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -32,17 +35,17 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	sm, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	light, err = onoff.New(onoff.Config{Features: onoff.FeatureLT, Scenes: sm, TimeSource: clocktest.New(time.Unix(0, 0))})
+	light, err = onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Scenes: sm, TimeSource: clocktest.New(time.Unix(0, 0))})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	invokeOnOff := func(cmd uint32, fields any) {
+	invokeOnOff := func(cmd datatype.CommandID, fields any) {
 		t.Helper()
 		if _, err := light.MatterInvoke(ctx, cmd, fields); err != nil {
 			t.Fatalf("OnOff command 0x%02X: %v", cmd, err)
@@ -58,12 +61,12 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 		return si[0]
 	}
 
-	invokeOnOff(onoff.CmdOn, nil)
-	invokeOnOff(onoff.CmdOffWithEffect, onoffdef.OffWithEffectRequest{})
+	invokeOnOff(onoffdef.CmdOn, nil)
+	invokeOnOff(onoffdef.CmdOffWithEffect, onoffdef.OffWithEffectRequest{})
 	if light.OnOff() {
 		t.Fatal("OffWithEffect left the light on")
 	}
-	view, err := sm.MatterInvoke(ctx, 0x01, core.SceneRef{GroupID: 0, SceneID: 0})
+	view, err := sm.MatterInvoke(ctx, 0x01, scenesdef.ViewSceneRequest{GroupId: 0, SceneId: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +79,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 		t.Fatalf("after OffWithEffect: %+v (stored, not current)", i)
 	}
 
-	invokeOnOff(onoff.CmdOnWithRecallGlobalScene, nil)
+	invokeOnOff(onoffdef.CmdOnWithRecallGlobalScene, nil)
 	if !light.OnOff() {
 		t.Fatal("OnWithRecallGlobalScene left the light off")
 	}
@@ -84,7 +87,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 		t.Fatalf("after the recall: %+v, want the global scene current and valid", i)
 	}
 
-	invokeOnOff(onoff.CmdOff, nil)
+	invokeOnOff(onoffdef.CmdOff, nil)
 	if i := info(); i.SceneValid {
 		t.Fatalf("after Off: %+v, want the scene invalid", i)
 	}

@@ -10,17 +10,18 @@ import (
 	"thingfabric.dev/go-fabric/cluster/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // removingSelector stands for a device whose map changes while it takes a
 // selection: SelectAreas removes area 9 through the host's setter.
 type removingSelector struct{ srv *servicearea.Server }
 
-func (r *removingSelector) SelectAreas(context.Context, []uint32) (status servicearea.SelectAreasStatus, text string, err error) {
-	if err := r.srv.SetSupportedAreas([]servicearea.Area{area(7, ptr[uint32](0), "Kitchen")}); err != nil {
+func (r *removingSelector) SelectAreas(context.Context, []uint32) (status sa.SelectAreasStatus, text string, err error) {
+	if err := r.srv.SetSupportedAreas([]sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen")}); err != nil {
 		return 0, "", err
 	}
-	return servicearea.SelectAreasSuccess, "", nil
+	return sa.SelectAreasStatusSuccess, "", nil
 }
 
 // TestSelectAreasDoesNotStoreAnAreaRemovedMeanwhile (R2-P6-conc-1510): a
@@ -37,7 +38,7 @@ func TestSelectAreasDoesNotStoreAnAreaRemovedMeanwhile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r, _ := resp.(sa.SelectAreasResponse); r.Status != servicearea.SelectAreasUnsupportedArea {
+	if r, _ := resp.(sa.SelectAreasResponse); r.Status != sa.SelectAreasStatusUnsupportedArea {
 		t.Errorf("response %+v, want UnsupportedArea", resp)
 	}
 	if v, _ := srv.MatterRead(sa.AttrSelectedAreas); len(v.([]uint32)) != 0 {
@@ -52,18 +53,18 @@ func TestProgressIsCopiedDeep(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
-		set  func(*servicearea.Server, []servicearea.Progress) error
+		set  func(*servicearea.Server, []sa.ProgressStruct) error
 	}{
-		{"SetProgress", func(srv *servicearea.Server, p []servicearea.Progress) error { return srv.SetProgress(p) }},
-		{"SetAttributes", func(srv *servicearea.Server, p []servicearea.Progress) error {
-			return srv.SetAttributes(map[uint32]any{sa.AttrProgress: p})
+		{"SetProgress", func(srv *servicearea.Server, p []sa.ProgressStruct) error { return srv.SetProgress(p) }},
+		{"SetAttributes", func(srv *servicearea.Server, p []sa.ProgressStruct) error {
+			return srv.SetAttributes(map[datatype.AttributeID]any{sa.AttrProgress: p})
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv := newServer(t, vacuum(&device{}))
-			in := []servicearea.Progress{{
-				AreaId: 7, Status: servicearea.StatusPending,
+			in := []sa.ProgressStruct{{
+				AreaId: 7, Status: sa.OperationalStatusPending,
 				TotalOperationalTime: &spec.Nullable[uint32]{Value: 10},
 				EstimatedTime:        &spec.Nullable[uint32]{Value: 10},
 			}}
@@ -74,14 +75,14 @@ func TestProgressIsCopiedDeep(t *testing.T) {
 			in[0].EstimatedTime.Value = 99
 			read := func() (uint32, uint32) {
 				v, _ := srv.MatterRead(sa.AttrProgress)
-				p := v.(spec.List[servicearea.Progress])[0]
+				p := v.(spec.List[sa.ProgressStruct])[0]
 				return p.TotalOperationalTime.Value, p.EstimatedTime.Value
 			}
 			if total, est := read(); total != 10 || est != 10 {
 				t.Errorf("Progress follows the caller's list after %s: %d, %d", tc.name, total, est)
 			}
 			v, _ := srv.MatterRead(sa.AttrProgress)
-			v.(spec.List[servicearea.Progress])[0].TotalOperationalTime.Value = 77
+			v.(spec.List[sa.ProgressStruct])[0].TotalOperationalTime.Value = 77
 			if total, _ := read(); total != 10 {
 				t.Errorf("Progress follows a list a read returned: %d", total)
 			}

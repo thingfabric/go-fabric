@@ -15,40 +15,41 @@ package scenesmanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0062
-	Name             = "ScenesManagement"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0062
+	Name                         = "ScenesManagement"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrDoNotUse        uint32 = 0x0000 // untyped, X, R V
-	AttrSceneTableSize  uint32 = 0x0001 // uint16, M, R V, F
-	AttrFabricSceneInfo uint32 = 0x0002 // list[SceneInfoStruct], M, R F V
+	AttrDoNotUse        datatype.AttributeID = 0x0000 // untyped, X, R V
+	AttrSceneTableSize  datatype.AttributeID = 0x0001 // uint16, M, R V, F
+	AttrFabricSceneInfo datatype.AttributeID = 0x0002 // list[SceneInfoStruct], M, R F V
 )
 
 // Command ids.
 const (
-	CmdAddScene                   uint32 = 0x00 // request → AddSceneResponse, M
-	CmdAddSceneResponse           uint32 = 0x00 // response, M
-	CmdViewScene                  uint32 = 0x01 // request → ViewSceneResponse, M
-	CmdViewSceneResponse          uint32 = 0x01 // response, M
-	CmdRemoveScene                uint32 = 0x02 // request → RemoveSceneResponse, M
-	CmdRemoveSceneResponse        uint32 = 0x02 // response, M
-	CmdRemoveAllScenes            uint32 = 0x03 // request → RemoveAllScenesResponse, M
-	CmdRemoveAllScenesResponse    uint32 = 0x03 // response, M
-	CmdStoreScene                 uint32 = 0x04 // request → StoreSceneResponse, M
-	CmdStoreSceneResponse         uint32 = 0x04 // response, M
-	CmdRecallScene                uint32 = 0x05 // request → status, M
-	CmdGetSceneMembership         uint32 = 0x06 // request → GetSceneMembershipResponse, M
-	CmdGetSceneMembershipResponse uint32 = 0x06 // response, M
-	CmdCopyScene                  uint32 = 0x40 // request → CopySceneResponse, O
-	CmdCopySceneResponse          uint32 = 0x40 // response, CopyScene
+	CmdAddScene                   datatype.CommandID = 0x00 // request → AddSceneResponse, M
+	CmdAddSceneResponse           datatype.CommandID = 0x00 // response, M
+	CmdViewScene                  datatype.CommandID = 0x01 // request → ViewSceneResponse, M
+	CmdViewSceneResponse          datatype.CommandID = 0x01 // response, M
+	CmdRemoveScene                datatype.CommandID = 0x02 // request → RemoveSceneResponse, M
+	CmdRemoveSceneResponse        datatype.CommandID = 0x02 // response, M
+	CmdRemoveAllScenes            datatype.CommandID = 0x03 // request → RemoveAllScenesResponse, M
+	CmdRemoveAllScenesResponse    datatype.CommandID = 0x03 // response, M
+	CmdStoreScene                 datatype.CommandID = 0x04 // request → StoreSceneResponse, M
+	CmdStoreSceneResponse         datatype.CommandID = 0x04 // response, M
+	CmdRecallScene                datatype.CommandID = 0x05 // request → status, M
+	CmdGetSceneMembership         datatype.CommandID = 0x06 // request → GetSceneMembershipResponse, M
+	CmdGetSceneMembershipResponse datatype.CommandID = 0x06 // response, M
+	CmdCopyScene                  datatype.CommandID = 0x40 // request → CopySceneResponse, O
+	CmdCopySceneResponse          datatype.CommandID = 0x40 // response, CopyScene
 )
 
 // Feature is a ScenesManagement FeatureMap bit.
@@ -61,21 +62,21 @@ const (
 
 // AttributeValuePairStruct is the AttributeValuePairStruct struct.
 type AttributeValuePairStruct struct {
-	AttributeId     uint32  // 0: attrib-id, M
-	ValueUnsigned8  *uint8  // 1: uint8, O.a
-	ValueSigned8    *int8   // 2: int8, O.a
-	ValueUnsigned16 *uint16 // 3: uint16, O.a
-	ValueSigned16   *int16  // 4: int16, O.a
-	ValueUnsigned32 *uint32 // 5: uint32, O.a
-	ValueSigned32   *int32  // 6: int32, O.a
-	ValueUnsigned64 *uint64 // 7: uint64, O.a
-	ValueSigned64   *int64  // 8: int64, O.a
+	AttributeId     datatype.AttributeID // 0: attrib-id, M
+	ValueUnsigned8  *uint8               // 1: uint8, O.a
+	ValueSigned8    *int8                // 2: int8, O.a
+	ValueUnsigned16 *uint16              // 3: uint16, O.a
+	ValueSigned16   *int16               // 4: int16, O.a
+	ValueUnsigned32 *uint32              // 5: uint32, O.a
+	ValueSigned32   *int32               // 6: int32, O.a
+	ValueUnsigned64 *uint64              // 7: uint64, O.a
+	ValueSigned64   *int64               // 8: int64, O.a
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AttributeValuePairStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint32](enc, tlv.ContextTag(0), v.AttributeId)
+	spec.PutUint[datatype.AttributeID](enc, tlv.ContextTag(0), v.AttributeId)
 	spec.PutOptional(enc, tlv.ContextTag(1), v.ValueUnsigned8, spec.PutUint[uint8])
 	spec.PutOptional(enc, tlv.ContextTag(2), v.ValueSigned8, spec.PutInt[int8])
 	spec.PutOptional(enc, tlv.ContextTag(3), v.ValueUnsigned16, spec.PutUint[uint16])
@@ -90,7 +91,7 @@ func (v AttributeValuePairStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *AttributeValuePairStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AttributeValuePairStruct",
-		spec.Bind(0, "AttributeId", true, &v.AttributeId, spec.DecodeUint[uint32](32)),
+		spec.Bind(0, "AttributeId", true, &v.AttributeId, spec.DecodeUint[datatype.AttributeID](32)),
 		spec.Bind(1, "ValueUnsigned8", false, &v.ValueUnsigned8, spec.DecodeOptional(spec.DecodeUint[uint8](8))),
 		spec.Bind(2, "ValueSigned8", false, &v.ValueSigned8, spec.DecodeOptional(spec.DecodeInt[int8](8))),
 		spec.Bind(3, "ValueUnsigned16", false, &v.ValueUnsigned16, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
@@ -194,14 +195,14 @@ var CopyModeBitmapDef = &spec.Bitmap{Name: "CopyModeBitmap", Bits: 8, Members: [
 
 // ExtensionFieldSetStruct is the ExtensionFieldSetStruct struct.
 type ExtensionFieldSetStruct struct {
-	ClusterId          uint32                     // 0: cluster-id, M
+	ClusterId          datatype.ClusterID         // 0: cluster-id, M
 	AttributeValueList []AttributeValuePairStruct // 1: list[AttributeValuePairStruct], M, desc
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v ExtensionFieldSetStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint32](enc, tlv.ContextTag(0), v.ClusterId)
+	spec.PutUint[datatype.ClusterID](enc, tlv.ContextTag(0), v.ClusterId)
 	spec.PutList(spec.PutStruct[AttributeValuePairStruct])(enc, tlv.ContextTag(1), v.AttributeValueList)
 	_ = enc.EndContainer()
 }
@@ -209,7 +210,7 @@ func (v ExtensionFieldSetStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *ExtensionFieldSetStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ExtensionFieldSetStruct",
-		spec.Bind(0, "ClusterId", true, &v.ClusterId, spec.DecodeUint[uint32](32)),
+		spec.Bind(0, "ClusterId", true, &v.ClusterId, spec.DecodeUint[datatype.ClusterID](32)),
 		spec.Bind(1, "AttributeValueList", true, &v.AttributeValueList, spec.DecodeList(spec.DecodeStruct[AttributeValuePairStruct])),
 	)
 }
@@ -240,7 +241,7 @@ var ExtensionFieldSetStructDef = &spec.Struct{Name: "ExtensionFieldSetStruct", F
 
 // LogicalSceneTable is the LogicalSceneTable struct.
 type LogicalSceneTable struct {
-	SceneGroupId        uint16                    // 0: group-id, M
+	SceneGroupId        datatype.GroupID          // 0: group-id, M
 	SceneId             uint8                     // 1: uint8, M, max 254
 	SceneName           *string                   // 2: string, SN, max 16
 	SceneTransitionTime uint32                    // 3: uint32, M, max 60000000
@@ -250,7 +251,7 @@ type LogicalSceneTable struct {
 // EncodeTLV implements spec.Encodable.
 func (v LogicalSceneTable) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.SceneGroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.SceneGroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(1), v.SceneId)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.SceneName, spec.PutString)
 	spec.PutUint[uint32](enc, tlv.ContextTag(3), v.SceneTransitionTime)
@@ -261,7 +262,7 @@ func (v LogicalSceneTable) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *LogicalSceneTable) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "LogicalSceneTable",
-		spec.Bind(0, "SceneGroupId", true, &v.SceneGroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "SceneGroupId", true, &v.SceneGroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(1, "SceneId", true, &v.SceneId, spec.DecodeUintIn[uint8](8, 0, 254)),
 		spec.Bind(2, "SceneName", false, &v.SceneName, spec.DecodeOptional(spec.DecodeStringIn(0, 16))),
 		spec.Bind(3, "SceneTransitionTime", true, &v.SceneTransitionTime, spec.DecodeUintIn[uint32](32, 0, 60000000)),
@@ -305,12 +306,12 @@ var LogicalSceneTableDef = &spec.Struct{Name: "LogicalSceneTable", Fields: []spe
 
 // SceneInfoStruct is the SceneInfoStruct struct.
 type SceneInfoStruct struct {
-	SceneCount        uint8  // 0: uint8, M
-	CurrentScene      uint8  // 1: uint8, M, desc
-	CurrentGroup      uint16 // 2: group-id, M
-	SceneValid        bool   // 3: bool, M
-	RemainingCapacity uint8  // 4: uint8, M, max 253
-	FabricIndex       uint8  // 254: FabricIndex, M, 1 to 254
+	SceneCount        uint8                // 0: uint8, M
+	CurrentScene      uint8                // 1: uint8, M, desc
+	CurrentGroup      datatype.GroupID     // 2: group-id, M
+	SceneValid        bool                 // 3: bool, M
+	RemainingCapacity uint8                // 4: uint8, M, max 253
+	FabricIndex       datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -318,10 +319,10 @@ func (v SceneInfoStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[uint8](enc, tlv.ContextTag(0), v.SceneCount)
 	spec.PutUint[uint8](enc, tlv.ContextTag(1), v.CurrentScene)
-	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.CurrentGroup)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(2), v.CurrentGroup)
 	spec.PutBool(enc, tlv.ContextTag(3), v.SceneValid)
 	spec.PutUint[uint8](enc, tlv.ContextTag(4), v.RemainingCapacity)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -330,10 +331,10 @@ func (v *SceneInfoStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SceneInfoStruct",
 		spec.Bind(0, "SceneCount", true, &v.SceneCount, spec.DecodeUint[uint8](8)),
 		spec.Bind(1, "CurrentScene", true, &v.CurrentScene, spec.DecodeUint[uint8](8)),
-		spec.Bind(2, "CurrentGroup", true, &v.CurrentGroup, spec.DecodeUint[uint16](16)),
+		spec.Bind(2, "CurrentGroup", true, &v.CurrentGroup, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(3, "SceneValid", true, &v.SceneValid, spec.DecodeBool),
 		spec.Bind(4, "RemainingCapacity", true, &v.RemainingCapacity, spec.DecodeUintIn[uint8](8, 0, 253)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -426,7 +427,7 @@ var StatusDef = &spec.Enum{Name: "status", Bits: 8, Values: []spec.EnumValue{
 
 // AddSceneRequest is the AddScene command payload.
 type AddSceneRequest struct {
-	GroupId                  uint16                    // 0: group-id, M
+	GroupId                  datatype.GroupID          // 0: group-id, M
 	SceneId                  uint8                     // 1: uint8, M, max 254
 	TransitionTime           uint32                    // 2: uint32, M, max 60000000
 	SceneName                string                    // 3: string, M, max 16
@@ -436,7 +437,7 @@ type AddSceneRequest struct {
 // EncodeTLV implements spec.Encodable.
 func (v AddSceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(1), v.SceneId)
 	spec.PutUint[uint32](enc, tlv.ContextTag(2), v.TransitionTime)
 	spec.PutString(enc, tlv.ContextTag(3), v.SceneName)
@@ -447,7 +448,7 @@ func (v AddSceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *AddSceneRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddScene",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		// SceneId: the constraint "max 254" is the server's to judge (matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:128-159 at db021da0).
 		spec.Bind(1, "SceneId", true, &v.SceneId, spec.DecodeUint[uint8](8)),
 		// TransitionTime: the constraint "max 60000000" is the server's to judge (matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:128-159 at db021da0).
@@ -478,16 +479,16 @@ func (v AddSceneRequest) Clone() AddSceneRequest {
 
 // AddSceneResponse is the AddSceneResponse command payload.
 type AddSceneResponse struct {
-	Status  Status // 0: status, M, desc
-	GroupId uint16 // 1: group-id, M
-	SceneId uint8  // 2: uint8, M, max 254
+	Status  Status           // 0: status, M, desc
+	GroupId datatype.GroupID // 1: group-id, M
+	SceneId uint8            // 2: uint8, M, max 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AddSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.SceneId)
 	_ = enc.EndContainer()
 }
@@ -496,26 +497,26 @@ func (v AddSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *AddSceneResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddSceneResponse",
 		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
-		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "SceneId", true, &v.SceneId, spec.DecodeUintIn[uint8](8, 0, 254)),
 	)
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (AddSceneResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (AddSceneResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdAddSceneResponse
 }
 
 // ViewSceneRequest is the ViewScene command payload.
 type ViewSceneRequest struct {
-	GroupId uint16 // 0: group-id, M
-	SceneId uint8  // 1: uint8, M, max 254
+	GroupId datatype.GroupID // 0: group-id, M
+	SceneId uint8            // 1: uint8, M, max 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v ViewSceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(1), v.SceneId)
 	_ = enc.EndContainer()
 }
@@ -523,7 +524,7 @@ func (v ViewSceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *ViewSceneRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ViewScene",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		// SceneId: the constraint "max 254" is the server's to judge (matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:128-159 at db021da0).
 		spec.Bind(1, "SceneId", true, &v.SceneId, spec.DecodeUint[uint8](8)),
 	)
@@ -532,7 +533,7 @@ func (v *ViewSceneRequest) DecodeTLV(n spec.Node) error {
 // ViewSceneResponse is the ViewSceneResponse command payload.
 type ViewSceneResponse struct {
 	Status                   Status                     // 0: status, M, desc
-	GroupId                  uint16                     // 1: group-id, M
+	GroupId                  datatype.GroupID           // 1: group-id, M
 	SceneId                  uint8                      // 2: uint8, M, max 254
 	TransitionTime           *uint32                    // 3: uint32, Status == Success, max 60000000
 	SceneName                *string                    // 4: string, Status == Success, max 16
@@ -543,7 +544,7 @@ type ViewSceneResponse struct {
 func (v ViewSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.SceneId)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.TransitionTime, spec.PutUint[uint32])
 	spec.PutOptional(enc, tlv.ContextTag(4), v.SceneName, spec.PutString)
@@ -555,7 +556,7 @@ func (v ViewSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *ViewSceneResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ViewSceneResponse",
 		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
-		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "SceneId", true, &v.SceneId, spec.DecodeUintIn[uint8](8, 0, 254)),
 		spec.Bind(3, "TransitionTime", false, &v.TransitionTime, spec.DecodeOptional(spec.DecodeUintIn[uint32](32, 0, 60000000))),
 		spec.Bind(4, "SceneName", false, &v.SceneName, spec.DecodeOptional(spec.DecodeStringIn(0, 16))),
@@ -602,20 +603,20 @@ func (v ViewSceneResponse) Clone() ViewSceneResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ViewSceneResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ViewSceneResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdViewSceneResponse
 }
 
 // RemoveSceneRequest is the RemoveScene command payload.
 type RemoveSceneRequest struct {
-	GroupId uint16 // 0: group-id, M
-	SceneId uint8  // 1: uint8, M, max 254
+	GroupId datatype.GroupID // 0: group-id, M
+	SceneId uint8            // 1: uint8, M, max 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveSceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(1), v.SceneId)
 	_ = enc.EndContainer()
 }
@@ -623,7 +624,7 @@ func (v RemoveSceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *RemoveSceneRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveScene",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		// SceneId: the constraint "max 254" is the server's to judge (matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:128-159 at db021da0).
 		spec.Bind(1, "SceneId", true, &v.SceneId, spec.DecodeUint[uint8](8)),
 	)
@@ -631,16 +632,16 @@ func (v *RemoveSceneRequest) DecodeTLV(n spec.Node) error {
 
 // RemoveSceneResponse is the RemoveSceneResponse command payload.
 type RemoveSceneResponse struct {
-	Status  Status // 0: status, M, desc
-	GroupId uint16 // 1: group-id, M
-	SceneId uint8  // 2: uint8, M, max 254
+	Status  Status           // 0: status, M, desc
+	GroupId datatype.GroupID // 1: group-id, M
+	SceneId uint8            // 2: uint8, M, max 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.SceneId)
 	_ = enc.EndContainer()
 }
@@ -649,46 +650,46 @@ func (v RemoveSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *RemoveSceneResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveSceneResponse",
 		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
-		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "SceneId", true, &v.SceneId, spec.DecodeUintIn[uint8](8, 0, 254)),
 	)
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (RemoveSceneResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (RemoveSceneResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdRemoveSceneResponse
 }
 
 // RemoveAllScenesRequest is the RemoveAllScenes command payload.
 type RemoveAllScenesRequest struct {
-	GroupId uint16 // 0: group-id, M
+	GroupId datatype.GroupID // 0: group-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveAllScenesRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *RemoveAllScenesRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveAllScenes",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 	)
 }
 
 // RemoveAllScenesResponse is the RemoveAllScenesResponse command payload.
 type RemoveAllScenesResponse struct {
-	Status  Status // 0: status, M, desc
-	GroupId uint16 // 1: group-id, M
+	Status  Status           // 0: status, M, desc
+	GroupId datatype.GroupID // 1: group-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveAllScenesResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	_ = enc.EndContainer()
 }
 
@@ -696,25 +697,25 @@ func (v RemoveAllScenesResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *RemoveAllScenesResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveAllScenesResponse",
 		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
-		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 	)
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (RemoveAllScenesResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (RemoveAllScenesResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdRemoveAllScenesResponse
 }
 
 // StoreSceneRequest is the StoreScene command payload.
 type StoreSceneRequest struct {
-	GroupId uint16 // 0: group-id, M
-	SceneId uint8  // 1: uint8, M, max 254
+	GroupId datatype.GroupID // 0: group-id, M
+	SceneId uint8            // 1: uint8, M, max 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v StoreSceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(1), v.SceneId)
 	_ = enc.EndContainer()
 }
@@ -722,7 +723,7 @@ func (v StoreSceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *StoreSceneRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "StoreScene",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		// SceneId: the constraint "max 254" is the server's to judge (matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:128-159 at db021da0).
 		spec.Bind(1, "SceneId", true, &v.SceneId, spec.DecodeUint[uint8](8)),
 	)
@@ -730,16 +731,16 @@ func (v *StoreSceneRequest) DecodeTLV(n spec.Node) error {
 
 // StoreSceneResponse is the StoreSceneResponse command payload.
 type StoreSceneResponse struct {
-	Status  Status // 0: status, M, desc
-	GroupId uint16 // 1: group-id, M
-	SceneId uint8  // 2: uint8, M, max 254
+	Status  Status           // 0: status, M, desc
+	GroupId datatype.GroupID // 1: group-id, M
+	SceneId uint8            // 2: uint8, M, max 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v StoreSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.SceneId)
 	_ = enc.EndContainer()
 }
@@ -748,19 +749,19 @@ func (v StoreSceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *StoreSceneResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "StoreSceneResponse",
 		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
-		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "SceneId", true, &v.SceneId, spec.DecodeUintIn[uint8](8, 0, 254)),
 	)
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (StoreSceneResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (StoreSceneResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdStoreSceneResponse
 }
 
 // RecallSceneRequest is the RecallScene command payload.
 type RecallSceneRequest struct {
-	GroupId        uint16                 // 0: group-id, M
+	GroupId        datatype.GroupID       // 0: group-id, M
 	SceneId        uint8                  // 1: uint8, M, max 254
 	TransitionTime *spec.Nullable[uint32] // 2: uint32, O, max 60000000, X
 }
@@ -768,7 +769,7 @@ type RecallSceneRequest struct {
 // EncodeTLV implements spec.Encodable.
 func (v RecallSceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(1), v.SceneId)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.TransitionTime, spec.PutNullable(spec.PutUint[uint32]))
 	_ = enc.EndContainer()
@@ -777,7 +778,7 @@ func (v RecallSceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *RecallSceneRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RecallScene",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(1, "SceneId", true, &v.SceneId, spec.DecodeUintIn[uint8](8, 0, 254)),
 		spec.Bind(2, "TransitionTime", false, &v.TransitionTime, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUintIn[uint32](32, 0, 60000000)))),
 	)
@@ -800,20 +801,20 @@ func (v RecallSceneRequest) Clone() RecallSceneRequest {
 
 // GetSceneMembershipRequest is the GetSceneMembership command payload.
 type GetSceneMembershipRequest struct {
-	GroupId uint16 // 0: group-id, M
+	GroupId datatype.GroupID // 0: group-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v GetSceneMembershipRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *GetSceneMembershipRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetSceneMembership",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 	)
 }
 
@@ -821,7 +822,7 @@ func (v *GetSceneMembershipRequest) DecodeTLV(n spec.Node) error {
 type GetSceneMembershipResponse struct {
 	Status    Status               // 0: status, M, desc
 	Capacity  spec.Nullable[uint8] // 1: uint8, M, X
-	GroupId   uint16               // 2: group-id, M
+	GroupId   datatype.GroupID     // 2: group-id, M
 	SceneList *[]uint8             // 3: list[uint8], Status == Success
 }
 
@@ -830,7 +831,7 @@ func (v GetSceneMembershipResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
 	spec.PutNullable(spec.PutUint[uint8])(enc, tlv.ContextTag(1), v.Capacity)
-	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(2), v.GroupId)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.SceneList, spec.PutList(spec.PutUint[uint8]))
 	_ = enc.EndContainer()
 }
@@ -840,7 +841,7 @@ func (v *GetSceneMembershipResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetSceneMembershipResponse",
 		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
 		spec.Bind(1, "Capacity", true, &v.Capacity, spec.DecodeNullable(spec.DecodeUint[uint8](8))),
-		spec.Bind(2, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(2, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(3, "SceneList", false, &v.SceneList, spec.DecodeOptional(spec.DecodeList(spec.DecodeUint[uint8](8)))),
 	)
 }
@@ -868,26 +869,26 @@ func (v GetSceneMembershipResponse) Clone() GetSceneMembershipResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetSceneMembershipResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetSceneMembershipResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetSceneMembershipResponse
 }
 
 // CopySceneRequest is the CopyScene command payload.
 type CopySceneRequest struct {
-	Mode                CopyModeBitmap // 0: CopyModeBitmap, M, desc
-	GroupIdentifierFrom uint16         // 1: group-id, M
-	SceneIdentifierFrom uint8          // 2: uint8, M, max 254
-	GroupIdentifierTo   uint16         // 3: group-id, M
-	SceneIdentifierTo   uint8          // 4: uint8, M, max 254
+	Mode                CopyModeBitmap   // 0: CopyModeBitmap, M, desc
+	GroupIdentifierFrom datatype.GroupID // 1: group-id, M
+	SceneIdentifierFrom uint8            // 2: uint8, M, max 254
+	GroupIdentifierTo   datatype.GroupID // 3: group-id, M
+	SceneIdentifierTo   uint8            // 4: uint8, M, max 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v CopySceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[CopyModeBitmap](enc, tlv.ContextTag(0), v.Mode)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupIdentifierFrom)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupIdentifierFrom)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.SceneIdentifierFrom)
-	spec.PutUint[uint16](enc, tlv.ContextTag(3), v.GroupIdentifierTo)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(3), v.GroupIdentifierTo)
 	spec.PutUint[uint8](enc, tlv.ContextTag(4), v.SceneIdentifierTo)
 	_ = enc.EndContainer()
 }
@@ -896,10 +897,10 @@ func (v CopySceneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *CopySceneRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "CopyScene",
 		spec.Bind(0, "Mode", true, &v.Mode, spec.DecodeUint[CopyModeBitmap](8)),
-		spec.Bind(1, "GroupIdentifierFrom", true, &v.GroupIdentifierFrom, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "GroupIdentifierFrom", true, &v.GroupIdentifierFrom, spec.DecodeUint[datatype.GroupID](16)),
 		// SceneIdentifierFrom: the constraint "max 254" is the server's to judge (matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:128-159 at db021da0).
 		spec.Bind(2, "SceneIdentifierFrom", true, &v.SceneIdentifierFrom, spec.DecodeUint[uint8](8)),
-		spec.Bind(3, "GroupIdentifierTo", true, &v.GroupIdentifierTo, spec.DecodeUint[uint16](16)),
+		spec.Bind(3, "GroupIdentifierTo", true, &v.GroupIdentifierTo, spec.DecodeUint[datatype.GroupID](16)),
 		// SceneIdentifierTo: the constraint "max 254" is the server's to judge (matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:128-159 at db021da0).
 		spec.Bind(4, "SceneIdentifierTo", true, &v.SceneIdentifierTo, spec.DecodeUint[uint8](8)),
 	)
@@ -907,16 +908,16 @@ func (v *CopySceneRequest) DecodeTLV(n spec.Node) error {
 
 // CopySceneResponse is the CopySceneResponse command payload.
 type CopySceneResponse struct {
-	Status              Status // 0: status, M, desc
-	GroupIdentifierFrom uint16 // 1: group-id, M
-	SceneIdentifierFrom uint8  // 2: uint8, M, max 254
+	Status              Status           // 0: status, M, desc
+	GroupIdentifierFrom datatype.GroupID // 1: group-id, M
+	SceneIdentifierFrom uint8            // 2: uint8, M, max 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v CopySceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupIdentifierFrom)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupIdentifierFrom)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.SceneIdentifierFrom)
 	_ = enc.EndContainer()
 }
@@ -925,13 +926,13 @@ func (v CopySceneResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *CopySceneResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "CopySceneResponse",
 		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
-		spec.Bind(1, "GroupIdentifierFrom", true, &v.GroupIdentifierFrom, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "GroupIdentifierFrom", true, &v.GroupIdentifierFrom, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "SceneIdentifierFrom", true, &v.SceneIdentifierFrom, spec.DecodeUintIn[uint8](8, 0, 254)),
 	)
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (CopySceneResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (CopySceneResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdCopySceneResponse
 }
 

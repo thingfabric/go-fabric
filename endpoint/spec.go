@@ -6,8 +6,10 @@ package endpoint
 import (
 	"strings"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -52,7 +54,7 @@ type Spec struct {
 	DeviceAddress string
 	// DeviceType is the Matter Device Type ID the endpoint advertises
 	// as its primary type (e.g. 0x010A OnOffPlugInUnit).
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 	// VendorName is the bridged device's manufacturer, served as its
 	// BridgedDeviceBasicInformation VendorName as stated; one beyond the
 	// attribute's constraint refuses the assembly (R2-P6-wire-2502). The
@@ -110,15 +112,15 @@ type Spec struct {
 	// DeviceTypes are further device types the endpoint lists in its
 	// Descriptor DeviceTypeList after DeviceType and before BridgedNode
 	// ([Endpoint.DeviceTypes]); nil lists none.
-	DeviceTypes []uint16
+	DeviceTypes []datatype.DeviceTypeID
 	// Tags are the semantic tags the endpoint's Descriptor serves in
 	// TagList ([Endpoint.Tags]); nil leaves the TagList feature off.
-	Tags []mattercore.SemanticTag
+	Tags []descdef.Semtag
 	// ClientClusters are the client clusters the endpoint declares: the
 	// Descriptor's ClientList, as matter.js MutableEndpoint.ts:53-61
 	// registers a type's mandatory client clusters and
 	// DescriptorServer.ts:290-296 lists them. nil declares none.
-	ClientClusters []uint32
+	ClientClusters []datatype.ClusterID
 	// OptIn names the stack-mounted optional server clusters the endpoint
 	// opts into: Groups (0x0004) and ScenesManagement (0x0062), which the
 	// assembler mounts where the device type mandates them and, with this,
@@ -127,7 +129,7 @@ type Spec struct {
 	// type (packages/node/src/endpoint/type/MutableEndpoint.ts:95-112). An
 	// id the device type does not allow as a server cluster, and any other
 	// id, is ignored. nil opts into nothing.
-	OptIn []uint32
+	OptIn []datatype.ClusterID
 	// Parts are the endpoint's child endpoints — matter.js Endpoint
 	// `parts` — such as the PowerSource (0x0011) component a SmokeCoAlarm
 	// requires (matter.js examples/device-smoke-co-alarm). Each part is an

@@ -12,6 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/transport/mrp"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/cluster/core"
 	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
@@ -62,13 +65,13 @@ type dlOpener struct {
 
 func newDLOpener() *dlOpener { return &dlOpener{peers: make(chan *dlPipe, 4)} }
 
-func (o *dlOpener) OpenSessionExchange(_ context.Context, sessionID uint16) (bdx.Exchange, error) {
+func (o *dlOpener) OpenSessionExchange(_ context.Context, sessionID datatype.SessionID) (bdx.Exchange, error) {
 	if o.err != nil {
 		return nil, o.err
 	}
 	n, p := newDLPipes()
 	o.mu.Lock()
-	o.sessions = append(o.sessions, sessionID)
+	o.sessions = append(o.sessions, uint16(sessionID))
 	o.nodes = append(o.nodes, n)
 	o.mu.Unlock()
 	o.peers <- p
@@ -94,7 +97,7 @@ func (o *dlOpener) receive(t *testing.T, refuse bool) (*bytes.Buffer, chan error
 	done := make(chan error, 1)
 	buf := &bytes.Buffer{}
 	if refuse {
-		_ = p.Send(context.Background(), bdx.SecureChannelProtocolID, bdx.OpcodeStatusReport, bdx.EncodeStatusReport(bdx.GeneralFailure, bdx.StatusFileDesignatorUnknown))
+		_ = p.Send(context.Background(), bdx.SecureChannelProtocolID, bdx.OpcodeStatusReport, mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: bdx.ProtocolID, Protocol: uint16(bdx.StatusFileDesignatorUnknown)}.Encode())
 		done <- nil
 		return buf, done, init
 	}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -35,7 +36,7 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 		established := 0
 		next := uint16(0x2001)
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(ours, caseTestVerifier{}, next)
+			responder := sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(next))
 			next++
 			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 			a := NewCaseAdapter(responder)
@@ -68,8 +69,8 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 
 		attacker := newPipelinePeer(t, r.b, r.net, 0)
 		for i := range maxCaseHandshakes {
-			attacker.nodeID = uint64(0x66600000 + i)
-			if err := attacker.send(mrp.SCOpcodeSigma1, uint16(0x4000+i), s1, nil); err != nil {
+			attacker.nodeID = datatype.NodeID(0x66600000 + i)
+			if err := attacker.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x4000+i), s1, nil); err != nil {
 				t.Fatalf("replay %d: %v", i, err)
 			}
 		}
@@ -104,7 +105,9 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 	p.SetOnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	p.SetClock(clk)
-	key := func(i int) HandshakeKey { return HandshakeKey{InitiatorNodeID: uint64(0x1000 + i), ExchangeID: 1} }
+	key := func(i int) HandshakeKey {
+		return HandshakeKey{InitiatorNodeID: datatype.NodeID(0x1000 + i), ExchangeID: 1}
+	}
 	for i := range maxCaseHandshakes {
 		clk.Advance(time.Millisecond)
 		p.Resolve(key(i)).(*CaseAdapter).sigma1BeganHandshake()

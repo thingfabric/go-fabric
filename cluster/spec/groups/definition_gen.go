@@ -15,33 +15,34 @@ package groups
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0004
-	Name             = "Groups"
-	Revision  uint16 = 4
+	ClusterID datatype.ClusterID = 0x0004
+	Name                         = "Groups"
+	Revision  uint16             = 4
 )
 
 // Attribute ids.
 const (
-	AttrNameSupport uint32 = 0x0000 // NameSupportBitmap, M, R V, F
+	AttrNameSupport datatype.AttributeID = 0x0000 // NameSupportBitmap, M, R V, F
 )
 
 // Command ids.
 const (
-	CmdAddGroup                   uint32 = 0x00 // request → AddGroupResponse, M
-	CmdAddGroupResponse           uint32 = 0x00 // response, M
-	CmdViewGroup                  uint32 = 0x01 // request → ViewGroupResponse, M
-	CmdViewGroupResponse          uint32 = 0x01 // response, M
-	CmdGetGroupMembership         uint32 = 0x02 // request → GetGroupMembershipResponse, M
-	CmdGetGroupMembershipResponse uint32 = 0x02 // response, M
-	CmdRemoveGroup                uint32 = 0x03 // request → RemoveGroupResponse, M
-	CmdRemoveGroupResponse        uint32 = 0x03 // response, M
-	CmdRemoveAllGroups            uint32 = 0x04 // request → status, M
-	CmdAddGroupIfIdentifying      uint32 = 0x05 // request → status, M
+	CmdAddGroup                   datatype.CommandID = 0x00 // request → AddGroupResponse, M
+	CmdAddGroupResponse           datatype.CommandID = 0x00 // response, M
+	CmdViewGroup                  datatype.CommandID = 0x01 // request → ViewGroupResponse, M
+	CmdViewGroupResponse          datatype.CommandID = 0x01 // response, M
+	CmdGetGroupMembership         datatype.CommandID = 0x02 // request → GetGroupMembershipResponse, M
+	CmdGetGroupMembershipResponse datatype.CommandID = 0x02 // response, M
+	CmdRemoveGroup                datatype.CommandID = 0x03 // request → RemoveGroupResponse, M
+	CmdRemoveGroupResponse        datatype.CommandID = 0x03 // response, M
+	CmdRemoveAllGroups            datatype.CommandID = 0x04 // request → status, M
+	CmdAddGroupIfIdentifying      datatype.CommandID = 0x05 // request → status, M
 )
 
 // Feature is a Groups FeatureMap bit.
@@ -144,14 +145,14 @@ var StatusDef = &spec.Enum{Name: "status", Bits: 8, Values: []spec.EnumValue{
 
 // AddGroupRequest is the AddGroup command payload.
 type AddGroupRequest struct {
-	GroupId   uint16 // 0: group-id, M, min 1
-	GroupName string // 1: string, M, max 16
+	GroupId   datatype.GroupID // 0: group-id, M, min 1
+	GroupName string           // 1: string, M, max 16
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AddGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	spec.PutString(enc, tlv.ContextTag(1), v.GroupName)
 	_ = enc.EndContainer()
 }
@@ -160,7 +161,7 @@ func (v AddGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *AddGroupRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddGroup",
 		// GroupId: the constraint "min 1" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0).
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		// GroupName: the constraint "max 16" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0).
 		spec.Bind(1, "GroupName", true, &v.GroupName, spec.DecodeString),
 	)
@@ -168,15 +169,15 @@ func (v *AddGroupRequest) DecodeTLV(n spec.Node) error {
 
 // AddGroupResponse is the AddGroupResponse command payload.
 type AddGroupResponse struct {
-	Status  Status // 0: status, M, desc
-	GroupId uint16 // 1: group-id, M, min 1
+	Status  Status           // 0: status, M, desc
+	GroupId datatype.GroupID // 1: group-id, M, min 1
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AddGroupResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	_ = enc.EndContainer()
 }
 
@@ -184,46 +185,46 @@ func (v AddGroupResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *AddGroupResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddGroupResponse",
 		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
-		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUintIn[uint16](16, 1, 65535)),
+		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUintIn[datatype.GroupID](16, 1, 65535)),
 	)
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (AddGroupResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (AddGroupResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdAddGroupResponse
 }
 
 // ViewGroupRequest is the ViewGroup command payload.
 type ViewGroupRequest struct {
-	GroupId uint16 // 0: group-id, M, min 1
+	GroupId datatype.GroupID // 0: group-id, M, min 1
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v ViewGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *ViewGroupRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ViewGroup",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUintIn[uint16](16, 1, 65535)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUintIn[datatype.GroupID](16, 1, 65535)),
 	)
 }
 
 // ViewGroupResponse is the ViewGroupResponse command payload.
 type ViewGroupResponse struct {
-	Status    Status // 0: status, M, desc
-	GroupId   uint16 // 1: group-id, M, min 1
-	GroupName string // 2: string, M, max 16
+	Status    Status           // 0: status, M, desc
+	GroupId   datatype.GroupID // 1: group-id, M, min 1
+	GroupName string           // 2: string, M, max 16
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v ViewGroupResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	spec.PutString(enc, tlv.ContextTag(2), v.GroupName)
 	_ = enc.EndContainer()
 }
@@ -232,32 +233,32 @@ func (v ViewGroupResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *ViewGroupResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ViewGroupResponse",
 		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
-		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUintIn[uint16](16, 1, 65535)),
+		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUintIn[datatype.GroupID](16, 1, 65535)),
 		spec.Bind(2, "GroupName", true, &v.GroupName, spec.DecodeStringIn(0, 16)),
 	)
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ViewGroupResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ViewGroupResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdViewGroupResponse
 }
 
 // GetGroupMembershipRequest is the GetGroupMembership command payload.
 type GetGroupMembershipRequest struct {
-	GroupList []uint16 // 0: list[group-id], M, all[min 1]
+	GroupList []datatype.GroupID // 0: list[group-id], M, all[min 1]
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v GetGroupMembershipRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutList(spec.PutUint[uint16])(enc, tlv.ContextTag(0), v.GroupList)
+	spec.PutList(spec.PutUint[datatype.GroupID])(enc, tlv.ContextTag(0), v.GroupList)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *GetGroupMembershipRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetGroupMembership",
-		spec.Bind(0, "GroupList", true, &v.GroupList, spec.DecodeList(spec.DecodeUint[uint16](16))),
+		spec.Bind(0, "GroupList", true, &v.GroupList, spec.DecodeList(spec.DecodeUint[datatype.GroupID](16))),
 	)
 }
 
@@ -266,11 +267,11 @@ func (v *GetGroupMembershipRequest) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v GetGroupMembershipRequest) Clone() GetGroupMembershipRequest {
 	c := v
-	c.GroupList = func(s []uint16) []uint16 {
+	c.GroupList = func(s []datatype.GroupID) []datatype.GroupID {
 		if s == nil {
 			return nil
 		}
-		out := make([]uint16, len(s))
+		out := make([]datatype.GroupID, len(s))
 		copy(out, s)
 		return out
 	}(v.GroupList)
@@ -280,14 +281,14 @@ func (v GetGroupMembershipRequest) Clone() GetGroupMembershipRequest {
 // GetGroupMembershipResponse is the GetGroupMembershipResponse command payload.
 type GetGroupMembershipResponse struct {
 	Capacity  spec.Nullable[uint8] // 0: uint8, M, X
-	GroupList []uint16             // 1: list[group-id], M, all[min 1]
+	GroupList []datatype.GroupID   // 1: list[group-id], M, all[min 1]
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v GetGroupMembershipResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutNullable(spec.PutUint[uint8])(enc, tlv.ContextTag(0), v.Capacity)
-	spec.PutList(spec.PutUint[uint16])(enc, tlv.ContextTag(1), v.GroupList)
+	spec.PutList(spec.PutUint[datatype.GroupID])(enc, tlv.ContextTag(1), v.GroupList)
 	_ = enc.EndContainer()
 }
 
@@ -295,7 +296,7 @@ func (v GetGroupMembershipResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *GetGroupMembershipResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetGroupMembershipResponse",
 		spec.Bind(0, "Capacity", true, &v.Capacity, spec.DecodeNullable(spec.DecodeUint[uint8](8))),
-		spec.Bind(1, "GroupList", true, &v.GroupList, spec.DecodeList(spec.DecodeUint[uint16](16))),
+		spec.Bind(1, "GroupList", true, &v.GroupList, spec.DecodeList(spec.DecodeUint[datatype.GroupID](16))),
 	)
 }
 
@@ -304,11 +305,11 @@ func (v *GetGroupMembershipResponse) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v GetGroupMembershipResponse) Clone() GetGroupMembershipResponse {
 	c := v
-	c.GroupList = func(s []uint16) []uint16 {
+	c.GroupList = func(s []datatype.GroupID) []datatype.GroupID {
 		if s == nil {
 			return nil
 		}
-		out := make([]uint16, len(s))
+		out := make([]datatype.GroupID, len(s))
 		copy(out, s)
 		return out
 	}(v.GroupList)
@@ -316,40 +317,40 @@ func (v GetGroupMembershipResponse) Clone() GetGroupMembershipResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetGroupMembershipResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetGroupMembershipResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetGroupMembershipResponse
 }
 
 // RemoveGroupRequest is the RemoveGroup command payload.
 type RemoveGroupRequest struct {
-	GroupId uint16 // 0: group-id, M, min 1
+	GroupId datatype.GroupID // 0: group-id, M, min 1
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *RemoveGroupRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveGroup",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUintIn[uint16](16, 1, 65535)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUintIn[datatype.GroupID](16, 1, 65535)),
 	)
 }
 
 // RemoveGroupResponse is the RemoveGroupResponse command payload.
 type RemoveGroupResponse struct {
-	Status  Status // 0: status, M, desc
-	GroupId uint16 // 1: group-id, M, min 1
+	Status  Status           // 0: status, M, desc
+	GroupId datatype.GroupID // 1: group-id, M, min 1
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveGroupResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[Status](enc, tlv.ContextTag(0), v.Status)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	_ = enc.EndContainer()
 }
 
@@ -357,12 +358,12 @@ func (v RemoveGroupResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *RemoveGroupResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveGroupResponse",
 		spec.Bind(0, "Status", true, &v.Status, spec.DecodeUint[Status](8)),
-		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUintIn[uint16](16, 1, 65535)),
+		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUintIn[datatype.GroupID](16, 1, 65535)),
 	)
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (RemoveGroupResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (RemoveGroupResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdRemoveGroupResponse
 }
 
@@ -382,14 +383,14 @@ func (v *RemoveAllGroupsRequest) DecodeTLV(n spec.Node) error {
 
 // AddGroupIfIdentifyingRequest is the AddGroupIfIdentifying command payload.
 type AddGroupIfIdentifyingRequest struct {
-	GroupId   uint16 // 0: group-id, M, min 1
-	GroupName string // 1: string, M, max 16
+	GroupId   datatype.GroupID // 0: group-id, M, min 1
+	GroupName string           // 1: string, M, max 16
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AddGroupIfIdentifyingRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	spec.PutString(enc, tlv.ContextTag(1), v.GroupName)
 	_ = enc.EndContainer()
 }
@@ -398,7 +399,7 @@ func (v AddGroupIfIdentifyingRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *AddGroupIfIdentifyingRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddGroupIfIdentifying",
 		// GroupId: the constraint "min 1" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0).
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		// GroupName: the constraint "max 16" is the server's to judge (matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0).
 		spec.Bind(1, "GroupName", true, &v.GroupName, spec.DecodeString),
 	)

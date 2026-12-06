@@ -24,8 +24,10 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 const ciToggle = 2
@@ -82,7 +84,7 @@ func answerByRef(t *testing.T, s *scripted, m msg) im.InvokeRequest {
 func commandsOf(req im.InvokeRequest) []uint32 {
 	out := make([]uint32, len(req.Invokes))
 	for i, inv := range req.Invokes {
-		out[i] = inv.Path.Command
+		out[i] = uint32(inv.Path.Command)
 	}
 	return out
 }
@@ -165,7 +167,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			s, c := batchingPair(t, 10)
 			chs := make([]<-chan invokeResult, 0, 3)
 			for i, cmd := range []uint32{ciOn, ciToggle, ciOn} {
-				chs = append(chs, ciInvoke(context.Background(), c, ciPath(1, cmd), batched()))
+				chs = append(chs, ciInvoke(context.Background(), c, ciPath(1, datatype.CommandID(cmd)), batched()))
 				queued(t, c, i+1)
 			}
 			s.clock.Advance(batchWindow)
@@ -189,7 +191,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			s, c := batchingPair(t, 2)
 			chs := make([]<-chan invokeResult, 0, 3)
 			for i, ep := range []uint16{1, 2, 3} {
-				chs = append(chs, ciInvoke(context.Background(), c, ciPath(ep, ciToggle), batched()))
+				chs = append(chs, ciInvoke(context.Background(), c, ciPath(datatype.EndpointNumber(ep), ciToggle), batched()))
 				queued(t, c, i+1)
 			}
 			s.clock.Advance(batchWindow)
@@ -631,7 +633,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			toggle := ciInvoke(context.Background(), c, ciPath(1, ciToggle), batched())
 			queued(t, c, 1)
 			opts := batched()
-			opts.AddressOverride = override
+			opts.AddressOverride = route.FromUDPAddr(override)
 			on := ciInvoke(context.Background(), c, ciPath(1, ciOn), opts)
 			m := s.next(t)
 			direct := ciRefLess(t, s, m)

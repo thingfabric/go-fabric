@@ -12,13 +12,14 @@ import (
 	relativehumiditymeasurementdef "thingfabric.dev/go-fabric/cluster/spec/relativehumiditymeasurement"
 	smokecoalarmdef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // SmokeCoAlarm device type identity: 0x0076, revision 2.
 const (
-	SmokeCoAlarmID       schema.DeviceTypeID = 0x0076
-	SmokeCoAlarmRevision uint16              = 2
+	SmokeCoAlarmID       datatype.DeviceTypeID = 0x0076
+	SmokeCoAlarmRevision uint16                = 2
 )
 
 // SmokeCoAlarmType returns the SmokeCoAlarm device type, matter.js's packages/node/src/devices/smoke-co-alarm.ts;

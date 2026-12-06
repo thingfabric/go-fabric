@@ -511,6 +511,8 @@ F-db91886c-8 closed 2026-11-28; F-db91886c-9, found and closed in
 #654 on 2026-11-29, went to the closed register directly; F-db91886c-10
 and F-db91886c-11 closed 2026-12-04 (#695).
 
+- **F-db91886c-12: the accessing fabric is stamped by field name at the top level only, matter.js stamps field 254 at any depth.** Found in the review of wave v0.36.0, PR A part 1 (2026-12-06); recorded, not fixed (owner, A4–A7). matter.js injects the accessing fabric into a written value by field id 254 in every struct it decodes, at any depth and through a nullable (`packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484`, `packages/types/src/tlv/TlvObject.ts:299-319`, `TlvArray.ts:85-96`, `TlvNullable.ts:111-116` at db91886c). go-fabric stamps the field named `FabricIndex` of the written struct or of each list element, and nothing nested inside them (`stampAccessingFabric`, `stampable`, `stampedCopy`, `endpoint/dispatcher.go:2244-2308` at 4d2b16702). Unverified: whether any writable fabric-scoped attribute carries a nested struct with a field 254, the only case in which the two differ on the wire. Triage: the next write-path wave.
+
 
 ## Tier 3 — LOW
 

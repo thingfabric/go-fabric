@@ -3,14 +3,18 @@
 
 package im
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // TestEventLogDropFabric: the fabric-sensitive records of the removed
 // fabric leave the log; another fabric's, and a record of an event that is
 // not fabric-sensitive whatever its payload, stay.
 func TestEventLogDropFabric(t *testing.T) {
 	t.Parallel()
-	type payload struct{ FabricIndex uint8 }
+	type payload struct{ FabricIndex datatype.FabricIndex }
 	l := NewEventLog()
 	l.Append(EventRecord{Cluster: 0x001F, Payload: payload{1}})
 	l.Append(EventRecord{Cluster: 0x001F, Payload: payload{2}})

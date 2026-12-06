@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -67,15 +68,15 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTrip(t, ScheduleTypeStruct{SystemMode: SystemModeEnum(0), NumberOfSchedules: uint8(1), ScheduleTypeFeatures: ScheduleTypeFeaturesBitmap(1 << 0)}, spec.DecodeStruct[ScheduleTypeStruct])
 	spectest.RoundTrip(t, ThermostatSuggestionStruct{UniqueId: uint8(1), PresetHandle: []byte{1}, EffectiveTime: uint32(1), ExpirationTime: uint32(1)}, spec.DecodeStruct[ThermostatSuggestionStruct])
 	spectest.RoundTrip(t, WeeklyScheduleTransitionStruct{TransitionTime: uint16(1), HeatSetpoint: spec.ValueOf(int16(1)), CoolSetpoint: spec.ValueOf(int16(1))}, spec.DecodeStruct[WeeklyScheduleTransitionStruct])
-	spectest.RoundTrip(t, AtomicResponseAttributeStatusEntry{AttributeId: uint32(1), StatusCode: Status(0)}, spec.DecodeStruct[AtomicResponseAttributeStatusEntry])
+	spectest.RoundTrip(t, AtomicResponseAttributeStatusEntry{AttributeId: datatype.AttributeID(1), StatusCode: Status(0)}, spec.DecodeStruct[AtomicResponseAttributeStatusEntry])
 	spectest.RoundTripCommand(t, Definition, CmdSetpointRaiseLower, spec.Request, SetpointRaiseLowerRequest{Mode: SetpointRaiseLowerModeEnum(0), Amount: int8(1)})
 	spectest.RoundTripCommand(t, Definition, CmdAddThermostatSuggestionResponse, spec.Response, AddThermostatSuggestionResponse{UniqueId: uint8(1)})
 	spectest.RoundTripCommand(t, Definition, CmdSetActiveScheduleRequest, spec.Request, SetActiveScheduleRequestRequest{ScheduleHandle: []byte{1}})
 	spectest.RoundTripCommand(t, Definition, CmdSetActivePresetRequest, spec.Request, SetActivePresetRequestRequest{PresetHandle: spec.ValueOf([]byte{1})})
 	spectest.RoundTripCommand(t, Definition, CmdAddThermostatSuggestion, spec.Request, AddThermostatSuggestionRequest{PresetHandle: []byte{1}, EffectiveTime: spec.ValueOf(uint32(1)), ExpirationInMinutes: uint16(30)})
 	spectest.RoundTripCommand(t, Definition, CmdRemoveThermostatSuggestion, spec.Request, RemoveThermostatSuggestionRequest{UniqueId: uint8(1)})
-	spectest.RoundTripCommand(t, Definition, CmdAtomicResponse, spec.Response, AtomicResponse{StatusCode: Status(0), AttributeStatus: []AtomicResponseAttributeStatusEntry{AtomicResponseAttributeStatusEntry{AttributeId: uint32(1), StatusCode: Status(0)}}, Timeout: spectest.Ptr(uint16(1))})
-	spectest.RoundTripCommand(t, Definition, CmdAtomicRequest, spec.Request, AtomicRequestRequest{RequestType: uint8(1), AttributeRequests: []uint32{uint32(1)}, Timeout: spectest.Ptr(uint16(1))})
+	spectest.RoundTripCommand(t, Definition, CmdAtomicResponse, spec.Response, AtomicResponse{StatusCode: Status(0), AttributeStatus: []AtomicResponseAttributeStatusEntry{AtomicResponseAttributeStatusEntry{AttributeId: datatype.AttributeID(1), StatusCode: Status(0)}}, Timeout: spectest.Ptr(uint16(1))})
+	spectest.RoundTripCommand(t, Definition, CmdAtomicRequest, spec.Request, AtomicRequestRequest{RequestType: uint8(1), AttributeRequests: []datatype.AttributeID{datatype.AttributeID(1)}, Timeout: spectest.Ptr(uint16(1))})
 	spectest.RoundTripEvent(t, Definition, EventSystemModeChange, SystemModeChangeEvent{PreviousSystemMode: spectest.Ptr(SystemModeEnum(0)), CurrentSystemMode: SystemModeEnum(0)})
 	spectest.RoundTripEvent(t, Definition, EventLocalTemperatureChange, LocalTemperatureChangeEvent{CurrentLocalTemperature: spec.ValueOf(int16(1))})
 	spectest.RoundTripEvent(t, Definition, EventOccupancyChange, OccupancyChangeEvent{PreviousOccupancy: spectest.Ptr(OccupancyBitmap(1 << 0)), CurrentOccupancy: OccupancyBitmap(1 << 0)})
@@ -203,12 +204,12 @@ func TestTypedServer(t *testing.T) {
 		ThermostatSuggestions:                  new([]ThermostatSuggestionStruct),
 		CurrentThermostatSuggestion:            new(ThermostatSuggestionStruct),
 		ThermostatSuggestionNotFollowingReason: new(ThermostatSuggestionNotFollowingReasonBitmap),
-		Null:                                   []uint32{0xFFFFFFFF},
+		Null:                                   []datatype.AttributeID{0xFFFFFFFF},
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
@@ -277,7 +278,7 @@ func TestTypedServer(t *testing.T) {
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -313,7 +314,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleSetpointRaiseLower(func(context.Context, SetpointRaiseLowerRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
@@ -376,7 +377,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("Declare: NoFeatures beside Features is not refused")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -401,10 +402,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdSetpointRaiseLower}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdSetpointRaiseLower}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []uint32{EventSystemModeChange}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: []datatype.EventID{EventSystemModeChange}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

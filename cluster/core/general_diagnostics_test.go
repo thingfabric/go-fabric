@@ -13,11 +13,14 @@ import (
 	"testing"
 	"time"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -121,7 +124,7 @@ func TestGenDiag_FaultListsAttributesUnimplemented(t *testing.T) {
 	// are OPTIONAL per §11.12.6 and matter.js Sample does not emit them.
 	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
 	for _, attrID := range []uint32{0x0005, 0x0006, 0x0007} {
-		if _, ok := g.MatterRead(attrID); ok {
+		if _, ok := g.MatterRead(datatype.AttributeID(attrID)); ok {
 			t.Fatalf("attr 0x%04X: should be unimplemented (matter.js parity)", attrID)
 		}
 	}
@@ -179,7 +182,7 @@ func TestGenDiag_InvokeReturnsError(t *testing.T) {
 	// TimeSnapshot is implemented (Matter 1.5) — see
 	// TestGenDiag_TimeSnapshot.
 	for _, cmdID := range []uint32{0x00, 0xFF} {
-		_, err := g.MatterInvoke(ctx, cmdID, nil)
+		_, err := g.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if err == nil {
 			t.Errorf("MatterInvoke(0x%02X) expected error, got nil", cmdID)
 		}
@@ -226,7 +229,7 @@ func TestGenDiag_MatterAcceptedCommands_IncludesTestEventTrigger(t *testing.T) {
 	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
 	list := g.MatterAcceptedCommands()
 	for _, want := range []uint32{0x00, 0x01} {
-		if !slices.Contains(list, want) {
+		if !slices.Contains(list, datatype.CommandID(want)) {
 			t.Errorf("MatterAcceptedCommands() = %v — missing 0x%02X", list, want)
 		}
 	}
@@ -295,7 +298,7 @@ func TestGenDiag_DataModelTest(t *testing.T) {
 	if s != im.StatusSuccess {
 		t.Fatalf("enabled: %v", s)
 	}
-	if got := resp.(core.PayloadTestResponse).Payload; !bytes.Equal(got, []byte{0x5A, 0x5A, 0x5A, 0x5A}) {
+	if got := resp.(gendiagdef.PayloadTestResponse).Payload; !bytes.Equal(got, []byte{0x5A, 0x5A, 0x5A, 0x5A}) {
 		t.Errorf("payload %x", got)
 	}
 	if s, _ := status(req(2049)); s != im.StatusConstraintError {
@@ -442,7 +445,7 @@ func TestGenDiag_MatterReportable(t *testing.T) {
 	list := g.MatterReportable()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	// UpTime (0x0002) is always reportable.
 	if !have[0x0002] {
@@ -456,7 +459,7 @@ func TestGenDiag_MatterAttributes(t *testing.T) {
 	list := g.MatterAttributes()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001, 0x0002, 0x0008} {
 		if !have[want] {
@@ -595,7 +598,7 @@ func TestGenDiag_TestEventTriggersEnabled(t *testing.T) {
 	if s := status(map[uint8]any{0: wrong, 1: uint64(0x005c00000000009c)}); s != im.StatusConstraintError {
 		t.Errorf("wrong key: %v, want ConstraintError", s)
 	}
-	if s := status(core.TestEventTriggerRequest{EnableKey: key, EventTrigger: 0x005c00000000009c}); s != im.StatusSuccess || got != 0x005c00000000009c {
+	if s := status(gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: 0x005c00000000009c}); s != im.StatusSuccess || got != 0x005c00000000009c {
 		t.Errorf("right key: %v, handler saw 0x%X", s, got)
 	}
 	if s := status(map[uint8]any{0: key, 1: uint64(7)}); s != im.StatusInvalidCommand {

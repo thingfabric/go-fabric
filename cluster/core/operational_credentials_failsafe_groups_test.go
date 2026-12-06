@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -38,8 +40,8 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	var removed []uint8
-	oc.SetOnFabricRemoved(func(_ context.Context, idx uint8) {
-		removed = append(removed, idx)
+	oc.SetOnFabricRemoved(func(_ context.Context, idx datatype.FabricIndex) {
+		removed = append(removed, uint8(idx))
 		mgr.ForgetFabric(idx) // what Bridge.EmitFabricRemoved does with it
 	})
 
@@ -47,17 +49,17 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{
-		RootCACertificate: buildCoreSignedCert(t, rootPriv, true, rootPriv),
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
+		RootCaCertificate: buildCoreSignedCert(t, rootPriv, true, rootPriv),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	pendingPub := issueCSRPendingPubKey(ctx, t, oc, false)
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue:         buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
-		IPKValue:         make([]byte, 16),
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+		NocValue:         buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
+		IpkValue:         make([]byte, 16),
 		CaseAdminSubject: 0x0001_0203_0405_0607,
-		AdminVendorID:    0x1234,
+		AdminVendorId:    0x1234,
 	})
 	if err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 		t.Fatalf("AddNOC: %+v, %v", resp, err)
@@ -70,9 +72,9 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	fctx := im.WithFabricFilter(ctx, true, idx)
-	if _, err := gkm.MatterInvoke(fctx, 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
+	if _, err := gkm.MatterInvoke(fctx, 0x00, keySetWrite(core.GroupKeySetStruct{
 		GroupKeySetID: 0x10, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
-	}}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
 	if err := gkm.MatterWrite(fctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 0x10}}); err != nil {
@@ -83,7 +85,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	}
 
 	oc.OnFailSafeExpiry(ctx, idx)
-	if len(removed) != 1 || removed[0] != idx {
+	if len(removed) != 1 || datatype.FabricIndex(removed[0]) != idx {
 		t.Fatalf("OnFabricRemoved ran for %v, want once for the reverted fabric %d", removed, idx)
 	}
 	if _, err := mgr.GroupTable(ctx, idx); !errors.Is(err, groups.ErrNoFabric) {

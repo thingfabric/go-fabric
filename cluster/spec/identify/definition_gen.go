@@ -17,26 +17,27 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0003
-	Name             = "Identify"
-	Revision  uint16 = 6
+	ClusterID datatype.ClusterID = 0x0003
+	Name                         = "Identify"
+	Revision  uint16             = 6
 )
 
 // Attribute ids.
 const (
-	AttrIdentifyTime uint32 = 0x0000 // uint16, M, RW VO, Q
-	AttrIdentifyType uint32 = 0x0001 // IdentifyTypeEnum, M, R V
+	AttrIdentifyTime datatype.AttributeID = 0x0000 // uint16, M, RW VO, Q
+	AttrIdentifyType datatype.AttributeID = 0x0001 // IdentifyTypeEnum, M, R V
 )
 
 // Command ids.
 const (
-	CmdIdentify      uint32 = 0x00 // request → status, M
-	CmdTriggerEffect uint32 = 0x40 // request → status, O
+	CmdIdentify      datatype.CommandID = 0x00 // request → status, M
+	CmdTriggerEffect datatype.CommandID = 0x40 // request → status, O
 )
 
 // EffectIdentifierEnum is the EffectIdentifierEnum enum8.

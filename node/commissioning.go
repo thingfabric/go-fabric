@@ -14,7 +14,8 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -114,7 +115,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 	admin := h.root.AdministratorCommissioning
 	admin.SetController(window)
 	admin.SetIsFailSafeArmed(h.root.GeneralCommissioning.FailSafeArmed)
-	admin.SetVendorIDResolver(func(ctx context.Context, fabricIndex uint8) uint16 {
+	admin.SetVendorIDResolver(func(ctx context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID {
 		rec, err := st.GetFabric(ctx, fabricIndex)
 		if err != nil {
 			return 0
@@ -207,7 +208,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 		h.logger.Info("commissioning.own_window.open", slog.Int("discriminator", int(adv.Discriminator)))
 		return false
 	}
-	if snap.Status == wire.WindowStatusEnhanced && window.HasSuppliedVerifier() {
+	if snap.Status == core.WindowStatusEnhanced && window.HasSuppliedVerifier() {
 		adv := h.advertisement()
 		adv.Discriminator = window.Discriminator()
 		adv.CommissioningMode = 2 // §4.3.1.3 CM=2: enhanced window opened by an admin
@@ -227,7 +228,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 		h.logger.Info("commissioning.window.open", slog.Int("discriminator", int(adv.Discriminator)))
 		return false
 	}
-	if snap.Status == wire.WindowStatusBasic {
+	if snap.Status == core.WindowStatusBasic {
 		// An administrator's basic window (OpenBasicCommissioningWindow,
 		// the BC feature): PASE with the configured passcode and the
 		// commissionable record under the configured discriminator, CM=1
@@ -244,7 +245,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 		h.logger.Info("commissioning.basic_window.open", slog.Int("discriminator", int(h.advert.Discriminator)))
 		return false
 	}
-	if snap.Status == wire.WindowStatusClosed {
+	if snap.Status == core.WindowStatusClosed {
 		// No window: no PASE acceptor and no commissionable record
 		// (matter.js #closeWindow: removePaseCommissioner,
 		// exitCommissioningMode).
@@ -460,7 +461,7 @@ func (h *commissioningHost) snapshot(window *bridge.CommissioningWindow) WindowS
 	if snap.Open {
 		snap.OpenedAt, snap.Deadline, snap.Timeout = st.OpenedAt, st.Deadline, st.Timeout
 		switch {
-		case !snap.Own && snap.Administrator.Status == wire.WindowStatusBasic:
+		case !snap.Own && snap.Administrator.Status == core.WindowStatusBasic:
 			snap.Kind = WindowAdministratorBasic
 		case !snap.Own:
 			snap.Kind = WindowEnhanced

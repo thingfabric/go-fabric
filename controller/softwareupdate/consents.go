@@ -10,6 +10,8 @@ import (
 	"maps"
 	"slices"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // StoredConsent is a consent as a [ConsentStore] keeps it: the peer, the
@@ -51,7 +53,7 @@ type ConsentStore interface {
 // of the node: its OTA requestor endpoint while it is applicable.
 type restoredConsent struct {
 	StoredConsent
-	endpoint   uint16
+	endpoint   datatype.EndpointNumber
 	applicable bool
 }
 

@@ -87,7 +87,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 				listed = lister.MatterAttributes()
 			}
 			for _, attr := range listed {
-				p, known := want[attr]
+				p, known := want[uint32(attr)]
 				if !known {
 					continue // a global attribute, read at View
 				}

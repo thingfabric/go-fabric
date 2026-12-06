@@ -8,13 +8,14 @@ import (
 	"testing"
 
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // readColorFields runs commandFieldsReader on a ColorControl payload built
 // by fields.
-func readColorFields(t *testing.T, command uint32, fields func(*tlv.Encoder)) (any, error) {
+func readColorFields(t *testing.T, command datatype.CommandID, fields func(*tlv.Encoder)) (any, error) {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())

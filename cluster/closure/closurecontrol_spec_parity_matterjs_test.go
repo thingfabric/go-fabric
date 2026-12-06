@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,14 +19,14 @@ import (
 // MainState value, MO an event, IS withdraws Stop and MovementCompleted;
 // LT, SP and CL on a mover with their interface).
 var servable = []uint32{
-	clusterwire.ClosureControlFeatureVentilation,
-	clusterwire.ClosureControlFeaturePedestrian,
-	clusterwire.ClosureControlFeatureProtection,
-	clusterwire.ClosureControlFeatureManuallyOperable,
-	clusterwire.ClosureControlFeatureInstantaneous,
-	clusterwire.ClosureControlFeatureMotionLatching,
-	clusterwire.ClosureControlFeatureSpeed,
-	clusterwire.ClosureControlFeatureCalibration,
+	uint32(closuredef.FeatureVentilation),
+	uint32(closuredef.FeaturePedestrian),
+	uint32(closuredef.FeatureProtection),
+	uint32(closuredef.FeatureManuallyOperable),
+	uint32(closuredef.FeatureInstantaneous),
+	uint32(closuredef.FeatureMotionLatching),
+	uint32(closuredef.FeatureSpeed),
+	uint32(closuredef.FeatureCalibration),
 }
 
 // TestServerMatchesTheGeneratedDefinition holds every FeatureMap the server
@@ -39,13 +38,13 @@ var servable = []uint32{
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	for subset := range 1 << len(servable) {
-		fm := clusterwire.ClosureControlFeaturePositioning
+		fm := uint32(closuredef.FeaturePositioning)
 		for i, f := range servable {
 			if subset&(1<<i) != 0 {
 				fm |= f
 			}
 		}
-		if fm&clusterwire.ClosureControlFeatureSpeed != 0 && fm&clusterwire.ClosureControlFeatureInstantaneous != 0 {
+		if fm&uint32(closuredef.FeatureSpeed) != 0 && fm&uint32(closuredef.FeatureInstantaneous) != 0 {
 			continue
 		}
 		cfg := closure.Config{FeatureMap: fm, Mover: &fullMover{modes: bothLatchModes}}
@@ -70,11 +69,11 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 	t.Parallel()
 	for _, fm := range []uint32{
-		clusterwire.ClosureControlFeatureMotionLatching,
-		clusterwire.ClosureControlFeatureVentilation, // no Positioning
-		clusterwire.ClosureControlFeaturePositioning | clusterwire.ClosureControlFeatureSpeed,
-		clusterwire.ClosureControlFeaturePositioning | clusterwire.ClosureControlFeatureCalibration,
-		clusterwire.ClosureControlFeaturePositioning | 1<<9, // undefined
+		uint32(closuredef.FeatureMotionLatching),
+		uint32(closuredef.FeatureVentilation), // no Positioning
+		uint32(closuredef.FeaturePositioning) | uint32(closuredef.FeatureSpeed),
+		uint32(closuredef.FeaturePositioning) | uint32(closuredef.FeatureCalibration),
+		uint32(closuredef.FeaturePositioning) | 1<<9, // undefined
 	} {
 		if _, err := closure.New(closure.Config{FeatureMap: fm}); !errors.Is(err, closure.ErrFeatureMap) {
 			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatureMap", fm, err)
@@ -85,7 +84,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 			t.Error("NewControlServer accepted a FeatureMap New refuses")
 		}
 	}()
-	closure.NewControlServer(closure.Config{FeatureMap: clusterwire.ClosureControlFeatureMotionLatching})
+	closure.NewControlServer(closure.Config{FeatureMap: uint32(closuredef.FeatureMotionLatching)})
 }
 
 // TestMoveToTakesTheGeneratedRequest pins the shape the bridge now hands
@@ -98,7 +97,7 @@ func TestMoveToTakesTheGeneratedRequest(t *testing.T) {
 	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &vent}); err != nil {
 		t.Fatalf("MoveTo: %v", err)
 	}
-	if got := h.moved; len(got) != 1 || got[0] != clusterwire.ClosureTargetPositionMoveToVentilationPosition {
+	if got := h.moved; len(got) != 1 || got[0] != closuredef.TargetPositionMoveToVentilationPosition {
 		t.Errorf("Mover got %v, want [MoveToVentilationPosition]", got)
 	}
 	ped := closuredef.TargetPositionMoveToPedestrianPosition

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -61,7 +62,8 @@ type Data struct {
 	// 239-243 at db91886c). An unreported value never matches the
 	// Certification Declaration: it is the error finding
 	// [CertificationDeclarationFieldMismatch].
-	VendorID, ProductID *uint16
+	VendorID  *datatype.VendorID
+	ProductID *uint16
 }
 
 // Result is a successful validation — matter.js ValidationResult
@@ -487,7 +489,7 @@ func verifyRaw(key *ecdsa.PublicKey, msg, sig []byte) bool {
 
 // sameID compares two optional ids as matter.js's !== on numbers or
 // undefined does.
-func sameID(a, b *uint16) bool {
+func sameID[T ~uint16](a, b *T) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}
@@ -495,7 +497,7 @@ func sameID(a, b *uint16) bool {
 }
 
 // idHex is DAV:211-213.
-func idHex(id *uint16) string {
+func idHex[T ~uint16](id *T) string {
 	if id == nil {
 		return "undefined"
 	}
@@ -505,7 +507,7 @@ func idHex(id *uint16) string {
 // basicInformationValue is DeviceAttestationValidator.ts:215-217 at
 // db91886c: a BasicInformation value the device did not report is named
 // as such.
-func basicInformationValue(id *uint16) string {
+func basicInformationValue[T ~uint16](id *T) string {
 	if id == nil {
 		return "(not reported by the device)"
 	}

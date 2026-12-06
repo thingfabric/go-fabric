@@ -7,13 +7,14 @@ package device
 
 import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // DoorLockController device type identity: 0x000B, revision 4.
 const (
-	DoorLockControllerID       schema.DeviceTypeID = 0x000B
-	DoorLockControllerRevision uint16              = 4
+	DoorLockControllerID       datatype.DeviceTypeID = 0x000B
+	DoorLockControllerRevision uint16                = 4
 )
 
 // DoorLockControllerType returns the DoorLockController device type, matter.js's packages/node/src/devices/door-lock-controller.ts;

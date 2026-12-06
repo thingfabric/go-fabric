@@ -34,6 +34,7 @@ import (
 	"context"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -55,7 +56,7 @@ var LeaveSessionTurn func(ctx context.Context)
 // too — and must not call the server. A server that is not a
 // *specserver.Server is an error. Set by cluster/specserver's init; nil
 // until that package is linked.
-var SetAttributesStored func(server any, origin contract.Origin, values map[uint32]any, stored func()) error
+var SetAttributesStored func(server any, origin contract.Origin, values map[datatype.AttributeID]any, stored func()) error
 
 // Begin is a collector (changetx.Begin) for one host set of server (a
 // *specserver.Server): it tells server's listeners when closed. A server
@@ -67,13 +68,13 @@ var Begin func(server any) *changetx.Tx
 // of the host set tx collects: stored now, told and advanced when tx
 // closes. A nil tx, or one that collects for another server, is no host
 // set: the Set is told at once. Set by cluster/specserver's init.
-var SetAttributesIn func(server any, tx *changetx.Tx, origin contract.Origin, values map[uint32]any) error
+var SetAttributesIn func(server any, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any) error
 
 // MarkChangedIn is server's MarkChanged(attrIDs...) as a part of the host
 // set tx collects, as [SetAttributesIn]. Set by cluster/specserver's init.
-var MarkChangedIn func(server any, tx *changetx.Tx, attrIDs ...uint32) error
+var MarkChangedIn func(server any, tx *changetx.Tx, attrIDs ...datatype.AttributeID) error
 
 // MarkQuietChangedIn is server's MarkQuietChanged(attrID) as a part of the
 // host set tx collects, as [SetAttributesIn]. Set by cluster/specserver's
 // init.
-var MarkQuietChangedIn func(server any, tx *changetx.Tx, attrID uint32) error
+var MarkQuietChangedIn func(server any, tx *changetx.Tx, attrID datatype.AttributeID) error

@@ -6,12 +6,12 @@ package interaction
 import (
 	"context"
 	"errors"
-	"net"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // Path floors of the base exchange provider: the CapabilityMinima
@@ -35,9 +35,9 @@ var ErrNoSession = errors.New("interaction: no session")
 type ExchangeOptions struct {
 	// RequireExistingSession uses the newest session and never connects.
 	RequireExistingSession bool
-	// AddressOverride sends the exchange to this address instead of the
-	// session's.
-	AddressOverride *net.UDPAddr
+	// AddressOverride sends the exchange to this route instead of the
+	// session's; the zero route is the session's.
+	AddressOverride route.Route
 	// ConnectionTimeout bounds the connection a peer provider waits for:
 	// 0 is the peer set's default, negative waits without bound (matter.js
 	// Forever, ClientInteraction.ts:1095).
@@ -56,9 +56,9 @@ type ExchangeOptions struct {
 	// session over it, established over it when none is — TCP for a large
 	// message (ClientInteraction.ts:1235). nil for none. A provider bound to
 	// one session ignores it (ClientRequest.ts:81-84).
-	RequiredTransport *exchange.Transport
+	RequiredTransport *route.Transport
 	// PreferredTransport overrides the peer's transport preference.
-	PreferredTransport *exchange.Transport
+	PreferredTransport *route.Transport
 }
 
 // ClientRequest is what every interaction request carries for its
@@ -78,7 +78,8 @@ type ClientRequest struct {
 	// (ClientRequest.ts:34-40), passed to the exchange at
 	// ClientInteraction.ts:1254; it is [ExchangeOptions].AddressOverride.
 	// An invoke that carries one goes on its own (ClientInteraction.ts:209).
-	AddressOverride *net.UDPAddr
+	// The zero route is the session's.
+	AddressOverride route.Route
 	// LargeMessage requires a session that permits payloads larger than
 	// the IPv6 MTU: a TCP session, established or failing, never the MRP
 	// fallback of a transport preference (ClientRequest.ts:62-86). A peer
@@ -111,7 +112,7 @@ func (r ClientRequest) exchangeOptions() ExchangeOptions {
 		RequireExistingSession: r.RequireExistingSession,
 	}
 	if r.large() {
-		tcp := exchange.TransportTCP
+		tcp := route.TransportTCP
 		o.RequiredTransport = &tcp
 	}
 	return o

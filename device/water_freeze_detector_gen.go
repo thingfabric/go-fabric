@@ -9,13 +9,14 @@ import (
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // WaterFreezeDetector device type identity: 0x0041, revision 2.
 const (
-	WaterFreezeDetectorID       schema.DeviceTypeID = 0x0041
-	WaterFreezeDetectorRevision uint16              = 2
+	WaterFreezeDetectorID       datatype.DeviceTypeID = 0x0041
+	WaterFreezeDetectorRevision uint16                = 2
 )
 
 // WaterFreezeDetectorType returns the WaterFreezeDetector device type, matter.js's packages/node/src/devices/water-freeze-detector.ts;

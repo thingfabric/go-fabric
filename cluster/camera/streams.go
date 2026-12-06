@@ -6,6 +6,8 @@ package camera
 import (
 	"slices"
 
+	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -20,10 +22,10 @@ import (
 // the rules below are those answers. A nil StreamSource is a camera
 // without streams.
 type StreamSource interface {
-	VideoStreams() []VideoStream
-	AudioStreams() []AudioStream
-	StreamUsagePriorities() []StreamUsage
-	SupportedStreamUsages() []StreamUsage
+	VideoStreams() []csdef.VideoStreamStruct
+	AudioStreams() []csdef.AudioStreamStruct
+	StreamUsagePriorities() []csdef.StreamUsageEnum
+	SupportedStreamUsages() []csdef.StreamUsageEnum
 	PrivacyModes() (hard, softRecording, softLivestream bool)
 }
 
@@ -39,14 +41,14 @@ var _ StreamSource = (*AvStream)(nil)
 // streamView reads a StreamSource that may be nil.
 type streamView struct{ src StreamSource }
 
-func (v streamView) videos() []VideoStream {
+func (v streamView) videos() []csdef.VideoStreamStruct {
 	if v.src == nil {
 		return nil
 	}
 	return v.src.VideoStreams()
 }
 
-func (v streamView) audios() []AudioStream {
+func (v streamView) audios() []csdef.AudioStreamStruct {
 	if v.src == nil {
 		return nil
 	}
@@ -77,25 +79,25 @@ func (v streamView) checkPrivacy(cluster string, usage uint8) error {
 // usagePrioritised is the WebRTC provider's IsStreamUsageSupported: the
 // usage is in StreamUsagePriorities (webrtc-provider-manager.cpp:703-724).
 func (v streamView) usagePrioritised(usage uint8) bool {
-	return v.src != nil && slices.ContainsFunc(v.src.StreamUsagePriorities(), func(u StreamUsage) bool { return uint8(u) == usage })
+	return v.src != nil && slices.ContainsFunc(v.src.StreamUsagePriorities(), func(u csdef.StreamUsageEnum) bool { return uint8(u) == usage })
 }
 
 // usageSupported is the stream managers' supported-usage check: the usage
 // is in SupportedStreamUsages (camera-av-stream-manager.cpp:66-72,
 // push-av-stream-manager.cpp:385-395).
 func (v streamView) usageSupported(usage uint8) bool {
-	return v.src != nil && slices.ContainsFunc(v.src.SupportedStreamUsages(), func(u StreamUsage) bool { return uint8(u) == usage })
+	return v.src != nil && slices.ContainsFunc(v.src.SupportedStreamUsages(), func(u csdef.StreamUsageEnum) bool { return uint8(u) == usage })
 }
 
 // video returns the allocated video stream of the id
 // (ValidateVideoStreamID, camera-av-stream-manager.cpp:219-235).
-func (v streamView) video(id uint16) (VideoStream, bool) {
+func (v streamView) video(id uint16) (csdef.VideoStreamStruct, bool) {
 	for _, s := range v.videos() {
 		if s.VideoStreamId == id {
 			return s, true
 		}
 	}
-	return VideoStream{}, false
+	return csdef.VideoStreamStruct{}, false
 }
 
 // allocated reports whether a video (ValidateVideoStreamID, :219-235) or
@@ -105,7 +107,7 @@ func (v streamView) allocated(id uint16, video bool) bool {
 		_, ok := v.video(id)
 		return ok
 	}
-	return slices.ContainsFunc(v.audios(), func(s AudioStream) bool { return s.AudioStreamId == id })
+	return slices.ContainsFunc(v.audios(), func(s csdef.AudioStreamStruct) bool { return s.AudioStreamId == id })
 }
 
 // autoSelect is the stream manager's ValidateStreamUsage selection

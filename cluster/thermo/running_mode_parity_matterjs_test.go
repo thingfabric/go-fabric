@@ -31,7 +31,7 @@ func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 		t.Fatalf("ThermostatRunningMode %d after SystemMode Heat, want Heat", got)
 	}
 	got := rec.take()
-	wantIDs(t, got, tdef.EventSystemModeChange, tdef.EventRunningModeChange)
+	wantIDs(t, got, uint32(tdef.EventSystemModeChange), uint32(tdef.EventRunningModeChange))
 	if e := got[1].data.(tdef.RunningModeChangeEvent); *e.PreviousRunningMode != tdef.ThermostatRunningModeOff || e.CurrentRunningMode != tdef.ThermostatRunningModeHeat {
 		t.Errorf("RunningModeChange %+v", e)
 	}
@@ -40,7 +40,7 @@ func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 	if got := runningMode(); got != uint8(tdef.ThermostatRunningModeCool) {
 		t.Fatalf("ThermostatRunningMode %d after SetSystemMode Cool, want Cool", got)
 	}
-	wantIDs(t, rec.take(), tdef.EventSystemModeChange, tdef.EventRunningModeChange)
+	wantIDs(t, rec.take(), uint32(tdef.EventSystemModeChange), uint32(tdef.EventRunningModeChange))
 
 	if err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeAuto)); err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 	if got := runningMode(); got != uint8(tdef.ThermostatRunningModeCool) {
 		t.Fatalf("ThermostatRunningMode %d after SystemMode Auto, want Cool kept", got)
 	}
-	wantIDs(t, rec.take(), tdef.EventSystemModeChange)
+	wantIDs(t, rec.take(), uint32(tdef.EventSystemModeChange))
 
 	srv.SetSystemMode(uint8(tdef.SystemModeOff))
 	if got := runningMode(); got != uint8(tdef.ThermostatRunningModeOff) {

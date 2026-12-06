@@ -19,6 +19,8 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fakeMessageCompleteEvent stands in for Messages.MessageCompleteEvent
@@ -26,12 +28,12 @@ import (
 type fakeMessageCompleteEvent struct {
 	MessageID                []byte
 	FutureMessagesPreference uint8
-	FabricIndex              uint8
+	FabricIndex              datatype.FabricIndex
 }
 
 const (
-	tstMessagesCluster        uint32 = 0x0097
-	tstMessageCompleteEventID uint32 = 0x0002
+	tstMessagesCluster        datatype.ClusterID = 0x0097
+	tstMessageCompleteEventID datatype.EventID   = 0x0002
 )
 
 func messageCompleteReport(recordFabric uint8) EventReport {
@@ -45,7 +47,7 @@ func messageCompleteReport(recordFabric uint8) EventReport {
 		Priority: EventPriorityInfo,
 		Data: AttributeValue{Value: fakeMessageCompleteEvent{
 			MessageID:   []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0x00, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff},
-			FabricIndex: recordFabric,
+			FabricIndex: datatype.FabricIndex(recordFabric),
 		}},
 	}
 }

@@ -10,9 +10,12 @@ import (
 	"testing/synctest"
 	"time"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -29,7 +32,7 @@ import (
 func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *testing.T) {
 	t.Parallel()
 	wireArm := func(ctx context.Context, r failSafeRig) error {
-		_, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+		_, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		return err
 	}
 	for _, c := range []struct {
@@ -45,7 +48,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *test
 			return wireArm(ctx, r)
 		}, true},
 		{"ArmFailSafe over CASE of the added fabric", func(ctx context.Context, r failSafeRig, idx uint8) error {
-			return wireArm(im.WithFabricFilter(ctx, true, idx), r)
+			return wireArm(im.WithFabricFilter(ctx, true, datatype.FabricIndex(idx)), r)
 		}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -55,8 +58,8 @@ func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *test
 				clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 				st := memstore.New()
 				atRollback, release := make(chan struct{}), make(chan struct{})
-				r := newFailSafeRig(t, st, st, clk, func(oc *core.OperationalCredentials) func(context.Context, uint8) {
-					return func(ctx context.Context, fi uint8) {
+				r := newFailSafeRig(t, st, st, clk, func(oc *core.OperationalCredentials) func(context.Context, datatype.FabricIndex) {
+					return func(ctx context.Context, fi datatype.FabricIndex) {
 						close(atRollback)
 						<-release
 						oc.OnFailSafeExpiry(ctx, fi)
@@ -73,7 +76,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *test
 				armed := make(chan struct{})
 				go func() {
 					defer close(armed)
-					armErr = c.arm(ctx, r, idx)
+					armErr = c.arm(ctx, r, uint8(idx))
 				}()
 				synctest.Wait()
 				close(release)
@@ -108,8 +111,8 @@ func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing
 		st := memstore.New()
 		var hold atomic.Bool
 		atRollback, release := make(chan struct{}), make(chan struct{})
-		r := newFailSafeRig(t, st, st, clk, func(oc *core.OperationalCredentials) func(context.Context, uint8) {
-			return func(ctx context.Context, fi uint8) {
+		r := newFailSafeRig(t, st, st, clk, func(oc *core.OperationalCredentials) func(context.Context, datatype.FabricIndex) {
+			return func(ctx context.Context, fi datatype.FabricIndex) {
 				if hold.Load() {
 					close(atRollback)
 					<-release
@@ -123,7 +126,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing
 			t.Fatal("CommissioningComplete failed")
 		}
 		defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
-		if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+		if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 			t.Fatalf("ArmFailSafe over PASE: %+v, %v", resp, err)
 		}
 		hold.Store(true)
@@ -135,7 +138,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing
 		armed := make(chan struct{})
 		go func() {
 			defer close(armed)
-			resp, armErr = r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+			resp, armErr = r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		}()
 		synctest.Wait()
 		close(release)

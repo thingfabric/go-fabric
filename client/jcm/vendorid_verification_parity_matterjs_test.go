@@ -28,6 +28,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/jcm"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -259,7 +260,7 @@ func TestVendorIdVerificationParity(t *testing.T) {
 		t.Parallel()
 		sc := newStatementCase(t, 0x0001)
 		var asked []byte
-		lookup := func(_ context.Context, vendor uint16, keyID []byte) ([]byte, error) {
+		lookup := func(_ context.Context, vendor datatype.VendorID, keyID []byte) ([]byte, error) {
 			if vendor != sc.f.vendorID {
 				t.Errorf("lookup for vendor %#x", vendor)
 			}

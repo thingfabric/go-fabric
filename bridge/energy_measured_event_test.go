@@ -9,8 +9,10 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/measurement"
+	electricalenergymeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
+
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -120,20 +122,20 @@ func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
-		var ep uint16
+		var ep datatype.EndpointNumber
 		for _, e := range b.Topology().Bridged() {
 			ep = e.ID
 		}
 		var lister contract.ClusterEventLister
 		for _, srv := range endpoint.ClusterServers(b.Topology().FindByID(ep)) {
-			if srv.MatterClusterID() == measurement.ClusterElectricalEnergy {
+			if srv.MatterClusterID() == electricalenergymeasurement.ClusterID {
 				lister, _ = srv.(contract.ClusterEventLister)
 			}
 		}
-		if lister == nil || !slices.Contains(lister.MatterEvents(), measurement.ElectricalEnergyEventCumulativeMeasured) {
+		if lister == nil || !slices.Contains(lister.MatterEvents(), electricalenergymeasurement.EventCumulativeEnergyMeasured) {
 			t.Fatal("the ElectricalEnergyMeasurement server does not list CumulativeEnergyMeasured")
 		}
-		events := func() int { return len(b.EventLog().Query(ep, measurement.ClusterElectricalEnergy, 0x00, 0)) }
+		events := func() int { return len(b.EventLog().Query(ep, electricalenergymeasurement.ClusterID, 0x00, 0)) }
 
 		src.set(1.5)
 		if n := events(); n != 1 {
@@ -144,11 +146,11 @@ func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 			t.Fatalf("after an unchanged notification: %d CumulativeEnergyMeasured events, want still 1", n)
 		}
 		src.set(2.25)
-		got := b.EventLog().Query(ep, measurement.ClusterElectricalEnergy, 0x00, 0)
+		got := b.EventLog().Query(ep, electricalenergymeasurement.ClusterID, 0x00, 0)
 		if len(got) != 2 {
 			t.Fatalf("after a second change: %d CumulativeEnergyMeasured events, want 2", len(got))
 		}
-		data, ok := got[1].Payload.(measurement.CumulativeEnergyMeasuredEvent)
+		data, ok := got[1].Payload.(electricalenergymeasurement.CumulativeEnergyMeasuredEvent)
 		if !ok || data.EnergyImported == nil || data.EnergyImported.Energy != 2250 || data.EnergyExported != nil {
 			t.Fatalf("event payload %#v, want EnergyImported 2250 mWh and no EnergyExported", got[1].Payload)
 		}

@@ -29,11 +29,11 @@ func TestRootMountsLabelsLocalizationAndDiagnostics(t *testing.T) {
 	servers, _ := testRootClusters(t)
 	ids := make([]uint32, 0, len(servers))
 	for _, s := range servers {
-		ids = append(ids, s.MatterClusterID())
+		ids = append(ids, uint32(s.MatterClusterID()))
 	}
 	for _, id := range []uint32{
-		fixedlabeldef.ClusterID, userlabeldef.ClusterID, lcfgdef.ClusterID, tfldef.ClusterID,
-		unitdef.ClusterID, swdiagdef.ClusterID, ethdiagdef.ClusterID,
+		uint32(fixedlabeldef.ClusterID), uint32(userlabeldef.ClusterID), uint32(lcfgdef.ClusterID), uint32(tfldef.ClusterID),
+		uint32(unitdef.ClusterID), uint32(swdiagdef.ClusterID), uint32(ethdiagdef.ClusterID),
 	} {
 		if !slices.Contains(ids, id) {
 			t.Errorf("root does not serve cluster 0x%04X", id)

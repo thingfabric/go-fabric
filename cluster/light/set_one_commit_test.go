@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -16,7 +17,7 @@ import (
 func TestSetIsOneCommit(t *testing.T) {
 	t.Parallel()
 	_, srv := fullColorControl(t)
-	paritytest.SetIsOneCommit(t, "*light.ColorControlServer", srv, map[uint32]any{
+	paritytest.SetIsOneCommit(t, "*light.ColorControlServer", srv, map[datatype.AttributeID]any{
 		ccdef.AttrCurrentX: uint16(20000),
 		ccdef.AttrOptions:  uint8(1),
 	})

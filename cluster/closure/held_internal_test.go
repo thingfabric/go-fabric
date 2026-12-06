@@ -9,6 +9,7 @@ import (
 
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestHeldServerReadsTheServersState: the specserver.Server a self-held server
@@ -18,8 +19,8 @@ import (
 func TestHeldServerReadsTheServersState(t *testing.T) {
 	t.Parallel()
 	sentinel := struct{ held bool }{true}
-	srv, err := newHeld(cd.Definition, specserver.Selection{Features: uint32(cd.FeaturePositioning | cd.FeatureTranslation)}, func(uint32) (any, bool) { return sentinel, true },
-		func(context.Context, uint32, any) (any, error) { return nil, nil })
+	srv, err := newHeld(cd.Definition, specserver.Selection{Features: uint32(cd.FeaturePositioning | cd.FeatureTranslation)}, func(datatype.AttributeID) (any, bool) { return sentinel, true },
+		func(context.Context, datatype.CommandID, any) (any, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

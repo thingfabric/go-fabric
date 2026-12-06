@@ -12,12 +12,13 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 )
 
 // lightEndpoint returns the endpoint number the running node gave the
 // light, false when the topology has none.
-func lightEndpoint(n *node.Node) (uint16, bool) {
+func lightEndpoint(n *node.Node) (datatype.EndpointNumber, bool) {
 	devices := n.Topology().Devices
 	for i := range devices {
 		if devices[i].Key.String() == "light-1" {
@@ -51,8 +52,8 @@ func TestQuickstartDevice(t *testing.T) {
 			t.Fatalf("run %d: the light is not in the topology", run)
 		}
 		if run == 0 {
-			first = id
-		} else if id != first {
+			first = uint16(id)
+		} else if id != datatype.EndpointNumber(first) {
 			t.Errorf("run %d: the light moved from endpoint %d to %d", run, first, id)
 		}
 		p, err := n.SetupPayload()

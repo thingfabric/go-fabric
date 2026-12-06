@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	ctldcl "thingfabric.dev/go-fabric/controller/dcl"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 )
 
@@ -106,7 +107,7 @@ type Snapshot struct {
 	skipped   int
 	// vendors are the vendor list's records over the static vendors
 	// ([Snapshot.Vendors]).
-	vendors map[uint16]Vendor
+	vendors map[datatype.VendorID]Vendor
 	// seed is the vendor list as the file states it ([Snapshot.VendorSeed]).
 	seed *dcl.VendorSeed
 }

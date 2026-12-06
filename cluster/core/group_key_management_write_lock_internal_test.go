@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -38,12 +39,12 @@ func (p *gkmWriteLockProbe) SetGroupKeyMapping(ctx context.Context, m store.Grou
 	return p.Store.SetGroupKeyMapping(ctx, m)
 }
 
-func (p *gkmWriteLockProbe) RemoveGroupKeyMapping(ctx context.Context, fabric uint8, groupID uint16) error {
+func (p *gkmWriteLockProbe) RemoveGroupKeyMapping(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) error {
 	p.note("RemoveGroupKeyMapping")
 	return p.Store.RemoveGroupKeyMapping(ctx, fabric, groupID)
 }
 
-func (p *gkmWriteLockProbe) ReplaceGroupKeyMappings(ctx context.Context, fabric uint8, m []store.GroupKeyMapping) error {
+func (p *gkmWriteLockProbe) ReplaceGroupKeyMappings(ctx context.Context, fabric datatype.FabricIndex, m []store.GroupKeyMapping) error {
 	p.note("ReplaceGroupKeyMappings")
 	return p.Store.ReplaceGroupKeyMappings(ctx, fabric, m)
 }

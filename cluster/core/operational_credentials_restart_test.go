@@ -17,12 +17,14 @@ import (
 	"sync"
 	"testing"
 
+	_ "modernc.org/sqlite"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
-
-	_ "modernc.org/sqlite"
 )
 
 // restartStore is what the restart tests read and write: the cluster's
@@ -31,9 +33,9 @@ type restartStore interface {
 	core.StoreFacade
 	GetSetting(ctx context.Context, key string) (string, bool, error)
 	SetSetting(ctx context.Context, key, value string) error
-	UpdateFabricVendorID(ctx context.Context, fabricIndex uint8, vendorID uint16) error
-	ListACL(ctx context.Context, fabricIndex uint8) ([]mstore.ACLEntry, error)
-	ListGroupKeySets(ctx context.Context, fabricIndex uint8) ([]mstore.GroupKeySet, error)
+	UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error
+	ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]mstore.ACLEntry, error)
+	ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]mstore.GroupKeySet, error)
 }
 
 // restartStores are the two stores a node runs on: the in-memory one and
@@ -82,8 +84,8 @@ func (c *crashingStore) SetSetting(ctx context.Context, key, value string) error
 	return c.write(func() error { return c.restartStore.SetSetting(ctx, key, value) })
 }
 
-func (c *crashingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (uint8, error) {
-	var idx uint8
+func (c *crashingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
+	var idx datatype.FabricIndex
 	err := c.write(func() error {
 		var err error
 		idx, err = c.restartStore.AddFabric(ctx, rec)
@@ -92,15 +94,15 @@ func (c *crashingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) 
 	return idx, err
 }
 
-func (c *crashingStore) UpdateFabricNodeID(ctx context.Context, fabricIndex uint8, nodeID uint64) error {
+func (c *crashingStore) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	return c.write(func() error { return c.restartStore.UpdateFabricNodeID(ctx, fabricIndex, nodeID) })
 }
 
-func (c *crashingStore) UpdateFabricVendorID(ctx context.Context, fabricIndex uint8, vendorID uint16) error {
+func (c *crashingStore) UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error {
 	return c.write(func() error { return c.restartStore.UpdateFabricVendorID(ctx, fabricIndex, vendorID) })
 }
 
-func (c *crashingStore) RemoveFabric(ctx context.Context, fabricIndex uint8) error {
+func (c *crashingStore) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return c.write(func() error { return c.restartStore.RemoveFabric(ctx, fabricIndex) })
 }
 
@@ -108,7 +110,7 @@ func (c *crashingStore) UpsertIdentity(ctx context.Context, rec mstore.IdentityR
 	return c.write(func() error { return c.restartStore.UpsertIdentity(ctx, rec) })
 }
 
-func (c *crashingStore) ReplaceACL(ctx context.Context, fabricIndex uint8, entries []mstore.ACLEntry) error {
+func (c *crashingStore) ReplaceACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []mstore.ACLEntry) error {
 	return c.write(func() error { return c.restartStore.ReplaceACL(ctx, fabricIndex, entries) })
 }
 
@@ -116,19 +118,19 @@ func (c *crashingStore) UpsertGroupKeySet(ctx context.Context, rec mstore.GroupK
 	return c.write(func() error { return c.restartStore.UpsertGroupKeySet(ctx, rec) })
 }
 
-func (c *crashingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex uint8, cr mstore.FabricCredentials) error {
+func (c *crashingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, cr mstore.FabricCredentials) error {
 	return c.write(func() error { return c.restartStore.UpdateFabricCredentials(ctx, fabricIndex, cr) })
 }
 
-func (c *crashingStore) UpdateFabricVIDVerification(ctx context.Context, fabricIndex uint8, statement, vvsc []byte) error {
+func (c *crashingStore) UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error {
 	return c.write(func() error { return c.restartStore.UpdateFabricVIDVerification(ctx, fabricIndex, statement, vvsc) })
 }
 
-func (c *crashingStore) CommitFabric(ctx context.Context, fabricIndex uint8) error {
+func (c *crashingStore) CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return c.write(func() error { return c.restartStore.CommitFabric(ctx, fabricIndex) })
 }
 
-func (c *crashingStore) RollbackFabric(ctx context.Context, fabricIndex uint8) (mstore.FabricPending, error) {
+func (c *crashingStore) RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.FabricPending, error) {
 	was := mstore.FabricCommitted
 	err := c.write(func() error {
 		var err error
@@ -142,7 +144,7 @@ func (c *crashingStore) SetSettings(ctx context.Context, values map[string]strin
 	return c.write(func() error { return c.restartStore.SetSettings(ctx, values) })
 }
 
-func (c *crashingStore) RemoveGroupKeysByFabric(ctx context.Context, fabricIndex uint8) error {
+func (c *crashingStore) RemoveGroupKeysByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return c.write(func() error { return c.restartStore.RemoveGroupKeysByFabric(ctx, fabricIndex) })
 }
 
@@ -218,13 +220,13 @@ func testRestartRevertsAddNOC(t *testing.T, open func(*testing.T) restartStore) 
 				t.Fatalf("crash after write %d of %d: %d fabric(s) survived the restart without CommissioningComplete", crashAfter, total, len(fabrics))
 			}
 			for idx := uint8(1); idx <= 2; idx++ {
-				if _, err := inner.GetIdentity(ctx, idx); !errors.Is(err, mstore.ErrIdentityNotFound) {
+				if _, err := inner.GetIdentity(ctx, datatype.FabricIndex(idx)); !errors.Is(err, mstore.ErrIdentityNotFound) {
 					t.Errorf("crash after write %d: the identity of fabric %d survived (err=%v)", crashAfter, idx, err)
 				}
-				if acl, _ := inner.ListACL(ctx, idx); len(acl) != 0 {
+				if acl, _ := inner.ListACL(ctx, datatype.FabricIndex(idx)); len(acl) != 0 {
 					t.Errorf("crash after write %d: %d ACL entries of fabric %d survived", crashAfter, len(acl), idx)
 				}
-				if sets, _ := inner.ListGroupKeySets(ctx, idx); len(sets) != 0 {
+				if sets, _ := inner.ListGroupKeySets(ctx, datatype.FabricIndex(idx)); len(sets) != 0 {
 					t.Errorf("crash after write %d: %d group key sets of fabric %d survived", crashAfter, len(sets), idx)
 				}
 			}
@@ -243,22 +245,22 @@ func commissionTestFabricTolerant(ctx context.Context, t *testing.T, oc *core.Op
 
 // prepareAddNOC runs AddTrustedRootCertificate and CSRRequest on oc and
 // returns the AddNOC request for a NOC minted over the pending key.
-func prepareAddNOC(ctx context.Context, t *testing.T, oc *core.OperationalCredentials) core.AddNOCRequest {
+func prepareAddNOC(ctx context.Context, t *testing.T, oc *core.OperationalCredentials) opcredsdef.AddNocRequest {
 	t.Helper()
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	rootRaw := buildCoreSignedCert(t, rootPriv, true, rootPriv)
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw}); err != nil {
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 	pendingPub := issueCSRPendingPubKey(ctx, t, oc, false)
-	return core.AddNOCRequest{
-		NOCValue:         buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
-		IPKValue:         make([]byte, 16),
+	return opcredsdef.AddNocRequest{
+		NocValue:         buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
+		IpkValue:         make([]byte, 16),
 		CaseAdminSubject: 0xABCD,
-		AdminVendorID:    0x1234,
+		AdminVendorId:    0x1234,
 	}
 }
 
@@ -309,7 +311,7 @@ func TestOpcreds_RestartBeforeCommissioningComplete_RevertsUpdateNOC(t *testing.
 func testRestartRevertsUpdateNOC(t *testing.T, open func(*testing.T) restartStore) {
 	t.Helper()
 	// Count the writes of a clean UpdateNOC that moves the node id.
-	updateWrites := func(t *testing.T, crashAfter int) (inner restartStore, before mstore.IdentityRecord, beforeNode uint64, idx uint8, writes int) {
+	updateWrites := func(t *testing.T, crashAfter int) (inner restartStore, before mstore.IdentityRecord, beforeNode datatype.NodeID, idx datatype.FabricIndex, writes int) {
 		t.Helper()
 		ctx := context.Background()
 		inner = open(t)
@@ -330,7 +332,7 @@ func testRestartRevertsUpdateNOC(t *testing.T, open func(*testing.T) restartStor
 			cs.crashAfter = start + crashAfter
 		}
 		cs.mu.Unlock()
-		_, _ = oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
+		_, _ = oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 		cs.mu.Lock()
 		writes = cs.writes - start
 		cs.mu.Unlock()
@@ -365,7 +367,9 @@ func testRestartRevertsUpdateNOC(t *testing.T, open func(*testing.T) restartStor
 // failingRemoveStore is a store whose fabric removal fails.
 type failingRemoveStore struct{ restartStore }
 
-func (failingRemoveStore) RemoveFabric(context.Context, uint8) error { return errCrashed }
+func (failingRemoveStore) RemoveFabric(context.Context, datatype.FabricIndex) error {
+	return errCrashed
+}
 
 // syncBuffer is a bytes.Buffer safe for a logger's concurrent writes.
 type syncBuffer struct {
@@ -405,7 +409,7 @@ func TestOpcreds_RemoveFabricStoreFailureAfterLeaving(t *testing.T) {
 	commitForTest(t, oc)
 	oc.ClearPendingState()
 	left := 0
-	oc.SetOnFabricLeaving(func(context.Context, uint8) { left++ })
+	oc.SetOnFabricLeaving(func(context.Context, datatype.FabricIndex) { left++ })
 	if err := oc.RemoveFabric(ctx, idx); err == nil {
 		t.Fatal("RemoveFabric succeeded over a failing store")
 	}
@@ -423,16 +427,16 @@ func TestOpcreds_RemoveFabricStoreFailureAfterLeaving(t *testing.T) {
 // legacyMarker is the JSON a release before v8 wrote under
 // operational_credentials.pending_noc[_update] (operational_credentials_pending.go).
 type legacyMarker struct {
-	Op            string `json:"op"`
-	FabricIndex   uint8  `json:"fabric_index,omitempty"`
-	FabricID      uint64 `json:"fabric_id"`
-	RootPublicKey []byte `json:"root_public_key"`
-	NOC           []byte `json:"noc,omitempty"`
-	ICAC          []byte `json:"icac,omitempty"`
-	PrivateKey    []byte `json:"private_key,omitempty"`
-	IPK           []byte `json:"ipk,omitempty"`
-	NodeID        uint64 `json:"node_id,omitempty"`
-	VendorID      uint16 `json:"vendor_id,omitempty"`
+	Op            string               `json:"op"`
+	FabricIndex   datatype.FabricIndex `json:"fabric_index,omitempty"`
+	FabricID      datatype.FabricID    `json:"fabric_id"`
+	RootPublicKey []byte               `json:"root_public_key"`
+	NOC           []byte               `json:"noc,omitempty"`
+	ICAC          []byte               `json:"icac,omitempty"`
+	PrivateKey    []byte               `json:"private_key,omitempty"`
+	IPK           []byte               `json:"ipk,omitempty"`
+	NodeID        datatype.NodeID      `json:"node_id,omitempty"`
+	VendorID      datatype.VendorID    `json:"vendor_id,omitempty"`
 }
 
 // TestOpcreds_LegacyMarkerRolledBackAtStart pins the one path left for a
@@ -513,7 +517,7 @@ func TestOpcreds_LegacyMarkerRolledBackAtStart(t *testing.T) {
 			}
 			fabCtx := im.WithFabricFilter(ctx, true, fab.FabricIndex)
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
-			if resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 				t.Fatalf("UpdateNOC: %+v, %v", resp, err)
 			}
 			commitForTest(t, oc) // the upgrade marked the row committed

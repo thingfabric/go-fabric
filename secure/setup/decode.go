@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -82,7 +83,7 @@ type ManualPayload struct {
 	Passcode uint32
 	// VendorID and ProductID are set by the 21-digit form only; 0 is
 	// "unspecified" (§2.5.2, §2.5.3).
-	VendorID  uint16
+	VendorID  datatype.VendorID
 	ProductID uint16
 	// HasVendorProduct is true for the 21-digit form (VID_PID_PRESENT).
 	HasVendorProduct bool
@@ -177,13 +178,13 @@ func decodeQRPart(part string) (Payload, error) {
 	}
 	// G115 below: field masks every value to its width, which fits its type.
 	p := Payload{
-		Version:       uint8(field(0, 3)),          //nolint:gosec // G115: masked to width
-		VendorID:      uint16(field(3, 16)),        //nolint:gosec // G115: masked to width
-		ProductID:     uint16(field(19, 16)),       //nolint:gosec // G115: masked to width
-		CustomFlow:    uint8(field(35, 2)),         //nolint:gosec // G115: masked to width
-		DiscoveryCaps: DiscoveryCaps(field(37, 8)), //nolint:gosec // G115: masked to width
-		Discriminator: uint16(field(45, 12)),       //nolint:gosec // G115: masked to width
-		Passcode:      uint32(field(57, 27)),       //nolint:gosec // G115: masked to width
+		Version:       uint8(field(0, 3)),              //nolint:gosec // G115: masked to width
+		VendorID:      datatype.VendorID(field(3, 16)), //nolint:gosec // G115: masked to width
+		ProductID:     uint16(field(19, 16)),           //nolint:gosec // G115: masked to width
+		CustomFlow:    uint8(field(35, 2)),             //nolint:gosec // G115: masked to width
+		DiscoveryCaps: DiscoveryCaps(field(37, 8)),     //nolint:gosec // G115: masked to width
+		Discriminator: uint16(field(45, 12)),           //nolint:gosec // G115: masked to width
+		Passcode:      uint32(field(57, 27)),           //nolint:gosec // G115: masked to width
 	}
 	// PairingCodeSchema.ts:279-286 (validate).
 	if p.Version != 0 {
@@ -436,6 +437,6 @@ func DecodeManualCode(s string) (ManualPayload, error) {
 	if vid > 0xFFFF || pid > 0xFFFF {
 		return ManualPayload{}, invalid("Invalid vendor/product ID %d/%d in onboarding payload", vid, pid)
 	}
-	mp.VendorID, mp.ProductID = uint16(vid), uint16(pid)
+	mp.VendorID, mp.ProductID = datatype.VendorID(vid), uint16(pid)
 	return mp, nil
 }

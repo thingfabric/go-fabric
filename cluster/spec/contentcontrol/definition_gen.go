@@ -15,56 +15,57 @@ package contentcontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x050F
-	Name             = "ContentControl"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x050F
+	Name                         = "ContentControl"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrEnabled                         uint32 = 0x0000 // bool, M, R V
-	AttrOnDemandRatings                 uint32 = 0x0001 // list[RatingNameStruct], OCR, R V
-	AttrOnDemandRatingThreshold         uint32 = 0x0002 // string, OCR, R V
-	AttrScheduledContentRatings         uint32 = 0x0003 // list[RatingNameStruct], SCR, R V
-	AttrScheduledContentRatingThreshold uint32 = 0x0004 // string, SCR, R V
-	AttrScreenDailyTime                 uint32 = 0x0005 // elapsed-s, ST, R V
-	AttrRemainingScreenTime             uint32 = 0x0006 // elapsed-s, ST, R V
-	AttrBlockUnrated                    uint32 = 0x0007 // bool, BU, R V
-	AttrBlockChannelList                uint32 = 0x0008 // list[BlockChannelStruct], BC, R V
-	AttrBlockApplicationList            uint32 = 0x0009 // list[AppInfoStruct], BA, R V
-	AttrBlockContentTimeWindow          uint32 = 0x000A // list[TimeWindowStruct], BTW, R V
+	AttrEnabled                         datatype.AttributeID = 0x0000 // bool, M, R V
+	AttrOnDemandRatings                 datatype.AttributeID = 0x0001 // list[RatingNameStruct], OCR, R V
+	AttrOnDemandRatingThreshold         datatype.AttributeID = 0x0002 // string, OCR, R V
+	AttrScheduledContentRatings         datatype.AttributeID = 0x0003 // list[RatingNameStruct], SCR, R V
+	AttrScheduledContentRatingThreshold datatype.AttributeID = 0x0004 // string, SCR, R V
+	AttrScreenDailyTime                 datatype.AttributeID = 0x0005 // elapsed-s, ST, R V
+	AttrRemainingScreenTime             datatype.AttributeID = 0x0006 // elapsed-s, ST, R V
+	AttrBlockUnrated                    datatype.AttributeID = 0x0007 // bool, BU, R V
+	AttrBlockChannelList                datatype.AttributeID = 0x0008 // list[BlockChannelStruct], BC, R V
+	AttrBlockApplicationList            datatype.AttributeID = 0x0009 // list[AppInfoStruct], BA, R V
+	AttrBlockContentTimeWindow          datatype.AttributeID = 0x000A // list[TimeWindowStruct], BTW, R V
 )
 
 // Command ids.
 const (
-	CmdUpdatePin                          uint32 = 0x00 // request → status, timed, PM
-	CmdResetPin                           uint32 = 0x01 // request → ResetPinResponse, timed, PM
-	CmdResetPinResponse                   uint32 = 0x02 // response, PM
-	CmdEnable                             uint32 = 0x03 // request → status, timed, M
-	CmdDisable                            uint32 = 0x04 // request → status, timed, M
-	CmdAddBonusTime                       uint32 = 0x05 // request → status, ST
-	CmdSetScreenDailyTime                 uint32 = 0x06 // request → status, ST
-	CmdBlockUnratedContent                uint32 = 0x07 // request → status, BU
-	CmdUnblockUnratedContent              uint32 = 0x08 // request → status, BU
-	CmdSetOnDemandRatingThreshold         uint32 = 0x09 // request → status, OCR
-	CmdSetScheduledContentRatingThreshold uint32 = 0x0A // request → status, SCR
-	CmdAddBlockChannels                   uint32 = 0x0B // request → status, BC
-	CmdRemoveBlockChannels                uint32 = 0x0C // request → status, BC
-	CmdAddBlockApplications               uint32 = 0x0D // request → status, BA
-	CmdRemoveBlockApplications            uint32 = 0x0E // request → status, BA
-	CmdSetBlockContentTimeWindow          uint32 = 0x0F // request → status, BTW
-	CmdRemoveBlockContentTimeWindow       uint32 = 0x10 // request → status, BTW
+	CmdUpdatePin                          datatype.CommandID = 0x00 // request → status, timed, PM
+	CmdResetPin                           datatype.CommandID = 0x01 // request → ResetPinResponse, timed, PM
+	CmdResetPinResponse                   datatype.CommandID = 0x02 // response, PM
+	CmdEnable                             datatype.CommandID = 0x03 // request → status, timed, M
+	CmdDisable                            datatype.CommandID = 0x04 // request → status, timed, M
+	CmdAddBonusTime                       datatype.CommandID = 0x05 // request → status, ST
+	CmdSetScreenDailyTime                 datatype.CommandID = 0x06 // request → status, ST
+	CmdBlockUnratedContent                datatype.CommandID = 0x07 // request → status, BU
+	CmdUnblockUnratedContent              datatype.CommandID = 0x08 // request → status, BU
+	CmdSetOnDemandRatingThreshold         datatype.CommandID = 0x09 // request → status, OCR
+	CmdSetScheduledContentRatingThreshold datatype.CommandID = 0x0A // request → status, SCR
+	CmdAddBlockChannels                   datatype.CommandID = 0x0B // request → status, BC
+	CmdRemoveBlockChannels                datatype.CommandID = 0x0C // request → status, BC
+	CmdAddBlockApplications               datatype.CommandID = 0x0D // request → status, BA
+	CmdRemoveBlockApplications            datatype.CommandID = 0x0E // request → status, BA
+	CmdSetBlockContentTimeWindow          datatype.CommandID = 0x0F // request → status, BTW
+	CmdRemoveBlockContentTimeWindow       datatype.CommandID = 0x10 // request → status, BTW
 )
 
 // Event ids.
 const (
-	EventRemainingScreenTimeExpired     uint32 = 0x00 // info, ST
-	EventEnteringBlockContentTimeWindow uint32 = 0x01 // info, BTW
+	EventRemainingScreenTimeExpired     datatype.EventID = 0x00 // info, ST
+	EventEnteringBlockContentTimeWindow datatype.EventID = 0x01 // info, BTW
 )
 
 // Feature is a ContentControl FeatureMap bit.
@@ -398,7 +399,7 @@ func (v *ResetPinResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ResetPinResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ResetPinResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdResetPinResponse
 }
 

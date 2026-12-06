@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -40,11 +41,11 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
 	spectest.RoundTrip(t, DSTOffsetStruct{Offset: int32(1), ValidStarting: uint64(1), ValidUntil: spec.ValueOf(uint64(1))}, spec.DecodeStruct[DSTOffsetStruct])
-	spectest.RoundTrip(t, FabricScopedTrustedTimeSourceStruct{NodeId: uint64(1), Endpoint: uint16(1)}, spec.DecodeStruct[FabricScopedTrustedTimeSourceStruct])
+	spectest.RoundTrip(t, FabricScopedTrustedTimeSourceStruct{NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)}, spec.DecodeStruct[FabricScopedTrustedTimeSourceStruct])
 	spectest.RoundTrip(t, TimeZoneStruct{Offset: int32(1), ValidAt: uint64(1), Name: spectest.Ptr("x")}, spec.DecodeStruct[TimeZoneStruct])
-	spectest.RoundTrip(t, TrustedTimeSourceStruct{FabricIndex: uint8(1), NodeId: uint64(1), Endpoint: uint16(1)}, spec.DecodeStruct[TrustedTimeSourceStruct])
+	spectest.RoundTrip(t, TrustedTimeSourceStruct{FabricIndex: datatype.FabricIndex(1), NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)}, spec.DecodeStruct[TrustedTimeSourceStruct])
 	spectest.RoundTripCommand(t, Definition, CmdSetUtcTime, spec.Request, SetUtcTimeRequest{UtcTime: uint64(1), Granularity: GranularityEnum(0), TimeSource: spectest.Ptr(TimeSourceEnum(0))})
-	spectest.RoundTripCommand(t, Definition, CmdSetTrustedTimeSource, spec.Request, SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(FabricScopedTrustedTimeSourceStruct{NodeId: uint64(1), Endpoint: uint16(1)})})
+	spectest.RoundTripCommand(t, Definition, CmdSetTrustedTimeSource, spec.Request, SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(FabricScopedTrustedTimeSourceStruct{NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)})})
 	spectest.RoundTripCommand(t, Definition, CmdSetTimeZone, spec.Request, SetTimeZoneRequest{TimeZone: []TimeZoneStruct{TimeZoneStruct{Offset: int32(1), ValidAt: uint64(1), Name: spectest.Ptr("x")}}})
 	spectest.RoundTripCommand(t, Definition, CmdSetTimeZoneResponse, spec.Response, SetTimeZoneResponse{DstOffsetRequired: true})
 	spectest.RoundTripCommand(t, Definition, CmdSetDstOffset, spec.Request, SetDstOffsetRequest{DstOffset: []DSTOffsetStruct{DSTOffsetStruct{Offset: int32(1), ValidStarting: uint64(1), ValidUntil: spec.ValueOf(uint64(1))}}})
@@ -54,7 +55,7 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTripEvent(t, Definition, EventTimeZoneStatus, TimeZoneStatusEvent{Offset: int32(1), Name: spectest.Ptr("x")})
 	spectest.RoundTripEvent(t, Definition, EventTimeFailure, TimeFailureEvent{})
 	spectest.RoundTripEvent(t, Definition, EventMissingTrustedTimeSource, MissingTrustedTimeSourceEvent{})
-	spectest.RoundTripAttribute(t, Definition, AttrTrustedTimeSource, TrustedTimeSourceStruct{FabricIndex: uint8(1), NodeId: uint64(1), Endpoint: uint16(1)})
+	spectest.RoundTripAttribute(t, Definition, AttrTrustedTimeSource, TrustedTimeSourceStruct{FabricIndex: datatype.FabricIndex(1), NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)})
 	spectest.RoundTripAttribute(t, Definition, AttrTimeZone, spec.List[TimeZoneStruct]([]TimeZoneStruct{TimeZoneStruct{Offset: int32(1), ValidAt: uint64(1), Name: spectest.Ptr("x")}}))
 	spectest.RoundTripAttribute(t, Definition, AttrDstOffset, spec.List[DSTOffsetStruct]([]DSTOffsetStruct{DSTOffsetStruct{Offset: int32(1), ValidStarting: uint64(1), ValidUntil: spec.ValueOf(uint64(1))}}))
 }
@@ -108,12 +109,12 @@ func TestTypedServer(t *testing.T) {
 		TimeZoneListMaxSize:  new(uint8),
 		DstOffsetListMaxSize: new(uint8),
 		SupportsDnsResolve:   new(bool),
-		Null:                 []uint32{0xFFFFFFFF},
+		Null:                 []datatype.AttributeID{0xFFFFFFFF},
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
@@ -121,7 +122,7 @@ func TestTypedServer(t *testing.T) {
 		UtcTime:              spectest.Ptr(uint64(1)),
 		Granularity:          spectest.Ptr(GranularityEnum(0)),
 		TimeSource:           spectest.Ptr(TimeSourceEnum(0)),
-		TrustedTimeSource:    spectest.Ptr(TrustedTimeSourceStruct{FabricIndex: uint8(1), NodeId: uint64(1), Endpoint: uint16(1)}),
+		TrustedTimeSource:    spectest.Ptr(TrustedTimeSourceStruct{FabricIndex: datatype.FabricIndex(1), NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)}),
 		DefaultNtp:           spectest.Ptr("x"),
 		TimeZone:             spectest.Ptr([]TimeZoneStruct{TimeZoneStruct{Offset: int32(1), ValidAt: uint64(1), Name: spectest.Ptr("x")}}),
 		DstOffset:            spectest.Ptr([]DSTOffsetStruct{DSTOffsetStruct{Offset: int32(1), ValidStarting: uint64(1), ValidUntil: spec.ValueOf(uint64(1))}}),
@@ -134,7 +135,7 @@ func TestTypedServer(t *testing.T) {
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -161,7 +162,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleSetUtcTime(func(context.Context, SetUtcTimeRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
@@ -209,7 +210,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("Declare: NoFeatures beside Features is not refused")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -230,10 +231,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdSetUtcTime}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdSetUtcTime}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []uint32{EventDstTableEmpty}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: []datatype.EventID{EventDstTableEmpty}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

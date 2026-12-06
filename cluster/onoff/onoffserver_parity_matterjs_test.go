@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -74,7 +75,7 @@ func (m *mockLight) act(t *testing.T, fn func(ctx context.Context, srv *onoff.Se
 	}
 }
 
-func (m *mockLight) invoke(t *testing.T, cmd uint32, fields any) {
+func (m *mockLight) invoke(t *testing.T, cmd datatype.CommandID, fields any) {
 	t.Helper()
 	m.act(t, func(ctx context.Context, srv *onoff.Server) error {
 		_, err := srv.MatterInvoke(ctx, cmd, fields)
@@ -86,11 +87,11 @@ func (m *mockLight) invoke(t *testing.T, cmd uint32, fields any) {
 // OnOffControl.
 func (m *mockLight) onWithTimedOff(t *testing.T, onTime, offWaitTime uint16) {
 	t.Helper()
-	m.invoke(t, onoff.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: onTime, OffWaitTime: offWaitTime})
+	m.invoke(t, onoffdef.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: onTime, OffWaitTime: offWaitTime})
 }
 
 // write is the local state write of OnTime or OffWaitTime.
-func (m *mockLight) write(t *testing.T, attr uint32, v uint16) {
+func (m *mockLight) write(t *testing.T, attr datatype.AttributeID, v uint16) {
 	t.Helper()
 	m.act(t, func(ctx context.Context, srv *onoff.Server) error { return srv.MatterWrite(ctx, attr, uint64(v)) })
 }
@@ -121,9 +122,9 @@ func (m *mockLight) want(t *testing.T, onOff bool, onTime, offWaitTime int) {
 	}
 	for _, c := range []struct {
 		name string
-		attr uint32
+		attr datatype.AttributeID
 		want int
-	}{{"onTime", onoff.AttrOnTime, onTime}, {"offWaitTime", onoff.AttrOffWaitTime, offWaitTime}} {
+	}{{"onTime", onoffdef.AttrOnTime, onTime}, {"offWaitTime", onoffdef.AttrOffWaitTime, offWaitTime}} {
 		if c.want == skip {
 			continue
 		}
@@ -142,7 +143,7 @@ func (m *mockLight) wantTimers(t *testing.T, timedOn, delayedOff bool) {
 	}
 }
 
-func u16(t *testing.T, srv *onoff.Server, attr uint32) uint16 {
+func u16(t *testing.T, srv *onoff.Server, attr datatype.AttributeID) uint16 {
 	t.Helper()
 	v, ok := srv.MatterRead(attr)
 	u, isU16 := v.(uint16)
@@ -165,7 +166,7 @@ func TestParityMatterJS_OnOffServerTest(t *testing.T) {
 	t.Run("accepts extensions of off-only commands", func(t *testing.T) {
 		// A type-only test in matter.js; here the compile-time assertion
 		// above and an OffOnly server built with the extension.
-		if _, err := onoff.New(onoff.Config{Features: onoff.FeatureOFFONLY, Sink: myOnOffServer{}}); err != nil {
+		if _, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly, Sink: myOnOffServer{}}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -192,7 +193,7 @@ func testAsyncObservers(t *testing.T) {
 	unsubscribe := m.srv.OnAttributeChange(func(change contract.Change) {
 		ids := change.Attributes
 		for _, id := range ids {
-			if id != onoff.AttrOnOff {
+			if id != onoffdef.AttrOnOff {
 				continue
 			}
 			v := m.srv.OnOff()
@@ -204,7 +205,7 @@ func testAsyncObservers(t *testing.T) {
 		}
 	})
 	for range 2 {
-		m.invoke(t, onoff.CmdToggle, nil)
+		m.invoke(t, onoffdef.CmdToggle, nil)
 		pending.Wait()
 	}
 	unsubscribe()
@@ -221,13 +222,13 @@ func testAsyncObservers(t *testing.T) {
 // endpoint advertises OnOffPlugInUnit — the device type is not what the
 // case checks.
 func testOffOnlyCommands(t *testing.T) {
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureOFFONLY})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly})
 	if err != nil {
 		t.Fatal(err)
 	}
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-		Bridged: []node.Endpoint{fabrictest.Endpoint("offonly:1", onoff.DeviceTypeOnOffPlugInUnit, srv)},
+		Bridged: []node.Endpoint{fabrictest.Endpoint("offonly:1", device.OnOffPlugInUnitID, srv)},
 	}})
 	ep, ok := p.Device.EndpointOf("offonly:1")
 	if !ok {
@@ -236,14 +237,14 @@ func testOffOnlyCommands(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	for _, c := range []struct {
-		cmd  uint32
+		cmd  datatype.CommandID
 		want im.StatusCode
 	}{
-		{onoff.CmdOn, im.StatusUnsupportedCommand},
-		{onoff.CmdToggle, im.StatusUnsupportedCommand},
-		{onoff.CmdOff, im.StatusSuccess},
+		{onoffdef.CmdOn, im.StatusUnsupportedCommand},
+		{onoffdef.CmdToggle, im.StatusUnsupportedCommand},
+		{onoffdef.CmdOff, im.StatusSuccess},
 	} {
-		_, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: c.cmd}, nil)
+		_, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: c.cmd}, nil)
 		got := im.StatusSuccess
 		var se *interaction.StatusError
 		switch {
@@ -276,7 +277,7 @@ func testOnWithTimedOff(t *testing.T) {
 	t.Run("holds OffWaitTime indefinitely when set to 0xFFFF", func(t *testing.T) {
 		m := setupLight(t, onoffdef.Patch{})
 		m.onWithTimedOff(t, 5, holdTime)
-		m.invoke(t, onoff.CmdOff, nil)
+		m.invoke(t, onoffdef.CmdOff, nil)
 		m.want(t, false, skip, holdTime)
 		m.advance(3, 100*time.Millisecond)
 		m.want(t, false, skip, holdTime)
@@ -288,9 +289,9 @@ func testOnWithTimedOff(t *testing.T) {
 		m.want(t, true, skip, 50)
 		// An explicit off enters the delayed-off guard period and counts
 		// OffWaitTime down.
-		m.invoke(t, onoff.CmdOff, nil)
+		m.invoke(t, onoffdef.CmdOff, nil)
 		m.want(t, false, skip, skip)
-		m.resolve(t, "OffWaitTime 0", func() bool { return u16(t, m.srv, onoff.AttrOffWaitTime) == 0 })
+		m.resolve(t, "OffWaitTime 0", func() bool { return u16(t, m.srv, onoffdef.AttrOffWaitTime) == 0 })
 		m.want(t, false, skip, 0)
 	})
 
@@ -308,7 +309,7 @@ func testOnWithTimedOff(t *testing.T) {
 		m := setupLight(t, onoffdef.Patch{})
 		m.onWithTimedOff(t, 5, 10)
 		m.wantTimers(t, true, false)
-		m.write(t, onoff.AttrOnTime, holdTime)
+		m.write(t, onoffdef.AttrOnTime, holdTime)
 		m.advance(1, 100*time.Millisecond)
 		m.wantTimers(t, false, false)
 		m.want(t, true, holdTime, skip)
@@ -317,9 +318,9 @@ func testOnWithTimedOff(t *testing.T) {
 	t.Run("stops the delayed-off timer if OffWaitTime is written to 0xFFFF while it runs", func(t *testing.T) {
 		m := setupLight(t, onoffdef.Patch{})
 		m.onWithTimedOff(t, 5, 20)
-		m.invoke(t, onoff.CmdOff, nil)
+		m.invoke(t, onoffdef.CmdOff, nil)
 		m.wantTimers(t, false, true)
-		m.write(t, onoff.AttrOffWaitTime, holdTime)
+		m.write(t, onoffdef.AttrOffWaitTime, holdTime)
 		m.advance(1, 100*time.Millisecond)
 		m.wantTimers(t, false, false)
 		m.want(t, false, skip, holdTime)
@@ -341,7 +342,7 @@ func testOnWithTimedOff(t *testing.T) {
 		// Spec: keep OFF, OffWaitTime the minimum of current and requested.
 		m.want(t, false, skip, 50)
 		// The delayed-off countdown runs and the device stays off.
-		m.resolve(t, "OffWaitTime 0", func() bool { return u16(t, m.srv, onoff.AttrOffWaitTime) == 0 })
+		m.resolve(t, "OffWaitTime 0", func() bool { return u16(t, m.srv, onoffdef.AttrOffWaitTime) == 0 })
 		m.want(t, false, skip, skip)
 	})
 
@@ -349,7 +350,7 @@ func testOnWithTimedOff(t *testing.T) {
 		m := setupLight(t, onoffdef.Patch{})
 		// Spec §1.5.6.5: a write of OffWaitTime from a plain off state does
 		// not start a countdown.
-		m.write(t, onoff.AttrOffWaitTime, 30)
+		m.write(t, onoffdef.AttrOffWaitTime, 30)
 		m.wantTimers(t, false, false)
 		m.advance(3, 100*time.Millisecond)
 		m.want(t, false, skip, 30)
@@ -361,7 +362,7 @@ func testOnWithTimedOff(t *testing.T) {
 		m.wantTimers(t, true, false)
 		// Writing OnTime to 0 ends the timed-on phase but leaves the device
 		// on (CHIP UpdateTimer-on-write).
-		m.write(t, onoff.AttrOnTime, 0)
+		m.write(t, onoffdef.AttrOnTime, 0)
 		m.wantTimers(t, false, false)
 		m.advance(3, 100*time.Millisecond)
 		m.want(t, true, 0, skip)

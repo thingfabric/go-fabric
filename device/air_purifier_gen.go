@@ -12,13 +12,14 @@ import (
 	hepafiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // AirPurifier device type identity: 0x002D, revision 3.
 const (
-	AirPurifierID       schema.DeviceTypeID = 0x002D
-	AirPurifierRevision uint16              = 3
+	AirPurifierID       datatype.DeviceTypeID = 0x002D
+	AirPurifierRevision uint16                = 3
 )
 
 // AirPurifierType returns the AirPurifier device type, matter.js's packages/node/src/devices/air-purifier.ts;

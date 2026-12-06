@@ -15,53 +15,54 @@ package mediaplayback
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0506
-	Name             = "MediaPlayback"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0506
+	Name                         = "MediaPlayback"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrCurrentState         uint32 = 0x0000 // PlaybackStateEnum, M, R V
-	AttrStartTime            uint32 = 0x0001 // epoch-us, AS, R V, X
-	AttrDuration             uint32 = 0x0002 // uint64, AS, R V, X
-	AttrSampledPosition      uint32 = 0x0003 // PlaybackPositionStruct, AS, R V, X
-	AttrPlaybackSpeed        uint32 = 0x0004 // single, AS, R V
-	AttrSeekRangeEnd         uint32 = 0x0005 // uint64, AS, R V, X
-	AttrSeekRangeStart       uint32 = 0x0006 // uint64, AS, R V, X
-	AttrActiveAudioTrack     uint32 = 0x0007 // TrackStruct, AT, R V, X
-	AttrAvailableAudioTracks uint32 = 0x0008 // list[TrackStruct], AT, R V, X
-	AttrActiveTextTrack      uint32 = 0x0009 // TrackStruct, TT, R V, X
-	AttrAvailableTextTracks  uint32 = 0x000A // list[TrackStruct], TT, R V, X
+	AttrCurrentState         datatype.AttributeID = 0x0000 // PlaybackStateEnum, M, R V
+	AttrStartTime            datatype.AttributeID = 0x0001 // epoch-us, AS, R V, X
+	AttrDuration             datatype.AttributeID = 0x0002 // uint64, AS, R V, X
+	AttrSampledPosition      datatype.AttributeID = 0x0003 // PlaybackPositionStruct, AS, R V, X
+	AttrPlaybackSpeed        datatype.AttributeID = 0x0004 // single, AS, R V
+	AttrSeekRangeEnd         datatype.AttributeID = 0x0005 // uint64, AS, R V, X
+	AttrSeekRangeStart       datatype.AttributeID = 0x0006 // uint64, AS, R V, X
+	AttrActiveAudioTrack     datatype.AttributeID = 0x0007 // TrackStruct, AT, R V, X
+	AttrAvailableAudioTracks datatype.AttributeID = 0x0008 // list[TrackStruct], AT, R V, X
+	AttrActiveTextTrack      datatype.AttributeID = 0x0009 // TrackStruct, TT, R V, X
+	AttrAvailableTextTracks  datatype.AttributeID = 0x000A // list[TrackStruct], TT, R V, X
 )
 
 // Command ids.
 const (
-	CmdPlay                uint32 = 0x00 // request → PlaybackResponse, M
-	CmdPause               uint32 = 0x01 // request → PlaybackResponse, M
-	CmdStop                uint32 = 0x02 // request → PlaybackResponse, M
-	CmdStartOver           uint32 = 0x03 // request → PlaybackResponse, O
-	CmdPrevious            uint32 = 0x04 // request → PlaybackResponse, O
-	CmdNext                uint32 = 0x05 // request → PlaybackResponse, O
-	CmdRewind              uint32 = 0x06 // request → PlaybackResponse, VS
-	CmdFastForward         uint32 = 0x07 // request → PlaybackResponse, VS
-	CmdSkipForward         uint32 = 0x08 // request → PlaybackResponse, O
-	CmdSkipBackward        uint32 = 0x09 // request → PlaybackResponse, O
-	CmdPlaybackResponse    uint32 = 0x0A // response, M
-	CmdSeek                uint32 = 0x0B // request → PlaybackResponse, AS
-	CmdActivateAudioTrack  uint32 = 0x0C // request → status, AT
-	CmdActivateTextTrack   uint32 = 0x0D // request → status, TT
-	CmdDeactivateTextTrack uint32 = 0x0E // request → status, TT
+	CmdPlay                datatype.CommandID = 0x00 // request → PlaybackResponse, M
+	CmdPause               datatype.CommandID = 0x01 // request → PlaybackResponse, M
+	CmdStop                datatype.CommandID = 0x02 // request → PlaybackResponse, M
+	CmdStartOver           datatype.CommandID = 0x03 // request → PlaybackResponse, O
+	CmdPrevious            datatype.CommandID = 0x04 // request → PlaybackResponse, O
+	CmdNext                datatype.CommandID = 0x05 // request → PlaybackResponse, O
+	CmdRewind              datatype.CommandID = 0x06 // request → PlaybackResponse, VS
+	CmdFastForward         datatype.CommandID = 0x07 // request → PlaybackResponse, VS
+	CmdSkipForward         datatype.CommandID = 0x08 // request → PlaybackResponse, O
+	CmdSkipBackward        datatype.CommandID = 0x09 // request → PlaybackResponse, O
+	CmdPlaybackResponse    datatype.CommandID = 0x0A // response, M
+	CmdSeek                datatype.CommandID = 0x0B // request → PlaybackResponse, AS
+	CmdActivateAudioTrack  datatype.CommandID = 0x0C // request → status, AT
+	CmdActivateTextTrack   datatype.CommandID = 0x0D // request → status, TT
+	CmdDeactivateTextTrack datatype.CommandID = 0x0E // request → status, TT
 )
 
 // Event ids.
 const (
-	EventStateChanged uint32 = 0x00 // info, O
+	EventStateChanged datatype.EventID = 0x00 // info, O
 )
 
 // Feature is a MediaPlayback FeatureMap bit.
@@ -507,7 +508,7 @@ func (v PlaybackResponse) Clone() PlaybackResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (PlaybackResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (PlaybackResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdPlaybackResponse
 }
 

@@ -77,7 +77,7 @@ var exceptions = map[string]string{
 	"cluster/core.OTASoftwareUpdateRequestor": "ota_requestor_query.go: the query timer and the update delay (unit coresys)",
 	"cluster/core.WiFiNetworkCommissioning":   "network_commissioning_wifi.go: the rejoin timer, the disconnect and the connect / scan deadlines (unit coresec)",
 	"cluster/levelcontrol.NativeSource":       "native.go: the ramp deadline of the host's native transition (unit applight)",
-	"cluster/levelcontrol.nativeWire":         "holds NativeSource (unit applight)",
+	"cluster/levelcontrol.nativeDriven":       "holds NativeSource (unit applight)",
 }
 
 // timerMethods are the method names that arm a timer, on any receiver

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -25,7 +26,7 @@ func corruptCommissionedAt(t *testing.T, st *client.MemoryStore, id string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Save(id, 0, 0xFFFF_FFFE, map[uint32][]byte{5: b}, nil); err != nil {
+	if err := st.Save(id, 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{5: b}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -22,9 +22,9 @@ func TestCompanionsMovedNamesTheWrittenSetpoint(t *testing.T) {
 	t.Parallel()
 	st := setpointState{occupHeat: 2500, occupCool: 2700}
 	next := setpointState{occupHeat: 2400, occupCool: 2700}
-	saw := []SetpointChange{{AttrID: thermoAttrOccupiedCoolingSetpoint, Value: 2700}}
+	saw := []tdef.SetpointChange{{AttrID: thermoAttrOccupiedCoolingSetpoint, Value: 2700}}
 	got := companionsMoved(thermoAttrOccupiedHeatingSetpoint, st, next, saw, nil)
-	if len(got) != 1 || got[0] != (SetpointChange{AttrID: thermoAttrOccupiedHeatingSetpoint, Value: 2400}) {
+	if len(got) != 1 || got[0] != (tdef.SetpointChange{AttrID: thermoAttrOccupiedHeatingSetpoint, Value: 2400}) {
 		t.Errorf("moved %v, want the written heating setpoint at 2400 alone", got)
 	}
 	if got := companionsMoved(thermoAttrOccupiedHeatingSetpoint, st, st, saw, nil); len(got) != 0 {

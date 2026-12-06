@@ -13,6 +13,7 @@ import (
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	whmgdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -380,7 +381,7 @@ func newDemoMeter(name string) *demoMeter { return &demoMeter{name: name} }
 func (m *demoMeter) device(opts device.Options) (*device.ElectricalUtilityMeter, error) {
 	serial := "DEMO-0001"
 	d, err := device.NewElectricalUtilityMeter(opts, mtrid.Declare{Initial: mtrid.Patch{
-		MeterSerialNumber: &serial, Null: []uint32{mtrid.AttrMeterType, mtrid.AttrPointOfDelivery},
+		MeterSerialNumber: &serial, Null: []datatype.AttributeID{mtrid.AttrMeterType, mtrid.AttrPointOfDelivery},
 	}})
 	if err != nil {
 		return withheldOr(d, err)
@@ -395,7 +396,7 @@ func (m *demoMeter) device(opts device.Options) (*device.ElectricalUtilityMeter,
 // to st's (nil to null).
 func identification(st mtrid.State) mtrid.Patch {
 	p := mtrid.Patch{MeterType: st.MeterType, PointOfDelivery: st.PointOfDelivery, MeterSerialNumber: st.MeterSerialNumber}
-	for id, v := range map[uint32]bool{
+	for id, v := range map[datatype.AttributeID]bool{
 		mtrid.AttrMeterType: st.MeterType == nil, mtrid.AttrPointOfDelivery: st.PointOfDelivery == nil,
 		mtrid.AttrMeterSerialNumber: st.MeterSerialNumber == nil,
 	} {

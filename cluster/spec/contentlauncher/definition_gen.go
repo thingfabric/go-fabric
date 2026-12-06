@@ -15,27 +15,28 @@ package contentlauncher
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x050A
-	Name             = "ContentLauncher"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x050A
+	Name                         = "ContentLauncher"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrAcceptHeader                uint32 = 0x0000 // list[string], UP, R V, N
-	AttrSupportedStreamingProtocols uint32 = 0x0001 // SupportedProtocolsBitmap, UP, R V, N
+	AttrAcceptHeader                datatype.AttributeID = 0x0000 // list[string], UP, R V, N
+	AttrSupportedStreamingProtocols datatype.AttributeID = 0x0001 // SupportedProtocolsBitmap, UP, R V, N
 )
 
 // Command ids.
 const (
-	CmdLaunchContent    uint32 = 0x00 // request → LauncherResponse, CS
-	CmdLaunchUrl        uint32 = 0x01 // request → LauncherResponse, UP
-	CmdLauncherResponse uint32 = 0x02 // response, CS | UP
+	CmdLaunchContent    datatype.CommandID = 0x00 // request → LauncherResponse, CS
+	CmdLaunchUrl        datatype.CommandID = 0x01 // request → LauncherResponse, UP
+	CmdLauncherResponse datatype.CommandID = 0x02 // response, CS | UP
 )
 
 // Feature is a ContentLauncher FeatureMap bit.
@@ -737,7 +738,7 @@ func (v LauncherResponse) Clone() LauncherResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (LauncherResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (LauncherResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdLauncherResponse
 }
 

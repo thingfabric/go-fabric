@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -119,7 +120,7 @@ func TestTilt_CommandsMoveBothAxes(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	invoke := func(cmd uint32, fields any) {
+	invoke := func(cmd datatype.CommandID, fields any) {
 		t.Helper()
 		if _, err := srv.MatterInvoke(ctx, cmd, fields); err != nil {
 			t.Fatalf("command 0x%02X: %v", cmd, err)
@@ -160,7 +161,7 @@ func TestTilt_OnlyServerRefusesLiftCommand(t *testing.T) {
 	lift := cover.NewWindowCoveringServer(cover.Config{})
 	for _, c := range []struct {
 		srv *cover.WindowCoveringServer
-		cmd uint32
+		cmd datatype.CommandID
 		req any
 	}{
 		{tilt, wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 1}},
@@ -226,7 +227,7 @@ func TestSetTargetPosition_StoresAndReportsWithoutTheMover(t *testing.T) {
 		t.Fatal(err)
 	}
 	var mu sync.Mutex
-	var reported []uint32
+	var reported []datatype.AttributeID
 	unsub := srv.OnAttributeChange(func(change contract.Change) {
 		ids := change.Attributes
 		mu.Lock()
@@ -249,9 +250,9 @@ func TestSetTargetPosition_StoresAndReportsWithoutTheMover(t *testing.T) {
 		t.Errorf("Mover called %d times by the target setter, want 0", n)
 	}
 	mu.Lock()
-	got := append([]uint32(nil), reported...)
+	got := append([]datatype.AttributeID(nil), reported...)
 	mu.Unlock()
-	want := []uint32{wcdef.AttrOperationalStatus, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrTargetPositionLiftPercent100ths}
+	want := []datatype.AttributeID{wcdef.AttrOperationalStatus, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrTargetPositionLiftPercent100ths}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("reported %v, want %v", got, want)
 	}
@@ -297,9 +298,9 @@ func TestSetTargetPosition_DuringAFailingMoverStands(t *testing.T) {
 	}
 }
 
-// TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape: the generated and
-// the wire request, by value and pointer, the bridge's tag map and the
-// bare value; a nil pointer is refused. A failing Mover restores the tilt
+// TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape: the generated
+// request, by value and pointer; a nil pointer, the tag map and the bare
+// value are refused. A failing Mover restores the tilt
 // target it moved.
 func TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape(t *testing.T) {
 	t.Parallel()
@@ -308,8 +309,6 @@ func TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape(t *testing.T) {
 	for i, req := range []any{
 		wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 100},
 		&wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 200},
-		map[uint8]any{0: uint64(300)},
-		uint16(400),
 	} {
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdGoToTiltPercentage, req); err != nil {
 			t.Fatalf("shape %d (%T): %v", i, req, err)
@@ -319,14 +318,14 @@ func TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape(t *testing.T) {
 			t.Errorf("shape %d: tilt target %v, want %d", i, v, want)
 		}
 	}
-	for _, req := range []any{(*wcdef.GoToTiltPercentageRequest)(nil)} {
+	for _, req := range []any{(*wcdef.GoToTiltPercentageRequest)(nil), map[uint8]any{0: uint64(300)}, uint16(400)} {
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdGoToTiltPercentage, req); err == nil {
 			t.Errorf("%T accepted", req)
 		}
 	}
 	m := &axesMover{err: errors.New("drive refused")}
 	moved, _ := cover.New(cover.Config{Type: uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind), FeatureMap: cover.ServedLiftTiltFeatureMap, InitialTiltPositionPercent100ths: 5000, Mover: m})
-	if _, err := moved.MatterInvoke(ctx, wcdef.CmdGoToTiltPercentage, uint16(1)); err == nil {
+	if _, err := moved.MatterInvoke(ctx, wcdef.CmdGoToTiltPercentage, wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 1}); err == nil {
 		t.Fatal("GoToTiltPercentage succeeded, want the Mover's failure")
 	}
 	if v, _ := moved.MatterRead(wcdef.AttrTargetPositionTiltPercent100ths); v != uint16(5000) {

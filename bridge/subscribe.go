@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	booleanstate "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+
 	clusterpkg "thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -24,6 +26,7 @@ import (
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -97,7 +100,7 @@ const (
 //
 // A test may pin the bound through chunkStatusResponseTimeoutOverride;
 // zero means derive it.
-func (b *Bridge) chunkStatusResponseTimeout(route net.Addr, sessionID uint16) time.Duration {
+func (b *Bridge) chunkStatusResponseTimeout(route net.Addr, sessionID datatype.SessionID) time.Duration {
 	if b.chunkStatusResponseTimeoutOverride > 0 {
 		return b.chunkStatusResponseTimeoutOverride
 	}
@@ -130,7 +133,7 @@ func (b *Bridge) chunkStatusResponseTimeout(route net.Addr, sessionID uint16) ti
 
 // peerSchedule is the peer's MRP schedule the session lookup states for
 // sessionID ([SessionPeerScheduleResolver]); ok false when it states none.
-func (b *Bridge) peerSchedule(sessionID uint16) (idle, active, threshold time.Duration, peerActive, ok bool) {
+func (b *Bridge) peerSchedule(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool) {
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
@@ -232,7 +235,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) {
 		// Advertisement.ts:78-91). The session-teardown path carries it,
 		// so a stopping bridge starts nothing; a fabric being removed
 		// has no announced service left and starts nothing either.
-		m.SetOnSubscriptionTerminated(func(subID uint32, fabricIndex uint8) {
+		m.SetOnSubscriptionTerminated(func(subID uint32, fabricIndex datatype.FabricIndex) {
 			b.forgetPersistedSubscription(subID)
 			if _, quiet := b.quietTerminations.Load(subID); quiet {
 				return
@@ -305,9 +308,9 @@ func (b *Bridge) releaseSubscriptionRouting(subID uint32) {
 type subTarget struct {
 	src                 net.Addr
 	hasPeerSourceNodeID bool
-	peerSourceNodeID    uint64
-	exchangeID          uint16
-	sessionID           uint16
+	peerSourceNodeID    datatype.NodeID
+	exchangeID          datatype.ExchangeID
+	sessionID           datatype.SessionID
 	peerInitiator       bool // true if peer opened the exchange (always true for Subscribe inbound)
 
 	// Authorization context captured at Subscribe time, so ongoing
@@ -316,8 +319,8 @@ type subTarget struct {
 	// the read-response authority on every update). Without these the
 	// engine tick would ship attribute/event data the subject is no
 	// longer (or never was) permitted to see. fabricIndex==0 means PASE.
-	fabricIndex    uint8
-	subjectNodeID  uint64
+	fabricIndex    datatype.FabricIndex
+	subjectNodeID  datatype.NodeID
 	subjectCATs    []uint32
 	fabricFiltered bool
 	// pase records that the subscription was established over a PASE
@@ -331,7 +334,7 @@ type subTarget struct {
 	// report of a re-established subscription, which answers the peer's
 	// StatusResponse to the previous chunk on the same exchange.
 	hasAck     bool
-	ackCounter uint32
+	ackCounter datatype.MessageCounter
 
 	// flush marks the report a subscription sends as its fabric leaves
 	// ([Bridge.reportSubscriptionFlush]): the peer's answer to each of
@@ -376,7 +379,7 @@ func (b *Bridge) subscriptionTargetOf(sub *subscription.Subscription) (subTarget
 // the plain event read (receive_dispatch), the Subscribe-Initial priming report
 // (subscribe_dispatch), and the ongoing event fan-out (authorizedEventReports)
 // so all three enforce identical event authorization.
-func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, fabricIndex uint8, pase bool, subjectNodeID uint64, subjectCATs []uint32) im.EventReadAuthorizer {
+func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, fabricIndex datatype.FabricIndex, pase bool, subjectNodeID datatype.NodeID, subjectCATs []uint32) im.EventReadAuthorizer {
 	checker, _ := dispatcher.(im.ACLChecker)
 	paths, _ := dispatcher.(im.EventPathChecker)
 	return im.EventReadAuthorizer{
@@ -510,15 +513,16 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 // spec (e.g. 0x00 InitialPress).
 //
 // The payload is encoded once, in isolation, before the event is
-// recorded: a payload whose encoder panics, leaves a container open,
-// writes other than one element or tags a container's members against
-// the container's rule is not recorded at all — no event number
+// recorded: a payload of a type the writer cannot encode
+// (im.ErrUnencodableValue), or whose encoder panics, leaves a container
+// open, writes other than one element or tags a container's members
+// against the container's rule is not recorded at all — no event number
 // is consumed, no subscriber is told — and is logged at ERROR. As chip,
 // which encodes the payload when the event is logged and vends the number
 // only on success (src/app/EventManagement.cpp:468-469, :473-478, :479-483
 // at 6170af84); matter.js encodes at report time instead (#625,
 // notes/parity/by_design.md).
-func (b *Bridge) EmitEvent(endpoint uint16, cluster, event uint32, data any, priority contract.EventPriority) {
+func (b *Bridge) EmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	if data != nil {
 		if _, err := encodeValueIsolated(im.AttributeValue{Value: data}); err != nil {
 			logEncodeFailure(b.logger, "matter.event.encode_failed", err,
@@ -575,7 +579,7 @@ func (b *Bridge) recordAndFanOut(m *subscription.Manager, rec im.EventRecord) im
 // MatterEmitEvent is an alias of [Bridge.EmitEvent] satisfying
 // [contract.EventEmitter] — the cluster-side hook signature
 // the bridge passes to model-side receivers via SetMatterEventEmitter.
-func (b *Bridge) MatterEmitEvent(endpoint uint16, cluster, event uint32, data any, priority contract.EventPriority) {
+func (b *Bridge) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	b.EmitEvent(endpoint, cluster, event, data, priority)
 }
 
@@ -653,7 +657,7 @@ func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im
 
 // withSessionAuthMode stamps the PASE auth mode on ctx when sessionID was
 // established over PASE ([Bridge.resolveSessionPASE]).
-func (b *Bridge) withSessionAuthMode(ctx context.Context, sessionID uint16) context.Context {
+func (b *Bridge) withSessionAuthMode(ctx context.Context, sessionID datatype.SessionID) context.Context {
 	if b.resolveSessionPASE(sessionID) {
 		return im.WithAuthModePASE(ctx)
 	}
@@ -675,7 +679,9 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 	if im.IsPASEFromContext(ctx) {
 		return ctx
 	}
-	refuse := func(uint16, uint32, uint8) im.StatusCode { return im.StatusUnsupportedAccess }
+	refuse := func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
+		return im.StatusUnsupportedAccess
+	}
 	aclChecker, hasACL := dispatcher.(im.ACLChecker)
 	if !hasACL {
 		return im.WithAuthority(ctx, refuse)
@@ -686,7 +692,7 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 	}
 	subjectNodeID, subjectCATs := im.SubjectFromContext(ctx)
 	base := ctx
-	return im.WithAuthority(ctx, func(endpoint uint16, clusterID uint32, privilege uint8) im.StatusCode {
+	return im.WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) im.StatusCode {
 		return aclChecker.CheckACL(base, fabricIndex, subjectNodeID, subjectCATs, endpoint, clusterID, privilege)
 	})
 }
@@ -857,7 +863,7 @@ func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatch
 
 // aclWriteInProgress reports whether a chunked write of fabricIndex's ACL
 // (AccessControl, endpoint 0, attribute ACL) holds the attribute.
-func (b *Bridge) aclWriteInProgress(fabricIndex uint8) bool {
+func (b *Bridge) aclWriteInProgress(fabricIndex datatype.FabricIndex) bool {
 	return b.routing.writeHolds.Held(fabricIndex, 0, accessControlClusterID, accessControlACLAttributeID)
 }
 
@@ -865,8 +871,8 @@ func (b *Bridge) aclWriteInProgress(fabricIndex uint8) bool {
 // AccessControl cluster's ACL attribute, the ids im/write_chunking.go
 // names (accessControlCluster, accessControlACL).
 const (
-	accessControlClusterID      uint32 = 0x001F
-	accessControlACLAttributeID uint32 = 0x0000
+	accessControlClusterID      datatype.ClusterID   = 0x001F
+	accessControlACLAttributeID datatype.AttributeID = 0x0000
 )
 
 // subjectRefusedEveryPath walks the subscription's paths, as ctx's subject
@@ -889,18 +895,18 @@ const (
 // as they come.
 func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChecker, dispatcher im.Dispatcher, target subTarget, sub *subscription.Subscription) (refused bool, served [sha256.Size]byte) {
 	digest := sha256.New()
-	note := func(kind byte, endpoint uint16, cluster, detail uint32) {
+	note := func(kind byte, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, detail uint32) {
 		var rec [11]byte
 		rec[0] = kind
-		binary.BigEndian.PutUint16(rec[1:], endpoint)
-		binary.BigEndian.PutUint32(rec[3:], cluster)
+		binary.BigEndian.PutUint16(rec[1:], uint16(endpoint))
+		binary.BigEndian.PutUint32(rec[3:], uint32(cluster))
 		binary.BigEndian.PutUint32(rec[7:], detail)
 		digest.Write(rec[:])
 	}
 	readCtx := im.WithFabricFilter(ctx, target.fabricFiltered, target.fabricIndex)
 	readCtx = im.WithSubject(readCtx, target.subjectNodeID, target.subjectCATs)
 	granted, asked := false, false
-	attrCtx := im.WithAuthority(readCtx, func(endpoint uint16, clusterID uint32, privilege uint8) im.StatusCode {
+	attrCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) im.StatusCode {
 		asked = true
 		if granted {
 			// The walk's answer is known; read nothing more.
@@ -935,14 +941,14 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 		if checker.CheckACL(readCtx, target.fabricIndex, target.subjectNodeID, target.subjectCATs, rr.Path.Endpoint, rr.Path.Cluster, priv) != im.StatusUnsupportedAccess {
 			return false, served
 		}
-		note('a', rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
+		note('a', rr.Path.Endpoint, rr.Path.Cluster, uint32(rr.Path.Attribute))
 		refused = true
 	}
 	if granted {
 		return false, served
 	}
 	auth := b.eventReadAuthorizer(dispatcher, target.fabricIndex, false, target.subjectNodeID, target.subjectCATs)
-	eventCtx := im.WithAuthority(readCtx, func(endpoint uint16, clusterID uint32, _ uint8) im.StatusCode {
+	eventCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, _ uint8) im.StatusCode {
 		asked = true
 		if granted {
 			return im.StatusUnsupportedAccess
@@ -992,7 +998,7 @@ func notServed(st im.StatusCode) bool {
 // pinnedACL is a fabric's ACL as one listing returned it, attached to a
 // context by [withPinnedACL].
 type pinnedACL struct {
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	entries     []store.ACLEntry
 }
 
@@ -1000,7 +1006,7 @@ type pinnedACLKey struct{}
 
 // withPinnedACL has every access check made under ctx judge fabricIndex
 // against entries instead of reading the ACL source again.
-func withPinnedACL(ctx context.Context, fabricIndex uint8, entries []store.ACLEntry) context.Context {
+func withPinnedACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []store.ACLEntry) context.Context {
 	return context.WithValue(ctx, pinnedACLKey{}, pinnedACL{fabricIndex: fabricIndex, entries: entries})
 }
 
@@ -1009,7 +1015,7 @@ func withPinnedACL(ctx context.Context, fabricIndex uint8, entries []store.ACLEn
 // fabric asked for ([withPinnedACL]).
 type pinnedACLSource struct{ inner endpointpkg.ACLLister }
 
-func (s pinnedACLSource) ListACL(ctx context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (s pinnedACLSource) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
 	if pin, ok := ctx.Value(pinnedACLKey{}).(pinnedACL); ok && pin.fabricIndex == fabricIndex {
 		return pin.entries, nil
 	}
@@ -1167,7 +1173,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 // (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts
 // :449-459), and a closing advertiser advertises nothing
 // (DeviceAdvertiser.ts:331-332, :356-357).
-func (b *Bridge) closeRefusedFlush(subID uint32, exchangeID uint16, cause error) {
+func (b *Bridge) closeRefusedFlush(subID uint32, exchangeID datatype.ExchangeID, cause error) {
 	b.quietTerminations.Store(subID, struct{}{})
 	defer b.quietTerminations.Delete(subID)
 	b.closeRefusedSubscription(subID, exchangeID, cause)
@@ -1290,9 +1296,9 @@ func (b *Bridge) noteUpdateDelivered(subID uint32) {
 // while its reporter waits ([Bridge.deliverOngoingReport]).
 type owedReport struct {
 	subID      uint32
-	exchangeID uint16 // the report's exchange, whose wait the ACK pump ends
+	exchangeID datatype.ExchangeID // the report's exchange, whose wait the ACK pump ends
 	paths      []im.ConcreteAttributePath
-	eventsFrom uint64
+	eventsFrom datatype.EventNumber
 	hasEvents  bool
 	// settled is taken by whoever settles the update — the reporter at
 	// the end of its wait, or the ACK pump when the report's last message
@@ -1361,7 +1367,7 @@ func (o *owedReport) requeueAborted(sub *subscription.Subscription) {
 // SessionClosed ran before the manager's CloseSession. The subscription
 // closes with its session either way; the count reaches nothing on the
 // wire (review II, DR5b-c1-06).
-func (b *Bridge) deliverOngoingReport(sub *subscription.Subscription, target subTarget, report im.ReportData, owed *owedReport, op string) (exchangeID uint16, delivered bool) {
+func (b *Bridge) deliverOngoingReport(sub *subscription.Subscription, target subTarget, report im.ReportData, owed *owedReport, op string) (exchangeID datatype.ExchangeID, delivered bool) {
 	owed.subID = sub.ID
 	counters, exch, wait, err := b.sendInitiatedReportArmed(target, report, true)
 	if err != nil {
@@ -1427,7 +1433,7 @@ func (b *Bridge) deliverOngoingReport(sub *subscription.Subscription, target sub
 // tracked message — no tracker, a reliable connection). A message the
 // pump gave up before the record existed is settled here as it would have
 // been then (review II, R2-P4-nv-07).
-func (b *Bridge) recordOngoingReport(sessionID uint16, counters []uint32, owed *owedReport) uint64 {
+func (b *Bridge) recordOngoingReport(sessionID datatype.SessionID, counters []datatype.MessageCounter, owed *owedReport) uint64 {
 	if len(counters) == 0 {
 		return 0
 	}
@@ -1455,7 +1461,7 @@ var reportAnswerBoundForTests time.Duration
 // without an answer (the session's close, the ACK pump giving the message
 // up) — or aborted by the engine's stop. An answer's standalone ack goes
 // out at once: nothing of ours follows on the exchange to piggyback it on.
-func (b *Bridge) awaitReportAnswer(target subTarget, exchangeID uint16, wait <-chan statusAnswer, op string) (answer statusAnswer, answered, aborted bool) {
+func (b *Bridge) awaitReportAnswer(target subTarget, exchangeID datatype.ExchangeID, wait <-chan statusAnswer, op string) (answer statusAnswer, answered, aborted bool) {
 	// One timer from the send, on [Bridge.chunkStatusResponseTimeout]'s
 	// bound: over UDP the sum of two schedule terms — this node's own
 	// retransmissions (with its sender pad) and the peer's, summed on one
@@ -1507,7 +1513,7 @@ func (b *Bridge) awaitReportAnswer(target subTarget, exchangeID uint16, wait <-c
 // :590-603 (the failed update requeued while #sendUpdateErrorCounter <= 2;
 // at the third, a failure of this communication kind gives the
 // subscription up, "The session is left alone").
-func (b *Bridge) noteReportUndelivered(sessionID uint16, counter uint32) {
+func (b *Bridge) noteReportUndelivered(sessionID datatype.SessionID, counter datatype.MessageCounter) {
 	raw, ok := b.reportCounterOwner.LoadAndDelete(reportCounterKey(sessionID, counter))
 	if !ok {
 		return
@@ -1543,7 +1549,7 @@ func (b *Bridge) noteReportUndelivered(sessionID uint16, counter uint32) {
 // live subscription. Consulted by [Bridge.closeSubscriptionByExchange]
 // when the peer answers on that exchange after its reporter stopped
 // waiting.
-func (b *Bridge) rememberReportExchange(subID uint32, sessionID, exchangeID uint16) {
+func (b *Bridge) rememberReportExchange(subID uint32, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) {
 	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: true}
 	if prev, loaded := b.subReportExchange.Swap(subID, key); loaded {
 		if prevKey, ok := prev.(mrp.ExchangeKey); ok && prevKey != key {
@@ -1584,7 +1590,7 @@ func (b *Bridge) forgetReportExchange(subID uint32) {
 // otherwise ([Bridge.deliverOngoingReport]). A report exchange nobody
 // remembers (an initial-report chunk, a timed-request reply, a
 // subscription already reaped) is ignored.
-func (b *Bridge) closeSubscriptionByExchange(sessionID, exchangeID uint16, status im.StatusCode) {
+func (b *Bridge) closeSubscriptionByExchange(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, status im.StatusCode) {
 	raw, ok := b.reportExchangeOwner.Load(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: true})
 	if !ok {
 		return
@@ -1602,7 +1608,7 @@ func (b *Bridge) closeSubscriptionByExchange(sessionID, exchangeID uint16, statu
 // status the peer answers a report with marks the subscription terminated
 // (:947; InvalidSubscription and Failure differ from the others only in
 // the log line, :939-944), and #closeFromUpdate cancels it (:950).
-func (b *Bridge) closeRefusedSubscription(subID uint32, exchangeID uint16, cause error) {
+func (b *Bridge) closeRefusedSubscription(subID uint32, exchangeID datatype.ExchangeID, cause error) {
 	b.routing.subTargets.Delete(subID)
 	b.resetFailedUpdates(subID)
 	b.forgetReportExchange(subID)
@@ -1624,7 +1630,7 @@ func (b *Bridge) closeRefusedSubscription(subID uint32, exchangeID uint16, cause
 // settle; the update itself is settled by the peer's StatusResponse
 // ([Bridge.deliverOngoingReport]). Caller is the inbound HasAck pipeline,
 // which supplies the session from the received message header.
-func (b *Bridge) releaseReportCounter(sessionID uint16, counter uint32) {
+func (b *Bridge) releaseReportCounter(sessionID datatype.SessionID, counter datatype.MessageCounter) {
 	if counter == 0 {
 		return
 	}
@@ -1637,7 +1643,7 @@ func (b *Bridge) releaseReportCounter(sessionID uint16, counter uint32) {
 // an independent random per Matter §4.5.4), so the subscription-owner
 // lookup must be session-scoped — otherwise session A's ACK could
 // release / reap the subscription session B owns.
-func reportCounterKey(sessionID uint16, counter uint32) uint64 {
+func reportCounterKey(sessionID datatype.SessionID, counter datatype.MessageCounter) uint64 {
 	return uint64(sessionID)<<32 | uint64(counter)
 }
 
@@ -1657,7 +1663,7 @@ func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *messag
 	b.routing.subTargets.Store(subID, subTarget{
 		src:                 src,
 		hasPeerSourceNodeID: requestHdr.HasSourceNodeID,
-		peerSourceNodeID:    requestHdr.SourceNodeID,
+		peerSourceNodeID:    datatype.NodeID(requestHdr.SourceNodeID),
 		exchangeID:          proto.ExchangeID,
 		sessionID:           requestHdr.SessionID,
 		peerInitiator:       proto.Initiator,
@@ -1684,8 +1690,8 @@ func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *messag
 // #freeExchangeIdFor); the bridge does so for the exchanges it keeps a
 // table of — the ones it opens on a secure session for BDX and Invoke
 // ([Bridge.openInitiatedExchange]; review II, R2-P2-ctr-03).
-func (b *Bridge) nextOutboundExchangeID() uint16 {
-	return uint16(b.outboundExchangeID.Add(1)) //nolint:gosec // G115: the truncation to 16 bits is the wrap past 0xFFFF to 0
+func (b *Bridge) nextOutboundExchangeID() datatype.ExchangeID {
+	return datatype.ExchangeID(b.outboundExchangeID.Add(1)) //nolint:gosec // G115: the truncation to 16 bits is the wrap past 0xFFFF to 0
 }
 
 // sendReportChunksNotify splits report into per-datagram chunks and ships
@@ -1722,14 +1728,14 @@ func (b *Bridge) nextOutboundExchangeID() uint16 {
 // the chunks before it are this loop's own, on the same key, so arming the
 // final wait up front would have the first of them replace and close it.
 // A failed send disarms it.
-func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, armFinal bool) (counters []uint32, finalWait <-chan statusAnswer, err error) {
+func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, armFinal bool) (counters []datatype.MessageCounter, finalWait <-chan statusAnswer, err error) {
 	limits := b.chunkLimitsFor(target.src, target.sessionID)
 	chunks, err := chunkReportData(b.logger, report, limits.budget, limits.hardCap)
 	if err != nil {
 		debugReplyError(b.logger, "chunk_ongoing_report", target.src, err)
 		return nil, nil, err
 	}
-	counters = make([]uint32, 0, len(chunks))
+	counters = make([]datatype.MessageCounter, 0, len(chunks))
 	ourRole := !target.peerInitiator
 	op := "subscribe.ongoing"
 	if target.flush {
@@ -1738,7 +1744,7 @@ func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, 
 	leg := chunkLeg{
 		op: op, src: target.src,
 		sessionID: target.sessionID, exchangeID: target.exchangeID, role: ourRole,
-		send: func(i int, body []byte) (uint32, error) {
+		send: func(i int, body []byte) (datatype.MessageCounter, error) {
 			if i > 0 {
 				// Chunk N+1 piggybacks the ack of the peer's StatusResponse
 				// to chunk N. chip's ReliableMessageMgr drops it otherwise
@@ -1821,7 +1827,7 @@ func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, 
 // before the waiter exists; the caller receives on wait through
 // [Bridge.awaitFlushedReport], which disarms it. A failed send disarms
 // it here.
-func (b *Bridge) sendInitiatedReportArmed(target subTarget, report im.ReportData, arm bool) (counters []uint32, exchangeID uint16, wait <-chan statusAnswer, err error) {
+func (b *Bridge) sendInitiatedReportArmed(target subTarget, report im.ReportData, arm bool) (counters []datatype.MessageCounter, exchangeID datatype.ExchangeID, wait <-chan statusAnswer, err error) {
 	freshExchangeID := b.nextOutboundExchangeID()
 	freshTarget := target
 	freshTarget.exchangeID = freshExchangeID
@@ -1868,7 +1874,7 @@ const flushStatusResponseTimeout = 500 * time.Millisecond
 // out at once, as for a StatusResponse no chunk loop waited for
 // (receive_dispatch's absorbStatusResponse). It returns the answer and
 // whether one came.
-func (b *Bridge) awaitFlushedReport(ctx context.Context, op string, sessionID, exchangeID uint16, wait <-chan statusAnswer) (answer statusAnswer, answered bool) {
+func (b *Bridge) awaitFlushedReport(ctx context.Context, op string, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, wait <-chan statusAnswer) (answer statusAnswer, answered bool) {
 	timeout := flushStatusResponseTimeout
 	timer := b.clk().NewTimer(timeout)
 	defer timer.Stop()
@@ -1905,7 +1911,7 @@ func (b *Bridge) piggybackOwedAck(target subTarget, ourRole bool) subTarget {
 	return target
 }
 
-func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byte) (uint32, error) {
+func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byte) (datatype.MessageCounter, error) {
 	b.load.imSent.Add(1)
 	b.count(contract.MetricIMSent)
 	b.mu.RLock()
@@ -1953,22 +1959,27 @@ func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byt
 		respProto.HasAck = true
 		respProto.AckCounter = target.ackCounter
 	}
-	body := append(respProto.Marshal(), payload...) //nolint:gocritic // single-allocation join
+	body, err := payloadBytes(respProto, payload)
+	if err != nil {
+		return 0, err
+	}
 
 	respHdr := message.Header{
 		SessionID: target.sessionID,
 	}
 	if target.hasPeerSourceNodeID {
 		respHdr.DestSize = message.DestNodeID
-		respHdr.DestNodeID = target.peerSourceNodeID
+		respHdr.DestNodeID = uint64(target.peerSourceNodeID)
 	}
 
 	var datagram []byte
-	var counter uint32
+	var counter datatype.MessageCounter
 	if target.sessionID == 0 {
 		counter = b.nextUnsecuredCounter()
 		respHdr.MessageCounter = counter
-		datagram = append(respHdr.Marshal(), body...) //nolint:gocritic // single-allocation join
+		if datagram, err = packetBytes(respHdr, body); err != nil {
+			return 0, err
+		}
 	} else {
 		if sessions == nil {
 			return 0, ErrUnsolicitedSessionMissing
@@ -1990,7 +2001,9 @@ func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byt
 		// Tx counter — read it back from the encoded header so the
 		// retransmit tracker stores the canonical value.
 		counter = respHdr.MessageCounter
-		datagram = append(respHdr.Marshal(), enc.Ciphertext...)
+		if datagram, err = packetBytes(respHdr, enc.Ciphertext); err != nil {
+			return 0, err
+		}
 	}
 
 	// Tracked before it is sent, so an ack handled before Send returns is
@@ -2028,7 +2041,7 @@ func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byt
 // has no authenticated peer, and a test may plant a target without any
 // inbound traffic). The record is written by the receive pipeline for
 // every datagram that decrypts under the session.
-func (b *Bridge) currentPeerAddr(sessionID uint16, fallback net.Addr) net.Addr {
+func (b *Bridge) currentPeerAddr(sessionID datatype.SessionID, fallback net.Addr) net.Addr {
 	if sessionID == 0 {
 		return fallback
 	}
@@ -2267,7 +2280,7 @@ func (b *Bridge) subscribeWith(
 // primingRequest is req as its priming report reads it: one EventFilterIB
 // applies, the first for this node (matter.js EventReadResponse.ts:68-77;
 // review 2026-11 W2-wire-05).
-func primingRequest(req im.SubscribeRequest, localNodeID uint64) im.SubscribeRequest {
+func primingRequest(req im.SubscribeRequest, localNodeID datatype.NodeID) im.SubscribeRequest {
 	req.EventFilters = im.EventFiltersFor(req.EventFilters, localNodeID)
 	return req
 }
@@ -2371,7 +2384,7 @@ func (b *Bridge) wireMeasurementListeners(mgr *subscription.Manager, topology *e
 		if len(paths) == 0 {
 			continue
 		}
-		primaryCluster := uint32(0)
+		primaryCluster := datatype.ClusterID(0)
 		if ok {
 			notifierOK++
 			// Narrow the dirty-mark set to the paths that BELONG to the
@@ -2454,12 +2467,12 @@ type listenerSet struct {
 	quiet map[im.ConcreteAttributePath]*quietPath
 	// values holds the last values of each endpoint's paths of the
 	// wiring ([listenerSet.pathValuesFor]).
-	values map[uint16]*pathMemory
+	values map[datatype.EndpointNumber]*pathMemory
 	// reclaimed holds, per endpoint, the clusters whose DataVersion the
 	// wiring advanced for a quieter path it took up changed
 	// ([listenerSet.quietPathFor]): the changes of the gap are one
 	// commit per cluster, as a notification's are.
-	reclaimed map[uint16]map[uint32]struct{}
+	reclaimed map[datatype.EndpointNumber]map[datatype.ClusterID]struct{}
 }
 
 // pathValuesFor returns a pathValues of paths over the set's memory of
@@ -2470,7 +2483,7 @@ func (l *listenerSet) pathValuesFor(ep *endpointpkg.Endpoint, paths []im.Concret
 	if !ok {
 		mem = &pathMemory{ep: ep, last: make(map[im.ConcreteAttributePath]attributeReading, len(paths))}
 		if l.values == nil {
-			l.values = make(map[uint16]*pathMemory)
+			l.values = make(map[datatype.EndpointNumber]*pathMemory)
 		}
 		l.values[ep.ID] = mem
 	}
@@ -2721,7 +2734,7 @@ func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Mana
 // and a change with another origin made while a write to the endpoint is
 // applied is held and settled against the write's record when it ends
 // ([Bridge.holdWritten]).
-func (b *Bridge) reportServerChange(mgr *subscription.Manager, ep *endpointpkg.Endpoint, clusterID uint32, change contract.Change, advance bool) {
+func (b *Bridge) reportServerChange(mgr *subscription.Manager, ep *endpointpkg.Endpoint, clusterID datatype.ClusterID, change contract.Change, advance bool) {
 	attrIDs := change.Attributes
 	if len(attrIDs) == 0 {
 		return
@@ -2768,7 +2781,7 @@ func (b *Bridge) reportServerChange(mgr *subscription.Manager, ep *endpointpkg.E
 // own store, after its Sink's Set reported the sibling (review II, Fable
 // read 5b-write R3). The settle marks such a path and advances nothing
 // for it.
-func (b *Bridge) holdWritten(mgr *subscription.Manager, ep *endpointpkg.Endpoint, cluster uint32, attrs []uint32, markOnly bool) bool {
+func (b *Bridge) holdWritten(mgr *subscription.Manager, ep *endpointpkg.Endpoint, cluster datatype.ClusterID, attrs []datatype.AttributeID, markOnly bool) bool {
 	if markOnly {
 		return b.writeHolds.holdMarks(ep, mgr, cluster, attrs)
 	}
@@ -2803,7 +2816,7 @@ func (b *Bridge) holdWritten(mgr *subscription.Manager, ep *endpointpkg.Endpoint
 // ([listenerSet.settlerFor]) tells it, and remembers a change it did not
 // see, so that notification does not advance or report it again — one
 // change of a value, one advance (Datasource.ts:1672-1673 at db91886c).
-func (b *Bridge) quieterChanged(ep *endpointpkg.Endpoint, clusterID uint32, change contract.Change, settle func([]uint32) bool) {
+func (b *Bridge) quieterChanged(ep *endpointpkg.Endpoint, clusterID datatype.ClusterID, change contract.Change, settle func([]datatype.AttributeID) bool) {
 	if len(change.Attributes) == 0 || change.Origin == contract.OriginControllerWrite {
 		return
 	}
@@ -2832,9 +2845,9 @@ func (b *Bridge) quieterChanged(ep *endpointpkg.Endpoint, clusterID uint32, chan
 // already and advanced the version for it. nil when the wiring covers no
 // path of the cluster. Called after the notifications are wired: the
 // memory it reads is complete and no longer grows.
-func (l *listenerSet) settlerFor(ep *endpointpkg.Endpoint, cluster uint32) func([]uint32) bool {
+func (l *listenerSet) settlerFor(ep *endpointpkg.Endpoint, cluster datatype.ClusterID) func([]datatype.AttributeID) bool {
 	mem := l.values[ep.ID]
-	quiet := map[uint32]*quietPath{}
+	quiet := map[datatype.AttributeID]*quietPath{}
 	for p, qp := range l.quiet {
 		if p.Endpoint == ep.ID && p.Cluster == cluster {
 			quiet[p.Attribute] = qp
@@ -2854,7 +2867,7 @@ func (l *listenerSet) settlerFor(ep *endpointpkg.Endpoint, cluster uint32) func(
 	if !covered {
 		return nil
 	}
-	return func(attrs []uint32) bool {
+	return func(attrs []datatype.AttributeID) bool {
 		moved := false
 		for _, attr := range attrs {
 			if qp, ok := quiet[attr]; ok {
@@ -2873,7 +2886,7 @@ func (l *listenerSet) settlerFor(ep *endpointpkg.Endpoint, cluster uint32) func(
 }
 
 // isOpen reports whether a command's commit of (endpoint, cluster) is open.
-func (t *invokeCommitTable) isOpen(endpoint uint16, cluster uint32) bool {
+func (t *invokeCommitTable) isOpen(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	_, ok := t.open[invokedCluster{endpoint, cluster}]
@@ -2883,7 +2896,7 @@ func (t *invokeCommitTable) isOpen(endpoint uint16, cluster uint32) bool {
 // advanceAtEnd records in the open commit of (endpoint, cluster) that it
 // advances the version when it ends, marking nothing dirty for it, and
 // reports true; false when no commit is open.
-func (t *invokeCommitTable) advanceAtEnd(endpoint uint16, cluster uint32) bool {
+func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	c, ok := t.open[invokedCluster{endpoint, cluster}]
@@ -2950,13 +2963,13 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 		// A command running against a cluster advances its version
 		// once when it ends (invokeCommitTable): its paths are held.
 		changed = slices.DeleteFunc(changed, func(p im.ConcreteAttributePath) bool {
-			return b.invokeCommits.hold(epID, p.Cluster, []uint32{p.Attribute})
+			return b.invokeCommits.hold(epID, p.Cluster, []datatype.AttributeID{p.Attribute})
 		})
 		// A controller's write being applied to the endpoint settles
 		// them when it ends (writeHoldTable): the memory holds the new
 		// values already.
 		changed = b.writeHolds.holdPaths(ep, mgr, changed)
-		bumped := make(map[uint32]struct{}, 1)
+		bumped := make(map[datatype.ClusterID]struct{}, 1)
 		for _, p := range changed {
 			if _, done := bumped[p.Cluster]; !done {
 				ep.BumpClusterDataVersion(p.Cluster)
@@ -2972,7 +2985,7 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 			// so the commit owes the advance alone (advanceAtEnd), not a
 			// mark that would pass the throttle (review II, N4-x3-1).
 			if b.invokeCommits.isOpen(epID, qp.path.Cluster) {
-				inCommit := map[uint32]struct{}{qp.path.Cluster: {}}
+				inCommit := map[datatype.ClusterID]struct{}{qp.path.Cluster: {}}
 				if qp.check(inCommit) && !b.invokeCommits.advanceAtEnd(epID, qp.path.Cluster) {
 					// The commit ended meanwhile: the change is its own.
 					if _, done := bumped[qp.path.Cluster]; !done {
@@ -2992,7 +3005,7 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 // quieterAttribute reports whether the attribute's definition gives it the
 // quieter quality ("Q", matter.js effectiveQuality.quieter); a cluster no
 // definition is registered for has none.
-func quieterAttribute(clusterID, attrID uint32) bool {
+func quieterAttribute(clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
 	def := spec.Lookup(clusterID)
 	if def == nil {
 		return false
@@ -3012,7 +3025,7 @@ const powerSourceBatteryQuietInterval = 10 * time.Second
 // quietIntervalOf is the throttle interval of a quieter attribute:
 // [powerSourceBatteryQuietInterval] for PowerSource's three battery
 // estimates, [clusterpkg.QuietMinimumInterval] for every other.
-func quietIntervalOf(clusterID, attrID uint32) time.Duration {
+func quietIntervalOf(clusterID datatype.ClusterID, attrID datatype.AttributeID) time.Duration {
 	if clusterID == psdef.ClusterID {
 		switch attrID {
 		case psdef.AttrBatPercentRemaining, psdef.AttrBatTimeRemaining, psdef.AttrBatTimeToFullCharge:
@@ -3106,9 +3119,9 @@ func (l *listenerSet) quietPathFor(b *Bridge, mgr *subscription.Manager, ep *end
 		// many of its quieter paths moved (review II, R2-P4-fr-im-04).
 		bumped, ok := l.reclaimed[ep.ID]
 		if !ok {
-			bumped = make(map[uint32]struct{}, 1)
+			bumped = make(map[datatype.ClusterID]struct{}, 1)
 			if l.reclaimed == nil {
-				l.reclaimed = make(map[uint16]map[uint32]struct{})
+				l.reclaimed = make(map[datatype.EndpointNumber]map[datatype.ClusterID]struct{})
 			}
 			l.reclaimed[ep.ID] = bumped
 		}
@@ -3237,7 +3250,7 @@ func (qp *quietPath) read() (attributeReading, bool) {
 // it to — and tells the throttle, with the nullness of the old and the new
 // value; a value no server answers counts as null. It reports whether the
 // value changed.
-func (qp *quietPath) check(bumped map[uint32]struct{}) bool {
+func (qp *quietPath) check(bumped map[datatype.ClusterID]struct{}) bool {
 	qp.mu.Lock()
 	defer qp.mu.Unlock()
 	if qp.ep == nil {
@@ -3357,7 +3370,7 @@ func filterPathsByNotifierCluster(notifier contract.ChangeNotifier, paths []im.C
 // Used by Subscribe to scope per-fabric subscription quotas correctly,
 // and by any other fabric-aware path that doesn't have a richer
 // session handle around.
-func (b *Bridge) resolveSessionFabric(sessionID uint16) uint8 {
+func (b *Bridge) resolveSessionFabric(sessionID datatype.SessionID) datatype.FabricIndex {
 	if sessionID == 0 {
 		return 0
 	}
@@ -3395,7 +3408,7 @@ func (b *Bridge) resolveSessionFabric(sessionID uint16) uint8 {
 // CheckACL] can enforce per-subject ACEs (Matter §9.10.5.6). Session 0
 // returns (0, nil); a PASE session is granted by its auth mode
 // ([Bridge.resolveSessionPASE]), not by its subject.
-func (b *Bridge) resolveSessionSubject(sessionID uint16) (nodeID uint64, cats []uint32) {
+func (b *Bridge) resolveSessionSubject(sessionID datatype.SessionID) (nodeID datatype.NodeID, cats []uint32) {
 	if sessionID == 0 {
 		return 0, nil
 	}
@@ -3415,7 +3428,7 @@ func (b *Bridge) resolveSessionSubject(sessionID uint16) (nodeID uint64, cats []
 // without a fabric, as matter.js EventReadResponse.ts:68 takes
 // UNSPECIFIED_NODE_ID there. It selects the EventFilterIB that applies to
 // this node ([im.EventFiltersFor]).
-func (b *Bridge) localNodeIDFor(sessionID uint16, fabricIndex uint8) uint64 {
+func (b *Bridge) localNodeIDFor(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) datatype.NodeID {
 	if sessionID == 0 || fabricIndex == 0 || fabricIndex == endpointpkg.FabricIndexUnresolvable {
 		return 0
 	}
@@ -3440,7 +3453,7 @@ func (b *Bridge) localNodeIDFor(sessionID uint16, fabricIndex uint8) uint64 {
 //
 // sessionID==0 is the unencrypted path, which carries no IM at all
 // (the receive path drops it before decode).
-func (b *Bridge) resolveSessionPASE(sessionID uint16) bool {
+func (b *Bridge) resolveSessionPASE(sessionID datatype.SessionID) bool {
 	if sessionID == 0 {
 		return false
 	}
@@ -3480,7 +3493,7 @@ func newBooleanStateEvents(b *Bridge, ep *endpointpkg.Endpoint, pathSet []im.Con
 		}
 	}
 	for _, p := range pathSet {
-		if p.Cluster == measurement.ClusterBooleanState && p.Attribute == 0x0000 {
+		if p.Cluster == booleanstate.ClusterID && p.Attribute == 0x0000 {
 			e := &booleanStateEvents{b: b, ep: ep}
 			if v, ok := e.read(); ok {
 				e.last = &v
@@ -3500,7 +3513,7 @@ func (e *booleanStateEvents) read() (value, ok bool) {
 		if s, projected := srv.(*measurement.BooleanStateServer); projected {
 			return s.ObservedStateValue()
 		}
-		if srv.MatterClusterID() == measurement.ClusterBooleanState {
+		if srv.MatterClusterID() == booleanstate.ClusterID {
 			v, ok := srv.MatterRead(0x0000)
 			bv, isBool := v.(bool)
 			return bv, ok && isBool
@@ -3525,8 +3538,8 @@ func (e *booleanStateEvents) check() {
 	changed := e.last == nil || *e.last != v
 	e.last = &v
 	if changed {
-		e.b.MatterEmitEvent(e.ep.ID, measurement.ClusterBooleanState, 0x00,
-			measurement.BooleanStateChangeEvent{StateValue: v}, contract.EventPriorityInfo)
+		e.b.MatterEmitEvent(e.ep.ID, booleanstate.ClusterID, 0x00,
+			booleanstate.StateChangeEvent{StateValue: v}, contract.EventPriorityInfo)
 	}
 }
 
@@ -3553,11 +3566,11 @@ type occupancyEvents struct {
 // list OccupancyChanged.
 func newOccupancyEvents(b *Bridge, ep *endpointpkg.Endpoint, pathSet []im.ConcreteAttributePath) *occupancyEvents {
 	srv := projectedOccupancy(ep)
-	if srv == nil || !slices.Contains(srv.MatterEvents(), measurement.OccupancyEventChanged) {
+	if srv == nil || !slices.Contains(srv.MatterEvents(), occdef.EventOccupancyChanged) {
 		return nil
 	}
 	for _, p := range pathSet {
-		if p.Cluster == measurement.ClusterOccupancySensing && p.Attribute == 0x0000 {
+		if p.Cluster == occdef.ClusterID && p.Attribute == 0x0000 {
 			e := &occupancyEvents{b: b, ep: ep}
 			if v, ok := e.read(); ok {
 				e.last = &v
@@ -3604,8 +3617,8 @@ func (e *occupancyEvents) check() {
 	changed := e.last == nil || *e.last != v
 	e.last = &v
 	if changed {
-		e.b.MatterEmitEvent(e.ep.ID, measurement.ClusterOccupancySensing, measurement.OccupancyEventChanged,
-			measurement.OccupancyChangedEvent{Occupancy: occdef.OccupancyBitmap(v)}, contract.EventPriorityInfo)
+		e.b.MatterEmitEvent(e.ep.ID, occdef.ClusterID, occdef.EventOccupancyChanged,
+			occdef.OccupancyChangedEvent{Occupancy: occdef.OccupancyBitmap(v)}, contract.EventPriorityInfo)
 	}
 }
 
@@ -3637,7 +3650,7 @@ type electricalEnergyEvents struct {
 // the server, one change emits one event.
 func newElectricalEnergyEvents(b *Bridge, ep *endpointpkg.Endpoint, notifier contract.ChangeNotifier) *electricalEnergyEvents {
 	srv, ok := notifier.(*measurement.ElectricalEnergyServer)
-	if !ok || !slices.Contains(srv.MatterEvents(), measurement.ElectricalEnergyEventCumulativeMeasured) {
+	if !ok || !slices.Contains(srv.MatterEvents(), eemdef.EventCumulativeEnergyMeasured) {
 		return nil
 	}
 	e := &electricalEnergyEvents{b: b, ep: ep}
@@ -3656,7 +3669,7 @@ func (e *electricalEnergyEvents) read() (int64, bool) {
 			continue
 		}
 		v, _ := s.MatterRead(eemdef.AttrCumulativeEnergyImported)
-		m, isStruct := v.(measurement.EnergyMeasurementStruct)
+		m, isStruct := v.(eemdef.EnergyMeasurementStruct)
 		return m.Energy, isStruct
 	}
 	return 0, false
@@ -3678,8 +3691,8 @@ func (e *electricalEnergyEvents) check() {
 	changed := e.last == nil || *e.last != v
 	e.last = &v
 	if changed {
-		e.b.MatterEmitEvent(e.ep.ID, measurement.ClusterElectricalEnergy, measurement.ElectricalEnergyEventCumulativeMeasured,
-			measurement.CumulativeEnergyMeasuredEvent{EnergyImported: &measurement.EnergyMeasurementStruct{Energy: v}}, contract.EventPriorityInfo)
+		e.b.MatterEmitEvent(e.ep.ID, eemdef.ClusterID, eemdef.EventCumulativeEnergyMeasured,
+			eemdef.CumulativeEnergyMeasuredEvent{EnergyImported: &eemdef.EnergyMeasurementStruct{Energy: v}}, contract.EventPriorityInfo)
 	}
 }
 
@@ -3769,7 +3782,7 @@ func newPathValuesIn(mem *pathMemory, ep *endpointpkg.Endpoint, paths []im.Concr
 // read captures every path's current value; a path no server answers is
 // left out, so it counts as changed on every notification.
 func (v *pathValues) read() map[im.ConcreteAttributePath]attributeReading {
-	servers := map[uint32]contract.ClusterServer{}
+	servers := map[datatype.ClusterID]contract.ClusterServer{}
 	for _, srv := range endpointpkg.ClusterServers(v.ep) {
 		if srv != nil {
 			servers[srv.MatterClusterID()] = srv

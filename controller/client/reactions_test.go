@@ -16,10 +16,12 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // msgLog records log messages.
@@ -48,14 +50,14 @@ func (h *msgLog) has(msg string) bool {
 // session.
 func (sr *scriptedRegistry) pushEvents(t *testing.T, id uint32, events ...im.EventReport) {
 	t.Helper()
-	sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: uint16(0x7000 + sr.counter), ProtocolID: im.InteractionModelProtocolID},
+	sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: datatype.ExchangeID(0x7000 + sr.counter), ProtocolID: im.InteractionModelProtocolID},
 		dataReport(t, id, nil, events...))
 }
 
 func eventReport(event, number uint64) im.EventReport {
 	return im.EventReport{
-		Path:   im.ConcreteEventPath{Endpoint: 0, Cluster: basicinfo.ClusterID, Event: uint32(event), HasEndpoint: true, HasCluster: true, HasEvent: true},
-		Number: number, Priority: im.EventPriorityCritical, Timestamp: 1,
+		Path:   im.ConcreteEventPath{Endpoint: 0, Cluster: basicinfo.ClusterID, Event: datatype.EventID(event), HasEndpoint: true, HasCluster: true, HasEvent: true},
+		Number: datatype.EventNumber(number), Priority: im.EventPriorityCritical, Timestamp: 1,
 		Data: im.AttributeValue{Value: tlvNode(func(e *tlv.Encoder, tag tlv.Tag) { e.StartStruct(tag); _ = e.EndContainer() })},
 	}
 }
@@ -110,7 +112,7 @@ func TestReactionsOfReportBeforeSubscriptionHeldLate(t *testing.T) {
 		n := sr.reg.Get("peer1")
 		client.SetNewlyCommissioned(n)
 		release := make(chan struct{})
-		client.SetReactionGate(sr.reg, func(*client.Node, uint32) { <-release })
+		client.SetReactionGate(sr.reg, func(*client.Node, datatype.EventID) { <-release })
 		if err := client.SaveSettingsAutoSubscribe(n); err != nil {
 			t.Fatal(err)
 		}
@@ -182,7 +184,7 @@ func TestReactionLeave(t *testing.T) {
 				e.StartStruct(tlv.AnonymousTag())
 				e.PutOctets(tlv.ContextTag(1), f.root)
 				e.PutUint(tlv.ContextTag(2), 0xFFF1)
-				e.PutUint(tlv.ContextTag(3), sr.fabric.FabricID)
+				e.PutUint(tlv.ContextTag(3), uint64(sr.fabric.FabricID))
 				e.PutUint(tlv.ContextTag(4), 0x2222)
 				e.PutUTF8(tlv.ContextTag(5), "ours")
 				e.PutUint(tlv.ContextTag(0xFE), uint64(f.idx))
@@ -221,7 +223,7 @@ func (sr *scriptedRegistry) secondSession(t *testing.T) (b *exchange.Session, ch
 	i2r, r2i := bytes.Repeat([]byte{0x33}, 16), bytes.Repeat([]byte{0x44}, 16)
 	var err error
 	b, err = sr.mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID: 0x0102, Addr: peerAddr, FabricIndex: 1,
+		ID: 0x0102, Route: route.FromUDPAddr(peerAddr), FabricIndex: 1,
 		Channel:        channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7102},
 		PeerParameters: exchange.PeerParameters(nil),
 	})
@@ -240,12 +242,12 @@ func (sr *scriptedRegistry) secondSession(t *testing.T) (b *exchange.Session, ch
 func (sr *scriptedRegistry) sendOn(t *testing.T, ch *channel.Session, id uint16, proto message.ProtocolHeader, payload []byte) {
 	t.Helper()
 	sr.counter++
-	hdr := message.Header{SessionID: id, MessageCounter: 0x100 + sr.counter}
-	sealed, err := ch.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
+	hdr := message.Header{SessionID: datatype.SessionID(id), MessageCounter: 0x100 + sr.counter}
+	sealed, err := ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sr.mgr.HandleDatagram(append(hdr.Marshal(), sealed.Ciphertext...), peerAddr)
+	sr.mgr.HandleMessage(append(headerBytes(hdr), sealed.Ciphertext...), route.FromUDPAddr(peerAddr))
 }
 
 // TestReactionStartUp: Peers.#onStartUp — the sessions registered before

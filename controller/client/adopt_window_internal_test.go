@@ -6,12 +6,14 @@ package client
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // storedOnOffVersion is the stored DataVersion of the light's OnOff
 // cluster, nil when unknown; ok false when the store holds no such
 // cluster.
-func storedOnOffVersion(t *testing.T, st Store, id string) (version *uint32, ok bool) {
+func storedOnOffVersion(t *testing.T, st Store, id string) (version *datatype.DataVersion, ok bool) {
 	t.Helper()
 	eps, err := st.Load(id)
 	if err != nil {

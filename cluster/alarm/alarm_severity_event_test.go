@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/alarm"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sdef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/tlv"
@@ -29,8 +28,8 @@ func TestAlarmSeverityEventMatchesEveryGeneratedSeverityEvent(t *testing.T) {
 		}
 		return b
 	}
-	for _, level := range []alarm.AlarmState{alarm.AlarmWarning, alarm.AlarmCritical} {
-		want := encode(alarm.AlarmSeverityEvent{AlarmSeverityLevel: level})
+	for _, level := range []sdef.AlarmStateEnum{sdef.AlarmStateWarning, sdef.AlarmStateCritical} {
+		want := encode(sdef.SmokeAlarmEvent{AlarmSeverityLevel: level})
 		for _, other := range []spec.Encodable{
 			sdef.CoAlarmEvent{AlarmSeverityLevel: level},
 			sdef.LowBatteryEvent{AlarmSeverityLevel: level},

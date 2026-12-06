@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -42,11 +43,11 @@ func TestDeferredReportsPersistInApplyOrder(t *testing.T) {
 		for _, e := range eps {
 			for _, c := range e.Clusters {
 				if e.Number == 2 && c.ID == onoff.ClusterID && c.Version != nil {
-					stored = *c.Version
+					stored = uint32(*c.Version)
 				}
 			}
 		}
-		if stored != mem {
+		if datatype.DataVersion(stored) != mem {
 			t.Fatalf("round %d: the store holds version %d, the image %d", round, stored, mem)
 		}
 	}
@@ -67,13 +68,13 @@ func TestReadAppliesInTheReportOrder(t *testing.T) {
 	n.jobs.wait()
 	var mu sync.Mutex
 	var events []uint64
-	n.cfg.Hooks.Event = func(_ uint16, _, _ uint32, e EventData, _ any) {
+	n.cfg.Hooks.Event = func(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, e EventData, _ any) {
 		mu.Lock()
-		events = append(events, e.Number)
+		events = append(events, uint64(e.Number))
 		mu.Unlock()
 	}
 	ev := func(number uint64) interaction.EventData {
-		return interaction.EventData{Number: number, Path: im.ConcreteEventPath{Endpoint: 2, Cluster: onoff.ClusterID, HasEndpoint: true, HasCluster: true, HasEvent: true}}
+		return interaction.EventData{Number: datatype.EventNumber(number), Path: im.ConcreteEventPath{Endpoint: 2, Cluster: onoff.ClusterID, HasEndpoint: true, HasCluster: true, HasEvent: true}}
 	}
 
 	hold := make(chan struct{})
@@ -93,11 +94,11 @@ func TestReadAppliesInTheReportOrder(t *testing.T) {
 	for _, e := range eps {
 		for _, c := range e.Clusters {
 			if e.Number == 2 && c.ID == onoff.ClusterID && c.Version != nil {
-				stored = *c.Version
+				stored = uint32(*c.Version)
 			}
 		}
 	}
-	if stored != mem || mem != 11 {
+	if datatype.DataVersion(stored) != mem || mem != 11 {
 		t.Errorf("the store holds version %d, the image %d, want 11 in both", stored, mem)
 	}
 	mu.Lock()

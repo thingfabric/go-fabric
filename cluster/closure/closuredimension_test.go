@@ -17,6 +17,7 @@ import (
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,11 +26,11 @@ type panel struct {
 	mu       sync.Mutex
 	targets  []*uint16
 	latches  []*bool
-	steps    []closure.StepDirection
+	steps    []cd.StepDirectionEnum
 	failWith error
 }
 
-func (p *panel) SetTarget(_ context.Context, position *uint16, latch *bool, _ *closure.ThreeLevelAuto) error {
+func (p *panel) SetTarget(_ context.Context, position *uint16, latch *bool, _ *cd.ThreeLevelAutoEnum) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.failWith != nil {
@@ -40,7 +41,7 @@ func (p *panel) SetTarget(_ context.Context, position *uint16, latch *bool, _ *c
 	return nil
 }
 
-func (p *panel) Step(_ context.Context, d closure.StepDirection, _ uint16, _ *closure.ThreeLevelAuto) error {
+func (p *panel) Step(_ context.Context, d cd.StepDirectionEnum, _ uint16, _ *cd.ThreeLevelAutoEnum) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.failWith != nil {
@@ -62,15 +63,15 @@ func latch(v bool) *spec.Nullable[bool] { return &spec.Nullable[bool]{Value: v} 
 func chipPanel(p *panel) closure.DimensionConfig {
 	auto := cd.ThreeLevelAutoAuto
 	return closure.DimensionConfig{
-		Features: closure.DimensionFeaturePositioning | closure.DimensionFeatureMotionLatching | closure.DimensionFeatureUnit |
-			closure.DimensionFeatureLimitation | closure.DimensionFeatureSpeed | closure.DimensionFeatureRotation,
+		Features: cd.FeaturePositioning | cd.FeatureMotionLatching | cd.FeatureUnit |
+			cd.FeatureLimitation | cd.FeatureSpeed | cd.FeatureRotation,
 		Handler: p, Resolution: 100, StepValue: 1000,
-		Unit: cd.ClosureUnitMillimeter, UnitRange: &closure.UnitRange{Min: 0, Max: 10000},
-		LimitRange:   closure.LimitRange{Min: 0, Max: 10000},
+		Unit: cd.ClosureUnitMillimeter, UnitRange: &cd.UnitRangeStruct{Min: 0, Max: 10000},
+		LimitRange:   cd.RangePercent100thsStruct{Min: 0, Max: 10000},
 		RotationAxis: cd.RotationAxisCenteredVertical, Overflow: cd.OverflowTopInside,
 		LatchControlModes: cd.LatchControlModesRemoteLatching | cd.LatchControlModesRemoteUnlatching,
-		CurrentState:      &closure.DimensionState{Position: pos(10000), Latch: latch(true), Speed: &auto},
-		TargetState:       &closure.DimensionState{Position: &spec.Nullable[uint16]{Null: true}, Latch: &spec.Nullable[bool]{Null: true}, Speed: &auto},
+		CurrentState:      &cd.DimensionStateStruct{Position: pos(10000), Latch: latch(true), Speed: &auto},
+		TargetState:       &cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}, Latch: &spec.Nullable[bool]{Null: true}, Speed: &auto},
 	}
 }
 
@@ -104,14 +105,14 @@ func TestDimensionConstruction(t *testing.T) {
 		"undefined unit":           func(c *closure.DimensionConfig) { c.Unit = 2 },
 		"undefined rotation axis":  func(c *closure.DimensionConfig) { c.RotationAxis = 11 },
 		"undefined latch mode bit": func(c *closure.DimensionConfig) { c.LatchControlModes = 4 },
-		"UnitRange reversed":       func(c *closure.DimensionConfig) { c.UnitRange = &closure.UnitRange{Min: 5, Max: 1} },
-		"UnitRange negative mm":    func(c *closure.DimensionConfig) { c.UnitRange = &closure.UnitRange{Min: -1, Max: 1} },
-		"LimitRange reversed":      func(c *closure.DimensionConfig) { c.LimitRange = closure.LimitRange{Min: 200, Max: 100} },
-		"LimitRange above 100 %":   func(c *closure.DimensionConfig) { c.LimitRange = closure.LimitRange{Max: 10100} },
-		"LimitRange off the grid":  func(c *closure.DimensionConfig) { c.LimitRange = closure.LimitRange{Min: 50, Max: 10000} },
-		"current above 100 %":      func(c *closure.DimensionConfig) { c.CurrentState = &closure.DimensionState{Position: pos(10001)} },
-		"target off the grid":      func(c *closure.DimensionConfig) { c.TargetState = &closure.DimensionState{Position: pos(150)} },
-		"unknown speed":            func(c *closure.DimensionConfig) { c.TargetState = &closure.DimensionState{Speed: speedOf(4)} },
+		"UnitRange reversed":       func(c *closure.DimensionConfig) { c.UnitRange = &cd.UnitRangeStruct{Min: 5, Max: 1} },
+		"UnitRange negative mm":    func(c *closure.DimensionConfig) { c.UnitRange = &cd.UnitRangeStruct{Min: -1, Max: 1} },
+		"LimitRange reversed":      func(c *closure.DimensionConfig) { c.LimitRange = cd.RangePercent100thsStruct{Min: 200, Max: 100} },
+		"LimitRange above 100 %":   func(c *closure.DimensionConfig) { c.LimitRange = cd.RangePercent100thsStruct{Max: 10100} },
+		"LimitRange off the grid":  func(c *closure.DimensionConfig) { c.LimitRange = cd.RangePercent100thsStruct{Min: 50, Max: 10000} },
+		"current above 100 %":      func(c *closure.DimensionConfig) { c.CurrentState = &cd.DimensionStateStruct{Position: pos(10001)} },
+		"target off the grid":      func(c *closure.DimensionConfig) { c.TargetState = &cd.DimensionStateStruct{Position: pos(150)} },
+		"unknown speed":            func(c *closure.DimensionConfig) { c.TargetState = &cd.DimensionStateStruct{Speed: speedOf(4)} },
 	} {
 		cfg := base
 		mutate(&cfg)
@@ -121,33 +122,33 @@ func TestDimensionConstruction(t *testing.T) {
 	}
 	// Degrees: a span of at most 360 within -360..360.
 	deg := closure.DimensionConfig{
-		Features: closure.DimensionFeaturePositioning | closure.DimensionFeatureUnit | closure.DimensionFeatureRotation,
+		Features: cd.FeaturePositioning | cd.FeatureUnit | cd.FeatureRotation,
 		Handler:  &panel{}, Resolution: 1, StepValue: 1, Unit: cd.ClosureUnitDegree,
 	}
-	for _, r := range []closure.UnitRange{{Min: -360, Max: 1}, {Min: -400, Max: 0}, {Min: 0, Max: 361}} {
+	for _, r := range []cd.UnitRangeStruct{{Min: -360, Max: 1}, {Min: -400, Max: 0}, {Min: 0, Max: 361}} {
 		deg.UnitRange = &r
 		if _, err := closure.NewDimension(deg); !errors.Is(err, closure.ErrDimensionValue) {
 			t.Errorf("degree range %+v: %v", r, err)
 		}
 	}
-	deg.UnitRange = &closure.UnitRange{Min: -180, Max: 180}
+	deg.UnitRange = &cd.UnitRangeStruct{Min: -180, Max: 180}
 	newDimension(t, deg)
 	// Fields of features the server lacks.
-	lt := closure.DimensionConfig{Features: closure.DimensionFeatureMotionLatching, Handler: &panel{}}
-	for _, st := range []closure.DimensionState{{Position: pos(0)}, {Speed: speedOf(0)}} {
+	lt := closure.DimensionConfig{Features: cd.FeatureMotionLatching, Handler: &panel{}}
+	for _, st := range []cd.DimensionStateStruct{{Position: pos(0)}, {Speed: speedOf(0)}} {
 		lt.CurrentState = &st
 		if _, err := closure.NewDimension(lt); !errors.Is(err, closure.ErrDimensionValue) {
 			t.Errorf("LT-only state %+v: %v", st, err)
 		}
 	}
-	ps := closure.DimensionConfig{Features: closure.DimensionFeaturePositioning | closure.DimensionFeatureRotation, Handler: &panel{}, Resolution: 1, StepValue: 1}
-	ps.CurrentState = &closure.DimensionState{Latch: latch(true)}
+	ps := closure.DimensionConfig{Features: cd.FeaturePositioning | cd.FeatureRotation, Handler: &panel{}, Resolution: 1, StepValue: 1}
+	ps.CurrentState = &cd.DimensionStateStruct{Latch: latch(true)}
 	if _, err := closure.NewDimension(ps); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("PS-only latch: %v", err)
 	}
 }
 
-func speedOf(v uint8) *closure.ThreeLevelAuto { s := closure.ThreeLevelAuto(v); return &s }
+func speedOf(v uint8) *cd.ThreeLevelAutoEnum { s := cd.ThreeLevelAutoEnum(v); return &s }
 
 func ptr[T any](v T) *T { return &v }
 
@@ -155,12 +156,12 @@ func ptr[T any](v T) *T { return &v }
 func TestDimensionReads(t *testing.T) {
 	t.Parallel()
 	srv := newDimension(t, chipPanel(&panel{}))
-	for attr, want := range map[uint32]any{
+	for attr, want := range map[datatype.AttributeID]any{
 		cd.AttrResolution:        uint16(100),
 		cd.AttrStepValue:         uint16(1000),
 		cd.AttrUnit:              uint8(cd.ClosureUnitMillimeter),
-		cd.AttrUnitRange:         closure.UnitRange{Min: 0, Max: 10000},
-		cd.AttrLimitRange:        closure.LimitRange{Min: 0, Max: 10000},
+		cd.AttrUnitRange:         cd.UnitRangeStruct{Min: 0, Max: 10000},
+		cd.AttrLimitRange:        cd.RangePercent100thsStruct{Min: 0, Max: 10000},
 		cd.AttrRotationAxis:      uint8(cd.RotationAxisCenteredVertical),
 		cd.AttrOverflow:          uint8(cd.OverflowTopInside),
 		cd.AttrLatchControlModes: uint8(3),
@@ -169,7 +170,7 @@ func TestDimensionReads(t *testing.T) {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", attr, got, ok, want)
 		}
 	}
-	if v, _ := srv.MatterRead(cd.AttrCurrentState); v.(closure.DimensionState).Position.Value != 10000 {
+	if v, _ := srv.MatterRead(cd.AttrCurrentState); v.(cd.DimensionStateStruct).Position.Value != 10000 {
 		t.Errorf("CurrentState %+v", v)
 	}
 	if _, ok := srv.MatterRead(cd.AttrTranslationDirection); ok {
@@ -181,11 +182,11 @@ func TestDimensionReads(t *testing.T) {
 	if v, ok := srv.MatterRead(cd.AttrUnitRange); !ok || v != nil {
 		t.Errorf("a null UnitRange reads %v", v)
 	}
-	if err := srv.MatterWrite(context.Background(), cd.AttrLimitRange, closure.LimitRange{}); err == nil {
+	if err := srv.MatterWrite(context.Background(), cd.AttrLimitRange, cd.RangePercent100thsStruct{}); err == nil {
 		t.Error("a write to LimitRange was accepted")
 	}
 	tr := newDimension(t, closure.DimensionConfig{
-		Features: closure.DimensionFeaturePositioning | closure.DimensionFeatureTranslation, Handler: &panel{},
+		Features: cd.FeaturePositioning | cd.FeatureTranslation, Handler: &panel{},
 		Resolution: 1, StepValue: 1, TranslationDirection: cd.TranslationDirectionUpward,
 	})
 	if v, _ := tr.MatterRead(cd.AttrTranslationDirection); v != uint8(cd.TranslationDirectionUpward) {
@@ -195,7 +196,7 @@ func TestDimensionReads(t *testing.T) {
 		t.Errorf("a null CurrentState reads %v", v)
 	}
 	md := newDimension(t, closure.DimensionConfig{
-		Features: closure.DimensionFeaturePositioning | closure.DimensionFeatureModulation, Handler: &panel{},
+		Features: cd.FeaturePositioning | cd.FeatureModulation, Handler: &panel{},
 		Resolution: 1, StepValue: 1, ModulationType: cd.ModulationTypeOpacity,
 	})
 	if v, _ := md.MatterRead(cd.AttrModulationType); v != uint8(cd.ModulationTypeOpacity) {
@@ -241,10 +242,10 @@ func TestSetTarget(t *testing.T) {
 	}
 
 	// With LM the position is clamped into LimitRange first.
-	if err := srv.SetLimitRange(closure.LimitRange{Min: 1000, Max: 9000}); err != nil {
+	if err := srv.SetLimitRange(cd.RangePercent100thsStruct{Min: 1000, Max: 9000}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetCurrentState(&closure.DimensionState{Position: pos(5100), Latch: latch(false), Speed: speedOf(0)}); err != nil {
+	if err := srv.SetCurrentState(&cd.DimensionStateStruct{Position: pos(5100), Latch: latch(false), Speed: speedOf(0)}); err != nil {
 		t.Fatal(err)
 	}
 	_ = invoke(cd.SetTargetRequest{Position: ptr[uint16](9500)})
@@ -268,14 +269,14 @@ func TestSetTarget(t *testing.T) {
 	// Rounding to the grid can leave 100 %: TargetState refuses it, and
 	// chip answers FAILURE (:557).
 	coarse := newDimension(t, closure.DimensionConfig{
-		Features: closure.DimensionFeaturePositioning | closure.DimensionFeatureRotation, Handler: &panel{},
-		Resolution: 6000, StepValue: 6000, CurrentState: &closure.DimensionState{Position: pos(0)},
+		Features: cd.FeaturePositioning | cd.FeatureRotation, Handler: &panel{},
+		Resolution: 6000, StepValue: 6000, CurrentState: &cd.DimensionStateStruct{Position: pos(0)},
 	})
 	_, err := coarse.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](9500)})
 	wantStatus(t, "rounded past 100 %", err, im.StatusFailure)
 
 	// The current position unknown, or CurrentState null: INVALID_IN_STATE.
-	_ = srv.SetCurrentState(&closure.DimensionState{Position: &spec.Nullable[uint16]{Null: true}, Latch: latch(false)})
+	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}, Latch: latch(false)})
 	wantStatus(t, "unknown position", invoke(cd.SetTargetRequest{Latch: ptr(true)}), im.StatusInvalidInState)
 	_ = srv.SetCurrentState(nil)
 	wantStatus(t, "null CurrentState", invoke(cd.SetTargetRequest{Latch: ptr(true)}), im.StatusInvalidInState)
@@ -288,9 +289,9 @@ func TestSetTargetLatchModes(t *testing.T) {
 	t.Parallel()
 	p := &panel{}
 	srv := newDimension(t, closure.DimensionConfig{
-		Features: closure.DimensionFeatureMotionLatching, Handler: p,
+		Features: cd.FeatureMotionLatching, Handler: p,
 		LatchControlModes: cd.LatchControlModesRemoteLatching,
-		CurrentState:      &closure.DimensionState{Latch: latch(false)},
+		CurrentState:      &cd.DimensionStateStruct{Latch: latch(false)},
 	})
 	ctx := context.Background()
 	_, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, &cd.SetTargetRequest{Latch: ptr(false)})
@@ -301,7 +302,7 @@ func TestSetTargetLatchModes(t *testing.T) {
 	if tgt := srv.TargetState(); tgt.Position != nil || !tgt.Latch.Value {
 		t.Errorf("TargetState %+v", tgt)
 	}
-	_ = srv.SetCurrentState(&closure.DimensionState{Latch: latch(true)})
+	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Latch: latch(true)})
 	_, err = srv.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](100)})
 	wantStatus(t, "latched, position without PS", err, im.StatusInvalidInState)
 	_, err = srv.MatterInvoke(ctx, cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionIncrease, NumberOfSteps: 1})
@@ -317,10 +318,10 @@ func TestStep(t *testing.T) {
 	t.Parallel()
 	p := &panel{}
 	cfg := chipPanel(p)
-	cfg.CurrentState = &closure.DimensionState{Position: pos(5000), Latch: latch(false)}
+	cfg.CurrentState = &cd.DimensionStateStruct{Position: pos(5000), Latch: latch(false)}
 	srv := newDimension(t, cfg)
 	ctx := context.Background()
-	step := func(d closure.StepDirection, n uint16) error {
+	step := func(d cd.StepDirectionEnum, n uint16) error {
 		_, err := srv.MatterInvoke(ctx, cd.CmdStep, cd.StepRequest{Direction: d, NumberOfSteps: n, Speed: speedOf(3)})
 		return err
 	}
@@ -330,7 +331,7 @@ func TestStep(t *testing.T) {
 	wantStatus(t, "unknown speed", err, im.StatusConstraintError)
 
 	for _, c := range []struct {
-		dir  closure.StepDirection
+		dir  cd.StepDirectionEnum
 		n    uint16
 		want uint16
 	}{
@@ -350,7 +351,7 @@ func TestStep(t *testing.T) {
 		t.Errorf("speed not taken: %+v", srv.TargetState())
 	}
 	// With a LimitRange the step stops at its bounds.
-	_ = srv.SetLimitRange(closure.LimitRange{Min: 2000, Max: 8000})
+	_ = srv.SetLimitRange(cd.RangePercent100thsStruct{Min: 2000, Max: 8000})
 	_ = step(cd.StepDirectionDecrease, 9)
 	if got := srv.TargetState().Position.Value; got != 2000 {
 		t.Errorf("decrease into LimitRange: %d", got)
@@ -363,7 +364,7 @@ func TestStep(t *testing.T) {
 	// A target off the Resolution grid is FAILURE (chip :659).
 	odd := chipPanel(&panel{})
 	odd.StepValue = 150
-	odd.CurrentState = &closure.DimensionState{Position: pos(5000), Latch: latch(false)}
+	odd.CurrentState = &cd.DimensionStateStruct{Position: pos(5000), Latch: latch(false)}
 	oddSrv := newDimension(t, odd)
 	_, err = oddSrv.MatterInvoke(ctx, cd.CmdStep, &cd.StepRequest{Direction: cd.StepDirectionIncrease, NumberOfSteps: 1})
 	wantStatus(t, "target off the grid", err, im.StatusFailure)
@@ -371,9 +372,9 @@ func TestStep(t *testing.T) {
 	p.failWith = errors.New("jammed")
 	wantStatus(t, "handler error", step(cd.StepDirectionIncrease, 1), im.StatusFailure)
 	p.failWith = nil
-	_ = srv.SetCurrentState(&closure.DimensionState{Position: pos(5000), Latch: latch(true)})
+	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Position: pos(5000), Latch: latch(true)})
 	wantStatus(t, "latched", step(cd.StepDirectionIncrease, 1), im.StatusInvalidInState)
-	_ = srv.SetCurrentState(&closure.DimensionState{Position: &spec.Nullable[uint16]{Null: true}})
+	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}})
 	wantStatus(t, "unknown position", step(cd.StepDirectionIncrease, 1), im.StatusInvalidInState)
 	for _, fields := range []any{nil, cd.SetTargetRequest{}} {
 		_, err := srv.MatterInvoke(ctx, cd.CmdStep, fields)
@@ -410,7 +411,7 @@ func TestCurrentStateReporting(t *testing.T) {
 	})
 	set := func(p uint16, l bool) {
 		t.Helper()
-		if err := srv.SetCurrentState(&closure.DimensionState{Position: pos(p), Latch: latch(l)}); err != nil {
+		if err := srv.SetCurrentState(&cd.DimensionStateStruct{Position: pos(p), Latch: latch(l)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -427,7 +428,7 @@ func TestCurrentStateReporting(t *testing.T) {
 	if changes != 3 || srv.MatterDataVersion() == held {
 		t.Errorf("a held-back change: %d changes, version %d → %d; want it told to the change listeners and the version advanced", changes, held, srv.MatterDataVersion())
 	}
-	if v, _ := srv.MatterRead(cd.AttrCurrentState); v.(closure.DimensionState).Position.Value != 6000 {
+	if v, _ := srv.MatterRead(cd.AttrCurrentState); v.(cd.DimensionStateStruct).Position.Value != 6000 {
 		t.Error("a held-back value does not read")
 	}
 	version := srv.MatterDataVersion()
@@ -436,13 +437,13 @@ func TestCurrentStateReporting(t *testing.T) {
 	if reports != 3 || srv.MatterDataVersion() == version {
 		t.Errorf("after 5 s: %d reports", reports)
 	}
-	_ = srv.SetTargetState(&closure.DimensionState{Position: pos(4000)})
+	_ = srv.SetTargetState(&cd.DimensionStateStruct{Position: pos(4000)})
 	set(4000, false) // target reached: at once
 	if reports != 4 {
 		t.Errorf("target reached: %d reports", reports)
 	}
 	set(4000, false) // equal: nothing
-	_ = srv.SetCurrentState(&closure.DimensionState{Position: &spec.Nullable[uint16]{Null: true}, Latch: latch(false)})
+	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}, Latch: latch(false)})
 	if reports != 5 {
 		t.Errorf("to a null position: %d reports", reports)
 	}
@@ -450,7 +451,7 @@ func TestCurrentStateReporting(t *testing.T) {
 	if reports != 6 {
 		t.Errorf("to null: %d reports", reports)
 	}
-	if err := srv.SetCurrentState(&closure.DimensionState{Position: pos(10001)}); !errors.Is(err, closure.ErrDimensionValue) {
+	if err := srv.SetCurrentState(&cd.DimensionStateStruct{Position: pos(10001)}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("position above 100 %%: %v", err)
 	}
 	if got := srv.MatterReportable(); slices.Contains(got, cd.AttrCurrentState) || !slices.Contains(got, cd.AttrTargetState) {
@@ -463,19 +464,19 @@ func TestCurrentStateReporting(t *testing.T) {
 func TestDimensionSetters(t *testing.T) {
 	t.Parallel()
 	srv := newDimension(t, chipPanel(&panel{}))
-	if err := srv.SetUnitRange(&closure.UnitRange{Min: 0, Max: 500}); err != nil {
+	if err := srv.SetUnitRange(&cd.UnitRangeStruct{Min: 0, Max: 500}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetUnitRange(&closure.UnitRange{Min: 0, Max: 500}); err != nil {
+	if err := srv.SetUnitRange(&cd.UnitRangeStruct{Min: 0, Max: 500}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetUnitRange(&closure.UnitRange{Min: 9, Max: 1}); !errors.Is(err, closure.ErrDimensionValue) {
+	if err := srv.SetUnitRange(&cd.UnitRangeStruct{Min: 9, Max: 1}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("reversed UnitRange: %v", err)
 	}
-	if err := srv.SetLimitRange(closure.LimitRange{Min: 0, Max: 10000}); err != nil {
+	if err := srv.SetLimitRange(cd.RangePercent100thsStruct{Min: 0, Max: 10000}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetLimitRange(closure.LimitRange{Min: 1, Max: 10000}); !errors.Is(err, closure.ErrDimensionValue) {
+	if err := srv.SetLimitRange(cd.RangePercent100thsStruct{Min: 1, Max: 10000}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("LimitRange off the grid: %v", err)
 	}
 	for range 2 { // the second is equal: nothing changes
@@ -486,14 +487,14 @@ func TestDimensionSetters(t *testing.T) {
 	if v, ok := srv.MatterRead(cd.AttrTargetState); !ok || v != nil {
 		t.Errorf("a null TargetState reads %v", v)
 	}
-	if err := srv.SetTargetState(&closure.DimensionState{Position: pos(10100)}); !errors.Is(err, closure.ErrDimensionValue) {
+	if err := srv.SetTargetState(&cd.DimensionStateStruct{Position: pos(10100)}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("target above 100 %%: %v", err)
 	}
-	lt := newDimension(t, closure.DimensionConfig{Features: closure.DimensionFeatureMotionLatching, Handler: &panel{}})
+	lt := newDimension(t, closure.DimensionConfig{Features: cd.FeatureMotionLatching, Handler: &panel{}})
 	if err := lt.SetUnitRange(nil); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("UnitRange without UT: %v", err)
 	}
-	if err := lt.SetLimitRange(closure.LimitRange{}); !errors.Is(err, closure.ErrDimensionValue) {
+	if err := lt.SetLimitRange(cd.RangePercent100thsStruct{}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("LimitRange without LM: %v", err)
 	}
 	if lt.CurrentState() != nil {

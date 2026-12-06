@@ -8,15 +8,23 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
+	"thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
+	"thingfabric.dev/go-fabric/cluster/spec/microwaveovenmode"
+	"thingfabric.dev/go-fabric/cluster/spec/ovenmode"
+	"thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
+
 	"thingfabric.dev/go-fabric/cluster/modebase"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // snapshotEnums reads a cluster's enum datatypes from the matter.js
 // snapshot: datatype name → value name → value.
-func snapshotEnums(t *testing.T, clusterID uint32) map[string]map[string]uint64 {
+func snapshotEnums(t *testing.T, clusterID datatype.ClusterID) map[string]map[string]uint64 {
 	t.Helper()
 	var s struct {
 		Clusters []struct {
@@ -34,7 +42,7 @@ func snapshotEnums(t *testing.T, clusterID uint32) map[string]map[string]uint64 
 		t.Fatal(err)
 	}
 	for _, c := range s.Clusters {
-		if c.ID != clusterID {
+		if datatype.ClusterID(c.ID) != clusterID {
 			continue
 		}
 		out := map[string]map[string]uint64{}
@@ -56,10 +64,10 @@ func snapshotEnums(t *testing.T, clusterID uint32) map[string]map[string]uint64 
 func TestParityMatterJS_ModeBaseTrancheTags(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		tags    map[string]uint16
 	}{
-		{modebase.ClusterIDOvenMode, map[string]uint16{
+		{ovenmode.ClusterID, map[string]uint16{
 			"Auto": modebase.TagAuto, "Day": modebase.TagDay,
 			"Bake": modebase.OvenTagBake, "Convection": modebase.OvenTagConvection, "Grill": modebase.OvenTagGrill,
 			"Roast": modebase.OvenTagRoast, "Clean": modebase.OvenTagClean, "ConvectionBake": modebase.OvenTagConvectionBake,
@@ -67,20 +75,20 @@ func TestParityMatterJS_ModeBaseTrancheTags(t *testing.T) {
 			"Proofing": modebase.OvenTagProofing, "Steam": modebase.OvenTagSteam, "AirFry": modebase.OvenTagAirFry,
 			"AirSousVide": modebase.OvenTagAirSousVide, "FrozenFood": modebase.OvenTagFrozenFood,
 		}},
-		{modebase.ClusterIDRefrigeratorAndTemperatureControlledCabinetMode, map[string]uint16{
+		{refrigeratorandtemperaturecontrolledcabinetmode.ClusterID, map[string]uint16{
 			"Auto": modebase.TagAuto, "RapidCool": modebase.RefrigeratorTagRapidCool, "RapidFreeze": modebase.RefrigeratorTagRapidFreeze,
 		}},
-		{modebase.ClusterIDMicrowaveOvenMode, map[string]uint16{
+		{microwaveovenmode.ClusterID, map[string]uint16{
 			"Normal": modebase.MicrowaveTagNormal, "Defrost": modebase.MicrowaveTagDefrost,
 		}},
-		{modebase.ClusterIDEnergyEvseMode, map[string]uint16{
+		{energyevsemode.ClusterID, map[string]uint16{
 			"Manual": modebase.EvseTagManual, "TimeOfUse": modebase.EvseTagTimeOfUse,
 			"SolarCharging": modebase.EvseTagSolarCharging, "V2X": modebase.EvseTagV2X,
 		}},
-		{modebase.ClusterIDWaterHeaterMode, map[string]uint16{
+		{waterheatermode.ClusterID, map[string]uint16{
 			"Off": modebase.WaterHeaterTagOff, "Manual": modebase.WaterHeaterTagManual, "Timed": modebase.WaterHeaterTagTimed,
 		}},
-		{modebase.ClusterIDDeviceEnergyManagementMode, map[string]uint16{
+		{deviceenergymanagementmode.ClusterID, map[string]uint16{
 			"NoOptimization": modebase.DemTagNoOptimization, "DeviceOptimization": modebase.DemTagDeviceOptimization,
 			"LocalOptimization": modebase.DemTagLocalOptimization, "GridOptimization": modebase.DemTagGridOptimization,
 		}},
@@ -110,13 +118,13 @@ func TestParityMatterJS_ModeChangeStatusAgainstSnapshot(t *testing.T) {
 		for _, v := range js {
 			listed[v] = true
 		}
-		if js["UnsupportedMode"] != uint64(modebase.StatusUnsupportedMode) || js["Success"] != uint64(modebase.StatusSuccess) {
+		if js["UnsupportedMode"] != uint64(modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode)) || js["Success"] != uint64(modebase.Status(rvcrunmode.ModeChangeStatusSuccess)) {
 			t.Fatalf("%s ModeChangeStatus %v", d.name, js)
 		}
 		for st := range uint8(0x80) {
 			srv := rebuild(t, d.name, &changer{status: modebase.Status(st)})
-			resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, changeRequestTo(srv))
-			want := listed[uint64(st)] && modebase.Status(st) != modebase.StatusUnsupportedMode
+			resp, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, changeRequestTo(t, srv))
+			want := listed[uint64(st)] && modebase.Status(st) != modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode)
 			if (err == nil) != want {
 				t.Errorf("%s host status 0x%02X: %+v, %v (listed %v)", d.name, st, resp, err, listed[uint64(st)])
 			}
@@ -129,22 +137,28 @@ func TestParityMatterJS_ModeChangeStatusAgainstSnapshot(t *testing.T) {
 func TestParityMatterJS_ModeBaseTrancheDeviceTypes(t *testing.T) {
 	t.Parallel()
 	const refrigerator, cabinet, microwave, evse, waterHeater, dem = 0x0070, 0x0071, 0x0079, 0x050C, 0x050F, 0x050D
-	for _, c := range []struct{ dt, cluster uint32 }{
-		{microwave, modebase.ClusterIDMicrowaveOvenMode},
-		{evse, modebase.ClusterIDEnergyEvseMode},
-		{waterHeater, modebase.ClusterIDWaterHeaterMode},
+	for _, c := range []struct {
+		dt      datatype.DeviceTypeID
+		cluster datatype.ClusterID
+	}{
+		{microwave, microwaveovenmode.ClusterID},
+		{evse, energyevsemode.ClusterID},
+		{waterHeater, waterheatermode.ClusterID},
 	} {
-		if !schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(c.dt), c.cluster) {
+		if !schema.DeviceTypeRequiresServerCluster(c.dt, c.cluster) {
 			t.Errorf("device type 0x%04X does not mandate 0x%04X", c.dt, c.cluster)
 		}
 	}
-	for _, c := range []struct{ dt, cluster uint32 }{
-		{refrigerator, modebase.ClusterIDRefrigeratorAndTemperatureControlledCabinetMode},
-		{cabinet, modebase.ClusterIDRefrigeratorAndTemperatureControlledCabinetMode},
-		{cabinet, modebase.ClusterIDOvenMode},
-		{dem, modebase.ClusterIDDeviceEnergyManagementMode},
+	for _, c := range []struct {
+		dt      datatype.DeviceTypeID
+		cluster datatype.ClusterID
+	}{
+		{refrigerator, refrigeratorandtemperaturecontrolledcabinetmode.ClusterID},
+		{cabinet, refrigeratorandtemperaturecontrolledcabinetmode.ClusterID},
+		{cabinet, ovenmode.ClusterID},
+		{dem, deviceenergymanagementmode.ClusterID},
 	} {
-		if ok, _ := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(c.dt), c.cluster); !ok {
+		if ok, _ := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !ok {
 			t.Errorf("device type 0x%04X does not allow 0x%04X", c.dt, c.cluster)
 		}
 	}
@@ -180,7 +194,7 @@ func rebuild(t *testing.T, name string, c *changer) *modebase.Server {
 }
 
 // changeRequestTo asks for the second supported mode, never the current one.
-func changeRequestTo(srv *modebase.Server) any {
-	v, _ := srv.MatterRead(modebase.AttrSupportedModes)
-	return changeRequest(srv, v.([]clusterwire.ModeOptionStruct)[1].Mode)
+func changeRequestTo(t *testing.T, srv *modebase.Server) any {
+	t.Helper()
+	return changeRequest(srv, supportedModes(t, srv)[1].Mode)
 }

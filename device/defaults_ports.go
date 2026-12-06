@@ -27,6 +27,7 @@ import (
 	rvcrdef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The kit's servers that run on a host port the cluster's declaration
@@ -40,7 +41,7 @@ import (
 var errNoPort = errors.New("device: the declaration carries no host port for the cluster's server")
 
 func init() {
-	for id, f := range map[uint32]serverFactory{
+	for id, f := range map[datatype.ClusterID]serverFactory{
 		lwmdef.ClusterID:   modeServer(modebase.NewLaundryWasherMode, func(p any) modePort { d, _ := p.(lwmdef.Declare); return d.ModeChanger }),
 		dwmdef.ClusterID:   modeServer(modebase.NewDishwasherMode, func(p any) modePort { d, _ := p.(dwmdef.Declare); return d.ModeChanger }),
 		rvcrdef.ClusterID:  modeServer(modebase.NewRvcRunMode, func(p any) modePort { d, _ := p.(rvcrdef.Declare); return d.ModeChanger }),
@@ -68,19 +69,19 @@ func newFanControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	}
 	cfg := fan.Config{
 		Source: d.StateSource, Stepper: d.Stepper,
-		Features: fan.Feature(b.opts.Features), DeviceType: b.deviceType,
+		Features: fandef.Feature(b.opts.Features), DeviceType: b.deviceType,
 	}
 	if v, ok := consume8(b.initial, fandef.AttrFanModeSequence); ok {
-		cfg.Sequence = fan.Sequence(v)
+		cfg.Sequence = fandef.FanModeSequenceEnum(v)
 	}
 	if v, ok := consume8(b.initial, fandef.AttrSpeedMax); ok {
 		cfg.SpeedMax = v
 	}
 	if v, ok := consume8(b.initial, fandef.AttrRockSupport); ok {
-		cfg.RockSupport = fan.RockBitmap(v)
+		cfg.RockSupport = fandef.RockBitmap(v)
 	}
 	if v, ok := consume8(b.initial, fandef.AttrWindSupport); ok {
-		cfg.WindSupport = fan.WindBitmap(v)
+		cfg.WindSupport = fandef.WindBitmap(v)
 	}
 	return fan.NewServer(cfg)
 }
@@ -201,7 +202,7 @@ func modeOptionsOf(v any) []modebase.ModeOption {
 		for j := range tags.Len() {
 			t := tags.Index(j)
 			tag := modebase.ModeTag{Value: uint16(t.FieldByName("Value").Uint())} //nolint:gosec // the generated ModeTag is a uint16
-			if mfg, ok := t.FieldByName("MfgCode").Interface().(*uint16); ok {
+			if mfg, ok := t.FieldByName("MfgCode").Interface().(*datatype.VendorID); ok {
 				tag.MfgCode = mfg
 			}
 			opt.Tags = append(opt.Tags, tag)
@@ -213,7 +214,7 @@ func modeOptionsOf(v any) []modebase.ModeOption {
 
 // consume8 is [consume] for an attribute of one octet: a value above 255
 // is not taken.
-func consume8(initial map[uint32]any, attrID uint32) (uint8, bool) {
+func consume8(initial map[datatype.AttributeID]any, attrID datatype.AttributeID) (uint8, bool) {
 	v, ok := consumeMax(initial, attrID, math.MaxUint8)
 	return uint8(v), ok //nolint:gosec // consumeMax held it to 255
 }
@@ -221,7 +222,7 @@ func consume8(initial map[uint32]any, attrID uint32) (uint8, bool) {
 // consume removes attrID from initial and returns its value as an
 // unsigned integer: a typed value of the declaration's Patch, or the
 // uint64 of a device-type default.
-func consume(initial map[uint32]any, attrID uint32) (uint64, bool) {
+func consume(initial map[datatype.AttributeID]any, attrID datatype.AttributeID) (uint64, bool) {
 	return consumeMax(initial, attrID, math.MaxUint64)
 }
 
@@ -229,7 +230,7 @@ func consume(initial map[uint32]any, attrID uint32) (uint64, bool) {
 // take — another kind, a negative one, one above limit — stays in initial,
 // so the definition's check (applyInitial, spec SetAttributes) refuses it
 // rather than the device dropping it unseen (R2-P6-err-2506).
-func consumeMax(initial map[uint32]any, attrID uint32, limit uint64) (uint64, bool) {
+func consumeMax(initial map[datatype.AttributeID]any, attrID datatype.AttributeID, limit uint64) (uint64, bool) {
 	v, ok := initial[attrID]
 	if !ok {
 		return 0, false

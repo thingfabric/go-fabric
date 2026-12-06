@@ -8,6 +8,10 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+
+	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // heldSource is a ModeSource with two modes.
@@ -17,8 +21,8 @@ func (heldSource) ModeDescription() string                   { return "Mode" }
 func (heldSource) ModeNamespace() (uint8, bool)              { return 0, false }
 func (h heldSource) CurrentMode() uint8                      { return h.mode }
 func (heldSource) ChangeToMode(context.Context, uint8) error { return nil }
-func (heldSource) SupportedModes() []ModeOptionStruct {
-	return []ModeOptionStruct{{Label: "A", Mode: 1}, {Label: "B", Mode: 2}}
+func (heldSource) SupportedModes() []msdef.ModeOptionStruct {
+	return []msdef.ModeOptionStruct{{Label: "A", Mode: 1}, {Label: "B", Mode: 2}}
 }
 
 // TestStoreReadsTheServersValues: the generated store beside the server
@@ -28,9 +32,9 @@ func (heldSource) SupportedModes() []ModeOptionStruct {
 func TestStoreReadsTheServersValues(t *testing.T) {
 	s := NewServer(Config{Source: heldSource{mode: 2}})
 	src := modeSource{s}
-	for _, id := range []uint32{AttrDescription, AttrStandardNamespace, AttrSupportedModes, AttrCurrentMode} {
-		want, _ := s.MatterRead(id)
-		got, ok := src.MatterAttribute(id)
+	for _, id := range []uint32{uint32(msdef.AttrDescription), uint32(msdef.AttrStandardNamespace), uint32(msdef.AttrSupportedModes), uint32(msdef.AttrCurrentMode)} {
+		want, _ := s.MatterRead(datatype.AttributeID(id))
+		got, ok := src.MatterAttribute(datatype.AttributeID(id))
 		if !ok || !reflect.DeepEqual(got, want) {
 			t.Errorf("attribute 0x%04X: the store reads %v (%v), the server %v", id, got, ok, want)
 		}

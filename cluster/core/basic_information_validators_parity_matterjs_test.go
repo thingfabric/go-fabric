@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestBasicInformationValidatorsSkipsAbsentIdentity ports "skips the check
@@ -39,7 +40,7 @@ func TestBasicInformationValidatorsSkipsAbsentIdentity(t *testing.T) {
 	}
 	attrs := b.MatterAttributes()
 	for _, id := range []uint32{0x0002, 0x0004} { // VendorID, ProductID
-		if slices.Contains(attrs, id) {
+		if slices.Contains(attrs, datatype.AttributeID(id)) {
 			t.Errorf("attribute 0x%04X served although absent", id)
 		}
 	}

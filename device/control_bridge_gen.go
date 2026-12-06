@@ -8,13 +8,14 @@ package device
 import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ControlBridge device type identity: 0x0840, revision 4.
 const (
-	ControlBridgeID       schema.DeviceTypeID = 0x0840
-	ControlBridgeRevision uint16              = 4
+	ControlBridgeID       datatype.DeviceTypeID = 0x0840
+	ControlBridgeRevision uint16                = 4
 )
 
 // ControlBridgeType returns the ControlBridge device type, matter.js's packages/node/src/devices/control-bridge.ts;

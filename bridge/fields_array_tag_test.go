@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -28,13 +29,13 @@ func TestCommandFieldsWithATaggedArrayElementAreInvalidCommand(t *testing.T) {
 	// holding a two-octet unsigned integer under context tag 0x30, then a
 	// field 2 and the structure's end.
 	payload := []byte("\x15%\x00\x01\x016\x01%000\x18$\x020\x18")
-	for cmd := range uint32(6) {
+	for _, cmd := range []uint32{0x00, 0x01, 0x03, 0x04, 0x05} { // the requests; 0x02 is LeaveGroupResponse
 		dec := tlv.NewDecoder(payload)
 		open, err := dec.Next()
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = commandFieldsReader(im.ConcreteCommandPath{Cluster: mattercore.GroupcastClusterID, Command: cmd}, dec, open)
+		_, err = commandFieldsReader(im.ConcreteCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd)}, dec, open)
 		if err == nil {
 			t.Fatalf("command %d: the fields were accepted", cmd)
 		}

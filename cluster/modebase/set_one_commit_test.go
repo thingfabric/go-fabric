@@ -6,7 +6,10 @@ package modebase_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster/modebase"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -17,5 +20,5 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paritytest.SetIsOneCommit(t, "*modebase.Server", srv, map[uint32]any{modebase.AttrCurrentMode: uint8(1)})
+	paritytest.SetIsOneCommit(t, "*modebase.Server", srv, map[datatype.AttributeID]any{rvcrunmode.AttrCurrentMode: uint8(1)})
 }

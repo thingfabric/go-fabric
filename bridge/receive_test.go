@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -38,7 +39,7 @@ type wbFakeSessionLookup struct {
 	found   bool
 }
 
-func (f wbFakeSessionLookup) Lookup(_ uint16) (*channel.Session, bool) {
+func (f wbFakeSessionLookup) Lookup(_ datatype.SessionID) (*channel.Session, bool) {
 	return f.session, f.found
 }
 
@@ -83,7 +84,7 @@ func newStartedBridgeOn(t *testing.T, n *memnet.Network) *Bridge {
 // the initiator's source node id — the decoder drops an unsecured message
 // with neither or both node ids (matter.js MessageCodec.ts:234-239 at
 // db021da0); a secure one carries no node ids.
-func buildHeader(sessionID uint16, msgCounter uint32) []byte {
+func buildHeader(sessionID datatype.SessionID, msgCounter datatype.MessageCounter) []byte {
 	h := message.Header{
 		SessionID:      sessionID,
 		MessageCounter: msgCounter,
@@ -91,20 +92,20 @@ func buildHeader(sessionID uint16, msgCounter uint32) []byte {
 	if sessionID == 0 {
 		h.HasSourceNodeID, h.SourceNodeID = true, 0x5A5A
 	}
-	return h.Marshal()
+	return headerBytes(h)
 }
 
 // buildProtocolHeader encodes a ProtocolHeader with the given ProtocolID
 // and Opcode. ExchangeID is fixed at 1.
 func buildProtocolHeader(protocolID uint16, opcode uint8) []byte {
-	return message.ProtocolHeader{
+	return headerBytes(message.ProtocolHeader{
 		ProtocolID: protocolID,
 		Opcode:     opcode,
 		ExchangeID: 1,
 		// The peer opens the exchange: a request that is not an initiator
 		// message is not served (ExchangeManager.ts:462-467 at db021da0).
 		Initiator: true,
-	}.Marshal()
+	})
 }
 
 // buildIMReadRequestPayload returns a valid minimal TLV-encoded
@@ -159,7 +160,7 @@ func loopbackSrc() *net.UDPAddr {
 // (classifyIMOpcode drops session 0), and a PASE session keeps the
 // commissioning channel's implicit Administer grant, so the requests
 // reach the handlers as the former session-0 datagrams did.
-const paseTestSessionID uint16 = 0x0F0F
+const paseTestSessionID datatype.SessionID = 0x0F0F
 
 // paseTestLookup is a [SessionLookup] and [SessionPASEResolver] holding
 // one PASE session; peer is the peer's side of it, which seals the
@@ -170,14 +171,16 @@ type paseTestLookup struct {
 	peer *channel.Session
 }
 
-func (l paseTestLookup) Lookup(id uint16) (*channel.Session, bool) {
-	if id == l.id {
+func (l paseTestLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
+	if id == datatype.SessionID(l.id) {
 		return l.sess, true
 	}
 	return nil, false
 }
 
-func (l paseTestLookup) IsPASE(id uint16) (pase, ok bool) { return id == l.id, id == l.id }
+func (l paseTestLookup) IsPASE(id datatype.SessionID) (pase, ok bool) {
+	return id == datatype.SessionID(l.id), id == datatype.SessionID(l.id)
+}
 
 // newPASETestSessions builds the bridge's and the peer's side of a
 // session with fixed keys and returns the bridge's lookup and the peer's
@@ -187,8 +190,8 @@ func newPASETestSessions(t *testing.T) (paseTestLookup, *channel.Session) {
 	bridgeKey := []byte("go-fabric-bridge")
 	peerKey := []byte("go-fabric-peer-k")
 	const (
-		bridgeNodeID uint64 = 0xAAAA5555
-		peerNodeID   uint64 = 0xBBBB6666
+		bridgeNodeID datatype.NodeID = 0xAAAA5555
+		peerNodeID   datatype.NodeID = 0xBBBB6666
 	)
 	bridgeSess, err := channel.New(channel.Config{EncryptKey: bridgeKey, DecryptKey: peerKey, LocalNodeID: bridgeNodeID, PeerNodeID: peerNodeID, InitialCounter: 900})
 	if err != nil {
@@ -198,7 +201,7 @@ func newPASETestSessions(t *testing.T) (paseTestLookup, *channel.Session) {
 	if err != nil {
 		t.Fatalf("peer session: %v", err)
 	}
-	return paseTestLookup{id: paseTestSessionID, sess: bridgeSess, peer: peerSess}, peerSess
+	return paseTestLookup{id: uint16(paseTestSessionID), sess: bridgeSess, peer: peerSess}, peerSess
 }
 
 // attachPASETestPeer attaches a PASE session to b — or reuses the one
@@ -248,7 +251,7 @@ func sealTestDatagram(t *testing.T, peerSess *channel.Session, proto, payload []
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return append(hdr.Marshal(), enc.Ciphertext...)
+	return append(headerBytes(hdr), enc.Ciphertext...)
 }
 
 // openTestReply decrypts a datagram the bridge sealed for the peer and
@@ -353,13 +356,13 @@ func TestDispatch_VendorQualifiedProtocolCollisionRejected(t *testing.T) {
 		b.attachSharedPaseHandler(h)
 
 		hdr := buildHeader(0, 10)
-		proto := message.ProtocolHeader{
+		proto := headerBytes(message.ProtocolHeader{
 			HasVendorID: true,
 			VendorID:    0xFFF1,
 			ProtocolID:  mrp.SecureChannelProtocolID, // 0x0000 — collides with SecureChannel
-			Opcode:      mrp.SCOpcodePake1,
+			Opcode:      uint8(mrp.SCOpcodePake1),
 			ExchangeID:  1,
-		}.Marshal()
+		})
 		payload := []byte{0x01}
 		buf := buildDatagram(hdr, proto, payload)
 
@@ -382,13 +385,13 @@ func TestDispatch_VendorIDZeroStillRoutesNormally(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		proto := message.ProtocolHeader{
+		proto := headerBytes(message.ProtocolHeader{
 			HasVendorID: true,
 			VendorID:    0,
 			ProtocolID:  im.InteractionModelProtocolID,
 			Opcode:      im.OpcodeReadRequest,
 			ExchangeID:  1,
-		}.Marshal()
+		})
 		payload := buildIMReadRequestPayload(t)
 		buf := secureTestDatagram(t, b, proto, payload)
 		if err := b.dispatch(context.Background(), buf, loopbackSrc()); err != nil {
@@ -489,7 +492,7 @@ func TestDispatch_IMResponseOpcodeIsUnsupported(t *testing.T) {
 // assertUnsupportedOpcodeAnswered drives opcode from a CASE peer twice: as
 // the initiator of a fresh exchange (answered InvalidAction) and as the
 // responder on an exchange nothing waits for (dropped, no reply).
-func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID uint16) {
+func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID datatype.SessionID) {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
 	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
@@ -707,11 +710,11 @@ func TestTimedRequest_SessionScopeIsolation(t *testing.T) {
 		exchangeID = uint16(42)
 	)
 	// Register a deadline for session A, exchange 42.
-	b.routing.timedDeadlines.Store(timedKey{sessionID: sessionA, exchangeID: exchangeID}, time.Now().Add(10*time.Second))
+	b.routing.timedDeadlines.Store(timedKey{sessionID: datatype.SessionID(sessionA), exchangeID: datatype.ExchangeID(exchangeID)}, time.Now().Add(10*time.Second))
 
 	// Attempt to consume from session B on the same exchange-ID:
 	// must hit the "no prior TimedRequest" path (TIMED_REQUEST_MISMATCH).
-	status, gated := b.checkTimedGate(true, sessionB, exchangeID)
+	status, gated := b.checkTimedGate(true, datatype.SessionID(sessionB), datatype.ExchangeID(exchangeID))
 	if !gated {
 		t.Fatal("session B: gated=false, want true (different session must not consume session A's deadline)")
 	}
@@ -720,11 +723,11 @@ func TestTimedRequest_SessionScopeIsolation(t *testing.T) {
 	}
 	// Session A's deadline must still be present — session B's miss must not
 	// have cleared it.
-	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionA, exchangeID: exchangeID}); !ok {
+	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: datatype.SessionID(sessionA), exchangeID: datatype.ExchangeID(exchangeID)}); !ok {
 		t.Error("session A's deadline was erroneously consumed by session B's check")
 	}
 	// Session A itself must succeed.
-	statusA, gatedA := b.checkTimedGate(true, sessionA, exchangeID)
+	statusA, gatedA := b.checkTimedGate(true, datatype.SessionID(sessionA), datatype.ExchangeID(exchangeID))
 	if gatedA {
 		t.Errorf("session A: unexpectedly gated (status=%v)", statusA)
 	}

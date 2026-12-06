@@ -12,13 +12,14 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	operationalstatedef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	temperaturecontroldef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Dishwasher device type identity: 0x0075, revision 2.
 const (
-	DishwasherID       schema.DeviceTypeID = 0x0075
-	DishwasherRevision uint16              = 2
+	DishwasherID       datatype.DeviceTypeID = 0x0075
+	DishwasherRevision uint16                = 2
 )
 
 // DishwasherType returns the Dishwasher device type, matter.js's packages/node/src/devices/dishwasher.ts;

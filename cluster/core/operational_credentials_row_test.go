@@ -26,6 +26,8 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -35,11 +37,11 @@ import (
 // and the SQLite one implement it.
 type rowBacking interface {
 	core.StoreFacade
-	UpdateFabricVendorID(ctx context.Context, fabricIndex uint8, vendorID uint16) error
-	UpdateFabricVIDVerification(ctx context.Context, fabricIndex uint8, statement, vvsc []byte) error
-	UpdateFabricCredentials(ctx context.Context, fabricIndex uint8, c mstore.FabricCredentials) error
-	CommitFabric(ctx context.Context, fabricIndex uint8) error
-	RollbackFabric(ctx context.Context, fabricIndex uint8) (mstore.FabricPending, error)
+	UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error
+	UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error
+	UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c mstore.FabricCredentials) error
+	CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
+	RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.FabricPending, error)
 	GetSetting(ctx context.Context, key string) (string, bool, error)
 	SetSetting(ctx context.Context, key, value string) error
 	SetSettings(ctx context.Context, values map[string]string) error
@@ -47,7 +49,7 @@ type rowBacking interface {
 	DeleteSettingsWithPrefix(ctx context.Context, prefix string) error
 	GetMetadataCounter(ctx context.Context, key string) (uint64, bool, error)
 	SetMetadataCounter(ctx context.Context, key string, value uint64) error
-	ListACL(ctx context.Context, fabricIndex uint8) ([]mstore.ACLEntry, error)
+	ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]mstore.ACLEntry, error)
 }
 
 // rowBackings are the two stores, the SQLite one on a temp file.
@@ -139,7 +141,7 @@ func (s *rowStore) SetSettings(ctx context.Context, values map[string]string) er
 	return s.rowBacking.SetSettings(ctx, values)
 }
 
-func (s *rowStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (uint8, error) {
+func (s *rowStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
 	if err := s.check("AddFabric", true); err != nil {
 		return 0, err
 	}
@@ -153,7 +155,7 @@ func (s *rowStore) UpsertIdentity(ctx context.Context, rec mstore.IdentityRecord
 	return s.rowBacking.UpsertIdentity(ctx, rec)
 }
 
-func (s *rowStore) ReplaceACL(ctx context.Context, fabricIndex uint8, entries []mstore.ACLEntry) error {
+func (s *rowStore) ReplaceACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []mstore.ACLEntry) error {
 	if err := s.check("ReplaceACL", true); err != nil {
 		return err
 	}
@@ -167,63 +169,63 @@ func (s *rowStore) UpsertGroupKeySet(ctx context.Context, rec mstore.GroupKeySet
 	return s.rowBacking.UpsertGroupKeySet(ctx, rec)
 }
 
-func (s *rowStore) RemoveGroupKeysByFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *rowStore) RemoveGroupKeysByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if err := s.check("RemoveGroupKeysByFabric", true); err != nil {
 		return err
 	}
 	return s.rowBacking.RemoveGroupKeysByFabric(ctx, fabricIndex)
 }
 
-func (s *rowStore) RemoveFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *rowStore) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if err := s.check("RemoveFabric", true); err != nil {
 		return err
 	}
 	return s.rowBacking.RemoveFabric(ctx, fabricIndex)
 }
 
-func (s *rowStore) UpdateFabricNodeID(ctx context.Context, fabricIndex uint8, nodeID uint64) error {
+func (s *rowStore) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	if err := s.check("UpdateFabricNodeID", true); err != nil {
 		return err
 	}
 	return s.rowBacking.UpdateFabricNodeID(ctx, fabricIndex, nodeID)
 }
 
-func (s *rowStore) UpdateFabricVendorID(ctx context.Context, fabricIndex uint8, vendorID uint16) error {
+func (s *rowStore) UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error {
 	if err := s.check("UpdateFabricVendorID", true); err != nil {
 		return err
 	}
 	return s.rowBacking.UpdateFabricVendorID(ctx, fabricIndex, vendorID)
 }
 
-func (s *rowStore) UpdateFabricVendorVerification(ctx context.Context, fabricIndex uint8, u mstore.FabricVendorUpdate) error {
+func (s *rowStore) UpdateFabricVendorVerification(ctx context.Context, fabricIndex datatype.FabricIndex, u mstore.FabricVendorUpdate) error {
 	if err := s.check("UpdateFabricVendorVerification", true); err != nil {
 		return err
 	}
 	return s.rowBacking.UpdateFabricVendorVerification(ctx, fabricIndex, u)
 }
 
-func (s *rowStore) UpdateFabricVIDVerification(ctx context.Context, fabricIndex uint8, statement, vvsc []byte) error {
+func (s *rowStore) UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error {
 	if err := s.check("UpdateFabricVIDVerification", true); err != nil {
 		return err
 	}
 	return s.rowBacking.UpdateFabricVIDVerification(ctx, fabricIndex, statement, vvsc)
 }
 
-func (s *rowStore) UpdateFabricCredentials(ctx context.Context, fabricIndex uint8, c mstore.FabricCredentials) error {
+func (s *rowStore) UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c mstore.FabricCredentials) error {
 	if err := s.check("UpdateFabricCredentials", true); err != nil {
 		return err
 	}
 	return s.rowBacking.UpdateFabricCredentials(ctx, fabricIndex, c)
 }
 
-func (s *rowStore) CommitFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *rowStore) CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if err := s.check("CommitFabric", true); err != nil {
 		return err
 	}
 	return s.rowBacking.CommitFabric(ctx, fabricIndex)
 }
 
-func (s *rowStore) RollbackFabric(ctx context.Context, fabricIndex uint8) (mstore.FabricPending, error) {
+func (s *rowStore) RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.FabricPending, error) {
 	if err := s.check("RollbackFabric", true); err != nil {
 		return mstore.FabricCommitted, err
 	}
@@ -270,14 +272,14 @@ func newRowRig(t *testing.T, st *rowStore, tc *core.TermsAndConditionsConfig) *r
 	}
 	r := &rowRig{failSafeRig: failSafeRig{gc: gc, oc: oc}, st: st}
 	wireFailSafeRig(gc, oc)
-	oc.SetOnFabricRemoved(func(context.Context, uint8) { r.removed.Add(1) })
+	oc.SetOnFabricRemoved(func(context.Context, datatype.FabricIndex) { r.removed.Add(1) })
 	return r
 }
 
 // commission arms over PASE, adds a fabric and commits it.
-func (r *rowRig) commission(ctx context.Context, t *testing.T) (idx uint8, rootPriv *ecdsa.PrivateKey) {
+func (r *rowRig) commission(ctx context.Context, t *testing.T) (idx datatype.FabricIndex, rootPriv *ecdsa.PrivateKey) {
 	t.Helper()
-	if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
 	_, rootPriv, idx = commissionTestFabric(ctx, t, r.oc)
@@ -288,9 +290,9 @@ func (r *rowRig) commission(ctx context.Context, t *testing.T) (idx uint8, rootP
 }
 
 // armOver arms a fresh fail-safe over CASE of fabric idx.
-func (r *rowRig) armOver(ctx context.Context, t *testing.T, idx uint8, seconds uint16) {
+func (r *rowRig) armOver(ctx context.Context, t *testing.T, idx datatype.FabricIndex, seconds uint16) {
 	t.Helper()
-	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 	if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe(%d) over fabric %d: %+v, %v", seconds, idx, resp, err)
 	}
@@ -298,12 +300,12 @@ func (r *rowRig) armOver(ctx context.Context, t *testing.T, idx uint8, seconds u
 
 // updateNOC runs CSRRequest(IsForUpdateNOC) and UpdateNOC over CASE of
 // fabric idx in the armed fail-safe, with a NOC for nodeID.
-func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx uint8, rootPriv *ecdsa.PrivateKey, nodeID uint64) core.NOCResponse {
+func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx datatype.FabricIndex, rootPriv *ecdsa.PrivateKey, nodeID datatype.NodeID) core.NOCResponse {
 	t.Helper()
 	fabCtx := im.WithFabricFilter(ctx, true, idx)
 	pub := issueCSRPendingPubKey(fabCtx, t, r.oc, true)
 	noc := buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID, nodeID)
-	resp, err := r.oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: noc})
+	resp, err := r.oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: noc})
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
@@ -321,7 +323,7 @@ func restartRow(t *testing.T, st core.StoreFacade) *core.OperationalCredentials 
 }
 
 // credentialsOf is a fabric's identity NOC and row node id.
-func credentialsOf(ctx context.Context, t *testing.T, st core.StoreFacade, idx uint8) (noc []byte, nodeID uint64) {
+func credentialsOf(ctx context.Context, t *testing.T, st core.StoreFacade, idx datatype.FabricIndex) (noc []byte, nodeID datatype.NodeID) {
 	t.Helper()
 	id, err := st.GetIdentity(ctx, idx)
 	if err != nil {
@@ -383,7 +385,7 @@ func TestRow_RemovingAnotherFabricKeepsThePendingCSR(t *testing.T) {
 	r.commission(ctx, t)
 	last, _ := r.commission(ctx, t)
 
-	if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
 	req := prepareAddNOC(ctx, t, r.oc)
@@ -446,20 +448,20 @@ func TestRow_FailedAddNOCIsRolledBackByTheFailSafe(t *testing.T) {
 			ctx := context.Background()
 			st := newRowStore(open(t))
 			r := newRowRig(t, st, nil)
-			if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+			if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 			}
 			rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := r.oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{RootCACertificate: buildCoreSignedCert(t, rootPriv, true, rootPriv)}); err != nil {
+			if _, err := r.oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: buildCoreSignedCert(t, rootPriv, true, rootPriv)}); err != nil {
 				t.Fatalf("AddTrustedRootCertificate: %v", err)
 			}
 			pub := issueCSRPendingPubKey(ctx, t, r.oc, false)
-			first := core.AddNOCRequest{
-				NOCValue: buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
-				IPKValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorID: 0x1234,
+			first := opcredsdef.AddNocRequest{
+				NocValue: buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
+				IpkValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorId: 0x1234,
 			}
 			st.setFault(failOn("ReplaceACL", "RemoveFabric", "RollbackFabric"))
 			if resp, err := r.oc.MatterInvoke(ctx, 0x06, first); err != nil || resp.(core.NOCResponse).StatusCode == core.NOCStatusOK {
@@ -469,7 +471,7 @@ func TestRow_FailedAddNOCIsRolledBackByTheFailSafe(t *testing.T) {
 			// The second AddNOC: the same root and pending key, another
 			// fabric id.
 			second := first
-			second.NOCValue = buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID+1, testDefaultNodeID)
+			second.NocValue = buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID+1, testDefaultNodeID)
 			resp, err := r.oc.MatterInvoke(ctx, 0x06, second)
 			if err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 				t.Fatalf("the second AddNOC: %+v, %v; want OK", resp, err)
@@ -498,9 +500,7 @@ func TestRow_UpdateNOCKeepsTheVIDDataOnAReadError(t *testing.T) {
 	idx, rootPriv := r.commission(ctx, t)
 	fabCtx := im.WithFabricFilter(ctx, true, idx)
 	statement := bytes.Repeat([]byte{0x5A}, 85)
-	if _, err := r.oc.MatterInvoke(fabCtx, 0x0C, core.SetVidVerificationStatementRequest{
-		HasVidVerificationStatement: true, VidVerificationStatement: statement,
-	}); err != nil {
+	if _, err := r.oc.MatterInvoke(fabCtx, 0x0C, opcredsdef.SetVidVerificationStatementRequest{VidVerificationStatement: new(statement)}); err != nil {
 		t.Fatalf("SetVIDVerificationStatement: %v", err)
 	}
 	_, oldNode := credentialsOf(ctx, t, st, idx)
@@ -539,10 +539,7 @@ func TestRow_SetVIDVerificationStatementWritesBothOrNeither(t *testing.T) {
 				statement := bytes.Repeat([]byte{0x5A}, 85)
 				vendor := before.VendorID + 1
 				st.crashAfterWrites(writes)
-				_, err = r.oc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x0C, core.SetVidVerificationStatementRequest{
-					HasVendorID: true, VendorID: vendor,
-					HasVidVerificationStatement: true, VidVerificationStatement: statement,
-				})
+				_, err = r.oc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x0C, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(vendor), VidVerificationStatement: new(statement)})
 				st.crashAfterWrites(-1)
 				after, gerr := st.GetFabric(ctx, idx)
 				if gerr != nil {
@@ -595,7 +592,7 @@ func TestRow_ExpiryReportsARemovalWhenItLands(t *testing.T) {
 	ctx := context.Background()
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
-	if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
 	_, _, idx := commissionTestFabric(ctx, t, r.oc)
@@ -608,10 +605,10 @@ func TestRow_ExpiryReportsARemovalWhenItLands(t *testing.T) {
 	if n := r.removed.Load(); n != 0 {
 		t.Fatalf("the fabric-removed hook fired %d time(s) for a fabric still in the table", n)
 	}
-	if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
-	if _, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{}); err != nil {
+	if _, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{}); err != nil {
 		t.Fatalf("disarm: %v", err)
 	}
 	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
@@ -632,7 +629,7 @@ func TestRow_FreshArmDoesNotArmForTheFabricItRollsBack(t *testing.T) {
 	ctx := context.Background()
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
-	if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
 	_, _, idx := commissionTestFabric(ctx, t, r.oc)
@@ -642,7 +639,7 @@ func TestRow_FreshArmDoesNotArmForTheFabricItRollsBack(t *testing.T) {
 	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 1 {
 		t.Fatalf("%d fabrics after the failed rollback, want the 1 it could not remove", len(fabrics))
 	}
-	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
+	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
 	if err == nil && resp.(core.ArmFailSafeResponse).ErrorCode == core.CommissioningErrorOK {
 		t.Errorf("ArmFailSafe over fabric %d answered OK although its rollback removed that fabric", idx)
 	}
@@ -670,13 +667,13 @@ func TestRow_FreshArmRefusesTheFabricWhoseRowItCouldNotSettle(t *testing.T) {
 	ctx := context.Background()
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
-	if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
 	_, _, idx := commissionTestFabric(ctx, t, r.oc)
 	st.setFault(failOn("RemoveFabric", "RollbackFabric"))
 	r.armOver(ctx, t, idx, 0) // the fail-safe ends; its rollback fails
-	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
+	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
 	if err == nil && resp.(core.ArmFailSafeResponse).ErrorCode == core.CommissioningErrorOK {
 		t.Errorf("ArmFailSafe over fabric %d answered OK although its row stays pending", idx)
 	}
@@ -704,7 +701,7 @@ func TestRow_CommissioningCompleteCommitsTheRowOfItsFabric(t *testing.T) {
 	ctx := context.Background()
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
-	if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
 	_, _, idx := commissionTestFabric(ctx, t, r.oc)
@@ -765,19 +762,19 @@ func TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession(t *tes
 			st.setFault(nil)
 
 			type report struct {
-				fabric  uint8
+				fabric  datatype.FabricIndex
 				session uint16
 			}
 			var reports []report
-			r.oc.SetOnFabricUpdated(func(ctx context.Context, fabricIndex uint8) {
-				reports = append(reports, report{fabricIndex, core.InvokeSessionIDFromContext(ctx)})
+			r.oc.SetOnFabricUpdated(func(ctx context.Context, fabricIndex datatype.FabricIndex) {
+				reports = append(reports, report{fabricIndex, uint16(core.InvokeSessionIDFromContext(ctx))})
 			})
 			arming := second
 			if c.ownFabric {
 				arming = first
 			}
 			armCtx := core.WithInvokeSessionID(im.WithFabricFilter(ctx, true, arming), armingSession)
-			if _, err := r.gc.MatterInvoke(armCtx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
+			if _, err := r.gc.MatterInvoke(armCtx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
 				t.Fatalf("ArmFailSafe over fabric %d: %v", arming, err)
 			}
 			if len(reports) != 1 || reports[0].fabric != first {
@@ -799,7 +796,7 @@ func TestRow_TermsAcceptanceIsNotCommittedWithoutTheFabric(t *testing.T) {
 	ctx := context.Background()
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1})
-	if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
 	if _, err := r.gc.MatterInvoke(ctx, gencommdef.CmdSetTcAcknowledgements, gencommdef.SetTcAcknowledgementsRequest{TcVersion: 1, TcUserResponse: 1}); err != nil {

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -24,9 +25,9 @@ import (
 // holds the coarse shape.
 func TestACLWriteRejectsInvalidTargetIDs(t *testing.T) {
 	t.Parallel()
-	ep := func(v uint16) core.ACLTargetStruct { return core.ACLTargetStruct{Endpoint: &v} }
-	cl := func(v uint32) core.ACLTargetStruct { return core.ACLTargetStruct{Cluster: &v} }
-	dt := func(v uint32) core.ACLTargetStruct { return core.ACLTargetStruct{DeviceType: &v} }
+	ep := func(v datatype.EndpointNumber) core.ACLTargetStruct { return core.ACLTargetStruct{Endpoint: &v} }
+	cl := func(v datatype.ClusterID) core.ACLTargetStruct { return core.ACLTargetStruct{Cluster: &v} }
+	dt := func(v datatype.DeviceTypeID) core.ACLTargetStruct { return core.ACLTargetStruct{DeviceType: &v} }
 	cases := []struct {
 		name   string
 		target core.ACLTargetStruct

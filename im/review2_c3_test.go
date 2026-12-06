@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -302,7 +303,7 @@ func (d *holdRaceDispatcher) Invoke(context.Context, ConcreteCommandPath, any) I
 	return InvokeResult{}
 }
 
-func (d *holdRaceDispatcher) CheckACL(context.Context, uint8, uint64, []uint32, uint16, uint32, uint8) StatusCode {
+func (d *holdRaceDispatcher) CheckACL(context.Context, datatype.FabricIndex, datatype.NodeID, []uint32, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
 	if d.onACL != nil {
 		d.onACL()
 		d.onACL = nil

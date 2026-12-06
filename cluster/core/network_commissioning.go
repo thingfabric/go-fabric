@@ -14,6 +14,7 @@ import (
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -174,12 +175,12 @@ func (n *NetworkCommissioning) OnAttributeChange(cb func(change contract.Change)
 // Mirrors matter.js NetworkCommissioning behavior layer DataVersion
 // tracking and chip's ember dirty-marking mechanism
 // (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp).
-func (n *NetworkCommissioning) MatterDataVersion() uint32 {
+func (n *NetworkCommissioning) MatterDataVersion() datatype.DataVersion {
 	return n.dataVersion.Current()
 }
 
 // MatterClusterID implements [contract.ClusterServer].
-func (n *NetworkCommissioning) MatterClusterID() uint32 { return netcommClusterID }
+func (n *NetworkCommissioning) MatterClusterID() datatype.ClusterID { return netcommClusterID }
 
 // MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
 // MaxNetworks / Networks / LastNetworkingStatus / LastNetworkId /
@@ -189,7 +190,7 @@ func (n *NetworkCommissioning) MatterClusterID() uint32 { return netcommClusterI
 // WiFi/Thread-only ScanMaxTimeSeconds / ConnectMaxTimeSeconds are "R V".
 // Mirrors matter.js
 // packages/model/src/standard/elements/network-commissioning.element.ts:29-59.
-func (n *NetworkCommissioning) MinReadPrivilege(attrID uint32) uint8 {
+func (n *NetworkCommissioning) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
 	return netcommInst.MinReadPrivilege(attrID)
 }
 
@@ -197,12 +198,12 @@ func (n *NetworkCommissioning) MinReadPrivilege(attrID uint32) uint8 {
 // InterfaceEnabled (0x0004) requires Administer (5) per Matter §11.9
 // (access "RW VA"). Mirrors matter.js
 // packages/model/src/standard/elements/network-commissioning.element.ts:47.
-func (n *NetworkCommissioning) MinWritePrivilege(attrID uint32) uint8 {
+func (n *NetworkCommissioning) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
 	return netcommInst.MinWritePrivilege(attrID)
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (n *NetworkCommissioning) MatterRead(attrID uint32) (any, bool) {
+func (n *NetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	switch attrID {
@@ -242,7 +243,7 @@ func (n *NetworkCommissioning) MatterRead(attrID uint32) (any, bool) {
 // and reports Networks; an unchanged one does neither. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
 // db91886c (a commit that changed a value calls advanceVersion).
-func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := n.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -251,7 +252,7 @@ func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID uint32, v
 // write of [NetworkCommissioning.MatterWrite], changed when it moved
 // InterfaceEnabled — the comparison that advances the server's own
 // version.
-func (n *NetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (n *NetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != netcommAttrInterfaceEnabled {
 		_, err := netcommInst.ValidateWrite(attrID, value, nil)
 		return false, refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
@@ -279,7 +280,7 @@ func (n *NetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID ui
 // (node/nonvolatile.go:583) — not a runtime set. Every other attribute is
 // the interface's ([specserver.ErrNotHeld]); nothing is set unless every
 // value is accepted.
-func (n *NetworkCommissioning) SetAttributes(values map[uint32]any) error {
+func (n *NetworkCommissioning) SetAttributes(values map[datatype.AttributeID]any) error {
 	enabled, set, err := netcommInterfaceEnabledOf(netcommInst, values)
 	if err != nil || !set {
 		return err
@@ -292,7 +293,7 @@ func (n *NetworkCommissioning) SetAttributes(values map[uint32]any) error {
 
 // netcommInterfaceEnabledOf checks the values a NetworkCommissioning
 // server is set with against inst: InterfaceEnabled is the one it holds.
-func netcommInterfaceEnabledOf(inst *specserver.Elements, values map[uint32]any) (enabled, set bool, err error) {
+func netcommInterfaceEnabledOf(inst *specserver.Elements, values map[datatype.AttributeID]any) (enabled, set bool, err error) {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := inst.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -312,13 +313,13 @@ func netcommInterfaceEnabledOf(inst *specserver.Elements, values map[uint32]any)
 
 // MatterInvoke rejects every command — go-fabric ships Ethernet-only
 // and Ethernet has no commissioning surface.
-func (n *NetworkCommissioning) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (n *NetworkCommissioning) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, im.UnsupportedCommandf("core: NetworkCommissioning command 0x%02X not supported (Ethernet-only)", cmdID)
 }
 
 // MatterReportable lists the subscribe-able attributes.
-func (n *NetworkCommissioning) MatterReportable() []uint32 {
-	return []uint32{
+func (n *NetworkCommissioning) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{
 		netcommAttrNetworks,
 		netcommAttrInterfaceEnabled,
 		netcommAttrLastNetworkingStatus,
@@ -334,4 +335,6 @@ func (n *NetworkCommissioning) MatterReportable() []uint32 {
 // conformance WI|TH in Matter §11.9 — they apply only to Wi-Fi and
 // Thread interfaces. go-fabric is Ethernet-only (FeatureMap=ETH)
 // so these two attributes are excluded from the advertised set.
-func (n *NetworkCommissioning) MatterAttributes() []uint32 { return netcommInst.MatterAttributes() }
+func (n *NetworkCommissioning) MatterAttributes() []datatype.AttributeID {
+	return netcommInst.MatterAttributes()
+}

@@ -9,15 +9,15 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // recordingHandlers captures what the server forwarded to the device.
 type recordingHandlers struct {
-	moved   []clusterwire.ClosureTargetPosition
+	moved   []closuredef.TargetPositionEnum
 	stopped int
 	moveErr error
 	stopErr error
@@ -25,16 +25,16 @@ type recordingHandlers struct {
 
 func (h *recordingHandlers) config() closure.Config { return closure.Config{Mover: h} }
 
-// MoveTo implements [closure.Mover].
+// MoveTo implements [closuredef.Mover].
 func (h *recordingHandlers) MoveTo(_ context.Context, target closuredef.TargetPositionEnum) error {
 	if h.moveErr != nil {
 		return h.moveErr
 	}
-	h.moved = append(h.moved, clusterwire.ClosureTargetPosition(target))
+	h.moved = append(h.moved, target)
 	return nil
 }
 
-// Stop implements [closure.Mover].
+// Stop implements [closuredef.Mover].
 func (h *recordingHandlers) Stop(context.Context) error {
 	if h.stopErr != nil {
 		return h.stopErr
@@ -43,32 +43,74 @@ func (h *recordingHandlers) Stop(context.Context) error {
 	return nil
 }
 
-// readOverallCurrent reads attribute 0x0003 as its struct.
-func readOverallCurrent(t *testing.T, s *closure.ControlServer) *clusterwire.ClosureOverallCurrentState {
+// currentView is OverallCurrentState read back with each nullable field
+// as a pointer: nil for null. HasLatch is whether the Latch field is
+// present at all (MotionLatching, conformance LT).
+type currentView struct {
+	Position    *closuredef.CurrentPositionEnum
+	SecureState *bool
+	Latch       *bool
+	HasLatch    bool
+	Speed       *closuredef.ThreeLevelAutoEnum
+}
+
+// targetView is OverallTargetState read back like [currentView].
+type targetView struct {
+	Position *closuredef.TargetPositionEnum
+	Latch    *bool
+	HasLatch bool
+	Speed    *closuredef.ThreeLevelAutoEnum
+}
+
+// valueOf is a present nullable field's value, nil for null; the pointer
+// reaches into the read struct, so a write through it tests aliasing.
+func valueOf[T any](n *spec.Nullable[T]) *T {
+	if n == nil || n.Null {
+		return nil
+	}
+	return &n.Value
+}
+
+// readOverallCurrent reads attribute 0x0003 as its generated struct and
+// returns it as a [currentView]. Position is always present (the server
+// always serves Positioning) and SecureState is mandatory.
+func readOverallCurrent(t *testing.T, s *closure.ControlServer) currentView {
 	t.Helper()
-	v, ok := s.MatterRead(clusterwire.ClosureControlAttrOverallCurrentState)
+	v, ok := s.MatterRead(closuredef.AttrOverallCurrentState)
 	if !ok {
 		t.Fatal("OverallCurrentState is not served")
 	}
-	st, ok := v.(*clusterwire.ClosureOverallCurrentState)
+	st, ok := v.(*closuredef.OverallCurrentStateStruct)
 	if !ok {
-		t.Fatalf("OverallCurrentState = %T, want *ClosureOverallCurrentState", v)
+		t.Fatalf("OverallCurrentState = %T, want *closurecontrol.OverallCurrentStateStruct", v)
 	}
-	return st
+	if st.Position == nil {
+		t.Fatal("OverallCurrentState carries no Position")
+	}
+	return currentView{
+		Position: valueOf(st.Position), SecureState: valueOf(&st.SecureState),
+		Latch: valueOf(st.Latch), HasLatch: st.Latch != nil, Speed: st.Speed,
+	}
 }
 
-// readOverallTarget reads attribute 0x0004 as its struct.
-func readOverallTarget(t *testing.T, s *closure.ControlServer) *clusterwire.ClosureOverallTargetState {
+// readOverallTarget reads attribute 0x0004 as its generated struct and
+// returns it as a [targetView].
+func readOverallTarget(t *testing.T, s *closure.ControlServer) targetView {
 	t.Helper()
-	v, ok := s.MatterRead(clusterwire.ClosureControlAttrOverallTargetState)
+	v, ok := s.MatterRead(closuredef.AttrOverallTargetState)
 	if !ok {
 		t.Fatal("OverallTargetState is not served")
 	}
-	st, ok := v.(*clusterwire.ClosureOverallTargetState)
+	st, ok := v.(*closuredef.OverallTargetStateStruct)
 	if !ok {
-		t.Fatalf("OverallTargetState = %T, want *ClosureOverallTargetState", v)
+		t.Fatalf("OverallTargetState = %T, want *closurecontrol.OverallTargetStateStruct", v)
 	}
-	return st
+	if st.Position == nil {
+		t.Fatal("OverallTargetState carries no Position")
+	}
+	return targetView{
+		Position: valueOf(st.Position), Latch: valueOf(st.Latch), HasLatch: st.Latch != nil, Speed: st.Speed,
+	}
 }
 
 // TestClosureControlReportsNullPositionBeforeTheDriveHasSpoken pins that
@@ -87,11 +129,11 @@ func TestClosureControlReportsNullPositionBeforeTheDriveHasSpoken(t *testing.T) 
 	if got := readOverallTarget(t, s); got.Position != nil {
 		t.Errorf("target Position = %v before any command, want null", *got.Position)
 	}
-	v, ok := s.MatterRead(clusterwire.ClosureControlAttrMainState)
+	v, ok := s.MatterRead(closuredef.AttrMainState)
 	if !ok {
 		t.Fatal("MainState is not served")
 	}
-	if v != uint8(clusterwire.ClosureMainStateSetupRequired) {
+	if v != uint8(closuredef.MainStateSetupRequired) {
 		t.Errorf("MainState = %v before any observation, want SetupRequired — "+
 			"Stopped is a claim about a drive nothing has heard from", v)
 	}
@@ -103,11 +145,11 @@ func TestClosureControlMoveToForwardsAndRecordsTheTarget(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name   string
-		target clusterwire.ClosureTargetPosition
+		target closuredef.TargetPositionEnum
 	}{
-		{"fully closed", clusterwire.ClosureTargetPositionMoveToFullyClosed},
-		{"fully open", clusterwire.ClosureTargetPositionMoveToFullyOpen},
-		{"ventilation", clusterwire.ClosureTargetPositionMoveToVentilationPosition},
+		{"fully closed", closuredef.TargetPositionMoveToFullyClosed},
+		{"fully open", closuredef.TargetPositionMoveToFullyOpen},
+		{"ventilation", closuredef.TargetPositionMoveToVentilationPosition},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -115,8 +157,8 @@ func TestClosureControlMoveToForwardsAndRecordsTheTarget(t *testing.T) {
 			h := &recordingHandlers{}
 			s := ready(closure.NewControlServer(h.config()))
 
-			_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
-				closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(new(tc.target))})
+			_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
+				closuredef.MoveToRequest{Position: new(tc.target)})
 			if err != nil {
 				t.Fatalf("MoveTo: %v", err)
 			}
@@ -142,8 +184,8 @@ func TestClosureControlMoveToRejectsAPositionOutsideTheFeatureSet(t *testing.T) 
 	h := &recordingHandlers{}
 	s := ready(closure.NewControlServer(h.config()))
 
-	_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
-		closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(new(clusterwire.ClosureTargetPositionMoveToPedestrianPosition))})
+	_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
+		closuredef.MoveToRequest{Position: new(closuredef.TargetPositionMoveToPedestrianPosition)})
 	if err == nil {
 		t.Fatal("MoveTo to an unadvertised position must be refused")
 	}
@@ -166,8 +208,8 @@ func TestClosureControlMoveToKeepsTheTargetUnchangedWhenTheDeviceRefuses(t *test
 	h := &recordingHandlers{moveErr: errors.New("ccu unreachable")}
 	s := ready(closure.NewControlServer(h.config()))
 
-	_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
-		closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(new(clusterwire.ClosureTargetPositionMoveToFullyOpen))})
+	_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
+		closuredef.MoveToRequest{Position: new(closuredef.TargetPositionMoveToFullyOpen)})
 	if specserver.StatusOf(err) != im.StatusFailure {
 		t.Fatalf("MoveTo the device refused: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
@@ -184,7 +226,7 @@ func TestClosureControlMoveToWithoutAPositionIsRefused(t *testing.T) {
 	h := &recordingHandlers{}
 	s := ready(closure.NewControlServer(h.config()))
 
-	_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
+	_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
 		closuredef.MoveToRequest{})
 	if specserver.StatusOf(err) != im.StatusInvalidCommand {
 		t.Fatalf("MoveTo carrying no supported field: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidCommand)
@@ -203,25 +245,25 @@ func TestClosureControlStopKeepsTheTarget(t *testing.T) {
 	h := &recordingHandlers{}
 	s := ready(closure.NewControlServer(h.config()))
 
-	if _, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
-		closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(new(clusterwire.ClosureTargetPositionMoveToFullyOpen))}); err != nil {
+	if _, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
+		closuredef.MoveToRequest{Position: new(closuredef.TargetPositionMoveToFullyOpen)}); err != nil {
 		t.Fatalf("MoveTo: %v", err)
 	}
 	if got := readOverallTarget(t, s); got.Position == nil {
 		t.Fatal("setup: the move did not record a target")
 	}
 
-	if _, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdStop,
+	if _, err := s.MatterInvoke(context.Background(), closuredef.CmdStop,
 		nil); err != nil {
 		t.Fatalf("Stop: %v", err)
 	}
 	if h.stopped != 1 {
 		t.Errorf("handler saw %d stops, want 1", h.stopped)
 	}
-	if got := readOverallTarget(t, s); got.Position == nil || *got.Position != clusterwire.ClosureTargetPositionMoveToFullyOpen {
+	if got := readOverallTarget(t, s); got.Position == nil || *got.Position != closuredef.TargetPositionMoveToFullyOpen {
 		t.Errorf("OverallTargetState.Position = %v after Stop, want MoveToFullyOpen kept", got.Position)
 	}
-	partial, opened := clusterwire.ClosureCurrentPositionPartiallyOpened, clusterwire.ClosureCurrentPositionFullyOpened
+	partial, opened := closuredef.CurrentPositionPartiallyOpened, closuredef.CurrentPositionFullyOpened
 	s.SetCurrentPosition(&partial)
 	if got := readOverallTarget(t, s); got.Position == nil {
 		t.Error("PartiallyOpened on the way cleared the target")
@@ -239,7 +281,7 @@ func TestClosureControlCalibrateIsUnsupported(t *testing.T) {
 	t.Parallel()
 	s := closure.NewControlServer(closure.Config{})
 
-	_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdCalibrate,
+	_, err := s.MatterInvoke(context.Background(), closuredef.CmdCalibrate,
 		nil)
 	if err == nil {
 		t.Fatal("Calibrate must be refused without the Calibration feature")
@@ -256,12 +298,12 @@ func TestClosureControlSecureStateTracksFullyClosed(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name       string
-		pos        *clusterwire.ClosureCurrentPosition
+		pos        *closuredef.CurrentPositionEnum
 		wantSecure *bool
 	}{
-		{"fully closed secures", new(clusterwire.ClosureCurrentPositionFullyClosed), new(true)},
-		{"fully open does not", new(clusterwire.ClosureCurrentPositionFullyOpened), new(false)},
-		{"ventilation does not", new(clusterwire.ClosureCurrentPositionOpenedForVentilation), new(false)},
+		{"fully closed secures", new(closuredef.CurrentPositionFullyClosed), new(true)},
+		{"fully open does not", new(closuredef.CurrentPositionFullyOpened), new(false)},
+		{"ventilation does not", new(closuredef.CurrentPositionOpenedForVentilation), new(false)},
 		{"unknown position is null", nil, nil},
 	}
 	for _, tc := range cases {
@@ -297,20 +339,20 @@ func TestClosureControlUnknownPositionIsNotMotion(t *testing.T) {
 	t.Parallel()
 	s := closure.NewControlServer(closure.Config{})
 
-	s.SetCurrentPosition(new(clusterwire.ClosureCurrentPositionFullyClosed))
-	s.SetMainState(clusterwire.ClosureMainStateStopped)
+	s.SetCurrentPosition(new(closuredef.CurrentPositionFullyClosed))
+	s.SetMainState(closuredef.MainStateStopped)
 	s.SetCurrentPosition(nil)
 
 	if got := readOverallCurrent(t, s).Position; got != nil {
 		t.Errorf("Position = %v with an unknown position, want null", *got)
 	}
-	if v, _ := s.MatterRead(clusterwire.ClosureControlAttrMainState); v != uint8(clusterwire.ClosureMainStateStopped) {
+	if v, _ := s.MatterRead(closuredef.AttrMainState); v != uint8(closuredef.MainStateStopped) {
 		t.Errorf("MainState = %v, want the state the model last reported (Stopped) — position must not overwrite it", v)
 	}
 
 	// And the model's answer is what moves it.
-	s.SetMainState(clusterwire.ClosureMainStateMoving)
-	if v, _ := s.MatterRead(clusterwire.ClosureControlAttrMainState); v != uint8(clusterwire.ClosureMainStateMoving) {
+	s.SetMainState(closuredef.MainStateMoving)
+	if v, _ := s.MatterRead(closuredef.AttrMainState); v != uint8(closuredef.MainStateMoving) {
 		t.Errorf("MainState = %v after the model reported motion, want Moving", v)
 	}
 }
@@ -323,23 +365,25 @@ func TestClosureControlErrorListHonoursTheSpecConstraint(t *testing.T) {
 	t.Parallel()
 	s := closure.NewControlServer(closure.Config{})
 
-	long := make(clusterwire.ClosureErrorList, 0, 15)
+	long := make([]closuredef.ClosureErrorEnum, 0, 15)
 	for range 15 {
-		long = append(long, clusterwire.ClosureErrorPhysicallyBlocked)
+		long = append(long, closuredef.ClosureErrorPhysicallyBlocked)
 	}
 	s.SetErrorList(long)
 
-	v, ok := s.MatterRead(clusterwire.ClosureControlAttrCurrentErrorList)
+	v, ok := s.MatterRead(closuredef.AttrCurrentErrorList)
 	if !ok {
 		t.Fatal("CurrentErrorList is not served")
 	}
-	list, ok := v.(clusterwire.ClosureErrorList)
+	list, ok := v.([]closuredef.ClosureErrorEnum)
 	if !ok {
 		t.Fatalf("CurrentErrorList = %T, want ClosureErrorList — a bare []uint8 would be "+
 			"encoded as an octet string by the attribute writer", v)
 	}
-	if len(list) != clusterwire.ClosureErrorListMax {
-		t.Errorf("len = %d, want %d (matter.js constraint \"max 10[all]\")", len(list), clusterwire.ClosureErrorListMax)
+	// The bound of the definition's CurrentErrorList constraint.
+	errorListMax := int(closuredef.Definition.Attribute(closuredef.AttrCurrentErrorList).Constraint.Max.Int)
+	if len(list) != errorListMax {
+		t.Errorf("len = %d, want %d (matter.js constraint \"max 10[all]\")", len(list), errorListMax)
 	}
 }
 
@@ -348,15 +392,15 @@ func TestClosureControlErrorListHonoursTheSpecConstraint(t *testing.T) {
 func TestClosureControlErrorListReadIsACopy(t *testing.T) {
 	t.Parallel()
 	s := closure.NewControlServer(closure.Config{})
-	s.SetErrorList(clusterwire.ClosureErrorList{clusterwire.ClosureErrorPhysicallyBlocked})
+	s.SetErrorList([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorPhysicallyBlocked})
 
-	v, _ := s.MatterRead(clusterwire.ClosureControlAttrCurrentErrorList)
-	list, _ := v.(clusterwire.ClosureErrorList)
-	list[0] = clusterwire.ClosureErrorInternalInterference
+	v, _ := s.MatterRead(closuredef.AttrCurrentErrorList)
+	list, _ := v.([]closuredef.ClosureErrorEnum)
+	list[0] = closuredef.ClosureErrorInternalInterference
 
-	v2, _ := s.MatterRead(clusterwire.ClosureControlAttrCurrentErrorList)
-	again, _ := v2.(clusterwire.ClosureErrorList)
-	if again[0] != clusterwire.ClosureErrorPhysicallyBlocked {
+	v2, _ := s.MatterRead(closuredef.AttrCurrentErrorList)
+	again, _ := v2.([]closuredef.ClosureErrorEnum)
+	if again[0] != closuredef.ClosureErrorPhysicallyBlocked {
 		t.Error("mutating a read value changed cluster state")
 	}
 }
@@ -380,29 +424,28 @@ func TestClosureControlNoAttributeIsWritable(t *testing.T) {
 	}
 }
 
-// TestClosureControlMoveToAcceptsTheBridgeTagMap pins the shape a real
-// controller's MoveTo arrives in. The bridge has no typed decoder for
-// ClosureControl, so its generic salvage path (bridge/fields_reader.go
-// decodeGenericTagMap) hands the server a map keyed by context tag with
-// unsigned integers surfaced as uint64. A server that only accepts the
-// typed struct answers every MoveTo from chip-tool or Apple Home with
-// Failure while its own struct-driven tests stay green.
+// TestClosureControlMoveToAcceptsTheBridgeTagMap pins the path a real
+// controller's MoveTo takes: the bridge decodes the payload through the
+// generated definition and hands the server the generated request
+// ([invokeWire]); a server refusing it would answer every MoveTo from
+// chip-tool or Apple Home with Failure while its own struct-driven tests
+// stay green.
 func TestClosureControlMoveToAcceptsTheBridgeTagMap(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name   string
 		fields map[uint8]any
-		want   clusterwire.ClosureTargetPosition
+		want   closuredef.TargetPositionEnum
 	}{
 		{
 			"position only",
-			map[uint8]any{0: uint64(clusterwire.ClosureTargetPositionMoveToFullyOpen)},
-			clusterwire.ClosureTargetPositionMoveToFullyOpen,
+			map[uint8]any{0: uint64(closuredef.TargetPositionMoveToFullyOpen)},
+			closuredef.TargetPositionMoveToFullyOpen,
 		},
 		{
-			"position with explicit null latch",
-			map[uint8]any{0: uint64(clusterwire.ClosureTargetPositionMoveToVentilationPosition), 1: nil},
-			clusterwire.ClosureTargetPositionMoveToVentilationPosition,
+			"position with latch false",
+			map[uint8]any{0: uint64(closuredef.TargetPositionMoveToVentilationPosition), 1: false},
+			closuredef.TargetPositionMoveToVentilationPosition,
 		},
 	}
 	for _, tc := range cases {
@@ -411,7 +454,7 @@ func TestClosureControlMoveToAcceptsTheBridgeTagMap(t *testing.T) {
 			h := &recordingHandlers{}
 			s := ready(closure.NewControlServer(h.config()))
 
-			_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, tc.fields)
+			_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo, tc.fields)
 			if err != nil {
 				t.Fatalf("MoveTo(map[uint8]any): %v", err)
 			}
@@ -422,19 +465,21 @@ func TestClosureControlMoveToAcceptsTheBridgeTagMap(t *testing.T) {
 	}
 }
 
-// TestClosureControlMoveToTagMapWithoutAnyFieldIsMalformed pins that an
-// empty tag map (what the generic decoder returns for an empty command
-// structure) is refused the same way the TLV decoder refuses it: the
-// "O.a+" conformance makes at least one field mandatory.
+// TestClosureControlMoveToTagMapWithoutAnyFieldIsMalformed pins that a
+// MoveTo carrying none of its fields — an empty structure on the wire, an
+// empty generated request in process — is INVALID_COMMAND: the "O.a+"
+// conformance makes at least one field mandatory.
 func TestClosureControlMoveToTagMapWithoutAnyFieldIsMalformed(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
 	s := ready(closure.NewControlServer(h.config()))
 
-	var empty map[uint8]any
-	_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, empty)
-	if !errors.Is(err, clusterwire.ErrClosureControlMalformed) {
-		t.Fatalf("MoveTo(empty map) error = %v, want ErrClosureControlMalformed", err)
+	for _, fields := range []any{map[uint8]any{}, closuredef.MoveToRequest{}} {
+		_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo, fields)
+		var st im.StatusCodeError
+		if !errors.As(err, &st) || st.MatterStatusCode() != im.StatusInvalidCommand {
+			t.Fatalf("MoveTo(%T without fields) error = %v, want INVALID_COMMAND", fields, err)
+		}
 	}
 	if len(h.moved) != 0 {
 		t.Fatalf("handler moved %v for an empty request", h.moved)

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -16,12 +17,12 @@ import (
 // fabrics it names.
 type fabricPeersLookup struct {
 	pasePeersLookup
-	fabric map[uint16]uint8
+	fabric map[datatype.SessionID]uint8
 }
 
-func (l fabricPeersLookup) FabricFor(id uint16) (uint8, bool) {
+func (l fabricPeersLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
 	f, ok := l.fabric[id]
-	return f, ok
+	return datatype.FabricIndex(f), ok
 }
 
 func (c *chunkWaitClaims) heldTotal() int {
@@ -35,7 +36,7 @@ func TestTMR37Claims(t *testing.T) {
 	t.Parallel()
 	var c chunkWaitClaims
 	for i := range chunkWaitFabricThreshold {
-		if !c.claim(uint16(i/maxChunkWaitsPerSession+1), 1, 0) {
+		if !c.claim(datatype.SessionID(i/maxChunkWaitsPerSession+1), 1, 0) {
 			t.Fatalf("claim %d refused below the threshold", i)
 		}
 	}
@@ -76,11 +77,11 @@ func TestTMR37(t *testing.T) {
 		if !ok {
 			t.Fatal("chunkWaitPeers attached no pasePeersLookup")
 		}
-		lookup := fabricPeersLookup{pasePeersLookup: base, fabric: map[uint16]uint8{}}
+		lookup := fabricPeersLookup{pasePeersLookup: base, fabric: map[datatype.SessionID]uint8{}}
 		for _, id := range ids[:holders] {
-			lookup.fabric[id] = 1
+			lookup.fabric[datatype.SessionID(id)] = 1
 		}
-		lookup.fabric[ids[holders]] = 2
+		lookup.fabric[datatype.SessionID(ids[holders])] = 2
 		b.AttachSessionLookup(lookup)
 		others, last := peers[:holders], peers[holders]
 		// Answers are read from the bridge's socket only: a peer socket on a
@@ -105,7 +106,7 @@ func TestTMR37(t *testing.T) {
 		var parked, busy int
 		for _, p := range others {
 			for i := range maxChunkWaitsPerSession {
-				sendToBridge(t, b, p, wildcardRead(t, p, uint16(0x5000+i)))
+				sendToBridge(t, b, p, wildcardRead(t, p, datatype.ExchangeID(0x5000+i)))
 			}
 			seen := map[uint16]bool{}
 			for len(seen) < maxChunkWaitsPerSession {
@@ -113,10 +114,10 @@ func TestTMR37(t *testing.T) {
 				if !answered {
 					t.Fatalf("session %#x: %d of its %d reads answered", p.id, len(seen), maxChunkWaitsPerSession)
 				}
-				if seen[proto.ExchangeID] {
+				if seen[uint16(proto.ExchangeID)] {
 					continue
 				}
-				seen[proto.ExchangeID] = true
+				seen[uint16(proto.ExchangeID)] = true
 				switch proto.Opcode {
 				case im.OpcodeReportData:
 					parked++
@@ -140,7 +141,7 @@ func TestTMR37(t *testing.T) {
 		sendToBridge(t, b, last, wildcardRead(t, last, 0x6000))
 		proto, _, answered := readOneIMDatagramFrom(t, last.conn, bridgeAddr, last.sess, 5*time.Second)
 		for _, p := range others {
-			b.SessionClosed(p.id)
+			b.SessionClosed(datatype.SessionID(p.id))
 		}
 		if !answered || proto.Opcode != im.OpcodeReportData {
 			t.Fatalf("the other fabric's read: answered %v, opcode %#x; want a ReportData", answered, proto.Opcode)

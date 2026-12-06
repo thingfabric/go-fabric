@@ -15,6 +15,7 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
@@ -37,7 +38,7 @@ var (
 
 // setpointKeys names each setpoint and user limit as the reconcile's
 // "changed" set does, and whether it is a heating one.
-var setpointKeys = map[uint32]struct {
+var setpointKeys = map[datatype.AttributeID]struct {
 	key                     string
 	heat, limit, unoccupied bool
 }{
@@ -72,7 +73,7 @@ var setpointKeys = map[uint32]struct {
 // Presets and ActivePresetHandle, which the host owns too, go through
 // [ThermostatServer.SetPresets] and [ThermostatServer.SetActivePresetHandle]
 // — validated against the preset rules and persisted through the
-// [PresetStore] under the command queue — and then Schedules and
+// [tdef.PresetStore] under the command queue — and then Schedules and
 // ActiveScheduleHandle through [ThermostatServer.SetSchedules] and
 // [ThermostatServer.SetActiveScheduleHandle], before the other attributes,
 // in that order. The limits and setpoints are judged on a candidate
@@ -101,7 +102,7 @@ var setpointKeys = map[uint32]struct {
 // 271-272 and the struct's :674-679, is the datasource's).
 // MaxThermostatSuggestions is the configuration's, CurrentThermostatSuggestion
 // the server's own state: [specserver.ErrNotHeld].
-func (s *ThermostatServer) SetAttributes(values map[uint32]any) error {
+func (s *ThermostatServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	checked, presets, err := s.checkSet(values)
 	if err != nil {
 		return err
@@ -146,14 +147,14 @@ func (s *ThermostatServer) SetAttributes(values map[uint32]any) error {
 // suggestions are to be re-evaluated.
 type heldSet struct {
 	before, after         eventState
-	changed, direct       []uint32
+	changed, direct       []datatype.AttributeID
 	setpoints, reevaluate bool
 }
 
 // applyHeld stores the held attributes of a SetAttributes under s.mu —
 // released by a deferred unlock, so a panic cannot leave it held — and
 // returns what changed; it tells no listener.
-func (s *ThermostatServer) applyHeld(checked map[uint32]any, presets presetValues) (a heldSet, err error) {
+func (s *ThermostatServer) applyHeld(checked map[datatype.AttributeID]any, presets presetValues) (a heldSet, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a.before = s.eventStateLocked()
@@ -165,7 +166,7 @@ func (s *ThermostatServer) applyHeld(checked map[uint32]any, presets presetValue
 	}
 	a.setpoints = setpoints
 
-	note := func(id uint32, moved bool) {
+	note := func(id datatype.AttributeID, moved bool) {
 		if moved {
 			a.changed = append(a.changed, id)
 		}
@@ -212,11 +213,11 @@ func (s *ThermostatServer) applyHeld(checked map[uint32]any, presets presetValue
 
 // storeAbsLimitsLocked stores the absolute limits of st, noting each
 // change. The caller holds s.mu.
-func (s *ThermostatServer) storeAbsLimitsLocked(st setpointState, note func(id uint32, moved bool)) {
+func (s *ThermostatServer) storeAbsLimitsLocked(st setpointState, note func(id datatype.AttributeID, moved bool)) {
 	for _, f := range []struct {
 		dst *int16
 		v   int
-		id  uint32
+		id  datatype.AttributeID
 	}{
 		{&s.absMinHeat, st.absMinHeat, thermoAttrAbsMinHeatSetpointLimit},
 		{&s.absMaxHeat, st.absMaxHeat, thermoAttrAbsMaxHeatSetpointLimit},
@@ -232,9 +233,9 @@ func (s *ThermostatServer) storeAbsLimitsLocked(st setpointState, note func(id u
 // SetAttributes sets to a value other than the stored one: the setpoints
 // whose $Changing matter.js runs with the application's value. A setpoint
 // only the reconcile moves is not among them.
-func directSetpointWrites(st setpointState, checked map[uint32]any) []uint32 {
-	var direct []uint32
-	for _, id := range []uint32{thermoAttrOccupiedHeatingSetpoint, thermoAttrOccupiedCoolingSetpoint, thermoAttrUnoccupiedHeatingSetpoint, thermoAttrUnoccupiedCoolingSetpoint} {
+func directSetpointWrites(st setpointState, checked map[datatype.AttributeID]any) []datatype.AttributeID {
+	var direct []datatype.AttributeID
+	for _, id := range []datatype.AttributeID{thermoAttrOccupiedHeatingSetpoint, thermoAttrOccupiedCoolingSetpoint, thermoAttrUnoccupiedHeatingSetpoint, thermoAttrUnoccupiedCoolingSetpoint} {
 		if n, ok := checked[id].(int16); ok && int(n) != st.value(id) {
 			direct = append(direct, id)
 		}
@@ -248,7 +249,7 @@ func directSetpointWrites(st setpointState, checked map[uint32]any) []uint32 {
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:803-808 at
 // b25ed960 (#setpointChangedInTransaction looks only at the two setpoints
 // of the current occupancy). The caller holds s.mu.
-func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []uint32) bool {
+func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []datatype.AttributeID) bool {
 	heat, cool := thermoAttrOccupiedHeatingSetpoint, thermoAttrOccupiedCoolingSetpoint
 	if !s.occupiedLocked() {
 		heat, cool = thermoAttrUnoccupiedHeatingSetpoint, thermoAttrUnoccupiedCoolingSetpoint
@@ -263,7 +264,7 @@ func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []uint32) bool {
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:764-789 at
 // b25ed960 (#leavePresetOnSetpointWrite skips a value
 // #noteReconciledSetpoints recorded, :1447-1482).
-func (s *ThermostatServer) clearActivePresetAfterSet(ctx context.Context, tx *changetx.Tx, direct []uint32) {
+func (s *ThermostatServer) clearActivePresetAfterSet(ctx context.Context, tx *changetx.Tx, direct []datatype.AttributeID) {
 	reevaluate := false
 	for _, id := range direct {
 		switch id {
@@ -281,7 +282,7 @@ func (s *ThermostatServer) clearActivePresetAfterSet(ctx context.Context, tx *ch
 // checkCandidate judges the limits and setpoints of a SetAttributes on a
 // candidate state: their refusal must come before the preset setters
 // store anything (R2-P6-err-1560).
-func (s *ThermostatServer) checkCandidate(checked map[uint32]any) error {
+func (s *ThermostatServer) checkCandidate(checked map[datatype.AttributeID]any) error {
 	if len(checked) == 0 {
 		return nil
 	}
@@ -294,7 +295,7 @@ func (s *ThermostatServer) checkCandidate(checked map[uint32]any) error {
 
 // setOptionalLocked stores the hold, its duration and the running state
 // checked holds, noting each change; the caller holds s.mu.
-func (s *ThermostatServer) setOptionalLocked(checked map[uint32]any, note func(id uint32, moved bool)) {
+func (s *ThermostatServer) setOptionalLocked(checked map[datatype.AttributeID]any, note func(id datatype.AttributeID, moved bool)) {
 	if n, ok := checked[thermoAttrTemperatureSetpointHold].(uint8); ok {
 		note(thermoAttrTemperatureSetpointHold, s.hold != n)
 		s.hold = n
@@ -318,7 +319,7 @@ func (s *ThermostatServer) setOptionalLocked(checked map[uint32]any, note func(i
 // null for none) when checked holds them, and reports whether they changed;
 // the served value follows at the re-evaluation (suggestions.go). The caller
 // holds s.mu.
-func (s *ThermostatServer) setSuggestionReasonLocked(checked map[uint32]any) bool {
+func (s *ThermostatServer) setSuggestionReasonLocked(checked map[datatype.AttributeID]any) bool {
 	v, ok := checked[tdef.AttrThermostatSuggestionNotFollowingReason]
 	if !ok {
 		return false
@@ -338,31 +339,31 @@ func (s *ThermostatServer) setSuggestionReasonLocked(checked map[uint32]any) boo
 // presetValues are the Presets and ActivePresetHandle a
 // [ThermostatServer.SetAttributes] sets, each when given.
 type presetValues struct {
-	presets    []Preset
+	presets    []tdef.PresetStruct
 	hasPresets bool
 	handle     []byte
 	hasHandle  bool
 
 	// schedules and scheduleHandle are Schedules and ActiveScheduleHandle
 	// (MSCH), each when given.
-	schedules         []Schedule
+	schedules         []tdef.ScheduleStruct
 	hasSchedules      bool
 	scheduleHandle    []byte
 	hasScheduleHandle bool
 
 	// suggestions is ThermostatSuggestions (TSUGGEST), when given; it is
 	// set with the call's other attributes, not through a setter.
-	suggestions    []Suggestion
+	suggestions    []tdef.ThermostatSuggestionStruct
 	hasSuggestions bool
 }
 
 // suggestionsValue is a ThermostatSuggestions value as CheckSet returns it
 // (spec.List), or a host's plain slice.
-func suggestionsValue(v any) ([]Suggestion, error) {
+func suggestionsValue(v any) ([]tdef.ThermostatSuggestionStruct, error) {
 	switch x := v.(type) {
-	case spec.List[Suggestion]:
-		return []Suggestion(x), nil
-	case []Suggestion:
+	case spec.List[tdef.ThermostatSuggestionStruct]:
+		return []tdef.ThermostatSuggestionStruct(x), nil
+	case []tdef.ThermostatSuggestionStruct:
 		return x, nil
 	}
 	return nil, spec.Errorf(im.StatusConstraintError, "thermo: ThermostatSuggestions value %T is not a list of ThermostatSuggestionStruct", v)
@@ -375,7 +376,7 @@ func suggestionsValue(v any) ([]Suggestion, error) {
 // observers see only that value (ThermostatServer.ts:2296-2307 at
 // b25ed960); until it runs a read of an entry that left the list is null.
 // The caller holds s.mu and re-evaluates when it changed.
-func (s *ThermostatServer) setSuggestionsLocked(list []Suggestion, note func(id uint32, moved bool)) bool {
+func (s *ThermostatServer) setSuggestionsLocked(list []tdef.ThermostatSuggestionStruct, note func(id datatype.AttributeID, moved bool)) bool {
 	if bytes.Equal(encodeSuggestions(list), encodeSuggestions(s.suggest.list)) {
 		return false
 	}
@@ -391,9 +392,9 @@ func (s *ThermostatServer) setSuggestionsAlone(tx *changetx.Tx, p presetValues) 
 	if !p.hasSuggestions {
 		return
 	}
-	var changed []uint32
+	var changed []datatype.AttributeID
 	s.mu.Lock()
-	moved := s.setSuggestionsLocked(p.suggestions, func(id uint32, moved bool) {
+	moved := s.setSuggestionsLocked(p.suggestions, func(id datatype.AttributeID, moved bool) {
 		if moved {
 			changed = append(changed, id)
 		}
@@ -433,12 +434,12 @@ func (s *ThermostatServer) setPresetAttributes(ctx context.Context, tx *changetx
 
 // checkSet checks every value of a [ThermostatServer.SetAttributes] and
 // returns the held ones in their stored form, the preset attributes apart.
-func (s *ThermostatServer) checkSet(values map[uint32]any) (map[uint32]any, presetValues, error) {
+func (s *ThermostatServer) checkSet(values map[datatype.AttributeID]any) (map[datatype.AttributeID]any, presetValues, error) {
 	var presets presetValues
-	checked := make(map[uint32]any, len(values))
+	checked := make(map[datatype.AttributeID]any, len(values))
 	// A constraint naming a sibling reads the call's own value of it first:
 	// the call is one change (R2-P6-err-1561).
-	peers := func(id uint32) (any, bool) {
+	peers := func(id datatype.AttributeID) (any, bool) {
 		if v, ok := values[id]; ok {
 			return v, true
 		}
@@ -502,10 +503,10 @@ func (s *ThermostatServer) checkSet(values map[uint32]any) (map[uint32]any, pres
 // (#assertUserSetpointLimits). The limits go before the setpoints, so a
 // setpoint is held to the limits of the same call (R2-P6-err-1561).
 // setpoints reports whether a setpoint or user limit was given.
-func (st *setpointState) applySet(checked map[uint32]any) (setpoints bool, err error) {
+func (st *setpointState) applySet(checked map[datatype.AttributeID]any) (setpoints bool, err error) {
 	absHeat, absCool := false, false
 	ids := slices.Sorted(maps.Keys(checked))
-	slices.SortStableFunc(ids, func(a, b uint32) int {
+	slices.SortStableFunc(ids, func(a, b datatype.AttributeID) int {
 		return cmp.Compare(applyRank(a), applyRank(b))
 	})
 	for _, id := range ids {
@@ -553,7 +554,7 @@ func (st *setpointState) applySet(checked map[uint32]any) (setpoints bool, err e
 
 // applyRank orders applySet: the user setpoint limits before the
 // setpoints, every other attribute in its id order.
-func applyRank(id uint32) int {
+func applyRank(id datatype.AttributeID) int {
 	if k, ok := setpointKeys[id]; ok && !k.limit {
 		return 1
 	}
@@ -570,13 +571,13 @@ func equalTemperature(a, b *int16) bool {
 // Handle implements [specserver.CommandRegistrar]; fn runs outside the server's
 // queue. A command the selection does not accept (SetActivePresetRequest
 // and AtomicRequest without PRES) is refused with [specserver.ErrNotAccepted].
-func (s *ThermostatServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *ThermostatServer) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
 // EmitEvent emits eventID on the endpoint the server is mounted on
 // ([specserver.Events.EmitEvent]) — the call the typed Record<Event> makes.
-func (s *ThermostatServer) EmitEvent(eventID uint32, data any) error {
+func (s *ThermostatServer) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
@@ -590,6 +591,6 @@ func (s *ThermostatServer) SetMatterEventEmitter(emitter contract.EventEmitter) 
 // server's rules, the [Sink] and the store, with the value in its stored
 // form (an int16 temperature, an int8 calibration or deadband, a uint8
 // enum, the presets as a []Preset).
-func (s *ThermostatServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *ThermostatServer) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }

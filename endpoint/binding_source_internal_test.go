@@ -7,6 +7,7 @@ import (
 	"context"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -18,7 +19,7 @@ type everyFabricSource struct{}
 func (everyFabricSource) ListFabrics(context.Context) ([]store.FabricRecord, error) {
 	out := make([]store.FabricRecord, 0, 254)
 	for f := 1; f <= 254; f++ {
-		out = append(out, store.FabricRecord{FabricIndex: uint8(f)})
+		out = append(out, store.FabricRecord{FabricIndex: datatype.FabricIndex(f)})
 	}
 	return out, nil
 }

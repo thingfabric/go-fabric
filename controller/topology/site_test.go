@@ -143,7 +143,7 @@ func TestServiceOnASite(t *testing.T) {
 		t.Fatal("ImageOf: the paired node is not commissioned")
 	}
 	ethImg, _ := topology.ImageOf(ethNode)
-	wifiID, ethID := id(wifiImg.NodeID), id(ethImg.NodeID)
+	wifiID, ethID := id(uint64(wifiImg.NodeID)), id(uint64(ethImg.NodeID))
 	nodes := map[string]topology.Node{}
 	for _, n := range topo.Nodes {
 		nodes[n.ID] = n

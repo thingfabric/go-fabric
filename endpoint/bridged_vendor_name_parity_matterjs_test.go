@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/idvalue"
 )
 
 // TestParityMatterJS_BridgedVendorNameComesFromTheHost pins where a bridged
@@ -40,7 +41,7 @@ func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {
 			Endpoint: ep, Cluster: 0x0039, Attribute: 0xFFFB,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		})
-		ids, _ := list[0].Value.Value.([]uint32)
+		ids, _ := idvalue.Plain(list[0].Value.Value).([]uint32)
 		res := d.Read(context.Background(), im.ConcreteAttributePath{
 			Endpoint: ep, Cluster: 0x0039, Attribute: 0x0001,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,

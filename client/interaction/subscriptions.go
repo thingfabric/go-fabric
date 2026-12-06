@@ -173,7 +173,7 @@ func (r *Subscriptions) AddPeer(s *Subscription) {
 	if displaced != nil && displaced != s {
 		displaced.log.Info("matter.controller.interaction.subscription_displaced",
 			slog.Uint64("subscription_id", uint64(s.ID())), slog.Int("fabric_index", int(s.peer.FabricIndex)),
-			slog.Uint64("node_id", s.peer.NodeID))
+			slog.Uint64("node_id", uint64(s.peer.NodeID)))
 		displaced.Close()
 	}
 	r.ResetTimer()
@@ -401,7 +401,7 @@ func (s *Subscription) timeout() time.Duration {
 func (s *Subscription) timedOut() {
 	s.log.Info("matter.controller.interaction.subscription_timed_out",
 		slog.Uint64("subscription_id", uint64(s.ID())), slog.Int("fabric_index", int(s.peer.FabricIndex)),
-		slog.Uint64("node_id", s.peer.NodeID), slog.Duration("timeout", s.timeout()))
+		slog.Uint64("node_id", uint64(s.peer.NodeID)), slog.Duration("timeout", s.timeout()))
 	s.Close()
 }
 
@@ -437,7 +437,7 @@ func (s *Subscription) reportInterrupted(n int, interruption reportInterruption)
 	s.mu.Unlock()
 	attrs := []any{
 		slog.Uint64("subscription_id", uint64(id)), slog.Int("fabric_index", int(s.peer.FabricIndex)),
-		slog.Uint64("node_id", s.peer.NodeID), slog.String("interruption", string(interruption)),
+		slog.Uint64("node_id", uint64(s.peer.NodeID)), slog.String("interruption", string(interruption)),
 	}
 	switch {
 	case ignore:

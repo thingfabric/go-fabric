@@ -12,6 +12,7 @@ import (
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -43,14 +44,14 @@ func TestParityMatterJS_ApplianceServers(t *testing.T) {
 	}
 	for _, f := range []uint32{appliance.WasherFeatureSpin, appliance.WasherFeatureRinse, appliance.WasherFeatureSpin | appliance.WasherFeatureRinse} {
 		srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-			Features: f, SpinSpeeds: []string{"Off", "800"}, SupportedRinses: []appliance.NumberOfRinses{lwc.NumberOfRinsesNormal}, NumberOfRinses: lwc.NumberOfRinsesNormal,
+			Features: f, SpinSpeeds: []string{"Off", "800"}, SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal}, NumberOfRinses: lwc.NumberOfRinsesNormal,
 		})
 		if err != nil {
 			t.Fatalf("0x%X: %v", f, err)
 		}
 		spectest.CheckServer(t, srv, lwc.Definition, f)
 	}
-	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []appliance.DrynessLevel{ldc.DrynessLevelNormal}})
+	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelNormal}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func TestParityMatterJS_ApplianceServers(t *testing.T) {
 // their defaults, and the device types that carry each cluster.
 func TestParityMatterJS_ApplianceSnapshot(t *testing.T) {
 	t.Parallel()
-	js := paritytest.ClusterSnapshot(t, appliance.ClusterIDMicrowaveOvenControl)
+	js := paritytest.ClusterSnapshot(t, mwo.ClusterID)
 	if a := js.Attribute(t, "MaxCookTime"); a.Constraint != "1 to 86400" || a.Quality != "F" {
 		t.Errorf("MaxCookTime %+v", a)
 	}
@@ -75,14 +76,14 @@ func TestParityMatterJS_ApplianceSnapshot(t *testing.T) {
 	if c := js.Command(t, "SetCookingParameters"); c.Conformance != "M" || c.Response != "status" {
 		t.Errorf("SetCookingParameters %+v", c)
 	}
-	w := paritytest.ClusterSnapshot(t, appliance.ClusterIDLaundryWasherControls)
+	w := paritytest.ClusterSnapshot(t, lwc.ClusterID)
 	if a := w.Attribute(t, "SpinSpeedCurrent"); a.Constraint != "max 15" || a.Access != "RW VO" || a.Quality != "X" {
 		t.Errorf("SpinSpeedCurrent %+v", a)
 	}
 	if a := w.Attribute(t, "SupportedRinses"); a.Constraint != "max 4" {
 		t.Errorf("SupportedRinses %+v", a)
 	}
-	d := paritytest.ClusterSnapshot(t, appliance.ClusterIDLaundryDryerControls)
+	d := paritytest.ClusterSnapshot(t, ldc.ClusterID)
 	if a := d.Attribute(t, "SelectedDrynessLevel"); a.Access != "RW VO" || a.Quality != "X" {
 		t.Errorf("SelectedDrynessLevel %+v", a)
 	}
@@ -90,17 +91,18 @@ func TestParityMatterJS_ApplianceSnapshot(t *testing.T) {
 		t.Errorf("SupportedDrynessLevels %+v", a)
 	}
 	for _, c := range []struct {
-		dt, cluster uint32
-		required    bool
+		dt       datatype.DeviceTypeID
+		cluster  datatype.ClusterID
+		required bool
 	}{
-		{0x0079, appliance.ClusterIDMicrowaveOvenControl, true},   // MicrowaveOven
-		{0x0073, appliance.ClusterIDLaundryWasherControls, false}, // LaundryWasher
-		{0x007C, appliance.ClusterIDLaundryDryerControls, false},  // LaundryDryer
+		{0x0079, mwo.ClusterID, true},  // MicrowaveOven
+		{0x0073, lwc.ClusterID, false}, // LaundryWasher
+		{0x007C, ldc.ClusterID, false}, // LaundryDryer
 	} {
-		if allowed, known := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(c.dt), c.cluster); !allowed || !known {
+		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer 0x%04X", c.dt, c.cluster)
 		}
-		if schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(c.dt), c.cluster) != c.required {
+		if schema.DeviceTypeRequiresServerCluster(c.dt, c.cluster) != c.required {
 			t.Errorf("device type 0x%04X requires 0x%04X: want %v", c.dt, c.cluster, c.required)
 		}
 	}

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -28,15 +30,15 @@ import (
 func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 95
+		const sessionID datatype.SessionID = 95
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		// send drives one TimedRequest of session on exchange through the
 		// receive path.
-		send := func(sess *channel.Session, session, exchange uint16, addr *net.UDPAddr) {
+		send := func(sess *channel.Session, session uint16, exchange datatype.ExchangeID, addr *net.UDPAddr) {
 			t.Helper()
-			datagram := encryptIMFromPeer(t, sess, session, message.ProtocolHeader{
+			datagram := encryptIMFromPeer(t, sess, datatype.SessionID(session), message.ProtocolHeader{
 				Opcode: im.OpcodeTimedRequest, ExchangeID: exchange, Initiator: true,
 			}, encodeReliabilityTestTimedRequest(t, 30_000))
 			if err := b.dispatch(context.Background(), datagram, addr); err != nil {
@@ -46,7 +48,7 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 		pending := func(session uint16) int {
 			n := 0
 			b.routing.timedDeadlines.Range(func(k, _ any) bool {
-				if key, ok := k.(timedKey); ok && key.sessionID == session {
+				if key, ok := k.(timedKey); ok && key.sessionID == datatype.SessionID(session) {
 					n++
 				}
 				return true
@@ -55,18 +57,18 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 		}
 
 		for i := range maxPendingTimedRequests {
-			send(peerSess, sessionID, uint16(0x3000+i), peerAddr)
+			send(peerSess, uint16(sessionID), datatype.ExchangeID(0x3000+i), peerAddr)
 			_, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
 			if !ok || decodeStatusResponsePayload(t, body) != im.StatusSuccess {
 				t.Fatalf("TimedRequest %d was not answered Success", i+1)
 			}
 		}
-		if n := pending(sessionID); n != maxPendingTimedRequests {
+		if n := pending(uint16(sessionID)); n != maxPendingTimedRequests {
 			t.Fatalf("pending timed requests = %d, want %d", n, maxPendingTimedRequests)
 		}
 
 		// One more on a new exchange: Busy, nothing stored.
-		send(peerSess, sessionID, 0x3100, peerAddr)
+		send(peerSess, uint16(sessionID), 0x3100, peerAddr)
 		_, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
 		if !ok {
 			t.Fatal("the TimedRequest past the bound was not answered")
@@ -74,7 +76,7 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 		if got := decodeStatusResponsePayload(t, body); got != im.StatusBusy {
 			t.Errorf("TimedRequest past the bound answered %v, want Busy", got)
 		}
-		if n := pending(sessionID); n != maxPendingTimedRequests {
+		if n := pending(uint16(sessionID)); n != maxPendingTimedRequests {
 			t.Errorf("pending timed requests after the refused one = %d, want %d — it must store nothing", n, maxPendingTimedRequests)
 		}
 
@@ -83,11 +85,11 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 		// answers InvalidAction, ending that window (matter.js
 		// packages/protocol/src/protocol/MessageExchange.ts:1066-1070 at
 		// db021da0); another session's entries do not count.
-		send(peerSess, sessionID, 0x3000, peerAddr)
+		send(peerSess, uint16(sessionID), 0x3000, peerAddr)
 		if _, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second); !ok || decodeStatusResponsePayload(t, body) != im.StatusInvalidAction {
 			t.Error("a TimedRequest on an exchange that already waits was not answered InvalidAction")
 		}
-		if n := pending(sessionID); n != maxPendingTimedRequests-1 {
+		if n := pending(uint16(sessionID)); n != maxPendingTimedRequests-1 {
 			t.Errorf("pending timed requests after the refused second one = %d, want %d", n, maxPendingTimedRequests-1)
 		}
 		if n := b.routing.pendingTimedRequests(sessionID+1, 0, time.Now()); n != 0 {
@@ -103,12 +105,12 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 func TestExpiredTimedDeadlinesDoNotCountTowardTheCap(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 96
+		const sessionID datatype.SessionID = 96
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		lapsed := b.clk().Now().Add(-time.Second)
 		for i := range uint16(maxPendingTimedRequests) {
-			b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: 0x3000 + i}, lapsed)
+			b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: datatype.ExchangeID(0x3000 + i)}, lapsed)
 		}
 		datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
 			Opcode: im.OpcodeTimedRequest, ExchangeID: 0x3100, Initiator: true,

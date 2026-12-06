@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -21,9 +20,11 @@ import (
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestControllerServesTheCameraRequestor is the one-identity flow of
@@ -79,7 +80,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	if !ok {
 		t.Fatal("the camera endpoint is not on the device")
 	}
-	var cameraNodeID uint64
+	var cameraNodeID datatype.NodeID
 	run(func(ctx context.Context) error {
 		infos, err := dev.Node().FabricInfos(ctx)
 		if err != nil || len(infos) != 1 {
@@ -136,7 +137,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 
 	// The camera service (wave C) keeps the requestor's table; here the
 	// test registers the session the camera will answer on.
-	if err := c.CameraRequestor().UpsertSession(camera.WebRTCSession{
+	if err := c.CameraRequestor().UpsertSession(wrdef.WebRTCSessionStruct{
 		Id: session, PeerNodeId: cameraNodeID, PeerEndpointId: ep, StreamUsage: wrdef.StreamUsageEnum(usage), FabricIndex: c.Fabric().FabricIndex,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {
@@ -171,7 +172,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	for deadline := time.Now().Add(5 * time.Second); !inbound && time.Now().Before(deadline); {
 		for _, p := range c.Peers().Peers() {
 			for _, s := range p.Sessions() {
-				inbound = inbound || (!c.Peers().Initiated(s) && s.Transport() == exchange.TransportTCP)
+				inbound = inbound || (!c.Peers().Initiated(s) && s.Transport() == route.TransportTCP)
 			}
 		}
 		if !inbound {

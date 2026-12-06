@@ -6,8 +6,11 @@ package bridge
 import (
 	"sync/atomic"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // deviceLoadCounters are the node-wide Interaction Model counters
@@ -38,7 +41,7 @@ func (b *Bridge) wireDeviceLoad(servers []contract.ClusterServer) {
 // DeviceLoad reports the node's Interaction Model load for the accessing
 // fabric, as DeviceLoadStatus carries it. Each count saturates at its
 // field's maximum, as matter.js clamps them.
-func (b *Bridge) DeviceLoad(fabricIndex uint8) mattercore.DeviceLoadStruct {
+func (b *Bridge) DeviceLoad(fabricIndex datatype.FabricIndex) gendiagdef.DeviceLoadStruct {
 	var current, forFabric int
 	if mgr := b.subscriptionManagerLocked(); mgr != nil {
 		for sessionID, n := range mgr.CountBySession() {
@@ -48,7 +51,7 @@ func (b *Bridge) DeviceLoad(fabricIndex uint8) mattercore.DeviceLoadStruct {
 			}
 		}
 	}
-	return mattercore.DeviceLoadStruct{
+	return gendiagdef.DeviceLoadStruct{
 		CurrentSubscriptions:                  clampUint16(current),
 		CurrentSubscriptionsForFabric:         clampUint16(forFabric),
 		TotalSubscriptionsEstablished:         clampUint32(b.load.subscriptionsSucceeded.Load()),

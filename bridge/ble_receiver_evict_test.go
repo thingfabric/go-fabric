@@ -38,8 +38,8 @@ func TestBLEMessageQueuedAtCloseIsNotHandled(t *testing.T) {
 			t.Fatal(err)
 		}
 		hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xB1E}
-		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: 0x0707, ProtocolID: mrp.SecureChannelProtocolID}
-		msg := append(hdr.Marshal(), proto.Marshal()...)
+		proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodePBKDFParamRequest), ExchangeID: 0x0707, ProtocolID: mrp.SecureChannelProtocolID}
+		msg := append(headerBytes(hdr), headerBytes(proto)...)
 		msg = append(msg, buildTestPBKDFParamRequest(t, initRand)...)
 		rc.deliver(msg)
 		closed := make(chan struct{})

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	webrtctransportprovider "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
@@ -33,7 +35,7 @@ func TestCameraSimAnswerSurvivesASlowLaterListener(t *testing.T) {
 	video, audio := simStreams(t, c)
 	id := simProvideOffer(t, c, video, audio)
 	waitFor(t, "the first Answer", func() bool { a, _ := signals.sent(); return len(a) > 0 })
-	i := slices.IndexFunc(provider.Sessions(), func(s camera.ProviderSession) bool { return s.Id == id })
+	i := slices.IndexFunc(provider.Sessions(), func(s webrtctransportprovider.WebRTCSessionStruct) bool { return s.Id == id })
 	if i < 0 {
 		t.Fatalf("session %d not in CurrentSessions after its Answer", id)
 	}

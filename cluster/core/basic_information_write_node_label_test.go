@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -51,7 +52,7 @@ func TestBasicInfo_HostSetNodeLabel(t *testing.T) {
 	if !slices.Equal(persisted, []string{"Wohnzimmer"}) {
 		t.Errorf("persisted %v, want [Wohnzimmer]", persisted)
 	}
-	if len(*changes) != 1 || !slices.Equal((*changes)[0].Attributes, []uint32{0x0005}) || (*changes)[0].Origin != contract.OriginHostSet {
+	if len(*changes) != 1 || !slices.Equal((*changes)[0].Attributes, []datatype.AttributeID{0x0005}) || (*changes)[0].Origin != contract.OriginHostSet {
 		t.Errorf("changes %+v, want one NodeLabel change from the host", *changes)
 	}
 	// Empty is a valid NodeLabel ("max 32").
@@ -109,7 +110,7 @@ func TestBasicInfo_MatterWriteReportsOrigin(t *testing.T) {
 		t.Fatalf("changes %+v, want two", *changes)
 	}
 	for i, attr := range []uint32{0x0005, 0x0006} {
-		if c := (*changes)[i]; !slices.Equal(c.Attributes, []uint32{attr}) || c.Origin != contract.OriginControllerWrite {
+		if c := (*changes)[i]; !slices.Equal(c.Attributes, []datatype.AttributeID{datatype.AttributeID(attr)}) || c.Origin != contract.OriginControllerWrite {
 			t.Errorf("change %d = %+v, want 0x%04X from a controller's write", i, c, attr)
 		}
 	}

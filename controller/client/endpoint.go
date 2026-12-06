@@ -9,18 +9,19 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	fabricdevice "thingfabric.dev/go-fabric/device"
 )
 
 // UnknownDeviceType is the device type of an endpoint whose Descriptor has
 // not named one — matter.js EndpointType.UNKNOWN_DEVICE_TYPE, DeviceTypeId(-1)
 // (node/src/endpoint/type/EndpointType.ts:43 at db91886c).
-const UnknownDeviceType uint32 = math.MaxUint32
+const UnknownDeviceType datatype.DeviceTypeID = math.MaxUint32
 
 // rootNodeDeviceType is the RootNode device type the image's endpoint 0
 // starts with (ClientNode.ts:401-404 over Node.CommonRootEndpoint,
 // packages/node/src/endpoints/root.ts:314-319).
-const rootNodeDeviceType uint32 = 0x0016
+const rootNodeDeviceType datatype.DeviceTypeID = 0x0016
 
 // Endpoint is one endpoint of the image — an endpoint of a matter.js
 // ClientNode with its EndpointStructure (ClientStructure.ts:1607-1611). Its
@@ -30,9 +31,9 @@ type Endpoint struct {
 	// every Endpoint and Cluster of the image; it guards this endpoint's
 	// fields.
 	mu     *sync.RWMutex
-	number uint16
+	number datatype.EndpointNumber
 
-	deviceType     uint32
+	deviceType     datatype.DeviceTypeID
 	deviceRevision uint16
 	hasRevision    bool
 	classification string
@@ -42,23 +43,23 @@ type Endpoint struct {
 	children            []*Endpoint
 	installed           bool
 	destroyed           bool
-	clusters            map[uint32]*Cluster
+	clusters            map[datatype.ClusterID]*Cluster
 }
 
 // newEndpoint is the endpoint #endpointFor creates (ClientStructure.ts:1020-1033):
 // "Unknown", of the unknown device type and revision, classified simple
 // (EndpointType.ts:31).
-func newEndpoint(mu *sync.RWMutex, number uint16) *Endpoint {
-	return &Endpoint{mu: mu, number: number, deviceType: UnknownDeviceType, classification: "simple", name: "Unknown", clusters: map[uint32]*Cluster{}}
+func newEndpoint(mu *sync.RWMutex, number datatype.EndpointNumber) *Endpoint {
+	return &Endpoint{mu: mu, number: number, deviceType: UnknownDeviceType, classification: "simple", name: "Unknown", clusters: map[datatype.ClusterID]*Cluster{}}
 }
 
 // Number is the endpoint number.
-func (e *Endpoint) Number() uint16 { return e.number }
+func (e *Endpoint) Number() datatype.EndpointNumber { return e.number }
 
 // DeviceType is the device type the Descriptor names — the first
 // application device type, else the last other one
 // (ClientStructure.ts:858-905); [UnknownDeviceType] while none is known.
-func (e *Endpoint) DeviceType() uint32 {
+func (e *Endpoint) DeviceType() datatype.DeviceTypeID {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	return e.deviceType
@@ -135,7 +136,7 @@ func (e *Endpoint) Clusters() []*Cluster {
 }
 
 // Cluster is the endpoint's cluster id, nil when it has none ready.
-func (e *Endpoint) Cluster(id uint32) *Cluster {
+func (e *Endpoint) Cluster(id datatype.ClusterID) *Cluster {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	if c := e.clusters[id]; c != nil && c.injected != nil {

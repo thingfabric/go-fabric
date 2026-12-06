@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/camera"
+	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -74,9 +76,9 @@ func TestProviderSessionsShowTheChangeBeforeListenersRun(t *testing.T) {
 	t.Parallel()
 	p, _ := newProvider(t, nil)
 	video := []uint16{1}
-	s := camera.ProviderSession{Id: 5, PeerNodeId: 7, FabricIndex: 1, VideoStreams: &video}
+	s := wpdef.WebRTCSessionStruct{Id: 5, PeerNodeId: 7, FabricIndex: 1, VideoStreams: &video}
 	has := func() bool {
-		return slices.ContainsFunc(p.Sessions(), func(x camera.ProviderSession) bool { return x.Id == s.Id })
+		return slices.ContainsFunc(p.Sessions(), func(x wpdef.WebRTCSessionStruct) bool { return x.Id == s.Id })
 	}
 	if !sessionSeenP8R(t, p.OnAttributeChange, has, func() error { return p.UpsertSession(s) }) {
 		t.Fatal("the woken waiter read CurrentSessions without the upserted session: listeners ran before Sessions() showed the change")
@@ -90,7 +92,7 @@ func TestRequestorSessionsShowTheChangeBeforeListenersRun(t *testing.T) {
 	r := newRequestor(t, &recorder{})
 	s := makeSession(withID(5))
 	has := func() bool {
-		return slices.ContainsFunc(r.Sessions(), func(x camera.WebRTCSession) bool { return x.Id == s.Id })
+		return slices.ContainsFunc(r.Sessions(), func(x wrdef.WebRTCSessionStruct) bool { return x.Id == s.Id })
 	}
 	if !sessionSeenP8R(t, r.OnAttributeChange, has, func() error { return r.UpsertSession(s) }) {
 		t.Fatal("the woken waiter read CurrentSessions without the upserted session: listeners ran before Sessions() showed the change")

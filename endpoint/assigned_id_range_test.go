@@ -7,6 +7,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestAssignOrReuseIDRefusesANumberOutsideTheRecordRange (R2-P6-store-0448):
@@ -26,7 +28,7 @@ func TestAssignOrReuseIDRefusesANumberOutsideTheRecordRange(t *testing.T) {
 		}
 		// A stored record holding id.
 		fs = newInternalFakeStore()
-		fs.rows[StringKey("held")] = Record{Key: StringKey("held"), Scope: "s", DeviceType: 0x0100, EndpointID: id}
+		fs.rows[StringKey("held")] = Record{Key: StringKey("held"), Scope: "s", DeviceType: 0x0100, EndpointID: datatype.EndpointNumber(id)}
 		a = &Assembler{store: fs}
 		if got, err := a.assignOrReuseID(ctx, "s", StringKey("held"), 0x0100); err == nil || !strings.Contains(err.Error(), "held") {
 			t.Errorf("stored %d: id %d, err %v — want an error naming the key", id, got, err)
@@ -37,7 +39,7 @@ func TestAssignOrReuseIDRefusesANumberOutsideTheRecordRange(t *testing.T) {
 		fs := newInternalFakeStore()
 		fs.nextID = id
 		a := &Assembler{store: fs}
-		if got, err := a.assignOrReuseID(ctx, "s", StringKey("ok"), 0x0100); err != nil || got != id {
+		if got, err := a.assignOrReuseID(ctx, "s", StringKey("ok"), 0x0100); err != nil || got != datatype.EndpointNumber(id) {
 			t.Errorf("allocation of %d: id %d, err %v", id, got, err)
 		}
 	}

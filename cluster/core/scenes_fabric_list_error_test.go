@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -23,7 +24,7 @@ func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 	ctx := im.WithFabricFilter(context.Background(), false, 1)
 	failing, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       core.NewScenesState(nil),
-		ListFabrics: func(context.Context) ([]uint8, error) { return nil, errors.New("store read fault") },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return nil, errors.New("store read fault") },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +34,7 @@ func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 	}
 	listing, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       core.NewScenesState(nil),
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)

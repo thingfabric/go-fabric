@@ -28,6 +28,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 )
 
@@ -133,7 +134,7 @@ func newVolumeServer(t *testing.T, prefix []byte, endless bool) *volumeServer {
 
 // bigOtaImage is a valid OTA image for vid/pid/version with a payload of
 // payload bytes.
-func bigOtaImage(t *testing.T, vid, pid uint16, version uint32, payload int) []byte {
+func bigOtaImage(t *testing.T, vid datatype.VendorID, pid uint16, version uint32, payload int) []byte {
 	t.Helper()
 	b, err := otaimage.Create(otaimage.CreateOptions{
 		VendorID: vid, ProductID: pid, SoftwareVersion: version, SoftwareVersionString: "v3.0.0",

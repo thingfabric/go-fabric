@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,12 +25,13 @@ func nullsReport(t *testing.T, n int) []byte {
 		Path:        im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0x4000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
 		Value:       im.AttributeValue{Value: struct{}{}},
 		DataVersion: 1,
-	}}}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) {
+	}}}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error {
 		enc.StartArray(tag)
 		for range n {
 			enc.PutNull(tlv.AnonymousTag())
 		}
 		_ = enc.EndContainer()
+		return nil
 	})
 	payload, err := enc.Bytes()
 	if err != nil {
@@ -51,7 +53,7 @@ func entriesReport(t *testing.T, n int, status bool) []byte {
 	t.Helper()
 	reports := make([]im.AttributeReport, n)
 	for i := range reports {
-		p := im.ConcreteAttributePath{Endpoint: uint16(i), Cluster: 6, Attribute: uint32(i), HasEndpoint: true, HasCluster: true, HasAttribute: true} //nolint:gosec // a small test count
+		p := im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(i), Cluster: 6, Attribute: datatype.AttributeID(i), HasEndpoint: true, HasCluster: true, HasAttribute: true} //nolint:gosec // a small test count
 		if status {
 			reports[i] = im.AttributeReport{Path: p, IsStatus: true, Status: im.StatusIB{Status: im.StatusUnsupportedAttribute}}
 		} else {
@@ -59,7 +61,7 @@ func entriesReport(t *testing.T, n int, status bool) []byte {
 		}
 	}
 	enc := tlv.NewEncoder()
-	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) { e.PutUint(tag, 1) })
+	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutUint(tag, 1); return nil })
 	payload, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +75,7 @@ func invokeStatuses(t *testing.T, n int) []byte {
 	entries := make([]im.InvokeResponseEntry, n)
 	for i := range entries {
 		entries[i] = im.InvokeResponseEntry{
-			Path:     im.ConcreteCommandPath{Endpoint: uint16(i), Cluster: 6, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}, //nolint:gosec // a small test count
+			Path:     im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 6, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}, //nolint:gosec // a small test count
 			IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess},
 			CommandRef: uint16(i), HasCommandRef: true, //nolint:gosec // a small test count
 		}
@@ -196,12 +198,12 @@ func TestReportChargeOfScalarAttributes(t *testing.T) {
 	reports := make([]im.AttributeReport, attrs)
 	for i := range reports {
 		reports[i] = im.AttributeReport{
-			Path:        im.ConcreteAttributePath{Endpoint: uint16(i), Cluster: 6, HasEndpoint: true, HasCluster: true, HasAttribute: true}, //nolint:gosec // a small test count
+			Path:        im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(i), Cluster: 6, HasEndpoint: true, HasCluster: true, HasAttribute: true}, //nolint:gosec // a small test count
 			DataVersion: 0x12345678,
 		}
 	}
 	enc := tlv.NewEncoder()
-	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) { e.PutUint(tag, 200) })
+	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutUint(tag, 200); return nil })
 	payload, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)

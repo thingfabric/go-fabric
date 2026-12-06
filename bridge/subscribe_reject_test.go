@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -139,7 +140,7 @@ func TestHandleSubscribeRequest_NoMatchingPaths_RejectsInvalidAction(t *testing.
 
 		hdr := &message.Header{SessionID: 0, MessageCounter: 101, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
-		const noSuchCluster uint32 = 0xFFFF0001 // no cluster server anywhere in the topology advertises this ID.
+		const noSuchCluster datatype.ClusterID = 0xFFFF0001 // no cluster server anywhere in the topology advertises this ID.
 		req := im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{
 				{HasEndpoint: false, HasCluster: true, Cluster: noSuchCluster, HasAttribute: false},
@@ -228,7 +229,7 @@ func TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing(t *testing.T) 
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		var terminated atomic.Int32
-		mgr.SetOnSubscriptionTerminated(func(uint32, uint8) { terminated.Add(1) })
+		mgr.SetOnSubscriptionTerminated(func(uint32, datatype.FabricIndex) { terminated.Add(1) })
 		attachPASETestPeer(t, b)
 
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 105}

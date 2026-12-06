@@ -10,6 +10,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -133,7 +134,7 @@ func fabricsVendorVerificationCase(ctx context.Context, t *testing.T, p store.Po
 	idx := installedFabric(ctx, t, p, 1, store.FabricCommitted)
 	before, err := p.GetFabric(ctx, idx)
 	must(t, err)
-	vendor := uint16(0x1234)
+	vendor := datatype.VendorID(0x1234)
 	statement, vvsc := bytes.Repeat([]byte{9}, 85), []byte{4, 5}
 
 	if err := p.UpdateFabricVendorVerification(ctx, 200, store.FabricVendorUpdate{VendorID: &vendor}); !errors.Is(err, store.ErrFabricNotFound) {
@@ -162,7 +163,7 @@ func fabricsVendorVerificationCase(ctx context.Context, t *testing.T, p store.Po
 	pendingBefore, err := p.GetFabric(ctx, idx)
 	must(t, err)
 	must(t, p.UpdateFabricCredentials(ctx, idx, newCredentials(1)))
-	other := uint16(0x4321)
+	other := datatype.VendorID(0x4321)
 	must(t, p.UpdateFabricVendorVerification(ctx, idx, store.FabricVendorUpdate{VendorID: &other, SetVIDData: true, Statement: statement, VVSC: vvsc}))
 	got, err = p.GetFabric(ctx, idx)
 	must(t, err)

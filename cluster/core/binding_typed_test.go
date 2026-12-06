@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -26,7 +27,7 @@ func TestTypedBindingServer(t *testing.T) {
 	b := sourcedBinding()
 	s := bindingdef.Wrap(b)
 	var changes []string
-	stop := b.OnChange(func(fabric uint8, added, removed []bindingdef.TargetStruct) {
+	stop := b.OnChange(func(fabric datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
 		for _, a := range added {
 			changes = append(changes, "+"+core.TargetFromDef(a).Key())
 		}
@@ -39,7 +40,7 @@ func TestTypedBindingServer(t *testing.T) {
 	// The host's own change: stored and told, every fabric's entries as
 	// given.
 	set := []core.TargetStruct{{Node: 7, Endpoint: 1, FabricIndex: 1}, {Group: 3, FabricIndex: 2}}
-	if err := b.SetAttributes(map[uint32]any{bindingdef.AttrBinding: set}); err != nil {
+	if err := b.SetAttributes(map[datatype.AttributeID]any{bindingdef.AttrBinding: set}); err != nil {
 		t.Fatal(err)
 	}
 	if got := coreEntries(b); !slices.Equal(got, set) {
@@ -50,8 +51,8 @@ func TestTypedBindingServer(t *testing.T) {
 	}
 	// The generated form is checked against the definition: a group 0 is
 	// refused and nothing changes.
-	bad := []bindingdef.TargetStruct{{Group: ptrU16(0), FabricIndex: 1}}
-	if err := b.SetAttributes(map[uint32]any{bindingdef.AttrBinding: bad}); !errors.Is(err, specserver.ErrInvalidValue) {
+	bad := []bindingdef.TargetStruct{{Group: new(datatype.GroupID(0)), FabricIndex: 1}}
+	if err := b.SetAttributes(map[datatype.AttributeID]any{bindingdef.AttrBinding: bad}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("an invalid list: %v", err)
 	}
 	if got := coreEntries(b); len(got) != 2 {
@@ -60,7 +61,7 @@ func TestTypedBindingServer(t *testing.T) {
 	if err := s.Set(bindingdef.Patch{}); err != nil {
 		t.Errorf("an empty patch: %v", err)
 	}
-	if err := b.SetAttributes(map[uint32]any{0xFFFC: uint32(0)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := b.SetAttributes(map[datatype.AttributeID]any{0xFFFC: uint32(0)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("FeatureMap: %v, want ErrNotServed", err)
 	}
 
@@ -75,7 +76,7 @@ func TestTypedBindingServer(t *testing.T) {
 	// would be stored, the fabric stamped, and refuses one.
 	refusal := spec.Errorf(im.StatusConstraintError, "the host refuses node 9")
 	var seen [][]core.TargetStruct
-	b.SetBeforeWrite(func(_ context.Context, attrID uint32, value any) error {
+	b.SetBeforeWrite(func(_ context.Context, attrID datatype.AttributeID, value any) error {
 		list, _ := value.([]core.TargetStruct)
 		seen = append(seen, list)
 		if attrID == bindingdef.AttrBinding && len(list) > 0 && list[0].Node == 9 {
@@ -84,14 +85,14 @@ func TestTypedBindingServer(t *testing.T) {
 		return nil
 	})
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	write := []bindingdef.TargetStruct{{Node: ptrU64(9), Endpoint: ptrU16(2), FabricIndex: 5}}
+	write := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(9)), Endpoint: new(datatype.EndpointNumber(2)), FabricIndex: 5}}
 	if err := b.MatterWrite(ctx, bindingdef.AttrBinding, write); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
 	if got := coreEntries(b); !slices.Equal(got, set) {
 		t.Errorf("a vetoed write stored %+v", got)
 	}
-	write[0].Node = ptrU64(8)
+	write[0].Node = new(datatype.NodeID(8))
 	if err := b.MatterWrite(ctx, bindingdef.AttrBinding, write); err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,3 @@ func TestTypedBindingServer(t *testing.T) {
 		t.Errorf("entries after the write %+v, want %+v", got, want)
 	}
 }
-
-func ptrU16(v uint16) *uint16 { return &v }
-
-func ptrU64(v uint64) *uint64 { return &v }

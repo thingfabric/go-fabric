@@ -13,13 +13,14 @@ import (
 )
 
 // TestImportsAreWhatTheDocSays holds the package doc's sentence on its
-// imports to the code: mdns, clock and the standard library only (review
+// imports to the code: mdns, clock, datatype and the standard library only (review
 // II, R2-P6-doc-2157).
 func TestImportsAreWhatTheDocSays(t *testing.T) {
 	t.Parallel()
 	allowed := map[string]bool{
-		"thingfabric.dev/go-fabric/mdns":  true,
-		"thingfabric.dev/go-fabric/clock": true,
+		"thingfabric.dev/go-fabric/mdns":     true,
+		"thingfabric.dev/go-fabric/clock":    true,
+		"thingfabric.dev/go-fabric/datatype": true,
 	}
 	entries, err := os.ReadDir(".")
 	if err != nil {
@@ -38,7 +39,7 @@ func TestImportsAreWhatTheDocSays(t *testing.T) {
 		for _, imp := range f.Imports {
 			path, _ := strconv.Unquote(imp.Path.Value)
 			if first, _, _ := strings.Cut(path, "/"); strings.Contains(first, ".") && !allowed[path] {
-				t.Errorf("%s imports %s; doc.go says the package imports mdns, clock and the standard library only", name, path)
+				t.Errorf("%s imports %s; doc.go says the package imports mdns, clock, datatype and the standard library only", name, path)
 			}
 		}
 	}

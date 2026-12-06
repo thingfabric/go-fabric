@@ -27,7 +27,7 @@ func TestProviderEndWithoutConnectorRemovesW2B6(t *testing.T) {
 	if n := len(p.Sessions()); n != 0 {
 		t.Errorf("End without a connector kept the session: %d sessions", n)
 	}
-	if l := readList[camera.ProviderSession](t, p, wpdef.AttrCurrentSessions); len(l) != 0 {
+	if l := readList[wpdef.WebRTCSessionStruct](t, p, wpdef.AttrCurrentSessions); len(l) != 0 {
 		t.Errorf("CurrentSessions = %+v after End without a connector", l)
 	}
 	peers.mu.Lock()

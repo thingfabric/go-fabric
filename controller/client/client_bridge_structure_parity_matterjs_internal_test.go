@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The endpoints and device types of ClientBridgeStructureTest.ts.
@@ -58,29 +59,29 @@ func deviceTypeList(entries ...dtRev) spec.Node {
 
 // descriptorAttr is ClientBridgeStructureTest.ts:137-150: one Descriptor
 // attribute of an endpoint.
-func descriptorAttr(ep uint16, attr uint32, v spec.Node, version uint32) *report {
+func descriptorAttr(ep datatype.EndpointNumber, attr datatype.AttributeID, v spec.Node, version uint32) *report {
 	return (&report{}).attr(ep, descriptor.ClusterID, attr, v, version)
 }
 
 // partsAttr is descriptorAttr of a PartsList.
-func partsAttr(ep uint16, version uint32, parts ...uint16) *report {
+func partsAttr(ep datatype.EndpointNumber, version uint32, parts ...uint16) *report {
 	return descriptorAttr(ep, descriptor.AttrPartsList, listNode(ids16(parts...)...), version)
 }
 
 // bsDescriptor is ClientBridgeStructureTest.ts:152-172 descriptorReports:
 // a whole Descriptor of an endpoint.
-func bsDescriptor(ep uint16, dts []dtRev, parts []uint16, version uint32) *report {
+func bsDescriptor(ep datatype.EndpointNumber, dts []dtRev, parts []uint16, version uint32) *report {
 	b := &report{}
-	attr := func(id uint32, v spec.Node) { b.attr(ep, descriptor.ClusterID, id, v, version) }
-	attr(spec.AttrClusterRevision, uintNode(3))
-	attr(spec.AttrFeatureMap, uintNode(0))
-	attr(spec.AttrAttributeList, listNode(0, 1, 2, 3, 65528, 65529, 65531, 65532, 65533))
-	attr(spec.AttrAcceptedCommandList, listNode())
-	attr(spec.AttrGeneratedCommandList, listNode())
-	attr(descriptor.AttrDeviceTypeList, deviceTypeList(dts...))
-	attr(descriptor.AttrServerList, listNode(uint64(descriptor.ClusterID)))
-	attr(descriptor.AttrClientList, listNode())
-	attr(descriptor.AttrPartsList, listNode(ids16(parts...)...))
+	attr := func(id uint32, v spec.Node) { b.attr(ep, descriptor.ClusterID, datatype.AttributeID(id), v, version) }
+	attr(uint32(spec.AttrClusterRevision), uintNode(3))
+	attr(uint32(spec.AttrFeatureMap), uintNode(0))
+	attr(uint32(spec.AttrAttributeList), listNode(0, 1, 2, 3, 65528, 65529, 65531, 65532, 65533))
+	attr(uint32(spec.AttrAcceptedCommandList), listNode())
+	attr(uint32(spec.AttrGeneratedCommandList), listNode())
+	attr(uint32(descriptor.AttrDeviceTypeList), deviceTypeList(dts...))
+	attr(uint32(descriptor.AttrServerList), listNode(uint64(descriptor.ClusterID)))
+	attr(uint32(descriptor.AttrClientList), listNode())
+	attr(uint32(descriptor.AttrPartsList), listNode(ids16(parts...)...))
 	return b
 }
 
@@ -115,7 +116,7 @@ func bridgePeer(t *testing.T) (*Node, *recorder, *warnRecorder) {
 		t.Fatal(err)
 	}
 	b := &report{}
-	b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID, clBasicInfo})
+	b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID), clBasicInfo})
 	n.apply(wildcard, &b.r, true)
 	rec.take()
 	// The warnings of the commissioning (the bare root's root_only) are
@@ -161,7 +162,7 @@ func parentsOf(n *Node) map[uint16]uint16 {
 	var walk func(ep *Endpoint)
 	walk = func(ep *Endpoint) {
 		for _, p := range ep.Parts() {
-			out[p.Number()] = ep.Number()
+			out[uint16(p.Number())] = uint16(ep.Number())
 			walk(p)
 		}
 	}
@@ -235,7 +236,7 @@ func TestClientBridgeStructureTwoInteractionsParity(t *testing.T) {
 	sensors := func(version uint32) []*report {
 		out := make([]*report, 0, len(bsSensors))
 		for _, s := range bsSensors {
-			out = append(out, bsDescriptor(s, one(dtTemperature, 2), nil, version))
+			out = append(out, bsDescriptor(datatype.EndpointNumber(s), one(dtTemperature, 2), nil, version))
 		}
 		return out
 	}
@@ -261,8 +262,8 @@ func TestClientBridgeStructureTwoInteractionsParity(t *testing.T) {
 			partsAttr(0, 11, bsAggregator, bsComposed, kept),
 			bsDescriptor(bsAggregator, one(dtAggregator, 3), []uint16{bsComposed, kept}, 11),
 			bsDescriptor(bsComposed, one(dtBridged, 1), []uint16{kept, dropped}, 11),
-			bsDescriptor(kept, one(dtTemperature, 2), nil, 11),
-			bsDescriptor(dropped, one(dtTemperature, 2), nil, 11),
+			bsDescriptor(datatype.EndpointNumber(kept), one(dtTemperature, 2), nil, 11),
+			bsDescriptor(datatype.EndpointNumber(dropped), one(dtTemperature, 2), nil, 11),
 		).r, true)
 
 		// The composed device the dropped sensor hangs from still names it,
@@ -321,7 +322,7 @@ func TestClientBridgeStructureChangesParity(t *testing.T) {
 	sensors := func(version uint32, numbers ...uint16) []*report {
 		out := make([]*report, 0, len(numbers))
 		for _, s := range numbers {
-			out = append(out, bsDescriptor(s, one(dtTemperature, 2), nil, version))
+			out = append(out, bsDescriptor(datatype.EndpointNumber(s), one(dtTemperature, 2), nil, version))
 		}
 		return out
 	}
@@ -424,32 +425,32 @@ var (
 // nestedBridgeReports is ClientBridgeStructureTest.ts:726-776, one report
 // per endpoint, the endpoint first.
 func nestedBridgeReports(version uint32) []struct {
-	ep uint16
+	ep datatype.EndpointNumber
 	r  *report
 } {
 	type item = struct {
-		ep uint16
+		ep datatype.EndpointNumber
 		r  *report
 	}
 	out := make([]item, 0, 3+len(zigbeeLights)+len(daliLights)+len(zwaveLights))
 	out = append(out, item{zigbeeAggregator, bsDescriptor(zigbeeAggregator, one(dtAggregator, 2), append(append(slices.Clone(zigbeeLights), daliAggregator), daliLights...), version)})
 	for _, l := range zigbeeLights {
-		out = append(out, item{l, bsDescriptor(l, bridgedLight, nil, version)})
+		out = append(out, item{datatype.EndpointNumber(l), bsDescriptor(datatype.EndpointNumber(l), bridgedLight, nil, version)})
 	}
 	out = append(out, item{daliAggregator, bsDescriptor(daliAggregator, []dtRev{{dtBridged, 3}, {dtAggregator, 2}}, daliLights, version)})
 	for _, l := range daliLights {
-		out = append(out, item{l, bsDescriptor(l, bridgedLight, nil, version)})
+		out = append(out, item{datatype.EndpointNumber(l), bsDescriptor(datatype.EndpointNumber(l), bridgedLight, nil, version)})
 	}
 	out = append(out, item{zwaveAggregator, bsDescriptor(zwaveAggregator, one(dtAggregator, 2), zwaveLights, version)})
 	for _, l := range zwaveLights {
-		out = append(out, item{l, bsDescriptor(l, bridgedLight, nil, version)})
+		out = append(out, item{datatype.EndpointNumber(l), bsDescriptor(datatype.EndpointNumber(l), bridgedLight, nil, version)})
 	}
 	return out
 }
 
 // nestedInteraction is the root's PartsList and the nested reports but
 // those skip names.
-func nestedInteraction(skip func(ep uint16) bool, extra ...*report) *report {
+func nestedInteraction(skip func(ep datatype.EndpointNumber) bool, extra ...*report) *report {
 	chunks := []*report{partsAttr(0, 10, rootParts...)}
 	for _, it := range nestedBridgeReports(10) {
 		if skip == nil || !skip(it.ep) {
@@ -488,7 +489,7 @@ func TestClientBridgeStructureNestedAggregatorParity(t *testing.T) {
 	t.Run("places the DALI lights once the nested aggregator says what it is", func(t *testing.T) {
 		t.Parallel()
 		n, _, _ := bridgePeer(t)
-		n.apply(wildcard, &nestedInteraction(func(ep uint16) bool { return ep == daliAggregator }, partsAttr(daliAggregator, 10, daliLights...)).r, true)
+		n.apply(wildcard, &nestedInteraction(func(ep datatype.EndpointNumber) bool { return ep == daliAggregator }, partsAttr(daliAggregator, 10, daliLights...)).r, true)
 		treeIs(t, n, without(nestedTree, "/ep21", "/ep22", "/ep23")...)
 		for _, it := range nestedBridgeReports(10) {
 			if it.ep == daliAggregator {
@@ -503,9 +504,9 @@ func TestClientBridgeStructureNestedAggregatorParity(t *testing.T) {
 	t.Run("waits for a silent DALI light before placing any of the bridge", func(t *testing.T) {
 		t.Parallel()
 		n, _, _ := bridgePeer(t)
-		n.apply(wildcard, &nestedInteraction(func(ep uint16) bool { return ep == silent }).r, true)
+		n.apply(wildcard, &nestedInteraction(func(ep datatype.EndpointNumber) bool { return ep == datatype.EndpointNumber(silent) }).r, true)
 		treeIs(t, n)
-		n.apply(wildcard, &bsDescriptor(silent, bridgedLight, nil, 10).r, true)
+		n.apply(wildcard, &bsDescriptor(datatype.EndpointNumber(silent), bridgedLight, nil, 10).r, true)
 		treeIs(t, n, nestedTree...)
 	})
 
@@ -533,23 +534,23 @@ func TestClientBridgeStructureNestedAggregatorParity(t *testing.T) {
 			}
 			mu.Lock()
 			defer mu.Unlock()
-			announced = append(announced, ep.Number())
+			announced = append(announced, uint16(ep.Number()))
 			a := ep
 			for a != nil && a.Number() != 0 {
 				a = a.Owner()
 			}
 			if a == nil {
-				detached = append(detached, ep.Number())
+				detached = append(detached, uint16(ep.Number()))
 			}
 		}
-		n.apply(wildcard, &nestedInteraction(func(ep uint16) bool { return ep == silent }).r, true)
+		n.apply(wildcard, &nestedInteraction(func(ep datatype.EndpointNumber) bool { return ep == datatype.EndpointNumber(silent) }).r, true)
 		mu.Lock()
 		early := slices.Clone(announced)
 		mu.Unlock()
 		if len(early) != 0 {
 			t.Fatalf("announced %v while an endpoint said nothing", early)
 		}
-		n.apply(wildcard, &bsDescriptor(silent, bridgedLight, nil, 10).r, true)
+		n.apply(wildcard, &bsDescriptor(datatype.EndpointNumber(silent), bridgedLight, nil, 10).r, true)
 		mu.Lock()
 		defer mu.Unlock()
 		slices.Sort(announced)
@@ -687,7 +688,7 @@ func TestClientBridgeStructureSeveralEndpointsParity(t *testing.T) {
 				bsDescriptor(10, one(dtLight, 3), []uint16{11, 12}, 10),
 				bsDescriptor(11, one(dtLight, 3), []uint16{12, 13, 14}, 10))...)
 			for _, l := range []uint16{12, 13, 14} {
-				chunks = append(chunks, bsDescriptor(l, one(dtLight, 3), nil, 10))
+				chunks = append(chunks, bsDescriptor(datatype.EndpointNumber(l), one(dtLight, 3), nil, 10))
 			}
 			expect(t, map[uint16]uint16{10: 0, 11: 10, 12: 11, 13: 11, 14: 11}, chunks...)
 		})
@@ -790,8 +791,8 @@ func pairPeer(t *testing.T, st Store) (*Node, *warnRecorder) {
 		t.Fatal(err)
 	}
 	b := &report{}
-	b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID, clBasicInfo}, 1)
-	b.endpoint(1, []uint64{dtOnOffLight}, []uint32{descriptor.ClusterID})
+	b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID), clBasicInfo}, 1)
+	b.endpoint(1, []uint64{dtOnOffLight}, []uint32{uint32(descriptor.ClusterID)})
 	n.apply(wildcard, &b.r, true)
 	logs.mu.Lock()
 	logs.recs = nil
@@ -814,7 +815,7 @@ func TestClientBridgeStructureRootNamesOnlyAggregatorParity(t *testing.T) {
 			partsAttr(0, version, rootParts...),
 			bsDescriptor(aggregatorEP, one(dtAggregator, 2), lights, version))
 		for _, l := range lights {
-			out = append(out, bsDescriptor(l, one(dtLight, 3), nil, version))
+			out = append(out, bsDescriptor(datatype.EndpointNumber(l), one(dtLight, 3), nil, version))
 		}
 		return out
 	}
@@ -822,9 +823,9 @@ func TestClientBridgeStructureRootNamesOnlyAggregatorParity(t *testing.T) {
 	bridgeOf := func(n *Node) []uint16 {
 		var out []uint16
 		for _, p := range n.Endpoint(0).Parts() {
-			out = append(out, p.Number())
+			out = append(out, uint16(p.Number()))
 			for _, below := range p.Parts() {
-				out = append(out, below.Number())
+				out = append(out, uint16(below.Number()))
 			}
 		}
 		return out
@@ -866,7 +867,7 @@ func TestClientBridgeStructureRootNamesOnlyAggregatorParity(t *testing.T) {
 			partsAttr(0, 10, aggregatorEP),
 			bsDescriptor(aggregatorEP, one(dtAggregator, 2), append(slices.Clone(lights), 9), 10))
 		for _, l := range lights {
-			chunks = append(chunks, bsDescriptor(l, one(dtLight, 3), nil, 10))
+			chunks = append(chunks, bsDescriptor(datatype.EndpointNumber(l), one(dtLight, 3), nil, 10))
 		}
 		n.apply(wildcard, &oneInteraction(chunks...).r, true)
 		bridgeIs(t, n, all...)
@@ -889,7 +890,7 @@ func TestClientBridgeStructureRootNamesOnlyAggregatorParity(t *testing.T) {
 		t.Parallel()
 		n, _ := pairPeer(t, &MemoryStore{})
 		r := bridgeReports([]uint16{aggregatorEP}, 10)
-		n.apply(wildcard, &oneInteraction(r[0], r[1], r[2], descriptorAttr(lights[1], spec.AttrClusterRevision, uintNode(3), 10)).r, true)
+		n.apply(wildcard, &oneInteraction(r[0], r[1], r[2], descriptorAttr(datatype.EndpointNumber(lights[1]), spec.AttrClusterRevision, uintNode(3), 10)).r, true)
 		bridgeIs(t, n, aggregatorEP, lights[0])
 	})
 
@@ -946,7 +947,7 @@ func TestClientBridgeStructureRootNamesOnlyAggregatorParity(t *testing.T) {
 		kept, removed := lights[0], lights[1]
 		restored.apply(wildcard, &bsDescriptor(aggregatorEP, one(dtAggregator, 2), []uint16{kept}, 11).r, true)
 		bridgeIs(t, restored, aggregatorEP, kept)
-		if restored.Endpoint(removed) != nil {
+		if restored.Endpoint(datatype.EndpointNumber(removed)) != nil {
 			t.Fatalf("endpoint %d is still there", removed)
 		}
 	})

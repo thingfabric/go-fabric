@@ -26,6 +26,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -37,7 +38,7 @@ import (
 func TestParityMatterJS_AccessControl_ClusterID(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	const wantID uint32 = 0x001F
+	const wantID datatype.ClusterID = 0x001F
 	if got := ac.MatterClusterID(); got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
 	}
@@ -158,7 +159,7 @@ func TestParityMatterJS_AccessControl_CapacityAttributes(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
 	cases := []struct {
-		id   uint32
+		id   datatype.AttributeID
 		name string
 	}{
 		{0x0002, "SubjectsPerAccessControlEntry"},
@@ -310,7 +311,7 @@ func TestParityMatterJS_AccessControl_InvokeAlwaysErrors(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
 	for _, cmdID := range []uint32{0x00, 0x01, 0xFF} {
-		if _, err := ac.MatterInvoke(context.Background(), cmdID, nil); !errors.Is(err, im.ErrUnsupportedCommand) || statusOf(err) != im.StatusUnsupportedCommand {
+		if _, err := ac.MatterInvoke(context.Background(), datatype.CommandID(cmdID), nil); !errors.Is(err, im.ErrUnsupportedCommand) || statusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("MatterInvoke(0x%02X): %v (status %v), want UNSUPPORTED_COMMAND — AccessControl has no commands", cmdID, err, statusOf(err))
 		}
 	}
@@ -390,7 +391,7 @@ func TestParityMatterJS_AccessControl_MatterEventsContainsBothEvents(t *testing.
 	}
 	got := make(map[uint32]bool, len(events))
 	for _, id := range events {
-		got[id] = true
+		got[uint32(id)] = true
 	}
 	for id, name := range want {
 		if !got[id] {

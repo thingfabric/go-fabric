@@ -36,7 +36,7 @@ func benchSecuredHeaderBytes() []byte {
 		HasSourceNodeID: true,
 		SourceNodeID:    0x00DE000000000001,
 		SessionType:     SessionUnsecured,
-	}.Marshal()
+	}.marshal()
 }
 
 // benchProtocolHeaderBytes returns a Protocol Header carrying an
@@ -51,7 +51,7 @@ func benchProtocolHeaderBytes() []byte {
 		HasAck:     true,
 		AckCounter: 0x00A0B0BF,
 		NeedsAck:   true,
-	}.Marshal()
+	}.marshal()
 }
 
 // BenchmarkUnmarshalHeader measures the first parse every inbound datagram
@@ -104,6 +104,6 @@ func BenchmarkMarshalHeader(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		benchHdrBytes = h.Marshal()
+		benchHdrBytes = h.marshal()
 	}
 }

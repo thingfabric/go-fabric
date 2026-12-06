@@ -25,6 +25,7 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -52,8 +53,8 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 		if _, ok := srv.Underlying().MatterRead(levelcontroldef.AttrCurrentLevel); !ok {
 			t.Error("CurrentLevel not served")
 		}
-		for _, id := range []uint32{levelcontroldef.AttrRemainingTime, levelcontroldef.AttrStartUpCurrentLevel} {
-			if _, ok := srv.Underlying().MatterRead(id); ok {
+		for _, id := range []uint32{uint32(levelcontroldef.AttrRemainingTime), uint32(levelcontroldef.AttrStartUpCurrentLevel)} {
+			if _, ok := srv.Underlying().MatterRead(datatype.AttributeID(id)); ok {
 				t.Errorf("Lighting attribute 0x%04X served without Lighting", id)
 			}
 		}
@@ -97,7 +98,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 		if fm != uint32(booleanstatedef.FeatureChangeEvent) {
 			t.Errorf("FeatureMap %v, want ChangeEvent (%d)", fm, booleanstatedef.FeatureChangeEvent)
 		}
-		lister, ok := srv.(interface{ MatterEvents() []uint32 })
+		lister, ok := srv.(interface{ MatterEvents() []datatype.EventID })
 		if !ok || !slices.Contains(lister.MatterEvents(), booleanstatedef.EventStateChange) {
 			t.Error("StateChange is not among the server's events")
 		}
@@ -143,7 +144,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 				t.Fatalf("%s: %v", tc.name, err)
 			}
 			srv := d.Thermostat().Underlying()
-			lister, ok := srv.(interface{ MatterAttributes() []uint32 })
+			lister, ok := srv.(interface{ MatterAttributes() []datatype.AttributeID })
 			if !ok {
 				t.Fatalf("%s: the server lists no attributes", tc.name)
 			}

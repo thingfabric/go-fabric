@@ -9,8 +9,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"reflect"
-	"sync"
+
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
+	"thingfabric.dev/go-fabric/datatype"
+
+	"thingfabric.dev/go-fabric/internal/idvalue"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	matterlock "thingfabric.dev/go-fabric/cluster/lock"
@@ -18,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
+	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/tlv"
@@ -31,8 +36,10 @@ import (
 // UDP handler (which has no error channel); the bridge logs them and
 // drops the reply, leaving the commissioner to retry per MRP.
 var (
-	// ErrReplyEncode wraps any TLV-encoding failure when assembling
-	// the response payload.
+	// ErrReplyEncode wraps any encoding failure when assembling the
+	// response: a TLV failure of the payload, or a message or protocol
+	// header the encoder refuses ([message.Header.MarshalPacket],
+	// [message.ProtocolHeader.MarshalPayload]).
 	ErrReplyEncode = errors.New("bridge: encode")
 	// ErrReplyEncrypt wraps any AES-CCM seal failure when sealing the
 	// response for an encrypted session.
@@ -46,8 +53,8 @@ var (
 // value plus one (see [Bridge.seedCounters]); it wraps freely past 2^32 per
 // Matter §4.5.4.4 (the unsecured peer is a transient PASE-only
 // commissioner that never reaches counter exhaustion in practice).
-func (b *Bridge) nextUnsecuredCounter() uint32 {
-	return b.unsecuredCounter.Add(1)
+func (b *Bridge) nextUnsecuredCounter() datatype.MessageCounter {
+	return datatype.MessageCounter(b.unsecuredCounter.Add(1))
 }
 
 // encryptSecureOutbound seals body for sess and refreshes the session's
@@ -63,7 +70,7 @@ func (b *Bridge) nextUnsecuredCounter() uint32 {
 // for the activity lookup. The graceful CloseSession farewell
 // deliberately bypasses this helper — it seals for a session that is
 // being torn down, whose entry has already left the manager's table.
-func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID uint16, hdr *message.Header, body []byte) (*channel.EncryptResult, error) {
+func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID datatype.SessionID, hdr *message.Header, body []byte) (*channel.EncryptResult, error) {
 	enc, err := sess.Encrypt(hdr, securityFlagsByte(hdr), body)
 	if err != nil {
 		if errors.Is(err, mrp.ErrCounterExhausted) && sess.RolloverDue() {
@@ -92,7 +99,7 @@ func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID uin
 // here it runs on its own goroutine for the same reason (the sender may
 // hold locks the close hooks take). Without a registry the session is
 // closed locally.
-func (b *Bridge) endSessionAtRollover(localSessionID uint16, sess *channel.Session) {
+func (b *Bridge) endSessionAtRollover(localSessionID datatype.SessionID, sess *channel.Session) {
 	b.mu.RLock()
 	run := b.started
 	reg := b.sessionRegistry
@@ -131,7 +138,7 @@ func (b *Bridge) endSessionAtRollover(localSessionID uint16, sess *channel.Sessi
 // cancels the handler context before it waits for the rollover closes.
 //
 //nolint:contextcheck // detached by design: the send that noticed the rollover has returned; the run's handler context bounds the flush
-func (b *Bridge) flushSessionAtRollover(localSessionID uint16) {
+func (b *Bridge) flushSessionAtRollover(localSessionID datatype.SessionID) {
 	if m := b.subscriptionManagerLocked(); m != nil {
 		m.FlushSession(b.handlerContext(), localSessionID)
 	}
@@ -215,12 +222,12 @@ func (b *Bridge) sendHandshakeReplyReliable(
 	src net.Addr,
 	requestHdr *message.Header,
 	requestProto message.ProtocolHeader,
-	responseOpcode uint8,
+	responseOpcode mrp.SCOpcode,
 	responsePayload []byte,
 	peer *handshakePeerTiming,
-	installed uint16,
+	installed datatype.SessionID,
 ) error {
-	return b.sendReplyTimed(src, requestHdr, requestProto, responseOpcode, responsePayload, true, peer, installed)
+	return b.sendReplyTimed(src, requestHdr, requestProto, uint8(responseOpcode), responsePayload, true, peer, installed)
 }
 
 // sendReplyTimed is [Bridge.sendReplyOpts] with the handshake peer timing
@@ -236,7 +243,7 @@ func (b *Bridge) sendReplyTimed(
 	responsePayload []byte,
 	reliable bool,
 	peer *handshakePeerTiming,
-	installed uint16,
+	installed datatype.SessionID,
 ) error {
 	if requestProto.ProtocolID == im.InteractionModelProtocolID {
 		b.load.imSent.Add(1)
@@ -274,12 +281,13 @@ func (b *Bridge) sendReplyTimed(
 	if usesMRP {
 		respProto.AckCounter = requestHdr.MessageCounter
 	}
-	protoBytes := respProto.Marshal()
-
 	// Body = ProtocolHeader || responsePayload. Encryption (when
 	// enabled) seals the body with the request's MessageHeader as
 	// AAD; for unsecured the body is shipped verbatim.
-	body := append(protoBytes, responsePayload...) //nolint:gocritic // small, single-allocation join
+	body, err := payloadBytes(respProto, responsePayload)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrReplyEncode, err)
+	}
 
 	respHdr := unicastReplyHeader(requestHdr)
 
@@ -287,8 +295,10 @@ func (b *Bridge) sendReplyTimed(
 		respHdr.SessionID = 0
 		counter := b.nextUnsecuredCounter()
 		respHdr.MessageCounter = counter
-		hdrBytes := respHdr.Marshal()
-		datagram := append(hdrBytes, body...) //nolint:gocritic // single-allocation join
+		datagram, err := packetBytes(respHdr, body)
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrReplyEncode, err)
+		}
 		// Tracked before it is sent: the peer's ack can arrive (and be
 		// handled on another goroutine) before Send returns, and an ack
 		// for an untracked message is lost — the message then goes out
@@ -331,10 +341,10 @@ func (b *Bridge) sendReplyTimed(
 	// counter; read it back so the retransmit tracker stores the
 	// canonical value the peer will see.
 	counter := respHdr.MessageCounter
-	hdrBytes := respHdr.Marshal()
-	datagram := make([]byte, 0, len(hdrBytes)+len(enc.Ciphertext))
-	datagram = append(datagram, hdrBytes...)
-	datagram = append(datagram, enc.Ciphertext...)
+	datagram, err := packetBytes(respHdr, enc.Ciphertext)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrReplyEncode, err)
+	}
 	// Tracked before it is sent, for the reason above — and not sent at
 	// all while an earlier message of the exchange waits for its
 	// acknowledgement ([outboundReliableTracker.TrackOnExchange]; hs 4b).
@@ -413,8 +423,11 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 // scalars and strings, the raw TLV of a list a cluster encodes itself,
 // and the struct values it names.
 //
-// It writes each value on rd's own encoder, as it is: a value whose
-// encoder fails is not contained here. The bridge's reports go out
+// It writes each value on rd's own encoder, as it is. A value of a type
+// the writer does not know answers FAILURE for its path here too: the
+// encoder rewinds to the report and writes the status in its place (E6).
+// A value whose own encoder fails — a panic, a container left open, other
+// than one element — is not contained here. The bridge's reports go out
 // through its chunker, which resolves every value once in isolation and
 // answers a failing one FAILURE for its path (#625); a caller that builds
 // a ReportData itself checks a host value first with [AttributeValueTLV].
@@ -472,14 +485,14 @@ var udpChunkLimits = chunkLimits{budget: reportChunkPayloadBudget, hardCap: repo
 // MaxTcpMessageSize after the Matter 1.5 gate, sessionparams); ok is false
 // when the session is unknown or stated none.
 type SessionTransportResolver interface {
-	TransportParametersFor(sessionID uint16) (transports uint16, maxTCPMessageSize uint32, ok bool)
+	TransportParametersFor(sessionID datatype.SessionID) (transports uint16, maxTCPMessageSize uint32, ok bool)
 }
 
 // chunkLimitsFor picks the chunk limits for a reply to sessionID over dst.
 // Over a connection both stay within its message limit: a limit above the
 // UDP hard cap is the budget and the cap, a smaller one caps the UDP
 // budget and is the hard cap.
-func (b *Bridge) chunkLimitsFor(dst net.Addr, sessionID uint16) chunkLimits {
+func (b *Bridge) chunkLimitsFor(dst net.Addr, sessionID datatype.SessionID) chunkLimits {
 	size, ok := b.connMessageLimit(dst, sessionID)
 	if !ok {
 		return udpChunkLimits
@@ -508,7 +521,7 @@ const maxUDPMessageSize = 1280 - 48
 // SessionParameters.ts:187) at db021da0. The peer's size is the one its
 // session states ([SessionTransportResolver]); a session that states none
 // takes the 64000 fallback.
-func (b *Bridge) connMessageLimit(route net.Addr, sessionID uint16) (int, bool) {
+func (b *Bridge) connMessageLimit(route net.Addr, sessionID datatype.SessionID) (int, bool) {
 	r, ok := route.(*connRoute)
 	if !ok || r == nil || r.conn == nil || !r.conn.Reliable() {
 		return 0, false
@@ -541,7 +554,7 @@ func (b *Bridge) connMessageLimit(route net.Addr, sessionID uint16) (int, bool) 
 // cut. matter.js MessageChannel.send throws MessageTooLargeError for an
 // encoded message above maxPayloadSize on a TCP channel, before the write
 // (packages/protocol/src/protocol/MessageChannel.ts:104-112 at db91886c).
-func (b *Bridge) sendRouted(listener *udp.Listener, dst net.Addr, sessionID uint16, datagram []byte) error {
+func (b *Bridge) sendRouted(listener *udp.Listener, dst net.Addr, sessionID datatype.SessionID, datagram []byte) error {
 	if r, ok := dst.(*connRoute); ok && r != nil && connNetwork(r.conn) == "tcp" {
 		if limit, ok := b.connMessageLimit(dst, sessionID); ok && len(datagram) > limit {
 			return fmt.Errorf("%w: %d bytes exceed the limit of %d for session %d", tcp.ErrMessageTooLarge, len(datagram), limit, sessionID)
@@ -681,10 +694,10 @@ func EncodeSubscribeResponse(sr im.SubscribeResponse) ([]byte, error) {
 
 // EncodesAttributeValue reports whether the bridge's attribute writer has an
 // encoding for a Go value a cluster server returns from MatterRead. A
-// value of a type the writer does not know goes on the wire as TLV null
-// (the writer's default arm), which a guard over a fleet's servers must
-// catch before a controller does; a nil value encodes as null by design
-// and reports false too.
+// value of a type the writer does not know is [im.ErrUnencodableValue] and
+// its path answers FAILURE (E6), which a guard over a fleet's servers
+// catches before a controller does; a nil value, and any value written
+// as TLV null, encodes as null by design and reports false too.
 func EncodesAttributeValue(v any) bool {
 	if v == nil {
 		return false
@@ -699,8 +712,9 @@ func EncodesAttributeValue(v any) bool {
 // AttributeValueTLV returns v, a Go value a cluster server returns from
 // MatterRead or emits as an event payload, as the bridge writes it on the
 // wire: one anonymous TLV element — the Data of an AttributeDataIB or an
-// EventDataIB. A nil value, and one of a type the writer does not know,
-// is TLV null, as on the wire.
+// EventDataIB. A nil value is TLV null, as on the wire; a value of a type
+// the writer does not know is an error wrapping [im.ErrUnencodableValue],
+// and answers FAILURE for its path in a report (E6).
 //
 // The value is encoded as a report encodes it: once, on an encoder of its
 // own, under a recover. An encoder that panics, leaves a container open,
@@ -714,19 +728,22 @@ func AttributeValueTLV(v any) ([]byte, error) {
 
 // defaultAttributeValueWriter is the wire writer the bridge plugs
 // into [im.ReportData.MarshalTLV]. It type-switches on the
-// cluster-native Go value and emits the matching TLV element. Null
-// or unknown types degrade to a TLV null element so the reply still
-// round-trips structurally — controllers see `null` rather than a
-// silent drop.
+// cluster-native Go value and emits the matching TLV element. A nil or
+// null value is a TLV null; a value of a type it does not know is
+// [im.ErrUnencodableValue], and the path answers FAILURE.
 //
 // Coverage matches the cluster-native types every cluster server in
 // cluster/{core,measurement,...} returns from
 // MatterRead. Add a case here when a new cluster server starts
 // returning a richer type (struct, list, …).
-func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { //nolint:gocognit,gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
-	if v.IsNull || v.Value == nil {
+func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error { //nolint:gocognit,gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
+	if v.IsNull || v.Value == nil || valueenc.IsNilPointer(v.Value) {
+		// A nil pointer is a null value too: a server answering a
+		// nullable struct attribute with a nil *T of a generated struct
+		// (whose EncodeTLV has a value receiver) would otherwise panic
+		// in the encoder.
 		enc.PutNull(tag)
-		return
+		return nil
 	}
 	// Width selection: each Go uint/int type maps to a Matter spec
 	// type with a fixed wire width. matter.js's TlvCodec validates the
@@ -738,7 +755,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 	// were emitted as 1-byte uints by the magnitude-driven `PutUint(uint64)`
 	// path; Apple
 	// silently rejects the topology and sends RemoveFabric.
-	switch x := v.Value.(type) {
+	switch x := idvalue.Plain(v.Value).(type) {
 	case rawListValue:
 		enc.StartArray(tag)
 		for _, m := range x {
@@ -883,9 +900,9 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		for _, f := range x {
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.PutOctets(tlv.ContextTag(1), f.RootPublicKey)
-			enc.PutUint16(tlv.ContextTag(2), f.VendorID)
-			enc.PutUint64(tlv.ContextTag(3), f.FabricID)
-			enc.PutUint64(tlv.ContextTag(4), f.NodeID)
+			enc.PutUint16(tlv.ContextTag(2), uint16(f.VendorID))
+			enc.PutUint64(tlv.ContextTag(3), uint64(f.FabricID))
+			enc.PutUint64(tlv.ContextTag(4), uint64(f.NodeID))
 			enc.PutUTF8(tlv.ContextTag(5), f.Label)
 			if len(f.VidVerificationStatement) > 0 {
 				enc.PutOctets(tlv.ContextTag(6), f.VidVerificationStatement)
@@ -952,14 +969,13 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// empty-list attribute as `[]any{}` (e.g. ScenesManagement,
 		// OTASoftwareUpdateRequestor). Returning `null` here would
 		// parse as "missing", whereas an empty array is a present,
-		// empty value.
-		enc.StartArray(tag)
-		// Arbitrary `any` items are not encoded; the typical use case is
-		// the empty-extension surface where the list is always 0-length.
-		// A non-empty one is served empty and said once (R2-P6-err-0447).
+		// empty value. Arbitrary `any` items are not encoded: a
+		// non-empty one is unencodable, and its path answers FAILURE
+		// rather than an empty list that misstates the value (E6).
 		if len(x) > 0 {
-			warnUnencodableValue(x)
+			return fmt.Errorf("%w: %T of %d", im.ErrUnencodableValue, x, len(x))
 		}
+		enc.StartArray(tag)
 		_ = enc.EndContainer()
 	case []uint32:
 		// list of cluster / attribute / command / event IDs. Covers the
@@ -1050,22 +1066,22 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		for _, t := range x {
 			enc.StartStruct(tlv.AnonymousTag())
 			if t.Node != 0 {
-				enc.PutUint64(tlv.ContextTag(1), t.Node)
+				enc.PutUint64(tlv.ContextTag(1), uint64(t.Node))
 			}
 			if t.Group != 0 {
-				enc.PutUint16(tlv.ContextTag(2), t.Group)
+				enc.PutUint16(tlv.ContextTag(2), uint16(t.Group))
 			}
 			if t.HasEndpoint() {
-				enc.PutUint16(tlv.ContextTag(3), t.Endpoint)
+				enc.PutUint16(tlv.ContextTag(3), uint16(t.Endpoint))
 			}
 			if t.HasCluster() {
-				enc.PutUint32(tlv.ContextTag(4), t.Cluster)
+				enc.PutUint32(tlv.ContextTag(4), uint32(t.Cluster))
 			}
 			enc.PutUint(tlv.ContextTag(254), uint64(t.FabricIndex))
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
-	case []mattercore.DeviceTypeStruct:
+	case []descdef.DeviceTypeStruct:
 		// Descriptor.DeviceTypeList (Matter §9.5.5.1). list of struct{
 		//   [0] DeviceType uint32 (vendor + device-type ID),
 		//   [1] Revision   uint16
@@ -1077,7 +1093,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		enc.StartArray(tag)
 		for _, dt := range x {
 			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutUint32(tlv.ContextTag(0), dt.DeviceType)
+			enc.PutUint32(tlv.ContextTag(0), uint32(dt.DeviceType))
 			enc.PutUint16(tlv.ContextTag(1), dt.Revision)
 			_ = enc.EndContainer()
 		}
@@ -1112,7 +1128,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 			enc.PutNull(tlv.ContextTag(3))
 		}
 		if x.SourceNode != nil {
-			enc.PutUint64(tlv.ContextTag(4), *x.SourceNode)
+			enc.PutUint64(tlv.ContextTag(4), uint64(*x.SourceNode))
 		} else {
 			enc.PutNull(tlv.ContextTag(4))
 		}
@@ -1127,7 +1143,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
 		enc.StartStruct(tag)
 		if x.AdminNodeID != nil {
-			enc.PutUint64(tlv.ContextTag(1), *x.AdminNodeID)
+			enc.PutUint64(tlv.ContextTag(1), uint64(*x.AdminNodeID))
 		} else {
 			enc.PutNull(tlv.ContextTag(1))
 		}
@@ -1188,7 +1204,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// node-id nullable, [0xFE] FabricIndex.
 		enc.StartStruct(tag)
 		if x.AdminNodeID != nil {
-			enc.PutUint(tlv.ContextTag(0), *x.AdminNodeID)
+			enc.PutUint(tlv.ContextTag(0), uint64(*x.AdminNodeID))
 		} else {
 			enc.PutNull(tlv.ContextTag(0))
 		}
@@ -1209,7 +1225,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
 		enc.StartStruct(tag)
 		if x.AdminNodeID != nil {
-			enc.PutUint64(tlv.ContextTag(1), *x.AdminNodeID)
+			enc.PutUint64(tlv.ContextTag(1), uint64(*x.AdminNodeID))
 		} else {
 			enc.PutNull(tlv.ContextTag(1))
 		}
@@ -1232,141 +1248,46 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		_ = enc.EndContainer()
 	default:
 		if encodeApplicationValue(enc, tag, v.Value) {
-			return
+			return nil
 		}
-		if _, isSceneInfo := v.Value.([]mattercore.SceneInfoStruct); isSceneInfo && encodeScenesResponse(enc, tag, v.Value) {
-			return
+		if list, isSceneInfo := v.Value.([]mattercore.SceneInfoStruct); isSceneInfo {
+			encodeSceneInfoList(enc, tag, list)
+			return nil
 		}
 		// Cluster server returned a Go value the writer does not
 		// handle — a struct or a list of a type with no EncodeTLV; a
 		// plain slice of an Encodable type took encodeApplicationValue's
-		// general slice rule above. Emit null so the reply still
-		// parses on the controller side; the cluster server should
-		// either downcast to a primitive in MatterRead or supply its
-		// own writer in a future iteration. Said once per Go type, so
-		// a host server's value that serves null is not silent
-		// (R2-P6-err-0447).
-		warnUnencodableValue(v.Value)
-		enc.PutNull(tag)
+		// general slice rule above. The value is unencodable: the path
+		// answers FAILURE and the failure is logged where the report is
+		// built (reportEncodeFailureLogger), never a null in the value's
+		// place (E6, by_design.md BD-Matter-UnencodableValueIsAFailure).
+		// Only the Go type is named, never the value: it may be a
+		// credential.
+		// A named scalar without EncodeTLV — a host's enum or bitmap —
+		// is written as the value of its kind (A5).
+		if valueenc.PutScalarKind(enc, tag, v.Value) {
+			return nil
+		}
+		return fmt.Errorf("%w: %T", im.ErrUnencodableValue, v.Value)
 	}
-}
-
-// valueWriterLogger is the logger of the attribute value writer, a free
-// function the IM codec calls with no bridge at hand: the process default.
-func valueWriterLogger() *slog.Logger { return slog.Default() }
-
-// unencodableTypes holds the Go types [warnUnencodableValue] has logged.
-var unencodableTypes sync.Map
-
-// warnUnencodableValue logs, once per Go type for the process, that a
-// cluster server returned a value the attribute writer cannot encode —
-// served as null, or a non-empty []any served as an empty list. The
-// value types a server may return are [contract.ClusterServer]'s
-// MatterRead contract.
-//
-// Only the type's name is logged, never the value: the value may be a
-// credential (a PassphraseSurrogate, a key), and the name is taken from
-// the type alone (reflect.TypeOf), not formatted from the value.
-func warnUnencodableValue(v any) {
-	typ := "<nil>"
-	if t := reflect.TypeOf(v); t != nil {
-		typ = t.String()
-	}
-	if _, seen := unencodableTypes.LoadOrStore(typ, struct{}{}); seen {
-		return
-	}
-	valueWriterLogger().Warn("matter.attribute.unencodable_value",
-		slog.String("go_type", typ),
-		slog.String("served_as", map[bool]string{true: "empty list", false: "null"}[typ == "[]interface {}"]))
+	return nil
 }
 
 // defaultCommandFieldsWriter is the wire writer the bridge plugs
-// into [im.InvokeResponse.MarshalTLV]. Type-switches on the
-// cluster-native response struct returned by [contract.ClusterServer.MatterInvoke]
-// and emits the matching TLV. Commands without response fields (the
-// status-only OnOff / LevelControl / etc. clusters) hit the
-// `default` arm and emit an empty Structure — chip-tool's
-// IM decoder accepts that for status-only command IDs.
-//
-// Add a case here whenever a new cluster command starts producing a
-// rich response struct.
-func defaultCommandFieldsWriter(enc *tlv.Encoder, tag tlv.Tag, v any) { //nolint:funlen // a dispatch table: one case per response type
+// into [im.InvokeResponse.MarshalTLV]. A response value returned by
+// [contract.ClusterServer.MatterInvoke] encodes itself ([spec.Encodable]:
+// every generated response payload and every cluster/core response, #121).
+// Commands without response fields (the status-only OnOff / LevelControl /
+// etc. clusters) emit an empty Structure — chip-tool's IM decoder accepts
+// that for status-only command IDs.
+func defaultCommandFieldsWriter(enc *tlv.Encoder, tag tlv.Tag, v any) {
 	switch x := v.(type) {
 	case rawEncodedValue:
 		// A response resolved once ([reportchunk.ResolveInvoke]), written
 		// back verbatim.
 		_ = enc.PutRawElement(tag, x)
-	case mattercore.ArmFailSafeResponse:
-		// Matter §11.10.6.3 — [0] enum8 ErrorCode, [1] string DebugText.
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.ErrorCode))
-		enc.PutUTF8(tlv.ContextTag(1), x.DebugText)
-		_ = enc.EndContainer()
-	case mattercore.SetRegulatoryConfigResponse:
-		// Matter §11.10.6.5 — same shape as ArmFailSafeResponse.
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.ErrorCode))
-		enc.PutUTF8(tlv.ContextTag(1), x.DebugText)
-		_ = enc.EndContainer()
-	case mattercore.CommissioningCompleteResponse:
-		// Matter §11.10.6.7 — same shape.
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.ErrorCode))
-		enc.PutUTF8(tlv.ContextTag(1), x.DebugText)
-		_ = enc.EndContainer()
-	case mattercore.AttestationResponse:
-		// Matter §11.18.7.2 — [0] AttestationElements, [1] AttestationSignature.
-		enc.StartStruct(tag)
-		enc.PutOctets(tlv.ContextTag(0), x.AttestationElements)
-		enc.PutOctets(tlv.ContextTag(1), x.AttestationSignature)
-		_ = enc.EndContainer()
-	case mattercore.CertificateChainResponse:
-		// Matter §11.18.7.4 — [0] Certificate.
-		enc.StartStruct(tag)
-		enc.PutOctets(tlv.ContextTag(0), x.Certificate)
-		_ = enc.EndContainer()
-	case mattercore.CSRResponse:
-		// Matter §11.18.7.6 — [0] NOCSRElements, [1] AttestationSignature.
-		enc.StartStruct(tag)
-		enc.PutOctets(tlv.ContextTag(0), x.NOCSRElements)
-		enc.PutOctets(tlv.ContextTag(1), x.AttestationSignature)
-		_ = enc.EndContainer()
-	case mattercore.NOCResponse:
-		// Matter §11.18.7.9 — [0] StatusCode, [1] FabricIndex (optional),
-		// [2] DebugText (optional).
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.StatusCode))
-		if x.FabricIndex != 0 {
-			enc.PutUint(tlv.ContextTag(1), uint64(x.FabricIndex))
-		}
-		if x.DebugText != "" {
-			enc.PutUTF8(tlv.ContextTag(2), x.DebugText)
-		}
-		_ = enc.EndContainer()
-	case mattercore.SignVidVerificationResponse:
-		// SignVIDVerificationResponse (operational-credentials.element.ts
-		// 0x0E): [0] FabricIndex, [1] FabricBindingVersion, [2] Signature.
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.FabricIndex))
-		enc.PutUint(tlv.ContextTag(1), uint64(x.FabricBindingVersion))
-		enc.PutOctets(tlv.ContextTag(2), x.Signature)
-		_ = enc.EndContainer()
-	case mattercore.KeySetReadResponse:
-		// Matter §11.2.7.3 — [0] GroupKeySetStruct GroupKeySet.
-		enc.StartStruct(tag)
-		encodeGroupKeySetStruct(enc, tlv.ContextTag(0), x.GroupKeySet)
-		_ = enc.EndContainer()
-	case mattercore.KeySetReadAllIndicesResponse:
-		// Matter §11.2.7.6 — [0] list<uint16> GroupKeySetIDs.
-		enc.StartStruct(tag)
-		enc.StartArray(tlv.ContextTag(0))
-		for _, id := range x.GroupKeySetIDs {
-			enc.PutUint(tlv.AnonymousTag(), uint64(id))
-		}
-		_ = enc.EndContainer()
-		_ = enc.EndContainer()
 	default:
-		if encodeGroupsResponse(enc, tag, v) || encodeGroupcastResponse(enc, tag, v) || encodeScenesResponse(enc, tag, v) || encodeApplicationResponse(enc, tag, v) {
+		if encodeApplicationResponse(enc, tag, v) {
 			return
 		}
 		// Status-only command — emit empty struct as the TLV

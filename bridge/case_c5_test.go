@@ -45,8 +45,9 @@ func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	op, s2, taken1, err := a.processSigma1(s1)
-	if err != nil || op != mrp.SCOpcodeSigma2 {
+	reply1, taken1, err := a.processSigma1(s1)
+	op, s2 := uint8(reply1.Opcode), reply1.Payload
+	if err != nil || mrp.SCOpcode(op) != mrp.SCOpcodeSigma2 {
 		t.Fatalf("Sigma1: opcode %#x, err %v; want a Sigma2", op, err)
 	}
 	if taken1.peer == nil || *taken1.peer != stated {
@@ -56,7 +57,7 @@ func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, outcome, taken3, err := a.processSigma3(s3)
+	_, outcome, taken3, err := a.processSigma3(s3)
 	if err != nil || outcome != sigma3Established {
 		t.Fatalf("Sigma3: outcome %d, err %v; want established", outcome, err)
 	}
@@ -93,7 +94,7 @@ func TestUninstalledResumeClearsItsSecret(t *testing.T) {
 			var dropped []sigma.Established
 			a.droppedForTest = func(est *sigma.Established) { dropped = append(dropped, *est) }
 			for call := 1; call <= tc.dropped; call++ {
-				if op, _, err := a.ProcessSigma1(s1); err != nil || op != mrp.SCOpcodeSigma2Resume {
+				if op, _, err := replyParts(a.ProcessSigma1(s1)); err != nil || op != mrp.SCOpcodeSigma2Resume {
 					t.Fatalf("resume %d: opcode %#x, err %v; want a Sigma2_Resume", call, op, err)
 				}
 				if call < tc.dropped && len(dropped) != 0 {
@@ -149,7 +150,7 @@ func sigma3AdapterA7(t *testing.T) (*CaseAdapter, []byte, *[]sigma.Established) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, s2, err := a.ProcessSigma1(s1)
+	_, s2, err := replyParts(a.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +179,7 @@ func TestDroppedSessionValuesClearTheirSecret(t *testing.T) {
 		a.SetOnEstablished(refuse)
 		var dropped []sigma.Established
 		a.droppedForTest = func(est *sigma.Established) { dropped = append(dropped, *est) }
-		if _, _, err := a.ProcessSigma1(s1); err == nil {
+		if _, err := a.ProcessSigma1(s1); err == nil {
 			t.Fatal("a resume the callback refused: want an error")
 		}
 		zeroedA7(t, dropped)
@@ -187,7 +188,7 @@ func TestDroppedSessionValuesClearTheirSecret(t *testing.T) {
 		t.Parallel()
 		a, s3, dropped := sigma3AdapterA7(t)
 		a.SetOnEstablished(refuse)
-		if _, _, err := a.ProcessSigma3(s3); err == nil {
+		if _, err := a.ProcessSigma3(s3); err == nil {
 			t.Fatal("a Sigma3 the callback refused: want an error")
 		}
 		zeroedA7(t, *dropped)
@@ -195,7 +196,7 @@ func TestDroppedSessionValuesClearTheirSecret(t *testing.T) {
 	t.Run("Sigma3 without a callback", func(t *testing.T) {
 		t.Parallel()
 		a, s3, dropped := sigma3AdapterA7(t)
-		if _, _, err := a.ProcessSigma3(s3); err != nil {
+		if _, err := a.ProcessSigma3(s3); err != nil {
 			t.Fatal(err)
 		}
 		zeroedA7(t, *dropped)

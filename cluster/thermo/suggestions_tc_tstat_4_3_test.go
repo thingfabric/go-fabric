@@ -41,13 +41,13 @@ func tsuggestConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)) t
 	cfg := thermo.DefaultThermostatConfig()
 	cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureTSUGGEST
 	cfg.NumberOfPresets = 5
-	cfg.PresetTypes = []thermo.PresetType{
+	cfg.PresetTypes = []tdef.PresetTypeStruct{
 		{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 1},
 		{PresetScenario: tdef.PresetScenarioUserDefined, NumberOfPresets: 1},
 		{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 1},
 	}
 	heat, cool, warm := int16(2000), int16(2600), int16(2200)
-	cfg.Presets = []thermo.Preset{
+	cfg.Presets = []tdef.PresetStruct{
 		{PresetHandle: spec.ValueOf(handleA), PresetScenario: tdef.PresetScenarioOccupied, HeatingSetpoint: &heat, CoolingSetpoint: &cool, BuiltIn: spec.ValueOf(false)},
 		{PresetHandle: spec.ValueOf(handleB), PresetScenario: tdef.PresetScenarioUserDefined, HeatingSetpoint: &warm, CoolingSetpoint: &cool, BuiltIn: spec.ValueOf(false)},
 		{PresetHandle: spec.ValueOf(handleC), PresetScenario: tdef.PresetScenarioUnoccupied, HeatingSetpoint: &heat, CoolingSetpoint: &cool, BuiltIn: spec.ValueOf(true)},
@@ -144,7 +144,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 		t.Fatalf("step 6a: %v", err)
 	}
 	cur, ok := readCurrent(t, srv)
-	want := thermo.Suggestion{UniqueId: id, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 30*60}
+	want := tdef.ThermostatSuggestionStruct{UniqueId: id, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 30*60}
 	if !ok || !equalSuggestion(cur, want) {
 		t.Errorf("step 6a: CurrentThermostatSuggestion %+v, %v; want %+v", cur, ok, want)
 	}

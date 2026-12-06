@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -23,7 +24,7 @@ import (
 // one reliable message sent. The test speaks for the peer through peer.
 type heardRig struct {
 	dev      *resumeDevice
-	sid      uint16
+	sid      datatype.SessionID
 	peer     *channel.Session
 	peerAddr *net.UDPAddr
 	ex       *initiatedSecureExchange
@@ -36,21 +37,21 @@ func newHeardRig(t *testing.T) *heardRig {
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 	})
 	peerAddr := silentPeer(t, nw)
-	const sid = uint16(0x0E01)
+	const sid = datatype.SessionID(0x0E01)
 	keys := peerLossKeys(t)
 	// The device initiated the session: it seals with I2R, the peer with R2I.
-	if _, err := sessionseam.OpenAt(dev.sessions, sid, true, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0F01, nil, keys); err != nil {
+	if _, err := sessionseam.OpenAt(dev.sessions, sid, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, keys); err != nil {
 		t.Fatal(err)
 	}
 	peer, err := channel.New(channel.Config{
 		EncryptKey: keys.R2IKey[:], DecryptKey: keys.I2RKey[:],
-		LocalNodeID: resumeCtrlNode, PeerNodeID: resumeDeviceNode, PeerSessionID: sid,
+		LocalNodeID: datatype.NodeID(resumeCtrlNode), PeerNodeID: datatype.NodeID(resumeDeviceNode), PeerSessionID: sid,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	dev.br.sessionPeerAddrs.Store(sid, peerAddr)
-	link, ok := dev.br.existingPeerSession(resumeFabricIndex, resumeCtrlNode)
+	link, ok := dev.br.existingPeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 	if !ok {
 		t.Fatal("no session to open the exchange on")
 	}
@@ -81,18 +82,18 @@ func (r *heardRig) lastSentCounter(t *testing.T) uint32 {
 
 // standaloneAck has the peer acknowledge counter on the exchange through
 // the bridge's receive path.
-func (r *heardRig) standaloneAck(t *testing.T, counter uint32) {
+func (r *heardRig) standaloneAck(t *testing.T, counter datatype.MessageCounter) {
 	t.Helper()
 	proto := message.ProtocolHeader{
-		HasAck: true, AckCounter: counter, Opcode: mrp.StandaloneAckOpcode,
+		HasAck: true, AckCounter: counter, Opcode: uint8(mrp.StandaloneAckOpcode),
 		ExchangeID: r.ex.exchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	hdr := message.Header{SessionID: r.sid}
-	sealed, err := r.peer.Encrypt(&hdr, securityFlagsByte(&hdr), proto.Marshal())
+	sealed, err := r.peer.Encrypt(&hdr, securityFlagsByte(&hdr), headerBytes(proto))
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
-	r.dev.br.handleDatagram(append(hdr.Marshal(), sealed.Ciphertext...), r.peerAddr)
+	r.dev.br.handleDatagram(append(headerBytes(hdr), sealed.Ciphertext...), r.peerAddr)
 }
 
 // giveUp drives the exchange's outstanding message to exhaustion without
@@ -148,7 +149,7 @@ func TestInitiatedExchangePeerLossDeclarationParity(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newHeardRig(t)
 			// The peer acknowledges the first message: the exchange heard from it.
-			r.standaloneAck(t, r.lastSentCounter(t))
+			r.standaloneAck(t, datatype.MessageCounter(r.lastSentCounter(t)))
 			r.dev.br.mu.RLock()
 			outbound := r.dev.br.outboundReliable
 			r.dev.br.mu.RUnlock()

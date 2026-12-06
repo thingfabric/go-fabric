@@ -17,30 +17,31 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0091
-	Name             = "ElectricalEnergyMeasurement"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0091
+	Name                         = "ElectricalEnergyMeasurement"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrAccuracy                 uint32 = 0x0000 // MeasurementAccuracyStruct, M, R V, F
-	AttrCumulativeEnergyImported uint32 = 0x0001 // EnergyMeasurementStruct, IMPE & CUME, R V, X Q
-	AttrCumulativeEnergyExported uint32 = 0x0002 // EnergyMeasurementStruct, EXPE & CUME, R V, X Q
-	AttrPeriodicEnergyImported   uint32 = 0x0003 // EnergyMeasurementStruct, IMPE & PERE, R V, X Q
-	AttrPeriodicEnergyExported   uint32 = 0x0004 // EnergyMeasurementStruct, EXPE & PERE, R V, X Q
-	AttrCumulativeEnergyReset    uint32 = 0x0005 // CumulativeEnergyResetStruct, [CUME], R V, X
+	AttrAccuracy                 datatype.AttributeID = 0x0000 // MeasurementAccuracyStruct, M, R V, F
+	AttrCumulativeEnergyImported datatype.AttributeID = 0x0001 // EnergyMeasurementStruct, IMPE & CUME, R V, X Q
+	AttrCumulativeEnergyExported datatype.AttributeID = 0x0002 // EnergyMeasurementStruct, EXPE & CUME, R V, X Q
+	AttrPeriodicEnergyImported   datatype.AttributeID = 0x0003 // EnergyMeasurementStruct, IMPE & PERE, R V, X Q
+	AttrPeriodicEnergyExported   datatype.AttributeID = 0x0004 // EnergyMeasurementStruct, EXPE & PERE, R V, X Q
+	AttrCumulativeEnergyReset    datatype.AttributeID = 0x0005 // CumulativeEnergyResetStruct, [CUME], R V, X
 )
 
 // Event ids.
 const (
-	EventCumulativeEnergyMeasured uint32 = 0x00 // info, CUME
-	EventPeriodicEnergyMeasured   uint32 = 0x01 // info, PERE
+	EventCumulativeEnergyMeasured datatype.EventID = 0x00 // info, CUME
+	EventPeriodicEnergyMeasured   datatype.EventID = 0x01 // info, PERE
 )
 
 // Feature is a ElectricalEnergyMeasurement FeatureMap bit.

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -24,7 +26,7 @@ import (
 func TestInitiatedExchangeIgnoresPeerInitiatedCollision(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
-		read := func(sessionID uint16, initiator bool, exchange uint16) (*message.Header, message.ProtocolHeader, []byte) {
+		read := func(sessionID datatype.SessionID, initiator bool, exchange datatype.ExchangeID) (*message.Header, message.ProtocolHeader, []byte) {
 			return &message.Header{SessionID: sessionID, MessageCounter: 99},
 				message.ProtocolHeader{Initiator: initiator, ExchangeID: exchange, ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest},
 				[]byte{0x15, 0x18}
@@ -34,7 +36,7 @@ func TestInitiatedExchangeIgnoresPeerInitiatedCollision(t *testing.T) {
 		// without the I flag, or on the unsecured session, is not its.
 		for _, c := range []struct {
 			name      string
-			sessionID uint16
+			sessionID datatype.SessionID
 			initiator bool
 		}{{"responder direction", r.sid, false}, {"unsecured session", 0, true}} {
 			hdr, proto, payload := read(c.sessionID, c.initiator, r.peerXID)
@@ -58,7 +60,7 @@ func TestInitiatedExchangeIgnoresPeerInitiatedCollision(t *testing.T) {
 		}
 		for _, c := range []struct {
 			name      string
-			sessionID uint16
+			sessionID datatype.SessionID
 			initiator bool
 		}{{"initiator direction", r.sid, true}, {"unsecured session", 0, false}} {
 			if r.dev.br.deliverInitiatedSecure(read(c.sessionID, c.initiator, nodeEx.exchangeID)) {
@@ -105,12 +107,12 @@ func TestInitiatedHandshakeIgnoresPeerInitiatedCollision(t *testing.T) {
 		h := startInitiatedHandshake(t, r)
 		for _, c := range []struct {
 			name      string
-			sessionID uint16
+			sessionID datatype.SessionID
 			initiator bool
 		}{{"initiator direction", 0, true}, {"secure session", 0x0101, false}} {
 			hdr := &message.Header{SessionID: c.sessionID, MessageCounter: 77, DestSize: message.DestNodeID, DestNodeID: h.sigma1.SourceNodeID}
 			proto := message.ProtocolHeader{
-				Opcode: mrp.SCOpcodeSigma2, ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+				Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 				Initiator: c.initiator,
 			}
 			if r.b.deliverInitiatedSecureChannel(hdr, proto, []byte{0xFF}) {

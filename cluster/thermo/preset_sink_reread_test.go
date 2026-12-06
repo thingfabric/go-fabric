@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
-	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestPresetSinkStoresOnTheReReadState (R4-conc-4251): SetActivePresetRequest
@@ -47,12 +47,12 @@ func TestPresetSinkStoresOnTheReReadState(t *testing.T) {
 			defer slog.SetDefault(prev)
 
 			sink := &echoSink{}
-			cfg := thermostatConfig(5, []thermo.Preset{setpointPreset(1, 2100, 2600)})
+			cfg := thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2100, 2600)})
 			cfg.Sink = sink
 			srv := mustNew(t, cfg)
-			var told []thermo.SetpointChange
-			sink.setpoint = func(attrID uint32, value int16, companions []thermo.SetpointChange) {
-				told = append([]thermo.SetpointChange{{AttrID: attrID, Value: value}}, companions...)
+			var told []tdef.SetpointChange
+			sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
+				told = append([]tdef.SetpointChange{{AttrID: attrID, Value: value}}, companions...)
 				srv.SetOccupiedCoolingSetpoint(tc.hostCool)
 			}
 			within(t, "SetActivePresetRequest", func() {
@@ -60,7 +60,7 @@ func TestPresetSinkStoresOnTheReReadState(t *testing.T) {
 					t.Errorf("SetActivePresetRequest: %v", err)
 				}
 			})
-			if want := (thermo.SetpointChange{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 2100}); len(told) != 1 || told[0] != want {
+			if want := (tdef.SetpointChange{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 2100}); len(told) != 1 || told[0] != want {
 				t.Errorf("Sink told %v, want only %v", told, want)
 			}
 			if got := readSetpoint(t, srv, tdef.AttrOccupiedHeatingSetpoint, "heat"); got != 2100 {

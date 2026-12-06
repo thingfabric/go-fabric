@@ -86,76 +86,34 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
-// Cluster ids (the generated definitions').
-const (
-	ClusterIDLaundryWasherMode = laundrywashermode.ClusterID
-	ClusterIDRvcRunMode        = rvcrunmode.ClusterID
-	ClusterIDRvcCleanMode      = rvccleanmode.ClusterID
-	ClusterIDDishwasherMode    = dishwashermode.ClusterID
-
-	ClusterIDOvenMode                                        = ovenmode.ClusterID
-	ClusterIDRefrigeratorAndTemperatureControlledCabinetMode = rtcc.ClusterID
-	ClusterIDMicrowaveOvenMode                               = microwaveovenmode.ClusterID
-	ClusterIDEnergyEvseMode                                  = energyevsemode.ClusterID
-	ClusterIDWaterHeaterMode                                 = waterheatermode.ClusterID
-	ClusterIDDeviceEnergyManagementMode                      = deviceenergymanagementmode.ClusterID
-)
-
-// Attribute ids, ModeBase's and so every derivation's. StartUpMode
-// (0x0002) and OnMode (0x0003) are "X" in every derivation served here.
-const (
-	AttrSupportedModes = rvcrunmode.AttrSupportedModes // M, list[ModeOptionStruct] 2 to 255, F
-	AttrCurrentMode    = rvcrunmode.AttrCurrentMode    // M, uint8, N
-)
-
-// Command ids.
-const (
-	CmdChangeToMode         = rvcrunmode.CmdChangeToMode
-	CmdChangeToModeResponse = rvcrunmode.CmdChangeToModeResponse
-)
-
-// Feature is a FeatureMap bit.
-type Feature uint32
-
-// FeatureDirectModeChange is RvcRunMode / RvcCleanMode DIRECTMODECH,
-// constraint "20" (rvc-run-mode.element.ts:23,
-// rvc-clean-mode.element.ts:23) — connectedhomeip agrees, 0x100000
+// Feature is a FeatureMap bit of a mode server, the derivation's generated
+// feature converted (modebase.Feature(rvcrunmode.FeatureDirectModeChange)).
+// The one served is RvcRunMode / RvcCleanMode DIRECTMODECH, constraint "20"
+// (rvc-run-mode.element.ts:23, rvc-clean-mode.element.ts:23) —
+// connectedhomeip agrees, 0x100000
 // (zzz_generated/app-common/clusters/RvcRunMode/Enums.h:76,
 // RvcCleanMode/Enums.h:70 at the harness pin
 // 6170af8461b10b1766044122ac83332c6d00ab20): the device changes modes
 // while the RVC Run Mode is not Idle. Without it RvcRunMode refuses a
 // change between two non-Idle modes itself (see [Server.MatterInvoke]). The other derivations define no feature; DEPONOFF
 // is "X" everywhere.
-const FeatureDirectModeChange = Feature(rvcrunmode.FeatureDirectModeChange)
+type Feature uint32
 
-// Status is a ModeChangeStatus value.
+// Status is a ModeChangeStatus value: ModeBase's and the derivations' own
+// are the generated ModeChangeStatus enums, as Status
+// (Status(rvcrunmode.ModeChangeStatusSuccess)).
 type Status uint8
 
-// ModeChangeStatus values: ModeBase's and the derivations' own, from the
-// generated ModeChangeStatus enums.
-const (
-	StatusSuccess               = Status(rvcrunmode.ModeChangeStatusSuccess)
-	StatusUnsupportedMode       = Status(rvcrunmode.ModeChangeStatusUnsupportedMode)
-	StatusGenericFailure        = Status(rvcrunmode.ModeChangeStatusGenericFailure)
-	StatusInvalidInMode         = Status(rvcrunmode.ModeChangeStatusInvalidInMode)
-	StatusCleaningInProgress    = Status(rvccleanmode.ModeChangeStatusCleaningInProgress)  // RvcCleanMode
-	StatusStuck                 = Status(rvcrunmode.ModeChangeStatusStuck)                 // RvcRunMode
-	StatusDustBinMissing        = Status(rvcrunmode.ModeChangeStatusDustBinMissing)        // RvcRunMode
-	StatusDustBinFull           = Status(rvcrunmode.ModeChangeStatusDustBinFull)           // RvcRunMode
-	StatusWaterTankEmpty        = Status(rvcrunmode.ModeChangeStatusWaterTankEmpty)        // RvcRunMode
-	StatusWaterTankMissing      = Status(rvcrunmode.ModeChangeStatusWaterTankMissing)      // RvcRunMode
-	StatusWaterTankLidOpen      = Status(rvcrunmode.ModeChangeStatusWaterTankLidOpen)      // RvcRunMode
-	StatusMopCleaningPadMissing = Status(rvcrunmode.ModeChangeStatusMopCleaningPadMissing) // RvcRunMode
-	StatusBatteryLow            = Status(rvcrunmode.ModeChangeStatusBatteryLow)            // RvcRunMode
-)
-
 // ModeTag values: the common ModeBase tags and each derivation's own, from
-// the generated ModeTag enums.
+// the generated ModeTag enums. They stay as uint16 second names: one
+// server serves every derivation, whose generated ModeTag types are
+// distinct, and a ModeOptionStruct's tag is the uint16 they share (review
+// #103).
 const (
 	TagAuto      = uint16(rvcrunmode.ModeTagAuto)
 	TagQuick     = uint16(rvcrunmode.ModeTagQuick)
@@ -221,19 +179,10 @@ const (
 	DemTagGridOptimization   = uint16(deviceenergymanagementmode.ModeTagGridOptimization)
 )
 
-// Limits from the schema.
-const (
-	SupportedModesMin = 2 // SupportedModes "2 to 255"
-	SupportedModesMax = 255
-	LabelMaxBytes     = 64 // ModeOptionStruct Label, StatusText "max 64"
-	ModeTagsMin       = 1  // ModeTags "1 to 8"; MicrowaveOvenMode's is "max 8" (0 to 8)
-	ModeTagsMax       = 8
-)
-
 // ModeTag is one tag of a mode. MfgCode, when set, makes it a
 // manufacturer-specific tag in that vendor's namespace.
 type ModeTag struct {
-	MfgCode *uint16
+	MfgCode *datatype.VendorID
 	Value   uint16
 }
 
@@ -262,7 +211,8 @@ type Config struct {
 	SupportedModes []ModeOption
 	// CurrentMode is the initial mode, a supported one.
 	CurrentMode uint8
-	// Features: FeatureDirectModeChange on RvcRunMode / RvcCleanMode.
+	// Features: DIRECTMODECH (Feature(rvcrunmode.FeatureDirectModeChange)) on
+	// RvcRunMode / RvcCleanMode.
 	Features Feature
 }
 
@@ -292,20 +242,187 @@ type kind struct {
 	def      *spec.Cluster
 	statuses *spec.Enum
 	check    func([]ModeOption) error
+	// supportedModes and response build the derivation's own generated
+	// values, so SupportedModes is the definition's list and a
+	// ChangeToModeResponse names its own cluster's response command
+	// ([spec.ResponsePayload]).
+	supportedModes func([]ModeOption) any
+	response       func(status Status, text string) any
 }
 
 var (
-	laundryWasherKind = kind{laundrywashermode.Definition, laundrywashermode.ModeChangeStatusDef, requireTag(LaundryTagNormal, "Normal")}
-	dishwasherKind    = kind{dishwashermode.Definition, dishwashermode.ModeChangeStatusDef, requireTag(DishwasherTagNormal, "Normal")}
-	rvcRunKind        = kind{rvcrunmode.Definition, rvcrunmode.ModeChangeStatusDef, checkRvcRun}
-	rvcCleanKind      = kind{rvccleanmode.Definition, rvccleanmode.ModeChangeStatusDef, checkRvcClean}
-	ovenKind          = kind{ovenmode.Definition, ovenmode.ModeChangeStatusDef, requireTag(OvenTagBake, "Bake")}
-	refrigeratorKind  = kind{rtcc.Definition, rtcc.ModeChangeStatusDef, requireTag(uint16(rtcc.ModeTagAuto), "Auto")}
-	microwaveKind     = kind{microwaveovenmode.Definition, microwaveovenmode.ModeChangeStatusDef, checkMicrowaveOven}
-	evseKind          = kind{energyevsemode.Definition, energyevsemode.ModeChangeStatusDef, checkEnergyEvse}
-	waterHeaterKind   = kind{waterheatermode.Definition, waterheatermode.ModeChangeStatusDef, checkWaterHeater}
-	demKind           = kind{deviceenergymanagementmode.Definition, deviceenergymanagementmode.ModeChangeStatusDef, checkDeviceEnergyManagement}
+	laundryWasherKind = kind{laundrywashermode.Definition, laundrywashermode.ModeChangeStatusDef, requireTag(LaundryTagNormal, "Normal"), laundrywashermodeModes, laundrywashermodeResponse}
+	dishwasherKind    = kind{dishwashermode.Definition, dishwashermode.ModeChangeStatusDef, requireTag(DishwasherTagNormal, "Normal"), dishwashermodeModes, dishwashermodeResponse}
+	rvcRunKind        = kind{rvcrunmode.Definition, rvcrunmode.ModeChangeStatusDef, checkRvcRun, rvcrunmodeModes, rvcrunmodeResponse}
+	rvcCleanKind      = kind{rvccleanmode.Definition, rvccleanmode.ModeChangeStatusDef, checkRvcClean, rvccleanmodeModes, rvccleanmodeResponse}
+	ovenKind          = kind{ovenmode.Definition, ovenmode.ModeChangeStatusDef, requireTag(OvenTagBake, "Bake"), ovenmodeModes, ovenmodeResponse}
+	refrigeratorKind  = kind{rtcc.Definition, rtcc.ModeChangeStatusDef, requireTag(uint16(rtcc.ModeTagAuto), "Auto"), rtccModes, rtccResponse}
+	// MicrowaveOvenMode's ChangeToMode is "X": the server never answers one,
+	// so its kind has no response builder.
+	microwaveKind   = kind{microwaveovenmode.Definition, microwaveovenmode.ModeChangeStatusDef, checkMicrowaveOven, microwaveovenmodeModes, nil}
+	evseKind        = kind{energyevsemode.Definition, energyevsemode.ModeChangeStatusDef, checkEnergyEvse, energyevsemodeModes, energyevsemodeResponse}
+	waterHeaterKind = kind{waterheatermode.Definition, waterheatermode.ModeChangeStatusDef, checkWaterHeater, waterheatermodeModes, waterheatermodeResponse}
+	demKind         = kind{deviceenergymanagementmode.Definition, deviceenergymanagementmode.ModeChangeStatusDef, checkDeviceEnergyManagement, deviceenergymanagementmodeModes, deviceenergymanagementmodeResponse}
 )
+
+// The per-derivation builders of [kind]: the same ModeBase shapes, each in
+// its derivation's generated types.
+
+func laundrywashermodeModes(modes []ModeOption) any {
+	out := make([]laundrywashermode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]laundrywashermode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = laundrywashermode.ModeTagStruct{MfgCode: t.MfgCode, Value: laundrywashermode.ModeTag(t.Value)}
+		}
+		out[i] = laundrywashermode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func laundrywashermodeResponse(status Status, text string) any {
+	return laundrywashermode.ChangeToModeResponse{Status: laundrywashermode.ModeChangeStatus(status), StatusText: text}
+}
+
+func dishwashermodeModes(modes []ModeOption) any {
+	out := make([]dishwashermode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]dishwashermode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = dishwashermode.ModeTagStruct{MfgCode: t.MfgCode, Value: dishwashermode.ModeTag(t.Value)}
+		}
+		out[i] = dishwashermode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func dishwashermodeResponse(status Status, text string) any {
+	return dishwashermode.ChangeToModeResponse{Status: dishwashermode.ModeChangeStatus(status), StatusText: text}
+}
+
+func rvcrunmodeModes(modes []ModeOption) any {
+	out := make([]rvcrunmode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]rvcrunmode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = rvcrunmode.ModeTagStruct{MfgCode: t.MfgCode, Value: rvcrunmode.ModeTag(t.Value)}
+		}
+		out[i] = rvcrunmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func rvcrunmodeResponse(status Status, text string) any {
+	return rvcrunmode.ChangeToModeResponse{Status: rvcrunmode.ModeChangeStatus(status), StatusText: text}
+}
+
+func rvccleanmodeModes(modes []ModeOption) any {
+	out := make([]rvccleanmode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]rvccleanmode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = rvccleanmode.ModeTagStruct{MfgCode: t.MfgCode, Value: rvccleanmode.ModeTag(t.Value)}
+		}
+		out[i] = rvccleanmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func rvccleanmodeResponse(status Status, text string) any {
+	return rvccleanmode.ChangeToModeResponse{Status: rvccleanmode.ModeChangeStatus(status), StatusText: text}
+}
+
+func ovenmodeModes(modes []ModeOption) any {
+	out := make([]ovenmode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]ovenmode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = ovenmode.ModeTagStruct{MfgCode: t.MfgCode, Value: ovenmode.ModeTag(t.Value)}
+		}
+		out[i] = ovenmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func ovenmodeResponse(status Status, text string) any {
+	return ovenmode.ChangeToModeResponse{Status: ovenmode.ModeChangeStatus(status), StatusText: text}
+}
+
+func rtccModes(modes []ModeOption) any {
+	out := make([]rtcc.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]rtcc.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = rtcc.ModeTagStruct{MfgCode: t.MfgCode, Value: rtcc.ModeTag(t.Value)}
+		}
+		out[i] = rtcc.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func rtccResponse(status Status, text string) any {
+	return rtcc.ChangeToModeResponse{Status: rtcc.ModeChangeStatus(status), StatusText: text}
+}
+
+func microwaveovenmodeModes(modes []ModeOption) any {
+	out := make([]microwaveovenmode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]microwaveovenmode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = microwaveovenmode.ModeTagStruct{MfgCode: t.MfgCode, Value: microwaveovenmode.ModeTag(t.Value)}
+		}
+		out[i] = microwaveovenmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func energyevsemodeModes(modes []ModeOption) any {
+	out := make([]energyevsemode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]energyevsemode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = energyevsemode.ModeTagStruct{MfgCode: t.MfgCode, Value: energyevsemode.ModeTag(t.Value)}
+		}
+		out[i] = energyevsemode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func energyevsemodeResponse(status Status, text string) any {
+	return energyevsemode.ChangeToModeResponse{Status: energyevsemode.ModeChangeStatus(status), StatusText: text}
+}
+
+func waterheatermodeModes(modes []ModeOption) any {
+	out := make([]waterheatermode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]waterheatermode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = waterheatermode.ModeTagStruct{MfgCode: t.MfgCode, Value: waterheatermode.ModeTag(t.Value)}
+		}
+		out[i] = waterheatermode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func waterheatermodeResponse(status Status, text string) any {
+	return waterheatermode.ChangeToModeResponse{Status: waterheatermode.ModeChangeStatus(status), StatusText: text}
+}
+
+func deviceenergymanagementmodeModes(modes []ModeOption) any {
+	out := make([]deviceenergymanagementmode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]deviceenergymanagementmode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = deviceenergymanagementmode.ModeTagStruct{MfgCode: t.MfgCode, Value: deviceenergymanagementmode.ModeTag(t.Value)}
+		}
+		out[i] = deviceenergymanagementmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func deviceenergymanagementmodeResponse(status Status, text string) any {
+	return deviceenergymanagementmode.ChangeToModeResponse{Status: deviceenergymanagementmode.ModeChangeStatus(status), StatusText: text}
+}
 
 func hasTag(m ModeOption, values ...uint16) bool {
 	return slices.ContainsFunc(m.Tags, func(t ModeTag) bool { return slices.Contains(values, t.Value) })
@@ -443,6 +560,7 @@ type Server struct {
 	cluster.AttributeChanges
 	specserver.SelfHeld
 	k       kind
+	bounds  bounds
 	inst    *specserver.Elements
 	srv     *specserver.Server
 	changer ModeChanger
@@ -460,9 +578,9 @@ type Server struct {
 type modeSource struct{ s *Server }
 
 // MatterAttribute implements [specserver.Source].
-func (m modeSource) MatterAttribute(attrID uint32) (any, bool) {
+func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case AttrSupportedModes, AttrCurrentMode:
+	case rvcrunmode.AttrSupportedModes, rvcrunmode.AttrCurrentMode:
 		return m.s.MatterRead(attrID)
 	}
 	return nil, false
@@ -517,12 +635,12 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnknownFeature, err)
 	}
-	accepts := inst.Accepts(CmdChangeToMode)
+	accepts := inst.Accepts(rvcrunmode.CmdChangeToMode)
 	if cfg.Changer == nil && accepts {
 		return nil, ErrNoChanger
 	}
-	tagMin, tagMax := modeTagBounds(k.def)
-	if err := checkModes(cfg.SupportedModes, tagMin, tagMax); err != nil {
+	b := boundsOf(k.def)
+	if err := checkModes(cfg.SupportedModes, b); err != nil {
 		return nil, err
 	}
 	if err := k.check(cfg.SupportedModes); err != nil {
@@ -532,10 +650,10 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	for i, m := range cfg.SupportedModes {
 		modes[i] = ModeOption{Label: m.Label, Mode: m.Mode, Tags: slices.Clone(m.Tags)}
 	}
-	s := &Server{k: k, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
+	s := &Server{k: k, bounds: b, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
 	sc := specserver.Config{Source: modeSource{s}}
 	if accepts {
-		sc.Handlers = map[uint32]specserver.CommandHandler{CmdChangeToMode: s.changeToMode}
+		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{rvcrunmode.CmdChangeToMode: s.changeToMode}
 	}
 	srv, err := specserver.New(k.def, specserver.Selection{Features: uint32(cfg.Features)}, sc)
 	if err != nil {
@@ -550,16 +668,42 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	return s, nil
 }
 
-// modeTagBounds reads the ModeOptionStruct ModeTags constraint from the
-// derivation's generated definition: "1 to 8" in every derivation but
-// MicrowaveOvenMode, whose "max 8" has no lower bound. matter.js's
-// ModeUtils.assertSupportedModes
+// bounds are the derivation's schema limits, each read from its generated
+// definition: the SupportedModes count, a ModeOptionStruct's Label and
+// ModeTags, and the ChangeToModeResponse StatusText. The ModeTags bound is
+// "1 to 8" in every derivation but MicrowaveOvenMode, whose "max 8" has
+// no lower bound. matter.js's ModeUtils.assertSupportedModes
 // (packages/node/src/behaviors/mode-base/ModeUtils.ts:16-29) checks only
-// duplicate labels and modes, so the tag count is the schema's alone.
-func modeTagBounds(def *spec.Cluster) (lo, hi int) {
-	fields := def.Attribute(AttrSupportedModes).Type.Entry.Type.Struct.Fields
-	i := slices.IndexFunc(fields, func(f spec.Field) bool { return f.Name == "ModeTags" })
-	c := fields[i].Constraint
+// duplicate labels and modes, so the counts and lengths are the schema's
+// alone.
+type bounds struct {
+	modesMin, modesMax int
+	labelMax           int
+	tagMin, tagMax     int
+	statusTextMax      int
+}
+
+// boundsOf reads [bounds] from def.
+func boundsOf(def *spec.Cluster) bounds {
+	var b bounds
+	modes := def.Attribute(rvcrunmode.AttrSupportedModes)
+	b.modesMin, b.modesMax = constraintBounds(modes.Constraint)
+	option := modes.Type.Entry.Type.Struct.Fields
+	_, b.labelMax = constraintBounds(fieldNamed(option, "Label").Constraint)
+	b.tagMin, b.tagMax = constraintBounds(fieldNamed(option, "ModeTags").Constraint)
+	if response := def.Command(rvcrunmode.CmdChangeToModeResponse, spec.Response); response != nil {
+		_, b.statusTextMax = constraintBounds(fieldNamed(response.Fields, "StatusText").Constraint)
+	}
+	return b
+}
+
+// fieldNamed is the field of fields called name.
+func fieldNamed(fields []spec.Field, name string) spec.Field {
+	return fields[slices.IndexFunc(fields, func(f spec.Field) bool { return f.Name == name })]
+}
+
+// constraintBounds is c's range; an absent lower bound is 0.
+func constraintBounds(c spec.Constraint) (lo, hi int) {
 	if c.Min != nil {
 		lo = int(c.Min.Int)
 	}
@@ -567,10 +711,9 @@ func modeTagBounds(def *spec.Cluster) (lo, hi int) {
 }
 
 // checkModes validates SupportedModes against ModeUtils.assertSupportedModes,
-// the schema constraints (ModeTags within tagMin..tagMax) and the ModeBase
-// specification text.
-func checkModes(modes []ModeOption, tagMin, tagMax int) error {
-	if len(modes) < SupportedModesMin || len(modes) > SupportedModesMax {
+// the schema constraints ([bounds]) and the ModeBase specification text.
+func checkModes(modes []ModeOption, b bounds) error {
+	if len(modes) < b.modesMin || len(modes) > b.modesMax {
 		return fmt.Errorf("%w: %d", ErrModeCount, len(modes))
 	}
 	labels := map[string]bool{}
@@ -584,10 +727,10 @@ func checkModes(modes []ModeOption, tagMin, tagMax int) error {
 			return fmt.Errorf("%w: %d", ErrDuplicateMode, m.Mode)
 		}
 		labels[m.Label], values[m.Mode] = true, true
-		if len(m.Label) > LabelMaxBytes || !utf8.ValidString(m.Label) {
+		if len(m.Label) > b.labelMax || !utf8.ValidString(m.Label) {
 			return fmt.Errorf("%w: mode %d", ErrLabel, m.Mode)
 		}
-		if len(m.Tags) < tagMin || len(m.Tags) > tagMax {
+		if len(m.Tags) < b.tagMin || len(m.Tags) > b.tagMax {
 			return fmt.Errorf("%w: mode %d has %d", ErrTagCount, m.Mode, len(m.Tags))
 		}
 		// "Each mode tag in this field shall be distinct from other mode
@@ -644,41 +787,37 @@ func (s *Server) supports(mode uint8) bool {
 func (s *Server) Revision() uint16 { return s.inst.Revision() }
 
 // MatterClusterID returns the derivation's cluster id.
-func (s *Server) MatterClusterID() uint32 { return s.inst.MatterClusterID() }
+func (s *Server) MatterClusterID() datatype.ClusterID { return s.inst.MatterClusterID() }
 
 // MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *Server) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
 
 // MatterReportable lists CurrentMode; SupportedModes is fixed.
-func (s *Server) MatterReportable() []uint32 { return s.inst.MatterReportable() }
+func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
+func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
+	return s.inst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterGeneratedCommands() []uint32 { return s.inst.MatterGeneratedCommands() }
+func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
+	return s.inst.MatterGeneratedCommands()
+}
 
 // MatterEvents implements [contract.ClusterEventLister]: ModeBase defines
 // no event.
-func (s *Server) MatterEvents() []uint32 { return s.inst.MatterEvents() }
+func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID uint32) (any, bool) {
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
 	switch attrID {
-	case AttrSupportedModes:
-		out := make([]clusterwire.ModeOptionStruct, 0, len(s.modes))
-		for _, m := range s.modes {
-			tags := make([]clusterwire.ModeTagStruct, 0, len(m.Tags))
-			for _, t := range m.Tags {
-				tags = append(tags, clusterwire.ModeTagStruct{MfgCode: t.MfgCode, Value: t.Value})
-			}
-			out = append(out, clusterwire.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags})
-		}
-		return out, true
-	case AttrCurrentMode:
+	case rvcrunmode.AttrSupportedModes:
+		return s.k.supportedModes(s.modes), true
+	case rvcrunmode.AttrCurrentMode:
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		return s.current, true
@@ -689,14 +828,14 @@ func (s *Server) MatterRead(attrID uint32) (any, bool) {
 // MatterWrite refuses every write: SupportedModes and CurrentMode are
 // read-only, StartUpMode and OnMode are not served. The definition
 // answers each with its status.
-func (s *Server) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.inst.ValidateWrite(attrID, value, nil)
 	return err
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // server stores no written value, so no write changes it.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, s.MatterWrite(ctx, attrID, value)
 }
 
@@ -704,7 +843,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 // definition accepts it (MicrowaveOvenMode's does not): the request held
 // to the definition, then a host's handler ([specserver.SelfHeld.Handle]) or
 // the server's own logic, the response checked ([specserver.InvokeHeld]).
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
@@ -724,18 +863,13 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	s.mu.Unlock()
 	// ModeUtils.assertModeChange.
 	if newMode == current {
-		return clusterwire.ChangeToModeResponse{Status: uint8(StatusSuccess)}, nil
+		return s.k.response(Status(rvcrunmode.ModeChangeStatusSuccess), ""), nil
 	}
 	if !s.supports(newMode) {
-		return clusterwire.ChangeToModeResponse{
-			Status: uint8(StatusUnsupportedMode), StatusText: fmt.Sprintf("Unsupported mode: %d", newMode),
-		}, nil
+		return s.k.response(Status(rvcrunmode.ModeChangeStatusUnsupportedMode), fmt.Sprintf("Unsupported mode: %d", newMode)), nil
 	}
 	if s.runModeLocked(current, newMode) {
-		return clusterwire.ChangeToModeResponse{
-			Status:     uint8(StatusInvalidInMode),
-			StatusText: "Change to a non-idle mode is only allowed from idle",
-		}, nil
+		return s.k.response(Status(rvcrunmode.ModeChangeStatusInvalidInMode), "Change to a non-idle mode is only allowed from idle"), nil
 	}
 	status, text, err := s.changer.ChangeToMode(ctx, newMode)
 	if err != nil {
@@ -744,10 +878,10 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	if !s.validHostStatus(status) {
 		return nil, statusError{im.StatusFailure, fmt.Sprintf("%v: 0x%02X", ErrInvalidHostStatus, uint8(status))}
 	}
-	if status == StatusSuccess {
+	if status == Status(rvcrunmode.ModeChangeStatusSuccess) {
 		s.setCurrent(contract.OriginCommand, newMode)
 	}
-	return clusterwire.ChangeToModeResponse{Status: uint8(status), StatusText: truncate(text, LabelMaxBytes)}, nil
+	return s.k.response(status, truncate(text, s.bounds.statusTextMax)), nil
 }
 
 // runModeLocked is RvcRunMode's DIRECTMODECH rule, the one this server can
@@ -766,7 +900,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 // RvcRunMode's CurrentMode, which this server cannot see: there the host's
 // [ModeChanger] answers InvalidInMode.
 func (s *Server) runModeLocked(current, newMode uint8) bool {
-	if s.k.def != rvcrunmode.Definition || s.inst.FeatureMap()&uint32(FeatureDirectModeChange) != 0 {
+	if s.k.def != rvcrunmode.Definition || s.inst.FeatureMap()&uint32(rvcrunmode.FeatureDirectModeChange) != 0 {
 		return false
 	}
 	return !s.modeHasTag(current, RvcRunTagIdle) && !s.modeHasTag(newMode, RvcRunTagIdle)
@@ -828,7 +962,7 @@ func modeOf[T any](get func(T) uint8) func(any) (uint8, bool) {
 // is the module's own guard on the host port: matter.js's ModeBase server
 // checks no host status.
 func (s *Server) validHostStatus(st Status) bool {
-	if st == StatusUnsupportedMode {
+	if st == Status(rvcrunmode.ModeChangeStatusUnsupportedMode) {
 		return false
 	}
 	return s.inst.EnumSupported(s.k.statuses, uint64(st))
@@ -867,7 +1001,7 @@ func (s *Server) setCurrent(origin contract.Origin, mode uint8) {
 	}
 	s.current = mode
 	s.mu.Unlock()
-	s.NotifyFrom(origin, AttrCurrentMode)
+	s.NotifyFrom(origin, rvcrunmode.AttrCurrentMode)
 }
 
 // statusError carries an exact IM status to the dispatcher.

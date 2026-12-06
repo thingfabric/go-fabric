@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // opCredsCluster is the OperationalCredentials cluster id.
@@ -40,11 +41,11 @@ func nocStatusName(status uint8) string {
 
 // addNOCRequest is the AddNoc payload; IcacValue is always sent, empty
 // without an ICAC (ControllerCommissioningFlow.ts:1466).
-func addNOCRequest(noc, icac, ipk []byte, caseAdminSubject uint64, adminVendorID uint16) opcredsdef.AddNocRequest {
+func addNOCRequest(noc, icac, ipk []byte, caseAdminSubject datatype.NodeID, adminVendorID datatype.VendorID) opcredsdef.AddNocRequest {
 	if icac == nil {
 		icac = []byte{}
 	}
-	return opcredsdef.AddNocRequest{NocValue: noc, IcacValue: &icac, IpkValue: ipk, CaseAdminSubject: caseAdminSubject, AdminVendorId: adminVendorID}
+	return opcredsdef.AddNocRequest{NocValue: noc, IcacValue: &icac, IpkValue: ipk, CaseAdminSubject: uint64(caseAdminSubject), AdminVendorId: adminVendorID}
 }
 
 // decodeCertificateChainResponse is the certificate of a
@@ -120,7 +121,7 @@ func decodeCSRResponse(n spec.Node) (attestation.NOCSRResponse, error) {
 // DebugText}.
 type nocResponse struct {
 	status      uint8
-	fabricIndex *uint8
+	fabricIndex *datatype.FabricIndex
 	debugText   *string
 }
 

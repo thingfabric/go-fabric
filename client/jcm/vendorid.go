@@ -16,6 +16,7 @@ import (
 	"math/big"
 
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -71,14 +72,14 @@ const (
 // chip's InvokeCommandRequest and the session getter of VerifyVendorId
 // (VendorIdVerificationClient.cpp:127-187).
 type Signer interface {
-	SignVIDVerification(ctx context.Context, fabricIndex uint8, clientChallenge []byte) (resp opcreds.SignVidVerificationResponse, attestationChallenge []byte, err error)
+	SignVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, clientChallenge []byte) (resp opcreds.SignVidVerificationResponse, attestationChallenge []byte, err error)
 }
 
 // TrustAnchorLookup finds the globally trusted root of vendorID whose
 // SubjectKeyID is subjectKeyID (the Operational Trust Anchors schema of
 // the DCL) — chip's OnLookupOperationalTrustAnchor
 // (VendorIdVerificationClient.h:66-67).
-type TrustAnchorLookup func(ctx context.Context, vendorID uint16, subjectKeyID []byte) (globallyTrustedRoot []byte, err error)
+type TrustAnchorLookup func(ctx context.Context, vendorID datatype.VendorID, subjectKeyID []byte) (globallyTrustedRoot []byte, err error)
 
 // SelfAnchored is a [TrustAnchorLookup] that answers with the
 // administrator's own RCAC — the root the device under commissioning
@@ -89,7 +90,7 @@ type TrustAnchorLookup func(ctx context.Context, vendorID uint16, subjectKeyID [
 // 190). It works inside [VerifyVendorID] and [Verify], which carry the
 // administrator's RCAC to it in their context; anywhere else it finds no
 // anchor ([ErrNoTrustAnchor]).
-func SelfAnchored(ctx context.Context, _ uint16, _ []byte) ([]byte, error) {
+func SelfAnchored(ctx context.Context, _ datatype.VendorID, _ []byte) ([]byte, error) {
 	if rcac, ok := ctx.Value(adminRCACKey{}).([]byte); ok && len(rcac) > 0 {
 		return rcac, nil
 	}
@@ -252,7 +253,7 @@ func verifyStatement(ctx context.Context, info *Info, binding []byte, lookup Tru
 // || attestation_challenge || fabric_index || vendor_fabric_binding_message,
 // the binding message version || root_public_key || fabric_id || vendor_id,
 // big endian, without a statement (CHIPCryptoPAL.cpp:946-950, :973-981).
-func toBeSigned(fabricIndex uint8, clientChallenge, attestationChallenge, rootPublicKey []byte, fabricID uint64, vendorID uint16) ([]byte, error) {
+func toBeSigned(fabricIndex datatype.FabricIndex, clientChallenge, attestationChallenge, rootPublicKey []byte, fabricID datatype.FabricID, vendorID datatype.VendorID) ([]byte, error) {
 	if len(clientChallenge) != ClientChallengeSize || len(attestationChallenge) != attestationChallengeSize || len(rootPublicKey) != 65 { // :964-967
 		return nil, ErrBindingInput
 	}
@@ -260,16 +261,16 @@ func toBeSigned(fabricIndex uint8, clientChallenge, attestationChallenge, rootPu
 	out = append(out, FabricBindingVersion1)
 	out = append(out, clientChallenge...)
 	out = append(out, attestationChallenge...)
-	out = append(out, fabricIndex, FabricBindingVersion1)
+	out = append(out, byte(fabricIndex), FabricBindingVersion1)
 	out = append(out, rootPublicKey...)
-	out = binary.BigEndian.AppendUint64(out, fabricID)
-	return binary.BigEndian.AppendUint16(out, vendorID), nil
+	out = binary.BigEndian.AppendUint64(out, uint64(fabricID))
+	return binary.BigEndian.AppendUint16(out, uint16(vendorID)), nil
 }
 
 // ToBeSigned is the message a fabric's operational key signs for a
 // SignVIDVerificationRequest without a statement — what a peer under test
 // signs; see [Verify].
-func ToBeSigned(fabricIndex uint8, clientChallenge, attestationChallenge, rootPublicKey []byte, fabricID uint64, vendorID uint16) ([]byte, error) {
+func ToBeSigned(fabricIndex datatype.FabricIndex, clientChallenge, attestationChallenge, rootPublicKey []byte, fabricID datatype.FabricID, vendorID datatype.VendorID) ([]byte, error) {
 	return toBeSigned(fabricIndex, clientChallenge, attestationChallenge, rootPublicKey, fabricID, vendorID)
 }
 

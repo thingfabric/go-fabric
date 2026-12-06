@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -68,7 +69,7 @@ type AttributeWrite struct {
 	// DataVersion is optional per spec; when present (HasDataVersion,
 	// 0 included) the device MUST surface DataVersionMismatch if its
 	// current version differs.
-	DataVersion    uint32
+	DataVersion    datatype.DataVersion
 	HasDataVersion bool
 }
 
@@ -246,7 +247,7 @@ func readAttributeData(dec *tlv.Decoder, valueReader AttributeValueReader) (Attr
 		switch uint8(el.Tag.Number & 0xFF) {
 		case tagAttributeDataDataVersion:
 			// TlvUInt32, never masked (review 2026-11 W2-wire-03).
-			v, err := uint32Field(el)
+			v, err := idField[datatype.DataVersion](el)
 			if err != nil {
 				if err := later.keep(fmt.Errorf("%w: DataVersion: %w", ErrInvalidWriteRequest, err)); err != nil {
 					return AttributeWrite{}, err
@@ -384,7 +385,7 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 	// Operate (3) — the Matter §9.10.4.4 default write privilege — when no
 	// AttributeWritePrivilegeProvider is wired or the attribute has no
 	// elevated requirement.
-	writePrivilege := func(endpoint uint16, clusterID, attrID uint32) uint8 {
+	writePrivilege := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8 {
 		const privilegeOperate uint8 = 3
 		if hasPrivProvider {
 			return privProvider.MinWritePrivilege(endpoint, clusterID, attrID)
@@ -406,7 +407,7 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 	// authorizeWildcard gates each location a wildcard-endpoint write
 	// resolves to: an attribute another interaction holds is skipped
 	// (AttributeWriteResponse.ts:355-358), then the ACL decides.
-	authorizeWildcard := func(endpoint uint16, clusterID, attrID uint32) StatusCode {
+	authorizeWildcard := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode {
 		if tx.heldByOther(fabricIndex, endpoint, clusterID, attrID) {
 			return StatusBusy
 		}
@@ -693,7 +694,7 @@ func valueGateFor(w AttributeWrite) *valueGate {
 // wrap returns the authorizer the dispatcher asks where the value would be
 // written: inner's verdict first, then the end of the interaction.
 func (g *valueGate) wrap(inner WriteAuthorizer) WriteAuthorizer {
-	return func(endpoint uint16, clusterID, attrID uint32) StatusCode {
+	return func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode {
 		if inner != nil {
 			if status := inner(endpoint, clusterID, attrID); !status.IsSuccess() {
 				return status
@@ -797,16 +798,16 @@ func NewWriteTransaction(holds *WriteHolds) *WriteTransaction {
 // another fabric's write free (review II, owner decision 52; matter.js's
 // key carries no fabric, BD-chip-ChunkedWritesBounded).
 type writeHoldKey struct {
-	fabric    uint8
-	endpoint  uint16
-	cluster   uint32
-	attribute uint32
+	fabric    datatype.FabricIndex
+	endpoint  datatype.EndpointNumber
+	cluster   datatype.ClusterID
+	attribute datatype.AttributeID
 }
 
 // holdKey is the key of the attribute for an interaction of fabricIndex:
 // the fabric is part of it only when the attribute's write is fabric-scoped
 // (schema.IsFabricScopedWrite).
-func holdKey(fabricIndex uint8, endpoint uint16, cluster, attribute uint32) writeHoldKey {
+func holdKey(fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) writeHoldKey {
 	k := writeHoldKey{endpoint: endpoint, cluster: cluster, attribute: attribute}
 	if schema.IsFabricScopedWrite(cluster, attribute) {
 		k.fabric = fabricIndex
@@ -826,7 +827,7 @@ type WriteHolds struct {
 // Held reports whether a write interaction holds the attribute for an
 // interaction of fabricIndex: a chunked write of it is in progress — for
 // an attribute whose write is fabric-scoped, one of that fabric's.
-func (h *WriteHolds) Held(fabricIndex uint8, endpoint uint16, cluster, attribute uint32) bool {
+func (h *WriteHolds) Held(fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	_, ok := h.held[holdKey(fabricIndex, endpoint, cluster, attribute)]
@@ -835,7 +836,7 @@ func (h *WriteHolds) Held(fabricIndex uint8, endpoint uint16, cluster, attribute
 
 // heldByOther reports whether another interaction holds the attribute for
 // an interaction of fabricIndex (InteractionServer.ts:211-214).
-func (tx *WriteTransaction) heldByOther(fabricIndex uint8, endpoint uint16, cluster, attribute uint32) bool {
+func (tx *WriteTransaction) heldByOther(fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	if tx.holds == nil {
 		return false
 	}
@@ -856,7 +857,7 @@ func (tx *WriteTransaction) heldByOther(fabricIndex uint8, endpoint uint16, clus
 //     read-only list is BUSY too, and a BUSY path leaves the marker where
 //     it was (:511-531, the marker previousProcessedAttributePath
 //     :456-458, not moved by a BUSY path, :529).
-func (tx *WriteTransaction) busyBefore(p ConcreteAttributePath, fabricIndex uint8) bool {
+func (tx *WriteTransaction) busyBefore(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) bool {
 	if p.HasEndpoint && p.HasCluster && p.HasAttribute && tx.heldByOther(fabricIndex, p.Endpoint, p.Cluster, p.Attribute) {
 		return true
 	}
@@ -868,7 +869,7 @@ func (tx *WriteTransaction) busyBefore(p ConcreteAttributePath, fabricIndex uint
 // (InteractionServer.ts:533-537 at db021da0, a concrete path only). The
 // hold is taken apart from it, by [WriteTransaction.hold] once the write's
 // access is granted.
-func (tx *WriteTransaction) accept(p ConcreteAttributePath, fabricIndex uint8) {
+func (tx *WriteTransaction) accept(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) {
 	if !p.HasEndpoint {
 		return
 	}
@@ -880,7 +881,7 @@ func (tx *WriteTransaction) accept(p ConcreteAttributePath, fabricIndex uint8) {
 // interaction accepted last, the condition of a list ADD
 // (InteractionServer.ts:513-517 at db021da0); a path without an endpoint
 // never does.
-func (tx *WriteTransaction) followsLastQueued(p ConcreteAttributePath, fabricIndex uint8) bool {
+func (tx *WriteTransaction) followsLastQueued(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) bool {
 	return tx.lastQueued != nil && p.HasEndpoint &&
 		*tx.lastQueued == holdKey(fabricIndex, p.Endpoint, p.Cluster, p.Attribute)
 }
@@ -892,7 +893,7 @@ func (tx *WriteTransaction) followsLastQueued(p ConcreteAttributePath, fabricInd
 // when another interaction holds the attribute — also for a write that
 // would take no hold itself: the check and the take are one step under
 // the table's lock. A path without an endpoint is never held.
-func (tx *WriteTransaction) hold(p ConcreteAttributePath, fabricIndex uint8, more bool) bool {
+func (tx *WriteTransaction) hold(p ConcreteAttributePath, fabricIndex datatype.FabricIndex, more bool) bool {
 	if tx.holds == nil || !p.HasEndpoint {
 		return true
 	}

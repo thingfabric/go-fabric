@@ -24,9 +24,11 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -34,18 +36,18 @@ import (
 // DefaultFabricID is the fabric a controller of the site administers when
 // its options name none — matter.js MockSite.addController's admin fabric
 // id 1 (mock-site.ts:112).
-const DefaultFabricID uint64 = 1
+const DefaultFabricID datatype.FabricID = 1
 
 // ControllerOptions configures [Site.AddController].
 type ControllerOptions struct {
 	// FabricID is the fabric the controller creates; 0 is
 	// [DefaultFabricID].
-	FabricID uint64
+	FabricID datatype.FabricID
 	// NodeID is the controller's node id on the fabric, its root node id;
 	// 0 is bridgetest.DefaultControllerNodeID (chip-tool's 112233).
-	NodeID uint64
+	NodeID datatype.NodeID
 	// VendorID is the fabric's admin vendor id; 0 is 0xFFF1.
-	VendorID uint16
+	VendorID datatype.VendorID
 	// Label is the fabric label; empty is "fabrictest".
 	Label string
 	// CATs are the CASE Authenticated Tags of the controller's NOC.
@@ -92,7 +94,7 @@ type ControllerOptions struct {
 	Sessions *controller.SessionIntervals
 	// TransportPreference is each peer's preferred transport
 	// (controller.Config.TransportPreference).
-	TransportPreference exchange.Transport
+	TransportPreference route.Transport
 	// OTA turns on controller.New's OTA push ([Site.ControllerConfig]):
 	// the provider on the controller's own identity. The fabrictest
 	// Controller ignores it.
@@ -279,7 +281,7 @@ func (c *Controller) build() (*stack, error) {
 		// ends before the stack stopped it is reported, not seen only as
 		// the timeouts that follow (R2-P6-test-2519); the close waits for
 		// this goroutine, so the report lands before the test ends.
-		err := l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleDatagram(buf, src) })
+		err := l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 		if ctx.Err() == nil {
 			c.site.logTeardown(fmt.Sprintf("controller %d: the socket's serve ended", c.index), cmp.Or(err, errServeEnded))
 		}
@@ -472,7 +474,7 @@ func (c *Controller) Registry() *client.Registry {
 
 // answers reports whether the controller is node nodeID of the fabric
 // with compressedFabricID.
-func (c *Controller) answers(compressedFabricID [8]byte, nodeID uint64) bool {
+func (c *Controller) answers(compressedFabricID [8]byte, nodeID datatype.NodeID) bool {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.fabric != nil && c.fabric.Identity.CompressedFabricID == compressedFabricID && c.opts.NodeID == nodeID
@@ -482,7 +484,7 @@ func (c *Controller) answers(compressedFabricID [8]byte, nodeID uint64) bool {
 type CommissionOptions struct {
 	// NodeID is the node id the device is assigned; 0 lets the
 	// commissioner draw a random one no peer of the fabric has.
-	NodeID uint64
+	NodeID datatype.NodeID
 	// Edit, when set, edits the commissioner's options before the flow
 	// runs: an attestation policy, a regulatory location, a timeout.
 	Edit func(*commissioner.Options)
@@ -542,7 +544,7 @@ func (c *Controller) Commission(ctx context.Context, d *Device, opts CommissionO
 // local node ids alone match a session on another controller's fabric of
 // the same device (review II, R2-C2-test-2503; the class of
 // R2-P6-test-2514, [Pair.Grant]).
-func (c *Controller) awaitDeviceSession(ctx context.Context, d *Device, deviceNodeID uint64) error {
+func (c *Controller) awaitDeviceSession(ctx context.Context, d *Device, deviceNodeID datatype.NodeID) error {
 	c.mu.RLock()
 	controllerNodeID := c.opts.NodeID
 	var cfid [8]byte
@@ -552,7 +554,7 @@ func (c *Controller) awaitDeviceSession(ctx context.Context, d *Device, deviceNo
 	c.mu.RUnlock()
 	return c.site.Eventually(ctx, "the device's CASE session with the controller", func() bool {
 		index, ok := d.fabricIndexOf(ctx, cfid, deviceNodeID)
-		return ok && d.listsCASESession(func(fabric uint8, peer, local uint64) bool {
+		return ok && d.listsCASESession(func(fabric datatype.FabricIndex, peer, local datatype.NodeID) bool {
 			return fabric == index && peer == controllerNodeID && local == deviceNodeID
 		})
 	})

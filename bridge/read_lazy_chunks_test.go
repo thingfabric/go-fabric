@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -33,19 +34,19 @@ type wideCountingDispatcher struct {
 	produced         atomic.Int64
 }
 
-func (d *wideCountingDispatcher) endpointResults(ep uint16, path im.ConcreteAttributePath) []im.ReadResult {
+func (d *wideCountingDispatcher) endpointResults(ep datatype.EndpointNumber, path im.ConcreteAttributePath) []im.ReadResult {
 	const cluster = 0x0006
 	if path.HasCluster && path.Cluster != cluster {
 		return nil
 	}
 	out := make([]im.ReadResult, 0, d.attrs)
 	for a := range d.attrs {
-		if path.HasAttribute && path.Attribute != uint32(a) {
+		if path.HasAttribute && path.Attribute != datatype.AttributeID(a) {
 			continue
 		}
 		out = append(out, im.ReadResult{
 			Path: im.ConcreteAttributePath{
-				Endpoint: ep, Cluster: cluster, Attribute: uint32(a),
+				Endpoint: ep, Cluster: cluster, Attribute: datatype.AttributeID(a),
 				HasEndpoint: true, HasCluster: true, HasAttribute: true,
 			},
 			Value:       im.AttributeValue{Value: uint32(a)},
@@ -66,20 +67,20 @@ func (d *wideCountingDispatcher) Read(_ context.Context, path im.ConcreteAttribu
 	}
 	var out []im.ReadResult
 	for ep := range d.endpoints {
-		out = append(out, d.endpointResults(uint16(ep), path)...)
+		out = append(out, d.endpointResults(datatype.EndpointNumber(ep), path)...)
 	}
 	return out
 }
 
-func (d *wideCountingDispatcher) ExpansionEndpoints(im.ConcreteAttributePath) []uint16 {
-	out := make([]uint16, d.endpoints)
+func (d *wideCountingDispatcher) ExpansionEndpoints(im.ConcreteAttributePath) []datatype.EndpointNumber {
+	out := make([]datatype.EndpointNumber, d.endpoints)
 	for i := range out {
-		out[i] = uint16(i)
+		out[i] = datatype.EndpointNumber(i)
 	}
 	return out
 }
 
-func (d *wideCountingDispatcher) ReadAtEndpoint(_ context.Context, path im.ConcreteAttributePath, ep uint16) []im.ReadResult {
+func (d *wideCountingDispatcher) ReadAtEndpoint(_ context.Context, path im.ConcreteAttributePath, ep datatype.EndpointNumber) []im.ReadResult {
 	return d.endpointResults(ep, path)
 }
 
@@ -178,7 +179,7 @@ func assertChunksStreamed(t *testing.T, b *Bridge, d *wideCountingDispatcher, pe
 func TestReadResponseIsGeneratedChunkByChunk(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 91
+		const sessionID datatype.SessionID = 91
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		markPASE(b, sessionID)
@@ -204,7 +205,7 @@ func TestReadResponseIsGeneratedChunkByChunk(t *testing.T) {
 func TestPrimingReportIsGeneratedChunkByChunk(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 92
+		const sessionID datatype.SessionID = 92
 		b, nw := newStartedBridgeNet(t)
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)

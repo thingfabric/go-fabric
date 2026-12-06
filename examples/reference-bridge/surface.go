@@ -125,7 +125,7 @@ func addAll(ctx context.Context, agg *node.Aggregator, eps []node.Endpoint, logg
 		var w *surface.WithheldError
 		switch {
 		case errors.As(err, &w):
-			name, _ := schema.DeviceTypeName(schema.DeviceTypeID(ep.Spec().DeviceType))
+			name, _ := schema.DeviceTypeName(ep.Spec().DeviceType)
 			logger.Warn("surface.withheld", slog.String("key", w.Endpoint), slog.String("device_type", name),
 				slog.String("spec_level", string(w.Report.Level)))
 		case err != nil:

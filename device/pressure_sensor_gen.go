@@ -8,13 +8,14 @@ package device
 import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	pressuremeasurementdef "thingfabric.dev/go-fabric/cluster/spec/pressuremeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // PressureSensor device type identity: 0x0305, revision 3.
 const (
-	PressureSensorID       schema.DeviceTypeID = 0x0305
-	PressureSensorRevision uint16              = 3
+	PressureSensorID       datatype.DeviceTypeID = 0x0305
+	PressureSensorRevision uint16                = 3
 )
 
 // PressureSensorType returns the PressureSensor device type, matter.js's packages/node/src/devices/pressure-sensor.ts;

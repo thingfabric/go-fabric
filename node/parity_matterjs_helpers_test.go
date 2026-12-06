@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -116,7 +117,7 @@ type mockPair struct {
 	pair  *fabrictest.Pair
 	light *device.OnOffLight
 	// lightEP is the light's endpoint, 0 without one.
-	lightEP uint16
+	lightEP datatype.EndpointNumber
 }
 
 func newMockPair(t *testing.T, o mockOptions) *mockPair {
@@ -159,16 +160,16 @@ func countAttrs(r *interaction.Report) map[uint16]map[uint32]int {
 	out := map[uint16]map[uint32]int{}
 	for i := range r.Attributes {
 		a := &r.Attributes[i]
-		if out[a.Path.Endpoint] == nil {
-			out[a.Path.Endpoint] = map[uint32]int{}
+		if out[uint16(a.Path.Endpoint)] == nil {
+			out[uint16(a.Path.Endpoint)] = map[uint32]int{}
 		}
-		out[a.Path.Endpoint][a.Path.Cluster]++
+		out[uint16(a.Path.Endpoint)][uint32(a.Path.Cluster)]++
 	}
 	return out
 }
 
 // listLen is the number of elements of a list value.
-func listLen(r *interaction.Report, ep uint16, cluster, attr uint32) (int, bool) {
+func listLen(r *interaction.Report, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) (int, bool) {
 	v, ok := r.Value(ep, cluster, attr)
 	if !ok {
 		return 0, false
@@ -206,10 +207,11 @@ type rawAnswer[T any] struct {
 func rawWrite(t *testing.T, m *mockPair, req im.WriteRequest) rawAnswer[im.WriteResponse] {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+	req.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 		if value, ok := v.Value.(spec.Encodable); ok {
 			value.EncodeTLV(e, tag)
 		}
+		return nil
 	})
 	b, err := enc.Bytes()
 	if err != nil {
@@ -313,10 +315,10 @@ func rawInvoke(t *testing.T, p *fabrictest.Pair, req im.InvokeRequest) rawAnswer
 }
 
 // cmdPath is a concrete command path; wildcardCmd one without endpoint.
-func cmdPath(ep uint16, cluster, cmd uint32) im.ConcreteCommandPath {
+func cmdPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, cmd datatype.CommandID) im.ConcreteCommandPath {
 	return im.ConcreteCommandPath{Endpoint: ep, Cluster: cluster, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true}
 }
 
-func wildcardCmd(cluster, cmd uint32) im.ConcreteCommandPath {
+func wildcardCmd(cluster datatype.ClusterID, cmd datatype.CommandID) im.ConcreteCommandPath {
 	return im.ConcreteCommandPath{Cluster: cluster, Command: cmd, HasCluster: true, HasCommand: true}
 }

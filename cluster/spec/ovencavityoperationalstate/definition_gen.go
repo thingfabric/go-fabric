@@ -17,39 +17,40 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0048
-	Name             = "OvenCavityOperationalState"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0048
+	Name                         = "OvenCavityOperationalState"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrPhaseList            uint32 = 0x0000 // list[string], M, R V, X
-	AttrCurrentPhase         uint32 = 0x0001 // uint8, M, R V, X
-	AttrCountdownTime        uint32 = 0x0002 // elapsed-s, O, R V, X Q
-	AttrOperationalStateList uint32 = 0x0003 // list[OperationalStateStruct], M, R V
-	AttrOperationalState     uint32 = 0x0004 // OperationalStateEnum, M, R V
-	AttrOperationalError     uint32 = 0x0005 // ErrorStateStruct, M, R V
+	AttrPhaseList            datatype.AttributeID = 0x0000 // list[string], M, R V, X
+	AttrCurrentPhase         datatype.AttributeID = 0x0001 // uint8, M, R V, X
+	AttrCountdownTime        datatype.AttributeID = 0x0002 // elapsed-s, O, R V, X Q
+	AttrOperationalStateList datatype.AttributeID = 0x0003 // list[OperationalStateStruct], M, R V
+	AttrOperationalState     datatype.AttributeID = 0x0004 // OperationalStateEnum, M, R V
+	AttrOperationalError     datatype.AttributeID = 0x0005 // ErrorStateStruct, M, R V
 )
 
 // Command ids.
 const (
-	CmdPause                      uint32 = 0x00 // request → OperationalCommandResponse, X
-	CmdStop                       uint32 = 0x01 // request → OperationalCommandResponse, Start, O
-	CmdStart                      uint32 = 0x02 // request → OperationalCommandResponse, O
-	CmdResume                     uint32 = 0x03 // request → OperationalCommandResponse, X
-	CmdOperationalCommandResponse uint32 = 0x04 // response, Pause | Stop | Start | Resume
+	CmdPause                      datatype.CommandID = 0x00 // request → OperationalCommandResponse, X
+	CmdStop                       datatype.CommandID = 0x01 // request → OperationalCommandResponse, Start, O
+	CmdStart                      datatype.CommandID = 0x02 // request → OperationalCommandResponse, O
+	CmdResume                     datatype.CommandID = 0x03 // request → OperationalCommandResponse, X
+	CmdOperationalCommandResponse datatype.CommandID = 0x04 // response, Pause | Stop | Start | Resume
 )
 
 // Event ids.
 const (
-	EventOperationalError    uint32 = 0x00 // critical, M
-	EventOperationCompletion uint32 = 0x01 // info, O
+	EventOperationalError    datatype.EventID = 0x00 // critical, M
+	EventOperationCompletion datatype.EventID = 0x01 // info, O
 )
 
 // ErrorStateEnum is the ErrorStateEnum enum8.
@@ -268,7 +269,7 @@ func (v OperationalCommandResponse) Clone() OperationalCommandResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (OperationalCommandResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (OperationalCommandResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdOperationalCommandResponse
 }
 

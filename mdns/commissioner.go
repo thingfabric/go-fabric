@@ -9,6 +9,8 @@ import (
 	"net"
 	"strconv"
 	"strings"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ServiceTypeCommissioner is the commissioner discovery service label,
@@ -30,10 +32,10 @@ type CommissionerServiceConfig struct {
 	// DeviceTypeID is the commissioner's device type, the DT TXT key and
 	// the `_T<type>` subtype; 0 omits both, matter.js's undefined
 	// deviceType (CommissionerMdnsAdvertisement.ts:47-52, :60-63).
-	DeviceTypeID uint32
+	DeviceTypeID datatype.DeviceTypeID
 	// VendorID and ProductID are the VP TXT key and the `_V<vendor>`
 	// subtype, both omitted when PrivacyMasked.
-	VendorID  uint16
+	VendorID  datatype.VendorID
 	ProductID uint16
 	// PrivacyMasked omits the vendor details — matter.js's
 	// isPrivacyMasked forced by omitPrivateDetails

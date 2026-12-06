@@ -10,7 +10,6 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"thingfabric.dev/go-fabric/cluster/servicearea"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 )
 
@@ -25,7 +24,7 @@ type orderingSelector struct {
 	release  chan struct{}
 }
 
-func (o *orderingSelector) SelectAreas(_ context.Context, areas []uint32) (status servicearea.SelectAreasStatus, text string, err error) {
+func (o *orderingSelector) SelectAreas(_ context.Context, areas []uint32) (status sa.SelectAreasStatus, text string, err error) {
 	o.mu.Lock()
 	o.calls++
 	n := o.calls
@@ -38,7 +37,7 @@ func (o *orderingSelector) SelectAreas(_ context.Context, areas []uint32) (statu
 	case 2:
 		close(o.second)
 	}
-	return servicearea.SelectAreasSuccess, "", nil
+	return sa.SelectAreasStatusSuccess, "", nil
 }
 
 // TestSelectAreasStoresTheSelectionTheDeviceAcceptedLast

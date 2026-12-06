@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -263,7 +264,7 @@ func TestNetcomm_WriteInterfaceEnabled_AdvancesDataVersion(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if len(changes) != 1 || !slices.Equal(changes[0].Attributes, []uint32{0x0001}) || changes[0].Origin != contract.OriginControllerWrite {
+	if len(changes) != 1 || !slices.Equal(changes[0].Attributes, []datatype.AttributeID{0x0001}) || changes[0].Origin != contract.OriginControllerWrite {
 		t.Errorf("changes %+v, want one of Networks (0x0001) from the controller", changes)
 	}
 }
@@ -294,7 +295,7 @@ func TestNetcomm_Invoke_AllRejected(t *testing.T) {
 	nc := defaultNetcomm()
 	ctx := context.Background()
 	for _, cmdID := range []uint32{0x00, 0x02, 0x03, 0x04, 0x06, 0x08} {
-		_, err := nc.MatterInvoke(ctx, cmdID, nil)
+		_, err := nc.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
@@ -308,7 +309,7 @@ func TestNetcomm_Reportable_ContainsExpected(t *testing.T) {
 	nc := defaultNetcomm()
 	attrs := nc.MatterReportable()
 	for _, want := range []uint32{0x0001, 0x0004, 0x0005} { // Networks, InterfaceEnabled, LastNetworkingStatus
-		if !slices.Contains(attrs, want) {
+		if !slices.Contains(attrs, datatype.AttributeID(want)) {
 			t.Errorf("MatterReportable missing attr 0x%04X", want)
 		}
 	}
@@ -378,7 +379,7 @@ func TestNetcomm_MatterAttributesSurface(t *testing.T) {
 	list := n.MatterAttributes()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	// MaxNetworks (0x0000) and Networks (0x0001) must be present.
 	for _, want := range []uint32{0x0000, 0x0001} {
@@ -404,7 +405,7 @@ func TestNetcomm_ReadPrivileges(t *testing.T) {
 	)
 	cases := []struct {
 		name string
-		attr uint32
+		attr datatype.AttributeID
 		want uint8
 	}{
 		{"MaxNetworks", 0x0000, administer},

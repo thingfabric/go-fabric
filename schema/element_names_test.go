@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 )
 
@@ -41,18 +42,11 @@ func TestElementNamesMatchSnapshot(t *testing.T) {
 	if err := json.Unmarshal(parity.SchemaJSON(), &snap); err != nil {
 		t.Fatal(err)
 	}
-	count := func(m map[uint32]map[uint32]string) int {
-		n := 0
-		for _, c := range m {
-			n += len(c)
-		}
-		return n
-	}
 	var attrs, reqs, resps, events int
 	for _, c := range snap.Clusters {
 		for _, a := range c.Attributes {
 			attrs++
-			if got, ok := AttributeName(c.ID, a.ID); !ok || got != a.Name {
+			if got, ok := AttributeName(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); !ok || got != a.Name {
 				t.Errorf("%s attribute 0x%04X: %q %v, want %q", c.Name, a.ID, got, ok, a.Name)
 			}
 		}
@@ -72,13 +66,13 @@ func TestElementNamesMatchSnapshot(t *testing.T) {
 				t.Errorf("%s command %s has no direction", c.Name, m.Name)
 				continue
 			}
-			if got, ok := lookup(c.ID, m.ID); !ok || got != m.Name {
+			if got, ok := lookup(datatype.ClusterID(c.ID), datatype.CommandID(m.ID)); !ok || got != m.Name {
 				t.Errorf("%s %s command 0x%02X: %q %v, want %q", c.Name, dir, m.ID, got, ok, m.Name)
 			}
 		}
 		for _, e := range c.Events {
 			events++
-			if got, ok := EventName(c.ID, e.ID); !ok || got != e.Name {
+			if got, ok := EventName(datatype.ClusterID(c.ID), datatype.EventID(e.ID)); !ok || got != e.Name {
 				t.Errorf("%s event 0x%02X: %q %v, want %q", c.Name, e.ID, got, ok, e.Name)
 			}
 		}
@@ -87,7 +81,7 @@ func TestElementNamesMatchSnapshot(t *testing.T) {
 				continue
 			}
 			found := false
-			for _, cf := range ClusterFeatures(c.ID) {
+			for _, cf := range ClusterFeatures(datatype.ClusterID(c.ID)) {
 				if int(cf.Bit) == *f.Bit {
 					found = true
 					if cf.Name != f.Name || cf.Title != f.Effective.Title {
@@ -146,4 +140,13 @@ func TestElementNameLookups(t *testing.T) {
 	if fs := ClusterFeatures(0x0006); len(fs) == 0 || fs[0].Title != "Lighting" {
 		t.Errorf("OnOff features = %v, want LT titled Lighting", fs)
 	}
+}
+
+// count is the number of elements of a cluster-keyed name table.
+func count[C, E ~uint32](m map[C]map[E]string) int {
+	n := 0
+	for _, c := range m {
+		n += len(c)
+	}
+	return n
 }

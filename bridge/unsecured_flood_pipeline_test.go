@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -43,11 +44,11 @@ type pipelinePeer struct {
 	t       *testing.T
 	b       *Bridge
 	conn    deadlineConn
-	nodeID  uint64
-	counter uint32
+	nodeID  datatype.NodeID
+	counter datatype.MessageCounter
 }
 
-func newPipelinePeer(t *testing.T, b *Bridge, n *memnet.Network, nodeID uint64) *pipelinePeer {
+func newPipelinePeer(t *testing.T, b *Bridge, n *memnet.Network, nodeID datatype.NodeID) *pipelinePeer {
 	t.Helper()
 	conn := memPeer(t, n)
 	return &pipelinePeer{t: t, b: b, conn: conn, nodeID: nodeID, counter: 1000}
@@ -55,17 +56,17 @@ func newPipelinePeer(t *testing.T, b *Bridge, n *memnet.Network, nodeID uint64) 
 
 // send delivers one handshake message through the receive pipeline; ack,
 // when set, piggybacks the acknowledgement of the bridge's last message.
-func (p *pipelinePeer) send(opcode uint8, exchangeID uint16, payload []byte, ack *uint32) error {
+func (p *pipelinePeer) send(opcode mrp.SCOpcode, exchangeID datatype.ExchangeID, payload []byte, ack *datatype.MessageCounter) error {
 	p.counter++
-	hdr := message.Header{MessageCounter: p.counter, HasSourceNodeID: true, SourceNodeID: p.nodeID}
+	hdr := message.Header{MessageCounter: p.counter, HasSourceNodeID: true, SourceNodeID: uint64(p.nodeID)}
 	proto := message.ProtocolHeader{
-		Initiator: true, NeedsAck: opcode != mrp.StandaloneAckOpcode, Opcode: opcode,
+		Initiator: true, NeedsAck: opcode != mrp.StandaloneAckOpcode, Opcode: uint8(opcode),
 		ExchangeID: exchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	if ack != nil {
 		proto.HasAck, proto.AckCounter = true, *ack
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...)
+	datagram := append(headerBytes(hdr), headerBytes(proto)...)
 	datagram = append(datagram, payload...)
 	return p.b.dispatch(context.Background(), datagram, p.conn.LocalAddr())
 }
@@ -73,7 +74,7 @@ func (p *pipelinePeer) send(opcode uint8, exchangeID uint16, payload []byte, ack
 // recv reads the bridge's next message with opcode want and returns its
 // payload, its message counter and whether it asks for an acknowledgement.
 // Standalone acknowledgements on the way are skipped.
-func (p *pipelinePeer) recv(want uint8, what string) (payload []byte, counter uint32, needsAck bool) {
+func (p *pipelinePeer) recv(want mrp.SCOpcode, what string) (payload []byte, counter datatype.MessageCounter, needsAck bool) {
 	p.t.Helper()
 	buf := make([]byte, 1500)
 	for {
@@ -93,11 +94,12 @@ func (p *pipelinePeer) recv(want uint8, what string) (payload []byte, counter ui
 		if err != nil {
 			p.t.Fatalf("%s: protocol header: %v", what, err)
 		}
-		if proto.Opcode == mrp.StandaloneAckOpcode {
+		op := mrp.SCOpcode(proto.Opcode)
+		if op == mrp.StandaloneAckOpcode {
 			continue
 		}
-		if proto.Opcode != want {
-			p.t.Fatalf("%s: opcode %#x reached the peer, want %#x", what, proto.Opcode, want)
+		if op != want {
+			p.t.Fatalf("%s: opcode %#x reached the peer, want %#x", what, op, want)
 		}
 		return append([]byte(nil), buf[hl+protocolHeaderSize(proto):n]...), hdr.MessageCounter, proto.NeedsAck
 	}
@@ -121,7 +123,7 @@ func unsecuredFromBridge(b *Bridge, from *net.UDPAddr, datagram []byte) bool {
 
 // pendingOnUnsecuredExchange counts the unsecured session's entries of
 // exchangeID that still wait for an acknowledgement.
-func pendingOnUnsecuredExchange(b *Bridge, exchangeID uint16) int {
+func pendingOnUnsecuredExchange(b *Bridge, exchangeID datatype.ExchangeID) int {
 	tr := b.outboundReliable
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
@@ -170,7 +172,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 		var caseSessions, paseSessions, responders atomic.Int32
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(ours, caseTestVerifier{}, uint16(0x2000+responders.Add(1)))
+			responder := sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(0x2000+responders.Add(1)))
 			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 			a := NewCaseAdapter(responder)
 			a.SetOnEstablished(func(sigma.Established) error { caseSessions.Add(1); return nil })
@@ -184,7 +186,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		salt := []byte("SPAKE2P Key Salt")
 		pase := newPaseAdapterWithVerifier(t)
 		pase.SetPBKDFParams(iterations, salt, 1)
-		pase.SetOnSessionEstablished(func([]byte, uint16) error { paseSessions.Add(1); return nil })
+		pase.SetOnSessionEstablished(func([]byte, datatype.SessionID) error { paseSessions.Add(1); return nil })
 		r.b.attachSharedPaseHandler(pase)
 
 		// The flood: its replies go to a socket that reads and never answers.
@@ -212,12 +214,12 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		floodOne := func() {
 			t.Helper()
 			sent++
-			hdr := message.Header{MessageCounter: uint32(sent), HasSourceNodeID: true, SourceNodeID: 0xF100_0000 + uint64(sent)}
+			hdr := message.Header{MessageCounter: datatype.MessageCounter(sent), HasSourceNodeID: true, SourceNodeID: 0xF100_0000 + uint64(sent)}
 			proto := message.ProtocolHeader{
-				Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1,
-				ExchangeID: uint16(0x8000 + sent), ProtocolID: mrp.SecureChannelProtocolID,
+				Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma1),
+				ExchangeID: datatype.ExchangeID(0x8000 + sent), ProtocolID: mrp.SecureChannelProtocolID,
 			}
-			datagram := append(hdr.Marshal(), proto.Marshal()...)
+			datagram := append(headerBytes(hdr), headerBytes(proto)...)
 			datagram = append(datagram, strangerSigma1()...)
 			if err := r.b.dispatch(context.Background(), datagram, flooder.LocalAddr()); err != nil {
 				t.Fatalf("Sigma1 %d of the flood: %v", sent, err)
@@ -242,9 +244,9 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, _, code, ok := decodeStatusReport(buf[hl+protocolHeaderSize(proto) : n])
-			if proto.Opcode != mrp.SCOpcodeStatusReport || !proto.NeedsAck || !ok || code != mrp.SCStatusProtocolNoSharedTrustRoots {
-				t.Fatalf("the flood's Sigma1 earned opcode %#x, needs ack %v, protocol code %d — want a reliable StatusReport(NoSharedTrustRoots): the test floods with something else than it says", proto.Opcode, proto.NeedsAck, code)
+			r, ok := mrp.DecodeStatusReport(buf[hl+protocolHeaderSize(proto) : n])
+			if mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodeStatusReport || !proto.NeedsAck || !ok || r.Protocol != uint16(mrp.SecureChannelStatusNoSharedTrustRoots) {
+				t.Fatalf("the flood's Sigma1 earned opcode %#x, needs ack %v, protocol code %d — want a reliable StatusReport(NoSharedTrustRoots): the test floods with something else than it says", proto.Opcode, proto.NeedsAck, r.Protocol)
 			}
 			_ = flooder.SetReadDeadline(time.Time{})
 		}
@@ -276,7 +278,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 			t.Fatal(err)
 		}
 		pbkdfReq := buildTestPBKDFParamRequest(t, initRand)
-		if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, paseExchange, pbkdfReq, nil); err != nil {
+		if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(paseExchange), pbkdfReq, nil); err != nil {
 			t.Fatalf("PBKDFParamRequest at a full table: %v", err)
 		}
 		pbkdfResp, counter, _ := commissioner.recv(mrp.SCOpcodePBKDFParamResponse, "PBKDFParamResponse at a full table")
@@ -293,7 +295,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GeneratePake1: %v", err)
 		}
-		if err := commissioner.send(mrp.SCOpcodePake1, paseExchange, spake2.EncodePake1(pA), &counter); err != nil {
+		if err := commissioner.send(mrp.SCOpcodePake1, datatype.ExchangeID(paseExchange), spake2.EncodePake1(pA), &counter); err != nil {
 			t.Fatalf("Pake1: %v", err)
 		}
 		pake2, counter, _ := commissioner.recv(mrp.SCOpcodePake2, "Pake2")
@@ -306,25 +308,25 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("the commissioner refused Pake2: %v", err)
 		}
-		if err := commissioner.send(mrp.SCOpcodePake3, paseExchange, spake2.EncodePake3(cA), &counter); err != nil {
+		if err := commissioner.send(mrp.SCOpcodePake3, datatype.ExchangeID(paseExchange), spake2.EncodePake3(cA), &counter); err != nil {
 			t.Fatalf("Pake3: %v", err)
 		}
 		status, counter, needsAck := commissioner.recv(mrp.SCOpcodeStatusReport, "the PASE StatusReport")
-		if general, _, code, ok := decodeStatusReport(status); !ok || general != mrp.SCStatusGeneralSuccess || code != mrp.SCStatusProtocolSessionEstablishmentSuccess {
-			t.Fatalf("the PASE handshake ended with general %d, protocol code %d, want SessionEstablishmentSuccess", general, code)
+		if r, ok := mrp.DecodeStatusReport(status); !ok || r.General != mrp.GeneralStatusSuccess || r.Protocol != uint16(mrp.SecureChannelStatusSuccess) {
+			t.Fatalf("the PASE handshake ended with general %d, protocol code %d, want SessionEstablishmentSuccess", r.General, r.Protocol)
 		}
 		if got := paseSessions.Load(); got != 1 {
 			t.Fatalf("%d PASE sessions established, want 1", got)
 		}
 		// The report that ends the handshake is retransmitted until it is
 		// acknowledged, and it is all the handshake still holds.
-		if got := pendingOnUnsecuredExchange(r.b, paseExchange); !needsAck || got != 1 {
+		if got := pendingOnUnsecuredExchange(r.b, datatype.ExchangeID(paseExchange)); !needsAck || got != 1 {
 			t.Errorf("after the PASE StatusReport: needs ack %v, %d entries of its exchange pending — want the report alone, awaiting its acknowledgement", needsAck, got)
 		}
-		if err := commissioner.send(mrp.StandaloneAckOpcode, paseExchange, nil, &counter); err != nil {
+		if err := commissioner.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(paseExchange), nil, &counter); err != nil {
 			t.Fatalf("the commissioner's acknowledgement: %v", err)
 		}
-		if got := pendingOnUnsecuredExchange(r.b, paseExchange); got != 0 {
+		if got := pendingOnUnsecuredExchange(r.b, datatype.ExchangeID(paseExchange)); got != 0 {
 			t.Errorf("%d entries of the PASE exchange pending after its last acknowledgement, want 0", got)
 		}
 
@@ -345,35 +347,35 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GenerateSigma1: %v", err)
 		}
-		if err := controller.send(mrp.SCOpcodeSigma1, caseExchange, sigma1, nil); err != nil {
+		if err := controller.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(caseExchange), sigma1, nil); err != nil {
 			t.Fatalf("Sigma1 at a full table: %v", err)
 		}
 		sigma2, counter, _ := controller.recv(mrp.SCOpcodeSigma2, "Sigma2 at a full table")
 		flood(500 - sent)
-		if got := pendingOnUnsecuredExchange(r.b, caseExchange); got != 0 {
+		if got := pendingOnUnsecuredExchange(r.b, datatype.ExchangeID(caseExchange)); got != 0 {
 			t.Fatalf("%d entries of the CASE exchange pending after the flood, want Sigma2 evicted: the test does not exercise the eviction", got)
 		}
 		sigma3, err := initiator.ProcessSigma2Bytes(sigma2)
 		if err != nil {
 			t.Fatalf("the controller refused Sigma2: %v", err)
 		}
-		if err := controller.send(mrp.SCOpcodeSigma3, caseExchange, sigma3, &counter); err != nil {
+		if err := controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(caseExchange), sigma3, &counter); err != nil {
 			t.Fatalf("Sigma3: %v", err)
 		}
 		status, counter, needsAck = controller.recv(mrp.SCOpcodeStatusReport, "the CASE StatusReport")
-		if general, _, code, ok := decodeStatusReport(status); !ok || general != mrp.SCStatusGeneralSuccess || code != mrp.SCStatusProtocolSessionEstablishmentSuccess {
-			t.Fatalf("the CASE handshake ended with general %d, protocol code %d, want SessionEstablishmentSuccess", general, code)
+		if r, ok := mrp.DecodeStatusReport(status); !ok || r.General != mrp.GeneralStatusSuccess || r.Protocol != uint16(mrp.SecureChannelStatusSuccess) {
+			t.Fatalf("the CASE handshake ended with general %d, protocol code %d, want SessionEstablishmentSuccess", r.General, r.Protocol)
 		}
 		if got := caseSessions.Load(); got != 1 {
 			t.Fatalf("%d CASE sessions established, want 1", got)
 		}
-		if got := pendingOnUnsecuredExchange(r.b, caseExchange); !needsAck || got != 1 {
+		if got := pendingOnUnsecuredExchange(r.b, datatype.ExchangeID(caseExchange)); !needsAck || got != 1 {
 			t.Errorf("after the CASE StatusReport: needs ack %v, %d entries of its exchange pending — want the report alone, awaiting its acknowledgement", needsAck, got)
 		}
-		if err := controller.send(mrp.StandaloneAckOpcode, caseExchange, nil, &counter); err != nil {
+		if err := controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(caseExchange), nil, &counter); err != nil {
 			t.Fatalf("the controller's acknowledgement: %v", err)
 		}
-		if got := pendingOnUnsecuredExchange(r.b, caseExchange); got != 0 {
+		if got := pendingOnUnsecuredExchange(r.b, datatype.ExchangeID(caseExchange)); got != 0 {
 			t.Errorf("%d entries of the CASE exchange pending after its last acknowledgement, want 0", got)
 		}
 
@@ -405,7 +407,7 @@ func TestPipelinePeerSkipsAStrayDatagram(t *testing.T) {
 		// A secure-session header and a body as a ciphertext would be: read
 		// as a protocol header, its exchange flags carry the SX bit and a
 		// length beyond the datagram.
-		stray := append((&message.Header{SessionID: 0x1234, MessageCounter: 7}).Marshal(), 0x08|0x01, 0x40, 0x34, 0x12, 0x00, 0x00, 0xFF, 0xFF, 0xAA, 0xBB)
+		stray := append(headerBytes(message.Header{SessionID: 0x1234, MessageCounter: 7}), 0x08|0x01, 0x40, 0x34, 0x12, 0x00, 0x00, 0xFF, 0xFF, 0xAA, 0xBB)
 		if _, err := other.WriteToUDP(stray, p.conn.LocalAddr().(*net.UDPAddr)); err != nil {
 			t.Fatal(err)
 		}

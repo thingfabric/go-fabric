@@ -13,19 +13,22 @@
 // bridge decodes the cluster's request payloads.
 package unitlocalization
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x002D
-	Name             = "UnitLocalization"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x002D
+	Name                         = "UnitLocalization"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrTemperatureUnit           uint32 = 0x0000 // TempUnitEnum, TEMP, RW VM, N
-	AttrSupportedTemperatureUnits uint32 = 0x0001 // list[TempUnitEnum], TEMP, R V, F
+	AttrTemperatureUnit           datatype.AttributeID = 0x0000 // TempUnitEnum, TEMP, RW VM, N
+	AttrSupportedTemperatureUnits datatype.AttributeID = 0x0001 // list[TempUnitEnum], TEMP, R V, F
 )
 
 // Feature is a UnitLocalization FeatureMap bit.

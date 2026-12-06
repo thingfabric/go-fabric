@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
@@ -35,7 +36,7 @@ func TestFabricUpdateAbortsPendingInitiation(t *testing.T) {
 		defer cancel()
 		result := make(chan error, 1)
 		go func() {
-			_, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
+			_, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 			result <- err
 		}()
 		initiating := func() int {

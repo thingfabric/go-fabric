@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -90,11 +91,11 @@ func (r *termsRun) readBack(th *goTH) error {
 	}
 	ctx, cancel := context.WithTimeout(th.ctx, 30*time.Second)
 	defer cancel()
-	attrs := []uint32{gencomm.AttrTcAcceptedVersion, gencomm.AttrTcAcknowledgements, gencomm.AttrTcAcknowledgementsRequired}
+	attrs := []uint32{uint32(gencomm.AttrTcAcceptedVersion), uint32(gencomm.AttrTcAcknowledgements), uint32(gencomm.AttrTcAcknowledgementsRequired)}
 	req := client.ReadRequest{IncludeKnownVersions: true}
 	for _, a := range attrs {
 		req.Attributes = append(req.Attributes, im.ConcreteAttributePath{
-			Cluster: gencomm.ClusterID, Attribute: a, HasEndpoint: true, HasCluster: true, HasAttribute: true,
+			Cluster: gencomm.ClusterID, Attribute: datatype.AttributeID(a), HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		})
 	}
 	rep, err := r.n.Read(ctx, req)

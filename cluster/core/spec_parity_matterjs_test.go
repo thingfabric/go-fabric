@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // listedGlobals hides the globals a server lists in its AttributeList
@@ -36,8 +37,8 @@ type listedGlobals struct {
 	contract.ClusterServer
 }
 
-func (l listedGlobals) MatterAttributes() []uint32 {
-	return slices.DeleteFunc(l.ClusterServer.(contract.ClusterAttributeLister).MatterAttributes(), func(id uint32) bool {
+func (l listedGlobals) MatterAttributes() []datatype.AttributeID {
+	return slices.DeleteFunc(l.ClusterServer.(contract.ClusterAttributeLister).MatterAttributes(), func(id datatype.AttributeID) bool {
 		return id >= spec.AttrGeneratedCommandList
 	})
 }
@@ -47,12 +48,12 @@ func (l listedGlobals) MatterAttributes() []uint32 {
 // feature: TagList stays out).
 func TestDescriptorMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	d, err := NewDescriptor([]DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, []uint32{0x001D}, nil, nil)
+	d, err := NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, []datatype.ClusterID{0x001D}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, listedGlobals{d}, descdef.Definition, 0)
-	spectest.RoundTrip(t, DeviceTypeStruct{DeviceType: 0x0100, Revision: 3}, spec.DecodeStruct[DeviceTypeStruct])
+	spectest.RoundTrip(t, descdef.DeviceTypeStruct{DeviceType: 0x0100, Revision: 3}, spec.DecodeStruct[descdef.DeviceTypeStruct])
 }
 
 // TestIdentifyMatchesTheGeneratedDefinition holds Identify against
@@ -94,7 +95,7 @@ func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	}
 	spectest.CheckServer(t, b, bidef.Definition, 0)
 	cfg.ManufacturingDate, cfg.PartNumber, cfg.ProductURL, cfg.ProductLabel = "20260101", "PN", "https://example.org", "Label"
-	cfg.ProductAppearance = ProductAppearanceStruct{Finish: 1, PrimaryColor: PrimaryColorAbsent}
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.NullOf[bidef.ColorEnum]()}
 	full, err := NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +103,7 @@ func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	spectest.CheckServer(t, full, bidef.Definition, 0)
 
 	v, _ := full.MatterRead(bidef.AttrProductAppearance)
-	pa, err := spec.DecodeStruct[bidef.ProductAppearanceStruct](spectest.Decode(t, spectest.Encode(t, v.(ProductAppearanceStruct))))
+	pa, err := spec.DecodeStruct[bidef.ProductAppearanceStruct](spectest.Decode(t, spectest.Encode(t, v.(bidef.ProductAppearanceStruct))))
 	if err != nil || pa.Finish != 1 || !pa.PrimaryColor.Null {
 		t.Errorf("ProductAppearance decoded as %+v (%v)", pa, err)
 	}
@@ -111,9 +112,9 @@ func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	if err != nil || cm.CaseSessionsPerFabric < 3 || cm.ReadPathsSupported == nil || *cm.ReadPathsSupported != 20 {
 		t.Errorf("CapabilityMinima decoded as %+v (%v)", cm, err)
 	}
-	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventStartUp, StartUpEvent{SoftwareVersion: 7})
-	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventShutDown, ShutDownEvent{})
-	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventLeave, LeaveEvent{FabricIndex: 2})
+	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventStartUp, bidef.StartUpEvent{SoftwareVersion: 7})
+	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventShutDown, bidef.ShutDownEvent{})
+	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventLeave, bidef.LeaveEvent{FabricIndex: 2})
 }
 
 // TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition holds
@@ -130,13 +131,13 @@ func TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition(t *testing.T
 		NodeLabel: "Lamp", UniqueID: "u1", VendorName: "V", VendorID: 0x1234, ProductName: "P", ProductID: 1,
 		HardwareVersion: 1, HardwareVersionStr: "1", SoftwareVersion: 1, SoftwareVersionStr: "1",
 		ManufacturingDate: "20260101", PartNumber: "PN", ProductURL: "https://example.org", ProductLabel: "L",
-		SerialNumber: "S", ProductAppearance: ProductAppearanceStruct{Finish: 2, PrimaryColor: 3},
+		SerialNumber: "S", ProductAppearance: &bdbidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bdbidef.ColorEnum](3)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, full, bdbidef.Definition, 0)
-	spectest.RoundTripEvent(t, bdbidef.Definition, bdbidef.EventReachableChanged, ReachableChangedEvent{ReachableNewValue: true})
+	spectest.RoundTripEvent(t, bdbidef.Definition, bdbidef.EventReachableChanged, bdbidef.ReachableChangedEvent{ReachableNewValue: true})
 }
 
 // TestGeneralDiagnosticsMatchesTheGeneratedDefinition holds
@@ -157,9 +158,9 @@ func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.RoundTripCommand(t, gendiagdef.Definition, gendiagdef.CmdPayloadTestResponse, spec.Response, resp.(PayloadTestResponse))
+	spectest.RoundTripCommand(t, gendiagdef.Definition, gendiagdef.CmdPayloadTestResponse, spec.Response, resp.(gendiagdef.PayloadTestResponse))
 	if _, err := g.MatterInvoke(context.Background(), gendiagdef.CmdTestEventTrigger,
-		TestEventTriggerRequest{EnableKey: key, EventTrigger: 1}); err != nil {
+		gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: 1}); err != nil {
 		t.Errorf("TestEventTrigger: %v", err)
 	}
 	resp, err = g.MatterInvoke(context.Background(), gendiagdef.CmdTimeSnapshot, gendiagdef.TimeSnapshotRequest{})
@@ -242,7 +243,7 @@ func TestOTARequestorMatchesTheGeneratedDefinition(t *testing.T) {
 
 func TestPowerSourceConfigurationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	p, err := NewPowerSourceConfiguration([]uint16{3})
+	p, err := NewPowerSourceConfiguration([]datatype.EndpointNumber{3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +255,7 @@ func TestEcosystemInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	e := NewEcosystemInformation(&ecoDir{})
 	spectest.CheckServer(t, e, ecodef.Definition, 0)
 	// Both lists need Manage to read ("R F M").
-	for _, id := range []uint32{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {
+	for _, id := range []datatype.AttributeID{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {
 		if got := e.MinReadPrivilege(id); got != 4 {
 			t.Errorf("MinReadPrivilege(0x%04X) = %d, want Manage (4)", id, got)
 		}

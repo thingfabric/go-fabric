@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -65,9 +66,9 @@ func marshalEventFilters(enc *tlv.Encoder, tag uint8, filters []EventMinimumNumb
 	for _, f := range filters {
 		enc.StartStruct(tlv.AnonymousTag())
 		if f.HasNodeID {
-			enc.PutUint(tlv.ContextTag(0), f.NodeID)
+			enc.PutUint(tlv.ContextTag(0), uint64(f.NodeID))
 		}
-		enc.PutUint(tlv.ContextTag(1), f.EventMin)
+		enc.PutUint(tlv.ContextTag(1), uint64(f.EventMin))
 		_ = enc.EndContainer()
 	}
 	_ = enc.EndContainer()
@@ -92,7 +93,7 @@ func marshalDataVersionFilter(enc *tlv.Encoder, f DataVersionFilter) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.StartList(tlv.ContextTag(0))
 	if f.HasNodeID {
-		enc.PutUint(tlv.ContextTag(0), f.NodeID)
+		enc.PutUint(tlv.ContextTag(0), uint64(f.NodeID))
 	}
 	enc.PutUint(tlv.ContextTag(1), uint64(f.Endpoint))
 	enc.PutUint(tlv.ContextTag(2), uint64(f.Cluster))
@@ -114,8 +115,8 @@ func DataVersionFilterSize(f DataVersionFilter) int {
 
 // MarshalTLV encodes w as a client sends it: [WriteRequest.MarshalTLVWith]
 // with the zero [RequestEncoding], every flag written.
-func (w WriteRequest) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWriter) {
-	w.MarshalTLVWith(enc, valueWriter, RequestEncoding{})
+func (w WriteRequest) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWriter) error {
+	return w.MarshalTLVWith(enc, valueWriter, RequestEncoding{})
 }
 
 // RequestEncoding is how a client's Invoke or Write request flags go on
@@ -186,7 +187,12 @@ func requestFlagsForSending(omitFalseFlags, group bool, peer, own uint16) Reques
 // at db021da0) — MoreChunkedMessages (3), always written, false
 // when no chunk follows (Write.ts:86-88 at db91886c), and
 // InteractionModelRevision (0xFF).
-func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, valueWriter AttributeValueWriter, how RequestEncoding) {
+//
+// A value valueWriter cannot encode fails the request: the error names
+// the attribute's path and wraps the writer's ([ErrUnencodableValue]),
+// and enc holds a partial request the caller discards — a client never
+// sends a value in place of the one it was asked to write.
+func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, valueWriter AttributeValueWriter, how RequestEncoding) error {
 	enc.StartStruct(tlv.AnonymousTag())
 	if w.SuppressResponse {
 		enc.PutBool(tlv.ContextTag(tagWriteReqSuppressResponse), true)
@@ -201,13 +207,15 @@ func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, valueWriter AttributeValu
 			enc.PutUint(tlv.ContextTag(tagAttributeDataDataVersion), uint64(a.DataVersion))
 		}
 		a.Path.MarshalTLV(enc, tlv.ContextTag(tagAttributeDataPath))
-		valueWriter(enc, tlv.ContextTag(tagAttributeDataValue), a.Value)
+		if err := valueWriter(enc, tlv.ContextTag(tagAttributeDataValue), a.Value); err != nil {
+			return fmt.Errorf("im: write request: attribute %d/0x%04X/0x%04X: %w", a.Path.Endpoint, uint32(a.Path.Cluster), uint32(a.Path.Attribute), err)
+		}
 		_ = enc.EndContainer()
 	}
 	_ = enc.EndContainer()
 	enc.PutBool(tlv.ContextTag(tagWriteReqMoreChunked), w.MoreChunkedMessages)
 	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
-	_ = enc.EndContainer()
+	return enc.EndContainer()
 }
 
 // MarshalTLV encodes r as a client sends it — matter.js
@@ -354,16 +362,16 @@ func readReportPathFields(dec *tlv.Decoder) (p ConcreteAttributePath, compressed
 		case tagAttrPathEnableTagCompression:
 			compressed, err = boolField(el)
 		case tagAttrPathNode:
-			p.Node, err = uint64Field(el)
+			p.Node, err = idField[datatype.NodeID](el)
 			p.HasNode = true
 		case tagAttrPathEndpoint:
-			p.Endpoint, err = uint16Field(el)
+			p.Endpoint, err = idField[datatype.EndpointNumber](el)
 			p.HasEndpoint = true
 		case tagAttrPathCluster:
-			p.Cluster, err = uint32Field(el)
+			p.Cluster, err = idField[datatype.ClusterID](el)
 			p.HasCluster = true
 		case tagAttrPathAttribute:
-			p.Attribute, err = uint32Field(el)
+			p.Attribute, err = idField[datatype.AttributeID](el)
 			p.HasAttribute = true
 		case tagAttrPathListIndex:
 			p.HasListIndex = true
@@ -590,7 +598,7 @@ func readAttributeReportData(dec *tlv.Decoder, rep *AttributeReport, valueReader
 		case tagAttributeDataDataVersion:
 			// TlvUInt32 (TlvAttributeReportData.ts:15): refused when wider,
 			// never masked ([uintField]).
-			if rep.DataVersion, err = uint32Field(el); err != nil {
+			if rep.DataVersion, err = idField[datatype.DataVersion](el); err != nil {
 				return err
 			}
 			rep.HasDataVersion = true
@@ -731,7 +739,7 @@ func readEventDataFields(dec *tlv.Decoder, rep *EventReport, eventReader EventDa
 				return err
 			}
 		case tagEventDataNumber:
-			if rep.Number, err = uint64Field(el); err != nil {
+			if rep.Number, err = idField[datatype.EventNumber](el); err != nil {
 				return err
 			}
 		case tagEventDataPriority:

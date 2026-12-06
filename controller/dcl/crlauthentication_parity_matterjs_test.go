@@ -34,6 +34,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // DclCrlAuthenticationTest.ts:33-34.
@@ -43,7 +45,10 @@ const (
 )
 
 // dclCrlIDs are the Matter vendor and product id of a Name.
-type dclCrlIDs struct{ vid, pid *uint16 }
+type dclCrlIDs struct {
+	vid *datatype.VendorID
+	pid *uint16
+}
 
 // dclCrlTLV is one DER TLV.
 func dclCrlTLV(tag byte, parts ...[]byte) []byte {
@@ -125,7 +130,8 @@ type dclCrlIssueOptions struct {
 	ca                 bool
 	noAKID             bool
 	key, signingKey    *ecdsa.PrivateKey
-	vid, pid           *uint16
+	vid                *datatype.VendorID
+	pid                *uint16
 	withoutCRLSign     bool
 	withoutKeyCertSign bool
 	issuerName         string
@@ -449,7 +455,7 @@ func dclCrlBy(t *testing.T, signer dclCrlSigner, o dclCrlOptions, serials ...str
 func TestDclCrlAuthenticationSignerForms(t *testing.T) {
 	t.Parallel()
 	paa := dclCrlIssue(t, "Test PAA", dclCrlIssueOptions{ca: true})
-	vid := u16(0xFFF1)
+	vid := new(datatype.VendorID(0xFFF1))
 	by := func(t *testing.T, c dclCrlIssued) []byte {
 		t.Helper()
 		return dclCrlBy(t, c.crlSigner(), dclCrlOptions{})
@@ -595,7 +601,7 @@ func TestDclCrlAuthenticationVendorAndProduct(t *testing.T) {
 
 	t.Run("ignores a PAA signer of another vendor", func(t *testing.T) {
 		t.Parallel()
-		vendorPAA := dclCrlIssue(t, "Vendor PAA", dclCrlIssueOptions{ca: true, vid: u16(0xFFF2)})
+		vendorPAA := dclCrlIssue(t, "Vendor PAA", dclCrlIssueOptions{ca: true, vid: new(datatype.VendorID(0xFFF2))})
 		dclCrlWant(t, dclCrlRevoked(t, vendorPAA.skid, []dclCrlPoint{{signer: vendorPAA.der, isPAA: true, vid: u16(0xFFF1), crl: by(t, vendorPAA)}}, dclCrlPAA(vendorPAA.der)), false)
 	})
 	t.Run("ignores a PAI without a VendorID", func(t *testing.T) {
@@ -609,12 +615,12 @@ func TestDclCrlAuthenticationVendorAndProduct(t *testing.T) {
 	})
 	t.Run("accepts a PAI of the entry's vendor and product", func(t *testing.T) {
 		t.Parallel()
-		pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: u16(0xFFF1), pid: u16(0x8000)})
+		pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: new(datatype.VendorID(0xFFF1)), pid: new(uint16(0x8000))})
 		dclCrlWant(t, dclCrlRevoked(t, pai.skid, []dclCrlPoint{{signer: pai.der, vid: u16(0xFFF1), pid: u16(0x8000), crl: by(t, pai)}}, dclCrlPAA(paa.der)), true)
 	})
 	t.Run("accepts a PAI with product ID 0 on an entry the DCL states without product", func(t *testing.T) {
 		t.Parallel()
-		pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: u16(0xFFF1), pid: u16(0)})
+		pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: new(datatype.VendorID(0xFFF1)), pid: new(uint16(0))})
 		dclCrlWant(t, dclCrlRevoked(t, pai.skid, []dclCrlPoint{{signer: pai.der, vid: u16(0xFFF1), crl: by(t, pai)}}, dclCrlPAA(paa.der)), true)
 	})
 	for _, tc := range []struct {
@@ -623,7 +629,7 @@ func TestDclCrlAuthenticationVendorAndProduct(t *testing.T) {
 	}{{"another product", u16(0x8001)}, {"no product", nil}} {
 		t.Run("ignores a PAI with a product ID on an entry for "+tc.description, func(t *testing.T) {
 			t.Parallel()
-			pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: u16(0xFFF1), pid: u16(0x8000)})
+			pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: new(datatype.VendorID(0xFFF1)), pid: new(uint16(0x8000))})
 			dclCrlWant(t, dclCrlRevoked(t, pai.skid, []dclCrlPoint{{signer: pai.der, vid: u16(0xFFF1), pid: tc.pid, crl: by(t, pai)}}, dclCrlPAA(paa.der)), false)
 		})
 	}
@@ -713,7 +719,7 @@ func TestDclCrlAuthenticationAuthorityName(t *testing.T) {
 
 	t.Run("files the revocations of an indirect CRL under the delegating PAI's name", func(t *testing.T) {
 		t.Parallel()
-		pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: u16(0xFFF1)})
+		pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: new(datatype.VendorID(0xFFF1))})
 		delegate := dclCrlIssue(t, "PAI CRL signer", dclCrlIssueOptions{issuer: &pai})
 		crl := dclCrlBy(t, delegate.crlSigner(), dclCrlOptions{issuerDN: dclCrlName(delegate.name, dclCrlIDs{}, false)})
 		dcl := dclCrlServe(t, newFakeDCL(t), pai.skid, []dclCrlPoint{{signer: delegate.der, delegator: pai.der, crl: crl}}, dclCrlPAA(paa.der))
@@ -832,9 +838,9 @@ func TestDclCrlAuthenticationPartitions(t *testing.T) {
 	t.Run("requires no Issuing Distribution Point from entries of different vendors", func(t *testing.T) {
 		t.Parallel()
 		pa := partition(t, a, dclCrlOptions{}, dclCrlRevokedSerial)
-		pa.vid = u16(0xFFF1)
+		pa.vid = new(uint16(0xFFF1))
 		pb := partition(t, b, dclCrlOptions{}, dclCrlOtherRevoked)
-		pb.vid = u16(0xFFF2)
+		pb.vid = new(uint16(0xFFF2))
 		r, o := both(t, newFakeDCL(t), pa, pb)
 		dclCrlWant(t, r, true)
 		dclCrlWant(t, o, true)

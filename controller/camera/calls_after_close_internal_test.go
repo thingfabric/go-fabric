@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestCallsAfterCloseAreRefused (review II, R2-P1-cam-b-04,
@@ -35,8 +36,8 @@ func TestCallsAfterCloseAreRefused(t *testing.T) {
 	// The raw route's own commands reach the camera through the service's
 	// client I/O.
 	var raw []uint32
-	x.s.io = &clientIO{svc: x.s, send: func(_ context.Context, _ target, _, command uint32, _ spec.Encodable) (any, error) {
-		raw = append(raw, command)
+	x.s.io = &clientIO{svc: x.s, send: func(_ context.Context, _ target, _ datatype.ClusterID, command datatype.CommandID, _ spec.Encodable) (any, error) {
+		raw = append(raw, uint32(command))
 		return nil, nil
 	}}
 	io := x.s.m.io.(routedIO).fakeIO
@@ -50,19 +51,19 @@ func TestCallsAfterCloseAreRefused(t *testing.T) {
 	if err := p.EndSession(t.Context(), wpdef.EndSessionRequest{WebRtcSessionId: 42}, "conn-2"); !errors.Is(err, ErrClosed) {
 		t.Errorf("Provider.EndSession after Close = %v, want ErrClosed", err)
 	}
-	if _, err := x.s.Snapshot(t.Context(), SnapshotRequest{Node: node, Endpoint: tEndpoint}); !errors.Is(err, ErrClosed) {
+	if _, err := x.s.Snapshot(t.Context(), SnapshotRequest{Node: node, Endpoint: datatype.EndpointNumber(tEndpoint)}); !errors.Is(err, ErrClosed) {
 		t.Errorf("Snapshot after Close = %v, want ErrClosed", err)
 	}
-	if _, err := x.s.StopSession(t.Context(), node, tEndpoint, 42, "conn-2"); !errors.Is(err, ErrClosed) {
+	if _, err := x.s.StopSession(t.Context(), node, datatype.EndpointNumber(tEndpoint), 42, "conn-2"); !errors.Is(err, ErrClosed) {
 		t.Errorf("StopSession after Close = %v, want ErrClosed", err)
 	}
-	if _, err := x.s.Capabilities(t.Context(), node, tEndpoint); !errors.Is(err, ErrClosed) {
+	if _, err := x.s.Capabilities(t.Context(), node, datatype.EndpointNumber(tEndpoint)); !errors.Is(err, ErrClosed) {
 		t.Errorf("Capabilities after Close = %v, want ErrClosed", err)
 	}
-	if err := x.s.ReleaseStream(t.Context(), node, tEndpoint, StreamVideo, 1); !errors.Is(err, ErrClosed) {
+	if err := x.s.ReleaseStream(t.Context(), node, datatype.EndpointNumber(tEndpoint), StreamVideo, 1); !errors.Is(err, ErrClosed) {
 		t.Errorf("ReleaseStream after Close = %v, want ErrClosed", err)
 	}
-	if _, err := x.s.StopByKey(t.Context(), node, tEndpoint, "conn-1", "a"); !errors.Is(err, ErrClosed) {
+	if _, err := x.s.StopByKey(t.Context(), node, datatype.EndpointNumber(tEndpoint), "conn-1", "a"); !errors.Is(err, ErrClosed) {
 		t.Errorf("StopByKey after Close = %v, want ErrClosed", err)
 	}
 	if _, err := sess.Stop(t.Context()); !errors.Is(err, ErrClosed) {

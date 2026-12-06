@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestCertificateUpdateListsBounded (review II, R2-P6-bound-1911): of a
@@ -149,14 +151,14 @@ func TestCertificateWaitersHonourTheirContext(t *testing.T) {
 func TestCertificatesPerRootAnswerBounded(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
-	root := mint(t, certSpec{cn: "Root", vid: u16(0xFFF1), ca: true, noAKID: true}, nil)
+	root := mint(t, certSpec{cn: "Root", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true}, nil)
 	subject := base64.StdEncoding.EncodeToString(root.cert.RawSubject)
 	certs := make([]any, 0, 1+maxCertificatesPerRootAnswer+4)
 	certs = append(certs, certRecord(root, subject, true))
 	minted := make([]testCert, 0, 1+maxCertificatesPerRootAnswer+4)
 	minted = append(minted, root)
 	for i := range maxCertificatesPerRootAnswer + 4 {
-		c := mint(t, certSpec{cn: fmt.Sprintf("Extra %d", i), vid: u16(0xFFF1), ca: true, noAKID: true}, nil)
+		c := mint(t, certSpec{cn: fmt.Sprintf("Extra %d", i), vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true}, nil)
 		minted = append(minted, c)
 		certs = append(certs, certRecord(c, subject, true))
 	}

@@ -12,14 +12,15 @@ import (
 	"slices"
 	"strings"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/clock"
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -58,7 +59,7 @@ type Options struct {
 	// (support/chip-testing/src/BridgeTestInstance.ts:323-335). A listed
 	// device type's mandatory clusters are required of the endpoint as its
 	// own type's are; an id the schema does not know is refused.
-	DeviceTypes []schema.DeviceTypeID
+	DeviceTypes []datatype.DeviceTypeID
 	// Tags are the semantic tags the endpoint's Descriptor serves in
 	// TagList ([endpoint.Spec.Tags]); they tell sibling parts of one
 	// device type apart (BridgeTestInstance.ts:306-317, CommonNumberTag).
@@ -71,9 +72,15 @@ type Options struct {
 	Surface surface.Policies
 }
 
+// The names below are the lower packages' own, re-exported so a host that
+// declares a device through this package names [Options]' field types
+// without importing cluster/spec/descriptor or endpoint, as node's facade
+// does for its own (node/facade.go). Each is an alias, the same type as its
+// original: a value passes between the two names unconverted.
+
 // SemanticTag is one entry of a Descriptor's TagList, as [Options].Tags
-// declares it ([mattercore.SemanticTag]).
-type SemanticTag = mattercore.SemanticTag
+// declares it ([descdef.Semtag]).
+type SemanticTag = descdef.Semtag
 
 // SourceKey is the type of [Options].StableKey ([endpoint.SourceKey]).
 type SourceKey = endpoint.SourceKey
@@ -96,7 +103,7 @@ type StringKey = endpoint.StringKey
 type Declaration interface {
 	// ClusterID is the cluster declared; 0 for a statement about the
 	// device as a whole.
-	ClusterID() uint32
+	ClusterID() datatype.ClusterID
 	// ClusterDeclaration is the declaration in the form the kit applies
 	// it.
 	ClusterDeclaration() specserver.ClusterDeclaration
@@ -112,13 +119,13 @@ type clusterOption struct {
 	undeclared bool
 }
 
-func (o clusterOption) ClusterID() uint32                                 { return o.decl.Cluster }
+func (o clusterOption) ClusterID() datatype.ClusterID                     { return o.decl.Cluster }
 func (o clusterOption) ClusterDeclaration() specserver.ClusterDeclaration { return o.decl }
 
 // deviceOption is an option about the device as a whole.
 type deviceOption func(*settings)
 
-func (deviceOption) ClusterID() uint32 { return 0 }
+func (deviceOption) ClusterID() datatype.ClusterID { return 0 }
 func (deviceOption) ClusterDeclaration() specserver.ClusterDeclaration {
 	return specserver.ClusterDeclaration{}
 }
@@ -138,19 +145,19 @@ type settings struct {
 	// self is the device's endpoint number once assembled
 	// ([Device.EndpointNumber]): a default PowerSource names it in its
 	// EndpointList.
-	self     func() (uint16, bool)
-	features map[uint32]uint32
-	optional map[uint32]bool
-	servers  map[uint32]contract.ClusterServer
+	self     func() (datatype.EndpointNumber, bool)
+	features map[datatype.ClusterID]uint32
+	optional map[datatype.ClusterID]bool
+	servers  map[datatype.ClusterID]contract.ClusterServer
 	// serverOrder is the order the host's servers were declared in; a host
 	// server for a cluster the type does not list is mounted in it.
-	serverOrder []uint32
+	serverOrder []datatype.ClusterID
 	notifier    contract.ChangeNotifier
-	initial     map[uint32]map[uint32]any
-	elements    map[uint32]specserver.Selection
+	initial     map[datatype.ClusterID]map[datatype.AttributeID]any
+	elements    map[datatype.ClusterID]specserver.Selection
 	// clients are the client clusters [WithClientClusters] declared, in
 	// call order.
-	clients []uint32
+	clients []datatype.ClusterID
 	// measurements are the [Measurement] sources, in call order.
 	measurements []contract.MeasurementSource
 	// clock is the device's clock, for the servers the device builds.
@@ -158,21 +165,21 @@ type settings struct {
 	// typed are the clusters a generated Declare declared; attach their
 	// hooks once the server is built; ports and transitions what their
 	// kit servers are built with.
-	typed       map[uint32]bool
-	implied     map[uint32]specserver.Selection
-	attach      map[uint32][]func(contract.ClusterServer) error
-	ports       map[uint32]any
-	transitions map[uint32]bool
+	typed       map[datatype.ClusterID]bool
+	implied     map[datatype.ClusterID]specserver.Selection
+	attach      map[datatype.ClusterID][]func(contract.ClusterServer) error
+	ports       map[datatype.ClusterID]any
+	transitions map[datatype.ClusterID]bool
 	// declared are the clusters whose declaration carries a port or a
 	// feature selection: their self-held server is asked for.
-	declared map[uint32]bool
+	declared map[datatype.ClusterID]bool
 	// identify are the hooks of an identifydef.Declare, installed on the
 	// device's Identify handlers ([Device.Identify]).
 	identify []func(contract.ClusterServer) error
 	// measured are the clusters a measurement source projects, which the
 	// assembler builds; cut is what the surface policies removed
 	// (compose).
-	measured map[uint32]bool
+	measured map[datatype.ClusterID]bool
 	cut      surfaceCut
 	// bindings are the self-held servers' subscriptions on host ports
 	// (defaultBuild.bind), the device's once New succeeds.
@@ -184,17 +191,17 @@ type settings struct {
 	// generated are the clusters served by the generated default server
 	// (defaultServer's specserver.New, the generated behavior), whose
 	// declared commands [Device.checkDeclaredCommands] holds to a handler.
-	generated map[uint32]*specserver.Server
+	generated map[datatype.ClusterID]*specserver.Server
 }
 
 func newSettings() *settings {
 	return &settings{
-		features: map[uint32]uint32{}, optional: map[uint32]bool{},
-		servers: map[uint32]contract.ClusterServer{}, initial: map[uint32]map[uint32]any{},
-		elements: map[uint32]specserver.Selection{}, typed: map[uint32]bool{}, implied: map[uint32]specserver.Selection{},
-		attach: map[uint32][]func(contract.ClusterServer) error{}, ports: map[uint32]any{},
-		transitions: map[uint32]bool{}, declared: map[uint32]bool{},
-		generated: map[uint32]*specserver.Server{},
+		features: map[datatype.ClusterID]uint32{}, optional: map[datatype.ClusterID]bool{},
+		servers: map[datatype.ClusterID]contract.ClusterServer{}, initial: map[datatype.ClusterID]map[datatype.AttributeID]any{},
+		elements: map[datatype.ClusterID]specserver.Selection{}, typed: map[datatype.ClusterID]bool{}, implied: map[datatype.ClusterID]specserver.Selection{},
+		attach: map[datatype.ClusterID][]func(contract.ClusterServer) error{}, ports: map[datatype.ClusterID]any{},
+		transitions: map[datatype.ClusterID]bool{}, declared: map[datatype.ClusterID]bool{},
+		generated: map[datatype.ClusterID]*specserver.Server{},
 	}
 }
 
@@ -340,7 +347,7 @@ func (s *settings) merge(decl specserver.ClusterDeclaration, mount bool) {
 	if decl.Initial != nil {
 		m := s.initial[id]
 		if m == nil {
-			m = map[uint32]any{}
+			m = map[datatype.AttributeID]any{}
 			s.initial[id] = m
 		}
 		maps.Copy(m, decl.Initial)
@@ -401,20 +408,20 @@ func checkServedIDs(srv contract.ClusterServer) error {
 			errs = append(errs, fmt.Errorf("%s 0x%08X: %w", kind, id, err))
 		}
 	}
-	named("cluster", srv.MatterClusterID(), spec.CheckClusterID(srv.MatterClusterID()))
+	named("cluster", uint32(srv.MatterClusterID()), spec.CheckClusterID(srv.MatterClusterID()))
 	if l, ok := srv.(contract.ClusterAttributeLister); ok {
 		for _, id := range l.MatterAttributes() {
-			named("attribute", id, spec.CheckAttributeID(id))
+			named("attribute", uint32(id), spec.CheckAttributeID(id))
 		}
 	}
 	if l, ok := srv.(contract.ClusterCommandLister); ok {
 		for _, id := range append(l.MatterAcceptedCommands(), l.MatterGeneratedCommands()...) {
-			named("command", id, spec.CheckCommandID(id))
+			named("command", uint32(id), spec.CheckCommandID(id))
 		}
 	}
 	if l, ok := srv.(contract.ClusterEventLister); ok {
 		for _, id := range l.MatterEvents() {
-			named("event", id, spec.CheckEventID(id))
+			named("event", uint32(id), spec.CheckEventID(id))
 		}
 	}
 	return errors.Join(errs...)
@@ -469,6 +476,6 @@ func WithChangeNotifier(n contract.ChangeNotifier) Declaration {
 // #selectClientClusters reads the type's clientClusters). A declared
 // bindable application client makes Base mandate Binding, which the
 // assembler then mounts where the type does not ([endpoint.Spec.ClientClusters]).
-func WithClientClusters(clusterIDs ...uint32) Declaration {
+func WithClientClusters(clusterIDs ...datatype.ClusterID) Declaration {
 	return deviceOption(func(s *settings) { s.clients = append(s.clients, clusterIDs...) })
 }

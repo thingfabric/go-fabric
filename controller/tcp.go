@@ -102,7 +102,9 @@ func localParameters(t TCPConfig, s *SessionIntervals) *sessionparams.Parameters
 		return nil
 	}
 	p := exchange.DefaultLocalParameters()
-	s.apply(&p)
+	if s != nil {
+		s.Apply(&p)
+	}
 	if !t.Incoming && !t.Outgoing {
 		return &p
 	}

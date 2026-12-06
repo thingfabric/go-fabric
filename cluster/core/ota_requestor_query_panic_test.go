@@ -6,12 +6,14 @@ package core
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // panickingConnector fails a query by panicking.
 type panickingConnector struct{}
 
-func (panickingConnector) ConnectOtaProvider(context.Context, uint8, uint64) (OtaProviderSession, error) {
+func (panickingConnector) ConnectOtaProvider(context.Context, datatype.FabricIndex, datatype.NodeID) (OtaProviderSession, error) {
 	panic("connector panics")
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -36,7 +37,7 @@ func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { m.HandleDatagram(buf, src) })
+		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { m.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	t.Cleanup(func() { cancel(); <-served; _ = l.Close() })
 
@@ -51,7 +52,7 @@ func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {
 	onReceive := func(msg *Message, _ bool) {
 		mu.Lock()
 		defer mu.Unlock()
-		counters = append(counters, msg.Counter)
+		counters = append(counters, uint32(msg.Counter))
 		if len(counters) == burst {
 			close(all)
 		}
@@ -70,11 +71,11 @@ func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {
 	for i := range burst {
 		hdr := message.Header{SessionID: s.ID()}
 		proto := message.ProtocolHeader{Opcode: im.OpcodeReportData, ExchangeID: xs[i%spread].ID(), ProtocolID: im.InteractionModelProtocolID}
-		sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), 0x15, 0x18))
+		sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), 0x15, 0x18))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := peer.Write(append(hdr.Marshal(), sealed.Ciphertext...)); err != nil {
+		if _, err := peer.Write(append(headerBytes(hdr), sealed.Ciphertext...)); err != nil {
 			t.Fatal(err)
 		}
 	}

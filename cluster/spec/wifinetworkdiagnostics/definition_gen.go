@@ -15,43 +15,44 @@ package wifinetworkdiagnostics
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0036
-	Name             = "WiFiNetworkDiagnostics"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0036
+	Name                         = "WiFiNetworkDiagnostics"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrBssid                  uint32 = 0x0000 // octstr, M, R V, X
-	AttrSecurityType           uint32 = 0x0001 // SecurityTypeEnum, M, R V, X
-	AttrWiFiVersion            uint32 = 0x0002 // WiFiVersionEnum, M, R V, X
-	AttrChannelNumber          uint32 = 0x0003 // uint16, M, R V, X
-	AttrRssi                   uint32 = 0x0004 // int8, M, R V, X C
-	AttrBeaconLostCount        uint32 = 0x0005 // uint32, ERRCNT, R V, X C
-	AttrBeaconRxCount          uint32 = 0x0006 // uint32, PKTCNT, R V, X C
-	AttrPacketMulticastRxCount uint32 = 0x0007 // uint32, PKTCNT, R V, X C
-	AttrPacketMulticastTxCount uint32 = 0x0008 // uint32, PKTCNT, R V, X C
-	AttrPacketUnicastRxCount   uint32 = 0x0009 // uint32, PKTCNT, R V, X C
-	AttrPacketUnicastTxCount   uint32 = 0x000A // uint32, PKTCNT, R V, X C
-	AttrCurrentMaxRate         uint32 = 0x000B // uint64, O, R V, X C
-	AttrOverrunCount           uint32 = 0x000C // uint64, ERRCNT, R V, X C
+	AttrBssid                  datatype.AttributeID = 0x0000 // octstr, M, R V, X
+	AttrSecurityType           datatype.AttributeID = 0x0001 // SecurityTypeEnum, M, R V, X
+	AttrWiFiVersion            datatype.AttributeID = 0x0002 // WiFiVersionEnum, M, R V, X
+	AttrChannelNumber          datatype.AttributeID = 0x0003 // uint16, M, R V, X
+	AttrRssi                   datatype.AttributeID = 0x0004 // int8, M, R V, X C
+	AttrBeaconLostCount        datatype.AttributeID = 0x0005 // uint32, ERRCNT, R V, X C
+	AttrBeaconRxCount          datatype.AttributeID = 0x0006 // uint32, PKTCNT, R V, X C
+	AttrPacketMulticastRxCount datatype.AttributeID = 0x0007 // uint32, PKTCNT, R V, X C
+	AttrPacketMulticastTxCount datatype.AttributeID = 0x0008 // uint32, PKTCNT, R V, X C
+	AttrPacketUnicastRxCount   datatype.AttributeID = 0x0009 // uint32, PKTCNT, R V, X C
+	AttrPacketUnicastTxCount   datatype.AttributeID = 0x000A // uint32, PKTCNT, R V, X C
+	AttrCurrentMaxRate         datatype.AttributeID = 0x000B // uint64, O, R V, X C
+	AttrOverrunCount           datatype.AttributeID = 0x000C // uint64, ERRCNT, R V, X C
 )
 
 // Command ids.
 const (
-	CmdResetCounts uint32 = 0x00 // request → status, ERRCNT
+	CmdResetCounts datatype.CommandID = 0x00 // request → status, ERRCNT
 )
 
 // Event ids.
 const (
-	EventDisconnection      uint32 = 0x00 // info, O
-	EventAssociationFailure uint32 = 0x01 // info, O
-	EventConnectionStatus   uint32 = 0x02 // info, O
+	EventDisconnection      datatype.EventID = 0x00 // info, O
+	EventAssociationFailure datatype.EventID = 0x01 // info, O
+	EventConnectionStatus   datatype.EventID = 0x02 // info, O
 )
 
 // Feature is a WiFiNetworkDiagnostics FeatureMap bit.

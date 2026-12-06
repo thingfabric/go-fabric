@@ -23,6 +23,7 @@ import (
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -37,7 +38,7 @@ import (
 var nvHeat = nvCase{key: "thermo", build: nvDevice(device.NewThermostat, thermostatdef.Declare{Features: thermostatdef.FeatureHeating}), cluster: thermostatdef.ClusterID, attr: thermostatdef.AttrOccupiedHeatingSetpoint}
 
 // nvRaise invokes SetpointRaiseLower(Heat, +1 °C) on ep.
-func nvRaise(t *testing.T, n *node.Node, ep uint16) {
+func nvRaise(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 	t.Helper()
 	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(t.Context(),
 		im.ConcreteCommandPath{Endpoint: ep, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetpointRaiseLower, HasEndpoint: true},
@@ -62,36 +63,36 @@ func nvStoredTLV(t *testing.T, v any) string {
 // is served after a restart as it was served before it (R2-P2-dr-node-01).
 func TestNonVolatileChangeSurvivesARestart(t *testing.T) {
 	t.Parallel()
-	heat := func(ep uint16) im.ConcreteAttributePath {
+	heat := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 		return attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
 	}
-	cool := func(ep uint16) im.ConcreteAttributePath {
+	cool := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 		return attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedCoolingSetpoint)
 	}
 	auto := nvCase{key: "thermo", build: nvDevice(device.NewThermostat, thermostatdef.Declare{Features: thermostatdef.FeatureHeating | thermostatdef.FeatureCooling | thermostatdef.FeatureAutoMode})}
 	cases := map[string]struct {
 		tc     nvCase
-		change func(t *testing.T, n *node.Node, ep uint16)
-		paths  []func(uint16) im.ConcreteAttributePath
+		change func(t *testing.T, n *node.Node, ep datatype.EndpointNumber)
+		paths  []func(datatype.EndpointNumber) im.ConcreteAttributePath
 	}{
-		"command": {tc: nvHeat, paths: []func(uint16) im.ConcreteAttributePath{heat}, change: func(t *testing.T, n *node.Node, ep uint16) {
+		"command": {tc: nvHeat, paths: []func(datatype.EndpointNumber) im.ConcreteAttributePath{heat}, change: func(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 			t.Helper()
 			if st := dispatchWrite(t, n, heat(ep), int64(2100)); st != im.StatusSuccess {
 				t.Fatalf("write: %v", st)
 			}
 			nvRaise(t, n, ep)
 		}},
-		"host set": {tc: nvHeat, paths: []func(uint16) im.ConcreteAttributePath{heat}, change: func(t *testing.T, n *node.Node, ep uint16) {
+		"host set": {tc: nvHeat, paths: []func(datatype.EndpointNumber) im.ConcreteAttributePath{heat}, change: func(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 			t.Helper()
 			if st := dispatchWrite(t, n, heat(ep), int64(2100)); st != im.StatusSuccess {
 				t.Fatalf("write: %v", st)
 			}
 			srv := n.Bridge().Topology().FindByID(ep).Source.(*device.Device).Server(thermostatdef.ClusterID)
-			if err := srv.(specserver.AttributeSetter).SetAttributes(map[uint32]any{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+			if err := srv.(specserver.AttributeSetter).SetAttributes(map[datatype.AttributeID]any{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		"companion": {tc: auto, paths: []func(uint16) im.ConcreteAttributePath{heat, cool}, change: func(t *testing.T, n *node.Node, ep uint16) {
+		"companion": {tc: auto, paths: []func(datatype.EndpointNumber) im.ConcreteAttributePath{heat, cool}, change: func(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 			t.Helper()
 			if st := dispatchWrite(t, n, heat(ep), int64(2300)); st != im.StatusSuccess {
 				t.Fatalf("write heat: %v", st)
@@ -184,7 +185,7 @@ func TestNonVolatileForgottenDeviceIsReleased(t *testing.T) {
 	if _, ok := endpointOf(t, n, nvHeat.key); ok {
 		t.Fatal("the device is still served after Forget")
 	}
-	if err := srv.(specserver.AttributeSetter).SetAttributes(map[uint32]any{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+	if err := srv.(specserver.AttributeSetter).SetAttributes(map[datatype.AttributeID]any{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 		t.Fatal(err)
 	}
 	key := "nonvolatile.thermo.0201.0012"
@@ -198,7 +199,7 @@ var nvLabelled = nvCase{key: "thermo", build: nvDevice(device.NewThermostat, the
 
 // nvForgetCase writes the heating setpoint and the UserLabel list of
 // nvLabelled's device on ep, and returns what the device served before.
-func nvForgetCase(t *testing.T, n *node.Node, ep uint16) (heat, labels string) {
+func nvForgetCase(t *testing.T, n *node.Node, ep datatype.EndpointNumber) (heat, labels string) {
 	t.Helper()
 	heatPath := attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
 	labelPath := attrPath(ep, userlabeldef.ClusterID, userlabeldef.AttrLabelList)
@@ -336,7 +337,7 @@ func TestNonVolatileHostRootServerIsTheHosts(t *testing.T) {
 		t.Helper()
 		srv, err := specserver.New(fancontroldef.Definition, specserver.Selection{}, specserver.Config{Initial: fancontroldef.Patch{
 			FanMode: new(fancontroldef.FanModeEnum), FanModeSequence: new(fancontroldef.FanModeSequenceEnum),
-			PercentCurrent: new(uint8), Null: []uint32{fancontroldef.AttrPercentSetting},
+			PercentCurrent: new(uint8), Null: []datatype.AttributeID{fancontroldef.AttrPercentSetting},
 		}.AttributeValues()})
 		if err != nil {
 			t.Fatal(err)
@@ -370,7 +371,7 @@ func TestNonVolatileHostRootServerIsTheHosts(t *testing.T) {
 func TestNonVolatileWriteNotHeldBehindAnotherAttributesVeto(t *testing.T) {
 	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})
-	slow := nvDevice(device.NewDimmableLight, levelcontroldef.Declare{OnWrite: func(context.Context, levelcontroldef.State, uint32) error {
+	slow := nvDevice(device.NewDimmableLight, levelcontroldef.Declare{OnWrite: func(context.Context, levelcontroldef.State, datatype.AttributeID) error {
 		close(entered)
 		<-release
 		return nil
@@ -389,7 +390,7 @@ func TestNonVolatileWriteNotHeldBehindAnotherAttributesVeto(t *testing.T) {
 	}
 	slowEP, _ := endpointOf(t, n, "slow")
 	quickEP, _ := endpointOf(t, n, "quick")
-	write := func(ep uint16, level uint64, out chan<- im.StatusCode) {
+	write := func(ep datatype.EndpointNumber, level uint64, out chan<- im.StatusCode) {
 		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, attrPath(ep, levelcontroldef.ClusterID, levelcontroldef.AttrStartUpCurrentLevel), im.AttributeValue{Value: level})
 		status := im.StatusFailure
 		if len(res) == 1 {
@@ -449,10 +450,10 @@ func TestNonVolatileWriteToAReplacedServerIsNotStored(t *testing.T) {
 		t.Fatal("the new Device is not served")
 	}
 	srv := n.Bridge().Topology().FindByID(ep).Source.(*device.Device).Server(thermostatdef.ClusterID)
-	if err := srv.(specserver.AttributeSetter).SetAttributes(map[uint32]any{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+	if err := srv.(specserver.AttributeSetter).SetAttributes(map[datatype.AttributeID]any{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 		t.Fatal(err)
 	}
-	path := func(ep uint16) im.ConcreteAttributePath {
+	path := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 		return attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
 	}
 	served := dispatchRead(t, n, path(ep))
@@ -493,10 +494,10 @@ func TestNonVolatileRestoreStoresNoValueNobodyChose(t *testing.T) {
 	cfg := minimalConfig(nil)
 	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
 	auto := nvCase{key: "thermo", build: nvDevice(device.NewThermostat, thermostatdef.Declare{Features: thermostatdef.FeatureHeating | thermostatdef.FeatureCooling | thermostatdef.FeatureAutoMode})}
-	heat := func(ep uint16) im.ConcreteAttributePath {
+	heat := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 		return attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
 	}
-	cool := func(ep uint16) im.ConcreteAttributePath {
+	cool := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 		return attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedCoolingSetpoint)
 	}
 	n, ep := nvRun(t, cfg, auto)

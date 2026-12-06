@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -117,7 +118,7 @@ func threadStatusOf(t *testing.T, err error) im.StatusCode {
 func newThreadNC(t *testing.T, br *simBorderRouter, armed *bool, crumbs *[]uint64) *ThreadNetworkCommissioning {
 	t.Helper()
 	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-		BorderRouter: br, FailSafe: func() (uint8, bool) { return 0, *armed },
+		BorderRouter: br, FailSafe: func() (datatype.FabricIndex, bool) { return 0, *armed },
 		SetBreadcrumb: func(v uint64) { *crumbs = append(*crumbs, v) },
 	})
 	if err != nil {
@@ -141,7 +142,7 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	br := &simBorderRouter{active: slices.Clone(threadDataset), attached: true, enabled: true}
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		netcommAttrMaxNetworks:                 uint8(1),
 		netcommAttrScanMaxTimeSeconds:          uint8(10),
 		netcommAttrConnectMaxTimeSeconds:       uint8(20),
@@ -154,8 +155,8 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", id, v, v, want)
 		}
 	}
-	for _, id := range []uint32{netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue} {
-		if v, ok := n.MatterRead(id); !ok || v != nil {
+	for _, id := range []uint32{uint32(netcommAttrLastNetworkingStatus), uint32(netcommAttrLastNetworkID), uint32(netcommAttrLastConnectErrorValue)} {
+		if v, ok := n.MatterRead(datatype.AttributeID(id)); !ok || v != nil {
 			t.Errorf("attribute 0x%04X = %v, want null", id, v)
 		}
 	}
@@ -227,7 +228,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
 	ctx := context.Background()
-	invoke := func(cmd uint32, req any) (any, im.StatusCode) {
+	invoke := func(cmd datatype.CommandID, req any) (any, im.StatusCode) {
 		resp, err := n.MatterInvoke(ctx, cmd, req)
 		return resp, threadStatusOf(t, err)
 	}
@@ -332,7 +333,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	if v, _ := n.MatterRead(netcommAttrLastNetworkID); !bytes.Equal(v.([]byte), threadExtPANID) {
 		t.Errorf("LastNetworkID = %v", v)
 	}
-	for _, cmd := range []uint32{netcommdef.CmdScanNetworks, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.CmdRemoveNetwork, netcommdef.CmdConnectNetwork, netcommdef.CmdReorderNetwork} {
+	for _, cmd := range []datatype.CommandID{netcommdef.CmdScanNetworks, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.CmdRemoveNetwork, netcommdef.CmdConnectNetwork, netcommdef.CmdReorderNetwork} {
 		if _, st := invoke(cmd, "foreign"); st != im.StatusInvalidCommand {
 			t.Errorf("command 0x%02X with a foreign payload = %v", cmd, st)
 		}
@@ -368,7 +369,7 @@ func TestThreadNetworkCommissioningInterfaceEnabled(t *testing.T) {
 	if v, _ := n.MatterRead(netcommAttrInterfaceEnabled); v != false || n.MatterDataVersion() == v0 {
 		t.Errorf("InterfaceEnabled after the border router went down = %v", v)
 	}
-	n.AttachFailSafe(func() (uint8, bool) { return 0, true }, nil)
+	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }, nil)
 	if !n.armedFor(ctx) {
 		t.Error("AttachFailSafe did not wire the fail-safe")
 	}
@@ -387,19 +388,19 @@ func TestThreadNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {
 	br := &simBorderRouter{}
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
-	n.AttachFailSafe(func() (uint8, bool) { return 2, true }, nil)
+	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 2, true }, nil)
 	add := netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset}
 	for _, cmd := range []struct {
 		name string
 		id   uint32
 		req  any
 	}{
-		{"AddOrUpdateThreadNetwork", netcommdef.CmdAddOrUpdateThreadNetwork, add},
-		{"RemoveNetwork", netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: threadExtPANID}},
-		{"ConnectNetwork", netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}},
+		{"AddOrUpdateThreadNetwork", uint32(netcommdef.CmdAddOrUpdateThreadNetwork), add},
+		{"RemoveNetwork", uint32(netcommdef.CmdRemoveNetwork), netcommdef.RemoveNetworkRequest{NetworkId: threadExtPANID}},
+		{"ConnectNetwork", uint32(netcommdef.CmdConnectNetwork), netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}},
 	} {
 		other := im.WithFabricFilter(context.Background(), false, 1)
-		if _, err := n.MatterInvoke(other, cmd.id, cmd.req); threadStatusOf(t, err) != im.StatusFailsafeRequired {
+		if _, err := n.MatterInvoke(other, datatype.CommandID(cmd.id), cmd.req); threadStatusOf(t, err) != im.StatusFailsafeRequired {
 			t.Errorf("%s under fabric 2's window from fabric 1 = %v, want FAILSAFE_REQUIRED", cmd.name, err)
 		}
 	}

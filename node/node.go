@@ -22,9 +22,11 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
@@ -161,8 +163,12 @@ type Node struct {
 	// peerClient is the peer path's own client stack when client is nil
 	// (client.go, peerStack).
 	peerClient peerClient
-	bindings   *binding.Manager
-	bindSync   bindingSync
+	// resolverNames is the DNS-SD cache the node opened at Start for its
+	// operational resolver when no client stack brought one
+	// (attachOperationalResolver); closed at Stop.
+	resolverNames *discovery.Names
+	bindings      *binding.Manager
+	bindSync      bindingSync
 	// failSafe holds the topology's fail-safe participants (failsafe.go).
 	failSafe failSafeSync
 	// matterTime holds the topology's Matter time participants
@@ -254,7 +260,7 @@ type Node struct {
 	// (OnFabricAdded's hook ran). The row of an AddNOC that failed is in
 	// neither, so its rollback does not reach the host's OnFabricRemoved.
 	announcedMu sync.Mutex
-	announced   map[uint8]bool
+	announced   map[datatype.FabricIndex]bool
 }
 
 // New builds the node: everything the reference daemon builds before
@@ -280,7 +286,7 @@ type Node struct {
 // the node was started. ctx bounds New only: the node's lifetime is its
 // own, ended by Stop. Mirrors matter.js ServerNode.create, the awaited
 // construction (packages/node/src/node/ServerNode.ts:107-127).
-func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // the composition root: one sequential wiring pass, as main.go
+func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyclo // the composition root: one sequential wiring pass, as main.go
 	// The root's surface is decided before anything is opened or built.
 	rootDecisions, rootCandidates, err := validateAndComposeRoot(&cfg)
 	if err != nil {
@@ -377,7 +383,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 		// The invoke path refuses what BasicInformation does not advertise.
 		MaxPathsPerInvoke: cfg.Limits.MaxPathsPerInvoke,
 		// The operational record advertises the reported intervals.
-		SessionIntervals: cfg.Sessions.advertised(),
+		SessionIntervals: resolvedSessions(cfg.Sessions),
 	}, n.logger)
 	if err != nil {
 		return nil, fmt.Errorf("node: bridge: %w", err)
@@ -440,7 +446,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 	// (ADR 0021).
 	n.root.DiagnosticLogs.AttachExchangeOpener(n.br)
 	n.root.DiagnosticLogs.SetLogger(n.logger)
-	n.br.AttachRootClusters(n.root.Servers())
+	if err := n.br.AttachRootClusters(n.root.Servers()); err != nil {
+		return nil, err
+	}
 	if n.commissionerControl, err = n.buildCommissionerControl(); err != nil {
 		return nil, err
 	}
@@ -512,12 +520,12 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 		return nil, fmt.Errorf("node: event number ceiling: %w", err)
 	}
 	if found {
-		n.br.EventLog().SeedNumber(ceiling)
+		n.br.EventLog().SeedNumber(datatype.EventNumber(ceiling))
 	}
 	// A refused ceiling stays unwritten in the log too, which writes it
 	// again at the next event (im.EventLog.SetCeilingPersistence).
-	n.br.EventLog().SetCeilingPersistence(func(ceiling uint64) error { //nolint:contextcheck // runs per event-number ceiling, for the node's lifetime
-		err := n.st.SetMetadataCounter(context.Background(), store.MetadataKeyEventNumber, ceiling)
+	n.br.EventLog().SetCeilingPersistence(func(ceiling datatype.EventNumber) error { //nolint:contextcheck // runs per event-number ceiling, for the node's lifetime
+		err := n.st.SetMetadataCounter(context.Background(), store.MetadataKeyEventNumber, uint64(ceiling))
 		if err != nil {
 			n.logger.Warn("eventlog.persist_ceiling", slog.Any("err", err))
 		}
@@ -684,7 +692,7 @@ func (n *Node) advertisement() (bridge.CommissioningAdvertisement, error) {
 		// RotatingID is set per advertised window
 		// (commissioningHost.rotatingID, [Commissioning].RotatingDeviceID).
 		CommissioningMode:  1, // §4.3.1.4 CM=1: standard commissioning window
-		DeviceTypeID:       uint32(pd.DeviceType),
+		DeviceTypeID:       pd.DeviceType,
 		Hints:              n.cfg.Commissioning.PairingHints,
 		PairingInstruction: n.cfg.Commissioning.PairingInstruction,
 	}, nil
@@ -780,7 +788,7 @@ func (r *rotatingDeviceID) uniqueID(ctx context.Context) ([]byte, error) {
 // identity is rebuilt from the new fabric and its operational record
 // published — the only publish a freshly commissioned fabric gets
 // (main.go:263-289 at b4ea1f96^).
-func (n *Node) fabricInstalled(ctx context.Context, fabricIndex uint8, _, _ uint64, _ []byte) {
+func (n *Node) fabricInstalled(ctx context.Context, fabricIndex datatype.FabricIndex, _, _ uint64, _ []byte) {
 	n.invalidateFabricCount()
 	if err := n.caseIDs.load(ctx, n.st, fabricIndex); err != nil {
 		n.logger.Warn("case.identity.reload_failed", slog.Any("err", err))
@@ -807,7 +815,7 @@ func (n *Node) invalidateFabricCount() {
 // fabric's record does not stay published (review II, R2-P2-fabric-05).
 // The withdraw and the publish of one fabric are ordered by the identity:
 // a removal forgets it before it withdraws ([Node.fabricRemoved]).
-func (n *Node) announceInstalled(ctx context.Context, fabricIndex uint8) bool {
+func (n *Node) announceInstalled(ctx context.Context, fabricIndex datatype.FabricIndex) bool {
 	compressedID, nodeID, ok := n.caseIDs.announceIdentity(fabricIndex)
 	if !ok {
 		return false
@@ -827,7 +835,7 @@ func (n *Node) announceInstalled(ctx context.Context, fabricIndex uint8) bool {
 // (BasicInformationServer.ts:175, :186-188), then every session's
 // closeSubscriptions(true), then the delete. A fail-safe's revert
 // deletes without leaving (FailsafeContext.ts:271-274) and emits none.
-func (n *Node) fabricLeaving(ctx context.Context, fabricIndex uint8) {
+func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.root.BasicInformation.EmitLeave(fabricIndex)
 	n.br.EmitFabricLeavingContext(ctx, fabricIndex)
 }
@@ -842,7 +850,7 @@ func (n *Node) fabricLeaving(ctx context.Context, fabricIndex uint8) {
 // scenes, sessions and the host's hook, the event log, the participants,
 // the terms-and-conditions acceptance and the node's own window once the
 // last fabric is gone. The Leave event went out in [Node.fabricLeaving].
-func (n *Node) fabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.invalidateFabricCount()
 	n.dropFabricState(ctx, fabricIndex)
 	compressedID, nodeID, hadIdentity := n.caseIDs.forget(fabricIndex)
@@ -992,7 +1000,7 @@ func (n *Node) goKeeper(fn func()) bool {
 // `await timedOp.associatedFabric.replaced(this.context.exchange)`
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:372-373
 // at db021da0; review II, R2-P6-doc-2910).
-func (n *Node) fabricUpdated(ctx context.Context, fabricIndex uint8) {
+func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	oldCompressed, oldNode, hadOld := n.caseIDs.announceIdentity(fabricIndex)
 	loadErr := n.caseIDs.load(ctx, n.st, fabricIndex)
 	if loadErr != nil {
@@ -1041,14 +1049,14 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex uint8) {
 
 // observedFabricInstalled is the facade's fabricInstalled, then the
 // host's OnFabricAdded with what the AddNOC hook carries.
-func (n *Node) observedFabricInstalled(ctx context.Context, fabricIndex uint8, fabricID, nodeID uint64, rootPublicKey []byte) {
+func (n *Node) observedFabricInstalled(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte) {
 	// An index handed out again (the counter wrapped, or an explicit
 	// index) starts without what a server still holds for the removed
 	// fabric of that index: no controller wrote for the new fabric yet,
 	// so whatever is held for the index is the old one's (review II,
 	// R2-P5-port-13).
 	n.dropFabricState(ctx, fabricIndex)
-	n.fabricInstalled(ctx, fabricIndex, fabricID, nodeID, rootPublicKey)
+	n.fabricInstalled(ctx, fabricIndex, uint64(fabricID), uint64(nodeID), rootPublicKey)
 	n.setAnnounced(fabricIndex, true)
 	obs := n.observerList()
 	if !slices.ContainsFunc(obs, func(o Observers) bool { return o.OnFabricAdded != nil }) {
@@ -1069,7 +1077,7 @@ func (n *Node) observedFabricInstalled(ctx context.Context, fabricIndex uint8, f
 // OnFabricRemoved. The store no longer holds the fabric when the hook
 // fires, so its identity is read from the CASE identity the facade holds
 // until its own handler forgets it.
-func (n *Node) observedFabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (n *Node) observedFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	if !n.setAnnounced(fabricIndex, false) {
 		// The rolled-back row of an AddNOC that failed: the host never
 		// saw it added, so it is not told of a removal; the facade's
@@ -1105,13 +1113,13 @@ func (n *Node) loadStoredFabrics(ctx context.Context, fabrics []store.FabricReco
 
 // setAnnounced records whether the host may know of fabricIndex and
 // returns whether it could before.
-func (n *Node) setAnnounced(fabricIndex uint8, known bool) bool {
+func (n *Node) setAnnounced(fabricIndex datatype.FabricIndex, known bool) bool {
 	n.announcedMu.Lock()
 	defer n.announcedMu.Unlock()
 	was := n.announced[fabricIndex]
 	if known {
 		if n.announced == nil {
-			n.announced = map[uint8]bool{}
+			n.announced = map[datatype.FabricIndex]bool{}
 		}
 		n.announced[fabricIndex] = true
 	} else {
@@ -1172,7 +1180,7 @@ func (n *Node) deliverOwedFabricEvents(ctx context.Context) {
 	if err != nil {
 		n.logger.Warn("fabric.owed_events.list_failed", slog.Any("err", err))
 	}
-	removed := map[uint8]bool{}
+	removed := map[datatype.FabricIndex]bool{}
 	for i := range owed {
 		ev := &owed[i]
 		idx := ev.Fabric.FabricIndex
@@ -1280,7 +1288,7 @@ func (n *Node) fabricRemovedWith(ctx context.Context, info FabricInfo) {
 
 // observedFabricUpdated is the facade's fabricUpdated, then the host's
 // OnFabricUpdated with the fabric as the store now holds it.
-func (n *Node) observedFabricUpdated(ctx context.Context, fabricIndex uint8) {
+func (n *Node) observedFabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.fabricUpdated(ctx, fabricIndex)
 	n.notifyFabricUpdated(ctx, fabricIndex)
 }
@@ -1293,14 +1301,14 @@ func (n *Node) observedFabricUpdated(ctx context.Context, fabricIndex uint8) {
 // fabric's persist emitting its replaced event (FabricManager.ts:265-278 at
 // db91886c), which the node hands on as fabricsChanged
 // (CommissioningServer.ts:118-141 at db91886c).
-func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex uint8) {
+func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.notifyFabricUpdated(ctx, fabricIndex)
 }
 
 // commissioningCompleted runs the host's OnCommissioningComplete; the
 // root's CommissioningComplete hook calls it after its own body
 // (root.go).
-func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex uint8) {
+func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.failSafeCommitted(ctx)
 	n.commissioned.Store(true)
 	n.leaveRadioWhenCommissioned() //nolint:contextcheck // the stop outlives the CommissioningComplete request on purpose (its response must not wait for the radio); it is bounded by the node's lifetime, n.life
@@ -1341,7 +1349,7 @@ func (n *Node) leaveRadioWhenCommissioned() {
 
 // notifyFabricUpdated runs every OnFabricUpdated with the fabric as the
 // store now holds it.
-func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex uint8) {
+func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	obs := n.observerList()
 	if !slices.ContainsFunc(obs, func(o Observers) bool { return o.OnFabricUpdated != nil }) {
 		return
@@ -1400,6 +1408,14 @@ func (n *Node) Start(ctx context.Context) error {
 	}
 	n.started.Store(true)
 	return nil
+}
+
+// reestablishFormerSubscriptions re-establishes the former subscriptions;
+// work, Start's count, is paused while it waits on the controllers.
+func (n *Node) reestablishFormerSubscriptions(ctx context.Context, work *countedWork) {
+	work.pause()
+	n.br.ReestablishFormerSubscriptions(ctx)
+	work.resume()
 }
 
 // startLocked is Start's work; the lifecycle slot is held. It fails only before it has
@@ -1499,9 +1515,10 @@ func (n *Node) startLocked(ctx context.Context) error {
 	// would mark it again from this stale count.
 	n.commissioned.Store(err == nil && stored > 0)
 	loaded := n.loadStoredFabrics(ctx, fabrics)
-	work.pause()
-	n.br.ReestablishFormerSubscriptions(ctx)
-	work.resume()
+	// The operational resolver is attached before anything that reaches a
+	// peer: the former subscriptions, an ICD check-in, a CASE initiator.
+	n.attachOperationalResolver()
+	n.reestablishFormerSubscriptions(ctx, work)
 	if n.root.OTARequestor != nil {
 		if err := n.root.OTARequestor.Start(ctx); err != nil {
 			n.logger.Warn("ota.requestor_start", slog.Any("err", err))
@@ -1690,6 +1707,9 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	// (BindingServer.ts:52, :160-163).
 	n.bindings.Close()
 	n.closeClientStacks(ctx, work)
+	if n.resolverNames != nil {
+		_ = n.resolverNames.Close()
+	}
 	n.sec.pase.Stop()
 	n.window.stop()
 	n.sec.casep.StopReaper()
@@ -1810,7 +1830,7 @@ func (n *Node) Subscriptions() *SubscriptionManager { return n.sec.subs }
 // reaches it the same way from the host, Fabric.leave() (Fabric.ts:423-433),
 // the call the command itself makes (OperationalCredentialsServer.ts:425).
 // An unknown index is [ErrFabricNotFound].
-func (n *Node) RemoveFabric(ctx context.Context, fabricIndex uint8) error {
+func (n *Node) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return n.root.OperationalCredentials.RemoveFabric(ctx, fabricIndex)
 }
 

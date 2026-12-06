@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -38,28 +39,28 @@ import (
 // reannounce-trigger invocations for assertion.
 type closeRecorder struct {
 	mu         sync.Mutex
-	graceful   []uint16 // sessionIDs passed to the graceful-close notifier
-	encryptOK  []bool   // whether the session could still encrypt inside the notifier
-	closed     []uint16 // sessionIDs passed to the onSessionClose hook
+	graceful   []datatype.SessionID // sessionIDs passed to the graceful-close notifier
+	encryptOK  []bool               // whether the session could still encrypt inside the notifier
+	closed     []datatype.SessionID // sessionIDs passed to the onSessionClose hook
 	reannounce int
-	fabrics    []uint8 // fabric index of every reannounce-trigger invocation
+	fabrics    []datatype.FabricIndex // fabric index of every reannounce-trigger invocation
 }
 
 // wire installs all three hooks on m.
 func (r *closeRecorder) wire(m *Manager) {
-	m.SetGracefulCloseNotifier(func(sessionID uint16, sess *channel.Session) {
+	m.SetGracefulCloseNotifier(func(sessionID datatype.SessionID, sess *channel.Session) {
 		_, err := sess.Encrypt(&message.Header{}, 0, []byte{0x01})
 		r.mu.Lock()
 		r.graceful = append(r.graceful, sessionID)
 		r.encryptOK = append(r.encryptOK, err == nil)
 		r.mu.Unlock()
 	})
-	m.SetOnSessionClose(func(sessionID uint16) {
+	m.SetOnSessionClose(func(sessionID datatype.SessionID) {
 		r.mu.Lock()
 		r.closed = append(r.closed, sessionID)
 		r.mu.Unlock()
 	})
-	m.SetReannounceTrigger(func(fabricIndex uint8) {
+	m.SetReannounceTrigger(func(fabricIndex datatype.FabricIndex) {
 		r.mu.Lock()
 		r.reannounce++
 		r.fabrics = append(r.fabrics, fabricIndex)
@@ -67,19 +68,19 @@ func (r *closeRecorder) wire(m *Manager) {
 	})
 }
 
-func (r *closeRecorder) snapshot() (graceful, closed []uint16, encryptOK []bool, reannounce int) {
+func (r *closeRecorder) snapshot() (graceful, closed []datatype.SessionID, encryptOK []bool, reannounce int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]uint16(nil), r.graceful...),
-		append([]uint16(nil), r.closed...),
+	return append([]datatype.SessionID(nil), r.graceful...),
+		append([]datatype.SessionID(nil), r.closed...),
 		append([]bool(nil), r.encryptOK...),
 		r.reannounce
 }
 
-func (r *closeRecorder) reannouncedFabrics() []uint8 {
+func (r *closeRecorder) reannouncedFabrics() []datatype.FabricIndex {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]uint8(nil), r.fabrics...)
+	return append([]datatype.FabricIndex(nil), r.fabrics...)
 }
 
 func closeParityKeys(seed byte) sigma.SessionKeys {
@@ -194,9 +195,9 @@ func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T
 	rec.wire(m)
 
 	const (
-		fabricIndex uint8  = 1
-		localNodeID uint64 = 0xB0B
-		peerNodeID  uint64 = 0xA11
+		fabricIndex datatype.FabricIndex = 1
+		localNodeID datatype.NodeID      = 0xB0B
+		peerNodeID  datatype.NodeID      = 0xA11
 	)
 	firstStake, err := m.AllocateStake()
 	if err != nil {
@@ -210,7 +211,7 @@ func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T
 		if err != nil {
 			t.Fatalf("AllocateStake (#%d): %v", i+1, err)
 		}
-		e, err := m.OpenFromSigmaWithStake(stake, fabricIndex, localNodeID, peerNodeID, 0x1000+uint16(i), nil, closeParityKeys(byte(i)))
+		e, err := m.OpenFromSigmaWithStake(stake, fabricIndex, localNodeID, peerNodeID, datatype.SessionID(0x1000+uint16(i)), nil, closeParityKeys(byte(i)))
 		if err != nil {
 			t.Fatalf("OpenFromSigmaWithStake (#%d): %v", i+1, err)
 		}
@@ -260,7 +261,7 @@ func TestReapIdle_ReannouncePerFabricPeerPair(t *testing.T) {
 
 	opened := make([]*Entry, 0, 3)
 	for i, fabricIndex := range []uint8{1, 2, 2} {
-		e, err := m.OpenFromSigma(fabricIndex, 0xB0B, 0xA11, closeParityKeys(byte(i)))
+		e, err := m.OpenFromSigma(datatype.FabricIndex(fabricIndex), 0xB0B, 0xA11, closeParityKeys(byte(i)))
 		if err != nil {
 			t.Fatalf("OpenFromSigma (fabric %d): %v", fabricIndex, err)
 		}
@@ -275,7 +276,7 @@ func TestReapIdle_ReannouncePerFabricPeerPair(t *testing.T) {
 
 	got := rec.reannouncedFabrics()
 	slices.Sort(got)
-	if !slices.Equal(got, []uint8{1, 2}) {
+	if !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Errorf("reannounce fabrics = %v, want [1 2] — one trigger per fabric whose peer is gone", got)
 	}
 	if n := m.Active(); n != 0 {
@@ -350,9 +351,9 @@ func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 	if len(graceful) != 2 {
 		t.Fatalf("graceful notifier calls = %v, want both sessions", graceful)
 	}
-	want := map[uint16]bool{first.SessionID: true, second.SessionID: true}
+	want := map[uint16]bool{uint16(first.SessionID): true, uint16(second.SessionID): true}
 	for _, id := range graceful {
-		if !want[id] {
+		if !want[uint16(id)] {
 			t.Errorf("graceful notifier saw unexpected session %d", id)
 		}
 	}
@@ -421,9 +422,9 @@ func TestClosePeerLost_ForceClosesWithoutCloseSession(t *testing.T) {
 	rec.wire(m)
 
 	const (
-		fabricIndex uint8  = 2
-		localNodeID uint64 = 0xB0B
-		peerNodeID  uint64 = 0xA11
+		fabricIndex datatype.FabricIndex = 2
+		localNodeID datatype.NodeID      = 0xB0B
+		peerNodeID  datatype.NodeID      = 0xA11
 	)
 	first, err := m.OpenFromSigma(fabricIndex, localNodeID, peerNodeID, closeParityKeys(1))
 	if err != nil {
@@ -456,13 +457,13 @@ func TestClosePeerLost_ForceClosesWithoutCloseSession(t *testing.T) {
 	if reannounce != 0 {
 		t.Errorf("reannounce fired %d times, want 0 — the later session keeps the peer connected", reannounce)
 	}
-	for _, id := range []uint16{first.SessionID, second.SessionID} {
-		if _, err := m.Get(id); err == nil {
+	for _, id := range []uint16{uint16(first.SessionID), uint16(second.SessionID)} {
+		if _, err := m.Get(datatype.SessionID(id)); err == nil {
 			t.Errorf("session %d still live after the peer was lost", id)
 		}
 	}
-	for _, id := range []uint16{later.SessionID, other.SessionID} {
-		if _, err := m.Get(id); err != nil {
+	for _, id := range []uint16{uint16(later.SessionID), uint16(other.SessionID)} {
+		if _, err := m.Get(datatype.SessionID(id)); err != nil {
 			t.Errorf("session %d must survive: %v", id, err)
 		}
 	}

@@ -5,7 +5,10 @@
 
 package operationalcredentials
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // State is the typed state of the OperationalCredentials cluster: one field per attribute
 // of [Definition], a nullable one a pointer (nil for null), a list a
@@ -16,10 +19,10 @@ import "thingfabric.dev/go-fabric/cluster/spec"
 //   - Nocs (0x0000): fabric-scoped: specserver.New refuses to serve it.
 //   - Fabrics (0x0001): fabric-scoped: specserver.New refuses to serve it.
 type State struct {
-	SupportedFabrics        uint8    // attribute 0x0002: uint8, M, R V, F
-	CommissionedFabrics     uint8    // attribute 0x0003: uint8, M, R V, N
-	TrustedRootCertificates [][]byte // attribute 0x0004: list[octstr], M, R V, N C
-	CurrentFabricIndex      uint8    // attribute 0x0005: fabric-idx, M, R V
+	SupportedFabrics        uint8                // attribute 0x0002: uint8, M, R V, F
+	CommissionedFabrics     uint8                // attribute 0x0003: uint8, M, R V, N
+	TrustedRootCertificates [][]byte             // attribute 0x0004: list[octstr], M, R V, N C
+	CurrentFabricIndex      datatype.FabricIndex // attribute 0x0005: fabric-idx, M, R V
 }
 
 // Clone returns a deep copy of st: every list, octet string, nullable
@@ -50,17 +53,17 @@ func (st State) Clone() State {
 // Patch is a change to the OperationalCredentials state: each non-nil field is set, the
 // others are left as they are.
 type Patch struct {
-	SupportedFabrics        *uint8    // attribute 0x0002
-	CommissionedFabrics     *uint8    // attribute 0x0003
-	TrustedRootCertificates *[][]byte // attribute 0x0004
-	CurrentFabricIndex      *uint8    // attribute 0x0005
+	SupportedFabrics        *uint8                // attribute 0x0002
+	CommissionedFabrics     *uint8                // attribute 0x0003
+	TrustedRootCertificates *[][]byte             // attribute 0x0004
+	CurrentFabricIndex      *datatype.FabricIndex // attribute 0x0005
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
 // read answers for its attribute, converted to the field's type; an
 // attribute read does not answer, or answers with a value the field
 // cannot hold, leaves the field as it is.
-func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
+func (st *State) FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool)) {
 	if v, ok := read(AttrSupportedFabrics); ok {
 		spec.Assign(&st.SupportedFabrics, v)
 	}
@@ -81,15 +84,15 @@ func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
 // [Definition] and converted to its field's type as a server's state
 // converts a stored one (spec.StateFrom). absent lists the attributes
 // of State the values do not hold; their fields stay at the zero value.
-func StateFrom(values spec.Values) (state State, absent []uint32) {
+func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {
 	return spec.StateFrom[State](Definition, values)
 }
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
-func (p Patch) AttributeValues() map[uint32]any {
-	v := map[uint32]any{}
+func (p Patch) AttributeValues() map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{}
 	if p.SupportedFabrics != nil {
 		v[AttrSupportedFabrics] = *p.SupportedFabrics
 	}

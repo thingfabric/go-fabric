@@ -3,7 +3,11 @@
 
 package schema
 
-import "slices"
+import (
+	"slices"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // IsFabricScopedInvoke reports whether the (cluster, command) pair carries
 // matter.js's fabric-scoped access quality. Mirrors matter.js
@@ -15,7 +19,7 @@ import "slices"
 // fabricScopedInvokePaths (invoke_access_gen.go) is generated from each
 // request command's effective access in parity/schema.json, every cluster
 // of the snapshot.
-func IsFabricScopedInvoke(clusterID, commandID uint32) bool {
+func IsFabricScopedInvoke(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
 	cmds, ok := fabricScopedInvokePaths[clusterID]
 	if !ok {
 		return false
@@ -35,7 +39,7 @@ func IsFabricScopedInvoke(clusterID, commandID uint32) bool {
 // db021da0, `limits.fabricScoped && !this.session.fabric`).
 // fabricScopedWritePaths (attribute_access_gen.go) is generated from each
 // attribute's effective access in parity/schema.json.
-func IsFabricScopedWrite(clusterID, attributeID uint32) bool {
+func IsFabricScopedWrite(clusterID datatype.ClusterID, attributeID datatype.AttributeID) bool {
 	_, ok := fabricScopedWritePaths[clusterID][attributeID]
 	return ok
 }
@@ -48,7 +52,7 @@ func IsFabricScopedWrite(clusterID, attributeID uint32) bool {
 // the accessing fabric (packages/node/src/behavior/state/managed/values/
 // ListManager.ts:609-616 at db021da0, createProxy). It is the presence of a
 // row in [AttributeFabricScope]'s table.
-func IsFabricScopedRead(clusterID, attributeID uint32) bool {
+func IsFabricScopedRead(clusterID datatype.ClusterID, attributeID datatype.AttributeID) bool {
 	_, ok := attributeFabricScopes[clusterID][attributeID]
 	return ok
 }
@@ -74,7 +78,7 @@ type FabricScope struct {
 // (fabric_scope_gen.go) is generated from each attribute's effective access
 // and its list entry's struct in parity/schema.json. The returned Fields is
 // the caller's own copy.
-func AttributeFabricScope(clusterID, attributeID uint32) (FabricScope, bool) {
+func AttributeFabricScope(clusterID datatype.ClusterID, attributeID datatype.AttributeID) (FabricScope, bool) {
 	s, ok := attributeFabricScopes[clusterID][attributeID]
 	if !ok {
 		return FabricScope{}, false
@@ -96,7 +100,7 @@ type EventScope struct {
 // false for an event the snapshot does not hold. The table
 // (fabric_scope_gen.go) is generated from each event's effective access in
 // parity/schema.json.
-func EventReadScope(clusterID, eventID uint32) (EventScope, bool) {
+func EventReadScope(clusterID datatype.ClusterID, eventID datatype.EventID) (EventScope, bool) {
 	s, ok := eventScopes[clusterID][eventID]
 	return s, ok
 }
@@ -107,7 +111,7 @@ func EventReadScope(clusterID, eventID uint32) (EventScope, bool) {
 // cluster. A cluster whose events the snapshot does not hold is View and
 // not sensitive. It answers for an event the snapshot does not hold, and
 // for a check that names a cluster but no event.
-func ClusterEventScope(clusterID uint32) EventScope {
+func ClusterEventScope(clusterID datatype.ClusterID) EventScope {
 	events := eventScopes[clusterID]
 	if len(events) == 0 {
 		return EventScope{ReadPrivilege: 1}

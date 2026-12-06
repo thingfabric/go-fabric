@@ -14,18 +14,19 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
 const (
-	clusterOperationalCredentials uint32 = 0x003E
-	attrSupportedFabrics          uint32 = 0x0002
-	attrServerList                uint32 = 0x0001
-	clusterGeneralDiagnostics     uint32 = 0x0033
-	cmdTimeSnapshot               uint32 = 0x01
-	cmdTimeSnapshotResponse       uint32 = 0x02
-	clusterTimeSynchronization    uint32 = 0x0038
+	clusterOperationalCredentials datatype.ClusterID   = 0x003E
+	attrSupportedFabrics          datatype.AttributeID = 0x0002
+	attrServerList                datatype.AttributeID = 0x0001
+	clusterGeneralDiagnostics     datatype.ClusterID   = 0x0033
+	cmdTimeSnapshot               datatype.CommandID   = 0x01
+	cmdTimeSnapshotResponse       datatype.CommandID   = 0x02
+	clusterTimeSynchronization    uint32               = 0x0038
 )
 
 // paseSession starts n and opens a PASE session to it.

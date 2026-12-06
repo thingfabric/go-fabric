@@ -18,6 +18,7 @@ import (
 	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -28,11 +29,17 @@ type hostServer struct {
 	changed func()
 }
 
-func (h *hostServer) MatterClusterID() uint32                              { return h.id }
-func (*hostServer) MatterRead(uint32) (any, bool)                          { return nil, false }
-func (*hostServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*hostServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*hostServer) MatterReportable() []uint32                             { return []uint32{0, 1} }
+func (h *hostServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(h.id) }
+
+func (*hostServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+
+func (*hostServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*hostServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (*hostServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0, 1} }
 
 func (h *hostServer) OnMatterValueChanged(cb func()) func() {
 	h.changed = cb
@@ -83,7 +90,7 @@ func TestFeatureSelection(t *testing.T) {
 // place; the typed accessor answers nil for a server of another type.
 func TestWithServerReplacesTheDefault(t *testing.T) {
 	t.Parallel()
-	own := &hostServer{id: onoffdef.ClusterID}
+	own := &hostServer{id: uint32(onoffdef.ClusterID)}
 	d, err := NewDimmableLight(testOptions("lamp"), withServer(own))
 	if err != nil {
 		t.Fatal(err)
@@ -94,19 +101,19 @@ func TestWithServerReplacesTheDefault(t *testing.T) {
 	if d.LevelControl() == nil {
 		t.Error("the default LevelControl went missing")
 	}
-	if n := len(d.Servers()); n != 2 || !slices.Equal(serverIDs(d.MatterClusterServers()), []uint32{0x0006, 0x0008}) {
+	if n := len(d.Servers()); n != 2 || !slices.Equal(serverIDs(d.MatterClusterServers()), []datatype.ClusterID{0x0006, 0x0008}) {
 		t.Errorf("servers %v", serverIDs(d.Servers()))
 	}
 	// An optional cluster the host supplies is mounted.
-	lc := &hostServer{id: levelcontroldef.ClusterID}
+	lc := &hostServer{id: uint32(levelcontroldef.ClusterID)}
 	l, err := NewOnOffLight(testOptions("l"), withServer(lc))
 	if err != nil || l.Server(levelcontroldef.ClusterID) != lc {
 		t.Errorf("optional host LevelControl: %v", err)
 	}
 }
 
-func serverIDs(servers []contract.ClusterServer) []uint32 {
-	out := make([]uint32, 0, len(servers))
+func serverIDs(servers []contract.ClusterServer) []datatype.ClusterID {
+	out := make([]datatype.ClusterID, 0, len(servers))
 	for _, s := range servers {
 		out = append(out, s.MatterClusterID())
 	}
@@ -131,7 +138,7 @@ func TestOptionsRefused(t *testing.T) {
 		"assembler's":      {OnOffLightType(), opts, []Declaration{withServer(&hostServer{id: 0x0003})}, "mounts Identify (0x0003) itself"},
 		"features of host": {OnOffLightType(), opts, []Declaration{withServer(&hostServer{id: 6}), withFeatures(6, 1)}, "Features for cluster 0x0006"},
 		"initial of host":  {OnOffLightType(), opts, []Declaration{withServer(&hostServer{id: 6}), withInitial(6, nil)}, "Initial for cluster 0x0006"},
-		"bad initial":      {OnOffLightType(), opts, []Declaration{withInitial(6, map[uint32]any{0: uint8(7)})}, "OnOff"},
+		"bad initial":      {OnOffLightType(), opts, []Declaration{withInitial(6, map[datatype.AttributeID]any{0: uint8(7)})}, "OnOff"},
 		"no definition":    {RootNodeType(), opts, nil, "no generated definition"},
 	} {
 		_, err := New(tc.ty, tc.opts, tc.with...)
@@ -159,12 +166,12 @@ func TestOptionalClusterWithItsAlterations(t *testing.T) {
 		t.Fatal("LevelControl mounted by default")
 	}
 	d, err = NewOnOffLight(testOptions("l"), levelcontroldef.Declare{},
-		withInitial(levelcontroldef.ClusterID, map[uint32]any{levelcontroldef.AttrCurrentLevel: uint8(42)}))
+		withInitial(levelcontroldef.ClusterID, map[datatype.AttributeID]any{levelcontroldef.AttrCurrentLevel: uint8(42)}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	lc := d.LevelControl()
-	for attr, want := range map[uint32]any{
+	for attr, want := range map[datatype.AttributeID]any{
 		levelcontroldef.AttrCurrentLevel: uint8(42),
 		spec.AttrFeatureMap:              uint32(levelcontroldef.FeatureOnOff | levelcontroldef.FeatureLighting),
 	} {
@@ -176,7 +183,7 @@ func TestOptionalClusterWithItsAlterations(t *testing.T) {
 	// definition's revision 7 (cluster/spec resolves the revision
 	// condition), so the defaults OnOffLight states for them apply
 	// (on-off-light.ts: minLevel 1, maxLevel 254).
-	for attr, want := range map[uint32]any{
+	for attr, want := range map[datatype.AttributeID]any{
 		levelcontroldef.AttrMinLevel: uint8(1),
 		levelcontroldef.AttrMaxLevel: uint8(254),
 	} {
@@ -201,7 +208,7 @@ func TestDimmableLightServesMinAndMaxLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	lc := d.LevelControl()
-	for attr, want := range map[uint32]any{
+	for attr, want := range map[datatype.AttributeID]any{
 		levelcontroldef.AttrMinLevel: uint8(1),
 		levelcontroldef.AttrMaxLevel: uint8(254),
 	} {
@@ -219,9 +226,9 @@ func TestElementAlterationsApply(t *testing.T) {
 	ty := &Type{ID: 0xFFF0, Name: "Synthetic", Servers: []ClusterRequirement{{
 		ID: levelcontroldef.ClusterID, Name: "LevelControl", Mandatory: true, Features: 0x3, FeatureNames: []string{"OO", "LT"},
 		Elements: []ElementRequirement{
-			{Element: schema.RequirementAttribute, Name: "MinLevel", ID: levelcontroldef.AttrMinLevel, Presence: PresenceMandatory, HasDefault: true, Default: 1},
-			{Element: schema.RequirementAttribute, Name: "MaxLevel", ID: levelcontroldef.AttrMaxLevel, Presence: PresenceMandatory, HasDefault: true, Default: 254},
-			{Element: schema.RequirementCommand, Name: "MoveToClosestFrequency", ID: levelcontroldef.CmdMoveToClosestFrequency, Presence: PresenceOptional},
+			{Element: schema.RequirementAttribute, Name: "MinLevel", ID: uint32(levelcontroldef.AttrMinLevel), Presence: PresenceMandatory, HasDefault: true, Default: 1},
+			{Element: schema.RequirementAttribute, Name: "MaxLevel", ID: uint32(levelcontroldef.AttrMaxLevel), Presence: PresenceMandatory, HasDefault: true, Default: 254},
+			{Element: schema.RequirementCommand, Name: "MoveToClosestFrequency", ID: uint32(levelcontroldef.CmdMoveToClosestFrequency), Presence: PresenceOptional},
 			{Element: schema.RequirementEvent, Name: "None", ID: 0, Presence: PresenceUnchanged},
 		},
 		Definition: levelcontroldef.Definition,
@@ -254,10 +261,10 @@ func TestOnChangedFiresOnSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got [][]uint32
+	var got [][]datatype.AttributeID
 	stop := d.OnChanged(onoffdef.ClusterID, func(change contract.Change) { ids := change.Attributes; got = append(got, ids) })
 	_ = d.OnOff().Set(onoffdef.Patch{OnOff: new(true)})
-	if len(got) != 1 || !slices.Equal(got[0], []uint32{onoffdef.AttrOnOff}) {
+	if len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{onoffdef.AttrOnOff}) {
 		t.Errorf("notified %v", got)
 	}
 	stop()
@@ -266,15 +273,15 @@ func TestOnChangedFiresOnSet(t *testing.T) {
 		t.Error("notified after unsubscribe")
 	}
 	// A ChangeNotifier server reports every attribute it reports.
-	own := &hostServer{id: onoffdef.ClusterID}
+	own := &hostServer{id: uint32(onoffdef.ClusterID)}
 	h, err := NewOnOffLight(testOptions("h"), withServer(own))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ids []uint32
+	var ids []datatype.AttributeID
 	h.OnChanged(onoffdef.ClusterID, func(change contract.Change) { a := change.Attributes; ids = a })
 	own.changed()
-	if !slices.Equal(ids, []uint32{0, 1}) {
+	if !slices.Equal(ids, []datatype.AttributeID{0, 1}) {
 		t.Errorf("ChangeNotifier ids %v", ids)
 	}
 	// A cluster the device does not mount never fires.
@@ -327,7 +334,7 @@ func TestParts(t *testing.T) {
 	}
 
 	s := alarm.Spec()
-	if len(s.Parts) != 1 || s.Parts[0].DeviceType != uint16(PowerSourceID) || s.Parts[0].Source != ps.Device {
+	if len(s.Parts) != 1 || s.Parts[0].DeviceType != PowerSourceID || s.Parts[0].Source != ps.Device {
 		t.Errorf("parts %+v", s.Parts)
 	}
 }
@@ -347,10 +354,10 @@ func TestSpec(t *testing.T) {
 	s := d.Spec()
 	if s.StableKey != endpoint.StringKey("k") || s.FriendlyName != "Plug" || s.VendorName != "ACME" ||
 		s.DeviceAddress != "dev-1" || s.ChannelAddress != "dev-1:3" || s.Availability() || s.NodeLabel != "" ||
-		!slices.Equal(s.DeviceConditions, []string{"Active"}) || s.DeviceType != uint16(OnOffPlugInUnitID) {
+		!slices.Equal(s.DeviceConditions, []string{"Active"}) || s.DeviceType != OnOffPlugInUnitID {
 		t.Errorf("spec %+v", s)
 	}
-	if s.Source != d.Device || d.MatterDeviceType() != uint16(OnOffPlugInUnitID) {
+	if s.Source != d.Device || d.MatterDeviceType() != OnOffPlugInUnitID {
 		t.Error("the device is not the spec's source")
 	}
 	// The NodeLabel is the node's (it persists a Rename and a controller's
@@ -368,10 +375,10 @@ func TestSpec(t *testing.T) {
 // TestTypeLookups covers the registry and the requirement lookups.
 func TestTypeLookups(t *testing.T) {
 	t.Parallel()
-	if ty, ok := Lookup(uint32(DimmableLightID)); !ok || ty.ID != DimmableLightID {
+	if ty, ok := Lookup(DimmableLightID); !ok || ty.ID != DimmableLightID {
 		t.Error("Lookup(uint32(DimmableLight))")
 	}
-	if _, ok := Lookup(uint32(0xFFFF)); ok {
+	if _, ok := Lookup(datatype.DeviceTypeID(0xFFFF)); ok {
 		t.Error("Lookup(uint32(0xFFFF))")
 	}
 	if typeByName("Nope") != nil {
@@ -384,10 +391,10 @@ func TestTypeLookups(t *testing.T) {
 	if _, ok := DimmableLightType().Server(0x0201); ok {
 		t.Error("Thermostat requirement on a light")
 	}
-	if e, ok := r.Element(schema.RequirementAttribute, levelcontroldef.AttrMinLevel); !ok || e.Default != 1 {
+	if e, ok := r.Element(schema.RequirementAttribute, uint32(levelcontroldef.AttrMinLevel)); !ok || e.Default != 1 {
 		t.Errorf("MinLevel %+v", e)
 	}
-	if _, ok := r.Element(schema.RequirementCommand, levelcontroldef.AttrMinLevel); ok {
+	if _, ok := r.Element(schema.RequirementCommand, uint32(levelcontroldef.AttrMinLevel)); ok {
 		t.Error("command 2 found")
 	}
 	if got := featureNames(&ClusterRequirement{FeatureNames: []string{"A"}}, 1); !slices.Equal(got, []string{"A"}) {
@@ -451,7 +458,7 @@ func TestFeatureMasksMatchTheDefinitions(t *testing.T) {
 
 // descriptorClientList reads the assembled Descriptor ClientList of the
 // endpoint whose source is d.
-func descriptorClientList(t *testing.T, topo *endpoint.Topology, d *Device) []uint32 {
+func descriptorClientList(t *testing.T, topo *endpoint.Topology, d *Device) []datatype.ClusterID {
 	t.Helper()
 	for _, ep := range topo.Endpoints {
 		if ep.Source != contract.EndpointSource(d) {
@@ -460,7 +467,10 @@ func descriptorClientList(t *testing.T, topo *endpoint.Topology, d *Device) []ui
 		for _, srv := range endpoint.ClusterServers(ep) {
 			if srv.MatterClusterID() == 0x001D {
 				v, _ := srv.MatterRead(0x0002)
-				l, _ := v.([]uint32)
+				l, ok := v.([]datatype.ClusterID)
+				if !ok {
+					t.Fatalf("ClientList reads %T, want []datatype.ClusterID", v)
+				}
 				return l
 			}
 		}
@@ -485,14 +495,14 @@ func TestClientListCarriesTheMandatoryClientClusters(t *testing.T) {
 		t.Fatal(err)
 	}
 	light, _ := NewOnOffLight(testOptions("light"))
-	if got := ota.Spec().ClientClusters; !slices.Equal(got, []uint32{0x0029}) {
+	if got := ota.Spec().ClientClusters; !slices.Equal(got, []datatype.ClusterID{0x0029}) {
 		t.Errorf("OtaRequestor ClientClusters %v", got)
 	}
 	if light.Spec().ClientClusters != nil {
 		t.Error("OnOffLight declares a client cluster")
 	}
 	topo := assemble(t, ota.Device, bell.Device, light.Device)
-	for d, want := range map[*Device][]uint32{ota.Device: {0x0029}, bell.Device: {0x0556}, light.Device: nil} {
+	for d, want := range map[*Device][]datatype.ClusterID{ota.Device: {0x0029}, bell.Device: {0x0556}, light.Device: nil} {
 		if got := descriptorClientList(t, topo, d); !slices.Equal(got, want) {
 			t.Errorf("%s ClientList %v, want %v", d.Type().Name, got, want)
 		}
@@ -518,9 +528,9 @@ func TestDefaultSelectionKeepsTheClusterMandatedFeatures(t *testing.T) {
 // cluster, are refused.
 func TestWithElements(t *testing.T) {
 	t.Parallel()
-	el := withElements(epmdef.ClusterID, specserver.Selection{Attributes: []uint32{epmdef.AttrVoltage}})
+	el := withElements(epmdef.ClusterID, specserver.Selection{Attributes: []datatype.AttributeID{epmdef.AttrVoltage}})
 	d, err := NewElectricalSensor(testOptions("s"), req("ElectricalSensor", feat(0x009C, ptdef.FeatureNodeTopology), acPower, el,
-		withElements(epmdef.ClusterID, specserver.Selection{Attributes: []uint32{epmdef.AttrActiveCurrent}}))...)
+		withElements(epmdef.ClusterID, specserver.Selection{Attributes: []datatype.AttributeID{epmdef.AttrActiveCurrent}}))...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -533,7 +543,7 @@ func TestWithElements(t *testing.T) {
 		t.Errorf("features through WithElements: %v", err)
 	}
 	if _, err := NewElectricalSensor(testOptions("s"), req("ElectricalSensor", feat(0x009C, ptdef.FeatureNodeTopology),
-		withServer(&hostServer{id: epmdef.ClusterID}), el)...); !errors.Is(err, ErrConfiguration) {
+		withServer(&hostServer{id: uint32(epmdef.ClusterID)}), el)...); !errors.Is(err, ErrConfiguration) {
 		t.Errorf("WithElements with a host server: %v", err)
 	}
 }

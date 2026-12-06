@@ -19,8 +19,8 @@ import (
 // against the container's rule is an error, never a broken
 // message (#625).
 func encodeValueIsolated(v im.AttributeValue) ([]byte, error) {
-	return valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) {
-		defaultAttributeValueWriter(enc, tag, v)
+	return valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error {
+		return defaultAttributeValueWriter(enc, tag, v)
 	})
 }
 

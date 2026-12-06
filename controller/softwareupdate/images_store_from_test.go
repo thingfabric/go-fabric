@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // storeFromCases are the images StoreFrom and Store must treat alike: a
@@ -198,7 +199,7 @@ func streamedImage(t *testing.T, vid, pid uint16, version uint32, size int64) (r
 		t.Fatal(err)
 	}
 	hdr, err := otaimage.Header{
-		VendorID: vid, ProductID: pid, SoftwareVersion: version, SoftwareVersionString: "v-large",
+		VendorID: datatype.VendorID(vid), ProductID: pid, SoftwareVersion: version, SoftwareVersionString: "v-large",
 		PayloadSize: uint64(size), ImageDigestType: otaimage.DigestSHA256, ImageDigest: digest.Sum(nil), //nolint:gosec // size is positive
 	}.EncodeTLV()
 	if err != nil {

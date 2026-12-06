@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math/big"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -47,7 +48,7 @@ var (
 //
 // A product replaces the CD with its own (attestation.LoadChainFiles,
 // node.Config.Attestation); the embedded test material is then unused.
-func BuildTestCertificationDeclaration(vid, pid uint16) ([]byte, error) {
+func BuildTestCertificationDeclaration(vid datatype.VendorID, pid uint16) ([]byte, error) {
 	inner, err := encodeCDInnerTLV(vid, pid)
 	if err != nil {
 		return nil, fmt.Errorf("encode CD inner: %w", err)
@@ -58,7 +59,7 @@ func BuildTestCertificationDeclaration(vid, pid uint16) ([]byte, error) {
 // encodeCDInnerTLV builds the Matter-TLV encoded CD struct that the
 // CMS SignedData wraps. Tag numbers are stable per Matter §6.3.1; do
 // not reorder.
-func encodeCDInnerTLV(vid, pid uint16) ([]byte, error) {
+func encodeCDInnerTLV(vid datatype.VendorID, pid uint16) ([]byte, error) {
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(0), 1)            // FormatVersion

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -44,7 +45,7 @@ type closableStore struct {
 	vendor []byte
 }
 
-func (s *closableStore) Save(nodeID string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
+func (s *closableStore) Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	held := ep == 0 && cluster == basicinfo.ClusterID
 	if held {
 		s.saves.Add(1)
@@ -126,8 +127,9 @@ func holdJobQueue(t *testing.T) *heldQueue {
 	sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: 0x7104, ProtocolID: im.InteractionModelProtocolID},
 		encode(t, func(e *tlv.Encoder) {
 			im.ReportData{SubscriptionID: id, HasSubscription: true, Reports: []im.AttributeReport{value(0, basicinfo.ClusterID, 2, 10, tlvNode(uintNode(heldVendorID)))}}.MarshalTLV(e,
-				func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+				func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 					interaction.Raw(v.Value.(spec.Node)).EncodeTLV(e, tag)
+					return nil
 				})
 		}))
 	status := sr.next(t)

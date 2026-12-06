@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -35,8 +36,8 @@ func TestRootAndAggregatorClustersHaveAVersion(t *testing.T) {
 	d := NewTopologyDispatcher(top)
 	ctx := context.Background()
 	for _, c := range []struct {
-		ep      uint16
-		cluster uint32
+		ep      datatype.EndpointNumber
+		cluster datatype.ClusterID
 	}{{0, 0x0038}, {1, 0x0039}} {
 		v1, ok := d.CurrentDataVersion(ctx, c.ep, c.cluster)
 		if !ok {

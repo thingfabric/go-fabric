@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -24,7 +25,7 @@ func TestSetGroupKeyObserverClosesTheController(t *testing.T) {
 	_, _, c := siteController(t, fabrictest.Topology{}, nil)
 	closed := make(chan error, 1)
 	var once sync.Once
-	c.Groups().OnGroupcastChanged(func(context.Context, uint8) {
+	c.Groups().OnGroupcastChanged(func(context.Context, datatype.FabricIndex) {
 		once.Do(func() {
 			// Before, this Close waited for the gate's write lock behind
 			// SetGroupKey's read lock, held across Reload: the test hung to

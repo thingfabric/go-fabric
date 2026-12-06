@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Store persists a TLS server's tables: one JSON setting per server and
@@ -41,18 +43,18 @@ type certificateRecord struct {
 
 // rootEntry is a provisioned root certificate.
 type rootEntry struct {
-	Fabric      uint8  `json:"fabric"`
-	CAID        uint16 `json:"caid"`
-	Certificate []byte `json:"certificate"`
+	Fabric      datatype.FabricIndex `json:"fabric"`
+	CAID        uint16               `json:"caid"`
+	Certificate []byte               `json:"certificate"`
 }
 
 // clientEntry is a client certificate: its key exists from ClientCSR on,
 // Certificate is nil until ProvisionClientCertificate.
 type clientEntry struct {
-	Fabric        uint8    `json:"fabric"`
-	CCDID         uint16   `json:"ccdid"`
-	Certificate   []byte   `json:"certificate,omitempty"`
-	Intermediates [][]byte `json:"intermediates,omitempty"`
+	Fabric        datatype.FabricIndex `json:"fabric"`
+	CCDID         uint16               `json:"ccdid"`
+	Certificate   []byte               `json:"certificate,omitempty"`
+	Intermediates [][]byte             `json:"intermediates,omitempty"`
 }
 
 // endpointRecord is what ClientManagement persists.
@@ -63,13 +65,13 @@ type endpointRecord struct {
 
 // endpointEntry is a provisioned TLS endpoint.
 type endpointEntry struct {
-	Fabric         uint8   `json:"fabric"`
-	EndpointID     uint16  `json:"endpointId"`
-	Hostname       []byte  `json:"hostname"`
-	Port           uint16  `json:"port"`
-	CAID           uint16  `json:"caid"`
-	CCDID          *uint16 `json:"ccdid,omitempty"`
-	ReferenceCount uint8   `json:"referenceCount"`
+	Fabric         datatype.FabricIndex `json:"fabric"`
+	EndpointID     uint16               `json:"endpointId"`
+	Hostname       []byte               `json:"hostname"`
+	Port           uint16               `json:"port"`
+	CAID           uint16               `json:"caid"`
+	CCDID          *uint16              `json:"ccdid,omitempty"`
+	ReferenceCount uint8                `json:"referenceCount"`
 }
 
 // load reads the record under key into v; v stays as it is when none was

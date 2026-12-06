@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // raceClock is the test clock, a [clocktest.Fake], that also keeps the
@@ -35,8 +36,8 @@ func (c *raceClock) AfterFunc(d time.Duration, f func()) clock.Timer {
 // hold value stops its timer and changes nothing.
 func TestTickHoldsAt0xFFFF(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: FeatureLT, TimeSource: clocktest.New(time.Unix(0, 0)), Initial: map[uint32]any{
-		AttrOnOff: true, AttrOnTime: uint16(hold), AttrOffWaitTime: uint16(hold),
+	s, err := New(Config{Features: onoffdef.FeatureLighting, TimeSource: clocktest.New(time.Unix(0, 0)), Initial: map[datatype.AttributeID]any{
+		onoffdef.AttrOnOff: true, onoffdef.AttrOnTime: uint16(hold), onoffdef.AttrOffWaitTime: uint16(hold),
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -61,17 +62,17 @@ func TestTickHoldsAt0xFFFF(t *testing.T) {
 func TestStaleTickDoesNothing(t *testing.T) {
 	t.Parallel()
 	rc := newRaceClock()
-	s, err := New(Config{Features: FeatureLT, TimeSource: rc})
+	s, err := New(Config{Features: onoffdef.FeatureLighting, TimeSource: rc})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.MatterInvoke(t.Context(), CmdOnWithTimedOff, timedOffReq(50)); err != nil {
+	if _, err := s.MatterInvoke(t.Context(), onoffdef.CmdOnWithTimedOff, timedOffReq(50)); err != nil {
 		t.Fatal(err)
 	}
 	stale := rc.f
 	s.MatterQuiesce()
 	stale()
-	if v, _ := s.MatterRead(AttrOnTime); v != uint16(50) {
+	if v, _ := s.MatterRead(onoffdef.AttrOnTime); v != uint16(50) {
 		t.Errorf("OnTime %v after a stale tick", v)
 	}
 }
@@ -86,11 +87,11 @@ func timedOffReq(onTime uint16) any {
 func TestDelayedSceneApplyStaleRun(t *testing.T) {
 	t.Parallel()
 	rc := newRaceClock()
-	s, err := New(Config{Features: FeatureLT, TimeSource: rc})
+	s, err := New(Config{Features: onoffdef.FeatureLighting, TimeSource: rc})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.MatterApplySceneValues(t.Context(), map[uint32]uint64{AttrOnOff: 1}, 500)
+	s.MatterApplySceneValues(t.Context(), map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 500)
 	due := rc.f
 	s.Set(true) // drops the pending value
 	s.Set(false)

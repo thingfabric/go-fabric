@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
@@ -19,18 +20,6 @@ import (
 // CommodityMetering (0x0B07). Its chip rules are in
 // src/app/clusters/commodity-metering-server/commodity-metering-server.cpp,
 // cited below by line.
-
-// ClusterIDCommodityMetering is the CommodityMetering cluster id.
-const ClusterIDCommodityMetering = commtr.ClusterID
-
-// The CommodityMetering datatypes, the generated ones.
-type (
-	// MeteredQuantity is the MeteredQuantityStruct.
-	MeteredQuantity = commtr.MeteredQuantityStruct
-	// MeteringTariffUnit is the Globals TariffUnitEnum as
-	// CommodityMetering carries it.
-	MeteringTariffUnit = commtr.TariffUnitEnum
-)
 
 // The metering limits chip applies (commodity-metering-server.cpp:47-48).
 const (
@@ -71,7 +60,7 @@ type CommodityMeteringServer struct {
 // (commodity-metering-server.cpp:150-158).
 func NewCommodityMetering(cfg CommodityMeteringConfig) (*CommodityMeteringServer, error) {
 	srv, err := specserver.New(commtr.Definition, specserver.Selection{}, specserver.Config{
-		Initial: map[uint32]any{
+		Initial: map[datatype.AttributeID]any{
 			commtr.AttrMeteredQuantity:          nil,
 			commtr.AttrMeteredQuantityTimestamp: nil,
 			commtr.AttrTariffUnit:               nil,
@@ -109,7 +98,7 @@ func (s *CommodityMeteringServer) SetMaximumMeteredQuantities(maximum *uint16) e
 // chip frees the stored list before it checks the new one (:183-186), so
 // a refused list leaves the attribute's storage empty; this server leaves
 // the attribute as it was.
-func (s *CommodityMeteringServer) SetMeteredQuantity(quantities []MeteredQuantity) error {
+func (s *CommodityMeteringServer) SetMeteredQuantity(quantities []commtr.MeteredQuantityStruct) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if quantities == nil {
@@ -123,13 +112,13 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(quantities []MeteredQuantit
 	if len(quantities) > int(maximum) {
 		return ErrMeteringListLength
 	}
-	out := make([]MeteredQuantity, len(quantities))
+	out := make([]commtr.MeteredQuantityStruct, len(quantities))
 	for i, q := range quantities {
 		ids := q.TariffComponentIds
 		if len(ids) > meteringMaxTariffComponentIDs {
 			ids = ids[:meteringMaxTariffComponentIDs]
 		}
-		out[i] = MeteredQuantity{TariffComponentIds: append([]uint32{}, ids...), Quantity: q.Quantity}
+		out[i] = commtr.MeteredQuantityStruct{TariffComponentIds: append([]uint32{}, ids...), Quantity: q.Quantity}
 	}
 	if old, _ := s.Value(commtr.AttrMeteredQuantity); reflect.DeepEqual(old, out) {
 		return nil
@@ -148,7 +137,7 @@ func (s *CommodityMeteringServer) SetMeteredQuantityTimestamp(epochS *uint32) er
 
 // SetTariffUnit records TariffUnit; nil is null, a value outside the
 // enum CONSTRAINT_ERROR (commodity-metering-server.cpp:264-288).
-func (s *CommodityMeteringServer) SetTariffUnit(unit *MeteringTariffUnit) error {
+func (s *CommodityMeteringServer) SetTariffUnit(unit *commtr.TariffUnitEnum) error {
 	if unit == nil {
 		return s.Server.Set(commtr.AttrTariffUnit, nil)
 	}
@@ -170,15 +159,15 @@ func (s *CommodityMeteringServer) MaximumMeteredQuantities() *uint16 {
 
 // MatterRead resolves an attribute; MeteredQuantity as its generated
 // list (commodityWireValue).
-func (s *CommodityMeteringServer) MatterRead(attrID uint32) (any, bool) {
+func (s *CommodityMeteringServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return commodityRead(s.Server.MatterRead(attrID))
 }
 
 // MeteredQuantity returns MeteredQuantity; nil while null. It is a deep
 // copy, which the caller may change.
-func (s *CommodityMeteringServer) MeteredQuantity() []MeteredQuantity {
+func (s *CommodityMeteringServer) MeteredQuantity() []commtr.MeteredQuantityStruct {
 	v, _ := s.Value(commtr.AttrMeteredQuantity)
-	q, _ := listOf[MeteredQuantity](v)
+	q, _ := listOf[commtr.MeteredQuantityStruct](v)
 	return deepcopy.Each(q)
 }
 
@@ -193,10 +182,10 @@ func (s *CommodityMeteringServer) MeteredQuantityTimestamp() *uint32 {
 }
 
 // TariffUnit returns TariffUnit; nil while null.
-func (s *CommodityMeteringServer) TariffUnit() *MeteringTariffUnit {
+func (s *CommodityMeteringServer) TariffUnit() *commtr.TariffUnitEnum {
 	v, _ := s.Value(commtr.AttrTariffUnit)
 	if n, ok := v.(uint8); ok {
-		u := MeteringTariffUnit(n)
+		u := commtr.TariffUnitEnum(n)
 		return &u
 	}
 	return nil

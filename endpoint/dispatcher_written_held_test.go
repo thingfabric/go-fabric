@@ -16,6 +16,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -23,24 +24,26 @@ import (
 // the dispatcher refuses never reaches it.
 type heldStub struct {
 	id     uint32
-	attrs  []uint32
-	values map[uint32]any
+	attrs  []datatype.AttributeID
+	values map[datatype.AttributeID]any
 	writes int
 }
 
-func (s *heldStub) MatterClusterID() uint32 { return s.id }
-func (s *heldStub) MatterRead(a uint32) (any, bool) {
+func (s *heldStub) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
+func (s *heldStub) MatterRead(a datatype.AttributeID) (any, bool) {
 	v, ok := s.values[a]
 	return v, ok
 }
-func (s *heldStub) MatterReportable() []uint32 { return s.attrs }
-func (s *heldStub) MatterAttributes() []uint32 { return s.attrs }
-func (s *heldStub) MatterWrite(context.Context, uint32, any) error {
+func (s *heldStub) MatterReportable() []datatype.AttributeID { return s.attrs }
+func (s *heldStub) MatterAttributes() []datatype.AttributeID { return s.attrs }
+func (s *heldStub) MatterWrite(context.Context, datatype.AttributeID, any) error {
 	s.writes++
 	return nil
 }
 
-func (s *heldStub) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (s *heldStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
 var _ contract.ClusterAttributeLister = (*heldStub)(nil)
 
@@ -60,23 +63,23 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 	cases := []struct {
 		name   string
 		srv    *heldStub
-		attrID uint32
+		attrID datatype.AttributeID
 		value  any
 		want   im.StatusCode
 	}{
 		{
 			name:   "an enum outside its values (OnOff StartUpOnOff 3)",
-			srv:    &heldStub{id: onoffdef.ClusterID, attrs: []uint32{onoffdef.AttrStartUpOnOff}, values: map[uint32]any{0xFFFC: uint32(onoffdef.FeatureLighting)}},
+			srv:    &heldStub{id: uint32(onoffdef.ClusterID), attrs: []datatype.AttributeID{onoffdef.AttrStartUpOnOff}, values: map[datatype.AttributeID]any{0xFFFC: uint32(onoffdef.FeatureLighting)}},
 			attrID: onoffdef.AttrStartUpOnOff, value: uint64(3), want: im.StatusConstraintError,
 		},
 		{
 			name:   "a string over its length (BasicInformation NodeLabel of 33)",
-			srv:    &heldStub{id: basicdef.ClusterID, attrs: []uint32{basicdef.AttrNodeLabel}},
+			srv:    &heldStub{id: uint32(basicdef.ClusterID), attrs: []datatype.AttributeID{basicdef.AttrNodeLabel}},
 			attrID: basicdef.AttrNodeLabel, value: strings.Repeat("n", 33), want: im.StatusConstraintError,
 		},
 		{
 			name:   "a number outside its bounds (OccupancySensing PirUnoccupiedToOccupiedThreshold 0)",
-			srv:    &heldStub{id: occdef.ClusterID, attrs: []uint32{occdef.AttrPirUnoccupiedToOccupiedThreshold}, values: map[uint32]any{0xFFFC: uint32(occdef.FeaturePassiveInfrared)}},
+			srv:    &heldStub{id: uint32(occdef.ClusterID), attrs: []datatype.AttributeID{occdef.AttrPirUnoccupiedToOccupiedThreshold}, values: map[datatype.AttributeID]any{0xFFFC: uint32(occdef.FeaturePassiveInfrared)}},
 			attrID: occdef.AttrPirUnoccupiedToOccupiedThreshold, value: uint64(0), want: im.StatusConstraintError,
 		},
 		{
@@ -85,12 +88,12 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 			// accessing fabric's to fill and not judged
 			// (AttributeWriteResponse.ts:466-472).
 			name:   "a hand-written form: GroupKeyMap mapping key set 0",
-			srv:    &heldStub{id: gkmdef.ClusterID, attrs: []uint32{gkmdef.AttrGroupKeyMap}},
+			srv:    &heldStub{id: uint32(gkmdef.ClusterID), attrs: []datatype.AttributeID{gkmdef.AttrGroupKeyMap}},
 			attrID: gkmdef.AttrGroupKeyMap, value: []mattercore.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 0}}, want: im.StatusConstraintError,
 		},
 		{
 			name:   "a hand-written form within the model: GroupKeyMap mapping key set 1",
-			srv:    &heldStub{id: gkmdef.ClusterID, attrs: []uint32{gkmdef.AttrGroupKeyMap}},
+			srv:    &heldStub{id: uint32(gkmdef.ClusterID), attrs: []datatype.AttributeID{gkmdef.AttrGroupKeyMap}},
 			attrID: gkmdef.AttrGroupKeyMap, value: []mattercore.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 1}}, want: im.StatusSuccess,
 		},
 		{
@@ -98,12 +101,12 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 			// optional (conformance-compiler.ts:234-241); TC_ACL_2_4.py step
 			// 16 writes it and expects SUCCESS.
 			name:   "an ACL entry with the deprecated ProxyView privilege",
-			srv:    &heldStub{id: acldef.ClusterID, attrs: []uint32{acldef.AttrAcl}},
+			srv:    &heldStub{id: uint32(acldef.ClusterID), attrs: []datatype.AttributeID{acldef.AttrAcl}},
 			attrID: acldef.AttrAcl, value: []mattercore.AccessControlEntryStruct{{Privilege: 2, AuthMode: 2}}, want: im.StatusSuccess,
 		},
 		{
 			name:   "an ACL entry with privilege 6",
-			srv:    &heldStub{id: acldef.ClusterID, attrs: []uint32{acldef.AttrAcl}},
+			srv:    &heldStub{id: uint32(acldef.ClusterID), attrs: []datatype.AttributeID{acldef.AttrAcl}},
 			attrID: acldef.AttrAcl, value: []mattercore.AccessControlEntryStruct{{Privilege: 6, AuthMode: 2}}, want: im.StatusConstraintError,
 		},
 	}
@@ -112,7 +115,7 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 			t.Parallel()
 			ep := &Endpoint{ID: 2, Source: heldSource{tc.srv}}
 			d := NewTopologyDispatcher(makeTopology(ep))
-			res := d.Write(context.Background(), concreteAttrPath(2, tc.srv.id, tc.attrID), im.AttributeValue{Value: tc.value})
+			res := d.Write(context.Background(), concreteAttrPath(2, datatype.ClusterID(tc.srv.id), tc.attrID), im.AttributeValue{Value: tc.value})
 			if len(res) != 1 || res[0].Status != tc.want {
 				t.Fatalf("results %+v, want %v", res, tc.want)
 			}
@@ -128,7 +131,7 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 func TestWrittenValueIsHeldOnAGenericServer(t *testing.T) {
 	t.Parallel()
 	srv, err := specserver.New(occdef.Definition, specserver.Selection{
-		Features: uint32(occdef.FeaturePassiveInfrared), Attributes: []uint32{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay, occdef.AttrPirUnoccupiedToOccupiedDelay, occdef.AttrPirUnoccupiedToOccupiedThreshold},
+		Features: uint32(occdef.FeaturePassiveInfrared), Attributes: []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay, occdef.AttrPirUnoccupiedToOccupiedDelay, occdef.AttrPirUnoccupiedToOccupiedThreshold},
 	}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
@@ -153,14 +156,14 @@ func TestHandWrittenFormsMapEveryDefinitionField(t *testing.T) {
 
 type heldSource struct{ srv *heldStub }
 
-func (heldSource) MatterDeviceType() uint16 { return 0x010A }
+func (heldSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
 func (s heldSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
 
 type genericSource struct{ srv *specserver.Server }
 
-func (genericSource) MatterDeviceType() uint16 { return 0x0107 }
+func (genericSource) MatterDeviceType() datatype.DeviceTypeID { return 0x0107 }
 func (s genericSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }

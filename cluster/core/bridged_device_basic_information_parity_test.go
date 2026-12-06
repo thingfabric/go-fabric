@@ -25,9 +25,13 @@ import (
 	"context"
 	"testing"
 
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityMatterJS_BridgedServer_ClusterID pins 0x0039.
@@ -37,7 +41,7 @@ import (
 func TestParityMatterJS_BridgedServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	const wantID uint32 = 0x0039
+	const wantID datatype.ClusterID = 0x0039
 	if got := b.MatterClusterID(); got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
 	}
@@ -198,9 +202,9 @@ func TestParityMatterJS_BridgedServer_ReachableChangedPayload(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(got))
 	}
-	payload, ok := got[0].data.(core.ReachableChangedEvent)
+	payload, ok := got[0].data.(bdbidef.ReachableChangedEvent)
 	if !ok {
-		t.Fatalf("data = %T, want core.ReachableChangedEvent", got[0].data)
+		t.Fatalf("data = %T, want bridgeddevicebasicinformation.ReachableChangedEvent", got[0].data)
 	}
 	if !payload.ReachableNewValue {
 		t.Errorf("ReachableNewValue = false, want true (the new value, not the old)")
@@ -222,7 +226,7 @@ func TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged(t *testing.T) {
 	// contains BridgedNode (0x0013) per the BridgeTest.ts contract.
 	// We use the Descriptor directly since it stores the device-type list.
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{
+		[]descdef.DeviceTypeStruct{
 			{DeviceType: 0x0100, Revision: 3}, // OnOffLight (primary)
 			{DeviceType: 0x0013, Revision: 3}, // BridgedNode (mandatory secondary for bridges)
 		},
@@ -235,7 +239,7 @@ func TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged(t *testing.T) {
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
-	list := v.([]core.DeviceTypeStruct)
+	list := v.([]descdef.DeviceTypeStruct)
 	found := false
 	for _, dt := range list {
 		if dt.DeviceType == 0x0013 {
@@ -304,7 +308,7 @@ func TestParityMatterJS_BridgedServer_MatterAttributesContainsMandatory(t *testi
 	attrs := b.MatterAttributes()
 	attrSet := make(map[uint32]bool, len(attrs))
 	for _, id := range attrs {
-		attrSet[id] = true
+		attrSet[uint32(id)] = true
 	}
 	mandatory := []struct {
 		id   uint32

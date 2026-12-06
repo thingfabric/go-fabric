@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -20,19 +21,19 @@ import (
 // row it owns, a pending update value for value.
 
 // identityWithICAC is the identity installedFabric gives its fabric.
-func identityWithICAC(f uint8) store.IdentityRecord {
+func identityWithICAC(f datatype.FabricIndex) store.IdentityRecord {
 	return store.IdentityRecord{
 		FabricIndex: f,
-		NOC:         []byte{0x15, 1, f},
-		ICAC:        []byte{0x15, 2, f},
-		PrivateKey:  bytes.Repeat([]byte{f}, 32),
+		NOC:         []byte{0x15, 1, byte(f)},
+		ICAC:        []byte{0x15, 2, byte(f)},
+		PrivateKey:  bytes.Repeat([]byte{byte(f)}, 32),
 		IPK:         bytes.Repeat([]byte{0x1F}, 16),
 	}
 }
 
 // installedFabric adds fabric(n) in the given state with VID data and an
 // identity with an ICAC, and returns its index.
-func installedFabric(ctx context.Context, t *testing.T, p store.Port, n byte, state store.FabricPending) uint8 {
+func installedFabric(ctx context.Context, t *testing.T, p store.Port, n byte, state store.FabricPending) datatype.FabricIndex {
 	t.Helper()
 	rec := fabric(n)
 	rec.Pending = state
@@ -51,7 +52,7 @@ func newCredentials(n byte) store.FabricCredentials {
 	return store.FabricCredentials{
 		NOC:        []byte{0x15, 0xA0, n},
 		PrivateKey: bytes.Repeat([]byte{0xA0 + n}, 32),
-		NodeID:     0xBEEF00 + uint64(n),
+		NodeID:     datatype.NodeID(0xBEEF00 + uint64(n)),
 	}
 }
 
@@ -61,7 +62,7 @@ type fabricState struct {
 	identity store.IdentityRecord
 }
 
-func stateOf(ctx context.Context, t *testing.T, p store.Port, f uint8) fabricState {
+func stateOf(ctx context.Context, t *testing.T, p store.Port, f datatype.FabricIndex) fabricState {
 	t.Helper()
 	rec, err := p.GetFabric(ctx, f)
 	must(t, err)
@@ -111,7 +112,7 @@ func fabricsRollbackPendingAdd(ctx context.Context, t *testing.T, p store.Port) 
 	rec.Pending = store.FabricPendingAdd
 	pending, err := p.AddFabric(ctx, rec)
 	must(t, err)
-	for _, f := range []uint8{committed, pending} {
+	for _, f := range []datatype.FabricIndex{committed, pending} {
 		seedFabricRows(ctx, t, p, f)
 	}
 	state, err := p.RollbackFabric(ctx, pending)

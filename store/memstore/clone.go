@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -102,10 +103,10 @@ func clonePtr[T any](p *T) *T {
 func identity[T any](v T) T { return v }
 
 // inner returns the fabric's map in m, creating it.
-func inner[V any](m map[uint8]map[uint16]V, fabricIndex uint8) map[uint16]V {
+func inner[K ~uint16, V any](m map[datatype.FabricIndex]map[K]V, fabricIndex datatype.FabricIndex) map[K]V {
 	in, ok := m[fabricIndex]
 	if !ok {
-		in = map[uint16]V{}
+		in = map[K]V{}
 		m[fabricIndex] = in
 	}
 	return in
@@ -117,7 +118,7 @@ func sortedKeys[K cmp.Ordered, V any](m map[K]V) []K {
 
 // sortedValues returns copies of m's values by key ascending; nil when m is
 // empty, as a query without rows returns.
-func sortedValues[V any](m map[uint16]V, clone func(V) V) []V {
+func sortedValues[K ~uint16, V any](m map[K]V, clone func(V) V) []V {
 	if len(m) == 0 {
 		return nil
 	}

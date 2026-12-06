@@ -15,94 +15,95 @@ package threadnetworkdiagnostics
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0035
-	Name             = "ThreadNetworkDiagnostics"
-	Revision  uint16 = 3
+	ClusterID datatype.ClusterID = 0x0035
+	Name                         = "ThreadNetworkDiagnostics"
+	Revision  uint16             = 3
 )
 
 // Attribute ids.
 const (
-	AttrChannel                           uint32 = 0x0000 // uint16, M, R V, X
-	AttrRoutingRole                       uint32 = 0x0001 // RoutingRoleEnum, M, R V, X
-	AttrNetworkName                       uint32 = 0x0002 // string, M, R V, X
-	AttrPanId                             uint32 = 0x0003 // uint16, M, R V, X
-	AttrExtendedPanId                     uint32 = 0x0004 // uint64, M, R V, X
-	AttrMeshLocalPrefix                   uint32 = 0x0005 // ipv6pre, M, R V, X
-	AttrOverrunCount                      uint32 = 0x0006 // uint64, ERRCNT, R V, C
-	AttrNeighborTable                     uint32 = 0x0007 // list[NeighborTableStruct], M, R V
-	AttrRouteTable                        uint32 = 0x0008 // list[RouteTableStruct], M, R V
-	AttrPartitionId                       uint32 = 0x0009 // uint32, M, R V, X
-	AttrWeighting                         uint32 = 0x000A // uint16, M, R V, X
-	AttrDataVersion                       uint32 = 0x000B // uint16, M, R V, X
-	AttrStableDataVersion                 uint32 = 0x000C // uint16, M, R V, X
-	AttrLeaderRouterId                    uint32 = 0x000D // uint8, M, R V, X
-	AttrDetachedRoleCount                 uint32 = 0x000E // uint16, [MLECNT], R V, C
-	AttrChildRoleCount                    uint32 = 0x000F // uint16, [MLECNT], R V, C
-	AttrRouterRoleCount                   uint32 = 0x0010 // uint16, [MLECNT], R V, C
-	AttrLeaderRoleCount                   uint32 = 0x0011 // uint16, [MLECNT], R V, C
-	AttrAttachAttemptCount                uint32 = 0x0012 // uint16, [MLECNT], R V, C
-	AttrPartitionIdChangeCount            uint32 = 0x0013 // uint16, [MLECNT], R V, C
-	AttrBetterPartitionAttachAttemptCount uint32 = 0x0014 // uint16, [MLECNT], R V, C
-	AttrParentChangeCount                 uint32 = 0x0015 // uint16, [MLECNT], R V, C
-	AttrTxTotalCount                      uint32 = 0x0016 // uint32, [MACCNT], R V, C
-	AttrTxUnicastCount                    uint32 = 0x0017 // uint32, [MACCNT], R V, C
-	AttrTxBroadcastCount                  uint32 = 0x0018 // uint32, [MACCNT], R V, C
-	AttrTxAckRequestedCount               uint32 = 0x0019 // uint32, [MACCNT], R V, C
-	AttrTxAckedCount                      uint32 = 0x001A // uint32, [MACCNT], R V, C
-	AttrTxNoAckRequestedCount             uint32 = 0x001B // uint32, [MACCNT], R V, C
-	AttrTxDataCount                       uint32 = 0x001C // uint32, [MACCNT], R V, C
-	AttrTxDataPollCount                   uint32 = 0x001D // uint32, [MACCNT], R V, C
-	AttrTxBeaconCount                     uint32 = 0x001E // uint32, [MACCNT], R V, C
-	AttrTxBeaconRequestCount              uint32 = 0x001F // uint32, [MACCNT], R V, C
-	AttrTxOtherCount                      uint32 = 0x0020 // uint32, [MACCNT], R V, C
-	AttrTxRetryCount                      uint32 = 0x0021 // uint32, [MACCNT], R V, C
-	AttrTxDirectMaxRetryExpiryCount       uint32 = 0x0022 // uint32, [MACCNT], R V, C
-	AttrTxIndirectMaxRetryExpiryCount     uint32 = 0x0023 // uint32, [MACCNT], R V, C
-	AttrTxErrCcaCount                     uint32 = 0x0024 // uint32, [MACCNT], R V, C
-	AttrTxErrAbortCount                   uint32 = 0x0025 // uint32, [MACCNT], R V, C
-	AttrTxErrBusyChannelCount             uint32 = 0x0026 // uint32, [MACCNT], R V, C
-	AttrRxTotalCount                      uint32 = 0x0027 // uint32, [MACCNT], R V, C
-	AttrRxUnicastCount                    uint32 = 0x0028 // uint32, [MACCNT], R V, C
-	AttrRxBroadcastCount                  uint32 = 0x0029 // uint32, [MACCNT], R V, C
-	AttrRxDataCount                       uint32 = 0x002A // uint32, [MACCNT], R V, C
-	AttrRxDataPollCount                   uint32 = 0x002B // uint32, [MACCNT], R V, C
-	AttrRxBeaconCount                     uint32 = 0x002C // uint32, [MACCNT], R V, C
-	AttrRxBeaconRequestCount              uint32 = 0x002D // uint32, [MACCNT], R V, C
-	AttrRxOtherCount                      uint32 = 0x002E // uint32, [MACCNT], R V, C
-	AttrRxAddressFilteredCount            uint32 = 0x002F // uint32, [MACCNT], R V, C
-	AttrRxDestAddrFilteredCount           uint32 = 0x0030 // uint32, [MACCNT], R V, C
-	AttrRxDuplicatedCount                 uint32 = 0x0031 // uint32, [MACCNT], R V, C
-	AttrRxErrNoFrameCount                 uint32 = 0x0032 // uint32, [MACCNT], R V, C
-	AttrRxErrUnknownNeighborCount         uint32 = 0x0033 // uint32, [MACCNT], R V, C
-	AttrRxErrInvalidSrcAddrCount          uint32 = 0x0034 // uint32, [MACCNT], R V, C
-	AttrRxErrSecCount                     uint32 = 0x0035 // uint32, [MACCNT], R V, C
-	AttrRxErrFcsCount                     uint32 = 0x0036 // uint32, [MACCNT], R V, C
-	AttrRxErrOtherCount                   uint32 = 0x0037 // uint32, [MACCNT], R V, C
-	AttrActiveTimestamp                   uint32 = 0x0038 // uint64, O, R V, X
-	AttrPendingTimestamp                  uint32 = 0x0039 // uint64, O, R V, X
-	AttrDelay                             uint32 = 0x003A // uint32, O, R V, X
-	AttrSecurityPolicy                    uint32 = 0x003B // SecurityPolicy, M, R V, X
-	AttrChannelPage0Mask                  uint32 = 0x003C // octstr, M, R V, X
-	AttrOperationalDatasetComponents      uint32 = 0x003D // OperationalDatasetComponents, M, R V, X
-	AttrActiveNetworkFaultsList           uint32 = 0x003E // list[NetworkFaultEnum], M, R V
-	AttrExtAddress                        uint32 = 0x003F // uint64, P, M, R V, X
-	AttrRloc16                            uint32 = 0x0040 // uint16, P, M, R V, X
+	AttrChannel                           datatype.AttributeID = 0x0000 // uint16, M, R V, X
+	AttrRoutingRole                       datatype.AttributeID = 0x0001 // RoutingRoleEnum, M, R V, X
+	AttrNetworkName                       datatype.AttributeID = 0x0002 // string, M, R V, X
+	AttrPanId                             datatype.AttributeID = 0x0003 // uint16, M, R V, X
+	AttrExtendedPanId                     datatype.AttributeID = 0x0004 // uint64, M, R V, X
+	AttrMeshLocalPrefix                   datatype.AttributeID = 0x0005 // ipv6pre, M, R V, X
+	AttrOverrunCount                      datatype.AttributeID = 0x0006 // uint64, ERRCNT, R V, C
+	AttrNeighborTable                     datatype.AttributeID = 0x0007 // list[NeighborTableStruct], M, R V
+	AttrRouteTable                        datatype.AttributeID = 0x0008 // list[RouteTableStruct], M, R V
+	AttrPartitionId                       datatype.AttributeID = 0x0009 // uint32, M, R V, X
+	AttrWeighting                         datatype.AttributeID = 0x000A // uint16, M, R V, X
+	AttrDataVersion                       datatype.AttributeID = 0x000B // uint16, M, R V, X
+	AttrStableDataVersion                 datatype.AttributeID = 0x000C // uint16, M, R V, X
+	AttrLeaderRouterId                    datatype.AttributeID = 0x000D // uint8, M, R V, X
+	AttrDetachedRoleCount                 datatype.AttributeID = 0x000E // uint16, [MLECNT], R V, C
+	AttrChildRoleCount                    datatype.AttributeID = 0x000F // uint16, [MLECNT], R V, C
+	AttrRouterRoleCount                   datatype.AttributeID = 0x0010 // uint16, [MLECNT], R V, C
+	AttrLeaderRoleCount                   datatype.AttributeID = 0x0011 // uint16, [MLECNT], R V, C
+	AttrAttachAttemptCount                datatype.AttributeID = 0x0012 // uint16, [MLECNT], R V, C
+	AttrPartitionIdChangeCount            datatype.AttributeID = 0x0013 // uint16, [MLECNT], R V, C
+	AttrBetterPartitionAttachAttemptCount datatype.AttributeID = 0x0014 // uint16, [MLECNT], R V, C
+	AttrParentChangeCount                 datatype.AttributeID = 0x0015 // uint16, [MLECNT], R V, C
+	AttrTxTotalCount                      datatype.AttributeID = 0x0016 // uint32, [MACCNT], R V, C
+	AttrTxUnicastCount                    datatype.AttributeID = 0x0017 // uint32, [MACCNT], R V, C
+	AttrTxBroadcastCount                  datatype.AttributeID = 0x0018 // uint32, [MACCNT], R V, C
+	AttrTxAckRequestedCount               datatype.AttributeID = 0x0019 // uint32, [MACCNT], R V, C
+	AttrTxAckedCount                      datatype.AttributeID = 0x001A // uint32, [MACCNT], R V, C
+	AttrTxNoAckRequestedCount             datatype.AttributeID = 0x001B // uint32, [MACCNT], R V, C
+	AttrTxDataCount                       datatype.AttributeID = 0x001C // uint32, [MACCNT], R V, C
+	AttrTxDataPollCount                   datatype.AttributeID = 0x001D // uint32, [MACCNT], R V, C
+	AttrTxBeaconCount                     datatype.AttributeID = 0x001E // uint32, [MACCNT], R V, C
+	AttrTxBeaconRequestCount              datatype.AttributeID = 0x001F // uint32, [MACCNT], R V, C
+	AttrTxOtherCount                      datatype.AttributeID = 0x0020 // uint32, [MACCNT], R V, C
+	AttrTxRetryCount                      datatype.AttributeID = 0x0021 // uint32, [MACCNT], R V, C
+	AttrTxDirectMaxRetryExpiryCount       datatype.AttributeID = 0x0022 // uint32, [MACCNT], R V, C
+	AttrTxIndirectMaxRetryExpiryCount     datatype.AttributeID = 0x0023 // uint32, [MACCNT], R V, C
+	AttrTxErrCcaCount                     datatype.AttributeID = 0x0024 // uint32, [MACCNT], R V, C
+	AttrTxErrAbortCount                   datatype.AttributeID = 0x0025 // uint32, [MACCNT], R V, C
+	AttrTxErrBusyChannelCount             datatype.AttributeID = 0x0026 // uint32, [MACCNT], R V, C
+	AttrRxTotalCount                      datatype.AttributeID = 0x0027 // uint32, [MACCNT], R V, C
+	AttrRxUnicastCount                    datatype.AttributeID = 0x0028 // uint32, [MACCNT], R V, C
+	AttrRxBroadcastCount                  datatype.AttributeID = 0x0029 // uint32, [MACCNT], R V, C
+	AttrRxDataCount                       datatype.AttributeID = 0x002A // uint32, [MACCNT], R V, C
+	AttrRxDataPollCount                   datatype.AttributeID = 0x002B // uint32, [MACCNT], R V, C
+	AttrRxBeaconCount                     datatype.AttributeID = 0x002C // uint32, [MACCNT], R V, C
+	AttrRxBeaconRequestCount              datatype.AttributeID = 0x002D // uint32, [MACCNT], R V, C
+	AttrRxOtherCount                      datatype.AttributeID = 0x002E // uint32, [MACCNT], R V, C
+	AttrRxAddressFilteredCount            datatype.AttributeID = 0x002F // uint32, [MACCNT], R V, C
+	AttrRxDestAddrFilteredCount           datatype.AttributeID = 0x0030 // uint32, [MACCNT], R V, C
+	AttrRxDuplicatedCount                 datatype.AttributeID = 0x0031 // uint32, [MACCNT], R V, C
+	AttrRxErrNoFrameCount                 datatype.AttributeID = 0x0032 // uint32, [MACCNT], R V, C
+	AttrRxErrUnknownNeighborCount         datatype.AttributeID = 0x0033 // uint32, [MACCNT], R V, C
+	AttrRxErrInvalidSrcAddrCount          datatype.AttributeID = 0x0034 // uint32, [MACCNT], R V, C
+	AttrRxErrSecCount                     datatype.AttributeID = 0x0035 // uint32, [MACCNT], R V, C
+	AttrRxErrFcsCount                     datatype.AttributeID = 0x0036 // uint32, [MACCNT], R V, C
+	AttrRxErrOtherCount                   datatype.AttributeID = 0x0037 // uint32, [MACCNT], R V, C
+	AttrActiveTimestamp                   datatype.AttributeID = 0x0038 // uint64, O, R V, X
+	AttrPendingTimestamp                  datatype.AttributeID = 0x0039 // uint64, O, R V, X
+	AttrDelay                             datatype.AttributeID = 0x003A // uint32, O, R V, X
+	AttrSecurityPolicy                    datatype.AttributeID = 0x003B // SecurityPolicy, M, R V, X
+	AttrChannelPage0Mask                  datatype.AttributeID = 0x003C // octstr, M, R V, X
+	AttrOperationalDatasetComponents      datatype.AttributeID = 0x003D // OperationalDatasetComponents, M, R V, X
+	AttrActiveNetworkFaultsList           datatype.AttributeID = 0x003E // list[NetworkFaultEnum], M, R V
+	AttrExtAddress                        datatype.AttributeID = 0x003F // uint64, P, M, R V, X
+	AttrRloc16                            datatype.AttributeID = 0x0040 // uint16, P, M, R V, X
 )
 
 // Command ids.
 const (
-	CmdResetCounts uint32 = 0x00 // request → status, ERRCNT
+	CmdResetCounts datatype.CommandID = 0x00 // request → status, ERRCNT
 )
 
 // Event ids.
 const (
-	EventConnectionStatus   uint32 = 0x00 // info, O
-	EventNetworkFaultChange uint32 = 0x01 // info, O
+	EventConnectionStatus   datatype.EventID = 0x00 // info, O
+	EventNetworkFaultChange datatype.EventID = 0x01 // info, O
 )
 
 // Feature is a ThreadNetworkDiagnostics FeatureMap bit.

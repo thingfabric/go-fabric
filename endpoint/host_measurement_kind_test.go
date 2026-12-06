@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/eligibility"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
@@ -30,10 +31,10 @@ import (
 // it exists — a host may project a reading its own way even where a
 // built-in would also fit.
 const (
-	hostFlowDeviceType uint16 = 0x0306
-	hostFlowClusterID  uint32 = 0x0404
+	hostFlowDeviceType datatype.DeviceTypeID = 0x0306
+	hostFlowClusterID  datatype.ClusterID    = 0x0404
 	// MeasuredValue (0x0000) per the FlowMeasurement cluster.
-	hostFlowMeasuredValue uint32 = 0x0000
+	hostFlowMeasuredValue datatype.AttributeID = 0x0000
 )
 
 // hostFlowClass is minted at package init, the way a host mints one in
@@ -71,12 +72,12 @@ func (s *hostFlowSource) MatterFloatValue() (float64, bool) { return s.value, tr
 // whose attributes name the endpoint they belong to.
 type hostFlowServer struct {
 	src      contract.FloatMeasurementSource
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 }
 
-func (s *hostFlowServer) MatterClusterID() uint32 { return hostFlowClusterID }
+func (s *hostFlowServer) MatterClusterID() datatype.ClusterID { return hostFlowClusterID }
 
-func (s *hostFlowServer) MatterRead(attrID uint32) (any, bool) {
+func (s *hostFlowServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != hostFlowMeasuredValue {
 		return nil, false
 	}
@@ -88,13 +89,15 @@ func (s *hostFlowServer) MatterRead(attrID uint32) (any, bool) {
 	return uint16(v * 10), true //nolint:gosec // test fixture value range is controlled
 }
 
-func (s *hostFlowServer) MatterWrite(context.Context, uint32, any) error { return nil }
+func (s *hostFlowServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
 
-func (s *hostFlowServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *hostFlowServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil //nolint:nilnil // command-less cluster
 }
 
-func (s *hostFlowServer) MatterReportable() []uint32 { return []uint32{hostFlowMeasuredValue} }
+func (s *hostFlowServer) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{hostFlowMeasuredValue}
+}
 
 // TestHostRegisteredMeasurementKindMaterialisesAnEndpoint is the
 // milestone: a measurement kind registered from outside the library

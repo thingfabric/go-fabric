@@ -5,6 +5,7 @@
 - **Date**: 2026-10-11
 - **Superseded in part** by [ADR 0021](./0021-ota-provider-and-diagnosticlogs-over-bdx.md) (2026-10-14): the OTA provider enters the scope and DiagnosticLogs serves BDX; the rest stands.
 - **Superseded in part** by [ADR 0032](./0032-the-device-sides-peer-path.md) (2026-11-15): Consequences bullet 1 — the requestor reaches its provider over the node's peer path (a live session of either stack, else one the client stack establishes), no longer through the ADR 0008 initiator; the rest stands.
+- **Note** ([ADR 0034](./0034-one-transport-seam.md), 2026-12-06): the transport-neutral connection abstraction of Consequences bullet 1 exists for the client stack as `transport/route.Route`; the bridge still addresses its sessions through its own `connRoute` until the one session layer.
 - **Related**:
   [ADR 0008 — subscription resumption (the narrow CASE initiator)](./0008-subscription-resumption.md),
   [ADR 0011 — certifiability is a goal](./0011-certifiability-is-a-goal.md),

@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -80,7 +81,7 @@ func TestCSRRequest_AttestationChallengeBound(t *testing.T) {
 	resp, err := oc.MatterInvoke(
 		core.WithInvokeAttestationChallenge(context.Background(), knownChallenge),
 		0x04, // opcredsCmdCSRRequest
-		core.CSRRequest{CSRNonce: csrNonce},
+		opcredsdef.CsrRequestRequest{CsrNonce: csrNonce},
 	)
 	if err != nil {
 		t.Fatalf("CSRRequest MatterInvoke: %v", err)
@@ -136,7 +137,7 @@ func TestCSRRequest_AttestationChallenge_NilDACKey(t *testing.T) {
 	resp, err := oc.MatterInvoke(
 		core.WithInvokeAttestationChallenge(context.Background(), bytes.Repeat([]byte{0x55}, 16)),
 		0x04,
-		core.CSRRequest{CSRNonce: csrNonce},
+		opcredsdef.CsrRequestRequest{CsrNonce: csrNonce},
 	)
 	if err != nil {
 		t.Fatalf("CSRRequest (nil DAC): %v", err)
@@ -177,7 +178,7 @@ func TestCSRRequest_AttestationChallenge_DefensiveCopy(t *testing.T) {
 	resp, err := oc.MatterInvoke(
 		ctx,
 		0x04,
-		core.CSRRequest{CSRNonce: csrNonce},
+		opcredsdef.CsrRequestRequest{CsrNonce: csrNonce},
 	)
 	if err != nil {
 		t.Fatalf("CSRRequest: %v", err)
@@ -227,7 +228,7 @@ func TestAttestationProvider_IncompleteMaterialIsRetried(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := sessionChallengeCtx(context.Background())
-	req := core.AttestationRequest{AttestationNonce: make([]byte, 32)}
+	req := opcredsdef.AttestationRequestRequest{AttestationNonce: make([]byte, 32)}
 	// resolveAttestation's plain error: the IM layer's Failure.
 	if _, err := oc.MatterInvoke(ctx, 0x00, req); specserver.StatusOf(err) != im.StatusFailure {
 		t.Fatalf("an AttestationRequest over empty attestation material: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
@@ -271,7 +272,7 @@ func TestCSRRequest_AttestationProviderRunsOutsideTheNOCLock(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := oc.MatterInvoke(sessionChallengeCtx(context.Background()), 0x04, core.CSRRequest{CSRNonce: make([]byte, 32)})
+		_, err := oc.MatterInvoke(sessionChallengeCtx(context.Background()), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)})
 		done <- err
 	}()
 	select {
@@ -312,7 +313,7 @@ func TestCSRRequest_FailsafeRequiredBeforeAttestationError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = oc.MatterInvoke(sessionChallengeCtx(context.Background()), 0x04, core.CSRRequest{CSRNonce: make([]byte, 32)})
+	_, err = oc.MatterInvoke(sessionChallengeCtx(context.Background()), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)})
 	if got := specserver.StatusOf(err); got != im.StatusFailsafeRequired {
 		t.Fatalf("CSRRequest on a disarmed fail-safe with failing attestation material: status %v (%v), want %v", got, err, im.StatusFailsafeRequired)
 	}

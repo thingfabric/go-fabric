@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	store "thingfabric.dev/go-fabric/store"
 )
 
@@ -143,8 +144,8 @@ func TestACL_SubjectsWithMultipleTargets(t *testing.T) {
 			AuthMode:  store.AuthModeGroup,
 			Subjects:  []uint64{50, 51},
 			Targets: []store.ACLTarget{
-				{Cluster: new(uint32(0x0006)), Endpoint: new(uint16(1))},
-				{Cluster: new(uint32(0x0008)), DeviceType: new(uint32(0x0100))},
+				{Cluster: new(datatype.ClusterID(0x0006)), Endpoint: new(datatype.EndpointNumber(1))},
+				{Cluster: new(datatype.ClusterID(0x0008)), DeviceType: new(datatype.DeviceTypeID(0x0100))},
 			},
 		},
 	}
@@ -188,13 +189,13 @@ func TestACL_TargetPointerFieldsRoundTrip(t *testing.T) {
 			Subjects:  []uint64{1},
 			Targets: []store.ACLTarget{
 				// All fields set.
-				{Cluster: new(uint32(1)), Endpoint: new(uint16(2)), DeviceType: new(uint32(3))},
+				{Cluster: new(datatype.ClusterID(1)), Endpoint: new(datatype.EndpointNumber(2)), DeviceType: new(datatype.DeviceTypeID(3))},
 				// Only Cluster.
-				{Cluster: new(uint32(4)), Endpoint: nil, DeviceType: nil},
+				{Cluster: new(datatype.ClusterID(4)), Endpoint: nil, DeviceType: nil},
 				// Only Endpoint.
-				{Cluster: nil, Endpoint: new(uint16(5)), DeviceType: nil},
+				{Cluster: nil, Endpoint: new(datatype.EndpointNumber(5)), DeviceType: nil},
 				// Only DeviceType.
-				{Cluster: nil, Endpoint: nil, DeviceType: new(uint32(6))},
+				{Cluster: nil, Endpoint: nil, DeviceType: new(datatype.DeviceTypeID(6))},
 				// All nil.
 				{Cluster: nil, Endpoint: nil, DeviceType: nil},
 			},
@@ -347,7 +348,7 @@ func TestACL_ReplaceWithNilTargets(t *testing.T) {
 	entries := []store.ACLEntry{
 		{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{0x11}},
 		{Privilege: store.PrivilegeManage, AuthMode: store.AuthModeGroup, Subjects: nil, Targets: []store.ACLTarget{
-			{Endpoint: new(uint16(5))},
+			{Endpoint: new(datatype.EndpointNumber(5))},
 		}},
 	}
 	if err := s.ReplaceACL(ctx, 1, entries); err != nil {

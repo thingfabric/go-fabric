@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -331,7 +332,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 		<-entered.ch
 		sliceDAdvanceBudget(t, clk)
 		<-stopping
-		if !m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false) {
+		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) {
 			t.Fatal("session 42 no longer tracked after the abandoned EndSession")
 		}
 	})
@@ -351,7 +352,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 				next++
 				return sliceDOffer(next - 1)
 			case callEndSession:
-				if r.t.nodeID == tNode {
+				if r.t.nodeID == datatype.NodeID(tNode) {
 					entered.open()
 					<-never
 				}
@@ -362,13 +363,13 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		otherStart := sliceDBudgetStart()
-		otherStart.t, otherStart.connectionID = target{other, tEndpoint}, "conn-2"
+		otherStart.t, otherStart.connectionID = target{datatype.NodeID(other), datatype.EndpointNumber(tEndpoint)}, "conn-2"
 		if _, err := m.startStream(ctx, otherStart); err != nil {
 			t.Fatal(err)
 		}
 		otherEnded := sliceDNewGate()
 		m.onEnded = func(e cameraSessionEnded) {
-			if e.nodeID == other {
+			if e.nodeID == datatype.NodeID(other) {
 				otherEnded.open()
 			}
 		}
@@ -380,12 +381,12 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 		ends := sliceDInvokesOf(io, callEndSession)
 		ended := make([]uint64, 0, len(ends))
 		for _, r := range ends {
-			ended = append(ended, r.t.nodeID)
+			ended = append(ended, uint64(r.t.nodeID))
 		}
 		if len(ended) != 2 {
 			t.Fatalf("EndSession nodes = %v, want two", ended)
 		}
-		if m.sessions.peerEnded(other, tEndpoint, 43, 0, false) {
+		if m.sessions.peerEnded(datatype.NodeID(other), datatype.EndpointNumber(tEndpoint), 43, 0, false) {
 			t.Fatal("the answered camera's session is still tracked")
 		}
 	})
@@ -426,7 +427,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		answer.open()
-		if !m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false) {
+		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) {
 			t.Fatal("the late EndSession took the session established since")
 		}
 	})
@@ -2177,7 +2178,7 @@ func TestSliceDUntrackedSessionEndsParityMatterjsServer(t *testing.T) {
 		if err != nil || !ended {
 			t.Fatalf("= %v, %v; want ended", ended, err)
 		}
-		want := []cameraSessionEnded{{sessionEnd: sessionEnd{cause: endReleased}, nodeID: tNode, endpointID: tEndpoint, webRTCSessionID: 77}}
+		want := []cameraSessionEnded{{sessionEnd: sessionEnd{cause: endReleased}, nodeID: datatype.NodeID(tNode), endpointID: datatype.EndpointNumber(tEndpoint), webRTCSessionID: 77}}
 		if got := endings(); !slices.Equal(got, want) {
 			t.Fatalf("endings = %+v, want %+v", got, want)
 		}

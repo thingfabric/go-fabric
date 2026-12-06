@@ -53,7 +53,7 @@ func mcNext(t *testing.T, c *dataCounter) uint32 {
 	if err != nil {
 		t.Fatalf("next: %v", err)
 	}
-	return v
+	return uint32(v)
 }
 
 func mcStored(t *testing.T, st *memStore) uint64 {

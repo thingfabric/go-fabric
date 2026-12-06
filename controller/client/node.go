@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Node is the image of one remote node — matter.js ClientNode
@@ -126,7 +127,7 @@ type Node struct {
 	// icd is the ICD client a [Registry] gives its nodes, nil otherwise;
 	// storedICD its stored registration until the registry built it.
 	icd       *ICDClient
-	storedICD map[uint32][]byte
+	storedICD map[datatype.AttributeID][]byte
 	// onboarding is the stored onboarding code, nil for none; under mu.
 	onboarding *OnboardingCode
 
@@ -305,17 +306,17 @@ func (n *Node) deliverApplied(em []emission, live, icdChanged bool, changed []*E
 // follows: the node's BasicInformation and a bridged endpoint's
 // BridgedDeviceBasicInformation.
 const (
-	basicInformationCluster        uint32 = 0x0028
-	bridgedBasicInformationCluster uint32 = 0x0039
-	attrConfigurationVersion       uint32 = 0x0018
+	basicInformationCluster        datatype.ClusterID   = 0x0028
+	bridgedBasicInformationCluster datatype.ClusterID   = 0x0039
+	attrConfigurationVersion       datatype.AttributeID = 0x0018
 )
 
 // configurationVersionsLocked is every endpoint's ConfigurationVersion in
 // the image. The caller holds the lock.
-func (n *Node) configurationVersionsLocked() map[uint16]uint64 {
-	out := map[uint16]uint64{}
+func (n *Node) configurationVersionsLocked() map[datatype.EndpointNumber]uint64 {
+	out := map[datatype.EndpointNumber]uint64{}
 	for no, ep := range n.s.endpoints {
-		for _, id := range []uint32{basicInformationCluster, bridgedBasicInformationCluster} {
+		for _, id := range []datatype.ClusterID{basicInformationCluster, bridgedBasicInformationCluster} {
 			if c := ep.clusters[id]; c != nil {
 				if v, ok := c.cache.values[attrConfigurationVersion]; ok {
 					out[no] = v.El.Uint
@@ -333,7 +334,7 @@ func (n *Node) configurationVersionsLocked() map[uint16]uint64 {
 // emitting the endpoint's lifecycle.configurationVersionChanged
 // (packages/node/src/node/client/Peers.ts:757, :803-814 at db021da0).
 // The caller holds the lock.
-func (n *Node) changedConfigurationVersionsLocked(before map[uint16]uint64) []*Endpoint {
+func (n *Node) changedConfigurationVersionsLocked(before map[datatype.EndpointNumber]uint64) []*Endpoint {
 	var out []*Endpoint
 	for no, v := range n.configurationVersionsLocked() {
 		if old, ok := before[no]; ok && old != v {
@@ -435,7 +436,7 @@ func (n *Node) Endpoints() []*Endpoint {
 }
 
 // Endpoint is installed endpoint number, nil when the image has none.
-func (n *Node) Endpoint(number uint16) *Endpoint {
+func (n *Node) Endpoint(number datatype.EndpointNumber) *Endpoint {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	if ep := n.s.endpoints[number]; ep != nil && ep.installed {

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -18,17 +20,17 @@ import (
 // session (matter.js MessageExchangeTest.ts:219 at db91886c): both
 // intervals 7 s, the active threshold its own.
 type kickLookup struct {
-	sid       uint16
+	sid       datatype.SessionID
 	threshold time.Duration
 }
 
-func (l kickLookup) Lookup(id uint16) (*channel.Session, bool) { return nil, id == l.sid }
+func (l kickLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) { return nil, id == l.sid }
 
-func (l kickLookup) PeerMRPSchedule(id uint16) (idle, active, threshold time.Duration, peerActive, ok bool) {
+func (l kickLookup) PeerMRPSchedule(id datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool) {
 	return 7 * time.Second, 7 * time.Second, l.threshold, true, id == l.sid
 }
 
-func (l kickLookup) RetransmitBaseInterval(id uint16, _ time.Time) (time.Duration, bool) {
+func (l kickLookup) RetransmitBaseInterval(id datatype.SessionID, _ time.Time) (time.Duration, bool) {
 	return 7 * time.Second, id == l.sid
 }
 
@@ -44,7 +46,7 @@ type kickRig struct {
 	sent    []byte
 	sessID  uint16
 	xchgID  uint16
-	counter uint32
+	counter datatype.MessageCounter
 }
 
 func newKickRig(t *testing.T, threshold time.Duration, protocolBDX bool) *kickRig {
@@ -56,16 +58,16 @@ func newKickRig(t *testing.T, threshold time.Duration, protocolBDX bool) *kickRi
 	r.b = &Bridge{}
 	r.b.clock = r.clk
 	r.b.listener = listener
-	r.b.sessions = kickLookup{sid: r.sessID, threshold: threshold}
+	r.b.sessions = kickLookup{sid: datatype.SessionID(r.sessID), threshold: threshold}
 	r.b.outboundReliable = newOutboundReliableTracker(r.b.outboundBaseInterval, r.clk)
 	r.sent = []byte{0xB0, 0x0D, 0x0A}
 	kick := &exchangeKick{bdx: protocolBDX, hasAck: true, ackCounter: 10, ended: func() bool { return r.ended }}
 	now := r.clk.Now()
-	if err := r.b.outboundReliable.trackKickable(r.counter, r.sessID, r.xchgID, false, r.sent, peer.LocalAddr(), now, 0, kick); err != nil {
+	if err := r.b.outboundReliable.trackKickable(r.counter, datatype.SessionID(r.sessID), datatype.ExchangeID(r.xchgID), false, r.sent, peer.LocalAddr(), now, 0, kick); err != nil {
 		t.Fatal(err)
 	}
-	r.b.outboundReliable.markSent(r.sessID, r.counter, now)
-	r.entry = r.b.outboundReliable.pending[outboundKey{r.sessID, r.counter}]
+	r.b.outboundReliable.markSent(datatype.SessionID(r.sessID), r.counter, now)
+	r.entry = r.b.outboundReliable.pending[outboundKey{datatype.SessionID(r.sessID), r.counter}]
 	return r
 }
 
@@ -76,8 +78,8 @@ func newKickRig(t *testing.T, threshold time.Duration, protocolBDX bool) *kickRi
 func (r *kickRig) duplicate(t *testing.T, gap time.Duration, dup uint32) bool {
 	t.Helper()
 	r.clk.Advance(gap)
-	hdr := &message.Header{SessionID: r.sessID, MessageCounter: dup}
-	proto := message.ProtocolHeader{Initiator: true, ExchangeID: r.xchgID, ProtocolID: 2, NeedsAck: true}
+	hdr := &message.Header{SessionID: datatype.SessionID(r.sessID), MessageCounter: datatype.MessageCounter(dup)}
+	proto := message.ProtocolHeader{Initiator: true, ExchangeID: datatype.ExchangeID(r.xchgID), ProtocolID: 2, NeedsAck: true}
 	if !r.b.kickForLiveness(hdr, proto) {
 		return false
 	}

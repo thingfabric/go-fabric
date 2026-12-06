@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -19,7 +20,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paritytest.SetIsOneCommit(t, "*cover.WindowCoveringServer", srv, map[uint32]any{
+	paritytest.SetIsOneCommit(t, "*cover.WindowCoveringServer", srv, map[datatype.AttributeID]any{
 		wcdef.AttrCurrentPositionLiftPercent100ths: uint16(2500),
 		wcdef.AttrTargetPositionLiftPercent100ths:  uint16(7500),
 	})

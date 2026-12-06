@@ -12,20 +12,21 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
-const allColorFeatures = light.ColorFeatureHueSaturation | light.ColorFeatureEnhancedHue |
-	light.ColorFeatureColorLoop | light.ColorFeatureXY | light.ColorFeatureColorTemperature
+const allColorFeatures = ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue |
+	ccdef.FeatureColorLoop | ccdef.FeatureXy | ccdef.FeatureColorTemperature
 
 // validSelection is the ColorControl conformance of the features: HS is
 // "EHUE, O" and EHUE "CL, O".
-func validSelection(f light.ColorFeature) bool {
-	if f&light.ColorFeatureEnhancedHue != 0 && f&light.ColorFeatureHueSaturation == 0 {
+func validSelection(f ccdef.Feature) bool {
+	if f&ccdef.FeatureEnhancedHue != 0 && f&ccdef.FeatureHueSaturation == 0 {
 		return false
 	}
-	return f&light.ColorFeatureColorLoop == 0 || f&light.ColorFeatureEnhancedHue != 0
+	return f&ccdef.FeatureColorLoop == 0 || f&ccdef.FeatureEnhancedHue != 0
 }
 
 // TestParityMatterJS_ColorControlEveryFeatureSelection builds the server
@@ -37,11 +38,11 @@ func validSelection(f light.ColorFeature) bool {
 func TestParityMatterJS_ColorControlEveryFeatureSelection(t *testing.T) {
 	t.Parallel()
 	spectest.CheckDefinition(t, ccdef.Definition)
-	for f := range light.ColorFeature(1 << 5) {
+	for f := range ccdef.Feature(1 << 5) {
 		srv, err := light.NewColorControl(light.ColorControlServerConfig{Features: f, MinMireds: 153, MaxMireds: 500, InitialMireds: 250})
 		want := f
 		if f == 0 {
-			want = light.ColorFeatureColorTemperature // zero is CT only
+			want = ccdef.FeatureColorTemperature // zero is CT only
 		}
 		if !validSelection(want) {
 			if !errors.Is(err, light.ErrColorFeatures) {
@@ -70,15 +71,15 @@ func TestParityMatterJS_ColorControlEveryFeatureSelection(t *testing.T) {
 func TestParityMatterJS_ExtendedColorLightFeatures(t *testing.T) {
 	t.Parallel()
 	js := paritytest.ClusterSnapshot(t, ccdef.ClusterID)
-	for name, bit := range map[string]light.ColorFeature{
-		"HS": light.ColorFeatureHueSaturation, "EHUE": light.ColorFeatureEnhancedHue, "CL": light.ColorFeatureColorLoop,
-		"XY": light.ColorFeatureXY, "CT": light.ColorFeatureColorTemperature,
+	for name, bit := range map[string]ccdef.Feature{
+		"HS": ccdef.FeatureHueSaturation, "EHUE": ccdef.FeatureEnhancedHue, "CL": ccdef.FeatureColorLoop,
+		"XY": ccdef.FeatureXy, "CT": ccdef.FeatureColorTemperature,
 	} {
 		found := false
 		for _, f := range js.Features {
 			if f.Name == name {
 				found = true
-				if light.ColorFeature(1)<<f.Bit != bit {
+				if ccdef.Feature(1)<<f.Bit != bit {
 					t.Errorf("feature %s bit %d, module 0x%X", name, f.Bit, bit)
 				}
 			}
@@ -87,13 +88,13 @@ func TestParityMatterJS_ExtendedColorLightFeatures(t *testing.T) {
 			t.Errorf("feature %s not in the snapshot", name)
 		}
 	}
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: light.ColorFeatureXY | light.ColorFeatureColorTemperature})
-	for _, id := range []uint32{ccdef.AttrCurrentX, ccdef.AttrCurrentY, ccdef.AttrRemainingTime, ccdef.AttrColorTemperatureMireds} {
+	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: ccdef.FeatureXy | ccdef.FeatureColorTemperature})
+	for _, id := range []datatype.AttributeID{ccdef.AttrCurrentX, ccdef.AttrCurrentY, ccdef.AttrRemainingTime, ccdef.AttrColorTemperatureMireds} {
 		if !slices.Contains(srv.MatterAttributes(), id) {
 			t.Errorf("XY+CT server lacks 0x%04X", id)
 		}
 	}
-	for _, id := range []uint32{ccdef.CmdMoveToColor, ccdef.CmdMoveColor, ccdef.CmdStepColor, ccdef.CmdStopMoveStep, ccdef.CmdMoveToColorTemperature} {
+	for _, id := range []datatype.CommandID{ccdef.CmdMoveToColor, ccdef.CmdMoveColor, ccdef.CmdStepColor, ccdef.CmdStopMoveStep, ccdef.CmdMoveToColorTemperature} {
 		if !slices.Contains(srv.MatterAcceptedCommands(), id) {
 			t.Errorf("XY+CT server does not accept 0x%02X", id)
 		}
@@ -112,8 +113,8 @@ func TestParityMatterJS_ExtendedColorLightFeatures(t *testing.T) {
 func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
-	for _, cmd := range []uint32{ccdef.CmdMoveToHue, ccdef.CmdMoveToColor, ccdef.CmdEnhancedMoveHue, ccdef.CmdColorLoopSet} {
-		_, err := srv.MatterInvoke(context.Background(), cmd, map[uint8]any{})
+	for _, cmd := range []datatype.CommandID{ccdef.CmdMoveToHue, ccdef.CmdMoveToColor, ccdef.CmdEnhancedMoveHue, ccdef.CmdColorLoopSet} {
+		_, err := srv.MatterInvoke(context.Background(), cmd, nil)
 		if !statusIs(err, im.StatusUnsupportedCommand) {
 			t.Errorf("CT-only command 0x%02X: %v, want UNSUPPORTED_COMMAND", cmd, err)
 		}
@@ -124,7 +125,7 @@ func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 	}
 	ehue := light.ColorModeEnhancedHueSaturation
 	srv, err := light.NewColorControl(light.ColorControlServerConfig{
-		Features: light.ColorFeatureHueSaturation | light.ColorFeatureEnhancedHue, InitialColorMode: &ehue,
+		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue, InitialColorMode: &ehue,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +141,7 @@ func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 			t.Error("NewColorControlServer accepted CL without EHUE")
 		}
 	}()
-	light.NewColorControlServer(light.ColorControlServerConfig{Features: light.ColorFeatureColorLoop})
+	light.NewColorControlServer(light.ColorControlServerConfig{Features: ccdef.FeatureColorLoop})
 }
 
 // TestColorControlNegativeWrites is the behavioural negative-write table
@@ -150,7 +151,7 @@ func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 func TestColorControlNegativeWrites(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures})
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		ccdef.AttrCurrentHue, ccdef.AttrCurrentSaturation, ccdef.AttrCurrentX, ccdef.AttrCurrentY,
 		ccdef.AttrEnhancedCurrentHue, ccdef.AttrEnhancedColorMode, ccdef.AttrColorMode, ccdef.AttrColorLoopActive,
 		ccdef.AttrColorLoopDirection, ccdef.AttrColorLoopTime, ccdef.AttrColorLoopStartEnhancedHue,
@@ -172,7 +173,7 @@ func TestColorControlNegativeWrites(t *testing.T) {
 	if got := srv.MinWritePrivilege(ccdef.AttrStartUpColorTemperatureMireds); got != 4 {
 		t.Errorf("StartUpColorTemperatureMireds write privilege %d, want Manage", got)
 	}
-	xyOnly := light.NewColorControlServer(light.ColorControlServerConfig{Features: light.ColorFeatureXY})
+	xyOnly := light.NewColorControlServer(light.ColorControlServerConfig{Features: ccdef.FeatureXy})
 	if err := xyOnly.MatterWrite(context.Background(), ccdef.AttrStartUpColorTemperatureMireds, uint64(250)); !statusIs(err, im.StatusUnsupportedAttribute) {
 		t.Errorf("StartUpColorTemperatureMireds without CT: %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}

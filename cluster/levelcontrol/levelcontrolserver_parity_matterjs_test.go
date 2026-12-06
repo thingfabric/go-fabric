@@ -31,14 +31,15 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 )
 
 // changeLevelRequest is changeLevel's MoveToLevel (LevelControlServerTest.ts:297-310).
-var changeLevelRequest = wire.MoveToLevelRequest{Level: 254, TransitionTime: u16(150)}
+var changeLevelRequest = lvldef.MoveToLevelRequest{Level: 254, TransitionTime: nullable(u16(150))}
 
 func TestParityMatterJS_LevelControlServerTest(t *testing.T) {
 	t.Run("stops transition timers when destroyed", testStopsTimersWhenDestroyed)
@@ -55,7 +56,7 @@ func testStopsTimersWhenDestroyed(t *testing.T) {
 	l := newNodeLight(t, nodeLightOptions{level: 1, on: true, clock: clk})
 	// Partial steps so the transition does not complete: 50 steps leave a
 	// deferred CurrentLevel report queued.
-	l.invoke(t, levelcontrol.CmdMoveToLevel, changeLevelRequest)
+	l.invoke(t, lvldef.CmdMoveToLevel, changeLevelRequest)
 	for range 50 {
 		clk.Advance(99 * time.Millisecond)
 	}
@@ -93,7 +94,7 @@ func testAnonymousClass(t *testing.T) {
 		Source: d, Lighting: true, Transitions: &levelcontrol.Transitions{OnOff: d, Clock: site.Clock()},
 	})}
 	dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{
-		fabrictest.Endpoint("light:1", deviceTypeDimmableLight, []contract.ClusterServer{srv}...),
+		fabrictest.Endpoint("light:1", datatype.DeviceTypeID(deviceTypeDimmableLight), []contract.ClusterServer{srv}...),
 	}})
 	if _, ok := dev.EndpointOf("light:1"); !ok {
 		t.Fatal("the light has no endpoint")

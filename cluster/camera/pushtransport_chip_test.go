@@ -25,6 +25,7 @@ import (
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -34,7 +35,7 @@ import (
 type mockPush struct {
 	mu          sync.Mutex
 	allocated   map[uint16]padef.TransportOptionsStruct
-	credentials []camera.TLSCredentials
+	credentials []padef.TLSCredentials
 	busy        map[uint16]bool
 	statuses    map[uint16]padef.TransportStatusEnum
 	triggers    []*padef.TransportMotionTriggerTimeControlStruct
@@ -46,7 +47,7 @@ func newMockPush() *mockPush {
 	return &mockPush{allocated: map[uint16]padef.TransportOptionsStruct{}, busy: map[uint16]bool{}, statuses: map[uint16]padef.TransportStatusEnum{}}
 }
 
-func (m *mockPush) AllocatePushTransport(_ context.Context, id uint16, _ uint8, o padef.TransportOptionsStruct, c camera.TLSCredentials) error {
+func (m *mockPush) AllocatePushTransport(_ context.Context, id uint16, _ datatype.FabricIndex, o padef.TransportOptionsStruct, c padef.TLSCredentials) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
@@ -109,7 +110,7 @@ func (m *mockPush) CMAFSessionNumber(id uint16) (uint64, bool) { return uint64(i
 // TestTLSClientManagementDelegateNullClientCertId (:411-423).
 type fakeTLS struct{ nullCCDID bool }
 
-func (f fakeTLS) ProvisionedEndpoint(fabric uint8, id uint16) (tcldef.TLSEndpointStruct, bool) {
+func (f fakeTLS) ProvisionedEndpoint(fabric datatype.FabricIndex, id uint16) (tcldef.TLSEndpointStruct, bool) {
 	ccdid := spec.ValueOf[uint16](4)
 	if f.nullCCDID {
 		ccdid = spec.NullOf[uint16]()
@@ -120,21 +121,21 @@ func (f fakeTLS) ProvisionedEndpoint(fabric uint8, id uint16) (tcldef.TLSEndpoin
 // fakeCerts holds the endpoint's certificates.
 type fakeCerts struct{}
 
-func (fakeCerts) RootCertificate(fabric uint8, caid uint16) (tcmdef.TLSCertStruct, bool) {
+func (fakeCerts) RootCertificate(fabric datatype.FabricIndex, caid uint16) (tcmdef.TLSCertStruct, bool) {
 	c := []byte("root")
 	return tcmdef.TLSCertStruct{Caid: caid, Certificate: &c, FabricIndex: fabric}, true
 }
 
-func (fakeCerts) ClientCertificate(fabric uint8, ccdid uint16) (tcmdef.TLSClientCertificateDetailStruct, bool) {
+func (fakeCerts) ClientCertificate(fabric datatype.FabricIndex, ccdid uint16) (tcmdef.TLSClientCertificateDetailStruct, bool) {
 	c := spec.ValueOf([]byte("client"))
 	return tcmdef.TLSClientCertificateDetailStruct{Ccdid: ccdid, ClientCertificate: &c, FabricIndex: fabric}, true
 }
 
 // fakeZones holds the zones the cases name.
-type fakeZones struct{ zones []camera.Zone }
+type fakeZones struct{ zones []zmdef.ZoneInformationStruct }
 
-func (f fakeZones) ZoneList() []camera.Zone { return f.zones }
-func (fakeZones) MaxZones() uint8           { return 8 }
+func (f fakeZones) ZoneList() []zmdef.ZoneInformationStruct { return f.zones }
+func (fakeZones) MaxZones() uint8                           { return 8 }
 
 const analysis = csdef.StreamUsageAnalysis
 
@@ -142,25 +143,25 @@ const analysis = csdef.StreamUsageAnalysis
 // and 22, of the Analysis usage, key frames every 500 ms.
 func pushStreams() *fakeStreams {
 	return &fakeStreams{
-		videos: []camera.VideoStream{
+		videos: []csdef.VideoStreamStruct{
 			{VideoStreamId: 1, StreamUsage: analysis, KeyFrameInterval: 500},
 			{VideoStreamId: 11, StreamUsage: analysis, KeyFrameInterval: 500},
 		},
-		audios:     []camera.AudioStream{{AudioStreamId: 2, StreamUsage: analysis}, {AudioStreamId: 22, StreamUsage: analysis}},
-		priorities: []camera.StreamUsage{analysis, liveView},
-		supported:  []camera.StreamUsage{analysis, liveView, recording},
+		audios:     []csdef.AudioStreamStruct{{AudioStreamId: 2, StreamUsage: analysis}, {AudioStreamId: 22, StreamUsage: analysis}},
+		priorities: []csdef.StreamUsageEnum{analysis, liveView},
+		supported:  []csdef.StreamUsageEnum{analysis, liveView, recording},
 	}
 }
 
 func pushZones() fakeZones {
-	return fakeZones{zones: []camera.Zone{{ZoneId: 1, ZoneSource: zmdef.ZoneSourceUser}, {ZoneId: 2}, {ZoneId: 7}, {ZoneId: 9}}}
+	return fakeZones{zones: []zmdef.ZoneInformationStruct{{ZoneId: 1, ZoneSource: zmdef.ZoneSourceUser}, {ZoneId: 2}, {ZoneId: 7}, {ZoneId: 9}}}
 }
 
 func newPush(t *testing.T, edit ...func(*camera.PushTransportConfig)) (*camera.PushTransport, *mockPush) {
 	t.Helper()
 	m := newMockPush()
 	cfg := camera.PushTransportConfig{
-		Features: camera.FeaturePushPerZoneSensitivity, Port: m, Streams: pushStreams(), Zones: pushZones(),
+		Features: padef.FeaturePerZoneSensitivity, Port: m, Streams: pushStreams(), Zones: pushZones(),
 		TLSEndpoints: fakeTLS{}, TLSCertificates: fakeCerts{},
 	}
 	for _, e := range edit {

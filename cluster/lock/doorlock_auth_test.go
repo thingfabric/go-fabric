@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 
 	_ "modernc.org/sqlite"
@@ -39,7 +40,7 @@ func openStore(t *testing.T) (*store.Store, *sql.DB) {
 func TestServerWithEveryFeatureMatchesTheDefinition(t *testing.T) {
 	t.Parallel()
 	cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
-	cfg.Features |= lock.FeatureRID | lock.FeatureFGP | lock.FeatureFACE | lock.FeatureDPS
+	cfg.Features |= lockdef.FeatureRfidCredential | lockdef.FeatureFingerCredentials | lockdef.FeatureFaceCredentials | lockdef.FeatureDoorPositionSensor
 	cfg.NumberOfRfidUsersSupported, cfg.MinRfidCodeLength, cfg.MaxRfidCodeLength = 10, 4, 16
 	srv, err := lock.New(cfg)
 	if err != nil {
@@ -52,7 +53,7 @@ func TestServerWithEveryFeatureMatchesTheDefinition(t *testing.T) {
 // served since phase 36, as matter.js's base server serves it).
 func TestNewRefusesAFeatureItDoesNotServe(t *testing.T) {
 	t.Parallel()
-	for name, f := range map[string]lock.Feature{
+	for name, f := range map[string]lockdef.Feature{
 		"ALIRO":      lockdef.FeatureAliroProvisioning,
 		"ALIRO+ALBU": lockdef.FeatureAliroProvisioning | lockdef.FeatureAliroBleuwb,
 	} {
@@ -152,9 +153,9 @@ func TestEmptySelectionIsNone(t *testing.T) {
 // stubSourceFull is a locked, observed StateSource.
 type stubSourceFull struct{}
 
-func (stubSourceFull) IsJammed() bool                           { return false }
-func (stubSourceFull) IsLocked() (locked, observed bool)        { return true, true }
-func (stubSourceFull) LockInvoke(context.Context, uint32) error { return nil }
+func (stubSourceFull) IsJammed() bool                                       { return false }
+func (stubSourceFull) IsLocked() (locked, observed bool)                    { return true, true }
+func (stubSourceFull) LockInvoke(context.Context, datatype.CommandID) error { return nil }
 
 // TestLockCommandPinIsCheckedWithoutCOTA holds that the PINCode of a lock
 // command is authorized whatever the features: on a USR|PIN lock without
@@ -166,7 +167,7 @@ func (stubSourceFull) LockInvoke(context.Context, uint32) error { return nil }
 // matter.js's base fixture carries no COTA either (DoorLockServerTest.ts:62).
 func TestLockCommandPinIsCheckedWithoutCOTA(t *testing.T) {
 	t.Parallel()
-	f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) { c.Features &^= lock.FeatureCOTA },
+	f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) { c.Features &^= lockdef.FeatureCredentialOverTheAirAccess },
 		scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 
 	f.markEvents()

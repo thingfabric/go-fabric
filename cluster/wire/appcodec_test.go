@@ -4,6 +4,7 @@
 package wire_test
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"testing"
@@ -11,7 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -60,7 +64,7 @@ func writeRead(t *testing.T, path im.ConcreteAttributePath, v im.AttributeValue)
 	return got
 }
 
-func modeSelectAttr(attr uint32) im.ConcreteAttributePath {
+func modeSelectAttr(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: 1, Cluster: modeselect.ClusterID, Attribute: attr}
 }
 
@@ -77,14 +81,29 @@ func TestAppCodecScalarAttributeRoundTrip(t *testing.T) {
 
 func TestAppCodecNullAttributeRoundTrip(t *testing.T) {
 	for name, v := range map[string]im.AttributeValue{
-		"IsNull":     {IsNull: true},
-		"nil value":  {},
-		"unknown":    {Value: struct{ X int }{1}},
-		"float list": {Value: []float64{1.5}},
+		"IsNull":    {IsNull: true},
+		"nil value": {},
 	} {
 		got := writeRead(t, modeSelectAttr(modeselect.AttrStartUpMode), v)
 		if !got.IsNull || got.Value != nil {
 			t.Errorf("%s: read back %+v, want null", name, got)
+		}
+	}
+}
+
+// TestAppCodecUnencodableValue (E6): a value of no kind the writer knows
+// is im.ErrUnencodableValue and nothing is written — never a null.
+func TestAppCodecUnencodableValue(t *testing.T) {
+	for name, v := range map[string]im.AttributeValue{
+		"unknown":    {Value: struct{ X int }{1}},
+		"float list": {Value: []float64{1.5}},
+	} {
+		enc := tlv.NewEncoder()
+		if err := wire.AttributeValueWriter(enc, tlv.AnonymousTag(), v); !errors.Is(err, im.ErrUnencodableValue) {
+			t.Errorf("%s: %v, want ErrUnencodableValue", name, err)
+		}
+		if b, _ := enc.Bytes(); len(b) != 0 {
+			t.Errorf("%s: wrote %X, want nothing", name, b)
 		}
 	}
 }
@@ -206,11 +225,11 @@ func TestAppCodecWriterEncodesLists(t *testing.T) {
 			e.PutBool(tlv.AnonymousTag(), false)
 			_ = e.EndContainer()
 		}},
-		{"operational states", []wire.OperationalStateStruct{{OperationalStateID: 1}}, func(e *tlv.Encoder) {
-			wire.OperationalStateList{{OperationalStateID: 1}}.EncodeTLV(e, tlv.AnonymousTag())
+		{"operational states", []opdef.OperationalStateStruct{{OperationalStateId: 1}}, func(e *tlv.Encoder) {
+			spec.List[opdef.OperationalStateStruct]{{OperationalStateId: 1}}.EncodeTLV(e, tlv.AnonymousTag())
 		}},
-		{"mode options", []wire.ModeOptionStruct{{Label: "Eco", Mode: 4}}, func(e *tlv.Encoder) {
-			wire.ModeOptionList{{Label: "Eco", Mode: 4}}.EncodeTLV(e, tlv.AnonymousTag())
+		{"mode options", []rvcrunmode.ModeOptionStruct{{Label: "Eco", Mode: 4}}, func(e *tlv.Encoder) {
+			spec.List[rvcrunmode.ModeOptionStruct]{{Label: "Eco", Mode: 4}}.EncodeTLV(e, tlv.AnonymousTag())
 		}},
 		{"encodables with nil", []spec.Encodable{nil, groups.AddGroupResponse{GroupId: 9}}, func(e *tlv.Encoder) {
 			e.StartArray(tlv.AnonymousTag())
@@ -389,5 +408,56 @@ func TestAppCodecDrainContainer(t *testing.T) {
 	}
 	if err := wire.DrainContainer(dec); err == nil {
 		t.Fatal("drain past the end: want an error")
+	}
+}
+
+// namedMode is a host's named scalar without EncodeTLV.
+type namedMode uint8
+
+// TestAppCodecNamedScalar (A5): a named scalar is written as the value of
+// its kind and reads back as that value.
+func TestAppCodecNamedScalar(t *testing.T) {
+	got := writeRead(t, modeSelectAttr(modeselect.AttrStartUpMode), im.AttributeValue{Value: namedMode(4)})
+	if got.IsNull || fmt.Sprint(got.Value) != "4" {
+		t.Fatalf("read back %+v, want 4", got)
+	}
+}
+
+// TestTypedNilPointerIsNullNotAPanic (review of PR A, M1 of reviewer 3):
+// the client stack's writers answer a typed nil pointer of a generated
+// struct as the bridge's do — a null attribute value, an absent (empty)
+// command response — instead of panicking in its value-receiver EncodeTLV.
+func TestTypedNilPointerIsNullNotAPanic(t *testing.T) {
+	t.Parallel()
+	enc := tlv.NewEncoder()
+	if err := wire.AttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: (*opdef.ErrorStateStruct)(nil)}); err != nil {
+		t.Fatal(err)
+	}
+	if !wire.EncodeApplicationValue(enc, tlv.AnonymousTag(), (*opdef.ErrorStateStruct)(nil)) {
+		t.Fatal("EncodeApplicationValue did not encode a typed nil pointer")
+	}
+	raw, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec := tlv.NewDecoder(raw)
+	for i := range 2 {
+		el, err := dec.Next()
+		if err != nil || !el.IsNull {
+			t.Fatalf("element %d: %+v (%v), want a null", i, el, err)
+		}
+	}
+
+	if wire.EncodeApplicationResponse(tlv.NewEncoder(), tlv.AnonymousTag(), (*opdef.OperationalCommandResponse)(nil)) {
+		t.Fatal("EncodeApplicationResponse encoded a typed nil response")
+	}
+	resp := tlv.NewEncoder()
+	wire.CommandFieldsWriter(resp, tlv.AnonymousTag(), (*opdef.OperationalCommandResponse)(nil))
+	raw, err = resp.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if el, err := tlv.NewDecoder(raw).Next(); err != nil || el.Type != tlv.TypeStructure {
+		t.Fatalf("a typed nil response wrote %+v (%v), want an empty structure", el, err)
 	}
 }

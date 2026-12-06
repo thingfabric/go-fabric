@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	fabricdevice "thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 )
@@ -41,9 +42,9 @@ type plugFixture struct {
 
 func cleanPlug() *plugFixture {
 	return &plugFixture{
-		servers:  []uint32{descriptor.ClusterID, clIdentify, clGroups, onoff.ClusterID, clScenes},
-		features: map[uint32]uint64{onoff.ClusterID: 1},
-		accepted: map[uint32][]uint64{clIdentify: {0x00, 0x40}, clGroups: {0x00, 0x01, 0x02, 0x03, 0x04, 0x05}, onoff.ClusterID: {0x00, 0x01, 0x02}, clScenes: {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x40}},
+		servers:  []uint32{uint32(descriptor.ClusterID), clIdentify, clGroups, uint32(onoff.ClusterID), clScenes},
+		features: map[uint32]uint64{uint32(onoff.ClusterID): 1},
+		accepted: map[uint32][]uint64{clIdentify: {0x00, 0x40}, clGroups: {0x00, 0x01, 0x02, 0x03, 0x04, 0x05}, uint32(onoff.ClusterID): {0x00, 0x01, 0x02}, clScenes: {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x40}},
 		dt:       dtPlug,
 		clients:  []uint64{},
 	}
@@ -51,22 +52,22 @@ func cleanPlug() *plugFixture {
 
 func (f *plugFixture) report() *report {
 	b := &report{}
-	b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID, clBasicInfo}, 1)
+	b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID), clBasicInfo}, 1)
 	sl := make([]uint64, 0, len(f.servers))
 	for _, c := range f.servers {
 		sl = append(sl, uint64(c))
 	}
-	b.cluster(1, descriptor.ClusterID, 0, map[uint32]spec.Node{
+	b.cluster(1, descriptor.ClusterID, 0, map[datatype.AttributeID]spec.Node{
 		descriptor.AttrDeviceTypeList: deviceTypes(f.dt),
 		descriptor.AttrServerList:     listNode(sl...),
 		descriptor.AttrClientList:     listNode(f.clients...),
 		descriptor.AttrPartsList:      listNode(),
 	})
 	for _, c := range f.servers {
-		if c == descriptor.ClusterID || slices.Contains(f.skip, c) {
+		if datatype.ClusterID(c) == descriptor.ClusterID || slices.Contains(f.skip, c) {
 			continue
 		}
-		b.cluster(1, c, f.features[c], map[uint32]spec.Node{0: uintNode(0)}, f.accepted[c]...)
+		b.cluster(1, datatype.ClusterID(c), f.features[c], map[datatype.AttributeID]spec.Node{0: uintNode(0)}, f.accepted[c]...)
 	}
 	return b
 }
@@ -143,7 +144,7 @@ func TestEndpointConformance(t *testing.T) {
 	}
 
 	noLT := cleanPlug()
-	noLT.features[onoff.ClusterID] = 0
+	noLT.features[uint32(onoff.ClusterID)] = 0
 	r = noLT.node(t).Endpoint(1).Conformance()
 	if r.Status != ConformanceViolated || !slices.Contains(keys(r.Violations), "missing OnOff.LT") {
 		t.Fatalf("OnOff without LT: %v %v", r.Status, keys(r.Violations))
@@ -172,7 +173,7 @@ func TestEndpointConformance(t *testing.T) {
 	// The client clusters a type mandates are compared with the ClientList
 	// and reported apart: an OnOffLightSwitch listing none stays clean.
 	sw := &plugFixture{
-		servers:  []uint32{descriptor.ClusterID, clIdentify, clBinding},
+		servers:  []uint32{uint32(descriptor.ClusterID), clIdentify, clBinding},
 		features: map[uint32]uint64{},
 		accepted: map[uint32][]uint64{clIdentify: {0x00, 0x40}},
 		dt:       0x0103,
@@ -210,10 +211,10 @@ func TestEndpointConformanceUnknown(t *testing.T) {
 	// The plug's OnOff is listed but has delivered nothing: present, not
 	// judged inside, so the report is incomplete rather than failing.
 	reading := cleanPlug()
-	reading.features[onoff.ClusterID] = 0
-	reading.skip = []uint32{onoff.ClusterID}
+	reading.features[uint32(onoff.ClusterID)] = 0
+	reading.skip = []uint32{uint32(onoff.ClusterID)}
 	r := reading.node(t).Endpoint(1).Conformance()
-	if r.Status != ConformanceIncomplete || len(r.Violations) != 0 || !slices.Equal(r.Unjudged, []uint32{onoff.ClusterID}) {
+	if r.Status != ConformanceIncomplete || len(r.Violations) != 0 || !slices.Equal(r.Unjudged, []datatype.ClusterID{onoff.ClusterID}) {
 		t.Fatalf("OnOff not built: %v %v unjudged %v", r.Status, keys(r.Violations), r.Unjudged)
 	}
 	// Built but without its FeatureMap: not judged either.
@@ -223,7 +224,7 @@ func TestEndpointConformanceUnknown(t *testing.T) {
 		return a.Path.Endpoint == 1 && a.Path.Cluster == onoff.ClusterID && a.Path.Attribute == spec.AttrFeatureMap
 	})
 	n.apply(wildcard, &b.r, true)
-	if r := n.Endpoint(1).Conformance(); r.Status != ConformanceIncomplete || !slices.Equal(r.Unjudged, []uint32{onoff.ClusterID}) {
+	if r := n.Endpoint(1).Conformance(); r.Status != ConformanceIncomplete || !slices.Equal(r.Unjudged, []datatype.ClusterID{onoff.ClusterID}) {
 		t.Fatalf("OnOff without FeatureMap: %v %v unjudged %v", r.Status, keys(r.Violations), r.Unjudged)
 	}
 
@@ -248,7 +249,7 @@ func TestNodeConditionsOfTheImage(t *testing.T) {
 	t.Parallel()
 	for _, withNC := range []bool{false, true} {
 		b := &report{}
-		servers := []uint32{descriptor.ClusterID, clBasicInfo}
+		servers := []uint32{uint32(descriptor.ClusterID), clBasicInfo}
 		if withNC {
 			servers = append(servers, clNetComm)
 		}

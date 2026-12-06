@@ -15,56 +15,57 @@ package webrtctransportrequestor
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0554
-	Name             = "WebRtcTransportRequestor"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0554
+	Name                         = "WebRtcTransportRequestor"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrCurrentSessions uint32 = 0x0000 // list[WebRtcTransportDefinitions.WebRTCSessionStruct], M, R S A
+	AttrCurrentSessions datatype.AttributeID = 0x0000 // list[WebRtcTransportDefinitions.WebRTCSessionStruct], M, R S A
 )
 
 // Command ids.
 const (
-	CmdOffer         uint32 = 0x00 // request → status, M
-	CmdAnswer        uint32 = 0x01 // request → status, M
-	CmdIceCandidates uint32 = 0x02 // request → status, M
-	CmdEnd           uint32 = 0x03 // request → status, M
+	CmdOffer         datatype.CommandID = 0x00 // request → status, M
+	CmdAnswer        datatype.CommandID = 0x01 // request → status, M
+	CmdIceCandidates datatype.CommandID = 0x02 // request → status, M
+	CmdEnd           datatype.CommandID = 0x03 // request → status, M
 )
 
 // WebRTCSessionStruct is the WebRTCSessionStruct struct.
 type WebRTCSessionStruct struct {
-	Id              uint16                 // 0: WebRTCSessionID, M
-	PeerNodeId      uint64                 // 1: node-id, M
-	PeerEndpointId  uint16                 // 2: endpoint-no, M
-	StreamUsage     StreamUsageEnum        // 3: StreamUsageEnum, M
-	VideoStreamId   *spec.Nullable[uint16] // 4: CameraAvStreamManagement.VideoStreamID, O, D, X
-	AudioStreamId   *spec.Nullable[uint16] // 5: CameraAvStreamManagement.AudioStreamID, O, D, X
-	MetadataEnabled bool                   // 6: bool, M
-	VideoStreams    *[]uint16              // 7: list[CameraAvStreamManagement.VideoStreamID], O.a+, 1 to 16
-	AudioStreams    *[]uint16              // 8: list[CameraAvStreamManagement.AudioStreamID], O.a+, 1 to 16
-	FabricIndex     uint8                  // 254: FabricIndex, M, 1 to 254
+	Id              uint16                  // 0: WebRTCSessionID, M
+	PeerNodeId      datatype.NodeID         // 1: node-id, M
+	PeerEndpointId  datatype.EndpointNumber // 2: endpoint-no, M
+	StreamUsage     StreamUsageEnum         // 3: StreamUsageEnum, M
+	VideoStreamId   *spec.Nullable[uint16]  // 4: CameraAvStreamManagement.VideoStreamID, O, D, X
+	AudioStreamId   *spec.Nullable[uint16]  // 5: CameraAvStreamManagement.AudioStreamID, O, D, X
+	MetadataEnabled bool                    // 6: bool, M
+	VideoStreams    *[]uint16               // 7: list[CameraAvStreamManagement.VideoStreamID], O.a+, 1 to 16
+	AudioStreams    *[]uint16               // 8: list[CameraAvStreamManagement.AudioStreamID], O.a+, 1 to 16
+	FabricIndex     datatype.FabricIndex    // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v WebRTCSessionStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.Id)
-	spec.PutUint[uint64](enc, tlv.ContextTag(1), v.PeerNodeId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.PeerEndpointId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(1), v.PeerNodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(2), v.PeerEndpointId)
 	spec.PutUint[StreamUsageEnum](enc, tlv.ContextTag(3), v.StreamUsage)
 	spec.PutOptional(enc, tlv.ContextTag(4), v.VideoStreamId, spec.PutNullable(spec.PutUint[uint16]))
 	spec.PutOptional(enc, tlv.ContextTag(5), v.AudioStreamId, spec.PutNullable(spec.PutUint[uint16]))
 	spec.PutBool(enc, tlv.ContextTag(6), v.MetadataEnabled)
 	spec.PutOptional(enc, tlv.ContextTag(7), v.VideoStreams, spec.PutList(spec.PutUint[uint16]))
 	spec.PutOptional(enc, tlv.ContextTag(8), v.AudioStreams, spec.PutList(spec.PutUint[uint16]))
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -72,15 +73,15 @@ func (v WebRTCSessionStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *WebRTCSessionStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "WebRTCSessionStruct",
 		spec.Bind(0, "Id", true, &v.Id, spec.DecodeUint[uint16](16)),
-		spec.Bind(1, "PeerNodeId", true, &v.PeerNodeId, spec.DecodeUint[uint64](64)),
-		spec.Bind(2, "PeerEndpointId", true, &v.PeerEndpointId, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "PeerNodeId", true, &v.PeerNodeId, spec.DecodeUint[datatype.NodeID](64)),
+		spec.Bind(2, "PeerEndpointId", true, &v.PeerEndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
 		spec.Bind(3, "StreamUsage", true, &v.StreamUsage, spec.DecodeUint[StreamUsageEnum](8)),
 		spec.Bind(4, "VideoStreamId", false, &v.VideoStreamId, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[uint16](16)))),
 		spec.Bind(5, "AudioStreamId", false, &v.AudioStreamId, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[uint16](16)))),
 		spec.Bind(6, "MetadataEnabled", true, &v.MetadataEnabled, spec.DecodeBool),
 		spec.Bind(7, "VideoStreams", false, &v.VideoStreams, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeUint[uint16](16), 1, 16))),
 		spec.Bind(8, "AudioStreams", false, &v.AudioStreams, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeUint[uint16](16), 1, 16))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 

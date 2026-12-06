@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"testing"
 
+	cameraavstreammanagement "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -40,16 +42,16 @@ func (r refusingCameraStack) SolicitOffer(context.Context, wpdef.OfferArgs) (wpd
 // port.
 type liveViewStreams struct{}
 
-func (liveViewStreams) VideoStreams() []camera.VideoStream {
-	return []camera.VideoStream{{VideoStreamId: 1, StreamUsage: camera.StreamUsage(wpdef.StreamUsageLiveView), KeyFrameInterval: 1000}}
+func (liveViewStreams) VideoStreams() []cameraavstreammanagement.VideoStreamStruct {
+	return []cameraavstreammanagement.VideoStreamStruct{{VideoStreamId: 1, StreamUsage: cameraavstreammanagement.StreamUsageEnum(wpdef.StreamUsageLiveView), KeyFrameInterval: 1000}}
 }
-func (liveViewStreams) AudioStreams() []camera.AudioStream { return nil }
-func (liveViewStreams) StreamUsagePriorities() []camera.StreamUsage {
-	return []camera.StreamUsage{camera.StreamUsage(wpdef.StreamUsageLiveView)}
+func (liveViewStreams) AudioStreams() []cameraavstreammanagement.AudioStreamStruct { return nil }
+func (liveViewStreams) StreamUsagePriorities() []cameraavstreammanagement.StreamUsageEnum {
+	return []cameraavstreammanagement.StreamUsageEnum{cameraavstreammanagement.StreamUsageEnum(wpdef.StreamUsageLiveView)}
 }
 
-func (liveViewStreams) SupportedStreamUsages() []camera.StreamUsage {
-	return []camera.StreamUsage{camera.StreamUsage(wpdef.StreamUsageLiveView)}
+func (liveViewStreams) SupportedStreamUsages() []cameraavstreammanagement.StreamUsageEnum {
+	return []cameraavstreammanagement.StreamUsageEnum{cameraavstreammanagement.StreamUsageEnum(wpdef.StreamUsageLiveView)}
 }
 
 func (liveViewStreams) PrivacyModes() (hard, softRecording, softLivestream bool) {

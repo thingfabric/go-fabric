@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -31,7 +32,7 @@ type reloadFailStore struct {
 	fail atomic.Bool
 }
 
-func (s *reloadFailStore) ListGroupKeySets(ctx context.Context, fabricIndex uint8) ([]mstore.GroupKeySet, error) {
+func (s *reloadFailStore) ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]mstore.GroupKeySet, error) {
 	if s.fail.Load() {
 		return nil, errors.New("injected reload failure")
 	}
@@ -129,7 +130,7 @@ type gatedListStore struct {
 // gateYields bounds gatedListStore's hold.
 const gateYields = 10_000
 
-func (s *gatedListStore) ListGroupKeySets(ctx context.Context, fabricIndex uint8) ([]mstore.GroupKeySet, error) {
+func (s *gatedListStore) ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]mstore.GroupKeySet, error) {
 	switch s.calls.Add(1) {
 	case 1:
 		sets, err := s.fakeStore.ListGroupKeySets(ctx, fabricIndex)
@@ -191,7 +192,7 @@ func TestGKMGroupKeyMapReorderIsAChange(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			if _, err := st.(interface {
-				AddFabric(context.Context, mstore.FabricRecord) (uint8, error)
+				AddFabric(context.Context, mstore.FabricRecord) (datatype.FabricIndex, error)
 			}).AddFabric(ctx, mstore.FabricRecord{FabricID: 0xA, RootPublicKey: []byte{4, 1}}); err != nil {
 				t.Fatal(err)
 			}
@@ -258,7 +259,7 @@ func TestGKMFailedReloadAfterARemovalFailsClosed(t *testing.T) {
 		t.Fatalf("group 5 before the removal: usable key %v, %v", ok, err)
 	}
 	mgrStore.fail.Store(true)
-	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x03, core.KeySetRemoveRequest{GroupKeySetID: 7}); err != nil {
+	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7}); err != nil {
 		t.Fatalf("KeySetRemove the store took: %v, want success", err)
 	}
 	if ok, _ := mgr.HasUsableKey(ctx, 1, 5); ok {
@@ -301,7 +302,7 @@ type countingReloadStore struct {
 	failed atomic.Int32
 }
 
-func (s *countingReloadStore) ListGroupKeySets(ctx context.Context, fabricIndex uint8) ([]mstore.GroupKeySet, error) {
+func (s *countingReloadStore) ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]mstore.GroupKeySet, error) {
 	if s.fail.Load() {
 		s.failed.Add(1)
 		return nil, errors.New("injected reload failure")
@@ -395,7 +396,7 @@ type gatedReloadStore struct {
 	onList   func() // set before use: counts the re-announcement's listing
 }
 
-func (s *gatedReloadStore) ListGroupKeySets(ctx context.Context, fabricIndex uint8) ([]mstore.GroupKeySet, error) {
+func (s *gatedReloadStore) ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]mstore.GroupKeySet, error) {
 	if s.gate.CompareAndSwap(true, false) {
 		s.entered <- struct{}{}
 		<-s.release

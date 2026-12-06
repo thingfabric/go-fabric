@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -17,25 +18,26 @@ import (
 // its own whose command 0 moves attribute 0.
 type counterServer struct{ n atomic.Uint32 }
 
-func (*counterServer) MatterClusterID() uint32 { return 0xFFF1_FC02 }
+func (*counterServer) MatterClusterID() datatype.ClusterID { return 0xFFF1_FC02 }
 
-func (s *counterServer) MatterRead(attrID uint32) (any, bool) {
+func (s *counterServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
 	return s.n.Load(), true
 }
 
-func (*counterServer) MatterWrite(context.Context, uint32, any) error { return nil }
+func (*counterServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
 
-func (s *counterServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *counterServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.n.Add(1)
 	return nil, nil
 }
 
-func (*counterServer) MatterReportable() []uint32        { return []uint32{0} }
-func (*counterServer) MatterAcceptedCommands() []uint32  { return []uint32{0} }
-func (*counterServer) MatterGeneratedCommands() []uint32 { return nil }
+func (*counterServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+
+func (*counterServer) MatterAcceptedCommands() []datatype.CommandID  { return []datatype.CommandID{0} }
+func (*counterServer) MatterGeneratedCommands() []datatype.CommandID { return nil }
 
 var _ contract.ClusterCommandLister = (*counterServer)(nil)
 
@@ -49,7 +51,7 @@ func TestRootInvokeChangeAdvancesTheEndpointHeldVersion(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		srv := &counterServer{}
-		h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+		h := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 			return nil, []contract.ClusterServer{srv}
 		})
 		h.allowAll()

@@ -7,12 +7,14 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // statedForever is the base interval a session resolves from the largest
 // SessionIdleInterval a peer may state (a uint32 of milliseconds): no entry
 // of such a session ends by its retransmissions within a day.
-func statedForever(uint16, time.Time) time.Duration {
+func statedForever(datatype.SessionID, time.Time) time.Duration {
 	return time.Duration(0xFFFFFFFF) * time.Millisecond
 }
 
@@ -26,11 +28,12 @@ func TestSecureRetransmitTableIsBoundedPerSession(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	tr := newOutboundReliableTracker(statedForever, nil)
 	type eviction struct {
-		sessionID, exchangeID uint16
-		superseded            bool
+		sessionID  datatype.SessionID
+		exchangeID datatype.ExchangeID
+		superseded bool
 	}
 	var evictions []eviction
-	tr.secureEvicted = func(sessionID, exchangeID uint16, _ uint32, superseded bool) {
+	tr.secureEvicted = func(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, _ datatype.MessageCounter, superseded bool) {
 		evictions = append(evictions, eviction{sessionID, exchangeID, superseded})
 	}
 	dst := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
@@ -38,7 +41,7 @@ func TestSecureRetransmitTableIsBoundedPerSession(t *testing.T) {
 	tr.Track(1, 0x0042, 0x1000, []byte{0x01}, dst, now)
 	const n = 1000
 	for i := range n {
-		tr.Track(uint32(i+2), 0x0042, uint16(0x2000+i), []byte{0x01}, dst, now)
+		tr.Track(datatype.MessageCounter(i+2), 0x0042, datatype.ExchangeID(0x2000+i), []byte{0x01}, dst, now)
 	}
 	if got := tr.Pending(); got != secureExchangeLimit+1 {
 		t.Fatalf("pending = %d after %d replies on one session, want %d of it and 1 of the other", got, n+1, secureExchangeLimit)
@@ -47,7 +50,7 @@ func TestSecureRetransmitTableIsBoundedPerSession(t *testing.T) {
 		t.Fatal("another session's entry lost its place")
 	}
 	for i := n - secureExchangeLimit; i < n; i++ {
-		if !tr.isPending(0x0042, uint32(i+2)) {
+		if !tr.isPending(0x0042, datatype.MessageCounter(i+2)) {
 			t.Fatalf("the entry of exchange %#x, among the %d tracked last, is gone", 0x2000+i, secureExchangeLimit)
 		}
 	}
@@ -69,14 +72,14 @@ func TestSecureRetransmitTableHoldsOneMessagePerExchange(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	tr := newOutboundReliableTracker(statedForever, nil)
 	superseded := 0
-	tr.secureEvicted = func(_, _ uint16, _ uint32, s bool) {
+	tr.secureEvicted = func(_ datatype.SessionID, _ datatype.ExchangeID, _ datatype.MessageCounter, s bool) {
 		if s {
 			superseded++
 		}
 	}
 	dst := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
 	for i := range 100 {
-		tr.Track(uint32(i+1), 0x0042, 0x3000, []byte{0x01}, dst, now)
+		tr.Track(datatype.MessageCounter(i+1), 0x0042, 0x3000, []byte{0x01}, dst, now)
 	}
 	if got := tr.Pending(); got != 1 || !tr.isPending(0x0042, 100) {
 		t.Fatalf("pending = %d (newest held=%v), want the newest message alone", got, tr.isPending(0x0042, 100))
@@ -89,14 +92,14 @@ func TestSecureRetransmitTableHoldsOneMessagePerExchange(t *testing.T) {
 	}
 	// The exchange's place is free again: 30 other exchanges fit.
 	for i := range secureExchangeLimit {
-		tr.Track(uint32(200+i), 0x0042, uint16(0x4000+i), []byte{0x01}, dst, now)
+		tr.Track(datatype.MessageCounter(200+i), 0x0042, datatype.ExchangeID(0x4000+i), []byte{0x01}, dst, now)
 	}
 	if got := tr.Pending(); got != secureExchangeLimit {
 		t.Fatalf("pending = %d, want %d", got, secureExchangeLimit)
 	}
 }
 
-func (t *outboundReliableTracker) isPending(sessionID uint16, counter uint32) bool {
+func (t *outboundReliableTracker) isPending(sessionID datatype.SessionID, counter datatype.MessageCounter) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	_, ok := t.pending[outboundKey{sessionID, counter}]

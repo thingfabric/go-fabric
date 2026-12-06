@@ -23,7 +23,7 @@ func TestFaceLockMatchesTheDefinition(t *testing.T) {
 	t.Parallel()
 	locked := lockdef.LockStateLocked
 	cfg := lock.DoorLockConfig{
-		Features:                            lock.FeatureUSR | lock.FeatureFACE,
+		Features:                            lockdef.FeatureUser | lockdef.FeatureFaceCredentials,
 		LockState:                           &locked,
 		LockType:                            lockdef.LockTypeDeadBolt,
 		OperatingMode:                       lockdef.OperatingModeNormal,
@@ -35,11 +35,11 @@ func TestFaceLockMatchesTheDefinition(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, lockdef.Definition, uint32(cfg.Features))
-	if fm, ok := srv.MatterRead(0xFFFC); !ok || fm != uint32(lock.FeatureUSR|lock.FeatureFACE) {
-		t.Errorf("FeatureMap %v (%v), want USR|FACE 0x%X", fm, ok, uint32(lock.FeatureUSR|lock.FeatureFACE))
+	if fm, ok := srv.MatterRead(0xFFFC); !ok || fm != uint32(lockdef.FeatureUser|lockdef.FeatureFaceCredentials) {
+		t.Errorf("FeatureMap %v (%v), want USR|FACE 0x%X", fm, ok, uint32(lockdef.FeatureUser|lockdef.FeatureFaceCredentials))
 	}
 
-	with, _ := newLocal(t, func(c *lock.DoorLockConfig) { c.Features |= lock.FeatureFACE })
+	with, _ := newLocal(t, func(c *lock.DoorLockConfig) { c.Features |= lockdef.FeatureFaceCredentials })
 	without, _ := newLocal(t, nil)
 	if a, b := with.MatterAttributes(), without.MatterAttributes(); !slices.Equal(a, b) {
 		t.Errorf("FACE moved the attribute list:\n with    %v\n without %v", a, b)
@@ -58,7 +58,7 @@ func TestFaceCredentialTypeFollowsTheFeature(t *testing.T) {
 	if _, st := invokeStatus(t, without, ctx, lockdef.CmdSetCredential, addFace(1, "template", user1)); st != im.StatusInvalidCommand {
 		t.Errorf("Face without FACE: 0x%02X, want INVALID_COMMAND", st)
 	}
-	with, _ := newLocal(t, func(c *lock.DoorLockConfig) { c.Features |= lock.FeatureFACE })
+	with, _ := newLocal(t, func(c *lock.DoorLockConfig) { c.Features |= lockdef.FeatureFaceCredentials })
 	res, st := invokeStatus(t, with, ctx, lockdef.CmdSetCredential, addFace(1, "template", user1))
 	if st != im.StatusSuccess || res.(lockdef.SetCredentialResponse).Status != lockdef.StatusSuccess {
 		t.Errorf("Face with FACE: 0x%02X %+v, want Success", st, res)
@@ -77,7 +77,7 @@ func TestFaceCredentialRoundTrip(t *testing.T) {
 	t.Parallel()
 	ctx := withPairFabric()
 	srv, em := newLocal(t, func(c *lock.DoorLockConfig) {
-		c.Features |= lock.FeatureFACE
+		c.Features |= lockdef.FeatureFaceCredentials
 		c.WrongCodeEntryLimit = 10
 	})
 

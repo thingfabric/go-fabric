@@ -141,7 +141,7 @@ type radio struct {
 // Wi-Fi station with its SSID and BSSID, any other node bare.
 func matterNode(img *Image, brs borderRouterIndex) Node {
 	n := Node{
-		ID: strconv.FormatUint(img.NodeID, 10), Kind: KindMatter, NodeID: img.NodeID,
+		ID: strconv.FormatUint(uint64(img.NodeID), 10), Kind: KindMatter, NodeID: img.NodeID,
 		NetworkType: networkType(img.NetworkFeatures), Available: img.Available, IsBridge: img.IsBridge,
 		Addresses: slices.Clone(img.Addresses),
 	}

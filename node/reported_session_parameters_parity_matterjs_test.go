@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -123,7 +124,7 @@ func TestReportedSessionParametersResumedParityMatterJS(t *testing.T) {
 		t.Fatalf("read after the drop: %v", err)
 	}
 	resumed := false
-	var resumedID uint16
+	var resumedID datatype.SessionID
 	for _, s := range fabrictestseam.Peer(p).Sessions() {
 		if !s.Resumed() {
 			continue

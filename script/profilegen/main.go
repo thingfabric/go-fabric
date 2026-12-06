@@ -34,6 +34,7 @@ import (
 	"strconv"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -99,13 +100,14 @@ type rule struct {
 	// kind is one of the kind constants; cluster is 0 for a device type
 	// and a level row; id is the feature's one-bit mask, the element's id
 	// or the device type's.
-	kind        string
-	cluster, id uint32
-	effect      string // remove, warn, level
-	level       string // the level of a level row
-	confidence  string
-	source      string
-	reason      string
+	kind       string
+	cluster    datatype.ClusterID
+	id         uint32
+	effect     string // remove, warn, level
+	level      string // the level of a level row
+	confidence string
+	source     string
+	reason     string
 }
 
 // register is the parsed register: the profile ids of its header, sorted,
@@ -256,7 +258,7 @@ func parseElement(r *rule) error {
 		if err != nil {
 			return err
 		}
-		if id > 0xFFFF || !schema.DeviceTypeLevels(schema.DeviceTypeID(id)).Has(pin) {
+		if id > 0xFFFF || !schema.DeviceTypeLevels(datatype.DeviceTypeID(id)).Has(pin) {
 			return fmt.Errorf("device type %s is not in the pin's schema", f[1])
 		}
 		r.kind, r.id = kindDeviceType, id
@@ -269,12 +271,12 @@ func parseElement(r *rule) error {
 	if err != nil {
 		return err
 	}
-	if !schema.ClusterLevels(c).Has(pin) {
+	if !schema.ClusterLevels(datatype.ClusterID(c)).Has(pin) {
 		return fmt.Errorf("cluster %s is not in the pin's schema", f[1])
 	}
-	r.cluster, r.kind = c, f[2]
+	r.cluster, r.kind = datatype.ClusterID(c), f[2]
 	if f[2] == kindFeature {
-		for _, feat := range schema.ClusterFeatures(c) {
+		for _, feat := range schema.ClusterFeatures(datatype.ClusterID(c)) {
 			if feat.Name == f[3] && feat.Bit < 32 {
 				r.id = uint32(1) << feat.Bit
 				return nil
@@ -285,7 +287,15 @@ func parseElement(r *rule) error {
 	levels := map[string]func(uint32, uint32) schema.LevelSet{
 		// A command row names a request, as the surface's command
 		// elements are (surface.ElementLevels).
-		kindAttribute: schema.ClusterAttributeLevels, kindCommand: schema.ClusterRequestCommandLevels, kindEvent: schema.ClusterEventLevels,
+		kindAttribute: func(c, id uint32) schema.LevelSet {
+			return schema.ClusterAttributeLevels(datatype.ClusterID(c), datatype.AttributeID(id))
+		},
+		kindCommand: func(c, id uint32) schema.LevelSet {
+			return schema.ClusterRequestCommandLevels(datatype.ClusterID(c), datatype.CommandID(id))
+		},
+		kindEvent: func(c, id uint32) schema.LevelSet {
+			return schema.ClusterEventLevels(datatype.ClusterID(c), datatype.EventID(id))
+		},
 	}[f[2]]
 	if levels == nil {
 		return fmt.Errorf("kind %q is not feature, attribute, command or event", f[2])
@@ -309,7 +319,7 @@ func checkRules(rules []rule) error {
 	seen := map[key]int{}
 	for i := range rules {
 		r := &rules[i]
-		k := key{r.profile, r.kind, r.cluster, r.id}
+		k := key{r.profile, r.kind, uint32(r.cluster), r.id}
 		if prev, ok := seen[k]; ok {
 			return fmt.Errorf("line %d: profile %q has a row for %q already (line %d)", r.line, r.profile, r.cell, prev)
 		}

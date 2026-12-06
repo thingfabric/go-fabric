@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -63,10 +64,10 @@ type Identifier struct {
 	instanceID string
 	long       uint16
 	short      uint8
-	vendor     uint16
+	vendor     datatype.VendorID
 	product    uint16
 	hasProduct bool
-	deviceType uint32
+	deviceType datatype.DeviceTypeID
 }
 
 // ByInstanceID selects the node with this instance name (the first label
@@ -85,15 +86,17 @@ func ByShortDiscriminator(d uint8) Identifier {
 }
 
 // ByVendor selects nodes of this vendor.
-func ByVendor(vendor uint16) Identifier { return Identifier{kind: identifyVendor, vendor: vendor} }
+func ByVendor(vendor datatype.VendorID) Identifier {
+	return Identifier{kind: identifyVendor, vendor: vendor}
+}
 
 // ByVendorProduct selects nodes of this vendor and product.
-func ByVendorProduct(vendor, product uint16) Identifier {
+func ByVendorProduct(vendor datatype.VendorID, product uint16) Identifier {
 	return Identifier{kind: identifyVendor, vendor: vendor, product: product, hasProduct: true}
 }
 
 // ByDeviceType selects nodes announcing this device type.
-func ByDeviceType(deviceType uint32) Identifier {
+func ByDeviceType(deviceType datatype.DeviceTypeID) Identifier {
 	return Identifier{kind: identifyDeviceType, deviceType: deviceType}
 }
 

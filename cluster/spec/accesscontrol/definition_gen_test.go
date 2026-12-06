@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -37,23 +38,23 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, AccessControlEntryStruct{Privilege: AccessControlEntryPrivilegeEnum(1), AuthMode: AccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]AccessControlTargetStruct{AccessControlTargetStruct{Cluster: spec.ValueOf(uint32(1)), Endpoint: spec.ValueOf(uint16(1)), DeviceType: spec.ValueOf(uint32(1))}}), AuxiliaryType: spectest.Ptr(AccessControlAuxiliaryTypeEnum(0)), FabricIndex: uint8(1)}, spec.DecodeStruct[AccessControlEntryStruct])
-	spectest.RoundTrip(t, AccessControlTargetStruct{Cluster: spec.ValueOf(uint32(1)), Endpoint: spec.ValueOf(uint16(1)), DeviceType: spec.ValueOf(uint32(1))}, spec.DecodeStruct[AccessControlTargetStruct])
-	spectest.RoundTrip(t, AccessControlExtensionStruct{Data: []byte{1}, FabricIndex: uint8(1)}, spec.DecodeStruct[AccessControlExtensionStruct])
-	spectest.RoundTrip(t, AccessRestrictionEntryStruct{Endpoint: uint16(1), Cluster: uint32(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}, FabricIndex: uint8(1)}, spec.DecodeStruct[AccessRestrictionEntryStruct])
+	spectest.RoundTrip(t, AccessControlEntryStruct{Privilege: AccessControlEntryPrivilegeEnum(1), AuthMode: AccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]AccessControlTargetStruct{AccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(1)), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(1))}}), AuxiliaryType: spectest.Ptr(AccessControlAuxiliaryTypeEnum(0)), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[AccessControlEntryStruct])
+	spectest.RoundTrip(t, AccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(1)), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(1))}, spec.DecodeStruct[AccessControlTargetStruct])
+	spectest.RoundTrip(t, AccessControlExtensionStruct{Data: []byte{1}, FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[AccessControlExtensionStruct])
+	spectest.RoundTrip(t, AccessRestrictionEntryStruct{Endpoint: datatype.EndpointNumber(1), Cluster: datatype.ClusterID(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}, FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[AccessRestrictionEntryStruct])
 	spectest.RoundTrip(t, AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}, spec.DecodeStruct[AccessRestrictionStruct])
-	spectest.RoundTrip(t, CommissioningAccessRestrictionEntryStruct{Endpoint: uint16(1), Cluster: uint32(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}}, spec.DecodeStruct[CommissioningAccessRestrictionEntryStruct])
-	spectest.RoundTripCommand(t, Definition, CmdReviewFabricRestrictions, spec.Request, ReviewFabricRestrictionsRequest{Arl: []CommissioningAccessRestrictionEntryStruct{CommissioningAccessRestrictionEntryStruct{Endpoint: uint16(1), Cluster: uint32(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}}}})
+	spectest.RoundTrip(t, CommissioningAccessRestrictionEntryStruct{Endpoint: datatype.EndpointNumber(1), Cluster: datatype.ClusterID(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}}, spec.DecodeStruct[CommissioningAccessRestrictionEntryStruct])
+	spectest.RoundTripCommand(t, Definition, CmdReviewFabricRestrictions, spec.Request, ReviewFabricRestrictionsRequest{Arl: []CommissioningAccessRestrictionEntryStruct{CommissioningAccessRestrictionEntryStruct{Endpoint: datatype.EndpointNumber(1), Cluster: datatype.ClusterID(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}}}})
 	spectest.RoundTripCommand(t, Definition, CmdReviewFabricRestrictionsResponse, spec.Response, ReviewFabricRestrictionsResponse{Token: uint64(1)})
-	spectest.RoundTripEvent(t, Definition, EventAccessControlEntryChanged, AccessControlEntryChangedEvent{AdminNodeId: spec.ValueOf(uint64(1)), AdminPasscodeId: spec.ValueOf(uint16(1)), ChangeType: ChangeTypeEnum(0), LatestValue: spec.ValueOf(AccessControlEntryStruct{Privilege: AccessControlEntryPrivilegeEnum(1), AuthMode: AccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]AccessControlTargetStruct{AccessControlTargetStruct{Cluster: spec.ValueOf(uint32(1)), Endpoint: spec.ValueOf(uint16(1)), DeviceType: spec.ValueOf(uint32(1))}}), AuxiliaryType: spectest.Ptr(AccessControlAuxiliaryTypeEnum(0)), FabricIndex: uint8(1)}), FabricIndex: uint8(1)})
-	spectest.RoundTripEvent(t, Definition, EventAccessControlExtensionChanged, AccessControlExtensionChangedEvent{AdminNodeId: spec.ValueOf(uint64(1)), AdminPasscodeId: spec.ValueOf(uint16(1)), ChangeType: ChangeTypeEnum(0), LatestValue: spec.ValueOf(AccessControlExtensionStruct{Data: []byte{1}, FabricIndex: uint8(1)}), FabricIndex: uint8(1)})
-	spectest.RoundTripEvent(t, Definition, EventFabricRestrictionReviewUpdate, FabricRestrictionReviewUpdateEvent{Token: uint64(1), Instruction: spectest.Ptr("x"), ArlRequestFlowUrl: spectest.Ptr("x"), FabricIndex: uint8(1)})
-	spectest.RoundTripEvent(t, Definition, EventAuxiliaryAccessUpdated, AuxiliaryAccessUpdatedEvent{AdminNodeId: spec.ValueOf(uint64(1)), FabricIndex: uint8(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrAcl, spec.List[AccessControlEntryStruct]([]AccessControlEntryStruct{AccessControlEntryStruct{Privilege: AccessControlEntryPrivilegeEnum(1), AuthMode: AccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]AccessControlTargetStruct{AccessControlTargetStruct{Cluster: spec.ValueOf(uint32(1)), Endpoint: spec.ValueOf(uint16(1)), DeviceType: spec.ValueOf(uint32(1))}}), AuxiliaryType: spectest.Ptr(AccessControlAuxiliaryTypeEnum(0)), FabricIndex: uint8(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrExtension, spec.List[AccessControlExtensionStruct]([]AccessControlExtensionStruct{AccessControlExtensionStruct{Data: []byte{1}, FabricIndex: uint8(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrCommissioningArl, spec.List[CommissioningAccessRestrictionEntryStruct]([]CommissioningAccessRestrictionEntryStruct{CommissioningAccessRestrictionEntryStruct{Endpoint: uint16(1), Cluster: uint32(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}}}))
-	spectest.RoundTripAttribute(t, Definition, AttrArl, spec.List[AccessRestrictionEntryStruct]([]AccessRestrictionEntryStruct{AccessRestrictionEntryStruct{Endpoint: uint16(1), Cluster: uint32(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}, FabricIndex: uint8(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrAuxiliaryAcl, spec.List[AccessControlEntryStruct]([]AccessControlEntryStruct{AccessControlEntryStruct{Privilege: AccessControlEntryPrivilegeEnum(1), AuthMode: AccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]AccessControlTargetStruct{AccessControlTargetStruct{Cluster: spec.ValueOf(uint32(1)), Endpoint: spec.ValueOf(uint16(1)), DeviceType: spec.ValueOf(uint32(1))}}), AuxiliaryType: spectest.Ptr(AccessControlAuxiliaryTypeEnum(0)), FabricIndex: uint8(1)}}))
+	spectest.RoundTripEvent(t, Definition, EventAccessControlEntryChanged, AccessControlEntryChangedEvent{AdminNodeId: spec.ValueOf(datatype.NodeID(1)), AdminPasscodeId: spec.ValueOf(uint16(1)), ChangeType: ChangeTypeEnum(0), LatestValue: spec.ValueOf(AccessControlEntryStruct{Privilege: AccessControlEntryPrivilegeEnum(1), AuthMode: AccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]AccessControlTargetStruct{AccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(1)), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(1))}}), AuxiliaryType: spectest.Ptr(AccessControlAuxiliaryTypeEnum(0)), FabricIndex: datatype.FabricIndex(1)}), FabricIndex: datatype.FabricIndex(1)})
+	spectest.RoundTripEvent(t, Definition, EventAccessControlExtensionChanged, AccessControlExtensionChangedEvent{AdminNodeId: spec.ValueOf(datatype.NodeID(1)), AdminPasscodeId: spec.ValueOf(uint16(1)), ChangeType: ChangeTypeEnum(0), LatestValue: spec.ValueOf(AccessControlExtensionStruct{Data: []byte{1}, FabricIndex: datatype.FabricIndex(1)}), FabricIndex: datatype.FabricIndex(1)})
+	spectest.RoundTripEvent(t, Definition, EventFabricRestrictionReviewUpdate, FabricRestrictionReviewUpdateEvent{Token: uint64(1), Instruction: spectest.Ptr("x"), ArlRequestFlowUrl: spectest.Ptr("x"), FabricIndex: datatype.FabricIndex(1)})
+	spectest.RoundTripEvent(t, Definition, EventAuxiliaryAccessUpdated, AuxiliaryAccessUpdatedEvent{AdminNodeId: spec.ValueOf(datatype.NodeID(1)), FabricIndex: datatype.FabricIndex(1)})
+	spectest.RoundTripAttribute(t, Definition, AttrAcl, spec.List[AccessControlEntryStruct]([]AccessControlEntryStruct{AccessControlEntryStruct{Privilege: AccessControlEntryPrivilegeEnum(1), AuthMode: AccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]AccessControlTargetStruct{AccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(1)), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(1))}}), AuxiliaryType: spectest.Ptr(AccessControlAuxiliaryTypeEnum(0)), FabricIndex: datatype.FabricIndex(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrExtension, spec.List[AccessControlExtensionStruct]([]AccessControlExtensionStruct{AccessControlExtensionStruct{Data: []byte{1}, FabricIndex: datatype.FabricIndex(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrCommissioningArl, spec.List[CommissioningAccessRestrictionEntryStruct]([]CommissioningAccessRestrictionEntryStruct{CommissioningAccessRestrictionEntryStruct{Endpoint: datatype.EndpointNumber(1), Cluster: datatype.ClusterID(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}}}))
+	spectest.RoundTripAttribute(t, Definition, AttrArl, spec.List[AccessRestrictionEntryStruct]([]AccessRestrictionEntryStruct{AccessRestrictionEntryStruct{Endpoint: datatype.EndpointNumber(1), Cluster: datatype.ClusterID(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}, FabricIndex: datatype.FabricIndex(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrAuxiliaryAcl, spec.List[AccessControlEntryStruct]([]AccessControlEntryStruct{AccessControlEntryStruct{Privilege: AccessControlEntryPrivilegeEnum(1), AuthMode: AccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]AccessControlTargetStruct{AccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(1)), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(1))}}), AuxiliaryType: spectest.Ptr(AccessControlAuxiliaryTypeEnum(0)), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -88,7 +89,7 @@ func TestTypedState(t *testing.T) {
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
@@ -96,11 +97,11 @@ func TestTypedState(t *testing.T) {
 		SubjectsPerAccessControlEntry: spectest.Ptr(uint16(4)),
 		TargetsPerAccessControlEntry:  spectest.Ptr(uint16(3)),
 		AccessControlEntriesPerFabric: spectest.Ptr(uint16(4)),
-		CommissioningArl:              spectest.Ptr([]CommissioningAccessRestrictionEntryStruct{CommissioningAccessRestrictionEntryStruct{Endpoint: uint16(1), Cluster: uint32(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}}}),
+		CommissioningArl:              spectest.Ptr([]CommissioningAccessRestrictionEntryStruct{CommissioningAccessRestrictionEntryStruct{Endpoint: datatype.EndpointNumber(1), Cluster: datatype.ClusterID(1), Restrictions: []AccessRestrictionStruct{AccessRestrictionStruct{Type: AccessRestrictionTypeEnum(0), Id: spec.ValueOf(uint32(1))}}}}),
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value

@@ -23,6 +23,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 
 	"thingfabric.dev/go-fabric/bridge"
@@ -99,7 +100,8 @@ func (r *recordRig) full(t *testing.T) (uint16, *caseEstablishment) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, sigma2, err := a.ProcessSigma1(sigma1)
+	sigma2Reply, err := a.ProcessSigma1(sigma1)
+	sigma2 := sigma2Reply.Payload
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -107,10 +109,10 @@ func (r *recordRig) full(t *testing.T) (uint16, *caseEstablishment) {
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
-	if _, _, err := a.ProcessSigma3(sigma3); err != nil {
+	if _, err := a.ProcessSigma3(sigma3); err != nil {
 		t.Fatalf("ProcessSigma3: %v", err)
 	}
-	return bridgeseam.CaseResponder(a).SessionID(), est
+	return uint16(bridgeseam.CaseResponder(a).SessionID()), est
 }
 
 // resume presents rec in a Sigma1 on a new adapter. It returns the reply's
@@ -133,14 +135,15 @@ func (r *recordRig) resume(t *testing.T, rec store.ResumptionRecord) (op uint8, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	op, _, err = a.ProcessSigma1(sigma1)
+	reply, err := a.ProcessSigma1(sigma1)
+	op = uint8(reply.Opcode)
 	if err != nil {
 		t.Fatalf("ProcessSigma1 (resume): %v", err)
 	}
-	if op != mrp.SCOpcodeSigma2Resume {
+	if mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
 		return op, 0, est
 	}
-	return op, bridgeseam.CaseResponder(a).SessionID(), est
+	return op, uint16(bridgeseam.CaseResponder(a).SessionID()), est
 }
 
 // record is the peer's stored resumption record; ok false without one.
@@ -161,7 +164,7 @@ func (r *recordRig) record(t *testing.T) (store.ResumptionRecord, bool) {
 func (r *recordRig) established(t *testing.T) store.ResumptionRecord {
 	t.Helper()
 	id, est := r.full(t)
-	if !est.complete(id, true) {
+	if !est.complete(datatype.SessionID(id), true) {
 		t.Fatal("the full handshake's session is not established")
 	}
 	rec, ok := r.record(t)
@@ -178,13 +181,13 @@ func TestCASEResponderSavesTheRecordOfAnEstablishedSessionOnly(t *testing.T) {
 		r := newRecordRig(t)
 		r1 := r.established(t)
 		op, id, est := r.resume(t, r1)
-		if op != mrp.SCOpcodeSigma2Resume {
+		if mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
 			t.Fatalf("resume answered with opcode %#x", op)
 		}
-		if err := r.sessions.Close(id); err != nil {
+		if err := r.sessions.Close(datatype.SessionID(id)); err != nil {
 			t.Fatal(err)
 		}
-		if est.complete(id, true) {
+		if est.complete(datatype.SessionID(id), true) {
 			t.Fatal("a resumed session closed during its handshake was established")
 		}
 		if got, ok := r.record(t); !ok || !bytes.Equal(got.ResumptionID, r1.ResumptionID) {
@@ -197,7 +200,7 @@ func TestCASEResponderSavesTheRecordOfAnEstablishedSessionOnly(t *testing.T) {
 		// record is saved whatever its acknowledgement does later.
 		r := newRecordRig(t)
 		id, est := r.full(t)
-		if !est.complete(id, true) {
+		if !est.complete(datatype.SessionID(id), true) {
 			t.Fatal("not established")
 		}
 		if _, ok := r.record(t); !ok {
@@ -208,10 +211,10 @@ func TestCASEResponderSavesTheRecordOfAnEstablishedSessionOnly(t *testing.T) {
 		t.Parallel()
 		r := newRecordRig(t)
 		id, est := r.full(t)
-		if !est.complete(id, true) {
+		if !est.complete(datatype.SessionID(id), true) {
 			t.Fatal("not established")
 		}
-		if _, err := r.sessions.Get(id); err != nil {
+		if _, err := r.sessions.Get(datatype.SessionID(id)); err != nil {
 			t.Fatalf("the established session is gone: %v", err)
 		}
 		if _, ok := r.record(t); !ok {
@@ -222,10 +225,10 @@ func TestCASEResponderSavesTheRecordOfAnEstablishedSessionOnly(t *testing.T) {
 		t.Parallel()
 		r := newRecordRig(t)
 		id, est := r.full(t)
-		if err := r.sessions.Close(id); err != nil {
+		if err := r.sessions.Close(datatype.SessionID(id)); err != nil {
 			t.Fatal(err)
 		}
-		if est.complete(id, true) {
+		if est.complete(datatype.SessionID(id), true) {
 			t.Fatal("a session closed before its Success went out was established")
 		}
 		if got, ok := r.record(t); ok {
@@ -245,19 +248,19 @@ func TestCASEResumeRecordReplacedOnlyOnceConfirmed(t *testing.T) {
 		r := newRecordRig(t)
 		r1 := r.established(t)
 		op, id, est := r.resume(t, r1)
-		if op != mrp.SCOpcodeSigma2Resume {
+		if mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
 			t.Fatalf("resume answered with opcode %#x", op)
 		}
 		if got, ok := r.record(t); !ok || !bytes.Equal(got.ResumptionID, r1.ResumptionID) {
 			t.Fatalf("record %x, %v before the Success; want the former %x", got.ResumptionID, ok, r1.ResumptionID)
 		}
-		if est.complete(id, false) {
+		if est.complete(datatype.SessionID(id), false) {
 			t.Fatal("a failed resume was established")
 		}
 		if got, ok := r.record(t); !ok || !bytes.Equal(got.ResumptionID, r1.ResumptionID) {
 			t.Fatalf("record %x, %v after the failure; want the former %x", got.ResumptionID, ok, r1.ResumptionID)
 		}
-		if op, _, _ := r.resume(t, r1); op != mrp.SCOpcodeSigma2Resume {
+		if op, _, _ := r.resume(t, r1); mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
 			t.Fatalf("the next resume with the kept record answered %#x; its id is still claimed", op)
 		}
 	})
@@ -266,7 +269,7 @@ func TestCASEResumeRecordReplacedOnlyOnceConfirmed(t *testing.T) {
 		r := newRecordRig(t)
 		r1 := r.established(t)
 		_, id, est := r.resume(t, r1)
-		if !est.complete(id, true) {
+		if !est.complete(datatype.SessionID(id), true) {
 			t.Fatal("the confirmed resume was not established")
 		}
 		got, ok := r.record(t)
@@ -286,11 +289,11 @@ func TestCASEResumeRecordReplacedOnlyOnceConfirmed(t *testing.T) {
 		r1 := r.established(t)
 		_, id, est := r.resume(t, r1)
 		r.st.fail.Store(true)
-		if !est.complete(id, true) {
+		if !est.complete(datatype.SessionID(id), true) {
 			t.Fatal("the confirmed resume was not established")
 		}
 		r.st.fail.Store(false)
-		if op, _, _ := r.resume(t, r1); op == mrp.SCOpcodeSigma2Resume {
+		if op, _, _ := r.resume(t, r1); mrp.SCOpcode(op) == mrp.SCOpcodeSigma2Resume {
 			t.Fatal("the presented id resumed again after its replacement failed to store")
 		}
 	})

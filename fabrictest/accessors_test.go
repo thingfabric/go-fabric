@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -31,7 +32,7 @@ func TestAccessors(t *testing.T) {
 	if d.Index() != 2 || c.Index() != 1 {
 		t.Fatalf("indexes %d %d", d.Index(), c.Index())
 	}
-	if d.Passcode() != fabrictest.DefaultPasscode || d.Discriminator() != fabrictest.DefaultDiscriminator {
+	if d.Passcode() != fabrictest.DefaultPasscode || datatype.VendorID(d.Discriminator()) != datatype.VendorID(fabrictest.DefaultDiscriminator) {
 		t.Fatalf("passcode %d discriminator %d", d.Passcode(), d.Discriminator())
 	}
 	if d.Node().Aggregator() != nil || len(fabrictestseam.Endpoints(d)) < 2 {

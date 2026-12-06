@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -29,6 +30,24 @@ type failingValueW625 struct{ kind string }
 // failingKindsW625 are the ways a host encoder fails (#625): one or two
 // containers left open, a panic, no element, two elements.
 var failingKindsW625 = []string{"one open", "two open", "panic", "zero elements", "two elements"}
+
+// unencodableKindW625 is a value of a type the attribute writer has no
+// encoding for (E6): it was served as null before, and now costs its path
+// as a failing encoder does.
+const unencodableKindW625 = "unencodable type"
+
+// valueFailingKindsW625 are the ways an attribute value or an event
+// payload fails: the encoder's, and a type no writer knows.
+var valueFailingKindsW625 = append(append([]string(nil), failingKindsW625...), unencodableKindW625)
+
+// failingW625 is the value of kind: a [failingValueW625], or for
+// [unencodableKindW625] a host struct without EncodeTLV.
+func failingW625(kind string) any {
+	if kind == unencodableKindW625 {
+		return hostOwnValue{A: 1}
+	}
+	return failingValueW625{kind: kind}
+}
 
 func (v failingValueW625) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	switch v.kind {
@@ -56,16 +75,16 @@ func (v failingValueW625) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // [failingValueW625] of the kind it holds and whose attribute 1 is true.
 type failingServerW625 struct{ kind atomic.Pointer[string] }
 
-func (*failingServerW625) MatterClusterID() uint32 { return 0x0006 }
+func (*failingServerW625) MatterClusterID() datatype.ClusterID { return 0x0006 }
 
-func (s *failingServerW625) MatterRead(attrID uint32) (any, bool) {
+func (s *failingServerW625) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case 0:
 		kind := ""
 		if k := s.kind.Load(); k != nil {
 			kind = *k
 		}
-		return failingValueW625{kind: kind}, true
+		return failingW625(kind), true
 	case 1:
 		return true, true
 	}
@@ -74,9 +93,15 @@ func (s *failingServerW625) MatterRead(attrID uint32) (any, bool) {
 
 func (s *failingServerW625) set(kind string) { s.kind.Store(&kind) }
 
-func (*failingServerW625) MatterReportable() []uint32                             { return []uint32{0, 1} }
-func (*failingServerW625) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*failingServerW625) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (*failingServerW625) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{0, 1}
+}
+
+func (*failingServerW625) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*failingServerW625) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
 // newLoggedBridgeW625 is newStartedBridge with its log captured, the
 // server attached as a root cluster and the PASE test peer attached.
@@ -101,7 +126,7 @@ func newLoggedBridgeW625(t *testing.T, srv contract.ClusterServer) (*Bridge, *lo
 		_ = b.Stop(stopCtx)
 	})
 	if srv != nil {
-		b.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, b, []contract.ClusterServer{srv})
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}
@@ -205,7 +230,7 @@ const encodeFailedLogW625 = "level=ERROR msg=matter.attribute.encode_failed subs
 // #625: the chunker's encode failed (or panicked) and no report went out.
 func TestHostEncoderFailureCostsItsPathOnReadW625(t *testing.T) {
 	t.Parallel()
-	for i, kind := range failingKindsW625 {
+	for i, kind := range valueFailingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
@@ -214,8 +239,8 @@ func TestHostEncoderFailureCostsItsPathOnReadW625(t *testing.T) {
 				b, logs, nw := newLoggedBridgeW625(t, srv)
 				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 				sent := answerAndDecodeW625(t, b, peerConn)
-				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(500 + i)}
-				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: uint16(0x6250 + i), Initiator: true}
+				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(500 + i)}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: datatype.ExchangeID(0x6250 + i), Initiator: true}
 				req := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
 					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 1, HasAttribute: true},
@@ -240,7 +265,7 @@ func TestHostEncoderFailureCostsItsPathOnReadW625(t *testing.T) {
 // panicked (dropped by the engine's backstop) or failed to encode.
 func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 	t.Parallel()
-	for i, kind := range failingKindsW625 {
+	for i, kind := range valueFailingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
@@ -254,8 +279,8 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 				other.Attribute = 1
 				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 				sent := answerAndDecodeW625(t, b, peerConn)
-				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(600 + i)}
-				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: uint16(0x6260 + i)}
+				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(600 + i)}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: datatype.ExchangeID(0x6260 + i)}
 				req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path, other}, MaxIntervalCeiling: 60}
 				if err := b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req); err != nil {
 					t.Fatalf("handleSubscribeRequest: %v", err)
@@ -330,13 +355,13 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 				cmd := func(id uint32, ref uint16) im.CommandInvocation {
 					return im.CommandInvocation{
-						Path:       im.ConcreteCommandPath{Endpoint: 1, Cluster: 0xFFF1FC01, Command: id, HasEndpoint: true, HasCluster: true, HasCommand: true},
+						Path:       im.ConcreteCommandPath{Endpoint: 1, Cluster: 0xFFF1FC01, Command: datatype.CommandID(id), HasEndpoint: true, HasCluster: true, HasCommand: true},
 						CommandRef: ref, HasCommandRef: true,
 					}
 				}
 				req := im.InvokeRequest{Invokes: []im.CommandInvocation{cmd(1, 7), cmd(2, 8)}}
-				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: uint16(0x6270 + i), Initiator: true}
-				hdr := &message.Header{MessageCounter: uint32(700 + i), HasSourceNodeID: true, SourceNodeID: 0x1234}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: datatype.ExchangeID(0x6270 + i), Initiator: true}
+				hdr := &message.Header{MessageCounter: datatype.MessageCounter(700 + i), HasSourceNodeID: true, SourceNodeID: 0x1234}
 				if err := b.dispatchInvokeRequest(im.WithAuthModePASE(context.Background()), peerAddr, hdr, proto, failingInvokerW625{kind: kind}, req); err != nil {
 					t.Fatalf("dispatchInvokeRequest: %v", err)
 				}
@@ -389,7 +414,7 @@ func TestChunkInvokeResponseRunsTheWriterOnce(t *testing.T) {
 	entries := make([]im.InvokeResponseEntry, 0, 3)
 	for i := range 3 {
 		entries = append(entries, im.InvokeResponseEntry{
-			Path:     im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: uint32(i), HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path:     im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: datatype.CommandID(i), HasEndpoint: true, HasCluster: true, HasCommand: true},
 			Response: countingResponseW625{calls: &calls, n: 700}, HasResponse: true,
 			CommandRef: uint16(i), HasCommandRef: true,
 		})
@@ -424,15 +449,15 @@ func (r countingResponseW625) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // carried it.
 func TestEmitEventWithAPayloadThatCannotBeEncodedW625(t *testing.T) {
 	t.Parallel()
-	for _, kind := range failingKindsW625 {
+	for _, kind := range valueFailingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				b, logs, _ := newLoggedBridgeW625(t, nil)
 				var numbers []uint64
-				b.SetOnEvent(func(rec im.EventRecord) { numbers = append(numbers, rec.Number) })
+				b.SetOnEvent(func(rec im.EventRecord) { numbers = append(numbers, uint64(rec.Number)) })
 				b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
-				b.EmitEvent(1, 0x003B, 2, failingValueW625{kind: kind}, contract.EventPriorityInfo)
+				b.EmitEvent(1, 0x003B, 2, failingW625(kind), contract.EventPriorityInfo)
 				b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
 				if len(numbers) != 2 || numbers[1] != numbers[0]+1 {
 					t.Fatalf("event numbers %v, want two consecutive: the failing event consumed none", numbers)
@@ -501,7 +526,7 @@ func TestReadEventWhosePayloadFailsAtReportTimeW625(t *testing.T) {
 // FAILURE report, and no ERROR line, per tick.
 func TestAlwaysFailingValueIsNoChangeW625(t *testing.T) {
 	t.Parallel()
-	for _, kind := range failingKindsW625 {
+	for _, kind := range valueFailingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			srv := &failingServerW625{}
@@ -533,7 +558,7 @@ func TestAlwaysFailingValueIsNoChangeW625(t *testing.T) {
 func TestFailingResponseInAChunkedBatchW625(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
-	path := func(cmd uint32) im.ConcreteCommandPath {
+	path := func(cmd datatype.CommandID) im.ConcreteCommandPath {
 		return im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true}
 	}
 	req := im.InvokeRequest{Invokes: []im.CommandInvocation{

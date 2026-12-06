@@ -9,18 +9,20 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // peerOpens is the header of a message the peer sends to open exchange xid.
-func peerOpens(xid, protocol uint16, opcode uint8, needsAck bool) message.ProtocolHeader {
+func peerOpens(xid datatype.ExchangeID, protocol uint16, opcode uint8, needsAck bool) message.ProtocolHeader {
 	return message.ProtocolHeader{Initiator: true, NeedsAck: needsAck, Opcode: opcode, ExchangeID: xid, ProtocolID: protocol}
 }
 
-func statusBody(general, code uint16) []byte {
-	return StatusReport{GeneralCode: general, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: code}.Encode()
+func statusBody(general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode) []byte {
+	return mrp.StatusReport{General: general, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code)}.Encode()
 }
 
 // TestPeerCloseSession: an initial StatusReport Success / CloseSession on a
@@ -38,9 +40,9 @@ func TestPeerCloseSession(t *testing.T) {
 		_, err := x.Next(context.Background(), ReceiveOptions{Timeout: time.Hour})
 		next <- err
 	}()
-	sent := p.send(t, s.ID(), peerOpens(0x5000, mrp.SecureChannelProtocolID, mrp.SCOpcodeStatusReport, true), statusBody(mrp.SCStatusGeneralSuccess, statusCloseSession))
+	sent := p.send(t, s.ID(), peerOpens(0x5000, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), true), statusBody(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession))
 	ack := p.decode(t, conn.next(t).bytes)
-	if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.Initiator || ack.proto.ExchangeID != 0x5000 || !ack.proto.HasAck {
+	if mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode || ack.proto.Initiator || ack.proto.ExchangeID != 0x5000 || !ack.proto.HasAck {
 		t.Fatalf("ack of the CloseSession %+v", ack.proto)
 	}
 	err := waitErr(t, next)
@@ -52,7 +54,7 @@ func TestPeerCloseSession(t *testing.T) {
 		t.Fatalf("lost %v closed %v hook %d", s.IsPeerLost(), s.IsClosed(), rec.count(s))
 	}
 	// A message on the lost session opens nothing and is not acknowledged.
-	m.HandleDatagram(sent, peerAddr)
+	m.HandleMessage(sent, peerAddr)
 	conn.none(t)
 }
 
@@ -71,12 +73,12 @@ func TestPeerSecureChannelOthers(t *testing.T) {
 		body     []byte
 		wantsAck bool
 	}{
-		{"busy status", peerOpens(0x5001, mrp.SecureChannelProtocolID, mrp.SCOpcodeStatusReport, true), statusBody(8, 4), true},
-		{"short status", peerOpens(0x5002, mrp.SecureChannelProtocolID, mrp.SCOpcodeStatusReport, true), []byte{1}, true},
-		{"sigma1", peerOpens(0x5003, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, true), nil, true},
+		{"busy status", peerOpens(0x5001, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), true), statusBody(8, 4), true},
+		{"short status", peerOpens(0x5002, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), true), []byte{1}, true},
+		{"sigma1", peerOpens(0x5003, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), true), nil, true},
 		// A standalone ack never takes an ack, R or not (MessageExchange.ts:519-522).
-		{"ack with R", peerOpens(0x5004, mrp.SecureChannelProtocolID, mrp.StandaloneAckOpcode, true), nil, false},
-		{"bare ack", peerOpens(0x5005, mrp.SecureChannelProtocolID, mrp.StandaloneAckOpcode, false), nil, false},
+		{"ack with R", peerOpens(0x5004, mrp.SecureChannelProtocolID, uint8(mrp.StandaloneAckOpcode), true), nil, false},
+		{"bare ack", peerOpens(0x5005, mrp.SecureChannelProtocolID, uint8(mrp.StandaloneAckOpcode), false), nil, false},
 		{"im report", peerOpens(0x5006, im.InteractionModelProtocolID, im.OpcodeReportData, true), nil, true},
 		{"im report without R", peerOpens(0x5007, im.InteractionModelProtocolID, im.OpcodeReportData, false), nil, false},
 	}
@@ -87,7 +89,7 @@ func TestPeerSecureChannelOthers(t *testing.T) {
 			continue
 		}
 		ack := p.decode(t, conn.next(t).bytes)
-		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.ExchangeID != c.proto.ExchangeID || ack.proto.Initiator {
+		if mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode || ack.proto.ExchangeID != c.proto.ExchangeID || ack.proto.Initiator {
 			t.Fatalf("%s: ack %+v", c.name, ack.proto)
 		}
 	}

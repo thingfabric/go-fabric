@@ -11,6 +11,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -137,17 +139,17 @@ func TestOutboundReliable_AbandonExchange(t *testing.T) {
 		const otherExchange = uint16(0x1234)
 
 		// Three entries on the target exchange, two on a different one.
-		tr.Track(1, 0, targetExchange, []byte{0x01}, dest, time.Now())
-		tr.Track(2, 0, targetExchange, []byte{0x02}, dest, time.Now())
-		tr.Track(3, 0, otherExchange, []byte{0x03}, dest, time.Now())
-		tr.Track(4, 0, targetExchange, []byte{0x04}, dest, time.Now())
-		tr.Track(5, 0, otherExchange, []byte{0x05}, dest, time.Now())
+		tr.Track(1, 0, datatype.ExchangeID(targetExchange), []byte{0x01}, dest, time.Now())
+		tr.Track(2, 0, datatype.ExchangeID(targetExchange), []byte{0x02}, dest, time.Now())
+		tr.Track(3, 0, datatype.ExchangeID(otherExchange), []byte{0x03}, dest, time.Now())
+		tr.Track(4, 0, datatype.ExchangeID(targetExchange), []byte{0x04}, dest, time.Now())
+		tr.Track(5, 0, datatype.ExchangeID(otherExchange), []byte{0x05}, dest, time.Now())
 
 		if tr.Pending() != 5 {
 			t.Fatalf("Pending before abandon: got %d, want 5", tr.Pending())
 		}
 
-		cleared := tr.AbandonUnsecuredExchange(onExchange(targetExchange))
+		cleared := tr.AbandonUnsecuredExchange(onExchange(datatype.ExchangeID(targetExchange)))
 		if cleared != 3 {
 			t.Errorf("AbandonUnsecuredExchange: cleared %d, want 3", cleared)
 		}
@@ -185,8 +187,8 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 	t.Parallel()
 	const sessionFast = uint16(7)
 	const sessionSlow = uint16(9)
-	baseFor := func(sessionID uint16, _ time.Time) time.Duration {
-		if sessionID == sessionFast {
+	baseFor := func(sessionID datatype.SessionID, _ time.Time) time.Duration {
+		if sessionID == datatype.SessionID(sessionFast) {
 			return 100 * time.Millisecond
 		}
 		return 0 // unresolved → tracker falls back to the spec idle default (500ms)
@@ -195,8 +197,8 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 	dest := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4040}
 	t0 := time.Unix(0, 0)
 
-	tr.Track(701, sessionFast, 0, []byte{0x01}, dest, t0)
-	tr.Track(702, sessionSlow, 0, []byte{0x02}, dest, t0)
+	tr.Track(701, datatype.SessionID(sessionFast), 0, []byte{0x01}, dest, t0)
+	tr.Track(702, datatype.SessionID(sessionSlow), 0, []byte{0x02}, dest, t0)
 
 	var fired []uint32
 	send := func(_ net.Addr, payload []byte) error {
@@ -227,7 +229,7 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 	}
 	// Clear session7's entry so it cannot re-fire and confuse the
 	// session9 assertions below.
-	tr.Ack(sessionFast, 701)
+	tr.Ack(datatype.SessionID(sessionFast), 701)
 
 	// Before session9's minimum bound: nothing left to fire.
 	if got := tr.Tick(t0.Add(minSlow-time.Millisecond), send); len(got) != 0 {
@@ -258,15 +260,15 @@ func TestOutboundReliable_AckIsSessionScoped(t *testing.T) {
 	const sessionB = uint16(22)
 	const sharedCounter = uint32(555)
 
-	tr.Track(sharedCounter, sessionA, 0, []byte{0xA1}, dest, time.Now())
-	tr.Track(sharedCounter, sessionB, 0, []byte{0xB2}, dest, time.Now())
+	tr.Track(datatype.MessageCounter(sharedCounter), datatype.SessionID(sessionA), 0, []byte{0xA1}, dest, time.Now())
+	tr.Track(datatype.MessageCounter(sharedCounter), datatype.SessionID(sessionB), 0, []byte{0xB2}, dest, time.Now())
 	if tr.Pending() != 2 {
 		t.Fatalf("Pending after tracking both sessions: got %d, want 2", tr.Pending())
 	}
 
 	// Acking session A's counter must not touch session B's entry that
 	// shares the same bare counter value.
-	if !tr.Ack(sessionA, sharedCounter) {
+	if !tr.Ack(datatype.SessionID(sessionA), datatype.MessageCounter(sharedCounter)) {
 		t.Error("Ack(sessionA, sharedCounter): returned false, want true")
 	}
 	if tr.Pending() != 1 {
@@ -275,7 +277,7 @@ func TestOutboundReliable_AckIsSessionScoped(t *testing.T) {
 	// Acking the same counter again under session A must now be a
 	// stray (already cleared) — proves the first Ack did not
 	// accidentally clear both entries.
-	if tr.Ack(sessionA, sharedCounter) {
+	if tr.Ack(datatype.SessionID(sessionA), datatype.MessageCounter(sharedCounter)) {
 		t.Error("second Ack(sessionA, sharedCounter): returned true, want false (already cleared)")
 	}
 	if tr.Pending() != 1 {
@@ -283,7 +285,7 @@ func TestOutboundReliable_AckIsSessionScoped(t *testing.T) {
 	}
 
 	// Acking session B's counter now clears the remaining entry.
-	if !tr.Ack(sessionB, sharedCounter) {
+	if !tr.Ack(datatype.SessionID(sessionB), datatype.MessageCounter(sharedCounter)) {
 		t.Error("Ack(sessionB, sharedCounter): returned false, want true")
 	}
 	if tr.Pending() != 0 {
@@ -306,11 +308,11 @@ func TestSubscription_AutoCloseOnMaxRetries(t *testing.T) {
 
 	for failed := 1; failed <= 3; failed++ {
 		counter := uint32(98 + failed)
-		b.reportCounterOwner.Store(reportCounterKey(sessionID, counter), &owedReport{subID: subID})
+		b.reportCounterOwner.Store(reportCounterKey(datatype.SessionID(sessionID), datatype.MessageCounter(counter)), &owedReport{subID: subID})
 
-		b.noteReportUndelivered(sessionID, counter)
+		b.noteReportUndelivered(datatype.SessionID(sessionID), datatype.MessageCounter(counter))
 
-		if _, ok := b.reportCounterOwner.Load(reportCounterKey(sessionID, counter)); ok {
+		if _, ok := b.reportCounterOwner.Load(reportCounterKey(datatype.SessionID(sessionID), datatype.MessageCounter(counter))); ok {
 			t.Fatalf("failed update %d: counter record still present", failed)
 		}
 		_, live := b.routing.subTargets.Load(subID)
@@ -335,16 +337,16 @@ func TestCloseSubscriptionByCounter_IsSessionScoped(t *testing.T) {
 	const subA = uint32(101)
 	const subB = uint32(202)
 
-	b.reportCounterOwner.Store(reportCounterKey(sessionA, sharedCounter), &owedReport{subID: subA})
-	b.reportCounterOwner.Store(reportCounterKey(sessionB, sharedCounter), &owedReport{subID: subB})
+	b.reportCounterOwner.Store(reportCounterKey(datatype.SessionID(sessionA), datatype.MessageCounter(sharedCounter)), &owedReport{subID: subA})
+	b.reportCounterOwner.Store(reportCounterKey(datatype.SessionID(sessionB), datatype.MessageCounter(sharedCounter)), &owedReport{subID: subB})
 	b.routing.subTargets.Store(subA, subTarget{})
 	b.routing.subTargets.Store(subB, subTarget{})
 	// Session A's subscription is at its third failed update.
 	b.subSendErrorCount.Store(subA, sendErrorRetryLimit)
 
-	b.noteReportUndelivered(sessionA, sharedCounter)
+	b.noteReportUndelivered(datatype.SessionID(sessionA), datatype.MessageCounter(sharedCounter))
 
-	if _, ok := b.reportCounterOwner.Load(reportCounterKey(sessionA, sharedCounter)); ok {
+	if _, ok := b.reportCounterOwner.Load(reportCounterKey(datatype.SessionID(sessionA), datatype.MessageCounter(sharedCounter))); ok {
 		t.Error("session A counter→subID mapping still present after close")
 	}
 	if _, ok := b.routing.subTargets.Load(subA); ok {
@@ -352,7 +354,7 @@ func TestCloseSubscriptionByCounter_IsSessionScoped(t *testing.T) {
 	}
 	// Session B's entries — sharing the bare counter value — must
 	// survive untouched.
-	if _, ok := b.reportCounterOwner.Load(reportCounterKey(sessionB, sharedCounter)); !ok {
+	if _, ok := b.reportCounterOwner.Load(reportCounterKey(datatype.SessionID(sessionB), datatype.MessageCounter(sharedCounter))); !ok {
 		t.Error("session B counter→subID mapping was reaped by session A's close")
 	}
 	if _, ok := b.routing.subTargets.Load(subB); !ok {
@@ -371,12 +373,12 @@ func TestSubscription_ReleaseCounterOnPeerAck(t *testing.T) {
 	b := &Bridge{}
 	const sessionID = uint16(0)
 	const counter = uint32(0xCAFE)
-	b.reportCounterOwner.Store(reportCounterKey(sessionID, counter), &owedReport{subID: 42})
+	b.reportCounterOwner.Store(reportCounterKey(datatype.SessionID(sessionID), datatype.MessageCounter(counter)), &owedReport{subID: 42})
 	b.subSendErrorCount.Store(uint32(42), 2)
 
-	b.releaseReportCounter(sessionID, counter)
+	b.releaseReportCounter(datatype.SessionID(sessionID), datatype.MessageCounter(counter))
 
-	if _, ok := b.reportCounterOwner.Load(reportCounterKey(sessionID, counter)); ok {
+	if _, ok := b.reportCounterOwner.Load(reportCounterKey(datatype.SessionID(sessionID), datatype.MessageCounter(counter))); ok {
 		t.Error("counter mapping still present after release")
 	}
 	if raw, _ := b.subSendErrorCount.Load(uint32(42)); raw != 2 {
@@ -421,8 +423,8 @@ func TestArmStatusResponseWait_OrphanPreviousWaiter(t *testing.T) {
 		b := newStartedBridge(t)
 		const exch = uint16(13)
 
-		ch1 := b.armStatusResponseWait(0, exch, true)
-		ch2 := b.armStatusResponseWait(0, exch, true) // second arm → ch1 is orphaned
+		ch1 := b.armStatusResponseWait(0, datatype.ExchangeID(exch), true)
+		ch2 := b.armStatusResponseWait(0, datatype.ExchangeID(exch), true) // second arm → ch1 is orphaned
 
 		// ch1 must be closed by the second arm (orphan path).
 		select {
@@ -441,7 +443,7 @@ func TestArmStatusResponseWait_OrphanPreviousWaiter(t *testing.T) {
 		}
 
 		// Clean up.
-		b.disarmStatusResponseWait(0, exch, true)
+		b.disarmStatusResponseWait(0, datatype.ExchangeID(exch), true)
 	})
 }
 
@@ -452,7 +454,7 @@ func TestSubscription_CloseUnknownCounterNoOp(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
 	// Must not panic; Pending stays empty.
-	b.noteReportUndelivered(0, uint32(0xDEAD))
+	b.noteReportUndelivered(0, datatype.MessageCounter(0xDEAD))
 	count := 0
 	b.routing.subTargets.Range(func(_, _ any) bool { count++; return true })
 	if count != 0 {

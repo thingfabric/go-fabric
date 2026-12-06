@@ -36,7 +36,10 @@ import (
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -173,10 +176,10 @@ type bqSwitch struct {
 	pair     *fabrictest.Pair
 	dev      *fabrictest.Device
 	log      *bqLog
-	fabric   uint8
-	nodeID   uint64
+	fabric   datatype.FabricIndex
+	nodeID   datatype.NodeID
 	switches []*device.OnOffLightSwitch
-	eps      []uint16
+	eps      []datatype.EndpointNumber
 	keyMap   []core.GroupKeyMapStruct
 }
 
@@ -186,7 +189,7 @@ type bqOptions struct {
 	switches int
 	// clients are client clusters the switches declare beyond the device
 	// type's (withClientClusters).
-	clients []uint32
+	clients []datatype.ClusterID
 	// prepare, when set, runs with the node before every start.
 	prepare func(n *node.Node)
 	// client runs the node's client stack on the site (node.Client).
@@ -259,13 +262,15 @@ func (b *bqSwitch) writeBinding(t *testing.T, i int, entries ...core.TargetStruc
 
 // provisionKey is provisionGroupKey: KeySetWrite of the key set and the
 // group mapped to it in GroupKeyMap, on the root's GroupKeyManagement.
-func (b *bqSwitch) provisionKey(t *testing.T, group, keySet uint16) {
+func (b *bqSwitch) provisionKey(t *testing.T, group datatype.GroupID, keySet uint16) {
 	t.Helper()
 	b.keyMap = append(b.keyMap, core.GroupKeyMapStruct{GroupID: group, GroupKeySetID: keySet, FabricIndex: b.fabric})
 	if err := b.dev.Act(func(n *node.Node) error {
 		gkm := n.Root().GroupKeyManagement
-		if _, err := gkm.MatterInvoke(adminContext(b.fabric), 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID: keySet, EpochKey0: bqEpochKey, EpochStartTime0: 1,
+		if _, err := gkm.MatterInvoke(adminContext(b.fabric), 0x00, gkmdef.KeySetWriteRequest{GroupKeySet: gkmdef.GroupKeySetStruct{
+			GroupKeySetId: keySet, EpochKey0: spec.Nullable[[]byte]{Value: bqEpochKey}, EpochStartTime0: spec.Nullable[uint64]{Value: 1},
+			EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochStartTime1: spec.Nullable[uint64]{Null: true},
+			EpochKey2: spec.Nullable[[]byte]{Null: true}, EpochStartTime2: spec.Nullable[uint64]{Null: true},
 		}}); err != nil {
 			return err
 		}
@@ -290,7 +295,7 @@ func (b *bqSwitch) waitReason(t *testing.T, level slog.Level, reason string) {
 }
 
 // selfBinding is an entry naming our node and endpoint, no cluster.
-func (b *bqSwitch) selfBinding(ep uint16) core.TargetStruct {
+func (b *bqSwitch) selfBinding(ep datatype.EndpointNumber) core.TargetStruct {
 	return core.TargetStruct{Node: b.nodeID, Endpoint: ep, EndpointPresent: true}
 }
 

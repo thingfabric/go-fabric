@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -19,25 +20,25 @@ import (
 // has, on endpoint 0: the place of matter.js's "network" behaviour context
 // in ClientNodeStores.
 const (
-	settingsCluster uint32 = 0xFFFF_FFFF
+	settingsCluster datatype.ClusterID = 0xFFFF_FFFF
 
-	settingDisabled            uint32 = 0
-	settingAutoSubscribe       uint32 = 1
-	settingMaxEventNumber      uint32 = 2
-	settingDefaultSubscription uint32 = 3
+	settingDisabled            datatype.AttributeID = 0
+	settingAutoSubscribe       datatype.AttributeID = 1
+	settingMaxEventNumber      datatype.AttributeID = 2
+	settingDefaultSubscription datatype.AttributeID = 3
 	// settingCacheFabricFiltered is the cache's recorded fabric filter —
 	// ClientNodeStore's "fabricFiltered" key of its cache context
 	// (packages/node/src/storage/client/ClientNodeStore.ts:17, :88-97 at
 	// db021da0). It is written on its own ([Node.adoptFabricFilter]),
 	// never with the other settings.
-	settingCacheFabricFiltered uint32 = 4
+	settingCacheFabricFiltered datatype.AttributeID = 4
 )
 
 // settings are a node's persisted settings.
 type settings struct {
 	disabled            bool
 	autoSubscribe       bool
-	maxEventNumber      uint64
+	maxEventNumber      datatype.EventNumber
 	defaultSubscription *SubscribeOptions
 	// cacheFabricFiltered is the recorded fabric filter of the cache, nil
 	// when none is recorded; encode leaves it out.
@@ -45,12 +46,12 @@ type settings struct {
 }
 
 // encode is the settings' stored form.
-func (s settings) encode() (map[uint32][]byte, error) {
-	out := map[uint32][]byte{settingDefaultSubscription: nil}
-	for id, put := range map[uint32]func(e *tlv.Encoder){
+func (s settings) encode() (map[datatype.AttributeID][]byte, error) {
+	out := map[datatype.AttributeID][]byte{settingDefaultSubscription: nil}
+	for id, put := range map[datatype.AttributeID]func(e *tlv.Encoder){
 		settingDisabled:       func(e *tlv.Encoder) { e.PutBool(tlv.AnonymousTag(), s.disabled) },
 		settingAutoSubscribe:  func(e *tlv.Encoder) { e.PutBool(tlv.AnonymousTag(), s.autoSubscribe) },
-		settingMaxEventNumber: func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), s.maxEventNumber) },
+		settingMaxEventNumber: func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(s.maxEventNumber)) },
 	} {
 		e := tlv.NewEncoder()
 		put(e)
@@ -71,7 +72,7 @@ func (s settings) encode() (map[uint32][]byte, error) {
 }
 
 // decodeSettings reads stored settings; an absent value keeps its default.
-func decodeSettings(values map[uint32][]byte) (settings, error) {
+func decodeSettings(values map[datatype.AttributeID][]byte) (settings, error) {
 	var s settings
 	for id, b := range values {
 		n, err := decodeValue(b)
@@ -84,7 +85,7 @@ func decodeSettings(values map[uint32][]byte) (settings, error) {
 		case settingAutoSubscribe:
 			s.autoSubscribe, err = spec.DecodeBool(n)
 		case settingMaxEventNumber:
-			s.maxEventNumber, err = spec.DecodeUint[uint64](64)(n)
+			s.maxEventNumber, err = spec.DecodeUint[datatype.EventNumber](64)(n)
 		case settingDefaultSubscription:
 			s.defaultSubscription, err = decodeSubscribeOptions(n)
 		case settingCacheFabricFiltered:
@@ -112,7 +113,7 @@ func encodeSubscribeOptions(o *SubscribeOptions) ([]byte, error) {
 	if o.Attributes != nil {
 		e.StartArray(tlv.ContextTag(0))
 		for _, p := range o.Attributes {
-			putPath(e, p.HasNode, p.Node, p.HasEndpoint, p.Endpoint, p.HasCluster, p.Cluster, p.HasAttribute, p.Attribute)
+			putPath(e, p.HasNode, p.Node, p.HasEndpoint, p.Endpoint, p.HasCluster, p.Cluster, p.HasAttribute, uint32(p.Attribute))
 			_ = e.EndContainer()
 		}
 		_ = e.EndContainer()
@@ -120,7 +121,7 @@ func encodeSubscribeOptions(o *SubscribeOptions) ([]byte, error) {
 	if o.Events != nil {
 		e.StartArray(tlv.ContextTag(1))
 		for _, p := range o.Events {
-			putPath(e, p.HasNode, p.Node, p.HasEndpoint, p.Endpoint, p.HasCluster, p.Cluster, p.HasEvent, p.Event)
+			putPath(e, p.HasNode, p.Node, p.HasEndpoint, p.Endpoint, p.HasCluster, p.Cluster, p.HasEvent, uint32(p.Event))
 			e.PutBool(tlv.ContextTag(4), p.IsUrgent)
 			_ = e.EndContainer()
 		}
@@ -139,10 +140,10 @@ func encodeSubscribeOptions(o *SubscribeOptions) ([]byte, error) {
 }
 
 // putPath opens a path struct and writes its ids; the caller closes it.
-func putPath(e *tlv.Encoder, hasNode bool, node uint64, hasEP bool, ep uint16, hasCluster bool, cluster uint32, hasElement bool, element uint32) {
+func putPath(e *tlv.Encoder, hasNode bool, node datatype.NodeID, hasEP bool, ep datatype.EndpointNumber, hasCluster bool, cluster datatype.ClusterID, hasElement bool, element uint32) {
 	e.StartStruct(tlv.AnonymousTag())
 	if hasNode {
-		e.PutUint(tlv.ContextTag(0), node)
+		e.PutUint(tlv.ContextTag(0), uint64(node))
 	}
 	if hasEP {
 		e.PutUint(tlv.ContextTag(1), uint64(ep))
@@ -178,18 +179,19 @@ func decodeMillis(n spec.Node) (time.Duration, error) {
 
 // pathIDs reads a path struct's ids, each with its presence.
 type pathIDs struct {
-	node             *uint64
-	ep               *uint16
-	cluster, element *uint32
-	urgent           bool
+	node    *datatype.NodeID
+	ep      *datatype.EndpointNumber
+	cluster *datatype.ClusterID
+	element *uint32
+	urgent  bool
 }
 
 func decodePathIDs(n spec.Node) (pathIDs, error) {
 	var p pathIDs
 	err := spec.DecodeFields(n, "path",
-		spec.Bind(0, "node", false, &p.node, spec.DecodeOptional(spec.DecodeUint[uint64](64))),
-		spec.Bind(1, "endpoint", false, &p.ep, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
-		spec.Bind(2, "cluster", false, &p.cluster, spec.DecodeOptional(spec.DecodeUint[uint32](32))),
+		spec.Bind(0, "node", false, &p.node, spec.DecodeOptional(spec.DecodeUint[datatype.NodeID](64))),
+		spec.Bind(1, "endpoint", false, &p.ep, spec.DecodeOptional(spec.DecodeUint[datatype.EndpointNumber](16))),
+		spec.Bind(2, "cluster", false, &p.cluster, spec.DecodeOptional(spec.DecodeUint[datatype.ClusterID](32))),
 		spec.Bind(3, "element", false, &p.element, spec.DecodeOptional(spec.DecodeUint[uint32](32))),
 		spec.Bind(4, "urgent", false, &p.urgent, spec.DecodeBool),
 	)
@@ -209,7 +211,7 @@ func decodeAttributePath(n spec.Node) (AttributePath, error) {
 		p.Cluster, p.HasCluster = *ids.cluster, true
 	}
 	if ids.element != nil {
-		p.Attribute, p.HasAttribute = *ids.element, true
+		p.Attribute, p.HasAttribute = datatype.AttributeID(*ids.element), true
 	}
 	return p, err
 }
@@ -227,7 +229,7 @@ func decodeEventPath(n spec.Node) (EventPath, error) {
 		p.Cluster, p.HasCluster = *ids.cluster, true
 	}
 	if ids.element != nil {
-		p.Event, p.HasEvent = *ids.element, true
+		p.Event, p.HasEvent = datatype.EventID(*ids.element), true
 	}
 	return p, err
 }
@@ -263,7 +265,7 @@ func (o *SubscribeOptions) clone() *SubscribeOptions {
 // a cursor a node raised to 2^64-1 would wrap to 0 and ask for every
 // retained event again (review II, R2-C2-wire-2351). Every site that
 // builds the default event filter takes it here.
-func (s *settings) nextEventMin() uint64 {
+func (s *settings) nextEventMin() datatype.EventNumber {
 	if s.maxEventNumber == math.MaxUint64 {
 		return math.MaxUint64
 	}

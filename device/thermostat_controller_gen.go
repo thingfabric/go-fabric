@@ -7,13 +7,14 @@ package device
 
 import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ThermostatController device type identity: 0x030A, revision 2.
 const (
-	ThermostatControllerID       schema.DeviceTypeID = 0x030A
-	ThermostatControllerRevision uint16              = 2
+	ThermostatControllerID       datatype.DeviceTypeID = 0x030A
+	ThermostatControllerRevision uint16                = 2
 )
 
 // ThermostatControllerType returns the ThermostatController device type, matter.js's packages/node/src/devices/thermostat-controller.ts;

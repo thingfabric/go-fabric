@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 )
 
@@ -18,10 +19,10 @@ func TestFacadeSlotsRunBeforeTheHosts(t *testing.T) {
 	t.Parallel()
 	var got []string
 	o := &OperationalCredentials{}
-	if !facadeseam.SetOnFabricUpdated(o, func(context.Context, uint8) { got = append(got, "facade") }) {
+	if !facadeseam.SetOnFabricUpdated(o, func(context.Context, datatype.FabricIndex) { got = append(got, "facade") }) {
 		t.Fatal("the seam refused an OperationalCredentials")
 	}
-	o.SetOnFabricUpdated(func(context.Context, uint8) { got = append(got, "host") })
+	o.SetOnFabricUpdated(func(context.Context, datatype.FabricIndex) { got = append(got, "host") })
 	chainFabricHooks(o.facadeOnFabricUpdated, o.onFabricUpdated)(context.Background(), 1)
 	if !slices.Equal(got, []string{"facade", "host"}) {
 		t.Fatalf("hooks ran %v, want [facade host]", got)

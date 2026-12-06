@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -103,7 +104,7 @@ const (
 // addCredentialCaseLocked is the Add branch of the handler above: the
 // credential is added, then its user created or extended
 // (auth.addCredential and auth.addUser, DoorLockServer.ts:448-524).
-func (s *DoorLockServer) addCredentialCaseLocked(ctx context.Context, req lockdef.SetCredentialRequest, fabricIndex uint8,
+func (s *DoorLockServer) addCredentialCaseLocked(ctx context.Context, req lockdef.SetCredentialRequest, fabricIndex datatype.FabricIndex,
 	ref store.DoorLockCredentialRef, respond func(lockdef.Status, *uint16) (lockdef.SetCredentialResponse, error),
 ) (lockdef.SetCredentialResponse, error) {
 	credType, credIndex := ref.Type, ref.Index
@@ -191,8 +192,8 @@ func (s *DoorLockServer) getCredentialStatusLocked(req lockdef.GetCredentialStat
 	next := nullable(s.findNextOccupiedCredentialIndex(credType, index))
 	resp := lockdef.GetCredentialStatusResponse{
 		UserIndex:               spec.NullOf[uint16](),
-		CreatorFabricIndex:      spec.NullOf[uint8](),
-		LastModifiedFabricIndex: spec.NullOf[uint8](),
+		CreatorFabricIndex:      spec.NullOf[datatype.FabricIndex](),
+		LastModifiedFabricIndex: spec.NullOf[datatype.FabricIndex](),
 		NextCredentialIndex:     &next,
 	}
 	cred := s.findCredential(credType, index)
@@ -343,7 +344,7 @@ func (s *DoorLockServer) maxCredentialIndexForType(t lockdef.CredentialTypeEnum)
 // validateCredentialDataLength mirrors matter.js DoorLockServer.ts:1429-1445;
 // a length attribute the selection does not serve admits no data.
 func (s *DoorLockServer) validateCredentialDataLength(t lockdef.CredentialTypeEnum, data []byte) bool {
-	var minAttr, maxAttr uint32
+	var minAttr, maxAttr datatype.AttributeID
 	switch t {
 	case lockdef.CredentialTypePin, lockdef.CredentialTypeProgrammingPin:
 		minAttr, maxAttr = lockdef.AttrMinPinCodeLength, lockdef.AttrMaxPinCodeLength
@@ -428,7 +429,7 @@ func (s *DoorLockServer) matches(c store.DoorLockCredential, data []byte) bool {
 }
 
 // addCredentialLocked is LockAuth.Store.addCredential (:229-238).
-func (s *DoorLockServer) addCredentialLocked(credType uint8, index uint16, data []byte, fabricIndex uint8) error {
+func (s *DoorLockServer) addCredentialLocked(credType uint8, index uint16, data []byte, fabricIndex datatype.FabricIndex) error {
 	enc, err := s.cipher.Encrypt(data)
 	if err != nil {
 		return spec.Errorf(im.StatusFailure, "lock: encrypt the credential: %v", err)
@@ -442,7 +443,7 @@ func (s *DoorLockServer) addCredentialLocked(credType uint8, index uint16, data 
 }
 
 // updateCredentialDataLocked is LockAuth.Store.updateCredentialData (:240-247).
-func (s *DoorLockServer) updateCredentialDataLocked(credType uint8, index uint16, data []byte, fabricIndex uint8) error {
+func (s *DoorLockServer) updateCredentialDataLocked(credType uint8, index uint16, data []byte, fabricIndex datatype.FabricIndex) error {
 	enc, err := s.cipher.Encrypt(data)
 	if err != nil {
 		return spec.Errorf(im.StatusFailure, "lock: encrypt the credential: %v", err)

@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestColorControlDefaultServesColorPoints: the colour points a light's
@@ -32,7 +33,7 @@ func TestColorControlDefaultServesColorPoints(t *testing.T) {
 	if !ok {
 		t.Fatalf("ColorControl is %T, want the self-held *light.ColorControlServer", d.Server(ccdef.ClusterID))
 	}
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		ccdef.AttrNumberOfPrimaries: uint8(2), ccdef.AttrPrimary1Intensity: in, ccdef.AttrPrimary2Intensity: nil,
 		ccdef.AttrPrimary2Y: y2, ccdef.AttrWhitePointY: wy, ccdef.AttrColorPointRIntensity: nil,
 	} {

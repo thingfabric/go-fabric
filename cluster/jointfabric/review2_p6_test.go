@@ -12,29 +12,32 @@ import (
 	"sync"
 	"testing"
 
+	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
 // tableOf is a fabric table holding one fabric of index idx whose root
 // public key is root.
-func tableOf(idx uint8, root byte) *fakeFabrics {
-	return &fakeFabrics{fabrics: []store.FabricRecord{{FabricIndex: idx, FabricID: 0xF0 + uint64(idx), RootPublicKey: []byte{4, root}}}}
+func tableOf(idx datatype.FabricIndex, root byte) *fakeFabrics {
+	return &fakeFabrics{fabrics: []store.FabricRecord{{FabricIndex: idx, FabricID: datatype.FabricID(0xF0 + uint64(idx)), RootPublicKey: []byte{4, root}}}}
 }
 
 // anchorAt attaches a fabric table holding idx and records idx as the
 // anchor, its identity taken from the table.
-func anchorAt(t *testing.T, d *Datastore, idx uint8) {
+func anchorAt(t *testing.T, d *Datastore, idx datatype.FabricIndex) {
 	t.Helper()
 	d.AttachNode(tableOf(idx, 0xA), nil)
 	mustOK(t, d.SetAnchorFabricIndex(t.Context(), idx))
 }
 
 // peerOf is a request of a node of the fabric over CASE.
-func peerOf(fabric uint8) context.Context {
+func peerOf(fabric datatype.FabricIndex) context.Context {
 	return im.WithSubject(im.WithFabricFilter(context.Background(), true, fabric), 0x77, nil)
 }
 
@@ -77,19 +80,19 @@ func TestDatastoreCommandsAreTheAnchorFabrics(t *testing.T) {
 type keySetSync struct {
 	*refreshSync
 	ids    []uint16
-	keySet func(id uint16) GroupKeySet
+	keySet func(id uint16) dsdef.DatastoreGroupKeySetStruct
 	onEPs  func()
 }
 
-func (p *keySetSync) FetchGroupKeySetList(context.Context, uint64) ([]uint16, error) {
+func (p *keySetSync) FetchGroupKeySetList(context.Context, datatype.NodeID) ([]uint16, error) {
 	return p.ids, nil
 }
 
-func (p *keySetSync) FetchGroupKeySet(_ context.Context, _ uint64, id uint16) (GroupKeySet, error) {
+func (p *keySetSync) FetchGroupKeySet(_ context.Context, _ datatype.NodeID, id uint16) (dsdef.DatastoreGroupKeySetStruct, error) {
 	return p.keySet(id), nil
 }
 
-func (p *keySetSync) FetchEndpointList(ctx context.Context, n uint64) ([]EndpointEntry, error) {
+func (p *keySetSync) FetchEndpointList(ctx context.Context, n datatype.NodeID) ([]dsdef.DatastoreEndpointEntryStruct, error) {
 	if p.onEPs != nil {
 		p.onEPs()
 	}
@@ -105,16 +108,16 @@ func TestRefreshKeepsTheDatastoresKeys(t *testing.T) {
 	ctx := t.Context()
 	null := spec.Nullable[[]byte]{Null: true}
 	p := &keySetSync{refreshSync: &refreshSync{trackingSync: *newTrackingSync()}, ids: []uint16{5, 600}}
-	p.keySet = func(id uint16) GroupKeySet {
+	p.keySet = func(id uint16) dsdef.DatastoreGroupKeySetStruct {
 		if id == 5 {
-			return GroupKeySet{GroupKeySetId: 5, EpochKey0: null, EpochKey1: null, EpochKey2: null}
+			return dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, EpochKey0: null, EpochKey1: null, EpochKey2: null}
 		}
-		return GroupKeySet{GroupKeySetId: id, EpochKey0: spec.Nullable[[]byte]{Value: []byte("node-chosen-key!")}, EpochKey1: null, EpochKey2: null}
+		return dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: id, EpochKey0: spec.Nullable[[]byte]{Value: []byte("node-chosen-key!")}, EpochKey1: null, EpochKey2: null}
 	}
 	d := newStore(t, p)
 	key := make([]byte, 16)
 	key[0] = 0xAA
-	mustOK(t, d.AddGroupKeySetEntry(ctx, GroupKeySet{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}}))
+	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}}))
 	mustOK(t, d.AddPendingNode(ctx, 7, "n"))
 	mustOK(t, d.RefreshNode(ctx, 7))
 	list := d.GroupKeySetList()
@@ -132,11 +135,11 @@ func TestRefreshKeepsTheDatastoresKeys(t *testing.T) {
 func TestRefreshAfterTheWipe(t *testing.T) {
 	ctx := t.Context()
 	p := &keySetSync{refreshSync: &refreshSync{trackingSync: *newTrackingSync()}, ids: []uint16{7}}
-	p.keySet = func(id uint16) GroupKeySet {
-		return GroupKeySet{GroupKeySetId: id, EpochKey0: spec.Nullable[[]byte]{Value: []byte("0123456789abcdef")}}
+	p.keySet = func(id uint16) dsdef.DatastoreGroupKeySetStruct {
+		return dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: id, EpochKey0: spec.Nullable[[]byte]{Value: []byte("0123456789abcdef")}}
 	}
-	p.endpointsToFetch = []EndpointEntry{{EndpointId: 1}}
-	p.acls = []ACLEntry{{ListId: 40, AclEntry: viewCASE}}
+	p.endpointsToFetch = []dsdef.DatastoreEndpointEntryStruct{{EndpointId: 1}}
+	p.acls = []dsdef.DatastoreACLEntryStruct{{ListId: 40, AclEntry: viewCASE}}
 	d := newStore(t, p)
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 1))
 	mustOK(t, d.AddPendingNode(ctx, 5, "n"))
@@ -303,7 +306,7 @@ func (f *switchStore) SetSetting(ctx context.Context, key, value string) error {
 func TestRefreshEndsOnARefusedSave(t *testing.T) {
 	ctx := t.Context()
 	r := &refreshSync{trackingSync: *newTrackingSync()}
-	r.endpointsToFetch = []EndpointEntry{{EndpointId: 1}}
+	r.endpointsToFetch = []dsdef.DatastoreEndpointEntryStruct{{EndpointId: 1}}
 	st := &switchStore{}
 	d, err := NewDatastore(ctx, DatastoreConfig{Sync: r, Store: st, Key: "dev"})
 	mustOK(t, err)
@@ -325,14 +328,14 @@ func TestAddGroupAndMergesAreBounded(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, nil)
 	for i := range MaxGroups {
-		mustOK(t, d.AddGroup(ctx, AddGroupRequest{GroupId: uint16(i + 1)}))
+		mustOK(t, d.AddGroup(ctx, dsdef.AddGroupRequest{GroupId: datatype.GroupID(i + 1)}))
 	}
-	if err := d.AddGroup(ctx, AddGroupRequest{GroupId: MaxGroups + 1}); !errors.Is(err, ErrNoMemory) {
+	if err := d.AddGroup(ctx, dsdef.AddGroupRequest{GroupId: MaxGroups + 1}); !errors.Is(err, ErrNoMemory) {
 		t.Fatalf("AddGroup past MaxGroups: %v", err)
 	}
 	r := &refreshSync{trackingSync: *newTrackingSync()}
 	for i := range MaxACLs + 1 {
-		r.acls = append(r.acls, ACLEntry{ListId: uint16(i), AclEntry: viewCASE})
+		r.acls = append(r.acls, dsdef.DatastoreACLEntryStruct{ListId: uint16(i), AclEntry: viewCASE})
 	}
 	d2 := newStore(t, r)
 	mustOK(t, d2.AddPendingNode(ctx, 5, "n"))
@@ -343,10 +346,10 @@ func TestAddGroupAndMergesAreBounded(t *testing.T) {
 		t.Fatalf("ACLs %d, pushed %d", len(d2.NodeACLList()), len(r.syncedACLs))
 	}
 	r3 := &refreshSync{trackingSync: *newTrackingSync()}
-	r3.acls = []ACLEntry{{ListId: 1000, AclEntry: viewCASE}}
+	r3.acls = []dsdef.DatastoreACLEntryStruct{{ListId: 1000, AclEntry: viewCASE}}
 	d3 := newStore(t, r3)
 	for i := range MaxACLs {
-		d3.t.ACLs = append(d3.t.ACLs, aclEntry{NodeID: 100 + uint64(i), ListID: uint16(i), StatusEntry: StatusEntry{State: stateCommitted}})
+		d3.t.ACLs = append(d3.t.ACLs, aclEntry{NodeID: datatype.NodeID(100 + uint64(i)), ListID: uint16(i), StatusEntry: dsdef.DatastoreStatusEntryStruct{State: stateCommitted}})
 	}
 	mustOK(t, d3.AddPendingNode(ctx, 5, "n"))
 	mustOK(t, d3.RefreshNode(ctx, 5))
@@ -362,7 +365,7 @@ func TestAddGroupAndMergesAreBounded(t *testing.T) {
 // next list id is the lowest free one, never an id an entry holds.
 func TestNextListIDAtTheTop(t *testing.T) {
 	d := newStore(t, nil)
-	d.t.Bindings = []EndpointBindingEntry{{ListId: 0}, {ListId: 0xFFFF}}
+	d.t.Bindings = []dsdef.DatastoreEndpointBindingEntryStruct{{ListId: 0}, {ListId: 0xFFFF}}
 	if got := d.nextListIDLocked(); got != 1 {
 		t.Fatalf("next list id %d", got)
 	}
@@ -406,7 +409,7 @@ type parkingReach struct {
 	released []chan struct{}
 }
 
-func (r *parkingReach) ReadAdministratorFabricIndex(ctx context.Context, p CommissionerPeer, ep uint16) (fabricIndex uint8, null bool, err error) {
+func (r *parkingReach) ReadAdministratorFabricIndex(ctx context.Context, p jfadef.Peer, ep datatype.EndpointNumber) (fabricIndex datatype.FabricIndex, null bool, err error) {
 	r.mu.Lock()
 	n := r.calls
 	r.calls++
@@ -464,14 +467,14 @@ func TestDatastoreReadsAreTheAnchorFabrics(t *testing.T) {
 	d := newStore(t, nil)
 	key := make([]byte, 16)
 	key[0] = 0xAA
-	mustOK(t, d.AddGroupKeySetEntry(ctx, GroupKeySet{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}}))
+	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}}))
 	mustOK(t, d.SetAnchorRootCA(ctx, []byte{1, 2, 3}))
 	keySets := func(ctx context.Context) int {
 		v, ok := d.MatterReadFiltered(ctx, dsdef.AttrGroupKeySetList)
 		if !ok {
 			t.Fatal("GroupKeySetList not read")
 		}
-		return len(v.(spec.List[GroupKeySet]))
+		return len(v.(spec.List[dsdef.DatastoreGroupKeySetStruct]))
 	}
 	if n := keySets(peerOf(2)); n != 0 {
 		t.Fatalf("without an anchor fabric 2 read %d key sets", n)
@@ -498,8 +501,8 @@ func TestDatastoreReadsAreTheAnchorFabrics(t *testing.T) {
 }
 
 // attrIDs are the cluster's 14 attributes.
-func attrIDs() map[uint32]bool {
-	return map[uint32]bool{
+func attrIDs() map[datatype.AttributeID]bool {
+	return map[datatype.AttributeID]bool{
 		dsdef.AttrAnchorRootCa: true, dsdef.AttrAnchorNodeId: true, dsdef.AttrAnchorVendorId: true, dsdef.AttrFriendlyName: true,
 		dsdef.AttrGroupKeySetList: true, dsdef.AttrGroupList: true, dsdef.AttrNodeList: true, dsdef.AttrAdminList: true,
 		dsdef.AttrStatus: true, dsdef.AttrEndpointGroupIdList: true, dsdef.AttrEndpointBindingList: true,
@@ -609,7 +612,7 @@ type wipingSync struct {
 	calls int
 }
 
-func (w *wipingSync) SyncGroupKeySet(ctx context.Context, _ uint64, _ GroupKeySet) error {
+func (w *wipingSync) SyncGroupKeySet(ctx context.Context, _ datatype.NodeID, _ dsdef.DatastoreGroupKeySetStruct) error {
 	w.calls++
 	if w.calls == 1 {
 		_ = w.d.MatterDropFabric(ctx, 1)
@@ -626,13 +629,13 @@ func TestPushAfterTheWipeCallsNoPort(t *testing.T) {
 	w.d = d
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 1))
 	key := make([]byte, 16)
-	mustOK(t, d.AddGroupKeySetEntry(ctx, GroupKeySet{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}}))
+	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}}))
 	d.mu.Lock()
-	d.t.NodeKeySets = []NodeKeySetEntry{{NodeId: 7, GroupKeySetId: 5}, {NodeId: 8, GroupKeySetId: 5}}
+	d.t.NodeKeySets = []dsdef.DatastoreNodeKeySetEntryStruct{{NodeId: 7, GroupKeySetId: 5}, {NodeId: 8, GroupKeySetId: 5}}
 	d.mu.Unlock()
 	key2 := make([]byte, 16)
 	key2[0] = 1
-	_ = d.UpdateGroupKeySetEntry(ctx, GroupKeySet{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key2}})
+	_ = d.UpdateGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key2}})
 	if w.calls != 1 {
 		t.Fatalf("%d SyncGroupKeySet calls; the push after the wipe reached the port", w.calls)
 	}
@@ -718,7 +721,7 @@ func TestEveryAttributeIsWithheld(t *testing.T) {
 		t.Errorf("an attribute the switch does not know: %v %v, want withheld (null)", v, ok)
 	}
 	for id := uint32(0xFFF8); id <= 0xFFFD; id++ {
-		if _, ok := withheld(id); ok {
+		if _, ok := withheld(datatype.AttributeID(id)); ok {
 			t.Errorf("global 0x%04X withheld", id)
 		}
 	}
@@ -817,13 +820,13 @@ func TestAnAnchorWithoutIdentityAdoptsTheTables(t *testing.T) {
 // write one.
 type sliceTable []store.FabricRecord
 
-func (s sliceTable) GetFabric(ctx context.Context, idx uint8) (store.FabricRecord, error) {
+func (s sliceTable) GetFabric(ctx context.Context, idx datatype.FabricIndex) (store.FabricRecord, error) {
 	return (&fakeFabrics{fabrics: s}).GetFabric(ctx, idx)
 }
 
 func (s sliceTable) ListFabrics(context.Context) ([]store.FabricRecord, error) { return s, nil }
 
-func (sliceTable) GetIdentity(context.Context, uint8) (store.IdentityRecord, error) {
+func (sliceTable) GetIdentity(context.Context, datatype.FabricIndex) (store.IdentityRecord, error) {
 	return store.IdentityRecord{}, store.ErrIdentityNotFound
 }
 
@@ -847,7 +850,7 @@ type flakyTable struct {
 	fails int
 }
 
-func (f *flakyTable) GetFabric(ctx context.Context, idx uint8) (store.FabricRecord, error) {
+func (f *flakyTable) GetFabric(ctx context.Context, idx datatype.FabricIndex) (store.FabricRecord, error) {
 	f.mu.Lock()
 	fail := f.fails > 0
 	if fail {

@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // NewFixedLabel builds a FixedLabel (0x0040) server whose LabelList holds
@@ -20,7 +21,7 @@ import (
 // behavior generated from the model, with no server logic of its own.
 func NewFixedLabel(labels []fixedlabeldef.LabelStruct) (*specserver.Server, error) {
 	srv, err := specserver.New(fixedlabeldef.Definition, specserver.Selection{}, specserver.Config{
-		Initial: map[uint32]any{
+		Initial: map[datatype.AttributeID]any{
 			fixedlabeldef.AttrLabelList: spec.List[fixedlabeldef.LabelStruct](slices.Clone(labels)),
 		},
 	})

@@ -10,8 +10,11 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -54,7 +57,7 @@ func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 			reported = append(reported, paths...)
 		}, nil)
 		attachSpied(b, mgr)
-		onOff := im.ConcreteAttributePath{Endpoint: 5, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		onOff := im.ConcreteAttributePath{Endpoint: 5, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{onOff},
@@ -65,7 +68,9 @@ func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 		mu.Lock()
 		withPlug = true
 		mu.Unlock()
-		refusing := im.WithAuthority(t.Context(), func(uint16, uint32, uint8) im.StatusCode { return im.StatusUnsupportedAccess })
+		refusing := im.WithAuthority(t.Context(), func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
+			return im.StatusUnsupportedAccess
+		})
 		if err := b.Reassemble(refusing); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}

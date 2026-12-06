@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -34,7 +34,7 @@ func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 		if !w.IsOpen() || !w.IsOwnWindow() {
 			t.Fatalf("IsOpen=%v IsOwnWindow=%v after OpenOwnWindow", w.IsOpen(), w.IsOwnWindow())
 		}
-		if snap := w.CurrentWindow(); snap.Status != wire.WindowStatusClosed || !snap.AdminFabricIsNull || !snap.AdminVendorIsNull {
+		if snap := w.CurrentWindow(); snap.Status != core.WindowStatusClosed || !snap.AdminFabricIsNull || !snap.AdminVendorIsNull {
 			t.Fatalf("CurrentWindow = %+v; the node's own window reads WindowNotOpen", snap)
 		}
 		if got := w.RequestedDurationSeconds(); got != 0xFFFF {
@@ -102,10 +102,10 @@ func TestOwnWindow_AdministratorReplacesIt(t *testing.T) {
 		if err := w.OpenOwnWindow(context.Background(), 20*time.Millisecond); err != nil {
 			t.Fatal(err)
 		}
-		if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 180}); err != nil {
+		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180}); err != nil {
 			t.Fatalf("an administrator's window must replace the node's own, got %v", err)
 		}
-		if w.IsOwnWindow() || w.CurrentWindow().Status != wire.WindowStatusEnhanced {
+		if w.IsOwnWindow() || w.CurrentWindow().Status != core.WindowStatusEnhanced {
 			t.Fatalf("after replacement: own=%v status=%v", w.IsOwnWindow(), w.CurrentWindow().Status)
 		}
 		// The replaced window's timer must not close the administrator's.
@@ -119,7 +119,7 @@ func TestOwnWindow_AdministratorReplacesIt(t *testing.T) {
 			t.Fatalf("OpenOwnWindow over an administrator's window = %v, want ErrAdministratorWindowOpen", err)
 		}
 		// A second administrator's window is still Busy.
-		if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 180}); !errors.Is(err, wire.ErrAdmCommBusy) {
+		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180}); !errors.Is(err, core.ErrAdmCommBusy) {
 			t.Fatalf("second administrator window = %v, want Busy", err)
 		}
 	})
@@ -133,11 +133,11 @@ func TestOwnWindow_RevokeCommissioningClosesIt(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		w := bridge.NewCommissioningWindow()
-		ac := wire.NewAdministratorCommissioning()
+		ac := core.NewAdministratorCommissioning()
 		ac.SetController(w)
 		const revoke = 0x02
 		caseCtx := im.WithFabricFilter(context.Background(), true, 1)
-		if _, err := ac.MatterInvoke(caseCtx, revoke, nil); !errors.Is(err, wire.ErrAdmCommWindowNotOpen) {
+		if _, err := ac.MatterInvoke(caseCtx, revoke, nil); !errors.Is(err, core.ErrAdmCommWindowNotOpen) {
 			t.Fatalf("Revoke with no window = %v, want WindowNotOpen", err)
 		}
 		if err := w.OpenOwnWindow(context.Background(), 0); err != nil {

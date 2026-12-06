@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -38,7 +39,7 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 		name       string
 		requestCmd uint32
 		response   any
-		wantCmdID  uint32
+		wantCmdID  datatype.CommandID
 	}{
 		{
 			name:       "ArmFailSafe request=0x00 → response=0x01",
@@ -70,7 +71,7 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 				Path: im.ConcreteCommandPath{
 					Cluster:     0x0030,
 					HasCluster:  true,
-					Command:     tc.requestCmd, // ← bug: request ID
+					Command:     datatype.CommandID(tc.requestCmd), // ← bug: request ID
 					HasCommand:  true,
 					Endpoint:    0,
 					HasEndpoint: true,
@@ -100,7 +101,7 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 func TestRewriteInvokeResponseCommand_StatusEntryUnchanged(t *testing.T) {
 	t.Parallel()
 
-	const requestCmdID uint32 = 0x00
+	const requestCmdID datatype.CommandID = 0x00
 
 	ent := im.InvokeResponseEntry{
 		Path: im.ConcreteCommandPath{
@@ -127,7 +128,7 @@ func TestRewriteInvokeResponseCommand_StatusEntryUnchanged(t *testing.T) {
 func TestRewriteInvokeResponseCommand_NilResponseUnchanged(t *testing.T) {
 	t.Parallel()
 
-	const requestCmdID uint32 = 0x00
+	const requestCmdID datatype.CommandID = 0x00
 
 	ent := im.InvokeResponseEntry{
 		Path: im.ConcreteCommandPath{

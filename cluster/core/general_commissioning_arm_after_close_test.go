@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"testing/synctest"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // assertClosed fails t unless Close has set closed. Called after
@@ -36,7 +38,7 @@ func TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose(t *testing.
 		ctx := context.Background()
 		entered, release := make(chan struct{}), make(chan struct{})
 		var once sync.Once
-		g.SetFailSafeSessionCloser(func(context.Context) []uint16 {
+		g.SetFailSafeSessionCloser(func(context.Context) []datatype.SessionID {
 			once.Do(func() { close(entered); <-release })
 			return nil
 		})
@@ -80,7 +82,7 @@ func TestGeneralCommissioningArmRunningTheStartHookRefusedAfterClose(t *testing.
 		ctx := context.Background()
 		entered, release := make(chan struct{}), make(chan struct{})
 		var once sync.Once
-		g.SetOnFailSafeStarting(func(context.Context) []uint8 {
+		g.SetOnFailSafeStarting(func(context.Context) (removedFabrics []datatype.FabricIndex) {
 			once.Do(func() { close(entered); <-release })
 			return nil
 		})

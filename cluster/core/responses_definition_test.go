@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package core_test
+
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/tlv"
+)
+
+// TestCoreResponsesDecodeByTheirDefinitions (#121): every response a
+// cluster/core server answers names its response command
+// (spec.ResponsePayload) and encodes what that command's generated
+// definition decodes.
+func TestCoreResponsesDecodeByTheirDefinitions(t *testing.T) {
+	t.Parallel()
+	start := uint64(7)
+	for _, r := range []spec.ResponsePayload{
+		core.ArmFailSafeResponse{ErrorCode: core.CommissioningErrorOK},
+		core.SetRegulatoryConfigResponse{},
+		core.CommissioningCompleteResponse{DebugText: "ok"},
+		core.AttestationResponse{AttestationElements: []byte{1}, AttestationSignature: make([]byte, 64)},
+		core.CertificateChainResponse{Certificate: []byte{1}},
+		core.CSRResponse{NOCSRElements: []byte{1}, AttestationSignature: make([]byte, 64)},
+		core.NOCResponse{StatusCode: core.NOCStatusOK, FabricIndex: 1},
+		core.SignVidVerificationResponse{FabricIndex: 1, FabricBindingVersion: 1, Signature: make([]byte, 64)},
+		core.KeySetReadResponse{GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: 1, EpochStartTime0: start, EpochKey0: make([]byte, 16)}},
+		core.KeySetReadAllIndicesResponse{GroupKeySetIDs: []uint16{0, 1}},
+		core.AddGroupResponse{GroupID: 1},
+		core.ViewGroupResponse{GroupID: 1, GroupName: "Kitchen"},
+		core.GetGroupMembershipResponse{Capacity: 3, GroupList: []datatype.GroupID{1}},
+		core.RemoveGroupResponse{GroupID: 1},
+		core.LeaveGroupResponse{GroupID: 1, Endpoints: []datatype.EndpointNumber{1}},
+		core.SceneStatusResponse{Command: scenesdef.CmdAddSceneResponse, GroupID: 1, SceneID: 2},
+		core.SceneStatusResponse{Command: scenesdef.CmdStoreSceneResponse, GroupID: 1, SceneID: 2},
+		core.ViewSceneResponse{GroupID: 1, SceneID: 2, SceneName: "evening"},
+		core.RemoveAllScenesResponse{GroupID: 1},
+		core.GetSceneMembershipResponse{GroupID: 1, HasList: true, SceneList: []uint8{2}},
+		core.CopySceneResponse{GroupFrom: 1, SceneFrom: 2},
+	} {
+		cluster, cmdID := r.ResponseCommand()
+		def := spec.Lookup(cluster)
+		if def == nil {
+			t.Fatalf("%T: cluster 0x%04X has no definition", r, cluster)
+		}
+		cmd := def.Command(cmdID, spec.Response)
+		if cmd == nil {
+			t.Fatalf("%T: %s has no response 0x%02X", r, def.Name, cmdID)
+		}
+		enc := tlv.NewEncoder()
+		r.EncodeTLV(enc, tlv.AnonymousTag())
+		raw, err := enc.Bytes()
+		if err != nil {
+			t.Fatalf("%T: %v", r, err)
+		}
+		dec := tlv.NewDecoder(raw)
+		open, err := dec.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := spec.ReadContainer(dec, open)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := cmd.Decode(n); err != nil {
+			t.Errorf("%T as %s.%s: %v", r, def.Name, cmd.Name, err)
+		}
+	}
+}

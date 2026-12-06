@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // AppBasicState is the ApplicationBasic attribute state
@@ -20,17 +21,17 @@ import (
 // refuses construction ([ErrMissingState]).
 type AppBasicState struct {
 	VendorName         string
-	VendorID           uint16
+	VendorID           datatype.VendorID
 	ApplicationName    string
 	ProductID          uint16
 	Application        *basicdef.ApplicationStruct
 	Status             basicdef.ApplicationStatusEnum
 	ApplicationVersion string
-	AllowedVendorList  []uint16
+	AllowedVendorList  []datatype.VendorID
 }
 
-func (st AppBasicState) values() map[uint32]any {
-	return map[uint32]any{
+func (st AppBasicState) values() map[datatype.AttributeID]any {
+	return map[datatype.AttributeID]any{
 		basicdef.AttrVendorName:         st.VendorName,
 		basicdef.AttrVendorId:           st.VendorID,
 		basicdef.AttrApplicationName:    st.ApplicationName,
@@ -38,7 +39,7 @@ func (st AppBasicState) values() map[uint32]any {
 		basicdef.AttrApplication:        structOr(st.Application),
 		basicdef.AttrStatus:             st.Status,
 		basicdef.AttrApplicationVersion: st.ApplicationVersion,
-		basicdef.AttrAllowedVendorList:  uint16sOr(st.AllowedVendorList),
+		basicdef.AttrAllowedVendorList:  uintsOr(st.AllowedVendorList),
 	}
 }
 
@@ -61,7 +62,7 @@ func (st AppBasicState) clone() AppBasicState {
 type AppBasicConfig struct {
 	// Attributes lists the optional attributes served: AttrVendorName,
 	// AttrVendorId, AttrProductId.
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 	// Initial is the state the server starts with.
 	Initial AppBasicState
 }
@@ -99,4 +100,6 @@ func readAppBasic(srv *specserver.Server) AppBasicState {
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *AppBasicServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }
+func (s *AppBasicServer) SetAttributes(values map[datatype.AttributeID]any) error {
+	return s.setAttributes(values)
+}

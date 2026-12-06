@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -50,7 +51,7 @@ const validScheduleDays = tdef.ScheduleDayOfWeekSunday | tdef.ScheduleDayOfWeekM
 // whose write it is.
 type scheduleRules struct {
 	features       uint32
-	types          []ScheduleType
+	types          []tdef.ScheduleTypeStruct
 	maxSchedules   int
 	maxTransitions int
 	perDay         *uint8
@@ -61,7 +62,7 @@ type scheduleRules struct {
 	// AtomicWriteHandler.pendingValueForAttributeAndPeer
 	// (AtomicWriteHandler.ts:433-458: another peer's staged value is never
 	// seen, :449-452). Without PRES no handle is present.
-	presets []Preset
+	presets []tdef.PresetStruct
 	// host marks the host's authoritative replace (SetSchedules, the
 	// configured list): the content rules apply, matter.js's lifecycle
 	// rules of a Matter write do not — a handle the device never issued, a
@@ -71,7 +72,7 @@ type scheduleRules struct {
 }
 
 // scheduleRules gathers the rules against presets; the caller holds s.mu.
-func (s *ThermostatServer) scheduleRules(presets []Preset) scheduleRules {
+func (s *ThermostatServer) scheduleRules(presets []tdef.PresetStruct) scheduleRules {
 	if s.features&ThermostatFeaturePRES == 0 {
 		presets = nil
 	}
@@ -88,19 +89,19 @@ func (s *ThermostatServer) scheduleRules(presets []Preset) scheduleRules {
 
 // presetPresent reports whether a preset of the rules carries handle h.
 func (r scheduleRules) presetPresent(h []byte) bool {
-	return slices.ContainsFunc(r.presets, func(p Preset) bool {
+	return slices.ContainsFunc(r.presets, func(p tdef.PresetStruct) bool {
 		return !p.PresetHandle.Null && bytes.Equal(p.PresetHandle.Value, h)
 	})
 }
 
 // scheduleType is the ScheduleTypeStruct for mode, if any.
-func (r scheduleRules) scheduleType(mode tdef.SystemModeEnum) (ScheduleType, bool) {
+func (r scheduleRules) scheduleType(mode tdef.SystemModeEnum) (tdef.ScheduleTypeStruct, bool) {
 	for _, t := range r.types {
 		if t.SystemMode == mode {
 			return t, true
 		}
 	}
-	return ScheduleType{}, false
+	return tdef.ScheduleTypeStruct{}, false
 }
 
 // heatLimits and coolLimits are the bounds of a transition's setpoints —
@@ -124,14 +125,14 @@ func (r scheduleRules) coolLimits() (lo, hi int) {
 // limits only after every schedule passed its own checks (:2793-2806).
 // A whole-list write and a controller's per-entry ADD come to the same
 // result, an entry being validated against the entries before it only.
-func (r scheduleRules) validateSchedules(stored, list []Schedule) ([]Schedule, error) {
+func (r scheduleRules) validateSchedules(stored, list []tdef.ScheduleStruct) ([]tdef.ScheduleStruct, error) {
 	constraint := func(format string, args ...any) error {
 		return spec.Errorf(im.StatusConstraintError, "thermo: schedule: "+format, args...)
 	}
 	exhausted := func(format string, args ...any) error {
 		return spec.Errorf(im.StatusResourceExhausted, "thermo: schedule: "+format, args...)
 	}
-	pending := make([]Schedule, 0, len(list))
+	pending := make([]tdef.ScheduleStruct, 0, len(list))
 	var modes []tdef.SystemModeEnum
 	counts := map[tdef.SystemModeEnum]int{}
 	for _, sc := range deepcopy.Each(list) {
@@ -198,7 +199,7 @@ func (r scheduleRules) validateSchedules(stored, list []Schedule) ([]Schedule, e
 // checkScheduleSizes holds a schedule to the schema's sizes: the handle,
 // the name, the preset handle and each transition's preset handle
 // (thermostat-cluster.element.ts:634-657 at db91886c).
-func checkScheduleSizes(sc Schedule) error {
+func checkScheduleSizes(sc tdef.ScheduleStruct) error {
 	constraint := func(format string, args ...any) error {
 		return spec.Errorf(im.StatusConstraintError, "thermo: schedule: "+format, args...)
 	}
@@ -227,7 +228,7 @@ func checkScheduleSizes(sc Schedule) error {
 // BuiltIn that differs from the stored schedule's are CONSTRAINT_ERROR —
 // lifecycle rules the host's replace is not held to (r.host, decision
 // O-8); a null BuiltIn takes the stored schedule's, false without one.
-func (r scheduleRules) resolveBuiltIn(stored, pending []Schedule, sc Schedule) (spec.Nullable[bool], error) {
+func (r scheduleRules) resolveBuiltIn(stored, pending []tdef.ScheduleStruct, sc tdef.ScheduleStruct) (spec.Nullable[bool], error) {
 	constraint := func(format string, args ...any) error {
 		return spec.Errorf(im.StatusConstraintError, "thermo: schedule: "+format, args...)
 	}
@@ -261,7 +262,7 @@ func (r scheduleRules) resolveBuiltIn(stored, pending []Schedule, sc Schedule) (
 }
 
 // scheduleHandleIn reports whether a schedule of list carries handle h.
-func scheduleHandleIn(list []Schedule, h []byte) bool {
+func scheduleHandleIn(list []tdef.ScheduleStruct, h []byte) bool {
 	_, ok := scheduleWithHandle(list, h)
 	return ok
 }
@@ -275,7 +276,7 @@ func scheduleHandleIn(list []Schedule, h []byte) bool {
 // of its own with the same status; the empty list and a TransitionTime
 // beyond 1439 are the schema's (thermostat-cluster.element.ts:639-645,
 // :653), held here as well for the host's SetSchedules.
-func (r scheduleRules) validateTransitions(sc Schedule, feats tdef.ScheduleTypeFeaturesBitmap) error { //nolint:gocognit,gocyclo,cyclop,funlen // one rule per matter.js check, in its order
+func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.ScheduleTypeFeaturesBitmap) error { //nolint:gocognit,gocyclo,cyclop,funlen // one rule per matter.js check, in its order
 	constraint := func(i int, format string, args ...any) error {
 		return spec.Errorf(im.StatusConstraintError, "thermo: schedule transition %d: "+format, append([]any{i}, args...)...)
 	}
@@ -374,7 +375,7 @@ func (r scheduleRules) validateTransitions(sc Schedule, feats tdef.ScheduleTypeF
 // b25ed960), after every transition passed: with a
 // NumberOfScheduleTransitionPerDay, no day carries more transitions; null
 // is no limit.
-func (r scheduleRules) validateTransitionsPerDay(sc Schedule) error {
+func (r scheduleRules) validateTransitionsPerDay(sc tdef.ScheduleStruct) error {
 	if r.perDay == nil {
 		return nil
 	}
@@ -402,7 +403,7 @@ func (r scheduleRules) validateTransitionsPerDay(sc Schedule) error {
 // ([ThermostatServer.commitSchedules], [ThermostatServer.SetSchedules],
 // R4-fsm-4253) —, so the clause only keeps such a handle from blocking a
 // commit.
-func validateScheduleCommit(stored, next []Schedule, active []byte) error {
+func validateScheduleCommit(stored, next []tdef.ScheduleStruct, active []byte) error {
 	for _, sc := range stored {
 		if sc.BuiltIn.Null || !sc.BuiltIn.Value || sc.ScheduleHandle.Null {
 			continue
@@ -420,7 +421,7 @@ func validateScheduleCommit(stored, next []Schedule, active []byte) error {
 // issueScheduleHandles gives every schedule without a handle a new one,
 // 16 random bytes — matter.js #normalizeSchedules
 // (ThermostatServer.ts:3028-3040 at b25ed960).
-func issueScheduleHandles(list []Schedule) error {
+func issueScheduleHandles(list []tdef.ScheduleStruct) error {
 	for i := range list {
 		if !list[i].ScheduleHandle.Null {
 			continue
@@ -440,7 +441,7 @@ func issueScheduleHandles(list []Schedule) error {
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:3041-3047 at
 // b25ed960
 // (#normalizeSchedules), after the handles are issued.
-func resolveScheduleBuiltIns(stored, list []Schedule) {
+func resolveScheduleBuiltIns(stored, list []tdef.ScheduleStruct) {
 	for i := range list {
 		if !list[i].BuiltIn.Null {
 			continue
@@ -474,7 +475,7 @@ func (s *ThermostatServer) writeSchedules(ctx context.Context, v any) error {
 		s.mu.RLock()
 		presets := s.presets
 		if v, ok := s.pendingAtomicValue(ctx, tdef.AttrPresets); ok {
-			if pending, isList := v.([]Preset); isList {
+			if pending, isList := v.([]tdef.PresetStruct); isList {
 				presets = pending
 			}
 		}
@@ -488,10 +489,10 @@ func (s *ThermostatServer) writeSchedules(ctx context.Context, v any) error {
 }
 
 // schedulesTLVEqual reports whether a and b encode alike.
-func schedulesTLVEqual(a, b []Schedule) bool {
-	enc := func(l []Schedule) []byte {
+func schedulesTLVEqual(a, b []tdef.ScheduleStruct) bool {
+	enc := func(l []tdef.ScheduleStruct) []byte {
 		e := tlv.NewEncoder()
-		spec.List[Schedule](l).EncodeTLV(e, tlv.AnonymousTag())
+		spec.List[tdef.ScheduleStruct](l).EncodeTLV(e, tlv.AnonymousTag())
 		out, _ := e.Bytes()
 		return out
 	}
@@ -503,7 +504,7 @@ func schedulesTLVEqual(a, b []Schedule) bool {
 // ([issueScheduleHandles]) and a null BuiltIn is resolved against the
 // stored schedules ([resolveScheduleBuiltIns]) — matter.js
 // #normalizeSchedules at pre-commit (ThermostatServer.ts:3028-3049 at
-// b25ed960) —, the [SchedulePort] stores the list — its error fails the
+// b25ed960) —, the [tdef.SchedulePort] stores the list — its error fails the
 // commit — and the list is stored and reported. The port may confirm the
 // list through [ThermostatServer.SetSchedules], the host's replace. An
 // active handle the stored list no longer holds is cleared at the store,
@@ -511,7 +512,7 @@ func schedulesTLVEqual(a, b []Schedule) bool {
 // before the port, and a host's [ThermostatServer.SetActiveScheduleHandle]
 // takes no s.op, so it may name a schedule the commit drops
 // (R4-fsm-4253). The caller holds s.op.
-func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []Schedule) error {
+func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []tdef.ScheduleStruct) error {
 	list := deepcopy.Each(staged)
 	if err := issueScheduleHandles(list); err != nil {
 		return err
@@ -525,7 +526,7 @@ func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []Schedul
 		}
 	}
 	s.mu.Lock()
-	var changed []uint32
+	var changed []datatype.AttributeID
 	if !schedulesTLVEqual(s.schedules, list) {
 		changed = append(changed, tdef.AttrSchedules)
 	}
@@ -551,12 +552,12 @@ func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []Schedul
 // ones of the change's own transaction: the Schedules the same commit
 // staged when they passed, the stored ones otherwise (:2051 reads
 // persistedSchedules).
-func (s *ThermostatServer) presetsInUseBySchedules(old, next []Preset, schedules []Schedule) error {
+func (s *ThermostatServer) presetsInUseBySchedules(old, next []tdef.PresetStruct, schedules []tdef.ScheduleStruct) error {
 	if s.features&ThermostatFeatureMSCH == 0 {
 		return nil
 	}
 	for _, p := range old {
-		if p.PresetHandle.Null || slices.ContainsFunc(next, func(n Preset) bool {
+		if p.PresetHandle.Null || slices.ContainsFunc(next, func(n tdef.PresetStruct) bool {
 			return !n.PresetHandle.Null && bytes.Equal(n.PresetHandle.Value, p.PresetHandle.Value)
 		}) {
 			continue

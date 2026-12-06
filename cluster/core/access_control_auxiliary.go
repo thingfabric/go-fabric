@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -54,7 +55,7 @@ func (a *AccessControl) registerAuxiliaryProvider(ctx context.Context, src Auxil
 	a.auxSource = src
 	a.mu.Unlock()
 	a.syncAuxiliary(ctx, false)
-	src.OnGroupcastChanged(func(changeCtx context.Context, fabric uint8) {
+	src.OnGroupcastChanged(func(changeCtx context.Context, fabric datatype.FabricIndex) {
 		a.mu.Lock()
 		batched := a.auxBatch > 0
 		// Only a change a request made names a node: a change without one
@@ -67,7 +68,7 @@ func (a *AccessControl) registerAuxiliaryProvider(ctx context.Context, src Auxil
 		// II, R2-P7-acl-01).
 		if _, f, request := im.LookupFabricFilter(changeCtx); batched && request && f == fabric {
 			if a.auxDeferred == nil {
-				a.auxDeferred = make(map[uint8]context.Context)
+				a.auxDeferred = make(map[datatype.FabricIndex]context.Context)
 			}
 			a.auxDeferred[fabric] = changeCtx
 		}
@@ -88,7 +89,7 @@ func (a *AccessControl) beginAuxiliaryBatch(ctx context.Context) {
 	a.auxBatch++
 	if f, ok := requestFabricOf(ctx); ok {
 		if a.auxBatchEpochs == nil {
-			a.auxBatchEpochs = make(map[uint8]uint64)
+			a.auxBatchEpochs = make(map[datatype.FabricIndex]uint64)
 		}
 		if _, noted := a.auxBatchEpochs[f]; !noted {
 			a.auxBatchEpochs[f] = a.aclDropEpoch[f]
@@ -108,8 +109,8 @@ func (a *AccessControl) endAuxiliaryBatch(ctx context.Context) {
 	}
 	open := a.auxBatch > 0
 	var (
-		deferred map[uint8]context.Context
-		noted    map[uint8]uint64
+		deferred map[datatype.FabricIndex]context.Context
+		noted    map[datatype.FabricIndex]uint64
 	)
 	if !open {
 		deferred, a.auxDeferred = a.auxDeferred, nil
@@ -172,7 +173,7 @@ func (a *AccessControl) settleOwedAuxiliary(ctx context.Context) {
 // it overrides the epoch noted at this run's own take. The failure is
 // logged at Warn when nothing was owed before the run and at Debug when
 // the run failed to settle a debt already owed (#621).
-func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, deferred map[uint8]context.Context, noted map[uint8]uint64) { //nolint:funlen // one sequence: take the owed contexts, read, apply, emit per changed fabric
+func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, deferred map[datatype.FabricIndex]context.Context, noted map[datatype.FabricIndex]uint64) { //nolint:funlen // one sequence: take the owed contexts, read, apply, emit per changed fabric
 	a.mu.RLock()
 	src := a.auxSource
 	a.mu.RUnlock()
@@ -193,7 +194,7 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	entries, err := src.AuxiliaryACL(ctx, 0)
 	if err != nil {
 		if f, ok := requestFabricOf(actor); ok {
-			deferred = mergeAuxContexts(map[uint8]context.Context{f: actor}, deferred)
+			deferred = mergeAuxContexts(map[datatype.FabricIndex]context.Context{f: actor}, deferred)
 		}
 		a.mu.Lock()
 		a.auxOwed = true
@@ -204,7 +205,7 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 		a.logger().Log(ctx, auxSyncFailLevel(wasOwed), "matter.access_control.auxiliary_sync", slog.Any("err", err))
 		return
 	}
-	next := make(map[uint8][]store.ACLEntry)
+	next := make(map[datatype.FabricIndex][]store.ACLEntry)
 	for _, e := range entries {
 		next[e.FabricIndex] = append(next[e.FabricIndex], e)
 	}
@@ -215,7 +216,7 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	a.mu.Unlock()
 	a.auxSyncMu.Unlock()
 
-	var changed []uint8
+	var changed []datatype.FabricIndex
 	for fabric := range unionKeys(prev, next) {
 		if !reflect.DeepEqual(prev[fabric], next[fabric]) {
 			changed = append(changed, fabric)
@@ -233,7 +234,7 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	if err != nil {
 		return
 	}
-	var accessing uint8
+	var accessing datatype.FabricIndex
 	if actor != nil {
 		_, accessing = im.FabricFilterFromContext(actor)
 	}
@@ -241,7 +242,7 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 		if !slices.Contains(known, fabric) {
 			continue
 		}
-		var admin *uint64
+		var admin *datatype.NodeID
 		switch own, ok := deferred[fabric]; {
 		case ok:
 			admin = adminNodeIDOf(own) //nolint:contextcheck // own is the deferred change's request context, read for its subject only
@@ -280,7 +281,7 @@ func auxSyncFailLevel(wasOwed bool) slog.Level {
 
 // requestFabricOf is the fabric of the request behind actor; false for a
 // nil actor, a context without a request and a session without a fabric.
-func requestFabricOf(actor context.Context) (uint8, bool) {
+func requestFabricOf(actor context.Context) (datatype.FabricIndex, bool) {
 	if actor == nil {
 		return 0, false
 	}
@@ -290,7 +291,7 @@ func requestFabricOf(actor context.Context) (uint8, bool) {
 
 // auxEpochsLocked notes the drop epoch (aclDropEpoch) of every fabric
 // deferred names and of actor's own fabric. Called with mu held.
-func (a *AccessControl) auxEpochsLocked(actor context.Context, deferred map[uint8]context.Context) map[uint8]uint64 {
+func (a *AccessControl) auxEpochsLocked(actor context.Context, deferred map[datatype.FabricIndex]context.Context) map[datatype.FabricIndex]uint64 {
 	out := a.dropEpochsLocked(deferred)
 	if f, ok := requestFabricOf(actor); ok {
 		out[f] = a.aclDropEpoch[f]
@@ -300,8 +301,8 @@ func (a *AccessControl) auxEpochsLocked(actor context.Context, deferred map[uint
 
 // dropEpochsLocked notes the drop epoch (aclDropEpoch) of every fabric
 // ctxs names. Called with mu held.
-func (a *AccessControl) dropEpochsLocked(ctxs map[uint8]context.Context) map[uint8]uint64 {
-	out := make(map[uint8]uint64, len(ctxs)+1)
+func (a *AccessControl) dropEpochsLocked(ctxs map[datatype.FabricIndex]context.Context) map[datatype.FabricIndex]uint64 {
+	out := make(map[datatype.FabricIndex]uint64, len(ctxs)+1)
 	for f := range ctxs {
 		out[f] = a.aclDropEpoch[f]
 	}
@@ -312,14 +313,14 @@ func (a *AccessControl) dropEpochsLocked(ctxs map[uint8]context.Context) map[uin
 // epochs was noted: a context of a fabric dropped meanwhile goes with the
 // fabric, as dropFabric deletes it from auxOwedCtx. A fabric epochs does
 // not name is dropped too. Called with mu held.
-func (a *AccessControl) undroppedLocked(ctxs map[uint8]context.Context, epochs map[uint8]uint64) map[uint8]context.Context {
-	var out map[uint8]context.Context
+func (a *AccessControl) undroppedLocked(ctxs map[datatype.FabricIndex]context.Context, epochs map[datatype.FabricIndex]uint64) map[datatype.FabricIndex]context.Context {
+	var out map[datatype.FabricIndex]context.Context
 	for f, c := range ctxs {
 		if e, ok := epochs[f]; !ok || a.aclDropEpoch[f] != e {
 			continue
 		}
 		if out == nil {
-			out = make(map[uint8]context.Context, len(ctxs))
+			out = make(map[datatype.FabricIndex]context.Context, len(ctxs))
 		}
 		out[f] = c
 	}
@@ -328,18 +329,18 @@ func (a *AccessControl) undroppedLocked(ctxs map[uint8]context.Context, epochs m
 
 // mergeAuxContexts is older with newer laid over it: a fabric newer names
 // keeps newer's context. Nil when both are empty.
-func mergeAuxContexts(older, newer map[uint8]context.Context) map[uint8]context.Context {
+func mergeAuxContexts(older, newer map[datatype.FabricIndex]context.Context) map[datatype.FabricIndex]context.Context {
 	if len(older) == 0 {
 		return newer
 	}
-	out := make(map[uint8]context.Context, len(older)+len(newer))
+	out := make(map[datatype.FabricIndex]context.Context, len(older)+len(newer))
 	maps.Copy(out, older)
 	maps.Copy(out, newer)
 	return out
 }
 
-func unionKeys(a, b map[uint8][]store.ACLEntry) map[uint8]struct{} {
-	out := make(map[uint8]struct{}, len(a)+len(b))
+func unionKeys(a, b map[datatype.FabricIndex][]store.ACLEntry) map[datatype.FabricIndex]struct{} {
+	out := make(map[datatype.FabricIndex]struct{}, len(a)+len(b))
 	for k := range a {
 		out[k] = struct{}{}
 	}
@@ -354,7 +355,7 @@ func unionKeys(a, b map[uint8][]store.ACLEntry) map[uint8]struct{} {
 // the accessing fabric's root node id (`#adminDataFromSession`); the
 // subject of the CASE session is the node that acted, which this module
 // can name without persisting the fabric's CaseAdminSubject.
-func adminNodeIDOf(ctx context.Context) *uint64 {
+func adminNodeIDOf(ctx context.Context) *datatype.NodeID {
 	if im.IsPASEFromContext(ctx) {
 		return nil
 	}
@@ -374,7 +375,7 @@ func adminNodeIDOf(ctx context.Context) *uint64 {
 // IM request behind it, which sees everything. Mirrors matter.js
 // AccessControlServer #auxiliaryAclFor and the fabric-sensitive handling of
 // a fabric-scoped list.
-func (a *AccessControl) auxiliaryACLRead(ctx context.Context, filtered bool, fabricIndex uint8, local bool) (any, bool) {
+func (a *AccessControl) auxiliaryACLRead(ctx context.Context, filtered bool, fabricIndex datatype.FabricIndex, local bool) (any, bool) {
 	a.mu.RLock()
 	src := a.auxSource
 	a.mu.RUnlock()
@@ -384,7 +385,7 @@ func (a *AccessControl) auxiliaryACLRead(ctx context.Context, filtered bool, fab
 	if filtered && fabricIndex == 0 && !local {
 		return []AccessControlAuxiliaryEntryStruct{}, true
 	}
-	scope := uint8(0)
+	scope := datatype.FabricIndex(0)
 	if filtered && !local {
 		scope = fabricIndex
 	}

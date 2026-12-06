@@ -6,6 +6,8 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -26,7 +28,7 @@ func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		const exch uint16 = 0x4242
+		const exch datatype.ExchangeID = 0x4242
 		b.rememberReportExchange(sub.ID, paseTestSessionID, exch)
 		wait := b.armStatusResponseWait(paseTestSessionID, exch, true)
 		body, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusFailure})

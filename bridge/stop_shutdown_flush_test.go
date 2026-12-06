@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -44,11 +45,11 @@ func TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd(t *testing.T) {
 			steps = append(steps, step)
 			mu.Unlock()
 		}
-		opMgr.SetOnSessionClose(func(sessionID uint16) {
+		opMgr.SetOnSessionClose(func(sessionID datatype.SessionID) {
 			record("session closed")
 			mgr.CloseSession(sessionID)
 		})
-		mgr.SetOnSubscriptionTerminated(func(id uint32, _ uint8) {
+		mgr.SetOnSubscriptionTerminated(func(id uint32, _ datatype.FabricIndex) {
 			mu.Lock()
 			terminated = append(terminated, id)
 			mu.Unlock()
@@ -58,11 +59,11 @@ func TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd(t *testing.T) {
 		subIDs := make([]uint32, 0, len(fabrics))
 		path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
 		for i, fabric := range fabrics {
-			entry, err := opMgr.OpenFromPase(0xB0B, uint64(0xA10+i), uint16(0x4320+i), []byte("stop-flush-shared-secret"))
+			entry, err := opMgr.OpenFromPase(0xB0B, datatype.NodeID(0xA10+i), datatype.SessionID(0x4320+i), []byte("stop-flush-shared-secret"))
 			if err != nil {
 				t.Fatalf("OpenFromPase: %v", err)
 			}
-			sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: fabric, PeerNodeID: uint64(0xA10 + i), SessionID: entry.SessionID, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
+			sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: datatype.FabricIndex(fabric), PeerNodeID: datatype.NodeID(0xA10 + i), SessionID: entry.SessionID, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
 			if err != nil {
 				t.Fatal(err)
 			}

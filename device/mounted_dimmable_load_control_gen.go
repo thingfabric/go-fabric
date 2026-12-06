@@ -11,13 +11,14 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // MountedDimmableLoadControl device type identity: 0x0110, revision 3.
 const (
-	MountedDimmableLoadControlID       schema.DeviceTypeID = 0x0110
-	MountedDimmableLoadControlRevision uint16              = 3
+	MountedDimmableLoadControlID       datatype.DeviceTypeID = 0x0110
+	MountedDimmableLoadControlRevision uint16                = 3
 )
 
 // MountedDimmableLoadControlType returns the MountedDimmableLoadControl device type, matter.js's packages/node/src/devices/mounted-dimmable-load-control.ts;

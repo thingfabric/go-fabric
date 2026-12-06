@@ -8,6 +8,8 @@ import (
 	"crypto/ecdsa"
 	"slices"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // UpTimeFrom exposes upTimeFrom to the external parity tests: UpTime from
@@ -45,7 +47,7 @@ func (o *OperationalCredentials) CSRKeyPending() bool {
 // CheckGroupKeyMapping exposes checkGroupKeyMapping to the external parity
 // tests: the GroupKeyMap check a Groupcast binding passes through, whose
 // key set id the Groupcast commands already hold to "min 1" before it.
-func (g *GroupKeyManagement) CheckGroupKeyMapping(ctx context.Context, fabric uint8, groupID, keySetID uint16) error {
+func (g *GroupKeyManagement) CheckGroupKeyMapping(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID, keySetID uint16) error {
 	return g.checkGroupKeyMapping(ctx, fabric, groupID, keySetID)
 }
 
@@ -75,10 +77,10 @@ func (a *AccessControl) EndAuxiliaryBatch(ctx context.Context) { a.endAuxiliaryB
 
 // StaleGroupFabrics reports the fabrics GroupKeyManagement holds marked
 // stale (review II, R2-P6-err-1701 R-1).
-func (g *GroupKeyManagement) StaleGroupFabrics() []uint8 {
+func (g *GroupKeyManagement) StaleGroupFabrics() []datatype.FabricIndex {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	out := make([]uint8, 0, len(g.staleGroups))
+	out := make([]datatype.FabricIndex, 0, len(g.staleGroups))
 	for f := range g.staleGroups {
 		out = append(out, f)
 	}
@@ -105,7 +107,7 @@ func SceneTable(st *ScenesState) []SceneEntry {
 // SetOnFailSafeExpiredForTest replaces the hook
 // [GeneralCommissioningConfig].OnFailSafeExpired installed, for the tests
 // that wire it after construction.
-func (g *GeneralCommissioning) SetOnFailSafeExpiredForTest(fn func(ctx context.Context, fabricIndex uint8)) {
+func (g *GeneralCommissioning) SetOnFailSafeExpiredForTest(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
 	g.mu.Lock()
 	g.onFailSafeExpired = fn
 	g.mu.Unlock()

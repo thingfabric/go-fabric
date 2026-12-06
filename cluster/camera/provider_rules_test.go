@@ -17,22 +17,23 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // fakeStreams is a StreamSource.
 type fakeStreams struct {
-	videos                  []camera.VideoStream
-	audios                  []camera.AudioStream
-	priorities, supported   []camera.StreamUsage
+	videos                  []csdef.VideoStreamStruct
+	audios                  []csdef.AudioStreamStruct
+	priorities, supported   []csdef.StreamUsageEnum
 	hard, softRec, softLive bool
 }
 
-func (f *fakeStreams) VideoStreams() []camera.VideoStream          { return f.videos }
-func (f *fakeStreams) AudioStreams() []camera.AudioStream          { return f.audios }
-func (f *fakeStreams) StreamUsagePriorities() []camera.StreamUsage { return f.priorities }
-func (f *fakeStreams) SupportedStreamUsages() []camera.StreamUsage { return f.supported }
-func (f *fakeStreams) PrivacyModes() (hard, rec, live bool)        { return f.hard, f.softRec, f.softLive }
+func (f *fakeStreams) VideoStreams() []csdef.VideoStreamStruct        { return f.videos }
+func (f *fakeStreams) AudioStreams() []csdef.AudioStreamStruct        { return f.audios }
+func (f *fakeStreams) StreamUsagePriorities() []csdef.StreamUsageEnum { return f.priorities }
+func (f *fakeStreams) SupportedStreamUsages() []csdef.StreamUsageEnum { return f.supported }
+func (f *fakeStreams) PrivacyModes() (hard, rec, live bool)           { return f.hard, f.softRec, f.softLive }
 
 const (
 	liveView  = csdef.StreamUsageLiveView
@@ -42,10 +43,10 @@ const (
 // cameraStreams: video 1 (LiveView) and 2 (Recording), audio 3 (LiveView).
 func cameraStreams() *fakeStreams {
 	return &fakeStreams{
-		videos:     []camera.VideoStream{{VideoStreamId: 1, StreamUsage: liveView, KeyFrameInterval: 1000}, {VideoStreamId: 2, StreamUsage: recording, KeyFrameInterval: 1000}},
-		audios:     []camera.AudioStream{{AudioStreamId: 3, StreamUsage: liveView}},
-		priorities: []camera.StreamUsage{liveView, recording},
-		supported:  []camera.StreamUsage{liveView, recording},
+		videos:     []csdef.VideoStreamStruct{{VideoStreamId: 1, StreamUsage: liveView, KeyFrameInterval: 1000}, {VideoStreamId: 2, StreamUsage: recording, KeyFrameInterval: 1000}},
+		audios:     []csdef.AudioStreamStruct{{AudioStreamId: 3, StreamUsage: liveView}},
+		priorities: []csdef.StreamUsageEnum{liveView, recording},
+		supported:  []csdef.StreamUsageEnum{liveView, recording},
 	}
 }
 
@@ -115,7 +116,7 @@ func TestSolicitOfferRules(t *testing.T) {
 		{"turns without UTCTime", nil, solicit(usage, func(r *wpdef.SolicitOfferRequest) {
 			r.IceServers = &[]wpdef.ICEServerStruct{{Urls: []string{"turns:relay.example:5349"}}}
 		}), false, im.StatusInvalidInState}, // :490
-		{"usage not supported", func(f *fakeStreams) { f.supported = []camera.StreamUsage{recording} }, solicit(usage), true, im.StatusDynamicConstraintError}, // :735-740
+		{"usage not supported", func(f *fakeStreams) { f.supported = []csdef.StreamUsageEnum{recording} }, solicit(usage), true, im.StatusDynamicConstraintError}, // :735-740
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -159,7 +160,7 @@ func TestSolicitOfferSession(t *testing.T) {
 		t.Fatalf("sessions %+v", p.Sessions())
 	}
 	// Another fabric reads none of them.
-	if v, _ := p.MatterReadFiltered(peer(2, 0x55), wpdef.AttrCurrentSessions); len(v.(spec.List[camera.ProviderSession])) != 0 {
+	if v, _ := p.MatterReadFiltered(peer(2, 0x55), wpdef.AttrCurrentSessions); len(v.(spec.List[wpdef.WebRTCSessionStruct])) != 0 {
 		t.Fatal("another fabric reads the sessions")
 	}
 	m.err = spec.Errorf(im.StatusBusy, "standby")
@@ -171,7 +172,7 @@ func TestProvideOfferRules(t *testing.T) {
 	ctx := peer(1, 0x55)
 	usage := wpdef.StreamUsageLiveView
 	newOffer := func(edit ...func(*wpdef.ProvideOfferRequest)) wpdef.ProvideOfferRequest {
-		u, ep := usage, uint16(1)
+		u, ep := usage, datatype.EndpointNumber(1)
 		r := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: &u, OriginatingEndpointId: &ep, VideoStreamId: nnull()}
 		for _, e := range edit {
 			e(&r)
@@ -263,7 +264,7 @@ func TestSignallingRules(t *testing.T) {
 func TestProviderHostSessions(t *testing.T) {
 	p, _ := newProvider(t, nil)
 	// A session names a stream: CurrentSessions' "O.a+" (R2-P6-par-1304).
-	s := camera.ProviderSession{Id: 4, PeerNodeId: 1, FabricIndex: 1, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}}
+	s := wpdef.WebRTCSessionStruct{Id: 4, PeerNodeId: 1, FabricIndex: 1, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}}
 	if err := p.UpsertSession(s); err != nil {
 		t.Fatal(err)
 	}

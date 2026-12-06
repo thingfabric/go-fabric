@@ -14,6 +14,7 @@ import (
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	matterparity "thingfabric.dev/go-fabric/parity"
@@ -27,16 +28,16 @@ import (
 // (spectest.CheckServer).
 func TestParityMatterJS_EnergyServers(t *testing.T) {
 	t.Parallel()
-	for features := range energy.WaterHeaterFeature(1 << 2) {
+	for features := range whm.Feature(1 << 2) {
 		srv, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{
-			Features: features, HeaterTypes: energy.HeatSourceImmersionElement1, Booster: &booster{},
+			Features: features, HeaterTypes: whm.WaterHeaterHeatSourceImmersionElement1, Booster: &booster{},
 		})
 		if err != nil {
 			t.Fatalf("WaterHeaterManagement 0b%02b: %v", features, err)
 		}
 		spectest.CheckServer(t, srv, whm.Definition, uint32(features))
 	}
-	for features := energy.PreferenceFeature(1); features < 1<<2; features++ {
+	for features := ep.Feature(1); features < 1<<2; features++ {
 		srv, err := energy.NewEnergyPreference(preferenceConfig(features))
 		if err != nil {
 			t.Fatalf("EnergyPreference 0b%02b: %v", features, err)
@@ -55,7 +56,7 @@ func TestParityMatterJS_EnergyServers(t *testing.T) {
 // the device types that offer the clusters.
 func TestParityMatterJS_EnergySnapshot(t *testing.T) {
 	t.Parallel()
-	w := paritytest.ClusterSnapshot(t, energy.ClusterIDWaterHeaterManagement)
+	w := paritytest.ClusterSnapshot(t, whm.ClusterID)
 	if w.Revision != whm.Revision {
 		t.Errorf("WaterHeaterManagement revision %d, generated %d", w.Revision, whm.Revision)
 	}
@@ -72,16 +73,16 @@ func TestParityMatterJS_EnergySnapshot(t *testing.T) {
 	if a := w.Attribute(t, "TankPercentage"); a.Conformance != "TP" || a.Type != "percent" {
 		t.Errorf("TankPercentage %+v", a)
 	}
-	whmEnums := snapshotDatatypes(t, energy.ClusterIDWaterHeaterManagement)
+	whmEnums := snapshotDatatypes(t, whm.ClusterID)
 	expectValues(t, "BoostStateEnum", whmEnums["BoostStateEnum"], map[string]uint64{
-		"Inactive": uint64(energy.BoostStateInactive), "Active": uint64(energy.BoostStateActive),
+		"Inactive": uint64(whm.BoostStateInactive), "Active": uint64(whm.BoostStateActive),
 	})
 	expectValues(t, "WaterHeaterHeatSourceBitmap", whmEnums["WaterHeaterHeatSourceBitmap"], map[string]uint64{
-		"ImmersionElement1": bit(energy.HeatSourceImmersionElement1), "ImmersionElement2": bit(energy.HeatSourceImmersionElement2),
-		"HeatPump": bit(energy.HeatSourceHeatPump), "Boiler": bit(energy.HeatSourceBoiler), "Other": bit(energy.HeatSourceOther),
+		"ImmersionElement1": bit(whm.WaterHeaterHeatSourceImmersionElement1), "ImmersionElement2": bit(whm.WaterHeaterHeatSourceImmersionElement2),
+		"HeatPump": bit(whm.WaterHeaterHeatSourceHeatPump), "Boiler": bit(whm.WaterHeaterHeatSourceBoiler), "Other": bit(whm.WaterHeaterHeatSourceOther),
 	})
 
-	p := paritytest.ClusterSnapshot(t, energy.ClusterIDEnergyPreference)
+	p := paritytest.ClusterSnapshot(t, ep.ClusterID)
 	if p.Revision != ep.Revision {
 		t.Errorf("EnergyPreference revision %d, generated %d", p.Revision, ep.Revision)
 	}
@@ -95,16 +96,19 @@ func TestParityMatterJS_EnergySnapshot(t *testing.T) {
 			t.Errorf("%s constraint %q, want %q", name, a.Constraint, want)
 		}
 	}
-	expectValues(t, "EnergyPriorityEnum", snapshotDatatypes(t, energy.ClusterIDEnergyPreference)["EnergyPriorityEnum"], map[string]uint64{
-		"Comfort": uint64(energy.PriorityComfort), "Speed": uint64(energy.PrioritySpeed),
-		"Efficiency": uint64(energy.PriorityEfficiency), "WaterConsumption": uint64(energy.PriorityWaterConsumption),
+	expectValues(t, "EnergyPriorityEnum", snapshotDatatypes(t, ep.ClusterID)["EnergyPriorityEnum"], map[string]uint64{
+		"Comfort": uint64(ep.EnergyPriorityComfort), "Speed": uint64(ep.EnergyPrioritySpeed),
+		"Efficiency": uint64(ep.EnergyPriorityEfficiency), "WaterConsumption": uint64(ep.EnergyPriorityWaterConsumption),
 	})
 
-	for _, c := range []struct{ deviceType, cluster uint32 }{
-		{0x050F, energy.ClusterIDWaterHeaterManagement}, // WaterHeater
-		{0x0301, energy.ClusterIDEnergyPreference},      // Thermostat
+	for _, c := range []struct {
+		deviceType datatype.DeviceTypeID
+		cluster    datatype.ClusterID
+	}{
+		{0x050F, whm.ClusterID}, // WaterHeater
+		{0x0301, ep.ClusterID},  // Thermostat
 	} {
-		if allowed, known := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(c.deviceType), c.cluster); !allowed || !known {
+		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.deviceType, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer 0x%04X", c.deviceType, c.cluster)
 		}
 	}
@@ -116,13 +120,13 @@ func TestParityMatterJS_EnergySnapshot(t *testing.T) {
 // 113-116 at the harness pin; TC_EPREF_2_1.py steps 4a/4b, 7a/7b).
 func TestParityChip_EnergyPreferenceIndexWrites(t *testing.T) {
 	t.Parallel()
-	cfg := preferenceConfig(energy.PreferenceFeatureEnergyBalance | energy.PreferenceFeatureLowPowerModeSensitivity)
+	cfg := preferenceConfig(ep.FeatureEnergyBalance | ep.FeatureLowPowerModeSensitivity)
 	srv, err := energy.NewEnergyPreference(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
-		attr uint32
+		attr datatype.AttributeID
 		n    int
 	}{
 		{ep.AttrCurrentEnergyBalance, len(cfg.EnergyBalances)},
@@ -154,33 +158,33 @@ func TestParityChip_BoostFieldRules(t *testing.T) {
 	yes := true
 	for _, c := range []struct {
 		name     string
-		features energy.WaterHeaterFeature
-		info     energy.BoostInfo
+		features whm.Feature
+		info     whm.WaterHeaterBoostInfoStruct
 	}{
-		{"percentage over 100", energy.WaterHeaterFeatureTankPercent, energy.BoostInfo{Duration: 60, TargetPercentage: p(101)}},
-		{"reheat over 100", energy.WaterHeaterFeatureTankPercent, energy.BoostInfo{Duration: 60, TargetPercentage: p(100), TargetReheat: p(101)}},
-		{"reheat without percentage", energy.WaterHeaterFeatureTankPercent, energy.BoostInfo{Duration: 60, TargetReheat: p(50)}},
-		{"reheat with one-shot", energy.WaterHeaterFeatureTankPercent, energy.BoostInfo{Duration: 60, TargetPercentage: p(80), TargetReheat: p(50), OneShot: &yes}},
-		{"percentage without TP", 0, energy.BoostInfo{Duration: 60, TargetPercentage: p(80)}},
-		{"reheat without TP", 0, energy.BoostInfo{Duration: 60, TargetReheat: p(50)}},
+		{"percentage over 100", whm.FeatureTankPercent, whm.WaterHeaterBoostInfoStruct{Duration: 60, TargetPercentage: p(101)}},
+		{"reheat over 100", whm.FeatureTankPercent, whm.WaterHeaterBoostInfoStruct{Duration: 60, TargetPercentage: p(100), TargetReheat: p(101)}},
+		{"reheat without percentage", whm.FeatureTankPercent, whm.WaterHeaterBoostInfoStruct{Duration: 60, TargetReheat: p(50)}},
+		{"reheat with one-shot", whm.FeatureTankPercent, whm.WaterHeaterBoostInfoStruct{Duration: 60, TargetPercentage: p(80), TargetReheat: p(50), OneShot: &yes}},
+		{"percentage without TP", 0, whm.WaterHeaterBoostInfoStruct{Duration: 60, TargetPercentage: p(80)}},
+		{"reheat without TP", 0, whm.WaterHeaterBoostInfoStruct{Duration: 60, TargetReheat: p(50)}},
 	} {
 		host := &booster{}
 		srv := newWaterHeater(t, c.features, host)
 		_, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: c.info})
 		wantStatus(t, err, im.StatusInvalidCommand)
-		if host.boosts != 0 || srv.BoostState() != energy.BoostStateInactive {
+		if host.boosts != 0 || srv.BoostState() != whm.BoostStateInactive {
 			t.Errorf("%s: host called %d times, BoostState %d", c.name, host.boosts, srv.BoostState())
 		}
 	}
 	// The accepted boundary: TP, percentage and reheat at 100, no OneShot.
 	host := &booster{}
-	srv := newWaterHeater(t, energy.WaterHeaterFeatureTankPercent, host)
-	if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 1, TargetPercentage: p(100), TargetReheat: p(100)}}); err != nil {
+	srv := newWaterHeater(t, whm.FeatureTankPercent, host)
+	if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 1, TargetPercentage: p(100), TargetReheat: p(100)}}); err != nil {
 		t.Errorf("boundary Boost: %v", err)
 	}
 }
 
-func bit(b energy.HeatSource) uint64 {
+func bit(b whm.WaterHeaterHeatSourceBitmap) uint64 {
 	for n := range uint64(8) {
 		if b == 1<<n {
 			return n
@@ -211,7 +215,7 @@ func wantStatus(t *testing.T, err error, want im.StatusCode) {
 
 // snapshotDatatypes maps each datatype of the cluster to its value (enum)
 // or bit (bitmap) per name, read from the embedded snapshot.
-func snapshotDatatypes(t *testing.T, clusterID uint32) map[string]map[string]uint64 {
+func snapshotDatatypes(t *testing.T, clusterID datatype.ClusterID) map[string]map[string]uint64 {
 	t.Helper()
 	var s struct {
 		Clusters []struct {
@@ -233,7 +237,7 @@ func snapshotDatatypes(t *testing.T, clusterID uint32) map[string]map[string]uin
 		t.Fatal(err)
 	}
 	for _, c := range s.Clusters {
-		if c.ID != clusterID {
+		if datatype.ClusterID(c.ID) != clusterID {
 			continue
 		}
 		out := map[string]map[string]uint64{}
@@ -259,13 +263,13 @@ func snapshotDatatypes(t *testing.T, clusterID uint32) map[string]map[string]uin
 // outside the model is refused.
 func TestParityMatterJS_MeterIdentification(t *testing.T) {
 	t.Parallel()
-	utility, serial, version := energy.MeterTypeUtility, "M-1", "DLMS 1"
+	utility, serial, version := mtrid.MeterTypeUtility, "M-1", "DLMS 1"
 	srv, err := energy.NewMeterIdentification(energy.MeterConfig{MeterType: &utility, MeterSerialNumber: &serial})
 	if err != nil {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, mtrid.Definition, 0)
-	for id, want := range map[uint32]any{mtrid.AttrMeterType: uint8(energy.MeterTypeUtility), mtrid.AttrMeterSerialNumber: "M-1", mtrid.AttrPointOfDelivery: nil} {
+	for id, want := range map[datatype.AttributeID]any{mtrid.AttrMeterType: uint8(mtrid.MeterTypeUtility), mtrid.AttrMeterSerialNumber: "M-1", mtrid.AttrPointOfDelivery: nil} {
 		if v, ok := srv.MatterRead(id); !ok || v != want {
 			t.Errorf("0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
@@ -284,11 +288,11 @@ func TestParityMatterJS_MeterIdentification(t *testing.T) {
 	if v, _ := srv.MatterRead(mtrid.AttrPointOfDelivery); v != pod {
 		t.Errorf("PointOfDelivery %v", v)
 	}
-	bad := energy.MeterType(9)
+	bad := mtrid.MeterTypeEnum(9)
 	if _, err := energy.NewMeterIdentification(energy.MeterConfig{MeterType: &bad}); err == nil {
 		t.Error("an undefined MeterType was accepted")
 	}
-	if allowed, known := schema.DeviceTypeAllowsServerCluster(0x0511, energy.ClusterIDMeterIdentification); !allowed || !known {
+	if allowed, known := schema.DeviceTypeAllowsServerCluster(0x0511, mtrid.ClusterID); !allowed || !known {
 		t.Error("ElectricalUtilityMeter does not offer MeterIdentification")
 	}
 }

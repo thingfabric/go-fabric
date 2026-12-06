@@ -11,7 +11,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
+
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -19,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // DefaultPasscodeID is the passcode id of the PBKDFParamRequest — matter.js
@@ -47,7 +49,7 @@ type PASEOptions struct {
 	Logger *slog.Logger
 }
 
-// PASE establishes a PASE session with the device at addr using passcode,
+// PASE establishes a PASE session with the device on r using passcode,
 // on a fresh exchange over a new unsecured session of mgr, and returns
 // the secure session, registered with mgr. Mirrors matter.js
 // packages/protocol/src/session/pase/PaseClient.ts:73-216 (pair, #doPair)
@@ -74,12 +76,12 @@ type PASEOptions struct {
 // retransmission-limit one — a StatusReport InvalidParam goes out even
 // when ctx was cancelled, so the device does not stay locked for 60 s;
 // a failure to send it is ignored (:94-115).
-func PASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, passcode uint32, opts PASEOptions) (*exchange.Session, error) {
+func PASE(ctx context.Context, mgr *exchange.Manager, r route.Route, passcode uint32, opts PASEOptions) (*exchange.Session, error) {
 	log := opts.Logger
 	if log == nil {
 		log = slog.Default()
 	}
-	us, err := mgr.NewUnsecuredSession(addr, opts.PeerParameters)
+	us, err := mgr.NewUnsecuredSession(r, opts.PeerParameters)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +92,7 @@ func PASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, passcod
 	}
 	s, err := pairPASE(ctx, mgr, us, x, passcode, opts)
 	if err != nil && reportsFailureToPeer(x, err) {
-		if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.SCStatusGeneralFailure, statusInvalidParam); serr != nil {
+		if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
 			log.Debug("matter.controller.pase.invalid_param_failed", slog.Any("err", serr))
 		}
 	}
@@ -110,7 +112,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 	}
 	local := mgr.LocalParameters()
 	req := encodePBKDFParamRequest(random[:], sessionID, &local)
-	if err := x.Send(ctx, mrp.SCOpcodePBKDFParamRequest, req, exchange.SendOptions{ExpectedProcessingTime: DefaultNormalProcessingTime}); err != nil {
+	if err := send(ctx, x, mrp.SCOpcodePBKDFParamRequest, req, exchange.SendOptions{ExpectedProcessingTime: DefaultNormalProcessingTime}); err != nil {
 		return nil, err
 	}
 	msg, err := nextMessage(ctx, x, mrp.SCOpcodePBKDFParamResponse, DefaultNormalProcessingTime)
@@ -149,7 +151,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 	if err != nil {
 		return nil, fmt.Errorf("handshake: Pake1: %w", err)
 	}
-	if err := x.Send(ctx, mrp.SCOpcodePake1, spake2.EncodePake1(pA), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime}); err != nil {
+	if err := send(ctx, x, mrp.SCOpcodePake1, spake2.EncodePake1(pA), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime}); err != nil {
 		return nil, err
 	}
 	msg, err = nextMessage(ctx, x, mrp.SCOpcodePake2, ExpectedCryptoProcessingTime)
@@ -171,7 +173,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 	// From here on the device has committed its PASE state: ctx no longer
 	// cancels (PaseClient.ts:192-197).
 	committed := context.WithoutCancel(ctx)
-	if err := x.Send(committed, mrp.SCOpcodePake3, spake2.EncodePake3(cA), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime}); err != nil {
+	if err := send(committed, x, mrp.SCOpcodePake3, spake2.EncodePake3(cA), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime}); err != nil {
 		return nil, err
 	}
 	if _, err := nextMessage(committed, x, mrp.SCOpcodeStatusReport, ExpectedCryptoProcessingTime); err != nil {
@@ -189,8 +191,8 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 	}
 	defer clear(keys)
 	return mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID:   sessionID,
-		Addr: us.Addr(),
+		ID:    sessionID,
+		Route: us.Route(),
 		Channel: channel.Config{
 			EncryptKey:    keys[0:16],
 			DecryptKey:    keys[16:32],
@@ -227,7 +229,7 @@ func paseKeyBlock(prover *spake2.Prover) ([]byte, error) {
 // packages/protocol/src/session/pase/PaseMessages.ts:68-75
 // (TlvPbkdfParamRequest): [1] initiatorRandom, [2] initiatorSessionId,
 // [3] passcodeId, [4] hasPbkdfParameters, [5] initiatorSessionParams.
-func encodePBKDFParamRequest(random []byte, sessionID uint16, params *sessionparams.Parameters) []byte {
+func encodePBKDFParamRequest(random []byte, sessionID datatype.SessionID, params *sessionparams.Parameters) []byte {
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutOctets(tlv.ContextTag(1), random)

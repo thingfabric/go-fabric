@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -36,13 +37,13 @@ func (f reverseCommissionerFunc) CommissionNode(ctx context.Context, rc ReverseC
 type ccEvents struct {
 	mu  sync.Mutex
 	got []commctrldef.CommissioningRequestResultEvent
-	eps []uint16
+	eps []datatype.EndpointNumber
 	ch  chan struct{}
 }
 
 func newCCEvents() *ccEvents { return &ccEvents{ch: make(chan struct{}, 16)} }
 
-func (e *ccEvents) MatterEmitEvent(endpoint uint16, clusterID, eventID uint32, data any, _ contract.EventPriority) {
+func (e *ccEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, _ contract.EventPriority) {
 	if clusterID != commctrldef.ClusterID || eventID != commctrldef.EventCommissioningRequestResult {
 		return
 	}
@@ -108,7 +109,7 @@ func newCCHarness(t *testing.T, edit func(*CommissionerControlConfig)) *ccHarnes
 }
 
 // caseCtx is a request over CASE from nodeID on fabric 1.
-func caseCtx(nodeID uint64) context.Context {
+func caseCtx(nodeID datatype.NodeID) context.Context {
 	return im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), nodeID, nil)
 }
 
@@ -124,9 +125,9 @@ func (h *ccHarness) commission(ctx context.Context, id uint64, timeout uint16) (
 }
 
 const (
-	goodRequest uint64 = 0x1234567887654321
-	badRequest  uint64 = 0x1234567887654322
-	clientNode  uint64 = 112233
+	goodRequest uint64          = 0x1234567887654321
+	badRequest  uint64          = 0x1234567887654322
+	clientNode  datatype.NodeID = 112233
 )
 
 // TestCommissionerControlCASEOnly: both commands over PASE, a group or a
@@ -364,8 +365,9 @@ func TestCommissioningApprovalRequestMatches(t *testing.T) {
 	t.Parallel()
 	r := CommissioningApprovalRequest{VendorID: 0xFFF1, ProductID: 0x8001}
 	for _, tc := range []struct {
-		vid, pid uint16
-		want     bool
+		vid  datatype.VendorID
+		pid  uint16
+		want bool
 	}{
 		{0xFFF1, 0x8001, true},
 		{0, 0, true},

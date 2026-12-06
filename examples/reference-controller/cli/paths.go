@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -79,9 +80,9 @@ func parseU32(s string) (uint32, error) {
 // lookupCluster finds a cluster by its matter.js name (case ignored) or
 // its id, decimal or 0x hex. def is nil when no generated definition is
 // linked.
-func lookupCluster(s string) (id uint32, def *spec.Cluster, err error) {
+func lookupCluster(s string) (id datatype.ClusterID, def *spec.Cluster, err error) {
 	if n, perr := parseU32(s); perr == nil {
-		return n, spec.Lookup(n), nil
+		return datatype.ClusterID(n), spec.Lookup(datatype.ClusterID(n)), nil
 	}
 	for cid, name := range schema.ClusterNames {
 		if strings.EqualFold(name, s) || strings.EqualFold(strings.ReplaceAll(name, " ", ""), s) {
@@ -92,7 +93,7 @@ func lookupCluster(s string) (id uint32, def *spec.Cluster, err error) {
 }
 
 // clusterName is the name of a cluster id for output.
-func clusterName(id uint32) string {
+func clusterName(id datatype.ClusterID) string {
 	if n, ok := schema.ClusterNames[id]; ok {
 		return n
 	}
@@ -102,9 +103,9 @@ func clusterName(id uint32) string {
 // path is a parsed "<ep>/<Cluster>/<element>"; a "*" leaves a part a
 // wildcard.
 type path struct {
-	endpoint   uint16
+	endpoint   datatype.EndpointNumber
 	hasEP      bool
-	cluster    uint32
+	cluster    datatype.ClusterID
 	hasCluster bool
 	def        *spec.Cluster
 	element    string // the third part as given; "" or "*" is a wildcard
@@ -121,7 +122,7 @@ func parsePath(s string) (path, error) {
 		if err != nil {
 			return path{}, fmt.Errorf("path %q: endpoint %q", s, parts[0])
 		}
-		p.endpoint, p.hasEP = ep, true
+		p.endpoint, p.hasEP = datatype.EndpointNumber(ep), true
 	}
 	if parts[1] != "*" {
 		id, def, err := lookupCluster(parts[1])
@@ -143,9 +144,9 @@ func (p path) attributePath() (im.ConcreteAttributePath, *spec.Attribute, error)
 		return ap, nil, nil
 	}
 	if n, err := parseU32(p.element); err == nil {
-		ap.Attribute, ap.HasAttribute = n, true
+		ap.Attribute, ap.HasAttribute = datatype.AttributeID(n), true
 		if p.def != nil {
-			return ap, p.def.Attribute(n), nil
+			return ap, p.def.Attribute(datatype.AttributeID(n)), nil
 		}
 		return ap, nil, nil
 	}
@@ -173,9 +174,9 @@ func (p path) commandPath(group bool) (im.ConcreteCommandPath, *spec.Command, er
 	}
 	cp := im.ConcreteCommandPath{Endpoint: p.endpoint, HasEndpoint: p.hasEP, Cluster: p.cluster, HasCluster: true, HasCommand: true}
 	if n, err := parseU32(p.element); err == nil {
-		cp.Command = n
+		cp.Command = datatype.CommandID(n)
 		if p.def != nil {
-			return cp, p.def.Command(n, spec.Request), nil
+			return cp, p.def.Command(datatype.CommandID(n), spec.Request), nil
 		}
 		return cp, nil, nil
 	}
@@ -198,7 +199,7 @@ func (p path) eventPath() (im.ConcreteEventPath, error) {
 		return ep, nil
 	}
 	if n, err := parseU32(p.element); err == nil {
-		ep.Event, ep.HasEvent = n, true
+		ep.Event, ep.HasEvent = datatype.EventID(n), true
 		return ep, nil
 	}
 	if p.def == nil {
@@ -221,26 +222,26 @@ func encodeArg(field *spec.Field, raw string) (spec.Node, error) {
 
 // attributeLine is one attribute of a report as a JSON line.
 type attributeLine struct {
-	Endpoint  uint16          `json:"endpoint"`
-	Cluster   string          `json:"cluster"`
-	Attribute string          `json:"attribute"`
-	Version   *uint32         `json:"dataVersion,omitempty"`
-	Value     json.RawMessage `json:"value,omitempty"`
-	Status    string          `json:"status,omitempty"`
+	Endpoint  datatype.EndpointNumber `json:"endpoint"`
+	Cluster   string                  `json:"cluster"`
+	Attribute string                  `json:"attribute"`
+	Version   *datatype.DataVersion   `json:"dataVersion,omitempty"`
+	Value     json.RawMessage         `json:"value,omitempty"`
+	Status    string                  `json:"status,omitempty"`
 }
 
 // eventLine is one event of a report as a JSON line.
 type eventLine struct {
-	Endpoint uint16          `json:"endpoint"`
-	Cluster  string          `json:"cluster"`
-	Event    string          `json:"event"`
-	Number   uint64          `json:"number"`
-	Priority uint8           `json:"priority"`
-	Value    json.RawMessage `json:"value,omitempty"`
-	Status   string          `json:"status,omitempty"`
+	Endpoint datatype.EndpointNumber `json:"endpoint"`
+	Cluster  string                  `json:"cluster"`
+	Event    string                  `json:"event"`
+	Number   datatype.EventNumber    `json:"number"`
+	Priority uint8                   `json:"priority"`
+	Value    json.RawMessage         `json:"value,omitempty"`
+	Status   string                  `json:"status,omitempty"`
 }
 
-func attributeName(def *spec.Cluster, id uint32) (string, *spec.Attribute) {
+func attributeName(def *spec.Cluster, id datatype.AttributeID) (string, *spec.Attribute) {
 	if def != nil {
 		if a := def.Attribute(id); a != nil {
 			return a.Name, a
@@ -275,7 +276,7 @@ func globalAttributeByName(name string) *spec.Attribute {
 	return nil
 }
 
-func globalAttributeByID(id uint32) *spec.Attribute {
+func globalAttributeByID(id datatype.AttributeID) *spec.Attribute {
 	for i := range globalAttributes {
 		if globalAttributes[i].ID == id {
 			return &globalAttributes[i]
@@ -284,7 +285,7 @@ func globalAttributeByID(id uint32) *spec.Attribute {
 	return nil
 }
 
-func eventName(def *spec.Cluster, id uint32) (string, *spec.Event) {
+func eventName(def *spec.Cluster, id datatype.EventID) (string, *spec.Event) {
 	if def != nil {
 		if ev := def.Event(id); ev != nil {
 			return ev.Name, ev

@@ -20,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -74,9 +76,9 @@ func TestNotifyDeviceReachable_FiresReachableChanged(t *testing.T) {
 		if r.EventID != 0x0003 {
 			t.Errorf("EventID=0x%02X, want 0x0003 (ReachableChanged)", r.EventID)
 		}
-		evt, ok := r.Payload.(core.ReachableChangedEvent)
+		evt, ok := r.Payload.(bdbidef.ReachableChangedEvent)
 		if !ok {
-			t.Fatalf("Payload=%T, want core.ReachableChangedEvent", r.Payload)
+			t.Fatalf("Payload=%T, want bdbidef.ReachableChangedEvent", r.Payload)
 		}
 		if evt.ReachableNewValue {
 			t.Error("ReachableNewValue=true, want false")

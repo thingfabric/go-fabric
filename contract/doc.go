@@ -8,8 +8,10 @@
 // eligibility classifications the host computes once and the bridge
 // consumes.
 //
-// The package depends on nothing else in this module — its imports are
-// stdlib only. That is the property worth preserving: a port contract
+// The package imports the standard library and package datatype only —
+// the typed Matter identifiers every port names (ADR 0034; held by the
+// `only` rule for contract in script/archcheck/layers.json). That is the
+// property worth preserving: a port contract
 // that names a host type drags the host's release cadence and its
 // transitive dependencies along with it, and the bridge is the one
 // surface where that coupling is expensive.

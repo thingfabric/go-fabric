@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestImageQuotaChargesTheStructureADescriptorListCreates (review II,
@@ -29,14 +30,14 @@ func TestImageQuotaChargesTheStructureADescriptorListCreates(t *testing.T) {
 			for k := range entries {
 				ids = append(ids, uint64(0x0001_0000+k))
 			}
-			return descriptor.AttrServerList, ids
+			return uint32(descriptor.AttrServerList), ids
 		}},
 		{"PartsList parts", func() (uint32, []uint64) {
 			ids := make([]uint64, 0, entries)
 			for k := range entries {
 				ids = append(ids, uint64(100+k))
 			}
-			return descriptor.AttrPartsList, ids
+			return uint32(descriptor.AttrPartsList), ids
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -46,7 +47,7 @@ func TestImageQuotaChargesTheStructureADescriptorListCreates(t *testing.T) {
 			before := n.s.imageBytes()
 			attr, ids := tc.list()
 			b := &report{}
-			b.attr(0, descriptor.ClusterID, attr, listNode(ids...), 2)
+			b.attr(0, descriptor.ClusterID, datatype.AttributeID(attr), listNode(ids...), 2)
 			n.apply(wildcard, &b.r, true)
 			after := n.s.imageBytes()
 			if after > quota {

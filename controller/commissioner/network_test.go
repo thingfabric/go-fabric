@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/btp"
@@ -30,8 +31,9 @@ import (
 
 // netValue is an attribute value of the scripted network device.
 type netValue struct {
-	cluster, attr uint32
-	value         spec.Encodable
+	cluster datatype.ClusterID
+	attr    datatype.AttributeID
+	value   spec.Encodable
 }
 
 // networksValue encodes a Networks list.

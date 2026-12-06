@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -138,7 +139,7 @@ type timeSyncState struct {
 	// holds, as last loaded or stored; 0 for none. It differs from
 	// trusted's after a refused store, and a removed fabric's index here
 	// is a clear owed to the store (review II, R4-store-4151).
-	storedTrusted uint8
+	storedTrusted datatype.FabricIndex
 	defaultNTP    *string
 	timeZone      []timesyncdef.TimeZoneStruct
 	dstOffset     []timesyncdef.DSTOffsetStruct
@@ -279,7 +280,7 @@ func (t *TimeSynchronization) save(ctx context.Context, key string, v any) error
 // emit emits one of the cluster's events on the root endpoint, as chip's
 // helpers do (kRootEndpointId, :91-168); an event outside the selection's
 // EventList is dropped (the helpers' feature checks).
-func (t *TimeSynchronization) emit(eventID uint32, data any) {
+func (t *TimeSynchronization) emit(eventID datatype.EventID, data any) {
 	if err := t.events.Emit(t.instance(), 0, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotEmitted) {
 		t.logger().Warn("matter.timesync.event_failed", slog.String("reason", err.Error()))
 	}
@@ -288,11 +289,11 @@ func (t *TimeSynchronization) emit(eventID uint32, data any) {
 // pending is what a call emits once it let go of the lock.
 type pending struct {
 	events []func()
-	attrs  []uint32
+	attrs  []datatype.AttributeID
 }
 
-func (p *pending) event(fn func())   { p.events = append(p.events, fn) }
-func (p *pending) changed(id uint32) { p.attrs = append(p.attrs, id) }
+func (p *pending) event(fn func())                 { p.events = append(p.events, fn) }
+func (p *pending) changed(id datatype.AttributeID) { p.attrs = append(p.attrs, id) }
 func (t *TimeSynchronization) flush(origin contract.Origin, p *pending) {
 	if len(p.attrs) > 0 {
 		t.changes.NotifyFrom(origin, p.attrs...)
@@ -460,7 +461,7 @@ func (t *TimeSynchronization) localTimeLocked(ctx context.Context, p *pending) (
 
 // readFeatureLocked reads the features' attributes (:250-331); false for
 // any other attribute.
-func (t *TimeSynchronization) readFeatureLocked(attrID uint32) (any, bool) {
+func (t *TimeSynchronization) readFeatureLocked(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case timesyncdef.AttrTrustedTimeSource:
 		if t.state.trusted == nil {
@@ -538,7 +539,7 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 
 // FabricRemoved is chip's OnFabricRemoved (:1020-1028): a trusted time
 // source of the removed fabric is cleared, with MissingTrustedTimeSource.
-func (t *TimeSynchronization) FabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (t *TimeSynchronization) FabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	_ = t.fabricRemoved(ctx, fabricIndex)
 }
 
@@ -547,7 +548,7 @@ func (t *TimeSynchronization) FabricRemoved(ctx context.Context, fabricIndex uin
 // source's store, was refused — is stored over again with what memory
 // serves, so the reconcile's next drop retries it (review II,
 // R4-store-4151).
-func (t *TimeSynchronization) fabricRemoved(ctx context.Context, fabricIndex uint8) error {
+func (t *TimeSynchronization) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if !t.has(timesyncdef.FeatureTimeSyncClient) || fabricIndex == 0 {
 		return nil
 	}
@@ -583,20 +584,20 @@ func (t *TimeSynchronization) fabricRemoved(ctx context.Context, fabricIndex uin
 // [TimeSynchronization.FabricRemoved]. A drop whose store the store
 // refuses answers that error, and the fabric stays listed as held until a
 // store of the source lands (review II, R4-store-4151).
-func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return t.fabricRemoved(ctx, fabricIndex)
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabric
 // of the trusted time source, which only the TimeSyncClient feature keeps,
 // in memory and in the store (they differ after a refused store).
-func (t *TimeSynchronization) MatterHeldFabrics() []uint8 {
+func (t *TimeSynchronization) MatterHeldFabrics() []datatype.FabricIndex {
 	if !t.has(timesyncdef.FeatureTimeSyncClient) {
 		return nil
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var out []uint8
+	var out []datatype.FabricIndex
 	if t.state.trusted != nil {
 		out = append(out, t.state.trusted.FabricIndex)
 	}

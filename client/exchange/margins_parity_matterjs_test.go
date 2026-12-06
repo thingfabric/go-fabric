@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -250,7 +251,7 @@ func paddedRetransmissionsWithin(t *testing.T, protocol uint16, window time.Dura
 		e.clock.Advance(500 * time.Millisecond)
 	}
 	sends, _ := e.counts(t)
-	x.onMessageReceived(acking(inbound(x, 11, protocol, 1), e.firstCounter(t)), false)
+	x.onMessageReceived(acking(inbound(x, 11, protocol, 1), datatype.MessageCounter(e.firstCounter(t))), false)
 	_ = waitErr(t, done)
 	return sends - 1
 }

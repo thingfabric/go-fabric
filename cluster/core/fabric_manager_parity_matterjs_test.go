@@ -27,14 +27,16 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
 const (
-	fabricManagerGroup    = uint16(0x0101) // FabricManagerTest.ts:22
-	fabricManagerKeySetID = uint16(0x1a1)  // FabricManagerTest.ts:23
+	fabricManagerGroup    = datatype.GroupID(0x0101) // FabricManagerTest.ts:22
+	fabricManagerKeySetID = uint16(0x1a1)            // FabricManagerTest.ts:23
 )
 
 // fabricManagerReplaceable is replaceable() (FabricManagerTest.ts:96-101)
@@ -45,7 +47,7 @@ type fabricManagerReplaceable struct {
 	oc       *core.OperationalCredentials
 	mgr      *groups.Manager
 	rootPriv *ecdsa.PrivateKey
-	idx      uint8
+	idx      datatype.FabricIndex
 	fabCtx   context.Context
 }
 
@@ -70,7 +72,7 @@ func newFabricManagerReplaceable(t *testing.T) *fabricManagerReplaceable {
 			SecurityPolicy: mstore.SecurityPolicyTrustFirst, EpochKey0: epoch, EpochStart0: 1,
 		}),
 		r.fs.SetGroupKeyMapping(ctx, mstore.GroupKeyMapping{FabricIndex: r.idx, GroupID: fabricManagerGroup, GroupKeySetID: fabricManagerKeySetID}),
-		r.fs.UpsertGroupTableEntry(ctx, mstore.GroupTableEntry{FabricIndex: r.idx, GroupID: fabricManagerGroup, Endpoints: []uint16{1}}),
+		r.fs.UpsertGroupTableEntry(ctx, mstore.GroupTableEntry{FabricIndex: r.idx, GroupID: fabricManagerGroup, Endpoints: []datatype.EndpointNumber{1}}),
 		r.fs.UpsertGroupcastGroup(ctx, mstore.GroupcastGroup{FabricIndex: r.idx, GroupID: fabricManagerGroup, McastAddrPolicy: groups.PolicyIanaAddr}),
 	} {
 		if err != nil {
@@ -104,10 +106,10 @@ func (r *fabricManagerReplaceable) operationalKey(t *testing.T) []byte {
 }
 
 // replace sends UpdateNOC with a NOC of the same root for nodeID.
-func (r *fabricManagerReplaceable) replace(t *testing.T, signer *ecdsa.PrivateKey, nodeID uint64) core.NOCResponse {
+func (r *fabricManagerReplaceable) replace(t *testing.T, signer *ecdsa.PrivateKey, nodeID datatype.NodeID) core.NOCResponse {
 	t.Helper()
 	noc := mintUpdateNOC(r.fabCtx, t, r.oc, signer, testDefaultFabricID, nodeID)
-	resp, err := r.oc.MatterInvoke(r.fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: noc})
+	resp, err := r.oc.MatterInvoke(r.fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: noc})
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
@@ -117,7 +119,7 @@ func (r *fabricManagerReplaceable) replace(t *testing.T, signer *ecdsa.PrivateKe
 // groupState is what the replaced listener reads (FabricManagerTest.ts:107-113).
 type fabricManagerGroupState struct {
 	keySetID  uint16
-	endpoints []uint16
+	endpoints []datatype.EndpointNumber
 	address   string
 }
 
@@ -157,7 +159,7 @@ func TestFabricManagerReplacingFabrics(t *testing.T) {
 		}
 		var seen *fabricManagerGroupState
 		var aclSeen []mstore.ACLEntry
-		r.oc.SetOnFabricUpdated(func(ctx context.Context, idx uint8) {
+		r.oc.SetOnFabricUpdated(func(ctx context.Context, idx datatype.FabricIndex) {
 			s := r.groupState(ctx, t)
 			seen = &s
 			aclSeen, _ = r.fs.ListACL(ctx, idx)
@@ -167,7 +169,7 @@ func TestFabricManagerReplacingFabrics(t *testing.T) {
 			t.Fatalf("UpdateNOC = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 		}
 
-		want := fabricManagerGroupState{keySetID: fabricManagerKeySetID, endpoints: []uint16{1}, address: "ff05::fa"} // :117
+		want := fabricManagerGroupState{keySetID: fabricManagerKeySetID, endpoints: []datatype.EndpointNumber{1}, address: "ff05::fa"} // :117
 		if seen == nil || seen.keySetID != want.keySetID || !slices.Equal(seen.endpoints, want.endpoints) || seen.address != want.address {
 			t.Fatalf("replaced listener saw %+v, want %+v", seen, want)
 		}

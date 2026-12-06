@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -40,7 +41,7 @@ type FabricAuthority struct {
 	// II, R2-P6-conc-1858 (c), ADR 0026 P6).
 	mu       sync.Mutex
 	rotateMu sync.Mutex
-	rotated  map[uint8]bool // #rotatedFabricIndices (:57)
+	rotated  map[datatype.FabricIndex]bool // #rotatedFabricIndices (:57)
 	added    map[int]func(*Fabric)
 	nextObs  int
 }
@@ -50,7 +51,7 @@ func NewFabricAuthority(c *ca.CA, log *slog.Logger) *FabricAuthority {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &FabricAuthority{ca: c, log: log, rotated: map[uint8]bool{}, added: map[int]func(*Fabric){}}
+	return &FabricAuthority{ca: c, log: log, rotated: map[datatype.FabricIndex]bool{}, added: map[int]func(*Fabric){}}
 }
 
 // CA is the authority's certificate authority (:72-75).

@@ -14,6 +14,7 @@ import (
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func typedPtr[T any](v T) *T { return &v }
@@ -43,7 +44,7 @@ func TestTypedCommodityPriceServer(t *testing.T) {
 	if got := srv.CurrentPrice(); got == nil || *got.Price != 25 || s.Get().TariffUnit != cp.TariffUnitKVAh || changes == 0 {
 		t.Errorf("CurrentPrice %+v, TariffUnit %v, %d changes", got, s.Get().TariffUnit, changes)
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != cp.EventPriceChange {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != cp.EventPriceChange {
 		t.Errorf("events %+v", evs)
 	}
 	// Neither Price nor PriceLevel: refused, the TariffUnit with it.
@@ -68,7 +69,7 @@ func TestTypedCommodityPriceServer(t *testing.T) {
 	if evs := em.take(); len(evs) != 1 || evs[0].endpoint != 3 {
 		t.Errorf("events %+v", evs)
 	}
-	if err := s.OnWrite(func(context.Context, cp.State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, cp.State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -92,7 +93,7 @@ func TestTypedGridConditionsServer(t *testing.T) {
 	if st := s.Get(); st.LocalGenerationAvailable == nil || !*st.LocalGenerationAvailable || st.CurrentConditions == nil {
 		t.Errorf("state %+v", st)
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != egc.EventCurrentConditionsChanged {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != egc.EventCurrentConditionsChanged {
 		t.Errorf("events %+v", evs)
 	}
 	bad := c

@@ -12,8 +12,11 @@ import (
 	"sort"
 	"sync"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 )
 
@@ -23,7 +26,7 @@ import (
 // server (cluster/core) serves it.
 type Config struct {
 	// VendorID is the bridge's IANA-assigned vendor identifier.
-	VendorID uint16
+	VendorID datatype.VendorID
 	// ProductID is the bridge's vendor-assigned product identifier.
 	ProductID uint16
 	// VendorName is the node's own BasicInformation VendorName. A bridged
@@ -374,7 +377,7 @@ const deviceTypeAggregator = 0x000E
 //
 // instance is the parent's [Spec.Instance], which a part without one of
 // its own takes.
-func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, scope string, spec *Spec, parent uint16, part bool, instance any) ([]*Endpoint, error) {
+func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, scope string, spec *Spec, parent datatype.EndpointNumber, part bool, instance any) ([]*Endpoint, error) {
 	if err := run.claimKey(spec.StableKey); err != nil {
 		return nil, err
 	}
@@ -463,10 +466,10 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 		ParentEndpointID:    1,
 		HasParentEndpointID: true,
 		DeviceConditions:    append([]string(nil), spec.DeviceConditions...),
-		DeviceTypes:         append([]uint16(nil), spec.DeviceTypes...),
-		Tags:                append([]mattercore.SemanticTag(nil), spec.Tags...),
-		ClientClusters:      append([]uint32(nil), spec.ClientClusters...),
-		OptIn:               append([]uint32(nil), spec.OptIn...),
+		DeviceTypes:         append([]datatype.DeviceTypeID(nil), spec.DeviceTypes...),
+		Tags:                append([]descdef.Semtag(nil), spec.Tags...),
+		ClientClusters:      append([]datatype.ClusterID(nil), spec.ClientClusters...),
+		OptIn:               append([]datatype.ClusterID(nil), spec.OptIn...),
 		groups:              a.cfg.Groups,
 		persistence:         a.cfg.persistence(),
 		log:                 a.logger,
@@ -534,7 +537,7 @@ func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any) *e
 // allocates a fresh one otherwise. Updates device_type either way so
 // a profile change in the model side migrates cleanly. A number outside
 // [Record]'s range [2, 65534] is an error naming the key.
-func (a *Assembler) assignOrReuseID(ctx context.Context, scope string, sourceKey SourceKey, deviceType uint16) (uint16, error) {
+func (a *Assembler) assignOrReuseID(ctx context.Context, scope string, sourceKey SourceKey, deviceType datatype.DeviceTypeID) (datatype.EndpointNumber, error) {
 	id, err := a.lookupOrAssignID(ctx, scope, sourceKey, deviceType)
 	if err != nil {
 		return 0, err
@@ -550,12 +553,12 @@ func (a *Assembler) assignOrReuseID(ctx context.Context, scope string, sourceKey
 
 // recordIDMin and recordIDMax bound a stored [Record.EndpointID].
 const (
-	recordIDMin uint16 = 2
-	recordIDMax uint16 = 65534
+	recordIDMin datatype.EndpointNumber = 2
+	recordIDMax datatype.EndpointNumber = 65534
 )
 
 // lookupOrAssignID is [Assembler.assignOrReuseID] before the range check.
-func (a *Assembler) lookupOrAssignID(ctx context.Context, scope string, sourceKey SourceKey, deviceType uint16) (uint16, error) {
+func (a *Assembler) lookupOrAssignID(ctx context.Context, scope string, sourceKey SourceKey, deviceType datatype.DeviceTypeID) (datatype.EndpointNumber, error) {
 	rec, err := a.store.GetEndpoint(ctx, sourceKey)
 	switch {
 	case err == nil:

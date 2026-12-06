@@ -15,12 +15,13 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // newParityAtomicState is AtomicWriteStateTest.ts:15-26 createState: peer
 // (fabric 1, node 1), the Presets attribute, a 1000 ms timeout.
 func newParityAtomicState() *atomicWriteState {
-	st := newAtomicWriteState(atomicPeer{fabricIndex: 1, nodeID: 1}, []uint32{tdef.AttrPresets}, 1000)
+	st := newAtomicWriteState(atomicPeer{fabricIndex: 1, nodeID: 1}, []datatype.AttributeID{tdef.AttrPresets}, 1000)
 	st.start(clocktest.New(time.Unix(0, 0)))
 	return st
 }

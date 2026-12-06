@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -29,7 +31,7 @@ import (
 func TestKeepAliveStatusParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 83
+		const sessionID datatype.SessionID = 83
 
 		b, nw := newStartedBridgeNet(t)
 		mgr := subscription.NewManager(subscription.Config{}, nil)

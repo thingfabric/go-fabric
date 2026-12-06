@@ -15,43 +15,44 @@ package operationalcredentials
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x003E
-	Name             = "OperationalCredentials"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x003E
+	Name                         = "OperationalCredentials"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrNocs                    uint32 = 0x0000 // list[NOCStruct], M, R F A, N C
-	AttrFabrics                 uint32 = 0x0001 // list[FabricDescriptorStruct], M, R F V, N
-	AttrSupportedFabrics        uint32 = 0x0002 // uint8, M, R V, F
-	AttrCommissionedFabrics     uint32 = 0x0003 // uint8, M, R V, N
-	AttrTrustedRootCertificates uint32 = 0x0004 // list[octstr], M, R V, N C
-	AttrCurrentFabricIndex      uint32 = 0x0005 // fabric-idx, M, R V
+	AttrNocs                    datatype.AttributeID = 0x0000 // list[NOCStruct], M, R F A, N C
+	AttrFabrics                 datatype.AttributeID = 0x0001 // list[FabricDescriptorStruct], M, R F V, N
+	AttrSupportedFabrics        datatype.AttributeID = 0x0002 // uint8, M, R V, F
+	AttrCommissionedFabrics     datatype.AttributeID = 0x0003 // uint8, M, R V, N
+	AttrTrustedRootCertificates datatype.AttributeID = 0x0004 // list[octstr], M, R V, N C
+	AttrCurrentFabricIndex      datatype.AttributeID = 0x0005 // fabric-idx, M, R V
 )
 
 // Command ids.
 const (
-	CmdAttestationRequest          uint32 = 0x00 // request → AttestationResponse, M
-	CmdAttestationResponse         uint32 = 0x01 // response, M
-	CmdCertificateChainRequest     uint32 = 0x02 // request → CertificateChainResponse, M
-	CmdCertificateChainResponse    uint32 = 0x03 // response, M
-	CmdCsrRequest                  uint32 = 0x04 // request → CsrResponse, M
-	CmdCsrResponse                 uint32 = 0x05 // response, M
-	CmdAddNoc                      uint32 = 0x06 // request → NocResponse, M
-	CmdUpdateNoc                   uint32 = 0x07 // request → NocResponse, M
-	CmdNocResponse                 uint32 = 0x08 // response, M
-	CmdUpdateFabricLabel           uint32 = 0x09 // request → NocResponse, M
-	CmdRemoveFabric                uint32 = 0x0A // request → NocResponse, M
-	CmdAddTrustedRootCertificate   uint32 = 0x0B // request → status, M
-	CmdSetVidVerificationStatement uint32 = 0x0C // request → status, M
-	CmdSignVidVerificationRequest  uint32 = 0x0D // request → SignVidVerificationResponse, M
-	CmdSignVidVerificationResponse uint32 = 0x0E // response, M
+	CmdAttestationRequest          datatype.CommandID = 0x00 // request → AttestationResponse, M
+	CmdAttestationResponse         datatype.CommandID = 0x01 // response, M
+	CmdCertificateChainRequest     datatype.CommandID = 0x02 // request → CertificateChainResponse, M
+	CmdCertificateChainResponse    datatype.CommandID = 0x03 // response, M
+	CmdCsrRequest                  datatype.CommandID = 0x04 // request → CsrResponse, M
+	CmdCsrResponse                 datatype.CommandID = 0x05 // response, M
+	CmdAddNoc                      datatype.CommandID = 0x06 // request → NocResponse, M
+	CmdUpdateNoc                   datatype.CommandID = 0x07 // request → NocResponse, M
+	CmdNocResponse                 datatype.CommandID = 0x08 // response, M
+	CmdUpdateFabricLabel           datatype.CommandID = 0x09 // request → NocResponse, M
+	CmdRemoveFabric                datatype.CommandID = 0x0A // request → NocResponse, M
+	CmdAddTrustedRootCertificate   datatype.CommandID = 0x0B // request → status, M
+	CmdSetVidVerificationStatement datatype.CommandID = 0x0C // request → status, M
+	CmdSignVidVerificationRequest  datatype.CommandID = 0x0D // request → SignVidVerificationResponse, M
+	CmdSignVidVerificationResponse datatype.CommandID = 0x0E // response, M
 )
 
 // CertificateChainTypeEnum is the CertificateChainTypeEnum enum8.
@@ -71,25 +72,25 @@ var CertificateChainTypeEnumDef = &spec.Enum{Name: "CertificateChainTypeEnum", B
 
 // FabricDescriptorStruct is the FabricDescriptorStruct struct.
 type FabricDescriptorStruct struct {
-	RootPublicKey            []byte  // 1: octstr, M, 65
-	VendorId                 uint16  // 2: vendor-id, M, desc
-	FabricId                 uint64  // 3: fabric-id, M
-	NodeId                   uint64  // 4: node-id, M
-	Label                    string  // 5: string, M, max 32
-	VidVerificationStatement *[]byte // 6: octstr, O, 85
-	FabricIndex              uint8   // 254: FabricIndex, M, 1 to 254
+	RootPublicKey            []byte               // 1: octstr, M, 65
+	VendorId                 datatype.VendorID    // 2: vendor-id, M, desc
+	FabricId                 datatype.FabricID    // 3: fabric-id, M
+	NodeId                   datatype.NodeID      // 4: node-id, M
+	Label                    string               // 5: string, M, max 32
+	VidVerificationStatement *[]byte              // 6: octstr, O, 85
+	FabricIndex              datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v FabricDescriptorStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutBytes(enc, tlv.ContextTag(1), v.RootPublicKey)
-	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.VendorId)
-	spec.PutUint[uint64](enc, tlv.ContextTag(3), v.FabricId)
-	spec.PutUint[uint64](enc, tlv.ContextTag(4), v.NodeId)
+	spec.PutUint[datatype.VendorID](enc, tlv.ContextTag(2), v.VendorId)
+	spec.PutUint[datatype.FabricID](enc, tlv.ContextTag(3), v.FabricId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(4), v.NodeId)
 	spec.PutString(enc, tlv.ContextTag(5), v.Label)
 	spec.PutOptional(enc, tlv.ContextTag(6), v.VidVerificationStatement, spec.PutBytes)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -97,12 +98,12 @@ func (v FabricDescriptorStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *FabricDescriptorStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "FabricDescriptorStruct",
 		spec.Bind(1, "RootPublicKey", true, &v.RootPublicKey, spec.DecodeBytesIn(65, 65)),
-		spec.Bind(2, "VendorId", true, &v.VendorId, spec.DecodeUint[uint16](16)),
-		spec.Bind(3, "FabricId", true, &v.FabricId, spec.DecodeUint[uint64](64)),
-		spec.Bind(4, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(2, "VendorId", true, &v.VendorId, spec.DecodeUint[datatype.VendorID](16)),
+		spec.Bind(3, "FabricId", true, &v.FabricId, spec.DecodeUint[datatype.FabricID](64)),
+		spec.Bind(4, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(5, "Label", true, &v.Label, spec.DecodeStringIn(0, 32)),
 		spec.Bind(6, "VidVerificationStatement", false, &v.VidVerificationStatement, spec.DecodeOptional(spec.DecodeBytesIn(85, 85))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -152,7 +153,7 @@ type NOCStruct struct {
 	Noc         []byte                // 1: octstr, M, max 400
 	Icac        spec.Nullable[[]byte] // 2: octstr, M, max 400, X
 	Vvsc        *[]byte               // 3: octstr, desc, max 400
-	FabricIndex uint8                 // 254: FabricIndex, M, 1 to 254
+	FabricIndex datatype.FabricIndex  // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -161,7 +162,7 @@ func (v NOCStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutBytes(enc, tlv.ContextTag(1), v.Noc)
 	spec.PutNullable(spec.PutBytes)(enc, tlv.ContextTag(2), v.Icac)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.Vvsc, spec.PutBytes)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -171,7 +172,7 @@ func (v *NOCStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(1, "Noc", true, &v.Noc, spec.DecodeBytesIn(0, 400)),
 		spec.Bind(2, "Icac", true, &v.Icac, spec.DecodeNullable(spec.DecodeBytesIn(0, 400))),
 		spec.Bind(3, "Vvsc", false, &v.Vvsc, spec.DecodeOptional(spec.DecodeBytesIn(0, 400))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -335,7 +336,7 @@ func (v AttestationResponse) Clone() AttestationResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (AttestationResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (AttestationResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdAttestationResponse
 }
 
@@ -394,7 +395,7 @@ func (v CertificateChainResponse) Clone() CertificateChainResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (CertificateChainResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (CertificateChainResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdCertificateChainResponse
 }
 
@@ -491,15 +492,17 @@ func (v CsrResponse) Clone() CsrResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (CsrResponse) ResponseCommand() (clusterID, commandID uint32) { return ClusterID, CmdCsrResponse }
+func (CsrResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdCsrResponse
+}
 
 // AddNocRequest is the AddNoc command payload.
 type AddNocRequest struct {
-	NocValue         []byte  // 0: octstr, M, max 400
-	IcacValue        *[]byte // 1: octstr, O, max 400
-	IpkValue         []byte  // 2: octstr, M, 16
-	CaseAdminSubject uint64  // 3: subject-id, M
-	AdminVendorId    uint16  // 4: vendor-id, M
+	NocValue         []byte            // 0: octstr, M, max 400
+	IcacValue        *[]byte           // 1: octstr, O, max 400
+	IpkValue         []byte            // 2: octstr, M, 16
+	CaseAdminSubject uint64            // 3: subject-id, M
+	AdminVendorId    datatype.VendorID // 4: vendor-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -509,7 +512,7 @@ func (v AddNocRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutOptional(enc, tlv.ContextTag(1), v.IcacValue, spec.PutBytes)
 	spec.PutBytes(enc, tlv.ContextTag(2), v.IpkValue)
 	spec.PutUint[uint64](enc, tlv.ContextTag(3), v.CaseAdminSubject)
-	spec.PutUint[uint16](enc, tlv.ContextTag(4), v.AdminVendorId)
+	spec.PutUint[datatype.VendorID](enc, tlv.ContextTag(4), v.AdminVendorId)
 	_ = enc.EndContainer()
 }
 
@@ -520,7 +523,7 @@ func (v *AddNocRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(1, "IcacValue", false, &v.IcacValue, spec.DecodeOptional(spec.DecodeBytesIn(0, 400))),
 		spec.Bind(2, "IpkValue", true, &v.IpkValue, spec.DecodeBytesIn(16, 16)),
 		spec.Bind(3, "CaseAdminSubject", true, &v.CaseAdminSubject, spec.DecodeUint[uint64](64)),
-		spec.Bind(4, "AdminVendorId", true, &v.AdminVendorId, spec.DecodeUint[uint16](16)),
+		spec.Bind(4, "AdminVendorId", true, &v.AdminVendorId, spec.DecodeUint[datatype.VendorID](16)),
 	)
 }
 
@@ -617,7 +620,7 @@ func (v UpdateNocRequest) Clone() UpdateNocRequest {
 // NocResponse is the NocResponse command payload.
 type NocResponse struct {
 	StatusCode  NodeOperationalCertStatusEnum // 0: NodeOperationalCertStatusEnum, M
-	FabricIndex *uint8                        // 1: fabric-idx, StatusCode == Ok, O, 1 to 254
+	FabricIndex *datatype.FabricIndex         // 1: fabric-idx, StatusCode == Ok, O, 1 to 254
 	DebugText   *string                       // 2: string, O, max 128
 }
 
@@ -625,7 +628,7 @@ type NocResponse struct {
 func (v NocResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[NodeOperationalCertStatusEnum](enc, tlv.ContextTag(0), v.StatusCode)
-	spec.PutOptional(enc, tlv.ContextTag(1), v.FabricIndex, spec.PutUint[uint8])
+	spec.PutOptional(enc, tlv.ContextTag(1), v.FabricIndex, spec.PutUint[datatype.FabricIndex])
 	spec.PutOptional(enc, tlv.ContextTag(2), v.DebugText, spec.PutString)
 	_ = enc.EndContainer()
 }
@@ -634,7 +637,7 @@ func (v NocResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *NocResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "NocResponse",
 		spec.Bind(0, "StatusCode", true, &v.StatusCode, spec.DecodeUint[NodeOperationalCertStatusEnum](8)),
-		spec.Bind(1, "FabricIndex", false, &v.FabricIndex, spec.DecodeOptional(spec.DecodeUintIn[uint8](8, 1, 254))),
+		spec.Bind(1, "FabricIndex", false, &v.FabricIndex, spec.DecodeOptional(spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254))),
 		spec.Bind(2, "DebugText", false, &v.DebugText, spec.DecodeOptional(spec.DecodeStringIn(0, 128))),
 	)
 }
@@ -644,7 +647,7 @@ func (v *NocResponse) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v NocResponse) Clone() NocResponse {
 	c := v
-	c.FabricIndex = func(p *uint8) *uint8 {
+	c.FabricIndex = func(p *datatype.FabricIndex) *datatype.FabricIndex {
 		if p == nil {
 			return nil
 		}
@@ -662,7 +665,9 @@ func (v NocResponse) Clone() NocResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (NocResponse) ResponseCommand() (clusterID, commandID uint32) { return ClusterID, CmdNocResponse }
+func (NocResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return ClusterID, CmdNocResponse
+}
 
 // UpdateFabricLabelRequest is the UpdateFabricLabel command payload.
 type UpdateFabricLabelRequest struct {
@@ -685,20 +690,20 @@ func (v *UpdateFabricLabelRequest) DecodeTLV(n spec.Node) error {
 
 // RemoveFabricRequest is the RemoveFabric command payload.
 type RemoveFabricRequest struct {
-	FabricIndex uint8 // 0: fabric-idx, M, 1 to 254
+	FabricIndex datatype.FabricIndex // 0: fabric-idx, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveFabricRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint8](enc, tlv.ContextTag(0), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(0), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *RemoveFabricRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveFabric",
-		spec.Bind(0, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(0, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -739,15 +744,15 @@ func (v AddTrustedRootCertificateRequest) Clone() AddTrustedRootCertificateReque
 
 // SetVidVerificationStatementRequest is the SetVidVerificationStatement command payload.
 type SetVidVerificationStatementRequest struct {
-	VendorId                 *uint16 // 0: vendor-id, O.a+
-	VidVerificationStatement *[]byte // 1: octstr, O.a+, max 85
-	Vvsc                     *[]byte // 2: octstr, O.a+, max 400
+	VendorId                 *datatype.VendorID // 0: vendor-id, O.a+
+	VidVerificationStatement *[]byte            // 1: octstr, O.a+, max 85
+	Vvsc                     *[]byte            // 2: octstr, O.a+, max 400
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v SetVidVerificationStatementRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutOptional(enc, tlv.ContextTag(0), v.VendorId, spec.PutUint[uint16])
+	spec.PutOptional(enc, tlv.ContextTag(0), v.VendorId, spec.PutUint[datatype.VendorID])
 	spec.PutOptional(enc, tlv.ContextTag(1), v.VidVerificationStatement, spec.PutBytes)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.Vvsc, spec.PutBytes)
 	_ = enc.EndContainer()
@@ -756,7 +761,7 @@ func (v SetVidVerificationStatementRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.
 // DecodeTLV decodes the structure n into v.
 func (v *SetVidVerificationStatementRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SetVidVerificationStatement",
-		spec.Bind(0, "VendorId", false, &v.VendorId, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
+		spec.Bind(0, "VendorId", false, &v.VendorId, spec.DecodeOptional(spec.DecodeUint[datatype.VendorID](16))),
 		spec.Bind(1, "VidVerificationStatement", false, &v.VidVerificationStatement, spec.DecodeOptional(spec.DecodeBytesIn(0, 85))),
 		spec.Bind(2, "Vvsc", false, &v.Vvsc, spec.DecodeOptional(spec.DecodeBytesIn(0, 400))),
 	)
@@ -767,7 +772,7 @@ func (v *SetVidVerificationStatementRequest) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v SetVidVerificationStatementRequest) Clone() SetVidVerificationStatementRequest {
 	c := v
-	c.VendorId = func(p *uint16) *uint16 {
+	c.VendorId = func(p *datatype.VendorID) *datatype.VendorID {
 		if p == nil {
 			return nil
 		}
@@ -807,14 +812,14 @@ func (v SetVidVerificationStatementRequest) Clone() SetVidVerificationStatementR
 
 // SignVidVerificationRequestRequest is the SignVidVerificationRequest command payload.
 type SignVidVerificationRequestRequest struct {
-	FabricIndex     uint8  // 0: fabric-idx, M, 1 to 254
-	ClientChallenge []byte // 1: octstr, M, 32
+	FabricIndex     datatype.FabricIndex // 0: fabric-idx, M, 1 to 254
+	ClientChallenge []byte               // 1: octstr, M, 32
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v SignVidVerificationRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint8](enc, tlv.ContextTag(0), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(0), v.FabricIndex)
 	spec.PutBytes(enc, tlv.ContextTag(1), v.ClientChallenge)
 	_ = enc.EndContainer()
 }
@@ -822,7 +827,7 @@ func (v SignVidVerificationRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.T
 // DecodeTLV decodes the structure n into v.
 func (v *SignVidVerificationRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SignVidVerificationRequest",
-		spec.Bind(0, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(0, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 		spec.Bind(1, "ClientChallenge", true, &v.ClientChallenge, spec.DecodeBytesIn(32, 32)),
 	)
 }
@@ -845,15 +850,15 @@ func (v SignVidVerificationRequestRequest) Clone() SignVidVerificationRequestReq
 
 // SignVidVerificationResponse is the SignVidVerificationResponse command payload.
 type SignVidVerificationResponse struct {
-	FabricIndex          uint8  // 0: fabric-idx, M, 1 to 254
-	FabricBindingVersion uint8  // 1: uint8, M, 1 to 255
-	Signature            []byte // 2: octstr, M, min 1
+	FabricIndex          datatype.FabricIndex // 0: fabric-idx, M, 1 to 254
+	FabricBindingVersion uint8                // 1: uint8, M, 1 to 255
+	Signature            []byte               // 2: octstr, M, min 1
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v SignVidVerificationResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint8](enc, tlv.ContextTag(0), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(0), v.FabricIndex)
 	spec.PutUint[uint8](enc, tlv.ContextTag(1), v.FabricBindingVersion)
 	spec.PutBytes(enc, tlv.ContextTag(2), v.Signature)
 	_ = enc.EndContainer()
@@ -862,7 +867,7 @@ func (v SignVidVerificationResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *SignVidVerificationResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SignVidVerificationResponse",
-		spec.Bind(0, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(0, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 		spec.Bind(1, "FabricBindingVersion", true, &v.FabricBindingVersion, spec.DecodeUintIn[uint8](8, 1, 255)),
 		spec.Bind(2, "Signature", true, &v.Signature, spec.DecodeBytesIn(1, 2147483647)),
 	)
@@ -885,7 +890,7 @@ func (v SignVidVerificationResponse) Clone() SignVidVerificationResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (SignVidVerificationResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (SignVidVerificationResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdSignVidVerificationResponse
 }
 

@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/filter"
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // filter-wire-fixtures.json holds matter.js's own encodings of the
@@ -29,11 +30,11 @@ var filterWireFixturesJSON []byte
 func TestFilterPayloadsMatchMatterJS(t *testing.T) {
 	t.Parallel()
 	var fixtures []struct {
-		Label    string          `json:"label"`
-		Kind     string          `json:"kind"`
-		Cluster  uint32          `json:"cluster"`
-		Fixture  json.RawMessage `json:"fixture"`
-		BytesHex string          `json:"bytesHex"`
+		Label    string             `json:"label"`
+		Kind     string             `json:"kind"`
+		Cluster  datatype.ClusterID `json:"cluster"`
+		Fixture  json.RawMessage    `json:"fixture"`
+		BytesHex string             `json:"bytesHex"`
 	}
 	if err := json.Unmarshal(filterWireFixturesJSON, &fixtures); err != nil || len(fixtures) == 0 {
 		t.Fatalf("filter-wire-fixtures.json: %v (%d entries)", err, len(fixtures))
@@ -58,9 +59,9 @@ func TestFilterPayloadsMatchMatterJS(t *testing.T) {
 				if err := json.Unmarshal(f.Fixture, &products); err != nil {
 					t.Fatal(err)
 				}
-				cfg := filter.Config{Features: filter.FeatureReplacementProductList}
+				cfg := filter.Config{Features: hepa.FeatureReplacementProductList}
 				for _, p := range products {
-					cfg.ReplacementProducts = append(cfg.ReplacementProducts, filter.ReplacementProduct{
+					cfg.ReplacementProducts = append(cfg.ReplacementProducts, hepa.ReplacementProductStruct{
 						ProductIdentifierType: hepa.ProductIdentifierTypeEnum(p.Type), ProductIdentifierValue: p.Value,
 					})
 				}

@@ -605,7 +605,7 @@ func TestFamilyDeviceTypesResolve(t *testing.T) {
 			at, ok := pseudoEndpoints[dt]
 			return ok && slices.Contains(endpointDeviceTypes, at[0]) && slices.Contains(endpointDeviceTypes, at[1])
 		}
-		if !resolves(fam.deviceType) {
+		if !resolves(uint32(fam.deviceType)) {
 			t.Errorf("family %s runs on device type 0x%X, which the harness does not resolve (endpointDeviceTypes)", fam.name, fam.deviceType)
 		}
 		for c, dt := range fam.endpoints {

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -63,19 +64,19 @@ func newHostRig(t *testing.T) *hostRig {
 
 	b.AttachACLLister(endpoint.UnenforcedACL{})
 	sessions := r.sessions
-	b.AttachSessionLookup(bridge.NewOperationalSessionLookup(func(id uint16) (*channel.Session, bool) {
+	b.AttachSessionLookup(bridge.NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return nil, false
 		}
 		return e.Session, true
-	}).WithFabricResolver(func(id uint16) (uint8, bool) {
+	}).WithFabricResolver(func(id datatype.SessionID) (datatype.FabricIndex, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return 0, false
 		}
 		return e.FabricIndex(), true
-	}).WithPASEResolver(func(id uint16) (bool, bool) {
+	}).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return false, false
@@ -85,7 +86,9 @@ func newHostRig(t *testing.T) *hostRig {
 	b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
 	r.closed = make(chan uint16, 16)
 	b.AttachSessionRegistry(signallingRegistry{Manager: sessions, closed: r.closed})
-	b.AttachRootClusters([]contract.ClusterServer{gc})
+	if err := b.AttachRootClusters([]contract.ClusterServer{gc}); err != nil {
+		t.Fatal(err)
+	}
 
 	vc, err := spake2.NewVerifierContext(hostPasscode, hostSalt, hostIterations)
 	if err != nil {
@@ -102,8 +105,8 @@ func newHostRig(t *testing.T) *hostRig {
 			return spake2.NewVerifier(vc, nil, nil, transcript)
 		})
 		a.SetPBKDFParams(hostIterations, hostSalt, stake.ID)
-		a.SetOnUnfinished(func(uint16) { sessions.ReleaseStake(stake) })
-		a.SetOnSessionEstablished(func(secret []byte, peerSessionID uint16) error {
+		a.SetOnUnfinished(func(datatype.SessionID) { sessions.ReleaseStake(stake) })
+		a.SetOnSessionEstablished(func(secret []byte, peerSessionID datatype.SessionID) error {
 			defer clear(secret)
 			e, err := sessions.OpenFromPaseWithStake(stake, 0, 0, peerSessionID, secret)
 			if err != nil {
@@ -135,7 +138,7 @@ func newHostRig(t *testing.T) *hostRig {
 	return r
 }
 
-func (r *hostRig) commissioner(t *testing.T, fabricID uint64) *bridgetest.Commissioner {
+func (r *hostRig) commissioner(t *testing.T, fabricID datatype.FabricID) *bridgetest.Commissioner {
 	t.Helper()
 	return bridgetest.Dial(t, r.b.LocalAddr(), bridgetest.Options{
 		Passcode: hostPasscode, FabricID: fabricID, NodeID: 0x1234,
@@ -153,10 +156,10 @@ type signallingRegistry struct {
 	closed chan uint16
 }
 
-func (r signallingRegistry) Close(sessionID uint16) error {
+func (r signallingRegistry) Close(sessionID datatype.SessionID) error {
 	err := r.Manager.Close(sessionID)
 	select {
-	case r.closed <- sessionID:
+	case r.closed <- uint16(sessionID):
 	default:
 	}
 	return err

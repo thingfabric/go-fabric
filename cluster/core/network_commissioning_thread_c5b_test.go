@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,9 +26,9 @@ func TestThreadNetworkCommandAfterTheWindowExpired(t *testing.T) {
 		id     uint32
 		req    any
 	}{
-		{"AddOrUpdateThreadNetwork", nil, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset}},
-		{"RemoveNetwork", threadDataset, netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: threadExtPANID}},
-		{"ConnectNetwork", threadDataset, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}},
+		{"AddOrUpdateThreadNetwork", nil, uint32(netcommdef.CmdAddOrUpdateThreadNetwork), netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset}},
+		{"RemoveNetwork", threadDataset, uint32(netcommdef.CmdRemoveNetwork), netcommdef.RemoveNetworkRequest{NetworkId: threadExtPANID}},
+		{"ConnectNetwork", threadDataset, uint32(netcommdef.CmdConnectNetwork), netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}},
 	} {
 		t.Run(cmd.name, func(t *testing.T) {
 			t.Parallel()
@@ -35,7 +36,7 @@ func TestThreadNetworkCommandAfterTheWindowExpired(t *testing.T) {
 			armed, crumbs := false, []uint64{}
 			n := newThreadNC(t, br, &armed, &crumbs)
 			expired := false
-			n.AttachFailSafe(func() (uint8, bool) {
+			n.AttachFailSafe(func() (datatype.FabricIndex, bool) {
 				if !expired {
 					expired = true
 					n.OnFailSafeExpired(context.Background())
@@ -46,7 +47,7 @@ func TestThreadNetworkCommandAfterTheWindowExpired(t *testing.T) {
 			activations := len(br.activated)
 			br.mu.Unlock()
 
-			_, err := n.MatterInvoke(im.WithFabricFilter(context.Background(), false, 1), cmd.id, cmd.req)
+			_, err := n.MatterInvoke(im.WithFabricFilter(context.Background(), false, 1), datatype.CommandID(cmd.id), cmd.req)
 			if got := threadStatusOf(t, err); got != im.StatusFailsafeRequired {
 				t.Fatalf("%s after the window expired = %v, want FAILSAFE_REQUIRED", cmd.name, err)
 			}

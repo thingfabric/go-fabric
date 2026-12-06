@@ -15,46 +15,47 @@ package generaldiagnostics
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0033
-	Name             = "GeneralDiagnostics"
-	Revision  uint16 = 3
+	ClusterID datatype.ClusterID = 0x0033
+	Name                         = "GeneralDiagnostics"
+	Revision  uint16             = 3
 )
 
 // Attribute ids.
 const (
-	AttrNetworkInterfaces        uint32 = 0x0000 // list[NetworkInterface], M, R V
-	AttrRebootCount              uint32 = 0x0001 // uint16, M, R V, N
-	AttrUpTime                   uint32 = 0x0002 // uint64, M, R V, C
-	AttrTotalOperationalHours    uint32 = 0x0003 // uint32, O, R V, N C
-	AttrBootReason               uint32 = 0x0004 // BootReasonEnum, O, R V
-	AttrActiveHardwareFaults     uint32 = 0x0005 // list[HardwareFaultEnum], O, R V
-	AttrActiveRadioFaults        uint32 = 0x0006 // list[RadioFaultEnum], O, R V
-	AttrActiveNetworkFaults      uint32 = 0x0007 // list[NetworkFaultEnum], O, R V
-	AttrTestEventTriggersEnabled uint32 = 0x0008 // bool, M, R V
-	AttrDoNotUse                 uint32 = 0x0009 // untyped, X, RW VO
-	AttrDeviceLoadStatus         uint32 = 0x000A // DeviceLoadStruct, Rev >= v3, R V, C
+	AttrNetworkInterfaces        datatype.AttributeID = 0x0000 // list[NetworkInterface], M, R V
+	AttrRebootCount              datatype.AttributeID = 0x0001 // uint16, M, R V, N
+	AttrUpTime                   datatype.AttributeID = 0x0002 // uint64, M, R V, C
+	AttrTotalOperationalHours    datatype.AttributeID = 0x0003 // uint32, O, R V, N C
+	AttrBootReason               datatype.AttributeID = 0x0004 // BootReasonEnum, O, R V
+	AttrActiveHardwareFaults     datatype.AttributeID = 0x0005 // list[HardwareFaultEnum], O, R V
+	AttrActiveRadioFaults        datatype.AttributeID = 0x0006 // list[RadioFaultEnum], O, R V
+	AttrActiveNetworkFaults      datatype.AttributeID = 0x0007 // list[NetworkFaultEnum], O, R V
+	AttrTestEventTriggersEnabled datatype.AttributeID = 0x0008 // bool, M, R V
+	AttrDoNotUse                 datatype.AttributeID = 0x0009 // untyped, X, RW VO
+	AttrDeviceLoadStatus         datatype.AttributeID = 0x000A // DeviceLoadStruct, Rev >= v3, R V, C
 )
 
 // Command ids.
 const (
-	CmdTestEventTrigger     uint32 = 0x00 // request → status, M
-	CmdTimeSnapshot         uint32 = 0x01 // request → TimeSnapshotResponse, M
-	CmdTimeSnapshotResponse uint32 = 0x02 // response, M
-	CmdPayloadTestRequest   uint32 = 0x03 // request → PayloadTestResponse, DMTEST
-	CmdPayloadTestResponse  uint32 = 0x04 // response, DMTEST
+	CmdTestEventTrigger     datatype.CommandID = 0x00 // request → status, M
+	CmdTimeSnapshot         datatype.CommandID = 0x01 // request → TimeSnapshotResponse, M
+	CmdTimeSnapshotResponse datatype.CommandID = 0x02 // response, M
+	CmdPayloadTestRequest   datatype.CommandID = 0x03 // request → PayloadTestResponse, DMTEST
+	CmdPayloadTestResponse  datatype.CommandID = 0x04 // response, DMTEST
 )
 
 // Event ids.
 const (
-	EventHardwareFaultChange uint32 = 0x00 // critical, O
-	EventRadioFaultChange    uint32 = 0x01 // critical, O
-	EventNetworkFaultChange  uint32 = 0x02 // critical, O
-	EventBootReason          uint32 = 0x03 // critical, M
+	EventHardwareFaultChange datatype.EventID = 0x00 // critical, O
+	EventRadioFaultChange    datatype.EventID = 0x01 // critical, O
+	EventNetworkFaultChange  datatype.EventID = 0x02 // critical, O
+	EventBootReason          datatype.EventID = 0x03 // critical, M
 )
 
 // Feature is a GeneralDiagnostics FeatureMap bit.
@@ -405,7 +406,7 @@ func (v *TimeSnapshotResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (TimeSnapshotResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (TimeSnapshotResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdTimeSnapshotResponse
 }
 
@@ -486,7 +487,7 @@ func (v PayloadTestResponse) Clone() PayloadTestResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (PayloadTestResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (PayloadTestResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdPayloadTestResponse
 }
 

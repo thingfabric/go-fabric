@@ -5,6 +5,8 @@ package schema
 
 import (
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestClusterName_KnownCluster verifies that ClusterName returns the
@@ -55,7 +57,7 @@ func TestClusterRevision_KnownClusters(t *testing.T) {
 	for _, tc := range cases {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
-			rev, ok := ClusterRevision(tc.id)
+			rev, ok := ClusterRevision(datatype.ClusterID(tc.id))
 			if !ok {
 				t.Fatalf("ClusterRevision(0x%04X) ok=false", tc.id)
 			}
@@ -109,7 +111,7 @@ func TestDeviceTypeRevision_KnownDeviceTypes(t *testing.T) {
 	for _, id := range cases {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
-			rev, ok := DeviceTypeRevision(DeviceTypeID(id))
+			rev, ok := DeviceTypeRevision(datatype.DeviceTypeID(id))
 			if !ok {
 				t.Fatalf("DeviceTypeRevision(0x%04X) ok=false", id)
 			}
@@ -147,8 +149,9 @@ func TestClusterRevision_Unknown(t *testing.T) {
 func TestDeviceTypeRequiresServerCluster(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		dt, cluster uint32
-		want        bool
+		dt      datatype.DeviceTypeID
+		cluster datatype.ClusterID
+		want    bool
 	}{
 		{0x0100, 0x0004, true},  // OnOffLight requires Groups (on-off-light.element.ts: M)
 		{0x010A, 0x0004, true},  // OnOffPlugInUnit requires Groups
@@ -158,28 +161,8 @@ func TestDeviceTypeRequiresServerCluster(t *testing.T) {
 		{0xFFFF, 0x0004, false}, // unknown device type
 	}
 	for _, c := range cases {
-		if got := DeviceTypeRequiresServerCluster(DeviceTypeID(c.dt), c.cluster); got != c.want {
+		if got := DeviceTypeRequiresServerCluster(c.dt, c.cluster); got != c.want {
 			t.Errorf("DeviceTypeRequiresServerCluster(0x%04X, 0x%04X) = %v, want %v", c.dt, c.cluster, got, c.want)
-		}
-	}
-}
-
-// TestDeviceTypeIDOf pins the conversion of a Descriptor's 32-bit
-// devtype-id: a standard id converts, one with a vendor prefix does not.
-func TestDeviceTypeIDOf(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		in   uint32
-		want DeviceTypeID
-		ok   bool
-	}{
-		{in: 0x0100, want: 0x0100, ok: true},
-		{in: 0xFFFF, want: 0xFFFF, ok: true},
-		{in: 0x0001_0100, ok: false},
-	} {
-		got, ok := DeviceTypeIDOf(tc.in)
-		if got != tc.want || ok != tc.ok {
-			t.Errorf("DeviceTypeIDOf(%#x) = %#x, %v; want %#x, %v", tc.in, got, ok, tc.want, tc.ok)
 		}
 	}
 }

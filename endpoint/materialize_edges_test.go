@@ -7,8 +7,13 @@ import (
 	"context"
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -45,9 +50,11 @@ func descriptorOf(t *testing.T, ep *Endpoint) *mattercore.Descriptor {
 func TestBridgedBasicInformationVendorAndProductIDs(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name               string
-		vendor, product    uint16
-		wantVendor, wantPr uint16
+		name       string
+		vendor     datatype.VendorID
+		product    uint16
+		wantVendor datatype.VendorID
+		wantPr     uint16
 	}{
 		{"none copied", 0, 0, 0xFFF1, 0x8001},
 		{"copied", 0x1234, 0x5678, 0x1234, 0x5678},
@@ -72,7 +79,7 @@ func TestDescriptorTagListOnlyWithTags(t *testing.T) {
 	if v, _ := descriptorOf(t, untagged).MatterRead(0xFFFC); v.(uint32)&tagListBit != 0 {
 		t.Errorf("FeatureMap of an untagged endpoint = %v, want TagList off", v)
 	}
-	tagged := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, Tags: []mattercore.SemanticTag{{NamespaceId: 7, Tag: 1}}}
+	tagged := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, Tags: []descdef.Semtag{{NamespaceId: 7, Tag: 1}}}
 	if v, _ := descriptorOf(t, tagged).MatterRead(0xFFFC); v.(uint32)&tagListBit == 0 {
 		t.Errorf("FeatureMap of a tagged endpoint = %v, want TagList on", v)
 	}
@@ -86,8 +93,8 @@ func TestServerListNamesEachClusterOnce(t *testing.T) {
 		fakeServer{id: 0x0003}, fakeServer{id: 0x0006},
 	}}}
 	v, _ := descriptorOf(t, ep).MatterRead(0x0001) // ServerList
-	ids, _ := v.([]uint32)
-	seen := map[uint32]bool{}
+	ids, _ := v.([]datatype.ClusterID)
+	seen := map[datatype.ClusterID]bool{}
 	for _, id := range ids {
 		if seen[id] {
 			t.Fatalf("ServerList %v names 0x%04X twice", ids, id)
@@ -119,7 +126,7 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 	ep := &Endpoint{
 		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{
-			commandServer{fakeServer: fakeServer{id: 0x0102}, accepted: []uint32{0}, invoked: &invoked, ep: 7},
+			commandServer{fakeServer: fakeServer{id: 0x0102}, accepted: []datatype.CommandID{0}, invoked: &invoked, ep: 7},
 		}},
 		groups: mgr,
 	}
@@ -133,7 +140,7 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 		t.Fatal("no stack ScenesManagement server")
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	if _, err := scenes.MatterInvoke(ctx, 0x04, mattercore.SceneRef{GroupID: 0, SceneID: 1}); err != nil {
+	if _, err := scenes.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}
 	valid := func() bool {
@@ -158,7 +165,7 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 // mapped to key set 1.
 type groupMappedStore struct{ oneFabricGroupStore }
 
-func (groupMappedStore) ListGroupKeyMappings(_ context.Context, fabric uint8) ([]store.GroupKeyMapping, error) {
+func (groupMappedStore) ListGroupKeyMappings(_ context.Context, fabric datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	if fabric != 1 {
 		return nil, nil
 	}
@@ -190,10 +197,10 @@ func TestScenesOfAGroupNeedTheGroupKeyMapping(t *testing.T) {
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	for _, tc := range []struct {
-		group uint16
+		group datatype.GroupID
 		want  im.StatusCode
 	}{{0x0005, im.StatusSuccess}, {0x0006, im.StatusInvalidCommand}} {
-		r, err := scenes.MatterInvoke(ctx, 0x00, mattercore.AddSceneRequest{GroupID: tc.group, SceneID: 1})
+		r, err := scenes.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{GroupId: tc.group, SceneId: 1})
 		if err != nil {
 			t.Fatalf("AddScene for group %#x: %v", tc.group, err)
 		}

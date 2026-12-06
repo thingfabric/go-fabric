@@ -6,6 +6,7 @@ package channel
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -110,16 +111,16 @@ func TestDecryptFallsBackToPeerWhenSourceNodeIDAbsent(t *testing.T) {
 	aliceCfg := Config{
 		EncryptKey:     keyAB[:],
 		DecryptKey:     keyBA[:],
-		LocalNodeID:    aliceID,
-		PeerNodeID:     bobID,
+		LocalNodeID:    datatype.NodeID(aliceID),
+		PeerNodeID:     datatype.NodeID(bobID),
 		InitialCounter: 1000,
 	}
 	// Bob session: decrypts with keyAB, PeerNodeID = aliceID.
 	bobCfg := Config{
 		EncryptKey:     keyBA[:],
 		DecryptKey:     keyAB[:],
-		LocalNodeID:    bobID,
-		PeerNodeID:     aliceID,
+		LocalNodeID:    datatype.NodeID(bobID),
+		PeerNodeID:     datatype.NodeID(aliceID),
 		InitialCounter: 2000,
 	}
 

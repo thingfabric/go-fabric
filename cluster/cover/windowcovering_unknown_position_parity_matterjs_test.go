@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -45,10 +46,10 @@ import (
 func TestParityMatterJS_WindowCoveringSetNullPosition(t *testing.T) {
 	t.Parallel()
 	s := typedCovering(t)
-	var changes [][]uint32
+	var changes [][]datatype.AttributeID
 	unsubscribe := s.OnChanged(func(_ wcdef.State, change contract.Change) { changes = append(changes, change.Attributes) })
 	defer unsubscribe()
-	if err := s.Set(wcdef.Patch{Null: []uint32{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
+	if err := s.Set(wcdef.Patch{Null: []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
 		t.Fatalf("a null current position: %v", err)
 	}
 	st := s.Get()
@@ -58,12 +59,12 @@ func TestParityMatterJS_WindowCoveringSetNullPosition(t *testing.T) {
 	if st.TargetPositionLiftPercent100ths == nil || *st.TargetPositionLiftPercent100ths != 5000 {
 		t.Errorf("after a null position the target is %v, want 5000 unchanged", st.TargetPositionLiftPercent100ths)
 	}
-	want := []uint32{wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrCurrentPositionLiftPercent100ths}
+	want := []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrCurrentPositionLiftPercent100ths}
 	if len(changes) != 1 || len(changes[0]) != 2 || changes[0][0] != want[0] || changes[0][1] != want[1] {
 		t.Errorf("changes %v, want [%v]", changes, want)
 	}
 	// Null again changes nothing.
-	if err := s.Set(wcdef.Patch{Null: []uint32{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
+	if err := s.Set(wcdef.Patch{Null: []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
 		t.Fatal(err)
 	}
 	if len(changes) != 1 {
@@ -74,13 +75,13 @@ func TestParityMatterJS_WindowCoveringSetNullPosition(t *testing.T) {
 // readPositions reads CurrentPosition…Percent100ths, CurrentPosition…Percentage
 // and TargetPosition…Percent100ths of the lift axis, or of the tilt axis.
 func readPositions(srv *cover.WindowCoveringServer, tilt bool) (current, percentage, target any) {
-	ids := [3]uint32{wcdef.AttrCurrentPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrTargetPositionLiftPercent100ths}
+	ids := [3]uint32{uint32(wcdef.AttrCurrentPositionLiftPercent100ths), uint32(wcdef.AttrCurrentPositionLiftPercentage), uint32(wcdef.AttrTargetPositionLiftPercent100ths)}
 	if tilt {
-		ids = [3]uint32{wcdef.AttrCurrentPositionTiltPercent100ths, wcdef.AttrCurrentPositionTiltPercentage, wcdef.AttrTargetPositionTiltPercent100ths}
+		ids = [3]uint32{uint32(wcdef.AttrCurrentPositionTiltPercent100ths), uint32(wcdef.AttrCurrentPositionTiltPercentage), uint32(wcdef.AttrTargetPositionTiltPercent100ths)}
 	}
-	current, _ = srv.MatterRead(ids[0])
-	percentage, _ = srv.MatterRead(ids[1])
-	target, _ = srv.MatterRead(ids[2])
+	current, _ = srv.MatterRead(datatype.AttributeID(ids[0]))
+	percentage, _ = srv.MatterRead(datatype.AttributeID(ids[1]))
+	target, _ = srv.MatterRead(datatype.AttributeID(ids[2]))
 	return current, percentage, target
 }
 

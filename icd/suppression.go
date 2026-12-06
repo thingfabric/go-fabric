@@ -3,6 +3,8 @@
 
 package icd
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // catSubjectPrefix marks a CASE Authenticated Tag in the subject-id space:
 // 0xFFFF_FFFD_0000_0000 to 0xFFFF_FFFD_FFFF_FFFF (chip NodeId.h).
 const (
@@ -39,7 +41,7 @@ func SubjectMatches(target, candidate uint64) bool {
 // certificate. Mirrors matter.js IcdCheckInSuppression.ts:13-16
 // (SubscriptionSubject).
 type SubscriptionSubject struct {
-	NodeID uint64
+	NodeID datatype.NodeID
 	CATs   []uint32
 }
 
@@ -51,7 +53,7 @@ type SubscriptionSubject struct {
 // Mirrors matter.js IcdCheckInSuppression.ts:24-36 (isMonitoredSubjectCovered).
 func MonitoredSubjectCovered(monitoredSubject uint64, subjects []SubscriptionSubject) bool {
 	for _, s := range subjects {
-		if SubjectMatches(monitoredSubject, s.NodeID) {
+		if SubjectMatches(monitoredSubject, uint64(s.NodeID)) {
 			return true
 		}
 		for _, cat := range s.CATs {
@@ -69,4 +71,4 @@ func MonitoredSubjectCovered(monitoredSubject uint64, subjects []SubscriptionSub
 // session manager. A closing session is left out by the implementation, so
 // it cannot suppress a Check-In the client needs. The bridge implements it
 // over its subscription manager.
-type SubscriptionSubjects func(fabricIndex uint8) []SubscriptionSubject
+type SubscriptionSubjects func(fabricIndex datatype.FabricIndex) []SubscriptionSubject

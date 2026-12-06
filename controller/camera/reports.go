@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Reports brings the cameras' reports to a [Service]: each node's applied
@@ -39,7 +40,7 @@ type Reports struct {
 	svc  *Service
 	// known is the operational node id of each client node seen, for a
 	// decommission, whose hook runs once the peer address is cleared.
-	known map[string]uint64
+	known map[string]datatype.NodeID
 }
 
 // Install wraps cfg's node hooks — cfg.HooksFor, else the template
@@ -104,7 +105,7 @@ func (r *Reports) attach(s *Service) {
 	defer r.mu.Unlock()
 	r.svc = s
 	if r.known == nil {
-		r.known = map[string]uint64{}
+		r.known = map[string]datatype.NodeID{}
 	}
 	// The registry is nil once the controller's Close has begun.
 	reg := s.ctrl.Registry()
@@ -137,14 +138,14 @@ func (r *Reports) forget(id string) {
 // with runs fn with the attached service and the operational node id of
 // the client node id, if both exist; a node whose address is gone is
 // named by the id it had.
-func (r *Reports) with(id string, fn func(s *Service, nodeID uint64)) {
+func (r *Reports) with(id string, fn func(s *Service, nodeID datatype.NodeID)) {
 	r.mu.Lock()
 	s := r.svc
 	r.mu.Unlock()
 	if s == nil {
 		return
 	}
-	nodeID, ok := uint64(0), false
+	nodeID, ok := datatype.NodeID(0), false
 	// The registry is nil once the controller's Close has begun; the node
 	// is then named by the id it had.
 	if reg := s.ctrl.Registry(); reg != nil {
@@ -158,7 +159,7 @@ func (r *Reports) with(id string, fn func(s *Service, nodeID uint64)) {
 	r.mu.Lock()
 	if ok {
 		if r.known == nil {
-			r.known = map[string]uint64{}
+			r.known = map[string]datatype.NodeID{}
 		}
 		r.known[id] = nodeID
 	} else {
@@ -174,37 +175,37 @@ func (r *Reports) with(id string, fn func(s *Service, nodeID uint64)) {
 // StartUp, the one event that marks a restart. Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessions.ts:139-143
 // at 0bd06f2.
-func isStartUp(endpoint uint16, cluster, event uint32) bool {
+func isStartUp(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID) bool {
 	return endpoint == 0 && cluster == basicinformation.ClusterID && event == basicinformation.EventStartUp
 }
 
 func (r *Reports) wrap(id string, h client.Hooks) client.Hooks {
 	event, alive, installed, decommissioned, deleted := h.Event, h.SubscriptionAlive, h.EndpointInstalled, h.Decommissioned, h.Deleted
-	h.Event = func(endpoint uint16, cluster, ev uint32, e client.EventData, value any) {
+	h.Event = func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, ev datatype.EventID, e client.EventData, value any) {
 		if event != nil {
 			event(endpoint, cluster, ev, e, value)
 		}
 		if isStartUp(endpoint, cluster, ev) {
-			r.with(id, func(s *Service, nodeID uint64) { s.w.startedUp(nodeID) })
+			r.with(id, func(s *Service, nodeID datatype.NodeID) { s.w.startedUp(nodeID) })
 		}
 	}
 	h.SubscriptionAlive = func() {
 		if alive != nil {
 			alive()
 		}
-		r.with(id, func(s *Service, nodeID uint64) { s.reportCompleted(nodeID) })
+		r.with(id, func(s *Service, nodeID datatype.NodeID) { s.reportCompleted(nodeID) })
 	}
 	h.EndpointInstalled = func(ep *client.Endpoint) {
 		if installed != nil {
 			installed(ep)
 		}
-		r.with(id, func(s *Service, nodeID uint64) { s.w.endpointAdded(nodeID) })
+		r.with(id, func(s *Service, nodeID datatype.NodeID) { s.w.endpointAdded(nodeID) })
 	}
 	h.Decommissioned = func() {
 		if decommissioned != nil {
 			decommissioned()
 		}
-		r.with(id, func(s *Service, nodeID uint64) { s.nodeRemoved(nodeID) })
+		r.with(id, func(s *Service, nodeID datatype.NodeID) { s.nodeRemoved(nodeID) })
 	}
 	// A node that leaves the registry without a decommission (Forget,
 	// Erase, the cull) fires Deleted only; it is forgotten all the same.
@@ -215,7 +216,7 @@ func (r *Reports) wrap(id string, h client.Hooks) client.Hooks {
 		if deleted != nil {
 			deleted()
 		}
-		r.with(id, func(s *Service, nodeID uint64) { s.nodeRemoved(nodeID) })
+		r.with(id, func(s *Service, nodeID datatype.NodeID) { s.nodeRemoved(nodeID) })
 		r.forget(id)
 	}
 	return h

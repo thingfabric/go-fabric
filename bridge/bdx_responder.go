@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -59,7 +61,7 @@ const maxExchangesPerSession = 30
 // more than [maxExchangesPerSession] open exchanges in the two tables
 // (peer-opened BDX exchanges and the ones this node opened). An ended
 // exchange's Receive and Send return [ErrExchangeClosed].
-func (b *Bridge) boundSessionExchanges(sessionID uint16, keep *initiatedSecureExchange) {
+func (b *Bridge) boundSessionExchanges(sessionID datatype.SessionID, keep *initiatedSecureExchange) {
 	for {
 		var (
 			open   int
@@ -95,7 +97,7 @@ func (b *Bridge) boundSessionExchanges(sessionID uint16, keep *initiatedSecureEx
 // in the two tables, the session having closed: a pending Receive and every
 // later Send return [ErrExchangeClosed], and a later session given the same
 // id finds none of them (review II, R2-P6-sec-0302).
-func (b *Bridge) endSessionExchanges(sessionID uint16) {
+func (b *Bridge) endSessionExchanges(sessionID datatype.SessionID) {
 	var gone []*initiatedSecureExchange
 	visit := func(k, v any) bool {
 		if key, ok := k.(secureExchangeKey); ok && key.sessionID == sessionID {
@@ -117,7 +119,7 @@ func (b *Bridge) endSessionExchanges(sessionID uint16) {
 // responder's Receive returns at once instead of at the transfer's idle
 // timeout, as one this node opened does ([Bridge.handleInitiatedPeerLoss]);
 // review II, R2-P6-bound-0307.
-func (b *Bridge) failRespondedExchange(sessionID, exchangeID uint16) {
+func (b *Bridge) failRespondedExchange(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) {
 	if raw, ok := b.bdx.exchanges.Load(secureExchangeKey{sessionID: sessionID, exchangeID: exchangeID}); ok {
 		if ex, ok := raw.(*initiatedSecureExchange); ok {
 			ex.fail(mrp.ErrMaxRetransmissionsReached)
@@ -200,7 +202,7 @@ func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, p
 	if hdr.SessionID == 0 || !proto.Initiator {
 		return false
 	}
-	if proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode {
+	if isStandaloneAck(proto) {
 		return false
 	}
 	key := secureExchangeKey{sessionID: hdr.SessionID, exchangeID: proto.ExchangeID}
@@ -351,7 +353,7 @@ func (t *responderTurn) await(k int64, done <-chan struct{}) {
 // bdxPeer resolves the peer of a secure session: its node id and the
 // fabric the session runs on (matter.js exchange.session.peerAddress,
 // BdxProtocol.ts:131).
-func (b *Bridge) bdxPeer(sessionID uint16) (bdx.Peer, bool) {
+func (b *Bridge) bdxPeer(sessionID datatype.SessionID) (bdx.Peer, bool) {
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
@@ -376,7 +378,7 @@ func (b *Bridge) bdxPeer(sessionID uint16) (bdx.Peer, bool) {
 // harness pin, exchangeMgr->NewContext(sessionHandle)). Called from that
 // command's handler, it hands the session's turn on (session_order.go):
 // the handler goes on to wait for the peer's SendAccept on this session.
-func (b *Bridge) OpenSessionExchange(ctx context.Context, sessionID uint16) (bdx.Exchange, error) {
+func (b *Bridge) OpenSessionExchange(ctx context.Context, sessionID datatype.SessionID) (bdx.Exchange, error) {
 	addr := b.currentPeerAddr(sessionID, nil)
 	if addr == nil {
 		return nil, ErrUnsolicitedSessionMissing

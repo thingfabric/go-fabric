@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -85,7 +86,7 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 	unanswered := map[string]bool{}
 	for _, s := range all {
 		id := s.srv.MatterClusterID()
-		clusters[id] = true
+		clusters[uint32(id)] = true
 		js := paritytest.ClusterSnapshot(t, id)
 		if _, ok := s.srv.(contract.ChangeReportingWriter); !ok && id != operationalCredentialsClusterID {
 			t.Errorf("%s: %s (0x%04X) %T does not say whether a write changed anything (contract.ChangeReportingWriter)", s.where, js.Name, id, s.srv)
@@ -157,7 +158,7 @@ var unansweredWithDefaults = map[string]bool{}
 // answersRead reports whether srv answers a read of attr on the path the
 // dispatcher takes (endpoint/dispatcher.go readOne): the fabric-aware read
 // first when the server has one, then MatterRead.
-func answersRead(srv contract.ClusterServer, attr uint32) bool {
+func answersRead(srv contract.ClusterServer, attr datatype.AttributeID) bool {
 	if fsr, ok := srv.(contract.FabricScopedReader); ok {
 		if _, ok := fsr.MatterReadFiltered(context.Background(), attr); ok {
 			return true
@@ -169,7 +170,7 @@ func answersRead(srv contract.ClusterServer, attr uint32) bool {
 
 // readUint reads a global attribute as an unsigned value, whatever unsigned
 // type the server answers it in.
-func readUint(srv contract.ClusterServer, attr uint32) (uint64, bool) {
+func readUint(srv contract.ClusterServer, attr datatype.AttributeID) (uint64, bool) {
 	v, ok := srv.MatterRead(attr)
 	if !ok {
 		return 0, false

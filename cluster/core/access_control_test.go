@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -22,11 +23,11 @@ type fakeACLStore struct {
 	replaceACLErr error
 }
 
-func (f *fakeACLStore) ListACL(_ context.Context, _ uint8) ([]mstore.ACLEntry, error) {
+func (f *fakeACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	return nil, nil
 }
 
-func (f *fakeACLStore) ReplaceACL(_ context.Context, _ uint8, _ []mstore.ACLEntry) error {
+func (f *fakeACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []mstore.ACLEntry) error {
 	return f.replaceACLErr
 }
 
@@ -38,16 +39,16 @@ type seededACLStore struct {
 	replaceACLErr error
 }
 
-func (s *seededACLStore) ListACL(_ context.Context, _ uint8) ([]mstore.ACLEntry, error) {
+func (s *seededACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	return append([]mstore.ACLEntry(nil), s.existing...), nil
 }
 
-func (s *seededACLStore) ReplaceACL(_ context.Context, _ uint8, _ []mstore.ACLEntry) error {
+func (s *seededACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []mstore.ACLEntry) error {
 	return s.replaceACLErr
 }
 
 // minimalACLEntry returns a well-formed store.ACLEntry for use in tests.
-func minimalACLEntry(fabricIndex uint8) mstore.ACLEntry {
+func minimalACLEntry(fabricIndex datatype.FabricIndex) mstore.ACLEntry {
 	return mstore.ACLEntry{
 		FabricIndex: fabricIndex,
 		Privilege:   mstore.Privilege(5), // Administer
@@ -90,7 +91,7 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		fabricIndex uint8 // the request's fabric (im.WithFabricFilter); 0 → a local write, the entries' fabric
+		fabricIndex datatype.FabricIndex // the request's fabric (im.WithFabricFilter); 0 → a local write, the entries' fabric
 		entries     []core.AccessControlEntryStruct
 		wantErr     bool
 		errContains []string // all substrings must be present in error message
@@ -136,11 +137,11 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 					AuthMode:  2,
 					Subjects:  []uint64{1},
 					Targets: []core.ACLTargetStruct{
-						{Cluster: new(uint32(0x0006))},
-						{Cluster: new(uint32(0x0008))},
-						{Cluster: new(uint32(0x0300))},
-						{Cluster: new(uint32(0x0101))},
-						{Cluster: new(uint32(0x0201))},
+						{Cluster: new(datatype.ClusterID(0x0006))},
+						{Cluster: new(datatype.ClusterID(0x0008))},
+						{Cluster: new(datatype.ClusterID(0x0300))},
+						{Cluster: new(datatype.ClusterID(0x0101))},
+						{Cluster: new(datatype.ClusterID(0x0201))},
 					},
 					FabricIndex: 1,
 				},
@@ -185,7 +186,7 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 					AuthMode:  2,
 					Subjects:  []uint64{1},
 					Targets: []core.ACLTargetStruct{
-						{DeviceType: new(uint32(0x0100)), Endpoint: new(uint16(1))}, // mutually exclusive
+						{DeviceType: new(datatype.DeviceTypeID(0x0100)), Endpoint: new(datatype.EndpointNumber(1))}, // mutually exclusive
 					},
 					FabricIndex: 1,
 				},
@@ -264,10 +265,10 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 						uint64(i*4 + 4),
 					}
 					targets := []core.ACLTargetStruct{
-						{Cluster: new(uint32(0x0006))},
-						{Endpoint: new(uint16(i + 1))},
-						{DeviceType: new(uint32(0x0100))},
-						{Cluster: new(uint32(0x0008)), Endpoint: nil, DeviceType: nil},
+						{Cluster: new(datatype.ClusterID(0x0006))},
+						{Endpoint: new(datatype.EndpointNumber(i + 1))},
+						{DeviceType: new(datatype.DeviceTypeID(0x0100))},
+						{Cluster: new(datatype.ClusterID(0x0008)), Endpoint: nil, DeviceType: nil},
 					}
 					out[i] = core.AccessControlEntryStruct{
 						Privilege:   5,
@@ -478,32 +479,32 @@ func TestAccessControl_TargetClusterAndDeviceTypeValidity(t *testing.T) {
 	}{
 		{
 			name:    "standard_cluster_valid",
-			target:  core.ACLTargetStruct{Cluster: new(uint32(0x0006))},
+			target:  core.ACLTargetStruct{Cluster: new(datatype.ClusterID(0x0006))},
 			wantErr: false,
 		},
 		{
 			name:    "ms_cluster_valid",
-			target:  core.ACLTargetStruct{Cluster: new(uint32(0x0001_FC00))}, // vendor 1, suffix 0xFC00
+			target:  core.ACLTargetStruct{Cluster: new(datatype.ClusterID(0x0001_FC00))}, // vendor 1, suffix 0xFC00
 			wantErr: false,
 		},
 		{
 			name:    "standard_cluster_suffix_out_of_range_rejected",
-			target:  core.ACLTargetStruct{Cluster: new(uint32(0x0000_8000))}, // prefix 0, suffix 0x8000 > 0x7FFF
+			target:  core.ACLTargetStruct{Cluster: new(datatype.ClusterID(0x0000_8000))}, // prefix 0, suffix 0x8000 > 0x7FFF
 			wantErr: true,
 		},
 		{
 			name:    "ms_cluster_suffix_too_low_rejected",
-			target:  core.ACLTargetStruct{Cluster: new(uint32(0x0001_0006))}, // vendor 1, suffix 0x0006 < 0xFC00
+			target:  core.ACLTargetStruct{Cluster: new(datatype.ClusterID(0x0001_0006))}, // vendor 1, suffix 0x0006 < 0xFC00
 			wantErr: true,
 		},
 		{
 			name:    "devicetype_valid",
-			target:  core.ACLTargetStruct{DeviceType: new(uint32(0x0100))},
+			target:  core.ACLTargetStruct{DeviceType: new(datatype.DeviceTypeID(0x0100))},
 			wantErr: false,
 		},
 		{
 			name:    "devicetype_suffix_out_of_range_rejected",
-			target:  core.ACLTargetStruct{DeviceType: new(uint32(0x0000_C000))}, // suffix 0xC000 > 0xBFFF
+			target:  core.ACLTargetStruct{DeviceType: new(datatype.DeviceTypeID(0x0000_C000))}, // suffix 0xC000 > 0xBFFF
 			wantErr: true,
 		},
 	}
@@ -689,13 +690,13 @@ type captureACLStore struct {
 	calls            int
 }
 
-func (c *captureACLStore) ListACL(_ context.Context, _ uint8) ([]mstore.ACLEntry, error) {
+func (c *captureACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	return nil, nil
 }
 
-func (c *captureACLStore) ReplaceACL(_ context.Context, fabricIndex uint8, entries []mstore.ACLEntry) error {
+func (c *captureACLStore) ReplaceACL(_ context.Context, fabricIndex datatype.FabricIndex, entries []mstore.ACLEntry) error {
 	c.calls++
-	c.lastWriteFabric = fabricIndex
+	c.lastWriteFabric = uint8(fabricIndex)
 	c.lastWriteEntries = append([]mstore.ACLEntry(nil), entries...)
 	return nil
 }
@@ -721,7 +722,7 @@ func (c *captureACLStore) ReplaceACL(_ context.Context, fabricIndex uint8, entri
 func TestAccessControl_ACLWrite_FabricFromContext(t *testing.T) {
 	t.Parallel()
 
-	const sessionFabric uint8 = 4 // typical Apple CASE-session fabric
+	const sessionFabric datatype.FabricIndex = 4 // typical Apple CASE-session fabric
 	store := &captureACLStore{}
 	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: store})
 	if err != nil {
@@ -749,7 +750,7 @@ func TestAccessControl_ACLWrite_FabricFromContext(t *testing.T) {
 	if store.calls != 1 {
 		t.Fatalf("ReplaceACL calls = %d, want 1", store.calls)
 	}
-	if store.lastWriteFabric != sessionFabric {
+	if datatype.FabricIndex(store.lastWriteFabric) != sessionFabric {
 		t.Fatalf("ReplaceACL fabricIndex = %d, want %d (CASE session fabric from ctx)\n"+
 			"This is the Apple-pair regression: without ctx-fabric, MatterWrite\n"+
 			"falls back to fabric=1 and Apple's post-CASE ACL update never\n"+
@@ -794,11 +795,11 @@ type aclStoreWithEntries struct {
 	entries []mstore.ACLEntry
 }
 
-func (s *aclStoreWithEntries) ListACL(_ context.Context, _ uint8) ([]mstore.ACLEntry, error) {
+func (s *aclStoreWithEntries) ListACL(_ context.Context, _ datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	return append([]mstore.ACLEntry(nil), s.entries...), nil
 }
 
-func (s *aclStoreWithEntries) ReplaceACL(_ context.Context, _ uint8, _ []mstore.ACLEntry) error {
+func (s *aclStoreWithEntries) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []mstore.ACLEntry) error {
 	return nil
 }
 
@@ -827,11 +828,11 @@ func (s *errACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error
 	return []mstore.FabricRecord{{FabricIndex: 1}}, nil
 }
 
-func (s *errACLStore) ListACL(_ context.Context, _ uint8) ([]mstore.ACLEntry, error) {
+func (s *errACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	return nil, s.listErr
 }
 
-func (s *errACLStore) ReplaceACL(_ context.Context, _ uint8, _ []mstore.ACLEntry) error {
+func (s *errACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []mstore.ACLEntry) error {
 	return s.replaceErr
 }
 
@@ -860,9 +861,9 @@ func TestNewAccessControl_NilStore(t *testing.T) {
 // fabric the store holds, whole. Exercises the Targets branch.
 func TestAccessControl_MatterRead_ACL(t *testing.T) {
 	t.Parallel()
-	clusterID := uint32(0x01F4)
-	endpoint := uint16(1)
-	deviceType := uint32(0x0100)
+	clusterID := datatype.ClusterID(0x01F4)
+	endpoint := datatype.EndpointNumber(1)
+	deviceType := datatype.DeviceTypeID(0x0100)
 	store := &listingACLStore{aclStoreWithEntries{
 		entries: []mstore.ACLEntry{
 			{
@@ -929,8 +930,8 @@ func TestAccessControl_MatterRead_ACL_StoreError(t *testing.T) {
 // using that fabricIndex.
 func TestAccessControl_MatterReadFiltered_WithFabric(t *testing.T) {
 	t.Parallel()
-	clusterID := uint32(0x0006)
-	endpoint := uint16(2)
+	clusterID := datatype.ClusterID(0x0006)
+	endpoint := datatype.EndpointNumber(2)
 	store := &aclStoreWithEntries{
 		entries: []mstore.ACLEntry{
 			{
@@ -990,7 +991,7 @@ func TestAccessControl_MatterWrite_WrongType(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name string
-		attr uint32
+		attr datatype.AttributeID
 		want im.StatusCode
 	}{
 		{"Acl", 0x0000, im.StatusInvalidDataType},
@@ -1046,7 +1047,7 @@ type recordingACLStore struct {
 	replaced int
 }
 
-func (r *recordingACLStore) ReplaceACL(_ context.Context, _ uint8, _ []mstore.ACLEntry) error {
+func (r *recordingACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []mstore.ACLEntry) error {
 	r.replaced++
 	return nil
 }
@@ -1177,7 +1178,7 @@ func TestAccessControl_MatterReportable(t *testing.T) {
 	list := ac.MatterReportable()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	if !have[0x0000] {
 		t.Errorf("MatterReportable() missing ACL (0x0000); list = %v", list)
@@ -1192,7 +1193,7 @@ func TestAccessControl_MatterAttributes(t *testing.T) {
 	list := ac.MatterAttributes()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {

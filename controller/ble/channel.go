@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/btp"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -79,7 +80,7 @@ type Channel struct {
 	peripheral Peripheral
 	conn       Connection
 	mgr        *exchange.Manager
-	addr       *net.UDPAddr
+	route      route.Route
 	log        *slog.Logger
 	clock      exchange.Clock
 	// gattCtx is the context of the session's GATT operations; they
@@ -223,8 +224,9 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 		peripheral: p, conn: conn, log: opts.Logger, clock: opts.Clock, c2: h,
 		swapped: make(chan struct{}), stallReported: make(chan struct{}), closed: make(chan struct{}),
 	}
-	// The address the manager names the peer by; the carrier ignores it.
-	c.addr = &net.UDPAddr{IP: net.IPv6zero, Zone: "ble-" + p.Address}
+	// The route the manager names the peer by: the sessions on it run
+	// no MRP (BTP is reliable, matter.js Ble.ts:38).
+	c.route = route.BLE(p.Address)
 	// The session's GATT operations outlive Dial's context.
 	c.gattCtx = context.WithoutCancel(ctx)
 	c.life = &lifetime{}
@@ -235,7 +237,7 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 		_ = conn.Disconnect()
 		return nil, err
 	}
-	c.mgr, err = exchange.NewManager(c, exchange.Config{Reliable: true, Clock: opts.Clock, Logger: opts.Logger, LocalParameters: opts.LocalParameters})
+	c.mgr, err = exchange.NewManager(c, exchange.Config{Clock: opts.Clock, Logger: opts.Logger, LocalParameters: opts.LocalParameters})
 	if err != nil {
 		c.life.end()
 		_ = session.Close()
@@ -578,12 +580,17 @@ func (c *Channel) deliver(msg []byte) error {
 	if len(msg) > maxInboundMessage {
 		return &btp.ProtocolError{Message: fmt.Sprintf("BTP message of %d bytes exceeds the %d-byte inbound bound", len(msg), maxInboundMessage)}
 	}
-	c.mgr.HandleDatagram(msg, c.addr)
+	c.mgr.HandleMessage(msg, c.route)
 	return nil
 }
 
+// Transport is the channel's transport, [route.TransportBLE]: its
+// exchange manager binds BLE routes only.
+func (c *Channel) Transport() route.Transport { return route.TransportBLE }
+
 // Send is the exchange manager's carrier: one Matter message on the BTP
-// session; dst is the channel's own address. It waits for a renegotiation
+// session; dst, the socket address of the channel's BLE route, is nil
+// and ignored. It waits for a renegotiation
 // in flight — the replay goes first — as matter.js's send awaits it before
 // it takes the session: "A renegotiation replaces the session, so sending
 // into the outgoing one would be rejected as inactive"
@@ -633,8 +640,8 @@ func (c *Channel) Send(_ *net.UDPAddr, payload []byte) error {
 // Exchanges is the manager whose sessions run over the channel.
 func (c *Channel) Exchanges() *exchange.Manager { return c.mgr }
 
-// PeerAddress is the address the manager names the peripheral by.
-func (c *Channel) PeerAddress() *net.UDPAddr { return c.addr }
+// Route is the BLE route the manager names the peripheral by.
+func (c *Channel) Route() route.Route { return c.route }
 
 // Peripheral is the peripheral the channel runs to.
 func (c *Channel) Peripheral() Peripheral { return c.peripheral }

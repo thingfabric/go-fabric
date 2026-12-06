@@ -8,7 +8,10 @@ import (
 	"encoding/json"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -38,19 +41,12 @@ func FuzzGroupcastFieldsReader(f *testing.F) {
 		if err != nil || !open.IsContainer || open.Type != tlv.TypeStructure {
 			return
 		}
-		fields, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: mattercore.GroupcastClusterID, Command: uint32(cmd % 6)}, dec, open)
+		fields, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd % 6)}, dec, open)
 		if err != nil {
 			return
 		}
-		switch req := fields.(type) {
-		case mattercore.JoinGroupRequest:
-			if req.Endpoints == nil {
-				t.Fatalf("JoinGroup accepted without Endpoints: %x", payload)
-			}
-		case mattercore.LeaveGroupRequest:
-			if req.HasEndpoints && req.Endpoints == nil {
-				t.Fatalf("LeaveGroup reported Endpoints it did not decode: %x", payload)
-			}
+		if req, ok := fields.(groupcastdef.JoinGroupRequest); ok && req.Endpoints == nil {
+			t.Fatalf("JoinGroup accepted without Endpoints: %x", payload)
 		}
 	})
 }

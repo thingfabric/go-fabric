@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -28,7 +29,7 @@ type savedOrderStore struct {
 	rows  map[uint32][]byte
 }
 
-func (s *savedOrderStore) SaveServerSubscription(_ context.Context, id uint32, _ uint8, _ uint64, payload []byte) error {
+func (s *savedOrderStore) SaveServerSubscription(_ context.Context, id uint32, _ datatype.FabricIndex, _ datatype.NodeID, payload []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.rows == nil {
@@ -52,7 +53,7 @@ func (s *savedOrderStore) DeleteServerSubscription(_ context.Context, id uint32)
 	return nil
 }
 
-func (s *savedOrderStore) DeleteServerSubscriptionsByFabric(context.Context, uint8) error {
+func (s *savedOrderStore) DeleteServerSubscriptionsByFabric(context.Context, datatype.FabricIndex) error {
 	return nil
 }
 
@@ -139,7 +140,7 @@ func TestReestablishTriesTheNewestFirst(t *testing.T) {
 		subA := subscribeOverCASE(t, run1, ctrl)
 		settle(t, "A persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA}) })
 		// The session closes while the node runs; A's row stays.
-		if err := run1.sessions.Close(resumeDeviceSIDRun); err != nil {
+		if err := run1.sessions.Close(datatype.SessionID(resumeDeviceSIDRun)); err != nil {
 			t.Fatal(err)
 		}
 		settle(t, "A closed", func() bool { _, err := run1.subs.Get(subA); return err != nil })

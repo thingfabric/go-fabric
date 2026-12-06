@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -21,7 +22,7 @@ type fabricList []uint8
 func (l fabricList) ListFabrics(context.Context) ([]store.FabricRecord, error) {
 	out := make([]store.FabricRecord, 0, len(l))
 	for _, f := range l {
-		out = append(out, store.FabricRecord{FabricIndex: f})
+		out = append(out, store.FabricRecord{FabricIndex: datatype.FabricIndex(f)})
 	}
 	return out, nil
 }

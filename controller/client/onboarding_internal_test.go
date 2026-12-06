@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
@@ -38,7 +39,7 @@ func onboardingNode(t *testing.T, st Store, mode uint8) (*Node, *bytes.Buffer) {
 		t.Fatal(err)
 	}
 	n.updateRecord(func(r *Record) {
-		v, p, d := uint16(onbVendor), uint16(onbProduct), uint16(onbDiscriminator)
+		v, p, d := datatype.VendorID(onbVendor), uint16(onbProduct), uint16(onbDiscriminator)
 		r.PeerAddress = &handshake.PeerAddress{FabricIndex: 1, NodeID: 7}
 		r.VendorID, r.ProductID, r.Discriminator, r.CommissioningMode = &v, &p, &d, mode
 	})
@@ -239,7 +240,7 @@ func TestOnboardingCodeKeptAtPairing(t *testing.T) {
 func TestOnboardingCodeUnreadableInTheStore(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}
-	if err := st.Save("n", 0, onboardingCluster, map[uint32][]byte{onbCode: {0xFF}}, nil); err != nil {
+	if err := st.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{onbCode: {0xFF}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	n, logs := onboardingNode(t, st, 1)

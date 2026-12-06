@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
@@ -96,7 +97,7 @@ func checkAttributes(tb testing.TB, def *spec.Cluster, js *paritytest.Cluster) {
 			continue
 		}
 		n++
-		got := def.Attribute(a.ID)
+		got := def.Attribute(datatype.AttributeID(a.ID))
 		if got == nil || got.Name != a.Name {
 			tb.Errorf("%s: attribute 0x%04X %s missing", def.Name, a.ID, a.Name)
 			continue
@@ -129,7 +130,7 @@ func checkCommands(tb testing.TB, def *spec.Cluster, js *paritytest.Cluster) {
 		if c.Effective != nil && c.Effective.Direction == "response" {
 			dir = spec.Response
 		}
-		got := def.Command(c.ID, dir)
+		got := def.Command(datatype.CommandID(c.ID), dir)
 		if got == nil || got.Name != c.Name {
 			tb.Errorf("%s: command 0x%02X %s missing", def.Name, c.ID, c.Name)
 			continue
@@ -152,7 +153,7 @@ func checkEvents(tb testing.TB, def *spec.Cluster, js *paritytest.Cluster) {
 		tb.Errorf("%s: %d events, snapshot %d", def.Name, len(def.Events), len(js.Events))
 	}
 	for _, e := range js.Events {
-		got := def.Event(e.ID)
+		got := def.Event(datatype.EventID(e.ID))
 		if got == nil || got.Name != e.Name {
 			tb.Errorf("%s: event 0x%02X %s missing", def.Name, e.ID, e.Name)
 			continue
@@ -248,7 +249,7 @@ func roundTripVia(tb testing.TB, what string, dec func(spec.Node) (any, error), 
 // RoundTripCommand encodes a command payload and decodes it through the
 // definition's decoder for the command — the path the bridge takes for a
 // request. A response payload must also name the response command.
-func RoundTripCommand(tb testing.TB, def *spec.Cluster, cmdID uint32, dir spec.Direction, v spec.Encodable) {
+func RoundTripCommand(tb testing.TB, def *spec.Cluster, cmdID datatype.CommandID, dir spec.Direction, v spec.Encodable) {
 	tb.Helper()
 	cmd := def.Command(cmdID, dir)
 	if cmd == nil {
@@ -270,7 +271,7 @@ func RoundTripCommand(tb testing.TB, def *spec.Cluster, cmdID uint32, dir spec.D
 
 // RoundTripEvent round-trips an event payload through the definition's
 // decoder for the event.
-func RoundTripEvent(tb testing.TB, def *spec.Cluster, eventID uint32, v spec.Encodable) {
+func RoundTripEvent(tb testing.TB, def *spec.Cluster, eventID datatype.EventID, v spec.Encodable) {
 	tb.Helper()
 	e := def.Event(eventID)
 	if e == nil {
@@ -282,7 +283,7 @@ func RoundTripEvent(tb testing.TB, def *spec.Cluster, eventID uint32, v spec.Enc
 // RoundTripAttribute round-trips an attribute value through the
 // definition's decoder for the attribute, and for a nullable attribute
 // decodes its TLV null to nil.
-func RoundTripAttribute(tb testing.TB, def *spec.Cluster, attrID uint32, v spec.Encodable) {
+func RoundTripAttribute(tb testing.TB, def *spec.Cluster, attrID datatype.AttributeID, v spec.Encodable) {
 	tb.Helper()
 	a := def.Attribute(attrID)
 	if a == nil {
@@ -315,7 +316,7 @@ func CheckServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 // globalsListed admits the global attributes in the server's own
 // AttributeList (a hand-written server lists them itself, the generated
 // one leaves them to the dispatcher).
-func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, features uint32, write func(context.Context, uint32, any) error, globalsListed bool) {
+func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, features uint32, write func(context.Context, datatype.AttributeID, any) error, globalsListed bool) {
 	tb.Helper()
 	if srv.MatterClusterID() != def.ID {
 		tb.Errorf("cluster id 0x%04X, want 0x%04X", srv.MatterClusterID(), def.ID)
@@ -336,7 +337,7 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 
 	if l, ok := srv.(contract.ClusterCommandLister); ok {
 		accepted, generated := l.MatterAcceptedCommands(), l.MatterGeneratedCommands()
-		var want []uint32
+		var want []datatype.CommandID
 		for ci := range def.Commands {
 			c := &def.Commands[ci]
 			if c.Direction != spec.Request {
@@ -358,7 +359,9 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 		// implemented commands only (ValidatedElements.ts:341-343,
 		// ServerBehaviorBacking.ts:122-135 at db021da0). Checked where the
 		// server can say so ([specserver.Server.Handles]).
-		if h, ok := srv.(interface{ Handles(cmdID uint32) bool }); ok {
+		if h, ok := srv.(interface {
+			Handles(cmdID datatype.CommandID) bool
+		}); ok {
 			for _, id := range accepted {
 				if !h.Handles(id) {
 					tb.Errorf("%s: accepted command 0x%02X has no handler", def.Name, id)
@@ -396,7 +399,7 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 // checkAttributeList holds a server's AttributeList against def's
 // conformance: every mandatory attribute listed, none disallowed or
 // undefined (the globals admitted with globalsListed).
-func checkAttributeList(tb testing.TB, def *spec.Cluster, ctx spec.FeatureContext, attrs []uint32, globalsListed bool) {
+func checkAttributeList(tb testing.TB, def *spec.Cluster, ctx spec.FeatureContext, attrs []datatype.AttributeID, globalsListed bool) {
 	tb.Helper()
 	for ai := range def.Attributes {
 		a := &def.Attributes[ai]
@@ -422,7 +425,7 @@ func checkPresence(tb testing.TB, cluster, kind, name string, a spec.Applicabili
 	}
 }
 
-func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, attrs []uint32, write func(context.Context, uint32, any) error) {
+func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, attrs []datatype.AttributeID, write func(context.Context, datatype.AttributeID, any) error) {
 	tb.Helper()
 	wp, hasPriv := srv.(contract.ClusterAttributeWritePrivilege)
 	for _, id := range attrs {
@@ -465,7 +468,7 @@ func CheckHandWrittenServer(tb testing.TB, srv contract.ClusterServer, def *spec
 	if err := spec.CheckFeatures(def, features); err != nil {
 		tb.Errorf("%s: FeatureMap 0x%X: %v", def.Name, features, err)
 	}
-	checkServer(tb, srv, def, features, func(ctx context.Context, attrID uint32, value any) error {
+	checkServer(tb, srv, def, features, func(ctx context.Context, attrID datatype.AttributeID, value any) error {
 		if writable, known := schema.AttributeWritable(def.ID, attrID); known && !writable {
 			return unsupportedWrite{}
 		}

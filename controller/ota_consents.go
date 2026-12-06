@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -22,14 +23,14 @@ const otaConsentsKey = "controller.ota.consents"
 // UpdateConsent: the peer, the update target and failedAt
 // (SoftwareUpdateManager.ts:82-85 at db91886c).
 type otaConsentRecord struct {
-	FabricIndex           uint8          `json:"fabricIndex"`
-	NodeID                uint64         `json:"nodeId,string"`
-	VendorID              uint16         `json:"vendorId"`
-	ProductID             uint16         `json:"productId"`
-	TargetSoftwareVersion uint32         `json:"targetSoftwareVersion"`
-	MaxBDXBlockSize       *uint16        `json:"maxBdxBlockSize,omitempty"`
-	BDXAdditionalMrpDelay *time.Duration `json:"bdxAdditionalMrpDelayNs,omitempty"`
-	FailedAt              time.Time      `json:"failedAt,omitzero"`
+	FabricIndex           datatype.FabricIndex `json:"fabricIndex"`
+	NodeID                datatype.NodeID      `json:"nodeId,string"`
+	VendorID              datatype.VendorID    `json:"vendorId"`
+	ProductID             uint16               `json:"productId"`
+	TargetSoftwareVersion uint32               `json:"targetSoftwareVersion"`
+	MaxBDXBlockSize       *uint16              `json:"maxBdxBlockSize,omitempty"`
+	BDXAdditionalMrpDelay *time.Duration       `json:"bdxAdditionalMrpDelayNs,omitempty"`
+	FailedAt              time.Time            `json:"failedAt,omitzero"`
 }
 
 // otaConsents keeps the update manager's consents in the controller's

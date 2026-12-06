@@ -8,11 +8,13 @@ import (
 	"database/sql"
 	"fmt"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -55,8 +57,8 @@ type SessionManager = operational.Manager
 type SubscriptionManager = subscription.Manager
 
 // SemanticTag is one entry of a Descriptor's TagList, as
-// [BridgedDevice].Tags lists it ([mattercore.SemanticTag]).
-type SemanticTag = mattercore.SemanticTag
+// [BridgedDevice].Tags lists it ([descdef.Semtag]).
+type SemanticTag = descdef.Semtag
 
 // SubscriptionInfo is one subscription as [SubscriptionManager]'s
 // Snapshot lists it, a copy ([subscription.Info]).
@@ -221,17 +223,17 @@ type OTAUpdateStatus = mattercore.OTAUpdateStatus
 // OTAApplier is the type of [OTAConfig].Applier: the requestor's consent and apply hooks ([mattercore.OtaApplier]).
 type OTAApplier = mattercore.OtaApplier
 
-// OTADownloadProtocol is the element type of [OTAConfig].TransferProtocols ([mattercore.DownloadProtocol]).
-type OTADownloadProtocol = mattercore.DownloadProtocol
+// OTADownloadProtocol is the element type of [OTAConfig].TransferProtocols ([provdef.DownloadProtocolEnum]).
+type OTADownloadProtocol = provdef.DownloadProtocolEnum
 
 // OTAHTTPClient is the type of [OTAConfig].HTTPClient: the GET of an HTTPS download ([mattercore.OtaHTTPClient]); *http.Client implements it.
 type OTAHTTPClient = mattercore.OtaHTTPClient
 
 // The download protocols [OTAConfig].TransferProtocols takes
-// ([mattercore.DownloadProtocolBDXSynchronous], [mattercore.DownloadProtocolHTTPS]).
+// ([provdef.DownloadProtocolBdxSynchronous], [provdef.DownloadProtocolHttps]).
 const (
-	OTADownloadBDXSynchronous = mattercore.DownloadProtocolBDXSynchronous
-	OTADownloadHTTPS          = mattercore.DownloadProtocolHTTPS
+	OTADownloadBDXSynchronous = provdef.DownloadProtocolBdxSynchronous
+	OTADownloadHTTPS          = provdef.DownloadProtocolHttps
 )
 
 // WiFiReporter is the type of [WiFi].Reporter: the live Wi-Fi diagnostics the host reports ([mattercore.WiFiReporter]).
@@ -252,8 +254,8 @@ type GeneralDiagnosticsFeatures = mattercore.GeneralDiagnosticsFeatures
 // DeviceTypeValidationMode is the type of [Config].DeviceTypeValidation: how the node treats a device type that breaks its conformance ([endpoint.DeviceTypeValidationMode]).
 type DeviceTypeValidationMode = endpoint.DeviceTypeValidationMode
 
-// WindowStatus is the AdministratorCommissioning view [WindowSnapshot].Administrator carries ([wire.WindowStatusSnapshot]).
-type WindowStatus = wire.WindowStatusSnapshot
+// WindowStatus is the AdministratorCommissioning view [WindowSnapshot].Administrator carries ([mattercore.WindowStatusSnapshot]).
+type WindowStatus = mattercore.WindowStatusSnapshot
 
 // AttestationChain is the type of [Attestation].Chain: the DAC, its key and the PAI ([attestation.Chain]).
 type AttestationChain = attestation.Chain

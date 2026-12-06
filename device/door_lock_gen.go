@@ -8,13 +8,14 @@ package device
 import (
 	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // DoorLock device type identity: 0x000A, revision 4.
 const (
-	DoorLockID       schema.DeviceTypeID = 0x000A
-	DoorLockRevision uint16              = 4
+	DoorLockID       datatype.DeviceTypeID = 0x000A
+	DoorLockRevision uint16                = 4
 )
 
 // DoorLockType returns the DoorLock device type, matter.js's packages/node/src/devices/door-lock.ts;

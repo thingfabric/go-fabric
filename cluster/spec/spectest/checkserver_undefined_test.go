@@ -12,17 +12,18 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // extraElements is an OnOff server that also accepts command 0x77 and
 // lists event 0x55, neither of which OnOff defines.
 type extraElements struct{ *specserver.Server }
 
-func (e extraElements) MatterAcceptedCommands() []uint32 {
+func (e extraElements) MatterAcceptedCommands() []datatype.CommandID {
 	return append(slices.Clone(e.Server.MatterAcceptedCommands()), 0x77)
 }
 
-func (e extraElements) MatterEvents() []uint32 {
+func (e extraElements) MatterEvents() []datatype.EventID {
 	return append(slices.Clone(e.Server.MatterEvents()), 0x55)
 }
 

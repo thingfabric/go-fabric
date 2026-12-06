@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 )
 
@@ -21,8 +22,8 @@ import (
 // record cannot be fetched the entry stays a test certificate.
 func TestCertificateStorePromotionTakesTheProductionBytes(t *testing.T) {
 	t.Parallel()
-	genuine := mint(t, certSpec{cn: "Test PAA", vid: u16(0xFFF1), ca: true, noAKID: true}, nil)
-	other := mint(t, certSpec{cn: "Test PAA", vid: u16(0xFFF1), ca: true, noAKID: true, skid: genuine.skid()}, nil)
+	genuine := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true}, nil)
+	other := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true, skid: genuine.skid()}, nil)
 	if bytes.Equal(genuine.der, other.der) || !bytes.Equal(genuine.skid(), other.skid()) {
 		t.Fatal("the two roots must share the key identifier and differ in their bytes")
 	}
@@ -80,8 +81,8 @@ func TestCertificateStorePromotionTakesTheProductionBytes(t *testing.T) {
 // under the key identifier of a production entry changes nothing.
 func TestStoreCertificateKeepsAProductionEntry(t *testing.T) {
 	t.Parallel()
-	genuine := mint(t, certSpec{cn: "Test PAA", vid: u16(0xFFF1), ca: true, noAKID: true}, nil)
-	other := mint(t, certSpec{cn: "Test PAA", vid: u16(0xFFF1), ca: true, noAKID: true, skid: genuine.skid()}, nil)
+	genuine := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true}, nil)
+	other := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true, skid: genuine.skid()}, nil)
 	s := openStore(t, CertificateOptions{})
 	id := genuine.skidHex()
 	s.storeCertificate(id, genuine.der, CertificateMetadata{SubjectKeyID: id, IsProduction: true, Kind: KindPAA, IsRoot: true}, true)
@@ -101,8 +102,8 @@ func TestStoreCertificateKeepsAProductionEntry(t *testing.T) {
 // bytes.
 func TestCertificateStoreHealsAnOldPromotion(t *testing.T) {
 	t.Parallel()
-	genuine := mint(t, certSpec{cn: "Test PAA", vid: u16(0xFFF1), ca: true, noAKID: true}, nil)
-	other := mint(t, certSpec{cn: "Test PAA", vid: u16(0xFFF1), ca: true, noAKID: true, skid: genuine.skid()}, nil)
+	genuine := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true}, nil)
+	other := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true, skid: genuine.skid()}, nil)
 	old, err := json.Marshal(map[string]any{"certificates": []any{map[string]any{
 		"subjectKeyId": genuine.skidHex(), "isProduction": true, "kind": string(KindPAA), "isRoot": true, "der": other.der,
 	}}})

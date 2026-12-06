@@ -156,6 +156,17 @@ func uint64Field(el tlv.Element) (uint64, error) {
 	return uintField(el, math.MaxUint64)
 }
 
+// idField is [uintField] bounded by the width of the Matter identifier type
+// T (package datatype): the path, filter and version fields decode straight
+// into their identifier type, refused when wider, never masked.
+func idField[T ~uint8 | ~uint16 | ~uint32 | ~uint64](el tlv.Element) (T, error) {
+	v, err := uintField(el, uint64(^T(0)))
+	if err != nil {
+		return 0, err
+	}
+	return T(v), nil
+}
+
 // errNonContextMember refuses a structure member that carries no context
 // tag ([contextMember]).
 var errNonContextMember = errors.New("im: structure member without a context tag")

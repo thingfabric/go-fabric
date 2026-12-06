@@ -7,11 +7,13 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // attributeWritePrivileges maps every writable attribute whose matter.js
 // write privilege is above Operate (4 Manage, 5 Administer) to that
 // privilege. Generated from each attribute's effective access in
 // parity/schema.json.
-var attributeWritePrivileges = map[uint32]map[uint32]uint8{
+var attributeWritePrivileges = map[datatype.ClusterID]map[datatype.AttributeID]uint8{
 	0x0006: { // OnOff
 		0x4003: 4, // StartUpOnOff "RW VM"
 	},
@@ -176,7 +178,7 @@ var attributeWritePrivileges = map[uint32]map[uint32]uint8{
 // privilege is above View (3 Operate, 4 Manage, 5 Administer) to that
 // privilege. Generated from each attribute's effective access in
 // parity/schema.json, as attributeWritePrivileges is.
-var attributeReadPrivileges = map[uint32]map[uint32]uint8{
+var attributeReadPrivileges = map[datatype.ClusterID]map[datatype.AttributeID]uint8{
 	0x001F: { // AccessControl
 		0x0000: 5, // Acl "RW F A"
 		0x0001: 5, // Extension "RW F A"
@@ -283,7 +285,7 @@ var attributeReadPrivileges = map[uint32]map[uint32]uint8{
 // changesOmittedAttributes lists every attribute whose matter.js quality
 // carries "C" (changesOmitted): a change to it is never reported to a
 // subscriber. Generated from the effective quality in parity/schema.json.
-var changesOmittedAttributes = map[uint32]map[uint32]struct{}{
+var changesOmittedAttributes = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{
 	0x001F: { // AccessControl
 		0x0007: {}, // AuxiliaryAcl "C"
 	},
@@ -389,7 +391,7 @@ var changesOmittedAttributes = map[uint32]map[uint32]struct{}{
 // fabricScopedWritePaths lists every writable attribute whose effective
 // access in parity/schema.json is fabric-scoped ("F") or
 // fabric-sensitive ("S"): a write to it needs an accessing fabric.
-var fabricScopedWritePaths = map[uint32]map[uint32]struct{}{
+var fabricScopedWritePaths = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{
 	0x001E: { // Binding
 		0x0000: {}, // Binding "RW F VM"
 	},
@@ -411,7 +413,7 @@ var fabricScopedWritePaths = map[uint32]map[uint32]struct{}{
 // parity/schema.json is not writable, or its effective quality is fixed
 // ("F"). The global attributes are read-only on every cluster and are
 // answered by AttributeWritable itself.
-var readOnlyAttributes = map[uint32]map[uint32]struct{}{
+var readOnlyAttributes = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{
 	0x0003: { // Identify
 		0x0001: {}, // IdentifyType "R V"
 	},

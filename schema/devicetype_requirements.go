@@ -6,6 +6,8 @@ package schema
 import (
 	"slices"
 	"strings"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // RequirementElement is what a device-type requirement requires: matter.js's
@@ -164,7 +166,7 @@ type DeviceTypeRequirement struct {
 type DeviceTypeDefinition struct {
 	// ID is the device-type id; zero for the Base device type, which has
 	// none.
-	ID             uint32
+	ID             datatype.DeviceTypeID
 	Name           string
 	Classification string
 	Revision       uint16
@@ -186,7 +188,7 @@ type DeviceTypeDefinition struct {
 //
 // Mirrors matter.js ModelLookups.deviceTypeOf (packages/model/src/logic/
 // device-types/ModelLookups.ts).
-func DeviceTypeDefinitionOf(id DeviceTypeID) (*DeviceTypeDefinition, bool) {
+func DeviceTypeDefinitionOf(id datatype.DeviceTypeID) (*DeviceTypeDefinition, bool) {
 	dt, ok := deviceTypeDefinitions[id]
 	if !ok {
 		return nil, false
@@ -252,7 +254,7 @@ func BaseDeviceTypes() []*DeviceTypeDefinition {
 // DeviceTypeConditions returns the conditions a device type declares
 // itself, in declaration order, or nil for an unknown device type; the
 // slice is the caller's own.
-func DeviceTypeConditions(id DeviceTypeID) []string {
+func DeviceTypeConditions(id datatype.DeviceTypeID) []string {
 	dt, ok := deviceTypeDefinitions[id]
 	if !ok {
 		return nil
@@ -268,7 +270,7 @@ func DeviceTypeConditions(id DeviceTypeID) []string {
 // Mirrors matter.js RequirementResolver.conditionsOf, without its qualified
 // ("Declarer.Condition") keys (packages/model/src/logic/
 // RequirementResolver.ts).
-func DeviceTypeConditionScope(id DeviceTypeID) []string {
+func DeviceTypeConditionScope(id datatype.DeviceTypeID) []string {
 	dt, ok := deviceTypeDefinitions[id]
 	if !ok {
 		return nil
@@ -336,13 +338,13 @@ func deviceTypeNamed(name string) *DeviceTypeDefinition {
 // clusterID on one side (RequirementServerCluster or
 // RequirementClientCluster), with its nested element requirements, or
 // (zero, false) when the device type states none.
-func DeviceTypeClusterRequirement(deviceType DeviceTypeID, clusterID uint32, side RequirementElement) (DeviceTypeRequirement, bool) {
+func DeviceTypeClusterRequirement(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID, side RequirementElement) (DeviceTypeRequirement, bool) {
 	dt, ok := deviceTypeDefinitions[deviceType]
 	if !ok {
 		return DeviceTypeRequirement{}, false
 	}
 	for i := range dt.Requirements {
-		if r := &dt.Requirements[i]; r.Element == side && r.Referent.Resolved && r.Referent.ID == clusterID {
+		if r := &dt.Requirements[i]; r.Element == side && r.Referent.Resolved && r.Referent.ID == uint32(clusterID) {
 			return *r, true
 		}
 	}
@@ -354,7 +356,7 @@ func DeviceTypeClusterRequirement(deviceType DeviceTypeID, clusterID uint32, sid
 // in declaration order — what an endpoint of the type must (or must not)
 // offer on that cluster beyond the cluster's own conformance. Nil when the
 // device type states none.
-func DeviceTypeElementRequirements(deviceType DeviceTypeID, clusterID uint32) []DeviceTypeRequirement {
+func DeviceTypeElementRequirements(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID) []DeviceTypeRequirement {
 	r, ok := DeviceTypeClusterRequirement(deviceType, clusterID, RequirementServerCluster)
 	if !ok {
 		return nil
@@ -382,7 +384,7 @@ type ClusterFeature struct {
 // ClusterFeatures returns a cluster's features in bit order, or nil for a
 // cluster without features or unknown to the snapshot; the slice is the
 // caller's own.
-func ClusterFeatures(clusterID uint32) []ClusterFeature {
+func ClusterFeatures(clusterID datatype.ClusterID) []ClusterFeature {
 	return slices.Clone(clusterFeatures[clusterID])
 }
 
@@ -391,7 +393,7 @@ func ClusterFeatures(clusterID uint32) []ClusterFeature {
 // feature for is skipped.
 //
 // Mirrors matter.js ClusterModel.supportedFeatures read from a FeatureMap.
-func ClusterFeatureNames(clusterID, featureMap uint32) []string {
+func ClusterFeatureNames(clusterID datatype.ClusterID, featureMap uint32) []string {
 	var out []string
 	for _, f := range clusterFeatures[clusterID] {
 		if f.Bit < 32 && featureMap&(1<<f.Bit) != 0 {
@@ -406,7 +408,7 @@ func ClusterFeatureNames(clusterID, featureMap uint32) []string {
 // utility) — or ("", false) for a cluster the snapshot does not classify.
 //
 // Mirrors matter.js ClusterModel.effectiveClassification (Core § 7.10.8).
-func ClusterClassification(clusterID uint32) (string, bool) {
+func ClusterClassification(clusterID datatype.ClusterID) (string, bool) {
 	c, ok := clusterClassifications[clusterID]
 	return c, ok
 }
@@ -417,7 +419,7 @@ func ClusterClassification(clusterID uint32) (string, bool) {
 // client does not count for Base's Client condition.
 //
 // Mirrors matter.js ClusterModel.effectiveBindable.
-func ClusterBindable(clusterID uint32) bool {
+func ClusterBindable(clusterID datatype.ClusterID) bool {
 	_, unbindable := unbindableClusters[clusterID]
 	return !unbindable
 }

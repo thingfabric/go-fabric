@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -247,8 +248,8 @@ func TestSliceAGetCapabilitiesParityMatterjsServer(t *testing.T) {
 	t.Run("reports the sessions the camera itself holds, whoever established them", func(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), nil)
 		io.sessions = []DeviceSession{
-			{ID: 7, PeerNodeID: 1, PeerEndpoint: tEndpoint, StreamUsage: uint8(liveView), VideoStreams: []uint16{9}, AudioStreams: []uint16{}, EstablishedByUs: true},
-			{ID: 8, PeerNodeID: 2, PeerEndpoint: tEndpoint, StreamUsage: uint8(liveView), VideoStreams: []uint16{9}, AudioStreams: []uint16{}, EstablishedByUs: false},
+			{ID: 7, PeerNodeID: 1, PeerEndpoint: datatype.EndpointNumber(tEndpoint), StreamUsage: uint8(liveView), VideoStreams: []uint16{9}, AudioStreams: []uint16{}, EstablishedByUs: true},
+			{ID: 8, PeerNodeID: 2, PeerEndpoint: datatype.EndpointNumber(tEndpoint), StreamUsage: uint8(liveView), VideoStreams: []uint16{9}, AudioStreams: []uint16{}, EstablishedByUs: false},
 		}
 		c, err := m.capabilities(t.Context(), tTarget)
 		sliceANoErr(t, err)
@@ -553,7 +554,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 		if n := len(sliceASnapshotAllocates(io)); n != 1 {
 			t.Errorf("snapshot allocates = %d, want 1 (no replacement)", n)
 		}
-		if e := evicted(); !slices.Equal(e, []StreamEvicted{{NodeID: tNode, Endpoint: tEndpoint, Kind: StreamSnapshot, StreamID: 5}}) {
+		if e := evicted(); !slices.Equal(e, []StreamEvicted{{NodeID: datatype.NodeID(tNode), Endpoint: datatype.EndpointNumber(tEndpoint), Kind: StreamSnapshot, StreamID: 5}}) {
 			t.Errorf("evicted = %+v", e)
 		}
 		if r.evicted != nil {
@@ -781,7 +782,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 		if d := sliceASnapshotDeallocated(io); r.streamID != 11 || !slices.Equal(d, []uint16{6}) {
 			t.Errorf("got %d, snapshot deallocates %v", r.streamID, d)
 		}
-		if e := evictions(); !slices.Equal(e, []StreamEvicted{{NodeID: tNode, Endpoint: tEndpoint, Kind: StreamSnapshot, StreamID: 6}}) {
+		if e := evictions(); !slices.Equal(e, []StreamEvicted{{NodeID: datatype.NodeID(tNode), Endpoint: datatype.EndpointNumber(tEndpoint), Kind: StreamSnapshot, StreamID: 6}}) {
 			t.Errorf("evicted = %+v", e)
 		}
 	})
@@ -830,7 +831,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 		evicted := sliceAEvictions(m)
 		_, err := m.resolveVideoStream(t.Context(), sliceARequest(sliceAMax720p()))
 		sliceANoErr(t, err)
-		if e := evicted(); !slices.Equal(e, []StreamEvicted{{NodeID: tNode, Endpoint: tEndpoint, Kind: StreamVideo, StreamID: 7}}) {
+		if e := evicted(); !slices.Equal(e, []StreamEvicted{{NodeID: datatype.NodeID(tNode), Endpoint: datatype.EndpointNumber(tEndpoint), Kind: StreamVideo, StreamID: 7}}) {
 			t.Errorf("evicted = %+v", e)
 		}
 	})
@@ -1667,7 +1668,7 @@ func TestSliceAResolveAudioStreamParityMatterjsServer(t *testing.T) {
 	})
 
 	t.Run("rethrows a ServerError from the device rather than treating it as a missing microphone", func(t *testing.T) {
-		m, _, _ := managerWith(fixtureState(), sliceAAlways(&NotSupportedError{Missing: []uint32{}}))
+		m, _, _ := managerWith(fixtureState(), sliceAAlways(&NotSupportedError{Missing: []datatype.ClusterID{}}))
 		_, err := sliceAResolveAudio(t.Context(), m, nil, nil)
 		var ns *NotSupportedError
 		if !errors.As(err, &ns) {

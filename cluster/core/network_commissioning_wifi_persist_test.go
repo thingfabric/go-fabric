@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -30,7 +31,7 @@ import (
 func wifiOn(t *testing.T, st store.Settings, d *simDriver) *WiFiNetworkCommissioning {
 	t.Helper()
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (uint8, bool) { return 0, true }, Store: st,
+		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, Store: st,
 		SetBreadcrumb: func(v uint64) { t.Errorf("breadcrumb %d written outside a command", v) },
 		// A held clock: a rejoin the server arms stays armed.
 		Clock: clocktest.New(time.Unix(0, 0)),
@@ -82,7 +83,7 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	if s, id, ce := wifiLast(w); s != nil || id != nil || ce != nil {
 		t.Fatalf("last values before Start = %v %v %v, want null", s, id, ce)
 	}
-	var reported [][]uint32
+	var reported [][]datatype.AttributeID
 	w.OnAttributeChange(func(c contract.Change) { reported = append(reported, c.Attributes) })
 	w.Start(ctx)
 	if len(reported) != 1 || !slices.Contains(reported[0], netcommAttrNetworks) || !slices.Contains(reported[0], netcommAttrLastNetworkingStatus) {

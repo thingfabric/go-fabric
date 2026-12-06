@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -75,15 +76,15 @@ func (s *cameraState) codecs() []csdef.VideoCodecEnum {
 // false and the overlay flags of a stream are not defaulted. Mirrors
 // matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:61-150
 // at 0bd06f2.
-func toCameraState(st csdef.State, absent []uint32, features csdef.Feature) *cameraState {
-	has := func(id uint32) bool { return !slices.Contains(absent, id) }
-	boolOf := func(id uint32, v bool) *bool {
+func toCameraState(st csdef.State, absent []datatype.AttributeID, features csdef.Feature) *cameraState {
+	has := func(id datatype.AttributeID) bool { return !slices.Contains(absent, id) }
+	boolOf := func(id datatype.AttributeID, v bool) *bool {
 		if !has(id) {
 			return nil
 		}
 		return &v
 	}
-	ceilingOf := func(id uint32, v float64) ceiling {
+	ceilingOf := func(id datatype.AttributeID, v float64) ceiling {
 		if !has(id) {
 			return ceiling{}
 		}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
@@ -23,7 +24,8 @@ type SetupPayload struct {
 	// window is open, so a host serves it to an administrator only.
 	Passcode uint32
 	// VendorID and ProductID are the node's ([Config].ProductDescription).
-	VendorID, ProductID uint16
+	VendorID  datatype.VendorID
+	ProductID uint16
 	// Flow is the commissioning flow both codes state
 	// ([Commissioning].Flow).
 	Flow CommissioningFlow
@@ -109,11 +111,11 @@ func (n *Node) SessionDiagnostics() SessionDiagnostics {
 
 // subscriptionIDs are the ids of the node's subscriptions by session,
 // each list ascending (Snapshot lists by id).
-func (n *Node) subscriptionIDs() map[uint16][]uint32 {
+func (n *Node) subscriptionIDs() map[datatype.SessionID][]uint32 {
 	if n.sec == nil || n.sec.subs == nil {
 		return nil
 	}
-	out := map[uint16][]uint32{}
+	out := map[datatype.SessionID][]uint32{}
 	for _, sub := range n.sec.subs.Snapshot() {
 		out[sub.SessionID] = append(out[sub.SessionID], sub.ID)
 	}

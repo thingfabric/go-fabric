@@ -8,13 +8,14 @@ package device
 import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // WindowCoveringController device type identity: 0x0203, revision 5.
 const (
-	WindowCoveringControllerID       schema.DeviceTypeID = 0x0203
-	WindowCoveringControllerRevision uint16              = 5
+	WindowCoveringControllerID       datatype.DeviceTypeID = 0x0203
+	WindowCoveringControllerRevision uint16                = 5
 )
 
 // WindowCoveringControllerType returns the WindowCoveringController device type, matter.js's packages/node/src/devices/window-covering-controller.ts;

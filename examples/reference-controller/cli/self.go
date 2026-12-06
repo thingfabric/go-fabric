@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
@@ -27,7 +28,7 @@ var selfHooks struct {
 	transport  func() groups.MulticastTransport
 	// started learns the controller's node id and socket, as DNS-SD would
 	// from its operational record.
-	started func(nodeID uint64, addr *net.UDPAddr)
+	started func(nodeID datatype.NodeID, addr *net.UDPAddr)
 }
 
 // otaConfig is the OTA push the stack runs with: the image store and the

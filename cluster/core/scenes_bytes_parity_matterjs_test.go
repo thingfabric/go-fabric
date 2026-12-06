@@ -9,7 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -35,16 +38,16 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil }})
+		srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil }})
 		if err != nil {
 			t.Fatal(err)
 		}
-		membership := invoke(t, srv, 0x06, core.SceneGroupRequest{GroupID: 0}).(core.GetSceneMembershipResponse)
+		membership := invoke(t, srv, 0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0}).(core.GetSceneMembershipResponse)
 		if membership.Capacity == nil || *membership.Capacity != 3 {
 			t.Fatalf("GetSceneMembership capacity %v, want 3", membership.Capacity)
 		}
 		add := func(sceneID uint8) im.StatusCode {
-			return invoke(t, srv, 0x00, core.AddSceneRequest{GroupID: 0, SceneID: sceneID}).(core.SceneStatusResponse).Status
+			return invoke(t, srv, 0x00, scenesdef.AddSceneRequest{GroupId: 0, SceneId: sceneID}).(core.SceneStatusResponse).Status
 		}
 		for _, id := range []uint8{1, 2, 3} {
 			if s := add(id); s != im.StatusSuccess {
@@ -60,7 +63,7 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		var stored []byte
 		s, _ := newScenes(t, &sceneOnOff{}, func(b []byte) { stored = b })
 		addScene := func(sceneID uint8, name string) im.StatusCode {
-			return invoke(t, s, 0x00, core.AddSceneRequest{GroupID: 0, SceneID: sceneID, SceneName: name}).(core.SceneStatusResponse).Status
+			return invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0, SceneId: sceneID, SceneName: name}).(core.SceneStatusResponse).Status
 		}
 		// 9 × "é" is 18 bytes in UTF-8 but only 9 UTF-16 code units.
 		if got := addScene(1, strings.Repeat("é", 9)); got != im.StatusConstraintError {
@@ -99,12 +102,12 @@ func TestScenesRestoreCutsANameOverSixteenBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil }})
+	srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for id, want := range map[uint8]string{1: strings.Repeat("é", 8), 2: "a" + strings.Repeat("é", 7), 3: strings.Repeat("é", 8)} {
-		v := invoke(t, srv, 0x01, core.SceneRef{SceneID: id}).(core.ViewSceneResponse)
+		v := invoke(t, srv, 0x01, scenesdef.ViewSceneRequest{SceneId: id}).(core.ViewSceneResponse)
 		if v.Status != im.StatusSuccess || v.SceneName != want {
 			t.Errorf("scene %d: %v %q, want SUCCESS %q", id, v.Status, v.SceneName, want)
 		}

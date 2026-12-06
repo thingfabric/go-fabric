@@ -13,8 +13,11 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -107,7 +110,7 @@ func TestBridgedBasicInfo_ReadAllAttributes(t *testing.T) {
 		ProductURL:         "https://example.com",
 		ProductLabel:       "Thermostat",
 		SerialNumber:       "SN123",
-		ProductAppearance:  core.ProductAppearanceStruct{Finish: 1, PrimaryColor: 3},
+		ProductAppearance:  &bdbidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bdbidef.ColorEnum](3)},
 		Reachable:          true,
 	}
 	b, err := core.NewBridgedDeviceBasicInformation(cfg)
@@ -133,11 +136,11 @@ func TestBridgedBasicInfo_ReadAllAttributes(t *testing.T) {
 		0x0011, // Reachable
 		0x0012, // UniqueID
 		0x0014, // ProductAppearance
-		cluster.AttrGlobalFeatureMap,
-		cluster.AttrGlobalClusterRevision,
+		uint32(cluster.AttrGlobalFeatureMap),
+		uint32(cluster.AttrGlobalClusterRevision),
 	}
 	for _, id := range attrIDs {
-		v, ok := b.MatterRead(id)
+		v, ok := b.MatterRead(datatype.AttributeID(id))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) = (_, false), want true", id)
 		}
@@ -190,7 +193,7 @@ func TestBridgedBasicInfo_WriteReadOnlyAttrReturnsError(t *testing.T) {
 		0x0001: im.StatusUnsupportedAttribute, 0x0002: im.StatusUnsupportedAttribute,
 		0x0011: im.StatusUnsupportedWrite, 0x0012: im.StatusUnsupportedWrite,
 	} {
-		err := b.MatterWrite(ctx, attrID, "x")
+		err := b.MatterWrite(ctx, datatype.AttributeID(attrID), "x")
 		if specserver.StatusOf(err) != want {
 			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}
@@ -270,9 +273,9 @@ func TestBridgedBasicInfo_ConcurrentReadSetReachable(t *testing.T) {
 
 // recordedEvent captures a single MatterEmitEvent call for assertions.
 type recordedEvent struct {
-	endpoint uint16
-	cluster  uint32
-	event    uint32
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
+	event    datatype.EventID
 	data     any
 	priority any
 }
@@ -285,7 +288,7 @@ type fakeEmitter struct {
 	events []recordedEvent
 }
 
-func (f *fakeEmitter) MatterEmitEvent(endpoint uint16, clusterID, event uint32, data any, priority contract.EventPriority) {
+func (f *fakeEmitter) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.events = append(f.events, recordedEvent{endpoint: endpoint, cluster: clusterID, event: event, data: data, priority: priority})
@@ -332,7 +335,7 @@ func TestBridgedBasicInfo_SetReachableEmitsReachableChanged(t *testing.T) {
 	if ev.priority != contract.EventPriorityInfo {
 		t.Errorf("priority = %v, want Info (matter.js bridged-device-basic-information.element.ts:55)", ev.priority)
 	}
-	payload, ok := ev.data.(core.ReachableChangedEvent)
+	payload, ok := ev.data.(bdbidef.ReachableChangedEvent)
 	if !ok {
 		t.Fatalf("data = %T, want ReachableChangedEvent", ev.data)
 	}
@@ -389,7 +392,7 @@ func TestBridgedBasicInfo_InvokeReturnsError(t *testing.T) {
 	b := newValidBridged(t)
 	ctx := context.Background()
 	for _, cmdID := range []uint32{0x00, 0xFF} {
-		_, err := b.MatterInvoke(ctx, cmdID, nil)
+		_, err := b.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
@@ -447,7 +450,7 @@ func TestBridgedBasicInfo_MatterRead_EmptyOptionals(t *testing.T) {
 	b := newMinimalBridged(t)
 
 	optionalAttrs := []struct {
-		id   uint32
+		id   datatype.AttributeID
 		name string
 	}{
 		{0x0001, "VendorName"},
@@ -494,7 +497,7 @@ func TestBridgedBasicInfo_MatterAttributes_WithProductAppearance(t *testing.T) {
 		UniqueID:          "ua-001",
 		NodeLabel:         "Fancy Device",
 		Reachable:         true,
-		ProductAppearance: core.ProductAppearanceStruct{Finish: 2, PrimaryColor: 5},
+		ProductAppearance: &bdbidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bdbidef.ColorEnum](5)},
 	})
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
@@ -545,7 +548,7 @@ func TestBridgedBasicInfo_MatterReportable(t *testing.T) {
 	list := b.MatterReportable()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	if !have[0x0011] {
 		t.Errorf("MatterReportable() missing Reachable (0x0011); list = %v", list)
@@ -578,7 +581,7 @@ func TestBridgedBasicInfo_MatterAttributesFullSurface(t *testing.T) {
 	list := b.MatterAttributes()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	optionals := map[uint32]string{
 		0x0001: "VendorName",

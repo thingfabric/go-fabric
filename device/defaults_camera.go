@@ -18,6 +18,7 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The kit's camera servers (cluster/camera, brief 26-A1): the
@@ -40,7 +41,7 @@ import (
 // device's certificate server.
 
 func init() {
-	for id, f := range map[uint32]serverFactory{
+	for id, f := range map[datatype.ClusterID]serverFactory{
 		wrdef.ClusterID:    newRequestorServer,
 		chimedef.ClusterID: newChimeServer,
 		avdef.ClusterID:    newAvSettingsServer,
@@ -89,7 +90,7 @@ func newChimeServer(b defaultBuild) (contract.ClusterServer, error) {
 func newAvSettingsServer(b defaultBuild) (contract.ClusterServer, error) {
 	d, _ := b.ports.(avdef.Declare)
 	cfg := camera.AvSettingsConfig{
-		Features:   camera.AvFeature(b.opts.Features),
+		Features:   avdef.Feature(b.opts.Features),
 		Mechanical: d.MechanicalPTZ, Digital: d.DigitalPTZ,
 	}
 	configFrom(&cfg, b.def, b.initial)
@@ -108,7 +109,7 @@ func newAvSettingsServer(b defaultBuild) (contract.ClusterServer, error) {
 func newAvStreamServer(b defaultBuild) (contract.ClusterServer, error) {
 	d, _ := b.ports.(csdef.Declare)
 	cfg := camera.AvStreamConfig{
-		Features: camera.AvStreamFeature(b.opts.Features), Attributes: b.opts.Attributes,
+		Features: csdef.Feature(b.opts.Features), Attributes: b.opts.Attributes,
 		Video: d.VideoStreamPort, Audio: d.AudioStreamPort, Snapshot: d.SnapshotStreamPort, Capture: d.SnapshotCapturePort,
 	}
 	configFrom(&cfg, b.def, b.initial)
@@ -129,7 +130,7 @@ func newZonesServer(b defaultBuild) (contract.ClusterServer, error) {
 	if d.ZonePort == nil {
 		return nil, notServed(fmt.Errorf("zone management: %w", errNoPort))
 	}
-	cfg := camera.ZonesConfig{Features: camera.ZoneFeature(b.opts.Features), Port: d.ZonePort}
+	cfg := camera.ZonesConfig{Features: zmdef.Feature(b.opts.Features), Port: d.ZonePort}
 	configFrom(&cfg, b.def, b.initial)
 	srv, err := camera.NewZones(cfg)
 	if errors.Is(err, camera.ErrZonesConfig) {
@@ -178,7 +179,7 @@ func newPushTransportServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("push av stream transport: %w", errNoPort))
 	}
 	cfg := camera.PushTransportConfig{
-		Features: camera.PushFeature(b.opts.Features), Port: d.PushTransportPort,
+		Features: padef.Feature(b.opts.Features), Port: d.PushTransportPort,
 		TLSEndpoints: d.TLSEndpoints, TLSCertificates: d.TLSCertificates,
 		Clock: b.clock,
 	}

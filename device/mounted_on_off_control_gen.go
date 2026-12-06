@@ -11,13 +11,14 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // MountedOnOffControl device type identity: 0x010F, revision 3.
 const (
-	MountedOnOffControlID       schema.DeviceTypeID = 0x010F
-	MountedOnOffControlRevision uint16              = 3
+	MountedOnOffControlID       datatype.DeviceTypeID = 0x010F
+	MountedOnOffControlRevision uint16                = 3
 )
 
 // MountedOnOffControlType returns the MountedOnOffControl device type, matter.js's packages/node/src/devices/mounted-on-off-control.ts;

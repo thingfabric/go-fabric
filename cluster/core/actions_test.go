@@ -11,6 +11,7 @@ import (
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -31,8 +32,8 @@ func (s *actionsStub) HandleAction(_ context.Context, req ActionRequest) error {
 
 type eventLog struct{ events []uint32 }
 
-func (l *eventLog) MatterEmitEvent(_ uint16, _, eventID uint32, _ any, _ contract.EventPriority) {
-	l.events = append(l.events, eventID)
+func (l *eventLog) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, eventID datatype.EventID, _ any, _ contract.EventPriority) {
+	l.events = append(l.events, uint32(eventID))
 }
 
 func newActionsStub() *actionsStub {
@@ -41,7 +42,7 @@ func newActionsStub() *actionsStub {
 			{ActionId: 0x1001, Name: "Scene", Type: actionsdef.ActionTypeScene, EndpointListId: 0xE001, SupportedCommands: actionsdef.CommandBitsInstantAction | actionsdef.CommandBitsInstantActionWithTransition, State: actionsdef.ActionStateInactive},
 			{ActionId: 0x1002, Name: "Wake up", Type: actionsdef.ActionTypeSequence, EndpointListId: 0xE001, SupportedCommands: actionsdef.CommandBitsStartActionWithDuration | actionsdef.CommandBitsDisableActionWithDuration, State: actionsdef.ActionStateInactive},
 		},
-		lists: []actionsdef.EndpointListStruct{{EndpointListId: 0xE001, Name: "Room 1", Type: actionsdef.EndpointListTypeRoom, Endpoints: []uint16{3}}},
+		lists: []actionsdef.EndpointListStruct{{EndpointListId: 0xE001, Name: "Room 1", Type: actionsdef.EndpointListTypeRoom, Endpoints: []datatype.EndpointNumber{3}}},
 	}
 }
 
@@ -66,7 +67,7 @@ func TestActionsListsAreTheHosts(t *testing.T) {
 	if _, err := actionsdef.Definition.Attribute(actionsdef.AttrActionList).Decode(spectest.Decode(t, spectest.Encode(t, spec.List[actionsdef.ActionStruct](host.actions)))); err != nil {
 		t.Errorf("ActionList does not decode: %v", err)
 	}
-	var changed []uint32
+	var changed []datatype.AttributeID
 	a.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
 	before := a.MatterDataVersion()
 	a.ActionListChanged()
@@ -91,7 +92,7 @@ func TestActionsCommandStatuses(t *testing.T) {
 	invoke := 9 * uint32(1)
 	cases := []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 		want   im.StatusCode
 	}{
@@ -130,7 +131,7 @@ func TestActionsRequestShapes(t *testing.T) {
 	t.Parallel()
 	d := uint32(5)
 	tt := uint16(2)
-	payloads := map[uint32]any{
+	payloads := map[datatype.CommandID]any{
 		actionsdef.CmdInstantAction:               actionsdef.InstantActionRequest{ActionId: 1},
 		actionsdef.CmdInstantActionWithTransition: actionsdef.InstantActionWithTransitionRequest{ActionId: 1, TransitionTime: tt},
 		actionsdef.CmdStartAction:                 actionsdef.StartActionRequest{ActionId: 1},
@@ -170,7 +171,7 @@ func TestActionsEvents(t *testing.T) {
 	if err := a.EmitActionFailed(0x1001, 0, actionsdef.ActionStateInactive, actionsdef.ActionErrorInterrupted); err != nil {
 		t.Fatal(err)
 	}
-	if len(log.events) != 2 || log.events[0] != actionsdef.EventStateChanged || log.events[1] != actionsdef.EventActionFailed {
+	if len(log.events) != 2 || datatype.EventID(log.events[0]) != actionsdef.EventStateChanged || datatype.EventID(log.events[1]) != actionsdef.EventActionFailed {
 		t.Errorf("events = %v", log.events)
 	}
 }

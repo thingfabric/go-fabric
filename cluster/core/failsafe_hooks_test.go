@@ -9,16 +9,17 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // rollbackInFlight expires gc's fail-safe through a session closer that
 // names closed and blocks until release closes; it returns once the closer
 // runs, the rollback in flight.
-func rollbackInFlight(t *testing.T, gc *core.GeneralCommissioning, closed []uint16) (release, done chan struct{}) {
+func rollbackInFlight(t *testing.T, gc *core.GeneralCommissioning, closed []datatype.SessionID) (release, done chan struct{}) {
 	t.Helper()
 	entered := make(chan struct{})
 	release, done = make(chan struct{}), make(chan struct{})
-	gc.SetFailSafeSessionCloser(func(context.Context) []uint16 {
+	gc.SetFailSafeSessionCloser(func(context.Context) []datatype.SessionID {
 		close(entered)
 		<-release
 		return closed
@@ -53,7 +54,7 @@ func TestArmOnPaseSessionAfterTheRollbacksClose(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				gc := newGencomm(t, core.GeneralCommissioningConfig{})
-				release, done := rollbackInFlight(t, gc, []uint16{5})
+				release, done := rollbackInFlight(t, gc, []datatype.SessionID{5})
 				armed := make(chan error, 1)
 				go func() { armed <- c.arm(context.Background(), gc) }()
 				// The arm waits for the rollback in flight.
@@ -91,7 +92,7 @@ func TestFailSafeExpiryNamesTheArmingAndTheAddedFabric(t *testing.T) {
 	var got []core.FailSafeExpiry
 	var old []uint8
 	gc.SetOnFailSafeExpiry(func(_ context.Context, e core.FailSafeExpiry) { got = append(got, e) })
-	gc.SetOnFailSafeExpiredForTest(func(_ context.Context, f uint8) { old = append(old, f) })
+	gc.SetOnFailSafeExpiredForTest(func(_ context.Context, f datatype.FabricIndex) { old = append(old, uint8(f)) })
 	if err := gc.ArmOnPaseSession(t.Context(), 9); err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -56,7 +57,7 @@ func requestAs[T any](fields any) (T, error) {
 
 // requestFabric is matter.js #fabricIndex (DoorLockServer.ts:935-941):
 // the accessing fabric, UNSUPPORTED_ACCESS without one.
-func requestFabric(ctx context.Context) (uint8, error) {
+func requestFabric(ctx context.Context) (datatype.FabricIndex, error) {
 	if _, fabricIndex := im.FabricFilterFromContext(ctx); fabricIndex != 0 {
 		return fabricIndex, nil
 	}
@@ -135,7 +136,7 @@ func (s *DoorLockServer) setUserLocked(ctx context.Context, req lockdef.SetUserR
 // modifyUserLocked is the Modify branch of setUserLocked: mirrors matter.js
 // packages/node/src/behaviors/door-lock/DoorLockServer.ts:293-335 at
 // db91886c (setUser, DataOperationType.Modify).
-func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUserRequest, existing *store.DoorLockUser, fabricIndex uint8) error {
+func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUserRequest, existing *store.DoorLockUser, fabricIndex datatype.FabricIndex) error {
 	userIndex := req.UserIndex
 	if existing == nil {
 		return spec.Errorf(im.StatusInvalidCommand, "lock: user slot %d is available", userIndex)
@@ -218,8 +219,8 @@ func (s *DoorLockServer) getUserLocked(req lockdef.GetUserRequest) (any, error) 
 		UserType:                spec.NullOf[lockdef.UserTypeEnum](),
 		CredentialRule:          spec.NullOf[lockdef.CredentialRuleEnum](),
 		Credentials:             spec.NullOf[[]lockdef.CredentialStruct](),
-		CreatorFabricIndex:      spec.NullOf[uint8](),
-		LastModifiedFabricIndex: spec.NullOf[uint8](),
+		CreatorFabricIndex:      spec.NullOf[datatype.FabricIndex](),
+		LastModifiedFabricIndex: spec.NullOf[datatype.FabricIndex](),
 		NextUserIndex:           nullable(s.findNextOccupiedUserIndex(req.UserIndex)),
 	}
 	if user == nil {
@@ -249,9 +250,9 @@ func (s *DoorLockServer) getUserLocked(req lockdef.GetUserRequest) (any, error) 
 // came through Matter IM
 // (src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578,
 // :967-974 at 6170af84).
-func fabricThroughMatter(throughMatter bool, fabricIndex uint8) spec.Nullable[uint8] {
+func fabricThroughMatter(throughMatter bool, fabricIndex datatype.FabricIndex) spec.Nullable[datatype.FabricIndex] {
 	if !throughMatter {
-		return spec.NullOf[uint8]()
+		return spec.NullOf[datatype.FabricIndex]()
 	}
 	return spec.ValueOf(fabricIndex)
 }
@@ -388,8 +389,8 @@ func (s *DoorLockServer) disableUserLocked(userIndex uint16) {
 		DataOperationType: lockdef.DataOperationTypeModify,
 		OperationSource:   lockdef.OperationSourceUnspecified,
 		UserIndex:         spec.ValueOf(userIndex),
-		FabricIndex:       spec.NullOf[uint8](),
-		SourceNode:        spec.NullOf[uint64](),
+		FabricIndex:       spec.NullOf[datatype.FabricIndex](),
+		SourceNode:        spec.NullOf[datatype.NodeID](),
 		DataIndex:         spec.ValueOf(userIndex),
 	}})
 }

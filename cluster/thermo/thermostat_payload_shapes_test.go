@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -18,10 +19,10 @@ import (
 // thermoAttrOccupiedHeatingSetpoint / Cooling are 0x0012 / 0x0011 per
 // matter.js packages/model/src/standard/elements/thermostat-cluster.element.ts.
 const (
-	attrLocalTemperature       uint32 = 0x0000
-	attrOccupiedCoolingSetpint uint32 = 0x0011
-	attrOccupiedHeatingSetpint uint32 = 0x0012
-	attrSystemMode             uint32 = 0x001C
+	attrLocalTemperature       datatype.AttributeID = 0x0000
+	attrOccupiedCoolingSetpint datatype.AttributeID = 0x0011
+	attrOccupiedHeatingSetpint datatype.AttributeID = 0x0012
+	attrSystemMode             datatype.AttributeID = 0x001C
 )
 
 // setpointPayload encodes a SetpointRaiseLower payload the way the
@@ -43,7 +44,7 @@ func setpointPayload(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum, amount 
 	return b
 }
 
-func readInt16(t *testing.T, srv *thermo.ThermostatServer, attrID uint32) int16 {
+func readInt16(t *testing.T, srv *thermo.ThermostatServer, attrID datatype.AttributeID) int16 {
 	t.Helper()
 	raw, ok := srv.MatterRead(attrID)
 	if !ok {
@@ -73,10 +74,8 @@ func TestSetpointRaiseLowerAcceptsEveryPayloadShape(t *testing.T) {
 	mode := tdef.SetpointRaiseLowerModeHeat
 
 	shapes := map[string]any{
-		"typed value":    tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: amount},
-		"typed pointer":  &tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: amount},
-		"bridge tag map": map[uint8]any{0: uint64(mode), 1: int64(amount)},
-		"string map":     map[string]any{"mode": uint8(mode), "amount": amount},
+		"typed value":   tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: amount},
+		"typed pointer": &tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: amount},
 	}
 	for name, fields := range shapes {
 		t.Run(name, func(t *testing.T) {
@@ -95,7 +94,8 @@ func TestSetpointRaiseLowerAcceptsEveryPayloadShape(t *testing.T) {
 }
 
 // TestSetpointRaiseLowerRejectsAPayloadItCannotRead covers the refusal
-// paths of the payload normaliser. Each must be an InvalidCommand and
+// paths: every payload but the generated request — the tag map and the
+// string-keyed map included, which the server no longer reads (E8). Each must be an InvalidCommand and
 // must leave the setpoint alone: a command the server cannot read must
 // not move a heating setpoint to a guessed value.
 func TestSetpointRaiseLowerRejectsAPayloadItCannotRead(t *testing.T) {
@@ -150,25 +150,6 @@ func TestSetpointRaiseLowerRejectsAPayloadItCannotRead(t *testing.T) {
 				t.Errorf("OccupiedHeatingSetpoint moved to %d on a rejected payload", got)
 			}
 		})
-	}
-}
-
-// TestSetpointRaiseLowerStringMapAmountDefaultsToZero pins the one
-// optional-looking field in the string-keyed shape. That map is for
-// direct Go callers, and omitting "amount" leaves it at zero — a
-// SetpointRaiseLower that names a mode and moves nothing, which must
-// still succeed rather than be reported as malformed.
-func TestSetpointRaiseLowerStringMapAmountDefaultsToZero(t *testing.T) {
-	t.Parallel()
-	srv := newHeatCool()
-	if _, err := srv.MatterInvoke(
-		context.Background(), tdef.CmdSetpointRaiseLower,
-		map[string]any{"mode": uint8(tdef.SetpointRaiseLowerModeHeat)},
-	); err != nil {
-		t.Fatalf("SetpointRaiseLower: %v", err)
-	}
-	if got := readInt16(t, srv, attrOccupiedHeatingSetpint); got != 2000 {
-		t.Errorf("OccupiedHeatingSetpoint = %d, want the unchanged 2000", got)
 	}
 }
 

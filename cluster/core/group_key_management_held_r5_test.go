@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -29,19 +30,19 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	const (
-		f        uint8  = 2
-		keySet   uint16 = 0x42
-		groupID  uint16 = 0x0101
-		attrGKM         = groupKeyMgmtAttrGroupKeyMap
-		otherFab uint8  = 1
+		f        datatype.FabricIndex = 2
+		keySet   uint16               = 0x42
+		groupID  datatype.GroupID     = 0x0101
+		attrGKM                       = groupKeyMgmtAttrGroupKeyMap
+		otherFab uint8                = 1
 	)
 	rows := []GroupKeyMapStruct{{GroupID: groupID, GroupKeySetID: keySet, FabricIndex: f}}
 	wctx := im.WithFabricFilter(ctx, true, f)
 	newStore := func(t *testing.T) *memstore.Store {
 		t.Helper()
 		st := memstore.New()
-		for _, fi := range []uint8{otherFab, f} {
-			if _, err := st.AddFabric(ctx, store.FabricRecord{FabricIndex: fi, FabricID: uint64(0x0FA0 + int(fi)), CompressedID: [8]byte{fi, 2, 3, 4, 5, 6, 7, 8}}); err != nil {
+		for _, fi := range []uint8{otherFab, uint8(f)} {
+			if _, err := st.AddFabric(ctx, store.FabricRecord{FabricIndex: datatype.FabricIndex(fi), FabricID: datatype.FabricID(0x0FA0 + int(fi)), CompressedID: [8]byte{fi, 2, 3, 4, 5, 6, 7, 8}}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -58,7 +59,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 		}
 		return g, threadChangeListener(t, g)
 	}
-	dropReports := func(t *testing.T, g *GroupKeyManagement, heard *heardAttrs, want []uint32) {
+	dropReports := func(t *testing.T, g *GroupKeyManagement, heard *heardAttrs, want []datatype.AttributeID) {
 		t.Helper()
 		heard.take()
 		v0 := g.MatterDataVersion()
@@ -87,7 +88,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 		remove(t, st)
-		dropReports(t, g, heard, []uint32{attrGKM})
+		dropReports(t, g, heard, []datatype.AttributeID{attrGKM})
 	})
 
 	t.Run("emptied, then written again", func(t *testing.T) {
@@ -106,7 +107,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 		remove(t, st)
-		dropReports(t, g, heard, []uint32{attrGKM})
+		dropReports(t, g, heard, []datatype.AttributeID{attrGKM})
 	})
 
 	t.Run("bound by setGroupKeyMapping", func(t *testing.T) {
@@ -117,7 +118,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 		remove(t, st)
-		dropReports(t, g, heard, []uint32{attrGKM})
+		dropReports(t, g, heard, []datatype.AttributeID{attrGKM})
 	})
 
 	t.Run("read only", func(t *testing.T) {
@@ -131,7 +132,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 			t.Fatal("the GroupKeyMap read failed")
 		}
 		remove(t, st)
-		dropReports(t, g, heard, []uint32{attrGKM})
+		dropReports(t, g, heard, []datatype.AttributeID{attrGKM})
 	})
 
 	t.Run("read only, unread", func(t *testing.T) {

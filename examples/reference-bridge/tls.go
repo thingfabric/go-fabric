@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -137,14 +138,14 @@ func (k *tlsKeys) persistLocked(ctx context.Context) {
 	}
 }
 
-func tlsKeyID(fabricIndex uint8, ccdid uint16) string {
+func tlsKeyID(fabricIndex datatype.FabricIndex, ccdid uint16) string {
 	return fmt.Sprintf("%d/%d", fabricIndex, ccdid)
 }
 
 // GenerateCSR makes (or reuses) ccdid's P-256 key and returns its DER
 // PKCS#10 request, signed ecdsa-with-SHA256, and the raw r‖s signature of
 // the nonce, as chip's P256Keypair::ECDSA_sign_msg returns it.
-func (k *tlsKeys) GenerateCSR(ctx context.Context, fabricIndex uint8, ccdid uint16, newKey bool, nonce []byte) (csr, nonceSignature []byte, err error) {
+func (k *tlsKeys) GenerateCSR(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16, newKey bool, nonce []byte) (csr, nonceSignature []byte, err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	id := tlsKeyID(fabricIndex, ccdid)
@@ -183,7 +184,7 @@ func (k *tlsKeys) CertificateValid(_ context.Context, certificate []byte) bool {
 }
 
 // ClientKeyMatches reports that the certificate carries ccdid's public key.
-func (k *tlsKeys) ClientKeyMatches(_ context.Context, fabricIndex uint8, ccdid uint16, certificate []byte) bool {
+func (k *tlsKeys) ClientKeyMatches(_ context.Context, fabricIndex datatype.FabricIndex, ccdid uint16, certificate []byte) bool {
 	cert, err := x509.ParseCertificate(certificate)
 	if err != nil {
 		return false
@@ -199,7 +200,7 @@ func (k *tlsKeys) ClientKeyMatches(_ context.Context, fabricIndex uint8, ccdid u
 }
 
 // RemoveClientKey drops ccdid's key.
-func (k *tlsKeys) RemoveClientKey(ctx context.Context, fabricIndex uint8, ccdid uint16) {
+func (k *tlsKeys) RemoveClientKey(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	id := tlsKeyID(fabricIndex, ccdid)

@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -46,7 +47,7 @@ func (d *Datastore) anchorOnly(h specserver.CommandHandler) specserver.CommandHa
 	}
 }
 
-func (d *Datastore) commands() map[uint32]specserver.CommandHandler {
+func (d *Datastore) commands() map[datatype.CommandID]specserver.CommandHandler {
 	cmds := d.commandTable()
 	for id, h := range cmds {
 		cmds[id] = d.anchorOnly(h)
@@ -54,8 +55,8 @@ func (d *Datastore) commands() map[uint32]specserver.CommandHandler {
 	return cmds
 }
 
-func (d *Datastore) commandTable() map[uint32]specserver.CommandHandler {
-	return map[uint32]specserver.CommandHandler{
+func (d *Datastore) commandTable() map[datatype.CommandID]specserver.CommandHandler {
+	return map[datatype.CommandID]specserver.CommandHandler{
 		dsdef.CmdAddKeySet: handler("AddKeySet", func(ctx context.Context, r dsdef.AddKeySetRequest) error { // :293-314
 			return d.AddGroupKeySetEntry(ctx, r.GroupKeySet)
 		}),
@@ -81,7 +82,7 @@ func (d *Datastore) commandTable() map[uint32]specserver.CommandHandler {
 			return d.RemoveGroup(ctx, r.GroupId)
 		}),
 		dsdef.CmdAddAdmin: handler("AddAdmin", func(ctx context.Context, r dsdef.AddAdminRequest) error { // :435-465
-			return d.AddAdmin(ctx, AdminEntry(r))
+			return d.AddAdmin(ctx, dsdef.DatastoreAdministratorInformationEntryStruct(r))
 		}),
 		dsdef.CmdUpdateAdmin: handler("UpdateAdmin", func(ctx context.Context, r dsdef.UpdateAdminRequest) error { // :467-489
 			return d.UpdateAdmin(ctx, r.NodeId, r.FriendlyName, r.Icac)

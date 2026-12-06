@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // blockingCommitPresetStore lets New seed it, then blocks the first
@@ -43,10 +44,10 @@ func TestCommitWriteStoresTheValuesStagedWhenItBegan(t *testing.T) {
 	s := presetsAndSchedulesServer(t, func(cfg *ThermostatConfig) {
 		sc := scheduleWithHandle1(360)
 		sc.BuiltIn = spec.ValueOf(true)
-		cfg.Schedules = []Schedule{sc}
+		cfg.Schedules = []tdef.ScheduleStruct{sc}
 		cfg.PresetStore = store
 	})
-	both := []uint32{tdef.AttrPresets, tdef.AttrSchedules}
+	both := []datatype.AttributeID{tdef.AttrPresets, tdef.AttrSchedules}
 	atomicAs(t, s, atomicBeginWrite, both)
 	stage(t, s, tdef.AttrPresets, s.Presets())
 	stage(t, s, tdef.AttrSchedules, s.Schedules()) // keeps built-in 01
@@ -55,7 +56,7 @@ func TestCommitWriteStoresTheValuesStagedWhenItBegan(t *testing.T) {
 	<-store.entered
 	// The same peer, while the commit saves the Presets: a list that
 	// drops the built-in schedule.
-	_ = s.MatterWrite(peerContext(), tdef.AttrSchedules, []Schedule{scheduleAt(480)})
+	_ = s.MatterWrite(peerContext(), tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(480)})
 	close(store.release)
 	resp := <-done
 	if resp.StatusCode != tdef.StatusSuccess {

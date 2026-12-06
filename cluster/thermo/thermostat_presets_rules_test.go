@@ -13,6 +13,7 @@ import (
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -23,33 +24,33 @@ import (
 func TestPresetWriteRules(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	builtIn := newPreset(withHandle([]byte{7}), func(p *thermo.Preset) { p.BuiltIn = spec.ValueOf(true) })
-	cfg := thermostatConfig(5, []thermo.Preset{builtIn})
-	cfg.PresetTypes = []thermo.PresetType{
+	builtIn := newPreset(withHandle([]byte{7}), func(p *tdef.PresetStruct) { p.BuiltIn = spec.ValueOf(true) })
+	cfg := thermostatConfig(5, []tdef.PresetStruct{builtIn})
+	cfg.PresetTypes = []tdef.PresetTypeStruct{
 		{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 5, PresetTypeFeatures: tdef.PresetTypeFeaturesSupportsNames},
 		{PresetScenario: tdef.PresetScenarioSleep, NumberOfPresets: 1, PresetTypeFeatures: tdef.PresetTypeFeaturesSupportsNames},
 	}
 	stored := builtIn // normalisation leaves a preset with a handle and a BuiltIn as it is
-	sleep := func(p *thermo.Preset) { p.PresetScenario = tdef.PresetScenarioSleep }
-	noCool := func(p *thermo.Preset) { p.CoolingSetpoint = nil }
-	noHeat := func(p *thermo.Preset) { p.HeatingSetpoint = nil }
-	hot := func(p *thermo.Preset) { c := int16(3300); p.CoolingSetpoint = &c }
-	nullBuiltIn := func(p *thermo.Preset) { p.BuiltIn = spec.NullOf[bool]() }
+	sleep := func(p *tdef.PresetStruct) { p.PresetScenario = tdef.PresetScenarioSleep }
+	noCool := func(p *tdef.PresetStruct) { p.CoolingSetpoint = nil }
+	noHeat := func(p *tdef.PresetStruct) { p.HeatingSetpoint = nil }
+	hot := func(p *tdef.PresetStruct) { c := int16(3300); p.CoolingSetpoint = &c }
+	nullBuiltIn := func(p *tdef.PresetStruct) { p.BuiltIn = spec.NullOf[bool]() }
 	for name, c := range map[string]struct {
-		presets []thermo.Preset
+		presets []tdef.PresetStruct
 		status  im.StatusCode
 		text    string
 	}{
-		"a handle twice":        {[]thermo.Preset{stored, stored}, im.StatusConstraintError, "Duplicate presetHandle 07"},
-		"a built-in changed":    {[]thermo.Preset{newPreset(withHandle([]byte{7}))}, im.StatusConstraintError, "Cannot change built-in status"},
-		"a new built-in":        {[]thermo.Preset{stored, newPreset(func(p *thermo.Preset) { p.BuiltIn = spec.ValueOf(true) })}, im.StatusConstraintError, "Can not add a new built-in preset"},
-		"a name twice":          {[]thermo.Preset{stored, newPreset(withName("a")), newPreset(withName("a"))}, im.StatusConstraintError, `Duplicate preset name "a" for scenario Occupied`},
-		"a type's count":        {[]thermo.Preset{stored, newPreset(sleep), newPreset(sleep, withName("b"))}, im.StatusResourceExhausted, "Number of presets (2) for scenario Sleep exceeds allowed number (1)"},
-		"no cooling setpoint":   {[]thermo.Preset{stored, newPreset(noCool, withName("c"))}, im.StatusConstraintError, "missing required coolingSetpoint"},
-		"no heating setpoint":   {[]thermo.Preset{stored, newPreset(noHeat, withName("h"))}, im.StatusConstraintError, "missing required heatingSetpoint"},
-		"cooling out of bounds": {[]thermo.Preset{stored, newPreset(hot, withName("t"))}, im.StatusConstraintError, "Preset coolingSetpoint (3300) for scenario Occupied is out of bounds [1600, 3200]"},
-		"the built-in removed":  {[]thermo.Preset{newPreset()}, im.StatusConstraintError, "Cannot remove built-in preset with presetHandle 07"},
-		"an undefined scenario": {[]thermo.Preset{stored, newPreset(func(p *thermo.Preset) { p.PresetScenario = 9 })}, im.StatusConstraintError, "No PresetType defined for scenario 9"},
+		"a handle twice":        {[]tdef.PresetStruct{stored, stored}, im.StatusConstraintError, "Duplicate presetHandle 07"},
+		"a built-in changed":    {[]tdef.PresetStruct{newPreset(withHandle([]byte{7}))}, im.StatusConstraintError, "Cannot change built-in status"},
+		"a new built-in":        {[]tdef.PresetStruct{stored, newPreset(func(p *tdef.PresetStruct) { p.BuiltIn = spec.ValueOf(true) })}, im.StatusConstraintError, "Can not add a new built-in preset"},
+		"a name twice":          {[]tdef.PresetStruct{stored, newPreset(withName("a")), newPreset(withName("a"))}, im.StatusConstraintError, `Duplicate preset name "a" for scenario Occupied`},
+		"a type's count":        {[]tdef.PresetStruct{stored, newPreset(sleep), newPreset(sleep, withName("b"))}, im.StatusResourceExhausted, "Number of presets (2) for scenario Sleep exceeds allowed number (1)"},
+		"no cooling setpoint":   {[]tdef.PresetStruct{stored, newPreset(noCool, withName("c"))}, im.StatusConstraintError, "missing required coolingSetpoint"},
+		"no heating setpoint":   {[]tdef.PresetStruct{stored, newPreset(noHeat, withName("h"))}, im.StatusConstraintError, "missing required heatingSetpoint"},
+		"cooling out of bounds": {[]tdef.PresetStruct{stored, newPreset(hot, withName("t"))}, im.StatusConstraintError, "Preset coolingSetpoint (3300) for scenario Occupied is out of bounds [1600, 3200]"},
+		"the built-in removed":  {[]tdef.PresetStruct{newPreset()}, im.StatusConstraintError, "Cannot remove built-in preset with presetHandle 07"},
+		"an undefined scenario": {[]tdef.PresetStruct{stored, newPreset(func(p *tdef.PresetStruct) { p.PresetScenario = 9 })}, im.StatusConstraintError, "No PresetType defined for scenario 9"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -60,7 +61,7 @@ func TestPresetWriteRules(t *testing.T) {
 	srv := mustNew(t, cfg)
 	kept := stored
 	nullBuiltIn(&kept)
-	if err := srv.SetPresets(ctx, []thermo.Preset{kept, newPreset(nullBuiltIn, withName("n"))}); err != nil {
+	if err := srv.SetPresets(ctx, []tdef.PresetStruct{kept, newPreset(nullBuiltIn, withName("n"))}); err != nil {
 		t.Fatal(err)
 	}
 	got := srv.Presets()
@@ -83,7 +84,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 		t.Error("Occupancy served without OCC")
 	}
 
-	srv := mustNew(t, thermostatConfig(5, []thermo.Preset{}))
+	srv := mustNew(t, thermostatConfig(5, []tdef.PresetStruct{}))
 	if err := srv.SetActivePresetHandle(ctx, make([]byte, 17)); err == nil {
 		t.Error("a 17-byte ActivePresetHandle accepted")
 	}
@@ -102,7 +103,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 		_, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdAtomicRequest, fields)
 		wantStatusCode(t, err, im.StatusInvalidCommand, "")
 	}
-	if _, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdAtomicRequest, &tdef.AtomicRequestRequest{RequestType: rollbackWrite, AttributeRequests: []uint32{presetsAttribute}}); specserver.StatusOf(err) != im.StatusInvalidInState {
+	if _, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdAtomicRequest, &tdef.AtomicRequestRequest{RequestType: rollbackWrite, AttributeRequests: []datatype.AttributeID{presetsAttribute}}); specserver.StatusOf(err) != im.StatusInvalidInState {
 		t.Errorf("a RollbackWrite without a BeginWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
 	if err := srv.MatterWrite(remoteCtx(1, 5), presetsAttribute, "not a list"); err == nil {
@@ -122,7 +123,7 @@ func TestSetAbsoluteSetpointLimit(t *testing.T) {
 	if err := srv.SetAbsoluteSetpointLimit(tdef.AttrOccupiedHeatingSetpoint, 1); err == nil {
 		t.Error("a setpoint taken for an absolute limit")
 	}
-	for attr, v := range map[uint32]int16{
+	for attr, v := range map[datatype.AttributeID]int16{
 		tdef.AttrAbsMinHeatSetpointLimit: 600, tdef.AttrAbsMaxHeatSetpointLimit: 3100,
 		tdef.AttrAbsMinCoolSetpointLimit: 1500, tdef.AttrAbsMaxCoolSetpointLimit: 3300,
 	} {
@@ -155,16 +156,16 @@ type sinkRecorder struct {
 
 func (s *sinkRecorder) SetSystemMode(context.Context, uint8) error { return s.err }
 
-func (s *sinkRecorder) SetSetpoint(_ context.Context, attrID uint32, _ int16, companions []thermo.SetpointChange) error {
-	s.calls = append(s.calls, attrID)
+func (s *sinkRecorder) SetSetpoint(_ context.Context, attrID datatype.AttributeID, _ int16, companions []tdef.SetpointChange) error {
+	s.calls = append(s.calls, uint32(attrID))
 	for _, c := range companions {
-		s.calls = append(s.calls, c.AttrID)
+		s.calls = append(s.calls, uint32(c.AttrID))
 	}
 	return s.err
 }
 
 func (s *sinkRecorder) SetTemperatureSetpointHold(context.Context, uint8) error {
-	s.calls = append(s.calls, tdef.AttrTemperatureSetpointHold)
+	s.calls = append(s.calls, uint32(tdef.AttrTemperatureSetpointHold))
 	return s.err
 }
 
@@ -174,13 +175,13 @@ func (s *sinkRecorder) SetTemperatureSetpointHold(context.Context, uint8) error 
 func TestSetActivePresetRequestGoesThroughTheSink(t *testing.T) {
 	t.Parallel()
 	sink := &sinkRecorder{}
-	cfg := thermostatConfig(5, []thermo.Preset{setpointPreset(1, 2200, 2700)})
+	cfg := thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2200, 2700)})
 	cfg.Sink = sink
 	srv := mustNew(t, cfg)
 	if err := activate(t, srv, []byte{1}); err != nil {
 		t.Fatal(err)
 	}
-	if len(sink.calls) != 2 || sink.calls[0] != tdef.AttrOccupiedHeatingSetpoint || sink.calls[1] != tdef.AttrOccupiedCoolingSetpoint {
+	if len(sink.calls) != 2 || datatype.AttributeID(sink.calls[0]) != tdef.AttrOccupiedHeatingSetpoint || datatype.AttributeID(sink.calls[1]) != tdef.AttrOccupiedCoolingSetpoint {
 		t.Errorf("Sink calls %v, want heating then cooling", sink.calls)
 	}
 	if err := activate(t, srv, nil); err != nil {

@@ -18,20 +18,10 @@ import (
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/specseam"
-)
-
-// OccupancyClusterID is the OccupancySensing cluster id.
-const OccupancyClusterID = occdef.ClusterID
-
-// Generated types the OccupancySensing server speaks.
-type (
-	// OccupancyFeature is a FeatureMap bit.
-	OccupancyFeature = occdef.Feature
-	// OccupancyHoldTimeLimits bounds HoldTime.
-	OccupancyHoldTimeLimits = occdef.HoldTimeLimitsStruct
 )
 
 // OccupancyConfig carries the construction parameters of an [Occupancy].
@@ -41,16 +31,16 @@ type OccupancyConfig struct {
 	// Features is the FeatureMap: at least one detector type (OTHER, PIR,
 	// US, PHY, AIR, RAD, RFS, VIS: "O.a+"), and OccupancyEvent (OCCEVENT)
 	// for the OccupancyChanged event.
-	Features OccupancyFeature
+	Features occdef.Feature
 	// Attributes are the optional attributes served: HoldTime — which
 	// brings HoldTimeLimits and the hold timer — and the deprecated delay
 	// attributes the definition gates on it.
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 	// Events are the optional events served beyond the selection's.
-	Events []uint32
+	Events []datatype.EventID
 	// HoldTimeLimits is fixed; nil is chip's empty limits, sanitised as
 	// chip's SetHoldTimeLimits does to {1, 10, 1}.
-	HoldTimeLimits *OccupancyHoldTimeLimits
+	HoldTimeLimits *occdef.HoldTimeLimitsStruct
 	// HoldTime is the value the host persisted; nil starts at
 	// HoldTimeLimits.HoldTimeDefault. A value outside the limits refuses
 	// construction with CONSTRAINT_ERROR, as matter.js validates the
@@ -120,7 +110,7 @@ type Occupancy struct {
 	// change notification reaches the host: a listener that sets this
 	// server again returns (R2-P1-dr-rest-01).
 	mu         sync.Mutex
-	endpoint   uint16
+	endpoint   datatype.EndpointNumber
 	hold       bool      // HoldTime served: chip's IsHoldTimeEnabled
 	limits     [3]uint16 // min, max, default
 	holdTime   uint16
@@ -138,8 +128,8 @@ type Occupancy struct {
 type occStore struct {
 	tx      *changetx.Tx
 	origin  contract.Origin
-	values  map[uint32]any
-	changed []uint32
+	values  map[datatype.AttributeID]any
+	changed []datatype.AttributeID
 }
 
 // errHoldTimeQueued tells MatterWrite that the Sink queued the HoldTime
@@ -167,7 +157,7 @@ var (
 
 // holdTimeAliases are the deprecated attributes chip reads and writes as
 // HoldTime (OccupancySensingCluster.cpp:151-155, :170-173).
-var holdTimeAliases = []uint32{
+var holdTimeAliases = []datatype.AttributeID{
 	occdef.AttrPirOccupiedToUnoccupiedDelay,
 	occdef.AttrUltrasonicOccupiedToUnoccupiedDelay,
 	occdef.AttrPhysicalContactOccupiedToUnoccupiedDelay,
@@ -180,7 +170,7 @@ var holdTimeAliases = []uint32{
 // type PirAndUltrasonic, Pir, else PhysicalContact. ok is false when none
 // of the three is selected; typed is false when the bitmap leaves the type
 // unset (Ultrasonic alone), as there.
-func OccupancySensorTypeFor(features OccupancyFeature) (kind occdef.OccupancySensorTypeEnum, bitmap occdef.OccupancySensorTypeBitmap, typed, ok bool) {
+func OccupancySensorTypeFor(features occdef.Feature) (kind occdef.OccupancySensorTypeEnum, bitmap occdef.OccupancySensorTypeBitmap, typed, ok bool) {
 	if features&occdef.FeaturePassiveInfrared != 0 {
 		bitmap |= occdef.OccupancySensorTypeBitmapPir
 	}
@@ -229,13 +219,13 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 	// SelectDefaultValue, Pir (0), as the kit's generated default does
 	// (device fillSelectDefaults).
 	kind, bitmap, _, _ := OccupancySensorTypeFor(cfg.Features)
-	initial := map[uint32]any{
+	initial := map[datatype.AttributeID]any{
 		occdef.AttrOccupancy:                 occdef.OccupancyBitmap(0),
 		occdef.AttrOccupancySensorType:       kind,
 		occdef.AttrOccupancySensorTypeBitmap: bitmap,
 	}
 	if o.hold {
-		var limits OccupancyHoldTimeLimits
+		var limits occdef.HoldTimeLimitsStruct
 		if cfg.HoldTimeLimits != nil {
 			limits = *cfg.HoldTimeLimits
 		}
@@ -268,14 +258,14 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 // sanitizeOccupancyLimits is chip's SetHoldTimeLimits sanitising
 // (OccupancySensingCluster.cpp:333-351): min at least 1, max at least
 // max(10, min), default clamped into them.
-func sanitizeOccupancyLimits(l OccupancyHoldTimeLimits) [3]uint16 {
+func sanitizeOccupancyLimits(l occdef.HoldTimeLimitsStruct) [3]uint16 {
 	lo := max(1, l.HoldTimeMin)
 	hi := max(10, lo, l.HoldTimeMax)
 	return [3]uint16{lo, hi, min(max(l.HoldTimeDefault, lo), hi)}
 }
 
-func (o *Occupancy) limitsValue() OccupancyHoldTimeLimits {
-	return OccupancyHoldTimeLimits{HoldTimeMin: o.limits[0], HoldTimeMax: o.limits[1], HoldTimeDefault: o.limits[2]}
+func (o *Occupancy) limitsValue() occdef.HoldTimeLimitsStruct {
+	return occdef.HoldTimeLimitsStruct{HoldTimeMin: o.limits[0], HoldTimeMax: o.limits[1], HoldTimeDefault: o.limits[2]}
 }
 
 // emitOccupancyChanged is #emitOccupancyChanged
@@ -291,7 +281,7 @@ func (o *Occupancy) emitOccupancyChanged() {
 type occSource struct{ o *Occupancy }
 
 // MatterAttribute implements [specserver.Source].
-func (s occSource) MatterAttribute(attrID uint32) (any, bool) {
+func (s occSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	if !slices.Contains(holdTimeAliases, attrID) {
 		return nil, false
 	}
@@ -308,7 +298,7 @@ type occSink struct{ o *Occupancy }
 // and its store queued with the decision, so the write answers
 // errHoldTimeQueued for the generated server not to store it again, or
 // errHoldTimeKept when it is the hold time held.
-func (k occSink) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
+func (k occSink) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, value any) error {
 	if attrID != occdef.AttrHoldTime {
 		return nil
 	}
@@ -355,7 +345,7 @@ func (o *Occupancy) setHoldTime(tx *changetx.Tx, h uint16, origin contract.Origi
 			o.armLocked(hold - elapsed)
 		}
 	}
-	var aliases []uint32
+	var aliases []datatype.AttributeID
 	for _, id := range holdTimeAliases {
 		if o.Serves(id) {
 			aliases = append(aliases, id)
@@ -367,7 +357,7 @@ func (o *Occupancy) setHoldTime(tx *changetx.Tx, h uint16, origin contract.Origi
 	if elapsedAll {
 		o.queueOccupancyLocked(tx, false)
 	}
-	o.pending = append(o.pending, occStore{tx: tx, origin: origin, values: map[uint32]any{occdef.AttrHoldTime: h}})
+	o.pending = append(o.pending, occStore{tx: tx, origin: origin, values: map[datatype.AttributeID]any{occdef.AttrHoldTime: h}})
 	o.mu.Unlock()
 	o.publish()
 	return true, nil
@@ -434,7 +424,7 @@ func (o *Occupancy) queueOccupancyLocked(tx *changetx.Tx, occupied bool) {
 	if occupied {
 		bitmap = occdef.OccupancyOccupied
 	}
-	o.pending = append(o.pending, occStore{tx: tx, origin: contract.OriginHostSet, values: map[uint32]any{occdef.AttrOccupancy: bitmap}})
+	o.pending = append(o.pending, occStore{tx: tx, origin: contract.OriginHostSet, values: map[datatype.AttributeID]any{occdef.AttrOccupancy: bitmap}})
 }
 
 // publish makes the queued stores in the order they were decided, outside
@@ -487,7 +477,7 @@ func (o *Occupancy) publish() {
 // again. A set that finds another goroutine storing — the listener's own
 // among them — leaves its store to that goroutine and returns before it
 // is made.
-func (o *Occupancy) SetAttributes(values map[uint32]any) error {
+func (o *Occupancy) SetAttributes(values map[datatype.AttributeID]any) error {
 	rest := maps.Clone(values)
 	var occ *bool
 	if v, ok := rest[occdef.AttrOccupancy]; ok {
@@ -500,7 +490,7 @@ func (o *Occupancy) SetAttributes(values map[uint32]any) error {
 		occ = &occupied
 	}
 	var hold *uint16
-	for _, id := range append([]uint32{occdef.AttrHoldTime}, holdTimeAliases...) {
+	for _, id := range append([]datatype.AttributeID{occdef.AttrHoldTime}, holdTimeAliases...) {
 		v, ok := rest[id]
 		if !ok {
 			continue
@@ -568,7 +558,7 @@ func (o *Occupancy) HoldTime() uint16 {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (o *Occupancy) MatterDataVersion() uint32 { return o.srv.MatterDataVersion() }
+func (o *Occupancy) MatterDataVersion() datatype.DataVersion { return o.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (o *Occupancy) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -576,11 +566,13 @@ func (o *Occupancy) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 }
 
 // MatterRead resolves an attribute.
-func (o *Occupancy) MatterRead(attrID uint32) (any, bool) { return o.srv.MatterRead(attrID) }
+func (o *Occupancy) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return o.srv.MatterRead(attrID)
+}
 
 // MatterWrite applies a controller's write: HoldTime, or a deprecated
 // delay attribute as HoldTime (OccupancySensingCluster.cpp:170-181).
-func (o *Occupancy) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (o *Occupancy) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := o.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -590,7 +582,7 @@ func (o *Occupancy) MatterWrite(ctx context.Context, attrID uint32, value any) e
 // with the hold time under the server's lock (chip's same-value no-op,
 // OccupancySensingCluster.cpp:212-215) — or the generated server's store
 // changed the value.
-func (o *Occupancy) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (o *Occupancy) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if slices.Contains(holdTimeAliases, attrID) && o.Serves(attrID) {
 		attrID = occdef.AttrHoldTime
 	}
@@ -608,7 +600,7 @@ func (o *Occupancy) MatterWriteChanged(ctx context.Context, attrID uint32, value
 }
 
 // MatterInvoke answers every command: the cluster has none.
-func (o *Occupancy) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (o *Occupancy) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &o.SelfHeld, cmdID, fields)
 }
 
@@ -619,7 +611,7 @@ func (o *Occupancy) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (o *Occupancy) SetEndpoint(endpoint uint16) {
+func (o *Occupancy) SetEndpoint(endpoint datatype.EndpointNumber) {
 	o.mu.Lock()
 	o.endpoint = endpoint
 	o.mu.Unlock()

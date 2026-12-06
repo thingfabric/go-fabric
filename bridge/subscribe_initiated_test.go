@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -31,8 +32,8 @@ func TestSendInitiatedReport_FreshExchange(t *testing.T) {
 		bridgeKey := bytes.Repeat([]byte{0xAA}, 16)
 		peerKey := bytes.Repeat([]byte{0xBB}, 16)
 		const (
-			bridgeNodeID uint64 = 0xBBBBAAAA
-			peerNodeID   uint64 = 0xCCCCDDDD
+			bridgeNodeID datatype.NodeID = 0xBBBBAAAA
+			peerNodeID   datatype.NodeID = 0xCCCCDDDD
 		)
 		bridgeSess, err := channel.New(channel.Config{
 			EncryptKey:     bridgeKey,
@@ -64,18 +65,18 @@ func TestSendInitiatedReport_FreshExchange(t *testing.T) {
 			t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
 		}
 
-		const sessionID uint16 = 1
+		const sessionID datatype.SessionID = 1
 		b := &Bridge{}
 		b.listener = listener
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-			if id == sessionID {
+			if datatype.SessionID(id) == sessionID {
 				return bridgeSess, true
 			}
 			return nil, false
 		})
 		b.outboundReliable = newOutboundReliableTracker(nil, nil)
 
-		const peerExchangeID uint16 = 7
+		const peerExchangeID datatype.ExchangeID = 7
 		target := subTarget{
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
@@ -166,8 +167,8 @@ func TestSendInitiatedReport_MonotonicallyIncreasing(t *testing.T) {
 		bridgeKey := bytes.Repeat([]byte{0xCC}, 16)
 		peerKey := bytes.Repeat([]byte{0xDD}, 16)
 		const (
-			bridgeNodeID uint64 = 0x1111AAAA
-			peerNodeID   uint64 = 0x2222BBBB
+			bridgeNodeID datatype.NodeID = 0x1111AAAA
+			peerNodeID   datatype.NodeID = 0x2222BBBB
 		)
 		bridgeSess, err := channel.New(channel.Config{
 			EncryptKey:     bridgeKey,
@@ -189,11 +190,11 @@ func TestSendInitiatedReport_MonotonicallyIncreasing(t *testing.T) {
 			t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
 		}
 
-		const sessionID uint16 = 2
+		const sessionID datatype.SessionID = 2
 		b := &Bridge{}
 		b.listener = listener
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-			if id == sessionID {
+			if datatype.SessionID(id) == sessionID {
 				return bridgeSess, true
 			}
 			return nil, false

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -156,7 +157,7 @@ func TestInvokeRequest_ConsumedContainerRejectIsNotDrainedTwice(t *testing.T) {
 		t.Fatalf("decoded %d invokes, want 2", len(req.Invokes))
 	}
 	for i, inv := range req.Invokes {
-		if inv.DecodeStatus != StatusInvalidCommand || inv.Path.Command != uint32(i+1) {
+		if inv.DecodeStatus != StatusInvalidCommand || inv.Path.Command != datatype.CommandID(i+1) {
 			t.Errorf("invoke %d = %+v, want InvalidCommand on command %d", i, inv, i+1)
 		}
 	}

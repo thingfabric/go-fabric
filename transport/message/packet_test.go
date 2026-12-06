@@ -23,8 +23,8 @@ func TestMarshalPacketGroupConstraint(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MarshalPacket: %v", err)
 	}
-	if !bytes.Equal(b, good.Marshal()) {
-		t.Errorf("MarshalPacket % X != Marshal % X", b, good.Marshal())
+	if !bytes.Equal(b, good.marshal()) {
+		t.Errorf("MarshalPacket % X != Marshal % X", b, good.marshal())
 	}
 	// Message Flags S|DSIZ=group, Security Flags P|Group (matter.js
 	// encodePacketHeader :490-495).
@@ -44,7 +44,7 @@ func TestMarshalPacketGroupConstraint(t *testing.T) {
 
 	// A unicast header encodes as Marshal does, with or without ids.
 	uni := Header{SessionID: 3, MessageCounter: 1, DestSize: DestNodeID, DestNodeID: 5}
-	if b, err := uni.MarshalPacket(); err != nil || !bytes.Equal(b, uni.Marshal()) {
+	if b, err := uni.MarshalPacket(); err != nil || !bytes.Equal(b, uni.marshal()) {
 		t.Errorf("unicast: % X, %v", b, err)
 	}
 }

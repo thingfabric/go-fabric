@@ -14,6 +14,7 @@ package diag
 import (
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 )
 
@@ -67,12 +68,12 @@ type SessionDiagnostics struct {
 // SessionInfo is one open PASE or CASE session.
 type SessionInfo struct {
 	// ID is the local session id.
-	ID uint16
+	ID datatype.SessionID
 	// FabricIndex is the session's fabric; 0 for a PASE session before
 	// AddNOC.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// PeerNodeID and LocalNodeID are the session's two node ids.
-	PeerNodeID, LocalNodeID uint64
+	PeerNodeID, LocalNodeID datatype.NodeID
 	// PASE is true for a commissioning (PASE) session, false for CASE.
 	PASE bool
 	// Subscriptions counts the subscriptions riding on the session.
@@ -129,8 +130,8 @@ type Occupancy struct {
 // service and its client node know.
 type PeerInfo struct {
 	// FabricIndex and NodeID are the peer's address.
-	FabricIndex uint8
-	NodeID      uint64
+	FabricIndex datatype.FabricIndex
+	NodeID      datatype.NodeID
 	// Registered is true when a commissioned client node of the
 	// controller's registry has this address; a peer the host added
 	// itself (peer.Set.AddKnownPeer) has none.
@@ -168,5 +169,5 @@ type PeerInfo struct {
 	SubscriptionActive bool
 	// SessionIDs are the ids of the peer's sessions, each listed in
 	// [SessionDiagnostics].Sessions.
-	SessionIDs []uint16
+	SessionIDs []datatype.SessionID
 }

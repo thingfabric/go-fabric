@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ecodef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestFabricScopedDefaults: Binding and EcosystemInformation, whose
@@ -36,7 +37,7 @@ func TestFabricScopedDefaults(t *testing.T) {
 	if eco == nil {
 		t.Fatal("BridgedNode mounts no EcosystemInformation when opted in")
 	}
-	for _, attr := range []uint32{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {
+	for _, attr := range []datatype.AttributeID{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {
 		v, ok := eco.Underlying().MatterRead(attr)
 		list, isList := v.(spec.List[spec.Encodable])
 		if !ok || !isList || len(list) != 0 {
@@ -44,7 +45,7 @@ func TestFabricScopedDefaults(t *testing.T) {
 		}
 	}
 
-	if _, err := NewDoorbell(testOptions("b2"), withInitial(0x001E, map[uint32]any{0: nil})); !errors.Is(err, ErrConfiguration) {
+	if _, err := NewDoorbell(testOptions("b2"), withInitial(0x001E, map[datatype.AttributeID]any{0: nil})); !errors.Is(err, ErrConfiguration) {
 		t.Errorf("initial values for Binding: %v, want ErrConfiguration", err)
 	}
 	if _, err := NewOtaRequestor(testOptions("ota")); !errors.Is(err, ErrNoDefaultServer) {

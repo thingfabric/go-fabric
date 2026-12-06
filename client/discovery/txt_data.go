@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Bounds of the numeric TXT keys. Mirrors matter.js 0ceb202d
@@ -43,7 +45,7 @@ type TXTData struct {
 	// parsed value.
 	VP *string
 	// DT is the device type.
-	DT *uint32
+	DT *datatype.DeviceTypeID
 	// DN is the device name.
 	DN *string
 	// RI is the rotating device identifier.
@@ -121,7 +123,7 @@ func ParseTXTData(p Parameters) TXTData {
 		}
 	}
 	if v, ok := parseTxtDecimalPtr(p, "DT", maxUint32); ok {
-		dt := narrow32(v)
+		dt := datatype.DeviceTypeID(narrow32(v))
 		dd.DT = &dt
 	}
 	if v, ok := parseTxtDecimalPtr(p, "PH", maxUint32); ok && v != 0 {

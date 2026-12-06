@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/store"
@@ -410,11 +411,11 @@ func bindingKey(ep *endpoint.Endpoint) string {
 // storedBinding is one Binding entry as the store keeps it; an absent
 // field is its zero (core.TargetStruct's sentinels).
 type storedBinding struct {
-	Node        uint64 `json:"node,omitempty"`
-	Group       uint16 `json:"group,omitempty"`
-	Endpoint    uint16 `json:"endpoint,omitempty"`
-	Cluster     uint32 `json:"cluster,omitempty"`
-	FabricIndex uint8  `json:"fabricIndex"`
+	Node        datatype.NodeID         `json:"node,omitempty"`
+	Group       datatype.GroupID        `json:"group,omitempty"`
+	Endpoint    datatype.EndpointNumber `json:"endpoint,omitempty"`
+	Cluster     datatype.ClusterID      `json:"cluster,omitempty"`
+	FabricIndex datatype.FabricIndex    `json:"fabricIndex"`
 	// EndpointPresent / ClusterPresent keep a target naming endpoint 0
 	// or cluster 0 (core.TargetStruct's presence flags); absent in a list
 	// stored before they existed, which then reads as before.

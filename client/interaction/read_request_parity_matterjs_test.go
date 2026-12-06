@@ -19,6 +19,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -66,15 +67,15 @@ func readFieldPresent(t *testing.T, payload []byte, tag uint32) bool {
 	return false
 }
 
-func readAttr(endpoint uint16, cluster, attribute uint32) im.ConcreteAttributePath {
+func readAttr(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: endpoint, Cluster: cluster, Attribute: attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
-func readCluster(endpoint uint16, cluster uint32) im.ConcreteAttributePath {
+func readCluster(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: endpoint, Cluster: cluster, HasEndpoint: true, HasCluster: true}
 }
 
-func readEvents(endpoint uint16, cluster uint32) im.ConcreteEventPath {
+func readEvents(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) im.ConcreteEventPath {
 	return im.ConcreteEventPath{Endpoint: endpoint, Cluster: cluster, HasEndpoint: true, HasCluster: true}
 }
 

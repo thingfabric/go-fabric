@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The fake host ports of declaredCases, in the generated types.
@@ -115,7 +116,7 @@ func (fakeSmoke) SmokeCOState() smokedef.State { return smokedef.State{} }
 // put on the declaration: the declaration with its port (or, for a server
 // that needs none, its Initial) mounts the module's server.
 func declaredCases() []struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	build   func() (*Device, error)
 	want    any
 } {
@@ -132,7 +133,7 @@ func declaredCases() []struct {
 	minT, maxT, setT := int16(0), int16(10000), int16(5000)
 	heater := whmgdef.WaterHeaterHeatSourceImmersionElement1
 	return []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		build   func() (*Device, error)
 		want    any
 	}{

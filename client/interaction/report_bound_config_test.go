@@ -30,7 +30,10 @@ func readPastBound(t *testing.T, s *scripted, c *interaction.Interaction) (sent,
 	value := bytes.Repeat([]byte{0xA5}, 1000)
 	chunk := encode(t, func(e *tlv.Encoder) {
 		im.ReportData{MoreChunkedMessages: true, Reports: []im.AttributeReport{{Path: path, Value: im.AttributeValue{Value: value}}}}.
-			MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { e.PutOctets(tag, v.Value.([]byte)) })
+			MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+				e.PutOctets(tag, v.Value.([]byte))
+				return nil
+			})
 	})
 	to := s.next(t)
 	charge := interaction.ReportChunkCharge(chunk)

@@ -17,6 +17,7 @@ import (
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -99,7 +100,7 @@ func keyOf(seed byte) []byte {
 	return k
 }
 
-func attrReport(cluster, attr uint32, v im.AttributeValue) im.AttributeReport {
+func attrReport(cluster datatype.ClusterID, attr datatype.AttributeID, v im.AttributeValue) im.AttributeReport {
 	return im.AttributeReport{
 		Path:  im.ConcreteAttributePath{Endpoint: 1, Cluster: cluster, Attribute: attr},
 		Value: v,

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,29 +26,29 @@ type sink struct {
 	err    error
 }
 
-func (s *sink) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
+func (s *sink) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, value any) error {
 	s.writes = append(s.writes, value)
 	return s.err
 }
 
-type source map[uint32]any
+type source map[datatype.AttributeID]any
 
-func (s source) MatterAttribute(attrID uint32) (any, bool) {
+func (s source) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	v, ok := s[attrID]
 	return v, ok
 }
 
 type emitted struct {
-	endpoint uint16
-	cluster  uint32
-	event    uint32
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
+	event    datatype.EventID
 	data     any
 	priority contract.EventPriority
 }
 
 type emitter struct{ events []emitted }
 
-func (e *emitter) MatterEmitEvent(endpoint uint16, clusterID, event uint32, data any, priority contract.EventPriority) {
+func (e *emitter) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	e.events = append(e.events, emitted{endpoint, clusterID, event, data, priority})
 }
 
@@ -60,7 +61,7 @@ var products = spec.List[hepa.ReplacementProductStruct]{
 func hepaServer(t *testing.T, cfg specserver.Config) *specserver.Server {
 	t.Helper()
 	if cfg.Initial == nil {
-		cfg.Initial = map[uint32]any{
+		cfg.Initial = map[datatype.AttributeID]any{
 			hepa.AttrCondition:              uint8(40),
 			hepa.AttrChangeIndication:       hepa.ChangeIndicationCritical, // a generated enum type
 			hepa.AttrReplacementProductList: products,
@@ -74,8 +75,8 @@ func hepaServer(t *testing.T, cfg specserver.Config) *specserver.Server {
 	}
 	srv, err := specserver.New(hepa.Definition, specserver.Selection{
 		Features:   uint32(hepa.FeatureCondition | hepa.FeatureReplacementProductList),
-		Attributes: []uint32{hepa.AttrLastChangedTime},
-		Commands:   []uint32{hepa.CmdResetCondition},
+		Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime},
+		Commands:   []datatype.CommandID{hepa.CmdResetCondition},
 	}, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -96,10 +97,10 @@ func TestNewServerRefuses(t *testing.T) {
 		{"unknown feature", hepa.Definition, specserver.Selection{Features: 1 << 3}, specserver.Config{}, spec.ErrUnknownFeature},
 		{"fabric-scoped", binding.Definition, specserver.Selection{}, specserver.Config{}, specserver.ErrFabricScoped},
 		{"fabric-scoped by feature", icdmanagement.Definition, specserver.Selection{Features: uint32(icdmanagement.FeatureCheckInProtocolSupport)}, specserver.Config{}, specserver.ErrFabricScoped},
-		{"initial list too long", hepa.Definition, specserver.Selection{Features: uint32(hepa.FeatureReplacementProductList)}, specserver.Config{Initial: map[uint32]any{hepa.AttrReplacementProductList: slices.Repeat(products, 6)}}, specserver.ErrInvalidValue},
-		{"initial not served", hepa.Definition, specserver.Selection{}, specserver.Config{Initial: map[uint32]any{hepa.AttrCondition: uint8(1)}}, specserver.ErrNotServed},
-		{"initial out of constraint", hepa.Definition, specserver.Selection{Features: uint32(hepa.FeatureCondition)}, specserver.Config{Initial: map[uint32]any{hepa.AttrCondition: uint8(101)}}, specserver.ErrInvalidValue},
-		{"initial enum without its feature", hepa.Definition, specserver.Selection{}, specserver.Config{Initial: map[uint32]any{hepa.AttrChangeIndication: hepa.ChangeIndicationWarning}}, specserver.ErrInvalidValue},
+		{"initial list too long", hepa.Definition, specserver.Selection{Features: uint32(hepa.FeatureReplacementProductList)}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrReplacementProductList: slices.Repeat(products, 6)}}, specserver.ErrInvalidValue},
+		{"initial not served", hepa.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrCondition: uint8(1)}}, specserver.ErrNotServed},
+		{"initial out of constraint", hepa.Definition, specserver.Selection{Features: uint32(hepa.FeatureCondition)}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrCondition: uint8(101)}}, specserver.ErrInvalidValue},
+		{"initial enum without its feature", hepa.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrChangeIndication: hepa.ChangeIndicationWarning}}, specserver.ErrInvalidValue},
 	}
 	for _, tc := range cases {
 		if _, err := specserver.New(tc.def, tc.opts, tc.cfg); !errors.Is(err, tc.want) {
@@ -111,7 +112,7 @@ func TestNewServerRefuses(t *testing.T) {
 func TestServerRead(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{Source: source{hepa.AttrCondition: uint8(7)}})
-	want := map[uint32]any{
+	want := map[datatype.AttributeID]any{
 		spec.AttrFeatureMap:       uint32(hepa.FeatureCondition | hepa.FeatureReplacementProductList),
 		spec.AttrClusterRevision:  hepa.Revision,
 		hepa.AttrCondition:        uint8(7), // the Source ahead of the stored 40
@@ -134,7 +135,7 @@ func TestServerRead(t *testing.T) {
 	if v, ok := srv.MatterRead(hepa.AttrInPlaceIndicator); ok {
 		t.Errorf("an attribute not served is absent, got %#v", v)
 	}
-	if !slices.Equal(srv.MatterAttributes(), []uint32{0, 1, 2, 4, 5}) {
+	if !slices.Equal(srv.MatterAttributes(), []datatype.AttributeID{0, 1, 2, 4, 5}) {
 		t.Errorf("attributes %v", srv.MatterAttributes())
 	}
 }
@@ -143,7 +144,7 @@ func TestServerWrite(t *testing.T) {
 	t.Parallel()
 	sk := &sink{}
 	srv := hepaServer(t, specserver.Config{Sink: sk})
-	var seen [][]uint32
+	var seen [][]datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; seen = append(seen, ids) })
 	ctx := context.Background()
 
@@ -155,7 +156,7 @@ func TestServerWrite(t *testing.T) {
 	if got, _ := srv.MatterRead(hepa.AttrLastChangedTime); got != uint32(1000) || v1 == v0 {
 		t.Errorf("after write: %#v, version %d → %d", got, v0, v1)
 	}
-	if len(seen) != 1 || !slices.Equal(seen[0], []uint32{hepa.AttrLastChangedTime}) {
+	if len(seen) != 1 || !slices.Equal(seen[0], []datatype.AttributeID{hepa.AttrLastChangedTime}) {
 		t.Errorf("notified %v", seen)
 	}
 	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint32(1000)); err != nil || srv.MatterDataVersion() != v1 || len(seen) != 1 {
@@ -179,7 +180,7 @@ func TestServerWrite(t *testing.T) {
 		t.Errorf("a refused write is stored: %#v", got)
 	}
 	for _, c := range []struct {
-		attr   uint32
+		attr   datatype.AttributeID
 		value  any
 		status im.StatusCode
 	}{
@@ -197,7 +198,7 @@ func TestServerWrite(t *testing.T) {
 func TestServerSet(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
-	var seen [][]uint32
+	var seen [][]datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; seen = append(seen, ids) })
 	v0 := srv.MatterDataVersion()
 
@@ -213,14 +214,14 @@ func TestServerSet(t *testing.T) {
 	if err := srv.Set(hepa.AttrCondition, uint8(30)); err != nil || srv.MatterDataVersion() != v1 {
 		t.Errorf("an equal value changes nothing: %v", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{
 		hepa.AttrChangeIndication: hepa.ChangeIndicationOk,
 		hepa.AttrCondition:        uint8(100),
 		hepa.AttrLastChangedTime:  uint32(3),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if want := [][]uint32{{hepa.AttrCondition}, {hepa.AttrCondition, hepa.AttrChangeIndication, hepa.AttrLastChangedTime}}; len(seen) != 2 || !slices.Equal(seen[0], want[0]) || !slices.Equal(seen[1], want[1]) {
+	if want := [][]datatype.AttributeID{{hepa.AttrCondition}, {hepa.AttrCondition, hepa.AttrChangeIndication, hepa.AttrLastChangedTime}}; len(seen) != 2 || !slices.Equal(seen[0], want[0]) || !slices.Equal(seen[1], want[1]) {
 		t.Errorf("notified %v", seen)
 	}
 	if srv.MatterDataVersion() != v1+1 {
@@ -229,7 +230,7 @@ func TestServerSet(t *testing.T) {
 
 	for _, c := range []struct {
 		name  string
-		attr  uint32
+		attr  datatype.AttributeID
 		value any
 		want  error
 	}{
@@ -245,7 +246,7 @@ func TestServerSet(t *testing.T) {
 		}
 	}
 	// A refused value in a batch stores none of the batch.
-	if err := srv.SetAttributes(map[uint32]any{hepa.AttrCondition: uint8(1), hepa.AttrChangeIndication: uint8(9)}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{hepa.AttrCondition: uint8(1), hepa.AttrChangeIndication: uint8(9)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("batch: %v", err)
 	}
 	if got, _ := srv.MatterRead(hepa.AttrCondition); got != uint8(100) || len(seen) != 2 {
@@ -259,7 +260,7 @@ func TestServerSet(t *testing.T) {
 func TestServerSetPeers(t *testing.T) {
 	t.Parallel()
 	srv, err := specserver.New(temperaturemeasurement.Definition, specserver.Selection{}, specserver.Config{
-		Initial: map[uint32]any{
+		Initial: map[datatype.AttributeID]any{
 			temperaturemeasurement.AttrMinMeasuredValue: int16(-1000),
 			temperaturemeasurement.AttrMaxMeasuredValue: int16(4000),
 		},
@@ -321,7 +322,7 @@ func TestServerEvents(t *testing.T) {
 	t.Parallel()
 	srv, err := specserver.New(smokecoalarm.Definition, specserver.Selection{
 		Features: uint32(smokecoalarm.FeatureSmokeAlarm),
-		Commands: []uint32{smokecoalarm.CmdSelfTestRequest},
+		Commands: []datatype.CommandID{smokecoalarm.CmdSelfTestRequest},
 	}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
@@ -346,8 +347,8 @@ func TestServerEvents(t *testing.T) {
 	if !slices.Equal(em.events, want) {
 		t.Errorf("emitted %+v", em.events)
 	}
-	for _, id := range []uint32{smokecoalarm.EventCoAlarm, smokecoalarm.EventAlarmMuted, 0x20} {
-		if err := held.Emit(3, id, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	for _, id := range []uint32{uint32(smokecoalarm.EventCoAlarm), uint32(smokecoalarm.EventAlarmMuted), 0x20} {
+		if err := held.Emit(3, datatype.EventID(id), nil); !errors.Is(err, specserver.ErrNotEmitted) {
 			t.Errorf("event 0x%02X: %v", id, err)
 		}
 	}
@@ -364,7 +365,7 @@ func TestServerEvents(t *testing.T) {
 	if v, _ := srv.MatterRead(smokecoalarm.AttrTestInProgress); v != true {
 		t.Errorf("TestInProgress %#v", v)
 	}
-	if !slices.Equal(srv.MatterEvents(), []uint32{0, 2, 3, 4, 5, 10}) {
+	if !slices.Equal(srv.MatterEvents(), []datatype.EventID{0, 2, 3, 4, 5, 10}) {
 		t.Errorf("EventList %v", srv.MatterEvents())
 	}
 }

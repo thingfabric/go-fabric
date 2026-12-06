@@ -13,6 +13,7 @@ import (
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // windowSetSink runs a host Set of Condition on another goroutine while
@@ -24,7 +25,7 @@ type windowSetSink struct {
 	setDone chan error
 }
 
-func (k *windowSetSink) MatterWriteAttribute(context.Context, uint32, any) error {
+func (k *windowSetSink) MatterWriteAttribute(context.Context, datatype.AttributeID, any) error {
 	go func() { k.setDone <- k.srv.Set(hepa.AttrCondition, uint8(41)) }()
 	<-k.stored
 	return errors.New("refused")
@@ -58,7 +59,7 @@ func TestSetInAWriteWindowIsToldAfterTheAdvance(t *testing.T) {
 	v0 := srv.MatterDataVersion()
 	var (
 		mu   sync.Mutex
-		seen []uint32
+		seen []datatype.DataVersion
 	)
 	srv.OnAttributeChange(func(ch contract.Change) {
 		if slices.Contains(ch.Attributes, hepa.AttrCondition) {

@@ -43,6 +43,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The kit's servers of the appliance, closure, energy, pump and valve
@@ -56,7 +57,7 @@ import (
 // valve, ModeSelect, SmokeCoAlarm) takes no initial value beyond it.
 
 func init() {
-	for id, f := range map[uint32]serverFactory{
+	for id, f := range map[datatype.ClusterID]serverFactory{
 		pumpdef.ClusterID:  newPumpServer,
 		valvedef.ClusterID: newValveServer,
 		msdef.ClusterID:    newModeSelectServer,
@@ -89,7 +90,7 @@ const tariffSyncInterval = 30 * time.Second
 // from initial — the attribute's value converted to the field's type
 // ([spec.Convert]) — and removes each attribute it took. A field no
 // attribute names, and a value its field cannot hold, are left alone.
-func configFrom(cfg any, def *spec.Cluster, initial map[uint32]any) {
+func configFrom(cfg any, def *spec.Cluster, initial map[datatype.AttributeID]any) {
 	rv := reflect.ValueOf(cfg).Elem()
 	for _, id := range slices.Sorted(maps.Keys(initial)) {
 		a := def.Attribute(id)
@@ -109,7 +110,7 @@ func configFrom(cfg any, def *spec.Cluster, initial map[uint32]any) {
 
 // hostState drops the initial values of a server whose state is its
 // port's: the port reports them.
-func hostState(initial map[uint32]any) { clear(initial) }
+func hostState(initial map[datatype.AttributeID]any) { clear(initial) }
 
 // newPumpServer is the module's PumpConfigurationAndControl server
 // ([pump.NewServer]) on the declared StateSource, with the limits from the
@@ -121,13 +122,13 @@ func newPumpServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("pump: %w", errNoPort))
 	}
 	cfg := pump.Config{
-		Source: d.StateSource, Features: pump.Feature(b.opts.Features), Optional: pump.OptionalFor(b.opts.Attributes),
+		Source: d.StateSource, Features: pumpdef.Feature(b.opts.Features), Optional: pump.OptionalFor(b.opts.Attributes),
 		Events: slices.Clone(b.opts.Events),
 	}
 	// A limit the declaration's Initial sets is in the selection whether
 	// its own feature mandates it or AUTO offers it ("SPD, [AUTO]"); the
 	// group of optional limits is AUTO's alone.
-	if cfg.Features&pump.FeatureAutomatic == 0 {
+	if cfg.Features&pumpdef.FeatureAutomatic == 0 {
 		cfg.Optional &^= pump.OptionalAutomaticLimits
 	}
 	configFrom(&cfg.Limits, b.def, b.initial)
@@ -179,7 +180,7 @@ func newServiceAreaServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("servicearea: %w", errNoPort))
 	}
 	cfg := servicearea.Config{
-		Features: servicearea.Feature(b.opts.Features), Selector: d.Selector, Skipper: d.Skipper,
+		Features: sadef.Feature(b.opts.Features), Selector: d.Selector, Skipper: d.Skipper,
 		CurrentArea:      slices.Contains(b.opts.Attributes, sadef.AttrCurrentArea),
 		EstimatedEndTime: slices.Contains(b.opts.Attributes, sadef.AttrEstimatedEndTime),
 		Clock:            b.clock,
@@ -217,7 +218,7 @@ func newClosureDimensionServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("closuredimension: %w", errNoPort))
 	}
 	cfg := closure.DimensionConfig{
-		Features: closure.DimensionFeature(b.opts.Features), Handler: d.DimensionHandler,
+		Features: cddef.Feature(b.opts.Features), Handler: d.DimensionHandler,
 		Clock: b.clock,
 	}
 	configFrom(&cfg, b.def, b.initial)
@@ -233,7 +234,7 @@ func newTemperatureControlServer(b defaultBuild) (contract.ClusterServer, error)
 		return nil, notServed(fmt.Errorf("temperaturecontrol: %w", errNoPort))
 	}
 	cfg := thermo.TemperatureControlConfig{
-		Features: thermo.TemperatureControlFeature(b.opts.Features), Setter: d.TemperatureSetter,
+		Features: tcdef.Feature(b.opts.Features), Setter: d.TemperatureSetter,
 	}
 	configFrom(&cfg, b.def, b.initial)
 	return thermo.NewTemperatureControl(cfg)
@@ -280,7 +281,7 @@ func newWaterHeaterServer(b defaultBuild) (contract.ClusterServer, error) {
 	if d.Booster == nil {
 		return nil, notServed(fmt.Errorf("waterheatermanagement: %w", errNoPort))
 	}
-	cfg := energy.WaterHeaterConfig{Features: energy.WaterHeaterFeature(b.opts.Features), Booster: d.Booster}
+	cfg := energy.WaterHeaterConfig{Features: whmgdef.Feature(b.opts.Features), Booster: d.Booster}
 	configFrom(&cfg, b.def, b.initial)
 	return energy.NewWaterHeaterManagement(cfg)
 }
@@ -294,7 +295,7 @@ func newDeviceEnergyManagementServer(b defaultBuild) (contract.ClusterServer, er
 		return nil, notServed(fmt.Errorf("deviceenergymanagement: %w", errNoPort))
 	}
 	cfg := energy.DeviceEnergyConfig{
-		Features: energy.DemFeature(b.opts.Features), Manager: d.DemManager, Clock: b.clock,
+		Features: demdef.Feature(b.opts.Features), Manager: d.DemManager, Clock: b.clock,
 	}
 	configFrom(&cfg, b.def, b.initial)
 	return energy.NewDeviceEnergyManagement(cfg)
@@ -323,7 +324,7 @@ func newSmokeCoAlarmServer(b defaultBuild) (contract.ClusterServer, error) {
 	}
 	hostState(b.initial)
 	return alarm.NewServer(alarm.Config{
-		Source: d.StateSource, Features: alarm.Feature(b.opts.Features), Optional: alarm.OptionalFor(b.opts.Attributes),
+		Source: d.StateSource, Features: smokedef.Feature(b.opts.Features), Optional: alarm.OptionalFor(b.opts.Attributes),
 	})
 }
 
@@ -339,7 +340,7 @@ func newCommodityTariffServer(b defaultBuild) (contract.ClusterServer, error) {
 		clk = sourceClock{Clock: b.clock, now: d.TimeSource.Now}
 	}
 	srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{
-		Features: energy.TariffFeature(b.opts.Features), Clock: clk, ClockDeclared: d.TimeSource != nil,
+		Features: ctdef.Feature(b.opts.Features), Clock: clk, ClockDeclared: d.TimeSource != nil,
 		SyncInterval: tariffSyncInterval,
 	})
 	if err != nil {
@@ -384,7 +385,7 @@ func newBooleanStateServer(b defaultBuild) (contract.ClusterServer, error) {
 // declaration's Initial; a selection whose lists it lacks keeps the
 // generated server.
 func newEnergyPreferenceServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := energy.PreferenceConfig{Features: energy.PreferenceFeature(b.opts.Features)}
+	cfg := energy.PreferenceConfig{Features: epdef.Feature(b.opts.Features)}
 	configFrom(&cfg, b.def, b.initial)
 	srv, err := energy.NewEnergyPreference(cfg)
 	if err != nil {

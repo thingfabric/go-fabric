@@ -10,13 +10,14 @@ import (
 	energyevsemodedef "thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // EnergyEvse device type identity: 0x050C, revision 2.
 const (
-	EnergyEvseID       schema.DeviceTypeID = 0x050C
-	EnergyEvseRevision uint16              = 2
+	EnergyEvseID       datatype.DeviceTypeID = 0x050C
+	EnergyEvseRevision uint16                = 2
 )
 
 // EnergyEvseType returns the EnergyEvse device type, matter.js's packages/node/src/devices/energy-evse.ts;

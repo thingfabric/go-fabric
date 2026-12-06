@@ -6,6 +6,8 @@ package light
 import (
 	"log/slog"
 
+	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -46,7 +48,7 @@ import (
 // blocking. When a writer calls Set with a colour other than the one it
 // is given, the device's colour stays stored and the command answers
 // SUCCESS: the device accepted the command and reported what it did.
-func (s *ColorControlServer) Set(c Color) {
+func (s *ColorControlServer) Set(c ccdef.Color) {
 	if !s.supportsColorMode(c.Mode) {
 		s.logger().Warn("matter.colorcontrol.inbound_color_mode_ignored",
 			slog.Int("color_mode", int(c.Mode)),
@@ -81,7 +83,7 @@ func (s *ColorControlServer) Set(c Color) {
 // deviceColor is st with the device's colour c: the mode switch's
 // conversion, then the mode's own fields of c, each cropped to its
 // attribute's range. The caller holds mu.
-func (s *ColorControlServer) deviceColor(st colorState, c Color) colorState {
+func (s *ColorControlServer) deviceColor(st colorState, c ccdef.Color) colorState {
 	mode := colorModeOf(c.Mode)
 	s.switchColorMode(&st, st.mode, mode)
 	st.mode, st.enhancedMode = mode, c.Mode
@@ -104,7 +106,7 @@ func (s *ColorControlServer) deviceColor(st colorState, c Color) colorState {
 // st seen in c's colour mode: st converted into that mode
 // (switchColorMode), the mode's own fields compared within one attribute
 // unit, hue around the wrap. The caller holds mu.
-func (s *ColorControlServer) confirms(st colorState, c Color) bool {
+func (s *ColorControlServer) confirms(st colorState, c ccdef.Color) bool {
 	mode := colorModeOf(c.Mode)
 	s.switchColorMode(&st, st.mode, mode)
 	near := func(a, b uint16) bool { return a == b || a+1 == b || b+1 == a }

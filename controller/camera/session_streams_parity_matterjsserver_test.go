@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The cases of matterjs-server's
@@ -228,9 +229,9 @@ func (f *ssFixture) invokeEstablishing(ctx context.Context, t target, command st
 	return resp, err
 }
 
-func (f *ssFixture) syncTime(context.Context, uint64) error { return nil }
+func (f *ssFixture) syncTime(context.Context, datatype.NodeID) error { return nil }
 
-func (f *ssFixture) endpointID() uint16 { return 2 }
+func (f *ssFixture) endpointID() datatype.EndpointNumber { return 2 }
 
 func (f *ssFixture) sessions() []wrdef.WebRTCSessionStruct {
 	f.mu.Lock()
@@ -599,8 +600,8 @@ func TestSessionStreamsRecordedOffersParityMatterjsServer(t *testing.T) {
 // TestSessionStreamsTrackedSessionOfParityMatterjsServer is describe("trackedSessionOf")
 // (WebRtcSessionStreamsTest.ts:879-933, matterjs-server at 0bd06f2).
 func TestSessionStreamsTrackedSessionOfParityMatterjsServer(t *testing.T) {
-	session := func(id uint16, peer uint64, ep uint16, fabric uint8) wrdef.WebRTCSessionStruct {
-		return wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: peer, PeerEndpointId: ep, StreamUsage: 3, VideoStreams: ssList(1), FabricIndex: fabric}
+	session := func(id uint16, peer uint64, ep datatype.EndpointNumber, fabric datatype.FabricIndex) wrdef.WebRTCSessionStruct {
+		return wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: datatype.NodeID(peer), PeerEndpointId: ep, StreamUsage: 3, VideoStreams: ssList(1), FabricIndex: fabric}
 	}
 	keyA := func(id uint16) providerKey { return providerKey{id: id, fabricIndex: 1, peerNodeID: 5, peerEP: 1} }
 	t.Run("names the session the given camera issued", func(t *testing.T) {

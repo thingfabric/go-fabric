@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
@@ -90,7 +91,7 @@ type Observers struct {
 	// fires on every CommissioningComplete, whereas matter.js's
 	// `commissioned` event fires when the fabric count crosses zero
 	// (CommissioningServer.ts:143-157 #syncCommissioned).
-	OnCommissioningComplete func(fabricIndex uint8)
+	OnCommissioningComplete func(fabricIndex datatype.FabricIndex)
 	// OnWindowTransition runs on every commissioning-window transition
 	// (open, close, an administrator's AdminFabricIndex cleared), after
 	// the facade switched the PASE acceptor and published or withdrew
@@ -180,8 +181,8 @@ type Observers struct {
 // the endpoint and cluster, and the change's attribute ids and origin
 // (contract.Change).
 type AttributeChange struct {
-	Endpoint uint16
-	Cluster  uint32
+	Endpoint datatype.EndpointNumber
+	Cluster  datatype.ClusterID
 	Change   contract.Change
 }
 
@@ -192,13 +193,13 @@ type AttributeChange struct {
 // administrator set — the fields of the store's record a host shows
 // ([Node.FabricInfos]).
 type FabricInfo struct {
-	FabricIndex        uint8
-	FabricID           uint64
-	NodeID             uint64
+	FabricIndex        datatype.FabricIndex
+	FabricID           datatype.FabricID
+	NodeID             datatype.NodeID
 	RootPublicKey      []byte
 	CompressedFabricID [8]byte
 	// VendorID is the AdminVendorID AddNOC carried for the fabric.
-	VendorID uint16
+	VendorID datatype.VendorID
 	// Label is the fabric's label (UpdateFabricLabel); empty until an
 	// administrator sets one.
 	Label string
@@ -349,7 +350,7 @@ func (n *Node) observerList() []Observers {
 // attributeChanged runs every observer's OnAttributeChanged for one
 // change the bridge heard (bridge.Bridge.SetOnAttributeChange), on the
 // change's goroutine.
-func (n *Node) attributeChanged(endpoint uint16, cluster uint32, change contract.Change) {
+func (n *Node) attributeChanged(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change) {
 	ac := AttributeChange{Endpoint: endpoint, Cluster: cluster, Change: change}
 	for _, o := range n.observerList() {
 		if fn := o.OnAttributeChanged; fn != nil {
@@ -445,7 +446,7 @@ func queuedHook[T any](n *Node, event string, fn func(T)) func(T) {
 
 // fabricInfo reads a fabric's identity from the store; ok is false when
 // the fabric is not (or no longer) there.
-func (n *Node) fabricInfo(ctx context.Context, fabricIndex uint8) (FabricInfo, bool) {
+func (n *Node) fabricInfo(ctx context.Context, fabricIndex datatype.FabricIndex) (FabricInfo, bool) {
 	rec, err := n.st.GetFabric(ctx, fabricIndex)
 	if err != nil {
 		return FabricInfo{FabricIndex: fabricIndex}, false

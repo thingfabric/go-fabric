@@ -13,14 +13,15 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // OneCommitSetter is a cluster server a host sets attributes of
 // (specserver.AttributeSetter) and that tells its change listeners of
 // them ([contract.AttributeChangeNotifier]).
 type OneCommitSetter interface {
-	MatterRead(attrID uint32) (value any, ok bool)
-	SetAttributes(values map[uint32]any) error
+	MatterRead(attrID datatype.AttributeID) (value any, ok bool)
+	SetAttributes(values map[datatype.AttributeID]any) error
 	OnAttributeChange(cb func(change contract.Change)) (unsubscribe func())
 }
 
@@ -49,7 +50,7 @@ type OneCommitSetter interface {
 // The coverage test in this package holds every SetAttributes of a
 // cluster server under cluster/ to a call of this function naming its
 // type, or to an entry that says why the measurement is not performable.
-func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[uint32]any) {
+func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[datatype.AttributeID]any) {
 	tb.Helper()
 	if got := fmt.Sprintf("%T", srv); got != name {
 		tb.Fatalf("SetIsOneCommit: the server is %s, the call names %s", got, name)
@@ -58,12 +59,12 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 		tb.Fatalf("%s: SetIsOneCommit needs a set of one attribute or more", name)
 	}
 	ids := slices.Sorted(maps.Keys(values))
-	before := map[uint32]any{}
+	before := map[datatype.AttributeID]any{}
 	for _, id := range ids {
 		before[id], _ = srv.MatterRead(id)
 	}
-	versioned, ownVersion := srv.(interface{ MatterDataVersion() uint32 })
-	var v0 uint32
+	versioned, ownVersion := srv.(interface{ MatterDataVersion() datatype.DataVersion })
+	var v0 datatype.DataVersion
 	if ownVersion {
 		v0 = versioned.MatterDataVersion()
 	}
@@ -125,7 +126,7 @@ func checkReports(tb testing.TB, name string, srv OneCommitSetter, reports []con
 	if early {
 		tb.Errorf("%s: a report listener was told before the change listeners", name)
 	}
-	seen := map[uint32]bool{}
+	seen := map[datatype.AttributeID]bool{}
 	for _, r := range reports {
 		for _, id := range r.Attributes {
 			if seen[id] {
@@ -138,7 +139,7 @@ func checkReports(tb testing.TB, name string, srv OneCommitSetter, reports []con
 		return
 	}
 	var def *spec.Cluster
-	if c, ok := srv.(interface{ MatterClusterID() uint32 }); ok {
+	if c, ok := srv.(interface{ MatterClusterID() datatype.ClusterID }); ok {
 		def = spec.Lookup(c.MatterClusterID())
 	}
 	if def == nil {
@@ -147,7 +148,7 @@ func checkReports(tb testing.TB, name string, srv OneCommitSetter, reports []con
 	}
 	plain := 0
 	for _, r := range reports {
-		if slices.ContainsFunc(r.Attributes, func(id uint32) bool {
+		if slices.ContainsFunc(r.Attributes, func(id datatype.AttributeID) bool {
 			a := def.Attribute(id)
 			return a == nil || !a.Quality.Quieter
 		}) {

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -39,18 +40,18 @@ const DefaultMaxGroupsPerFabric = 22
 // the fabric and key-set reads. Every [store.Port] satisfies it.
 type Store interface {
 	store.Groups
-	GetFabric(ctx context.Context, fabricIndex uint8) (store.FabricRecord, error)
+	GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (store.FabricRecord, error)
 	ListFabrics(ctx context.Context) ([]store.FabricRecord, error)
-	ListGroupKeySets(ctx context.Context, fabricIndex uint8) ([]store.GroupKeySet, error)
-	ListGroupKeyMappings(ctx context.Context, fabricIndex uint8) ([]store.GroupKeyMapping, error)
+	ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupKeySet, error)
+	ListGroupKeyMappings(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupKeyMapping, error)
 }
 
 // TableEntry is one group of a fabric with the local endpoints that are
 // members of it — one GroupInfoMapStruct of GroupKeyManagement.GroupTable.
 type TableEntry struct {
-	GroupID   uint16
+	GroupID   datatype.GroupID
 	GroupName string
-	Endpoints []uint16
+	Endpoints []datatype.EndpointNumber
 }
 
 // epochKey is one epoch of an operational key set: the operational group
@@ -59,7 +60,7 @@ type TableEntry struct {
 type epochKey struct {
 	key       []byte
 	privacy   []byte
-	sessionID uint16
+	sessionID datatype.SessionID
 	ccm       *aesccm.CCM
 	// start is the epoch's EpochStartTime in microseconds, which
 	// selects the current key a sender uses (KeySets.currentKeyForId).
@@ -78,33 +79,33 @@ type keySet struct {
 // sets with their derived keys, the GroupKeyMap (group → key set), the
 // group table (group → endpoints) and the message reception state.
 type fabricGroups struct {
-	index      uint8
-	fabricID   uint64
+	index      datatype.FabricIndex
+	fabricID   datatype.FabricID
 	compressed [8]byte
 	// nodeID is this node's operational node id on the fabric — the
 	// source node id and the nonce node id of the group messages it
 	// sends (matter.js GroupSession.nodeId, fabric.nodeId).
-	nodeID uint64
+	nodeID datatype.NodeID
 
-	keySets map[uint16]*keySet
+	keySets map[uint16]*keySet // by GroupKeySetID
 	// ipk is key set 0, the Identity Protection Key set, held apart from
 	// the operational key sets: never in the session index, the CASE
 	// destination identifier's keys (ipk.go).
 	ipk   *keySet
-	idMap map[uint16]uint16
+	idMap map[datatype.GroupID]uint16
 	// bySession indexes the epoch keys of the key sets idMap maps a
 	// group to by their group session id, each list ordered by key set
 	// id: the receive path's candidates ([Manager.candidates]). Built
 	// once by loadFabric from keySets and idMap, which nothing changes
 	// afterwards — a change installs a newly loaded fabricGroups (review
 	// II, R2-C2-bound-0301).
-	bySession map[uint16][]candidate
-	table     map[uint16]*TableEntry
+	bySession map[datatype.SessionID][]candidate
+	table     map[datatype.GroupID]*TableEntry
 	// props is the Groupcast cluster's per-group state (matter.js
 	// GroupcastServer groupProperties): existence of a Groupcast
 	// membership beyond the group table, its multicast address policy and
 	// its auxiliary-ACL flag.
-	props map[uint16]GroupProperties
+	props map[datatype.GroupID]GroupProperties
 }
 
 // Manager holds the group state of every fabric of this node: what the
@@ -132,12 +133,12 @@ type Manager struct {
 	// read the cache without waiting for the disk.
 	mu        sync.RWMutex
 	maxGroups int
-	fabrics   map[uint8]*fabricGroups
+	fabrics   map[datatype.FabricIndex]*fabricGroups
 	allLoaded bool
 	// owed holds the fabrics ForgetFabric dropped whose reload from the
 	// store is owed (reloadOwed): each is loaded again on its own, so a
 	// store failure leaves only that fabric absent.
-	owed map[uint8]bool
+	owed map[datatype.FabricIndex]bool
 	// owedRetryAt and owedBackoff pace reloadOwed on demand (owedDue):
 	// a failing load is tried again owedBackoff later, on the send
 	// clock's monotonic reading; Load does not wait. Until allLoaded
@@ -165,13 +166,13 @@ type Manager struct {
 	// ForgetFabric dropped with it, by operational key, until the fabric
 	// is loaded again (restoreParked): a key the load brings back under
 	// the same key set id gets its windows back, every other is dropped.
-	parkedReception map[uint8]map[string]parkedKey
+	parkedReception map[datatype.FabricIndex]map[string]parkedKey
 
 	// observersMu guards observers and tableObservers.
 	observersMu        sync.Mutex
 	observers          []func()
-	tableObservers     []func(fabricIndex uint8)
-	groupcastObservers []func(ctx context.Context, fabricIndex uint8)
+	tableObservers     []func(fabricIndex datatype.FabricIndex)
+	groupcastObservers []func(ctx context.Context, fabricIndex datatype.FabricIndex)
 
 	// messageListeners receive the outcome of every group message
 	// (matter.js SessionManager.onGroupMessage); see ReportGroupMessage.
@@ -195,7 +196,7 @@ type Manager struct {
 	senderMu       sync.Mutex
 	senders        map[senderKey]*Sender
 	transport      MulticastTransport
-	exchangeID     uint16
+	exchangeID     datatype.ExchangeID
 	exchangeSeeded bool
 	// clock selects the current epoch key of a send and paces the owed
 	// reload; clockMu guards it alone, so reading it waits for no send.
@@ -225,12 +226,12 @@ func NewManager(st Store, logger *slog.Logger) (*Manager, error) {
 		st:        st,
 		logger:    logger,
 		maxGroups: DefaultMaxGroupsPerFabric,
-		fabrics:   make(map[uint8]*fabricGroups),
+		fabrics:   make(map[datatype.FabricIndex]*fabricGroups),
 		reception: make(map[string]map[uint64]*mrp.Window),
 
-		owed:            make(map[uint8]bool),
+		owed:            make(map[datatype.FabricIndex]bool),
 		receptionFull:   make(map[string]bool),
-		parkedReception: make(map[uint8]map[string]parkedKey),
+		parkedReception: make(map[datatype.FabricIndex]map[string]parkedKey),
 
 		counterMu:     make(chan struct{}, 1),
 		counterRandom: randomCounterStart,
@@ -278,7 +279,7 @@ func (m *Manager) OnMembershipChanged(fn func()) {
 // name changing. It is the change signal of GroupKeyManagement.GroupTable
 // (matter.js reports the attribute from its reactive state). fn runs
 // synchronously, outside the manager's locks.
-func (m *Manager) OnGroupTableChanged(fn func(fabricIndex uint8)) {
+func (m *Manager) OnGroupTableChanged(fn func(fabricIndex datatype.FabricIndex)) {
 	if fn == nil {
 		return
 	}
@@ -296,7 +297,7 @@ func (m *Manager) notify() {
 	}
 }
 
-func (m *Manager) notifyTable(fabricIndex uint8) {
+func (m *Manager) notifyTable(fabricIndex datatype.FabricIndex) {
 	m.observersMu.Lock()
 	obs := slices.Clone(m.tableObservers)
 	m.observersMu.Unlock()
@@ -307,7 +308,7 @@ func (m *Manager) notifyTable(fabricIndex uint8) {
 
 // loadFabric reads one fabric's group state from the store. Called with
 // m.storeMu held and m.mu not held.
-func (m *Manager) loadFabric(ctx context.Context, idx uint8) (*fabricGroups, error) {
+func (m *Manager) loadFabric(ctx context.Context, idx datatype.FabricIndex) (*fabricGroups, error) {
 	rec, err := m.st.GetFabric(ctx, idx)
 	if errors.Is(err, store.ErrFabricNotFound) {
 		return nil, fmt.Errorf("%w: %d", ErrNoFabric, idx)
@@ -317,8 +318,8 @@ func (m *Manager) loadFabric(ctx context.Context, idx uint8) (*fabricGroups, err
 	}
 	f := &fabricGroups{
 		index: idx, fabricID: rec.FabricID, compressed: rec.CompressedID, nodeID: rec.NodeID,
-		keySets: make(map[uint16]*keySet), idMap: make(map[uint16]uint16), table: make(map[uint16]*TableEntry),
-		props: make(map[uint16]GroupProperties),
+		keySets: make(map[uint16]*keySet), idMap: make(map[datatype.GroupID]uint16), table: make(map[datatype.GroupID]*TableEntry),
+		props: make(map[datatype.GroupID]GroupProperties),
 	}
 	sets, err := m.st.ListGroupKeySets(ctx, idx)
 	if err != nil {
@@ -379,7 +380,7 @@ func (f *fabricGroups) indexSessions() {
 		}
 	}
 	slices.Sort(ids)
-	f.bySession = make(map[uint16][]candidate)
+	f.bySession = make(map[datatype.SessionID][]candidate)
 	for _, id := range ids {
 		for _, e := range f.keySets[id].epochs {
 			f.bySession[e.sessionID] = append(f.bySession[e.sessionID], candidate{fabric: f, keySetID: id, epoch: e})
@@ -423,7 +424,7 @@ func deriveKeySet(s store.GroupKeySet, compressed [8]byte) (*keySet, error) {
 // fabricStore returns the loaded fabric, loading it on first use. Called
 // with m.storeMu held and m.mu not held: the store is read without mu,
 // the loaded fabric installed under it.
-func (m *Manager) fabricStore(ctx context.Context, idx uint8) (*fabricGroups, error) {
+func (m *Manager) fabricStore(ctx context.Context, idx datatype.FabricIndex) (*fabricGroups, error) {
 	m.mu.RLock()
 	f, ok := m.fabrics[idx]
 	m.mu.RUnlock()
@@ -463,7 +464,7 @@ func (m *Manager) reloadOwed(ctx context.Context) error {
 	m.storeMu.Lock()
 	defer m.storeMu.Unlock()
 	m.mu.Lock()
-	idxs := make([]uint8, 0, len(m.owed))
+	idxs := make([]datatype.FabricIndex, 0, len(m.owed))
 	for idx := range m.owed {
 		idxs = append(idxs, idx)
 	}
@@ -501,7 +502,7 @@ func (m *Manager) reloadOwed(ctx context.Context) error {
 // rlockFabric returns the loaded fabric with m.mu held for reading; the
 // caller releases it. A fabric not loaded yet is loaded first under
 // m.storeMu, without mu (fabricStore).
-func (m *Manager) rlockFabric(ctx context.Context, idx uint8) (*fabricGroups, error) {
+func (m *Manager) rlockFabric(ctx context.Context, idx datatype.FabricIndex) (*fabricGroups, error) {
 	for range 3 { // a ForgetFabric between the load and the read loads it again
 		m.mu.RLock()
 		if f, ok := m.fabrics[idx]; ok {
@@ -608,7 +609,7 @@ func (m *Manager) loadAll(ctx context.Context, mode loadMode) error {
 	m.mu.Lock()
 	m.firstLoadErr = nil
 	m.mu.Unlock()
-	listed := make(map[uint8]bool, len(recs))
+	listed := make(map[datatype.FabricIndex]bool, len(recs))
 	var failed []error
 	for i := range recs {
 		idx := recs[i].FabricIndex
@@ -752,7 +753,7 @@ func (m *Manager) monotonic() time.Duration {
 // for a replay. Mirrors matter.js FabricGroups.setFromGroupKeySet /
 // removeGroupKeySet with #forgetUnreferencedReceptionState, and
 // Groups.idMap's setter.
-func (m *Manager) Reload(ctx context.Context, fabricIndex uint8) error {
+func (m *Manager) Reload(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	m.storeMu.Lock()
 	f, err := m.loadFabric(ctx, fabricIndex)
 	if err != nil {
@@ -804,7 +805,7 @@ func (m *Manager) Reload(ctx context.Context, fabricIndex uint8) error {
 // Load. While its load fails it stays absent and the other fabrics serve
 // from memory. ForgetFabric waits for a store read in progress (storeMu),
 // as every mutation does.
-func (m *Manager) ForgetFabric(fabricIndex uint8) {
+func (m *Manager) ForgetFabric(fabricIndex datatype.FabricIndex) {
 	m.storeMu.Lock() // no load or mutation installs the fabric again meanwhile
 	m.mu.Lock()
 	f, had := m.fabrics[fabricIndex]
@@ -863,7 +864,7 @@ func (m *Manager) forgetUnreferenced() map[string]map[uint64]*mrp.Window {
 }
 
 // dropParked discards what ForgetFabric parked for idx.
-func (m *Manager) dropParked(idx uint8) {
+func (m *Manager) dropParked(idx datatype.FabricIndex) {
 	m.receptionMu.Lock()
 	delete(m.parkedReception, idx)
 	m.receptionMu.Unlock()
@@ -880,7 +881,7 @@ type parkedKey struct {
 // next load of fabric idx; whatever an earlier forget parked for idx is
 // replaced. f nil (a fabric that was not loaded) parks nothing and keeps
 // what an earlier forget parked.
-func (m *Manager) park(idx uint8, f *fabricGroups, dropped map[string]map[uint64]*mrp.Window) {
+func (m *Manager) park(idx datatype.FabricIndex, f *fabricGroups, dropped map[string]map[uint64]*mrp.Window) {
 	if f == nil {
 		// Not loaded since an earlier forget (its load failed): what that
 		// forget parked stays for the load that succeeds.
@@ -947,7 +948,7 @@ func (m *Manager) restoreParked(f *fabricGroups) {
 
 // Fabrics returns the index of every fabric the store knows, ascending,
 // loading each one's group state first.
-func (m *Manager) Fabrics(ctx context.Context) ([]uint8, error) {
+func (m *Manager) Fabrics(ctx context.Context) ([]datatype.FabricIndex, error) {
 	if err := m.ensureAllLoaded(ctx, loadOnDemand); err != nil {
 		return nil, err
 	}
@@ -959,12 +960,12 @@ func (m *Manager) Fabrics(ctx context.Context) ([]uint8, error) {
 // StoredFabrics returns the index of every fabric the store holds right
 // now, ascending — unlike Fabrics, which lists those the manager has
 // loaded, it includes a fabric added since.
-func (m *Manager) StoredFabrics(ctx context.Context) ([]uint8, error) {
+func (m *Manager) StoredFabrics(ctx context.Context) ([]datatype.FabricIndex, error) {
 	recs, err := m.st.ListFabrics(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("groups: list fabrics: %w", err)
 	}
-	out := make([]uint8, 0, len(recs))
+	out := make([]datatype.FabricIndex, 0, len(recs))
 	for i := range recs {
 		out = append(out, recs[i].FabricIndex)
 	}
@@ -974,8 +975,8 @@ func (m *Manager) StoredFabrics(ctx context.Context) ([]uint8, error) {
 
 // fabricIndexesLocked returns the loaded fabric indexes ascending. Called
 // with m.mu held.
-func (m *Manager) fabricIndexesLocked() []uint8 {
-	idxs := make([]uint8, 0, len(m.fabrics))
+func (m *Manager) fabricIndexesLocked() []datatype.FabricIndex {
+	idxs := make([]datatype.FabricIndex, 0, len(m.fabrics))
 	for idx := range m.fabrics {
 		idxs = append(idxs, idx)
 	}
@@ -986,7 +987,7 @@ func (m *Manager) fabricIndexesLocked() []uint8 {
 // HasKeyMapping reports whether the fabric's GroupKeyMap maps groupID to
 // a key set. matter.js GroupsServer.addGroup answers UnsupportedAccess for
 // a group without one (`fabric.groups.groupKeyIdMap.has(groupId)`).
-func (m *Manager) HasKeyMapping(ctx context.Context, fabricIndex uint8, groupID uint16) (bool, error) {
+func (m *Manager) HasKeyMapping(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (bool, error) {
 	f, err := m.rlockFabric(ctx, fabricIndex)
 	if err != nil {
 		return false, err
@@ -999,7 +1000,7 @@ func (m *Manager) HasKeyMapping(ctx context.Context, fabricIndex uint8, groupID 
 // HasUsableKey reports whether the fabric maps the group to a key set it
 // holds — matter.js BindingManager #holdsGroupKey (BindingManager.ts:466-474
 // at db91886c): the GroupKeyMap entry alone is not a key.
-func (m *Manager) HasUsableKey(ctx context.Context, fabricIndex uint8, groupID uint16) (bool, error) {
+func (m *Manager) HasUsableKey(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (bool, error) {
 	f, err := m.rlockFabric(ctx, fabricIndex)
 	if err != nil {
 		return false, err
@@ -1014,13 +1015,13 @@ func (m *Manager) HasUsableKey(ctx context.Context, fabricIndex uint8, groupID u
 }
 
 // GroupTable returns the fabric's group table ordered by group id.
-func (m *Manager) GroupTable(ctx context.Context, fabricIndex uint8) ([]TableEntry, error) {
+func (m *Manager) GroupTable(ctx context.Context, fabricIndex datatype.FabricIndex) ([]TableEntry, error) {
 	f, err := m.rlockFabric(ctx, fabricIndex)
 	if err != nil {
 		return nil, err
 	}
 	defer m.mu.RUnlock()
-	ids := make([]uint16, 0, len(f.table))
+	ids := make([]datatype.GroupID, 0, len(f.table))
 	for id := range f.table {
 		ids = append(ids, id)
 	}
@@ -1038,7 +1039,7 @@ func (m *Manager) GroupTable(ctx context.Context, fabricIndex uint8) ([]TableEnt
 // with [ErrResourceExhausted]. Mirrors matter.js
 // GroupKeyManagementServer.addEndpointForGroup: an existing group gains
 // the endpoint (once) and always takes the new name.
-func (m *Manager) AddEndpointForGroup(ctx context.Context, fabricIndex uint8, groupID, endpoint uint16, name string) error {
+func (m *Manager) AddEndpointForGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, endpoint datatype.EndpointNumber, name string) error {
 	// The entry is computed under mu, written to the store under storeMu
 	// alone, and installed under mu again.
 	m.storeMu.Lock()
@@ -1062,7 +1063,7 @@ func (m *Manager) AddEndpointForGroup(ctx context.Context, fabricIndex uint8, gr
 		m.storeMu.Unlock()
 		return fmt.Errorf("%w: maximum is %d", ErrResourceExhausted, maxGroups)
 	default:
-		next = TableEntry{GroupID: groupID, GroupName: name, Endpoints: []uint16{endpoint}}
+		next = TableEntry{GroupID: groupID, GroupName: name, Endpoints: []datatype.EndpointNumber{endpoint}}
 	}
 	m.mu.RUnlock()
 	if err := m.st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{
@@ -1090,7 +1091,7 @@ func (m *Manager) AddEndpointForGroup(ctx context.Context, fabricIndex uint8, gr
 // every group of the fabric — and reports whether it was a member of any.
 // A group whose last endpoint leaves is removed. Mirrors matter.js
 // GroupKeyManagementServer.removeEndpoint.
-func (m *Manager) RemoveEndpoint(ctx context.Context, fabricIndex uint8, endpoint, groupID uint16, all bool) (bool, error) {
+func (m *Manager) RemoveEndpoint(ctx context.Context, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, groupID datatype.GroupID, all bool) (bool, error) {
 	return m.removeEndpoint(ctx, fabricIndex, endpoint, groupID, all, false)
 }
 
@@ -1104,11 +1105,11 @@ func (m *Manager) RemoveEndpoint(ctx context.Context, fabricIndex uint8, endpoin
 // last endpoint, :346-357), a mark the groupTable$Changed prune consumes
 // instead of deleting the group (:631-646). Here the prune runs inside the
 // removal, so the mark is this call.
-func (m *Manager) RemoveEndpointRetainingSender(ctx context.Context, fabricIndex uint8, endpoint, groupID uint16) (bool, error) {
+func (m *Manager) RemoveEndpointRetainingSender(ctx context.Context, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, groupID datatype.GroupID) (bool, error) {
 	return m.removeEndpoint(ctx, fabricIndex, endpoint, groupID, false, true)
 }
 
-func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex uint8, endpoint, groupID uint16, all, retainSender bool) (bool, error) {
+func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, groupID datatype.GroupID, all, retainSender bool) (bool, error) {
 	// Each group's change is computed under mu, written to the store
 	// under storeMu alone, and applied under mu again.
 	m.storeMu.Lock()
@@ -1122,7 +1123,7 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex uint8, endpoin
 		removed  bool
 	)
 	m.mu.RLock()
-	ids := make([]uint16, 0, len(f.table))
+	ids := make([]datatype.GroupID, 0, len(f.table))
 	for id := range f.table {
 		ids = append(ids, id)
 	}
@@ -1140,7 +1141,7 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex uint8, endpoin
 			continue
 		}
 		existing = true
-		rest := slices.DeleteFunc(slices.Clone(e.Endpoints), func(ep uint16) bool { return ep == endpoint })
+		rest := slices.DeleteFunc(slices.Clone(e.Endpoints), func(ep datatype.EndpointNumber) bool { return ep == endpoint })
 		if len(rest) == 0 {
 			if err := m.st.RemoveGroupTableEntry(ctx, fabricIndex, id); err != nil {
 				m.storeMu.Unlock()
@@ -1192,8 +1193,8 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex uint8, endpoin
 // Membership is one joined group of a fabric: the multicast address the
 // node must listen on for it.
 type Membership struct {
-	FabricIndex uint8
-	GroupID     uint16
+	FabricIndex datatype.FabricIndex
+	GroupID     datatype.GroupID
 	Address     net.IP
 }
 
@@ -1211,14 +1212,14 @@ func (m *Manager) Memberships(ctx context.Context) ([]Membership, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var out []Membership
-	idxs := make([]uint8, 0, len(m.fabrics))
+	idxs := make([]datatype.FabricIndex, 0, len(m.fabrics))
 	for idx := range m.fabrics {
 		idxs = append(idxs, idx)
 	}
 	slices.Sort(idxs)
 	for _, idx := range idxs {
 		f := m.fabrics[idx]
-		ids := make([]uint16, 0, len(f.table))
+		ids := make([]datatype.GroupID, 0, len(f.table))
 		for id, e := range f.table {
 			if len(e.Endpoints) > 0 {
 				ids = append(ids, id)

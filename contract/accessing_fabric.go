@@ -3,14 +3,18 @@
 
 package contract
 
-import "context"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // accessingFabricKey is the context key of the request's accessing fabric.
 type accessingFabricKey struct{}
 
 // accessingFabricValue is what [WithAccessingFabric] stamps.
 type accessingFabricValue struct {
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	filtered    bool
 }
 
@@ -21,7 +25,7 @@ type accessingFabricValue struct {
 // it before it hands a request to a cluster server (the im package's
 // WithFabricFilter); a host stamps it only to call its own server as a
 // request would.
-func WithAccessingFabric(ctx context.Context, fabricIndex uint8, filtered bool) context.Context {
+func WithAccessingFabric(ctx context.Context, fabricIndex datatype.FabricIndex, filtered bool) context.Context {
 	return context.WithValue(ctx, accessingFabricKey{}, accessingFabricValue{fabricIndex: fabricIndex, filtered: filtered})
 }
 
@@ -32,7 +36,7 @@ func WithAccessingFabric(ctx context.Context, fabricIndex uint8, filtered bool) 
 // yet: the two must not stand for one another, because the first may see
 // what the second may not. A [FabricScopedReader] and a command handler
 // read the request's fabric here, without importing the protocol engine.
-func AccessingFabric(ctx context.Context) (fabricIndex uint8, filtered, ok bool) {
+func AccessingFabric(ctx context.Context) (fabricIndex datatype.FabricIndex, filtered, ok bool) {
 	v, ok := ctx.Value(accessingFabricKey{}).(accessingFabricValue)
 	if !ok {
 		return 0, false, false

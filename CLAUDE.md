@@ -77,7 +77,7 @@ Two rules explain most of the layout.
 **Rich model, dumb bridge.** This module owns the Matter wire format and
 nothing about devices. Which data point becomes which cluster attribute, which
 product maps to which device type — that lives host-side, behind `contract/`.
-`contract/` therefore imports **stdlib only**: a port contract that names a
+`contract/` therefore imports **stdlib plus `datatype`** (the typed Matter identifiers): a port contract that names a
 host type drags that host's release cadence and dependency graph into this
 module, and the bridge is the one seam where that coupling is expensive.
 

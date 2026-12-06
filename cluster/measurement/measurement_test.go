@@ -9,19 +9,40 @@ import (
 	"slices"
 	"testing"
 
+	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
+	booldef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
+	codef "thingfabric.dev/go-fabric/cluster/spec/carbonmonoxideconcentrationmeasurement"
+	eemdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
+	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+	hchodef "thingfabric.dev/go-fabric/cluster/spec/formaldehydeconcentrationmeasurement"
+	illdef "thingfabric.dev/go-fabric/cluster/spec/illuminancemeasurement"
+	no2def "thingfabric.dev/go-fabric/cluster/spec/nitrogendioxideconcentrationmeasurement"
+	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
+	o3def "thingfabric.dev/go-fabric/cluster/spec/ozoneconcentrationmeasurement"
+	pm10def "thingfabric.dev/go-fabric/cluster/spec/pm10concentrationmeasurement"
+	pm1def "thingfabric.dev/go-fabric/cluster/spec/pm1concentrationmeasurement"
+	pm25def "thingfabric.dev/go-fabric/cluster/spec/pm25concentrationmeasurement"
+	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
+	prsdef "thingfabric.dev/go-fabric/cluster/spec/pressuremeasurement"
+	radondef "thingfabric.dev/go-fabric/cluster/spec/radonconcentrationmeasurement"
+	rhdef "thingfabric.dev/go-fabric/cluster/spec/relativehumiditymeasurement"
+	tmpdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	tvocdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
+
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // --- fakes ---
 
 // fakeSwitch is a momentary press source: it satisfies
-// cluster/wire's GenericSwitchSource by method set alone, which is all
+// cluster/switch's GenericSwitchSource by method set alone, which is all
 // the materialiser asserts.
 type fakeSwitch struct{}
 
@@ -78,7 +99,7 @@ var (
 )
 
 // attrClusterRevision is the global cluster-revision attribute ID.
-const attrClusterRevision uint32 = 0xFFFD
+const attrClusterRevision datatype.AttributeID = 0xFFFD
 
 // --- TemperatureServer ---
 
@@ -88,8 +109,8 @@ func TestTemperatureServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementTemperature, val: 21.5, obs: true}
 	s := measurement.NewTemperatureServer(src)
 
-	if got := s.MatterClusterID(); got != measurement.ClusterTemperatureMeasurement {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterTemperatureMeasurement)
+	if got := s.MatterClusterID(); got != tmpdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, tmpdef.ClusterID)
 	}
 
 	v, ok := s.MatterRead(0x0000)
@@ -216,7 +237,7 @@ func TestTemperatureServerDataVersion_DistinctAcrossInstances(t *testing.T) {
 	seen := make(map[uint32]struct{}, 50)
 	for i := range 50 {
 		s := measurement.NewTemperatureServer(fakeFloat{val: float64(i), obs: true})
-		seen[s.MatterDataVersion()] = struct{}{}
+		seen[uint32(s.MatterDataVersion())] = struct{}{}
 	}
 	if len(seen) < 45 {
 		t.Errorf("only %d distinct DataVersions in 50 fresh TemperatureServers — random init regressed?", len(seen))
@@ -231,7 +252,7 @@ func TestTemperatureServerDataVersion_ImplementsMatterClusterDataVersion(t *test
 	s := measurement.NewTemperatureServer(fakeFloat{val: 0, obs: true})
 	// The following line fails to compile if TemperatureServer does not implement
 	// the interface — the test verifies the structural contract.
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 }
 
 // --- HumidityServer ---
@@ -241,8 +262,8 @@ func TestHumidityServerHappyPath(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewHumidityServer(fakeFloat{val: 42.5, obs: true})
 
-	if got := s.MatterClusterID(); got != measurement.ClusterHumidityMeasurement {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterHumidityMeasurement)
+	if got := s.MatterClusterID(); got != rhdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, rhdef.ClusterID)
 	}
 
 	v, ok := s.MatterRead(0x0000)
@@ -295,8 +316,8 @@ func TestIlluminanceServerHappyPath(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{val: 100.0, obs: true})
 
-	if got := s.MatterClusterID(); got != measurement.ClusterIlluminanceMeasurement {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterIlluminanceMeasurement)
+	if got := s.MatterClusterID(); got != illdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, illdef.ClusterID)
 	}
 
 	v, ok := s.MatterRead(0x0000)
@@ -366,8 +387,8 @@ func TestPressureServerHappyPath(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPressureServer(fakeFloat{val: 1013.0, obs: true})
 
-	if got := s.MatterClusterID(); got != measurement.ClusterPressureMeasurement {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterPressureMeasurement)
+	if got := s.MatterClusterID(); got != prsdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, prsdef.ClusterID)
 	}
 
 	v, ok := s.MatterRead(0x0000)
@@ -456,8 +477,8 @@ func TestBooleanStateServerTrue(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewBooleanStateServer(fakeBool{val: true, obs: true})
 
-	if got := s.MatterClusterID(); got != measurement.ClusterBooleanState {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterBooleanState)
+	if got := s.MatterClusterID(); got != booldef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, booldef.ClusterID)
 	}
 
 	v, ok := s.MatterRead(0x0000)
@@ -510,8 +531,8 @@ func TestOccupancyServerOccupied(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{val: true, obs: true})
 
-	if got := s.MatterClusterID(); got != measurement.ClusterOccupancySensing {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterOccupancySensing)
+	if got := s.MatterClusterID(); got != occdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, occdef.ClusterID)
 	}
 
 	v, ok := s.MatterRead(0x0000)
@@ -597,8 +618,8 @@ func TestFromMeasurementClassTemperature(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != measurement.ClusterTemperatureMeasurement {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterTemperatureMeasurement)
+	if got := servers[0].MatterClusterID(); got != tmpdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, tmpdef.ClusterID)
 	}
 }
 
@@ -610,8 +631,8 @@ func TestFromMeasurementClassHumidity(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != measurement.ClusterHumidityMeasurement {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterHumidityMeasurement)
+	if got := servers[0].MatterClusterID(); got != rhdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, rhdef.ClusterID)
 	}
 }
 
@@ -623,8 +644,8 @@ func TestFromMeasurementClassIlluminance(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != measurement.ClusterIlluminanceMeasurement {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterIlluminanceMeasurement)
+	if got := servers[0].MatterClusterID(); got != illdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, illdef.ClusterID)
 	}
 }
 
@@ -636,8 +657,8 @@ func TestFromMeasurementClassPressure(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != measurement.ClusterPressureMeasurement {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterPressureMeasurement)
+	if got := servers[0].MatterClusterID(); got != prsdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, prsdef.ClusterID)
 	}
 }
 
@@ -649,8 +670,8 @@ func TestFromMeasurementClassContact(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != measurement.ClusterBooleanState {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterBooleanState)
+	if got := servers[0].MatterClusterID(); got != booldef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, booldef.ClusterID)
 	}
 }
 
@@ -662,8 +683,8 @@ func TestFromMeasurementClassLeak(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != measurement.ClusterBooleanState {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterBooleanState)
+	if got := servers[0].MatterClusterID(); got != booldef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, booldef.ClusterID)
 	}
 }
 
@@ -675,8 +696,8 @@ func TestFromMeasurementClassOccupancy(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != measurement.ClusterOccupancySensing {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterOccupancySensing)
+	if got := servers[0].MatterClusterID(); got != occdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, occdef.ClusterID)
 	}
 }
 
@@ -696,8 +717,8 @@ func TestFromMeasurementClassBattery_FloatSource(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server for Battery class with a float source, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != measurement.ClusterPowerSource {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X (PowerSource)", got, measurement.ClusterPowerSource)
+	if got := servers[0].MatterClusterID(); got != psdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X (PowerSource)", got, psdef.ClusterID)
 	}
 	v, ok := servers[0].MatterRead(0x000C) // BatPercentRemaining
 	if !ok {
@@ -749,16 +770,16 @@ func TestFromMeasurementClassAirQualityMountsMandatoryCluster(t *testing.T) {
 		class      contract.MeasurementClass
 		concentrID uint32
 	}{
-		{name: "co2", class: contract.MeasurementCO2, concentrID: measurement.ClusterCO2Concentration},
-		{name: "pm25", class: contract.MeasurementPM25, concentrID: measurement.ClusterPM25Concentration},
-		{name: "pm10", class: contract.MeasurementPM10, concentrID: measurement.ClusterPM10Concentration},
-		{name: "co", class: contract.MeasurementCO, concentrID: measurement.ClusterCOConcentration},
-		{name: "no2", class: contract.MeasurementNO2, concentrID: measurement.ClusterNO2Concentration},
-		{name: "ozone", class: contract.MeasurementOzone, concentrID: measurement.ClusterOzoneConcentration},
-		{name: "formaldehyde", class: contract.MeasurementFormaldehyde, concentrID: measurement.ClusterFormaldehydeConcentration},
-		{name: "pm1", class: contract.MeasurementPM1, concentrID: measurement.ClusterPM1Concentration},
-		{name: "tvoc", class: contract.MeasurementTVOC, concentrID: measurement.ClusterTVOCConcentration},
-		{name: "radon", class: contract.MeasurementRadon, concentrID: measurement.ClusterRadonConcentration},
+		{name: "co2", class: contract.MeasurementCO2, concentrID: uint32(co2def.ClusterID)},
+		{name: "pm25", class: contract.MeasurementPM25, concentrID: uint32(pm25def.ClusterID)},
+		{name: "pm10", class: contract.MeasurementPM10, concentrID: uint32(pm10def.ClusterID)},
+		{name: "co", class: contract.MeasurementCO, concentrID: uint32(codef.ClusterID)},
+		{name: "no2", class: contract.MeasurementNO2, concentrID: uint32(no2def.ClusterID)},
+		{name: "ozone", class: contract.MeasurementOzone, concentrID: uint32(o3def.ClusterID)},
+		{name: "formaldehyde", class: contract.MeasurementFormaldehyde, concentrID: uint32(hchodef.ClusterID)},
+		{name: "pm1", class: contract.MeasurementPM1, concentrID: uint32(pm1def.ClusterID)},
+		{name: "tvoc", class: contract.MeasurementTVOC, concentrID: uint32(tvocdef.ClusterID)},
+		{name: "radon", class: contract.MeasurementRadon, concentrID: uint32(radondef.ClusterID)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -768,10 +789,10 @@ func TestFromMeasurementClassAirQualityMountsMandatoryCluster(t *testing.T) {
 
 			got := make(map[uint32]bool, len(servers))
 			for _, s := range servers {
-				got[s.MatterClusterID()] = true
+				got[uint32(s.MatterClusterID())] = true
 			}
-			if !got[measurement.ClusterAirQuality] {
-				t.Errorf("AirQuality (0x%04X) not materialised; got %v", measurement.ClusterAirQuality, got)
+			if !got[uint32(aqdef.ClusterID)] {
+				t.Errorf("AirQuality (0x%04X) not materialised; got %v", aqdef.ClusterID, got)
 			}
 			if !got[tc.concentrID] {
 				t.Errorf("concentration cluster 0x%04X not materialised; got %v", tc.concentrID, got)
@@ -836,7 +857,7 @@ func TestAirQualityServerGlobalAttributes(t *testing.T) {
 		fakeFloat{class: contract.MeasurementCO2, val: 425, obs: true},
 	)
 
-	if got, want := s.MatterClusterID(), uint32(0x005B); got != want {
+	if got, want := s.MatterClusterID(), uint32(0x005B); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 	rev, ok := s.MatterRead(attrClusterRevision)
@@ -882,7 +903,7 @@ func TestCO2ConcentrationServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementCO2, val: 425.0, obs: true}
 	s := measurement.NewCO2ConcentrationServer(src)
 
-	if got, want := s.MatterClusterID(), uint32(0x040D); got != want {
+	if got, want := s.MatterClusterID(), uint32(0x040D); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -989,7 +1010,7 @@ func TestPM25ConcentrationServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementPM25, val: 42.5, obs: true}
 	s := measurement.NewPM25ConcentrationServer(src)
 
-	if got, want := s.MatterClusterID(), uint32(0x042A); got != want {
+	if got, want := s.MatterClusterID(), uint32(0x042A); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -1040,7 +1061,7 @@ func TestPM10ConcentrationServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementPM10, val: 65.0, obs: true}
 	s := measurement.NewPM10ConcentrationServer(src)
 
-	if got, want := s.MatterClusterID(), uint32(0x042D); got != want {
+	if got, want := s.MatterClusterID(), uint32(0x042D); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -1071,7 +1092,7 @@ func TestPowerSourceServerStatusActive(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
 
-	if got, want := s.MatterClusterID(), uint32(0x002F); got != want {
+	if got, want := s.MatterClusterID(), uint32(0x002F); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -1447,7 +1468,7 @@ func TestFromMeasurementClassP2Coverage(t *testing.T) {
 			}
 			got := make([]uint32, 0, len(servers))
 			for _, s := range servers {
-				got = append(got, s.MatterClusterID())
+				got = append(got, uint32(s.MatterClusterID()))
 			}
 			if !slices.Equal(got, r.wantIDs) {
 				t.Errorf("cluster IDs = %#04x, want %#04x", got, r.wantIDs)
@@ -1465,8 +1486,8 @@ func TestElectricalPowerServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementPower, val: 1500.0, obs: true}
 	s := measurement.NewElectricalPowerServer(src)
 
-	if got := s.MatterClusterID(); got != measurement.ClusterElectricalPower {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterElectricalPower)
+	if got := s.MatterClusterID(); got != epmdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, epmdef.ClusterID)
 	}
 
 	// PowerMode at 0x0000 = uint8(2) (AC).
@@ -1530,7 +1551,7 @@ func TestElectricalPowerServerNullAttributes(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500.0, obs: true})
 	for _, attrID := range []uint32{0x0004, 0x0005, 0x000E} {
-		v, ok := s.MatterRead(attrID)
+		v, ok := s.MatterRead(datatype.AttributeID(attrID))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X): ok = false, want true (null present)", attrID)
 		}
@@ -1560,8 +1581,8 @@ func TestElectricalEnergyServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementEnergy, val: 12345.0, obs: true}
 	s := measurement.NewElectricalEnergyServer(src)
 
-	if got := s.MatterClusterID(); got != measurement.ClusterElectricalEnergy {
-		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, measurement.ClusterElectricalEnergy)
+	if got := s.MatterClusterID(); got != eemdef.ClusterID {
+		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, eemdef.ClusterID)
 	}
 
 	// CumulativeEnergyImported at 0x0001 = EnergyMeasurementStruct with
@@ -1571,7 +1592,7 @@ func TestElectricalEnergyServerHappyPath(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterRead(0x0001 CumulativeImported) ok = false")
 	}
-	if got, want := ce.(measurement.EnergyMeasurementStruct), (measurement.EnergyMeasurementStruct{Energy: 12345000}); got != want {
+	if got, want := ce.(eemdef.EnergyMeasurementStruct), (eemdef.EnergyMeasurementStruct{Energy: 12345000}); got != want {
 		t.Errorf("CumulativeEnergyImported = %+v, want %+v", got, want)
 	}
 
@@ -1798,7 +1819,7 @@ func TestPowerSourceServerFeatureMapHasBATWithoutREPLC(t *testing.T) {
 func TestHumidityServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewHumidityServer(fakeFloat{val: 50.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("HumidityServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1807,7 +1828,7 @@ func TestHumidityServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestIlluminanceServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{val: 100.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("IlluminanceServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1816,7 +1837,7 @@ func TestIlluminanceServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestPressureServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPressureServer(fakeFloat{val: 1013.25, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("PressureServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1825,7 +1846,7 @@ func TestPressureServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestBooleanStateServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewBooleanStateServer(fakeBool{val: false, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("BooleanStateServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1834,7 +1855,7 @@ func TestBooleanStateServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestOccupancySensingServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{val: false, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("OccupancySensingServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1843,7 +1864,7 @@ func TestOccupancySensingServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestCO2ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewCO2ConcentrationServer(fakeFloat{val: 400.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("CO2ConcentrationServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1852,7 +1873,7 @@ func TestCO2ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestPM25ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPM25ConcentrationServer(fakeFloat{val: 12.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("PM25ConcentrationServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1861,7 +1882,7 @@ func TestPM25ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestPM10ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPM10ConcentrationServer(fakeFloat{val: 20.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("PM10ConcentrationServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1870,7 +1891,7 @@ func TestPM10ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestPowerSourceServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{val: false, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("PowerSourceServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1879,7 +1900,7 @@ func TestPowerSourceServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestElectricalPowerServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("ElectricalPowerServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1888,7 +1909,7 @@ func TestElectricalPowerServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestElectricalEnergyServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalEnergyServer(fakeFloat{val: 123.4, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("ElectricalEnergyServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -2309,9 +2330,9 @@ func TestPowerSourceServer_EndpointList(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterRead(0x001F) ok = false, want true")
 		}
-		list, cast := v.([]uint16)
+		list, cast := v.([]datatype.EndpointNumber)
 		if !cast {
-			t.Fatalf("EndpointList type = %T, want []uint16", v)
+			t.Fatalf("EndpointList type = %T, want []datatype.EndpointNumber", v)
 		}
 		if len(list) != 0 {
 			t.Errorf("EndpointList = %v, want empty (Matter §11.7.6.20 unspecified)", list)
@@ -2326,9 +2347,9 @@ func TestPowerSourceServer_EndpointList(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterRead(0x001F) ok = false, want true")
 		}
-		list, cast := v.([]uint16)
+		list, cast := v.([]datatype.EndpointNumber)
 		if !cast {
-			t.Fatalf("EndpointList type = %T, want []uint16", v)
+			t.Fatalf("EndpointList type = %T, want []datatype.EndpointNumber", v)
 		}
 		if len(list) != 1 || list[0] != 3 {
 			t.Errorf("EndpointList = %v, want [3]", list)
@@ -2344,9 +2365,9 @@ func TestPowerSourceServer_EndpointList(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterRead(0x001F) ok = false, want true")
 		}
-		list, cast := v.([]uint16)
+		list, cast := v.([]datatype.EndpointNumber)
 		if !cast {
-			t.Fatalf("EndpointList type = %T, want []uint16", v)
+			t.Fatalf("EndpointList type = %T, want []datatype.EndpointNumber", v)
 		}
 		if len(list) != 0 {
 			t.Errorf("EndpointList = %v, want empty after SetEndpoint(0)", list)
@@ -2369,7 +2390,7 @@ func (r richSwitch) MatterSwitchActionSwitch() bool      { return r.action }
 func (r richSwitch) MatterSwitchCurrentPosition() uint8  { return r.current }
 
 // stated is what a source states through the three optional capabilities.
-func stated(m wire.GenericSwitchMultiPressSource, a wire.GenericSwitchActionSource, p wire.GenericSwitchPositionSource) (multiPressMax uint8, action bool, current uint8) {
+func stated(m switchserver.GenericSwitchMultiPressSource, a switchserver.GenericSwitchActionSource, p switchserver.GenericSwitchPositionSource) (multiPressMax uint8, action bool, current uint8) {
 	return m.MatterSwitchMultiPressMax(), a.MatterSwitchActionSwitch(), p.MatterSwitchCurrentPosition()
 }
 
@@ -2381,7 +2402,7 @@ func TestMomentarySwitchFeaturesFollowTheSource(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name        string
-		src         wire.GenericSwitchSource
+		src         switchserver.GenericSwitchSource
 		featureMap  uint32
 		positions   uint8
 		multiPress  any

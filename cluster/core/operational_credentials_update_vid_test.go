@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -20,7 +22,7 @@ type midUpdateStore struct {
 	during atomic.Pointer[func()]
 }
 
-func (s *midUpdateStore) GetIdentity(ctx context.Context, fabricIndex uint8) (mstore.IdentityRecord, error) {
+func (s *midUpdateStore) GetIdentity(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.IdentityRecord, error) {
 	if f := s.during.Swap(nil); f != nil {
 		(*f)()
 	}
@@ -53,7 +55,7 @@ func TestOpcreds_UpdateNOCKeepsAVendorIDWrittenDuringIt(t *testing.T) {
 				}
 			}
 			st.during.Store(&during)
-			if resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 				t.Fatalf("UpdateNOC: %+v, %v", resp, err)
 			}
 			if st.during.Load() != nil {

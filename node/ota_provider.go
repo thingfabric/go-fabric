@@ -13,6 +13,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 )
@@ -83,14 +84,16 @@ const otaProviderKey = endpoint.StringKey("go-fabric:ota-provider")
 // OtaSoftwareUpdateProvider server).
 type otaProviderEndpoint struct{ p *mattercore.OTAProvider }
 
-func (e otaProviderEndpoint) MatterDeviceType() uint16 { return uint16(device.OtaProviderID) }
+func (e otaProviderEndpoint) MatterDeviceType() datatype.DeviceTypeID {
+	return device.OtaProviderID
+}
 
 func (e otaProviderEndpoint) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{e.p}
 }
 
 func (e otaProviderEndpoint) spec() endpoint.Spec {
-	return endpoint.Spec{StableKey: otaProviderKey, DeviceType: uint16(device.OtaProviderID), Source: e}
+	return endpoint.Spec{StableKey: otaProviderKey, DeviceType: device.OtaProviderID, Source: e}
 }
 
 // buildOTAProvider builds the provider and the BDX responder it serves its
@@ -114,7 +117,7 @@ func (n *Node) buildOTAProvider() error {
 		BDX: n.bdx,
 		// The URI names this node on the requestor's fabric
 		// (OtaSoftwareUpdateProviderServer.ts:300 at db91886c).
-		NodeID: func(fabricIndex uint8) (uint64, bool) {
+		NodeID: func(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool) {
 			_, nodeID, ok := n.caseIDs.announceIdentity(fabricIndex)
 			return nodeID, ok
 		},
@@ -197,7 +200,7 @@ func (n *Node) OTAProvider() *OTAProviderServer { return n.otaProvider }
 
 // OTAProviderEndpoint is the provider endpoint's number, false without a
 // provider or before Start's assembly.
-func (n *Node) OTAProviderEndpoint() (uint16, bool) {
+func (n *Node) OTAProviderEndpoint() (datatype.EndpointNumber, bool) {
 	if n.otaProvider == nil {
 		return 0, false
 	}
@@ -229,7 +232,7 @@ func placeOTAProvider(topo *endpoint.Topology) {
 
 // otaProviderEndpointID returns the provider endpoint's number, false
 // before the first assembly.
-func (n *Node) otaProviderEndpointID() (uint16, bool) {
+func (n *Node) otaProviderEndpointID() (datatype.EndpointNumber, bool) {
 	topo := n.br.Topology()
 	if topo == nil {
 		return 0, false
@@ -280,7 +283,7 @@ func (n *Node) ensureOTAProviderACL(ctx context.Context) {
 // ensureOTAProviderACLOn adds the provider's Operate/CASE entry to
 // fabricIndex's ACL unless it is there, under the AccessControl server's
 // write lock (addLocalOperateEntry).
-func (n *Node) ensureOTAProviderACLOn(ctx context.Context, fabricIndex uint8, epID uint16) {
+func (n *Node) ensureOTAProviderACLOn(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber) {
 	if !n.addLocalOperateEntry(ctx, fabricIndex, epID, provdef.ClusterID, "ota.provider.acl") {
 		return
 	}

@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -31,12 +32,12 @@ type specElementQualities struct{}
 
 var _ im.ElementQualities = specElementQualities{}
 
-func (specElementQualities) DiagnosticsCluster(cluster uint32) bool {
-	_, ok := diagnosticsClusters[cluster]
+func (specElementQualities) DiagnosticsCluster(cluster datatype.ClusterID) bool {
+	_, ok := diagnosticsClusters[uint32(cluster)]
 	return ok
 }
 
-func (specElementQualities) AttributeFixed(cluster, attribute uint32) bool {
+func (specElementQualities) AttributeFixed(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	def := spec.Lookup(cluster)
 	if def == nil {
 		return false

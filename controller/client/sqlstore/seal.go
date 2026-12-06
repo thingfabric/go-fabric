@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/sealseam"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -39,7 +40,10 @@ func dropEmptySealMark(ctx context.Context, db *sql.DB) error {
 
 // secretValue names one secret value of the registry: a cluster's
 // attribute, sealed on every node and endpoint.
-type secretValue struct{ cluster, attribute uint32 }
+type secretValue struct {
+	cluster   datatype.ClusterID
+	attribute datatype.AttributeID
+}
 
 // secretValues are the values the store seals ([isSecret]); the seal
 // canary is not one of them. TestSecretsAddedAfterV3ShipAnUpgradeStep
@@ -168,9 +172,10 @@ func clearSecretValue(ctx context.Context, q querier) (string, error) {
 	found := ""
 	for rows.Next() {
 		var (
-			nodeID        string
-			ep            uint16
-			cluster, attr uint32
+			nodeID  string
+			ep      datatype.EndpointNumber
+			cluster datatype.ClusterID
+			attr    datatype.AttributeID
 		)
 		if err := rows.Scan(&nodeID, &ep, &cluster, &attr); err != nil {
 			_ = rows.Close()
@@ -309,10 +314,11 @@ func resealTx(ctx context.Context, tx *sql.Tx, old, next store.Sealer) error {
 		return fmt.Errorf("sqlstore: Reseal: %w", err)
 	}
 	type row struct {
-		nodeID        string
-		ep            uint16
-		cluster, attr uint32
-		value         []byte
+		nodeID  string
+		ep      datatype.EndpointNumber
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
+		value   []byte
 	}
 	var held []row
 	for rows.Next() {

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -24,7 +25,7 @@ import (
 type revokePeer struct {
 	conn  deadlineConn
 	from  string // the bridge's address, what every datagram comes from
-	peers map[uint16]*channel.Session
+	peers map[datatype.SessionID]*channel.Session
 }
 
 // read decrypts what reaches the commissioner until it stays quiet.
@@ -36,24 +37,24 @@ func (p revokePeer) read(t *testing.T) []peerDatagram {
 // revokePASEDevice is a started bridge with one un-adopted PASE session
 // (fabric index 0, as TC-CADMIN-1.10's) whose peer is a UDP socket the
 // bridge has a route to, and a window attached to the bridge.
-func revokePASEDevice(t *testing.T) (dev *resumeDevice, w *CommissioningWindow, sid, peerSID uint16, peer revokePeer) {
+func revokePASEDevice(t *testing.T) (dev *resumeDevice, w *CommissioningWindow, sid, peerSID datatype.SessionID, peer revokePeer) {
 	t.Helper()
 	return revokePASEDeviceWith(t, nil)
 }
 
 // revokePASEDeviceWith is [revokePASEDevice] with configure run before the
 // device starts.
-func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Manager)) (dev *resumeDevice, w *CommissioningWindow, sid, peerSID uint16, peer revokePeer) {
+func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Manager)) (dev *resumeDevice, w *CommissioningWindow, sid, peerSID datatype.SessionID, peer revokePeer) {
 	t.Helper()
 	dev = startResumeDevice(t, newTestNet(), newMemSubscriptionStore(), configure)
 	conn := memPeer(t, dev.net)
 	const (
-		peerSessionID = uint16(0x0E07)
+		peerSessionID = datatype.SessionID(0x0E07)
 		bridgeNodeID  = uint64(1)
 		peerNodeID    = uint64(2)
 	)
 	secret := []byte("pase-shared-secret")
-	e, err := dev.sessions.OpenFromPase(bridgeNodeID, peerNodeID, peerSessionID, secret)
+	e, err := dev.sessions.OpenFromPase(datatype.NodeID(bridgeNodeID), datatype.NodeID(peerNodeID), peerSessionID, secret)
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
@@ -63,7 +64,7 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 	}
 	peerSess, err := channel.New(channel.Config{
 		EncryptKey: derived[0:16], DecryptKey: derived[16:32],
-		LocalNodeID: peerNodeID, PeerNodeID: bridgeNodeID, InitialCounter: 3000,
+		LocalNodeID: datatype.NodeID(peerNodeID), PeerNodeID: datatype.NodeID(bridgeNodeID), InitialCounter: 3000,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -71,13 +72,13 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 	dev.br.bindSessionRoute(e.SessionID, conn.LocalAddr())
 	w = NewCommissioningWindow()
 	dev.br.AttachCommissioningWindow(w)
-	return dev, w, e.SessionID, peerSessionID, revokePeer{conn: conn, from: dev.br.LocalAddr(), peers: map[uint16]*channel.Session{peerSessionID: peerSess}}
+	return dev, w, e.SessionID, peerSessionID, revokePeer{conn: conn, from: dev.br.LocalAddr(), peers: map[datatype.SessionID]*channel.Session{peerSessionID: peerSess}}
 }
 
 // assertOneCloseSession holds got to exactly one datagram, on peerSID: a
 // Secure Channel StatusReport (GeneralCode Success, ProtocolId Secure
 // Channel, ProtocolCode CloseSession) that requests no ack.
-func assertOneCloseSession(t *testing.T, got []peerDatagram, peerSID uint16) {
+func assertOneCloseSession(t *testing.T, got []peerDatagram, peerSID datatype.SessionID) {
 	t.Helper()
 	if len(got) != 1 {
 		t.Fatalf("%d datagrams reached the commissioner, want exactly one CloseSession: %+v", len(got), got)
@@ -86,7 +87,7 @@ func assertOneCloseSession(t *testing.T, got []peerDatagram, peerSID uint16) {
 	if d.sessionID != peerSID {
 		t.Errorf("datagram on peer session %#x, want %#x", d.sessionID, peerSID)
 	}
-	if d.proto.ProtocolID != mrp.SecureChannelProtocolID || d.proto.Opcode != mrp.SCOpcodeStatusReport {
+	if d.proto.ProtocolID != mrp.SecureChannelProtocolID || mrp.SCOpcode(d.proto.Opcode) != mrp.SCOpcodeStatusReport {
 		t.Fatalf("protocol %#x opcode %#x, want Secure Channel StatusReport", d.proto.ProtocolID, d.proto.Opcode)
 	}
 	if d.proto.NeedsAck {
@@ -95,13 +96,13 @@ func assertOneCloseSession(t *testing.T, got []peerDatagram, peerSID uint16) {
 	if len(d.body) != 8 {
 		t.Fatalf("StatusReport body %d bytes, want 8", len(d.body))
 	}
-	if general := binary.LittleEndian.Uint16(d.body[0:2]); general != mrp.SCStatusGeneralSuccess {
+	if general := mrp.GeneralStatusCode(binary.LittleEndian.Uint16(d.body[0:2])); general != mrp.GeneralStatusSuccess {
 		t.Errorf("GeneralCode = %#x, want Success", general)
 	}
 	if pid := binary.LittleEndian.Uint32(d.body[2:6]); pid != uint32(mrp.SecureChannelProtocolID) {
 		t.Errorf("ProtocolId = %#x, want Secure Channel", pid)
 	}
-	if code := binary.LittleEndian.Uint16(d.body[6:8]); code != scStatusProtocolCloseSession {
+	if code := mrp.SecureChannelStatusCode(binary.LittleEndian.Uint16(d.body[6:8])); code != mrp.SecureChannelStatusCloseSession {
 		t.Errorf("ProtocolCode = %#x, want CloseSession", code)
 	}
 }
@@ -116,7 +117,7 @@ func (c facadePaseCloser) ClosePaseSessions(context.Context) error {
 	return nil
 }
 
-func assertPASEClosed(t *testing.T, mgr *operational.Manager, sid uint16) {
+func assertPASEClosed(t *testing.T, mgr *operational.Manager, sid datatype.SessionID) {
 	t.Helper()
 	if _, err := mgr.Get(sid); !errors.Is(err, operational.ErrSessionNotFound) {
 		t.Errorf("PASE session %#x after the revoke: %v, want closed", sid, err)

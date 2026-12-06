@@ -16,6 +16,7 @@ import (
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -34,9 +35,9 @@ func TestMarkChangedRefusalsAndReport(t *testing.T) {
 	srv.OnAttributeChange(func(c contract.Change) { seen = append(seen, c) })
 	before := srv.MatterDataVersion()
 	for _, c := range []struct {
-		ids  []uint32
+		ids  []datatype.AttributeID
 		want error
-	}{{nil, specserver.ErrNotReportable}, {[]uint32{onoffdef.AttrOnTime}, specserver.ErrNotServed}} {
+	}{{nil, specserver.ErrNotReportable}, {[]datatype.AttributeID{onoffdef.AttrOnTime}, specserver.ErrNotServed}} {
 		if err := srv.MarkChanged(c.ids...); !errors.Is(err, c.want) {
 			t.Errorf("MarkChanged(%v) = %v, want %v", c.ids, err, c.want)
 		}
@@ -44,12 +45,12 @@ func TestMarkChangedRefusalsAndReport(t *testing.T) {
 	if err := specserver.MarkChanged(srv, onoffdef.AttrOnOff, onoffdef.AttrOnOff); err != nil {
 		t.Fatal(err)
 	}
-	if srv.MatterDataVersion() != before+1 || len(seen) != 1 || !slices.Equal(seen[0].Attributes, []uint32{onoffdef.AttrOnOff}) || seen[0].Origin != contract.OriginHostSet {
+	if srv.MatterDataVersion() != before+1 || len(seen) != 1 || !slices.Equal(seen[0].Attributes, []datatype.AttributeID{onoffdef.AttrOnOff}) || seen[0].Origin != contract.OriginHostSet {
 		t.Errorf("version %d (from %d), changes %+v", srv.MatterDataVersion(), before, seen)
 	}
 	for _, c := range []struct {
 		def *spec.Cluster
-		id  uint32
+		id  datatype.AttributeID
 	}{{identify.Definition, identify.AttrIdentifyTime}, {gendiagdef.Definition, gendiagdef.AttrUpTime}} {
 		s, err := specserver.New(c.def, specserver.Selection{}, specserver.Config{Unimplemented: true})
 		if err != nil {
@@ -70,7 +71,7 @@ func TestUnimplementedMandatoryCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.UnimplementedMandatoryCommands(); !slices.Equal(got, []uint32{tcdef.CmdSetTemperature}) {
+	if got := srv.UnimplementedMandatoryCommands(); !slices.Equal(got, []datatype.CommandID{tcdef.CmdSetTemperature}) {
 		t.Fatalf("unimplemented %v", got)
 	}
 	if err := srv.Handle(tcdef.CmdSetTemperature, func(context.Context, any) (any, error) { return nil, nil }); err != nil {
@@ -105,7 +106,7 @@ func TestResponseFieldPresence(t *testing.T) {
 		},
 	}
 	var resp any
-	srv, err := specserver.New(def, specserver.Selection{}, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{
+	srv, err := specserver.New(def, specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
 		1: func(context.Context, any) (any, error) { return resp, nil },
 	}})
 	if err != nil {

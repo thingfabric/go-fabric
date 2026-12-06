@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // InventoryEntry is one commissioned node of the fabric with the
@@ -28,7 +29,7 @@ type InventoryEntry struct {
 	// Node is the node.
 	Node *client.Node
 	// NodeID is its node id on the fabric.
-	NodeID uint64
+	NodeID datatype.NodeID
 	// Label is the node's NodeLabel, the name its user gave it; "" when
 	// unset or not read yet.
 	Label string
@@ -36,7 +37,8 @@ type InventoryEntry struct {
 	// Information; "" when the image does not hold the attribute.
 	VendorName, ProductName, SerialNumber string
 	// VendorID and ProductID are the node's ids, 0 when unknown.
-	VendorID, ProductID uint16
+	VendorID  datatype.VendorID
+	ProductID uint16
 	// HasCode reports a stored onboarding code; the fields below are
 	// zero without one.
 	HasCode bool
@@ -60,7 +62,7 @@ func (e InventoryEntry) String() string {
 	if e.HasCode {
 		code = "code redacted"
 	}
-	return "InventoryEntry(node " + strconv.FormatUint(e.NodeID, 10) + ", " + code + ")"
+	return "InventoryEntry(node " + strconv.FormatUint(uint64(e.NodeID), 10) + ", " + code + ")"
 }
 
 // GoString keeps the codes out of a %#v.
@@ -104,7 +106,7 @@ func (c *Controller) Inventory() []InventoryEntry {
 			e.ProductName = stringOf(bi, basicinformation.AttrProductName)
 			e.SerialNumber = stringOf(bi, basicinformation.AttrSerialNumber)
 			if v, ok := uint16Of(bi, basicinformation.AttrVendorId); ok {
-				e.VendorID = v
+				e.VendorID = datatype.VendorID(v)
 			}
 			if v, ok := uint16Of(bi, basicinformation.AttrProductId); ok {
 				e.ProductID = v
@@ -123,7 +125,7 @@ func (c *Controller) Inventory() []InventoryEntry {
 
 // stringOf is a string attribute of the cluster, "" when absent or not a
 // string.
-func stringOf(c *client.Cluster, attr uint32) string {
+func stringOf(c *client.Cluster, attr datatype.AttributeID) string {
 	v, ok := c.Value(attr)
 	if !ok {
 		return ""
@@ -136,7 +138,7 @@ func stringOf(c *client.Cluster, attr uint32) string {
 }
 
 // uint16Of is a 16-bit unsigned attribute of the cluster.
-func uint16Of(c *client.Cluster, attr uint32) (uint16, bool) {
+func uint16Of(c *client.Cluster, attr datatype.AttributeID) (uint16, bool) {
 	v, ok := c.Value(attr)
 	if !ok {
 		return 0, false

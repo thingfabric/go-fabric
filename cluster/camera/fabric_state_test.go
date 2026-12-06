@@ -8,8 +8,10 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/camera"
+	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -19,18 +21,18 @@ import (
 func TestProviderDropFabricEndsItsSessions(t *testing.T) {
 	p, m := newProvider(t, nil)
 	video := []uint16{1} // a session names a stream ("O.a+", R2-P6-par-1304)
-	for _, s := range []camera.ProviderSession{{Id: 1, PeerNodeId: 7, FabricIndex: 1, VideoStreams: &video}, {Id: 2, PeerNodeId: 8, FabricIndex: 2, VideoStreams: &video}} {
+	for _, s := range []wpdef.WebRTCSessionStruct{{Id: 1, PeerNodeId: 7, FabricIndex: 1, VideoStreams: &video}, {Id: 2, PeerNodeId: 8, FabricIndex: 2, VideoStreams: &video}} {
 		if err := p.UpsertSession(s); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := p.MatterHeldFabrics(); !slices.Equal(got, []uint8{1, 2}) {
+	if got := p.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Fatalf("held %v, want [1 2]", got)
 	}
 	if err := p.MatterDropFabric(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
-	if got := p.MatterHeldFabrics(); !slices.Equal(got, []uint8{2}) {
+	if got := p.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{2}) {
 		t.Errorf("held after the drop %v, want [2]", got)
 	}
 	m.mu.Lock()
@@ -48,7 +50,7 @@ func TestRequestorDropFabricStripsItsSessions(t *testing.T) {
 	rec := &recorder{}
 	r := newRequestor(t, rec)
 	upsert(t, r, makeSession(withID(1), withFabric(1)), makeSession(withID(2), withFabric(2), withPeer(9)))
-	if got := r.MatterHeldFabrics(); !slices.Equal(got, []uint8{1, 2}) {
+	if got := r.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Fatalf("held %v, want [1 2]", got)
 	}
 	if err := r.MatterDropFabric(context.Background(), 1); err != nil {
@@ -74,13 +76,13 @@ func TestPushDropFabricDeallocatesItsConnections(t *testing.T) {
 	if _, err := p.MatterInvoke(peer(2, 0x56), padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: motionOptions()}); statusOf(err) != im.StatusSuccess {
 		t.Fatalf("allocate as fabric 2: %v", err)
 	}
-	if got := p.MatterHeldFabrics(); !slices.Equal(got, []uint8{1, 2}) {
+	if got := p.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Fatalf("held %v, want [1 2]", got)
 	}
 	if err := p.MatterDropFabric(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
-	if got := p.MatterHeldFabrics(); !slices.Equal(got, []uint8{2}) {
+	if got := p.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{2}) {
 		t.Errorf("held after the drop %v, want [2]", got)
 	}
 	m.mu.Lock()

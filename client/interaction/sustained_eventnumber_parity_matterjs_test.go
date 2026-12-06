@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -28,10 +29,10 @@ type ssChanges struct {
 	numbers []uint64
 }
 
-func (c *ssChanges) record(n uint64) error {
+func (c *ssChanges) record(n datatype.EventNumber) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.numbers = append(c.numbers, n)
+	c.numbers = append(c.numbers, uint64(n))
 	return nil
 }
 
@@ -74,7 +75,7 @@ func (h *ssLevels) warnings() int {
 
 // ssPushEvents pushes a single-chunk live report of the events numbered
 // numbers on subscription id and answers our StatusResponse's ack.
-func ssPushEvents(t *testing.T, r *ssRig, xid uint16, id uint32, numbers ...uint64) {
+func ssPushEvents(t *testing.T, r *ssRig, xid datatype.ExchangeID, id uint32, numbers ...uint64) {
 	t.Helper()
 	r.s.push(t, xid, im.OpcodeReportData, ssEventReport(t, id, false, false, numbers...))
 	r.s.ackPushed(t, expectStatus(t, r.s, im.StatusSuccess))
@@ -190,8 +191,8 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		release := make(chan struct{})
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record, Updated: consume,
-			MaxEventNumberChanged: func(n uint64) error {
-				entered <- n
+			MaxEventNumberChanged: func(n datatype.EventNumber) error {
+				entered <- uint64(n)
 				<-release
 				return nil
 			},
@@ -229,7 +230,7 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		states := newSSStates()
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record, Updated: consume,
-			MaxEventNumberChanged: func(uint64) error { return errors.New("storing the number failed") },
+			MaxEventNumberChanged: func(datatype.EventNumber) error { return errors.New("storing the number failed") },
 		})
 		if err != nil {
 			t.Fatal(err)

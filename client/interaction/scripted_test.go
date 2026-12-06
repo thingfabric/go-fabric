@@ -447,10 +447,11 @@ func TestReadEvents(t *testing.T) {
 		}
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeReportData, encode(t, func(e *tlv.Encoder) {
 			im.ReportData{EventReports: []im.EventReport{{Path: ev, Number: 7, Priority: 2, Timestamp: 1234, Data: im.AttributeValue{Value: uint64(1)}}}, SuppressResponse: true}.
-				MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+				MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 					e.StartStruct(tag)
 					e.PutUint(tlv.ContextTag(0), v.Value.(uint64))
 					_ = e.EndContainer()
+					return nil
 				})
 		}))
 		r := await(t, done)

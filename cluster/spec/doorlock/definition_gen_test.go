@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -79,21 +80,21 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTripCommand(t, Definition, CmdClearHolidaySchedule, spec.Request, ClearHolidayScheduleRequest{HolidayIndex: uint8(1)})
 	spectest.RoundTripCommand(t, Definition, CmdSetUser, spec.Request, SetUserRequest{OperationType: DataOperationTypeEnum(0), UserIndex: uint16(1), UserName: spec.ValueOf("x"), UserUniqueId: spec.ValueOf(uint32(1)), UserStatus: spec.ValueOf(UserStatusEnum(0)), UserType: spec.ValueOf(UserTypeEnum(0)), CredentialRule: spec.ValueOf(CredentialRuleEnum(0))})
 	spectest.RoundTripCommand(t, Definition, CmdGetUser, spec.Request, GetUserRequest{UserIndex: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdGetUserResponse, spec.Response, GetUserResponse{UserIndex: uint16(1), UserName: spec.ValueOf("x"), UserUniqueId: spec.ValueOf(uint32(1)), UserStatus: spec.ValueOf(UserStatusEnum(0)), UserType: spec.ValueOf(UserTypeEnum(0)), CredentialRule: spec.ValueOf(CredentialRuleEnum(0)), Credentials: spec.ValueOf([]CredentialStruct{CredentialStruct{CredentialType: CredentialTypeEnum(0), CredentialIndex: uint16(1)}}), CreatorFabricIndex: spec.ValueOf(uint8(1)), LastModifiedFabricIndex: spec.ValueOf(uint8(1)), NextUserIndex: spec.ValueOf(uint16(1))})
+	spectest.RoundTripCommand(t, Definition, CmdGetUserResponse, spec.Response, GetUserResponse{UserIndex: uint16(1), UserName: spec.ValueOf("x"), UserUniqueId: spec.ValueOf(uint32(1)), UserStatus: spec.ValueOf(UserStatusEnum(0)), UserType: spec.ValueOf(UserTypeEnum(0)), CredentialRule: spec.ValueOf(CredentialRuleEnum(0)), Credentials: spec.ValueOf([]CredentialStruct{CredentialStruct{CredentialType: CredentialTypeEnum(0), CredentialIndex: uint16(1)}}), CreatorFabricIndex: spec.ValueOf(datatype.FabricIndex(1)), LastModifiedFabricIndex: spec.ValueOf(datatype.FabricIndex(1)), NextUserIndex: spec.ValueOf(uint16(1))})
 	spectest.RoundTripCommand(t, Definition, CmdClearUser, spec.Request, ClearUserRequest{UserIndex: uint16(1)})
 	spectest.RoundTripCommand(t, Definition, CmdSetCredential, spec.Request, SetCredentialRequest{OperationType: DataOperationTypeEnum(0), Credential: CredentialStruct{CredentialType: CredentialTypeEnum(0), CredentialIndex: uint16(1)}, CredentialData: []byte{1}, UserIndex: spec.ValueOf(uint16(1)), UserStatus: spec.ValueOf(UserStatusEnum(0)), UserType: spec.ValueOf(UserTypeEnum(0))})
 	spectest.RoundTripCommand(t, Definition, CmdSetCredentialResponse, spec.Response, SetCredentialResponse{Status: Status(0), UserIndex: spec.ValueOf(uint16(1)), NextCredentialIndex: spectest.Ptr(spec.ValueOf(uint16(1)))})
 	spectest.RoundTripCommand(t, Definition, CmdGetCredentialStatus, spec.Request, GetCredentialStatusRequest{Credential: CredentialStruct{CredentialType: CredentialTypeEnum(0), CredentialIndex: uint16(1)}})
-	spectest.RoundTripCommand(t, Definition, CmdGetCredentialStatusResponse, spec.Response, GetCredentialStatusResponse{CredentialExists: true, UserIndex: spec.ValueOf(uint16(1)), CreatorFabricIndex: spec.ValueOf(uint8(1)), LastModifiedFabricIndex: spec.ValueOf(uint8(1)), NextCredentialIndex: spectest.Ptr(spec.ValueOf(uint16(1))), CredentialData: spectest.Ptr(spec.ValueOf([]byte{1}))})
+	spectest.RoundTripCommand(t, Definition, CmdGetCredentialStatusResponse, spec.Response, GetCredentialStatusResponse{CredentialExists: true, UserIndex: spec.ValueOf(uint16(1)), CreatorFabricIndex: spec.ValueOf(datatype.FabricIndex(1)), LastModifiedFabricIndex: spec.ValueOf(datatype.FabricIndex(1)), NextCredentialIndex: spectest.Ptr(spec.ValueOf(uint16(1))), CredentialData: spectest.Ptr(spec.ValueOf([]byte{1}))})
 	spectest.RoundTripCommand(t, Definition, CmdClearCredential, spec.Request, ClearCredentialRequest{Credential: spec.ValueOf(CredentialStruct{CredentialType: CredentialTypeEnum(0), CredentialIndex: uint16(1)})})
 	spectest.RoundTripCommand(t, Definition, CmdUnboltDoor, spec.Request, UnboltDoorRequest{PinCode: spectest.Ptr([]byte{1})})
 	spectest.RoundTripCommand(t, Definition, CmdSetAliroReaderConfig, spec.Request, SetAliroReaderConfigRequest{SigningKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, VerificationKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, GroupIdentifier: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, GroupResolvingKey: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1})})
 	spectest.RoundTripCommand(t, Definition, CmdClearAliroReaderConfig, spec.Request, ClearAliroReaderConfigRequest{})
 	spectest.RoundTripEvent(t, Definition, EventDoorLockAlarm, DoorLockAlarmEvent{AlarmCode: AlarmCodeEnum(0)})
 	spectest.RoundTripEvent(t, Definition, EventDoorStateChange, DoorStateChangeEvent{DoorState: DoorStateEnum(0)})
-	spectest.RoundTripEvent(t, Definition, EventLockOperation, LockOperationEvent{LockOperationType: LockOperationTypeEnum(0), OperationSource: OperationSourceEnum(0), UserIndex: spec.ValueOf(uint16(1)), FabricIndex: spec.ValueOf(uint8(1)), SourceNode: spec.ValueOf(uint64(1)), Credentials: spectest.Ptr(spec.ValueOf([]CredentialStruct{CredentialStruct{CredentialType: CredentialTypeEnum(0), CredentialIndex: uint16(1)}}))})
-	spectest.RoundTripEvent(t, Definition, EventLockOperationError, LockOperationErrorEvent{LockOperationType: LockOperationTypeEnum(0), OperationSource: OperationSourceEnum(0), OperationError: OperationErrorEnum(0), UserIndex: spec.ValueOf(uint16(1)), FabricIndex: spec.ValueOf(uint8(1)), SourceNode: spec.ValueOf(uint64(1)), Credentials: spectest.Ptr(spec.ValueOf([]CredentialStruct{CredentialStruct{CredentialType: CredentialTypeEnum(0), CredentialIndex: uint16(1)}}))})
-	spectest.RoundTripEvent(t, Definition, EventLockUserChange, LockUserChangeEvent{LockDataType: LockDataTypeEnum(0), DataOperationType: DataOperationTypeEnum(0), OperationSource: OperationSourceEnum(0), UserIndex: spec.ValueOf(uint16(1)), FabricIndex: spec.ValueOf(uint8(1)), SourceNode: spec.ValueOf(uint64(1)), DataIndex: spec.ValueOf(uint16(1))})
+	spectest.RoundTripEvent(t, Definition, EventLockOperation, LockOperationEvent{LockOperationType: LockOperationTypeEnum(0), OperationSource: OperationSourceEnum(0), UserIndex: spec.ValueOf(uint16(1)), FabricIndex: spec.ValueOf(datatype.FabricIndex(1)), SourceNode: spec.ValueOf(datatype.NodeID(1)), Credentials: spectest.Ptr(spec.ValueOf([]CredentialStruct{CredentialStruct{CredentialType: CredentialTypeEnum(0), CredentialIndex: uint16(1)}}))})
+	spectest.RoundTripEvent(t, Definition, EventLockOperationError, LockOperationErrorEvent{LockOperationType: LockOperationTypeEnum(0), OperationSource: OperationSourceEnum(0), OperationError: OperationErrorEnum(0), UserIndex: spec.ValueOf(uint16(1)), FabricIndex: spec.ValueOf(datatype.FabricIndex(1)), SourceNode: spec.ValueOf(datatype.NodeID(1)), Credentials: spectest.Ptr(spec.ValueOf([]CredentialStruct{CredentialStruct{CredentialType: CredentialTypeEnum(0), CredentialIndex: uint16(1)}}))})
+	spectest.RoundTripEvent(t, Definition, EventLockUserChange, LockUserChangeEvent{LockDataType: LockDataTypeEnum(0), DataOperationType: DataOperationTypeEnum(0), OperationSource: OperationSourceEnum(0), UserIndex: spec.ValueOf(uint16(1)), FabricIndex: spec.ValueOf(datatype.FabricIndex(1)), SourceNode: spec.ValueOf(datatype.NodeID(1)), DataIndex: spec.ValueOf(uint16(1))})
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -189,12 +190,12 @@ func TestTypedServer(t *testing.T) {
 		AliroBleAdvertisingVersion:                         new(uint8),
 		NumberOfAliroCredentialIssuerKeysSupported:         new(uint16),
 		NumberOfAliroEndpointKeysSupported:                 new(uint16),
-		Null:                                               []uint32{0xFFFFFFFF},
+		Null:                                               []datatype.AttributeID{0xFFFFFFFF},
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
@@ -247,7 +248,7 @@ func TestTypedServer(t *testing.T) {
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -268,7 +269,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleLockDoor(func(context.Context, LockDoorRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
@@ -375,7 +376,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("Declare: NoFeatures beside Features is not refused")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -423,10 +424,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 22 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdLockDoor}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdLockDoor}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []uint32{EventDoorLockAlarm}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: []datatype.EventID{EventDoorLockAlarm}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

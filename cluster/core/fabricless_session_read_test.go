@@ -8,8 +8,11 @@ import (
 	"slices"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -54,21 +57,21 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 	f := &fabriclessFixture{gcFixture: newGCFixture(t, 2)}
 	ctx := context.Background()
 	for _, fabric := range []uint8{1, 2} {
-		if err := f.fs.ReplaceACL(ctx, fabric, []mstore.ACLEntry{{
-			FabricIndex: fabric, Privilege: mstore.PrivilegeAdminister, AuthMode: mstore.AuthModeCASE,
+		if err := f.fs.ReplaceACL(ctx, datatype.FabricIndex(fabric), []mstore.ACLEntry{{
+			FabricIndex: datatype.FabricIndex(fabric), Privilege: mstore.PrivilegeAdminister, AuthMode: mstore.AuthModeCASE,
 			Subjects: []uint64{0x1000 + uint64(fabric)},
 		}}); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.acl.MatterWrite(im.WithFabricFilter(ctx, true, fabric), 0x0001,
+		if err := f.acl.MatterWrite(im.WithFabricFilter(ctx, true, datatype.FabricIndex(fabric)), 0x0001,
 			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 		}
-		f.join(as(fabric, 5), t, core.JoinGroupRequest{
-			GroupID: uint16(fabric), Endpoints: []uint16{3}, KeySetID: uint16(fabric), Key: testKey, UseAuxiliaryACL: boolp(true),
+		f.join(as(datatype.FabricIndex(fabric), 5), t, groupcastdef.JoinGroupRequest{
+			GroupId: datatype.GroupID(fabric), Endpoints: []datatype.EndpointNumber{3}, KeySetId: uint16(fabric), Key: new(testKey), UseAuxiliaryAcl: boolp(true),
 		})
 		if err := f.fs.UpsertIdentity(ctx, mstore.IdentityRecord{
-			FabricIndex: fabric, NOC: []byte{0x15, fabric, 0x18}, ICAC: []byte{0x15, 0x18},
+			FabricIndex: datatype.FabricIndex(fabric), NOC: []byte{0x15, fabric, 0x18}, ICAC: []byte{0x15, 0x18},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -84,11 +87,11 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 
 // fabricScopedReader is the read side under test.
 type fabricScopedReader interface {
-	MatterReadFiltered(context.Context, uint32) (any, bool)
+	MatterReadFiltered(context.Context, datatype.AttributeID) (any, bool)
 }
 
 // read reads one attribute of a fabric-scoped reader.
-func read[T any](ctx context.Context, t *testing.T, r fabricScopedReader, attr uint32) []T {
+func read[T any](ctx context.Context, t *testing.T, r fabricScopedReader, attr datatype.AttributeID) []T {
 	t.Helper()
 	v, ok := r.MatterReadFiltered(ctx, attr)
 	if !ok {
@@ -136,7 +139,7 @@ func TestUnfilteredReadOnFabriclessSessionWithholdsFabricSensitiveFields(t *test
 	for _, c := range []struct {
 		name string
 		srv  contract.ClusterServer
-		attr uint32
+		attr datatype.AttributeID
 		want []uint32
 	}{
 		{"Acl", f.acl, 0x0000, []uint32{0xFE}},
@@ -145,32 +148,32 @@ func TestUnfilteredReadOnFabriclessSessionWithholdsFabricSensitiveFields(t *test
 		{"Membership", f.gc, 0x0000, []uint32{0, 1, 3, 4, 0xFE}},
 	} {
 		entries := wireEntries(t, readWire(ctx, t, c.srv, c.attr))
-		fabrics := make([]uint8, 0, len(entries))
+		fabrics := make([]datatype.FabricIndex, 0, len(entries))
 		for _, e := range entries {
 			fabrics = append(fabrics, e.fabric)
 			if !slices.Equal(e.tags, c.want) {
 				t.Errorf("%s entry of fabric %d goes to a fabric-less session with fields %v, want %v", c.name, e.fabric, e.tags, c.want)
 			}
 		}
-		if !slices.Equal(fabrics, []uint8{1, 2}) {
+		if !slices.Equal(fabrics, []datatype.FabricIndex{1, 2}) {
 			t.Errorf("%s fabrics %v, want [1 2]", c.name, fabrics)
 		}
 	}
 
 	// No fabric-sensitive field in these: every fabric's entries whole.
 	nocs := read[core.NOCStruct](ctx, t, f.oc, 0x0000)
-	if got := fabricsOf(nocs, func(n core.NOCStruct) uint8 { return n.FabricIndex }); !slices.Equal(got, []uint8{1, 2}) || nocs[0].NOC == nil {
+	if got := fabricsOf(nocs, func(n core.NOCStruct) datatype.FabricIndex { return n.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) || nocs[0].NOC == nil {
 		t.Errorf("NOCs %+v, want both fabrics whole", nocs)
 	}
 	if fabrics := read[core.FabricDescriptorStruct](ctx, t, f.oc, 0x0001); len(fabrics) != 2 {
 		t.Errorf("Fabrics carries %d entries, want 2", len(fabrics))
 	}
 	gkm := read[core.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)
-	if got := fabricsOf(gkm, func(m core.GroupKeyMapStruct) uint8 { return m.FabricIndex }); !slices.Equal(got, []uint8{1, 2}) {
+	if got := fabricsOf(gkm, func(m core.GroupKeyMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Errorf("GroupKeyMap fabrics %v, want [1 2]", got)
 	}
 	table := read[core.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)
-	if got := fabricsOf(table, func(m core.GroupInfoMapStruct) uint8 { return m.FabricIndex }); !slices.Equal(got, []uint8{1, 2}) {
+	if got := fabricsOf(table, func(m core.GroupInfoMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Errorf("GroupTable fabrics %v, want [1 2]", got)
 	}
 }
@@ -179,11 +182,11 @@ func TestCurrentFabricIndexOnFabriclessSessionIsZero(t *testing.T) {
 	t.Parallel()
 	f := newFabriclessFixture(t)
 	for _, filtered := range []bool{true, false} {
-		if v, ok := f.oc.MatterReadFiltered(paseRequest(filtered), 0x0005); !ok || v != uint8(0) {
+		if v, ok := f.oc.MatterReadFiltered(paseRequest(filtered), 0x0005); !ok || v != datatype.FabricIndex(0) {
 			t.Errorf("fabric-less CurrentFabricIndex (filtered=%v) = %v, %v; want 0", filtered, v, ok)
 		}
 	}
-	if v, ok := f.oc.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 2), 0x0005); !ok || v != uint8(2) {
+	if v, ok := f.oc.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 2), 0x0005); !ok || v != datatype.FabricIndex(2) {
 		t.Errorf("CASE CurrentFabricIndex = %v, %v; want the session's fabric 2", v, ok)
 	}
 }
@@ -203,7 +206,10 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 	t.Parallel()
 	f := newFabriclessFixture(t)
 	local := context.Background()
-	direct := func(r interface{ MatterRead(uint32) (any, bool) }, attr uint32) any {
+	direct := func(r interface {
+		MatterRead(datatype.AttributeID) (any, bool)
+	}, attr datatype.AttributeID,
+	) any {
 		v, ok := r.MatterRead(attr)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X) unreadable", attr)
@@ -215,7 +221,7 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 		"MatterReadFiltered": read[core.AccessControlEntryStruct](local, t, f.acl, 0x0000),
 		"MatterRead":         direct(f.acl, 0x0000).([]core.AccessControlEntryStruct),
 	} {
-		if got := fabricsOf(acl, func(e core.AccessControlEntryStruct) uint8 { return e.FabricIndex }); len(acl) != 2 || !slices.Equal(got, []uint8{1, 2}) {
+		if got := fabricsOf(acl, func(e core.AccessControlEntryStruct) datatype.FabricIndex { return e.FabricIndex }); len(acl) != 2 || !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 			t.Errorf("local Acl read (%s) = %+v, want one entry of each fabric", name, acl)
 		}
 		for _, e := range acl {
@@ -228,7 +234,7 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 		"MatterReadFiltered": read[core.AccessControlExtensionEntry](local, t, f.acl, 0x0001),
 		"MatterRead":         direct(f.acl, 0x0001).([]core.AccessControlExtensionEntry),
 	} {
-		if got := fabricsOf(ext, func(e core.AccessControlExtensionEntry) uint8 { return e.FabricIndex }); len(ext) != 2 || !slices.Equal(got, []uint8{1, 2}) {
+		if got := fabricsOf(ext, func(e core.AccessControlExtensionEntry) datatype.FabricIndex { return e.FabricIndex }); len(ext) != 2 || !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 			t.Errorf("local Extension read (%s) = %+v, want one entry of each fabric", name, ext)
 		}
 		for _, e := range ext {
@@ -241,7 +247,7 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 		"MatterReadFiltered": read[core.GroupKeyMapStruct](local, t, f.gkm, 0x0000),
 		"MatterRead":         direct(f.gkm, 0x0000).([]core.GroupKeyMapStruct),
 	} {
-		if got := fabricsOf(gkm, func(m core.GroupKeyMapStruct) uint8 { return m.FabricIndex }); !slices.Equal(got, []uint8{1, 2}) {
+		if got := fabricsOf(gkm, func(m core.GroupKeyMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 			t.Errorf("local GroupKeyMap read (%s) covers fabrics %v, want [1 2]", name, got)
 		}
 	}
@@ -249,14 +255,14 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 		"MatterReadFiltered": read[core.GroupInfoMapStruct](local, t, f.gkm, 0x0001),
 		"MatterRead":         direct(f.gkm, 0x0001).([]core.GroupInfoMapStruct),
 	} {
-		if got := fabricsOf(table, func(m core.GroupInfoMapStruct) uint8 { return m.FabricIndex }); !slices.Equal(got, []uint8{1, 2}) {
+		if got := fabricsOf(table, func(m core.GroupInfoMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 			t.Errorf("local GroupTable read (%s) covers fabrics %v, want [1 2]", name, got)
 		}
 	}
 }
 
-func fabricsOf[T any](list []T, fabric func(T) uint8) []uint8 {
-	out := make([]uint8, 0, len(list))
+func fabricsOf[T any](list []T, fabric func(T) datatype.FabricIndex) []datatype.FabricIndex {
+	out := make([]datatype.FabricIndex, 0, len(list))
 	for _, e := range list {
 		out = append(out, fabric(e))
 	}

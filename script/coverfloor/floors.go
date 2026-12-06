@@ -71,7 +71,7 @@ var floors = []packageFloor{
 	// (native.go settle/pay); TestNativeSourceOwedOffAfterHostSwitchedOff
 	// covers pay's early return whatever the order, so the package measures
 	// 86.1 every run (review 2026-11 W6-test-13; the floor was 85 for it).
-	{pkg: "thingfabric.dev/go-fabric/cluster/levelcontrol", min: 86},
+	{pkg: "thingfabric.dev/go-fabric/cluster/levelcontrol", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/cluster/light", min: 94},
 	{pkg: "thingfabric.dev/go-fabric/cluster/lock", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/cluster/measurement", min: 92},
@@ -97,7 +97,7 @@ var floors = []packageFloor{
 		why: "Go 1.27.2 counts statements per cover block differently: against 1.27.1 the profile has the same blocks and the same covered/uncovered set, only fewer statements per block, so the percentage fell without any test or code change (94.2 % to 93.8 %)",
 	},
 	{pkg: "thingfabric.dev/go-fabric/cluster/valve", min: 98},
-	{pkg: "thingfabric.dev/go-fabric/cluster/wire", min: 94},
+	{pkg: "thingfabric.dev/go-fabric/cluster/wire", min: 100}, // wave v0.36.0: the AdministratorCommissioning server left for cluster/core
 	{pkg: "thingfabric.dev/go-fabric/conformance", min: 93},
 	{
 		pkg: "thingfabric.dev/go-fabric/controller",
@@ -122,7 +122,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/controller/client/sqlstore", min: 89},
 	{pkg: "thingfabric.dev/go-fabric/controller/commissioner", min: 88},
 	{pkg: "thingfabric.dev/go-fabric/controller/dcl", min: 92},
-	{pkg: "thingfabric.dev/go-fabric/dcl", min: 90}, // review II run 3 (R3-api-3780): 90.8 when the ledger client moved here from controller/dcl
+	{pkg: "thingfabric.dev/go-fabric/datatype", min: 100}, // wave v0.36.0 (A1): 100.0 when the identifier types arrived
+	{pkg: "thingfabric.dev/go-fabric/dcl", min: 90},       // review II run 3 (R3-api-3780): 90.8 when the ledger client moved here from controller/dcl
 	{
 		pkg: "thingfabric.dev/go-fabric/controller/softwareupdate",
 		min: 81,
@@ -266,6 +267,7 @@ var floors = []packageFloor{
 		unmeasurable: true,
 		why:          "declaration-only seam: a function variable node installs from its init, so the package holds no statement a test could execute",
 	},
+	{pkg: "thingfabric.dev/go-fabric/internal/idvalue", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/paritytest", min: 97},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/sealseam",
@@ -396,6 +398,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/transport/btp", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/transport/message", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/transport/mrp", min: 99},
+	{pkg: "thingfabric.dev/go-fabric/transport/route", min: 97},
 	// transport/tcp measures 94.7 % or 95.7 % from run to run (five and one
 	// of six runs after review II's phase 3; an accept path that depends on
 	// timing): 93 holds both under the floor's three-point rule.

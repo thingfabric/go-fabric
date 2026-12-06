@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -32,10 +33,10 @@ func TestTimeSynchronizationFeaturesOnTheWire(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	cmd := func(id uint32) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: 0, Cluster: tsdef.ClusterID, Command: id}
+		return im.ConcreteCommandPath{Endpoint: 0, Cluster: tsdef.ClusterID, Command: datatype.CommandID(id)}
 	}
 	berlin := "Europe/Berlin"
-	res, err := fabrictest.Invoke(ctx, pair, cmd(tsdef.CmdSetTimeZone), tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: &berlin}}})
+	res, err := fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTimeZone)), tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: &berlin}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +44,7 @@ func TestTimeSynchronizationFeaturesOnTheWire(t *testing.T) {
 		t.Fatalf("SetTimeZone answered %+v, want SetTimeZoneResponse", res)
 	}
 	h := uint64(time.Hour / time.Microsecond)
-	res, err = fabrictest.Invoke(ctx, pair, cmd(tsdef.CmdSetTimeZone), tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{}, {ValidAt: h}, {ValidAt: 2 * h}}})
+	res, err = fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTimeZone)), tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{}, {ValidAt: h}, {ValidAt: 2 * h}}})
 	// The request's own constraint ("1 to 2", time-synchronization.element.ts)
 	// refuses the list before the handler, CONSTRAINT_ERROR; chip's handler
 	// answers RESOURCE_EXHAUSTED for it (:1168-1171), which the server's
@@ -51,7 +52,7 @@ func TestTimeSynchronizationFeaturesOnTheWire(t *testing.T) {
 	if res.Status != im.StatusConstraintError {
 		t.Fatalf("three time zones answered %+v %v, want ConstraintError", res, err)
 	}
-	res, err = fabrictest.Invoke(ctx, pair, cmd(tsdef.CmdSetTrustedTimeSource), tsdef.SetTrustedTimeSourceRequest{
+	res, err = fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTrustedTimeSource)), tsdef.SetTrustedTimeSourceRequest{
 		TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: pair.Controller.Fabric().RootNodeID, Endpoint: 0}),
 	})
 	if err != nil || res.Status != im.StatusSuccess {
@@ -63,14 +64,14 @@ func TestTimeSynchronizationFeaturesOnTheWire(t *testing.T) {
 	}
 	// The enum attributes go on the wire as their values: a named enum type
 	// went out as null.
-	for _, id := range []uint32{tsdef.AttrTimeZoneDatabase, tsdef.AttrTimeSource} {
-		v, err := fabrictest.Read(ctx, pair, client.AttributeAt(0, tsdef.ClusterID, id))
+	for _, id := range []uint32{uint32(tsdef.AttrTimeZoneDatabase), uint32(tsdef.AttrTimeSource)} {
+		v, err := fabrictest.Read(ctx, pair, client.AttributeAt(0, tsdef.ClusterID, datatype.AttributeID(id)))
 		if err != nil || v.Value.El.IsNull {
 			t.Errorf("read 0x%04X: %+v %v, want a value", id, v.Value.El, err)
 		}
 	}
-	for _, id := range []uint32{tsdef.AttrTimeZone, tsdef.AttrDstOffset, tsdef.AttrLocalTime, tsdef.AttrTrustedTimeSource} {
-		if _, err := fabrictest.Read(ctx, pair, im.ConcreteAttributePath{Endpoint: 0, Cluster: tsdef.ClusterID, Attribute: id}); err != nil {
+	for _, id := range []uint32{uint32(tsdef.AttrTimeZone), uint32(tsdef.AttrDstOffset), uint32(tsdef.AttrLocalTime), uint32(tsdef.AttrTrustedTimeSource)} {
+		if _, err := fabrictest.Read(ctx, pair, im.ConcreteAttributePath{Endpoint: 0, Cluster: tsdef.ClusterID, Attribute: datatype.AttributeID(id)}); err != nil {
 			t.Errorf("read 0x%04X: %v", id, err)
 		}
 	}

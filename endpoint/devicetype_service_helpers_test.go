@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -83,7 +84,7 @@ func aggregatorOf(f *fakeTree, parent *fakeEP, name string) *fakeEP {
 
 // standIn is an endpoint whose Descriptor lists only deviceTypes
 // (RuntimeValidationTest.ts:237 addStandIn): a DescribedLight's servers.
-func standIn(f *fakeTree, parent *fakeEP, name string, deviceTypes ...uint32) *fakeEP {
+func standIn(f *fakeTree, parent *fakeEP, name string, deviceTypes ...datatype.DeviceTypeID) *fakeEP {
 	ep := light(f, parent, name)
 	ep.deviceTypes = deviceTypes
 	return ep
@@ -146,7 +147,7 @@ func (s *service) verdictOf() []DeviceTypeViolation {
 	pass := newDTPass(s.f, s.l)
 	all := make([]DeviceTypeViolation, 0, len(s.f.eps))
 	for _, ep := range s.f.order() {
-		all = append(all, pass.judged(ep.id)...)
+		all = append(all, pass.judged(datatype.EndpointNumber(ep.id))...)
 	}
 	return all
 }
@@ -156,11 +157,11 @@ func (s *service) verdictOf() []DeviceTypeViolation {
 // violates device type requirements" once per endpoint
 // (DeviceTypeConformanceService.ts:433-436) — and the refusal.
 func (s *service) pass() (logged []string, err error) {
-	shape := treeShape{parent: map[uint16]uint16{}}
+	shape := treeShape{parent: map[datatype.EndpointNumber]datatype.EndpointNumber{}}
 	for _, ep := range s.f.order() {
-		shape.order = append(shape.order, ep.id)
+		shape.order = append(shape.order, datatype.EndpointNumber(ep.id))
 		if ep.parent != nil {
-			shape.parent[ep.id] = ep.parent.id
+			shape.parent[datatype.EndpointNumber(ep.id)] = datatype.EndpointNumber(ep.parent.id)
 		}
 	}
 	verdict, err := s.v.judge(s.verdictOf(), shape)
@@ -193,7 +194,7 @@ func linesOf(f *fakeTree, vs []DeviceTypeViolation) []string {
 		}
 		last = int(v.Endpoint)
 		name := ""
-		if ep := f.eps[v.Endpoint]; ep != nil {
+		if ep := f.eps[uint16(v.Endpoint)]; ep != nil {
 			name = ep.name
 		}
 		out = append(out, "Endpoint "+name+" violates device type requirements: "+text)
@@ -207,7 +208,7 @@ func (s *service) requirementsOf(ep *fakeEP) []string {
 	out := []string{}
 	vs := s.v.Violations()
 	for i := range vs {
-		if vs[i].Endpoint == ep.id {
+		if vs[i].Endpoint == datatype.EndpointNumber(ep.id) {
 			out = append(out, vs[i].Key())
 		}
 	}
@@ -232,7 +233,7 @@ func refusalNames(f *fakeTree, err error) []string {
 		return nil
 	}
 	for i := range refusal.Violations {
-		name := f.eps[refusal.Violations[i].Endpoint].name
+		name := f.eps[uint16(refusal.Violations[i].Endpoint)].name
 		if !slices.Contains(out, name) {
 			out = append(out, name)
 		}

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/tlv"
@@ -50,10 +51,6 @@ import (
 // conformance "[PRES]": New refuses it without Presets, as
 // connectedhomeip's ThermostatCluster.h:80 static_assert does).
 const ThermostatFeatureTSUGGEST = uint32(tdef.FeatureThermostatSuggestions)
-
-// Suggestion is one ThermostatSuggestionStruct: its unique id, the preset
-// it suggests, and the Matter epoch seconds it takes effect and expires.
-type Suggestion = tdef.ThermostatSuggestionStruct
 
 // SuggestionStore persists one thermostat endpoint's suggestions —
 // matter.js's ThermostatSuggestions, quality N
@@ -101,7 +98,7 @@ type suggestions struct {
 	// max is MaxThermostatSuggestions.
 	max uint8
 	// list is ThermostatSuggestions in the order they were added.
-	list []Suggestion
+	list []tdef.ThermostatSuggestionStruct
 	// current is the unique id of CurrentThermostatSuggestion; has is false
 	// for null.
 	current uint8
@@ -187,7 +184,7 @@ func (s *ThermostatServer) seedSuggestions(cfg ThermostatConfig) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrPresets, err)
 	}
-	kept := slices.DeleteFunc(slices.Clone(stored), func(sg Suggestion) bool { return !s.presetFor(sg.PresetHandle) })
+	kept := slices.DeleteFunc(slices.Clone(stored), func(sg tdef.ThermostatSuggestionStruct) bool { return !s.presetFor(sg.PresetHandle) })
 	if dropped := len(stored) - len(kept); dropped > 0 {
 		s.logger().Info("matter.thermostat.suggestions_dropped",
 			slog.Int("count", dropped), slog.String("reason", "stored thermostat suggestions that name no preset"))
@@ -215,15 +212,15 @@ func (s *ThermostatServer) seedSuggestions(cfg ThermostatConfig) error {
 
 // encodeSuggestions is the TLV encoding of a ThermostatSuggestions list a
 // [SuggestionStore] keeps.
-func encodeSuggestions(list []Suggestion) []byte {
+func encodeSuggestions(list []tdef.ThermostatSuggestionStruct) []byte {
 	enc := tlv.NewEncoder()
-	spec.List[Suggestion](list).EncodeTLV(enc, tlv.AnonymousTag())
+	spec.List[tdef.ThermostatSuggestionStruct](list).EncodeTLV(enc, tlv.AnonymousTag())
 	b, _ := enc.Bytes() // an encoder of a well-formed list does not fail
 	return b
 }
 
 // decodeSuggestions decodes what encodeSuggestions encoded.
-func decodeSuggestions(b []byte) ([]Suggestion, error) {
+func decodeSuggestions(b []byte) ([]tdef.ThermostatSuggestionStruct, error) {
 	n, err := spec.ReadElement(tlv.NewDecoder(b))
 	if err != nil {
 		return nil, fmt.Errorf("thermo: decode thermostat suggestions: %w", err)
@@ -232,8 +229,8 @@ func decodeSuggestions(b []byte) ([]Suggestion, error) {
 	if err != nil {
 		return nil, fmt.Errorf("thermo: decode thermostat suggestions: %w", err)
 	}
-	list, _ := v.(spec.List[Suggestion])
-	return []Suggestion(list), nil
+	list, _ := v.(spec.List[tdef.ThermostatSuggestionStruct])
+	return []tdef.ThermostatSuggestionStruct(list), nil
 }
 
 // cloneOverride copies a nullable override id.
@@ -346,12 +343,12 @@ func (s *ThermostatServer) matterNow() (uint32, bool) {
 
 // readSuggestionLocked reads the four TSUGGEST attributes; false for any
 // other. The caller holds s.mu.
-func (s *ThermostatServer) readSuggestionLocked(attrID uint32) (any, bool) {
+func (s *ThermostatServer) readSuggestionLocked(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case tdef.AttrMaxThermostatSuggestions:
 		return s.suggest.max, true
 	case tdef.AttrThermostatSuggestions:
-		return spec.List[Suggestion](cloneSuggestions(s.suggest.list)), true
+		return spec.List[tdef.ThermostatSuggestionStruct](cloneSuggestions(s.suggest.list)), true
 	case tdef.AttrCurrentThermostatSuggestion:
 		if c, ok := s.currentSuggestionLocked(); ok {
 			return c, true
@@ -367,8 +364,8 @@ func (s *ThermostatServer) readSuggestionLocked(attrID uint32) (any, bool) {
 }
 
 // cloneSuggestions deep-copies a suggestion list.
-func cloneSuggestions(in []Suggestion) []Suggestion {
-	out := make([]Suggestion, len(in))
+func cloneSuggestions(in []tdef.ThermostatSuggestionStruct) []tdef.ThermostatSuggestionStruct {
+	out := make([]tdef.ThermostatSuggestionStruct, len(in))
 	for i := range in {
 		out[i] = in[i].Clone() // the generated deep copy (decision 142)
 	}
@@ -377,27 +374,27 @@ func cloneSuggestions(in []Suggestion) []Suggestion {
 
 // currentSuggestionLocked is CurrentThermostatSuggestion; false for null.
 // The caller holds s.mu.
-func (s *ThermostatServer) currentSuggestionLocked() (Suggestion, bool) {
+func (s *ThermostatServer) currentSuggestionLocked() (tdef.ThermostatSuggestionStruct, bool) {
 	if !s.suggest.has {
-		return Suggestion{}, false
+		return tdef.ThermostatSuggestionStruct{}, false
 	}
 	for _, sg := range s.suggest.list {
 		if sg.UniqueId == s.suggest.current {
 			return sg.Clone(), true
 		}
 	}
-	return Suggestion{}, false
+	return tdef.ThermostatSuggestionStruct{}, false
 }
 
 // Suggestions returns a copy of ThermostatSuggestions.
-func (s *ThermostatServer) Suggestions() []Suggestion {
+func (s *ThermostatServer) Suggestions() []tdef.ThermostatSuggestionStruct {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return cloneSuggestions(s.suggest.list)
 }
 
 // CurrentSuggestion returns CurrentThermostatSuggestion; false for null.
-func (s *ThermostatServer) CurrentSuggestion() (Suggestion, bool) {
+func (s *ThermostatServer) CurrentSuggestion() (tdef.ThermostatSuggestionStruct, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.currentSuggestionLocked()
@@ -481,14 +478,14 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 	if !req.EffectiveTime.Null {
 		effective = req.EffectiveTime.Value
 	}
-	s.suggest.list = append(s.suggest.list, Suggestion{
+	s.suggest.list = append(s.suggest.list, tdef.ThermostatSuggestionStruct{
 		UniqueId:       id,
 		PresetHandle:   bytes.Clone(req.PresetHandle),
 		EffectiveTime:  effective,
 		ExpirationTime: effective + uint32(req.ExpirationInMinutes)*60,
 	})
 	s.mu.Unlock()
-	ids := []uint32{tdef.AttrThermostatSuggestions}
+	ids := []datatype.AttributeID{tdef.AttrThermostatSuggestions}
 	if currentGone {
 		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
 	}
@@ -514,7 +511,7 @@ func (s *ThermostatServer) handleRemoveThermostatSuggestion(ctx context.Context,
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
-	i := slices.IndexFunc(s.suggest.list, func(sg Suggestion) bool { return sg.UniqueId == req.UniqueId })
+	i := slices.IndexFunc(s.suggest.list, func(sg tdef.ThermostatSuggestionStruct) bool { return sg.UniqueId == req.UniqueId })
 	if i < 0 {
 		s.mu.Unlock()
 		return spec.Errorf(im.StatusNotFound, "thermo: no thermostat suggestion has UniqueID %d", req.UniqueId)
@@ -530,7 +527,7 @@ func (s *ThermostatServer) handleRemoveThermostatSuggestion(ctx context.Context,
 		}
 	}
 	s.mu.Unlock()
-	ids := []uint32{tdef.AttrThermostatSuggestions}
+	ids := []datatype.AttributeID{tdef.AttrThermostatSuggestions}
 	if currentGone {
 		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
 	}
@@ -545,7 +542,7 @@ func (s *ThermostatServer) handleRemoveThermostatSuggestion(ctx context.Context,
 // longer current. The caller holds s.mu.
 func (s *ThermostatServer) removeExpiredLocked(now uint32) (removed, currentGone bool) {
 	n := len(s.suggest.list)
-	s.suggest.list = slices.DeleteFunc(s.suggest.list, func(sg Suggestion) bool {
+	s.suggest.list = slices.DeleteFunc(s.suggest.list, func(sg tdef.ThermostatSuggestionStruct) bool {
 		if sg.ExpirationTime > now {
 			return false
 		}
@@ -564,7 +561,7 @@ func (s *ThermostatServer) removeExpiredLocked(now uint32) (removed, currentGone
 // MaxThermostatSuggestions, a uint8). The caller holds s.mu.
 func (s *ThermostatServer) nextSuggestionIDLocked() uint8 {
 	held := func(id uint8) bool {
-		return slices.ContainsFunc(s.suggest.list, func(sg Suggestion) bool { return sg.UniqueId == id })
+		return slices.ContainsFunc(s.suggest.list, func(sg tdef.ThermostatSuggestionStruct) bool { return sg.UniqueId == id })
 	}
 	id := s.suggest.lastID + 1
 	for held(id) {
@@ -647,7 +644,7 @@ func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context, tx *change
 // timer's times :2505-2510 (#restartSuggestionTimer). The caller holds
 // s.mu.
 func (s *ThermostatServer) determineCurrentLocked(now uint32, written bool) (follow []byte, reason *uint16, wake uint32) {
-	var current *Suggestion
+	var current *tdef.ThermostatSuggestionStruct
 	soonest := func(t uint32) {
 		if t > now && (wake == 0 || t < wake) {
 			wake = t
@@ -695,7 +692,7 @@ func (s *ThermostatServer) determineCurrentLocked(now uint32, written bool) (fol
 // notifySuggestionChanges reports the suggestion attributes a
 // re-evaluation changed.
 func (s *ThermostatServer) notifySuggestionChanges(ctx context.Context, tx *changetx.Tx, list, current, reason bool) {
-	var ids []uint32
+	var ids []datatype.AttributeID
 	if list {
 		ids = append(ids, tdef.AttrThermostatSuggestions)
 	}
@@ -724,7 +721,7 @@ func (s *ThermostatServer) trackOverrideLocked(handle []byte, setpointWrite bool
 	if s.features&ThermostatFeatureTSUGGEST == 0 {
 		return false
 	}
-	var current *Suggestion
+	var current *tdef.ThermostatSuggestionStruct
 	for i := range s.suggest.list {
 		sg := &s.suggest.list[i]
 		if (s.suggest.has && sg.UniqueId == s.suggest.current) ||
@@ -767,7 +764,7 @@ func (s *ThermostatServer) reevaluateOnPresetsChange(ctx context.Context, tx *ch
 	s.mu.Lock()
 	n := len(s.suggest.list)
 	currentGone := false
-	s.suggest.list = slices.DeleteFunc(s.suggest.list, func(sg Suggestion) bool {
+	s.suggest.list = slices.DeleteFunc(s.suggest.list, func(sg tdef.ThermostatSuggestionStruct) bool {
 		if s.presetFor(sg.PresetHandle) {
 			return false
 		}
@@ -786,7 +783,7 @@ func (s *ThermostatServer) reevaluateOnPresetsChange(ctx context.Context, tx *ch
 // #presetFor, ThermostatServer.ts:2542-2546 at b25ed960). The caller holds
 // s.mu.
 func (s *ThermostatServer) presetFor(handle []byte) bool {
-	return slices.ContainsFunc(s.presets, func(p Preset) bool {
+	return slices.ContainsFunc(s.presets, func(p tdef.PresetStruct) bool {
 		return !p.PresetHandle.Null && bytes.Equal(p.PresetHandle.Value, handle)
 	})
 }

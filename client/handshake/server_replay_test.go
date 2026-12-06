@@ -11,9 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // captureSigma1 is the first datagram a node's CASE initiator sends to an
@@ -29,7 +32,7 @@ func captureSigma1(t *testing.T, r *responderRig) []byte {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _, _ = handshake.CASE(ctx, r.nodeMgr, sink.LocalAddr().(*net.UDPAddr), r.nodeFabric, controllerNodeID, handshake.CASEOptions{})
+		_, _, _ = handshake.CASE(ctx, r.nodeMgr, route.FromUDPAddr(sink.LocalAddr().(*net.UDPAddr)), r.nodeFabric, controllerNodeID, handshake.CASEOptions{})
 	}()
 	defer func() { cancel(); <-done }()
 	_ = sink.SetReadDeadline(time.Now().Add(10 * time.Second))
@@ -52,8 +55,8 @@ func replay(t *testing.T, conn *net.UDPConn, to *net.UDPAddr, sigma1 []byte, cou
 	for i := range count {
 		h := hdr
 		h.SourceNodeID = base + i
-		h.MessageCounter = uint32(base + i) //nolint:gosec // a test counter
-		if _, err := conn.WriteToUDP(append(h.Marshal(), sigma1[hl:]...), to); err != nil {
+		h.MessageCounter = datatype.MessageCounter(base + i) //nolint:gosec // a test counter
+		if _, err := conn.WriteToUDP(append(headerBytes(h), sigma1[hl:]...), to); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -72,7 +75,7 @@ func sigma2Answers(conn *net.UDPConn, want int, quiet time.Duration) int {
 		}
 		if op, _, ok := unsecuredMessage(buf[:n]); ok && op == mrp.SCOpcodeSigma2 {
 			h, _, _ := message.UnmarshalHeader(buf[:n])
-			seen[h.MessageCounter] = true
+			seen[uint32(h.MessageCounter)] = true
 		}
 	}
 	return len(seen)
@@ -136,7 +139,7 @@ func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 		repeated := false
 		type sent struct {
 			fromServer bool
-			counter    uint32
+			counter    datatype.MessageCounter
 		}
 		passed := map[sent]bool{}
 		buf := make([]byte, 4096)
@@ -172,7 +175,7 @@ func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	if _, _, err := handshake.CASE(ctx, r.nodeMgr, relay.LocalAddr().(*net.UDPAddr), r.nodeFabric, controllerNodeID, handshake.CASEOptions{}); err != nil {
+	if _, _, err := handshake.CASE(ctx, r.nodeMgr, route.FromUDPAddr(relay.LocalAddr().(*net.UDPAddr)), r.nodeFabric, controllerNodeID, handshake.CASEOptions{}); err != nil {
 		t.Fatalf("the node's CASE to the controller failed while a Sigma1 was repeated: %v", err)
 	}
 }

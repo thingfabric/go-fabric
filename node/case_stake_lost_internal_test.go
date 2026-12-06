@@ -58,9 +58,10 @@ func TestCASEResponderWhoseStakeWasTakenOverOpensNoSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	op, sigma2, err := adapter.ProcessSigma1(sigma1)
-	if err != nil || op != mrp.SCOpcodeSigma2 {
-		t.Fatalf("Sigma1 answered with opcode %#x, %v; want Sigma2", op, err)
+	reply, err := adapter.ProcessSigma1(sigma1)
+	sigma2 := reply.Payload
+	if err != nil || reply.Opcode != mrp.SCOpcodeSigma2 {
+		t.Fatalf("Sigma1 answered with opcode %#x, %v; want Sigma2", reply.Opcode, err)
 	}
 	staked := bridgeseam.CaseResponder(adapter).SessionID()
 	sigma3, err := initiator.ProcessSigma2Bytes(sigma2)
@@ -73,7 +74,7 @@ func TestCASEResponderWhoseStakeWasTakenOverOpensNoSession(t *testing.T) {
 		t.Fatalf("the allocation at the full table took id %d, want the handshake's %d", taker.ID, staked)
 	}
 
-	if _, _, err := adapter.ProcessSigma3(sigma3); err == nil {
+	if _, err := adapter.ProcessSigma3(sigma3); err == nil {
 		t.Fatal("Sigma3 of a handshake whose stake was taken over opened a session")
 	}
 	if occ := sessions.Occupancy(); occ.Live != 0 || occ.Reserved != operational.SessionIDSpace {

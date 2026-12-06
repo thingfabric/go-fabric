@@ -19,10 +19,11 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
-func pushInvoke(p *camera.PushTransport, cmd uint32, req any) (any, error) {
+func pushInvoke(p *camera.PushTransport, cmd datatype.CommandID, req any) (any, error) {
 	return p.MatterInvoke(peer(1, 0x55), cmd, req)
 }
 
@@ -43,7 +44,7 @@ func TestPushOptionRules(t *testing.T) {
 	str := func(n int) string { return strings.Repeat("s", n) }
 	cases := []struct {
 		name     string
-		features camera.PushFeature
+		features padef.Feature
 		edit     func(*padef.TransportOptionsStruct)
 		want     im.StatusCode
 	}{
@@ -329,7 +330,7 @@ type eventLog struct {
 	events []any
 }
 
-func (l *eventLog) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (l *eventLog) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	l.mu.Lock()
 	l.events = append(l.events, data)
 	l.mu.Unlock()

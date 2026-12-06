@@ -11,13 +11,14 @@ import (
 	ecosysteminformationdef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	powersourceconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // BridgedNode device type identity: 0x0013, revision 3.
 const (
-	BridgedNodeID       schema.DeviceTypeID = 0x0013
-	BridgedNodeRevision uint16              = 3
+	BridgedNodeID       datatype.DeviceTypeID = 0x0013
+	BridgedNodeRevision uint16                = 3
 )
 
 // BridgedNodeType returns the BridgedNode device type, matter.js's packages/node/src/endpoints/bridged-node.ts;

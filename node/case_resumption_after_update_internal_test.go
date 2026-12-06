@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -74,7 +75,8 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, sigma2, err := adapter.ProcessSigma1(sigma1)
+		sigma2Reply, err := adapter.ProcessSigma1(sigma1)
+		sigma2 := sigma2Reply.Payload
 		if err != nil {
 			t.Fatalf("ProcessSigma1: %v", err)
 		}
@@ -82,7 +84,7 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ProcessSigma2: %v", err)
 		}
-		_, _, _ = adapter.ProcessSigma3(sigma3)
+		_, _ = adapter.ProcessSigma3(sigma3)
 		if snap := bridgeseam.CaseResponder(adapter); snap != nil {
 			est.complete(snap.SessionID(), true)
 		}
@@ -108,7 +110,7 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 		st := fabricStore(t, fx)
 		sessions := operational.NewManager(st)
 		fx.ids.resumptions = st
-		provider := caseInitiatorProvider(st, sessions, fx.ids, slog.New(slog.DiscardHandler), func(uint16) { fx.updateWithRecords(t, st, sessions) })
+		provider := caseInitiatorProvider(st, sessions, fx.ids, slog.New(slog.DiscardHandler), func(datatype.SessionID) { fx.updateWithRecords(t, st, sessions) })
 		init, err := provider(context.Background(), 1, fx.peer.NodeID)
 		if err != nil {
 			t.Fatal(err)

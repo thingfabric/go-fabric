@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -17,7 +18,7 @@ import (
 // mkEventPath builds a ConcreteEventPath.  Pass 0 for HasEndpoint=false,
 // HasCluster=false or HasEvent=false by omitting the dimension from the
 // Has* flags — use the named args pattern below for clarity.
-func mkEventPath(endpoint uint16, cluster, event uint32) im.ConcreteEventPath {
+func mkEventPath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID) im.ConcreteEventPath {
 	return im.ConcreteEventPath{
 		Endpoint:    endpoint,
 		Cluster:     cluster,
@@ -29,7 +30,7 @@ func mkEventPath(endpoint uint16, cluster, event uint32) im.ConcreteEventPath {
 }
 
 // mkEventFiring builds an EventFiring with the given priority.
-func mkEventFiring(endpoint uint16, cluster, event uint32, priority im.EventPriority) subscription.EventFiring {
+func mkEventFiring(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, priority im.EventPriority) subscription.EventFiring {
 	return subscription.EventFiring{
 		Path:     mkEventPath(endpoint, cluster, event),
 		Number:   1,
@@ -86,7 +87,7 @@ func chanFlushReporter(ch chan flushReporterCall) subscription.FlushHook {
 // urgentEventPath is mkEventPath with the subscriber's isUrgent flag: an
 // event the path covers asks for a report (matter.js
 // ServerSubscription.ts:401-409 at db021da0).
-func urgentEventPath(endpoint uint16, cluster, event uint32) im.ConcreteEventPath {
+func urgentEventPath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID) im.ConcreteEventPath {
 	p := mkEventPath(endpoint, cluster, event)
 	p.IsUrgent = true
 	return p

@@ -12,17 +12,18 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // lostCameraPortC5 is the camera's WebRTC stack: it stores the sessions
@@ -139,7 +140,7 @@ func TestCameraSignalToASilentRequestorEndsItsSessions(t *testing.T) {
 	if !ok {
 		t.Fatalf("the camera's WebRtcTransportProvider is %T", cam.Server(wpdef.ClusterID))
 	}
-	if err := prov.UpsertSession(camera.ProviderSession{
+	if err := prov.UpsertSession(wpdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: ctlFabric.NodeID, PeerEndpointId: ctlEp, FabricIndex: camFabric.FabricIndex, StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1},
 	}); err != nil {
@@ -149,7 +150,7 @@ func TestCameraSignalToASilentRequestorEndsItsSessions(t *testing.T) {
 	if !ok {
 		t.Fatalf("the controller's WebRtcTransportRequestor is %T", ctl.Server(wrdef.ClusterID))
 	}
-	if err := req.UpsertSession(camera.WebRTCSession{
+	if err := req.UpsertSession(wrdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: camFabric.NodeID, PeerEndpointId: camEp, FabricIndex: ctlFabric.FabricIndex, StreamUsage: wrdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1},
 	}); err != nil {
@@ -157,7 +158,7 @@ func TestCameraSignalToASilentRequestorEndsItsSessions(t *testing.T) {
 	}
 
 	// The requestor's own TCP session to the camera, from its client stack.
-	tr := exchange.TransportTCP
+	tr := route.TransportTCP
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		pr, err := ctlDev.Node().Peers().For(handshake.PeerAddress{FabricIndex: ctlFabric.FabricIndex, NodeID: camFabric.NodeID})
 		if err != nil {
@@ -220,7 +221,7 @@ func (l *peerLostLogsC5) WithAttrs([]slog.Attr) slog.Handler { return l }
 
 func (l *peerLostLogsC5) WithGroup(string) slog.Handler { return l }
 
-func (l *peerLostLogsC5) has(msg string, nodeID uint64) bool {
+func (l *peerLostLogsC5) has(msg string, nodeID datatype.NodeID) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return slices.Contains(l.got, fmt.Sprintf("%s %d", msg, nodeID))

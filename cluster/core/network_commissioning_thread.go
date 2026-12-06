@@ -18,6 +18,7 @@ import (
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -47,7 +48,7 @@ type ThreadNetworkCommissioning struct {
 	dataVersion cluster.DataVersionTracker
 
 	br            tbrmdef.BorderRouter
-	failSafe      func() (fabricIndex uint8, armed bool)
+	failSafe      func() (datatype.FabricIndex, bool)
 	setBreadcrumb func(uint64)
 	scanMax       uint8
 	connectMax    uint8
@@ -99,7 +100,7 @@ type ThreadNetworkCommissioningConfig struct {
 	// 6170af84; by_design BD-chip-FailSafeOfTheAccessingFabric). Nil reads
 	// as disarmed until [ThreadNetworkCommissioning.AttachFailSafe] wires
 	// it.
-	FailSafe func() (fabricIndex uint8, armed bool)
+	FailSafe func() (datatype.FabricIndex, bool)
 	// SetBreadcrumb writes GeneralCommissioning's Breadcrumb
 	// (UpdateBreadcrumb, :589-593); nil writes none.
 	SetBreadcrumb func(uint64)
@@ -178,7 +179,7 @@ func (n *ThreadNetworkCommissioning) OnAttributeChange(cb func(change contract.C
 
 // AttachFailSafe wires the node's fail-safe after construction, as
 // [ThreadNetworkCommissioningConfig.FailSafe] does.
-func (n *ThreadNetworkCommissioning) AttachFailSafe(failSafe func() (fabricIndex uint8, armed bool), setBreadcrumb func(uint64)) {
+func (n *ThreadNetworkCommissioning) AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64)) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.failSafe, n.setBreadcrumb = failSafe, setBreadcrumb
@@ -202,8 +203,8 @@ func (n *ThreadNetworkCommissioning) Refresh(ctx context.Context) {
 // the attributes it moved: Networks when Connected changed,
 // InterfaceEnabled when the interface did; the DataVersion advances when
 // either did. Caller holds mu.
-func (n *ThreadNetworkCommissioning) setLinkLocked(enabled, connected bool) []uint32 {
-	var moved []uint32
+func (n *ThreadNetworkCommissioning) setLinkLocked(enabled, connected bool) []datatype.AttributeID {
+	var moved []datatype.AttributeID
 	if connected != n.connected {
 		moved = append(moved, netcommAttrNetworks)
 	}
@@ -255,47 +256,49 @@ func extPANIDOf(ds []byte) ([]byte, bool) {
 }
 
 // MatterClusterID implements [contract.ClusterServer].
-func (n *ThreadNetworkCommissioning) MatterClusterID() uint32 { return netcommClusterID }
+func (n *ThreadNetworkCommissioning) MatterClusterID() datatype.ClusterID { return netcommClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (n *ThreadNetworkCommissioning) MatterDataVersion() uint32 { return n.dataVersion.Current() }
+func (n *ThreadNetworkCommissioning) MatterDataVersion() datatype.DataVersion {
+	return n.dataVersion.Current()
+}
 
 // MatterAttributes implements [contract.ClusterAttributeLister]: the
 // Thread feature's attributes.
-func (n *ThreadNetworkCommissioning) MatterAttributes() []uint32 {
+func (n *ThreadNetworkCommissioning) MatterAttributes() []datatype.AttributeID {
 	return threadNetcommInst.MatterAttributes()
 }
 
 // MatterReportable lists the subscribe-able attributes.
-func (n *ThreadNetworkCommissioning) MatterReportable() []uint32 {
-	return []uint32{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
+func (n *ThreadNetworkCommissioning) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
 }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister]:
 // ScanNetworks, AddOrUpdateThreadNetwork, RemoveNetwork, ConnectNetwork,
 // ReorderNetwork.
-func (n *ThreadNetworkCommissioning) MatterAcceptedCommands() []uint32 {
+func (n *ThreadNetworkCommissioning) MatterAcceptedCommands() []datatype.CommandID {
 	return threadNetcommInst.MatterAcceptedCommands()
 }
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (n *ThreadNetworkCommissioning) MatterGeneratedCommands() []uint32 {
+func (n *ThreadNetworkCommissioning) MatterGeneratedCommands() []datatype.CommandID {
 	return threadNetcommInst.MatterGeneratedCommands()
 }
 
 // MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-func (n *ThreadNetworkCommissioning) MinReadPrivilege(attrID uint32) uint8 {
+func (n *ThreadNetworkCommissioning) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
 	return threadNetcommInst.MinReadPrivilege(attrID)
 }
 
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-func (n *ThreadNetworkCommissioning) MinWritePrivilege(attrID uint32) uint8 {
+func (n *ThreadNetworkCommissioning) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
 	return threadNetcommInst.MinWritePrivilege(attrID)
 }
 
 // MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
 // Administer for every command.
-func (n *ThreadNetworkCommissioning) MinInvokePrivilege(cmdID uint32) uint8 {
+func (n *ThreadNetworkCommissioning) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
 	return threadNetcommInst.MinInvokePrivilege(cmdID)
 }
 
@@ -304,7 +307,7 @@ func (n *ThreadNetworkCommissioning) MinInvokePrivilege(cmdID uint32) uint8 {
 // GetMaxNetworks, GenericNetworkCommissioningThreadDriver.h:103), the
 // staged network with its Extended PAN ID as the network id (GTD
 // :354-385), SupportedThreadFeatures and ThreadVersion (:1102-1108).
-func (n *ThreadNetworkCommissioning) MatterRead(attrID uint32) (any, bool) {
+func (n *ThreadNetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	switch attrID {
@@ -358,7 +361,7 @@ var errThreadInterfaceEnabled = errors.New("core: the border router's Thread int
 // MatterWrite handles InterfaceEnabled (WriteAttribute, :1115-1136): the
 // value the border router already has is accepted, another refused with
 // FAILURE ([errThreadInterfaceEnabled]).
-func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	if attrID != netcommAttrInterfaceEnabled {
 		_, err := threadNetcommInst.ValidateWrite(attrID, value, nil)
 		return refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
@@ -378,13 +381,13 @@ func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID uint3
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the only
 // write accepted is the InterfaceEnabled value the border router already
 // has, so no write changes the server.
-func (n *ThreadNetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (n *ThreadNetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, n.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke implements [contract.ClusterServer] (InvokeCommand,
 // :1138-1194): Busy while a scan or a connect runs.
-func (n *ThreadNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (n *ThreadNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	n.mu.Lock()
 	if n.busy {
 		n.mu.Unlock()
@@ -742,7 +745,7 @@ func (n *ThreadNetworkCommissioning) reattachReverted(ctx context.Context, windo
 	_ = n.br.SetActiveDataset(ctx, staging) // as the expiry's own revert: attempted once
 	enabled, connected := n.probe(ctx, staging)
 	n.mu.Lock()
-	var moved []uint32
+	var moved []datatype.AttributeID
 	if n.backup == nil && n.expiries == window+1 {
 		moved = n.setLinkLocked(enabled, connected)
 	}
@@ -802,7 +805,7 @@ func (n *ThreadNetworkCommissioning) OnFailSafeExpired(ctx context.Context) {
 	n.backup = nil
 	// Networks is reported after every revert, as the staged network may
 	// have moved (OnAttributeChange).
-	moved := []uint32{netcommAttrNetworks}
+	moved := []datatype.AttributeID{netcommAttrNetworks}
 	if backup != nil {
 		n.staging = backup
 	}

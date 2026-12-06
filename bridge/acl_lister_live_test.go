@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -16,7 +17,9 @@ import (
 // noGrantACL is an ACL source without entries: every request is denied.
 type noGrantACL struct{}
 
-func (noGrantACL) ListACL(context.Context, uint8) ([]store.ACLEntry, error) { return nil, nil }
+func (noGrantACL) ListACL(context.Context, datatype.FabricIndex) ([]store.ACLEntry, error) {
+	return nil, nil
+}
 
 // TestAttachACLListerAppliesToTheRunningBridge: an ACL source attached
 // after Start is the one the next access check reads (review II,

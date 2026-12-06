@@ -12,8 +12,11 @@ import (
 	"testing"
 	"time"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -33,13 +36,19 @@ func (a *closeCountingAdvertiser) Close() error {
 // quiesceCounter is a root cluster server that counts its quiesces.
 type quiesceCounter struct{ quiesced atomic.Int32 }
 
-func (*quiesceCounter) MatterClusterID() uint32                                { return 0xFFF1FC10 }
-func (*quiesceCounter) MatterRead(uint32) (any, bool)                          { return nil, false }
-func (*quiesceCounter) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*quiesceCounter) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*quiesceCounter) MatterReportable() []uint32                             { return nil }
-func (*quiesceCounter) MatterAttributes() []uint32                             { return nil }
-func (q *quiesceCounter) MatterQuiesce()                                       { q.quiesced.Add(1) }
+func (*quiesceCounter) MatterClusterID() datatype.ClusterID         { return 0xFFF1FC10 }
+func (*quiesceCounter) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+
+func (*quiesceCounter) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*quiesceCounter) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (*quiesceCounter) MatterReportable() []datatype.AttributeID { return nil }
+
+func (*quiesceCounter) MatterAttributes() []datatype.AttributeID { return nil }
+func (q *quiesceCounter) MatterQuiesce()                         { q.quiesced.Add(1) }
 
 // doneWatchingContext closes asked the first time its Done channel is
 // asked for: a wait on the context has begun.
@@ -170,9 +179,9 @@ func TestReassembleWaitsForTheAssemblyUntilItsContextEnds(t *testing.T) {
 // R2-P6-api-0604) — and a provider the host attached stays.
 func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 	t.Parallel()
-	descriptor := func(t *testing.T, deviceType uint32) *mattercore.Descriptor {
+	descriptor := func(t *testing.T, deviceType datatype.DeviceTypeID) *mattercore.Descriptor {
 		t.Helper()
-		d, err := mattercore.NewDescriptor([]mattercore.DeviceTypeStruct{{DeviceType: deviceType, Revision: 1}}, []uint32{0x001D}, nil, nil)
+		d, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: 1}}, []datatype.ClusterID{0x001D}, nil, nil)
 		if err != nil {
 			t.Fatalf("NewDescriptor: %v", err)
 		}
@@ -180,14 +189,14 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 	}
 	type endpointCase struct {
 		name       string
-		deviceType uint32
+		deviceType datatype.DeviceTypeID
 		attach     func(*Bridge, []contract.ClusterServer)
-		provide    func(*Bridge, func() []uint16) bool
-		want       []uint16
+		provide    func(*Bridge, func() []datatype.EndpointNumber) bool
+		want       []datatype.EndpointNumber
 	}
 	endpoints := []endpointCase{
-		{"root", 0x0016, (*Bridge).AttachRootClusters, (*Bridge).AttachRootPartsListProvider, []uint16{1, 2}},
-		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, (*Bridge).AttachAggregatorPartsListProvider, []uint16{2}},
+		{"root", 0x0016, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachRootClusters(s) }, (*Bridge).AttachRootPartsListProvider, []datatype.EndpointNumber{1, 2}},
+		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, (*Bridge).AttachAggregatorPartsListProvider, []datatype.EndpointNumber{2}},
 	}
 	for _, ep := range endpoints {
 		for _, afterStart := range []bool{false, true} {
@@ -210,7 +219,7 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 						d := descriptor(t, ep.deviceType)
 						attach := func() {
 							ep.attach(b, []contract.ClusterServer{d})
-							if hostProvider && !ep.provide(b, func() []uint16 { return []uint16{42} }) {
+							if hostProvider && !ep.provide(b, func() []datatype.EndpointNumber { return []datatype.EndpointNumber{42} }) {
 								t.Fatal("the host's provider was not installed")
 							}
 						}
@@ -226,10 +235,10 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 						}
 						want := ep.want
 						if hostProvider {
-							want = []uint16{42}
+							want = []datatype.EndpointNumber{42}
 						}
 						v, ok := d.MatterRead(0x0003)
-						got, _ := v.([]uint16)
+						got, _ := v.([]datatype.EndpointNumber)
 						if !ok || !slices.Equal(got, want) {
 							t.Errorf("PartsList = %v (ok %v), want %v", v, ok, want)
 						}
@@ -314,7 +323,7 @@ func TestFailedStartTakesItsAssemblyBack(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	q := &quiesceCounter{}
-	b.AttachRootClusters([]contract.ClusterServer{q})
+	mustAttachRoot(t, b, []contract.ClusterServer{q})
 	b.SetDeviceTypeValidation(endpoint.DeviceTypeValidationWarn)
 	if err := b.Start(context.Background()); err == nil {
 		t.Fatal("Start on an unresolvable address succeeded")
@@ -349,8 +358,7 @@ func TestStopLeavesNoPASECloseTimer(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b, mgr, clk := paseCloseBridge(t)
 			after := &im.AfterResponse{}
-			ctx := im.WithAfterResponse(context.Background(), after)
-			b.closePASESessionsOnCommissioningComplete(ctx, commissioningCompleteAnswer(mattercore.CommissioningErrorOK))
+			b.closePASESessionsOnCommissioningComplete()
 			if got := openPASESessions(mgr); got != 0 {
 				t.Fatalf("PASE sessions after CommissioningComplete = %d, want 0", got)
 			}
@@ -373,7 +381,7 @@ func TestStopLeavesNoPASECloseTimer(t *testing.T) {
 			after := &im.AfterResponse{}
 			ctx := im.WithAfterResponse(context.Background(), after)
 			var closings atomic.Int32
-			if ids := b.closePASESessions(ctx, func([]uint16) { closings.Add(1) }); len(ids) != 1 {
+			if ids := b.closePASESessions(ctx, func([]datatype.SessionID) { closings.Add(1) }); len(ids) != 1 {
 				t.Fatalf("closePASESessions named %v, want one session", ids)
 			}
 			if err := b.Stop(context.Background()); err != nil {

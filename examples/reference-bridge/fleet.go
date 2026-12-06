@@ -18,6 +18,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
@@ -1054,7 +1055,7 @@ type fleet struct {
 	actions *demoActions
 	// endpointOf resolves a StableKey to its live endpoint id
 	// (attachNodeProviders); nil until the node runs.
-	endpointOf func(key device.StringKey) (uint16, bool)
+	endpointOf func(key device.StringKey) (datatype.EndpointNumber, bool)
 	// The energy-market devices (fleet_energy_market.go).
 	energyTariff    *demoEnergyTariff
 	electricalMeter *demoElectricalMeter

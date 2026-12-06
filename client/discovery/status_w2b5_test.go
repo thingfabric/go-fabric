@@ -8,6 +8,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -20,7 +21,7 @@ import (
 func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
-	svc := n.Service(opCFID, opNode)
+	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	defer svc.Close()
 	st := svc.Status()
 	pending := make(chan bool)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -60,7 +61,7 @@ func (rr *resumeRig) giveUp() {
 	}
 }
 
-func (rr *resumeRig) closed() []uint16 {
+func (rr *resumeRig) closed() []datatype.SessionID {
 	rr.reg.mu.Lock()
 	defer rr.reg.mu.Unlock()
 	return slices.Clone(rr.reg.closed)
@@ -84,7 +85,7 @@ func TestR2P6Sec3320Closes(t *testing.T) {
 					t.Fatalf("closed %v before the Sigma2_Resume was given up", got)
 				}
 				rr.giveUp()
-				if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
+				if got := rr.closed(); !slices.Equal(got, []datatype.SessionID{0x2001}) {
 					t.Fatalf("closed %v after the Sigma2_Resume was given up, want [0x2001]", got)
 				}
 			})
@@ -105,7 +106,7 @@ func TestR2P6Sec3320KeepsAcknowledged(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-			report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+			report := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 			if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
 				t.Fatal(err)
 			}
@@ -156,7 +157,7 @@ func TestR2P6Sec3320Ends(t *testing.T) {
 			rr := resumed(t)
 			rr.clk.Advance(unsecuredEntryLifetime + time.Second)
 			rr.r.b.tickOutboundReliable(rr.r.b.outboundReliable, rr.clk.Now())
-			if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
+			if got := rr.closed(); !slices.Equal(got, []datatype.SessionID{0x2001}) {
 				t.Fatalf("closed %v after the entry's lifetime, want [0x2001]", got)
 			}
 		})
@@ -166,7 +167,7 @@ func TestR2P6Sec3320Ends(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			rr := resumed(t)
 			rr.r.b.ForgetSigma1Replied(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400})
-			if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
+			if got := rr.closed(); !slices.Equal(got, []datatype.SessionID{0x2001}) {
 				t.Fatalf("closed %v after the handshake was ended, want [0x2001]", got)
 			}
 		})
@@ -176,7 +177,7 @@ func TestR2P6Sec3320Ends(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			rr := resumed(t)
 			for i := range unsecuredEntryLimit {
-				rr.r.b.outboundReliable.trackUnsecured(uint32(0x9000+i), HandshakeKey{InitiatorNodeID: 0xE00E, ExchangeID: uint16(0x7000 + i)}, []byte{1}, rr.p.conn.LocalAddr(), rr.clk.Now(), nil)
+				rr.r.b.outboundReliable.trackUnsecured(datatype.MessageCounter(0x9000+i), HandshakeKey{InitiatorNodeID: 0xE00E, ExchangeID: datatype.ExchangeID(0x7000 + i)}, []byte{1}, rr.p.conn.LocalAddr(), rr.clk.Now(), nil)
 			}
 			rr.giveUp()
 			if got := rr.closed(); len(got) != 0 {
@@ -189,11 +190,11 @@ func TestR2P6Sec3320Ends(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			rr, sigma1 := newResumeRig(t, false)
 			hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xD00D}
-			proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x0400, ProtocolID: mrp.SecureChannelProtocolID}
-			datagram := append(append(hdr.Marshal(), proto.Marshal()...), sigma1...)
+			proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x0400, ProtocolID: mrp.SecureChannelProtocolID}
+			datagram := append(append(headerBytes(hdr), headerBytes(proto)...), sigma1...)
 			// A route the bridge cannot send on: the reply's send fails.
 			_ = rr.r.b.dispatch(t.Context(), datagram, &net.IPAddr{IP: net.IPv6loopback})
-			if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
+			if got := rr.closed(); !slices.Equal(got, []datatype.SessionID{0x2001}) {
 				t.Fatalf("closed %v after the Sigma2_Resume's send failed, want [0x2001]", got)
 			}
 		})

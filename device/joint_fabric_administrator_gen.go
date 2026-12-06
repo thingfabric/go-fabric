@@ -8,13 +8,14 @@ package device
 import (
 	jointfabricadministratordef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	jointfabricdatastoredef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // JointFabricAdministrator device type identity: 0x0130, revision 1.
 const (
-	JointFabricAdministratorID       schema.DeviceTypeID = 0x0130
-	JointFabricAdministratorRevision uint16              = 1
+	JointFabricAdministratorID       datatype.DeviceTypeID = 0x0130
+	JointFabricAdministratorRevision uint16                = 1
 )
 
 // JointFabricAdministratorType returns the JointFabricAdministrator device type, matter.js's packages/node/src/endpoints/joint-fabric-administrator.ts;

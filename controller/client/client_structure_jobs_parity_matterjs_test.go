@@ -65,8 +65,9 @@ func TestBlockingHookDoesNotDelayStatusResponse(t *testing.T) {
 		encode(t, func(e *tlv.Encoder) {
 			// A report that asks for its StatusResponse (dataReport suppresses it).
 			im.ReportData{SubscriptionID: id, HasSubscription: true, Reports: []im.AttributeReport{value(0, basicinfo.ClusterID, 2, 8, tlvNode(uintNode(0xFFF2)))}}.MarshalTLV(e,
-				func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+				func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 					interaction.Raw(v.Value.(spec.Node)).EncodeTLV(e, tag)
+					return nil
 				})
 		}))
 	status := sr.next(t)

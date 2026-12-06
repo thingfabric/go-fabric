@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -51,7 +52,7 @@ func TestUndecodableValueReachesNoServer(t *testing.T) {
 	d, srv = newDispatcher()
 	wild := path
 	wild.HasEndpoint, wild.Endpoint = false, 0
-	gctx := im.WithGroupSubject(im.WithFabricFilter(context.Background(), true, 2), im.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []uint16{2}})
+	gctx := im.WithGroupSubject(im.WithFabricFilter(context.Background(), true, 2), im.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}})
 	out := im.HandleGroupWrite(gctx, d, im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{{Path: wild, Value: bad}}})
 	if out.Status != im.StatusFailure || len(srv.writes) != 0 {
 		t.Errorf("group: status %v, server writes %d — want FAILURE and none", out.Status, len(srv.writes))

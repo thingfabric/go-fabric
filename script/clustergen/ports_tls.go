@@ -28,10 +28,10 @@ var tlsPorts = map[string]portSet{
 			"error answers its status, FAILURE without one.",
 		},
 		methods: []string{
-			"GenerateCSR(ctx context.Context, fabricIndex uint8, ccdid uint16, newKey bool, nonce []byte) (csr, nonceSignature []byte, err error)",
+			"GenerateCSR(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16, newKey bool, nonce []byte) (csr, nonceSignature []byte, err error)",
 			"CertificateValid(ctx context.Context, certificate []byte) bool",
-			"ClientKeyMatches(ctx context.Context, fabricIndex uint8, ccdid uint16, certificate []byte) bool",
-			"RemoveClientKey(ctx context.Context, fabricIndex uint8, ccdid uint16)",
+			"ClientKeyMatches(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16, certificate []byte) bool",
+			"RemoveClientKey(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16)",
 		},
 	}, {
 		name: "CertificateStore",

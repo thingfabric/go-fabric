@@ -25,64 +25,19 @@ package onoff
 import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
-
-// ClusterID is the OnOff cluster id.
-const ClusterID = onoffdef.ClusterID
-
-// Device types whose projections carry this cluster.
-const (
-	// DeviceTypeOnOffLight is the OnOffLight device type (0x0100).
-	DeviceTypeOnOffLight uint16 = 0x0100
-	// DeviceTypeOnOffPlugInUnit is the OnOffPlugInUnit device type (0x010A).
-	// It marks the LT feature mandatory on this cluster
-	// (matter.js on-off-plug-in-unit.element.ts), which is why the LT-gated
-	// attributes and commands below are not optional for it.
-	DeviceTypeOnOffPlugInUnit uint16 = 0x010A
-)
-
-// Attribute ids. The four 0x40xx attributes carry conformance "LT"
-// (matter.js packages/model/src/standard/elements/on-off.element.ts), so
-// they exist exactly while [FeatureLighting] is advertised.
-const (
-	AttrOnOff              = onoffdef.AttrOnOff
-	AttrGlobalSceneControl = onoffdef.AttrGlobalSceneControl
-	AttrOnTime             = onoffdef.AttrOnTime
-	AttrOffWaitTime        = onoffdef.AttrOffWaitTime
-	AttrStartUpOnOff       = onoffdef.AttrStartUpOnOff
-)
-
-// FeatureLighting is the LT (Lighting) FeatureMap bit, as the uint32 a
-// FeatureMap read carries.
-const FeatureLighting = uint32(onoffdef.FeatureLighting)
-
-// Command ids. Off is mandatory unconditionally; On and Toggle carry
-// conformance "!OFFONLY" and so are mandatory unless the cluster advertises
-// the OffOnly feature; the three 0x4x commands carry "LT".
-const (
-	CmdOff                     = onoffdef.CmdOff
-	CmdOn                      = onoffdef.CmdOn
-	CmdToggle                  = onoffdef.CmdToggle
-	CmdOffWithEffect           = onoffdef.CmdOffWithEffect
-	CmdOnWithRecallGlobalScene = onoffdef.CmdOnWithRecallGlobalScene
-	CmdOnWithTimedOff          = onoffdef.CmdOnWithTimedOff
-)
-
-// Revision returns the cluster revision of the generated definition, which
-// a regeneration from the matter.js snapshot moves; a hand-written copy
-// would not follow.
-func Revision() uint16 { return onoffdef.Revision }
 
 // lighting is the definition bound to the LT feature: the mandatory
 // elements of a Lighting OnOff cluster that is not OffOnly. The generated
 // definition admits LT on its own, so New has nothing to refuse;
 // TestLightingSetsAreOrderedAndComplete holds the lists it yields.
-var lighting, _ = specserver.NewElements(onoffdef.Definition, specserver.Selection{Features: FeatureLighting})
+var lighting, _ = specserver.NewElements(onoffdef.Definition, specserver.Selection{Features: uint32(onoffdef.FeatureLighting)})
 
 // LightingAttributes returns the attribute ids an OnOff cluster advertising
-// [FeatureLighting] must expose, in id order.
-func LightingAttributes() []uint32 { return lighting.MatterAttributes() }
+// [onoffdef.FeatureLighting] must expose, in id order.
+func LightingAttributes() []datatype.AttributeID { return lighting.MatterAttributes() }
 
 // LightingCommands returns the accepted command ids for an OnOff cluster
-// advertising [FeatureLighting] and not OffOnly, in id order.
-func LightingCommands() []uint32 { return lighting.MatterAcceptedCommands() }
+// advertising [onoffdef.FeatureLighting] and not OffOnly, in id order.
+func LightingCommands() []datatype.CommandID { return lighting.MatterAcceptedCommands() }

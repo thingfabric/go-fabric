@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -72,7 +73,7 @@ type failingSaveStore struct {
 	fail atomic.Bool
 }
 
-func (s *failingSaveStore) SaveServerSubscription(ctx context.Context, id uint32, fabric uint8, peer uint64, payload []byte) error {
+func (s *failingSaveStore) SaveServerSubscription(ctx context.Context, id uint32, fabric datatype.FabricIndex, peer datatype.NodeID, payload []byte) error {
 	if s.fail.Load() {
 		return errors.New("disk full")
 	}

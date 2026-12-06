@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/sealseam"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -46,7 +47,7 @@ func sealedRegistry(t *testing.T) (db *sql.DB, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, onboardingCluster, map[uint32][]byte{0: []byte("MT:CODE")}, nil); err != nil {
+	if err := s.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CODE")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return db, path
@@ -162,7 +163,7 @@ func TestRefuseClearSecretWriteReadError(t *testing.T) {
 	t.Parallel()
 	db, _ := internalDB(t)
 	exec(t, db, `DROP TABLE matter_client_metadata`)
-	if err := New(db).Save("n", 0, onboardingCluster, map[uint32][]byte{0: []byte("MT:X")}, nil); err == nil {
+	if err := New(db).Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err == nil {
 		t.Error("a clear code whose canary check cannot read: want an error")
 	}
 }
@@ -201,7 +202,7 @@ func TestSealWritesTheDatabaseRefuses(t *testing.T) {
 		t.Run("NewSealed: "+c.name, func(t *testing.T) {
 			t.Parallel()
 			db, _ := internalDB(t)
-			if err := New(db).Save("n", 0, onboardingCluster, map[uint32][]byte{0: []byte("MT:CLEAR")}, nil); err != nil {
+			if err := New(db).Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CLEAR")}, nil); err != nil {
 				t.Fatal(err)
 			}
 			for _, q := range c.setup {

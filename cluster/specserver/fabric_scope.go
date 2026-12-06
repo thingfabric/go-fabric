@@ -5,6 +5,7 @@ package specserver
 
 import (
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ contract.FabricScopeDeclarer = (*Elements)(nil)
@@ -21,7 +22,7 @@ var _ contract.FabricScopeDeclarer = (*Elements)(nil)
 // one it does; for a standard attribute of a standard cluster the
 // snapshot's table is the answer, and a definition generated from the
 // snapshot states the same scope.
-func (i *Elements) MatterFabricScope(attrID uint32) (contract.FabricScope, bool) {
+func (i *Elements) MatterFabricScope(attrID datatype.AttributeID) (contract.FabricScope, bool) {
 	a := i.def.Attribute(attrID)
 	if a == nil || !a.Access.Readable() || (a.Access.Fabric != "F" && a.Access.Fabric != "S") {
 		return contract.FabricScope{}, false

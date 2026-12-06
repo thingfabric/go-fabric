@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -93,8 +94,8 @@ func TestSignalStatusResponseRX_ClosesChannel(t *testing.T) {
 			exch = uint16(42)
 		)
 		ch := make(chan statusAnswer, 1)
-		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}, ch)
-		b.signalStatusResponseRX(sess, exch, true, im.StatusInvalidSubscription)
+		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, ch)
+		b.signalStatusResponseRX(datatype.SessionID(sess), datatype.ExchangeID(exch), true, im.StatusInvalidSubscription)
 		// The channel should carry the status and be closed.
 		select {
 		case answer, open := <-ch:
@@ -108,7 +109,7 @@ func TestSignalStatusResponseRX_ClosesChannel(t *testing.T) {
 			t.Error("signalStatusResponseRX did not close the registered channel")
 		}
 		// Entry should be deleted from the map.
-		if _, loaded := b.routing.statusResponseWaits.Load(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}); loaded {
+		if _, loaded := b.routing.statusResponseWaits.Load(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}); loaded {
 			t.Error("signalStatusResponseRX should have deleted the map entry")
 		}
 	})
@@ -124,9 +125,9 @@ func TestSignalStatusResponseRX_IdempotentOnClosedChannel(t *testing.T) {
 		)
 		ch := make(chan statusAnswer, 1)
 		close(ch) // already closed
-		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}, ch)
+		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, ch)
 		// Must not panic despite closed channel.
-		b.signalStatusResponseRX(sess, exch, true, im.StatusSuccess)
+		b.signalStatusResponseRX(datatype.SessionID(sess), datatype.ExchangeID(exch), true, im.StatusSuccess)
 	})
 }
 
@@ -142,11 +143,11 @@ func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 		b := newStartedBridge(t)
 		const exch = uint16(5)
 
-		waitCh := b.armStatusResponseWait(10, exch, true)
+		waitCh := b.armStatusResponseWait(10, datatype.ExchangeID(exch), true)
 
 		// A StatusResponse for a different session on the same exchange ID
 		// must not release the waiter.
-		b.signalStatusResponseRX(20, exch, true, im.StatusSuccess)
+		b.signalStatusResponseRX(20, datatype.ExchangeID(exch), true, im.StatusSuccess)
 		select {
 		case <-waitCh:
 			t.Fatal("waitCh closed after signal for an unrelated session; want still open")
@@ -155,7 +156,7 @@ func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 		}
 
 		// The StatusResponse for the actual owning session releases it.
-		b.signalStatusResponseRX(10, exch, true, im.StatusSuccess)
+		b.signalStatusResponseRX(10, datatype.ExchangeID(exch), true, im.StatusSuccess)
 		select {
 		case <-waitCh:
 			// OK — closed.
@@ -609,7 +610,7 @@ func TestAttachRootClusters_WithStartedBridge_TopologyPath(t *testing.T) {
 		// After Start, b.topology is non-nil (initial Reassemble ran).
 		// Attaching clusters must not panic and must update the root endpoint.
 		c := &noopCluster{id: 0x0028}
-		b.AttachRootClusters([]contract.ClusterServer{c})
+		mustAttachRoot(t, b, []contract.ClusterServer{c})
 		// A second call exercises the overwrite path.
 		b.AttachRootClusters(nil)
 	})
@@ -630,16 +631,27 @@ type noopCluster struct {
 	id uint32
 }
 
-func (n *noopCluster) MatterClusterID() uint32 { return n.id }
-func (n *noopCluster) MatterRead(_ uint32) (any, bool) {
+func (n *noopCluster) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(n.id) }
+func (n *noopCluster) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (n *noopCluster) MatterWrite(_ context.Context, _ uint32, _ any) error {
+func (n *noopCluster) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
 	return nil
 }
 
-func (n *noopCluster) MatterInvoke(_ context.Context, _ uint32, _ any) (any, error) {
+func (n *noopCluster) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
-func (n *noopCluster) MatterReportable() []uint32 { return nil }
+func (n *noopCluster) MatterReportable() []datatype.AttributeID { return nil }
+
+// mustAttachRoot attaches servers as the root's cluster servers and fails
+// the test when the bridge refuses them: a fixture whose server lost a
+// capability would otherwise leave the root empty and the test checking
+// nothing (review of PR A, L6).
+func mustAttachRoot(tb testing.TB, b *Bridge, servers []contract.ClusterServer) {
+	tb.Helper()
+	if err := b.AttachRootClusters(servers); err != nil {
+		tb.Fatalf("AttachRootClusters: %v", err)
+	}
+}

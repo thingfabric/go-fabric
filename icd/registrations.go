@@ -6,6 +6,8 @@ package icd
 import (
 	"slices"
 	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ClientType is a registration's client type (ClientTypeEnum,
@@ -24,7 +26,7 @@ const (
 // fabric: the RegisteredClients entry and its ICDToken key. Mirrors
 // matter.js FabricIcd.ts:281-286 (FabricIcd.Registration).
 type Registration struct {
-	CheckInNodeID    uint64
+	CheckInNodeID    datatype.NodeID
 	MonitoredSubject uint64
 	Key              []byte
 	ClientType       ClientType
@@ -70,7 +72,7 @@ func (r *Registrations) Set(reg Registration) {
 }
 
 // Delete removes the registration of checkInNodeID (FabricIcd.ts:54-56).
-func (r *Registrations) Delete(checkInNodeID uint64) {
+func (r *Registrations) Delete(checkInNodeID datatype.NodeID) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if i := r.indexLocked(checkInNodeID); i >= 0 {
@@ -85,6 +87,6 @@ func (r *Registrations) Clear() {
 	r.mu.Unlock()
 }
 
-func (r *Registrations) indexLocked(checkInNodeID uint64) int {
+func (r *Registrations) indexLocked(checkInNodeID datatype.NodeID) int {
 	return slices.IndexFunc(r.regs, func(reg Registration) bool { return reg.CheckInNodeID == checkInNodeID })
 }

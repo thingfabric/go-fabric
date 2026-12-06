@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -185,10 +186,10 @@ func TestMonotonicCounters(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if i > 0 && out.Counter != prev+1 {
+		if i > 0 && out.Counter != datatype.MessageCounter(prev+1) {
 			t.Fatalf("step %d: counter=%d, prev=%d", i, out.Counter, prev)
 		}
-		prev = out.Counter
+		prev = uint32(out.Counter)
 	}
 }
 

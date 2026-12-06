@@ -28,14 +28,15 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Notifier is the listener set a [Tx] tells: the server's
 // cluster.AttributeChanges.
 type Notifier interface {
-	NotifyFrom(origin contract.Origin, attrIDs ...uint32)
-	ChangedFrom(origin contract.Origin, attrIDs ...uint32)
-	ReportFrom(origin contract.Origin, attrIDs ...uint32)
+	NotifyFrom(origin contract.Origin, attrIDs ...datatype.AttributeID)
+	ChangedFrom(origin contract.Origin, attrIDs ...datatype.AttributeID)
+	ReportFrom(origin contract.Origin, attrIDs ...datatype.AttributeID)
 }
 
 // Tx is the collector of one host set, bound to the [Notifier] of the
@@ -60,7 +61,7 @@ type Tx struct {
 // listeners and those for the report listeners.
 type group struct {
 	origin            contract.Origin
-	changed, reported []uint32
+	changed, reported []datatype.AttributeID
 }
 
 // Begin is a Tx that collects what it is told until [Tx.Close].
@@ -92,7 +93,7 @@ func (t *Tx) Collects(n Notifier) bool {
 
 // NotifyFrom tells the change and the report listeners that attrIDs
 // changed, from origin: collected while t is open, at once otherwise.
-func (t *Tx) NotifyFrom(origin contract.Origin, attrIDs ...uint32) {
+func (t *Tx) NotifyFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
 	if !t.collect(origin, attrIDs, true, true) {
 		t.n.NotifyFrom(origin, attrIDs...)
 	}
@@ -100,14 +101,14 @@ func (t *Tx) NotifyFrom(origin contract.Origin, attrIDs ...uint32) {
 
 // ChangedFrom tells the change listeners alone that attrIDs changed — a
 // quieter attribute's change, whose report waits for its throttle.
-func (t *Tx) ChangedFrom(origin contract.Origin, attrIDs ...uint32) {
+func (t *Tx) ChangedFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
 	if !t.collect(origin, attrIDs, true, false) {
 		t.n.ChangedFrom(origin, attrIDs...)
 	}
 }
 
 // ReportFrom tells the report listeners alone that attrIDs changed.
-func (t *Tx) ReportFrom(origin contract.Origin, attrIDs ...uint32) {
+func (t *Tx) ReportFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
 	if !t.collect(origin, attrIDs, false, true) {
 		t.n.ReportFrom(origin, attrIDs...)
 	}
@@ -115,7 +116,7 @@ func (t *Tx) ReportFrom(origin contract.Origin, attrIDs ...uint32) {
 
 // collect adds attrIDs to t's group of origin and reports true while t
 // is open; false, collecting nothing, otherwise.
-func (t *Tx) collect(origin contract.Origin, attrIDs []uint32, changes, reports bool) bool {
+func (t *Tx) collect(origin contract.Origin, attrIDs []datatype.AttributeID, changes, reports bool) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if !t.open {
@@ -225,6 +226,6 @@ func run(step func()) (recovered any) {
 }
 
 // sorted is ids ascending, each once.
-func sorted(ids []uint32) []uint32 {
+func sorted(ids []datatype.AttributeID) []datatype.AttributeID {
 	return slices.Compact(slices.Sorted(slices.Values(ids)))
 }

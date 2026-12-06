@@ -6,6 +6,7 @@ package modebase_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -21,11 +22,12 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/modebase"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -54,7 +56,9 @@ func tags(values ...uint16) []modebase.ModeTag {
 	return out
 }
 
-func mfg(code, value uint16) modebase.ModeTag { return modebase.ModeTag{MfgCode: &code, Value: value} }
+func mfg(code datatype.VendorID, value uint16) modebase.ModeTag {
+	return modebase.ModeTag{MfgCode: &code, Value: value}
+}
 
 var runModes = []modebase.ModeOption{
 	{Label: "Idle", Mode: 0, Tags: tags(modebase.RvcRunTagIdle)},
@@ -86,17 +90,72 @@ func newRun(t *testing.T, c *changer) *modebase.Server {
 	return srv
 }
 
-func change(t *testing.T, srv *modebase.Server, mode uint8) clusterwire.ChangeToModeResponse {
+func change(t *testing.T, srv *modebase.Server, mode uint8) modeResponse {
 	t.Helper()
-	resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, changeRequest(srv, mode))
+	resp, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, changeRequest(srv, mode))
 	if err != nil {
 		t.Fatalf("ChangeToMode %d: %v", mode, err)
 	}
-	return resp.(clusterwire.ChangeToModeResponse)
+	r, ok := responseOf(srv, resp)
+	if !ok {
+		t.Fatalf("ChangeToMode %d answered %T, not the cluster's own ChangeToModeResponse", mode, resp)
+	}
+	return r
+}
+
+// modeResponse is a ChangeToModeResponse with the derivation's types
+// taken off, so one comparison serves every derivation.
+type modeResponse struct {
+	Status     uint8
+	StatusText string
+}
+
+// responseOf reads resp as srv's own generated ChangeToModeResponse: a
+// spec.ResponsePayload naming srv's cluster and ChangeToModeResponse
+// (0x01), with the Status and StatusText fields every derivation
+// generates.
+func responseOf(srv *modebase.Server, resp any) (modeResponse, bool) {
+	p, ok := resp.(spec.ResponsePayload)
+	if !ok {
+		return modeResponse{}, false
+	}
+	if clusterID, cmd := p.ResponseCommand(); clusterID != srv.MatterClusterID() || cmd != 0x01 {
+		return modeResponse{}, false
+	}
+	v := reflect.ValueOf(resp)
+	return modeResponse{Status: uint8(v.FieldByName("Status").Uint()), StatusText: v.FieldByName("StatusText").String()}, true
+}
+
+// supportedModes reads srv's SupportedModes, a list of the derivation's
+// generated ModeOptionStruct, back as [modebase.ModeOption]s.
+func supportedModes(t *testing.T, srv *modebase.Server) []modebase.ModeOption {
+	t.Helper()
+	v, _ := srv.MatterRead(rvcrunmode.AttrSupportedModes)
+	list := reflect.ValueOf(v)
+	if list.Kind() != reflect.Slice || list.Type().Elem().Name() != "ModeOptionStruct" ||
+		list.Type().Elem().PkgPath() == "thingfabric.dev/go-fabric/cluster/wire" {
+		t.Fatalf("SupportedModes is %T, want the derivation's generated []ModeOptionStruct", v)
+	}
+	out := make([]modebase.ModeOption, list.Len())
+	for i := range out {
+		e := list.Index(i)
+		out[i] = modebase.ModeOption{Label: e.FieldByName("Label").String(), Mode: uint8(e.FieldByName("Mode").Uint())}
+		tags := e.FieldByName("ModeTags")
+		for j := range tags.Len() {
+			tag := tags.Index(j)
+			mt := modebase.ModeTag{Value: uint16(tag.FieldByName("Value").Uint())}
+			if mfg := tag.FieldByName("MfgCode"); !mfg.IsNil() {
+				id := datatype.VendorID(mfg.Elem().Uint())
+				mt.MfgCode = &id
+			}
+			out[i].Tags = append(out[i].Tags, mt)
+		}
+	}
+	return out
 }
 
 func current(srv *modebase.Server) uint8 {
-	v, _ := srv.MatterRead(modebase.AttrCurrentMode)
+	v, _ := srv.MatterRead(rvcrunmode.AttrCurrentMode)
 	return v.(uint8)
 }
 
@@ -113,7 +172,7 @@ func TestConstructionRefusesWhatMatterJSRefuses(t *testing.T) {
 		want  error
 	}{
 		{"no changer", modebase.NewRvcRunMode, modebase.Config{SupportedModes: runModes}, modebase.ErrNoChanger},
-		{"feature on LaundryWasherMode", modebase.NewLaundryWasherMode, modebase.Config{Changer: c, SupportedModes: laundryModes, Features: modebase.FeatureDirectModeChange}, modebase.ErrUnknownFeature},
+		{"feature on LaundryWasherMode", modebase.NewLaundryWasherMode, modebase.Config{Changer: c, SupportedModes: laundryModes, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}, modebase.ErrUnknownFeature},
 		{"one mode", modebase.NewLaundryWasherMode, modebase.Config{Changer: c, SupportedModes: laundryModes[:1]}, modebase.ErrModeCount},
 		{"duplicate label", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "Idle", Mode: 9, Tags: tags(modebase.TagQuick)})}, modebase.ErrDuplicateLabel},
 		{"duplicate mode", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 1, Tags: tags(modebase.TagQuick)})}, modebase.ErrDuplicateMode},
@@ -145,7 +204,7 @@ func TestConstructionRefusesWhatMatterJSRefuses(t *testing.T) {
 		t.Errorf("reordered tag set: %v", err)
 	}
 	ok[len(ok)-1].Tags = []modebase.ModeTag{mfg(0xFFF2, 0x8000), {Value: modebase.TagQuiet}}
-	if _, err := modebase.NewRvcRunMode(modebase.Config{Changer: c, SupportedModes: ok, Features: modebase.FeatureDirectModeChange}); err != nil {
+	if _, err := modebase.NewRvcRunMode(modebase.Config{Changer: c, SupportedModes: ok, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); err != nil {
 		t.Errorf("distinct manufacturer tags: %v", err)
 	}
 }
@@ -157,16 +216,16 @@ func TestReadsAndLists(t *testing.T) {
 		modes []modebase.ModeOption
 		id    uint32
 	}{
-		{modebase.NewLaundryWasherMode, laundryModes, modebase.ClusterIDLaundryWasherMode},
-		{modebase.NewDishwasherMode, dishModes, modebase.ClusterIDDishwasherMode},
-		{modebase.NewRvcRunMode, runModes, modebase.ClusterIDRvcRunMode},
-		{modebase.NewRvcCleanMode, cleanModes, modebase.ClusterIDRvcCleanMode},
+		{modebase.NewLaundryWasherMode, laundryModes, uint32(laundrywashermode.ClusterID)},
+		{modebase.NewDishwasherMode, dishModes, uint32(dishwashermode.ClusterID)},
+		{modebase.NewRvcRunMode, runModes, uint32(rvcrunmode.ClusterID)},
+		{modebase.NewRvcCleanMode, cleanModes, uint32(rvccleanmode.ClusterID)},
 	} {
 		srv, err := tc.build(modebase.Config{Changer: &changer{}, SupportedModes: tc.modes, CurrentMode: tc.modes[1].Mode})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if srv.MatterClusterID() != tc.id || srv.Revision() == 0 {
+		if srv.MatterClusterID() != datatype.ClusterID(tc.id) || srv.Revision() == 0 {
 			t.Errorf("0x%04X: id / revision", tc.id)
 		}
 		if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != srv.Revision() {
@@ -178,23 +237,22 @@ func TestReadsAndLists(t *testing.T) {
 		if current(srv) != tc.modes[1].Mode {
 			t.Errorf("0x%04X CurrentMode %d", tc.id, current(srv))
 		}
-		v, _ := srv.MatterRead(modebase.AttrSupportedModes)
-		list := v.([]clusterwire.ModeOptionStruct)
-		if len(list) != len(tc.modes) || list[0].Label != tc.modes[0].Label || list[0].ModeTags[0].Value != tc.modes[0].Tags[0].Value {
+		list := supportedModes(t, srv)
+		if !reflect.DeepEqual(list, tc.modes) {
 			t.Errorf("0x%04X SupportedModes %+v", tc.id, list)
 		}
-		if !slices.Equal(srv.MatterAttributes(), []uint32{0, 1}) || !slices.Equal(srv.MatterReportable(), []uint32{1}) ||
-			!slices.Equal(srv.MatterAcceptedCommands(), []uint32{0}) || !slices.Equal(srv.MatterGeneratedCommands(), []uint32{1}) ||
+		if !slices.Equal(srv.MatterAttributes(), []datatype.AttributeID{0, 1}) || !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{1}) ||
+			!slices.Equal(srv.MatterAcceptedCommands(), []datatype.CommandID{0}) || !slices.Equal(srv.MatterGeneratedCommands(), []datatype.CommandID{1}) ||
 			len(srv.MatterEvents()) != 0 {
 			t.Errorf("0x%04X lists", tc.id)
 		}
 		for _, attr := range []uint32{0x0002, 0x0003} { // StartUpMode, OnMode: "X"
-			if _, ok := srv.MatterRead(attr); ok {
+			if _, ok := srv.MatterRead(datatype.AttributeID(attr)); ok {
 				t.Errorf("0x%04X serves attribute 0x%04X", tc.id, attr)
 			}
 		}
 	}
-	srv, err := modebase.NewRvcCleanMode(modebase.Config{Changer: &changer{}, SupportedModes: cleanModes, CurrentMode: 1, Features: modebase.FeatureDirectModeChange})
+	srv, err := modebase.NewRvcCleanMode(modebase.Config{Changer: &changer{}, SupportedModes: cleanModes, CurrentMode: 1, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,33 +267,33 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	t.Parallel()
 	c := &changer{}
 	srv := newRun(t, c)
-	var notes [][]uint32
+	var notes [][]datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 
 	// The current mode: Success, the device is not asked.
-	if r := change(t, srv, 0); r != (clusterwire.ChangeToModeResponse{Status: 0}) || len(c.asked) != 0 {
+	if r := change(t, srv, 0); r != (modeResponse{Status: 0}) || len(c.asked) != 0 {
 		t.Errorf("current mode: %+v, asked %v", r, c.asked)
 	}
 	// An unsupported mode: UnsupportedMode with matter.js's text.
-	if r := change(t, srv, 9); r != (clusterwire.ChangeToModeResponse{Status: 1, StatusText: "Unsupported mode: 9"}) || len(c.asked) != 0 {
+	if r := change(t, srv, 9); r != (modeResponse{Status: 1, StatusText: "Unsupported mode: 9"}) || len(c.asked) != 0 {
 		t.Errorf("unsupported mode: %+v", r)
 	}
 	// The device accepts: CurrentMode moves, a change is reported.
 	if r := change(t, srv, 1); r.Status != 0 || current(srv) != 1 {
 		t.Errorf("accepted change: %+v, current %d", r, current(srv))
 	}
-	if len(notes) != 1 || !slices.Equal(notes[0], []uint32{modebase.AttrCurrentMode}) {
+	if len(notes) != 1 || !slices.Equal(notes[0], []datatype.AttributeID{rvcrunmode.AttrCurrentMode}) {
 		t.Errorf("notifications %v", notes)
 	}
 	// The device refuses with a derivation status and text; nothing moves.
 	// The target is Idle: a change between two non-Idle run modes is the
 	// server's own refusal without DIRECTMODECH (TestRvcRunModeDirectModeChange).
-	c.status, c.text = modebase.StatusStuck, strings.Repeat("ü", 40)
+	c.status, c.text = modebase.Status(rvcrunmode.ModeChangeStatusStuck), strings.Repeat("ü", 40)
 	r := change(t, srv, 0)
-	if r.Status != uint8(modebase.StatusStuck) || current(srv) != 1 || len(r.StatusText) > 64 || !strings.HasPrefix(r.StatusText, "ü") {
+	if r.Status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusStuck)) || current(srv) != 1 || len(r.StatusText) > 64 || !strings.HasPrefix(r.StatusText, "ü") {
 		t.Errorf("refused change: %+v, current %d", r, current(srv))
 	}
-	for _, st := range []modebase.Status{modebase.StatusGenericFailure, modebase.StatusInvalidInMode, 0x80, 0xBF} {
+	for _, st := range []modebase.Status{modebase.Status(rvcrunmode.ModeChangeStatusGenericFailure), modebase.Status(rvcrunmode.ModeChangeStatusInvalidInMode), 0x80, 0xBF} {
 		c.status = st
 		if r := change(t, srv, 0); r.Status != uint8(st) {
 			t.Errorf("status 0x%02X answered %+v", uint8(st), r)
@@ -244,32 +302,32 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	// Reserved statuses from the device: FAILURE. 0xC0 and above lie past
 	// the manufacturer range MfgCodes (128..191) the definition carries.
 	var sce im.StatusCodeError
-	for _, st := range []modebase.Status{modebase.StatusUnsupportedMode, modebase.StatusCleaningInProgress, 0x04, 0xC0, 0xFF} {
+	for _, st := range []modebase.Status{modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode), modebase.Status(rvccleanmode.ModeChangeStatusCleaningInProgress), 0x04, 0xC0, 0xFF} {
 		c.status = st
-		_, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, changeRequest(srv, 0))
+		_, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, changeRequest(srv, 0))
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure || !strings.Contains(err.Error(), modebase.ErrInvalidHostStatus.Error()) {
 			t.Errorf("host status 0x%02X: %v", uint8(st), err)
 		}
 	}
 	// A device error fails the invoke.
-	c.status, c.err = modebase.StatusSuccess, errors.New("offline")
-	if _, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, changeRequest(srv, 0)); err == nil || current(srv) != 1 {
+	c.status, c.err = modebase.Status(rvcrunmode.ModeChangeStatusSuccess), errors.New("offline")
+	if _, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, changeRequest(srv, 0)); err == nil || current(srv) != 1 {
 		t.Errorf("device error: %v", err)
 	}
 	// Malformed fields and other commands.
-	if _, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, map[uint8]any{0: uint64(1)}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if _, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, map[uint8]any{0: uint64(1)}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
 		t.Errorf("untyped fields: %v", err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToModeResponse, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToModeResponse, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
 		t.Errorf("ChangeToModeResponse invoked: %v", err)
 	}
 	// RvcCleanMode answers its own CleaningInProgress.
-	cc := &changer{status: modebase.StatusCleaningInProgress}
+	cc := &changer{status: modebase.Status(rvccleanmode.ModeChangeStatusCleaningInProgress)}
 	clean, err := modebase.NewRvcCleanMode(modebase.Config{Changer: cc, SupportedModes: cleanModes, CurrentMode: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := change(t, clean, 2); r.Status != uint8(modebase.StatusCleaningInProgress) {
+	if r := change(t, clean, 2); r.Status != uint8(modebase.Status(rvccleanmode.ModeChangeStatusCleaningInProgress)) {
 		t.Errorf("RvcCleanMode CleaningInProgress = %+v", r)
 	}
 }
@@ -289,7 +347,7 @@ func TestSetCurrentModeAndWrites(t *testing.T) {
 		t.Errorf("out-of-band change: %v, %d notes", err, notes)
 	}
 	var sce im.StatusCodeError
-	if err := srv.MatterWrite(context.Background(), modebase.AttrCurrentMode, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if err := srv.MatterWrite(context.Background(), rvcrunmode.AttrCurrentMode, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("CurrentMode write: %v", err)
 	}
 	if err := srv.MatterWrite(context.Background(), 0x0002, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
@@ -309,27 +367,27 @@ func TestRvcRunModeDirectModeChange(t *testing.T) {
 	t.Parallel()
 	c := &changer{}
 	srv := newRun(t, c)
-	if r := change(t, srv, 1); r.Status != uint8(modebase.StatusSuccess) || current(srv) != 1 {
+	if r := change(t, srv, 1); r.Status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusSuccess)) || current(srv) != 1 {
 		t.Fatalf("Idle → Cleaning: %+v, current %d", r, current(srv))
 	}
 	r := change(t, srv, 2)
-	if r.Status != uint8(modebase.StatusInvalidInMode) || current(srv) != 1 {
+	if r.Status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusInvalidInMode)) || current(srv) != 1 {
 		t.Errorf("Cleaning → Mapping without DIRECTMODECH: %+v, current %d, want InvalidInMode, 1", r, current(srv))
 	}
 	if len(c.asked) != 1 {
 		t.Errorf("host asked %v, want only the first change", c.asked)
 	}
-	if r := change(t, srv, 0); r.Status != uint8(modebase.StatusSuccess) || current(srv) != 0 {
+	if r := change(t, srv, 0); r.Status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusSuccess)) || current(srv) != 0 {
 		t.Errorf("Cleaning → Idle: %+v, current %d", r, current(srv))
 	}
 
 	direct, err := modebase.NewRvcRunMode(modebase.Config{
-		Changer: c, SupportedModes: runModes, CurrentMode: 1, Features: modebase.FeatureDirectModeChange,
+		Changer: c, SupportedModes: runModes, CurrentMode: 1, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := change(t, direct, 2); r.Status != uint8(modebase.StatusSuccess) || current(direct) != 2 {
+	if r := change(t, direct, 2); r.Status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusSuccess)) || current(direct) != 2 {
 		t.Errorf("Cleaning → Mapping with DIRECTMODECH: %+v, current %d", r, current(direct))
 	}
 }
@@ -338,25 +396,32 @@ func TestRvcRunModeDirectModeChange(t *testing.T) {
 // bridge decodes it: the derivation's generated request.
 func changeRequest(srv *modebase.Server, mode uint8) any {
 	switch srv.MatterClusterID() {
-	case modebase.ClusterIDLaundryWasherMode:
+	case laundrywashermode.ClusterID:
 		return laundrywashermode.ChangeToModeRequest{NewMode: mode}
-	case modebase.ClusterIDRvcRunMode:
+	case rvcrunmode.ClusterID:
 		return rvcrunmode.ChangeToModeRequest{NewMode: mode}
-	case modebase.ClusterIDRvcCleanMode:
+	case rvccleanmode.ClusterID:
 		return rvccleanmode.ChangeToModeRequest{NewMode: mode}
-	case modebase.ClusterIDDishwasherMode:
+	case dishwashermode.ClusterID:
 		return dishwashermode.ChangeToModeRequest{NewMode: mode}
-	case modebase.ClusterIDOvenMode:
+	case ovenmode.ClusterID:
 		return ovenmode.ChangeToModeRequest{NewMode: mode}
-	case modebase.ClusterIDRefrigeratorAndTemperatureControlledCabinetMode:
+	case rtcc.ClusterID:
 		return rtcc.ChangeToModeRequest{NewMode: mode}
-	case modebase.ClusterIDMicrowaveOvenMode:
+	case microwaveovenmode.ClusterID:
 		return microwaveovenmode.ChangeToModeRequest{NewMode: mode}
-	case modebase.ClusterIDEnergyEvseMode:
+	case energyevsemode.ClusterID:
 		return energyevsemode.ChangeToModeRequest{NewMode: mode}
-	case modebase.ClusterIDWaterHeaterMode:
+	case waterheatermode.ClusterID:
 		return waterheatermode.ChangeToModeRequest{NewMode: mode}
 	default:
 		return deviceenergymanagementmode.ChangeToModeRequest{NewMode: mode}
 	}
+}
+
+// isResponse reports whether resp is srv's own ChangeToModeResponse
+// carrying want.
+func isResponse(srv *modebase.Server, resp any, want modeResponse) bool {
+	r, ok := responseOf(srv, resp)
+	return ok && r == want
 }

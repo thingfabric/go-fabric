@@ -11,13 +11,14 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // DimmablePlugInUnit device type identity: 0x010B, revision 6.
 const (
-	DimmablePlugInUnitID       schema.DeviceTypeID = 0x010B
-	DimmablePlugInUnitRevision uint16              = 6
+	DimmablePlugInUnitID       datatype.DeviceTypeID = 0x010B
+	DimmablePlugInUnitRevision uint16                = 6
 )
 
 // DimmablePlugInUnitType returns the DimmablePlugInUnit device type, matter.js's packages/node/src/devices/dimmable-plug-in-unit.ts;

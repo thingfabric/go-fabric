@@ -1,0 +1,243 @@
+# Wellenplan v0.35.0 — Architektur-Review 2026-12-05
+
+Quelle der Entscheidungen: `notes/review/architecture-review.md` §7 (Optionen, Befund-Nummern)
+und §8 (Owner: alle Empfehlungen E1–E21, K1–K10 angenommen), `notes/review/seams-verdict.md`
+(vier Seam-Gruppen öffentlich, Rest Resolver/Assert-once), Issues #705–#709.
+
+**Schnitt (Owner, 2026-12-05):** fünf PRs, je ein Commit pro Entscheidung, Guards grün je PR
+(`make ci` + `make ci-net`); getaggt wird erst nach A–D als **v0.35.0**; die vier Konsumenten
+(openccu-loom, go-ha2fabric, go-fabric-ui, go-fabric-server) migrieren einmal. Kein Tag zwischen
+den PRs. CHANGELOG `[Unreleased]` sammelt alle Brüche mit Migration.
+
+| PR | Inhalt | Bricht |
+| --- | --- | --- |
+| A Typen + Vokabular | typisierte IDs (clustergen; Namen per Fable an matter.js `packages/types` prüfen), E8, E18, E6 (vorher Fable: matter.js-Antwort auf nicht kodierbaren Wert) | ja |
+| B Contract + Ports | E11, E21, E10, E7 (ctx + Fehler), E13, E3, die vier Seam-Gruppen (Observer, Socket, Establishing — Fable-Read vor Merge, Specserver-Tx) + Seam-Migrationsskizze 1–4 | ja |
+| C Formen | E1, E2, E9, E12, E16, E19, E20, E5; Issues #705 (Consents über Store-Port, sonst ConsentStore), #706 (versiegelte Check-Policy), #707 (`StoreFrom(ctx, io.Reader, …)`), #708 (`AllowLocalImages`, Default aus), #709 (Doc-Fixes) | ja |
+| D Modell + Schnitt | E14, E17, E15 (Umzug nach go-fabric-server), K1–K10 (K7 vorher Fable) | teils |
+| E Bridge-Zerlegung | E4 (ADR 0005 neu) | nein; darf nach dem Release |
+
+Jeder PR: Brief je Agent nach CLAUDE.md (Dateiliste, gepinnte Quellen, fester Report), Opus
+implementiert, Fable liest Referenz-/Sicherheitspfade, Opus-Review. ADRs neu/geändert: 0005
+(E4), 0013 (E8), 0014/0017 (E11), 0018 (E12, E17), 0020 (K10), 0025, 0026 (K9-Guards), 0032 (E18).
+
+Offen vor Start: Konsumenten-Grep (vier Repos, Commit je Repo) für die Migrationsnotizen;
+Reihenfolge innerhalb von A beginnt mit den ID-Typen (alle späteren Signaturen bauen darauf).
+
+## PR A — Entscheidungen vor der Umsetzung (Owner, 2026-12-05, Wizard)
+
+Fable-Faktennotizen: `notes/review/fact-typed-ids.md`, `notes/review/fact-e6.md` (Stichproben der
+tragenden Zeilen am Pin `db91886c` / chip `6170af84` vom Koordinator nachgelesen).
+
+- **A1 Umfang:** 13 Typen — `ClusterID`, `AttributeID`, `CommandID`, `EventID` (uint32),
+  `EndpointNumber` (uint16), `FabricIndex` (uint8), `NodeID` (uint64), `DeviceTypeID` (uint32;
+  heute uint16 in `schema/devicetypes.go:15`, verbreitert), `VendorID`, `GroupID` (uint16),
+  `FabricID`, `EventNumber` (uint64), `DataVersion` (uint32). Namen = matter.js mit Go-Initialismus.
+  Nicht in A: SubjectID, CaseAuthenticatedTag, FieldID, EntryIndex, GlobalFabricId.
+  Sonderwerte nur, wo matter.js sie führt (fact-typed-ids.md); keine chip-`kInvalid*`.
+- **A2 Ort:** neues Blattpaket `datatype/` ohne Importe (matter.js `packages/types/src/datatype`);
+  `contract` darf es importieren (archcheck: contract = stdlib + datatype), `schema` ebenso.
+- **A3 E6:** `im.AttributeValueWriter` gibt `error` zurück (kehrt Entscheidung 695 um); der
+  unbekannte Typ und nicht leeres `[]any` scheitern → AttributeStatusIB `Failure`; die drei
+  direkten Aufrufer `im/read.go:512`, `im/event_report.go:286`, `im/client.go:204` ziehen mit.
+  Neuer `by_design`-Eintrag; die Begründung zu 701 wird korrigiert (Zeitpunkt der Kodierung,
+  nicht fehlender Antwortpfad — Event-Reads haben EventStatusIB).
+- Nebenbefund für das Register: Admin-CAT-Identifier 0xfffd (matter.js
+  `CaseAuthenticatedTag.ts:56`) vs. 0xFFFF (chip `CASEAuthTag.h:35`) — nicht Teil von A.
+
+## PR A — Review von Teil 1 und Entscheidungen A4–A7 (Owner, 2026-12-06, Wizard)
+
+Review: Opus (0 high, 0 medium, 5 low), Fable (E6-Texte: 5 Korrekturen; FabricIndex-Stempel ok,
+nie eine Lücke in einem Release — v0.34.0 hatte nur `uint8`-Felder).
+
+- **A4:** apidiff-Klasse `script/apidiff/typing.go` bleibt (gleich breite Typisierung = ein Fall).
+- **A5:** Benannte Skalare ohne `EncodeTLV` (bool/int/uint/float/string-Kinds) werden über
+  `reflect.Kind` als ihr Wert kodiert; FAILURE nur für Formen ohne bekannte Kodierung.
+- **A6:** Die vom Dispatcher synthetisierten globalen Listen werden typisiert
+  (`[]datatype.AttributeID/CommandID/EventID`); eine Form je Attribut.
+- **A7:** Session-, Exchange- (und verwandte Transport-)IDs bekommen eigene Typen — über matter.js
+  hinaus (matter.js brandet sie nicht); wird mit E18 in PR A Teil 2 geplant. `tlv` bleibt roh.
+- Gap für `notes/parity/matter_behaviour_findings.md`: matter.js stempelt FabricIndex nach Feld-ID
+  254 in jeder Tiefe und durch Nullable (`AttributeWriteResponse.ts:477-484`, `TlvObject.ts:299-319`,
+  `TlvArray.ts:85-96`, `TlvNullable.ts:111-116`); go-fabric nach Feldname auf oberster Ebene.
+
+## Übergabe nach PR A Teil 1 (2026-12-06)
+
+Teil 1 fertig, HEAD `7d198fdf4`, Guards grün laut Implementierer (`make ci`, `ci-net`, race), Baum
+sauber, nicht gepusht. Commits: 84596d872 552a2f1e6 0a5c79982 c92a11d2e (Umsetzung) und
+7b49ebe18 45f935976 3181490a7 593c29520 4d2b16702 02f6118ae 7d198fdf4 (Review + A5/A6 + Ratschen).
+Reviews: Opus (0 high/0 medium, L1–L4 behoben, L5 Grenze der apidiff-Klasse akzeptiert),
+Fable (E6-Texte übernommen, Stempel ok). Neu: `rewindOrPanic` (`im/read.go:549`) — Panic nur bei
+Vertragsbruch eines Writers (Encoder-Reset).
+
+**Teil 2 (nächste Sitzung):** E8 (generiertes Vokabular einzige Quelle, `cluster/wire` schrumpft,
+`ResponsePayload`; ADR 0013), E18 (typisierter StatusReport in `transport/mrp`, `HandshakeReply`,
+Commissioning-Ereignisse auf Contract-Ebene, Träger je Session statt `*net.UDPAddr` #159, Resolver
+#172, `SessionIntervals` #173, prüfender Header-Encoder #174; ADR 0032) und A7 (Session-/Exchange-IDs
+typisiert, über matter.js hinaus, mit E18 zusammen). Erst ein Fable-Planungsbrief (Schnitt in
+Agenten-Briefe, Sicherheitspfade `secure/`, Referenzzeilen), dann Opus-Implementierung. Danach
+PR A öffnen (Wellen-PR, nach `make ci` + `make ci-net`).
+
+## PR A Teil 2 — Plan und Entscheidungen O1–O6 (Owner, 2026-12-06, Wizard)
+
+Plan: `notes/review/plan-pr-a2.md` (Fable, Commit e7a2d3701; Pins matter.js `db91886c`, chip `6170af84`;
+Stichprobe vom Koordinator: `MessageCodec.ts:440-456`, `OperationalCredentialsServer.ts:277-284`,
+`general_commissioning.go:432`, `secure/operational/manager.go:1288` stimmen). Alle Empfehlungen angenommen:
+
+- **O1:** A7-Typen (`SessionID`, `ExchangeID`, `MessageCounter`, `UnsecuredSessionID`) in `datatype/`.
+- **O2:** kein `PeerSessionID`; ein `SessionID`, benannte Felder gegen Vertauschung.
+- **O3:** Träger (#159) als rollenneutraler Werttyp unter `transport/`; in Teil 2 nutzt ihn der Client-Stack,
+  `bridge` zieht mit der einen Session-Schicht nach.
+- **O4:** „168 umkehren" = nur die Rohdecoder entfallen; die Nachsicht (fehlendes TransitionTime/Rate = null)
+  bleibt im generierten Pfad samt `by_design`-Eintrag.
+- **O5:** AdministratorCommissioning-Server zieht jetzt von `cluster/wire` nach `cluster/core`.
+- **O6:** alle Requests über die Definition (`handWrittenServers` entfällt), Auflagen: Inventar zuerst,
+  Fable-Read vor Merge, `chiptool.yml`-Familien vor dem PR; nicht Abbildbares wird gemeldet, nicht erzwungen.
+
+Ablauf: V (Sonnet, `read-consumers-pr-a2.md`) ∥ B0 → B1 ∥ B2 ∥ B3 → B4 → B5 (Plan §2).
+
+## Umschnitt (Owner, 2026-12-06, Wizard): #705–#709 vorgezogen
+
+Die softwareupdate-Issues #705–#709 verlassen PR C und gehen vorab als eigenes kleines Release von `main`
+(Branch `ota-consents-and-policy`, Worktree, eigener PR) — **v0.35.0**; die Welle A–D wird **v0.36.0**.
+Grund: go-fabric-server (S17) ist der einzige wartende Konsument. Meine Empfehlung war, beim einen Release zu
+bleiben; der Owner hat das Vorziehen gewählt (kehrt seine Entscheidung vom 2026-12-05 um). Ablauf: Fable-Fakten-
+und Formnotiz `notes/review/fact-ota-705-709.md` → Owner-Wizard für offene Formen → Opus-Implementierung →
+Review (Opus + Fable) → `make ci` + `ci-net` → PR → Release + Nested → go-fabric-server-Lift. Der Wellen-Branch
+rebased danach auf `main`.
+
+## PR A Teil 2 — Stand nach Welle 1 (2026-12-06)
+
+B0, B1, B2, B3 und die Integration (mrp-Altnamen gelöscht, `SCOpcode*` getypt) liegen auf `typed-ids-and-seams`
+(HEAD 677a501da nach Merge B2). Owner (Wizard): **ein** route-basierter Eingang im exchange-Manager
+(`HandleDatagram` fällt); `(*discovery.Names).ResolveOperational` implementiert den bridge-Port, node hängt den
+Host-`Names` bzw. einen eigenen langlebigen an. Koordinator (konventionell, nicht als Frage): `StandaloneAckOpcode`
+bleibt getypt (openccu-loom migriert drei Teststellen), `SendUnsecured` in `bridge`/`icd` nimmt `mrp.SCOpcode`.
+Offen für Fable: INVALID_ACTION vs. INVALID_COMMAND bei falschem TLV-Typ (LevelControl/OnOff/DoorLock),
+`SCOpcodePakeFinished` 0x25, CloseSession-Prüfung von Vendor-/Protokoll-ID. O6-Reste aus B2 (modebase-Tag-
+Konstanten, opstate `LabelMaxBytes`, `cluster/spec/modeselect/values.go`, modebase Cmd-/Cluster-Zweitnamen) → B4.
+
+OTA-Strang: Owner (Wizard) — `CheckOptions` bekommt einen vergleichbaren `ModeSet` statt `[]Mode`; ein gescheiterter
+Consent-Save bleibt dirty und wird beim nächsten Unlock nachgeholt. Fable: M1 bestätigt (auch Widerruf), M2 → low,
+Tombstones vor `consentsLoaded`.
+
+## Übergabe nach PR A Teil 2 — Umsetzung fertig (2026-12-06)
+
+**Stand:** v0.35.0 (OTA #705–#709) samt Nested released (v0.35.0 an 8467c002f, Nested an c4e9eedc9). Welle → **v0.36.0**.
+Branch `typed-ids-and-seams`, HEAD 63d600d59, nicht gepusht; `main` hereingemergt (d502292f1); `make ci`, `ci-net`,
+`race` grün auf 63d600d59; `make surface` unverändert. B0–B5, Integration, Folgearbeiten (ein Route-Eingang,
+`Names` als Resolver-Port, bekannte Adressen sofort), B4-Nachtrag (Zweitnamen weg, Admin-Entry in
+`AttachRootClusters`) und zwei Flake-Fixes sind drin. Notizen: `plan-pr-a2.md`, `fact-pr-a2-followup.md`,
+`fact-resolver.md`, `read-core-readers-inventory.md`, `read-wire-inventory.md`, `read-consumers-pr-a2.md`.
+
+**Nächste Phase (Review, frische Sitzung):**
+1. Fable-Read der Sicherheitspfade (`plan-pr-a2.md` §3: B0 secure/-Durchzug + Header-Encoder, B1 PASE/CASE,
+   B3 Route-Bindung, B4 Sicherheitscluster + #131-Capabilities + AdminEntry-Ports, Resolver) und der B5-Texte
+   (ADR 0034, ADR-0013-Amendment, by_design: `BD-Matter-Datatype-TransportIDsTyped` + Registerzeile,
+   `TLVPermissive`-Schluss, `LevelControl-LenientDecoders`, `Commissioning-HandDecoders`, `PeerPath-TwoStacksOnePath`).
+   Dazu klären: Zitat `:59-62` in plan §1.4 (geklärt: `session/SessionManager.ts:59-62`); AddScene doppelter
+   Wert-Tag — was antwortet matter.js (heute INVALID_COMMAND, ohne Test).
+2. Opus-Review des Gesamt-PR (`main..typed-ids-and-seams`), fester Report; high/medium → Fable bestätigt.
+3. chip-tool-Familien (Auflage O6): ACL, ACE, OPCREDS, GRPKEY, CGEN, G, S, CADMIN über `chiptool.yml`
+   (Branch pushen, workflow_dispatch) — nur Linux/CI.
+4. Fixes, Guards, `mkdocs build --strict` (Pages-Pipeline), PR A öffnen (Wellen-PR, Ziel v0.36.0 nach A–D).
+5. Konsumenten-Migration openccu-loom in derselben Welle (wire 85 Stellen, alarm 66, onoff-Zweitnamen 20 Dateien,
+   StandaloneAckOpcode 3, modeselect-Grenzen 1); go-fabric-server-Lift auf v0.35.0 als Host-Issue (Owner fragen).
+
+**Lehren:** Tag erst nach grünem CI-Lauf auf dem Merge-Commit (release-provenance). Agenten nie `git add -A`
+(fremde Notizen landeten in Commits). Neue/umgestellte Tests bewegen reachability/citecheck — vor dem Push regenerieren.
+Ein Baum = ein Agent; Guard-Läufe eines Agenten und Edits eines anderen nicht überlappen lassen.
+
+## Review-Phase PR A (2026-12-06)
+
+Branch gepusht (39c399502). Berichte: `fact-pr-a2-security-1.md` (Fable: B0/B1/B3/Resolver hält; low: Zähler vor
+Encoder-Fehler verbraucht = matter.js-Reihenfolge, `bind` prüft Träger nicht, keySets als GroupID; 6 Zitate),
+`fact-pr-a2-security-2.md` (Fable: B4 hält; B5-Textkorrekturen; `:59-62` = `session/SessionManager.ts`; AddScene:
+matter.js + chip nehmen doppelten Tag mit letztem Wert an; GKM-Epoch-Nebenbefund), `review-pr-a2-opus-{1,2,3}.md`
+(0 high; medium: M1 Session-Kontext überall, M2 GC-Pflichten nur teilweise erzwungen, typisiertes nil `*T` in
+`wire.AttributeValueWriter` → Panic (vom Koordinator am Code bestätigt: `appcodec.go:114` ruft `EncodeTLV` ohne
+nil-Prüfung), Zweitnamen-Aussage überzogen (412 Zeilen `Name = gen.Name` in `cluster/`)).
+chip-tool-Familien ACL,ACE,OPCREDS,GRPKEY,CGEN,G,S,CADMIN: Run 47657946577.
+
+**Owner-Entscheidungen 2026-12-06 (alle wie empfohlen):**
+- R1 (M1): `CommissioningSession` nur für Endpoint 0, Cluster 0x3E und 0x30; `AdoptFabric` prüft, dass der Index ein bestehender Fabric ist.
+- R2 (M2): eine fail-closed GC-Fähigkeit in `contract` (Closer, Tracker, Fensterende, Complete-Closer); fehlt sie, attacht `AttachRootClusters` nichts.
+- R3: Zweitnamen in `cluster/` jetzt vollständig entfernen (kein Altname vor 1.0); Konsumenten in der Welle.
+- R4: AddScene spiegeln — über die Definition dekodieren, Hand-Reader/HandForm-Pfad weg, Paritätstest; by_design `Commissioning-HandDecoders` schließen.
+- R5: GKM KeySetWrite Epoch-Prüfung vor dem MAX-Nullen spiegeln (matter.js `GroupKeyManagementServer.ts:294-303` vor `:308-319`), in dieser Welle.
+- R6: ACL-Eintragsform nach `contract` → Folge-Issue vor dem Release, eigener PR.
+
+**chip-tool-Lauf 47657946577 (39c399502):** alle Familien ACL,ACE,OPCREDS,GRPKEY,CGEN,G,S,CADMIN grün; Go-TH grün außer
+**TC-DD-3.5 Schritt 15** (keine `matter.session.pase_close reason=commissioning_complete` nach CommissioningComplete;
+auf main cb0801c49 grün) → Regression aus #131, an den Fix-Agenten gegeben. Nach dem Fix: chiptool.yml erneut (gocert + Familien).
+
+**Nach Fix-Runde + R3-Merge (fcedbee88, ci/ci-net/race grün):** Fable-Gegenlesung `fact-pr-a-fixes-read.md` — Sicherheitspfad
+hält; medium: KeySetWrite Slot 0 am MAX-Sentinel antwortet SUCCESS mit leerem Set. R6 = Issue #713.
+**Owner 2026-12-06 (wie empfohlen):** R7 KeySetWrite Slot 0 @ MAX → FAILURE, nichts gespeichert (matter.js `FabricGroups.ts:144-146`);
+R8 Wildcard-AddNOC: Session stempeln, wenn der aufgelöste Pfad EP0/0x3E ist (`OperationalCredentialsServer.ts:281-284`);
+R9 Tempo: B ∥ C in Worktrees (disjunkte Pfade), Fable nur Referenz-/Sicherheitspfade, E nach Release v0.36.0.
+
+## Übergabe nach der Review-Phase PR A (2026-12-06)
+
+**Stand:** PR A offen: #715 (`typed-ids-and-seams`, HEAD 6535a7960 + diese Notiz). `make ci`/`ci-net`/`race` grün auf
+6535a7960, `mkdocs build --strict` grün, chiptool.yml Run 47674067012 (3b0be6667) grün inkl. TC-DD-3.5 und Familien
+ACL,ACE,OPCREDS,GRPKEY,CGEN,G,S,CADMIN. Kein chip-tool-Lauf nach 3b0be6667: die zwei späteren Commits (KeySetWrite-Budget
+vor Sentinel, Wildcard-Expansion bei EP1 ohne Aggregator) ändern die Komposition nicht (`make surface` unverändert).
+Owner-Entscheidungen R1–R9 oben; R6 = Issue #713 (vor dem Release). Worktree `../go-fabric-r3` entfernt.
+
+**Nächste Schritte:**
+1. CI von #715 grün → Owner merged (nicht taggen; v0.36.0 erst nach A–D).
+2. PR B und PR C parallel in Worktrees (R9): zuerst Pfad-Überschneidung prüfen (Tabelle oben: B = E11, E21, E10, E7,
+   E13, E3 + vier Seam-Gruppen; C = E1, E2, E9, E12, E16, E19, E20, E5), Fable-Planungsbrief je PR, Fable nur für
+   Referenz-/Sicherheitspfade (Establishing-Seam in B ist Sicherheitspfad). Dann D; E nach v0.36.0.
+3. #713 als eigener kleiner PR vor dem Release.
+4. Konsumenten-Migration openccu-loom in der Welle: `notes/review/r3-second-names-map.md`, wire 85 Stellen, alarm 66,
+   StandaloneAckOpcode 3, `mattercore.DeviceTypeStruct` → `descriptor.DeviceTypeStruct`
+   (`internal/north/matteradapter/topology_golden_test.go:397/399`).
+5. go-fabric-server-Lift auf v0.35.0 als Host-Issue (Owner fragen).
+
+**Lehren:** Eine Fable-Notiz, die eine Funktion nur bis zur Mitte liest, erzeugt einen falschen Mirror (KeySetWrite
+:353 statt :384) — Fable-Briefs verlangen „bis zum Speichern/zur Antwort lesen". citecheck-Drift entsteht auch durch
+einen Bezeichner neben einem neuen Zitat; nach jedem Kommentar mit Zitat `make cite-report` vor dem Guard-Lauf.
+Agenten senden ihren Bericht bei Hintergrundarbeit mehrfach — nach Erhalt per SendMessage beenden.
+
+## PR B ∥ C — Planung und Entscheidungen (Owner, 2026-12-06, Wizard)
+
+Fable-Pläne: `notes/review/plan-pr-b.md` (B0–B9), `notes/review/plan-pr-c.md` (C0–C8; #705–#709 nicht mehr
+enthalten, v0.35.0). Pfadabgleich der beiden Inventare (Koordinator, Skript im Scratchpad, Matrix Brief × Brief
+ohne CHANGELOG/README/notes/docs/script): B6/B7 überschneiden jeden C-Brief außer C0/C8, C5 jeden B-Brief ab B4;
+überschneidungsfrei sind B0∥C0∥C1, B5∥C2, C1∥C3, B4∥C2. R9 („B ∥ C") ist damit nur wellenweise erfüllbar.
+
+**Entscheidungen (alle wie empfohlen):**
+- **S1 Schnitt:** eine gemeinsame Folge auf einem Wellen-Branch, zwei PRs.
+  W0 B0∥C0∥C1 · W1 B1∥B2∥B3∥B4 · W2 B5∥C2 · W3 C3 · W4 B6 (allein) · W5 B7 (allein) · W6 C4∥C5 (C5 ohne
+  `cluster/core`, im Brief prüfen) · W7 C6 · W8 B8 · W9 C7 (Alias-Sweep, allein) · W10 B9+C8 (ein Abschluss).
+  PR 1 = W0–W3 (Seams, Sicherheit, Controller, OTA, Bridge-Ports), PR 2 = W4–W10.
+- **S2 Beobachter:** C0 liefert `internal/observe` (`On…(fn) (stop func())`); B5 baut darauf die vier
+  facadeseam-Abos und die ACL-Operation; C4 nur Rolle, Slot, Sicht. Kein `internal/listeners`.
+- **B-O2** `MatterRead(ctx, attrID)`, `FabricScopedReader` geht auf. **B-O3** `changed []datatype.AttributeID`.
+  **B-O4** Subject explizit bis `im.Dispatcher`/`ACLChecker`, zu Servern `contract.SubjectOf(ctx)`, fehlend =
+  fail-closed. **B-O5** E13 nur Signer-Form; Keystore-Port mit E14 (PR D). **B-O6**
+  `(*Bridge).OperationalResolverAttached() bool` in B0. **B-O7** `(*AccessControl).EnsureEntry(ctx, entry)
+  (added bool, err error)`.
+- **C-O3** Aliase nur in `node`, `controller`, `device`, `controller/client`. **C-O4** überall
+  `New…(Config) (*T, error)`, `NewServer` → `New`. **C-O5** `Set(patch)` mit generiertem `Patch`;
+  `AttributeSetter` und B4-`Tx` nehmen `specserver.Patch`. **C-O6** Implementierung nach
+  `controller/internal/updates`, schmale Fassade (docscheck für verschachteltes `internal/` in C2 prüfen).
+  **C-O7** sechs Pflicht-Ports (ACLLister oder `endpoint.UnenforcedACL`, SessionLookup, SessionRegistry,
+  AckTracker, SubscriptionManager, CaseHandlerProvider). **C-O8** `node.OTAConfig.CanConsent`, Default false.
+  **C-O9** `Root()` behält Felder, ersetzende Setter fallen, Fassaden-Ports nach `Start` nicht ersetzbar.
+
+**Folgen für die Briefs:** B4 nimmt `specserver.Patch` (C-O5) — die Form legt C's Plan fest, B übernimmt; die
+Setter-/Config-Namen aus B1/B3 folgen E9 (C-O4); `nodeseam.UseOTAHarness` fällt mit C-O8 in C1, B8 lässt es aus.
+
+**#715-Fund (2026-12-06):** `certification families (commissioning)` rot — TC-CGEN-2.5: `TCUpdateDeadline` gab
+`spec.Nullable[uint32]` an den Bridge-Writer, seit E6 FAILURE. Fix 62205a590 (nil/uint32, Test über
+`bridge.AttributeValueTLV`, rot→grün). Lehre: der chip-tool-Lauf vor dem PR deckte CGEN nicht ab — bei E6-artigen
+Änderungen am Writer die Familie `commissioning` mitlaufen lassen.
+**#715 zweiter Fund:** `coverage floor` rot durch `fatal error: send on synctest channel from outside bubble` —
+net's Resolver-Semaphor (`net/dnsclient_unix.go:386`, `sync.Once`) wurde in einer Bubble angelegt (mDNS
+Host-Namen-Prüfung beim Start), später von außen benutzt. Flake, unabhängig vom Fix. 58cfa5d8e: bridge-`TestMain`
+löst `localhost` vor allen Tests auf. Offen für **B3** (fasst mDNS an): `node`, `examples/reference-bridge`,
+`controller/*` starten ebenfalls Bridges in Bubbles — dort den System-Resolver in Tests per Injektion fernhalten
+statt je Paket ein Warm-up.

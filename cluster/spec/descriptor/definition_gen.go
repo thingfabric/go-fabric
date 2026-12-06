@@ -15,24 +15,25 @@ package descriptor
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x001D
-	Name             = "Descriptor"
-	Revision  uint16 = 3
+	ClusterID datatype.ClusterID = 0x001D
+	Name                         = "Descriptor"
+	Revision  uint16             = 3
 )
 
 // Attribute ids.
 const (
-	AttrDeviceTypeList   uint32 = 0x0000 // list[DeviceTypeStruct], M, R V, F
-	AttrServerList       uint32 = 0x0001 // list[cluster-id], M, R V, F
-	AttrClientList       uint32 = 0x0002 // list[cluster-id], M, R V, F
-	AttrPartsList        uint32 = 0x0003 // list[endpoint-no], M, R V
-	AttrTagList          uint32 = 0x0004 // list[semtag], TAGLIST, R V, F
-	AttrEndpointUniqueId uint32 = 0x0005 // string, O, R V, F
+	AttrDeviceTypeList   datatype.AttributeID = 0x0000 // list[DeviceTypeStruct], M, R V, F
+	AttrServerList       datatype.AttributeID = 0x0001 // list[cluster-id], M, R V, F
+	AttrClientList       datatype.AttributeID = 0x0002 // list[cluster-id], M, R V, F
+	AttrPartsList        datatype.AttributeID = 0x0003 // list[endpoint-no], M, R V
+	AttrTagList          datatype.AttributeID = 0x0004 // list[semtag], TAGLIST, R V, F
+	AttrEndpointUniqueId datatype.AttributeID = 0x0005 // string, O, R V, F
 )
 
 // Feature is a Descriptor FeatureMap bit.
@@ -45,14 +46,14 @@ const (
 
 // DeviceTypeStruct is the DeviceTypeStruct struct.
 type DeviceTypeStruct struct {
-	DeviceType uint32 // 0: devtype-id, M
-	Revision   uint16 // 1: uint16, M, min 1
+	DeviceType datatype.DeviceTypeID // 0: devtype-id, M
+	Revision   uint16                // 1: uint16, M, min 1
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v DeviceTypeStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint32](enc, tlv.ContextTag(0), v.DeviceType)
+	spec.PutUint[datatype.DeviceTypeID](enc, tlv.ContextTag(0), v.DeviceType)
 	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.Revision)
 	_ = enc.EndContainer()
 }
@@ -60,7 +61,7 @@ func (v DeviceTypeStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *DeviceTypeStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DeviceTypeStruct",
-		spec.Bind(0, "DeviceType", true, &v.DeviceType, spec.DecodeUint[uint32](32)),
+		spec.Bind(0, "DeviceType", true, &v.DeviceType, spec.DecodeUint[datatype.DeviceTypeID](32)),
 		spec.Bind(1, "Revision", true, &v.Revision, spec.DecodeUintIn[uint16](16, 1, 65535)),
 	)
 }
@@ -73,16 +74,16 @@ var DeviceTypeStructDef = &spec.Struct{Name: "DeviceTypeStruct", Fields: []spec.
 
 // Semtag is the semtag struct.
 type Semtag struct {
-	MfgCode     spec.Nullable[uint16]  // 0: vendor-id, M, X
-	NamespaceId Namespace              // 1: namespace, M
-	Tag         uint8                  // 2: tag, M
-	Label       *spec.Nullable[string] // 3: string, O, max 64, X
+	MfgCode     spec.Nullable[datatype.VendorID] // 0: vendor-id, M, X
+	NamespaceId Namespace                        // 1: namespace, M
+	Tag         uint8                            // 2: tag, M
+	Label       *spec.Nullable[string]           // 3: string, O, max 64, X
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v Semtag) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(0), v.MfgCode)
+	spec.PutNullable(spec.PutUint[datatype.VendorID])(enc, tlv.ContextTag(0), v.MfgCode)
 	spec.PutUint[Namespace](enc, tlv.ContextTag(1), v.NamespaceId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.Tag)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.Label, spec.PutNullable(spec.PutString))
@@ -92,7 +93,7 @@ func (v Semtag) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *Semtag) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "semtag",
-		spec.Bind(0, "MfgCode", true, &v.MfgCode, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
+		spec.Bind(0, "MfgCode", true, &v.MfgCode, spec.DecodeNullable(spec.DecodeUint[datatype.VendorID](16))),
 		spec.Bind(1, "NamespaceId", true, &v.NamespaceId, spec.DecodeUint[Namespace](8)),
 		spec.Bind(2, "Tag", true, &v.Tag, spec.DecodeUint[uint8](8)),
 		spec.Bind(3, "Label", false, &v.Label, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStringIn(0, 64)))),

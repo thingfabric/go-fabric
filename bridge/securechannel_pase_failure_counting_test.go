@@ -29,6 +29,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -70,7 +71,7 @@ func primedPaseAdapter(t *testing.T) *PaseAdapter {
 	a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
-	if _, _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
+	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest (priming): %v", err)
 	}
 	return a
@@ -88,7 +89,7 @@ func TestPaseAdapter_NonDefaultPasscodeID_Rejected(t *testing.T) {
 	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
 
-	opcode, body, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestPasscodeID(t, initRand, 5))
+	opcode, body, err := replyParts(a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestPasscodeID(t, initRand, 5)))
 	if !errors.Is(err, ErrUnsupportedPasscodeID) {
 		t.Fatalf("ProcessPBKDFParamRequest(passcodeId=5) err = %v, want ErrUnsupportedPasscodeID surfaced so handlePase counts the attempt", err)
 	}
@@ -97,7 +98,7 @@ func TestPaseAdapter_NonDefaultPasscodeID_Rejected(t *testing.T) {
 	}
 
 	// The default PasscodeId 0 must still be accepted.
-	opcode, body, err = a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestPasscodeID(t, initRand, 0))
+	opcode, body, err = replyParts(a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestPasscodeID(t, initRand, 0)))
 	if err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest(passcodeId=0) must succeed: %v", err)
 	}
@@ -158,7 +159,7 @@ func TestPaseAdapter_Pake1Failure_SurfacesErrorForBruteForceCount(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			a := primedPaseAdapter(t)
-			opcode, body, err := a.ProcessPake1(tc.payload)
+			opcode, body, err := replyParts(a.ProcessPake1(tc.payload))
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("ProcessPake1(%s) err = %v, want %v surfaced so handlePase counts the brute-force attempt", tc.name, err, tc.wantErr)
 			}
@@ -188,7 +189,7 @@ func TestDispatchSecureChannel_Pake1Failure_CountsPaseFailure(t *testing.T) {
 
 		const exchangeID = uint16(7)
 		reqBytes := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize))
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, exchangeID, false, 0), reqBytes); err != nil {
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0), reqBytes); err != nil {
 			t.Fatalf("dispatch valid PBKDFParamRequest: %v", err)
 		}
 		if got := b.failedAttempts.Load(); got != 0 {
@@ -196,7 +197,7 @@ func TestDispatchSecureChannel_Pake1Failure_CountsPaseFailure(t *testing.T) {
 		}
 
 		badPake1 := spake2.EncodePake1(make([]byte, 10)) // wrong pA length
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, exchangeID, false, 0), badPake1)
+		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0), badPake1)
 		if got := b.failedAttempts.Load(); got != 1 {
 			t.Fatalf("failedAttempts = %d after a malformed Pake1, want 1 — Pake1 decode failures must count toward the brute-force cap", got)
 		}

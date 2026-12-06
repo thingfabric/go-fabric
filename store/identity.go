@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // IdentityRecord is the per-fabric node operational credential bundle.
@@ -15,7 +17,7 @@ import (
 // per fabric.
 type IdentityRecord struct {
 	// FabricIndex links this identity to matter_fabrics.fabric_index.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// NOC is the Node Operational Certificate bytes (Matter-cert TLV
 	// per §11.18.5.2).
 	NOC []byte
@@ -138,7 +140,7 @@ ON CONFLICT(fabric_index) DO UPDATE SET
 
 // GetIdentity returns the identity for fabricIndex. Returns
 // [ErrIdentityNotFound] when no row exists.
-func (s *Store) GetIdentity(ctx context.Context, fabricIndex uint8) (IdentityRecord, error) {
+func (s *Store) GetIdentity(ctx context.Context, fabricIndex datatype.FabricIndex) (IdentityRecord, error) {
 	var (
 		rec    IdentityRecord
 		icac   sql.NullString

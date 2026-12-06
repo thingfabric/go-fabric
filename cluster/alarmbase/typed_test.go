@@ -12,6 +12,7 @@ import (
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func alarm[T any](v T) *T { return &v }
@@ -32,7 +33,7 @@ func TestTypedAlarmBaseServer(t *testing.T) {
 	srv.SetMatterEventEmitter(em)
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
 	s := dwa.Wrap(srv)
-	var changed [][]uint32
+	var changed [][]datatype.AttributeID
 	defer s.OnChanged(func(_ dwa.State, change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })()
 
 	if err := s.Set(dwa.Patch{Mask: alarm(dwa.AlarmBitmap(0x3)), State: alarm(dwa.AlarmBitmap(0x1))}); err != nil {
@@ -79,7 +80,7 @@ func TestTypedAlarmBaseServer(t *testing.T) {
 	if last := em.events[len(em.events)-1]; last.endpoint != 7 || last.event != dwa.EventNotify {
 		t.Errorf("event %+v", last)
 	}
-	if err := s.OnWrite(func(context.Context, dwa.State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, dwa.State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.MatterWrite(context.Background(), dwa.AttrMask, uint64(1)); err == nil {

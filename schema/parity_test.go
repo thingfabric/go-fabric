@@ -6,6 +6,7 @@ package schema_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -45,7 +46,7 @@ func TestDeviceTypeRevisionLookup(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		rev, ok := schema.DeviceTypeRevision(schema.DeviceTypeID(c.id))
+		rev, ok := schema.DeviceTypeRevision(datatype.DeviceTypeID(c.id))
 		if !ok {
 			t.Errorf("device type 0x%04X (%s) not found in generated schema", c.id, c.name)
 			continue

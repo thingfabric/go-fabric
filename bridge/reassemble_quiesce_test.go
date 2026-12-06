@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -26,12 +27,17 @@ type rearmingServer struct {
 	afterSetEndpoint func()
 }
 
-func (*rearmingServer) MatterClusterID() uint32                                { return 0x0099 }
-func (*rearmingServer) MatterRead(uint32) (any, bool)                          { return uint8(0), true }
-func (*rearmingServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*rearmingServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*rearmingServer) MatterReportable() []uint32                             { return nil }
-func (*rearmingServer) SetMatterEventEmitter(contract.EventEmitter)            {}
+func (*rearmingServer) MatterClusterID() datatype.ClusterID         { return 0x0099 }
+func (*rearmingServer) MatterRead(datatype.AttributeID) (any, bool) { return uint8(0), true }
+
+func (*rearmingServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*rearmingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (*rearmingServer) MatterReportable() []datatype.AttributeID    { return nil }
+func (*rearmingServer) SetMatterEventEmitter(contract.EventEmitter) {}
 func (s *rearmingServer) setAfterSetEndpoint(fn func()) {
 	s.mu.Lock()
 	s.afterSetEndpoint = fn
@@ -50,7 +56,7 @@ func (s *rearmingServer) MatterQuiesce() {
 	s.mu.Unlock()
 }
 
-func (s *rearmingServer) SetEndpoint(uint16) {
+func (s *rearmingServer) SetEndpoint(datatype.EndpointNumber) {
 	s.mu.Lock()
 	if s.quiesced {
 		s.quiesced, s.armed = false, true

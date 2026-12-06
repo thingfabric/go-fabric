@@ -6,6 +6,7 @@ package endpoint_test
 import (
 	"context"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -13,7 +14,7 @@ import (
 // [endpoint.Store] interface for use in tests only.
 type fakeStore struct {
 	rows   map[endpoint.SourceKey]endpoint.Record
-	nextID uint16
+	nextID datatype.EndpointNumber
 }
 
 func newFakeStore() *fakeStore {
@@ -31,7 +32,7 @@ func (s *fakeStore) GetEndpoint(_ context.Context, key endpoint.SourceKey) (endp
 	return rec, nil
 }
 
-func (s *fakeStore) UpsertEndpointAssigning(_ context.Context, rec endpoint.Record) (uint16, error) {
+func (s *fakeStore) UpsertEndpointAssigning(_ context.Context, rec endpoint.Record) (datatype.EndpointNumber, error) {
 	if rec.EndpointID == 0 {
 		rec.EndpointID = s.nextID
 		s.nextID++

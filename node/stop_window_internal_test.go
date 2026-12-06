@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -52,7 +52,7 @@ func TestWindowAPIsAfterStop(t *testing.T) {
 	}
 	// An administrator's OpenCommissioningWindow dispatched after the
 	// bridge stopped: the window refuses it.
-	if err := n.br.CommissioningWindow().OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true}); !errors.Is(err, bridge.ErrStopped) {
+	if err := n.br.CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true}); !errors.Is(err, bridge.ErrStopped) {
 		t.Errorf("an administrator's window after Stop = %v, want bridge.ErrStopped", err)
 	}
 	// Its verifier, installed once the node's window host stopped, is

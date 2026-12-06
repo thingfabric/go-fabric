@@ -15,12 +15,13 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func originColorControl(tb testing.TB) contract.ClusterServer {
 	tb.Helper()
 	srv, err := light.NewColorControl(light.ColorControlServerConfig{
-		Features:  light.ColorFeatureColorTemperature,
+		Features:  ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 370, InitialMireds: 250,
 	})
 	if err != nil {
@@ -37,14 +38,14 @@ func originColorControl(tb testing.TB) contract.ClusterServer {
 func TestColorControlOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, originColorControl,
-		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []uint32{ccdef.AttrColorTemperatureMireds}, Act: func(tb testing.TB, srv contract.ClusterServer) {
+		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{ccdef.AttrColorTemperatureMireds}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			m := uint16(300)
 			if err := ccdef.Wrap(srv).Set(ccdef.Patch{ColorTemperatureMireds: &m}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
-		spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Attributes: []uint32{ccdef.AttrColorTemperatureMireds}, Act: func(tb testing.TB, srv contract.ClusterServer) {
+		spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Attributes: []datatype.AttributeID{ccdef.AttrColorTemperatureMireds}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			ctx := contract.WithOrigin(context.Background(), contract.OriginCommand)
 			if _, err := srv.MatterInvoke(ctx, ccdef.CmdMoveToColorTemperature, ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 200}); err != nil {

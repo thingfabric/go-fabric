@@ -7,10 +7,12 @@ import (
 	"context"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -27,30 +29,30 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	scenes, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{lc} },
-		GroupKnown:  func(context.Context, uint8, uint16) bool { return true },
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil },
+		GroupKnown:  func(context.Context, datatype.FabricIndex, datatype.GroupID) bool { return true },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	lc.SetScenes(scenes)
 	calls := 0
-	if err := lc.Handle(levelcontrol.CmdMoveToLevel, func(context.Context, any) (any, error) { calls++; return nil, nil }); err != nil {
+	if err := lc.Handle(lvldef.CmdMoveToLevel, func(context.Context, any) (any, error) { calls++; return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	run := func(cmd uint32, fields any) any {
+	run := func(cmd datatype.CommandID, fields any) any {
 		t.Helper()
-		resp, err := scenes.MatterInvoke(ctx, cmd, fields)
+		resp, err := scenes.MatterInvoke(ctx, cmd, forCommand(cmd, fields))
 		if err != nil {
 			t.Fatalf("ScenesManagement command 0x%02X: %v", cmd, err)
 		}
 		return resp
 	}
-	add := run(0x00, core.AddSceneRequest{
-		GroupID: 0, SceneID: 1, TransitionTime: 0, SceneName: "Dim",
-		ExtensionFieldSets: []core.ExtensionFieldSet{{ClusterID: levelcontrol.ClusterID, AttributeValueList: []core.AttributeValuePair{
-			{AttributeID: levelcontrol.AttrCurrentLevel, Tag: 1, Unsigned: 200, Fields: 1},
+	add := run(0x00, scenesdef.AddSceneRequest{
+		GroupId: 0, SceneId: 1, TransitionTime: 0, SceneName: "Dim",
+		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: lvldef.ClusterID, AttributeValueList: []scenesdef.AttributeValuePairStruct{
+			{AttributeId: lvldef.AttrCurrentLevel, ValueUnsigned8: new(uint8(200))},
 		}}},
 	}).(core.SceneStatusResponse)
 	if add.Status != im.StatusSuccess {
@@ -62,7 +64,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 		si, _ := info.([]core.SceneInfoStruct)
 		return len(si) == 1 && si[0].CurrentScene == 1 && si[0].SceneValid
 	}
-	run(0x05, core.RecallSceneRequest{GroupID: 0, SceneID: 1})
+	run(0x05, scenesdef.RecallSceneRequest{GroupId: 0, SceneId: 1})
 	if calls != 0 {
 		t.Errorf("the recall called the host's MoveToLevel handler %d times", calls)
 	}
@@ -72,7 +74,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	if !valid() {
 		t.Error("the recalled scene is not the valid current scene")
 	}
-	if _, err := lc.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 50, TransitionTime: u16(0)}); err != nil {
+	if _, err := lc.MatterInvoke(context.Background(), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 50, TransitionTime: nullable(u16(0))}); err != nil {
 		t.Fatal(err)
 	}
 	if calls != 1 || !valid() {

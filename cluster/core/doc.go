@@ -12,6 +12,7 @@
 // The servers, by constructor:
 //
 //   - Commissioning and security: [NewGeneralCommissioning],
+//     [NewAdministratorCommissioning], [NewAdministratorCommissioningWith],
 //     [NewNetworkCommissioning], [NewWiFiNetworkCommissioning],
 //     [NewThreadNetworkCommissioning], [NewOperationalCredentials],
 //     [NewAccessControlWith],

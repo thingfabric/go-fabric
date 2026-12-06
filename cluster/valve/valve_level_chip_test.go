@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -35,8 +36,8 @@ type levelHost struct {
 }
 
 var (
-	_ valve.LevelSource            = (*levelHost)(nil)
-	_ valve.DefaultOpenLevelSource = (*levelHost)(nil)
+	_ valvedef.LevelSource            = (*levelHost)(nil)
+	_ valvedef.DefaultOpenLevelSource = (*levelHost)(nil)
 )
 
 func (h *levelHost) CurrentLevel() (uint8, bool) { return h.current, h.currentKnown }
@@ -74,10 +75,10 @@ func TestValveSelectionRefusalNamesTheInterface(t *testing.T) {
 		want string
 	}{
 		{valve.Config{Source: fullyObservedHost(), Features: valve.FeatureLevel}, "LevelSource"},
-		{valve.Config{Source: fullyObservedHost(), Attributes: []uint32{valvedef.AttrDefaultOpenLevel}, Features: valve.FeatureLevel}, "LevelSource"},
-		{valve.Config{Source: newLevelHost(), Features: valve.FeatureLevel, Attributes: []uint32{valvedef.AttrLevelStep}, LevelStep: 51}, "LevelStep"},
+		{valve.Config{Source: fullyObservedHost(), Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}, Features: valve.FeatureLevel}, "LevelSource"},
+		{valve.Config{Source: newLevelHost(), Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrLevelStep}, LevelStep: 51}, "LevelStep"},
 		{valve.Config{Source: newLevelHost(), Features: 1 << 2}, "undefined"},
-		{valve.Config{Source: newLevelHost(), Attributes: []uint32{valvedef.AttrLevelStep}}, "valve:"},
+		{valve.Config{Source: newLevelHost(), Attributes: []datatype.AttributeID{valvedef.AttrLevelStep}}, "valve:"},
 	} {
 		if _, err := valve.New(c.cfg); !errors.Is(err, valve.ErrSelection) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%+v: %v, want ErrSelection naming %s", c.cfg, err, c.want)
@@ -102,7 +103,7 @@ func TestValveLevelServerMatchesTheGeneratedDefinition(t *testing.T) {
 		{Source: newLevelHost(), Features: valve.FeatureTimeSync},
 		{
 			Source: newLevelHost(), Features: valve.FeatureLevel | valve.FeatureTimeSync,
-			Attributes: []uint32{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 10,
+			Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 10,
 		},
 	} {
 		srv := valve.NewServer(cfg)
@@ -122,9 +123,9 @@ func TestValveReadLevelChip(t *testing.T) {
 	h.current, h.targetKnown = 40, false
 	srv := valve.NewServer(valve.Config{
 		Source: h, Features: valve.FeatureLevel,
-		Attributes: []uint32{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
+		Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
 	})
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		valvedef.AttrCurrentLevel: uint8(40), valvedef.AttrTargetLevel: nil,
 		valvedef.AttrDefaultOpenLevel: uint8(100), valvedef.AttrLevelStep: uint8(20),
 	} {
@@ -149,7 +150,7 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 	h := newLevelHost()
 	srv := valve.NewServer(valve.Config{
 		Source: h, Features: valve.FeatureLevel,
-		Attributes: []uint32{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
+		Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
 	})
 	ctx := context.Background()
 	for _, c := range []struct {
@@ -176,15 +177,15 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 func TestValveOpenLevelChip(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	open := func(srv *valve.Server, req valve.OpenRequest) error {
-		_, err := srv.MatterInvoke(ctx, valve.CmdOpen, req)
+	open := func(srv *valve.Server, req valvedef.OpenRequest) error {
+		_, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, req)
 		return err
 	}
 	lvl := func(v uint8) *uint8 { return &v }
 
 	bare := newLevelHost()
 	srv := valve.NewServer(valve.Config{Source: bare, Features: valve.FeatureLevel})
-	if err := open(srv, valve.OpenRequest{}); err != nil || *bare.openCalls[0].TargetLevel != 100 {
+	if err := open(srv, valvedef.OpenRequest{}); err != nil || *bare.openCalls[0].TargetLevel != 100 {
 		t.Errorf("Open without TargetLevel or DefaultOpenLevel: %v, %+v; want level 100", err, bare.openCalls)
 	}
 
@@ -192,29 +193,29 @@ func TestValveOpenLevelChip(t *testing.T) {
 	h.defaultLevel = 60
 	stepped := valve.NewServer(valve.Config{
 		Source: h, Features: valve.FeatureLevel,
-		Attributes: []uint32{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
+		Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
 	})
-	if err := open(stepped, valve.OpenRequest{}); err != nil || *h.openCalls[0].TargetLevel != 60 {
+	if err := open(stepped, valvedef.OpenRequest{}); err != nil || *h.openCalls[0].TargetLevel != 60 {
 		t.Errorf("Open without TargetLevel: %v, %+v; want DefaultOpenLevel 60", err, h.openCalls)
 	}
-	if got := status(open(stepped, valve.OpenRequest{TargetLevel: lvl(30)})); got != im.StatusConstraintError || len(h.openCalls) != 1 {
+	if got := status(open(stepped, valvedef.OpenRequest{TargetLevel: lvl(30)})); got != im.StatusConstraintError || len(h.openCalls) != 1 {
 		t.Errorf("TargetLevel 30 off a 20 step = %v, calls %d; want CONSTRAINT_ERROR and no call", got, len(h.openCalls))
 	}
 	for _, l := range []uint8{40, 100} {
-		if err := open(stepped, valve.OpenRequest{TargetLevel: lvl(l)}); err != nil {
+		if err := open(stepped, valvedef.OpenRequest{TargetLevel: lvl(l)}); err != nil {
 			t.Errorf("TargetLevel %d: %v", l, err)
 		}
 	}
-	// The tag map's TargetLevel: "1 to 100" (element :62).
-	if _, err := stepped.MatterInvoke(ctx, valve.CmdOpen, map[uint8]any{1: uint64(0)}); status(err) != im.StatusConstraintError {
+	// The wire payload's TargetLevel: "1 to 100" (element :62).
+	if _, err := invokeWire(ctx, stepped, valvedef.CmdOpen, map[uint8]any{1: uint64(0)}); status(err) != im.StatusConstraintError {
 		t.Errorf("tag-map TargetLevel 0 = %v, want CONSTRAINT_ERROR", err)
 	}
-	if _, err := stepped.MatterInvoke(ctx, valve.CmdOpen, map[uint8]any{1: uint64(80)}); err != nil || *h.openCalls[len(h.openCalls)-1].TargetLevel != 80 {
+	if _, err := invokeWire(ctx, stepped, valvedef.CmdOpen, map[uint8]any{1: uint64(80)}); err != nil || *h.openCalls[len(h.openCalls)-1].TargetLevel != 80 {
 		t.Errorf("tag-map TargetLevel 80: %v", err)
 	}
 
 	plain := valve.NewServer(valve.Config{Source: fullyObservedHost()})
-	if got := status(open(plain, valve.OpenRequest{TargetLevel: lvl(50)})); got != im.StatusConstraintError {
+	if got := status(open(plain, valvedef.OpenRequest{TargetLevel: lvl(50)})); got != im.StatusConstraintError {
 		t.Errorf("TargetLevel without LVL = %v, want CONSTRAINT_ERROR", got)
 	}
 }
@@ -237,7 +238,7 @@ func TestValveAutoCloseTimeChip(t *testing.T) {
 	if v := read(); v != nil {
 		t.Errorf("AutoCloseTime before an Open = %v, want null", v)
 	}
-	if _, err := srv.MatterInvoke(ctx, valve.CmdOpen, valve.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 5000}}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 5000}}); err != nil {
 		t.Fatal(err)
 	}
 	if want := (uint64(now) + 5000) * 1_000_000; read() != want {
@@ -249,25 +250,25 @@ func TestValveAutoCloseTimeChip(t *testing.T) {
 		t.Errorf("AutoCloseTime after the self-close = %v, want null", v)
 	}
 	h.remainingKnown = true
-	if _, err := srv.MatterInvoke(ctx, valve.CmdOpen, valve.OpenRequest{}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	if want := (uint64(now) + 300) * 1_000_000; read() != want {
 		t.Errorf("AutoCloseTime from DefaultOpenDuration = %v, want %d", read(), want)
 	}
-	if _, err := srv.MatterInvoke(ctx, valve.CmdClose, nil); err != nil || read() != nil {
+	if _, err := srv.MatterInvoke(ctx, valvedef.CmdClose, nil); err != nil || read() != nil {
 		t.Errorf("AutoCloseTime after Close = %v (%v), want null", read(), err)
 	}
-	if _, err := srv.MatterInvoke(ctx, valve.CmdOpen, valve.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Null: true}}); err != nil || read() != nil {
+	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Null: true}}); err != nil || read() != nil {
 		t.Errorf("AutoCloseTime for an indefinite opening = %v (%v), want null", read(), err)
 	}
 	synced = false
-	if _, err := srv.MatterInvoke(ctx, valve.CmdOpen, valve.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 60}}); err != nil || read() != nil {
+	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 60}}); err != nil || read() != nil {
 		t.Errorf("AutoCloseTime without a synchronized time = %v (%v), want null", read(), err)
 	}
 	h.openErr = errors.New("jammed")
 	synced = true
-	if _, err := srv.MatterInvoke(ctx, valve.CmdOpen, valve.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 60}}); err == nil || read() != nil {
+	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 60}}); err == nil || read() != nil {
 		t.Errorf("a refused Open set AutoCloseTime %v", read())
 	}
 	if got := srv.MatterReportable(); !slices.Contains(got, valvedef.AttrAutoCloseTime) {
@@ -292,7 +293,7 @@ func TestValveTimeSyncTakesTheNodesTime(t *testing.T) {
 	read := func() any { v, _ := srv.MatterRead(valvedef.AttrAutoCloseTime); return v }
 	open := func() {
 		t.Helper()
-		if _, err := srv.MatterInvoke(ctx, valve.CmdOpen, valve.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 60}}); err != nil {
+		if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 60}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -331,7 +332,7 @@ func TestValveAutoCloseTimeFollowsTheMatterTime(t *testing.T) {
 	h := fullyObservedHost() // RemainingDuration 120
 	srv := valve.NewServer(valve.Config{Source: h, Features: valve.FeatureTimeSync})
 	read := func() any { v, _ := srv.MatterRead(valvedef.AttrAutoCloseTime); return v }
-	if _, err := srv.MatterInvoke(ctx, valve.CmdOpen, valve.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 600}}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 600}}); err != nil {
 		t.Fatal(err)
 	}
 	srv.MatterTimeChanged() // no time attached
@@ -388,12 +389,12 @@ func TestValveAutoCloseTimeWritersAreSerialised(t *testing.T) {
 			for j := range 50 {
 				switch (i + j) % 3 {
 				case 0:
-					_, _ = srv.MatterInvoke(ctx, valve.CmdOpen, valve.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 600}})
+					_, _ = srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 600}})
 				case 1:
 					now.Add(1)
 					srv.MatterTimeChanged()
 				default:
-					_, _ = srv.MatterInvoke(ctx, valve.CmdClose, nil)
+					_, _ = srv.MatterInvoke(ctx, valvedef.CmdClose, nil)
 				}
 			}
 		}()

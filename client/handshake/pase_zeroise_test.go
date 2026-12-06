@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/secure/spake2"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestPASEClosesItsProver: whichever way a PASE ends, the prover it ran on
@@ -57,7 +58,7 @@ func TestPASEClosesItsProver(t *testing.T) {
 		m, _ := newManager(t)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		s, err := handshake.PASE(ctx, m, addr, testPasscode, handshake.PASEOptions{SuppressPeerLoss: true})
+		s, err := handshake.PASE(ctx, m, route.FromUDPAddr(addr), testPasscode, handshake.PASEOptions{SuppressPeerLoss: true})
 		if err != nil {
 			t.Fatalf("PASE: %v", err)
 		}
@@ -72,7 +73,7 @@ func TestPASEClosesItsProver(t *testing.T) {
 		m, _ := newManager(t)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		if _, err := handshake.PASE(ctx, m, addr, testPasscode, handshake.PASEOptions{OnPBKDFParamResponse: cancel}); !errors.Is(err, context.Canceled) {
+		if _, err := handshake.PASE(ctx, m, route.FromUDPAddr(addr), testPasscode, handshake.PASEOptions{OnPBKDFParamResponse: cancel}); !errors.Is(err, context.Canceled) {
 			t.Fatalf("PASE = %v, want context.Canceled", err)
 		}
 		closed(t, only(t))
@@ -83,7 +84,7 @@ func TestPASEClosesItsProver(t *testing.T) {
 		m, _ := newManager(t)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		if _, err := handshake.PASE(ctx, m, addr, testPasscode+1, handshake.PASEOptions{}); !errors.Is(err, handshake.ErrPasscodeMismatch) {
+		if _, err := handshake.PASE(ctx, m, route.FromUDPAddr(addr), testPasscode+1, handshake.PASEOptions{}); !errors.Is(err, handshake.ErrPasscodeMismatch) {
 			t.Fatalf("PASE = %v, want ErrPasscodeMismatch", err)
 		}
 		closed(t, only(t))

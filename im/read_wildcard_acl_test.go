@@ -6,6 +6,8 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // endpointScopedACLDispatcher expands a wildcard-endpoint read into concrete
@@ -31,7 +33,7 @@ func (d *endpointScopedACLDispatcher) Read(_ context.Context, p ConcreteAttribut
 	out := make([]ReadResult, 0, 3)
 	for _, ep := range []uint16{1, 2, 3} {
 		r := p
-		r.Endpoint, r.HasEndpoint = ep, true
+		r.Endpoint, r.HasEndpoint = datatype.EndpointNumber(ep), true
 		r.Attribute, r.HasAttribute = 0, true
 		out = append(out, ReadResult{Path: r, Value: AttributeValue{Value: true}, Status: StatusSuccess})
 	}
@@ -46,11 +48,11 @@ func (d *endpointScopedACLDispatcher) Invoke(_ context.Context, p ConcreteComman
 	return InvokeResult{Path: p, Status: StatusSuccess}
 }
 
-func (d *endpointScopedACLDispatcher) CheckACL(_ context.Context, fabricIndex uint8, _ uint64, _ []uint32, endpoint uint16, _ uint32, _ uint8) StatusCode {
+func (d *endpointScopedACLDispatcher) CheckACL(_ context.Context, fabricIndex datatype.FabricIndex, _ datatype.NodeID, _ []uint32, endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
 	if fabricIndex == 0 {
 		return StatusSuccess // PASE bypass
 	}
-	if endpoint == d.allowedEndpoint {
+	if endpoint == datatype.EndpointNumber(d.allowedEndpoint) {
 		return StatusSuccess
 	}
 	return StatusUnsupportedAccess

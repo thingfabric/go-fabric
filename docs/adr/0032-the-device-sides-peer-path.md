@@ -6,6 +6,10 @@
   Consequences bullet 1 — the OTA requestor no longer "initiates CASE to a
   provider through the ADR 0008 initiator generalised to one Invoke and one
   BDX transfer"; the rest of ADR 0019 stands
+- **Followed by**: [ADR 0034 — one transport seam](./0034-one-transport-seam.md)
+  (2026-12-06): the two stacks share one StatusReport, handshake reply,
+  session-intervals type, resolver and typed transport ids; the one
+  session layer below stays the direction
 - **Stands**: [ADR 0008 — subscription resumption (the narrow CASE initiator)](./0008-subscription-resumption.md)
 - **Related**: [ADR 0020 — commissioner and controller role](./0020-commissioner-and-controller-role.md),
   [ADR 0026 — architecture principles](./0026-architecture-principles.md) (principle 12: `client/` below the roles),

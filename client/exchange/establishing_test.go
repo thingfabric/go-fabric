@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -22,11 +23,11 @@ import (
 func newEstablishingPair(t *testing.T, m *Manager, id uint16) (*Session, *securePeer) {
 	t.Helper()
 	raw, err := exchangeseam.NewEstablishingSecureSession(m, SecureSessionConfig{
-		ID:   id,
-		Addr: peerAddr,
+		ID:    datatype.SessionID(id),
+		Route: peerAddr,
 		Channel: channel.Config{
 			EncryptKey: keyI2R, DecryptKey: keyR2I,
-			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7000 + id,
+			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: datatype.SessionID(0x7000 + id),
 		},
 		PeerParameters: PeerParameters(nil),
 		FabricIndex:    1,
@@ -34,7 +35,7 @@ func newEstablishingPair(t *testing.T, m *Manager, id uint16) (*Session, *secure
 	if err != nil {
 		t.Fatal(err)
 	}
-	ch, err := channel.New(channel.Config{EncryptKey: keyR2I, DecryptKey: keyI2R, LocalNodeID: 0x2222, PeerNodeID: 0x1111, PeerSessionID: id})
+	ch, err := channel.New(channel.Config{EncryptKey: keyR2I, DecryptKey: keyI2R, LocalNodeID: 0x2222, PeerNodeID: 0x1111, PeerSessionID: datatype.SessionID(id)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func TestEstablishingSessionHoldsUntilActivated(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})
 	served := make(chan uint16, 2*maxHeldWhileEstablishing)
-	m.SetProtocolHandler(im.InteractionModelProtocolID, func(_ *Exchange, first *Message) { served <- first.ExchangeID })
+	m.SetProtocolHandler(im.InteractionModelProtocolID, func(_ *Exchange, first *Message) { served <- uint16(first.ExchangeID) })
 	s, p := newEstablishingPair(t, m, 21)
 	peer := PeerAddress{FabricIndex: 1, NodeID: 0x2222}
 
@@ -67,9 +68,9 @@ func TestEstablishingSessionHoldsUntilActivated(t *testing.T) {
 	// after the activation are fresh, not duplicates.
 	raw := map[int][]byte{}
 	for i := range maxHeldWhileEstablishing + 2 {
-		raw[i] = p.send(t, 21, message.ProtocolHeader{Initiator: true, ExchangeID: uint16(100 + i), ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse}, []byte{0x15, 0x18})
+		raw[i] = p.send(t, 21, message.ProtocolHeader{Initiator: true, ExchangeID: datatype.ExchangeID(100 + i), ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse}, []byte{0x15, 0x18})
 		if i == maxHeldWhileEstablishing-2 {
-			m.HandleDatagram(raw[0], peerAddr)
+			m.HandleMessage(raw[0], peerAddr)
 		}
 	}
 	select {
@@ -99,8 +100,8 @@ func TestEstablishingSessionHoldsUntilActivated(t *testing.T) {
 	}
 
 	// The retransmissions of the two dropped at the cap are served.
-	m.HandleDatagram(raw[maxHeldWhileEstablishing], peerAddr)
-	m.HandleDatagram(raw[maxHeldWhileEstablishing+1], peerAddr)
+	m.HandleMessage(raw[maxHeldWhileEstablishing], peerAddr)
+	m.HandleMessage(raw[maxHeldWhileEstablishing+1], peerAddr)
 	var late []uint16
 	for len(late) < 2 {
 		select {
@@ -134,7 +135,7 @@ func TestEstablishingSessionClosedDeliversNothing(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})
 	served := make(chan uint16, 1)
-	m.SetProtocolHandler(im.InteractionModelProtocolID, func(_ *Exchange, first *Message) { served <- first.ExchangeID })
+	m.SetProtocolHandler(im.InteractionModelProtocolID, func(_ *Exchange, first *Message) { served <- uint16(first.ExchangeID) })
 	s, p := newEstablishingPair(t, m, 22)
 	p.send(t, 22, message.ProtocolHeader{Initiator: true, ExchangeID: 7, ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse}, []byte{0x15, 0x18})
 	s.Close()

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -41,7 +42,7 @@ import (
 // bounds each read by [TimeSyncAttemptTimeout] on its clock and moves on
 // to the NTP fallback.
 type TimePeerReader interface {
-	ReadPeerAttributes(ctx context.Context, fabricIndex uint8, nodeID uint64, paths []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error)
+	ReadPeerAttributes(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, paths []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error)
 }
 
 // NTPClient asks an NTP server for the current time. It is
@@ -323,7 +324,7 @@ func (t *TimeSynchronization) timeFromTrustedNode(ctx context.Context) bool {
 
 // timeSyncRootPath is the concrete request path of a TimeSynchronization
 // attribute on the root endpoint (:405-406).
-func timeSyncRootPath(attrID uint32) im.ConcreteAttributePath {
+func timeSyncRootPath(attrID datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Endpoint: 0, Cluster: timeSyncClusterID, Attribute: attrID,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,

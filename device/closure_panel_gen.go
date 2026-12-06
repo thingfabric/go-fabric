@@ -8,13 +8,14 @@ package device
 import (
 	closuredimensiondef "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ClosurePanel device type identity: 0x0231, revision 1.
 const (
-	ClosurePanelID       schema.DeviceTypeID = 0x0231
-	ClosurePanelRevision uint16              = 1
+	ClosurePanelID       datatype.DeviceTypeID = 0x0231
+	ClosurePanelRevision uint16                = 1
 )
 
 // ClosurePanelType returns the ClosurePanel device type, matter.js's packages/node/src/devices/closure-panel.ts;

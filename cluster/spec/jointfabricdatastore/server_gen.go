@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // State is the typed state of the JointFabricDatastore cluster: one field per attribute
@@ -20,8 +21,8 @@ import (
 // server does not serve stays at its zero value.
 type State struct {
 	AnchorRootCa        []byte                                         // attribute 0x0000: octstr, M, R A, N
-	AnchorNodeId        uint64                                         // attribute 0x0001: node-id, M, R A, N
-	AnchorVendorId      uint16                                         // attribute 0x0002: vendor-id, M, R A, N
+	AnchorNodeId        datatype.NodeID                                // attribute 0x0001: node-id, M, R A, N
+	AnchorVendorId      datatype.VendorID                              // attribute 0x0002: vendor-id, M, R A, N
 	FriendlyName        string                                         // attribute 0x0003: string, M, R A, N
 	GroupKeySetList     []DatastoreGroupKeySetStruct                   // attribute 0x0004: list[DatastoreGroupKeySetStruct], M, R A, N
 	GroupList           []DatastoreGroupInformationEntryStruct         // attribute 0x0005: list[DatastoreGroupInformationEntryStruct], M, R A, N
@@ -135,8 +136,8 @@ func (st State) Clone() State {
 // others are left as they are.
 type Patch struct {
 	AnchorRootCa        *[]byte                                         // attribute 0x0000
-	AnchorNodeId        *uint64                                         // attribute 0x0001
-	AnchorVendorId      *uint16                                         // attribute 0x0002
+	AnchorNodeId        *datatype.NodeID                                // attribute 0x0001
+	AnchorVendorId      *datatype.VendorID                              // attribute 0x0002
 	FriendlyName        *string                                         // attribute 0x0003
 	GroupKeySetList     *[]DatastoreGroupKeySetStruct                   // attribute 0x0004
 	GroupList           *[]DatastoreGroupInformationEntryStruct         // attribute 0x0005
@@ -154,7 +155,7 @@ type Patch struct {
 // read answers for its attribute, converted to the field's type; an
 // attribute read does not answer, or answers with a value the field
 // cannot hold, leaves the field as it is.
-func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
+func (st *State) FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool)) {
 	if v, ok := read(AttrAnchorRootCa); ok {
 		spec.Assign(&st.AnchorRootCa, v)
 	}
@@ -205,15 +206,15 @@ func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
 // [Definition] and converted to its field's type as [Server.Get]
 // converts a stored one (spec.StateFrom). absent lists the attributes
 // of State the values do not hold; their fields stay at the zero value.
-func StateFrom(values spec.Values) (state State, absent []uint32) {
+func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {
 	return spec.StateFrom[State](Definition, values)
 }
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
-func (p Patch) AttributeValues() map[uint32]any {
-	v := map[uint32]any{}
+func (p Patch) AttributeValues() map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{}
 	if p.AnchorRootCa != nil {
 		v[AttrAnchorRootCa] = *p.AnchorRootCa
 	}
@@ -304,7 +305,7 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...uint32) error {
+func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
@@ -327,7 +328,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 // is stored. nil removes the veto, never the server's own rule;
 // specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
-func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
+func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatype.AttributeID) error) error {
 	return specserver.OnWrite(s.Underlying(), fn)
 }
 
@@ -518,20 +519,20 @@ type Host interface {
 	// SetAnchorFabricIndex, SetFriendlyName and SetStatus set the
 	// anchor and the datastore's own record (chip's setters).
 	SetAnchorRootCA(ctx context.Context, rcac []byte) error
-	SetAnchorNodeID(ctx context.Context, nodeID uint64) error
-	SetAnchorVendorID(ctx context.Context, vendorID uint16) error
-	SetAnchorFabricIndex(ctx context.Context, fabricIndex uint8) error
+	SetAnchorNodeID(ctx context.Context, nodeID datatype.NodeID) error
+	SetAnchorVendorID(ctx context.Context, vendorID datatype.VendorID) error
+	SetAnchorFabricIndex(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	SetFriendlyName(ctx context.Context, name string) error
 	SetStatus(ctx context.Context, state DatastoreStateEnum, updateTimestamp uint32, failureCode uint8) error
 	// AnchorFabricIndex is the Joint Fabric's index on this node.
-	AnchorFabricIndex() uint8
+	AnchorFabricIndex() datatype.FabricIndex
 	// AddPendingNode, UpdateNode, RemoveNode and RefreshNode keep the
 	// node list; RefreshNode reconciles a node through the
 	// DatastoreSync before it returns.
-	AddPendingNode(ctx context.Context, nodeID uint64, name string) error
-	UpdateNode(ctx context.Context, nodeID uint64, name string) error
-	RemoveNode(ctx context.Context, nodeID uint64) error
-	RefreshNode(ctx context.Context, nodeID uint64) error
+	AddPendingNode(ctx context.Context, nodeID datatype.NodeID, name string) error
+	UpdateNode(ctx context.Context, nodeID datatype.NodeID, name string) error
+	RemoveNode(ctx context.Context, nodeID datatype.NodeID) error
+	RefreshNode(ctx context.Context, nodeID datatype.NodeID) error
 	// The key sets.
 	AddGroupKeySetEntry(ctx context.Context, ks DatastoreGroupKeySetStruct) error
 	UpdateGroupKeySetEntry(ctx context.Context, ks DatastoreGroupKeySetStruct) error
@@ -539,27 +540,27 @@ type Host interface {
 	IsGroupKeySetEntryPresent(id uint16) bool
 	// ForceAddNodeKeySetEntry adds a Committed key set entry, the
 	// administrator's own.
-	ForceAddNodeKeySetEntry(ctx context.Context, ks uint16, nodeID uint64) error
+	ForceAddNodeKeySetEntry(ctx context.Context, ks uint16, nodeID datatype.NodeID) error
 	// The administrators.
 	AddAdmin(ctx context.Context, a DatastoreAdministratorInformationEntryStruct) error
-	UpdateAdmin(ctx context.Context, nodeID uint64, name *string, icac *[]byte) error
-	RemoveAdmin(ctx context.Context, nodeID uint64) error
+	UpdateAdmin(ctx context.Context, nodeID datatype.NodeID, name *string, icac *[]byte) error
+	RemoveAdmin(ctx context.Context, nodeID datatype.NodeID) error
 	// The groups; ForceAddGroup also adds the administrator and anchor
 	// CAT groups AddGroup refuses.
 	AddGroup(ctx context.Context, req AddGroupRequest) error
 	ForceAddGroup(ctx context.Context, req AddGroupRequest) error
 	UpdateGroup(ctx context.Context, req UpdateGroupRequest) error
-	RemoveGroup(ctx context.Context, groupID uint16) error
+	RemoveGroup(ctx context.Context, groupID datatype.GroupID) error
 	// The endpoints' names, memberships and bindings and the nodes'
 	// ACL entries; each pushes through the DatastoreSync before it
 	// returns.
-	UpdateEndpointForNode(ctx context.Context, nodeID uint64, endpointID uint16, name string) error
-	AddGroupIDToEndpointForNode(ctx context.Context, nodeID uint64, endpointID, groupID uint16) error
-	RemoveGroupIDFromEndpointForNode(ctx context.Context, nodeID uint64, endpointID, groupID uint16) error
-	AddBindingToEndpointForNode(ctx context.Context, nodeID uint64, endpointID uint16, binding DatastoreBindingTargetStruct) error
-	RemoveBindingFromEndpointForNode(ctx context.Context, listID uint16, nodeID uint64, endpointID uint16) error
-	AddACLToNode(ctx context.Context, nodeID uint64, entry DatastoreAccessControlEntryStruct) error
-	RemoveACLFromNode(ctx context.Context, listID uint16, nodeID uint64) error
+	UpdateEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, name string) error
+	AddGroupIDToEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, groupID datatype.GroupID) error
+	RemoveGroupIDFromEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, groupID datatype.GroupID) error
+	AddBindingToEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, binding DatastoreBindingTargetStruct) error
+	RemoveBindingFromEndpointForNode(ctx context.Context, listID uint16, nodeID datatype.NodeID, endpointID datatype.EndpointNumber) error
+	AddACLToNode(ctx context.Context, nodeID datatype.NodeID, entry DatastoreAccessControlEntryStruct) error
+	RemoveACLFromNode(ctx context.Context, listID uint16, nodeID datatype.NodeID) error
 	// Wait waits for the pushes and refreshes the commands started.
 	Wait()
 }
@@ -596,19 +597,19 @@ func (s *Server) Host() Host {
 // reads the node's current list; an error ends the refresh with the
 // node Pending. The datastore calls it outside its lock.
 type DatastoreSync interface {
-	SyncEndpointGroupID(ctx context.Context, nodeID uint64, entry DatastoreEndpointGroupIDEntryStruct) error
-	SyncNodeKeySet(ctx context.Context, nodeID uint64, entry DatastoreNodeKeySetEntryStruct) error
-	SyncBindings(ctx context.Context, nodeID uint64, entries []DatastoreEndpointBindingEntryStruct) error
-	SyncEndpointBindings(ctx context.Context, nodeID uint64, endpointID uint16, entries []DatastoreEndpointBindingEntryStruct) error
-	SyncACL(ctx context.Context, nodeID uint64, entry DatastoreACLEntryStruct) error
-	SyncACLs(ctx context.Context, nodeID uint64, entries []DatastoreACLEntryStruct) error
-	SyncGroupKeySet(ctx context.Context, nodeID uint64, keySet DatastoreGroupKeySetStruct) error
-	FetchEndpointList(ctx context.Context, nodeID uint64) ([]DatastoreEndpointEntryStruct, error)
-	FetchEndpointGroupList(ctx context.Context, nodeID uint64, endpointID uint16) ([]DatastoreGroupInformationEntryStruct, error)
-	FetchEndpointBindingList(ctx context.Context, nodeID uint64, endpointID uint16) ([]DatastoreEndpointBindingEntryStruct, error)
-	FetchGroupKeySetList(ctx context.Context, nodeID uint64) ([]uint16, error)
-	FetchGroupKeySet(ctx context.Context, nodeID uint64, groupKeySetID uint16) (DatastoreGroupKeySetStruct, error)
-	FetchACLList(ctx context.Context, nodeID uint64) ([]DatastoreACLEntryStruct, error)
+	SyncEndpointGroupID(ctx context.Context, nodeID datatype.NodeID, entry DatastoreEndpointGroupIDEntryStruct) error
+	SyncNodeKeySet(ctx context.Context, nodeID datatype.NodeID, entry DatastoreNodeKeySetEntryStruct) error
+	SyncBindings(ctx context.Context, nodeID datatype.NodeID, entries []DatastoreEndpointBindingEntryStruct) error
+	SyncEndpointBindings(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, entries []DatastoreEndpointBindingEntryStruct) error
+	SyncACL(ctx context.Context, nodeID datatype.NodeID, entry DatastoreACLEntryStruct) error
+	SyncACLs(ctx context.Context, nodeID datatype.NodeID, entries []DatastoreACLEntryStruct) error
+	SyncGroupKeySet(ctx context.Context, nodeID datatype.NodeID, keySet DatastoreGroupKeySetStruct) error
+	FetchEndpointList(ctx context.Context, nodeID datatype.NodeID) ([]DatastoreEndpointEntryStruct, error)
+	FetchEndpointGroupList(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber) ([]DatastoreGroupInformationEntryStruct, error)
+	FetchEndpointBindingList(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber) ([]DatastoreEndpointBindingEntryStruct, error)
+	FetchGroupKeySetList(ctx context.Context, nodeID datatype.NodeID) ([]uint16, error)
+	FetchGroupKeySet(ctx context.Context, nodeID datatype.NodeID, groupKeySetID uint16) (DatastoreGroupKeySetStruct, error)
+	FetchACLList(ctx context.Context, nodeID datatype.NodeID) ([]DatastoreACLEntryStruct, error)
 }
 
 // DatastoreStore persists the datastore's tables as one settings
@@ -637,10 +638,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []uint32
+	Commands []datatype.CommandID
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
-	OnWrite func(ctx context.Context, next State, attrID uint32) error
+	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
 	// HandleAddKeySet handles the AddKeySet command in place of the server
 	// (Server.HandleAddKeySet), inline; an optional command it handles is accepted.
 	HandleAddKeySet func(ctx context.Context, req AddKeySetRequest) (struct{}, error)
@@ -713,7 +714,7 @@ type Declare struct {
 }
 
 // ClusterID implements device.Declaration: the cluster declared.
-func (Declare) ClusterID() uint32 { return ClusterID }
+func (Declare) ClusterID() datatype.ClusterID { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.

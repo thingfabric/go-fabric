@@ -5,6 +5,8 @@ package im
 
 import (
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // timedProviderDispatcher answers IsTimedCommand from a fixed set, so a
@@ -15,9 +17,9 @@ type timedProviderDispatcher struct {
 	asked int
 }
 
-func (d *timedProviderDispatcher) IsTimedCommand(_ uint16, _, cmdID uint32) bool {
+func (d *timedProviderDispatcher) IsTimedCommand(_ datatype.EndpointNumber, _ datatype.ClusterID, cmdID datatype.CommandID) bool {
 	d.asked++
-	return d.timed[cmdID]
+	return d.timed[uint32(cmdID)]
 }
 
 var _ TimedCommandProvider = (*timedProviderDispatcher)(nil)

@@ -10,6 +10,7 @@ import (
 	"reflect"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -34,7 +35,7 @@ type (
 	// AttributeSetter is a server the host sets attributes of, all or
 	// nothing ([Server.SetAttributes]).
 	AttributeSetter interface {
-		SetAttributes(values map[uint32]any) error
+		SetAttributes(values map[datatype.AttributeID]any) error
 	}
 	// CommandRegistrar is a server that takes command handlers. The
 	// host's handler is the whole command method: once registered, the
@@ -47,13 +48,13 @@ type (
 	// does not accept is refused ([ErrNotAccepted]) — [Server.Handle],
 	// [HostHandlers].
 	CommandRegistrar interface {
-		Handle(cmdID uint32, fn CommandHandler) error
+		Handle(cmdID datatype.CommandID, fn CommandHandler) error
 	}
 	// EventEmitting is a server that emits its cluster's events on the
 	// endpoint it is mounted on ([Server.EmitEvent]): the call the
 	// generated typed server's Record<Event> makes.
 	EventEmitting interface {
-		EmitEvent(eventID uint32, data any) error
+		EmitEvent(eventID datatype.EventID, data any) error
 	}
 	// BeforeWriteSetter is a server that takes the host's write veto
 	// ([Server.SetBeforeWrite]): consulted behind the server's own rules
@@ -61,7 +62,7 @@ type (
 	// never reaches it, and never replacing the server's own rule
 	// ([Config.WriteRule]).
 	BeforeWriteSetter interface {
-		SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error)
+		SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error)
 	}
 )
 
@@ -82,7 +83,7 @@ var (
 // attributes it sets in their stored form, generated per cluster
 // (script/clustergen), so a list of a structure is its [spec.List].
 type Patch interface {
-	AttributeValues() map[uint32]any
+	AttributeValues() map[datatype.AttributeID]any
 }
 
 // SetPatch sets the attributes a generated Patch sets
@@ -114,9 +115,9 @@ func StateOf[S any, P interface {
 func stateWith[S any, P interface {
 	*S
 	spec.StateReader
-}](srv contract.ClusterServer, attrID uint32, value any) S {
+}](srv contract.ClusterServer, attrID datatype.AttributeID, value any) S {
 	var st S
-	P(&st).FromAttributeValues(func(id uint32) (any, bool) {
+	P(&st).FromAttributeValues(func(id datatype.AttributeID) (any, bool) {
 		if id == attrID {
 			return value, true
 		}
@@ -188,7 +189,7 @@ func OnChangedAsync[S any, P interface {
 func OnWrite[S any, P interface {
 	*S
 	spec.StateReader
-}](srv contract.ClusterServer, fn func(ctx context.Context, next S, attrID uint32) error) error {
+}](srv contract.ClusterServer, fn func(ctx context.Context, next S, attrID datatype.AttributeID) error) error {
 	setter, ok := srv.(BeforeWriteSetter)
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNoWriteVeto, srv)
@@ -197,7 +198,7 @@ func OnWrite[S any, P interface {
 		setter.SetBeforeWrite(nil)
 		return nil
 	}
-	setter.SetBeforeWrite(func(ctx context.Context, attrID uint32, value any) error {
+	setter.SetBeforeWrite(func(ctx context.Context, attrID datatype.AttributeID, value any) error {
 		return fn(ctx, stateWith[S, P](srv, attrID, value), attrID)
 	})
 	return nil
@@ -208,7 +209,7 @@ func OnWrite[S any, P interface {
 // command back to the server. [ErrNoHandlers] for a server that is no
 // [CommandRegistrar], the server's refusal ([ErrNotAccepted]) for a
 // command it does not accept.
-func Handle[Req, Resp any](srv contract.ClusterServer, cmdID uint32, fn func(ctx context.Context, req Req) (Resp, error)) error {
+func Handle[Req, Resp any](srv contract.ClusterServer, cmdID datatype.CommandID, fn func(ctx context.Context, req Req) (Resp, error)) error {
 	reg, ok := srv.(CommandRegistrar)
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNoHandlers, srv)

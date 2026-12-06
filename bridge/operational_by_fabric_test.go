@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -23,7 +24,7 @@ func TestOperationalInstanceFor_TracksEachFabricsService(t *testing.T) {
 		b := newStartedBridge(t)
 		ctx := context.Background()
 
-		instance := func(cfid byte, nodeID uint64) string {
+		instance := func(cfid byte, nodeID datatype.NodeID) string {
 			return mdns.BuildOperationalService(mdns.OperationalServiceConfig{
 				CompressedFabricID: [8]byte{cfid},
 				NodeID:             nodeID,
@@ -33,7 +34,7 @@ func TestOperationalInstanceFor_TracksEachFabricsService(t *testing.T) {
 		b.AnnounceFabric(ctx, 1, [8]byte{0x01}, 0x11)
 		b.AnnounceFabric(ctx, 2, [8]byte{0x02}, 0x22)
 		for _, tc := range []struct {
-			fabric uint8
+			fabric datatype.FabricIndex
 			want   string
 			ok     bool
 		}{

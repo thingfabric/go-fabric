@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/tlv"
@@ -107,7 +108,7 @@ func TestAttestationSignatureOfAnyLength(t *testing.T) {
 		return 0, nil, false
 	}
 	f, _ := newTestFlow(t, dev)
-	f.data.vendorID, f.data.productID = new(uint16(0xFFF1)), new(uint16(0x8000))
+	f.data.vendorID, f.data.productID = new(datatype.VendorID(0xFFF1)), new(uint16(0x8000))
 	var judged []attestation.Finding
 	f.opts.OnAttestationFailure = attestation.Policy{Decide: func(fs []attestation.Finding) (bool, string, error) {
 		judged = fs

@@ -29,6 +29,7 @@ import (
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/specseam"
@@ -47,158 +48,74 @@ import (
 //     transitions, the PowerAdjustStart/End, Paused and Resumed events, the
 //     adjustment and pause timers, the forecast bookkeeping and the opt-out
 //     cancellation. Its manufacturer hooks (DEMManufacturerDelegate.h) are
-//     the host port, [DemManager].
+//     the host port, [dem.DemManager].
 //
 // PowerRangeAdjustment (the PRA feature, PowerRangeAdjustRequest) exists at
 // the pin but not in the snapshot this module is generated from; it is not
 // served.
 
-// ClusterIDDeviceEnergyManagement is the DeviceEnergyManagement cluster id.
-const ClusterIDDeviceEnergyManagement = dem.ClusterID
-
-// The DeviceEnergyManagement datatypes, the generated ones.
-type (
-	// DemFeature is a DeviceEnergyManagement FeatureMap bit.
-	DemFeature = dem.Feature
-	// EsaType is the ESATypeEnum.
-	EsaType = dem.ESATypeEnum
-	// EsaState is the ESAStateEnum.
-	EsaState = dem.ESAStateEnum
-	// OptOutState is the OptOutStateEnum.
-	OptOutState = dem.OptOutStateEnum
-	// AdjustmentCause is the AdjustmentCauseEnum a request carries.
-	AdjustmentCause = dem.AdjustmentCauseEnum
-	// DemCause is the CauseEnum the PowerAdjustEnd and Resumed events carry.
-	DemCause = dem.CauseEnum
-	// PowerAdjustCapability is the PowerAdjustCapabilityStruct.
-	PowerAdjustCapability = dem.PowerAdjustCapabilityStruct
-	// PowerAdjustRange is the PowerAdjustStruct, one entry of
-	// PowerAdjustCapability.
-	PowerAdjustRange = dem.PowerAdjustStruct
-	// PowerAdjustReason is the PowerAdjustReasonEnum.
-	PowerAdjustReason = dem.PowerAdjustReasonEnum
-	// Forecast is the ForecastStruct.
-	Forecast = dem.ForecastStruct
-	// ForecastSlot is the SlotStruct.
-	ForecastSlot = dem.SlotStruct
-	// SlotAdjustment is the SlotAdjustmentStruct of ModifyForecastRequest.
-	SlotAdjustment = dem.SlotAdjustmentStruct
-	// ForecastConstraint is the ConstraintsStruct of
-	// RequestConstraintBasedForecast.
-	ForecastConstraint = dem.ConstraintsStruct
-	// ForecastUpdateReason is the ForecastUpdateReasonEnum.
-	ForecastUpdateReason = dem.ForecastUpdateReasonEnum
-)
-
-// DeviceEnergyManagement features.
-const (
-	DemFeaturePowerAdjustment           = dem.FeaturePowerAdjustment           // PA
-	DemFeaturePowerForecastReporting    = dem.FeaturePowerForecastReporting    // PFR
-	DemFeatureStateForecastReporting    = dem.FeatureStateForecastReporting    // SFR
-	DemFeatureStartTimeAdjustment       = dem.FeatureStartTimeAdjustment       // STA
-	DemFeaturePausable                  = dem.FeaturePausable                  // PAU
-	DemFeatureForecastAdjustment        = dem.FeatureForecastAdjustment        // FA
-	DemFeatureConstraintBasedAdjustment = dem.FeatureConstraintBasedAdjustment // CON
-)
-
-// ESA states.
-const (
-	EsaStateOffline           = dem.ESAStateOffline
-	EsaStateOnline            = dem.ESAStateOnline
-	EsaStateFault             = dem.ESAStateFault
-	EsaStatePowerAdjustActive = dem.ESAStatePowerAdjustActive
-	EsaStatePaused            = dem.ESAStatePaused
-)
-
-// Opt-out states. LocalOptOut and GridOptOut are single bits, OptOut both
-// (DelegateImpl.cpp:1304-1307 tests them with a bitwise and).
-const (
-	OptOutNone  = dem.OptOutStateNoOptOut
-	OptOutLocal = dem.OptOutStateLocalOptOut
-	OptOutGrid  = dem.OptOutStateGridOptOut
-	OptOutAll   = dem.OptOutStateOptOut
-)
-
-// DemManager is the host port: chip's DEMManufacturerDelegate
-// (examples/energy-management/device-energy-management/include/
-// DEMManufacturerDelegate.h:32-93). Every hook but
-// ApproxEnergyDuringSession has a do-nothing default there; embed
-// [NopDemManager] for the same. A hook's error fails the command: with the
-// status it names (a contract.StatusError or an im.StatusCodeError),
-// FAILURE for any other, as the delegate fails it.
-//
-// The hooks are called with the server's command queue held and its state
-// lock released (ADR 0026 P6): a hook may call the state setters
-// (SetEsaState, SetForecast, SetAbsMinPower, SetAbsMaxPower,
-// SetPowerAdjustmentCapability) and the reads, but not SetOptOutState or
-// a command, which wait for the queue. A state the hook sets is then
-// overwritten by what the command itself records after it: the command
-// wins the overlap, as for the other servers with a host port (by_design
-// BD-Matter-HostPort-OutsideTheSetterLock).
-type DemManager = dem.DemManager
-
 // NopDemManager is DEMManufacturerDelegate's defaults: every hook
 // succeeds and does nothing, and the session used no energy.
 type NopDemManager struct{}
 
-var _ DemManager = NopDemManager{}
+var _ dem.DemManager = NopDemManager{}
 
-// ApproxEnergyDuringSession implements [DemManager].
+// ApproxEnergyDuringSession implements [dem.DemManager].
 func (NopDemManager) ApproxEnergyDuringSession() int64 { return 0 }
 
-// PowerAdjust implements [DemManager].
-func (NopDemManager) PowerAdjust(context.Context, int64, uint32, AdjustmentCause) error {
+// PowerAdjust implements [dem.DemManager].
+func (NopDemManager) PowerAdjust(context.Context, int64, uint32, dem.AdjustmentCauseEnum) error {
 	return nil
 }
 
-// PowerAdjustCompleted implements [DemManager].
+// PowerAdjustCompleted implements [dem.DemManager].
 func (NopDemManager) PowerAdjustCompleted() error { return nil }
 
-// CancelPowerAdjust implements [DemManager].
-func (NopDemManager) CancelPowerAdjust(DemCause) error { return nil }
+// CancelPowerAdjust implements [dem.DemManager].
+func (NopDemManager) CancelPowerAdjust(dem.CauseEnum) error { return nil }
 
-// StartTimeAdjust implements [DemManager].
-func (NopDemManager) StartTimeAdjust(context.Context, uint32, AdjustmentCause) error {
+// StartTimeAdjust implements [dem.DemManager].
+func (NopDemManager) StartTimeAdjust(context.Context, uint32, dem.AdjustmentCauseEnum) error {
 	return nil
 }
 
-// Pause implements [DemManager].
-func (NopDemManager) Pause(context.Context, uint32, AdjustmentCause) error { return nil }
+// Pause implements [dem.DemManager].
+func (NopDemManager) Pause(context.Context, uint32, dem.AdjustmentCauseEnum) error { return nil }
 
-// PauseCompleted implements [DemManager].
+// PauseCompleted implements [dem.DemManager].
 func (NopDemManager) PauseCompleted() error { return nil }
 
-// CancelPause implements [DemManager].
-func (NopDemManager) CancelPause(DemCause) error { return nil }
+// CancelPause implements [dem.DemManager].
+func (NopDemManager) CancelPause(dem.CauseEnum) error { return nil }
 
-// CancelRequest implements [DemManager].
+// CancelRequest implements [dem.DemManager].
 func (NopDemManager) CancelRequest(context.Context) error { return nil }
 
-// ModifyForecast implements [DemManager].
-func (NopDemManager) ModifyForecast(context.Context, uint32, []SlotAdjustment, AdjustmentCause) error {
+// ModifyForecast implements [dem.DemManager].
+func (NopDemManager) ModifyForecast(context.Context, uint32, []dem.SlotAdjustmentStruct, dem.AdjustmentCauseEnum) error {
 	return nil
 }
 
-// RequestConstraintBasedForecast implements [DemManager].
-func (NopDemManager) RequestConstraintBasedForecast(context.Context, []ForecastConstraint, AdjustmentCause) error {
+// RequestConstraintBasedForecast implements [dem.DemManager].
+func (NopDemManager) RequestConstraintBasedForecast(context.Context, []dem.ConstraintsStruct, dem.AdjustmentCauseEnum) error {
 	return nil
 }
 
 // DeviceEnergyConfig carries the construction parameters.
 type DeviceEnergyConfig struct {
-	Features DemFeature
+	Features dem.Feature
 	// EsaType and EsaCanGenerate are fixed (quality "F").
-	EsaType        EsaType
+	EsaType        dem.ESATypeEnum
 	EsaCanGenerate bool
 	// EsaState is the state the server starts in; chip's delegate starts
 	// Offline (DelegateImpl.cpp:39) and its EVSE app sets Online at init
 	// (examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp:73).
-	EsaState EsaState
+	EsaState dem.ESAStateEnum
 	// AbsMinPower and AbsMaxPower are in mW.
 	AbsMinPower int64
 	AbsMaxPower int64
 	// Manager carries out the requests; required.
-	Manager DemManager
+	Manager dem.DemManager
 	// Clock is the wall clock the epoch-s times are read from and the
 	// PowerAdjust and Pause timers run on. Nil is [clock.System].
 	Clock clock.Clock
@@ -220,7 +137,7 @@ type DeviceEnergyManagementServer struct {
 	specserver.SelfHeld
 
 	srv     *specserver.Server
-	manager DemManager
+	manager dem.DemManager
 	now     func() time.Time
 	clock   clock.Clock // the timers' clock
 
@@ -232,7 +149,7 @@ type DeviceEnergyManagementServer struct {
 	// mu guards the delegate state below; it is released across every
 	// manager hook (hook), so the hook may call the state setters.
 	mu                    sync.Mutex
-	endpoint              uint16
+	endpoint              datatype.EndpointNumber
 	powerAdjustInProgress bool
 	powerAdjustStartUtc   uint32
 	powerAdjustTimer      clock.Timer
@@ -278,7 +195,7 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 		return nil, ErrNoDemManager
 	}
 	s := &DeviceEnergyManagementServer{manager: cfg.Manager, clock: clock.Or(cfg.Clock)}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		dem.CmdPowerAdjustRequest:             s.powerAdjustRequest,
 		dem.CmdCancelPowerAdjustRequest:       s.cancelPowerAdjustRequest,
 		dem.CmdStartTimeAdjustRequest:         s.startTimeAdjustRequest,
@@ -297,7 +214,7 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 	}
 	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	s.now = s.clock.Now
-	values := map[uint32]any{
+	values := map[datatype.AttributeID]any{
 		dem.AttrEsaType:        cfg.EsaType,
 		dem.AttrEsaCanGenerate: cfg.EsaCanGenerate,
 		dem.AttrEsaState:       cfg.EsaState,
@@ -311,7 +228,7 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 		values[dem.AttrForecast] = nil
 	}
 	if s.Serves(dem.AttrOptOutState) {
-		values[dem.AttrOptOutState] = OptOutNone
+		values[dem.AttrOptOutState] = dem.OptOutStateNoOptOut
 	}
 	if err := srv.SetAttributes(values); err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
@@ -326,10 +243,10 @@ func (s *DeviceEnergyManagementServer) nowEpoch() (uint32, bool) { return s.epoc
 // --- reads --------------------------------------------------------------
 
 // EsaState returns the ESAState.
-func (s *DeviceEnergyManagementServer) EsaState() EsaState {
+func (s *DeviceEnergyManagementServer) EsaState() dem.ESAStateEnum {
 	v, _ := s.srv.Value(dem.AttrEsaState)
 	n, _ := v.(uint8)
-	return EsaState(n)
+	return dem.ESAStateEnum(n)
 }
 
 // AbsMinPower returns AbsMinPower in mW.
@@ -347,17 +264,17 @@ func (s *DeviceEnergyManagementServer) AbsMaxPower() int64 {
 }
 
 // OptOutState returns the OptOutState; NoOptOut when it is not served.
-func (s *DeviceEnergyManagementServer) OptOutState() OptOutState {
+func (s *DeviceEnergyManagementServer) OptOutState() dem.OptOutStateEnum {
 	v, _ := s.srv.Value(dem.AttrOptOutState)
 	n, _ := v.(uint8)
-	return OptOutState(n)
+	return dem.OptOutStateEnum(n)
 }
 
 // PowerAdjustmentCapability returns the capability; nil while null. It is
 // a deep copy, which the caller may change.
-func (s *DeviceEnergyManagementServer) PowerAdjustmentCapability() *PowerAdjustCapability {
+func (s *DeviceEnergyManagementServer) PowerAdjustmentCapability() *dem.PowerAdjustCapabilityStruct {
 	v, _ := s.srv.Value(dem.AttrPowerAdjustmentCapability)
-	if c, ok := v.(PowerAdjustCapability); ok {
+	if c, ok := v.(dem.PowerAdjustCapabilityStruct); ok {
 		c = c.Clone()
 		return &c
 	}
@@ -366,9 +283,9 @@ func (s *DeviceEnergyManagementServer) PowerAdjustmentCapability() *PowerAdjustC
 
 // Forecast returns the forecast; nil while null. It is a deep copy, which
 // the caller — the commands that edit it among them — may change.
-func (s *DeviceEnergyManagementServer) Forecast() *Forecast {
+func (s *DeviceEnergyManagementServer) Forecast() *dem.ForecastStruct {
 	v, _ := s.srv.Value(dem.AttrForecast)
-	if f, ok := v.(Forecast); ok {
+	if f, ok := v.(dem.ForecastStruct); ok {
 		f = f.Clone()
 		return &f
 	}
@@ -378,13 +295,13 @@ func (s *DeviceEnergyManagementServer) Forecast() *Forecast {
 // --- device-side setters ------------------------------------------------
 
 // SetEsaState records the ESA's state (DelegateImpl.cpp:1190-1207).
-func (s *DeviceEnergyManagementServer) SetEsaState(state EsaState) error {
+func (s *DeviceEnergyManagementServer) SetEsaState(state dem.ESAStateEnum) error {
 	return s.setEsaState(nil, state)
 }
 
 // setEsaState is [DeviceEnergyManagementServer.SetEsaState] as a part of
 // the host set tx collects (internal/changetx); nil outside one.
-func (s *DeviceEnergyManagementServer) setEsaState(tx *changetx.Tx, state EsaState) error {
+func (s *DeviceEnergyManagementServer) setEsaState(tx *changetx.Tx, state dem.ESAStateEnum) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.setLocked(tx, dem.AttrEsaState, state)
@@ -402,7 +319,7 @@ func (s *DeviceEnergyManagementServer) SetAbsMaxPower(mW int64) error {
 
 // SetPowerAdjustmentCapability records the capability; nil is null
 // (DelegateImpl.cpp:1237-1248).
-func (s *DeviceEnergyManagementServer) SetPowerAdjustmentCapability(c *PowerAdjustCapability) error {
+func (s *DeviceEnergyManagementServer) SetPowerAdjustmentCapability(c *dem.PowerAdjustCapabilityStruct) error {
 	if c == nil {
 		return s.set(nil, dem.AttrPowerAdjustmentCapability, nil)
 	}
@@ -411,7 +328,7 @@ func (s *DeviceEnergyManagementServer) SetPowerAdjustmentCapability(c *PowerAdju
 
 // SetForecast records the forecast; nil is null (DelegateImpl.cpp:
 // 1262-1272).
-func (s *DeviceEnergyManagementServer) SetForecast(f *Forecast) error {
+func (s *DeviceEnergyManagementServer) SetForecast(f *dem.ForecastStruct) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.setForecastLocked(nil, f)
@@ -423,26 +340,26 @@ func (s *DeviceEnergyManagementServer) SetForecast(f *Forecast) error {
 // adjustment or pause whose cause the new state opts out of ends with
 // cause UserOptOut; a forecast adjusted for an opted-out cause returns to
 // InternalOptimization.
-func (s *DeviceEnergyManagementServer) SetOptOutState(state OptOutState) error {
+func (s *DeviceEnergyManagementServer) SetOptOutState(state dem.OptOutStateEnum) error {
 	return s.setOptOutState(nil, state)
 }
 
 // setOptOutState is [DeviceEnergyManagementServer.SetOptOutState] as a
 // part of the host set tx collects (internal/changetx); nil outside one.
-func (s *DeviceEnergyManagementServer) setOptOutState(tx *changetx.Tx, state OptOutState) error {
+func (s *DeviceEnergyManagementServer) setOptOutState(tx *changetx.Tx, state dem.OptOutStateEnum) error {
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old := s.OptOutState()
 	next := state
-	if (old == OptOutGrid && state == OptOutLocal) || (old == OptOutLocal && state == OptOutGrid) { // :1283-1291
-		next = OptOutAll
+	if (old == dem.OptOutStateGridOptOut && state == dem.OptOutStateLocalOptOut) || (old == dem.OptOutStateLocalOptOut && state == dem.OptOutStateGridOptOut) { // :1283-1291
+		next = dem.OptOutStateOptOut
 	}
 	if err := s.setLocked(tx, dem.AttrOptOutState, next); err != nil {
 		return err
 	}
-	local, grid := next&OptOutLocal != 0, next&OptOutGrid != 0
+	local, grid := next&dem.OptOutStateLocalOptOut != 0, next&dem.OptOutStateGridOptOut != 0
 	var errs []error
 	if s.powerAdjustInProgress { // :1302-1311
 		if c := s.PowerAdjustmentCapability(); c != nil &&
@@ -468,7 +385,7 @@ func (s *DeviceEnergyManagementServer) setOptOutState(tx *changetx.Tx, state Opt
 	return errors.Join(errs...)
 }
 
-func (s *DeviceEnergyManagementServer) set(tx *changetx.Tx, attrID uint32, v any) error {
+func (s *DeviceEnergyManagementServer) set(tx *changetx.Tx, attrID datatype.AttributeID, v any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.setLocked(tx, attrID, v)
@@ -476,18 +393,18 @@ func (s *DeviceEnergyManagementServer) set(tx *changetx.Tx, attrID uint32, v any
 
 // setLocked stores v for attrID, as a part of the host set tx collects
 // (internal/changetx; nil outside one); the caller holds s.mu.
-func (s *DeviceEnergyManagementServer) setLocked(tx *changetx.Tx, attrID uint32, v any) error {
+func (s *DeviceEnergyManagementServer) setLocked(tx *changetx.Tx, attrID datatype.AttributeID, v any) error {
 	origin := contract.OriginHostSet
 	if c := s.cause.Load(); c != 0 {
 		origin = contract.Origin(c) //nolint:gosec // only an Origin is stored
 	}
-	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[uint32]any{attrID: v}); err != nil {
+	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{attrID: v}); err != nil {
 		return fmt.Errorf("energy: DeviceEnergyManagement: %w", err)
 	}
 	return nil
 }
 
-func (s *DeviceEnergyManagementServer) setForecastLocked(tx *changetx.Tx, f *Forecast) error {
+func (s *DeviceEnergyManagementServer) setForecastLocked(tx *changetx.Tx, f *dem.ForecastStruct) error {
 	if f == nil {
 		return s.setLocked(tx, dem.AttrForecast, nil)
 	}
@@ -497,7 +414,7 @@ func (s *DeviceEnergyManagementServer) setForecastLocked(tx *changetx.Tx, f *For
 // setCapabilityCauseLocked is SetPowerAdjustmentCapabilityPowerAdjustReason
 // (DelegateImpl.cpp:1250-1260); chip dereferences the capability
 // unchecked, a null one is left null here.
-func (s *DeviceEnergyManagementServer) setCapabilityCauseLocked(tx *changetx.Tx, reason PowerAdjustReason) error {
+func (s *DeviceEnergyManagementServer) setCapabilityCauseLocked(tx *changetx.Tx, reason dem.PowerAdjustReasonEnum) error {
 	c := s.PowerAdjustmentCapability()
 	if c == nil {
 		return nil
@@ -506,7 +423,7 @@ func (s *DeviceEnergyManagementServer) setCapabilityCauseLocked(tx *changetx.Tx,
 	return s.setLocked(tx, dem.AttrPowerAdjustmentCapability, *c)
 }
 
-func (s *DeviceEnergyManagementServer) emitLocked(eventID uint32, data any) error {
+func (s *DeviceEnergyManagementServer) emitLocked(eventID datatype.EventID, data any) error {
 	// A server not in the topology (specserver.ErrNotMounted) has no event log
 	// to record in: the state change stands, the event is dropped.
 	if err := s.srv.EmitEvent(eventID, data); err != nil && !errors.Is(err, specserver.ErrNotMounted) {
@@ -520,22 +437,22 @@ func (s *DeviceEnergyManagementServer) emitLocked(eventID uint32, data any) erro
 // checkOptOut is CheckOptOutAllowsRequest (Cluster.cpp:275-322): a cause
 // outside the enum is CONSTRAINT_ERROR (chip's INVALID_VALUE, the same
 // code 0x87), as is a cause the user opted out of.
-func (s *DeviceEnergyManagementServer) checkOptOut(cause AdjustmentCause) error {
+func (s *DeviceEnergyManagementServer) checkOptOut(cause dem.AdjustmentCauseEnum) error {
 	if cause > dem.AdjustmentCauseGridOptimization { // :280-284
 		return spec.Errorf(im.StatusConstraintError, "energy: adjustment cause %d is invalid", cause)
 	}
 	switch s.OptOutState() {
-	case OptOutNone: // :288-290
+	case dem.OptOutStateNoOptOut: // :288-290
 		return nil
-	case OptOutLocal: // :292-301
+	case dem.OptOutStateLocalOptOut: // :292-301
 		if cause == dem.AdjustmentCauseGridOptimization {
 			return nil
 		}
-	case OptOutGrid: // :303-312
+	case dem.OptOutStateGridOptOut: // :303-312
 		if cause == dem.AdjustmentCauseLocalOptimization {
 			return nil
 		}
-	case OptOutAll: // :314-316
+	case dem.OptOutStateOptOut: // :314-316
 	default: // :318-320
 		return spec.Errorf(im.StatusConstraintError, "energy: invalid OptOutState %d", s.OptOutState())
 	}
@@ -580,7 +497,7 @@ func energyRequest[T any](name string, fields any) (T, error) {
 }
 
 // withinRange is IsWithinRange (Cluster.cpp:66-82).
-func withinRange(power int64, duration uint32, c PowerAdjustCapability) bool {
+func withinRange(power int64, duration uint32, c dem.PowerAdjustCapabilityStruct) bool {
 	if c.PowerAdjustCapability.Null {
 		return false
 	}
@@ -594,7 +511,7 @@ func withinRange(power int64, duration uint32, c PowerAdjustCapability) bool {
 
 // powerAdjustReason is AdjustmentCauseToPowerAdjustReason (Cluster.cpp:
 // 51-62) for the two causes the cluster lets through (:280-284).
-func powerAdjustReason(cause AdjustmentCause) PowerAdjustReason {
+func powerAdjustReason(cause dem.AdjustmentCauseEnum) dem.PowerAdjustReasonEnum {
 	if cause == dem.AdjustmentCauseLocalOptimization {
 		return dem.PowerAdjustReasonLocalOptimizationAdjustment
 	}
@@ -603,7 +520,7 @@ func powerAdjustReason(cause AdjustmentCause) PowerAdjustReason {
 
 // forecastReason is the delegate's cause-to-reason switch
 // (DelegateImpl.cpp:359-371, :688-699).
-func forecastReason(cause AdjustmentCause) (ForecastUpdateReason, bool) {
+func forecastReason(cause dem.AdjustmentCauseEnum) (dem.ForecastUpdateReasonEnum, bool) {
 	switch cause {
 	case dem.AdjustmentCauseLocalOptimization:
 		return dem.ForecastUpdateReasonLocalOptimization, true
@@ -634,7 +551,7 @@ func (s *DeviceEnergyManagementServer) powerAdjustRequest(ctx context.Context, f
 	if !withinRange(r.Power, r.Duration, *c) { // :342-347
 		return nil, demConstraint("power %d mW for %d s is outside PowerAdjustmentCapability", r.Power, r.Duration)
 	}
-	if st := s.EsaState(); st != EsaStateOnline && st != EsaStatePowerAdjustActive { // :349-353
+	if st := s.EsaState(); st != dem.ESAStateOnline && st != dem.ESAStatePowerAdjustActive { // :349-353
 		return nil, demInvalidInState("ESAState %d", st)
 	}
 	if err := s.delegatePowerAdjustLocked(ctx, r); err != nil {
@@ -663,7 +580,7 @@ func (s *DeviceEnergyManagementServer) delegatePowerAdjustLocked(ctx context.Con
 	if err := s.hook(func() error { return s.manager.PowerAdjust(ctx, r.Power, r.Duration, r.Cause) }); err != nil { // :125-132
 		return demRefusal("PowerAdjustRequest", err)
 	}
-	if err := s.setLocked(nil, dem.AttrEsaState, EsaStatePowerAdjustActive); err != nil { // :134
+	if err := s.setLocked(nil, dem.AttrEsaState, dem.ESAStatePowerAdjustActive); err != nil { // :134
 		return err
 	}
 	// The delegate's default case (:148-150) is unreachable here: the
@@ -745,7 +662,7 @@ func (s *DeviceEnergyManagementServer) powerAdjustExpired(gen uint64) {
 	}
 	s.powerAdjustTimer = nil
 	s.powerAdjustInProgress = false
-	_ = s.setLocked(nil, dem.AttrEsaState, EsaStateOnline)
+	_ = s.setLocked(nil, dem.AttrEsaState, dem.ESAStateOnline)
 	_ = s.setCapabilityCauseLocked(nil, dem.PowerAdjustReasonNoAdjustment)
 	_ = s.powerAdjustEndLocked(dem.CauseNormalCompletion)
 	_ = s.hook(s.manager.PowerAdjustCompleted)
@@ -753,7 +670,7 @@ func (s *DeviceEnergyManagementServer) powerAdjustExpired(gen uint64) {
 
 // powerAdjustEndLocked is GeneratePowerAdjustEndEvent (DelegateImpl.cpp:
 // 304-339).
-func (s *DeviceEnergyManagementServer) powerAdjustEndLocked(cause DemCause) error {
+func (s *DeviceEnergyManagementServer) powerAdjustEndLocked(cause dem.CauseEnum) error {
 	var energy int64
 	_ = s.hook(func() error { energy = s.manager.ApproxEnergyDuringSession(); return nil })
 	var duration uint32
@@ -769,9 +686,9 @@ func (s *DeviceEnergyManagementServer) powerAdjustEndLocked(cause DemCause) erro
 
 // cancelPowerAdjustLocked is CancelPowerAdjustRequestAndGenerateEvent
 // (DelegateImpl.cpp:278-298).
-func (s *DeviceEnergyManagementServer) cancelPowerAdjustLocked(tx *changetx.Tx, cause DemCause) error {
+func (s *DeviceEnergyManagementServer) cancelPowerAdjustLocked(tx *changetx.Tx, cause dem.CauseEnum) error {
 	s.stopPowerAdjustTimerLocked()
-	_ = s.setLocked(tx, dem.AttrEsaState, EsaStateOnline)
+	_ = s.setLocked(tx, dem.AttrEsaState, dem.ESAStateOnline)
 	s.powerAdjustInProgress = false
 	_ = s.setCapabilityCauseLocked(tx, dem.PowerAdjustReasonNoAdjustment)
 	_ = s.powerAdjustEndLocked(cause) // :287; its error is overwritten by the hook's (:294)
@@ -785,7 +702,7 @@ func (s *DeviceEnergyManagementServer) cancelPowerAdjustRequest(_ context.Contex
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if st := s.EsaState(); st != EsaStatePowerAdjustActive { // :390
+	if st := s.EsaState(); st != dem.ESAStatePowerAdjustActive { // :390
 		return nil, demInvalidInState("ESAState %d, not PowerAdjustActive", st)
 	}
 	if err := s.cancelPowerAdjustLocked(nil, dem.CauseCancelled); err != nil {
@@ -883,7 +800,7 @@ func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields 
 	if err := s.checkOptOut(r.Cause); err != nil { // :530
 		return nil, err
 	}
-	if st := s.EsaState(); st != EsaStateOnline && st != EsaStatePowerAdjustActive && st != EsaStatePaused { // :532-535
+	if st := s.EsaState(); st != dem.ESAStateOnline && st != dem.ESAStatePowerAdjustActive && st != dem.ESAStatePaused { // :532-535
 		return nil, demConstraint("ESAState %d", st)
 	}
 	f := s.Forecast()
@@ -926,7 +843,7 @@ func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields 
 	if generateEvent { // :462-473; Paused is listed whenever PauseRequest is (both "PAU")
 		_ = s.emitLocked(dem.EventPaused, dem.PausedEvent{})
 	}
-	if err := s.setLocked(nil, dem.AttrEsaState, EsaStatePaused); err != nil { // :475
+	if err := s.setLocked(nil, dem.AttrEsaState, dem.ESAStatePaused); err != nil { // :475
 		return nil, err
 	}
 	if reason, ok := forecastReason(r.Cause); ok { // :478-489
@@ -948,7 +865,7 @@ func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields 
 // new PowerAdjustRequest recovers (review II, R2-P6-fsm-1623).
 func (s *DeviceEnergyManagementServer) pauseFailureLocked() {
 	s.stopPowerAdjustTimerLocked()
-	_ = s.setLocked(nil, dem.AttrEsaState, EsaStateOnline)
+	_ = s.setLocked(nil, dem.AttrEsaState, dem.ESAStateOnline)
 	s.pauseInProgress = false
 }
 
@@ -963,7 +880,7 @@ func (s *DeviceEnergyManagementServer) pauseExpired(gen uint64) {
 	}
 	s.pauseTimer = nil
 	s.pauseInProgress = false
-	_ = s.setLocked(nil, dem.AttrEsaState, EsaStateOnline)
+	_ = s.setLocked(nil, dem.AttrEsaState, dem.ESAStateOnline)
 	_ = s.emitLocked(dem.EventResumed, dem.ResumedEvent{Cause: dem.CauseNormalCompletion})
 	_ = s.hook(s.manager.PauseCompleted)
 }
@@ -971,9 +888,9 @@ func (s *DeviceEnergyManagementServer) pauseExpired(gen uint64) {
 // cancelPauseLocked is CancelPauseRequestAndGenerateEvent
 // (DelegateImpl.cpp:558-588): the hook's error takes precedence over the
 // event's.
-func (s *DeviceEnergyManagementServer) cancelPauseLocked(tx *changetx.Tx, cause DemCause) error {
+func (s *DeviceEnergyManagementServer) cancelPauseLocked(tx *changetx.Tx, cause dem.CauseEnum) error {
 	s.pauseInProgress = false
-	_ = s.setLocked(tx, dem.AttrEsaState, EsaStateOnline)
+	_ = s.setLocked(tx, dem.AttrEsaState, dem.ESAStateOnline)
 	s.stopPauseTimerLocked()
 	err := s.emitLocked(dem.EventResumed, dem.ResumedEvent{Cause: cause})
 	if herr := s.hook(func() error { return s.manager.CancelPause(cause) }); herr != nil {
@@ -989,7 +906,7 @@ func (s *DeviceEnergyManagementServer) resumeRequest(_ context.Context, _ any) (
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if st := s.EsaState(); st != EsaStatePaused { // :604
+	if st := s.EsaState(); st != dem.ESAStatePaused { // :604
 		return nil, demInvalidInState("ESAState %d, not Paused", st)
 	}
 	if !s.pauseInProgress { // :624-626, :645
@@ -1005,7 +922,7 @@ func (s *DeviceEnergyManagementServer) resumeRequest(_ context.Context, _ any) (
 		return nil, demRefusal("ResumeRequest", err)
 	}
 	// The cluster's post-conditions (:609-613).
-	if s.EsaState() == EsaStatePaused {
+	if s.EsaState() == dem.ESAStatePaused {
 		return nil, demInvalidInState("still Paused")
 	}
 	f := s.Forecast()
@@ -1068,7 +985,7 @@ func (s *DeviceEnergyManagementServer) modifyForecastRequest(ctx context.Context
 // adjustForecastLocked records a successful adjustment: the reason the
 // cause gives (other causes leave it) and the next ForecastID
 // (DelegateImpl.cpp:686-704, :740-760).
-func (s *DeviceEnergyManagementServer) adjustForecastLocked(f *Forecast, cause AdjustmentCause) error {
+func (s *DeviceEnergyManagementServer) adjustForecastLocked(f *dem.ForecastStruct, cause dem.AdjustmentCauseEnum) error {
 	if reason, ok := forecastReason(cause); ok {
 		f.ForecastUpdateReason = reason
 	}
@@ -1174,7 +1091,7 @@ func (s *DeviceEnergyManagementServer) cancelRequest(ctx context.Context, _ any)
 // — a reassembly that puts the same server back — for the time left to its
 // deadline, at once for one that passed meanwhile, as EvseServer re-arms
 // its own (review II, R2-P6-conc-1605).
-func (s *DeviceEnergyManagementServer) SetEndpoint(endpoint uint16) {
+func (s *DeviceEnergyManagementServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	// The store is stamped first: a timer re-armed below that fires at
 	// once emits on the new endpoint (review II, appinfra round 3).
 	s.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
@@ -1218,7 +1135,7 @@ func (s *DeviceEnergyManagementServer) SetMatterEventEmitter(emitter contract.Ev
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *DeviceEnergyManagementServer) MatterDataVersion() uint32 {
+func (s *DeviceEnergyManagementServer) MatterDataVersion() datatype.DataVersion {
 	return s.srv.MatterDataVersion()
 }
 
@@ -1258,24 +1175,24 @@ func (s *DeviceEnergyManagementServer) MatterQuiesce() {
 }
 
 // MatterRead resolves an attribute.
-func (s *DeviceEnergyManagementServer) MatterRead(attrID uint32) (any, bool) {
+func (s *DeviceEnergyManagementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return s.srv.MatterRead(attrID)
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
-func (s *DeviceEnergyManagementServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *DeviceEnergyManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *DeviceEnergyManagementServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *DeviceEnergyManagementServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the eight requests: the host's handler where it
 // registered one ([specserver.SelfHeld]), the server's own otherwise.
-func (s *DeviceEnergyManagementServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *DeviceEnergyManagementServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
@@ -1299,7 +1216,7 @@ func (s *DeviceEnergyManagementServer) command(fn specserver.CommandHandler) spe
 // OptOutState ([DeviceEnergyManagementServer.SetOptOutState], which
 // cancels what it opts out of). EsaType and EsaCanGenerate are the
 // configuration's ([specserver.ErrNotHeld]).
-func (s *DeviceEnergyManagementServer) SetAttributes(values map[uint32]any) error {
+func (s *DeviceEnergyManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	var apply []func(*changetx.Tx) error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
@@ -1309,12 +1226,12 @@ func (s *DeviceEnergyManagementServer) SetAttributes(values map[uint32]any) erro
 		switch id {
 		case dem.AttrEsaState:
 			n, _ := v.(uint8)
-			apply = append(apply, func(tx *changetx.Tx) error { return s.setEsaState(tx, EsaState(n)) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setEsaState(tx, dem.ESAStateEnum(n)) })
 		case dem.AttrAbsMinPower, dem.AttrAbsMaxPower, dem.AttrPowerAdjustmentCapability, dem.AttrForecast:
 			apply = append(apply, func(tx *changetx.Tx) error { return s.set(tx, id, v) })
 		case dem.AttrOptOutState:
 			n, _ := v.(uint8)
-			apply = append(apply, func(tx *changetx.Tx) error { return s.setOptOutState(tx, OptOutState(n)) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setOptOutState(tx, dem.OptOutStateEnum(n)) })
 		default:
 			return fmt.Errorf("%w: energy: DeviceEnergyManagement attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}

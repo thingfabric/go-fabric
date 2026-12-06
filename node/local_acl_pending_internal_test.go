@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -22,9 +23,9 @@ func TestLocalOperateEntrySkipsAFabricAnAddNOCHasNotCommitted(t *testing.T) {
 	ctx := context.Background()
 	st := memstore.New()
 	n := &Node{st: st, logger: slog.New(slog.DiscardHandler)}
-	add := func(id uint64, pending store.FabricPending) uint8 {
+	add := func(id uint64, pending store.FabricPending) datatype.FabricIndex {
 		idx, err := st.AddFabric(ctx, store.FabricRecord{
-			FabricID: id, NodeID: 2, Pending: pending,
+			FabricID: datatype.FabricID(id), NodeID: 2, Pending: pending,
 			RootPublicKey: append([]byte{0x04}, bytes.Repeat([]byte{byte(id)}, 64)...),
 		})
 		if err != nil {

@@ -8,7 +8,7 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 )
 
 // blockingFailSafe stands in for a SetBlocked on another goroutine after
@@ -42,7 +42,7 @@ func TestWindowDoesNotOpenWhileBlocked(t *testing.T) {
 		t.Parallel()
 		w := NewCommissioningWindow()
 		w.SetFailSafeChecker(blockingFailSafe{w})
-		if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600}); !errors.Is(err, ErrCommissioningBlocked) || w.IsOpen() {
+		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); !errors.Is(err, ErrCommissioningBlocked) || w.IsOpen() {
 			t.Fatalf("OpenWindow: err=%v open=%v, want ErrCommissioningBlocked and closed", err, w.IsOpen())
 		}
 	})
@@ -93,7 +93,7 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 		w := NewCommissioningWindow()
 		w.SetFailSafeChecker(stoppingFailSafe{w})
 		check(t, w, func() error {
-			return w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600})
+			return w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600})
 		})
 	})
 }
@@ -105,7 +105,7 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 func TestDiscriminatorIsZeroUnlessAnAdministratorsWindowIsOpen(t *testing.T) {
 	t.Parallel()
 	w := NewCommissioningWindow()
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600, Discriminator: 0x0ABC}); err != nil {
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600, Discriminator: 0x0ABC}); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.Discriminator(); got != 0x0ABC {

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -16,15 +17,15 @@ import (
 // does (the fake states the cascade, it does not measure it).
 type dropACLStore struct {
 	acl     map[uint8][]store.ACLEntry
-	fabrics []uint8
+	fabrics []datatype.FabricIndex
 }
 
-func (s *dropACLStore) ListACL(_ context.Context, f uint8) ([]store.ACLEntry, error) {
-	return slices.Clone(s.acl[f]), nil
+func (s *dropACLStore) ListACL(_ context.Context, f datatype.FabricIndex) ([]store.ACLEntry, error) {
+	return slices.Clone(s.acl[uint8(f)]), nil
 }
 
-func (s *dropACLStore) ReplaceACL(_ context.Context, f uint8, e []store.ACLEntry) error {
-	s.acl[f] = slices.Clone(e)
+func (s *dropACLStore) ReplaceACL(_ context.Context, f datatype.FabricIndex, e []store.ACLEntry) error {
+	s.acl[uint8(f)] = slices.Clone(e)
 	return nil
 }
 
@@ -38,11 +39,11 @@ func (s *dropACLStore) ListFabrics(context.Context) ([]store.FabricRecord, error
 
 func (s *dropACLStore) removeFabric(f uint8) {
 	delete(s.acl, f)
-	s.fabrics = slices.DeleteFunc(s.fabrics, func(x uint8) bool { return x == f })
+	s.fabrics = slices.DeleteFunc(s.fabrics, func(x datatype.FabricIndex) bool { return x == datatype.FabricIndex(f) })
 }
 
 func dropAdmin(f uint8) store.ACLEntry {
-	return store.ACLEntry{FabricIndex: f, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0x1000 + uint64(f)}}
+	return store.ACLEntry{FabricIndex: datatype.FabricIndex(f), Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0x1000 + uint64(f)}}
 }
 
 // TestAccessControlFabricDropReportsWhatShrank (R4-par-4051): a fabric's
@@ -56,7 +57,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 	ctx := context.Background()
 	setup := func(t *testing.T) (*AccessControl, *dropACLStore, *heardAttrs) {
 		t.Helper()
-		st := &dropACLStore{acl: map[uint8][]store.ACLEntry{1: {dropAdmin(1)}, 2: {dropAdmin(2)}}, fabrics: []uint8{1, 2}}
+		st := &dropACLStore{acl: map[uint8][]store.ACLEntry{1: {dropAdmin(1)}, 2: {dropAdmin(2)}}, fabrics: []datatype.FabricIndex{1, 2}}
 		a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: st})
 		if err != nil {
 			t.Fatal(err)
@@ -75,7 +76,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		if got := a.MatterDataVersion(); got != v0+1 {
 			t.Errorf("DataVersion %d → %d, want one step", v0, got)
 		}
-		if got := heard.take(); !slices.Equal(got, []uint32{accessControlAttrACL}) {
+		if got := heard.take(); !slices.Equal(got, []datatype.AttributeID{accessControlAttrACL}) {
 			t.Errorf("the removal reported %v, want [Acl]", got)
 		}
 		v1 := a.MatterDataVersion()
@@ -91,7 +92,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		t.Parallel()
 		a, st, heard := setup(t)
 		a.mu.Lock()
-		a.extensions = map[uint8][]AccessControlExtensionEntry{2: {{Data: []byte{0x15, 0x18}, FabricIndex: 2}}}
+		a.extensions = map[datatype.FabricIndex][]AccessControlExtensionEntry{2: {{Data: []byte{0x15, 0x18}, FabricIndex: 2}}}
 		a.mu.Unlock()
 		v0 := a.MatterDataVersion()
 		st.removeFabric(2)
@@ -103,7 +104,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		}
 		got := heard.take()
 		slices.Sort(got)
-		if !slices.Equal(got, []uint32{accessControlAttrACL, accessControlAttrExtension}) {
+		if !slices.Equal(got, []datatype.AttributeID{accessControlAttrACL, accessControlAttrExtension}) {
 			t.Errorf("the removal reported %v, want [Acl Extension]", got)
 		}
 	})
@@ -144,7 +145,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		if err := a.MatterDropFabric(ctx, 2); err != nil {
 			t.Fatal(err)
 		}
-		if got := heard.take(); a.MatterDataVersion() != v0+1 || !slices.Equal(got, []uint32{accessControlAttrACL}) {
+		if got := heard.take(); a.MatterDataVersion() != v0+1 || !slices.Equal(got, []datatype.AttributeID{accessControlAttrACL}) {
 			t.Errorf("the reused index's removal: version moved %t, reported %v; want one step and [Acl]", a.MatterDataVersion() != v0, got)
 		}
 	})

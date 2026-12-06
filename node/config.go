@@ -22,6 +22,7 @@ import (
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/mdns"
@@ -408,7 +409,7 @@ type WiFi struct {
 	Features wifidiagdef.Feature
 	// Attributes are the optional attributes served
 	// (wifidiagdef.AttrCurrentMaxRate).
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 }
 
 // conditionWiFi is the RootNode device-type condition a Wi-Fi node states
@@ -652,9 +653,10 @@ type ProductDescription struct {
 	// device's type. The first type found stays for the node's lifetime;
 	// while no such endpoint is served the node advertises RootNode
 	// (0x0016).
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 	// VendorID and ProductID are the node's identity; both mandatory.
-	VendorID, ProductID uint16
+	VendorID  datatype.VendorID
+	ProductID uint16
 }
 
 // BasicInformation is the root BasicInformation the daemon configures
@@ -711,7 +713,7 @@ func (b BasicInformation) constraintErrors() []error {
 	}
 	var errs []error
 	for _, f := range []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value string
 	}{
 		{basicdef.AttrVendorName, b.VendorName},
@@ -996,7 +998,7 @@ func (c *Config) Validate() error {
 		errs = append(errs, fmt.Errorf("node: SupportedFabrics %d exceeds %d", f, maxSupportedFabrics))
 	}
 	errs = append(errs, c.Limits.validate()...)
-	errs = append(errs, c.Sessions.validate()...)
+	errs = append(errs, sessionsErrors(c.Sessions)...)
 	errs = append(errs, c.timeSynchronizationErrors()...)
 	if at := c.Attestation; at.Provider != nil && (at.Files != nil || at.Chain != nil || at.CertificationDeclaration != nil) {
 		errs = append(errs, errors.New("node: Attestation.Provider excludes Files, Chain and CertificationDeclaration"))
@@ -1118,7 +1120,7 @@ func (c *Config) boundErrors() []error {
 		}
 	}
 	if dt := c.ProductDescription.DeviceType; dt != 0 {
-		if _, ok := schema.DeviceTypeRevision(schema.DeviceTypeID(dt)); !ok {
+		if _, ok := schema.DeviceTypeRevision(dt); !ok {
 			errs = append(errs, fmt.Errorf("node: ProductDescription.DeviceType 0x%04X is not a device type of the schema", dt))
 		}
 	}

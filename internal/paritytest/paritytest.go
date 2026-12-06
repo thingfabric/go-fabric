@@ -18,6 +18,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
 
@@ -123,7 +124,7 @@ func find(tb testing.TB, c *Cluster, kind string, list []*Element, name string) 
 }
 
 // ClusterSnapshot returns the snapshot entry of cluster id, or fails tb.
-func ClusterSnapshot(tb testing.TB, id uint32) *Cluster {
+func ClusterSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
 	tb.Helper()
 	// Each call decodes its own copy, so a test that changes what it was
 	// handed cannot change what the next one reads.
@@ -140,15 +141,15 @@ func ClusterSnapshot(tb testing.TB, id uint32) *Cluster {
 // decode again for every check. A snapshot that does not parse yields an
 // empty index, and every lookup fails (package parity's own test names
 // the parse error).
-var clusterIndex = sync.OnceValue(func() map[uint32]json.RawMessage {
+var clusterIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage {
 	var s struct {
 		Clusters []json.RawMessage `json:"clusters"`
 	}
 	_ = json.Unmarshal(matterparity.SchemaJSON(), &s)
-	index := make(map[uint32]json.RawMessage, len(s.Clusters))
+	index := make(map[datatype.ClusterID]json.RawMessage, len(s.Clusters))
 	for _, raw := range s.Clusters {
 		var head struct {
-			ID uint32 `json:"id"`
+			ID datatype.ClusterID `json:"id"`
 		}
 		_ = json.Unmarshal(raw, &head)
 		index[head.ID] = raw
@@ -235,4 +236,14 @@ func holds(term string, names map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+// Uint32s is ids as the snapshot's plain uint32 ids, for comparing a
+// server's typed id list with the snapshot's elements.
+func Uint32s[T ~uint32](ids []T) []uint32 {
+	out := make([]uint32, len(ids))
+	for i, id := range ids {
+		out[i] = uint32(id)
+	}
+	return out
 }

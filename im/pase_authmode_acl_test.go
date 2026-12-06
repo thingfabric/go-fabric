@@ -6,6 +6,8 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // paseAdoptedACLDispatcher denies every operational request whose
@@ -17,7 +19,7 @@ type paseAdoptedACLDispatcher struct {
 	fakeDispatcher
 }
 
-func (d *paseAdoptedACLDispatcher) CheckACL(_ context.Context, fabricIndex uint8, _ uint64, _ []uint32, _ uint16, _ uint32, _ uint8) StatusCode {
+func (d *paseAdoptedACLDispatcher) CheckACL(_ context.Context, fabricIndex datatype.FabricIndex, _ datatype.NodeID, _ []uint32, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
 	if fabricIndex == 0 {
 		return StatusSuccess
 	}
@@ -30,15 +32,15 @@ var (
 )
 
 const (
-	aclClusterID  uint32 = 0x001F
-	aclAttributeI uint32 = 0x0000
+	aclClusterID  datatype.ClusterID   = 0x001F
+	aclAttributeI datatype.AttributeID = 0x0000
 )
 
 // paseAdoptedCtx is the context a commissioner's request carries after
 // AddNOC: the PASE session has been adopted onto the new fabric
 // (operational.Manager.AdoptFabricIndex), so fabricIndex is N and the
 // subject is still node-id 0 — but the session's auth mode is PASE.
-func paseAdoptedCtx(fabricIndex uint8) context.Context {
+func paseAdoptedCtx(fabricIndex datatype.FabricIndex) context.Context {
 	ctx := WithFabricFilter(context.Background(), false, fabricIndex)
 	ctx = WithSubject(ctx, 0, nil)
 	return WithAuthModePASE(ctx)
@@ -47,7 +49,7 @@ func paseAdoptedCtx(fabricIndex uint8) context.Context {
 // caseFabricCtx is the negative control: a CASE session on the same
 // fabric with subject node-id 0. It carries no PASE auth mode, so the
 // implicit Administer grant must NOT apply.
-func caseFabricCtx(fabricIndex uint8) context.Context {
+func caseFabricCtx(fabricIndex datatype.FabricIndex) context.Context {
 	ctx := WithFabricFilter(context.Background(), false, fabricIndex)
 	return WithSubject(ctx, 0, nil)
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -20,7 +21,7 @@ type failOnceAuxSourceA1 struct {
 	fail atomic.Bool
 }
 
-func (s *failOnceAuxSourceA1) AuxiliaryACL(ctx context.Context, f uint8) ([]mstore.ACLEntry, error) {
+func (s *failOnceAuxSourceA1) AuxiliaryACL(ctx context.Context, f datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	if s.fail.CompareAndSwap(true, false) {
 		return nil, errInjectedIO
 	}
@@ -39,7 +40,7 @@ func TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev := &deferAuxEvents{got: map[uint8]*uint64{}}
+	ev := &deferAuxEvents{got: map[uint8]*datatype.NodeID{}}
 	ac.SetMatterEventEmitter(ev)
 	src := &failOnceAuxSourceA1{deferAuxSource: &deferAuxSource{}}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)

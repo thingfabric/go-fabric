@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,8 +21,8 @@ import (
 // states those lines.
 
 const (
-	evtLocalNode = uint64(0x2222)
-	evtOtherNode = uint64(0x9999)
+	evtLocalNode = datatype.NodeID(0x2222)
+	evtOtherNode = datatype.NodeID(0x9999)
 )
 
 // TestEventPathsForNode: a path naming another node is dropped, a path
@@ -79,6 +80,6 @@ func TestDeniedEventPathStatusesUnsupportedNode(t *testing.T) {
 // denyingACL grants nothing.
 type denyingACL struct{}
 
-func (denyingACL) CheckACL(context.Context, uint8, uint64, []uint32, uint16, uint32, uint8) im.StatusCode {
+func (denyingACL) CheckACL(context.Context, datatype.FabricIndex, datatype.NodeID, []uint32, datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
 	return im.StatusUnsupportedAccess
 }

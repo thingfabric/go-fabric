@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -211,7 +212,7 @@ func (b *breadcrumbs) get() (uint64, bool) {
 // server reported changed.
 type dirtyList struct {
 	mu  sync.Mutex
-	ids []uint32
+	ids []datatype.AttributeID
 }
 
 func watch(srv contract.AttributeChangeNotifier) *dirtyList {
@@ -227,7 +228,7 @@ func watch(srv contract.AttributeChangeNotifier) *dirtyList {
 func (d *dirtyList) has(id uint32) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return slices.Contains(d.ids, id)
+	return slices.Contains(d.ids, datatype.AttributeID(id))
 }
 
 func mustT(t *testing.T, err error) {

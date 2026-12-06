@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -34,7 +35,7 @@ func TestMessagesUnderAHandshakeInProgressChangeNothing(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name    string
-		opcode  uint8
+		opcode  mrp.SCOpcode
 		foreign bool
 	}{
 		{"a Sigma1 that does not decode, through a provider", mrp.SCOpcodeSigma1, false},
@@ -51,22 +52,22 @@ func TestMessagesUnderAHandshakeInProgressChangeNothing(t *testing.T) {
 				if tc.foreign {
 					payload = foreignSigma1(t)
 				}
-				err := other.send(tc.opcode, completedCaseExchange, payload, nil)
+				err := other.send(tc.opcode, datatype.ExchangeID(completedCaseExchange), payload, nil)
 				c.expectRefused(t, err, errPreviousAckMissing, 1, "a message from another sender")
-				if got := pendingDestsOnUnsecuredExchange(c.r.b, completedCaseExchange); len(got) != 1 || got[0] != want {
+				if got := pendingDestsOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange)); len(got) != 1 || got[0] != want {
 					t.Fatalf("after opcode %#x from another sender the replies waiting for an acknowledgement go to %v, want the Sigma2 to %s", tc.opcode, got, want)
 				}
 				if !c.recordHeld() {
 					t.Fatal("the message from another sender ended the handshake's record")
 				}
-				if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+				if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 					t.Fatal(err)
 				}
-				report := c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the controller's Sigma3")
+				report := c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the controller's Sigma3")
 				if got := c.sessions.Load(); got != 1 {
 					t.Fatalf("%d sessions installed, want 1", got)
 				}
-				if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &report); err != nil {
+				if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &report); err != nil {
 					t.Fatal(err)
 				}
 				c.forgetAdapter()
@@ -87,7 +88,7 @@ func TestMessagesUnderAHandshakeInProgressChangeNothing(t *testing.T) {
 // read A3).
 func TestAcknowledgingMessagesUnderAHandshakeInProgressChangeNothing(t *testing.T) {
 	t.Parallel()
-	for _, opcode := range []uint8{mrp.SCOpcodeSigma1, mrp.SCOpcodeSigma2Resume} {
+	for _, opcode := range []mrp.SCOpcode{mrp.SCOpcodeSigma1, mrp.SCOpcodeSigma2Resume} {
 		for _, afterAck := range []bool{false, true} {
 			name := fmt.Sprintf("provider opcode=%#x after-standalone-ack=%t", opcode, afterAck)
 			t.Run(name, func(t *testing.T) {
@@ -95,25 +96,25 @@ func TestAcknowledgingMessagesUnderAHandshakeInProgressChangeNothing(t *testing.
 				inBubble(t, func(t *testing.T) {
 					c := beginCASE(t, newUnsecuredRig(t), clocktest.New(time.Unix(1_700_000_000, 0)))
 					other := c.otherPeer(t)
-					var ack *uint32
+					var ack *datatype.MessageCounter
 					if afterAck {
-						if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.sigma2Counter); err != nil {
+						if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.sigma2Counter); err != nil {
 							t.Fatal(err)
 						}
 					} else {
 						ack = &c.sigma2Counter
 					}
-					if err := other.send(opcode, completedCaseExchange, []byte{0x15, 0x18}, ack); err != nil {
+					if err := other.send(opcode, datatype.ExchangeID(completedCaseExchange), []byte{0x15, 0x18}, ack); err != nil {
 						t.Fatalf("a message that passes the receive rules: %v", err)
 					}
 					c.expectNoReply(t, 0, "a message from another sender")
 					if !c.recordHeld() {
 						t.Fatal("the message from another sender ended the handshake's record")
 					}
-					if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+					if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 						t.Fatal(err)
 					}
-					c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the controller's Sigma3")
+					c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the controller's Sigma3")
 					if got := c.sessions.Load(); got != 1 {
 						t.Fatalf("%d sessions installed, want 1", got)
 					}

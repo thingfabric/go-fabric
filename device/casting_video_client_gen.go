@@ -8,13 +8,14 @@ package device
 import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	contentappobserverdef "thingfabric.dev/go-fabric/cluster/spec/contentappobserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // CastingVideoClient device type identity: 0x0029, revision 2.
 const (
-	CastingVideoClientID       schema.DeviceTypeID = 0x0029
-	CastingVideoClientRevision uint16              = 2
+	CastingVideoClientID       datatype.DeviceTypeID = 0x0029
+	CastingVideoClientRevision uint16                = 2
 )
 
 // CastingVideoClientType returns the CastingVideoClient device type, matter.js's packages/node/src/devices/casting-video-client.ts;

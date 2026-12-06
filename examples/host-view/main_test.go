@@ -11,13 +11,14 @@ import (
 
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
-func attr(ep uint16, cluster, id uint32) im.ConcreteAttributePath {
-	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: id, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+func attr(ep datatype.EndpointNumber, cluster datatype.ClusterID, id uint32) im.ConcreteAttributePath {
+	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: datatype.AttributeID(id), HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
 // TestHostViewOverTheWire commissions the two devices on an in-process
@@ -45,7 +46,7 @@ func TestHostViewOverTheWire(t *testing.T) {
 	if err := pair.Device.Act(func(*node.Node) error { return b.doorMoved(false) }); err != nil {
 		t.Fatal(err)
 	}
-	got, err := fabrictest.Read(ctx, pair, attr(doorEP, booleanstatedef.ClusterID, booleanstatedef.AttrStateValue))
+	got, err := fabrictest.Read(ctx, pair, attr(doorEP, booleanstatedef.ClusterID, uint32(booleanstatedef.AttrStateValue)))
 	if err != nil || got.Value.El.Bool {
 		t.Fatalf("StateValue = %+v, %v; want the host's false", got.Value.El, err)
 	}

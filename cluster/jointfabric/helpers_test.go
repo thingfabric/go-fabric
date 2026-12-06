@@ -14,10 +14,13 @@ import (
 	"sync"
 	"testing"
 
+	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
+
 	"thingfabric.dev/go-fabric/client/jcm"
+	"thingfabric.dev/go-fabric/cluster/core"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
@@ -33,9 +36,9 @@ const (
 // administrator; icacKey is the ICAC's key, for an AddICAC.
 type jfFabric struct {
 	index    uint8
-	fabricID uint64
-	nodeID   uint64
-	vendorID uint16
+	fabricID datatype.FabricID
+	nodeID   datatype.NodeID
+	vendorID datatype.VendorID
 	rcac     []byte
 	icac     []byte
 	noc      []byte
@@ -71,7 +74,7 @@ func newJFFabric(t *testing.T, index uint8, cats ...uint32) *jfFabric {
 
 // record is the fabric as a node's store holds it.
 func (f *jfFabric) record() store.FabricRecord {
-	return store.FabricRecord{FabricIndex: f.index, FabricID: f.fabricID, NodeID: f.nodeID, RootPublicKey: f.rootPub, RootCert: f.rcac, VendorID: f.vendorID}
+	return store.FabricRecord{FabricIndex: datatype.FabricIndex(f.index), FabricID: f.fabricID, NodeID: f.nodeID, RootPublicKey: f.rootPub, RootCert: f.rcac, VendorID: f.vendorID}
 }
 
 // csr is a PKCS#10 request of the ICAC's key.
@@ -90,7 +93,7 @@ type fakeFabrics struct {
 	ids     map[uint8]store.IdentityRecord
 }
 
-func (f *fakeFabrics) GetFabric(_ context.Context, idx uint8) (store.FabricRecord, error) {
+func (f *fakeFabrics) GetFabric(_ context.Context, idx datatype.FabricIndex) (store.FabricRecord, error) {
 	for i := range f.fabrics {
 		if f.fabrics[i].FabricIndex == idx {
 			return f.fabrics[i], nil
@@ -103,8 +106,8 @@ func (f *fakeFabrics) ListFabrics(context.Context) ([]store.FabricRecord, error)
 	return f.fabrics, nil
 }
 
-func (f *fakeFabrics) GetIdentity(_ context.Context, idx uint8) (store.IdentityRecord, error) {
-	if id, ok := f.ids[idx]; ok {
+func (f *fakeFabrics) GetIdentity(_ context.Context, idx datatype.FabricIndex) (store.IdentityRecord, error) {
+	if id, ok := f.ids[uint8(idx)]; ok {
 		return id, nil
 	}
 	return store.IdentityRecord{}, store.ErrIdentityNotFound
@@ -114,20 +117,20 @@ func (f *fakeFabrics) GetIdentity(_ context.Context, idx uint8) (store.IdentityR
 type fakeWindow struct {
 	mu     sync.Mutex
 	open   bool
-	opened []wire.OpenWindowParams
+	opened []core.OpenWindowParams
 	err    error
 }
 
-func (w *fakeWindow) CurrentWindow() wire.WindowStatusSnapshot {
+func (w *fakeWindow) CurrentWindow() core.WindowStatusSnapshot {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.open {
-		return wire.WindowStatusSnapshot{Status: wire.WindowStatusEnhanced}
+		return core.WindowStatusSnapshot{Status: core.WindowStatusEnhanced}
 	}
-	return wire.WindowStatusSnapshot{Status: wire.WindowStatusClosed, AdminFabricIsNull: true, AdminVendorIsNull: true}
+	return core.WindowStatusSnapshot{Status: core.WindowStatusClosed, AdminFabricIsNull: true, AdminVendorIsNull: true}
 }
 
-func (w *fakeWindow) OpenWindow(_ context.Context, p wire.OpenWindowParams) error {
+func (w *fakeWindow) OpenWindow(_ context.Context, p core.OpenWindowParams) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.err != nil {
@@ -160,37 +163,37 @@ type fakeReach struct {
 	mu      sync.Mutex
 }
 
-func (r *fakeReach) ReadAdministratorFabricIndex(ctx context.Context, _ CommissionerPeer, _ uint16) (fabricIndex uint8, null bool, err error) {
+func (r *fakeReach) ReadAdministratorFabricIndex(ctx context.Context, _ jfadef.Peer, _ datatype.EndpointNumber) (fabricIndex datatype.FabricIndex, null bool, err error) {
 	if r.block {
 		close(r.waiting)
 		<-ctx.Done()
 		return 0, false, ctx.Err()
 	}
-	return r.adminIndex, r.null, r.readErr
+	return datatype.FabricIndex(r.adminIndex), r.null, r.readErr
 }
 
-func (r *fakeReach) ReadFabrics(context.Context, CommissionerPeer) ([]opcreds.FabricDescriptorStruct, error) {
+func (r *fakeReach) ReadFabrics(context.Context, jfadef.Peer) ([]opcreds.FabricDescriptorStruct, error) {
 	if r.fabricsErr != nil {
 		return nil, r.fabricsErr
 	}
-	return []opcreds.FabricDescriptorStruct{{RootPublicKey: r.f.rootPub, VendorId: r.f.vendorID, FabricId: r.f.fabricID, NodeId: r.f.nodeID, FabricIndex: r.adminIndex}}, nil
+	return []opcreds.FabricDescriptorStruct{{RootPublicKey: r.f.rootPub, VendorId: r.f.vendorID, FabricId: r.f.fabricID, NodeId: r.f.nodeID, FabricIndex: datatype.FabricIndex(r.adminIndex)}}, nil
 }
 
-func (r *fakeReach) ReadTrustedRootCertificates(context.Context, CommissionerPeer) ([][]byte, error) {
+func (r *fakeReach) ReadTrustedRootCertificates(context.Context, jfadef.Peer) ([][]byte, error) {
 	return [][]byte{r.f.rcac}, nil
 }
 
-func (r *fakeReach) ReadNOCs(context.Context, CommissionerPeer) ([]opcreds.NOCStruct, error) {
-	n := opcreds.NOCStruct{Noc: r.f.noc, FabricIndex: r.adminIndex}
+func (r *fakeReach) ReadNOCs(context.Context, jfadef.Peer) ([]opcreds.NOCStruct, error) {
+	n := opcreds.NOCStruct{Noc: r.f.noc, FabricIndex: datatype.FabricIndex(r.adminIndex)}
 	n.Icac.Value = r.f.icac
 	return []opcreds.NOCStruct{n}, nil
 }
 
-func (r *fakeReach) SignVIDVerification(_ context.Context, _ CommissionerPeer, fabricIndex uint8, challenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
+func (r *fakeReach) SignVIDVerification(_ context.Context, _ jfadef.Peer, fabricIndex datatype.FabricIndex, challenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
 	r.mu.Lock()
 	r.signs++
 	r.mu.Unlock()
-	if fabricIndex != r.adminIndex {
+	if fabricIndex != datatype.FabricIndex(r.adminIndex) {
 		return opcreds.SignVidVerificationResponse{}, nil, errors.New("reach: no fabric for the index")
 	}
 	att := make([]byte, 16)
@@ -223,7 +226,7 @@ type fakePort struct {
 func (p *fakePort) IcacCsr(context.Context) ([]byte, error) { return p.csr, p.err }
 
 // caseCtx is an invoke over CASE on the fabric.
-func caseCtx(ctx context.Context, fabricIndex uint8) context.Context {
+func caseCtx(ctx context.Context, fabricIndex datatype.FabricIndex) context.Context {
 	return im.WithSubject(im.WithFabricFilter(ctx, true, fabricIndex), 0x77, nil)
 }
 
@@ -265,7 +268,7 @@ func adminFixtureOf(t *testing.T, cfg AdministratorConfig, anchored bool) *admin
 	fx.a = a
 	a.AttachNode(&fakeFabrics{fabrics: []store.FabricRecord{fx.f.record()}, ids: map[uint8]store.IdentityRecord{3: {FabricIndex: 3, NOC: fx.f.noc, ICAC: fx.f.icac}}}, fx.window)
 	// The fixture's fail-safe is armed for its CASE fabric 3.
-	a.AttachFailSafe(func() (uint8, bool) { fx.mu.Lock(); defer fx.mu.Unlock(); return 3, fx.armed }, func(uint64) {})
+	a.AttachFailSafe(func() (datatype.FabricIndex, bool) { fx.mu.Lock(); defer fx.mu.Unlock(); return 3, fx.armed }, func(uint64) {})
 	return fx
 }
 

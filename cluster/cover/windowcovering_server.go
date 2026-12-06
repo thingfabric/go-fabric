@@ -45,12 +45,9 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
-
-// ClusterRevision is the WindowCovering cluster revision of the generated
-// definition (window-covering-cluster.element.ts).
-const ClusterRevision = wcdef.Revision
 
 // ServedFeatureMap is the default FeatureMap the server serves: Lift and
 // PositionAwareLift (0x05). Its attributes are exactly those the
@@ -129,8 +126,8 @@ type Mover interface {
 
 // servedOptional returns the optional attributes the server serves under
 // features: the deprecated percentage of each served axis and SafetyStatus.
-func servedOptional(features uint32) []uint32 {
-	out := []uint32{wcdef.AttrSafetyStatus}
+func servedOptional(features uint32) []datatype.AttributeID {
+	out := []datatype.AttributeID{wcdef.AttrSafetyStatus}
 	// "[LF & PA_LF]" and "[TL & PA_TL]": the deprecated percentage of a
 	// position-aware axis.
 	if features&uint32(wcdef.FeatureLift|wcdef.FeaturePositionAwareLift) == uint32(wcdef.FeatureLift|wcdef.FeaturePositionAwareLift) {
@@ -148,8 +145,8 @@ func servedOptional(features uint32) []uint32 {
 // WindowCoveringServer implements for every axis, so its ValidatedElements
 // lists them as supported (WindowCoveringServer.ts:576-618 at db91886c;
 // W3-club1-04).
-func servedOptionalCommands(features uint32) []uint32 {
-	var out []uint32
+func servedOptionalCommands(features uint32) []datatype.CommandID {
+	var out []datatype.CommandID
 	if features&uint32(wcdef.FeatureLift) != 0 && features&uint32(wcdef.FeaturePositionAwareLift) == 0 {
 		out = append(out, wcdef.CmdGoToLiftPercentage)
 	}
@@ -170,11 +167,6 @@ func openOrClose(pct uint16, both func(uint16) command) command {
 	}
 	return both(10000)
 }
-
-// goToPercentageFieldValue is the LiftPercent100thsValue /
-// TiltPercent100thsValue context tag (window-covering-cluster.element.ts:95,
-// :99, id 0x0).
-const goToPercentageFieldValue uint8 = 0
 
 // Config carries the initial state and type-specific attributes for a
 // [WindowCoveringServer].
@@ -291,7 +283,7 @@ type axis struct {
 	// move is the running movement; nil when the axis stands still.
 	move *movement
 
-	attrCurrent, attrPercentage, attrTarget uint32
+	attrCurrent, attrPercentage, attrTarget datatype.AttributeID
 	// shift is the axis's position in OperationalStatus: lift bits 2-3,
 	// tilt bits 4-5 (window-covering-cluster.element.ts:130-131).
 	shift uint8
@@ -392,7 +384,7 @@ func New(cfg Config) (*WindowCoveringServer, error) {
 	// packages/node/src/behavior/state/validation/conformance-compiler.ts:734-746
 	// (disallowEnumValue :734 throws EnumValueConformanceError, :740).
 	for _, v := range []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value uint8
 	}{{wcdef.AttrType, cfg.Type}, {wcdef.AttrEndProductType, cfg.EndProductType}} {
 		if _, err := inst.CheckValue(v.attr, uint64(v.value), nil); err != nil {
@@ -400,7 +392,7 @@ func New(cfg Config) (*WindowCoveringServer, error) {
 		}
 	}
 	for _, p := range []struct {
-		attr    uint32
+		attr    datatype.AttributeID
 		value   uint16
 		unknown bool
 	}{
@@ -459,13 +451,13 @@ func NewWindowCoveringServer(cfg Config) *WindowCoveringServer {
 }
 
 // MatterClusterID returns the WindowCovering cluster ID (0x0102).
-func (s *WindowCoveringServer) MatterClusterID() uint32 { return wcdef.ClusterID }
+func (s *WindowCoveringServer) MatterClusterID() datatype.ClusterID { return wcdef.ClusterID }
 
 // MatterRead resolves the served WindowCovering attributes and the two
 // globals. The dispatcher synthesises only the list-valued globals; a
 // server that leaves FeatureMap and ClusterRevision to it answers
 // UnsupportedAttribute on every wildcard read.
-func (s *WindowCoveringServer) MatterRead(attrID uint32) (any, bool) {
+func (s *WindowCoveringServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -587,7 +579,7 @@ var (
 // calibration procedure; and ConfigStatus follows ([configStatusLocked]),
 // reported when it moved. In MaintenanceMode the movement commands answer
 // BUSY ([WindowCoveringServer.MatterInvoke]).
-func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -595,7 +587,7 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID uint32, v
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // write of [WindowCoveringServer.MatterWrite], changed when it moved Mode
 // or the ConfigStatus Mode drives — the attributes it notifies.
-func (s *WindowCoveringServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *WindowCoveringServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	changed, err := s.MatterWriteCommit(ctx, attrID, value)
 	return len(changed) > 0, err
 }
@@ -606,7 +598,7 @@ func (s *WindowCoveringServer) MatterWriteChanged(ctx context.Context, attrID ui
 // in effect. Mirrors matter.js: a commit names a property only when its
 // value differs (packages/node/src/behavior/state/managed/Datasource.ts:1476-1481,
 // the list handed on at :1319, at db021da0; F-db021da0-57).
-func (s *WindowCoveringServer) MatterWriteCommit(ctx context.Context, attrID uint32, value any) ([]uint32, error) {
+func (s *WindowCoveringServer) MatterWriteCommit(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		if attrID == wcdef.AttrMode {
@@ -646,7 +638,7 @@ func (s *WindowCoveringServer) MatterWriteCommit(ctx context.Context, attrID uin
 	// from the write, as matter.js emits each $Changed on the commit
 	// (queued with the write's session, Datasource.ts:1486-1492, emitted
 	// by postCommit, :1302-1317, at db021da0).
-	var changed []uint32 // ascending: ConfigStatus 0x0007, Mode 0x0017
+	var changed []datatype.AttributeID // ascending: ConfigStatus 0x0007, Mode 0x0017
 	if moved {
 		changed = append(changed, wcdef.AttrConfigStatus)
 	}
@@ -665,7 +657,7 @@ func (maintenanceErr) MatterStatusCode() im.StatusCode { return im.StatusBusy }
 
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
 // Mode is "RW VM".
-func (s *WindowCoveringServer) MinWritePrivilege(attrID uint32) uint8 {
+func (s *WindowCoveringServer) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
 	return s.inst.MinWritePrivilege(attrID)
 }
 
@@ -684,7 +676,7 @@ type command struct {
 // GoToLiftPercentage / GoToTiltPercentage the value on its axis
 // (:576-584, :598-606), StopMotion a stop (:566-570). A GoTo command of
 // an unserved axis is not in AcceptedCommandList and is refused here too.
-func (s *WindowCoveringServer) parseCommand(cmdID uint32, fields any) (command, error) {
+func (s *WindowCoveringServer) parseCommand(cmdID datatype.CommandID, fields any) (command, error) {
 	both := func(v uint16) command {
 		var c command
 		if s.lift != nil {
@@ -707,7 +699,7 @@ func (s *WindowCoveringServer) parseCommand(cmdID uint32, fields any) (command, 
 		if s.lift == nil {
 			return command{}, spec.Errorf(im.StatusUnsupportedCommand, "cover: GoToLiftPercentage without the Lift feature")
 		}
-		pct, err := extractPercent100ths(fields, "GoToLiftPercentage")
+		pct, err := liftPercent100ths(fields)
 		if err != nil {
 			return command{}, err
 		}
@@ -719,7 +711,7 @@ func (s *WindowCoveringServer) parseCommand(cmdID uint32, fields any) (command, 
 		if s.tilt == nil {
 			return command{}, spec.Errorf(im.StatusUnsupportedCommand, "cover: GoToTiltPercentage without the Tilt feature")
 		}
-		pct, err := extractPercent100ths(fields, "GoToTiltPercentage")
+		pct, err := tiltPercent100ths(fields)
 		if err != nil {
 			return command{}, err
 		}
@@ -737,7 +729,7 @@ func (s *WindowCoveringServer) parseCommand(cmdID uint32, fields any) (command, 
 // Without a [Mover] they accept the request and update internal state;
 // they return Success without forwarding anywhere. With one, see
 // [WindowCoveringServer.invokeMover].
-func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
 	}
@@ -797,7 +789,7 @@ func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID uint32, f
 // [WindowCoveringServer.SetTargetPosition] stored a newer one meanwhile,
 // which then stands (the host's report wins the overlap, by_design
 // BD-Matter-HostPort-OutsideTheSetterLock).
-func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID uint32, c command) error {
+func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.CommandID, c command) error {
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -863,8 +855,8 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID uint32, c 
 // does not move the targets or OperationalStatus. Without a Mover it does
 // not stop a simulated travel either.
 func (s *WindowCoveringServer) SetCurrentPosition(lift, tilt *uint16) {
-	s.setPositions(lift, tilt, "matter.windowcovering.inbound_position_clamped", func(a *axis, v uint16) (bool, []uint32) {
-		return storePosition(&a.current, &a.currentNull, v), []uint32{a.attrCurrent, a.attrPercentage}
+	s.setPositions(lift, tilt, "matter.windowcovering.inbound_position_clamped", func(a *axis, v uint16) (bool, []datatype.AttributeID) {
+		return storePosition(&a.current, &a.currentNull, v), []datatype.AttributeID{a.attrCurrent, a.attrPercentage}
 	})
 }
 
@@ -882,8 +874,8 @@ func (s *WindowCoveringServer) SetCurrentPosition(lift, tilt *uint16) {
 // that Mover then fails, the command does not restore its own target
 // over it.
 func (s *WindowCoveringServer) SetTargetPosition(lift, tilt *uint16) {
-	s.setPositions(lift, tilt, "matter.windowcovering.inbound_target_clamped", func(a *axis, v uint16) (bool, []uint32) {
-		return storePosition(&a.target, &a.targetNull, v), []uint32{a.attrTarget}
+	s.setPositions(lift, tilt, "matter.windowcovering.inbound_target_clamped", func(a *axis, v uint16) (bool, []datatype.AttributeID) {
+		return storePosition(&a.target, &a.targetNull, v), []datatype.AttributeID{a.attrTarget}
 	})
 }
 
@@ -906,8 +898,8 @@ func storePosition(pos *uint16, null *bool, v any) bool {
 
 // setPositions applies store to each served axis a value is given for,
 // clamping above 10000, and reports what changed.
-func (s *WindowCoveringServer) setPositions(lift, tilt *uint16, clampMsg string, store func(a *axis, v uint16) (bool, []uint32)) {
-	var report []uint32
+func (s *WindowCoveringServer) setPositions(lift, tilt *uint16, clampMsg string, store func(a *axis, v uint16) (bool, []datatype.AttributeID)) {
+	var report []datatype.AttributeID
 	s.mu.Lock()
 	for _, in := range []struct {
 		a *axis
@@ -1046,7 +1038,7 @@ func (s *WindowCoveringServer) tick(a *axis, m *movement) {
 		s.mu.Unlock()
 		return
 	}
-	changed := []uint32{a.attrCurrent, a.attrPercentage}
+	changed := []datatype.AttributeID{a.attrCurrent, a.attrPercentage}
 	if m.counter >= moveSteps {
 		a.current = m.target
 		s.setAxisStatusLocked(a, movementStopped)
@@ -1075,86 +1067,64 @@ func (s *WindowCoveringServer) tick(a *axis, m *movement) {
 // dispatcher synthesised an empty AcceptedCommandList — a covering that,
 // read by the book, accepts no command at all. Found by the chip-tool
 // data-model sweep.
-func (s *WindowCoveringServer) MatterAcceptedCommands() []uint32 {
+func (s *WindowCoveringServer) MatterAcceptedCommands() []datatype.CommandID {
 	return s.inst.MatterAcceptedCommands()
 }
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]: every
 // command answers with a status only.
-func (s *WindowCoveringServer) MatterGeneratedCommands() []uint32 {
+func (s *WindowCoveringServer) MatterGeneratedCommands() []datatype.CommandID {
 	return s.inst.MatterGeneratedCommands()
 }
 
 // MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege].
-func (s *WindowCoveringServer) MinInvokePrivilege(cmdID uint32) uint8 {
+func (s *WindowCoveringServer) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
 	return s.inst.MinInvokePrivilege(cmdID)
 }
 
 // MatterReportable lists the served attributes that move: all but the
 // fixed Type and EndProductType.
-func (s *WindowCoveringServer) MatterReportable() []uint32 { return s.inst.MatterReportable() }
+func (s *WindowCoveringServer) MatterReportable() []datatype.AttributeID {
+	return s.inst.MatterReportable()
+}
 
 // MatterAttributes implements [contract.ClusterAttributeLister]: the
 // attributes the served features make mandatory and the optional ones
 // served.
-func (s *WindowCoveringServer) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *WindowCoveringServer) MatterAttributes() []datatype.AttributeID {
+	return s.inst.MatterAttributes()
+}
 
-// extractPercent100ths pulls the LiftPercent100thsValue /
+// liftPercent100ths and tiltPercent100ths read LiftPercent100thsValue /
 // TiltPercent100thsValue (field 0, window-covering-cluster.element.ts:95,
-// :99) out of the GoToLiftPercentage / GoToTiltPercentage command fields.
-// The bridge decodes the command through the generated definition, so a
-// real invocation arrives as [wcdef.GoToLiftPercentageRequest] or
-// [wcdef.GoToTiltPercentageRequest] (a missing field already answered
+// :99) from the command's generated request,
+// [wcdef.GoToLiftPercentageRequest] or [wcdef.GoToTiltPercentageRequest],
+// by value or by pointer ([specserver.RequestOf]) — what the bridge's
+// definition decoder hands over (a missing field already answered
 // INVALID_COMMAND there, a value above 10000 CONSTRAINT_ERROR, as
-// matter.js's request schema answers them); a host that decodes the
-// command itself may pass the tag-keyed map of the bridge's generic
-// salvage path (bridge/fields_reader.go
-// decodeGenericTagMap, the value a uint64), and the bare uint16 and the
-// "percent"-keyed map stay accepted for direct callers. Values > 10000
-// are rejected with ConstraintError per
-// window-covering-cluster.element.ts:72, :76 constraint "max 10000".
-func extractPercent100ths(fields any, cmd string) (uint16, error) {
-	var pct uint16
-	switch v := fields.(type) {
-	case uint16:
-		pct = v
-	case wcdef.GoToLiftPercentageRequest:
-		pct = v.LiftPercent100thsValue
-	case *wcdef.GoToLiftPercentageRequest:
-		if v == nil {
-			return 0, fmt.Errorf("cover: %s carried no fields", cmd)
-		}
-		pct = v.LiftPercent100thsValue
-	case wcdef.GoToTiltPercentageRequest:
-		pct = v.TiltPercent100thsValue
-	case *wcdef.GoToTiltPercentageRequest:
-		if v == nil {
-			return 0, fmt.Errorf("cover: %s carried no fields", cmd)
-		}
-		pct = v.TiltPercent100thsValue
-	case map[uint8]any:
-		raw, ok := v[goToPercentageFieldValue]
-		if !ok {
-			return 0, fmt.Errorf("cover: %s missing Percent100thsValue (field 0)", cmd)
-		}
-		n, isUint := raw.(uint64)
-		if !isUint || n > math.MaxUint16 {
-			return 0, fmt.Errorf("cover: %s Percent100thsValue %v (%T) is not a uint16", cmd, raw, raw)
-		}
-		pct = uint16(n)
-	case map[string]any:
-		raw, ok := v["percent"]
-		if !ok {
-			return 0, fmt.Errorf("cover: %s missing percent field", cmd)
-		}
-		var castOK bool
-		pct, castOK = raw.(uint16)
-		if !castOK {
-			return 0, fmt.Errorf("cover: %s percent expected uint16, got %T", cmd, raw)
-		}
-	default:
-		return 0, fmt.Errorf("cover: %s expected map[uint8]any, a GoTo…PercentageRequest, uint16 or map[string]any, got %T", cmd, fields)
+// matter.js's request schema answers them) and what an in-process caller
+// builds. Any other payload is INVALID_COMMAND.
+func liftPercent100ths(fields any) (uint16, error) {
+	r, ok := specserver.RequestOf[wcdef.GoToLiftPercentageRequest](fields)
+	if !ok {
+		return 0, spec.Errorf(im.StatusInvalidCommand, "cover: GoToLiftPercentage expected windowcovering.GoToLiftPercentageRequest, got %T", fields)
 	}
+	return checkPercent100ths(r.LiftPercent100thsValue, "GoToLiftPercentage")
+}
+
+// tiltPercent100ths is [liftPercent100ths] for GoToTiltPercentage.
+func tiltPercent100ths(fields any) (uint16, error) {
+	r, ok := specserver.RequestOf[wcdef.GoToTiltPercentageRequest](fields)
+	if !ok {
+		return 0, spec.Errorf(im.StatusInvalidCommand, "cover: GoToTiltPercentage expected windowcovering.GoToTiltPercentageRequest, got %T", fields)
+	}
+	return checkPercent100ths(r.TiltPercent100thsValue, "GoToTiltPercentage")
+}
+
+// checkPercent100ths refuses a value above 10000 with CONSTRAINT_ERROR
+// (window-covering-cluster.element.ts:72, :76 constraint "max 10000") for
+// an in-process caller the definition decoder did not hold.
+func checkPercent100ths(pct uint16, cmd string) (uint16, error) {
 	// Constraint max 10000 per matter.js window-covering-cluster.element.ts:72, :76.
 	if pct > 10000 {
 		return 0, windowCoveringConstraintErr{fmt.Sprintf("cover: %s value %d exceeds constraint max 10000", cmd, pct)}

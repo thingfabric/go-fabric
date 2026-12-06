@@ -11,31 +11,38 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // scopeServer serves one list attribute and declares the scope it is
 // given, if any.
 type scopeServer struct {
-	cluster, attr uint32
-	declared      *contract.FabricScope
+	cluster  datatype.ClusterID
+	attr     datatype.AttributeID
+	declared *contract.FabricScope
 }
 
-func (s scopeServer) MatterClusterID() uint32 { return s.cluster }
-func (s scopeServer) MatterRead(attr uint32) (any, bool) {
+func (s scopeServer) MatterClusterID() datatype.ClusterID { return s.cluster }
+func (s scopeServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	if attr == s.attr {
 		return []uint8{}, true
 	}
 	return nil, false
 }
-func (scopeServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (scopeServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (scopeServer) MatterReportable() []uint32                             { return nil }
+
+func (scopeServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (scopeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (scopeServer) MatterReportable() []datatype.AttributeID { return nil }
 
 // declaringServer is a scopeServer that is a contract.FabricScopeDeclarer.
 type declaringServer struct{ scopeServer }
 
-func (s declaringServer) MatterFabricScope(attr uint32) (contract.FabricScope, bool) {
+func (s declaringServer) MatterFabricScope(attr datatype.AttributeID) (contract.FabricScope, bool) {
 	if attr != s.attr || s.declared == nil {
 		return contract.FabricScope{}, false
 	}
@@ -51,7 +58,7 @@ func (s declaringServer) MatterFabricScope(attr uint32) (contract.FabricScope, b
 func TestReadOneAttachesTheScopeOnARequest(t *testing.T) {
 	t.Parallel()
 	request := im.WithFabricFilter(context.Background(), true, 3)
-	path := func(srv contract.ClusterServer, attr uint32) im.ConcreteAttributePath {
+	path := func(srv contract.ClusterServer, attr datatype.AttributeID) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Endpoint: 1, Cluster: srv.MatterClusterID(), Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
 	ep := &Endpoint{ID: 1}
@@ -74,11 +81,11 @@ func TestReadOneAttachesTheScopeOnARequest(t *testing.T) {
 		var a uint32
 		switch s := c.srv.(type) {
 		case scopeServer:
-			a = s.attr
+			a = uint32(s.attr)
 		case declaringServer:
-			a = s.attr
+			a = uint32(s.attr)
 		}
-		res := readOne(c.ctx, ep, c.srv, path(c.srv, a))
+		res := readOne(c.ctx, ep, c.srv, path(c.srv, datatype.AttributeID(a)))
 		if res.Status != im.StatusSuccess {
 			t.Fatalf("%s: status %v", c.name, res.Status)
 		}
@@ -125,7 +132,7 @@ func TestSpecInstanceDeclaresItsDefinitionsScope(t *testing.T) {
 		t.Errorf("Sensitive: %+v %v", s, ok)
 	}
 	for _, attr := range []uint32{0x0002, 0x0009} {
-		if s, ok := inst.MatterFabricScope(attr); ok {
+		if s, ok := inst.MatterFabricScope(datatype.AttributeID(attr)); ok {
 			t.Errorf("0x%04X: declared %+v", attr, s)
 		}
 	}

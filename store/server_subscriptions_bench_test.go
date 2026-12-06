@@ -30,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/store"
@@ -58,7 +59,7 @@ func concretePaths(n int) []im.ConcreteAttributePath {
 	out := make([]im.ConcreteAttributePath, n)
 	for i := range out {
 		out[i] = im.ConcreteAttributePath{
-			Endpoint: uint16(1 + i%254), Cluster: 0x0006 + uint32(i/254), Attribute: uint32(i % 7), //nolint:gosec // G115: i < im.MaxReadPaths
+			Endpoint: datatype.EndpointNumber(1 + i%254), Cluster: 0x0006 + datatype.ClusterID(i/254), Attribute: datatype.AttributeID(i % 7), //nolint:gosec // G115: i < im.MaxReadPaths
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		}
 	}
@@ -71,7 +72,7 @@ func widestPaths(n int) []im.ConcreteAttributePath {
 	out := make([]im.ConcreteAttributePath, n)
 	for i := range out {
 		out[i] = im.ConcreteAttributePath{
-			Node: ^uint64(0), Endpoint: 0xFFFE, Cluster: 0xFFFFFFFE, Attribute: 0xFFFFFFFE, ListIndex: 0xFFFE,
+			Node: datatype.NodeID(^uint64(0)), Endpoint: 0xFFFE, Cluster: 0xFFFFFFFE, Attribute: 0xFFFFFFFE, ListIndex: 0xFFFE,
 			HasNode: true, HasEndpoint: true, HasCluster: true, HasAttribute: true, HasListIndex: true,
 			WildcardPathFlags: 0xFFFFFFFF,
 		}

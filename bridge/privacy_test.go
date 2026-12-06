@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -21,7 +23,7 @@ import (
 // (review II, R2-P6-err-0312).
 func TestRefuseUnicastPrivacy(t *testing.T) {
 	t.Parallel()
-	plain := append((&message.Header{SessionID: 7, MessageCounter: 0xCAFE}).Marshal(), bytes.Repeat([]byte{0x42}, 32)...)
+	plain := append(headerBytes(message.Header{SessionID: 7, MessageCounter: 0xCAFE}), bytes.Repeat([]byte{0x42}, 32)...)
 	orig := append([]byte(nil), plain...)
 	if err := refuseUnicastPrivacy(plain); err != nil || !bytes.Equal(plain, orig) {
 		t.Fatalf("a frame without the P bit: err=%v, mutated=%v", err, !bytes.Equal(plain, orig))
@@ -29,11 +31,11 @@ func TestRefuseUnicastPrivacy(t *testing.T) {
 	if err := refuseUnicastPrivacy([]byte{0x01, 0x02}); err != nil {
 		t.Fatalf("a short buffer: %v, want nil (the header decode reports it)", err)
 	}
-	pase := append((&message.Header{SessionID: 0, Privacy: true}).Marshal(), make([]byte, 32)...)
+	pase := append(headerBytes(message.Header{SessionID: 0, Privacy: true}), make([]byte, 32)...)
 	if err := refuseUnicastPrivacy(pase); !errors.Is(err, errPrivacyOnUnsecured) {
 		t.Fatalf("P bit on session 0: %v", err)
 	}
-	unicast := append((&message.Header{SessionID: 0x1234, MessageCounter: 1, Privacy: true}).Marshal(), make([]byte, 32)...)
+	unicast := append(headerBytes(message.Header{SessionID: 0x1234, MessageCounter: 1, Privacy: true}), make([]byte, 32)...)
 	if err := refuseUnicastPrivacy(unicast); !errors.Is(err, errPrivacyOnUnicast) {
 		t.Fatalf("P bit on a unicast session: %v", err)
 	}
@@ -53,7 +55,7 @@ func TestPrivacy_UnicastWithPBitIsDroppedThroughDispatch(t *testing.T) {
 			t.Fatal(err)
 		}
 		b.AttachSessionLookup(sessionLookupFunc(func(uint16) (*channel.Session, bool) { return sess, true }))
-		datagram := append((&message.Header{SessionID: 0x1234, MessageCounter: 1, Privacy: true}).Marshal(), bytes.Repeat([]byte{0xCC}, 32)...)
+		datagram := append(headerBytes(message.Header{SessionID: 0x1234, MessageCounter: 1, Privacy: true}), bytes.Repeat([]byte{0xCC}, 32)...)
 		if err := b.dispatch(context.Background(), datagram, loopbackSrc()); !errors.Is(err, errPrivacyOnUnicast) {
 			t.Fatalf("dispatch of a unicast P frame: %v, want errPrivacyOnUnicast", err)
 		}
@@ -73,12 +75,12 @@ func TestSendReply_NeverSetsThePrivacyFlag(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		const (
-			localSessionID uint16 = 7
-			peerSessionID  uint16 = 0x1234
+			localSessionID datatype.SessionID = 7
+			peerSessionID  datatype.SessionID = 0x1234
 		)
 		bridgeSess, peerSess := activitySessionPair(t, peerSessionID)
 		b.AttachSessionLookup(sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-			if id == localSessionID {
+			if datatype.SessionID(id) == localSessionID {
 				return bridgeSess, true
 			}
 			return nil, false

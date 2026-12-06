@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -24,10 +25,10 @@ type Advertise struct {
 	Name string
 	// DeviceType is the commissioner's device type (DT and `_T<type>`);
 	// 0 omits both, as matter.js's optional deviceType.
-	DeviceType uint32
+	DeviceType datatype.DeviceTypeID
 	// VendorID and ProductID are the VP TXT key and the `_V<vendor>`
 	// subtype; a VendorID of 0 is our fabric's vendor ID.
-	VendorID  uint16
+	VendorID  datatype.VendorID
 	ProductID uint16
 	// PrivacyMasked omits VP and `_V<vendor>`, matter.js's
 	// omitPrivateDetails (packages/protocol/src/advertisement/
@@ -39,7 +40,7 @@ type Advertise struct {
 // port, through adv (mdns.NewResponder when nil, then closed by
 // [Controller.Close]). The instance id is 8 random bytes, as matter.js's
 // MdnsAdvertiser.createInstanceId (MdnsAdvertiser.ts:102-104).
-func (c *Controller) advertise(ctx context.Context, a Advertise, adv mdns.Advertiser, vendor uint16) error {
+func (c *Controller) advertise(ctx context.Context, a Advertise, adv mdns.Advertiser, vendor datatype.VendorID) error {
 	adv = c.openAdvertiser(adv)
 	if a.VendorID == 0 {
 		a.VendorID = vendor

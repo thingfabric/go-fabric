@@ -26,6 +26,7 @@ import (
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/node"
@@ -48,7 +49,7 @@ func (cp *clientPair) updateCertificate(t *testing.T) error {
 }
 
 // deviceFabricIndex is the device's index of the fabric (deviceFabric).
-func (cp *clientPair) deviceFabricIndex(t *testing.T) uint8 {
+func (cp *clientPair) deviceFabricIndex(t *testing.T) datatype.FabricIndex {
 	t.Helper()
 	fs, err := cp.pair.Device.Node().FabricInfos(parityCtx(t))
 	if err != nil || len(fs) != 1 {
@@ -58,7 +59,7 @@ func (cp *clientPair) deviceFabricIndex(t *testing.T) uint8 {
 }
 
 func (cp *clientPair) storeFabricIndex(i uint8) {
-	client.UpdateRecord(cp.node, func(r *client.Record) { r.FabricIndexOnPeer = i })
+	client.UpdateRecord(cp.node, func(r *client.Record) { r.FabricIndexOnPeer = datatype.FabricIndex(i) })
 }
 
 // busyBreadcrumb is device.setStateOf(GeneralCommissioningServer,
@@ -106,7 +107,7 @@ type failingStore struct {
 	failing atomic.Bool
 }
 
-func (s *failingStore) Save(id string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
+func (s *failingStore) Save(id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	if s.failing.Load() {
 		return errors.New("simulated storage failure")
 	}

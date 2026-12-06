@@ -16,6 +16,7 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -62,7 +63,9 @@ func TestSubscriptionAliveFollowsTheReportsHooks(t *testing.T) {
 						}
 						record("changed")
 					},
-					Event:                     func(uint16, uint32, uint32, client.EventData, any) { record("event") },
+					Event: func(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, client.EventData, any) {
+						record("event")
+					},
 					SubscriptionStatusChanged: func(active bool) { live.Store(active) },
 					SubscriptionAlive:         func() { record("alive") },
 				}
@@ -81,8 +84,9 @@ func TestSubscriptionAliveFollowsTheReportsHooks(t *testing.T) {
 					SubscriptionID: id, HasSubscription: true,
 					Reports:      []im.AttributeReport{value(0, basicinfo.ClusterID, 2, 9, tlvNode(uintNode(0xFFF3)))},
 					EventReports: []im.EventReport{startUp(11)},
-				}.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+				}.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 					interaction.Raw(v.Value.(spec.Node)).EncodeTLV(e, tag)
+					return nil
 				})
 			}))
 		status := sr.next(t)
@@ -157,8 +161,9 @@ func TestSubscriptionAliveNotAfterStop(t *testing.T) {
 		sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: 0x7103, ProtocolID: im.InteractionModelProtocolID},
 			encode(t, func(e *tlv.Encoder) {
 				im.ReportData{SubscriptionID: id, HasSubscription: true, Reports: []im.AttributeReport{value(0, basicinfo.ClusterID, 2, 10, tlvNode(uintNode(0xFFF4)))}}.MarshalTLV(e,
-					func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+					func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 						interaction.Raw(v.Value.(spec.Node)).EncodeTLV(e, tag)
+						return nil
 					})
 			}))
 		status := sr.next(t)
@@ -246,8 +251,8 @@ func TestEstablishedAliveFollowsThePrimingReportsHooks(t *testing.T) {
 			case r.Path.Endpoint == 1:
 				light = append(light, r)
 			case r.Path.Cluster == descriptor.ClusterID && r.Path.Attribute == descriptor.AttrPartsList:
-				light = append(light, value(0, descriptor.ClusterID, descriptor.AttrPartsList, r.DataVersion+1, listN(1)))
-				root = append(root, value(0, descriptor.ClusterID, descriptor.AttrPartsList, r.DataVersion, listN()))
+				light = append(light, value(0, descriptor.ClusterID, descriptor.AttrPartsList, uint32(r.DataVersion+1), listN(1)))
+				root = append(root, value(0, descriptor.ClusterID, descriptor.AttrPartsList, uint32(r.DataVersion), listN()))
 			default:
 				root = append(root, r)
 			}

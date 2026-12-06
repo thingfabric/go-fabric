@@ -13,6 +13,7 @@ import (
 	rvcrdef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	sadef "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -68,7 +69,7 @@ func (a *vacuumArea) declaration() device.Declaration {
 		Selector: a, Skipper: a,
 		Initial: sadef.Patch{
 			SupportedMaps: &maps, SupportedAreas: &areas,
-			Null: []uint32{sadef.AttrCurrentArea, sadef.AttrEstimatedEndTime}, // served, null
+			Null: []datatype.AttributeID{sadef.AttrCurrentArea, sadef.AttrEstimatedEndTime}, // served, null
 		},
 	}
 }

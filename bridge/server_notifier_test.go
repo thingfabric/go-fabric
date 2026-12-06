@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
@@ -34,9 +35,9 @@ func newNotifyingServer(id uint32) *notifyingServer {
 	return &notifyingServer{id: id, cbs: map[int]func(){}}
 }
 
-func (s *notifyingServer) MatterClusterID() uint32 { return s.id }
+func (s *notifyingServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 
-func (s *notifyingServer) MatterRead(attrID uint32) (any, bool) {
+func (s *notifyingServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -45,9 +46,13 @@ func (s *notifyingServer) MatterRead(attrID uint32) (any, bool) {
 	return s.value, true
 }
 
-func (*notifyingServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*notifyingServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*notifyingServer) MatterReportable() []uint32                             { return []uint32{0} }
+func (*notifyingServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*notifyingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (*notifyingServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
 
 func (s *notifyingServer) OnMatterValueChanged(cb func()) func() {
 	s.mu.Lock()
@@ -90,7 +95,7 @@ func (s *notifyingServer) subscriptions() int {
 // cluster server, and notifies.
 type selfServingSource struct{ *notifyingServer }
 
-func (selfServingSource) MatterDeviceType() uint16 { return 0x0073 }
+func (selfServingSource) MatterDeviceType() datatype.DeviceTypeID { return 0x0073 }
 
 func (s selfServingSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.notifyingServer}
@@ -98,9 +103,9 @@ func (s selfServingSource) MatterClusterServers() []contract.ClusterServer {
 
 // newSourceHarness is a secure harness over one bridged endpoint whose
 // source is src.
-func newSourceHarness(t *testing.T, src contract.EndpointSource) (h *secureHarness, ep uint16) {
+func newSourceHarness(t *testing.T, src contract.EndpointSource) (h *secureHarness, ep datatype.EndpointNumber) {
 	t.Helper()
-	h = newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+	h = newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatalf("endpoint.New: %v", err)
@@ -120,7 +125,7 @@ func newSourceHarness(t *testing.T, src contract.EndpointSource) (h *secureHarne
 
 // subscribeTo attaches a subscription manager whose one subscription
 // covers the cluster on ep and returns the spy it reports to.
-func subscribeTo(t *testing.T, h *secureHarness, ep uint16, clusterID uint32) (*subscription.Manager, *reachAttrReporterSpy) {
+func subscribeTo(t *testing.T, h *secureHarness, ep datatype.EndpointNumber, clusterID datatype.ClusterID) (*subscription.Manager, *reachAttrReporterSpy) {
 	t.Helper()
 	spy := &reachAttrReporterSpy{}
 	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
@@ -135,14 +140,14 @@ func subscribeTo(t *testing.T, h *secureHarness, ep uint16, clusterID uint32) (*
 }
 
 // reported is every attribute of clusterID the spy saw.
-func (s *reachAttrReporterSpy) reported(clusterID uint32) []uint32 {
+func (s *reachAttrReporterSpy) reported(clusterID datatype.ClusterID) []uint32 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []uint32
 	for _, call := range s.calls {
 		for _, p := range call {
 			if p.Cluster == clusterID {
-				out = append(out, p.Attribute)
+				out = append(out, uint32(p.Attribute))
 			}
 		}
 	}
@@ -159,16 +164,16 @@ func TestServerChangeNotifierIsHeardWithoutASourceNotifier(t *testing.T) {
 		srv := newNotifyingServer(0xFFF1_FC02)
 		h := newAppHarness(t, appDevice{deviceType: 0x0073, servers: []contract.ClusterServer{srv}})
 		ep := h.endpoints[0x0073]
-		mgr, spy := subscribeTo(t, h.secureHarness, ep, srv.id)
-		endpointOf := h.bridge.Topology().FindByID(ep)
-		before := endpointOf.ClusterDataVersion(srv.id)
+		mgr, spy := subscribeTo(t, h.secureHarness, datatype.EndpointNumber(ep), datatype.ClusterID(srv.id))
+		endpointOf := h.bridge.Topology().FindByID(datatype.EndpointNumber(ep))
+		before := endpointOf.ClusterDataVersion(datatype.ClusterID(srv.id))
 
 		srv.set(7)
-		if endpointOf.ClusterDataVersion(srv.id) == before {
+		if endpointOf.ClusterDataVersion(datatype.ClusterID(srv.id)) == before {
 			t.Error("the change did not advance the cluster's DataVersion")
 		}
 		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-		if got := spy.reported(srv.id); !slices.Equal(got, []uint32{0}) {
+		if got := spy.reported(datatype.ClusterID(srv.id)); !slices.Equal(got, []uint32{0}) {
 			t.Errorf("reported attributes %v, want [0]", got)
 		}
 	})
@@ -181,13 +186,13 @@ func TestSourceThatIsAServerIsSubscribedOnce(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		srv := newNotifyingServer(0xFFF1_FC03)
 		h, ep := newSourceHarness(t, selfServingSource{srv})
-		mgr, spy := subscribeTo(t, h, ep, srv.id)
+		mgr, spy := subscribeTo(t, h, ep, datatype.ClusterID(srv.id))
 		if n := srv.subscriptions(); n != 1 {
 			t.Fatalf("the source is subscribed %d times, want 1", n)
 		}
 		srv.set(9)
 		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-		if got := spy.reported(srv.id); !slices.Equal(got, []uint32{0}) {
+		if got := spy.reported(datatype.ClusterID(srv.id)); !slices.Equal(got, []uint32{0}) {
 			t.Errorf("reported attributes %v, want [0]", got)
 		}
 	})

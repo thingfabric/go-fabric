@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestClientIOTimePush: without a host push, the time pushed to a camera
@@ -21,7 +22,7 @@ func TestClientIOTimePush(t *testing.T) {
 	at := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	var got tsdef.SetUtcTimeRequest
 	var where target
-	io := &clientIO{clk: clocktest.New(at), send: func(_ context.Context, t target, cluster, command uint32, fields spec.Encodable) (any, error) {
+	io := &clientIO{clk: clocktest.New(at), send: func(_ context.Context, t target, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
 		if cluster == tsdef.ClusterID && command == tsdef.CmdSetUtcTime {
 			got, where = fields.(tsdef.SetUtcTimeRequest), t
 		}
@@ -42,7 +43,7 @@ func TestClientIOAbandon(t *testing.T) {
 	f.batch()
 	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 9 }))
 	io := &clientIO{svc: f.svc}
-	if err := io.abandonSession(context.Background(), target{psCamera, psEndpoint}, 9); err != nil {
+	if err := io.abandonSession(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.sessions()) != 0 {

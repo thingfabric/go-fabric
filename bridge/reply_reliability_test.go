@@ -29,6 +29,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -41,7 +42,7 @@ import (
 // UnsupportedEndpoint path, which still produces a full IM response —
 // exactly the pure-outcome-report shape [Bridge.sendReplyReliable]'s
 // idempotency contract requires.
-const unreliabilityTestEndpoint uint16 = 99
+const unreliabilityTestEndpoint datatype.EndpointNumber = 99
 
 // dispatchReliabilityTestRequest wires an ack tracker into a fresh
 // started bridge, seals proto and payload on its PASE test session,

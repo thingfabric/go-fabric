@@ -58,7 +58,7 @@ func (m *gatedPresetStore) arm() {
 // holds, and a restart serves it.
 func TestPresetStoreHoldsThePairAfterAConcurrentClear(t *testing.T) {
 	t.Parallel()
-	second := func(heat int16) thermo.Preset {
+	second := func(heat int16) tdef.PresetStruct {
 		p := setpointPreset(2, heat, 2700)
 		p.PresetScenario = tdef.PresetScenarioUnoccupied
 		return p
@@ -68,7 +68,7 @@ func TestPresetStoreHoldsThePairAfterAConcurrentClear(t *testing.T) {
 		write func(*thermo.ThermostatServer) error
 	}{
 		{"SetPresets", func(srv *thermo.ThermostatServer) error {
-			return srv.SetPresets(context.Background(), []thermo.Preset{setpointPreset(1, 2100, 2600), second(1800)})
+			return srv.SetPresets(context.Background(), []tdef.PresetStruct{setpointPreset(1, 2100, 2600), second(1800)})
 		}},
 		{"SetActivePresetHandle", func(srv *thermo.ThermostatServer) error {
 			return srv.SetActivePresetHandle(context.Background(), []byte{2})
@@ -79,8 +79,8 @@ func TestPresetStoreHoldsThePairAfterAConcurrentClear(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				ps := &gatedPresetStore{entered: make(chan struct{}), release: make(chan struct{})}
-				cfg := thermostatConfig(5, []thermo.Preset{setpointPreset(1, 2000, 2600), second(1800)})
-				cfg.PresetTypes = append(cfg.PresetTypes, thermo.PresetType{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 5})
+				cfg := thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2000, 2600), second(1800)})
+				cfg.PresetTypes = append(cfg.PresetTypes, tdef.PresetTypeStruct{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 5})
 				cfg.PresetStore = ps
 				srv := mustNew(t, cfg)
 				if err := activate(t, srv, []byte{1}); err != nil {

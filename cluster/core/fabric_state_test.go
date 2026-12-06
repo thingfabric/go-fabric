@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -27,13 +28,13 @@ func TestBindingDropFabricReportsTheSaveError(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got := b.MatterHeldFabrics(); !slices.Equal(got, []uint8{1, 2}) {
+	if got := b.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Fatalf("held %v, want [1 2]", got)
 	}
 	if err := b.MatterDropFabric(context.Background(), 1); !errors.Is(err, refused) {
 		t.Errorf("MatterDropFabric(1) = %v, want the save error", err)
 	}
-	if got := b.MatterHeldFabrics(); !slices.Equal(got, []uint8{2}) {
+	if got := b.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{2}) {
 		t.Errorf("held after the drop %v, want [2]", got)
 	}
 	// Nothing of fabric 1 is held, but the failed save is owed: the second
@@ -42,7 +43,7 @@ func TestBindingDropFabricReportsTheSaveError(t *testing.T) {
 	if err := b.MatterDropFabric(context.Background(), 1); !errors.Is(err, refused) {
 		t.Errorf("a second MatterDropFabric(1) = %v, want the owed save's error", err)
 	}
-	if got := b.MatterHeldFabrics(); !slices.Equal(got, []uint8{2}) {
+	if got := b.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{2}) {
 		t.Errorf("held after the second drop %v, want [2]", got)
 	}
 }
@@ -56,7 +57,7 @@ func TestScenesDropFabricForgetsTheSceneInfo(t *testing.T) {
 	state := core.NewScenesState(nil)
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       state,
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -66,13 +67,13 @@ func TestScenesDropFabricForgetsTheSceneInfo(t *testing.T) {
 	if _, ok := srv.MatterReadFiltered(im.WithFabricFilter(ctx, false, 2), 0x0002); !ok {
 		t.Fatal("FabricSceneInfo not read")
 	}
-	if got := srv.MatterHeldFabrics(); !slices.Equal(got, []uint8{1, 2}) {
+	if got := srv.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Fatalf("held %v, want [1 2]", got)
 	}
 	if err := srv.MatterDropFabric(ctx, 1); err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.MatterHeldFabrics(); !slices.Equal(got, []uint8{2}) {
+	if got := srv.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{2}) {
 		t.Errorf("held after dropping fabric 1 %v, want [2]", got)
 	}
 }

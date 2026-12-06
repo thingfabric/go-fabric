@@ -16,6 +16,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -60,7 +61,7 @@ type Resolution struct {
 	// Entry is the binding entry.
 	Entry Entry
 	// SourceEndpoint is the endpoint whose Binding server holds the entry.
-	SourceEndpoint uint16
+	SourceEndpoint datatype.EndpointNumber
 	// Peer is the bound node's peer (KindClient).
 	Peer *peer.Peer
 	// Interaction is the interaction with Peer, connecting when it has no
@@ -70,13 +71,13 @@ type Resolution struct {
 	// (KindServer), or — as matter.js materialises a group's endpoint under
 	// the source endpoint's number (BindingManager.ts:455 at db91886c) — the source
 	// endpoint (KindGroup).
-	Endpoint uint16
+	Endpoint datatype.EndpointNumber
 	// Group sends to the bound group (KindGroup).
 	Group GroupTarget
 	// Clients are the source endpoint's declared client clusters the entry
 	// directs, bindable ones only — what matter.js installs on the
 	// resolution's endpoint (BindingManager.ts:339, :472, :579-583).
-	Clients []uint32
+	Clients []datatype.ClusterID
 }
 
 // Peers is where the manager takes the peer of a node entry from —
@@ -107,14 +108,14 @@ type GroupTarget interface {
 // group peer `peers.forAddress({fabricIndex, NodeId.fromGroupId(group)})`
 // (BindingManager.ts:458-461).
 type GroupSender interface {
-	Sender(ctx context.Context, fabricIndex uint8, groupID uint16) (GroupTarget, error)
+	Sender(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (GroupTarget, error)
 }
 
 // GroupSenderFunc adapts a function to [GroupSender].
-type GroupSenderFunc func(ctx context.Context, fabricIndex uint8, groupID uint16) (GroupTarget, error)
+type GroupSenderFunc func(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (GroupTarget, error)
 
 // Sender implements [GroupSender].
-func (f GroupSenderFunc) Sender(ctx context.Context, fabricIndex uint8, groupID uint16) (GroupTarget, error) {
+func (f GroupSenderFunc) Sender(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (GroupTarget, error) {
 	return f(ctx, fabricIndex, groupID)
 }
 
@@ -125,18 +126,18 @@ type Topology interface {
 	// NodeID is our node id on the fabric; false when the fabric is not
 	// ours — matter.js `fabrics.has` / `fabrics.for(index).nodeId`
 	// (BindingManager.ts:276, :645-650).
-	NodeID(fabricIndex uint8) (uint64, bool)
+	NodeID(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool)
 	// HasEndpoint reports whether the endpoint exists (:284).
-	HasEndpoint(endpoint uint16) bool
+	HasEndpoint(endpoint datatype.EndpointNumber) bool
 	// HasServer reports whether the endpoint serves the cluster
 	// (#endpointHasClusterServer, :550-554).
-	HasServer(endpoint uint16, cluster uint32) bool
+	HasServer(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool
 	// ClientClusters are the endpoint's declared client clusters — its
 	// type's clientClusters (:566).
-	ClientClusters(endpoint uint16) []uint32
+	ClientClusters(endpoint datatype.EndpointNumber) []datatype.ClusterID
 	// HasGroupKey reports whether the fabric maps the group to a key set
 	// it holds (#holdsGroupKey, :482-490).
-	HasGroupKey(fabricIndex uint8, groupID uint16) bool
+	HasGroupKey(fabricIndex datatype.FabricIndex, groupID datatype.GroupID) bool
 }
 
 // Config configures a [Manager].
@@ -162,7 +163,7 @@ var ErrNoTopology = errors.New("binding: a Manager needs a Topology")
 // (BindingManager.ts:23). Its address is its identity
 // (#isRegisteredGroup compares items, :543-548); seq orders a wake.
 type item struct {
-	source uint16
+	source datatype.EndpointNumber
 	entry  Entry
 	key    string
 	seq    uint64
@@ -249,7 +250,7 @@ func (b *bindingPeriod) connect(link peerLink, p *peer.Peer) error {
 // regKey identifies a registered group entry: its source endpoint and its
 // entry key.
 type regKey struct {
-	source uint16
+	source datatype.EndpointNumber
 	key    string
 }
 
@@ -292,8 +293,8 @@ type Manager struct {
 	closed      bool
 	established []*handler
 	removed     []*handler
-	attached    map[uint16]attachment
-	rechecks    map[uint8]bool
+	attached    map[datatype.EndpointNumber]attachment
+	rechecks    map[datatype.FabricIndex]bool
 	seq         uint64
 	// registered is every registered group entry, resolved or waiting for
 	// the fabric to hold a key for its group. Mirrors matter.js
@@ -307,7 +308,7 @@ type Manager struct {
 
 	// state is the worker's; stateMu lets Established read it.
 	stateMu sync.Mutex
-	records map[uint16]*record
+	records map[datatype.EndpointNumber]*record
 	// created are the peers the manager made for a client entry — the set
 	// held none for the node before (peerSet.Has) — by node address, with
 	// their binding periods (releaseUnbound).
@@ -323,8 +324,8 @@ func New(cfg Config) (*Manager, error) {
 	}
 	m := &Manager{
 		cfg: cfg, log: cfg.Logger, link: realLink{},
-		wake: make(chan struct{}, 1), attached: map[uint16]attachment{}, rechecks: map[uint8]bool{},
-		registered: map[regKey]*item{}, records: map[uint16]*record{}, created: map[handshake.PeerAddress]*createdPeer{},
+		wake: make(chan struct{}, 1), attached: map[datatype.EndpointNumber]attachment{}, rechecks: map[datatype.FabricIndex]bool{},
+		registered: map[regKey]*item{}, records: map[datatype.EndpointNumber]*record{}, created: map[handshake.PeerAddress]*createdPeer{},
 	}
 	if m.log == nil {
 		m.log = slog.New(slog.DiscardHandler)
@@ -393,7 +394,7 @@ func (m *Manager) signal() {
 // entry a later write adds or removes (:127-157). A server already
 // attached to the endpoint is detached first ([Manager.Detach]);
 // attaching the same server again does nothing.
-func (m *Manager) Attach(endpoint uint16, b *mattercore.Binding) {
+func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding) {
 	if b == nil {
 		return
 	}
@@ -407,7 +408,7 @@ func (m *Manager) Attach(endpoint uint16, b *mattercore.Binding) {
 		m.mu.Unlock()
 		return
 	}
-	stop := b.OnChange(func(_ uint8, added, removed []bindingdef.TargetStruct) {
+	stop := b.OnChange(func(_ datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
 		// BindingServer registers the added entries, then unregisters
 		// the removed ones (:136-148).
 		for _, e := range added {
@@ -435,7 +436,7 @@ func (m *Manager) Attach(endpoint uint16, b *mattercore.Binding) {
 // emits removed for each of its established bindings — matter.js
 // BindingManager.disposeServer (BindingManager.ts:191-228), which the
 // server's disposal calls.
-func (m *Manager) Detach(endpoint uint16) {
+func (m *Manager) Detach(endpoint datatype.EndpointNumber) {
 	m.mu.Lock()
 	a, had := m.attached[endpoint]
 	delete(m.attached, endpoint)
@@ -449,10 +450,10 @@ func (m *Manager) Detach(endpoint uint16) {
 
 // Attached are the endpoints whose Binding server the manager listens
 // to, ascending.
-func (m *Manager) Attached() []uint16 {
+func (m *Manager) Attached() []datatype.EndpointNumber {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := make([]uint16, 0, len(m.attached))
+	out := make([]datatype.EndpointNumber, 0, len(m.attached))
 	for ep := range m.attached {
 		out = append(out, ep)
 	}
@@ -465,7 +466,7 @@ func (m *Manager) Attached() []uint16 {
 // 119-129), which records a group entry as registered at once and
 // resolves it later. An entry already registered under its key is left
 // alone.
-func (m *Manager) Register(sourceEndpoint uint16, entry Entry) {
+func (m *Manager) Register(sourceEndpoint datatype.EndpointNumber, entry Entry) {
 	m.mu.Lock()
 	m.seq++
 	it := &item{source: sourceEndpoint, entry: entry, key: entry.Key(), seq: m.seq}
@@ -486,7 +487,7 @@ func (m *Manager) Register(sourceEndpoint uint16, entry Entry) {
 
 // known reports whether an entry of key is tracked: pending, established
 // or dormant.
-func (m *Manager) known(source uint16, key string) bool {
+func (m *Manager) known(source datatype.EndpointNumber, key string) bool {
 	m.stateMu.Lock()
 	defer m.stateMu.Unlock()
 	r := m.records[source]
@@ -501,7 +502,7 @@ func (m *Manager) known(source uint16, key string) bool {
 
 // forgetRegisteredLocked drops the registered group entries of a source
 // endpoint. Called with mu held.
-func (m *Manager) forgetRegisteredLocked(source uint16) {
+func (m *Manager) forgetRegisteredLocked(source datatype.EndpointNumber) {
 	for k := range m.registered {
 		if k.source == source {
 			delete(m.registered, k)
@@ -512,7 +513,7 @@ func (m *Manager) forgetRegisteredLocked(source uint16) {
 // Unregister forgets entry of the Binding server on sourceEndpoint in the
 // background, emitting removed when it was established — matter.js
 // BindingManager.unregister (BindingManager.ts:147-157).
-func (m *Manager) Unregister(sourceEndpoint uint16, entry Entry) {
+func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry Entry) {
 	key := entry.Key()
 	// The group entry is no longer registered from now on, also for a
 	// resolution under way (BindingManager.ts:131-136).
@@ -591,7 +592,7 @@ func (m *Manager) Established() []Resolution {
 // sets changed: the group entries of the fabric that now hold a key
 // resolve. Calls coalesce into one recheck, run after the change is
 // complete — matter.js #scheduleGroupRecheck (BindingManager.ts:513-520).
-func (m *Manager) GroupKeysChanged(fabricIndex uint8) {
+func (m *Manager) GroupKeysChanged(fabricIndex datatype.FabricIndex) {
 	m.mu.Lock()
 	if m.closing || m.rechecks[fabricIndex] {
 		m.mu.Unlock()
@@ -622,7 +623,7 @@ func (m *Manager) Close() {
 	}
 	m.closing = true
 	atts := m.attached
-	m.attached = map[uint16]attachment{}
+	m.attached = map[datatype.EndpointNumber]attachment{}
 	// The disposal is the last work: post refuses everything from here on.
 	m.queue = append(m.queue, func() {
 		m.stateMu.Lock()
@@ -646,7 +647,7 @@ func (m *Manager) Close() {
 	m.wg.Wait()
 }
 
-func sortedKeys[K uint8 | uint16 | string, V any](mp map[K]V) []K {
+func sortedKeys[K ~uint8 | ~uint16 | ~string, V any](mp map[K]V) []K {
 	out := make([]K, 0, len(mp))
 	for k := range mp {
 		out = append(out, k)

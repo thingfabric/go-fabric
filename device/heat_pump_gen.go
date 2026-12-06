@@ -7,13 +7,14 @@ package device
 
 import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // HeatPump device type identity: 0x0309, revision 1.
 const (
-	HeatPumpID       schema.DeviceTypeID = 0x0309
-	HeatPumpRevision uint16              = 1
+	HeatPumpID       datatype.DeviceTypeID = 0x0309
+	HeatPumpRevision uint16                = 1
 )
 
 // HeatPumpType returns the HeatPump device type, matter.js's packages/node/src/devices/heat-pump.ts;

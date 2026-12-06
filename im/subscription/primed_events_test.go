@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -35,7 +36,7 @@ func TestPrimedEventsAreNotReportedAgain(t *testing.T) {
 		}
 		return m, log, sub
 	}
-	emit := func(m *Manager, log *im.EventLog) uint64 {
+	emit := func(m *Manager, log *im.EventLog) datatype.EventNumber {
 		n := log.Append(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: 0x003B, EventID: 0x01})
 		m.OnEventFired(EventFiring{Path: path, Number: n, Priority: im.EventPriorityInfo})
 		return n
@@ -43,7 +44,7 @@ func TestPrimedEventsAreNotReportedAgain(t *testing.T) {
 	numbers := func(work dueWork) []uint64 {
 		out := make([]uint64, 0, len(work.events))
 		for _, ev := range work.events {
-			out = append(out, ev.Number)
+			out = append(out, uint64(ev.Number))
 		}
 		return out
 	}
@@ -68,7 +69,7 @@ func TestPrimedEventsAreNotReportedAgain(t *testing.T) {
 		t0 := time.Now()
 		sub.EndPriming(t0)
 		work, _ := sub.drainDue(t0.Add(time.Hour), log, false)
-		if got := numbers(work); len(got) != 1 || got[0] != later {
+		if got := numbers(work); len(got) != 1 || datatype.EventNumber(got[0]) != later {
 			t.Fatalf("the first report after the priming carries events %v, want only %d", got, later)
 		}
 	})

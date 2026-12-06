@@ -18,6 +18,7 @@ import (
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	uldef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestHostServerMountsAListOfServers (#220): a host whose servers are a
@@ -27,7 +28,7 @@ import (
 func TestHostServerMountsAListOfServers(t *testing.T) {
 	t.Parallel()
 
-	ids := []uint32{
+	ids := []datatype.ClusterID{
 		bidef.ClusterID, gcdef.ClusterID, gddef.ClusterID, acdef.ClusterID,
 		lcdef.ClusterID, tfldef.ClusterID, uldef.ClusterID,
 		accessControlID, operationalCredentialsID, groupKeyManagementID,
@@ -35,7 +36,7 @@ func TestHostServerMountsAListOfServers(t *testing.T) {
 	servers := make([]contract.ClusterServer, 0, len(ids))
 	decls := make([]Declaration, 0, len(ids))
 	for _, id := range ids {
-		srv := &hostServer{id: id}
+		srv := &hostServer{id: uint32(id)}
 		servers = append(servers, srv)
 		decls = append(decls, HostServer(srv))
 	}
@@ -60,7 +61,7 @@ func TestHostServerMountsAListOfServers(t *testing.T) {
 func TestHostServerResolvesTheGeneratedDeclaration(t *testing.T) {
 	t.Parallel()
 
-	srv := &hostServer{id: onoffdef.ClusterID}
+	srv := &hostServer{id: uint32(onoffdef.ClusterID)}
 	d, ok := HostServer(srv).(onoffdef.Declare)
 	if !ok || d.HostServer != srv {
 		t.Fatalf("HostServer(OnOff server) = %#v, want onoffdef.Declare{HostServer: srv}", HostServer(srv))
@@ -93,7 +94,7 @@ func TestHostServerTableCoversTheRegistry(t *testing.T) {
 		if spec.Lookup(id) == nil {
 			t.Errorf("0x%04X: no registered definition", id)
 		}
-		srv := &hostServer{id: id}
+		srv := &hostServer{id: uint32(id)}
 		d := declare(srv)
 		if d.ClusterID() != id || d.ClusterDeclaration().Server != srv {
 			t.Errorf("0x%04X: declares 0x%04X over %v", id, d.ClusterID(), d.ClusterDeclaration().Server)

@@ -9,8 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -24,7 +27,7 @@ func TestSetAttributesRefusesEveryAttribute(t *testing.T) {
 	if err := srv.SetAttributes(nil); err != nil {
 		t.Errorf("SetAttributes(nil) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(map[uint32]any{modeselect.AttrCurrentMode: uint8(1)})
+	err := srv.SetAttributes(map[datatype.AttributeID]any{msdef.AttrCurrentMode: uint8(1)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes(CurrentMode) = %v, want ErrNotHeld", err)
 	}
@@ -44,24 +47,24 @@ func TestHandleReplacesChangeToMode(t *testing.T) {
 	ctx := context.Background()
 
 	var got any
-	if err := srv.Handle(modeselect.CmdChangeToMode, func(_ context.Context, fields any) (any, error) {
+	if err := srv.Handle(msdef.CmdChangeToMode, func(_ context.Context, fields any) (any, error) {
 		got = fields
 		return nil, nil
 	}); err != nil {
 		t.Fatalf("Handle(ChangeToMode) = %v", err)
 	}
 	// Mode 42 is not supported; the host handler runs before that check.
-	if _, err := srv.MatterInvoke(ctx, modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: 42}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 42}); err != nil {
 		t.Fatalf("MatterInvoke with a host handler = %v", err)
 	}
 	if got == nil || len(src.changed) != 0 {
 		t.Errorf("handler saw %v, port saw %v; want the handler only", got, src.changed)
 	}
 
-	if err := srv.Handle(modeselect.CmdChangeToMode, nil); err != nil {
+	if err := srv.Handle(msdef.CmdChangeToMode, nil); err != nil {
 		t.Fatalf("Handle(ChangeToMode, nil) = %v", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: 42}); err == nil {
+	if _, err := srv.MatterInvoke(ctx, msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 42}); err == nil {
 		t.Error("after nil the server's own check should refuse mode 42")
 	}
 
@@ -87,11 +90,11 @@ func TestSetBeforeWriteInstallsAVeto(t *testing.T) {
 
 	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
 	calls := 0
-	srv.SetBeforeWrite(func(context.Context, uint32, any) error {
+	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error {
 		calls++
 		return errors.New("vetoed")
 	})
-	if err := srv.MatterWrite(context.Background(), modeselect.AttrCurrentMode, uint8(1)); err == nil {
+	if err := srv.MatterWrite(context.Background(), msdef.AttrCurrentMode, uint8(1)); err == nil {
 		t.Fatal("MatterWrite of a read-only attribute succeeded")
 	}
 	if calls != 0 {
@@ -105,15 +108,14 @@ func TestSetBeforeWriteInstallsAVeto(t *testing.T) {
 func TestChangeToModeRejectsMalformedPayloads(t *testing.T) {
 	t.Parallel()
 
-	var nilReq *modeselect.ChangeToModeRequest
+	var nilReq *msdef.ChangeToModeRequest
 	tests := []struct {
 		name   string
 		fields any
 		want   string
 	}{
-		{"nil request pointer", nilReq, "carried no fields"},
-		{"missing NewMode", map[uint8]any{}, "missing the mandatory NewMode"},
-		{"NewMode of the wrong type", map[uint8]any{modeselect.ChangeToModeFieldNewMode: "one"}, "want a uint8"},
+		{"nil request pointer", nilReq, "expected ChangeToModeRequest"},
+		{"tag map", map[uint8]any{0: uint64(1)}, "expected ChangeToModeRequest"},
 		{"unknown payload type", 42, "expected ChangeToModeRequest"},
 	}
 	for _, tt := range tests {
@@ -121,7 +123,7 @@ func TestChangeToModeRejectsMalformedPayloads(t *testing.T) {
 			t.Parallel()
 			src := coffeeSource()
 			srv := modeselect.NewServer(modeselect.Config{Source: src})
-			_, err := srv.MatterInvoke(context.Background(), modeselect.CmdChangeToMode, tt.fields)
+			_, err := srv.MatterInvoke(context.Background(), msdef.CmdChangeToMode, tt.fields)
 			if err == nil {
 				t.Fatal("MatterInvoke accepted a malformed payload")
 			}
@@ -141,8 +143,8 @@ func TestChangeToModeRejectsMalformedPayloads(t *testing.T) {
 	// A pointer to a request is accepted as the value.
 	src := coffeeSource()
 	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	if _, err := srv.MatterInvoke(context.Background(), modeselect.CmdChangeToMode,
-		&modeselect.ChangeToModeRequest{NewMode: 1}); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), msdef.CmdChangeToMode,
+		&msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Errorf("MatterInvoke with a request pointer = %v", err)
 	}
 }
