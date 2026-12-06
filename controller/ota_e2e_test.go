@@ -209,6 +209,13 @@ func (r *otaRig) snapshot() (statuses []mattercore.OTAUpdateStatus, done, failed
 	return slices.Clone(r.statuses), len(r.done), len(r.failed)
 }
 
+// updateDone reports the update done and its Done status recorded: the
+// two arrive by separate hooks, so the one can be seen before the other.
+func (r *otaRig) updateDone() bool {
+	statuses, done, _ := r.snapshot()
+	return done > 0 && len(statuses) > 0 && statuses[len(statuses)-1] == mattercore.OTAUpdateDone
+}
+
 // TestOTAPushFromTheController: the controller serves an image
 // the controller pushes to a device — consent, announcement, QueryImage,
 // a BDX download, the apply request and the applied notification — and the
@@ -234,7 +241,7 @@ func TestOTAPushFromTheController(t *testing.T) {
 	if !queued {
 		t.Fatal("the update was not queued")
 	}
-	r.eventually(t, "the update done", func() bool { _, done, _ := r.snapshot(); return done > 0 })
+	r.eventually(t, "the update done", r.updateDone)
 	statuses, _, failed := r.snapshot()
 	if failed != 0 {
 		t.Fatalf("an update failed: %v", statuses)
@@ -291,7 +298,7 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 		_, err := mgr.AddUpdateConsent(ctx, r.peer(t), softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2})
 		return err
 	})
-	r.eventually(t, "the update done", func() bool { _, done, _ := r.snapshot(); return done > 0 })
+	r.eventually(t, "the update done", r.updateDone)
 	statuses, _, failed := r.snapshot()
 	if !held.Load() {
 		t.Fatal("the ApplyUpdateRequest was not served while the flow held the queued BlockAckEof")
