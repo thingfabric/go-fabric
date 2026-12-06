@@ -263,3 +263,101 @@ Unverändert offen aus fact-2 A5: ob ein Root-Endpoint Server tragen kann, die n
 - `by_design`-Kandidat: Wildcard-AddNOC ohne Adoption (V, low 1), falls nicht gestempelt wird.
 - Korrektur an `fact-pr-a2-security-2.md` A1 Nebenbefund (a): „matter.js nimmt an" → „passiert die Prüfungen,
   antwortet FAILURE (`FabricGroups.ts:144-146`)".
+
+## Nachlese 3b0be6667
+
+Gelesen an `3b0be6667` (`git show` / `git diff 00b0855b4 3b0be6667`), matter.js `db91886c`. Kurzpfade:
+GKMS = `packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts`, FG =
+`packages/protocol/src/groups/FabricGroups.ts`. Nichts ausgeführt, alles gelesen.
+
+### N1 R7, Reihenfolge Sentinel gegen Budget — Befund low (Abweichung im Statuscode)
+
+matter.js: Prüfungen GKMS:321-357 → Suche nach bestehender ID :364-367 → bei neuer ID Budgetprüfung :373-380
+(`ResourceExhausted`, :376-379) → `push` :381 → erst danach `fabric.groups.setFromGroupKeySet(keySet)` :384, das
+bei `epochKey0 === null` wirft (FG:144-146, `MatterFlowError` → FAILURE,
+`packages/protocol/src/action/server/CommandInvokeResponse.ts:512`, `:516`). Die Budgetprüfung liegt also **vor**
+dem Wurf.
+
+Go: Sentinel-Prüfung `cluster/core/group_key_management.go:1358-1360` vor `enforceKeySetBudget` `:1376`.
+
+Szenario: Fabric am Limit (`MaxGroupKeysPerFabric` erreicht), KeySetWrite mit **neuer** GroupKeySetID,
+EpochKey0 gesetzt, EpochStartTime0 = MAX_64BIT_TIME, EpochKey1 null. matter.js: RESOURCE_EXHAUSTED. Go:
+FAILURE. In beiden wird nichts gespeichert. Bestehende ID: beide FAILURE (matter.js überspringt das Budget,
+:368-370, dann :384) — hier hält die Reihenfolge.
+
+Ersatzreihenfolge in `handleKeySetWrite`: `validateKeySet` → Slots 1/2 nullen → `keySetMu.Lock` →
+`enforceKeySetBudget` → **dann** `EpochStartTime0 == max64BitTime` → FAILURE (Unlock) → `UpsertGroupKeySet`.
+Ersatztext des Zweig-Kommentars:
+
+    // MAX_64BIT_TIME on EpochStartTime0 would store a key set without
+    // EpochKey0: FAILURE with nothing written, after the budget — matter.js
+    // answers a new id on a full fabric RESOURCE_EXHAUSTED
+    // (GroupKeyManagementServer.ts:373-380) before its group manager sees
+    // the set and refuses it (:384, FabricGroups.ts:144-146; see above).
+
+Paritätsfall dazu: volles Fabric + neue ID + Slot 0 am Sentinel → RESOURCE_EXHAUSTED; bestehende ID bei vollem
+Fabric + Sentinel → FAILURE.
+
+### N2 Kommentar an `const max64BitTime` (`:1310-1312`) — Textkorrektur
+
+Zwei Fehler: (a) „the corresponding slot is disabled" gilt nur noch für Slot 1 und 2; Slot 0 lässt den
+Schreibvorgang scheitern. (b) Die Zeilen `:24,298-309` stimmen am Pin nicht: Konstante GKMS:31, Regel :308-319
+(:24 ist eine Import-Zeile). Ersatztext:
+
+    // max64BitTime mirrors matter.js MAX_64BIT_TIME
+    // (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:31
+    // at db91886c). An EpochStartTime1 or EpochStartTime2 that carries it
+    // disables its slot in the stored key set: start time and key are null
+    // (:312-319). On EpochStartTime0 the same rule (:308-311) leaves the
+    // key set without EpochKey0, and the write fails
+    // ([GroupKeyManagement.handleKeySetWrite]).
+
+Nebenbefund gleiche Stelle, `ipkDefaultEpochStartTime` (`:1315-1318`): `:314-317` ist am Pin falsch, die Prüfung
+steht GKMS:324-327. Ersatz: `(GroupKeyManagementServer.ts:324-327)`.
+
+### N3 Referenztexte
+
+- **`group_key_management.go` Mirrors-Block (`:1327-1341`) — hält, eine kleine Textkorrektur.** :291-357,
+  :294-303, :308-319, :335-337, :321/:324, FG:144-146, CommandInvokeResponse.ts:509-520 (Catch, Rollback :516,
+  Status.Failure :512) stimmen. Korrektur: „the checks read the locals (:321-353)" → `(:321-357)`; die
+  TrustFirst-Prüfung (:355-357), Punkt 4 der Liste darunter, liegt ausserhalb des genannten Bereichs. Mit N1
+  zusätzlich hinter „and then fails" ergänzen: „— for a new id on a full fabric after the budget's
+  RESOURCE_EXHAUSTED (:373-380) —". Präzisierung ohne Textzwang: FAILURE entsteht nur mit EpochKey1 null; mit
+  EpochKey1 gesetzt greift :329 (`epochStartTime1 <= epochStartTime0`, gegen MAX immer wahr) → INVALID_COMMAND.
+- **FAILURE-Zweig-Kommentar (`:1355-1357`) — Textkorrektur, siehe N1.**
+- **`group_key_management_parity_matterjs_test.go:217-230` — hält**, gleiche kleine Korrektur `:321-353` →
+  `:321-357`. Die vier Unterfälle prüfen, was der Kommentar sagt (`:236-283`); der Budgetfall aus N1 fehlt.
+- **`CHANGELOG.md:85` — hält** (FAILURE ohne Speicherung; INVALID_COMMAND für null EpochKey1 am Sentinel). „it
+  was INVALID_COMMAND" für den Vorzustand übernommen aus Punkt 3 dieser Notiz, hier nicht neu gelesen. Kein
+  Ersatz nötig; der Budget-Vorrang ist Detail des Kommentars, nicht des CHANGELOG.
+- **`CHANGELOG.md:87` — hält.** Stempel für konkreten Pfad und für Wildcard-Endpoint, der auf Endpoint 0
+  auflöst: `bridge/receive_dispatch.go:1451-1456`, `:1468-1487`. „after GeneralCommissioning logged its answer
+  and before the response goes out": `general_commissioning.go:745` (Aufruf `completed()`), Closure `:1380-1416`.
+- **`docs/adr/0013-generated-cluster-definitions.md:335-342` — hält.** Die Folgekorrektur aus Punkt 9 ist
+  eingearbeitet.
+- **`bridge/receive_dispatch.go` Doc `rootCommissioningDispatcher` (`:1437-1444`) und `InvokeAuthorized`
+  (`:1458-1467`) — hält.** matter.js setzt `session.fabric` im Server bei `session.isPase`, ohne Blick auf den
+  Pfad (`OperationalCredentialsServer.ts:281-284`). Zwei-Pässe-Aussage gegen den Code: nicht zugelassene
+  Endpoints werden übersprungen, nicht beantwortet (`endpoint/dispatcher.go:862`, `:901-905`), Reihenfolge
+  aufsteigend (`:849-851`), also Endpoint 0 zuerst, keine doppelten Ergebnisse; `authorize` des Aufrufers je
+  Endpoint einmal (`only`, `:1475-1484`). Damit ist V low 1 geschlossen. Nicht gelesen: „chip calls
+  SecureSession::AdoptFabricIndex" im Doc von `AdoptFabric` (**unverifiziert**, nicht Teil des Auftrags).
+- **`contract/commissioning.go:11-16` — hält** (deckt sich mit `receive_dispatch.go:1452`: Endpoint 0 und
+  Cluster OperationalCredentials, sonst kein Stempel).
+- **`docs/adr/0034-one-transport-seam.md` Entscheidung 8 (`:120-148`) — hält.**
+  `OperationalCredentialsServer.ts:277-284`, `GeneralCommissioningServer.ts:219-255` (Aufruf
+  `completeCommission` :255), `FailsafeContext.ts:152` (`commissioned.emit`), `:157` (`closePaseSession`)
+  stimmen.
+- **`bridge/fields_definition_decoders_test.go:142-148` — hält.** `packages/types/src/tlv/TlvNumber.ts:151-156`
+  (`validateBoundaries` wirft `ValidationOutOfBoundsError`), `packages/types/src/common/ValidationError.ts:16-29`
+  (Default `Status.ConstraintError` :20, Unterklasse :29). Punkt 7 erledigt.
+- **`client/exchange/session.go:166-172` — hält.** `ExchangeManager.ts:474-480` (Zuweisung
+  `session.channel.socket = channel` :479), `MessageChannel.ts:140-142` (Getter), `:155-177` (Setter, `emit`
+  :175). „survives the socket swap": das Observable gehört dem MessageChannel, der Setter tauscht nur
+  `#channel` (:171).
+- **`cluster/core/general_commissioning.go` completed-Closure (`:1380-1416`) — hält.** `defer closePASE()` vor
+  `defer commissioned()` registriert → Ausführung LIFO: Fensterende, dann PASE-Schluss — die Ordnung von
+  `FailsafeContext.ts:152` vor `:157`. Ein Panic im Hook oder in `commissioned` überspringt den PASE-Schluss
+  nicht und läuft danach weiter zum Aufrufer; „in that order" ist als Ausführungsordnung richtig. Zitate
+  `FailsafeContext.ts:138-160`, `:156-157`, `:191-196`, `GeneralCommissioningServer.ts:255`, `:268` stimmen. V
+  low 2 geschlossen.

@@ -1307,15 +1307,19 @@ func (g *GroupKeyManagement) MatterGeneratedCommands() []datatype.CommandID {
 	}
 }
 
-// max64BitTime mirrors matter.js MAX_64BIT_TIME — when an
-// EpochStartTime field carries this sentinel the corresponding slot
-// is disabled (see GroupKeyManagementServer.ts:24,298-309).
+// max64BitTime mirrors matter.js MAX_64BIT_TIME
+// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:31
+// at db91886c). An EpochStartTime1 or EpochStartTime2 that carries it
+// disables its slot in the stored key set: start time and key are null
+// (:312-319). On EpochStartTime0 the same rule (:308-311) leaves the
+// key set without EpochKey0, and the write fails
+// ([GroupKeyManagement.handleKeySetWrite]).
 const max64BitTime uint64 = 0xFFFFFFFFFFFFFFFF
 
 // ipkDefaultEpochStartTime mirrors matter.js
 // `IPK_DEFAULT_EPOCH_START_TIME` (the sentinel reserved for the IPK).
 // EpochStartTime0 must be strictly greater than this value
-// (GroupKeyManagementServer.ts:314-317).
+// (GroupKeyManagementServer.ts:324-327).
 const ipkDefaultEpochStartTime uint64 = 0
 
 func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datatype.FabricIndex, fields any) (any, error) {
@@ -1328,11 +1332,12 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 	// GroupKeyManagementServer.ts:291-357 at db91886c: the request's fields
 	// are read into locals first (:294-303), the MAX_64BIT_TIME rule then
 	// nulls a disabled slot of the key set it stores (:308-319), and the
-	// checks read the locals, as the request carried them (:321-353) — so
+	// checks read the locals, as the request carried them (:321-357) — so
 	// the rule changes what is stored, never what is checked. A null
 	// EpochKey1 with an EpochStartTime1 of MAX_64BIT_TIME is refused
 	// (:335-337). An EpochStartTime0 of MAX_64BIT_TIME with EpochKey0 passes
-	// the checks (:321, :324) and then fails: the key set it stores has no
+	// the checks (:321, :324) and then fails — for a new id on a full fabric
+	// after the budget's RESOURCE_EXHAUSTED (:373-380) —: the key set it stores has no
 	// EpochKey0, the fabric's group manager throws
 	// (packages/protocol/src/groups/FabricGroups.ts:144-146), and the invoke
 	// answers FAILURE with its transaction rolled back
@@ -1352,12 +1357,6 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 	if err := validateKeySet(gks, start1Set, start2Set); err != nil {
 		return nil, err
 	}
-	// MAX_64BIT_TIME on EpochStartTime0 would store a key set without
-	// EpochKey0: FAILURE before anything is written, as matter.js's group
-	// manager refuses that set and the invoke rolls back (see above).
-	if gks.EpochStartTime0 == max64BitTime {
-		return nil, spec.Errorf(im.StatusFailure, "core: KeySetWrite: EpochStartTime0 of MAX_64BIT_TIME leaves the key set without EpochKey0")
-	}
 	// MAX_64BIT_TIME on EpochStartTime1/2 disables the slot in the stored
 	// key set: its start time and key are null.
 	if gks.EpochStartTime1 == max64BitTime {
@@ -1376,6 +1375,15 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 	if err := g.enforceKeySetBudget(ctx, fabric, gks.GroupKeySetID); err != nil {
 		g.keySetMu.Unlock()
 		return nil, err
+	}
+	// MAX_64BIT_TIME on EpochStartTime0 would store a key set without
+	// EpochKey0: FAILURE with nothing written, after the budget — matter.js
+	// answers a new id on a full fabric RESOURCE_EXHAUSTED
+	// (GroupKeyManagementServer.ts:373-380) before its group manager sees
+	// the set and refuses it (:384, FabricGroups.ts:144-146; see above).
+	if gks.EpochStartTime0 == max64BitTime {
+		g.keySetMu.Unlock()
+		return nil, spec.Errorf(im.StatusFailure, "core: KeySetWrite: EpochStartTime0 of MAX_64BIT_TIME leaves the key set without EpochKey0")
 	}
 
 	rec := store.GroupKeySet{
