@@ -244,7 +244,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := firstDevice.Server(wcdef.ClusterID)
-	if _, err := srv.MatterInvoke(ctx, wcdef.CmdGoToLiftPercentage, uint16(9000)); err != nil {
+	if _, err := srv.MatterInvoke(ctx, wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 9000}); err != nil {
 		t.Fatalf("GoToLiftPercentage: %v", err)
 	}
 	deadline := time.After(20 * time.Second)
