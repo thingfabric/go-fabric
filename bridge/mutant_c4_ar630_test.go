@@ -192,7 +192,7 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 		if s1Proto.Opcode != mrp.SCOpcodeSigma1 {
 			t.Fatalf("the peer got opcode %#x, want Sigma1", s1Proto.Opcode)
 		}
-		op, s2, err := adapter.ProcessSigma1(s1)
+		op, s2, err := replyParts(adapter.ProcessSigma1(s1))
 		if err != nil || op != mrp.SCOpcodeSigma2 {
 			t.Fatalf("the responder answered opcode %#x, err %v; want a Sigma2", op, err)
 		}

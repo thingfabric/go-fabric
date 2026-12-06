@@ -159,10 +159,14 @@ func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype
 // tracked (R2-P0-rv-A04, F-db021da0-5).
 func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 	t.Parallel()
-	reply := func(opcode uint8) func([]byte) (uint8, []byte, error) {
-		return func([]byte) (uint8, []byte, error) { return opcode, []byte{0x15, 0x18}, nil }
+	reply := func(opcode uint8) func([]byte) (mrp.HandshakeReply, error) {
+		return func([]byte) (mrp.HandshakeReply, error) {
+			return mrp.HandshakeReply{Opcode: mrp.SCOpcode(opcode), Payload: []byte{0x15, 0x18}}, nil
+		}
 	}
-	refuse := func([]byte) (uint8, []byte, error) { return 0, nil, errors.New("bridge: test: refused") }
+	refuse := func([]byte) (mrp.HandshakeReply, error) {
+		return mrp.HandshakeReply{}, errors.New("bridge: test: refused")
+	}
 	t.Run("a PASE handshake that fails", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
@@ -365,20 +369,20 @@ func TestUnsecuredRetransmitEntryKeepsItsSchedule(t *testing.T) {
 // verifies.
 type sigma2ThenSuccessHandler struct{ noopCaseHandler }
 
-func (sigma2ThenSuccessHandler) ProcessSigma1([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil
+func (sigma2ThenSuccessHandler) ProcessSigma1([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: []byte{0x15, 0x18}}, nil
 }
 
-func (sigma2ThenSuccessHandler) ProcessSigma3([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeStatusReport, secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess), nil
+func (sigma2ThenSuccessHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
 // sigma2ThenRefusalHandler answers Sigma3 with the failure StatusReport as
 // a reply, as [CaseAdapter.ProcessSigma3] does for one that does not verify.
 type sigma2ThenRefusalHandler struct{ sigma2ThenSuccessHandler }
 
-func (sigma2ThenRefusalHandler) ProcessSigma3([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeStatusReport, secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam), nil
+func (sigma2ThenRefusalHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)}, nil
 }
 
 // TestUnsecuredRetransmitTableEvictsItsOldestEntry is the table's rule
@@ -403,7 +407,9 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 		}
 		// A secure session's message, tracked before everything else.
 		r.b.outboundReliable.Track(1, 5, 0x6000, []byte{1}, r.peer.LocalAddr(), time.Now())
-		sigma2 := func([]byte) (uint8, []byte, error) { return mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil }
+		sigma2 := func([]byte) (mrp.HandshakeReply, error) {
+			return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: []byte{0x15, 0x18}}, nil
+		}
 		for i := range unsecuredEntryLimit {
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x6000+uint16(i)))
 			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", sigma2, parkedPeer); err != nil {

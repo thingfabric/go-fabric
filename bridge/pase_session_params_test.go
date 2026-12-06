@@ -22,7 +22,7 @@ func TestPaseAdapterAdvertisesDefaultSessionParameters(t *testing.T) {
 	initRand := make([]byte, spake2.PBKDFRandomSize)
 	respond := func() spake2.PBKDFParamResponse {
 		t.Helper()
-		_, respBytes, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand))
+		_, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)))
 		if err != nil {
 			t.Fatalf("ProcessPBKDFParamRequest: %v", err)
 		}

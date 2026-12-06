@@ -26,19 +26,19 @@ type handshakeCaseHandler struct {
 	established bool
 }
 
-func (h *handshakeCaseHandler) ProcessSigma1([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil
+func (h *handshakeCaseHandler) ProcessSigma1([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: []byte{0x15, 0x18}}, nil
 }
 
-func (h *handshakeCaseHandler) ProcessSigma3([]byte) (opcode uint8, payload []byte, err error) {
+func (h *handshakeCaseHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
 	h.mu.Lock()
 	h.established = true
 	h.mu.Unlock()
-	return mrp.SCOpcodeStatusReport, secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess), nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
-func (h *handshakeCaseHandler) ProcessSigma2Resume([]byte) (opcode uint8, payload []byte, err error) {
-	return 0, nil, errors.New("not a resume")
+func (h *handshakeCaseHandler) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, errors.New("not a resume")
 }
 
 func (h *handshakeCaseHandler) establishedSession() (datatype.SessionID, bool) {
@@ -163,15 +163,15 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 
 		b.holdHandshake(route, onExchange(1), false)
 		b.holdHandshake(route, onExchange(1), false) // a retransmitted Sigma1 counts once
-		b.settleHandshake(route, onExchange(1), nil, mrp.SCOpcodeSigma2, []byte{1}, nil)
-		b.settleHandshake(route, onExchange(1), nil, 0, nil, sigma.ErrSessionState)
-		b.settleHandshake(route, onExchange(1), nil, 0, nil, spake2.ErrSessionState)
+		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: []byte{1}}, nil)
+		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{}, sigma.ErrSessionState)
+		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{}, spake2.ErrSessionState)
 		if n := held(); n != 1 {
 			t.Fatalf("%d holds after a continuing and two replayed steps, want 1", n)
 		}
-		b.settleHandshake(route, onExchange(1), nil, mrp.SCOpcodeStatusReport, failure, nil)
+		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: failure}, nil)
 		b.holdHandshake(route, onExchange(2), false)
-		b.settleHandshake(route, onExchange(2), nil, 0, nil, errors.New("decode"))
+		b.settleHandshake(route, onExchange(2), nil, mrp.HandshakeReply{}, errors.New("decode"))
 		b.holdHandshake(route, onExchange(3), false)
 		b.ForgetSigma1Replied(onExchange(3))
 		if n := held(); n != 0 {
@@ -191,7 +191,7 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 		// A resume establishes at once; without a named session the hold
 		// just ends.
 		b.holdHandshake(route, onExchange(5), false)
-		b.settleHandshake(route, onExchange(5), nil, mrp.SCOpcodeSigma2Resume, []byte{1}, nil)
+		b.settleHandshake(route, onExchange(5), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2Resume), Payload: []byte{1}}, nil)
 		if n := held(); n != 0 {
 			t.Fatalf("%d holds after a resume, want 0", n)
 		}
@@ -221,7 +221,7 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 		// Over UDP nothing is held.
 		udp := loopbackSrc()
 		b.holdHandshake(udp, onExchange(8), false)
-		b.settleHandshake(udp, onExchange(8), nil, mrp.SCOpcodeStatusReport, failure, nil)
+		b.settleHandshake(udp, onExchange(8), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: failure}, nil)
 		b.releaseHandshake(udp, onExchange(8))
 		b.releaseHandshake(nil, onExchange(8))
 	})

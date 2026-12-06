@@ -54,7 +54,7 @@ func primePaseAdapterToPake1(t *testing.T, a *PaseAdapter) {
 	a.SetPBKDFParams(wrongPasscodeTestIterations, salt, 1)
 	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
-	if _, _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
+	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
 	}
 	prover, err := spake2.NewProver(wrongPasscodeTestPasscode, salt, wrongPasscodeTestIterations, nil, nil, nil)
@@ -65,7 +65,7 @@ func primePaseAdapterToPake1(t *testing.T, a *PaseAdapter) {
 	if err != nil {
 		t.Fatalf("GeneratePake1: %v", err)
 	}
-	if _, _, err := a.ProcessPake1(spake2.EncodePake1(pA)); err != nil {
+	if _, err := a.ProcessPake1(spake2.EncodePake1(pA)); err != nil {
 		t.Fatalf("ProcessPake1: %v", err)
 	}
 }
@@ -94,7 +94,7 @@ func TestPaseAdapter_Pake3ConfirmationMismatch_SurfacesErrorForBruteForceCount(t
 		return nil
 	})
 
-	opcode, body, err := a.ProcessPake3(spake2.EncodePake3(wrongConfirmationTag()))
+	opcode, body, err := replyParts(a.ProcessPake3(spake2.EncodePake3(wrongConfirmationTag())))
 
 	if !errors.Is(err, spake2.ErrConfirmationFailed) {
 		t.Fatalf("ProcessPake3 err = %v, want spake2.ErrConfirmationFailed surfaced so handlePase counts the brute-force attempt", err)

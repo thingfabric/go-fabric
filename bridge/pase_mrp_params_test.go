@@ -56,7 +56,7 @@ func TestPaseAdapter_DecodesInitiatorMRPParams(t *testing.T) {
 	for i := range initRand {
 		initRand[i] = 0x22
 	}
-	if _, _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestWithMRP(t, initRand)); err != nil {
+	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestWithMRP(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
 	}
 	pm := a.PeerSessionParams()
@@ -86,7 +86,7 @@ func TestPaseAdapter_AbsentMRPParamsNil(t *testing.T) {
 	for i := range initRand {
 		initRand[i] = 0x22
 	}
-	if _, _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
+	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
 	}
 	if pm := a.PeerSessionParams(); pm != nil {
@@ -112,7 +112,7 @@ func TestPaseAdapter_EmitsResponderMRPParams(t *testing.T) {
 	for i := range initRand {
 		initRand[i] = 0x22
 	}
-	_, respBytes, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand))
+	_, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)))
 	if err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
 	}

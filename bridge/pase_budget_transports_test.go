@@ -23,20 +23,20 @@ import (
 // malformed request does, and counts the calls.
 type failingPaseHandler struct{ calls *atomic.Int32 }
 
-func (h failingPaseHandler) fail() (opcode uint8, reply []byte, err error) {
+func (h failingPaseHandler) fail() (mrp.HandshakeReply, error) {
 	h.calls.Add(1)
-	return 0, nil, errors.New("refused by the test")
+	return mrp.HandshakeReply{}, errors.New("refused by the test")
 }
 
-func (h failingPaseHandler) ProcessPBKDFParamRequest([]byte) (opcode uint8, reply []byte, err error) {
+func (h failingPaseHandler) ProcessPBKDFParamRequest([]byte) (mrp.HandshakeReply, error) {
 	return h.fail()
 }
 
-func (h failingPaseHandler) ProcessPake1([]byte) (opcode uint8, reply []byte, err error) {
+func (h failingPaseHandler) ProcessPake1([]byte) (mrp.HandshakeReply, error) {
 	return h.fail()
 }
 
-func (h failingPaseHandler) ProcessPake3([]byte) (opcode uint8, reply []byte, err error) {
+func (h failingPaseHandler) ProcessPake3([]byte) (mrp.HandshakeReply, error) {
 	return h.fail()
 }
 

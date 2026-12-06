@@ -449,16 +449,16 @@ func TestBridge_PaseAbortedByPeerStatusReport(t *testing.T) {
 // established handshake's last step does.
 type pake3ReplyHandler struct{}
 
-func (pake3ReplyHandler) ProcessPBKDFParamRequest([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeStatusReport, secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess), nil
+func (pake3ReplyHandler) ProcessPBKDFParamRequest([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
-func (pake3ReplyHandler) ProcessPake1([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeStatusReport, secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess), nil
+func (pake3ReplyHandler) ProcessPake1([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
-func (pake3ReplyHandler) ProcessPake3([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeStatusReport, secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess), nil
+func (pake3ReplyHandler) ProcessPake3([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
 // TestBridge_PaseInFlightSlotReleasedBeforePake3Reply pins that the

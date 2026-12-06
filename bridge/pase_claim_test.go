@@ -212,7 +212,7 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		if !held {
 			t.Fatal("a failure report of another initiator released the hold")
 		}
-		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.SCOpcodeStatusReport, failure, nil)
+		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: failure}, nil)
 		b.routeBindMu.Lock()
 		_, held = r.handshakes[key.ExchangeID]
 		b.routeBindMu.Unlock()

@@ -42,10 +42,10 @@ type heldPaseHandler struct {
 	entered, release chan struct{}
 }
 
-func (h heldPaseHandler) ProcessPBKDFParamRequest([]byte) (opcode uint8, payload []byte, err error) {
+func (h heldPaseHandler) ProcessPBKDFParamRequest([]byte) (mrp.HandshakeReply, error) {
 	close(h.entered)
 	<-h.release
-	return 0, nil, ErrPaseHandlerMissing
+	return mrp.HandshakeReply{}, ErrPaseHandlerMissing
 }
 
 // TestStartDuringStopIsRefused: a Stop that is still waiting for the

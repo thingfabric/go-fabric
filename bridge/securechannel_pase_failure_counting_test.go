@@ -71,7 +71,7 @@ func primedPaseAdapter(t *testing.T) *PaseAdapter {
 	a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
-	if _, _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
+	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest (priming): %v", err)
 	}
 	return a
@@ -89,7 +89,7 @@ func TestPaseAdapter_NonDefaultPasscodeID_Rejected(t *testing.T) {
 	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
 
-	opcode, body, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestPasscodeID(t, initRand, 5))
+	opcode, body, err := replyParts(a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestPasscodeID(t, initRand, 5)))
 	if !errors.Is(err, ErrUnsupportedPasscodeID) {
 		t.Fatalf("ProcessPBKDFParamRequest(passcodeId=5) err = %v, want ErrUnsupportedPasscodeID surfaced so handlePase counts the attempt", err)
 	}
@@ -98,7 +98,7 @@ func TestPaseAdapter_NonDefaultPasscodeID_Rejected(t *testing.T) {
 	}
 
 	// The default PasscodeId 0 must still be accepted.
-	opcode, body, err = a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestPasscodeID(t, initRand, 0))
+	opcode, body, err = replyParts(a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestPasscodeID(t, initRand, 0)))
 	if err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest(passcodeId=0) must succeed: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestPaseAdapter_Pake1Failure_SurfacesErrorForBruteForceCount(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			a := primedPaseAdapter(t)
-			opcode, body, err := a.ProcessPake1(tc.payload)
+			opcode, body, err := replyParts(a.ProcessPake1(tc.payload))
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("ProcessPake1(%s) err = %v, want %v surfaced so handlePase counts the brute-force attempt", tc.name, err, tc.wantErr)
 			}

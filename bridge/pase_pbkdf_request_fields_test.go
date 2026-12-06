@@ -94,7 +94,7 @@ func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T
 		return a
 	}
 	// The control: the well-formed request is answered.
-	if op, body, err := adapter().ProcessPBKDFParamRequest(pbkdfRequestWith(t)); err != nil || op != mrp.SCOpcodePBKDFParamResponse || len(body) == 0 {
+	if op, body, err := replyParts(adapter().ProcessPBKDFParamRequest(pbkdfRequestWith(t))); err != nil || op != mrp.SCOpcodePBKDFParamResponse || len(body) == 0 {
 		t.Fatalf("well-formed request: opcode 0x%02X, %d bytes, err %v", op, len(body), err)
 	}
 	for _, c := range []struct {
@@ -113,7 +113,7 @@ func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				op, body, err := adapter().ProcessPBKDFParamRequest(pbkdfRequestWith(t, c.overrides...))
+				op, body, err := replyParts(adapter().ProcessPBKDFParamRequest(pbkdfRequestWith(t, c.overrides...)))
 				if !errors.Is(err, spake2.ErrWireMalformed) {
 					t.Fatalf("err = %v, want ErrWireMalformed", err)
 				}

@@ -977,8 +977,8 @@ func TestCASERecordEndRaces(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			op, reply, err := processSigma1With(a, s1, &sigma1Step{handler: a})
-			if err != nil || sigma1Began(op, reply, err) {
+			op, reply, err := replyParts(processSigma1With(a, s1, &sigma1Step{handler: a}))
+			if err != nil || sigma1Began(mrp.HandshakeReply{Opcode: mrp.SCOpcode(op), Payload: reply}, err) {
 				t.Fatalf("Sigma1 ended during its step: opcode %#x, err %v; want a refusal", op, err)
 			}
 			a.mu.RLock()
@@ -1051,12 +1051,12 @@ func TestCASEEndedAdapterBeginsAndEstablishesNothing(t *testing.T) {
 			t.Fatalf("ended %v, %d ids returned, %d adapters; want ended, 1, 0", a.handshakeEnded(), c.released.Load(), c.provider.Active())
 		}
 		step := &sigma3Step{handler: a}
-		op, reply, err := processSigma3With(a, c.sigma3, step)
+		op, reply, err := replyParts(processSigma3With(a, c.sigma3, step))
 		if err != nil || op != 0 || reply != nil || step.outcome != sigma3OfEnded {
 			t.Fatalf("Sigma3 on the ended adapter: opcode %#x, %d bytes, outcome %d, err %v; want nothing, sigma3OfEnded", op, len(reply), step.outcome, err)
 		}
-		op, reply, err = processSigma1With(a, c.sigma1, &sigma1Step{handler: a})
-		if err != nil || sigma1Began(op, reply, err) {
+		op, reply, err = replyParts(processSigma1With(a, c.sigma1, &sigma1Step{handler: a}))
+		if err != nil || sigma1Began(mrp.HandshakeReply{Opcode: mrp.SCOpcode(op), Payload: reply}, err) {
 			t.Fatalf("Sigma1 on the ended adapter: opcode %#x, err %v; want a refusal", op, err)
 		}
 		if c.sessions.Load() != 0 || c.released.Load() != 1 {
