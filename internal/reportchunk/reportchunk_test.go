@@ -14,10 +14,10 @@ import (
 )
 
 // write encodes strings and []uint32 lists; anything else as null.
-func write(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+func write(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 	if v.IsNull {
 		enc.PutNull(tag)
-		return
+		return nil
 	}
 	switch x := v.Value.(type) {
 	case string:
@@ -31,6 +31,7 @@ func write(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
 	default:
 		enc.PutNull(tag)
 	}
+	return nil
 }
 
 func attr(id uint32, v any) im.AttributeReport {

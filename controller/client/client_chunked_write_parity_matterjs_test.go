@@ -156,7 +156,10 @@ func TestClientChunkedWriteParity(t *testing.T) {
 				req.Writes = append(req.Writes, im.AttributeWrite{Path: nodeLabel, Value: im.AttributeValue{Value: spec.String("")}})
 			}
 			e := tlv.NewEncoder()
-			req.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { v.Value.(spec.Encodable).EncodeTLV(e, tag) })
+			req.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+				v.Value.(spec.Encodable).EncodeTLV(e, tag)
+				return nil
+			})
 			b, _ := e.Bytes()
 			return len(b)
 		}

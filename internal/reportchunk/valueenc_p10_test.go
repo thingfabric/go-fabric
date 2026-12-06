@@ -38,11 +38,12 @@ func TestSplitHashablePanicControlP10(t *testing.T) {
 
 func splitWithPanicP10(t *testing.T, pv any) {
 	t.Helper()
-	w := func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+	w := func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 		if s, ok := v.Value.(string); ok && s == "boom" {
 			panic(pv)
 		}
 		enc.PutUTF8(tag, v.Value.(string))
+		return nil
 	}
 	reps := []im.AttributeReport{attr(1, "ok"), attr(9, "boom")}
 	var escaped any
@@ -82,14 +83,15 @@ func splitWithPanicP10(t *testing.T, pv any) {
 // the tripwire (P10S-test-7202): Structure { anonymous uint8 1 }.
 func TestSplitMalformedElementCostsOnePathP10(t *testing.T) {
 	valueenc.ExpectMalformed([]byte{0x15, 0x04, 0x01, 0x18})
-	w := func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+	w := func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 		if s, ok := v.Value.(string); ok && s == "boom" {
 			enc.StartStruct(tag)
 			enc.PutUint(tlv.AnonymousTag(), 1)
 			_ = enc.EndContainer()
-			return
+			return nil
 		}
 		enc.PutUTF8(tag, v.Value.(string))
+		return nil
 	}
 	chunks, err := reportchunk.Split(im.ReportData{Reports: []im.AttributeReport{attr(1, "ok"), attr(9, "boom")}}, 4000, 1280, w, nil)
 	if err != nil || len(chunks) != 1 {

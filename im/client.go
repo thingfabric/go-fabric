@@ -115,8 +115,8 @@ func DataVersionFilterSize(f DataVersionFilter) int {
 
 // MarshalTLV encodes w as a client sends it: [WriteRequest.MarshalTLVWith]
 // with the zero [RequestEncoding], every flag written.
-func (w WriteRequest) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWriter) {
-	w.MarshalTLVWith(enc, valueWriter, RequestEncoding{})
+func (w WriteRequest) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWriter) error {
+	return w.MarshalTLVWith(enc, valueWriter, RequestEncoding{})
 }
 
 // RequestEncoding is how a client's Invoke or Write request flags go on
@@ -187,7 +187,12 @@ func requestFlagsForSending(omitFalseFlags, group bool, peer, own uint16) Reques
 // at db021da0) — MoreChunkedMessages (3), always written, false
 // when no chunk follows (Write.ts:86-88 at db91886c), and
 // InteractionModelRevision (0xFF).
-func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, valueWriter AttributeValueWriter, how RequestEncoding) {
+//
+// A value valueWriter cannot encode fails the request: the error names
+// the attribute's path and wraps the writer's ([ErrUnencodableValue]),
+// and enc holds a partial request the caller discards — a client never
+// sends a value in place of the one it was asked to write.
+func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, valueWriter AttributeValueWriter, how RequestEncoding) error {
 	enc.StartStruct(tlv.AnonymousTag())
 	if w.SuppressResponse {
 		enc.PutBool(tlv.ContextTag(tagWriteReqSuppressResponse), true)
@@ -202,13 +207,15 @@ func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, valueWriter AttributeValu
 			enc.PutUint(tlv.ContextTag(tagAttributeDataDataVersion), uint64(a.DataVersion))
 		}
 		a.Path.MarshalTLV(enc, tlv.ContextTag(tagAttributeDataPath))
-		valueWriter(enc, tlv.ContextTag(tagAttributeDataValue), a.Value)
+		if err := valueWriter(enc, tlv.ContextTag(tagAttributeDataValue), a.Value); err != nil {
+			return fmt.Errorf("im: write request: attribute %d/0x%04X/0x%04X: %w", a.Path.Endpoint, uint32(a.Path.Cluster), uint32(a.Path.Attribute), err)
+		}
 		_ = enc.EndContainer()
 	}
 	_ = enc.EndContainer()
 	enc.PutBool(tlv.ContextTag(tagWriteReqMoreChunked), w.MoreChunkedMessages)
 	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
-	_ = enc.EndContainer()
+	return enc.EndContainer()
 }
 
 // MarshalTLV encodes r as a client sends it — matter.js

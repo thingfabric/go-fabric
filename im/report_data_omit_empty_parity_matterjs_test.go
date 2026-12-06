@@ -26,7 +26,7 @@ import (
 // report_data_supress_false_empty_attrs).
 func TestReportDataOmitsEmptyReportArrays(t *testing.T) {
 	t.Parallel()
-	nilWriter := func(*tlv.Encoder, tlv.Tag, AttributeValue) {}
+	nilWriter := func(*tlv.Encoder, tlv.Tag, AttributeValue) error { return nil }
 	cases := []struct {
 		name string
 		rd   ReportData

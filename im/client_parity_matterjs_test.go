@@ -208,8 +208,9 @@ func encodeClientRequest(t *testing.T, rec fixtureRecord) (got []byte, ok bool) 
 			}
 			w.Writes = append(w.Writes, a)
 		}
-		w.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v AttributeValue) {
+		w.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
 			writeTLVStream(t, e, tag, v.Value.([]tlvStreamJSON))
+			return nil
 		})
 	case "TimedRequest":
 		var f struct {

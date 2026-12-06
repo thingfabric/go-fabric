@@ -331,7 +331,7 @@
   },
   {
     "file": "bridge/reply.go",
-    "line": 90,
+    "line": 88,
     "citation": "packages/protocol/src/session/NodeSession.ts:398-412",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "#scheduleRolloverClose",
@@ -350,7 +350,7 @@
   },
   {
     "file": "bridge/subscribe.go",
-    "line": 2404,
+    "line": 2405,
     "citation": "packages/node/src/behavior/state/managed/Datasource.ts:776-796",
     "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
     "identifier": "onChange",
@@ -1069,7 +1069,7 @@
   },
   {
     "file": "client/interaction/write_chunk_parity_matterjs_test.go",
-    "line": 330,
+    "line": 333,
     "citation": "InteractionClientMessengerTest.ts:621-629",
     "resolved": "packages/protocol/test/interaction/InteractionClientMessengerTest.ts",
     "identifier": "worstResponseSize",
@@ -2907,7 +2907,7 @@
   },
   {
     "file": "im/read.go",
-    "line": 547,
+    "line": 579,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "identifier": "addConcrete",

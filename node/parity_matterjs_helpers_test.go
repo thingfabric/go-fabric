@@ -207,10 +207,11 @@ type rawAnswer[T any] struct {
 func rawWrite(t *testing.T, m *mockPair, req im.WriteRequest) rawAnswer[im.WriteResponse] {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+	req.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 		if value, ok := v.Value.(spec.Encodable); ok {
 			value.EncodeTLV(e, tag)
 		}
+		return nil
 	})
 	b, err := enc.Bytes()
 	if err != nil {

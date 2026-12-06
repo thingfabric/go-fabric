@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -77,7 +78,8 @@ func TestAPlainEnumListIsAnArray(t *testing.T) {
 	if got, _ := callAttributeWriter(im.AttributeValue{Value: []flag{true}}).Bytes(); len(got) < 2 || got[0] != 0x16 {
 		t.Fatalf("[]flag = %x, want an array", got)
 	}
-	if got, _ := callAttributeWriter(im.AttributeValue{Value: []struct{}{{}}}).Bytes(); len(got) != 1 || got[0] != 0x14 {
-		t.Fatalf("[]struct{} = %x, want null (no rule)", got)
+	// A list of a type no rule covers is unencodable (E6), not a null.
+	if err := defaultAttributeValueWriter(tlv.NewEncoder(), tlv.AnonymousTag(), im.AttributeValue{Value: []struct{}{{}}}); !errors.Is(err, im.ErrUnencodableValue) {
+		t.Fatalf("[]struct{}: %v, want ErrUnencodableValue (no rule)", err)
 	}
 }

@@ -25,12 +25,13 @@ func nullsReport(t *testing.T, n int) []byte {
 		Path:        im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0x4000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
 		Value:       im.AttributeValue{Value: struct{}{}},
 		DataVersion: 1,
-	}}}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) {
+	}}}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error {
 		enc.StartArray(tag)
 		for range n {
 			enc.PutNull(tlv.AnonymousTag())
 		}
 		_ = enc.EndContainer()
+		return nil
 	})
 	payload, err := enc.Bytes()
 	if err != nil {
@@ -60,7 +61,7 @@ func entriesReport(t *testing.T, n int, status bool) []byte {
 		}
 	}
 	enc := tlv.NewEncoder()
-	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) { e.PutUint(tag, 1) })
+	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutUint(tag, 1); return nil })
 	payload, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -202,7 +203,7 @@ func TestReportChargeOfScalarAttributes(t *testing.T) {
 		}
 	}
 	enc := tlv.NewEncoder()
-	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) { e.PutUint(tag, 200) })
+	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutUint(tag, 200); return nil })
 	payload, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)

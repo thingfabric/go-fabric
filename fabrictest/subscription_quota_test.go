@@ -184,7 +184,10 @@ func TestChunkedACLRewriteKeepsTheFabricsSubscriptions(t *testing.T) {
 		t.Helper()
 		enc := tlv.NewEncoder()
 		im.WriteRequest{MoreChunkedMessages: more, Writes: []im.AttributeWrite{w}}.MarshalTLV(enc,
-			func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { v.Value.(encodeFunc).EncodeTLV(e, tag) })
+			func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+				v.Value.(encodeFunc).EncodeTLV(e, tag)
+				return nil
+			})
 		payload, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)

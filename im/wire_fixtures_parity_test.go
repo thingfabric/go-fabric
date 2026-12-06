@@ -110,7 +110,7 @@ func bytesDiff(got, want []byte) string {
 
 // fixtureNilValueWriter is an AttributeValueWriter that writes nothing, used for
 // ReportData fixtures that carry no attribute data.
-var fixtureNilValueWriter AttributeValueWriter = func(_ *tlv.Encoder, _ tlv.Tag, _ AttributeValue) {}
+var fixtureNilValueWriter AttributeValueWriter = func(_ *tlv.Encoder, _ tlv.Tag, _ AttributeValue) error { return nil }
 
 // ---- JSON input shapes for each fixture type ----------------------------
 

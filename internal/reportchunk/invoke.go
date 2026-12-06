@@ -62,7 +62,7 @@ func ResolveInvoke(req im.InvokeRequest, resp im.InvokeResponse, write im.Comman
 			out = append([]im.InvokeResponseEntry(nil), resp.Responses...)
 		}
 		response := ent.Response
-		el, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) { write(enc, tag, response) })
+		el, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error { write(enc, tag, response); return nil })
 		if err == nil {
 			out[i].Response = Encoded(el)
 			continue

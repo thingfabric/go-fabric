@@ -16,11 +16,17 @@ import (
 // (packages/protocol/src/interaction/InteractionMessenger.ts:1269-1450 at
 // db021da0, Matter 1.6.1 § 10.6.4.3.1, § 10.7.6.2).
 
-// writeValue encodes an AttributeDataIB's Data.
-func writeValue(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
-	if value, ok := v.Value.(spec.Encodable); ok {
-		value.EncodeTLV(e, tag)
+// writeValue encodes an AttributeDataIB's Data: a [spec.Encodable]
+// value, and nothing else — any other value is [im.ErrUnencodableValue],
+// so the write fails instead of sending an AttributeDataIB without its
+// value.
+func writeValue(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+	value, ok := v.Value.(spec.Encodable)
+	if !ok {
+		return fmt.Errorf("%w: %T", im.ErrUnencodableValue, v.Value)
 	}
+	value.EncodeTLV(e, tag)
+	return nil
 }
 
 // encodeWrite encodes req, its flags as how says. The chunking measures
@@ -30,7 +36,9 @@ func writeValue(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
 // db91886c), so every chunk goes without the omitted flags.
 func encodeWrite(req im.WriteRequest, how im.RequestEncoding) ([]byte, error) {
 	enc := tlv.NewEncoder()
-	req.MarshalTLVWith(enc, writeValue, how)
+	if err := req.MarshalTLVWith(enc, writeValue, how); err != nil {
+		return nil, err
+	}
 	return enc.Bytes()
 }
 

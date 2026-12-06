@@ -19,11 +19,11 @@ const tcpBudget = 63800
 
 // countingWrite encodes a uint64 value and counts its calls.
 func countingWrite(calls *int) im.AttributeValueWriter {
-	return func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+	return func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 		*calls++
 		if u, ok := v.Value.(uint64); ok {
 			enc.PutUint(tag, u)
-			return
+			return nil
 		}
 		if l, ok := v.Value.([]uint32); ok {
 			enc.StartArray(tag)
@@ -31,9 +31,10 @@ func countingWrite(calls *int) im.AttributeValueWriter {
 				enc.PutUint(tlv.AnonymousTag(), uint64(n))
 			}
 			_ = enc.EndContainer()
-			return
+			return nil
 		}
 		enc.PutNull(tag)
+		return nil
 	}
 }
 

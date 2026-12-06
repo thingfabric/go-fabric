@@ -38,7 +38,10 @@ func TestReportAssemblyIsBounded(t *testing.T) {
 		value := bytes.Repeat([]byte{0xA5}, 1000)
 		chunk := encode(t, func(e *tlv.Encoder) {
 			im.ReportData{MoreChunkedMessages: true, Reports: []im.AttributeReport{{Path: path, Value: im.AttributeValue{Value: value}}}}.
-				MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { e.PutOctets(tag, v.Value.([]byte)) })
+				MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+					e.PutOctets(tag, v.Value.([]byte))
+					return nil
+				})
 		})
 		to := s.next(t)
 		sent, charge := 0, interaction.ReportChunkCharge(chunk)
@@ -130,7 +133,7 @@ func TestReportBoundCountsDecodedElements(t *testing.T) {
 		const elements = 1000
 		chunk := encode(t, func(e *tlv.Encoder) {
 			im.ReportData{MoreChunkedMessages: true, Reports: []im.AttributeReport{{Path: path, Value: im.AttributeValue{Value: struct{}{}}}}}.
-				MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) { nullsArray(e, tag, elements) })
+				MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { nullsArray(e, tag, elements); return nil })
 		})
 		// Every chunk holds more than elements × 100 heap bytes once decoded.
 		admitted := interaction.MaxAssemblyBytesPerSession / (elements * 100)

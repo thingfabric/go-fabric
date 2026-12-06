@@ -31,6 +31,24 @@ type failingValueW625 struct{ kind string }
 // containers left open, a panic, no element, two elements.
 var failingKindsW625 = []string{"one open", "two open", "panic", "zero elements", "two elements"}
 
+// unencodableKindW625 is a value of a type the attribute writer has no
+// encoding for (E6): it was served as null before, and now costs its path
+// as a failing encoder does.
+const unencodableKindW625 = "unencodable type"
+
+// valueFailingKindsW625 are the ways an attribute value or an event
+// payload fails: the encoder's, and a type no writer knows.
+var valueFailingKindsW625 = append(append([]string(nil), failingKindsW625...), unencodableKindW625)
+
+// failingW625 is the value of kind: a [failingValueW625], or for
+// [unencodableKindW625] a host struct without EncodeTLV.
+func failingW625(kind string) any {
+	if kind == unencodableKindW625 {
+		return hostOwnValue{A: 1}
+	}
+	return failingValueW625{kind: kind}
+}
+
 func (v failingValueW625) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	switch v.kind {
 	case "":
@@ -66,7 +84,7 @@ func (s *failingServerW625) MatterRead(attrID datatype.AttributeID) (any, bool) 
 		if k := s.kind.Load(); k != nil {
 			kind = *k
 		}
-		return failingValueW625{kind: kind}, true
+		return failingW625(kind), true
 	case 1:
 		return true, true
 	}
@@ -212,7 +230,7 @@ const encodeFailedLogW625 = "level=ERROR msg=matter.attribute.encode_failed subs
 // #625: the chunker's encode failed (or panicked) and no report went out.
 func TestHostEncoderFailureCostsItsPathOnReadW625(t *testing.T) {
 	t.Parallel()
-	for i, kind := range failingKindsW625 {
+	for i, kind := range valueFailingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
@@ -247,7 +265,7 @@ func TestHostEncoderFailureCostsItsPathOnReadW625(t *testing.T) {
 // panicked (dropped by the engine's backstop) or failed to encode.
 func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 	t.Parallel()
-	for i, kind := range failingKindsW625 {
+	for i, kind := range valueFailingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
@@ -431,7 +449,7 @@ func (r countingResponseW625) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // carried it.
 func TestEmitEventWithAPayloadThatCannotBeEncodedW625(t *testing.T) {
 	t.Parallel()
-	for _, kind := range failingKindsW625 {
+	for _, kind := range valueFailingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
@@ -439,7 +457,7 @@ func TestEmitEventWithAPayloadThatCannotBeEncodedW625(t *testing.T) {
 				var numbers []uint64
 				b.SetOnEvent(func(rec im.EventRecord) { numbers = append(numbers, uint64(rec.Number)) })
 				b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
-				b.EmitEvent(1, 0x003B, 2, failingValueW625{kind: kind}, contract.EventPriorityInfo)
+				b.EmitEvent(1, 0x003B, 2, failingW625(kind), contract.EventPriorityInfo)
 				b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
 				if len(numbers) != 2 || numbers[1] != numbers[0]+1 {
 					t.Fatalf("event numbers %v, want two consecutive: the failing event consumed none", numbers)
@@ -508,7 +526,7 @@ func TestReadEventWhosePayloadFailsAtReportTimeW625(t *testing.T) {
 // FAILURE report, and no ERROR line, per tick.
 func TestAlwaysFailingValueIsNoChangeW625(t *testing.T) {
 	t.Parallel()
-	for _, kind := range failingKindsW625 {
+	for _, kind := range valueFailingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			srv := &failingServerW625{}

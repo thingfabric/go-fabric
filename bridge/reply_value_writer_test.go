@@ -11,6 +11,7 @@ package bridge
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -156,12 +157,18 @@ func TestDefaultAttributeValueWriter_ACLEntrySlice(t *testing.T) {
 	verifyNonEmpty(t, "[]AccessControlEntryStruct", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 
-func TestDefaultAttributeValueWriter_UnknownType_FallsThrough(t *testing.T) {
+func TestDefaultAttributeValueWriter_UnknownType_IsUnencodable(t *testing.T) {
 	t.Parallel()
-	// An unrecognized type should produce a null (fall-through path).
+	// An unrecognized type is unencodable (E6): an error, and nothing
+	// written in its place.
 	type unknownType struct{ X int }
-	enc := callAttributeWriter(im.AttributeValue{Value: unknownType{X: 1}})
-	verifyNonEmpty(t, "unknown type fallthrough", enc)
+	enc := tlv.NewEncoder()
+	if err := defaultAttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: unknownType{X: 1}}); !errors.Is(err, im.ErrUnencodableValue) {
+		t.Fatalf("unknown type: %v, want ErrUnencodableValue", err)
+	}
+	if b, _ := enc.Bytes(); len(b) != 0 {
+		t.Fatalf("unknown type wrote %X, want nothing", b)
+	}
 }
 
 func TestDefaultAttributeValueWriter_NetworkInterfaceStruct_NullableNil(t *testing.T) {

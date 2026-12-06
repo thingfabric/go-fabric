@@ -137,12 +137,17 @@ func (s *Sender) Write(ctx context.Context, path im.ConcreteAttributePath, value
 		}
 	}
 	enc := tlv.NewEncoder()
-	im.WriteRequest{SuppressResponse: true, Writes: writes}.MarshalTLVWith(enc,
-		func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
-			if value, ok := v.Value.(spec.Encodable); ok {
-				value.EncodeTLV(e, tag)
+	if err := (im.WriteRequest{SuppressResponse: true, Writes: writes}).MarshalTLVWith(enc,
+		func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+			value, ok := v.Value.(spec.Encodable)
+			if !ok {
+				return fmt.Errorf("%w: %T", im.ErrUnencodableValue, v.Value)
 			}
-		}, groupRequestEncoding(opts))
+			value.EncodeTLV(e, tag)
+			return nil
+		}, groupRequestEncoding(opts)); err != nil {
+		return fmt.Errorf("groups: encode WriteRequest: %w", err)
+	}
 	payload, err := enc.Bytes()
 	if err != nil {
 		return fmt.Errorf("groups: encode WriteRequest: %w", err)

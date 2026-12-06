@@ -36,7 +36,9 @@ import (
 func encodeOne(t *testing.T, v im.AttributeValue) tlv.Element {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	defaultAttributeValueWriter(enc, tlv.AnonymousTag(), v)
+	if err := defaultAttributeValueWriter(enc, tlv.AnonymousTag(), v); err != nil {
+		t.Fatalf("defaultAttributeValueWriter: %v", err)
+	}
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("encoder.Bytes: %v", err)
@@ -185,14 +187,14 @@ func TestDefaultAttrWriter_Octets(t *testing.T) {
 	}
 }
 
-// TestDefaultAttrWriter_UnknownTypeDegradesToNull verifies that passing an
-// unhandled Go type (struct{}{}) silently degrades to a TLV null element so
-// the reply still round-trips structurally.
-func TestDefaultAttrWriter_UnknownTypeDegradesToNull(t *testing.T) {
+// TestDefaultAttrWriter_UnknownTypeIsUnencodable verifies that an
+// unhandled Go type (struct{}{}) is im.ErrUnencodableValue (E6) — its path
+// answers FAILURE — and no longer degrades to a TLV null element.
+func TestDefaultAttrWriter_UnknownTypeIsUnencodable(t *testing.T) {
 	t.Parallel()
-	el := encodeOne(t, im.AttributeValue{Value: struct{}{}})
-	if el.Type != tlv.TypeNull || !el.IsNull {
-		t.Errorf("want TypeNull/IsNull for unknown type, got type=0x%02X isNull=%v", el.Type, el.IsNull)
+	err := defaultAttributeValueWriter(tlv.NewEncoder(), tlv.AnonymousTag(), im.AttributeValue{Value: struct{}{}})
+	if !errors.Is(err, im.ErrUnencodableValue) {
+		t.Errorf("unknown type: %v, want ErrUnencodableValue", err)
 	}
 }
 

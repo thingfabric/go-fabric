@@ -14,15 +14,17 @@ import (
 
 // malformedWritersP10 write one complete, balanced, anonymously tagged
 // element whose inner tags break the container rules of tlv.Validate.
-var malformedWritersP10 = map[string]func(*tlv.Encoder, tlv.Tag){
-	"anonymous member of a Structure": func(enc *tlv.Encoder, tag tlv.Tag) {
+var malformedWritersP10 = map[string]func(*tlv.Encoder, tlv.Tag) error{
+	"anonymous member of a Structure": func(enc *tlv.Encoder, tag tlv.Tag) error {
 		enc.StartStruct(tag)
 		enc.PutUint(tlv.AnonymousTag(), 1)
 		_ = enc.EndContainer()
+		return nil
 	},
-	"context-tagged member of an Array": func(enc *tlv.Encoder, tag tlv.Tag) {
+	"context-tagged member of an Array": func(enc *tlv.Encoder, tag tlv.Tag) error {
 		// Array { ctx(1) uint8 5 }
 		_ = enc.PutRawElement(tag, []byte{0x16, 0x24, 0x01, 0x05, 0x18})
+		return nil
 	},
 }
 
@@ -36,7 +38,7 @@ func TestMalformedElementIsRefusedP10(t *testing.T) {
 	var s valueenc.Scratch
 	for name, write := range malformedWritersP10 {
 		valueenc.ExpectMalformed(rawElementP10(t, write))
-		for entry, encode := range map[string]func(func(*tlv.Encoder, tlv.Tag)) ([]byte, error){
+		for entry, encode := range map[string]func(func(*tlv.Encoder, tlv.Tag) error) ([]byte, error){
 			"Encode":         valueenc.Encode,
 			"Scratch.Encode": s.Encode,
 		} {
@@ -50,10 +52,11 @@ func TestMalformedElementIsRefusedP10(t *testing.T) {
 		}
 	}
 	// Control: a well-formed Structure still encodes.
-	el, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) {
+	el, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error {
 		enc.StartStruct(tag)
 		enc.PutUint(tlv.ContextTag(1), 1)
 		_ = enc.EndContainer()
+		return nil
 	})
 	if err != nil || len(el) == 0 {
 		t.Fatalf("well-formed Structure: element % X err %v", el, err)
@@ -67,13 +70,14 @@ func TestMalformedElementIsRefusedP10(t *testing.T) {
 // package's TestMain. Red at 6f8dcf61e: ErrMalformed was not counted.
 func TestUndeclaredMalformedElementIsCountedP10S(t *testing.T) {
 	// Structure { anonymous uint8 2 } — bytes no other test declares.
-	write := func(enc *tlv.Encoder, tag tlv.Tag) {
+	write := func(enc *tlv.Encoder, tag tlv.Tag) error {
 		enc.StartStruct(tag)
 		enc.PutUint(tlv.AnonymousTag(), 2)
 		_ = enc.EndContainer()
+		return nil
 	}
 	var s valueenc.Scratch
-	for entry, encode := range map[string]func(func(*tlv.Encoder, tlv.Tag)) ([]byte, error){
+	for entry, encode := range map[string]func(func(*tlv.Encoder, tlv.Tag) error) ([]byte, error){
 		"Encode":         valueenc.Encode,
 		"Scratch.Encode": s.Encode,
 	} {
@@ -94,7 +98,7 @@ func TestUndeclaredMalformedElementIsCountedP10S(t *testing.T) {
 
 // rawElementP10 is what write writes under an anonymous tag on a plain
 // encoder: the bytes the tripwire is told to expect.
-func rawElementP10(t *testing.T, write func(*tlv.Encoder, tlv.Tag)) []byte {
+func rawElementP10(t *testing.T, write func(*tlv.Encoder, tlv.Tag) error) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	write(enc, tlv.AnonymousTag())

@@ -25,7 +25,10 @@ func pushedReport(t *testing.T, id uint32, withData, more, suppress, value bool)
 		rd.Reports = []im.AttributeReport{{Path: onOff, Value: im.AttributeValue{Value: value}, DataVersion: 3}}
 	}
 	return encode(t, func(e *tlv.Encoder) {
-		rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { e.PutBool(tag, v.Value.(bool)) })
+		rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+			e.PutBool(tag, v.Value.(bool))
+			return nil
+		})
 	})
 }
 

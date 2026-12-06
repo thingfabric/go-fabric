@@ -51,6 +51,12 @@ const (
 var (
 	// ErrInvalidReadRequest is returned for malformed read requests.
 	ErrInvalidReadRequest = errors.New("im: invalid ReadRequest")
+
+	// ErrUnencodableValue is the error an [AttributeValueWriter] returns
+	// for a value it cannot encode: a Go type it has no encoding for. The
+	// path then answers FAILURE on a read or a report, the event is not
+	// recorded, and a client's write fails before anything is sent.
+	ErrUnencodableValue = errors.New("im: the value writer cannot encode the value")
 )
 
 // DataVersionFilter is a single (endpoint, cluster, version) triple
@@ -404,7 +410,13 @@ type AttributeReport struct {
 // supplies for writing a cluster-native value into TLV. The IM layer
 // stays cluster-blind; the writer translates Value into the right
 // TLV-encoded shape (uint8, int16, struct, …).
-type AttributeValueWriter func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue)
+//
+// A value the writer cannot encode is an error, never a stand-in: it
+// returns [ErrUnencodableValue] (wrapped, naming the Go type) and the
+// caller drops whatever the writer wrote. A report answers the path's
+// AttributeStatusIB or EventStatusIB FAILURE in the value's place, and
+// [WriteRequest.MarshalTLVWith] fails.
+type AttributeValueWriter func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) error
 
 // MarshalTLV encodes r as a ReportDataMessage. valueWriter writes
 // each [AttributeValue] into TLV; the IM layer does not own
@@ -477,10 +489,10 @@ func (rep AttributeReport) marshal(enc *tlv.Encoder, valueWriter AttributeValueW
 	if rep.FabricScope != nil && !rep.IsStatus {
 		var ok bool
 		if scoped, ok = scopeAttributeValue(rep.Value, *rep.FabricScope, valueWriter); !ok {
-			rep = AttributeReport{Path: rep.Path, IsStatus: true, Status: StatusIB{Status: StatusFailure}}
-			rep.Path.ListAppend, rep.Path.HasListIndex, rep.Path.ListIndex = false, false, 0
+			rep = rep.failure()
 		}
 	}
+	mark := enc.Mark()
 	enc.StartStruct(tlv.AnonymousTag())
 	if rep.IsStatus {
 		enc.StartStruct(tlv.ContextTag(tagAttributeReportStatus))
@@ -509,12 +521,32 @@ func (rep AttributeReport) marshal(enc *tlv.Encoder, valueWriter AttributeValueW
 		rep.Path.MarshalTLV(enc, tlv.ContextTag(tagAttributeDataPath))
 		if scoped != nil {
 			_ = enc.PutRawElement(tlv.ContextTag(tagAttributeDataValue), scoped)
-		} else {
-			valueWriter(enc, tlv.ContextTag(tagAttributeDataValue), rep.Value)
+		} else if err := valueWriter(enc, tlv.ContextTag(tagAttributeDataValue), rep.Value); err != nil {
+			// The writer refused the value: what it wrote is dropped and
+			// the path answers FAILURE in its place, as the report
+			// chunker answers a value it cannot encode
+			// (internal/reportchunk, resolver.attribute) and as chip
+			// answers an encoder error — checkpoint, rollback,
+			// EncodeAttributeStatus (src/app/reporting/Engine.cpp:449-450,
+			// :487, :498 at 6170af84). matter.js answers no path: its
+			// throw aborts the whole report (by_design.md
+			// BD-Matter-UnencodableValueIsAFailure).
+			_ = enc.Rewind(mark)
+			rep.failure().marshal(enc, valueWriter)
+			return
 		}
 		_ = enc.EndContainer()
 	}
 	_ = enc.EndContainer()
+}
+
+// failure is rep as the AttributeStatusIB FAILURE of its path: the value
+// could not be encoded or scoped. A list element's path names the whole
+// attribute (no ListIndex, no append).
+func (rep AttributeReport) failure() AttributeReport {
+	f := AttributeReport{Path: rep.Path, IsStatus: true, Status: StatusIB{Status: StatusFailure}}
+	f.Path.ListAppend, f.Path.HasListIndex, f.Path.ListIndex = false, false, 0
+	return f
 }
 
 // HandleReadRequest dispatches a parsed ReadRequest through d and

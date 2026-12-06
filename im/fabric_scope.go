@@ -131,7 +131,7 @@ func MaskFabricScoped(element []byte, scope FabricScope) (masked []byte, ok bool
 // ([MaskFabricScoped]); ok is false when the value cannot be encoded or
 // scoped, and the path then answers FAILURE.
 func scopeAttributeValue(v AttributeValue, scope FabricScope, write AttributeValueWriter) (element []byte, ok bool) {
-	encoded, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) { write(enc, tag, v) })
+	encoded, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error { return write(enc, tag, v) })
 	if err != nil {
 		return nil, false
 	}

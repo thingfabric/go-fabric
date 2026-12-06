@@ -95,7 +95,7 @@ func (i *Elements) writtenResponse(req, resp *spec.Command, response any, write 
 	// In isolation ([valueenc.Encode]): a writer that panics here is
 	// contained, and the response it cannot write answers FAILURE when the
 	// response is encoded (#625).
-	raw, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) { write(enc, tag, response) })
+	raw, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error { write(enc, tag, response); return nil })
 	if err != nil || len(raw) == 0 {
 		return reflect.Value{}, false, nil //nolint:nilerr // a response the written bytes do not decode is not judged further; its types and constraints are not the response check's
 	}

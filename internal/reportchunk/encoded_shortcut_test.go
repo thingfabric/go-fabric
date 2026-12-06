@@ -22,11 +22,11 @@ var sinkValue im.AttributeValue
 type scopedEntries []uint8
 
 // scopedWrite writes [scopedEntries]; anything else as write does.
-func scopedWrite(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+func scopedWrite(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 	l, ok := v.Value.(scopedEntries)
 	if !ok || v.IsNull {
 		write(enc, tag, v)
-		return
+		return nil
 	}
 	enc.StartArray(tag)
 	for i, f := range l {
@@ -36,12 +36,13 @@ func scopedWrite(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
 		_ = enc.EndContainer()
 	}
 	_ = enc.EndContainer()
+	return nil
 }
 
 // resolvedValue is v as the resolver carries it ([reportchunk.Encoded]).
 func resolvedValue(t *testing.T, w im.AttributeValueWriter, v im.AttributeValue) im.AttributeValue {
 	t.Helper()
-	el, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) { w(enc, tag, v) })
+	el, err := valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error { w(enc, tag, v); return nil })
 	if err != nil {
 		t.Fatal(err)
 	}

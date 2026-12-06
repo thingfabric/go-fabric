@@ -37,7 +37,7 @@ func TestArrayElementWithATagIsMalformed(t *testing.T) {
 	eventPath := []ConcreteEventPath{{Endpoint: 1, Cluster: 0x3B, Event: 1, HasEndpoint: true, HasCluster: true, HasEvent: true}}
 	read := func(r ReadRequest) []byte { return encodeWith(r.MarshalTLV) }
 	sub := func(r SubscribeRequest) []byte { return encodeWith(r.MarshalTLV) }
-	uintWriter := func(enc *tlv.Encoder, tag tlv.Tag, _ AttributeValue) { enc.PutUint(tag, 1) }
+	uintWriter := func(enc *tlv.Encoder, tag tlv.Tag, _ AttributeValue) error { enc.PutUint(tag, 1); return nil }
 	statusIB := StatusIB{Status: StatusSuccess}
 	cmdPath := ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 1}
 

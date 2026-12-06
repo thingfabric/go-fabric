@@ -27,18 +27,19 @@ import (
 // generated value.
 
 // AttributeValueWriter is an [im.AttributeValueWriter] over the scalars,
-// [spec.Encodable] values and lists of either. A value of no such kind
-// encodes as null, the bridge's choice for a value its writer does not
-// know (bridge/reply.go defaultAttributeValueWriter).
-func AttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+// [spec.Encodable] values and lists of either. A value of no such kind is
+// [im.ErrUnencodableValue], as the bridge's writer answers a value it does
+// not know (bridge/reply.go defaultAttributeValueWriter): the path answers
+// FAILURE, never a null in the value's place.
+func AttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 	if v.IsNull || v.Value == nil {
 		enc.PutNull(tag)
-		return
+		return nil
 	}
 	if putScalar(enc, tag, v.Value) || EncodeApplicationValue(enc, tag, v.Value) {
-		return
+		return nil
 	}
-	enc.PutNull(tag)
+	return fmt.Errorf("%w: %T", im.ErrUnencodableValue, v.Value)
 }
 
 // CommandFieldsWriter is an [im.CommandFieldsWriter] for a response that

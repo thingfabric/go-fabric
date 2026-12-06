@@ -4,6 +4,7 @@
 package wire_test
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"testing"
@@ -78,14 +79,29 @@ func TestAppCodecScalarAttributeRoundTrip(t *testing.T) {
 
 func TestAppCodecNullAttributeRoundTrip(t *testing.T) {
 	for name, v := range map[string]im.AttributeValue{
-		"IsNull":     {IsNull: true},
-		"nil value":  {},
-		"unknown":    {Value: struct{ X int }{1}},
-		"float list": {Value: []float64{1.5}},
+		"IsNull":    {IsNull: true},
+		"nil value": {},
 	} {
 		got := writeRead(t, modeSelectAttr(modeselect.AttrStartUpMode), v)
 		if !got.IsNull || got.Value != nil {
 			t.Errorf("%s: read back %+v, want null", name, got)
+		}
+	}
+}
+
+// TestAppCodecUnencodableValue (E6): a value of no kind the writer knows
+// is im.ErrUnencodableValue and nothing is written — never a null.
+func TestAppCodecUnencodableValue(t *testing.T) {
+	for name, v := range map[string]im.AttributeValue{
+		"unknown":    {Value: struct{ X int }{1}},
+		"float list": {Value: []float64{1.5}},
+	} {
+		enc := tlv.NewEncoder()
+		if err := wire.AttributeValueWriter(enc, tlv.AnonymousTag(), v); !errors.Is(err, im.ErrUnencodableValue) {
+			t.Errorf("%s: %v, want ErrUnencodableValue", name, err)
+		}
+		if b, _ := enc.Bytes(); len(b) != 0 {
+			t.Errorf("%s: wrote %X, want nothing", name, b)
 		}
 	}
 }

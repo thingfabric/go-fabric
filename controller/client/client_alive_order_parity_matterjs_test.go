@@ -84,8 +84,9 @@ func TestSubscriptionAliveFollowsTheReportsHooks(t *testing.T) {
 					SubscriptionID: id, HasSubscription: true,
 					Reports:      []im.AttributeReport{value(0, basicinfo.ClusterID, 2, 9, tlvNode(uintNode(0xFFF3)))},
 					EventReports: []im.EventReport{startUp(11)},
-				}.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+				}.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 					interaction.Raw(v.Value.(spec.Node)).EncodeTLV(e, tag)
+					return nil
 				})
 			}))
 		status := sr.next(t)
@@ -160,8 +161,9 @@ func TestSubscriptionAliveNotAfterStop(t *testing.T) {
 		sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: 0x7103, ProtocolID: im.InteractionModelProtocolID},
 			encode(t, func(e *tlv.Encoder) {
 				im.ReportData{SubscriptionID: id, HasSubscription: true, Reports: []im.AttributeReport{value(0, basicinfo.ClusterID, 2, 10, tlvNode(uintNode(0xFFF4)))}}.MarshalTLV(e,
-					func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+					func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 						interaction.Raw(v.Value.(spec.Node)).EncodeTLV(e, tag)
+						return nil
 					})
 			}))
 		status := sr.next(t)

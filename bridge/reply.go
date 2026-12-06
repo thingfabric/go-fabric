@@ -9,8 +9,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"reflect"
-	"sync"
 
 	"thingfabric.dev/go-fabric/internal/idvalue"
 
@@ -716,19 +714,18 @@ func AttributeValueTLV(v any) ([]byte, error) {
 
 // defaultAttributeValueWriter is the wire writer the bridge plugs
 // into [im.ReportData.MarshalTLV]. It type-switches on the
-// cluster-native Go value and emits the matching TLV element. Null
-// or unknown types degrade to a TLV null element so the reply still
-// round-trips structurally — controllers see `null` rather than a
-// silent drop.
+// cluster-native Go value and emits the matching TLV element. A nil or
+// null value is a TLV null; a value of a type it does not know is
+// [im.ErrUnencodableValue], and the path answers FAILURE.
 //
 // Coverage matches the cluster-native types every cluster server in
 // cluster/{core,measurement,...} returns from
 // MatterRead. Add a case here when a new cluster server starts
 // returning a richer type (struct, list, …).
-func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { //nolint:gocognit,gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
+func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error { //nolint:gocognit,gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
 	if v.IsNull || v.Value == nil {
 		enc.PutNull(tag)
-		return
+		return nil
 	}
 	// Width selection: each Go uint/int type maps to a Matter spec
 	// type with a fixed wire width. matter.js's TlvCodec validates the
@@ -954,14 +951,13 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// empty-list attribute as `[]any{}` (e.g. ScenesManagement,
 		// OTASoftwareUpdateRequestor). Returning `null` here would
 		// parse as "missing", whereas an empty array is a present,
-		// empty value.
-		enc.StartArray(tag)
-		// Arbitrary `any` items are not encoded; the typical use case is
-		// the empty-extension surface where the list is always 0-length.
-		// A non-empty one is served empty and said once (R2-P6-err-0447).
+		// empty value. Arbitrary `any` items are not encoded: a
+		// non-empty one is unencodable, and its path answers FAILURE
+		// rather than an empty list that misstates the value (E6).
 		if len(x) > 0 {
-			warnUnencodableValue(x)
+			return fmt.Errorf("%w: %T of %d", im.ErrUnencodableValue, x, len(x))
 		}
+		enc.StartArray(tag)
 		_ = enc.EndContainer()
 	case []uint32:
 		// list of cluster / attribute / command / event IDs. Covers the
@@ -1234,52 +1230,23 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		_ = enc.EndContainer()
 	default:
 		if encodeApplicationValue(enc, tag, v.Value) {
-			return
+			return nil
 		}
 		if _, isSceneInfo := v.Value.([]mattercore.SceneInfoStruct); isSceneInfo && encodeScenesResponse(enc, tag, v.Value) {
-			return
+			return nil
 		}
 		// Cluster server returned a Go value the writer does not
 		// handle — a struct or a list of a type with no EncodeTLV; a
 		// plain slice of an Encodable type took encodeApplicationValue's
-		// general slice rule above. Emit null so the reply still
-		// parses on the controller side; the cluster server should
-		// either downcast to a primitive in MatterRead or supply its
-		// own writer in a future iteration. Said once per Go type, so
-		// a host server's value that serves null is not silent
-		// (R2-P6-err-0447).
-		warnUnencodableValue(v.Value)
-		enc.PutNull(tag)
+		// general slice rule above. The value is unencodable: the path
+		// answers FAILURE and the failure is logged where the report is
+		// built (reportEncodeFailureLogger), never a null in the value's
+		// place (E6, by_design.md BD-Matter-UnencodableValueIsAFailure).
+		// Only the Go type is named, never the value: it may be a
+		// credential.
+		return fmt.Errorf("%w: %T", im.ErrUnencodableValue, v.Value)
 	}
-}
-
-// valueWriterLogger is the logger of the attribute value writer, a free
-// function the IM codec calls with no bridge at hand: the process default.
-func valueWriterLogger() *slog.Logger { return slog.Default() }
-
-// unencodableTypes holds the Go types [warnUnencodableValue] has logged.
-var unencodableTypes sync.Map
-
-// warnUnencodableValue logs, once per Go type for the process, that a
-// cluster server returned a value the attribute writer cannot encode —
-// served as null, or a non-empty []any served as an empty list. The
-// value types a server may return are [contract.ClusterServer]'s
-// MatterRead contract.
-//
-// Only the type's name is logged, never the value: the value may be a
-// credential (a PassphraseSurrogate, a key), and the name is taken from
-// the type alone (reflect.TypeOf), not formatted from the value.
-func warnUnencodableValue(v any) {
-	typ := "<nil>"
-	if t := reflect.TypeOf(v); t != nil {
-		typ = t.String()
-	}
-	if _, seen := unencodableTypes.LoadOrStore(typ, struct{}{}); seen {
-		return
-	}
-	valueWriterLogger().Warn("matter.attribute.unencodable_value",
-		slog.String("go_type", typ),
-		slog.String("served_as", map[bool]string{true: "empty list", false: "null"}[typ == "[]interface {}"]))
+	return nil
 }
 
 // defaultCommandFieldsWriter is the wire writer the bridge plugs

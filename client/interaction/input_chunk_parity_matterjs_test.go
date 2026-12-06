@@ -307,7 +307,7 @@ func TestInputChunkRelaxedIntegerTypeChecks(t *testing.T) {
 		// unsigned dataModelRevision (InputChunkTest.ts:650-671).
 		rd := im.ReportData{Reports: []im.AttributeReport{{Path: full(0, icBasic, icDataModelRev), DataVersion: 1, HasDataVersion: true}}}
 		e := tlv.NewEncoder()
-		rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) { e.PutInt32(tag, 17) })
+		rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutInt32(tag, 17); return nil })
 		payload, err := e.Bytes()
 		if err != nil {
 			t.Fatal(err)

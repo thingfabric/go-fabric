@@ -106,7 +106,9 @@ func ssEventReport(t *testing.T, id uint32, more, suppress bool, numbers ...uint
 			Timestamp: n,
 		})
 	}
-	return encode(t, func(e *tlv.Encoder) { rd.MarshalTLV(e, func(*tlv.Encoder, tlv.Tag, im.AttributeValue) {}) })
+	return encode(t, func(e *tlv.Encoder) {
+		rd.MarshalTLV(e, func(*tlv.Encoder, tlv.Tag, im.AttributeValue) error { return nil })
+	})
 }
 
 // ssEstablish answers the next SubscribeRequest with a priming report of

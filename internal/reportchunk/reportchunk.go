@@ -73,7 +73,7 @@ type EncodeFailure struct {
 // Writer is write that also writes a [List], a [Member] and an [Encoded]
 // value verbatim.
 func Writer(write im.AttributeValueWriter) im.AttributeValueWriter {
-	return func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+	return func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 		if !v.IsNull {
 			switch x := v.Value.(type) {
 			case List:
@@ -81,17 +81,14 @@ func Writer(write im.AttributeValueWriter) im.AttributeValueWriter {
 				for _, m := range x {
 					_ = enc.PutRawElement(tlv.AnonymousTag(), m)
 				}
-				_ = enc.EndContainer()
-				return
+				return enc.EndContainer()
 			case Member:
-				_ = enc.PutRawElement(tag, x)
-				return
+				return enc.PutRawElement(tag, x)
 			case Encoded:
-				_ = enc.PutRawElement(tag, x)
-				return
+				return enc.PutRawElement(tag, x)
 			}
 		}
-		write(enc, tag, v)
+		return write(enc, tag, v)
 	}
 }
 
@@ -526,7 +523,9 @@ func SplitList(rd im.ReportData, rep im.AttributeReport, budget int, write im.At
 // memberSize is the bytes write adds for m as one member of a [List].
 func memberSize(write im.AttributeValueWriter, m []byte) int {
 	enc := tlv.NewEncoder()
-	write(enc, tlv.AnonymousTag(), im.AttributeValue{Value: Member(m)})
+	if err := write(enc, tlv.AnonymousTag(), im.AttributeValue{Value: Member(m)}); err != nil {
+		return len(m)
+	}
 	b, err := enc.Bytes()
 	if err != nil {
 		return len(m)
@@ -661,7 +660,7 @@ func resolved(v im.AttributeValue) bool {
 // encode is v as the resolver's writer writes it, in isolation on the
 // resolver's scratch encoder ([valueenc.Scratch.Encode]).
 func (r *resolver) encode(v im.AttributeValue) ([]byte, error) {
-	return r.scratch.Encode(func(enc *tlv.Encoder, tag tlv.Tag) { r.write(enc, tag, v) })
+	return r.scratch.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error { return r.write(enc, tag, v) })
 }
 
 // elementOf is v's one anonymous element: an [Encoded] value's own bytes,
@@ -674,5 +673,5 @@ func elementOf(write im.AttributeValueWriter, v im.AttributeValue) ([]byte, erro
 	if e, ok := v.Value.(Encoded); ok && !v.IsNull {
 		return e, nil
 	}
-	return valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) { write(enc, tag, v) })
+	return valueenc.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error { return write(enc, tag, v) })
 }

@@ -306,7 +306,10 @@ func writeMarker(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
-func markerValue(enc *tlv.Encoder, tag tlv.Tag, _ AttributeValue) { writeMarker(enc, tag) }
+func markerValue(enc *tlv.Encoder, tag tlv.Tag, _ AttributeValue) error {
+	writeMarker(enc, tag)
+	return nil
+}
 
 func markerFields(enc *tlv.Encoder, tag tlv.Tag, _ any) { writeMarker(enc, tag) }
 
@@ -1114,7 +1117,7 @@ func badValue(enc *tlv.Encoder, tag tlv.Tag) {
 // WriteRequest's and a ReportData's value, an event's data.
 func TestReaderValuesAreRefusedWhole(t *testing.T) {
 	t.Parallel()
-	report := func(value func(*tlv.Encoder, tlv.Tag, AttributeValue)) []byte {
+	report := func(value func(*tlv.Encoder, tlv.Tag, AttributeValue) error) []byte {
 		return encodeWith(func(e *tlv.Encoder) {
 			ReportData{
 				Reports:      []AttributeReport{{Path: attrPathSamples()[0], Value: AttributeValue{Value: 1}}},
@@ -1123,7 +1126,7 @@ func TestReaderValuesAreRefusedWhole(t *testing.T) {
 		})
 	}
 	// The bad element in the attribute value, then in the event data.
-	both := report(func(enc *tlv.Encoder, tag tlv.Tag, _ AttributeValue) { badValue(enc, tag) })
+	both := report(func(enc *tlv.Encoder, tag tlv.Tag, _ AttributeValue) error { badValue(enc, tag); return nil })
 	first := bytes.Index(both, badElementMarker)
 	eventOnly := append(append(append([]byte(nil), both[:first]...), 0xAB, 0xAB, 0xAB, 0xAB, 0xAB), both[first+len(badElementMarker):]...)
 	attrOnly := append([]byte(nil), both...)

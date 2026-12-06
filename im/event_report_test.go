@@ -212,7 +212,7 @@ func TestEventReport_Marshal_StatusIB(t *testing.T) {
 
 	enc := tlv.NewEncoder()
 	enc.StartArray(tlv.AnonymousTag())
-	rep.marshal(enc, func(_ *tlv.Encoder, _ tlv.Tag, _ AttributeValue) {})
+	rep.marshal(enc, func(_ *tlv.Encoder, _ tlv.Tag, _ AttributeValue) error { return nil })
 	if err := enc.EndContainer(); err != nil {
 		t.Fatalf("EndContainer: %v", err)
 	}
@@ -263,8 +263,9 @@ func TestEventReport_Marshal_DataIB(t *testing.T) {
 
 	enc := tlv.NewEncoder()
 	enc.StartArray(tlv.AnonymousTag())
-	rep.marshal(enc, func(e *tlv.Encoder, tag tlv.Tag, _ AttributeValue) {
+	rep.marshal(enc, func(e *tlv.Encoder, tag tlv.Tag, _ AttributeValue) error {
 		e.PutUint(tag, 1)
+		return nil
 	})
 	if err := enc.EndContainer(); err != nil {
 		t.Fatalf("EndContainer: %v", err)
@@ -338,9 +339,10 @@ func TestEventReport_Marshal_DataIB_MatterJsParity(t *testing.T) {
 
 	enc := tlv.NewEncoder()
 	enc.StartArray(tlv.AnonymousTag())
-	rep.marshal(enc, func(e *tlv.Encoder, tag tlv.Tag, v AttributeValue) {
+	rep.marshal(enc, func(e *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
 		// Emulate the bridge's default writer for a uint32 payload.
 		e.PutUint32(tag, v.Value.(uint32))
+		return nil
 	})
 	if err := enc.EndContainer(); err != nil {
 		t.Fatalf("EndContainer: %v", err)
@@ -437,8 +439,9 @@ func TestEventReport_Marshal_DataIB_NullPayload_OmitsData(t *testing.T) {
 	enc := tlv.NewEncoder()
 	enc.StartArray(tlv.AnonymousTag())
 	called := false
-	rep.marshal(enc, func(_ *tlv.Encoder, _ tlv.Tag, _ AttributeValue) {
+	rep.marshal(enc, func(_ *tlv.Encoder, _ tlv.Tag, _ AttributeValue) error {
 		called = true
+		return nil
 	})
 	if called {
 		t.Errorf("expected EventDataWriter NOT to be invoked for nil payload; matter.js omits the optional Data field")
@@ -517,7 +520,7 @@ func TestEventReport_Marshal_DataIB_IsUrgentNotInDataPath(t *testing.T) {
 
 	enc := tlv.NewEncoder()
 	enc.StartArray(tlv.AnonymousTag())
-	rep.marshal(enc, func(_ *tlv.Encoder, _ tlv.Tag, _ AttributeValue) {})
+	rep.marshal(enc, func(_ *tlv.Encoder, _ tlv.Tag, _ AttributeValue) error { return nil })
 	if err := enc.EndContainer(); err != nil {
 		t.Fatalf("EndContainer: %v", err)
 	}
@@ -569,7 +572,7 @@ func TestEventReport_Marshal_DataIB_IsUrgentNotInDataPath(t *testing.T) {
 
 // nilValueWriter satisfies the AttributeValueWriter signature without
 // writing anything — used when testing structural TLV shape only.
-func nilValueWriter(_ *tlv.Encoder, _ tlv.Tag, _ AttributeValue) {}
+func nilValueWriter(_ *tlv.Encoder, _ tlv.Tag, _ AttributeValue) error { return nil }
 
 // decodeReportDataTags walks the top-level ReportData struct and
 // collects every context tag number it finds at depth 1.

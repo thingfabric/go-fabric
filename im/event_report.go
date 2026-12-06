@@ -169,8 +169,10 @@ type ReceivedEventData struct {
 }
 
 // EventDataWriter writes the event-specific Data payload into TLV. It
-// mirrors AttributeValueWriter — the IM layer stays cluster-blind.
-type EventDataWriter func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue)
+// mirrors AttributeValueWriter — the IM layer stays cluster-blind — and
+// fails as it does: a payload it cannot encode is [ErrUnencodableValue],
+// and the event answers EventStatusIB FAILURE in its place.
+type EventDataWriter func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) error
 
 // readEventPathArray walks an Array of EventPathIB elements until
 // EndContainer.
@@ -253,6 +255,7 @@ func readEventPathFields(dec *tlv.Decoder) (ConcreteEventPath, error) {
 }
 
 func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
+	mark := enc.Mark()
 	enc.StartStruct(tlv.AnonymousTag())
 	if rep.IsStatus {
 		enc.StartStruct(tlv.ContextTag(tagEventReportStatus))
@@ -284,7 +287,14 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 		// field as optional and an explicit `null` at tag 7 is still
 		// preferable to emitting at the wrong tag.
 		if !rep.Data.IsNull && rep.Data.Value != nil {
-			valueWriter(enc, tlv.ContextTag(tagEventDataData), rep.Data)
+			if err := valueWriter(enc, tlv.ContextTag(tagEventDataData), rep.Data); err != nil {
+				// The payload cannot be encoded: the event answers
+				// EventStatusIB FAILURE, as the report chunker answers
+				// it (internal/reportchunk, resolver.event).
+				_ = enc.Rewind(mark)
+				EventReport{Path: rep.Path, IsStatus: true, Status: StatusIB{Status: StatusFailure}}.marshal(enc, valueWriter)
+				return
+			}
 		}
 		_ = enc.EndContainer()
 	}

@@ -43,10 +43,11 @@ func edAssemble(t *testing.T, events ...edEvent) *Report {
 		rd.EventReports = append(rd.EventReports, rep)
 	}
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+	rd.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 		enc.StartStruct(tag)
 		enc.PutUint(tlv.ContextTag(0), v.Value.(uint64))
 		_ = enc.EndContainer()
+		return nil
 	})
 	b, err := enc.Bytes()
 	if err != nil {

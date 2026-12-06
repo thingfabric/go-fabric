@@ -8,15 +8,11 @@
 package bridge
 
 import (
-	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"log/slog"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -31,54 +27,9 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
-	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
-
-// unencodableAR630 is a host value without EncodeTLV, of its own Go type.
-type unencodableAR630 struct{ A int }
-
-// TestUnencodableValueNamesHowItIsServedAR630: the once-per-type warning
-// of an unencodable attribute value says how it was served — a non-empty
-// []any as an empty list, any other type as null. Kills C4 reply.go:1263
-// (== → !=, the served_as attribute), #630.
-func TestUnencodableValueNamesHowItIsServedAR630(t *testing.T) {
-	// Not parallel: it swaps the process logger. The once is per process,
-	// so both types start unlogged.
-	anyList := fmt.Sprintf("%T", []any{})
-	own := fmt.Sprintf("%T", unencodableAR630{})
-	unencodableTypes.Delete(anyList)
-	unencodableTypes.Delete(own)
-	var buf bytes.Buffer
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
-	t.Cleanup(func() { slog.SetDefault(prev) })
-	for _, v := range []any{[]any{uint8(1)}, unencodableAR630{A: 1}} {
-		enc := tlv.NewEncoder()
-		defaultAttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: v})
-		if _, err := enc.Bytes(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got := map[string]string{}
-	for line := range bytes.Lines(buf.Bytes()) {
-		var rec struct {
-			Msg      string `json:"msg"`
-			GoType   string `json:"go_type"`
-			ServedAs string `json:"served_as"`
-		}
-		if err := json.Unmarshal(line, &rec); err != nil {
-			t.Fatalf("log line %q: %v", line, err)
-		}
-		if rec.Msg == "matter.attribute.unencodable_value" {
-			got[rec.GoType] = rec.ServedAs
-		}
-	}
-	if got[anyList] != "empty list" || got[own] != "null" {
-		t.Errorf("served_as by Go type = %v, want %s: empty list, %s: null", got, anyList, own)
-	}
-}
 
 // TestSubscriptionTargetOfANilRouteIsNoneAR630: a captured target whose
 // route is nil — no address, a typed-nil UDP address, a connection route

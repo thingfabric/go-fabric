@@ -127,8 +127,9 @@ func holdJobQueue(t *testing.T) *heldQueue {
 	sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: 0x7104, ProtocolID: im.InteractionModelProtocolID},
 		encode(t, func(e *tlv.Encoder) {
 			im.ReportData{SubscriptionID: id, HasSubscription: true, Reports: []im.AttributeReport{value(0, basicinfo.ClusterID, 2, 10, tlvNode(uintNode(heldVendorID)))}}.MarshalTLV(e,
-				func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+				func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 					interaction.Raw(v.Value.(spec.Node)).EncodeTLV(e, tag)
+					return nil
 				})
 		}))
 	status := sr.next(t)

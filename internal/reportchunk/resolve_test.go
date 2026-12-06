@@ -21,7 +21,7 @@ import (
 type badValue string
 
 // writeOrFail is write that also fails a [badValue] the way it names.
-func writeOrFail(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+func writeOrFail(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 	if b, ok := v.Value.(badValue); ok && !v.IsNull {
 		if b == "panic" {
 			const p = "encoder bug"
@@ -30,9 +30,10 @@ func writeOrFail(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
 		}
 		enc.StartArray(tag)
 		enc.PutUint(tlv.AnonymousTag(), 1)
-		return
+		return nil
 	}
 	write(enc, tag, v)
+	return nil
 }
 
 // failures collects what a chunker reports as not encodable.

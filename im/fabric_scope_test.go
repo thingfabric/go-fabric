@@ -155,8 +155,9 @@ func TestMaskFabricScopedRefusesWhatItCannotScope(t *testing.T) {
 func TestAttributeReportEncoderAppliesItsScope(t *testing.T) {
 	t.Parallel()
 	path := ConcreteAttributePath{Endpoint: 1, Cluster: 0x0097, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	writeRaw := func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) {
+	writeRaw := func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
 		_ = enc.PutRawElement(tag, v.Value.([]byte))
+		return nil
 	}
 	encode := func(rep AttributeReport) ReportData {
 		enc := tlv.NewEncoder()
