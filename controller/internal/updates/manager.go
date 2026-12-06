@@ -301,10 +301,10 @@ func (a *announcement) bind(cancel context.CancelCauseFunc) {
 var (
 	// errAnnouncementTimeout aborts an announcement the node did not
 	// answer within [ProgressTimeout].
-	errAnnouncementTimeout = errors.New("softwareupdate: the announcement got no answer within the progress timeout")
+	errAnnouncementTimeout = errors.New("updates: the announcement got no answer within the progress timeout")
 	// errAnnouncementAborted aborts an announcement whose entry moved on
 	// or whose manager went offline.
-	errAnnouncementAborted = errors.New("softwareupdate: the announcement was aborted")
+	errAnnouncementAborted = errors.New("updates: the announcement was aborted")
 )
 
 // queueEntry is UpdateQueueEntry (SoftwareUpdateManager.ts:134-144 at
@@ -479,7 +479,7 @@ type bdxTransfer interface {
 // New returns the manager over cfg; [Manager.Start] starts it.
 func New(cfg Config) (*Manager, error) {
 	if cfg.Registry == nil || cfg.Images == nil {
-		return nil, errors.New("softwareupdate: a Manager needs Registry and Images")
+		return nil, errors.New("updates: a Manager needs Registry and Images")
 	}
 	if err := validateCheck(cfg.UpdateCheck); err != nil {
 		return nil, err
