@@ -492,7 +492,7 @@ func (s shapeSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) 
 
 // TestSignTranscript_ChecksSignerAndSignature: a signer whose key is not
 // P-256 is refused before it signs, and a signature that is not ASN.1 or
-// whose components fall outside (0, 2^256) is refused instead of being
+// whose components fall outside (0, n) is refused instead of being
 // packed into a Sigma2 / Sigma3 the peer would reject (E13).
 func TestSignTranscript_ChecksSignerAndSignature(t *testing.T) {
 	t.Parallel()
@@ -523,6 +523,8 @@ func TestSignTranscript_ChecksSignerAndSignature(t *testing.T) {
 		"r zero":          der(big.NewInt(0), big.NewInt(1)),
 		"s negative":      der(big.NewInt(1), big.NewInt(-1)),
 		"r over 256 bits": der(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(1)),
+		"r equal to n":    der(elliptic.P256().Params().N, big.NewInt(1)),
+		"s above n":       der(big.NewInt(1), new(big.Int).Add(elliptic.P256().Params().N, big.NewInt(1))),
 	} {
 		if _, err := signTranscript(shapeSigner{pub: &p256.PublicKey, sig: sig}, nil, nil, nil, nil); err == nil {
 			t.Errorf("%s: signature accepted", name)

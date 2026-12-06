@@ -41,9 +41,9 @@ func CheckSigner(s crypto.Signer) error {
 // zero-padded) — the AttestationSignature and NOCSRSignature shape
 // (Matter §11.18.6). The signer is checked first ([CheckSigner]); what it
 // returns is parsed as an ASN.1 ECDSA signature with no trailing bytes
-// and both components in (0, 2^256), so a signer outside the process
-// cannot put a malformed signature on the wire. Sign never reads a
-// private scalar from s.
+// and both components in (0, n), n the order of the P-256 group, so a
+// signer outside the process cannot put a malformed signature on the
+// wire. Sign never reads a private scalar from s.
 func Sign(s crypto.Signer, message []byte) ([]byte, error) {
 	if err := CheckSigner(s); err != nil {
 		return nil, err
@@ -57,7 +57,7 @@ func Sign(s crypto.Signer, message []byte) ([]byte, error) {
 	if rest, err := asn1.Unmarshal(der, &sig); err != nil || len(rest) != 0 {
 		return nil, errors.New("attestation: sign: not an ASN.1 ECDSA signature")
 	}
-	if sig.R.Sign() <= 0 || sig.S.Sign() <= 0 || sig.R.BitLen() > 256 || sig.S.BitLen() > 256 {
+	if n := elliptic.P256().Params().N; sig.R.Sign() <= 0 || sig.S.Sign() <= 0 || sig.R.Cmp(n) >= 0 || sig.S.Cmp(n) >= 0 {
 		return nil, errors.New("attestation: sign: signature component out of range")
 	}
 	out := make([]byte, 64)

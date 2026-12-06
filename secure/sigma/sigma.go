@@ -875,8 +875,8 @@ func checkSigner(key crypto.Signer) error {
 // r || 32-byte BE s expected by chip-tool / matter.js for downstream
 // parsing. The signer is checked first ([checkSigner]), and what it
 // returns is parsed as an ASN.1 ECDSA signature with both components in
-// (0, 2^256) before it is packed: a signer outside the process is not
-// trusted to produce the shape the wire needs.
+// (0, n), n the order of the P-256 group, before it is packed: a signer
+// outside the process is not trusted to produce the shape the wire needs.
 func signTranscript(key crypto.Signer, noc, icac, selfEph, peerEph []byte) ([]byte, error) {
 	if err := checkSigner(key); err != nil {
 		return nil, err
@@ -890,7 +890,7 @@ func signTranscript(key crypto.Signer, noc, icac, selfEph, peerEph []byte) ([]by
 	if rest, err := asn1.Unmarshal(der, &sig); err != nil || len(rest) != 0 {
 		return nil, errors.New("sigma: sign: not an ASN.1 ECDSA signature")
 	}
-	if sig.R.Sign() <= 0 || sig.S.Sign() <= 0 || sig.R.BitLen() > 256 || sig.S.BitLen() > 256 {
+	if n := elliptic.P256().Params().N; sig.R.Sign() <= 0 || sig.S.Sign() <= 0 || sig.R.Cmp(n) >= 0 || sig.S.Cmp(n) >= 0 {
 		return nil, errors.New("sigma: sign: signature component out of range")
 	}
 	return packECDSASig(sig.R, sig.S), nil

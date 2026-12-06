@@ -62,7 +62,7 @@ func TestSign_OpaqueSignerVerifies(t *testing.T) {
 
 // TestSign_RefusesWrongCurveAndMalformedSignatures: a non-P-256 signer is
 // refused before it signs, and a signature that is not ASN.1, carries
-// trailing bytes or has a component outside (0, 2^256) never reaches the
+// trailing bytes or has a component outside (0, n) never reaches the
 // wire.
 func TestSign_RefusesWrongCurveAndMalformedSignatures(t *testing.T) {
 	t.Parallel()
@@ -96,6 +96,8 @@ func TestSign_RefusesWrongCurveAndMalformedSignatures(t *testing.T) {
 		"r zero":          der(big.NewInt(0), big.NewInt(1)),
 		"s negative":      der(big.NewInt(1), big.NewInt(-1)),
 		"r over 256 bits": der(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(1)),
+		"r equal to n":    der(elliptic.P256().Params().N, big.NewInt(1)),
+		"s above n":       der(big.NewInt(1), new(big.Int).Add(elliptic.P256().Params().N, big.NewInt(1))),
 	} {
 		if _, err := Sign(fixedSigner{pub: &p256.PublicKey, sig: sig}, nil); err == nil {
 			t.Errorf("%s: signature accepted", name)

@@ -190,6 +190,7 @@ pseudo-version of `main`.
 - `bridge`: an initial Secure Channel StatusReport with general code Success and protocol code CloseSession closes the session it rides on whatever its vendor and protocol id, as matter.js (`SecureChannelProtocol.ts:67-70`) and connectedhomeip (`UnsolicitedStatusHandler.cpp:52`) read it; before, a report naming another vendor or protocol was ignored and the session lived until it expired. The initiator's handshake report keeps its check of the whole protocol id, as connectedhomeip's (`PairingSession.h:196`).
 - `secure/sigma`, `secure/attestation`: a `crypto.Signer` that holds a nil `*ecdsa.PrivateKey` is refused as a missing signer by the operational signer check and by `attestation.CheckSigner` / `Sign` instead of panicking in its `Public` (review of wave 1, Fable's read, L1).
 - `secure/sigma`: a `PeerVerifier` that returns a `PeerIdentity` without a P-256 public key and without an error fails the CASE handshake with `ErrSignatureInvalid` on the responder (Sigma3) and the initiator (Sigma2) instead of panicking in `ecdsa.Verify` on network input (review of wave 1, Fable's read, L4).
+- `secure/sigma`, `secure/attestation`: a signature from a `crypto.Signer` with a component at or above the P-256 group order is refused where it is produced, instead of being put on the wire for the peer to reject (review of wave 1, Fable's read, L2).
 
 ## [0.35.0] — 2026-12-06
 
