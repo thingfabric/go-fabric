@@ -25,61 +25,53 @@ func TestNewCounterRandomSeed(t *testing.T) {
 }
 
 // TestEncodeStatusReportMinimalPayload verifies the 8-byte header
-// layout for a call without optional protocolData.
+// layout of a StatusReport without protocol data: the Secure Channel
+// success report after a session establishment.
 func TestEncodeStatusReportMinimalPayload(t *testing.T) {
 	t.Parallel()
 
-	out := mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolSessionEstablishmentSuccess,
-		nil,
-	)
+	out := mrp.StatusReport{
+		General:    mrp.GeneralStatusSuccess,
+		ProtocolID: mrp.SecureChannelProtocolID,
+		Protocol:   uint16(mrp.SecureChannelStatusSuccess),
+	}.Encode()
 	if len(out) != 8 {
 		t.Fatalf("len=%d, want 8", len(out))
 	}
-	if binary.LittleEndian.Uint16(out[0:2]) != mrp.SCStatusGeneralSuccess {
-		t.Errorf("generalCode=%04X, want %04X", binary.LittleEndian.Uint16(out[0:2]), mrp.SCStatusGeneralSuccess)
+	if got := binary.LittleEndian.Uint16(out[0:2]); got != uint16(mrp.GeneralStatusSuccess) {
+		t.Errorf("generalCode=%04X, want %04X", got, uint16(mrp.GeneralStatusSuccess))
 	}
-	if binary.LittleEndian.Uint32(out[2:6]) != uint32(mrp.SecureChannelProtocolID) {
-		t.Errorf("protocolID=%08X, want %08X", binary.LittleEndian.Uint32(out[2:6]), uint32(mrp.SecureChannelProtocolID))
+	if got := binary.LittleEndian.Uint32(out[2:6]); got != uint32(mrp.SecureChannelProtocolID) {
+		t.Errorf("protocolID=%08X, want %08X", got, uint32(mrp.SecureChannelProtocolID))
 	}
-	if binary.LittleEndian.Uint16(out[6:8]) != mrp.SCStatusProtocolSessionEstablishmentSuccess {
-		t.Errorf("protocolCode=%04X", binary.LittleEndian.Uint16(out[6:8]))
+	if got := binary.LittleEndian.Uint16(out[6:8]); got != uint16(mrp.SecureChannelStatusSuccess) {
+		t.Errorf("protocolCode=%04X", got)
 	}
 }
 
-// TestEncodeStatusReportWithPayload verifies that protocolData is
-// appended after the 8-byte header.
+// TestEncodeStatusReportWithPayload verifies that the protocol data is
+// appended after the 8-byte header, and that a vendor id lands in the
+// upper 16 bits of the protocol id word.
 func TestEncodeStatusReportWithPayload(t *testing.T) {
 	t.Parallel()
 
 	payload := []byte{0xAA, 0xBB, 0xCC}
-	out := mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralFailure,
-		0x0001_0000,
-		mrp.SCStatusProtocolNoSharedTrustRoots,
-		payload,
-	)
+	out := mrp.StatusReport{
+		General:  mrp.GeneralStatusFailure,
+		VendorID: 0x0001,
+		Protocol: uint16(mrp.SecureChannelStatusNoSharedTrustRoots),
+		Data:     payload,
+	}.Encode()
 	if len(out) != 8+len(payload) {
 		t.Fatalf("len=%d, want %d", len(out), 8+len(payload))
+	}
+	if got := binary.LittleEndian.Uint32(out[2:6]); got != 0x0001_0000 {
+		t.Errorf("protocolID word=%08X, want 00010000", got)
 	}
 	for i, b := range payload {
 		if out[8+i] != b {
 			t.Errorf("payload[%d]=%02X, want %02X", i, out[8+i], b)
 		}
-	}
-}
-
-// TestEncodeStatusReportGeneralCodes locks the two GeneralCode constants.
-func TestEncodeStatusReportGeneralCodes(t *testing.T) {
-	t.Parallel()
-
-	if mrp.SCStatusGeneralSuccess != 0x0000 {
-		t.Errorf("SCStatusGeneralSuccess = %04X, want 0x0000", mrp.SCStatusGeneralSuccess)
-	}
-	if mrp.SCStatusGeneralFailure != 0x0001 {
-		t.Errorf("SCStatusGeneralFailure = %04X, want 0x0001", mrp.SCStatusGeneralFailure)
 	}
 }
 
