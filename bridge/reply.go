@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
+	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/tlv"
@@ -1248,6 +1249,11 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// place (E6, by_design.md BD-Matter-UnencodableValueIsAFailure).
 		// Only the Go type is named, never the value: it may be a
 		// credential.
+		// A named scalar without EncodeTLV — a host's enum or bitmap —
+		// is written as the value of its kind (A5).
+		if valueenc.PutScalarKind(enc, tag, v.Value) {
+			return nil
+		}
 		return fmt.Errorf("%w: %T", im.ErrUnencodableValue, v.Value)
 	}
 	return nil

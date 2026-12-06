@@ -44,3 +44,34 @@ func TestUnencodableValueIsAnError(t *testing.T) {
 		t.Errorf("empty []any: %X, want the empty array %X", b, wb)
 	}
 }
+
+// hostEnum and hostLabel are a host's named scalars without EncodeTLV.
+type (
+	hostEnum  uint8
+	hostLabel string
+)
+
+// TestNamedScalarIsItsValue (A5): a named scalar type without EncodeTLV is
+// written as the value of its kind, byte for byte as the plain value — no
+// FAILURE for an enum a host declares; only a form with no known encoding
+// (a struct, above) is unencodable.
+func TestNamedScalarIsItsValue(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ named, plain any }{
+		{hostEnum(3), uint8(3)},
+		{hostLabel("kitchen"), "kitchen"},
+	} {
+		got, want := tlv.NewEncoder(), tlv.NewEncoder()
+		if err := defaultAttributeValueWriter(got, tlv.AnonymousTag(), im.AttributeValue{Value: tc.named}); err != nil {
+			t.Fatalf("%T: %v", tc.named, err)
+		}
+		if err := defaultAttributeValueWriter(want, tlv.AnonymousTag(), im.AttributeValue{Value: tc.plain}); err != nil {
+			t.Fatal(err)
+		}
+		g, _ := got.Bytes()
+		w, _ := want.Bytes()
+		if !bytes.Equal(g, w) {
+			t.Errorf("%T: %X, want %X as the plain value", tc.named, g, w)
+		}
+	}
+}

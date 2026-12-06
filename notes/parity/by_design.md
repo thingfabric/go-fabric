@@ -698,7 +698,11 @@ attribute and the status written in its place), an event payload of such a
 type is refused at emit as
 [BD-Matter-HostEncoderFailureCostsItsPath](#bd-matter-hostencoderfailurecostsitspath)
 refuses a failing one, and a client's `im.WriteRequest.MarshalTLVWith` fails
-before a byte is sent. Until then the writer served it as a TLV null (a
+before a byte is sent. A named scalar type without `EncodeTLV` — a Go type
+whose kind is bool, an integer, a float or a string, such as a host's enum
+— is no such value: the writers write it as the value of its kind
+(`internal/valueenc/kind.go`, owner decision A5), so `Failure` is left for
+a form with no known encoding. Until then the writer served it as a TLV null (a
 non-empty `[]any` as an empty list) — `bridge/reply.go`, which logged it
 once per Go type, and `cluster/wire/appcodec.go`, which did not, both
 before E6 — a divergence no entry recorded. matter.js at `db91886c` has

@@ -9,6 +9,7 @@ import (
 	"reflect"
 
 	"thingfabric.dev/go-fabric/internal/idvalue"
+	"thingfabric.dev/go-fabric/internal/valueenc"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/im"
@@ -27,7 +28,9 @@ import (
 // generated value.
 
 // AttributeValueWriter is an [im.AttributeValueWriter] over the scalars,
-// [spec.Encodable] values and lists of either. A value of no such kind is
+// [spec.Encodable] values and lists of either, and a named scalar type
+// as the value of its kind (A5, [valueenc.PutScalarKind]). A value of no
+// such kind is
 // [im.ErrUnencodableValue], as the bridge's writer answers a value it does
 // not know (bridge/reply.go defaultAttributeValueWriter): the path answers
 // FAILURE, never a null in the value's place.
@@ -36,7 +39,7 @@ func AttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) er
 		enc.PutNull(tag)
 		return nil
 	}
-	if putScalar(enc, tag, v.Value) || EncodeApplicationValue(enc, tag, v.Value) {
+	if putScalar(enc, tag, v.Value) || EncodeApplicationValue(enc, tag, v.Value) || valueenc.PutScalarKind(enc, tag, v.Value) {
 		return nil
 	}
 	return fmt.Errorf("%w: %T", im.ErrUnencodableValue, v.Value)

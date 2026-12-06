@@ -408,3 +408,15 @@ func TestAppCodecDrainContainer(t *testing.T) {
 		t.Fatal("drain past the end: want an error")
 	}
 }
+
+// namedMode is a host's named scalar without EncodeTLV.
+type namedMode uint8
+
+// TestAppCodecNamedScalar (A5): a named scalar is written as the value of
+// its kind and reads back as that value.
+func TestAppCodecNamedScalar(t *testing.T) {
+	got := writeRead(t, modeSelectAttr(modeselect.AttrStartUpMode), im.AttributeValue{Value: namedMode(4)})
+	if got.IsNull || fmt.Sprint(got.Value) != "4" {
+		t.Fatalf("read back %+v, want 4", got)
+	}
+}
