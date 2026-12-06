@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
 	"thingfabric.dev/go-fabric/transport/route"
 )
 

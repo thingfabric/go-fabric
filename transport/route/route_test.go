@@ -31,7 +31,7 @@ func TestTransportNamesChannelType(t *testing.T) {
 func TestRouteEqualityIsTheCarrier(t *testing.T) {
 	t.Parallel()
 	ap := netip.MustParseAddrPort("[fd00::1]:5540")
-	if route.UDP(ap) != route.UDP(ap) {
+	if a, b := route.UDP(ap), route.UDP(ap); a != b {
 		t.Error("one UDP address, two routes")
 	}
 	if route.UDP(netip.MustParseAddrPort("[::ffff:192.0.2.1]:5540")) != route.UDP(netip.MustParseAddrPort("192.0.2.1:5540")) {
@@ -43,10 +43,10 @@ func TestRouteEqualityIsTheCarrier(t *testing.T) {
 	if route.UDP(ap) == route.TCP(ap, 1) {
 		t.Error("a TCP route equals the UDP route to its address")
 	}
-	if route.TCP(ap, 1) == route.TCP(ap, 2) || route.TCP(ap, 1) != route.TCP(ap, 1) {
+	if a, b, c := route.TCP(ap, 1), route.TCP(ap, 1), route.TCP(ap, 2); a == c || a != b {
 		t.Error("the connection id does not tell connections apart")
 	}
-	if route.BLE("aa") == route.BLE("bb") || route.BLE("aa") != route.BLE("aa") {
+	if a, b, c := route.BLE("aa"), route.BLE("aa"), route.BLE("bb"); a == c || a != b {
 		t.Error("BLE routes by peripheral")
 	}
 }

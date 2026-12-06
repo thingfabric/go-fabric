@@ -24,7 +24,7 @@ import (
 // set fields over the Matter defaults.
 func TestSessionIntervalsAreSessionparams(t *testing.T) {
 	t.Parallel()
-	var s *sessionparams.Intervals = &SessionIntervals{Active: 400 * time.Millisecond}
+	s := &sessionparams.Intervals{Active: 400 * time.Millisecond}
 	p := localParameters(TCPConfig{}, s)
 	if p == nil || p.SessionIdleInterval != 500 || p.SessionActiveInterval != 400 || p.SessionActiveThreshold != 4000 {
 		t.Fatalf("parameters %+v", p)

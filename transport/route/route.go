@@ -155,6 +155,7 @@ func (r Route) String() string {
 		return fmt.Sprintf("tcp:%s#%d", r.addr, r.conn)
 	case TransportBLE:
 		return "ble:" + r.peripheral
+	case TransportUDP:
 	}
 	return r.addr.String()
 }
