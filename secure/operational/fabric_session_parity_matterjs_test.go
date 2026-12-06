@@ -31,7 +31,7 @@ func TestFabricHasSessionForPeer(t *testing.T) {
 		if m.hasSessionForPeer(sessionManagerFabric, datatype.NodeID(establishingPeer)) {
 			t.Fatal("a session for the peer while its only other session is establishing")
 		}
-		m.completeEstablishment(establishing)
+		m.CompleteEstablishment(establishing)
 		if !m.hasSessionForPeer(sessionManagerFabric, datatype.NodeID(establishingPeer)) {
 			t.Fatal("no session for the peer once the establishing one is established")
 		}

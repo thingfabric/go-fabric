@@ -686,7 +686,7 @@ type Entry struct {
 	// establishing marks a CASE responder session whose handshake has not
 	// completed: a new session until its Success StatusReport went out for
 	// the first time, a resumed one until the initiator's Success arrived
-	// ([Manager.completeEstablishment]). It receives and routes messages —
+	// ([Manager.CompleteEstablishment]). It receives and routes messages —
 	// the table's lookups, closes, peer loss and teardown see it — but the
 	// pickers ([Manager.NewestSessionForPeer], [Manager.SessionIDsForPeer]),
 	// the session listing ([Manager.Sessions]), the peer-presence check
@@ -1271,6 +1271,39 @@ func (m *Manager) OpenFromSigmaAsInitiatorWithStake(s Stake, fabricIndex datatyp
 	return m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, true, false)
 }
 
+// OpenEstablishing installs a CASE responder session under the stake s
+// whose handshake has not completed: the session is in the table under
+// s.ID and receives and routes messages, but no picker returns it, the
+// session listing leaves it out, the per-peer cap neither counts it nor
+// runs for it, and it neither supersedes another session nor is
+// superseded — until [Manager.CompleteEstablishment]. Its arguments are
+// those of [Manager.OpenFromSigmaWithStake]; a stake that no longer holds
+// its id installs nothing ([ErrStakeLost]). There is no establishing
+// install under a bare id.
+//
+// A host that answers CASE as the responder installs each session this
+// way from the handshake's established step and completes it once the
+// handshake completed: a new session once its SigmaFinished went out for
+// the first time, a resumed one once the initiator's SigmaFinished
+// arrived. A handshake that fails before then closes the session with
+// [Manager.CloseEntry]; the resumption record is saved only after the
+// completion. bridge.CaseAdapter reports both outcomes
+// (SetOnEstablishmentCompletion).
+//
+// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:314-327
+// (a new session: createSecureSession with `establishing: true`), :331
+// (completed once SigmaFinished went out), :333-336 (a failure while
+// establishing force-closes it), :177-190 and :205-211 (a resumption,
+// completed at waitForSuccess, force-closed on any failure), :216-217 and
+// :356-357 (the resumption record saved after the completion); the state
+// table of packages/protocol/src/session/NodeSession.ts:216-217 (an
+// establishing session is not in SessionManager.sessions, does not count
+// for eviction, neither supersedes nor is superseded) and :223-224 (it
+// receives messages in every state).
+func (m *Manager) OpenEstablishing(s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
+	return m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, false, true)
+}
+
 // openFromSigma installs a CASE session under id. A non-nil stake must
 // still hold id when the session is installed, or nothing is and the
 // error is [ErrStakeLost]; a nil stake installs under the bare id — a
@@ -1278,13 +1311,8 @@ func (m *Manager) OpenFromSigmaAsInitiatorWithStake(s Stake, fabricIndex datatyp
 // the test seam sessionseam.OpenAt asks for.
 //
 // establishing installs a responder session whose handshake has not
-// completed (see [Entry] establishing): it routes, but no picker returns it
-// and the per-peer cap neither counts nor runs for it until
-// [Manager.completeEstablishment]. Mirrors matter.js
-// packages/protocol/src/session/case/CaseServer.ts:177-190 and :314-327 at
-// b25ed960 (createSecureSession with `establishing: true`) and
-// SessionManager.ts:1266-1284 (RegisteredSessions.add: an establishing
-// session joins the established set on its established event only).
+// completed (see [Entry] establishing; [Manager.OpenEstablishing], the one
+// caller that sets it, carries the matter.js lines).
 func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys, initiator, establishing bool) (*Entry, error) {
 	encryptKey, decryptKey := keys.R2IKey[:], keys.I2RKey[:]
 	if initiator {
@@ -1360,7 +1388,7 @@ func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex
 	}
 	m.indexPeerLocked(entry)
 	// The per-peer cap runs once the session is established: here for one
-	// installed established, at [Manager.completeEstablishment] for an
+	// installed established, at [Manager.CompleteEstablishment] for an
 	// establishing one (matter.js SessionManager.ts:757-769 at b25ed960,
 	// #sessionEstablished on the established set's added event, :336).
 	var superseded, excess []*Entry
@@ -1569,7 +1597,7 @@ func (m *Manager) installEntryLocked(id datatype.SessionID, entry *Entry) *Entry
 // [Manager.OpenFromPase] and the two that go through
 // [Manager.installEntryLocked] — and nothing else: not the entry's
 // construction (its creation time may precede a registration made
-// meanwhile), not [Manager.completeEstablishment] (an establishing
+// meanwhile), not [Manager.CompleteEstablishment] (an establishing
 // session registers at its install, as it routes from then on), not the
 // placeholder [Manager.AllocateStake] stakes (it has no keys). The
 // caller must hold m.mu in write mode.
@@ -1712,19 +1740,29 @@ func (m *Manager) CloseEntry(e *Entry) bool {
 	return true
 }
 
-// completeEstablishment ends the establishment of e, a responder session
-// installed establishing: from now on the pickers return it and it counts
-// for the per-peer cap, whose check runs now — the sessions it evicts are
-// force-closed (no CloseSession) outside the lock, as at an install. It reports true when e is established — also when it
-// already was and has been closed since — and false when e was closed
-// while it was establishing, which therefore never becomes established.
+// CompleteEstablishment ends the establishment of e, a responder session
+// [Manager.OpenEstablishing] installed: from now on the pickers return it
+// and it counts for the per-peer cap, whose check runs now — the sessions
+// it evicts are force-closed (no CloseSession) outside the lock, as at an
+// install — and the supersession it causes runs before that eviction. It
+// reports true when e is established — also when it already was, and
+// when it has been closed since — and false when e was closed while it
+// was establishing, which therefore never becomes established: the
+// caller treats that as a closed session and saves nothing for it.
+//
 // Mirrors matter.js packages/protocol/src/session/NodeSession.ts:241-251
-// at b25ed960 (completeEstablishment: true if not establishing, false if
-// closing) with the established event's consequences,
-// SessionManager.ts:1274-1280 (the established set) and :757-769
-// (#sessionEstablished, the per-peer cap); a closed entry is one no longer
-// holding its id here, as this table has no closing state.
-func (m *Manager) completeEstablishment(e *Entry) bool {
+// (completeEstablishment: true if not establishing, false if closing and
+// the session stays establishing, else the flag goes and `established`
+// is emitted), packages/protocol/src/session/SessionManager.ts:1266-1282
+// (RegisteredSessions.add: an establishing session joins the established
+// set on `established` only, and only while it is still registered,
+// :1274-1280) and packages/protocol/src/session/case/CaseServer.ts:372-376
+// (completeEstablishmentOf: false is a closed session); the per-peer cap
+// and the supersession at the established event follow
+// SessionManager.ts:750-769 at b25ed960 (#sessionEstablished). A closed
+// entry is one no longer holding its id here, as this table has no
+// closing state.
+func (m *Manager) CompleteEstablishment(e *Entry) bool {
 	if e == nil {
 		return false
 	}

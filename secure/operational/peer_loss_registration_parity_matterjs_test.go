@@ -109,7 +109,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 				0x0300: openEstablishing(t, m, 0x0300, registrationPeer),
 				0x0400: sessionManagerOpen(t, m, 0x0400, registrationPeer, 0x0400, false),
 			}
-			if !m.completeEstablishment(entries[0x0300]) {
+			if !m.CompleteEstablishment(entries[0x0300]) {
 				t.Fatal("the establishing session did not complete")
 			}
 			m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(registrationPeer), entries[tc.since].registration)

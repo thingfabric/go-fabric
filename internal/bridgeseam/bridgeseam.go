@@ -3,20 +3,15 @@
 
 // Package bridgeseam carries the one-way seams through which packages of
 // this module reach bridge internals that are not public API: the
-// bridge/bridgetest support package (test support) and the node facade, which completes the establishment of the CASE responder
-// sessions it installs ([SetCaseEstablishmentCompletion], a production
-// hook).
+// bridge/bridgetest support package (test support).
 //
 // Direction of the edge: package bridge installs the hooks below from its
-// init; bridgetest reads them and node one
-// ([SetCaseEstablishmentCompletion]).
-// The seam exists
-// because Go has no visibility level between "exported to every consumer"
-// and "this package only" — and bridgetest and node are necessarily other
-// packages than bridge. Without the seam, every affordance bridgetest
-// offers would have to be a method on bridge.Bridge, i.e. production API
-// that exists only to serve tests, and the facade's completion hook an
-// exported CaseAdapter setter no other host needs.
+// init; bridgetest reads them. The seam exists because Go has no
+// visibility level between "exported to every consumer" and "this package
+// only" — and bridgetest is necessarily another package than bridge.
+// Without the seam, every affordance bridgetest offers would have to be a
+// method on bridge.Bridge, i.e. production API that exists only to serve
+// tests.
 //
 // The seam is module-internal, so it cannot itself become a consumer-visible
 // surface: an external module can import bridgetest and nothing else.
@@ -25,7 +20,6 @@ package bridgeseam
 import (
 	"time"
 
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport"
 )
@@ -69,17 +63,3 @@ var ServeConn func(b any, c transport.Conn) (deliver func(msg []byte), closeConn
 // subscriptions of the previous run wait for their re-establishment.
 // Reports ok false when b is not a bridge.
 var SubscriptionPersistence func(b any) (enabled bool, former int, ok bool)
-
-// SetCaseEstablishmentCompletion installs fn on the CASE adapter a (a
-// *bridge.CaseAdapter): the hook through which a host that installs its
-// responder sessions establishing — node, which reads this seam beside
-// bridgetest — learns when the handshake of a session the adapter's
-// onEstablished installed completed (completed true: a new session's
-// Success went out for the first time, a resumed one's initiator sent its
-// Success) or failed before it did (completed false: the host closes the
-// session). fn reports whether the session is established. matter.js
-// packages/protocol/src/session/case/CaseServer.ts:204-210, :329-344 at
-// b25ed960. Reports false when a is not a *bridge.CaseAdapter. Not public
-// API: the adapter's exported callbacks stay the ones a host that installs
-// established sessions needs.
-var SetCaseEstablishmentCompletion func(a any, fn func(sessionID datatype.SessionID, completed bool) bool) bool

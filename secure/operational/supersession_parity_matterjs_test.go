@@ -190,7 +190,7 @@ func TestSessionManagerSupersession(t *testing.T) {
 		older := supersessionOpen(t, m, next, supersessionOpts{})
 		newer := supersessionOpen(t, m, next, supersessionOpts{establishing: true})
 		expectSupersededBy(t, log.of(older))
-		m.completeEstablishment(newer)
+		m.CompleteEstablishment(newer)
 		expectSupersededBy(t, log.of(older), newer)
 		expectSupersededBy(t, log.of(newer))
 	})
@@ -200,7 +200,7 @@ func TestSessionManagerSupersession(t *testing.T) {
 		older := supersessionOpen(t, m, next, supersessionOpts{})
 		resumed := supersessionOpen(t, m, next, supersessionOpts{establishing: true})
 		newer := supersessionOpen(t, m, next, supersessionOpts{})
-		m.completeEstablishment(resumed)
+		m.CompleteEstablishment(resumed)
 		expectSupersededBy(t, log.of(older), newer, resumed)
 		expectSupersededBy(t, log.of(newer), resumed)
 		expectSupersededBy(t, log.of(resumed))
@@ -229,7 +229,7 @@ func TestSessionManagerSupersession(t *testing.T) {
 		if _, err := m.Get(older.SessionID); err != nil {
 			t.Fatal("the older session closed before the newer one was established")
 		}
-		m.completeEstablishment(newer)
+		m.CompleteEstablishment(newer)
 		log.mu.Lock()
 		events := slices.Clone(log.events)
 		log.mu.Unlock()

@@ -25,7 +25,7 @@ import (
 // supersessionRace establishes N1 on one goroutine and, while N1's
 // establishment sits between its computation and its hooks, N2 on
 // another; it returns N1 and N2. viaCompletion installs both establishing
-// and completes them ([Manager.completeEstablishment]) instead of
+// and completes them ([Manager.CompleteEstablishment]) instead of
 // installing them established. raceWindow bounds how long N1 waits for N2
 // to finish: N2 blocked behind N1 never finishes inside it.
 func supersessionRace(t *testing.T, m *Manager, n1ID, n2ID uint16, viaCompletion bool) (n1, n2 *Entry) {
@@ -37,7 +37,7 @@ func supersessionRace(t *testing.T, m *Manager, n1ID, n2ID uint16, viaCompletion
 			t.Errorf("open %#x: %v", id, err)
 			return nil
 		}
-		if viaCompletion && !m.completeEstablishment(e) {
+		if viaCompletion && !m.CompleteEstablishment(e) {
 			t.Errorf("complete %#x: not established", id)
 		}
 		return e

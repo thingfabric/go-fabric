@@ -95,7 +95,7 @@ func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 					responder.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) { return datatype.SessionID(next.Add(1)), true })
 					a := NewCaseAdapter(responder)
 					a.SetOnEstablished(func(sigma.Established) error { return nil })
-					a.setOnCompletion(rec.hook)
+					a.SetOnEstablishmentCompletion(rec.hook)
 					return a
 				}
 				if provided {

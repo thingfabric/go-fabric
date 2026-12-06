@@ -27,8 +27,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im/subscription"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -1237,10 +1235,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 	adapter.SetOnUnfinished(held.release)
 	// The session is installed establishing; the bridge reports its
 	// handshake's end ([caseEstablishment]).
-	establishing, err := newCaseEstablishment(adapter, sessions, ids, logger, onOpened)
-	if err != nil {
-		return nil, err
-	}
+	establishing := newCaseEstablishment(adapter, sessions, ids, logger, onOpened)
 	adapter.SetOnEstablished(func(est sigma.Established) error {
 		// Everything is taken from the session the handshake step built
 		// (est) rather than captured at factory time — the destination
@@ -1277,7 +1272,10 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 			if ids.testAfterStake != nil {
 				ids.testAfterStake()
 			}
-			return openEstablishing(sessions, stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
+			// Establishing: the pickers, the listing and the per-peer cap
+			// leave it out until the adapter reports the handshake
+			// completed ([caseEstablishment.complete]).
+			return sessions.OpenEstablishing(stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
 		})
 		if openErr != nil {
 			held.release(effectiveID)
@@ -1330,23 +1328,6 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 		return nil
 	})
 	return adapter, nil
-}
-
-// openEstablishing installs a CASE responder session under stake
-// establishing (internal/sessionseam OpenEstablishing): it routes, and the
-// pickers, the session listing and the per-peer cap leave it out until
-// [caseEstablishment.complete] (matter.js CaseServer.ts:314-327 at
-// db91886c, `establishing: true`).
-func openEstablishing(sessions *operational.Manager, stake operational.Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*operational.Entry, error) {
-	opened, err := sessionseam.OpenEstablishing(sessions, stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
-	if err != nil {
-		return nil, err
-	}
-	entry, ok := opened.(*operational.Entry)
-	if !ok {
-		return nil, errors.New("node: CASE session of a foreign type")
-	}
-	return entry, nil
 }
 
 // caseEstablishment holds the sessions one CASE adapter installed
@@ -1406,18 +1387,14 @@ func (p *pendingCASE) discard(claims *resumeClaims) {
 }
 
 // newCaseEstablishment is the bookkeeping of adapter, whose completion hook
-// it installs (internal/bridgeseam SetCaseEstablishmentCompletion). A hook
-// the adapter does not take fails the adapter's construction: every session
-// it installs would stay establishing for good.
-func newCaseEstablishment(adapter *bridge.CaseAdapter, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) (*caseEstablishment, error) {
+// it installs ([bridge.CaseAdapter.SetOnEstablishmentCompletion]).
+func newCaseEstablishment(adapter *bridge.CaseAdapter, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) *caseEstablishment {
 	e := &caseEstablishment{sessions: sessions, ids: ids, onOpened: onOpened, logger: logger, afterPut: ids.testAfterAdmit}
-	if !bridgeseam.SetCaseEstablishmentCompletion(adapter, e.complete) {
-		return nil, errors.New("node: the CASE adapter takes no establishment completion hook")
-	}
+	adapter.SetOnEstablishmentCompletion(e.complete)
 	if ids.testEstablishment != nil {
 		ids.testEstablishment(e)
 	}
-	return e, nil
+	return e
 }
 
 // complete is the bridge's report on the session sessionID installed
@@ -1451,7 +1428,7 @@ func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed boo
 		p.discard(&s.ids.claims)
 		return false
 	}
-	if !sessionseam.CompleteEstablishment(s.sessions, entry) {
+	if !s.sessions.CompleteEstablishment(entry) {
 		p.discard(&s.ids.claims)
 		return false
 	}

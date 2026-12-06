@@ -446,7 +446,7 @@ func TestCASESigma2GiveUpWaitsTheFinalWait(t *testing.T) {
 // resumeRecordRig is a bridge on a fake clock whose per-exchange provider
 // resumes [buildResumeSigma1] into session 0x2001 and lets its adapters go
 // through the bridge's eviction hook; a hooked host installs the session
-// establishing ([CaseAdapter.setOnCompletion]).
+// establishing ([CaseAdapter.SetOnEstablishmentCompletion]).
 type resumeRecordRig struct {
 	*resumeRig
 	provider *PerExchangeCaseProvider
@@ -474,7 +474,7 @@ func newResumeRecordRig(t *testing.T, hooked bool) *resumeRecordRig {
 		a := NewCaseAdapter(responder)
 		a.SetOnEstablished(func(sigma.Established) error { return nil })
 		if hooked {
-			a.setOnCompletion(rec.hook)
+			a.SetOnEstablishmentCompletion(rec.hook)
 		}
 		return a
 	})

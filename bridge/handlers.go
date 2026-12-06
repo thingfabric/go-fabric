@@ -665,11 +665,11 @@ type CaseAdapter struct {
 	// droppedForTest, when set, is handed a step's session value as the
 	// adapter drops it ([CaseAdapter.dropEstablished]).
 	droppedForTest func(*sigma.Established)
-	// onCompletion, set by the host that installs its sessions
-	// establishing (node, through internal/bridgeseam), is told when the
-	// handshake of a session onSession installed completed or failed
-	// ([CaseAdapter.completeEstablishment]); nil installs established, and
-	// nothing is told.
+	// onCompletion, set by a host that installs its sessions
+	// establishing ([CaseAdapter.SetOnEstablishmentCompletion]), is told
+	// when the handshake of a session onSession installed completed or
+	// failed ([CaseAdapter.completeEstablishment]); nil installs
+	// established, and nothing is told.
 	onCompletion func(sessionID datatype.SessionID, completed bool) bool
 	// awaitedResume is the resumed session whose Sigma2_Resume went out on
 	// the exchange awaitedResumeKey names and that waits for the
@@ -692,10 +692,36 @@ type CaseAdapter struct {
 	ended bool
 }
 
-// setOnCompletion installs fn, the host's hook that completes or ends the
-// establishment of a session onSession installed (internal/bridgeseam
-// SetCaseEstablishmentCompletion).
-func (a *CaseAdapter) setOnCompletion(fn func(sessionID datatype.SessionID, completed bool) bool) {
+// SetOnEstablishmentCompletion installs fn, the hook of a host that
+// installs the sessions of this adapter establishing — its
+// [CaseAdapter.SetOnEstablished] callback calls
+// operational Manager.OpenEstablishing — and completes them when the
+// adapter reports their handshake's outcome:
+//
+//   - completed true: a new session's SigmaFinished (Success) went out for
+//     the first time — before its acknowledgement is awaited — or a
+//     resumed session's initiator sent its Success. The host completes the
+//     session (operational Manager.CompleteEstablishment) and saves the
+//     resumption record only then.
+//   - completed false: the handshake failed before that — the Success or
+//     the Sigma2_Resume could not be sent, or the resumed session's wait
+//     ended without the initiator's Success (a failure report, another
+//     message on the exchange, the deadline). The host closes the session
+//     it installed (operational Manager.CloseEntry) and saves nothing.
+//
+// fn reports whether the session is established: false also for one
+// closed while it was establishing. fn runs outside the adapter's lock.
+// With no hook (nil, the default) the host
+// installs its sessions established and nothing is reported. Install it
+// before the adapter's first handshake.
+//
+// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:331
+// (a new session completes once SigmaFinished went out), :333-336 (a
+// failure while establishing force-closes it), :205-211 (a resumption
+// completes at waitForSuccess; any failure force-closes it), :344 and
+// :372-376 (completeEstablishmentOf), and :216-217, :356-357 (the
+// resumption record saved after the completion).
+func (a *CaseAdapter) SetOnEstablishmentCompletion(fn func(sessionID datatype.SessionID, completed bool) bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.onCompletion = fn
@@ -765,7 +791,7 @@ func (a *CaseAdapter) stopAwaitedResumeTimerLocked() {
 }
 
 // completesEstablishment reports whether a host hook completes or ends the
-// establishment of the adapter's sessions ([CaseAdapter.setOnCompletion]).
+// establishment of the adapter's sessions ([CaseAdapter.SetOnEstablishmentCompletion]).
 func (a *CaseAdapter) completesEstablishment() bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
