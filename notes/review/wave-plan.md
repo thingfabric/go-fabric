@@ -147,3 +147,22 @@ Branch `typed-ids-and-seams`, HEAD 63d600d59, nicht gepusht; `main` hereingemerg
 **Lehren:** Tag erst nach grünem CI-Lauf auf dem Merge-Commit (release-provenance). Agenten nie `git add -A`
 (fremde Notizen landeten in Commits). Neue/umgestellte Tests bewegen reachability/citecheck — vor dem Push regenerieren.
 Ein Baum = ein Agent; Guard-Läufe eines Agenten und Edits eines anderen nicht überlappen lassen.
+
+## Review-Phase PR A (2026-12-06)
+
+Branch gepusht (39c399502). Berichte: `fact-pr-a2-security-1.md` (Fable: B0/B1/B3/Resolver hält; low: Zähler vor
+Encoder-Fehler verbraucht = matter.js-Reihenfolge, `bind` prüft Träger nicht, keySets als GroupID; 6 Zitate),
+`fact-pr-a2-security-2.md` (Fable: B4 hält; B5-Textkorrekturen; `:59-62` = `session/SessionManager.ts`; AddScene:
+matter.js + chip nehmen doppelten Tag mit letztem Wert an; GKM-Epoch-Nebenbefund), `review-pr-a2-opus-{1,2,3}.md`
+(0 high; medium: M1 Session-Kontext überall, M2 GC-Pflichten nur teilweise erzwungen, typisiertes nil `*T` in
+`wire.AttributeValueWriter` → Panic (vom Koordinator am Code bestätigt: `appcodec.go:114` ruft `EncodeTLV` ohne
+nil-Prüfung), Zweitnamen-Aussage überzogen (412 Zeilen `Name = gen.Name` in `cluster/`)).
+chip-tool-Familien ACL,ACE,OPCREDS,GRPKEY,CGEN,G,S,CADMIN: Run 47657946577.
+
+**Owner-Entscheidungen 2026-12-06 (alle wie empfohlen):**
+- R1 (M1): `CommissioningSession` nur für Endpoint 0, Cluster 0x3E und 0x30; `AdoptFabric` prüft, dass der Index ein bestehender Fabric ist.
+- R2 (M2): eine fail-closed GC-Fähigkeit in `contract` (Closer, Tracker, Fensterende, Complete-Closer); fehlt sie, attacht `AttachRootClusters` nichts.
+- R3: Zweitnamen in `cluster/` jetzt vollständig entfernen (kein Altname vor 1.0); Konsumenten in der Welle.
+- R4: AddScene spiegeln — über die Definition dekodieren, Hand-Reader/HandForm-Pfad weg, Paritätstest; by_design `Commissioning-HandDecoders` schließen.
+- R5: GKM KeySetWrite Epoch-Prüfung vor dem MAX-Nullen spiegeln (matter.js `GroupKeyManagementServer.ts:294-303` vor `:308-319`), in dieser Welle.
+- R6: ACL-Eintragsform nach `contract` → Folge-Issue vor dem Release, eigener PR.
