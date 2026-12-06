@@ -8,8 +8,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestPeerTransportFlags: the transport preference, the TCP-unsupported
@@ -23,12 +23,12 @@ func TestPeerTransportFlags(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p.SetTransportPreference(exchange.TransportTCP)
-		if p.TransportPreference() != exchange.TransportTCP {
+		p.SetTransportPreference(route.TransportTCP)
+		if p.TransportPreference() != route.TransportTCP {
 			t.Fatal("no TCP preference")
 		}
-		p.SetTransportPreference(exchange.TransportUDP)
-		if p.TransportPreference() != exchange.TransportUDP {
+		p.SetTransportPreference(route.TransportUDP)
+		if p.TransportPreference() != route.TransportUDP {
 			t.Fatal("the TCP preference stayed")
 		}
 		p.MarkTCPUnsupported()
@@ -56,7 +56,7 @@ func TestPeerTransportFlags(t *testing.T) {
 		}
 		p.SetMedium(func() Medium { return Medium{} })
 		p.SetMedium(nil)
-		tcp := exchange.TransportTCP
+		tcp := route.TransportTCP
 		if p.SessionFor(&tcp, nil) != nil {
 			t.Error("a TCP session without one")
 		}

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // captureSigma1 is the first datagram a node's CASE initiator sends to an
@@ -31,7 +32,7 @@ func captureSigma1(t *testing.T, r *responderRig) []byte {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _, _ = handshake.CASE(ctx, r.nodeMgr, sink.LocalAddr().(*net.UDPAddr), r.nodeFabric, controllerNodeID, handshake.CASEOptions{})
+		_, _, _ = handshake.CASE(ctx, r.nodeMgr, route.FromUDPAddr(sink.LocalAddr().(*net.UDPAddr)), r.nodeFabric, controllerNodeID, handshake.CASEOptions{})
 	}()
 	defer func() { cancel(); <-done }()
 	_ = sink.SetReadDeadline(time.Now().Add(10 * time.Second))
@@ -174,7 +175,7 @@ func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	if _, _, err := handshake.CASE(ctx, r.nodeMgr, relay.LocalAddr().(*net.UDPAddr), r.nodeFabric, controllerNodeID, handshake.CASEOptions{}); err != nil {
+	if _, _, err := handshake.CASE(ctx, r.nodeMgr, route.FromUDPAddr(relay.LocalAddr().(*net.UDPAddr)), r.nodeFabric, controllerNodeID, handshake.CASEOptions{}); err != nil {
 		t.Fatalf("the node's CASE to the controller failed while a Sigma1 was repeated: %v", err)
 	}
 }

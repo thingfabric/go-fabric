@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // busyJitter is the waiters' jitter of the busy rig: DelayAfterNetworkError
@@ -132,7 +133,7 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 			var r *rig507
 			r = newRig507(t, func(c *Context) {
 				c.Timing = &Timing{DelayBeforeNextAddress: time.Second, DelayAfterNetworkError: 4 * time.Second}
-				c.TransportPreference = exchange.TransportTCP
+				c.TransportPreference = route.TransportTCP
 				c.DialTCP = func(ctx context.Context, addr *net.UDPAddr) (exchange.Channel, error) {
 					ch := &harnessTCP{fakeTCP: newFakeTCP(addr.Port), h: r.harness}
 					ch.remote.IP = addr.IP

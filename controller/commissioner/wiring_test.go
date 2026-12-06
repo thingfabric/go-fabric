@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -92,7 +93,7 @@ func TestContextWiring(t *testing.T) {
 	nodeMgr, _ := loopbackManager(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if _, _, err := handshake.CASE(ctx, nodeMgr, addr, nodeFabric, controllerNodeID, handshake.CASEOptions{}); err != nil {
+	if _, _, err := handshake.CASE(ctx, nodeMgr, route.FromUDPAddr(addr), nodeFabric, controllerNodeID, handshake.CASEOptions{}); err != nil {
 		t.Fatalf("CASE to the commissioner: %v", err)
 	}
 	var p *peer.Peer
@@ -113,7 +114,7 @@ func TestContextWiring(t *testing.T) {
 	com.Close()
 	short, cancelShort := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancelShort()
-	if _, _, err := handshake.CASE(short, nodeMgr, addr, nodeFabric, controllerNodeID, handshake.CASEOptions{}); err == nil {
+	if _, _, err := handshake.CASE(short, nodeMgr, route.FromUDPAddr(addr), nodeFabric, controllerNodeID, handshake.CASEOptions{}); err == nil {
 		t.Fatal("CASE succeeded after Close")
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // ReachabilityReason says why a peer's reachability is verified —
@@ -201,12 +202,12 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 	if s == nil {
 		return false
 	}
-	if s.Transport() == exchange.TransportTCP {
+	if s.Transport() == route.TransportTCP {
 		// A TCP session is evicted when its connection drops: probing is
 		// moot (PeerAddressMonitor.ts:137-141 at db91886c).
 		return true
 	}
-	current := addressOf(s.Addr()).AddrPort()
+	current := s.Route().AddrPort()
 	discovered := unicastDestinations(p.service.Addresses())
 	log := p.log.With(slog.String("reason", reason.String()), slog.String("address", current.String()))
 	if p.icdAwaited() {
@@ -243,7 +244,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 	}
 	mgr := p.set.ctx.Exchanges
 	probeNetwork, margin := probeNetworkOf(p)
-	if probe(ctx, mgr, s, nil, log, probeNetwork, &margin) {
+	if probe(ctx, mgr, s, route.Route{}, log, probeNetwork, &margin) {
 		if reason == ReasonAddressChange {
 			m.advanceBackoff()
 		}
@@ -252,7 +253,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 	}
 	if migrated, ended := m.walkAlternates(s, current, discovered, log, probeNetwork, &margin); ended || migrated {
 		if migrated {
-			p.reachabilityVerified(reason, true, s.Addr().String())
+			p.reachabilityVerified(reason, true, s.Route().String())
 		}
 		return migrated
 	}
@@ -291,9 +292,9 @@ func (m *monitor) walkAlternates(s *exchange.Session, current netip.AddrPort, di
 		if a.AddrPort() == current {
 			continue
 		}
-		if probe(ctx, mgr, s, a.UDPAddr(), log, probeNetwork, margin) {
+		if probe(ctx, mgr, s, route.UDP(a.AddrPort()), log, probeNetwork, margin) {
 			log.Info("matter.controller.peer.session_migrated", slog.String("to", a.String()))
-			s.SetAddr(a.UDPAddr())
+			s.SetRoute(route.UDP(a.AddrPort()))
 			p.followAddress(s)
 			if migrated := p.set.ctx.SessionMigrated; migrated != nil {
 				migrated(p.address)
@@ -398,6 +399,6 @@ func adoptICDAddress(p *Peer, s *exchange.Session, current netip.AddrPort, disco
 		}
 	}
 	log.Info("matter.controller.peer.icd_address_adopted", slog.String("to", next.String()))
-	s.SetAddr(next.UDPAddr())
+	s.SetRoute(route.UDP(next.AddrPort()))
 	p.followAddress(s)
 }

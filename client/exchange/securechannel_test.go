@@ -54,7 +54,7 @@ func TestPeerCloseSession(t *testing.T) {
 		t.Fatalf("lost %v closed %v hook %d", s.IsPeerLost(), s.IsClosed(), rec.count(s))
 	}
 	// A message on the lost session opens nothing and is not acknowledged.
-	m.HandleDatagram(sent, peerAddr)
+	m.HandleMessage(sent, peerAddr)
 	conn.none(t)
 }
 

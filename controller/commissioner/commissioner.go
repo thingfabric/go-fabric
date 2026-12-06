@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // Defaults of the commissioner. Mirrors matter.js
@@ -97,15 +98,15 @@ type CommissionedScanner interface {
 // Channel is a commissioning channel other than the controller's UDP
 // socket: a BLE connection's BTP session (controller/ble.Channel) —
 // matter.js's BLE paseChannel (ControllerCommissioner.ts:442-449). PASE
-// runs on its exchange manager, whose carrier is reliable, so no MRP runs
-// (exchange.Config.Reliable).
+// runs on its exchange manager over the channel's BLE route, whose carrier
+// is reliable, so no MRP runs (exchange.Session.UsesMRP).
 type Channel interface {
 	// Exchanges is the manager whose sessions run over the channel. When
 	// the channel is lost during PASE the commissioner closes it, which
 	// ends the handshake at once (establishOverChannel).
 	Exchanges() *exchange.Manager
-	// PeerAddress is the address that manager names the peer by.
-	PeerAddress() *net.UDPAddr
+	// Route is the BLE route that manager names the peer by.
+	Route() route.Route
 	// Closed is closed when the channel is gone.
 	Closed() <-chan struct{}
 	// ClosedCause is the error the PASE session over a lost channel ends
@@ -495,7 +496,7 @@ func (c *Commissioner) closePASE(s *exchange.Session, ch Channel, cause error) {
 // a device's candidates (CommissioningConnection.ts) — has no counterpart:
 // a Channel is the attempt's only address here.
 func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, timeout time.Duration, passcode uint32) (*exchange.Session, error) {
-	c.log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", ch.PeerAddress().String()), slog.String("channel", "ble"))
+	c.log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", ch.Route().String()), slog.String("channel", "ble"))
 	pctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	paired := make(chan struct{})
@@ -508,7 +509,7 @@ func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, tim
 		case <-paired:
 		}
 	}()
-	s, err := handshake.PASE(pctx, ch.Exchanges(), ch.PeerAddress(), passcode, handshake.PASEOptions{
+	s, err := handshake.PASE(pctx, ch.Exchanges(), ch.Route(), passcode, handshake.PASEOptions{
 		SuppressPeerLoss: true, Logger: c.log,
 		OnPBKDFParamResponse: func() { discovery.AttemptAnswered(pctx) },
 	})
@@ -603,7 +604,7 @@ func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*c
 // (:454-463); a wrong passcode is handshake.ErrPasscodeMismatch.
 func (c *Commissioner) establishEphemeralNodeSession(ctx context.Context, addr *net.UDPAddr, passcode uint32, cand *candidate, suppressPeerLoss bool, onPBKDF func()) (*exchange.Session, error) {
 	c.log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", addr.String()), slog.String("candidate", cand.identifier))
-	return handshake.PASE(ctx, c.ctx.Exchanges, addr, passcode, handshake.PASEOptions{
+	return handshake.PASE(ctx, c.ctx.Exchanges, route.FromUDPAddr(addr), passcode, handshake.PASEOptions{
 		PeerParameters:       txtParameters(cand.device.TXTData),
 		SuppressPeerLoss:     suppressPeerLoss,
 		OnPBKDFParamResponse: onPBKDF,

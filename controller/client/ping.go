@@ -7,12 +7,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"net/netip"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 var (
@@ -68,7 +68,7 @@ func (n *Node) PingAddress(ctx context.Context, addr netip.AddrPort) (time.Durat
 		return 0, fmt.Errorf("%w: %s is not an address of node %s", ErrConfig, addr, n.ID())
 	}
 	opts := interaction.ProbeOptions{
-		AddressOverride: net.UDPAddrFromAddrPort(addr), SuppressPeerLoss: true, MaxRetransmissions: pingMaxRetransmissions,
+		AddressOverride: route.UDP(addr), SuppressPeerLoss: true, MaxRetransmissions: pingMaxRetransmissions,
 	}
 	// The peer's network, its probe profile when it has one
 	// (PeerAddressMonitor.ts:202-203).

@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"sync"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // Message is one message received on an exchange.
@@ -66,12 +66,14 @@ type Options struct {
 	// must not block for long or call back into the exchange.
 	OnSend func(retransmission int)
 
-	// AddressOverride sends the exchange's messages to this address instead
-	// of the session's, leaving the session's address and its other
+	// AddressOverride sends the exchange's messages to this route instead
+	// of the session's, leaving the session's route and its other
 	// exchanges alone — matter.js MessageExchange.Options.addressOverride
 	// (:1266-1270), stored at :297 and used for every transmission (:488,
-	// :771-774, :953). Nil sends to the session's address.
-	AddressOverride *net.UDPAddr
+	// :771-774, :953). The zero route sends to the session's route; so
+	// does a route of another transport than the session's, and a session
+	// bound to a channel always sends on it.
+	AddressOverride route.Route
 
 	// PeerAdditionalMrpDelay, when set, is the peer-medium MRP margin of
 	// the exchange's sends, in place of the session's peer margins for the
@@ -211,7 +213,7 @@ type Exchange struct {
 	// It covers the delivery queue, the acknowledgement and retransmission
 	// state, the close state and the activity times.
 	mu              sync.Mutex
-	addressOverride *net.UDPAddr
+	addressOverride route.Route
 	// peerAdditional is [Options].PeerAdditionalMrpDelay.
 	peerAdditional *time.Duration
 	// onClosing is [Options].OnClosing, run once by notifyClosing.
@@ -359,12 +361,13 @@ func (x *Exchange) SetReceiveNotifier(fn func(msg *Message, duplicate bool)) {
 }
 
 // dest is where the exchange's messages go: the override, or the
-// session's current address.
-func (x *Exchange) dest() *net.UDPAddr {
-	if x.addressOverride != nil {
+// session's current route.
+func (x *Exchange) dest() route.Route {
+	r := x.session.Route()
+	if x.addressOverride.IsValid() && x.addressOverride.Transport() == r.Transport() {
 		return x.addressOverride
 	}
-	return x.session.Addr()
+	return r
 }
 
 // Session is the session the exchange runs on.

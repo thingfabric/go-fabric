@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // blackhole is a channel whose peer never answers.
@@ -26,11 +27,9 @@ type blackhole struct {
 
 func (b *blackhole) Send(*net.UDPAddr, []byte) error { return nil }
 func (b *blackhole) Exchanges() *exchange.Manager    { return b.mgr }
-func (b *blackhole) PeerAddress() *net.UDPAddr {
-	return &net.UDPAddr{IP: net.IPv6zero, Zone: "ble-test"}
-}
-func (b *blackhole) Closed() <-chan struct{} { return b.closed }
-func (b *blackhole) ClosedCause() error      { return errors.New("gone") }
+func (b *blackhole) Route() route.Route              { return route.BLE("test") }
+func (b *blackhole) Closed() <-chan struct{}         { return b.closed }
+func (b *blackhole) ClosedCause() error              { return errors.New("gone") }
 func (b *blackhole) Close() error {
 	b.mu.Lock()
 	b.closes++
@@ -44,7 +43,7 @@ func (b *blackhole) Close() error {
 func TestCommissionOverChannelClosesItOnFailure(t *testing.T) {
 	t.Parallel()
 	b := &blackhole{closed: make(chan struct{})}
-	mgr, err := exchange.NewManager(b, exchange.Config{Reliable: true})
+	mgr, err := exchange.NewManager(b, exchange.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/btp"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -54,11 +55,9 @@ func (c *losingChannel) Send(*net.UDPAddr, []byte) error {
 	return nil
 }
 func (c *losingChannel) Exchanges() *exchange.Manager { return c.mgr }
-func (c *losingChannel) PeerAddress() *net.UDPAddr {
-	return &net.UDPAddr{IP: net.IPv6zero, Zone: "ble-test"}
-}
-func (c *losingChannel) Closed() <-chan struct{} { return c.closed }
-func (c *losingChannel) ClosedCause() error      { return errBLEGone }
+func (c *losingChannel) Route() route.Route           { return route.BLE("test") }
+func (c *losingChannel) Closed() <-chan struct{}      { return c.closed }
+func (c *losingChannel) ClosedCause() error           { return errBLEGone }
 func (c *losingChannel) Close() error {
 	c.closedAt.CompareAndSwap(0, time.Now().UnixNano())
 	c.closes.Add(1)
@@ -77,7 +76,7 @@ type forwardingChannel struct {
 }
 
 func (c *forwardingChannel) Exchanges() *exchange.Manager { return c.mgr }
-func (c *forwardingChannel) PeerAddress() *net.UDPAddr    { return c.peer }
+func (c *forwardingChannel) Route() route.Route           { return route.FromUDPAddr(c.peer) }
 func (c *forwardingChannel) Closed() <-chan struct{}      { return c.closed }
 func (c *forwardingChannel) ClosedCause() error           { return errBLEGone }
 func (c *forwardingChannel) loseLink()                    { c.closeOnce.Do(func() { close(c.closed) }) }
@@ -179,7 +178,7 @@ func TestPaseBleChannelClose(t *testing.T) {
 	t.Run("ends the PASE session as soon as its BLE channel closes and fails after the channel is released", func(t *testing.T) {
 		t.Parallel()
 		ch := &losingChannel{closed: make(chan struct{})}
-		mgr, err := exchange.NewManager(ch, exchange.Config{Reliable: true})
+		mgr, err := exchange.NewManager(ch, exchange.Config{})
 		if err != nil {
 			t.Fatal(err)
 		}

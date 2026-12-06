@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // nodeSide is the node's end of a secure session in a unit test.
@@ -51,7 +52,7 @@ func (n nodeSide) send(t *testing.T, proto message.ProtocolHeader, payload []byt
 	if err != nil {
 		t.Fatal(err)
 	}
-	n.h.mgr.HandleDatagram(append(headerBytes(hdr), sealed.Ciphertext...), n.s.Addr())
+	n.h.mgr.HandleMessage(append(headerBytes(hdr), sealed.Ciphertext...), n.s.Route())
 }
 
 func reportData(more, suppress bool) []byte {
@@ -66,7 +67,7 @@ func probeAsync(h *harness, s *exchange.Session) <-chan bool { return probeVia(h
 func probeVia(h *harness, s *exchange.Session, override *net.UDPAddr) <-chan bool {
 	out := make(chan bool, 1)
 	go func() {
-		out <- probe(context.Background(), h.mgr, s, override, slog.New(slog.DiscardHandler), nil, nil)
+		out <- probe(context.Background(), h.mgr, s, route.FromUDPAddr(override), slog.New(slog.DiscardHandler), nil, nil)
 	}()
 	return out
 }
@@ -124,7 +125,7 @@ func TestProbeReadsTheReports(t *testing.T) {
 		}
 		hdr, proto, _ = n.read(t, d)
 		n.send(t, message.ProtocolHeader{HasAck: true, AckCounter: hdr.MessageCounter, Opcode: im.OpcodeReportData, ExchangeID: proto.ExchangeID, ProtocolID: im.InteractionModelProtocolID}, reportData(false, true))
-		if !waitBool(t, res) || s.Addr().String() != addr1 {
+		if !waitBool(t, res) || s.Route().String() != addr1 {
 			t.Fatal("the override probe failed or moved the session")
 		}
 	})
@@ -140,7 +141,7 @@ func TestProbeFailures(t *testing.T) {
 		h := newHarness(t, nil)
 		closed := h.secureSession(t, 0x41, udpAddr(addr1))
 		closed.Close()
-		if probe(context.Background(), h.mgr, closed, nil, slog.New(slog.DiscardHandler), nil, nil) {
+		if probe(context.Background(), h.mgr, closed, route.Route{}, slog.New(slog.DiscardHandler), nil, nil) {
 			t.Fatal("probed a closed session")
 		}
 		s, ch := h.securePair(t, 0x42, udpAddr(addr1))

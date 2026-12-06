@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // fakeClock is the test clock, a [clocktest.Fake]: timers fire, in order,
@@ -109,7 +110,7 @@ func newScriptedSession(t *testing.T, mgr *exchange.Manager, dev *scriptedDevice
 	_, _ = rand.Read(i2r)
 	_, _ = rand.Read(r2i)
 	s, err := mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID: datatype.SessionID(dev.session), Addr: deviceAddr,
+		ID: datatype.SessionID(dev.session), Route: route.FromUDPAddr(deviceAddr),
 		Channel:              channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0, PeerNodeID: 0, PeerSessionID: datatype.SessionID(0x7000 + dev.session)},
 		PeerParameters:       exchange.PeerParameters(nil),
 		AttestationChallenge: bytes.Repeat([]byte{0xCC}, 16),

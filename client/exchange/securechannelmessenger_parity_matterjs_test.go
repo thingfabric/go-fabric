@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // secureChannelMessengerConn records what reached the wire.
@@ -46,7 +47,7 @@ func TestSecureChannelMessengerStatusReportsThatMustNotBeReliable(t *testing.T) 
 		}
 		t.Cleanup(m.Close)
 		s, err := m.NewSecureSession(exchange.SecureSessionConfig{
-			ID: 0x0100, Addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540},
+			ID: 0x0100, Route: route.FromUDPAddr(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}),
 			Channel: channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 1, PeerNodeID: 2, PeerSessionID: 0x0200},
 		})
 		if err != nil {

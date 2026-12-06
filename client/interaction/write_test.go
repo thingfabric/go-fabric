@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 type writeResult struct {
@@ -252,12 +253,13 @@ func TestRawRoundTrip(t *testing.T) {
 // collects what is sent.
 type tcpChannel struct{ closed chan struct{} }
 
-func (c *tcpChannel) Send([]byte) error       { return nil }
-func (c *tcpChannel) Reliable() bool          { return true }
-func (c *tcpChannel) MaxMessageSize() int     { return 64000 }
-func (c *tcpChannel) Remote() net.Addr        { return &net.TCPAddr{IP: net.ParseIP("fd00::9"), Port: 5540} }
-func (c *tcpChannel) Close() error            { return nil }
-func (c *tcpChannel) Closed() <-chan struct{} { return c.closed }
+func (c *tcpChannel) Send([]byte) error          { return nil }
+func (c *tcpChannel) Transport() route.Transport { return route.TransportTCP }
+func (c *tcpChannel) Reliable() bool             { return true }
+func (c *tcpChannel) MaxMessageSize() int        { return 64000 }
+func (c *tcpChannel) Remote() net.Addr           { return &net.TCPAddr{IP: net.ParseIP("fd00::9"), Port: 5540} }
+func (c *tcpChannel) Close() error               { return nil }
+func (c *tcpChannel) Closed() <-chan struct{}    { return c.closed }
 
 // newestTCP is a provider whose newest session is a TCP one while its
 // exchanges go over the UDP session of the embedded provider — the
@@ -281,7 +283,7 @@ func TestWriteChunksForTheExchangeSession(t *testing.T) {
 	ch := &tcpChannel{closed: make(chan struct{})}
 	t.Cleanup(func() { close(ch.closed) }) // before the manager's Close, which waits for the channel
 	tcp, err := s.mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID: 0x0105, Addr: s.mgr.AttachChannel(ch), FabricIndex: 1,
+		ID: 0x0105, Route: attachRoute(t, s.mgr, ch), FabricIndex: 1,
 		Channel: channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7105},
 	})
 	if err != nil {

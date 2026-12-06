@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // reply is one scripted answer: opcode and payload, acknowledging the
@@ -139,7 +140,7 @@ func TestPASEScriptedFailures(t *testing.T) {
 			})
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			if _, err := handshake.PASE(ctx, m, scriptAddr, testPasscode, handshake.PASEOptions{}); !errors.Is(err, tc.want) {
+			if _, err := handshake.PASE(ctx, m, route.FromUDPAddr(scriptAddr), testPasscode, handshake.PASEOptions{}); !errors.Is(err, tc.want) {
 				t.Fatalf("PASE = %v, want %v", err, tc.want)
 			}
 			if n := c.invalidParams(); n != tc.invalidParam {
@@ -164,7 +165,7 @@ func TestPASEScriptedPake2(t *testing.T) {
 			return reply{}, false
 		})
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		_, err := handshake.PASE(ctx, m, scriptAddr, testPasscode, handshake.PASEOptions{})
+		_, err := handshake.PASE(ctx, m, route.FromUDPAddr(scriptAddr), testPasscode, handshake.PASEOptions{})
 		cancel()
 		if !errors.Is(err, handshake.ErrUnexpectedData) || c.invalidParams() != 1 {
 			t.Fatalf("PASE = %v with %d InvalidParam, want ErrUnexpectedData and one", err, c.invalidParams())
@@ -198,7 +199,7 @@ func TestCASEScriptedFailures(t *testing.T) {
 			})
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			_, _, err := handshake.CASE(ctx, m, scriptAddr, fabric, testNodeID, handshake.CASEOptions{ExpectedProcessingTime: time.Second})
+			_, _, err := handshake.CASE(ctx, m, route.FromUDPAddr(scriptAddr), fabric, testNodeID, handshake.CASEOptions{ExpectedProcessingTime: time.Second})
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("CASE = %v, want %v", err, tc.want)
 			}

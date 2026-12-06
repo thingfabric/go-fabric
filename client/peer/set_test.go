@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 func dur(d time.Duration) *time.Duration { return &d }
@@ -174,7 +175,7 @@ func TestAdoptSessions(t *testing.T) {
 		if h.set.Adopt(nil) != nil {
 			t.Fatal("adopted nil")
 		}
-		unsec, _ := h.mgr.NewUnsecuredSession(udpAddr("[fd00::9]:5540"), nil)
+		unsec, _ := h.mgr.NewUnsecuredSession(route.FromUDPAddr(udpAddr("[fd00::9]:5540")), nil)
 		if h.set.Adopt(unsec) != nil {
 			t.Fatal("adopted an unsecured session")
 		}

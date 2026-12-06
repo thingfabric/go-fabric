@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // probeAsync runs c.Probe in its own goroutine.
@@ -37,7 +38,7 @@ func TestProbe(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			s := newScripted(t)
 			c := interaction.New(s.mgr, s.session, nil)
-			done := probeAsync(context.Background(), c, interaction.ProbeOptions{AddressOverride: alternate, SuppressPeerLoss: true})
+			done := probeAsync(context.Background(), c, interaction.ProbeOptions{AddressOverride: route.FromUDPAddr(alternate), SuppressPeerLoss: true})
 			req := s.next(t)
 			rr, err := im.UnmarshalReadRequestTLV(tlv.NewDecoder(req.payload))
 			if err != nil || req.proto.Opcode != im.OpcodeReadRequest || len(rr.AttributeRequests) != 0 || len(rr.EventRequests) != 0 || rr.FabricFiltered {
@@ -57,8 +58,8 @@ func TestProbe(t *testing.T) {
 			if !await(t, done) {
 				t.Fatal("probe false after the final report")
 			}
-			if !s.session.Addr().IP.Equal(peerAddr.IP) {
-				t.Fatalf("session address %v after the probe, want %v unchanged", s.session.Addr(), peerAddr)
+			if s.session.Route() != route.FromUDPAddr(peerAddr) {
+				t.Fatalf("session route %v after the probe, want %v unchanged", s.session.Route(), peerAddr)
 			}
 		})
 	})
@@ -67,7 +68,7 @@ func TestProbe(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			s := newScripted(t)
 			c := interaction.New(s.mgr, s.session, nil)
-			done := probeAsync(context.Background(), c, interaction.ProbeOptions{AddressOverride: alternate, SuppressPeerLoss: true, MaxRetransmissions: 2})
+			done := probeAsync(context.Background(), c, interaction.ProbeOptions{AddressOverride: route.FromUDPAddr(alternate), SuppressPeerLoss: true, MaxRetransmissions: 2})
 			var result bool
 			for finished := false; !finished; {
 				synctest.Wait()

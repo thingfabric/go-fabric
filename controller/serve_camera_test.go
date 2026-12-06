@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -25,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestControllerServesTheCameraRequestor is the one-identity flow of
@@ -172,7 +172,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	for deadline := time.Now().Add(5 * time.Second); !inbound && time.Now().Before(deadline); {
 		for _, p := range c.Peers().Peers() {
 			for _, s := range p.Sessions() {
-				inbound = inbound || (!c.Peers().Initiated(s) && s.Transport() == exchange.TransportTCP)
+				inbound = inbound || (!c.Peers().Initiated(s) && s.Transport() == route.TransportTCP)
 			}
 		}
 		if !inbound {

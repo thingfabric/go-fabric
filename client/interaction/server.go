@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // ServerConfig is the Interaction Model server the client stack serves on
@@ -351,7 +352,7 @@ func (s *server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	// The session carries large messages exactly when it is bound to a TCP
 	// channel; the invoke path refuses a Large Message command otherwise
 	// ([im.WithLargeMessageSession]).
-	ictx = im.WithLargeMessageSession(ictx, x.Session().Transport() == exchange.TransportTCP)
+	ictx = im.WithLargeMessageSession(ictx, x.Session().Transport() == route.TransportTCP)
 	after := &im.AfterResponse{}
 	defer after.Run()
 	ictx = im.WithAfterResponse(ictx, after)

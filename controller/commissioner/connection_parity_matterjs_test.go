@@ -39,6 +39,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // ccAttempt is one establishSession call.
@@ -231,7 +232,7 @@ func (h *ccHarness) session() *exchange.Session {
 	id := h.nextID
 	h.mu.Unlock()
 	key := make([]byte, 16)
-	s, err := h.mgr.NewSecureSession(exchange.SecureSessionConfig{ID: datatype.SessionID(id), Addr: deviceAddr, Channel: channel.Config{EncryptKey: key, DecryptKey: key, PeerSessionID: datatype.SessionID(id)}, PeerParameters: exchange.PeerParameters(nil)})
+	s, err := h.mgr.NewSecureSession(exchange.SecureSessionConfig{ID: datatype.SessionID(id), Route: route.FromUDPAddr(deviceAddr), Channel: channel.Config{EncryptKey: key, DecryptKey: key, PeerSessionID: datatype.SessionID(id)}, PeerParameters: exchange.PeerParameters(nil)})
 	if err != nil {
 		panic(err)
 	}

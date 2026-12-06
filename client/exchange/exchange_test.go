@@ -19,12 +19,19 @@ import (
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // newUnsecured opens an unsecured session and its peer.
 func newUnsecured(t *testing.T, m *Manager) (*Session, *peer) {
 	t.Helper()
-	s, err := m.NewUnsecuredSession(peerAddr, nil)
+	return newUnsecuredOn(t, m, peerAddr)
+}
+
+// newUnsecuredOn is newUnsecured on the route r.
+func newUnsecuredOn(t *testing.T, m *Manager, r route.Route) (*Session, *peer) {
+	t.Helper()
+	s, err := m.NewUnsecuredSession(r, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +62,7 @@ func TestExchangeIDsAreConsecutiveAndIndexedApart(t *testing.T) {
 		p.counter++
 		hdr := message.Header{MessageCounter: p.counter, HasSourceNodeID: true, SourceNodeID: 0x5555}
 		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeStatusReport, ExchangeID: x1.ID(), ProtocolID: 0}
-		m.HandleDatagram(append(headerBytes(hdr), headerBytes(proto)...), peerAddr)
+		m.HandleMessage(append(headerBytes(hdr), headerBytes(proto)...), peerAddr)
 		ack := decodeUnsecured(t, conn.next(t).bytes)
 		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.Initiator || !ack.proto.HasAck || ack.proto.AckCounter != p.counter ||
 			ack.hdr.DestSize != message.DestNodeID || ack.hdr.DestNodeID != 0x5555 {
@@ -88,12 +95,12 @@ func TestUnsolicitedMessageWithoutAckIsDropped(t *testing.T) {
 		// An unsecured response for a session we do not have, and a secure
 		// message for an unknown session, are dropped.
 		hdr := message.Header{MessageCounter: 1, DestSize: message.DestNodeID, DestNodeID: 0x9999}
-		m.HandleDatagram(append(headerBytes(hdr), headerBytes(message.ProtocolHeader{NeedsAck: true})...), peerAddr)
+		m.HandleMessage(append(headerBytes(hdr), headerBytes(message.ProtocolHeader{NeedsAck: true})...), peerAddr)
 		hdr = message.Header{SessionID: 0x3333, MessageCounter: 1}
-		m.HandleDatagram(append(headerBytes(hdr), 0, 0, 0, 0), peerAddr)
-		m.HandleDatagram([]byte{0xFF}, peerAddr)
+		m.HandleMessage(append(headerBytes(hdr), 0, 0, 0, 0), peerAddr)
+		m.HandleMessage([]byte{0xFF}, peerAddr)
 		group := message.Header{SessionType: message.SessionGroup, DestSize: message.DestGroup, DestGroupID: 1, MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-		m.HandleDatagram(headerBytes(group), peerAddr)
+		m.HandleMessage(headerBytes(group), peerAddr)
 		conn.none(t)
 	})
 }
@@ -601,7 +608,7 @@ func TestSecureSessionRoundTrip(t *testing.T) {
 		m, conn, _ := newTestManager(t, Config{})
 		s, p := newSecurePair(t, m, 0x0101, false)
 		if !s.IsSecure() || s.ID() != 0x0101 || s.PeerSessionID() != 0x7101 || s.NodeID() != 0x1111 || s.PeerNodeID() != 0x2222 ||
-			s.Addr() != peerAddr || !s.IsPeerActive() || s.Resumed() || s.ReportedParameters() != nil {
+			s.Route() != peerAddr || !s.IsPeerActive() || s.Resumed() || s.ReportedParameters() != nil {
 			t.Fatalf("session accessors: %+v", s)
 		}
 		if m.Session(0x0101) != s {
@@ -618,7 +625,7 @@ func TestSecureSessionRoundTrip(t *testing.T) {
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
-		m.HandleDatagram(raw, peerAddr) // the duplicate
+		m.HandleMessage(raw, peerAddr) // the duplicate
 		ack := p.decode(t, conn.next(t).bytes)
 		if ack.proto.Opcode != mrp.StandaloneAckOpcode {
 			t.Fatalf("duplicate ack %+v", ack.proto)
@@ -628,7 +635,7 @@ func TestSecureSessionRoundTrip(t *testing.T) {
 		}
 		// A tampered datagram is dropped.
 		raw[len(raw)-1] ^= 0xFF
-		m.HandleDatagram(raw, peerAddr)
+		m.HandleMessage(raw, peerAddr)
 		conn.none(t)
 	})
 }
@@ -753,10 +760,10 @@ func TestSessionIDAllocation(t *testing.T) {
 		if conn.count() != 1 {
 			t.Fatalf("%d datagrams, want the CloseSession of the evicted session", conn.count())
 		}
-		if _, err := m.NewSecureSession(SecureSessionConfig{ID: 1, Addr: peerAddr}); err == nil {
+		if _, err := m.NewSecureSession(SecureSessionConfig{ID: 1, Route: peerAddr}); err == nil {
 			t.Fatal("a taken id was registered twice")
 		}
-		if _, err := m.NewSecureSession(SecureSessionConfig{ID: 0, Addr: peerAddr}); err == nil {
+		if _, err := m.NewSecureSession(SecureSessionConfig{ID: 0, Route: peerAddr}); err == nil {
 			t.Fatal("session id 0 accepted")
 		}
 		if _, err := m.NewSecureSession(SecureSessionConfig{ID: 9}); err == nil {
@@ -787,8 +794,8 @@ func TestUnsecuredSessionParameters(t *testing.T) {
 		if s.IsSecure() || s.PeerNodeID() != 0 || s.NodeID() == 0 || s.CaseAuthenticatedTags() != nil || len(s.AttestationChallenge()) != 0 {
 			t.Fatal("unsecured session accessors")
 		}
-		if _, err := m.NewUnsecuredSession(nil, nil); err == nil {
-			t.Fatal("nil address accepted")
+		if _, err := m.NewUnsecuredSession(route.Route{}, nil); !errors.Is(err, ErrUnboundRoute) {
+			t.Fatal("the zero route accepted")
 		}
 		m.Close()
 		if !s.IsClosed() {
@@ -797,7 +804,7 @@ func TestUnsecuredSessionParameters(t *testing.T) {
 		if _, err := m.NewUnsecuredSession(peerAddr, nil); !errors.Is(err, ErrSessionClosed) {
 			t.Fatalf("NewUnsecuredSession after Close = %v", err)
 		}
-		if _, err := m.NewSecureSession(SecureSessionConfig{ID: 5, Addr: peerAddr, Channel: newSecureConfig()}); !errors.Is(err, ErrSessionClosed) {
+		if _, err := m.NewSecureSession(SecureSessionConfig{ID: 5, Route: peerAddr, Channel: newSecureConfig()}); !errors.Is(err, ErrSessionClosed) {
 			t.Fatalf("NewSecureSession after Close = %v", err)
 		}
 		if _, err := NewManager(nil, Config{}); err == nil {
@@ -836,7 +843,7 @@ func TestDefaultsAndAccessors(t *testing.T) {
 		}
 		reported := sessionparams.Parameters{MaxPathsPerInvoke: 4}
 		s, err := m.NewSecureSession(SecureSessionConfig{
-			ID: 7, Addr: peerAddr, Channel: newSecureConfig(), PeerParameters: PeerParameters(&reported),
+			ID: 7, Route: peerAddr, Channel: newSecureConfig(), PeerParameters: PeerParameters(&reported),
 			ReportedParameters: &reported, CaseAuthenticatedTags: []uint32{0x0001_0001}, AttestationChallenge: []byte{1, 2}, Resumed: true,
 		})
 		if err != nil {
@@ -846,7 +853,7 @@ func TestDefaultsAndAccessors(t *testing.T) {
 			len(s.CaseAuthenticatedTags()) != 1 || len(s.AttestationChallenge()) != 2 || !s.Resumed() {
 			t.Fatalf("secure session accessors: %+v", s)
 		}
-		if _, err := m.NewSecureSession(SecureSessionConfig{ID: 8, Addr: peerAddr}); err == nil {
+		if _, err := m.NewSecureSession(SecureSessionConfig{ID: 8, Route: peerAddr}); err == nil {
 			t.Fatal("a session without keys was accepted")
 		}
 	})
@@ -867,19 +874,19 @@ func TestExchangeQueueIsBounded(t *testing.T) {
 		done := sendAsync(x, im.OpcodeReadRequest, []byte{7}, SendOptions{})
 		out := p.decode(t, conn.nextOn(t, x).bytes)
 		reply := message.ProtocolHeader{NeedsAck: true, HasAck: true, AckCounter: out.hdr.MessageCounter, Opcode: im.OpcodeReportData, ExchangeID: x.ID(), ProtocolID: im.InteractionModelProtocolID}
-		m.HandleDatagram(p.send(t, 0x0303, reply, []byte{8}), peerAddr)
+		m.HandleMessage(p.send(t, 0x0303, reply, []byte{8}), peerAddr)
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
 		more := message.ProtocolHeader{NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: x.ID(), ProtocolID: im.InteractionModelProtocolID}
 		for range maxQueuedMessages - 1 {
-			m.HandleDatagram(p.send(t, 0x0303, more, []byte{9}), peerAddr)
+			m.HandleMessage(p.send(t, 0x0303, more, []byte{9}), peerAddr)
 		}
 		synctest.Wait()
 		if x.considerClosed() {
 			t.Fatalf("closed at %d queued messages", maxQueuedMessages)
 		}
-		m.HandleDatagram(p.send(t, 0x0303, more, []byte{10}), peerAddr)
+		m.HandleMessage(p.send(t, 0x0303, more, []byte{10}), peerAddr)
 		synctest.Wait()
 		select {
 		case <-x.Done():

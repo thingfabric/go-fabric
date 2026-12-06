@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // tcpPair is commissionPair (ClientNodeTcpTest.ts:44-70) on a loopback
@@ -121,7 +122,7 @@ func (tp *tcpPair) toggle(t *testing.T) {
 	})
 }
 
-func transportOf(t *testing.T, p *peer.Peer) exchange.Transport {
+func transportOf(t *testing.T, p *peer.Peer) route.Transport {
 	t.Helper()
 	s := p.NewestSession()
 	if s == nil {
@@ -130,7 +131,7 @@ func transportOf(t *testing.T, p *peer.Peer) exchange.Transport {
 	return s.Transport()
 }
 
-func tcpPtr() *exchange.Transport { tcp := exchange.TransportTCP; return &tcp }
+func tcpPtr() *route.Transport { tcp := route.TransportTCP; return &tcp }
 
 // deviceServesTCP reports whether the device accepts a TCP connection on
 // its port.
@@ -183,15 +184,15 @@ func TestClientNodeTcpParity(t *testing.T) {
 		t.Parallel()
 		t.Run("propagates UDP preference (default) — peer has no TCP preference", func(t *testing.T) {
 			t.Parallel()
-			tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: both, TransportPreference: exchange.TransportUDP}, true)
-			if got := tp.peer(t).TransportPreference(); got != exchange.TransportUDP {
+			tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: both, TransportPreference: route.TransportUDP}, true)
+			if got := tp.peer(t).TransportPreference(); got != route.TransportUDP {
 				t.Errorf("preference %v", got)
 			}
 		})
 		t.Run("leaves peer preference undefined when no preference is configured", func(t *testing.T) {
 			t.Parallel()
 			tp := newTCPPair(t, fabrictest.ControllerOptions{}, false)
-			if got := tp.peer(t).TransportPreference(); got != exchange.TransportUDP {
+			if got := tp.peer(t).TransportPreference(); got != route.TransportUDP {
 				t.Errorf("preference %v", got)
 			}
 		})
@@ -199,12 +200,12 @@ func TestClientNodeTcpParity(t *testing.T) {
 			t.Parallel()
 			tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: both}, true)
 			p := tp.peer(t)
-			p.SetTransportPreference(exchange.TransportTCP)
-			if p.TransportPreference() != exchange.TransportTCP {
+			p.SetTransportPreference(route.TransportTCP)
+			if p.TransportPreference() != route.TransportTCP {
 				t.Error("not set")
 			}
-			p.SetTransportPreference(exchange.TransportUDP)
-			if p.TransportPreference() != exchange.TransportUDP {
+			p.SetTransportPreference(route.TransportUDP)
+			if p.TransportPreference() != route.TransportUDP {
 				t.Error("not cleared")
 			}
 		})
@@ -214,7 +215,7 @@ func TestClientNodeTcpParity(t *testing.T) {
 		t.Run("commissions over UDP when TCP is enabled on both sides", func(t *testing.T) {
 			t.Parallel()
 			tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: both}, true)
-			if got := transportOf(t, tp.peer(t)); got != exchange.TransportUDP {
+			if got := transportOf(t, tp.peer(t)); got != route.TransportUDP {
 				t.Errorf("operational session over %v", got)
 			}
 		})
@@ -232,21 +233,21 @@ func TestClientNodeTcpParity(t *testing.T) {
 			t.Parallel()
 			tp := newTCPPair(t, fabrictest.ControllerOptions{}, false)
 			tp.toggle(t)
-			if got := transportOf(t, tp.peer(t)); got != exchange.TransportUDP {
+			if got := transportOf(t, tp.peer(t)); got != route.TransportUDP {
 				t.Errorf("session over %v", got)
 			}
 		})
 		t.Run("invokes over UDP when TCP is enabled but not preferred", func(t *testing.T) {
 			t.Parallel()
-			tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: both, TransportPreference: exchange.TransportUDP}, true)
+			tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: both, TransportPreference: route.TransportUDP}, true)
 			tp.toggle(t)
-			if got := transportOf(t, tp.peer(t)); got != exchange.TransportUDP {
+			if got := transportOf(t, tp.peer(t)); got != route.TransportUDP {
 				t.Errorf("session over %v", got)
 			}
 		})
 		t.Run("subscribes and receives updates over UDP when TCP is enabled but not preferred", func(t *testing.T) {
 			t.Parallel()
-			tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: both, TransportPreference: exchange.TransportUDP}, true)
+			tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: both, TransportPreference: route.TransportUDP}, true)
 			// subscribedPeer (ClientNodeTcpTest.ts:220): the node's default
 			// subscription is up first — it replaces the peer's other
 			// subscriptions when it starts.
@@ -278,7 +279,7 @@ func TestClientNodeTcpParity(t *testing.T) {
 			if err := tp.site.Eventually(ctx, "the update", func() bool { return len(got) > 0 }); err != nil {
 				t.Fatal(err)
 			}
-			if got := transportOf(t, tp.peer(t)); got != exchange.TransportUDP {
+			if got := transportOf(t, tp.peer(t)); got != route.TransportUDP {
 				t.Errorf("session over %v", got)
 			}
 		})
@@ -292,14 +293,14 @@ func TestClientNodeTcpParity(t *testing.T) {
 			if dd := p.Descriptor().DiscoveryData; dd != nil && dd.T != nil && dd.T.TCPServer {
 				t.Fatal("the device advertises a TCP server")
 			}
-			p.SetTransportPreference(exchange.TransportTCP)
+			p.SetTransportPreference(route.TransportTCP)
 			p.NewestSession().Close()
 			var s *exchange.Session
 			tp.run(t, func(ctx context.Context) (err error) {
 				s, err = p.Connect(ctx, peer.ConnectOptions{})
 				return err
 			})
-			if s.Transport() != exchange.TransportUDP {
+			if s.Transport() != route.TransportUDP {
 				t.Errorf("reconnected over %v", s.Transport())
 			}
 		})
@@ -313,7 +314,7 @@ func TestClientNodeTcpParity(t *testing.T) {
 			if p.SessionParameters().SupportedTransports&sessionparams.TransportTCPServer == 0 {
 				t.Fatal("no TCP server reported")
 			}
-			if got := p.ResolveTransports(nil, tcpPtr()); !slices.Equal(got, []exchange.Transport{exchange.TransportTCP, exchange.TransportUDP}) {
+			if got := p.ResolveTransports(nil, tcpPtr()); !slices.Equal(got, []route.Transport{route.TransportTCP, route.TransportUDP}) {
 				t.Errorf("transports %v", got)
 			}
 		})
@@ -387,7 +388,7 @@ func TestLargeMessageReadOverTCP(t *testing.T) {
 		t.Fatal("no NodeLabel")
 	}
 	p := tp.peer(t)
-	if p.NewestSessionOn(exchange.TransportTCP) == nil {
+	if p.NewestSessionOn(route.TransportTCP) == nil {
 		t.Fatal("no TCP session after a large-message read")
 	}
 	// A plain read keeps to UDP (no TCP preference).

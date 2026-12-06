@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // fakeClock is the test clock, a [clocktest.Fake]: timers fire, in order,
@@ -126,7 +127,7 @@ func newScriptedOn(t *testing.T, reported *sessionparams.Parameters, fabricIndex
 	t.Cleanup(m.Close)
 	i2r, r2i := bytes.Repeat([]byte{0x11}, 16), bytes.Repeat([]byte{0x22}, 16)
 	s, err := m.NewSecureSession(exchange.SecureSessionConfig{
-		ID: 0x0101, Addr: peerAddr, FabricIndex: fabricIndex,
+		ID: 0x0101, Route: route.FromUDPAddr(peerAddr), FabricIndex: fabricIndex,
 		Channel:        channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7101},
 		PeerParameters: exchange.PeerParameters(reported),
 	})
@@ -200,4 +201,15 @@ func (s *scripted) send(t *testing.T, proto message.ProtocolHeader, payload []by
 		t.Fatal(err)
 	}
 	s.mgr.HandleDatagram(append(headerBytes(hdr), sealed.Ciphertext...), peerAddr)
+}
+
+// attachRoute attaches ch to mgr and returns its route; a refusal fails
+// the test.
+func attachRoute(t *testing.T, mgr *exchange.Manager, ch exchange.Channel) route.Route {
+	t.Helper()
+	r, err := mgr.AttachChannel(ch)
+	if err != nil {
+		t.Error(err)
+	}
+	return r
 }

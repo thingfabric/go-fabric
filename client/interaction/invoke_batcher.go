@@ -69,7 +69,7 @@ func batchable(path im.ConcreteCommandPath, opts InvokeOptions) bool {
 		!opts.timedFor(im.CommandInvocation{Path: path}) && opts.ExpectedProcessingTime == 0 &&
 		!opts.ExtendedFailSafeTimeout && opts.AdditionalMrpDelay == nil && !opts.large() &&
 		(opts.InteractionModelRevision == 0 || opts.InteractionModelRevision == im.MatterInteractionModelRevision) &&
-		opts.DelayReportData == nil && opts.AddressOverride == nil && !opts.RequireExistingSession &&
+		opts.DelayReportData == nil && !opts.AddressOverride.IsValid() && !opts.RequireExistingSession &&
 		opts.ResponseArrived == nil && !opts.OmitFalseFlags
 }
 

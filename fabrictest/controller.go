@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -93,7 +94,7 @@ type ControllerOptions struct {
 	Sessions *controller.SessionIntervals
 	// TransportPreference is each peer's preferred transport
 	// (controller.Config.TransportPreference).
-	TransportPreference exchange.Transport
+	TransportPreference route.Transport
 	// OTA turns on controller.New's OTA push ([Site.ControllerConfig]):
 	// the provider on the controller's own identity. The fabrictest
 	// Controller ignores it.

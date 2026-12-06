@@ -5,7 +5,6 @@ package exchange
 
 import (
 	"log/slog"
-	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // UnsecuredSessionID is the session id of the unsecured session,
@@ -44,8 +44,8 @@ type Session struct {
 	// peerMargins resolves the MRP margins of the peer's network medium
 	// (SetPeerMargins).
 	peerMargins atomic.Pointer[func() *Margins]
-	// addrChanged observes SetAddr's moves (OnAddressChanged).
-	addrChanged atomic.Pointer[func(*net.UDPAddr)]
+	// routeChanged observes SetRoute's moves (OnRouteChanged).
+	routeChanged atomic.Pointer[func(route.Route)]
 	// establishing marks a secure session registered before its
 	// handshake finished (Manager.newSecureSession): the initiator's is
 	// not listed by SessionsFor until activate clears it, the responder's
@@ -73,14 +73,17 @@ type Session struct {
 	// it was opened; guarded by the manager's mu.
 	lifetime Timer
 
-	// mu guards the session's mutable state: every field below it (address,
+	// mu guards the session's mutable state: every field below it (route,
 	// parameters, timestamps, the open exchanges, closed, peerLost,
 	// deferredClose and released). It is released before an exchange is
 	// aborted or the manager is told.
-	mu   sync.Mutex
-	addr *net.UDPAddr
-	// channel is the connection the session is bound to (channel.go), nil
-	// for a session on the manager's socket. It never changes.
+	mu sync.Mutex
+	// route is the session's carrier. A UDP session's moves with the peer
+	// (SetRoute); a TCP or BLE session's never changes.
+	route route.Route
+	// channel is the connection the session's TCP route names
+	// (channel.go), nil for a session on the manager's [Conn]. It never
+	// changes.
 	channel         Channel
 	params          sessionparams.Parameters
 	timestamp       time.Time
@@ -117,54 +120,61 @@ func (s *Session) ID() datatype.SessionID { return s.id }
 // PeerSessionID is the peer's session id for this session.
 func (s *Session) PeerSessionID() datatype.SessionID { return s.peer }
 
-// Addr is the peer's UDP address.
-func (s *Session) Addr() *net.UDPAddr {
+// Route is the session's carrier: the peer's UDP address, the route of
+// the TCP connection the session is bound to, or the BLE route of a BTP
+// manager.
+func (s *Session) Route() route.Route {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.addr
+	return s.route
 }
 
-// SetAddr moves the session to the peer's address addr: every later
+// SetRoute moves a UDP session to the peer's UDP route r: every later
 // transmission on the session goes there, an exchange with an address
 // override aside — matter.js `session.channel.networkAddress = address`,
 // the in-place migration of PeerAddressMonitor.ts:243 and :170
-// (packages/protocol/src/peer/, 0ceb202d). A nil addr is ignored.
+// (packages/protocol/src/peer/, 0ceb202d). An invalid route, a route of
+// another transport and a session that is not on UDP are ignored.
 //
-// A session bound to a TCP connection stays on it: its address names the
+// A session bound to a TCP connection stays on it: its route names the
 // connection (matter.js probes and migrates UDP sessions only,
 // PeerAddressMonitor.ts:138-139 at db91886c).
 //
-// A move to a different address notifies the observer OnAddressChanged
+// A move to a different route notifies the observer OnRouteChanged
 // installed — matter.js MessageChannel's networkAddressChanged, which the
 // peer follows into its operational address (Peer.ts:161-163).
-func (s *Session) SetAddr(addr *net.UDPAddr) {
-	if addr == nil || s.channel != nil {
+func (s *Session) SetRoute(r route.Route) {
+	if !r.IsValid() || r.Transport() != route.TransportUDP {
 		return
 	}
 	s.mu.Lock()
-	changed := !sameAddr(s.addr, addr)
-	s.addr = addr
+	if s.route.Transport() != route.TransportUDP {
+		s.mu.Unlock()
+		return
+	}
+	changed := s.route != r
+	s.route = r
 	s.mu.Unlock()
 	if changed {
-		if fn := s.addrChanged.Load(); fn != nil {
-			(*fn)(addr)
+		if fn := s.routeChanged.Load(); fn != nil {
+			(*fn)(r)
 		}
 	}
 }
 
-// OnAddressChanged installs the observer SetAddr calls after it moved the
+// OnRouteChanged installs the observer SetRoute calls after it moved the
 // session to a different address — the migration of the address monitor,
 // or the source of a message that opened a new exchange (matter.js
 // ExchangeManager.ts:425-431). It runs on the caller's goroutine, outside
 // the session's lock; nil removes it. Mirrors matter.js
 // MessageChannel.networkAddressChanged (MessageChannel.ts:125-127, emitted
 // by the socket setter at :140-161), which survives the socket swap.
-func (s *Session) OnAddressChanged(fn func(addr *net.UDPAddr)) {
+func (s *Session) OnRouteChanged(fn func(r route.Route)) {
 	if fn == nil {
-		s.addrChanged.Store(nil)
+		s.routeChanged.Store(nil)
 		return
 	}
-	s.addrChanged.Store(&fn)
+	s.routeChanged.Store(&fn)
 }
 
 // adoptSource moves a secure, UDP-bound session to the source of a
@@ -173,29 +183,28 @@ func (s *Session) OnAddressChanged(fn func(addr *net.UDPAddr)) {
 // channel for a secure, open session); a message inside an existing
 // exchange moves nothing (the "inter exchange" changes matter.js ignores).
 // The device side does the same in bridge/receive.go.
-func (s *Session) adoptSource(src *net.UDPAddr) {
+func (s *Session) adoptSource(src route.Route) {
 	// Only a UDP move: a message carried by a TCP channel names the
-	// connection, not a socket address (MessageChannel.ts:140-147).
-	if s.secure == nil || s.m.reliable || s.m.channelOf(src) != nil {
+	// connection, not a socket address (MessageChannel.ts:140-147);
+	// SetRoute moves a UDP session to a UDP route only.
+	if s.secure == nil {
 		return
 	}
-	s.SetAddr(src)
-}
-
-func sameAddr(a, b *net.UDPAddr) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return a.IP.Equal(b.IP) && a.Port == b.Port && a.Zone == b.Zone
+	s.SetRoute(src)
 }
 
 // IsSecure reports whether the session is encrypted (PASE or CASE).
 func (s *Session) IsSecure() bool { return s.secure != nil }
 
 // UsesMRP reports whether the session runs MRP: not over a reliable
-// carrier — a BTP manager or a TCP channel (matter.js Session.ts:355-356).
+// carrier — a BLE route (a BTP channel, matter.js Ble.ts:38) or a reliable
+// channel (matter.js Session.ts:368-369, `usesMrp = supportsMRP &&
+// !channel.isReliable`).
 func (s *Session) UsesMRP() bool {
-	return !s.m.reliable && (s.channel == nil || !s.channel.Reliable())
+	if s.channel != nil {
+		return !s.channel.Reliable()
+	}
+	return s.Route().Transport() == route.TransportUDP
 }
 
 // NodeID is our node id on the session: the ephemeral initiator node id

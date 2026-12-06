@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // pasePairingCallbacks pairs against script and counts onPbkdfParamResponse.
@@ -25,7 +26,7 @@ func pasePairingCallbacks(t *testing.T, script func(opcode uint8, payload []byte
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	var calls atomic.Int32
-	_, err := handshake.PASE(ctx, m, scriptAddr, testPasscode, handshake.PASEOptions{
+	_, err := handshake.PASE(ctx, m, route.FromUDPAddr(scriptAddr), testPasscode, handshake.PASEOptions{
 		OnPBKDFParamResponse: func() { calls.Add(1) },
 	})
 	return calls.Load(), err

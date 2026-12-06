@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestCASEInitiatorReceivesTheResponderMessageBeforeSuccess: the
@@ -108,7 +109,7 @@ func TestCASEInitiatorReceivesTheResponderMessageBeforeSuccess(t *testing.T) {
 		}
 	})
 
-	client, resumed, err := handshake.CASE(ctx, r.nodeMgr, r.serverAddr, r.nodeFabric, controllerNodeID, handshake.CASEOptions{Resumption: r.nodeStore})
+	client, resumed, err := handshake.CASE(ctx, r.nodeMgr, route.FromUDPAddr(r.serverAddr), r.nodeFabric, controllerNodeID, handshake.CASEOptions{Resumption: r.nodeStore})
 	if err != nil {
 		t.Fatalf("CASE: %v", err)
 	}

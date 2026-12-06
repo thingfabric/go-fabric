@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // Channel is a connected carrier a session sends on in place of the
@@ -16,7 +18,12 @@ import (
 // matter.js binds every session to a channel — the UDP socket's address or
 // a TcpChannel (packages/protocol/src/transport/tcp/TcpChannel.ts:43 at
 // db91886c); here a session without one sends on the manager's [Conn].
+// The channel names its transport itself, as matter.js's MessageChannel
+// names its type (packages/protocol/src/protocol/MessageChannel.ts:74).
 type Channel interface {
+	// Transport is the channel's transport; the manager binds
+	// [route.TransportTCP] channels only.
+	Transport() route.Transport
 	// Send sends one framed message.
 	Send(msg []byte) error
 	// Reliable reports a carrier the layers above run no MRP over
@@ -32,84 +39,90 @@ type Channel interface {
 	Closed() <-chan struct{}
 }
 
-// Transport is the carrier of a session — matter.js ChannelType
-// (packages/general/src/net/Channel.ts).
-type Transport uint8
-
-// The transports.
-const (
-	TransportUDP Transport = iota
-	TransportTCP
-	TransportBLE
-)
-
-func (t Transport) String() string {
-	switch t {
-	case TransportTCP:
-		return "tcp"
-	case TransportBLE:
-		return "ble"
-	case TransportUDP:
-	}
-	return "udp"
-}
-
 // ErrTransportClosed is the cause an exchange or session of a TCP
 // connection is closed with when the connection drops — matter.js
 // TransportClosedError("TCP connection dropped")
 // (packages/protocol/src/protocol/ExchangeManager.ts:651-665).
 var ErrTransportClosed = errors.New("exchange: TCP connection dropped")
 
-// AttachChannel registers ch with the manager and returns the address that
-// names it: a session the manager opens on this address —
+// ErrUnboundRoute is the error a session is refused with when its route
+// names no carrier of the manager: the zero route, a TCP route whose
+// connection is not (or no longer) attached, a channel of a transport the
+// manager does not bind.
+var ErrUnboundRoute = errors.New("exchange: route names no carrier of the manager")
+
+// AttachChannel registers ch with the manager and returns the route that
+// names it: a TCP route to ch's remote address with a connection id of its
+// own. A session the manager opens on this route —
 // [Manager.NewUnsecuredSession], [Manager.NewSecureSession], one a
 // message received on ch creates — is bound to ch, sends on it, runs no
-// MRP when it is reliable and never moves to another address. The address
-// is a fresh value equal to ch's remote address; its identity, not its
-// value, binds. When ch closes, every session bound to it is closed with
+// MRP when it is reliable and never moves to another address. A UDP
+// route to the same address is another route and never selects ch. When
+// ch closes, every session bound to it is closed with
 // [ErrTransportClosed] (ExchangeManager.ts:628-666); when the last of
 // them closes, so does ch (:668-710). It is matter.js's ServerAddress
 // with type "tcp" a session's channel is opened for
 // (packages/protocol/src/peer/PeerSet.ts:262-300). Attaching ch again
-// returns its address.
-func (m *Manager) AttachChannel(ch Channel) *net.UDPAddr {
+// returns its route. A channel whose transport is not TCP is refused with
+// [ErrUnboundRoute].
+func (m *Manager) AttachChannel(ch Channel) (route.Route, error) {
+	if t := ch.Transport(); t != route.TransportTCP {
+		return route.Route{}, fmt.Errorf("%w: a %s channel", ErrUnboundRoute, t)
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if a, ok := m.channelAddrs[ch]; ok {
-		return a
+	if r, ok := m.channelRoutes[ch]; ok {
+		return r, nil
 	}
-	a := &net.UDPAddr{}
-	switch r := ch.Remote().(type) {
-	case *net.TCPAddr:
-		a = &net.UDPAddr{IP: r.IP, Port: r.Port, Zone: r.Zone}
-	case *net.UDPAddr:
-		*a = *r
-	}
-	m.channels[a] = ch
-	m.channelAddrs[ch] = a
+	m.lastChannel++
+	r := route.TCP(remoteAddrPort(ch.Remote()), m.lastChannel)
+	m.channels[r] = ch
+	m.channelRoutes[ch] = r
 	if !m.closed {
 		m.work.Go(func() { m.watchChannel(ch) })
 	}
-	return a
+	return r, nil
 }
 
-// channelOf is the channel addr names, nil for an address of the socket.
-func (m *Manager) channelOf(addr *net.UDPAddr) Channel {
-	if addr == nil {
-		return nil
+// remoteAddrPort is a channel's remote address as an address and port,
+// the zero value for an address of no IP network.
+func remoteAddrPort(a net.Addr) netip.AddrPort {
+	switch r := a.(type) {
+	case *net.TCPAddr:
+		return r.AddrPort()
+	case *net.UDPAddr:
+		return r.AddrPort()
+	}
+	return netip.AddrPort{}
+}
+
+// bind is the channel a session on r sends on: none for a UDP or BLE
+// route (the manager's [Conn]), the attached channel for a TCP route. A
+// UDP route never selects a channel, whatever its address. A route that
+// names no carrier — the zero route, a TCP route of no attached channel —
+// is [ErrUnboundRoute].
+func (m *Manager) bind(r route.Route) (Channel, error) {
+	if !r.IsValid() {
+		return nil, fmt.Errorf("%w: %s", ErrUnboundRoute, r)
+	}
+	if r.Transport() != route.TransportTCP {
+		return nil, nil
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.channels[addr]
+	if ch := m.channels[r]; ch != nil {
+		return ch, nil
+	}
+	return nil, fmt.Errorf("%w: %s", ErrUnboundRoute, r)
 }
 
 // watchChannel evicts ch's sessions once it closes (ExchangeManager.ts:628-666).
 func (m *Manager) watchChannel(ch Channel) {
 	<-ch.Closed()
 	m.mu.Lock()
-	a := m.channelAddrs[ch]
-	delete(m.channelAddrs, ch)
-	delete(m.channels, a)
+	r := m.channelRoutes[ch]
+	delete(m.channelRoutes, ch)
+	delete(m.channels, r)
 	var bound []*Session
 	for _, s := range m.sessions {
 		if s.channel == ch {
@@ -153,31 +166,30 @@ func (m *Manager) closeChannelIfLast(ch Channel) {
 // HandleChannelMessage processes one message received on ch: the
 // transport/tcp Handler of a connection the manager's sessions use. A
 // channel not yet attached — an inbound connection — is attached first, so
-// the session the message opens is bound to it.
+// the session the message opens is bound to it. A message of a channel
+// the manager refuses to attach is dropped.
 func (m *Manager) HandleChannelMessage(ch Channel, msg []byte) {
-	m.HandleDatagram(msg, m.AttachChannel(ch))
+	r, err := m.AttachChannel(ch)
+	if err != nil {
+		m.log.Debug("matter.controller.drop", "reason", "channel", "err", err)
+		return
+	}
+	m.HandleMessage(msg, r)
 }
 
-// send transmits datagram on s: on its channel, else on the socket to dest
-// (an address override or the session's address).
-func (m *Manager) send(s *Session, dest *net.UDPAddr, datagram []byte) error {
+// send transmits datagram on s: on its channel, else on the manager's
+// [Conn] to dest (an address override or the session's route).
+func (m *Manager) send(s *Session, dest route.Route, datagram []byte) error {
 	if s.channel != nil {
 		return s.channel.Send(datagram)
 	}
-	return m.conn.Send(dest, datagram)
+	return m.conn.Send(dest.UDPAddr(), datagram)
 }
 
-// Transport is the carrier of the session: TCP for a session bound to a
-// channel, BLE on a reliable manager (a BTP channel), UDP otherwise.
-func (s *Session) Transport() Transport {
-	switch {
-	case s.channel != nil:
-		return TransportTCP
-	case s.m.reliable:
-		return TransportBLE
-	}
-	return TransportUDP
-}
+// Transport is the carrier of the session, read off its route — matter.js
+// keeps the channel on the session (Session.ts:50, the channel getter
+// :361) and the channel names its type (MessageChannel.ts:74).
+func (s *Session) Transport() route.Transport { return s.Route().Transport() }
 
 // Channel is the connection a TCP session is bound to, nil for a session
 // over UDP or BLE — matter.js Session.channel's transportChannel

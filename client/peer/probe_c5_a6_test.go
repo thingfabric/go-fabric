@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestProbeEndsAPeerThatKeepsChunking: a peer answering the probe's empty
@@ -27,7 +28,7 @@ func TestProbeEndsAPeerThatKeepsChunking(t *testing.T) {
 		network := &NetworkProfile{ID: "probe", Semaphore: NewSemaphore(h.clock, "probe", 1, 0, 0)}
 		res := make(chan bool, 1)
 		go func() {
-			res <- probe(context.Background(), h.mgr, s, nil, slog.New(slog.DiscardHandler), network, nil)
+			res <- probe(context.Background(), h.mgr, s, route.Route{}, slog.New(slog.DiscardHandler), network, nil)
 		}()
 		hdr, proto, _ := n.read(t, h.udp.next(t))
 		for i := range probeMaxReportChunks {

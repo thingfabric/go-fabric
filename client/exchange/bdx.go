@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // BDXExchange is an exchange of this stack as a [bdx.Exchange]: a BDX
@@ -64,7 +65,7 @@ func (e *BDXExchange) Close() error {
 }
 
 // Reliable reports whether the exchange runs on a TCP session.
-func (e *BDXExchange) Reliable() bool { return e.x.Session().Transport() == TransportTCP }
+func (e *BDXExchange) Reliable() bool { return e.x.Session().Transport() == route.TransportTCP }
 
 // OnReceive implements [bdx.ReceiveNotifier].
 func (e *BDXExchange) OnReceive(fn func(bdx.Message)) { e.notify.Store(&fn) }

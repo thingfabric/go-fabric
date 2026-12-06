@@ -379,10 +379,10 @@ func TestLiveSustainedSurvivesRestart(t *testing.T) {
 	// peer right after; the test waits for it rather than read it once.
 	lv.wait(t, "the node's inbound session in the peer", 10*time.Second, func() bool {
 		s := lv.peer.NewestSession()
-		return s != nil && s.Addr().String() == lv.pair.Device.Node().Bridge().LocalAddr()
+		return s != nil && s.Route().String() == lv.pair.Device.Node().Bridge().LocalAddr()
 	})
 	s := lv.peer.NewestSession()
-	if s == nil || s.Addr().String() != lv.pair.Device.Node().Bridge().LocalAddr() {
+	if s == nil || s.Route().String() != lv.pair.Device.Node().Bridge().LocalAddr() {
 		t.Fatalf("the peer's newest session is not the node's inbound one: %v", s)
 	}
 	if sub.ID() != id || !sub.Active() {

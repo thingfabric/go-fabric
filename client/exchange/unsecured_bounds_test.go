@@ -176,7 +176,7 @@ func TestInboundUnsecuredSessionHoldsOneHandshake(t *testing.T) {
 			ackCounter := busy.hdr.MessageCounter
 			ack := message.Header{MessageCounter: datatype.MessageCounter(sigma1s) + datatype.MessageCounter(busy.proto.ExchangeID), HasSourceNodeID: true, SourceNodeID: 0xAAAA}
 			proto := message.ProtocolHeader{Initiator: true, HasAck: true, AckCounter: ackCounter, Opcode: mrp.StandaloneAckOpcode, ExchangeID: busy.proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID}
-			m.HandleDatagram(append(headerBytes(ack), headerBytes(proto)...), peerAddr)
+			m.HandleMessage(append(headerBytes(ack), headerBytes(proto)...), peerAddr)
 		}
 		for i := range uint16(sigma1s - 1) {
 			if !answered[0x6301+i] {
@@ -282,7 +282,7 @@ func TestRefusedSigma1OnSentSigma2IsToldTheWait(t *testing.T) {
 		}
 		ackHdr := message.Header{MessageCounter: 2, HasSourceNodeID: true, SourceNodeID: 0xBBBB}
 		ackProto := message.ProtocolHeader{Initiator: true, HasAck: true, AckCounter: sigma2.hdr.MessageCounter, Opcode: mrp.StandaloneAckOpcode, ExchangeID: 0x6500, ProtocolID: mrp.SecureChannelProtocolID}
-		m.HandleDatagram(append(headerBytes(ackHdr), headerBytes(ackProto)...), peerAddr)
+		m.HandleMessage(append(headerBytes(ackHdr), headerBytes(ackProto)...), peerAddr)
 		synctest.Wait()
 		x.mu.Lock()
 		wait := x.waitTimeout
@@ -299,7 +299,7 @@ func TestRefusedSigma1OnSentSigma2IsToldTheWait(t *testing.T) {
 		// The running handshake continues: its Sigma3 reaches it.
 		hdr := message.Header{MessageCounter: 4, HasSourceNodeID: true, SourceNodeID: 0xBBBB}
 		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma3, ExchangeID: 0x6500, ProtocolID: mrp.SecureChannelProtocolID}
-		m.HandleDatagram(append(append(headerBytes(hdr), headerBytes(proto)...), 0x15, 0x18), peerAddr)
+		m.HandleMessage(append(append(headerBytes(hdr), headerBytes(proto)...), 0x15, 0x18), peerAddr)
 		synctest.Wait()
 		select {
 		case msg := <-got:
@@ -404,7 +404,7 @@ func TestPeerOpenedHandshakeOnInitiatedSessionIsRefused(t *testing.T) {
 						hdr.HasSourceNodeID, hdr.SourceNodeID = true, uint64(s.NodeID())
 					}
 					proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: c.opcode, ExchangeID: datatype.ExchangeID(0x7700 + i), ProtocolID: mrp.SecureChannelProtocolID}
-					m.HandleDatagram(append(append(headerBytes(hdr), headerBytes(proto)...), 0x15, 0x18), peerAddr)
+					m.HandleMessage(append(append(headerBytes(hdr), headerBytes(proto)...), 0x15, 0x18), peerAddr)
 				}
 				synctest.Wait()
 				if len(calls) != 0 {

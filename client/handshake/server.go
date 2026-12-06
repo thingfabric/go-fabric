@@ -469,8 +469,8 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, responder
 	fabric := fabrics.chosen
 	keys := result.ResumeKeys
 	s, err := c.newEstablishingSession(exchange.SecureSessionConfig{
-		ID:   responder.SessionID(),
-		Addr: x.Session().Addr(),
+		ID:    responder.SessionID(),
+		Route: x.Session().Route(),
 		Channel: channel.Config{
 			EncryptKey:    keys.R2IKey[:],
 			DecryptKey:    keys.I2RKey[:],
@@ -540,8 +540,8 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 	peerNodeID := responder.PeerNodeID()
 	cats := responder.PeerCATs()
 	s, err := c.newEstablishingSession(exchange.SecureSessionConfig{
-		ID:   responder.SessionID(),
-		Addr: x.Session().Addr(),
+		ID:    responder.SessionID(),
+		Route: x.Session().Route(),
 		Channel: channel.Config{
 			EncryptKey:    keys.R2IKey[:],
 			DecryptKey:    keys.I2RKey[:],

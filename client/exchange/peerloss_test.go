@@ -20,8 +20,8 @@ import (
 func newFabricSession(t *testing.T, m *Manager, id uint16) *Session {
 	t.Helper()
 	s, err := m.NewSecureSession(SecureSessionConfig{
-		ID:   datatype.SessionID(id),
-		Addr: peerAddr,
+		ID:    datatype.SessionID(id),
+		Route: peerAddr,
 		Channel: channel.Config{
 			EncryptKey: keyI2R, DecryptKey: keyR2I,
 			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: datatype.SessionID(0x7000 + id),

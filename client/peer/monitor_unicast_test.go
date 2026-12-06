@@ -31,7 +31,7 @@ func TestMonitorTakesOnlyUnicastDestinations(t *testing.T) {
 			if r := waitVerify(t, verifyAsync(context.Background(), p, ReasonAddressChange)); !r.ok {
 				t.Fatal("verification failed")
 			}
-			if got := n.s.Addr().String(); got != addr2 {
+			if got := n.s.Route().String(); got != addr2 {
 				t.Fatalf("session at %v, want %v", got, addr2)
 			}
 		})
@@ -48,7 +48,7 @@ func TestMonitorTakesOnlyUnicastDestinations(t *testing.T) {
 			if r := waitVerify(t, verifyAsync(context.Background(), p, ReasonAddressChange)); !r.ok {
 				t.Fatal("verification failed")
 			}
-			if got := n.s.Addr().String(); got != addr1 {
+			if got := n.s.Route().String(); got != addr1 {
 				t.Fatalf("session moved to %v, want it kept at %v", got, addr1)
 			}
 		})

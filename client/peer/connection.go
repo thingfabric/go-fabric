@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // ErrNotConnectable is the error of a connection attempt after
@@ -97,10 +98,10 @@ type ConnectOptions struct {
 	// RequiredTransport is a hard transport constraint for a process this
 	// call starts: TCP or UDP only — "Large Message Quality requires TCP"
 	// (Peer.ts:735 at db021da0); nil for none.
-	RequiredTransport *exchange.Transport
+	RequiredTransport *route.Transport
 	// PreferredTransport overrides the peer's transport preference for a
 	// process this call starts; nil keeps it (Peer.ts:736-741).
-	PreferredTransport *exchange.Transport
+	PreferredTransport *route.Transport
 }
 
 // attemptKey is an attempt's (ip, port, transport) — the variant of an
@@ -157,7 +158,7 @@ type connection struct {
 	margin  time.Duration
 	// required and preferred are the transport options of the call that
 	// started the process (PeerConnection.ts:101-105).
-	required, preferred *exchange.Transport
+	required, preferred *route.Transport
 	ctx                 context.Context
 	cancel              context.CancelFunc
 	done                chan struct{}
@@ -606,7 +607,7 @@ func (c *connection) shiftLocked(discovered []discovery.Address) target {
 	transports := c.p.ResolveTransports(c.required, c.preferred)
 	index := func(t target) int {
 		for i, tr := range transports {
-			if (tr == exchange.TransportTCP) == t.tcp {
+			if (tr == route.TransportTCP) == t.tcp {
 				return i
 			}
 		}
@@ -733,7 +734,7 @@ func (c *connection) expand(a discovery.Address) []target {
 	}
 	out := make([]target, 0, len(transports))
 	for _, tr := range transports {
-		out = append(out, target{addr: a, tcp: tr == exchange.TransportTCP})
+		out = append(out, target{addr: a, tcp: tr == route.TransportTCP})
 	}
 	return out
 }
@@ -1443,8 +1444,8 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 	if r := p.set.ctx.Resumption; r != nil {
 		opts.Resumption = r
 	}
-	addr, ch, err := c.attemptAddress(local, att)
-	if err != nil || addr == nil {
+	r, ch, err := c.attemptRoute(local, att)
+	if err != nil || !r.IsValid() {
 		return err
 	}
 	// A Busy at another address may have arrived while the socket opened
@@ -1456,7 +1457,7 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 		}
 		return nil
 	}
-	s, _, err := handshake.CASE(local, p.set.ctx.Exchanges, addr, fabric, p.address.NodeID, opts)
+	s, _, err := handshake.CASE(local, p.set.ctx.Exchanges, r, fabric, p.address.NodeID, opts)
 	if err == nil && att.tcp && p.tcpDenied(s.ReportedParameters()) {
 		// The session-parameter validation of a TCP attempt
 		// (PeerConnection.ts:596-621), after the handshake: the peer is
@@ -1586,28 +1587,32 @@ func (c *connection) isDelayedFallback(att *attempt) bool {
 	return c.fallback != nil && c.fallback.AddrPort() == att.addr.AddrPort() && c.addrsAttempted > 1
 }
 
-// attemptAddress is the address an attempt's handshake runs on: the
-// socket's, or — for a TCP attempt — the address the manager names the
-// connection by that the attempt opens first, which binds the handshake's
-// sessions to it (PeerSet.ts:274-304). A nil address without an error is
-// a dial ctx ended.
-func (c *connection) attemptAddress(ctx context.Context, att *attempt) (*net.UDPAddr, exchange.Channel, error) {
-	addr := att.addr.UDPAddr()
+// attemptRoute is the route an attempt's handshake runs on: the UDP
+// route to the attempt's address, or — for a TCP attempt — the route the
+// manager names the connection by that the attempt opens first, which
+// binds the handshake's sessions to it (PeerSet.ts:274-304). The zero
+// route without an error is a dial ctx ended.
+func (c *connection) attemptRoute(ctx context.Context, att *attempt) (route.Route, exchange.Channel, error) {
 	if !att.tcp {
-		return addr, nil, nil
+		return route.UDP(att.addr.AddrPort()), nil, nil
 	}
 	dial := c.p.set.ctx.DialTCP
 	if dial == nil {
-		return nil, nil, ErrNoTCP
+		return route.Route{}, nil, ErrNoTCP
 	}
-	ch, err := dial(ctx, addr)
+	ch, err := dial(ctx, att.addr.UDPAddr())
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil, nil, nil //nolint:nilerr // a dial the attempt's end cut short ends the attempt, no error
+			return route.Route{}, nil, nil //nolint:nilerr // a dial the attempt's end cut short ends the attempt, no error
 		}
-		return nil, nil, fmt.Errorf("%w: %w", exchange.ErrNetwork, err)
+		return route.Route{}, nil, fmt.Errorf("%w: %w", exchange.ErrNetwork, err)
 	}
-	return c.p.set.ctx.Exchanges.AttachChannel(ch), ch, nil
+	r, err := c.p.set.ctx.Exchanges.AttachChannel(ch)
+	if err != nil {
+		_ = ch.Close()
+		return route.Route{}, nil, err
+	}
+	return r, ch, nil
 }
 
 // onKickLocked is the kick handler of one attempt (PeerConnection.ts:579-605
@@ -1671,7 +1676,7 @@ func (c *connection) handleConnectionError(err error, att *attempt) {
 		// The peer accepted TCP but denies it (PeerConnection.ts:656-672):
 		// with TCP required that is fatal; otherwise the process ends, the
 		// peer is flagged, and Connect reconnects over UDP.
-		if c.required != nil && *c.required == exchange.TransportTCP {
+		if c.required != nil && *c.required == route.TransportTCP {
 			p.log.Error("matter.controller.peer.tcp_required_unsupported", slog.String("address", att.addr.String()))
 			c.mu.Lock()
 			c.fatal = err

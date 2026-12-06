@@ -334,15 +334,7 @@ func sessionAddr(s *exchange.Session) netip.Addr {
 	if s == nil {
 		return netip.Addr{}
 	}
-	udp := s.Addr()
-	if udp == nil {
-		return netip.Addr{}
-	}
-	a, ok := netip.AddrFromSlice(udp.IP)
-	if !ok {
-		return netip.Addr{}
-	}
-	return a.Unmap()
+	return s.Route().AddrPort().Addr().WithZone("")
 }
 
 // logAttrs are the report's log attributes, the ones it carries.
