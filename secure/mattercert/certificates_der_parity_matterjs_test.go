@@ -88,7 +88,7 @@ func TestCertificatesParseFromASN1ParityMatterJS(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := v.VerifyAndExtractPubKey(noc.Raw, icac); err != nil {
+			if _, err := v.Verify(noc.Raw, icac); err != nil {
 				t.Fatalf("NOC from ASN.1 does not verify: %v", err)
 			}
 		})
@@ -140,7 +140,7 @@ func TestCertificatesExternalParityMatterJS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := v.VerifyAndExtractPubKey(noc.Raw, icac.Raw); err != nil {
+	if _, err := v.Verify(noc.Raw, icac.Raw); err != nil {
 		t.Fatalf("chain: %v", err)
 	}
 }

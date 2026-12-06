@@ -60,12 +60,12 @@ func nocChain(t *testing.T, tweakICAC, tweakNOC func(*verifyTestCertOpts)) (v *m
 	return v, buildSignedCert(t, nocOpts, icacPriv), buildSignedCert(t, icacOpts, rootPriv)
 }
 
-// TestVerifyAndExtractPubKey_StructuralPredicates pins the predicates a
+// TestVerify_StructuralPredicates pins the predicates a
 // cryptographically valid chain must still satisfy — the ones matter.js
 // Noc.ts / Icac.ts enforce and this verifier used to omit. The first
 // case is the one with teeth: an ICAC issued for fabric A signing a NOC
 // for fabric B under the same root opened a session on B.
-func TestVerifyAndExtractPubKey_StructuralPredicates(t *testing.T) {
+func TestVerify_StructuralPredicates(t *testing.T) {
 	t.Parallel()
 	bTrue, bFalse := true, false
 	ku := func(v uint16) *uint16 { return &v }
@@ -121,7 +121,7 @@ func TestVerifyAndExtractPubKey_StructuralPredicates(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			v, noc, icac := nocChain(t, tc.icac, tc.noc)
-			_, err := v.VerifyAndExtractPubKey(noc, icac)
+			_, err := v.Verify(noc, icac)
 			if tc.wantErr == nil {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
@@ -135,25 +135,25 @@ func TestVerifyAndExtractPubKey_StructuralPredicates(t *testing.T) {
 	}
 }
 
-// TestVerifyAndExtractPubKey_CapsTLVSize — §6.1.3 caps an operational
+// TestVerify_CapsTLVSize — §6.1.3 caps an operational
 // certificate at 400 TLV bytes (matter.js OperationalBase.ts:19); the
 // Sigma path used to accept any length.
-func TestVerifyAndExtractPubKey_CapsTLVSize(t *testing.T) {
+func TestVerify_CapsTLVSize(t *testing.T) {
 	t.Parallel()
 	v, noc, icac := nocChain(t, nil, nil)
 	big := append(append([]byte(nil), noc...), make([]byte, mattercert.MaxOperationalCertTLVBytes)...)
-	if _, err := v.VerifyAndExtractPubKey(big, icac); !errors.Is(err, mattercert.ErrMalformed) {
+	if _, err := v.Verify(big, icac); !errors.Is(err, mattercert.ErrMalformed) {
 		t.Fatalf("a %d-byte NOC was not refused: %v", len(big), err)
 	}
 }
 
-// TestVerifyAndExtractPubKey_ShapePredicateThatFires holds each NOC / ICAC
+// TestVerify_ShapePredicateThatFires holds each NOC / ICAC
 // shape predicate on its own: every case changes one property of an
 // otherwise valid chain and names the predicate that must refuse it, so a
 // case cannot pass on a neighbouring check that rejects with the same
 // sentinel (R2-P5-tmut-05). The ICAC position is IsICA's — an ICAC id
 // and no node id (decode.go IsICA) — which checkICACShape does not repeat.
-func TestVerifyAndExtractPubKey_ShapePredicateThatFires(t *testing.T) {
+func TestVerify_ShapePredicateThatFires(t *testing.T) {
 	t.Parallel()
 	bTrue, bFalse := true, false
 	ku := func(v uint16) *uint16 { return &v }
@@ -183,7 +183,7 @@ func TestVerifyAndExtractPubKey_ShapePredicateThatFires(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			v, noc, icac := nocChain(t, tc.icac, tc.noc)
-			_, err := v.VerifyAndExtractPubKey(noc, icac)
+			_, err := v.Verify(noc, icac)
 			if !errors.Is(err, tc.wantErr) || !strings.Contains(fmt.Sprint(err), tc.wantMsg) {
 				t.Fatalf("err = %v, want %v from the predicate %q", err, tc.wantErr, tc.wantMsg)
 			}

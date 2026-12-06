@@ -10,16 +10,20 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// catsVerifier wraps the round-trip testVerifier and adds the optional
-// [PeerCATsExtractor] surface with a settable tag list, so one
-// Responder can serve two consecutive handshakes whose peers carry
-// different CASE Authenticated Tags.
+// catsVerifier wraps the round-trip testVerifier and sets the peer
+// identity's CATs from a settable tag list, so one Responder can serve
+// two consecutive handshakes whose peers carry different CASE
+// Authenticated Tags.
 type catsVerifier struct {
 	testVerifier
 	cats []uint32
 }
 
-func (c *catsVerifier) PeerCATsFromNOC(_ []byte) ([]uint32, error) { return c.cats, nil }
+func (c *catsVerifier) Verify(noc, icac []byte) (PeerIdentity, error) {
+	id, err := c.testVerifier.Verify(noc, icac)
+	id.CATs = c.cats
+	return id, err
+}
 
 // runHandshakeAgainst drives one honest Sigma1/2/3 round-trip from a
 // freshly-minted initiator against responder and returns the Sigma2 the

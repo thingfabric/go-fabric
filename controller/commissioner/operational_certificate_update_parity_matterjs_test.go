@@ -489,11 +489,11 @@ func (l nocList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (p *ocuPair) devicePublicKey() []byte {
 	p.t.Helper()
 	noc, icac := p.identity()
-	pub, err := p.pair.Controller.Fabric().Verifier.VerifyAndExtractPubKey(noc, icac)
+	subject, err := p.pair.Controller.Fabric().Verifier.Verify(noc, icac)
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	return keyBytes(p.t, pub)
+	return keyBytes(p.t, subject.PublicKey)
 }
 
 func keyBytes(t *testing.T, pub *ecdsa.PublicKey) []byte {
@@ -1186,11 +1186,11 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 	t.Run("keeps the CASE Authenticated Tags of the current NOC", func(t *testing.T) {
 		p := newOCUPair(t, withCATs)
 		tags := func() []uint32 {
-			cats, err := p.pair.Controller.Fabric().Verifier.PeerCATsFromNOC(p.noc())
+			c, err := mattercert.Decode(p.noc())
 			if err != nil {
 				t.Fatal(err)
 			}
-			return cats
+			return c.Subject.CASEAuthTags
 		}
 		if got := tags(); len(got) != 1 || got[0] != 0x1234_0001 {
 			t.Fatalf("CATs %#x", got)

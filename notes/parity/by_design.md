@@ -7582,8 +7582,8 @@ an ICAC, expired and not yet valid, verify through
 `Verifier.VerifyAndExtractPubKey`, and a `TimeSource` that counts its
 reads is read zero times. Three older tests already held that a
 certificate outside its period verifies, one case each —
-`TestVerifyAndExtractPubKey_Expired`,
-`TestVerifyAndExtractPubKey_ICAC_Expired` and
+`TestVerify_Expired`,
+`TestVerify_ICAC_Expired` and
 `TestCheckValidity_NotYetValid`; until 2026-11-13 this entry said no
 test did, and what none held was that the clock is not read. The
 representable-time half is pinned by

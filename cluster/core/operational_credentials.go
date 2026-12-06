@@ -2423,7 +2423,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	if verr != nil {
 		return NOCResponse{StatusCode: NOCStatusInvalidNOC, DebugText: "trust root invalid: " + verr.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 	}
-	if _, verr := verifier.VerifyAndExtractPubKey(req.NOCValue, req.ICACValue); verr != nil {
+	if _, verr := verifier.Verify(req.NOCValue, req.ICACValue); verr != nil {
 		return nocVerificationFailure(verr), nil
 	}
 	if fabricInstalled(existing, noc.Subject.MatterFabricID, root) {
@@ -2685,7 +2685,7 @@ func validateUpdateNOCCert(fab store.FabricRecord, priv *ecdsa.PrivateKey, nocVa
 	if verr != nil {
 		return nil, &NOCResponse{StatusCode: NOCStatusInvalidNOC, DebugText: "stored trust root invalid: " + verr.Error()}
 	}
-	if _, verr := verifier.VerifyAndExtractPubKey(nocValue, icacValue); verr != nil {
+	if _, verr := verifier.Verify(nocValue, icacValue); verr != nil {
 		resp := nocVerificationFailure(verr)
 		return nil, &resp
 	}

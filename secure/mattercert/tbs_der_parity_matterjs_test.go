@@ -150,9 +150,9 @@ func TestVerifier_MatterJSCommissionerChains(t *testing.T) {
 				t.Fatalf("NewVerifier: %v", err)
 			}
 			noc := mustHex(t, f.nocTLV)
-			pub, err := v.VerifyAndExtractPubKey(noc, mustHex(t, f.icacTLV))
+			pub, err := v.Verify(noc, mustHex(t, f.icacTLV))
 			if err != nil {
-				t.Fatalf("VerifyAndExtractPubKey: %v", err)
+				t.Fatalf("Verify: %v", err)
 			}
 			nocCert, err := Decode(noc)
 			if err != nil {
@@ -162,7 +162,7 @@ func TestVerifier_MatterJSCommissionerChains(t *testing.T) {
 			if err != nil {
 				t.Fatalf("noc pubkey: %v", err)
 			}
-			if !pub.Equal(want) {
+			if !pub.PublicKey.Equal(want) {
 				t.Fatal("extracted public key is not the NOC's")
 			}
 		})

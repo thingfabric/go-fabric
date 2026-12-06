@@ -27,28 +27,18 @@ type rawKeyVerifier struct {
 	subjects map[string][2]uint64 // noc → {node id, fabric id}
 }
 
-func (v rawKeyVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey, error) {
-	return ecdsa.ParseUncompressedPublicKey(elliptic.P256(), noc)
-}
-
-func (v rawKeyVerifier) subject(noc []byte) ([2]uint64, error) {
+func (v rawKeyVerifier) Verify(noc, _ []byte) (sigma.PeerIdentity, error) {
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), noc)
+	if err != nil {
+		return sigma.PeerIdentity{}, err
+	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	s, ok := v.subjects[string(noc)]
 	if !ok {
-		return s, errors.New("rawKeyVerifier: unknown noc")
+		return sigma.PeerIdentity{}, errors.New("rawKeyVerifier: unknown noc")
 	}
-	return s, nil
-}
-
-func (v rawKeyVerifier) PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error) {
-	s, err := v.subject(noc)
-	return datatype.NodeID(s[0]), err
-}
-
-func (v rawKeyVerifier) PeerFabricIDFromNOC(noc []byte) (datatype.FabricID, error) {
-	s, err := v.subject(noc)
-	return datatype.FabricID(s[1]), err
+	return sigma.PeerIdentity{PublicKey: pub, NodeID: datatype.NodeID(s[0]), FabricID: datatype.FabricID(s[1])}, nil
 }
 
 // rawKeyIdentity returns an identity on fabricID whose NOC is its raw

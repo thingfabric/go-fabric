@@ -597,7 +597,7 @@ func buildCoreTestTBSForSubject(t *testing.T, pub []byte, isRoot bool, fabricID 
 // certificate carries (matter.js CertificateAuthority.ts): the RCAC is a CA
 // with keyCertSign|cRLSign; the NOC is not a CA, has keyUsage
 // digitalSignature, EKU serverAuth+clientAuth and a 20-byte SKID — the
-// predicates mattercert.VerifyAndExtractPubKey enforces on AddNOC. Both
+// predicates mattercert.Verifier.Verify enforces on AddNOC. Both
 // cert builders in this file use it so the signed TBS and the re-emitted
 // certificate carry identical bytes.
 func putCoreTestExtensions(t *testing.T, e *tlv.Encoder, isRoot bool) {

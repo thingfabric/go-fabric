@@ -1602,9 +1602,9 @@ func (l resumptionLookup) GetByID(resumptionID []byte) (*sigma.ResumptionRecord,
 // letting a random ephemeral key surface as an opaque crypto error.
 type rejectingVerifier struct{}
 
-// VerifyAndExtractPubKey implements [sigma.PeerVerifier].
-func (rejectingVerifier) VerifyAndExtractPubKey(_, _ []byte) (*ecdsa.PublicKey, error) {
-	return nil, errors.New("node: no fabric installed yet: commission the bridge before opening a CASE session")
+// Verify implements [sigma.PeerVerifier].
+func (rejectingVerifier) Verify(_, _ []byte) (sigma.PeerIdentity, error) {
+	return sigma.PeerIdentity{}, errors.New("node: no fabric installed yet: commission the bridge before opening a CASE session")
 }
 
 // handshakeAdapterTTL is how long an idle PASE or CASE handshake adapter

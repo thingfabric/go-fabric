@@ -116,25 +116,18 @@ func (s *memSubscriptionStore) ids() []uint32 {
 // resumeVerifier: NOCs are bare public keys; node ids come from a table.
 type resumeVerifier struct{ nodes map[string]uint64 }
 
-func (resumeVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey, error) {
-	return caseTestVerifier{}.VerifyAndExtractPubKey(noc, nil)
-}
-
-func (v resumeVerifier) PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error) {
+// Verify places every known NOC on the test fabric, so the initiator's
+// fabric binding has something to check.
+func (v resumeVerifier) Verify(noc, _ []byte) (sigma.PeerIdentity, error) {
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), noc)
+	if err != nil {
+		return sigma.PeerIdentity{}, err
+	}
 	id, ok := v.nodes[string(noc)]
 	if !ok {
-		return 0, errors.New("unknown noc")
+		return sigma.PeerIdentity{}, errors.New("unknown noc")
 	}
-	return datatype.NodeID(id), nil
-}
-
-// PeerFabricIDFromNOC places every known NOC on the test fabric, so the
-// initiator's fail-closed fabric binding has something to check.
-func (v resumeVerifier) PeerFabricIDFromNOC(noc []byte) (datatype.FabricID, error) {
-	if _, ok := v.nodes[string(noc)]; !ok {
-		return 0, errors.New("unknown noc")
-	}
-	return datatype.FabricID(resumeFabricID), nil
+	return sigma.PeerIdentity{PublicKey: pub, NodeID: datatype.NodeID(id), FabricID: datatype.FabricID(resumeFabricID)}, nil
 }
 
 // resumeFabric is the shared fabric of device and controller.

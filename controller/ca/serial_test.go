@@ -96,7 +96,7 @@ func TestSerialIsDERIntegerContent(t *testing.T) {
 				if raw, err = c.GenerateNOC(newKey(t), 1, 100, nil); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := c.Verifier().VerifyAndExtractPubKey(raw, nil); err != nil {
+				if _, err := c.Verifier().Verify(raw, nil); err != nil {
 					t.Fatalf("verify: %v", err)
 				}
 			}

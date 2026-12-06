@@ -68,7 +68,7 @@ func TestRootSigner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Verifier().VerifyAndExtractPubKey(noc, nil); err != nil || root.signs.Load() != 2 {
+	if _, err := c.Verifier().Verify(noc, nil); err != nil || root.signs.Load() != 2 {
 		t.Fatalf("NOC: %v, %d signatures", err, root.signs.Load())
 	}
 	js := settings.m[ca.DefaultSettingKey]
@@ -134,7 +134,7 @@ func TestICACSigner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Verifier().VerifyAndExtractPubKey(noc, c.ICACCert()); err != nil {
+	if _, err := c.Verifier().Verify(noc, c.ICACCert()); err != nil {
 		t.Fatal(err)
 	}
 	if root.signs.Load() != 2 || icac.signs.Load() != 1 {

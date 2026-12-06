@@ -1148,25 +1148,15 @@ func (u *nocUpdate) verifiedCurrentNOC(nocs []operationalCertificate, sessionCAT
 	if v == nil {
 		return nil, nil, errors.New("commissioner: the fabric has no certificate verifier")
 	}
-	if _, err := v.VerifyAndExtractPubKey(noc, icac); err != nil {
-		return nil, nil, err
-	}
-	nodeID, err := v.PeerNodeIDFromNOC(noc)
+	subject, err := v.Verify(noc, icac)
 	if err != nil {
 		return nil, nil, err
 	}
-	fabricID, err := v.PeerFabricIDFromNOC(noc)
-	if err != nil {
-		return nil, nil, err
-	}
-	if nodeID != u.address.NodeID || fabricID != u.fabric.FabricID {
+	if subject.NodeID != u.address.NodeID || subject.FabricID != u.fabric.FabricID {
 		return nil, nil, fmt.Errorf("%w: reported NOC is for node %016X of fabric %d, not node %016X of fabric %d",
-			errUnexpectedResponse, nodeID, fabricID, u.address.NodeID, u.fabric.FabricID)
+			errUnexpectedResponse, subject.NodeID, subject.FabricID, u.address.NodeID, u.fabric.FabricID)
 	}
-	cats, err = v.PeerCATsFromNOC(noc)
-	if err != nil {
-		return nil, nil, err
-	}
+	cats = subject.CATs
 	if len(cats) != len(sessionCATs) || slices.ContainsFunc(cats, func(t uint32) bool { return !slices.Contains(sessionCATs, t) }) {
 		return nil, nil, fmt.Errorf("%w: reported NOC carries CASE Authenticated Tags %s, not %s of the NOC the node authenticated with",
 			errUnexpectedResponse, catList(cats), catList(sessionCATs))

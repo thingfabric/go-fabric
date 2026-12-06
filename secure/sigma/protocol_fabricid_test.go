@@ -10,23 +10,26 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// fabricIDVerifier wraps the round-trip testVerifier and adds the
-// optional [PeerFabricIDExtractor] surface, returning a configured
-// fabric-id (and optional error) so the responder's Sigma3 fabric-id
-// binding can be exercised in isolation.
+// fabricIDVerifier wraps the round-trip testVerifier and overrides the
+// peer identity's fabric-id (or fails Verify with err), so the
+// responder's Sigma3 fabric-id binding can be exercised in isolation.
 type fabricIDVerifier struct {
 	testVerifier
 	fabricID datatype.FabricID
 	err      error
 }
 
-func (f fabricIDVerifier) PeerFabricIDFromNOC(_ []byte) (datatype.FabricID, error) {
-	return f.fabricID, f.err
+func (f fabricIDVerifier) Verify(noc, icac []byte) (PeerIdentity, error) {
+	if f.err != nil {
+		return PeerIdentity{}, f.err
+	}
+	id, err := f.testVerifier.Verify(noc, icac)
+	id.FabricID = f.fabricID
+	return id, err
 }
 
 // runSigma3WithResponderVerifier drives an honest CASE round-trip where
-// the responder uses respVerifier (which may implement
-// [PeerFabricIDExtractor]) and returns the responder's ProcessSigma3
+// the responder uses respVerifier and returns the responder's ProcessSigma3
 // error. The responder identity is scoped to respFabricID.
 func runSigma3WithResponderVerifier(t *testing.T, respFabricID datatype.FabricID, respVerifier PeerVerifier) error {
 	t.Helper()
@@ -75,41 +78,15 @@ func TestProcessSigma3_FabricIDMismatch_Rejected(t *testing.T) {
 	}
 }
 
-// TestProcessSigma3_FabricIDExtractorAbsent_FailsClosed confirms that a
-// responder with an identity whose verifier offers no
-// [PeerFabricIDExtractor] refuses the handshake instead of skipping the
-// fabric binding, and one without a [PeerNodeIDExtractor] refuses it
-// instead of opening a session with subject 0. matter.js reads both out
-// of the NOC unconditionally (CaseServer.ts:298-307). W1-sec-01.
-func TestProcessSigma3_FabricIDExtractorAbsent_FailsClosed(t *testing.T) {
-	if err := runSigma3WithResponderVerifier(t, 0x2A, bareVerifier{testVerifier{}}); !errors.Is(err, ErrFabricIDMismatch) {
-		t.Fatalf("ProcessSigma3 without fabric-id extractor: %v, want ErrFabricIDMismatch", err)
-	}
-	if err := runSigma3WithResponderVerifier(t, 0x2A, fabricOnlyVerifier{PeerVerifier: testVerifier{}, fabricID: 0x2A}); !errors.Is(err, ErrPeerIdentityMismatch) {
-		t.Fatalf("ProcessSigma3 without node-id extractor: %v, want ErrPeerIdentityMismatch", err)
-	}
-}
-
-// fabricOnlyVerifier exposes the fabric-id surface and nothing of the
-// node id.
-type fabricOnlyVerifier struct {
-	PeerVerifier
-	fabricID datatype.FabricID
-}
-
-func (f fabricOnlyVerifier) PeerFabricIDFromNOC(_ []byte) (datatype.FabricID, error) {
-	return f.fabricID, nil
-}
-
-// TestProcessSigma3_FabricIDExtractorError_Rejected confirms that a
-// verifier which exposes the fabric-id surface but cannot read the
-// fabric-id out of a NOC it just accepted fails the handshake instead
-// of silently skipping the binding. matter.js compares the two
-// fabric-ids unconditionally (CaseServer.ts:304-306); a NOC without a
-// readable fabric-id is anomalous, not a licence to proceed.
-func TestProcessSigma3_FabricIDExtractorError_Rejected(t *testing.T) {
-	err := runSigma3WithResponderVerifier(t, 0x2A, fabricIDVerifier{fabricID: 0x99, err: errors.New("no fabric-id")})
-	if !errors.Is(err, ErrFabricIDMismatch) {
-		t.Fatalf("ProcessSigma3 with erroring fabric-id extractor: err = %v, want ErrFabricIDMismatch", err)
+// TestProcessSigma3_UnreadableSubject_Rejected confirms that a verifier
+// which cannot read the peer's subject in full — here the CATs —
+// fails the handshake: an unreadable subject is an error of Verify, and
+// no part of it reaches the session. matter.js reads the subject from one
+// decode (CaseServer.ts:298-301).
+func TestProcessSigma3_UnreadableSubject_Rejected(t *testing.T) {
+	errCATs := errors.New("NOC subject: CASE Authenticated Tag unreadable")
+	err := runSigma3WithResponderVerifier(t, 0x2A, fabricIDVerifier{fabricID: 0x2A, err: errCATs})
+	if !errors.Is(err, ErrSignatureInvalid) || !errors.Is(err, errCATs) {
+		t.Fatalf("ProcessSigma3 with an unreadable subject: err = %v, want ErrSignatureInvalid wrapping the verifier's error", err)
 	}
 }

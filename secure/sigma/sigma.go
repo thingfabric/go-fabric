@@ -147,45 +147,47 @@ type Identity struct {
 	FabricIndex datatype.FabricIndex
 }
 
-// PeerVerifier is the trust-anchor side: given the peer's NOC bytes
-// the implementation MUST extract the embedded operational public
-// key and verify the certificate chain back to the local fabric root.
+// PeerIdentity is what a [PeerVerifier] reads out of a peer's NOC once
+// the certificate chain verified: the operational public key the
+// transcript signature is checked against, and the subject the session
+// is opened for.
+type PeerIdentity struct {
+	// PublicKey is the operational public key embedded in the NOC.
+	PublicKey *ecdsa.PublicKey
+	// NodeID is the subject's matter-node-id. It is the session's
+	// subject and feeds the AES-CCM nonce of the peer's packets
+	// (Matter §4.5.1.4: nonce = securityFlags || counter || sourceNodeID).
+	NodeID datatype.NodeID
+	// FabricID is the subject's matter-fabric-id (Matter §6.5.6.1). The
+	// chain walk proves only that the NOC links to the fabric root, so the
+	// handshake compares it with its own fabric separately.
+	FabricID datatype.FabricID
+	// CATs are the subject's CASE Authenticated Tags, nil when the NOC
+	// carries none. They feed the ACL gate's per-subject match (Matter
+	// §9.10.5.6).
+	CATs []uint32
+}
+
+// PeerVerifier is the trust-anchor side of a handshake: it verifies the
+// peer's NOC (and ICAC) back to the local fabric root and returns the
+// [PeerIdentity] read from the same decoded NOC.
 //
-// The Sigma protocol layer treats certificate parsing as opaque so a
-// TLV-aware verifier from the cluster layer can plug in without
-// changing the protocol package. For round-trip tests the [TestVerifier]
-// type returns a known public key.
+// The identity comes out in one piece, from one decode: a NOC whose
+// subject cannot be read in full — node id, fabric id or CATs — is an
+// error of Verify, never a partial identity. matter.js reads the public
+// key, fabric id, node id and CATs from one Noc.fromTlv decode, so it has
+// no path that proceeds without the CATs when that decode fails
+// (packages/protocol/src/session/case/CaseServer.ts:298-301).
+// A wrapper around a PeerVerifier — logging, metrics, a cache — keeps the
+// whole identity by delegating the one method.
+//
+// The Sigma layer treats certificate parsing as opaque so a TLV-aware
+// verifier (mattercert.Verifier) plugs in without changing this package.
 type PeerVerifier interface {
-	// VerifyAndExtractPubKey validates noc + icac and returns the
-	// operational public key embedded in noc. Errors translate into
-	// [ErrSignatureInvalid] at the Sigma layer.
-	VerifyAndExtractPubKey(noc, icac []byte) (*ecdsa.PublicKey, error)
-}
-
-// PeerNodeIDExtractor is an OPTIONAL interface a [PeerVerifier]
-// implementation may also satisfy. When it does, the responder calls
-// it after Sigma3 verification to lift the peer's NodeID out of the
-// NOC subject — that value feeds the AES-CCM nonce on the outbound
-// secure channel (Matter §4.5.1.4 nonce = securityFlags || counter
-// || sourceNodeID; the peer's encrypts use ITS OWN NodeID, so we
-// need it to verify their tags). Verifiers that don't implement
-// this surface (e.g. test fixtures) leave [Responder.PeerNodeID]
-// at zero — fine for round-trip tests, broken for real CASE.
-type PeerNodeIDExtractor interface {
-	PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error)
-}
-
-// PeerCATsExtractor is an OPTIONAL interface a [PeerVerifier]
-// implementation may also satisfy. When it does, the responder calls
-// it after Sigma3 verification to lift the peer's CASE Authenticated
-// Tags out of the NOC subject. The CATs feed the IM dispatcher's
-// per-subject ACL match (Matter §9.10.5.6 + chip
-// src/access/AccessControl.cpp:481). Verifiers that don't implement
-// this surface leave [Responder.PeerCATs] empty — the ACL gate then
-// only matches operational-node-id subjects, which is sufficient for
-// single-admin fabrics.
-type PeerCATsExtractor interface {
-	PeerCATsFromNOC(noc []byte) ([]uint32, error)
+	// Verify validates noc + icac and returns the peer identity. An
+	// error becomes [ErrSignatureInvalid] at the Sigma layer, which keeps
+	// it wrapped for diagnostics.
+	Verify(noc, icac []byte) (PeerIdentity, error)
 }
 
 // IdentityResolver picks the per-fabric operational identity that a

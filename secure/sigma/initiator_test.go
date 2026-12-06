@@ -25,28 +25,20 @@ type nocVerifier struct {
 	cats    map[string][]uint32
 }
 
-func (nocVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey, error) {
-	return testVerifier{}.VerifyAndExtractPubKey(noc, nil)
-}
-
-func (v nocVerifier) PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error) {
-	id, ok := v.nodes[string(noc)]
-	if !ok {
-		return 0, errors.New("unknown noc")
+func (v nocVerifier) Verify(noc, _ []byte) (PeerIdentity, error) {
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), noc)
+	if err != nil {
+		return PeerIdentity{}, err
 	}
-	return datatype.NodeID(id), nil
-}
-
-func (v nocVerifier) PeerFabricIDFromNOC(noc []byte) (datatype.FabricID, error) {
-	id, ok := v.fabrics[string(noc)]
+	node, ok := v.nodes[string(noc)]
 	if !ok {
-		return 0, errors.New("unknown noc")
+		return PeerIdentity{}, errors.New("unknown noc")
 	}
-	return datatype.FabricID(id), nil
-}
-
-func (v nocVerifier) PeerCATsFromNOC(noc []byte) ([]uint32, error) {
-	return v.cats[string(noc)], nil
+	fabric, ok := v.fabrics[string(noc)]
+	if !ok {
+		return PeerIdentity{}, errors.New("unknown noc")
+	}
+	return PeerIdentity{PublicKey: pub, NodeID: datatype.NodeID(node), FabricID: datatype.FabricID(fabric), CATs: v.cats[string(noc)]}, nil
 }
 
 // singleFabricResolver resolves a Sigma1 destination the way a real
@@ -370,18 +362,54 @@ func TestNewPeerInitiator_RequiresIdentityVerifierAndRoot(t *testing.T) {
 	}
 }
 
-// bareVerifier verifies a chain but cannot bind the NOC to a node or fabric.
-type bareVerifier struct{ PeerVerifier }
+// wrappedVerifier is a host's wrapper around a verifier — logging,
+// metrics, a cache — that forwards the one PeerVerifier method and
+// nothing else.
+type wrappedVerifier struct{ PeerVerifier }
 
-// A peer initiator must be able to bind the responder's NOC to the node and
-// fabric it dials (matter.js CaseClient.ts:#doPair checks both
-// unconditionally); a verifier that cannot is refused, not silently trusted.
-func TestNewPeerInitiator_RefusesVerifierWithoutIdentityBinding(t *testing.T) {
+// TestPeerVerifier_WrapperKeepsIdentity: a wrapper that forwards only
+// Verify keeps the whole peer identity on both sides of the handshake —
+// the initiator binds the responder's node and fabric, and the responder
+// keeps the initiator's node id and CATs. Under the former optional
+// extractor interfaces such a wrapper silently dropped them (E21).
+func TestPeerVerifier_WrapperKeepsIdentity(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)
-	cfg := InitiatorConfig{Identity: f.device, Verifier: bareVerifier{f.verifier}, RootPublicKey: f.root}
-	if _, err := NewPeerInitiator(cfg); err == nil {
-		t.Fatal("verifier without node-id / fabric-id extractors: want an error")
+	f.verifier.cats[string(f.device.NOC)] = []uint32{0x00020001}
+	wrapped := wrappedVerifier{f.verifier}
+	initiator, err := NewPeerInitiator(InitiatorConfig{
+		Identity: f.device, Verifier: wrapped, SessionID: 0x1111,
+		PeerNodeID: f.controller.NodeID, RootPublicKey: f.root,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	responder := NewResponder(f.controller, wrapped, 0x2222)
+	responder.SetIdentityResolver(singleFabricResolver{id: f.controller, verifier: wrapped, root: f.root})
+	s1, err := initiator.GenerateSigma1()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sigma2, err := responder.ProcessSigma1(s1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s3, err := initiator.ProcessSigma2Bytes(sigma2.Marshal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := responder.ProcessSigma3(s3); err != nil {
+		t.Fatal(err)
+	}
+	res, _ := initiator.Result()
+	if res.PeerNodeID != f.controller.NodeID || len(res.PeerCATs) != 1 || res.PeerCATs[0] != 0x00010001 {
+		t.Fatalf("initiator result = %+v, want the controller's node id and CATs", res)
+	}
+	if got := responder.PeerNodeID(); got != f.device.NodeID {
+		t.Fatalf("responder PeerNodeID = 0x%X, want 0x%X", got, f.device.NodeID)
+	}
+	if cats := responder.PeerCATs(); len(cats) != 1 || cats[0] != 0x00020001 {
+		t.Fatalf("responder PeerCATs = %v, want [0x00020001]", cats)
 	}
 }
 

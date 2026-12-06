@@ -24,30 +24,6 @@ import (
 // (`if (fabric.fabricId !== peerFabricId) throw new UnexpectedDataError`).
 var ErrFabricIDMismatch = errors.New("sigma: peer NOC fabric-id does not match responder fabric")
 
-// PeerFabricIDExtractor is an OPTIONAL interface a [PeerVerifier]
-// implementation may also satisfy. When it does, [Responder.ProcessSigma3]
-// calls it after NOC-chain verification to lift the peer NOC subject's
-// fabric-id and reject the handshake when it does not match the
-// responder-selected fabric's [Identity.FabricID].
-//
-// The chain verification in [PeerVerifier.VerifyAndExtractPubKey] only
-// proves the peer NOC links back to the fabric root; it does NOT bind
-// the NOC subject fabric-id, which Matter §6.5.6.1 carries as a
-// distinct subject DN attribute. Two fabrics provisioned from one
-// trust root would otherwise accept each other's operational
-// certificates. matter.js validates the two separately and rejects a
-// fabric-id mismatch before the transcript signature check.
-//
-// The daemon's production verifier implements this surface; only
-// protocol-layer test rigs that hand the responder a certificate-less
-// verifier leave it unimplemented, and those skip the check. A
-// verifier that DOES implement it but fails to read the fabric-id
-// rejects the handshake — matter.js has no "unavailable" path here.
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:299-306.
-type PeerFabricIDExtractor interface {
-	PeerFabricIDFromNOC(noc []byte) (datatype.FabricID, error)
-}
-
 // sigma2Salt builds the per-spec HKDF salt for the S2K key:
 // `IPK || responderRandom || responderEphPubKey || SHA256(sigma1)`
 // (Matter Core §4.13.2.5 / §4.14.2.3). Without the IPK prefix the
@@ -435,8 +411,7 @@ func (r *Responder) PeerNodeID() datatype.NodeID {
 
 // PeerCATs returns a copy of the CASE Authenticated Tags lifted out
 // of the peer's NOC subject at Sigma3 verification. Returns nil when
-// the verifier did not implement [PeerCATsExtractor] or the peer's
-// NOC carried no CATs. CASE callers route this into
+// the peer's NOC carried no CATs. CASE callers route this into
 // [channel.Config.PeerCATs] so the IM dispatcher's ACL gate can match
 // CAT-bearing ACEs (Matter §9.10.5.6).
 func (r *Responder) PeerCATs() []uint32 {
@@ -1296,76 +1271,43 @@ func (r *Responder) verifySigma3Locked(sigma3Bytes []byte) error {
 	if err != nil {
 		return err
 	}
-	initOpPub, err := r.verifier.VerifyAndExtractPubKey(tbe3.InitiatorNOC, tbe3.InitiatorICAC)
+	peer, err := r.verifier.Verify(tbe3.InitiatorNOC, tbe3.InitiatorICAC)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrSignatureInvalid, err)
 	}
 	// Bind the peer's NOC to the responder-selected fabric: the chain
 	// verification above only proves the NOC links to the fabric root,
 	// not that its subject fabric-id equals the fabric we signed Sigma2
-	// under. matter.js checks the two separately and rejects a mismatch
-	// BEFORE the transcript signature check. A verifier that does not
-	// expose the fabric-id, or cannot read it out of a NOC it just
-	// accepted, fails closed: matter.js has no path that proceeds without
-	// the comparison. Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts:299-306.
-	if r.identity != nil {
-		extractor, ok := r.verifier.(PeerFabricIDExtractor)
-		if !ok {
-			return fmt.Errorf("%w: the peer verifier exposes no NOC fabric-id", ErrFabricIDMismatch)
-		}
-		peerFabricID, ferr := extractor.PeerFabricIDFromNOC(tbe3.InitiatorNOC)
-		if ferr != nil {
-			return fmt.Errorf("%w: peer NOC fabric-id unreadable: %w", ErrFabricIDMismatch, ferr)
-		}
-		if peerFabricID != r.identity.FabricID {
-			return fmt.Errorf("%w: NOC fabric-id 0x%016X != responder fabric-id 0x%016X",
-				ErrFabricIDMismatch, peerFabricID, r.identity.FabricID)
-		}
+	// under. matter.js compares the two and rejects a mismatch BEFORE the
+	// transcript signature check. Mirrors matter.js
+	// packages/protocol/src/session/case/CaseServer.ts:303-305 (the
+	// comparison) and :307 (verifyEcdsa after it).
+	if peer.FabricID != r.identity.FabricID {
+		return fmt.Errorf("%w: NOC fabric-id 0x%016X != responder fabric-id 0x%016X",
+			ErrFabricIDMismatch, peer.FabricID, r.identity.FabricID)
 	}
 	// Nothing lifted out of the peer's certificate may reach responder
 	// state before the transcript signature proves the sender owns it:
 	// every step up to here is reproducible by any node that holds the
 	// fabric IPK, so an unauthenticated Sigma3 could otherwise install
-	// another member's identity on this exchange. matter.js keeps the
-	// decoded subject in locals across verifyEcdsa and only then builds
-	// the secure session from peerNodeId + caseAuthenticatedTags
-	// (packages/protocol/src/session/case/CaseServer.ts:302-327).
-	if err := verifyTranscript(initOpPub, tbe3.Signature, tbe3.InitiatorNOC, tbe3.InitiatorICAC, r.initEphPub, r.ephPubBytes); err != nil {
+	// another member's identity on this exchange. peer stays a local
+	// until verifyTranscript returns nil. matter.js keeps the decoded
+	// subject in locals across verifyEcdsa and only then builds the
+	// secure session from peerNodeId + caseAuthenticatedTags
+	// (packages/protocol/src/session/case/CaseServer.ts:298-327).
+	if err := verifyTranscript(peer.PublicKey, tbe3.Signature, tbe3.InitiatorNOC, tbe3.InitiatorICAC, r.initEphPub, r.ephPubBytes); err != nil {
 		return err
 	}
 
-	// Lift the peer's NodeID out of the now-authenticated NOC
-	// (PeerNodeIDExtractor). The value is the session's subject and rides
-	// into the secure channel's AES-CCM nonce (Matter §4.5.1.4) so we can
-	// authenticate the peer's outbound packets. A responder with an
-	// identity fails closed when the verifier exposes no node id or
-	// cannot read it: matter.js reads it from the NOC unconditionally
-	// (CaseServer.ts:298-307), and a session with subject 0 would match no
-	// ACL entry it should.
-	if extractor, ok := r.verifier.(PeerNodeIDExtractor); ok {
-		pid, perr := extractor.PeerNodeIDFromNOC(tbe3.InitiatorNOC)
-		switch {
-		case perr == nil:
-			r.peerNodeID = pid
-		case r.identity != nil:
-			return fmt.Errorf("%w: peer NOC node id unreadable: %w", ErrPeerIdentityMismatch, perr)
-		}
-	} else if r.identity != nil {
-		return fmt.Errorf("%w: the peer verifier exposes no NOC node id", ErrPeerIdentityMismatch)
-	}
-	// Lift CASE Authenticated Tags out of the same NOC subject for the
-	// ACL gate's per-subject match (Matter §9.10.5.6). The tag set is
-	// replaced, never merged: a peer whose NOC carries no CATs must end
-	// up with none, otherwise it inherits every CAT-scoped ACE written
-	// for whoever held this responder before it. An extractor that
-	// errors or reports no CATs leaves r.peerCATs nil — the ACL gate
-	// then only matches operational-node-id ACEs.
+	// The peer is authenticated; its subject becomes the session's. The
+	// NodeID rides into the secure channel's AES-CCM nonce (Matter
+	// §4.5.1.4). The tag set is replaced, never merged: a peer whose NOC
+	// carries no CATs ends up with none, otherwise it would inherit every
+	// CAT-scoped ACE written for whoever held this responder before it.
+	r.peerNodeID = peer.NodeID
 	r.peerCATs = nil
-	if extractor, ok := r.verifier.(PeerCATsExtractor); ok {
-		if cats, cerr := extractor.PeerCATsFromNOC(tbe3.InitiatorNOC); cerr == nil && len(cats) > 0 {
-			r.peerCATs = append([]uint32(nil), cats...)
-		}
+	if len(peer.CATs) > 0 {
+		r.peerCATs = append([]uint32(nil), peer.CATs...)
 	}
 
 	// Secure-session salt = IPK || SHA256(sigma1 || sigma2 || sigma3).

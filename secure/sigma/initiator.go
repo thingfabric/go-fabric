@@ -100,12 +100,10 @@ func NewInitiator(identity *Identity, verifier PeerVerifier, sessionID datatype.
 type InitiatorConfig struct {
 	// Identity is this node's operational identity on the shared fabric.
 	Identity *Identity
-	// Verifier checks the responder's NOC chain back to the fabric root.
-	// It must also implement [PeerNodeIDExtractor] and
-	// [PeerFabricIDExtractor] — [NewPeerInitiator] refuses a verifier that
-	// does not — so the responder's NOC is bound to PeerNodeID and
-	// Identity.FabricID. If it implements [PeerCATsExtractor], the
-	// responder's CATs are lifted for the session.
+	// Verifier checks the responder's NOC chain back to the fabric root
+	// and returns its subject, which the initiator binds to PeerNodeID
+	// and Identity.FabricID; the responder's CATs are lifted for the
+	// session.
 	Verifier PeerVerifier
 	// SessionID is the local session id announced in Sigma1.
 	SessionID datatype.SessionID
@@ -136,16 +134,6 @@ func NewPeerInitiator(cfg InitiatorConfig) (*Initiator, error) {
 	}
 	if len(cfg.RootPublicKey) == 0 {
 		return nil, errors.New("sigma: initiator needs the fabric root public key")
-	}
-	// Fail closed: without both extractors the responder's NOC could not
-	// be bound to the peer this initiator set out to reach, and any node
-	// of the fabric could answer in its place. matter.js CaseClient.ts:
-	// #doPair performs both checks unconditionally.
-	if _, ok := cfg.Verifier.(PeerNodeIDExtractor); !ok {
-		return nil, errors.New("sigma: initiator's peer verifier must implement PeerNodeIDExtractor")
-	}
-	if _, ok := cfg.Verifier.(PeerFabricIDExtractor); !ok {
-		return nil, errors.New("sigma: initiator's peer verifier must implement PeerFabricIDExtractor")
 	}
 	i := &Initiator{
 		identity:      cfg.Identity,
@@ -319,11 +307,11 @@ func (i *Initiator) processSigma2(sigma2 Sigma2, sigma2Bytes []byte) ([]byte, er
 		return fail(err)
 	}
 
-	respOpPub, err := i.verifier.VerifyAndExtractPubKey(tbe2.ResponderNOC, tbe2.ResponderICAC)
+	peer, err := i.verifier.Verify(tbe2.ResponderNOC, tbe2.ResponderICAC)
 	if err != nil {
 		return fail(fmt.Errorf("%w: %w", ErrSignatureInvalid, err))
 	}
-	if err := verifyTranscript(respOpPub, tbe2.Signature, tbe2.ResponderNOC, tbe2.ResponderICAC, sigma2.ResponderEphPubKey, i.ephPubBytes); err != nil {
+	if err := verifyTranscript(peer.PublicKey, tbe2.Signature, tbe2.ResponderNOC, tbe2.ResponderICAC, sigma2.ResponderEphPubKey, i.ephPubBytes); err != nil {
 		return fail(err)
 	}
 
@@ -332,39 +320,19 @@ func (i *Initiator) processSigma2(sigma2 Sigma2, sigma2Bytes []byte) ([]byte, er
 		// matter.js CaseClient.ts:#doPair checks the NOC subject's node id
 		// and fabric id against the peer it set out to reach, after the
 		// signature and before Sigma3.
-		// NewPeerInitiator refuses a verifier without either extractor;
-		// the checks fail closed here as well should one be missing.
-		nodeExtractor, ok := i.verifier.(PeerNodeIDExtractor)
-		if !ok {
-			return fail(fmt.Errorf("%w: the peer verifier exposes no NOC node id", ErrPeerIdentityMismatch))
+		if peer.NodeID != i.peerNodeID {
+			return fail(fmt.Errorf("%w: NOC node id 0x%016X, expected 0x%016X", ErrPeerIdentityMismatch, peer.NodeID, i.peerNodeID))
 		}
-		nodeID, nerr := nodeExtractor.PeerNodeIDFromNOC(tbe2.ResponderNOC)
-		if nerr != nil {
-			return fail(fmt.Errorf("%w: node id unreadable: %w", ErrPeerIdentityMismatch, nerr))
-		}
-		if nodeID != i.peerNodeID {
-			return fail(fmt.Errorf("%w: NOC node id 0x%016X, expected 0x%016X", ErrPeerIdentityMismatch, nodeID, i.peerNodeID))
-		}
-		fabricExtractor, ok := i.verifier.(PeerFabricIDExtractor)
-		if !ok {
-			return fail(fmt.Errorf("%w: the peer verifier exposes no NOC fabric-id", ErrFabricIDMismatch))
-		}
-		fabricID, ferr := fabricExtractor.PeerFabricIDFromNOC(tbe2.ResponderNOC)
-		if ferr != nil {
-			return fail(fmt.Errorf("%w: peer NOC fabric-id unreadable: %w", ErrFabricIDMismatch, ferr))
-		}
-		if fabricID != i.identity.FabricID {
-			return fail(fmt.Errorf("%w: NOC fabric-id 0x%016X != fabric-id 0x%016X", ErrFabricIDMismatch, fabricID, i.identity.FabricID))
+		if peer.FabricID != i.identity.FabricID {
+			return fail(fmt.Errorf("%w: NOC fabric-id 0x%016X != fabric-id 0x%016X", ErrFabricIDMismatch, peer.FabricID, i.identity.FabricID))
 		}
 		// The responder's CATs, lifted from its now-authenticated NOC, are
 		// the subject CATs of requests it sends over this session
 		// (Matter §6.6.2.1.2; chip CASESession::HandleSigma2 extracts them
 		// the same way). See notes/parity/by_design.md
 		// BD-Matter-CaseInitiatorPeerCATs for matter.js's narrower source.
-		if extractor, ok := i.verifier.(PeerCATsExtractor); ok {
-			if cats, cerr := extractor.PeerCATsFromNOC(tbe2.ResponderNOC); cerr == nil && len(cats) > 0 {
-				peerCATs = append([]uint32(nil), cats...)
-			}
+		if len(peer.CATs) > 0 {
+			peerCATs = append([]uint32(nil), peer.CATs...)
 		}
 	}
 

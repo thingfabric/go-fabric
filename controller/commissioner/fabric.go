@@ -413,11 +413,11 @@ func loadFabric(c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (*Fabric, error
 // fail at the first CASE or AddNOC with an error that names nothing
 // (review II, R2-P6-store-1853 (c)).
 func checkStoredNOC(c *ca.CA, rec ca.FabricRecord, key *ecdsa.PublicKey) error {
-	nocKey, err := c.Verifier().VerifyAndExtractPubKey(rec.NOC, c.ICACCert())
+	peer, err := c.Verifier().Verify(rec.NOC, c.ICACCert())
 	if err != nil {
 		return fmt.Errorf("%w: the stored NOC does not verify under the CA: %w", ErrFabricMismatch, err)
 	}
-	if !nocKey.Equal(key) {
+	if !peer.PublicKey.Equal(key) {
 		return fmt.Errorf("%w: the stored NOC is not for the stored operational key", ErrFabricMismatch)
 	}
 	noc, err := mattercert.Decode(rec.NOC)

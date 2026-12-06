@@ -3259,7 +3259,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 583,
+    "line": 543,
     "citation": "OperationalBase.ts:92-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "db91886c",
@@ -3521,7 +3521,7 @@
   },
   {
     "file": "secure/sigma/protocol.go",
-    "line": 377,
+    "line": 353,
     "citation": "NodeSession.ts:437",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "logNew",
@@ -3530,7 +3530,7 @@
   },
   {
     "file": "secure/sigma/protocol.go",
-    "line": 412,
+    "line": 388,
     "citation": "MRP.ts:129",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "identifier": "retransmissionIntervalOf",
@@ -3539,7 +3539,7 @@
   },
   {
     "file": "secure/sigma/sigma.go",
-    "line": 254,
+    "line": 256,
     "citation": "MRP.ts:129",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "identifier": "retransmissionIntervalOf",
