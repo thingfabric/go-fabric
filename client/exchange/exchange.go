@@ -69,8 +69,8 @@ type Options struct {
 	// AddressOverride sends the exchange's messages to this route instead
 	// of the session's, leaving the session's route and its other
 	// exchanges alone — matter.js MessageExchange.Options.addressOverride
-	// (:1266-1270), stored at :297 and used for every transmission (:488,
-	// :771-774, :953). The zero route sends to the session's route; so
+	// (:1370 at db91886c), stored at :343 and used for every transmission
+	// (:531, :828-831, :1027). The zero route sends to the session's route; so
 	// does a route of another transport than the session's, and a session
 	// bound to a channel always sends on it.
 	AddressOverride route.Route

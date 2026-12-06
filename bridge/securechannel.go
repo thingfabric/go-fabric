@@ -2896,7 +2896,7 @@ func onSecureChannel(r mrp.StatusReport) bool {
 // Success and its protocol code alone, whatever its vendor and protocol
 // id: matter.js reads only those two (SecureChannelProtocol.ts:67-70 at
 // db91886c; its decoder returns both ids unchecked,
-// packages/protocol/src/protocol/ProtocolStatusMessage.ts:51-67), and so
+// packages/protocol/src/protocol/ProtocolStatusMessage.ts:50-66), and so
 // does connectedhomeip (src/protocols/secure_channel/
 // UnsolicitedStatusHandler.cpp:52 at 6170af84).
 func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *message.Header, payload []byte) error {

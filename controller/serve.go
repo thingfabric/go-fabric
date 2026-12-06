@@ -380,9 +380,9 @@ func (c *Controller) advertiseOperational(ctx context.Context, cfg Config) error
 		TCPServer:          cfg.TCP.Incoming,
 	}
 	if s := cfg.Sessions; s != nil {
-		opCfg.SessionIdleInterval = uint32(s.Idle.Milliseconds())               //nolint:gosec // G115: validated by Sessions.validate
-		opCfg.SessionActiveInterval = uint32(s.Active.Milliseconds())           //nolint:gosec // G115: validated by Sessions.validate
-		opCfg.SessionActiveThreshold = uint32(s.ActiveThreshold.Milliseconds()) //nolint:gosec // G115: validated by Sessions.validate
+		opCfg.SessionIdleInterval = uint32(s.Idle.Milliseconds())               //nolint:gosec // G115: validated by Intervals.Validate
+		opCfg.SessionActiveInterval = uint32(s.Active.Milliseconds())           //nolint:gosec // G115: validated by Intervals.Validate
+		opCfg.SessionActiveThreshold = uint32(s.ActiveThreshold.Milliseconds()) //nolint:gosec // G115: validated by Intervals.Validate
 	}
 	svc := mdns.BuildOperationalService(opCfg)
 	if err := adv.Publish(ctx, svc); err != nil {

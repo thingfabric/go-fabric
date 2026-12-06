@@ -58,8 +58,8 @@ type fallback struct {
 
 // requestFallbacks are the mandatory request fields a controller in the
 // field omits, with the value each decodes as. Mirrors matter.js
-// packages/types/src/tlv/TlvObject.ts:233-245 (a mandatory field's
-// fallback populates it when the payload omits it) and :393-398 (TlvField
+// packages/types/src/tlv/TlvObject.ts:236-249 at db91886c (a mandatory field's
+// fallback populates it when the payload omits it) and :398-404 (TlvField
 // takes the fallback "when devices omit" the field); matter.js declares
 // none for LevelControl, so the entries are the module's interop list
 // (notes/parity/by_design.md BD-Matter-LevelControl-LenientDecoders):

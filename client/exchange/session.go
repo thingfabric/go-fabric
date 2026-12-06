@@ -179,13 +179,13 @@ func (s *Session) OnRouteChanged(fn func(r route.Route)) {
 
 // adoptSource moves a secure, UDP-bound session to the source of a
 // message that opened a new exchange on it: the newest address wins.
-// Mirrors matter.js ExchangeManager.ts:425-431 (session.channel.socket =
+// Mirrors matter.js ExchangeManager.ts:474-480 at db91886c (session.channel.socket =
 // channel for a secure, open session); a message inside an existing
 // exchange moves nothing (the "inter exchange" changes matter.js ignores).
 // The device side does the same in bridge/receive.go.
 func (s *Session) adoptSource(src route.Route) {
 	// Only a UDP move: a message carried by a TCP channel names the
-	// connection, not a socket address (MessageChannel.ts:140-147);
+	// connection, not a socket address (MessageChannel.ts:155-164 at db91886c);
 	// SetRoute moves a UDP session to a UDP route only.
 	if s.secure == nil {
 		return

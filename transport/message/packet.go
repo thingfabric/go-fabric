@@ -35,7 +35,7 @@ var (
 //     id (:492-499, [ErrGroupHeader]);
 //   - a unicast header naming a destination group id is refused
 //     ([ErrUnicastGroupDestination]): matter.js cannot build one, and its
-//     decoder (MessageCodec.ts:231-233 at db021da0) and chip's
+//     decoder (MessageCodec.ts:233-235 at db91886c) and chip's
 //     (MessageHeader.cpp:209-212 at 6170af84) discard it;
 //   - :500-515 — the bytes: Message Flags, Session ID, Security Flags,
 //     Message Counter, Source Node ID, the destination.
@@ -45,8 +45,8 @@ var (
 // MarshalPacket.
 func (h Header) MarshalPacket() ([]byte, error) {
 	// The reserved DSIZ 0b11 has no destination field and every receiver
-	// discards it ([UnmarshalHeader]; matter.js MessageCodec.ts:218-221
-	// at db021da0, chip MessageHeader.cpp:192-195); matter.js cannot
+	// discards it ([UnmarshalHeader]; matter.js MessageCodec.ts:220-223
+	// at db91886c, chip MessageHeader.cpp:192-195); matter.js cannot
 	// build one, its flags follow from the fields present.
 	if h.DestSize > DestGroup {
 		return nil, fmt.Errorf("%w: 0b%02b", ErrReservedDestSize, h.DestSize)

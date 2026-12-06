@@ -295,6 +295,11 @@ const citecheckDriftRatchet = 402
 // cite-report. 3216 after E8 (B2) and the follow-up that cites
 // client/discovery's Service.Resolve at the pin (measured by make
 // cite-report).
+// 3215 after O6 (ec46578fb). 3218 after #131 (ef249d06f): the bridge
+// comment on the CommissioningComplete close carried its
+// NodeSession.ts/Session.ts lines with their `at b25ed960` in one sentence,
+// checked at that commit instead of as bare line parts; no citation was
+// new.
 const citecheckOffPinRatchet = 3218
 
 // offPinRowRE reads the off-pin row of summary.md.

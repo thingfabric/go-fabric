@@ -105,7 +105,7 @@ Go-Typen [D], je mit der Stelle, an der der Code sie heute verwechseln kann:
 - [M] `maxActiveThreshold = Millis(65535)` `:63`; `maxAdvertisedInterval = Hours.one` `:57` gilt nur für die
   DNS-SD-Anzeige (Kommentar `:51-56`).
 - [M] Prüfung: `assertActiveThreshold` `session/SessionManager.ts:63-69` wirft `ImplementationError` über 65535 ms;
-  aufgerufen im Konstruktor `:305` und im Setter `:454-456`. SII/SAI bewusst unbegrenzt (`:59-62`).
+  aufgerufen im Konstruktor `:305` und im Setter `:454-456`. SII/SAI bewusst unbegrenzt (`session/SessionManager.ts:59-62`).
   Die bestehenden Go-Kommentare nennen „:58-67 … setter :368-377" (`node/sessions.go`) bzw. „SessionManager.ts:58-68"
   (`controller/sessions.go`) — auf die Zeilen hier umstellen.
 - Go-eigen (kein Mirror, so benennen): negativ, nicht ganze Millisekunden, über uint32.

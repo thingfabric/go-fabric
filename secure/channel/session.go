@@ -228,7 +228,7 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 	// Secure unicast omits the Source Node ID on the wire (S flag = 0):
 	// the peer derives the nonce node id from the resolved session
 	// context, not from the header. Mirrors matter.js NodeSession.ts
-	// encode (packages/protocol/src/session/NodeSession.ts:218-231),
+	// encode (packages/protocol/src/session/NodeSession.ts:308-321 at db91886c),
 	// which stamps only the peer session id and builds the nonce from
 	// the local fabric node id. The nonce below still binds to
 	// s.localNodeID so the peer's session-derived node id matches.
