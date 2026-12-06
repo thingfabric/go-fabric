@@ -795,7 +795,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 144,
+    "line": 149,
     "citation": "InteractionMessenger.ts:1227-1250",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -804,7 +804,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 379,
+    "line": 384,
     "citation": "InteractionMessenger.ts:1440-1452",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "sendTimedRequest",
@@ -2397,7 +2397,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 334,
+    "line": 330,
     "citation": "DeviceAttestationValidator.ts:235",
     "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
     "identifier": "considerTestCertificates",
@@ -2406,7 +2406,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 892,
+    "line": 891,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "db021da0",
@@ -2461,7 +2461,7 @@
   },
   {
     "file": "controller/dcl/revocation.go",
-    "line": 714,
+    "line": 723,
     "citation": "DclCertificateService.ts:2092-2104",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "identifier": "RevocationSetEntry",
@@ -2470,7 +2470,7 @@
   },
   {
     "file": "controller/dcl/revocation_test.go",
-    "line": 375,
+    "line": 405,
     "citation": "DclCertificateService.ts:1849-1874",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "identifier": "nextUpdate",

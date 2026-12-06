@@ -9,6 +9,7 @@ package snapshot
 // (fetchTestCertificates off) and is offline by construction.
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -104,7 +105,7 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		seed.addPAA(secattestation.TestPAAFFF1Cert, dclCertSvcSeedFFF1, nil)
 		snap := seed.mustLoad(t)
 		for _, id := range [][]byte{noVID, fff1} {
-			if p, ok := snap.PAA(id); !ok || !p.Production {
+			if p, ok := snap.PAA(context.Background(), id); !ok || !p.Production {
 				t.Fatalf("%X: %+v %v", id, p, ok)
 			}
 		}
@@ -113,7 +114,7 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		t.Parallel()
 		seed := newDclCertSvcSeed()
 		seed.addPAA(secattestation.TestPAANoVIDCert, dclCertSvcSeedNoVID, nil)
-		if p, _ := seed.mustLoad(t).PAA(noVID); !p.FetchedAt.Equal(time.Date(2026, 5, 13, 2, 0, 0, 0, time.UTC)) {
+		if p, _ := seed.mustLoad(t).PAA(context.Background(), noVID); !p.FetchedAt.Equal(time.Date(2026, 5, 13, 2, 0, 0, 0, time.UTC)) {
 			t.Fatalf("fetchedAt %v", p.FetchedAt)
 		}
 	})
@@ -121,7 +122,7 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		t.Parallel()
 		seed := newDclCertSvcSeed()
 		seed.addPAA(secattestation.TestPAANoVIDCert, dclCertSvcSeedNoVID, nil)
-		if p, ok := seed.mustLoad(t).PAA(noVID); !ok || !p.Production {
+		if p, ok := seed.mustLoad(t).PAA(context.Background(), noVID); !ok || !p.Production {
 			t.Fatalf("%+v %v", p, ok)
 		}
 	})
@@ -129,7 +130,7 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		t.Parallel()
 		seed := newDclCertSvcSeed()
 		seed.addPAA(secattestation.TestPAAFFF1Cert, dclCertSvcSeedFFF1, testKind)
-		if _, ok := seed.mustLoad(t).PAA(fff1); ok {
+		if _, ok := seed.mustLoad(t).PAA(context.Background(), fff1); ok {
 			t.Fatal("a test entry was seeded")
 		}
 	})
@@ -137,7 +138,7 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		t.Parallel()
 		seed := newDclCertSvcSeed()
 		seed.addPAA(secattestation.TestPAANoVIDCert, dclCertSvcSeedNoVID, func(e *Entry) { e.NotAfter = "2000-01-01T00:00:00Z" })
-		if _, ok := seed.mustLoad(t).PAA(noVID); ok {
+		if _, ok := seed.mustLoad(t).PAA(context.Background(), noVID); ok {
 			t.Fatal("an expired entry was seeded")
 		}
 	})
@@ -146,10 +147,10 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		seed := newDclCertSvcSeed()
 		seed.addPAA(secattestation.TestPAAFFF1Cert, dclCertSvcSeedFFF1, func(e *Entry) { e.SubjectKeyID = strings.ToLower(dclCertSvcSeedNoVID) })
 		snap := seed.mustLoad(t)
-		if _, ok := snap.PAA(noVID); ok {
+		if _, ok := snap.PAA(context.Background(), noVID); ok {
 			t.Fatal("seeded under the stated key identifier")
 		}
-		if _, ok := snap.PAA(fff1); ok {
+		if _, ok := snap.PAA(context.Background(), fff1); ok {
 			t.Fatal("seeded under the DER's key identifier")
 		}
 		if snap.Skipped() != 1 {
@@ -172,13 +173,13 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		if _, cds := snap.Len(); cds != 1 {
 			t.Fatal("the CD signer stream was not consumed")
 		}
-		if _, ok := snap.CDSigner(noVID); ok {
+		if _, ok := snap.CDSigner(context.Background(), noVID); ok {
 			t.Fatal("a PAA certificate seeded as CD signer was trusted")
 		}
-		if _, ok := snap.PAA(noVID); ok {
+		if _, ok := snap.PAA(context.Background(), noVID); ok {
 			t.Fatal("the CD signer was seeded as a PAA")
 		}
-		if _, ok := snap.PAA(fff1); ok {
+		if _, ok := snap.PAA(context.Background(), fff1); ok {
 			t.Fatal("a PAA from the aborted stream")
 		}
 	})
@@ -194,7 +195,7 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		}
 		seed.addPAA(secattestation.TestPAANoVIDCert, dclCertSvcSeedNoVID, nil)
 		snap := seed.mustLoad(t)
-		if _, ok := snap.PAA(noVID); !ok {
+		if _, ok := snap.PAA(context.Background(), noVID); !ok {
 			t.Fatal("not seeded")
 		}
 		if paas, cds := snap.Len(); paas != 1 || cds != 0 {
@@ -217,10 +218,10 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		seed := newDclCertSvcSeed()
 		seed.addPAA(secattestation.TestPAANoVIDCert, dclCertSvcSeedNoVID, nil)
 		snap := seed.mustLoad(t)
-		if _, ok := snap.PAA(noVID); !ok {
+		if _, ok := snap.PAA(context.Background(), noVID); !ok {
 			t.Fatal("the seed is not served")
 		}
-		if _, ok := snap.PAA(fff1); ok {
+		if _, ok := snap.PAA(context.Background(), fff1); ok {
 			t.Fatal("a certificate the seed lacks")
 		}
 	})
@@ -234,7 +235,7 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		if snap.AcceptsTestCertificates() {
 			t.Fatal("accepts test certificates")
 		}
-		if _, ok := snap.PAA(noVID); ok {
+		if _, ok := snap.PAA(context.Background(), noVID); ok {
 			t.Fatal("the filtered certificate is served")
 		}
 		if snap.Skipped() != 1 {

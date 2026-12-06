@@ -37,7 +37,7 @@ func TestCertificateStoreRoundTrip(t *testing.T) {
 	clock := newManualClock()
 	file := dcl.FileStore{Path: filepath.Join(t.TempDir(), "dcl.json")}
 	s := openStore(t, CertificateOptions{Client: f.client(), Store: file, Clock: clock})
-	p, ok := s.PAA(pki.paa.skid())
+	p, ok := s.PAA(context.Background(), pki.paa.skid())
 	if !ok || !bytes.Equal(p.DER, pki.paa.der) || !p.Production || !p.FetchedAt.Equal(clock.Now()) {
 		t.Fatalf("PAA %+v %v", p, ok)
 	}
@@ -53,14 +53,14 @@ func TestCertificateStoreRoundTrip(t *testing.T) {
 	clock.advance(time.Hour)
 	hits := f.hit("/dcl/pki/root-certificates")
 	off := openStore(t, CertificateOptions{Store: file, Clock: clock})
-	p2, ok := off.PAA(pki.paa.skid())
+	p2, ok := off.PAA(context.Background(), pki.paa.skid())
 	if !ok || !p2.FetchedAt.Equal(p.FetchedAt) || f.hit("/dcl/pki/root-certificates") != hits {
 		t.Fatalf("offline PAA %+v %v", p2, ok)
 	}
-	if _, ok := off.CDSigner(pki.pai.skid()); ok {
+	if _, ok := off.CDSigner(context.Background(), pki.pai.skid()); ok {
 		t.Fatal("an offline store fetched a CD signer")
 	}
-	if revoked, err := off.IsRevoked(pki.pai.skid(), []byte{1}, ""); revoked || err != nil {
+	if revoked, err := off.IsRevoked(context.Background(), pki.pai.skid(), []byte{1}, ""); revoked || err != nil {
 		t.Fatal("an offline store checked revocation")
 	}
 	if off.Update(context.Background(), true) != nil {
@@ -79,16 +79,16 @@ func TestCertificateStoreDailyRefresh(t *testing.T) {
 	f.addRoot(pki.paa)
 	clock := newManualClock()
 	s := openStore(t, CertificateOptions{Client: f.client(), Clock: clock})
-	if _, ok := s.PAA(other.paa.skid()); ok {
+	if _, ok := s.PAA(context.Background(), other.paa.skid()); ok {
 		t.Fatal("a root before it was published")
 	}
 	f.addRoot(other.paa)
 	clock.advance(DefaultUpdateInterval - time.Minute)
-	if _, ok := s.PAA(other.paa.skid()); ok {
+	if _, ok := s.PAA(context.Background(), other.paa.skid()); ok {
 		t.Fatal("refreshed before a day")
 	}
 	clock.advance(time.Minute)
-	if _, ok := s.PAA(other.paa.skid()); !ok {
+	if _, ok := s.PAA(context.Background(), other.paa.skid()); !ok {
 		t.Fatal("not refreshed after a day")
 	}
 	if clock.pending() != 1 {
@@ -120,7 +120,7 @@ func TestCertificateStoreTestNet(t *testing.T) {
 	test.addRoot(pki.paa)
 	clock := newManualClock()
 	s := openStore(t, CertificateOptions{Client: f.client(), TestClient: test.client(), FetchTestCertificates: true, Clock: clock})
-	p, ok := s.PAA(pki.paa.skid())
+	p, ok := s.PAA(context.Background(), pki.paa.skid())
 	if !ok || p.Production {
 		t.Fatalf("test root %+v %v", p, ok)
 	}
@@ -138,12 +138,12 @@ func TestCertificateStoreTestNet(t *testing.T) {
 		Client: prod.client(), TestClient: test.client(), FetchTestCertificates: true, Clock: clock,
 		Store: storeOf(t, s),
 	})
-	if p, ok := s2.PAA(pki.paa.skid()); !ok || !p.Production {
+	if p, ok := s2.PAA(context.Background(), pki.paa.skid()); !ok || !p.Production {
 		t.Fatalf("not upgraded %+v", p)
 	}
 	// A forced update from the test ledger keeps it production.
 	s2.Update(context.Background(), true)
-	if p, ok := s2.PAA(pki.paa.skid()); !ok || !p.Production {
+	if p, ok := s2.PAA(context.Background(), pki.paa.skid()); !ok || !p.Production {
 		t.Fatalf("downgraded %+v", p)
 	}
 
@@ -212,12 +212,12 @@ func TestCertificateStoreCDSigner(t *testing.T) {
 	f.addBySKID(signer)
 	s := openStore(t, CertificateOptions{Client: f.client(), Clock: newManualClock()})
 	standInCSA(s, signer)
-	key, ok := s.CDSigner(signer.skid())
+	key, ok := s.CDSigner(context.Background(), signer.skid())
 	if !ok || !key.Equal(signer.cert.PublicKey) {
 		t.Fatal("CD signer not fetched")
 	}
 	path := "/dcl/pki/all-certificates?subjectKeyId=" + encodeURIComponent(colonHex(signer.skid()))
-	if _, ok := s.CDSigner(signer.skid()); !ok || f.hit(path) != 1 {
+	if _, ok := s.CDSigner(context.Background(), signer.skid()); !ok || f.hit(path) != 1 {
 		t.Fatalf("the second lookup asked the ledger (%d)", f.hit(path))
 	}
 	var stored *CertificateMetadata
@@ -230,10 +230,10 @@ func TestCertificateStoreCDSigner(t *testing.T) {
 		t.Fatalf("stored %+v", stored)
 	}
 	// The PAA is in the store but is no CD signer: the ledger is asked.
-	if _, ok := s.CDSigner(pki.paa.skid()); ok {
+	if _, ok := s.CDSigner(context.Background(), pki.paa.skid()); ok {
 		t.Fatal("a PAA served as a CD signer")
 	}
-	if _, ok := s.CDSigner([]byte{1, 2}); ok {
+	if _, ok := s.CDSigner(context.Background(), []byte{1, 2}); ok {
 		t.Fatal("an unknown CD signer was found")
 	}
 	// AddCertificate refuses a duplicate.
@@ -246,7 +246,7 @@ func TestCertificateStoreCDSigner(t *testing.T) {
 	// The PAA lookup returns a CD signer too, as getCertificate does
 	// (DeviceAttestationValidator.ts:235): the validator's parse then
 	// rejects it.
-	if p, ok := s.PAA(signer.skid()); !ok || !p.Production {
+	if p, ok := s.PAA(context.Background(), signer.skid()); !ok || !p.Production {
 		t.Fatal("PAA lookup of a CD signer")
 	}
 	var _ attestation.PAAStore = s
@@ -268,7 +268,7 @@ func TestCertificateStoreSelfHeal(t *testing.T) {
 	_ = mem.Save(context.Background(), broken)
 	s := openStore(t, CertificateOptions{Client: f.client(), Store: mem, Clock: newManualClock(), UpdateInterval: -1})
 	// The first update skipped the stored root (already present).
-	p, ok := s.PAA(pki.paa.skid())
+	p, ok := s.PAA(context.Background(), pki.paa.skid())
 	if !ok || !bytes.Equal(p.DER, pki.paa.der) {
 		t.Fatalf("not healed: %v", ok)
 	}
@@ -277,7 +277,7 @@ func TestCertificateStoreSelfHeal(t *testing.T) {
 	empty := newFakeDCL(t)
 	empty.json("/dcl/pki/root-certificates", 200, map[string]any{"approvedRootCertificates": map[string]any{"certs": []any{}, "schemaVersion": 0}})
 	s2 := openStore(t, CertificateOptions{Client: empty.client(), Store: mem, Clock: newManualClock(), UpdateInterval: -1})
-	if p, ok := s2.PAA(pki.paa.skid()); !ok || len(p.DER) != 40 {
+	if p, ok := s2.PAA(context.Background(), pki.paa.skid()); !ok || len(p.DER) != 40 {
 		t.Fatal("the broken root vanished")
 	}
 	// A store whose data is not JSON opens empty (R2-P6-store-1910).
@@ -325,16 +325,16 @@ func TestCertificateStoreGitHub(t *testing.T) {
 	}
 
 	on := openStore(t, CertificateOptions{Client: f.client(), TestClient: f.client(), FetchTestCertificates: true, FetchGitHubCertificates: true, GitHub: cfg, Clock: newManualClock()})
-	if p, ok := on.PAA(pki.paa.skid()); !ok || p.Production {
+	if p, ok := on.PAA(context.Background(), pki.paa.skid()); !ok || p.Production {
 		t.Fatalf("GitHub PAA %+v %v", p, ok)
 	}
-	if _, ok := on.PAA(mirror.paa.skid()); ok {
+	if _, ok := on.PAA(context.Background(), mirror.paa.skid()); ok {
 		t.Fatal("a dcld_mirror_ file was stored")
 	}
 	// Stored as a test CD signer, but a certificate the CSA CD root did
 	// not issue is no CD signer (lookupCdSigner, DclCertificateService.ts:
 	// 935-940 at db91886c).
-	if _, ok := on.CDSigner(signer.skid()); ok {
+	if _, ok := on.CDSigner(context.Background(), signer.skid()); ok {
 		t.Fatal("a GitHub certificate the CSA did not issue was trusted as CD signer")
 	}
 	for _, m := range on.Certificates() {

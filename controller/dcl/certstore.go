@@ -116,8 +116,8 @@ type storedIndex struct {
 // at 0ceb202d) for what the attestation check needs: the PAAs and CD
 // signers fetched from the ledger, persisted and refreshed daily, the
 // GitHub development-certificate fallback behind an option, and the CRL
-// revocation check (revocation.go). It implements attestation.PAAStore
-// and attestation.Revocations; commissioner.Context.Attestation takes it.
+// revocation check (revocation.go). It implements attestation.PAAStore;
+// commissioner.Context.Attestation takes it.
 type CertificateStore struct {
 	opts   CertificateOptions
 	clock  exchange.Clock
@@ -151,16 +151,12 @@ type CertificateStore struct {
 	// in the crypto.
 	verifyCDSigner func(der, skid []byte) (*ecdsa.PublicKey, error)
 
-	// lookupTimeout bounds PAA's and CDSigner's lookups, which
-	// attestation.PAAStore gives no context: attestationLookupTimeout, a
-	// test sets it shorter.
+	// lookupTimeout bounds PAA's and CDSigner's lookups within the
+	// caller's context: attestationLookupTimeout, a test sets it shorter.
 	lookupTimeout time.Duration
 }
 
-var (
-	_ attestation.PAAStore    = (*CertificateStore)(nil)
-	_ attestation.Revocations = (*CertificateStore)(nil)
-)
+var _ attestation.PAAStore = (*CertificateStore)(nil)
 
 // OpenCertificateStore loads the stored trust store, runs the first update
 // and starts the periodic one — the service's construction
@@ -333,9 +329,9 @@ func (s *CertificateStore) lookup(skid string) (storedCertificate, bool) {
 // getCertificate and getCertificateAsDer with considerTestCertificates
 // (DeviceAttestationValidator.ts:235, :269), the self-heal of
 // [CertificateStore.CertificateDER] included.
-func (s *CertificateStore) PAA(skid []byte) (attestation.PAA, bool) {
+func (s *CertificateStore) PAA(ctx context.Context, skid []byte) (attestation.PAA, bool) {
 	id := hexUpper(skid)
-	ctx, cancel := s.attestationContext()
+	ctx, cancel := s.attestationContext(ctx)
 	defer cancel()
 	der, err := s.CertificateDER(ctx, id, GetCertificateOptions{ConsiderTestCertificates: &considerAll})
 	if err != nil {
@@ -345,22 +341,23 @@ func (s *CertificateStore) PAA(skid []byte) (attestation.PAA, bool) {
 	return attestation.PAA{DER: der, Production: e.IsProduction, FetchedAt: e.FetchedAt}, true
 }
 
-// attestationLookupTimeout bounds PAA's and CDSigner's lookups, which
-// attestation.PAAStore gives no context: the ledger request, and the wait
-// for a running update in front of PAA's self-heal — an update holds the
-// slot for up to maxRootsPerUpdate requests. Past it PAA answers with the
-// stored bytes, as when the re-fetch fails (review II, R2-C2-conc-1904).
-// The value is revocationLookupTimeout's, this module's judgement.
+// attestationLookupTimeout bounds PAA's and CDSigner's lookups within the
+// caller's context: the ledger request, and the wait for a running update
+// in front of PAA's self-heal — an update holds the slot for up to
+// maxRootsPerUpdate requests. Past it PAA answers with the stored bytes,
+// as when the re-fetch fails (review II, R2-C2-conc-1904); the validator
+// does not take an answer under an ended context. The value is
+// revocationLookupTimeout's, this module's judgement.
 const attestationLookupTimeout = 10 * time.Second
 
-// attestationContext is the context of one PAA or CDSigner lookup,
+// attestationContext is the context of one PAA or CDSigner lookup: ctx,
 // bounded by lookupTimeout (attestationLookupTimeout when unset).
-func (s *CertificateStore) attestationContext() (context.Context, context.CancelFunc) {
+func (s *CertificateStore) attestationContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	d := s.lookupTimeout
 	if d <= 0 {
 		d = attestationLookupTimeout
 	}
-	return context.WithTimeout(context.Background(), d)
+	return context.WithTimeout(ctx, d)
 }
 
 // considerAll is the validator's considerTestCertificates: true.
@@ -602,7 +599,7 @@ func (s *CertificateStore) clientFor(isProduction bool) *dcl.Client {
 // as a production CD signer in place of a stored one that failed. Any
 // other certificate, a PAA or PAI under that key identifier in
 // particular, is no CD signer.
-func (s *CertificateStore) CDSigner(skid []byte) (*ecdsa.PublicKey, bool) {
+func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.PublicKey, bool) {
 	if len(skid) != cdSignerKeyIDLength {
 		return nil, false
 	}
@@ -624,8 +621,8 @@ func (s *CertificateStore) CDSigner(skid []byte) (*ecdsa.PublicKey, bool) {
 	if s.offline() {
 		return nil, false
 	}
-	ctx, cancel := s.attestationContext()
-	certs, err := s.opts.Client.CertificatesBySubjectKeyID(ctx, id)
+	lctx, cancel := s.attestationContext(ctx)
+	certs, err := s.opts.Client.CertificatesBySubjectKeyID(lctx, id)
 	cancel()
 	if err != nil {
 		s.log.Info("dcl.certificates.cd_signer_fetch_failed", slog.String("skid", id), slog.Any("err", err),
@@ -645,7 +642,9 @@ func (s *CertificateStore) CDSigner(skid []byte) (*ecdsa.PublicKey, bool) {
 		// A stored CD signer that failed verification is replaced; a PAA
 		// under the same key identifier stays (:962-966 at db021da0).
 		if !stored || e.kind() == KindCDSigner {
-			s.putCDSigner(context.Background(), id, der)
+			// The store write outlives the lookup's cancel: it is bounded
+			// by the Store, and a verified signer is worth keeping.
+			s.putCDSigner(context.WithoutCancel(ctx), id, der)
 		}
 		return k, true
 	}

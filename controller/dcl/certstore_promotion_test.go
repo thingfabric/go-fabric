@@ -35,7 +35,7 @@ func TestCertificateStorePromotionTakesTheProductionBytes(t *testing.T) {
 	testLedger := newFakeDCL(t)
 	testLedger.addRoot(other)
 	first := openStore(t, CertificateOptions{Client: emptyLedger().client(), TestClient: testLedger.client(), FetchTestCertificates: true, Clock: newManualClock()})
-	if p, ok := first.PAA(other.skid()); !ok || p.Production || !bytes.Equal(p.DER, other.der) {
+	if p, ok := first.PAA(context.Background(), other.skid()); !ok || p.Production || !bytes.Equal(p.DER, other.der) {
 		t.Fatalf("the test root stored: found %v, production %v", ok, p.Production)
 	}
 
@@ -47,13 +47,13 @@ func TestCertificateStorePromotionTakesTheProductionBytes(t *testing.T) {
 			Client: prod.client(), TestClient: testLedger.client(), FetchTestCertificates: true, Clock: newManualClock(),
 			Store: storeOf(t, first),
 		})
-		p, ok := s.PAA(genuine.skid())
+		p, ok := s.PAA(context.Background(), genuine.skid())
 		if !ok || !p.Production || !bytes.Equal(p.DER, genuine.der) {
 			t.Fatalf("after the production ledger listed it: production %v, the production bytes %v", p.Production, bytes.Equal(p.DER, genuine.der))
 		}
 		// A forced update from the test ledger keeps the production bytes.
 		s.Update(context.Background(), true)
-		if p, _ := s.PAA(genuine.skid()); !p.Production || !bytes.Equal(p.DER, genuine.der) {
+		if p, _ := s.PAA(context.Background(), genuine.skid()); !p.Production || !bytes.Equal(p.DER, genuine.der) {
 			t.Fatalf("after a forced update: production %v, the production bytes %v", p.Production, bytes.Equal(p.DER, genuine.der))
 		}
 	})
@@ -69,7 +69,7 @@ func TestCertificateStorePromotionTakesTheProductionBytes(t *testing.T) {
 			Client: prod.client(), TestClient: testLedger.client(), FetchTestCertificates: true, Clock: newManualClock(),
 			Store: storeOf(t, first),
 		})
-		if p, ok := s.PAA(other.skid()); !ok || p.Production {
+		if p, ok := s.PAA(context.Background(), other.skid()); !ok || p.Production {
 			t.Fatalf("promoted without the production record: production %v", p.Production)
 		}
 	})
@@ -115,7 +115,7 @@ func TestCertificateStoreHealsAnOldPromotion(t *testing.T) {
 	prod := newFakeDCL(t)
 	prod.addRoot(genuine)
 	s := openStore(t, CertificateOptions{Client: prod.client(), Store: mem, Clock: newManualClock(), UpdateInterval: -1})
-	p, ok := s.PAA(genuine.skid())
+	p, ok := s.PAA(context.Background(), genuine.skid())
 	if !ok || !p.Production || !bytes.Equal(p.DER, genuine.der) {
 		t.Fatalf("after the update: found %v, production %v, the production bytes %v", ok, p.Production, bytes.Equal(p.DER, genuine.der))
 	}

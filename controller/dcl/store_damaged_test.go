@@ -35,7 +35,7 @@ func TestDamagedStoreIsReadAsEmpty(t *testing.T) {
 		if err != nil {
 			t.Fatalf("trust store over %q: %v", damaged, err)
 		}
-		if _, ok := s.PAA(pki.paa.skid()); !ok {
+		if _, ok := s.PAA(context.Background(), pki.paa.skid()); !ok {
 			t.Fatalf("trust store over %q: not refetched", damaged)
 		}
 		s.Close()

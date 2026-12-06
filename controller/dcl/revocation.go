@@ -207,13 +207,19 @@ func matchRevocation(entries []revocationEntry, serial, issuerDN string) bool {
 	return false
 }
 
-// IsRevoked implements attestation.Revocations — isRevoked (:691-726):
-// the CRLs the ledger names for the authority akid, fetched and validated
-// on first use and cached for an hour, list serial (the DER INTEGER
-// content) under the issuer issuerDN (uppercase hex of its Name DER). An
-// offline store, or a lookup that failed, reports not revoked; a lookup
-// that was incomplete is not kept.
-func (s *CertificateStore) IsRevoked(akid, serial []byte, issuerDN string) (bool, error) {
+// IsRevoked implements attestation.PAAStore — isRevoked (:691-726): the
+// CRLs the ledger names for the authority akid, fetched and validated on
+// first use and cached for an hour, list serial (the DER INTEGER content)
+// under the issuer issuerDN (uppercase hex of its Name DER). An offline
+// store, or a lookup that failed, reports not revoked; a lookup that was
+// incomplete is not kept. A ctx that has ended is an error, never "not
+// revoked" (E7): the lookup, shared by every caller asking for akid
+// meanwhile, runs bounded by revocationLookupTimeout but detached from
+// this caller's cancellation, and the caller's ctx is checked after it.
+func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial []byte, issuerDN string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	// A closing store must not answer "not revoked" for a lookup it never
 	// ran. Mirrors matter.js
 	// packages/protocol/src/dcl/DclCertificateService.ts:706-710.
@@ -230,9 +236,12 @@ func (s *CertificateStore) IsRevoked(akid, serial []byte, issuerDN string) (bool
 	if s.offline() {
 		return false, nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), revocationLookupTimeout)
+	lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revocationLookupTimeout)
 	defer cancel()
-	lookup, err := s.revocations.get(ctx, id)
+	lookup, err := s.revocations.get(lctx, id)
+	if cerr := ctx.Err(); cerr != nil {
+		return false, cerr
+	}
 	if err != nil {
 		// The fetch logged the cause; an unreachable CRL is not-revoked
 		// (:715-718).

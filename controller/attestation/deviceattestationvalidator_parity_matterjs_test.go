@@ -18,6 +18,7 @@ package attestation_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -46,7 +47,7 @@ func davFixture(t *testing.T) fixture {
 // message matches pattern (the matter.js rejectedWith regex).
 func davReject(t *testing.T, f fixture, check attestation.Check, pattern string) {
 	t.Helper()
-	_, err := attestation.Validate(f.ctx, f.data)
+	_, err := attestation.Validate(context.Background(), f.ctx, f.data)
 	var ae *attestation.Error
 	if !errors.As(err, &ae) {
 		t.Fatalf("Validate = %v, want a DeviceAttestationError %s", err, check)
@@ -58,7 +59,7 @@ func davReject(t *testing.T, f fixture, check attestation.Check, pattern string)
 
 func davPass(t *testing.T, f fixture) attestation.Result {
 	t.Helper()
-	res, err := attestation.Validate(f.ctx, f.data)
+	res, err := attestation.Validate(context.Background(), f.ctx, f.data)
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
@@ -130,7 +131,7 @@ func davKey(akid, serial []byte, issuerDN string) string {
 	return strings.ToUpper(hex.EncodeToString(akid)) + "|" + strings.ToUpper(hex.EncodeToString(serial)) + "|" + issuerDN
 }
 
-func (d davRevocations) IsRevoked(akid, serial []byte, issuerDN string) (bool, error) {
+func (d davRevocations) IsRevoked(_ context.Context, akid, serial []byte, issuerDN string) (bool, error) {
 	return d.revoked[davKey(akid, serial, issuerDN)], nil
 }
 
@@ -441,7 +442,7 @@ func TestDeviceAttestationValidatorCDFields(t *testing.T) {
 		cd.vid = 0xFFF2 // :677 at b25ed960
 		f = davWithCD(t, f, key, buildCD(t, cd))
 		f.data.VendorID = nil
-		_, err := attestation.Validate(f.ctx, f.data)
+		_, err := attestation.Validate(context.Background(), f.ctx, f.data)
 		var ae *attestation.Error
 		if !errors.As(err, &ae) {
 			t.Fatalf("Validate = %v, want a DeviceAttestationError", err)
@@ -524,7 +525,7 @@ func TestDeviceAttestationValidatorFindings(t *testing.T) {
 		f.data.Nonce = make([]byte, 32)
 		_, _ = rand.Read(f.data.Nonce)
 		var ae *attestation.Error
-		if _, err := attestation.Validate(f.ctx, f.data); !errors.As(err, &ae) {
+		if _, err := attestation.Validate(context.Background(), f.ctx, f.data); !errors.As(err, &ae) {
 			t.Fatalf("Validate = %v, want a DeviceAttestationError", err)
 		}
 	})

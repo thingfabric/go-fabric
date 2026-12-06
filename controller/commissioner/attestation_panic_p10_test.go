@@ -18,7 +18,7 @@ type panickingStore struct {
 	*attestation.StaticStore
 }
 
-func (panickingStore) PAA([]byte) (attestation.PAA, bool) {
+func (panickingStore) PAA(context.Context, []byte) (attestation.PAA, bool) {
 	panic("host store broke")
 }
 

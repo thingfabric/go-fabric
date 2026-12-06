@@ -90,7 +90,7 @@ func dclRevAsked(f *fakeDCL, part string) bool {
 
 func dclRevIsRevoked(t *testing.T, s *CertificateStore, akid string, serial []byte, issuerDN string) bool {
 	t.Helper()
-	revoked, err := s.IsRevoked(dclRevBytes(t, akid), serial, issuerDN)
+	revoked, err := s.IsRevoked(context.Background(), dclRevBytes(t, akid), serial, issuerDN)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestDclCertificateServiceRevocationOffline(t *testing.T) {
 	// validator knows built in; the store leaves it to the validator.
 	t.Run("answers a CD signer it does not hold without asking the DCL", func(t *testing.T) {
 		s := dclRevOpen(t, CertificateOptions{UpdateInterval: -1})
-		if key, ok := s.CDSigner(dclRevBytes(t, "62FA823359ACFAA9963E1CFA140ADDF504F37160")); ok || key != nil {
+		if key, ok := s.CDSigner(context.Background(), dclRevBytes(t, "62FA823359ACFAA9963E1CFA140ADDF504F37160")); ok || key != nil {
 			t.Fatal("an unknown CD signer was answered")
 		}
 	})
