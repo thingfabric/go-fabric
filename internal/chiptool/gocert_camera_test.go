@@ -17,7 +17,6 @@ import (
 	"strings"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -27,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // The camera acceptance of phase 37 (issue 410, brief
@@ -353,7 +353,7 @@ func (r *cameraRun) commission(th *goTH) error {
 	ctrl, err := th.controllerWith("dut", func(c *gocontroller.Config) {
 		c.Camera = &gocontroller.CameraConfig{}
 		c.TCP = gocontroller.TCPConfig{Outgoing: true}
-		c.TransportPreference = exchange.TransportTCP
+		c.TransportPreference = route.TransportTCP
 		reports.Install(c)
 	})
 	if err != nil {

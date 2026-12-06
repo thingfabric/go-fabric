@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 const (
@@ -95,7 +96,7 @@ func dialBLE(ctx context.Context, t *testing.T, central *bletest.Central) *ble.C
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
-	if !ch.Exchanges().Reliable() || !ch.Conn().Reliable() {
+	if ch.Route().Transport() != route.TransportBLE || !ch.Conn().Reliable() {
 		t.Fatal("the BLE channel runs MRP")
 	}
 	return ch

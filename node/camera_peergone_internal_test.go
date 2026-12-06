@@ -12,7 +12,7 @@ package node
 import (
 	"context"
 	"log/slog"
-	"net"
+	"net/netip"
 	"runtime"
 	"slices"
 	"strings"
@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 const (
@@ -194,7 +195,7 @@ func (g *pgNode) openClient(t *testing.T, peer uint64) *exchange.Session {
 	}
 	key := make([]byte, 16)
 	s, err := cs.exchanges.NewSecureSession(exchange.SecureSessionConfig{
-		ID: id, Addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, FabricIndex: datatype.FabricIndex(pgFabric),
+		ID: id, Route: route.UDP(netip.MustParseAddrPort("[::1]:5540")), FabricIndex: datatype.FabricIndex(pgFabric),
 		Channel: channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: datatype.NodeID(pgLocal), PeerNodeID: datatype.NodeID(peer), PeerSessionID: id},
 	})
 	if err != nil {

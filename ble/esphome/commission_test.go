@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/transport/btp"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 
 	"thingfabric.dev/go-fabric/ble/esphome"
 	"thingfabric.dev/go-fabric/ble/esphome/esphometest"
@@ -218,10 +219,10 @@ func dialRunsExchangesWithoutMRP(t *testing.T, discover bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ch.Peripheral().Address != p.Address || ch.Conn().Session().FragmentSize() != 97 || ch.PeerAddress() == nil {
-		t.Fatalf("channel %v %d %v", ch.Peripheral(), ch.Conn().Session().FragmentSize(), ch.PeerAddress())
+	if ch.Peripheral().Address != p.Address || ch.Conn().Session().FragmentSize() != 97 || ch.Route() != route.BLE(p.Address) {
+		t.Fatalf("channel %v %d %v", ch.Peripheral(), ch.Conn().Session().FragmentSize(), ch.Route())
 	}
-	s, err := ch.Exchanges().NewUnsecuredSession(ch.PeerAddress(), nil)
+	s, err := ch.Exchanges().NewUnsecuredSession(ch.Route(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

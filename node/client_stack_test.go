@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // clientPair is a node with a client stack (a) and a node it reaches (b),
@@ -111,7 +112,7 @@ func TestClientStackStatesTheNodesSessionParameters(t *testing.T) {
 		cfg.Limits.MaxPathsPerInvoke = 4
 		cfg.Network.TCP = node.TCPConfig{Outgoing: true}
 	}, withTCP)
-	udp := exchange.TransportUDP
+	udp := route.TransportUDP
 	if _, err := cp.connect(t, peer.ConnectOptions{RequiredTransport: &udp}); err != nil {
 		t.Fatal(err)
 	}
@@ -158,14 +159,14 @@ func TestClientStackStatesTheNodesSessionParameters(t *testing.T) {
 // established over TCP; without it the attempt fails at once
 // (ClientNodeTcpTest.ts by meaning; peer.ErrNoTCP).
 func TestClientStackLargeMessageOverTCP(t *testing.T) {
-	tcp := exchange.TransportTCP
+	tcp := route.TransportTCP
 	t.Run("client role", func(t *testing.T) {
 		cp := newClientPair(t, tcpSite(t), withTCP, withTCP)
 		s, err := cp.connect(t, peer.ConnectOptions{RequiredTransport: &tcp})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s.Transport() != exchange.TransportTCP {
+		if s.Transport() != route.TransportTCP {
 			t.Fatalf("session over %v, want TCP", s.Transport())
 		}
 	})

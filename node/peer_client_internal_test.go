@@ -6,7 +6,6 @@ package node
 import (
 	"bytes"
 	"context"
-	"net"
 	"net/netip"
 	"runtime"
 	"testing"
@@ -19,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestPeerClientFollowsTheFabricHooks: the client stack a node builds for
@@ -115,7 +115,7 @@ func clientSessionTo(t *testing.T, n *Node, id uint16, addr handshake.PeerAddres
 	t.Helper()
 	key := bytes.Repeat([]byte{byte(id)}, 16)
 	s, err := n.client.exchanges.NewSecureSession(exchange.SecureSessionConfig{
-		ID: datatype.SessionID(id), Addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, FabricIndex: addr.FabricIndex,
+		ID: datatype.SessionID(id), Route: route.UDP(netip.MustParseAddrPort("[::1]:5540")), FabricIndex: addr.FabricIndex,
 		Channel:          channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 0x1111, PeerNodeID: addr.NodeID, PeerSessionID: datatype.SessionID(0x7000 + id)},
 		SuppressPeerLoss: true,
 	})
