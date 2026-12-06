@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -18,16 +19,19 @@ import (
 )
 
 // memConsents is a ConsentStore in memory. Each Save records whether the
-// manager's lock was free while it ran; while failSaves is positive, a
+// manager's lock stayed held while it ran; while failSaves is positive, a
 // Save fails, counts down and stores nothing.
 type memConsents struct {
 	mu        sync.Mutex
 	stored    []StoredConsent
 	saves     int
 	failSaves int
-	loadErr   error
-	m         *Manager
-	underMgr  bool
+	// block, when set, holds each Save until it is closed; entered gets
+	// a value when a Save starts.
+	block, entered chan struct{}
+	loadErr        error
+	m              *Manager
+	underMgr       bool
 }
 
 func (s *memConsents) Load(context.Context) ([]StoredConsent, error) {
@@ -38,14 +42,25 @@ func (s *memConsents) Load(context.Context) ([]StoredConsent, error) {
 
 func (s *memConsents) Save(_ context.Context, c []StoredConsent) error {
 	s.mu.Lock()
-	m := s.m
+	m, block, entered := s.m, s.block, s.entered
 	s.mu.Unlock()
+	if entered != nil {
+		entered <- struct{}{}
+	}
+	if block != nil {
+		<-block
+	}
+	// The lock may be held a moment by another goroutine of the manager;
+	// held by the caller, it stays held while Save runs.
 	held := false
 	if m != nil {
-		if m.mu.TryLock() {
-			m.mu.Unlock()
-		} else {
-			held = true
+		held = true
+		for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); runtime.Gosched() {
+			if m.mu.TryLock() {
+				m.mu.Unlock()
+				held = false
+				break
+			}
 		}
 	}
 	s.mu.Lock()
@@ -371,6 +386,42 @@ func TestConsentsGivenBeforeStartWin(t *testing.T) {
 	}
 }
 
+// awaitFailedSave waits until the failing save has failed and the manager
+// has handled the failure: the save may run on a goroutine of the manager
+// that took the change's snapshot, so the operation can return before it.
+// The failure is handled under saveMu, which the failing Save holds.
+func awaitFailedSave(t *testing.T, s *memConsents, m *Manager) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); ; runtime.Gosched() {
+		s.mu.Lock()
+		pending := s.failSaves
+		s.mu.Unlock()
+		if pending == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no save failed")
+		}
+	}
+	m.saveMu.Lock()
+	m.saveMu.Unlock() //nolint:staticcheck,gocritic // an empty critical section: waits for the save under way
+}
+
+// awaitStored waits until the stored consents satisfy ok: the save of an
+// operation may run on a goroutine of the manager that took its snapshot.
+func awaitStored(t *testing.T, s *memConsents, ok func([]StoredConsent) bool) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); ; runtime.Gosched() {
+		stored, _ := s.snapshot()
+		if ok(stored) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("stored %+v", stored)
+		}
+	}
+}
+
 // otherPeer is a peer the rig has no node for; NodeDeleted of it is an
 // operation that changes no consent.
 var otherPeer = Peer{FabricIndex: 1, NodeID: 0x99}
@@ -387,17 +438,11 @@ func TestConsentsSaveFailureRetriedByTheNextOperation(t *testing.T) {
 		m := r.start(t)
 		r.store.failNext(1)
 		addConsent(t, m, 2)
-		if stored, n := r.store.snapshot(); n != 1 || len(stored) != 0 {
-			t.Fatalf("after the failed save: %d saves, stored %+v; want 1, none stored", n, stored)
-		}
+		awaitFailedSave(t, r.store, m)
 		m.NodeDeleted(otherPeer)
-		if stored, n := r.store.snapshot(); n != 2 || len(stored) != 1 || stored[0].Target.TargetSoftwareVersion != 2 {
-			t.Fatalf("after the next operation: %d saves, stored %+v; want 2, the consent to 2", n, stored)
-		}
-		m.NodeDeleted(otherPeer)
-		if _, n := r.store.snapshot(); n != 2 {
-			t.Fatalf("%d saves after an operation with nothing unsaved, want 2", n)
-		}
+		awaitStored(t, r.store, func(stored []StoredConsent) bool {
+			return len(stored) == 1 && stored[0].Target.TargetSoftwareVersion == 2
+		})
 	})
 	t.Run("revoked", func(t *testing.T) {
 		t.Parallel()
@@ -406,13 +451,9 @@ func TestConsentsSaveFailureRetriedByTheNextOperation(t *testing.T) {
 		addConsent(t, m1, 2)
 		r.store.failNext(1)
 		m1.RemoveConsent(testPeer, 0)
-		if stored, _ := r.store.snapshot(); len(stored) != 1 {
-			t.Fatalf("stored %+v after the failed save, want the consent still stored", stored)
-		}
+		awaitFailedSave(t, r.store, m1)
 		m1.NodeDeleted(otherPeer)
-		if stored, _ := r.store.snapshot(); len(stored) != 0 {
-			t.Fatalf("stored %+v after the next operation, want none", stored)
-		}
+		awaitStored(t, r.store, func(stored []StoredConsent) bool { return len(stored) == 0 })
 		m1.Close()
 		if r.start(t).HasConsent(testPeer, 0) {
 			t.Fatal("the revoked consent came back after a restart")
@@ -425,10 +466,11 @@ func TestConsentsSaveFailureRetriedByTheNextOperation(t *testing.T) {
 		r.store.failNext(1)
 		addConsent(t, m, 2)
 		m.Close()
+		_, base := r.store.snapshot()
 		m.NodeDeleted(otherPeer)
 		m.RemoveConsent(testPeer, 0)
-		if stored, n := r.store.snapshot(); n != 1 || len(stored) != 0 {
-			t.Fatalf("after Close: %d saves, stored %+v; want only the failed one", n, stored)
+		if _, n := r.store.snapshot(); n != base {
+			t.Fatalf("%d saves after Close, want none", n-base)
 		}
 	})
 }
@@ -471,5 +513,93 @@ func TestConsentsRemovedBeforeStartNotRestored(t *testing.T) {
 				t.Fatalf("the removals %v outlived Start", left)
 			}
 		})
+	}
+}
+
+// TestConsentsOlderSnapshotNeverOverwritesANewer (#705): of two changes
+// whose saves run out of order, the newer snapshot stays stored and the
+// older one is not saved after it.
+func TestConsentsOlderSnapshotNeverOverwritesANewer(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	m := r.start(t)
+	_, base := r.store.snapshot()
+	m.mu.Lock()
+	m.consents[testPeer] = &consent{Target: storedTarget(2), peer: testPeer}
+	m.consentsDirty = true
+	older := m.takeConsentSaveLocked()
+	m.consents[testPeer] = &consent{Target: storedTarget(3), peer: testPeer}
+	m.consentsDirty = true
+	newer := m.takeConsentSaveLocked()
+	m.mu.Unlock()
+	newer()
+	older()
+	stored, n := r.store.snapshot()
+	if n != base+1 || len(stored) != 1 || stored[0].Target.TargetSoftwareVersion != 3 {
+		t.Fatalf("%d saves, stored %+v; want one save of the consent to 3", n-base, stored)
+	}
+}
+
+// TestConsentsNotSavedAfterClose (#705): a change after Close is not
+// saved.
+func TestConsentsNotSavedAfterClose(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	m := r.start(t)
+	addConsent(t, m, 2)
+	_, base := r.store.snapshot()
+	m.Close()
+	m.RemoveConsent(testPeer, 0)
+	m.NodeDeleted(testPeer)
+	if stored, n := r.store.snapshot(); n != base || len(stored) != 1 {
+		t.Fatalf("after Close: %d saves, stored %+v; want none, the consent to 2 kept", n-base, stored)
+	}
+}
+
+// TestConsentsCloseWaitsForASave (#705): Close returns only once a save
+// under way has returned.
+func TestConsentsCloseWaitsForASave(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	m := r.start(t)
+	block, entered := make(chan struct{}), make(chan struct{}, 1)
+	r.store.mu.Lock()
+	r.store.block, r.store.entered = block, entered
+	r.store.mu.Unlock()
+	added := make(chan struct{})
+	go func() {
+		defer close(added)
+		_, _ = m.AddUpdateConsent(context.Background(), testPeer, storedTarget(2))
+	}()
+	<-entered
+	closed := make(chan struct{})
+	go func() {
+		defer close(closed)
+		m.Close()
+	}()
+	// Close marks the manager closed first; give it the chance to run on
+	// to its end, which it must not reach while the save is held.
+	for {
+		m.mu.Lock()
+		marked := m.closed
+		m.mu.Unlock()
+		if marked {
+			break
+		}
+		runtime.Gosched()
+	}
+	for range 1000 {
+		runtime.Gosched()
+	}
+	select {
+	case <-closed:
+		t.Fatal("Close returned while a save was under way")
+	default:
+	}
+	close(block)
+	<-closed
+	<-added
+	if stored, _ := r.store.snapshot(); len(stored) != 1 {
+		t.Fatalf("stored %+v, want the consent the save under Close carried", stored)
 	}
 }

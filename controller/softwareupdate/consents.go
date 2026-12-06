@@ -30,13 +30,18 @@ type StoredConsent struct {
 // Load is called once, by [Manager.Start]. Save is called with every
 // consent the manager holds after each change of them, never with the
 // manager's lock held and one call at a time; it replaces what was
-// stored. A failed Load leaves the manager with the consents in memory
-// and saves nothing, so the stored ones are not overwritten. A failed
-// Save is logged, the change stays in force in memory, and the consents
-// count as unsaved again unless a newer save is already under way: the
-// next change of the manager's state saves them. The retry comes only
-// with such activity — a store that keeps failing costs one attempt and
-// one warning per operation — and after [Manager.Close] there is none.
+// stored. Save runs on the goroutine of an operation of the manager — the
+// change's own or one that ends while it runs — and must return promptly:
+// [Manager.Close] waits for a Save under way without a bound, and does
+// not cancel its context.
+//
+// A failed Load leaves the manager with the consents in memory and saves
+// nothing, so the stored ones are not overwritten. A failed Save is
+// logged, the change stays in force in memory, and the consents count as
+// unsaved again unless a newer save is already under way: the next change
+// of the manager's state saves them. The retry comes only with such
+// activity — a store that keeps failing costs one attempt and one warning
+// per operation — and after [Manager.Close] there is none.
 type ConsentStore interface {
 	Load(ctx context.Context) ([]StoredConsent, error)
 	Save(ctx context.Context, consents []StoredConsent) error
