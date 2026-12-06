@@ -140,17 +140,13 @@ type Config struct {
 	// Node configures every client node of the registry (client.Config;
 	// its Logger defaults to Logger, its Clock to Clock).
 	Node client.Config
-	// HooksFor, when set, returns the hooks of the client node with local
-	// id ("peer1", …) in place of Node.Hooks, so a host tells its nodes'
-	// reports, events and subscription signals apart
-	// (client.RegistryConfig.HooksFor) — matter.js gives each paired node
-	// its own events (packages/matter.js/src/device/PairedNode.ts:277-290
-	// at db021da0, attributeChanged and eventTriggered among them).
-	HooksFor func(id string) client.Hooks
 	// ManualStart leaves the commissioned nodes stopped when New returns;
 	// false starts each, as matter.js's start connects them unless
 	// autoConnect is false (CommissioningController.ts:878-880 at db021da0). A
-	// program that only pairs, or reads once, sets it.
+	// program that only pairs, or reads once, sets it; so does one that
+	// observes its nodes from their start: it registers its observers on
+	// [Controller.Registry] (client.Registry.OnNode…) and then starts the
+	// nodes with the registry's Start.
 	ManualStart bool
 	// KeepOnboardingCodes keeps the QR or manual pairing code of every
 	// device [Controller.Pair] commissions with the node
@@ -588,25 +584,20 @@ func (c *Controller) openRegistry(cfg Config, fabrics []*commissioner.Fabric, cl
 	if nodeCfg.Clock == nil {
 		nodeCfg.Clock = clk
 	}
-	hooksFor := cfg.HooksFor
-	if hooksFor == nil {
-		// The registry takes Node.Hooks without HooksFor; the chains below
-		// replace HooksFor, so they start from them.
-		node := nodeCfg.Hooks
-		hooksFor = func(string) client.Hooks { return node }
-	}
-	if cfg.OTA != nil {
-		hooksFor = c.otaHooks(hooksFor) //nolint:contextcheck // node hooks carry no context; the manager's work runs on its own lifetime
-	}
-	hooksFor = c.diagHooks(hooksFor)
 	var err error
 	//nolint:contextcheck // as commissioner.New
 	if c.reg, err = client.NewRegistry(client.RegistryConfig{
 		Store: c.nodeStore, Commissioner: c.com, Peers: c.peers, Exchanges: c.mgr,
-		Fabrics: fabrics, Subscriptions: c.subs, Logger: log, Clock: clk, Node: nodeCfg, HooksFor: hooksFor, AutoStart: !cfg.ManualStart,
+		Fabrics: fabrics, Subscriptions: c.subs, Logger: log, Clock: clk, Node: nodeCfg, AutoStart: !cfg.ManualStart,
 		MaxImageBytesPerNode: cfg.MaxImageBytesPerNode,
 	}); err != nil {
 		return err
+	}
+	// The controller observes its nodes as a host does, and first: the
+	// trace, then the update manager, then whatever the host registers.
+	c.observeTrace(c.reg)
+	if cfg.OTA != nil {
+		c.observeOTA(c.reg) //nolint:contextcheck // the observers carry no context; the manager's work runs on its own lifetime
 	}
 	c.registry.Store(c.reg)
 	c.startTrace()
@@ -1010,8 +1001,13 @@ func (c *Controller) BorderRouters() *brdiscovery.Registry {
 }
 
 // Registry is the registry of the paired nodes: Commissioned lists them,
-// Get finds one by id. A seam of the role (docs/guides/advanced-seams.md).
-// Nil once Close has begun.
+// Get finds one by id, and its OnNode… registrations observe every node's
+// events (matter.js gives each paired node its own events,
+// packages/matter.js/src/device/PairedNode.ts:277-290 at db021da0,
+// attributeChanged and eventTriggered among them). A registration sees
+// the events from the moment it is made; [Config].ManualStart says how to
+// see a node's from its start. A seam of the role
+// (docs/guides/advanced-seams.md). Nil once Close has begun.
 func (c *Controller) Registry() *client.Registry {
 	st, _ := c.open()
 	return st.reg

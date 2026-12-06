@@ -3,7 +3,7 @@
 
 // A port of matter.js packages/node/test/node/ClientNodeConfigurationVersionTest.ts
 // at 862ad75f: the controller signals a peer's ConfigurationVersion bump —
-// matter.js lifecycle.configurationVersionChanged, client.Hooks.ConfigurationVersionChanged.
+// matter.js lifecycle.configurationVersionChanged, client.Node.OnConfigurationVersionChanged.
 package client_test
 
 import (
@@ -21,12 +21,12 @@ func TestClientNodeConfigurationVersionParity(t *testing.T) {
 		t.Parallel()
 		var mu sync.Mutex
 		var changed []uint16
-		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-			rc.Node.Hooks.ConfigurationVersionChanged = func(ep *client.Endpoint) {
+		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+			observeHooks(r, nodeHooks{ConfigurationVersionChanged: func(ep *client.Endpoint) {
 				mu.Lock()
 				changed = append(changed, uint16(ep.Number()))
 				mu.Unlock()
-			}
+			}})
 		}}})
 		if err := cp.pair.Device.Act(func(n *node.Node) error {
 			n.Bridge().IncreaseNodeConfigurationVersion()

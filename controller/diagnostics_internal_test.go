@@ -119,27 +119,13 @@ func TestTracePairing(t *testing.T) {
 	}
 }
 
-// TestDiagHooksChain: the trace's hooks record a connection-state
-// transition — a lost or waiting connection as a warning — before the
-// host's hook runs, and pass Commissioned and Decommissioned on.
-func TestDiagHooksChain(t *testing.T) {
+// TestTraceConnectionStates: the trace records a node's connection-state
+// transition — a lost or waiting connection as a warning. The controller
+// registers the trace's observers before any host's (openRegistry), so a
+// host's observer finds the transition traced.
+func TestTraceConnectionStates(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()
-	var states []client.ConnectionState
-	var commissioned, decommissioned, deleted int
-	h := c.diagHooks(func(id string) client.Hooks {
-		return client.Hooks{
-			ConnectionStateChanged: func(s client.ConnectionState) {
-				if c.DiagnosticEvents()[0].Detail["state"] != s.String() {
-					t.Errorf("the host saw %v before the trace", s)
-				}
-				states = append(states, s)
-			},
-			Commissioned:   func() { commissioned++ },
-			Decommissioned: func() { decommissioned++ },
-			Deleted:        func() { deleted++ },
-		}
-	})("peer1")
 	for _, tc := range []struct {
 		state    client.ConnectionState
 		severity diagevent.Severity
@@ -151,23 +137,12 @@ func TestDiagHooksChain(t *testing.T) {
 		{client.Disconnected, diagevent.SeverityInfo, `Node "peer1" is disconnected.`},
 		{client.ConnectionState(9), diagevent.SeverityInfo, `Node "peer1" is ConnectionState(9).`},
 	} {
-		h.ConnectionStateChanged(tc.state)
+		c.connectionStateChanged("peer1", tc.state)
 		e := c.DiagnosticEvents()[0]
 		if e.Kind != diagevent.KindSession || e.Severity != tc.severity || e.Message != tc.message || e.Detail["node"] != "peer1" {
 			t.Fatalf("%v: event %+v", tc.state, e)
 		}
 	}
-	h.Commissioned()
-	h.Decommissioned()
-	h.Deleted()
-	if len(states) != 5 || commissioned != 1 || decommissioned != 1 || deleted != 1 {
-		t.Fatalf("host states %v, commissioned %d, decommissioned %d, deleted %d", states, commissioned, decommissioned, deleted)
-	}
-	bare := c.diagHooks(func(string) client.Hooks { return client.Hooks{} })("peer2")
-	bare.ConnectionStateChanged(client.Connected)
-	bare.Commissioned()
-	bare.Decommissioned()
-	bare.Deleted()
 }
 
 // TestTraceOTAStatus: a status enters the trace — Cancelled as a warning

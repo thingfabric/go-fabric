@@ -66,25 +66,24 @@ type regHooks struct {
 	alive          int
 }
 
-func (h *regHooks) hooksFor(id string) client.Hooks {
-	return client.Hooks{
-		Decommissioned: func() {
-			h.mu.Lock()
-			h.decommissioned = append(h.decommissioned, id)
-			h.mu.Unlock()
-		},
-		Event: func(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, e interaction.EventData, _ any) {
-			h.mu.Lock()
-			h.events = append(h.events, uint32(event))
-			h.data = append(h.data, e)
-			h.mu.Unlock()
-		},
-		SubscriptionAlive: func() {
-			h.mu.Lock()
-			h.alive++
-			h.mu.Unlock()
-		},
-	}
+// observe registers the recorder on every node of r.
+func (h *regHooks) observe(r *client.Registry) {
+	r.OnNodeDecommissioned(func(n *client.Node) {
+		h.mu.Lock()
+		h.decommissioned = append(h.decommissioned, n.ID())
+		h.mu.Unlock()
+	})
+	r.OnNodeEvent(func(_ *client.Node, e client.RecordedEvent) {
+		h.mu.Lock()
+		h.events = append(h.events, uint32(e.Path.Event))
+		h.data = append(h.data, e.EventData)
+		h.mu.Unlock()
+	})
+	r.OnNodeSubscriptionAlive(func(*client.Node) {
+		h.mu.Lock()
+		h.alive++
+		h.mu.Unlock()
+	})
 }
 
 func newScriptedRegistry(t *testing.T, seed func(st *client.MemoryStore), mutate func(*client.RegistryConfig)) *scriptedRegistry {
@@ -118,7 +117,7 @@ func newScriptedRegistry(t *testing.T, seed func(st *client.MemoryStore), mutate
 	}
 	cfg := client.RegistryConfig{
 		Store: sr.store, Commissioner: sr.com, Peers: sr.set, Exchanges: sr.mgr, Fabrics: []*commissioner.Fabric{sr.fabric},
-		Subscriptions: sr.subs, Logger: discardLog(), Clock: sr.clock, HooksFor: sr.hooks.hooksFor,
+		Subscriptions: sr.subs, Logger: discardLog(), Clock: sr.clock,
 		Node: client.Config{Clock: sr.clock, Rand: func() float64 { return 0 }},
 	}
 	if mutate != nil {
@@ -128,6 +127,8 @@ func newScriptedRegistry(t *testing.T, seed func(st *client.MemoryStore), mutate
 	if err != nil {
 		t.Fatal(err)
 	}
+	sr.hooks.observe(sr.reg)
+	takeHooks(&cfg, sr.reg)
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

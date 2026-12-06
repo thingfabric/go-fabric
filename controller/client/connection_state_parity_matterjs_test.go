@@ -64,7 +64,7 @@ func connectedPair(t *testing.T) (*clientPair, *stateLog) {
 	t.Helper()
 	log := &stateLog{}
 	cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{
-		Registry: func(rc *client.RegistryConfig) { rc.Node.Hooks.ConnectionStateChanged = log.record },
+		Observe: func(r *client.Registry) { observeHooks(r, nodeHooks{ConnectionStateChanged: log.record}) },
 	}})
 	return cp, log
 }

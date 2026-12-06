@@ -41,10 +41,12 @@ type Reports struct {
 	// known is the operational node id of each client node seen, for a
 	// decommission, whose hook runs once the peer address is cleared.
 	known map[string]datatype.NodeID
+	// stop ends the observation of the registry's nodes.
+	stop func()
 }
 
-// Install wraps cfg's node hooks — cfg.HooksFor, else the template
-// cfg.Node.Hooks; the host's hooks run first and keep their behaviour.
+// Install marks the reports for cfg; the service they are passed to
+// observes the controller's registry (client.Registry.OnNode…).
 // Installing it again on the same configuration changes nothing (review
 // II, R2-P6-api-2208).
 func (r *Reports) Install(cfg *controller.Config) {
@@ -55,15 +57,6 @@ func (r *Reports) Install(cfg *controller.Config) {
 	}
 	r.cfgs = append(r.cfgs, cfg)
 	r.mu.Unlock()
-	user := cfg.HooksFor
-	template := cfg.Node.Hooks
-	cfg.HooksFor = func(id string) client.Hooks {
-		h := template
-		if user != nil {
-			h = user(id)
-		}
-		return r.wrap(id, h)
-	}
 	r.mu.Lock()
 	r.done = true
 	r.mu.Unlock()
@@ -112,6 +105,7 @@ func (r *Reports) attach(s *Service) {
 	if reg == nil {
 		return
 	}
+	r.stop = r.observe(reg)
 	for _, n := range reg.Nodes() {
 		if addr, ok := n.PeerAddress(); ok {
 			r.known[n.ID()] = addr.NodeID
@@ -121,10 +115,15 @@ func (r *Reports) attach(s *Service) {
 
 func (r *Reports) detach(s *Service) {
 	r.mu.Lock()
+	var stop func()
 	if r.svc == s {
 		r.svc, r.held = nil, false
+		stop, r.stop = r.stop, nil
 	}
 	r.mu.Unlock()
+	if stop != nil {
+		stop()
+	}
 }
 
 // forget drops a node that left the registry from known (review II,
@@ -179,45 +178,52 @@ func isStartUp(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, eve
 	return endpoint == 0 && cluster == basicinformation.ClusterID && event == basicinformation.EventStartUp
 }
 
-func (r *Reports) wrap(id string, h client.Hooks) client.Hooks {
-	event, alive, installed, decommissioned, deleted := h.Event, h.SubscriptionAlive, h.EndpointInstalled, h.Decommissioned, h.Deleted
-	h.Event = func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, ev datatype.EventID, e client.EventData, value any) {
-		if event != nil {
-			event(endpoint, cluster, ev, e, value)
-		}
-		if isStartUp(endpoint, cluster, ev) {
-			r.with(id, func(s *Service, nodeID datatype.NodeID) { s.w.startedUp(nodeID) })
+// observe registers the service's observers of every node of reg.
+func (r *Reports) observe(reg *client.Registry) (stop func()) {
+	stops := []func(){
+		reg.OnNodeEvent(func(n *client.Node, e client.RecordedEvent) {
+			if isStartUp(e.Path.Endpoint, e.Path.Cluster, e.Path.Event) {
+				r.startedUp(n.ID())
+			}
+		}),
+		reg.OnNodeSubscriptionAlive(func(n *client.Node) { r.alive(n.ID()) }),
+		reg.OnNodeEndpointInstalled(func(n *client.Node, _ *client.Endpoint) { r.endpointInstalled(n.ID()) }),
+		reg.OnNodeDecommissioned(func(n *client.Node) { r.decommissioned(n.ID()) }),
+		reg.OnNodeDeleted(func(n *client.Node) { r.deleted(n.ID()) }),
+	}
+	return func() {
+		for _, stop := range stops {
+			stop()
 		}
 	}
-	h.SubscriptionAlive = func() {
-		if alive != nil {
-			alive()
-		}
-		r.with(id, func(s *Service, nodeID datatype.NodeID) { s.reportCompleted(nodeID) })
-	}
-	h.EndpointInstalled = func(ep *client.Endpoint) {
-		if installed != nil {
-			installed(ep)
-		}
-		r.with(id, func(s *Service, nodeID datatype.NodeID) { s.w.endpointAdded(nodeID) })
-	}
-	h.Decommissioned = func() {
-		if decommissioned != nil {
-			decommissioned()
-		}
-		r.with(id, func(s *Service, nodeID datatype.NodeID) { s.nodeRemoved(nodeID) })
-	}
-	// A node that leaves the registry without a decommission (Forget,
-	// Erase, the cull) fires Deleted only; it is forgotten all the same.
-	// After a decommission this runs a second time and finds nothing left
-	// (review II, R2-P2-fabric-08). The node's operational id goes with
-	// it: the node is gone from the registry (R2-P6-bound-2209).
-	h.Deleted = func() {
-		if deleted != nil {
-			deleted()
-		}
-		r.with(id, func(s *Service, nodeID datatype.NodeID) { s.nodeRemoved(nodeID) })
-		r.forget(id)
-	}
-	return h
+}
+
+// startedUp is node id's StartUp event.
+func (r *Reports) startedUp(id string) {
+	r.with(id, func(s *Service, nodeID datatype.NodeID) { s.w.startedUp(nodeID) })
+}
+
+// alive is node id's applied report batch.
+func (r *Reports) alive(id string) {
+	r.with(id, func(s *Service, nodeID datatype.NodeID) { s.reportCompleted(nodeID) })
+}
+
+// endpointInstalled is a new endpoint of node id.
+func (r *Reports) endpointInstalled(id string) {
+	r.with(id, func(s *Service, nodeID datatype.NodeID) { s.w.endpointAdded(nodeID) })
+}
+
+// decommissioned is node id's removal from the fabric.
+func (r *Reports) decommissioned(id string) {
+	r.with(id, func(s *Service, nodeID datatype.NodeID) { s.nodeRemoved(nodeID) })
+}
+
+// deleted is node id leaving the registry. A node that leaves without a
+// decommission (Forget, Erase, the cull) is deleted only; it is forgotten
+// all the same. After a decommission this runs a second time and finds
+// nothing left (review II, R2-P2-fabric-08). The node's operational id
+// goes with it: the node is gone from the registry (R2-P6-bound-2209).
+func (r *Reports) deleted(id string) {
+	r.with(id, func(s *Service, nodeID datatype.NodeID) { s.nodeRemoved(nodeID) })
+	r.forget(id)
 }

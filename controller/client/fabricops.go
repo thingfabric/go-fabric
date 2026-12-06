@@ -298,9 +298,7 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode)
 	}
 	r.log.Info("matter.controller.client.registry.commissioned", slog.String("node", n.ID()), slog.String("peer", peerAddressString(res.Address)))
-	if h := n.cfg.Hooks.Commissioned; h != nil {
-		h()
-	}
+	fire(n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
 	commissioner.ReportSubscribe(o.Progress, commissioner.StepStarted, nil)
 	if err := n.Start(ctx); err != nil {
 		commissioner.ReportSubscribe(o.Progress, commissioner.StepFailed, err)
@@ -541,9 +539,7 @@ func (r *Registry) decommission(ctx context.Context, n *Node) (PeerAddress, erro
 	if n.icd != nil {
 		n.icd.onDecommissioned()
 	}
-	if h := n.cfg.Hooks.Decommissioned; h != nil {
-		h()
-	}
+	fire(n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
 	return addr, nil
 }
 

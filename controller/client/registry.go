@@ -48,15 +48,12 @@ type RegistryConfig struct {
 	// controller.Config.ManualStart, so the controller's default is
 	// matter.js's.
 	AutoStart bool
-	// Node is the template of every node: its Hooks, Logger, Clock, Rand
-	// and FlushInterval. ID, Peer, Interaction and Store are the
+	// Node is the template of every node: its Logger, Clock, Rand and
+	// FlushInterval. ID, Peer, Interaction and Store are the
 	// registry's; the commissioning choices (AutoSubscribe,
 	// DefaultSubscription, NewlyCommissioned, NoInitialRead) are a
 	// commission's ([CommissionOptions]).
 	Node Config
-	// HooksFor, when set, returns the hooks of the node with local id in
-	// place of Node.Hooks, so a host tells its nodes' callbacks apart.
-	HooksFor func(id string) Hooks
 	// Logger receives the registry's diagnostics; nil discards them.
 	Logger *slog.Logger
 	// Clock paces the expiry of discovered addresses and nodes; nil is the
@@ -118,7 +115,10 @@ const idPrefix = "peer"
 // and CommissioningClient.commission refuses a node with a peer address
 // (CommissioningClient.ts:204-209).
 type Registry struct {
-	cfg   RegistryConfig
+	cfg RegistryConfig
+	// on are the observers of every node the registry holds
+	// (observers.go).
+	on    registryObservers
 	log   *slog.Logger
 	clock exchange.Clock
 	store Store
@@ -246,21 +246,20 @@ func (r *Registry) allocateIDLocked() string {
 	}
 }
 
-// nodeConfig is the template with the registry's fields and hooks
-// (hooksFor): every node the registry builds carries them, a node that
-// failed to load as well (R3-fsm-3801), so a chain the host passes as
-// HooksFor sees its Deleted. The caller sets holder to the node it built.
-func (r *Registry) nodeConfig(id string) (Config, *nodeHolder) {
+// nodeConfig is the template with the registry's fields: every node the
+// registry builds is the registry's — its events reach the registry's
+// observers — a node that failed to load as well (R3-fsm-3801), so a
+// registry observer sees its Deleted.
+func (r *Registry) nodeConfig(id string) Config {
 	cfg := r.cfg.Node
 	cfg.ID, cfg.Store, cfg.Peer, cfg.Interaction = id, r.store, nil, nil
-	holder := &nodeHolder{}
-	cfg.Hooks = r.hooksFor(id, holder)
+	cfg.owner = r
 	cfg.maxImageBytes = r.cfg.MaxImageBytesPerNode
 	cfg.AutoSubscribe, cfg.DefaultSubscription, cfg.NewlyCommissioned, cfg.NoInitialRead = false, nil, false, false
 	if cfg.Logger == nil {
 		cfg.Logger = r.log
 	}
-	return cfg, holder
+	return cfg
 }
 
 // restore builds a stored node, bound to its peer when its record has a
@@ -316,15 +315,14 @@ func storedPeerAddress(values map[datatype.AttributeID][]byte) *PeerAddress {
 // unavailable is the node of id that failed to load with cause: no image,
 // no peer, its store untouched until it is erased (Delete, Forget), its
 // Start and LoadError the cause, its PeerAddress stored, the address its
-// stored record names (nil for none), its hooks the registry's.
+// stored record names (nil for none), the registry's as any other.
 func (r *Registry) unavailable(id string, stored *PeerAddress, cause error) (*Node, error) {
-	cfg, holder := r.nodeConfig(id)
+	cfg := r.nodeConfig(id)
 	cfg.Store = unavailableStore{r.store}
 	n, err := newNode(cfg)
 	if err != nil {
 		return nil, err
 	}
-	holder.set(n)
 	n.loadErr = fmt.Errorf("%w: %q: %w", ErrLoadFailed, id, cause)
 	n.storedAddr = stored
 	return n, nil
@@ -346,15 +344,13 @@ func (unavailableStore) EraseCluster(string, datatype.EndpointNumber, datatype.C
 
 func (unavailableStore) EraseEndpoint(string, datatype.EndpointNumber) error { return nil }
 
-// build creates a node of id, bound to p when it is not nil, its hooks
-// the registry's.
+// build creates a node of id, bound to p when it is not nil, the
+// registry's.
 func (r *Registry) build(id string, p *peer.Peer) (*Node, error) {
-	cfg, holder := r.nodeConfig(id)
-	n, err := newNode(cfg)
+	n, err := newNode(r.nodeConfig(id))
 	if err != nil {
 		return nil, err
 	}
-	holder.set(n)
 	n.icd = newICDClient(n, icdEnv{table: r.icdTable, ownNodeID: r.ownNodeID})
 	if err := n.icd.load(n.storedICD); err != nil {
 		return nil, fmt.Errorf("client: loading node %q: icd registration: %w", id, err)
@@ -425,25 +421,6 @@ func (r *Registry) receiveCheckIn(payload []byte) bool {
 	return false
 }
 
-// nodeHolder hands a node's wrapped hooks the node they belong to.
-type nodeHolder struct {
-	// mu guards n.
-	mu sync.Mutex
-	n  *Node
-}
-
-func (h *nodeHolder) set(n *Node) {
-	h.mu.Lock()
-	h.n = n
-	h.mu.Unlock()
-}
-
-func (h *nodeHolder) get() *Node {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.n
-}
-
 // bindPeer couples the node with its protocol peer — #bindPeer
 // (CommissioningClient.ts:685-714): the node's peer and interaction are
 // set, and the record follows the peer's descriptor (#update, :721-741)
@@ -495,7 +472,7 @@ func (r *Registry) add(n *Node) {
 }
 
 // remove drops n and manages the expiry timer (Peers.ts:112 at db021da0),
-// then runs n's Deleted hook — once, for a node the registry held (review
+// then tells n's deleted observers — once, for a node the registry held (review
 // II, R2-P1-ctl-05).
 func (r *Registry) remove(n *Node) {
 	r.mu.Lock()
@@ -504,8 +481,8 @@ func (r *Registry) remove(n *Node) {
 	removed := len(r.nodes) < held
 	r.mu.Unlock()
 	r.manageExpiration()
-	if h := n.cfg.Hooks.Deleted; removed && h != nil {
-		h()
+	if removed {
+		fire(n, "deleted", &n.on.deleted, &n.all.deleted, struct{}{})
 	}
 }
 
@@ -813,33 +790,4 @@ func (r *Registry) ForAddress(addr PeerAddress, id string) (*Node, error) {
 	r.bindPeer(n, p)
 	r.add(n)
 	return n, perr
-}
-
-// hooksFor are a node's hooks: the host's, wrapped by the registry's
-// reactions (D6 of brief AL): the registry's work for an event runs
-// before the host's Event.
-func (r *Registry) hooksFor(id string, holder *nodeHolder) Hooks {
-	h := r.cfg.Node.Hooks
-	if r.cfg.HooksFor != nil {
-		h = r.cfg.HooksFor(id)
-	}
-	host := h.Event
-	h.Event = func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e EventData, value any) {
-		if n := holder.get(); n != nil {
-			r.onEvent(n, endpoint, cluster, event, value, n.deliveryLive.Load())
-		}
-		if host != nil {
-			host(endpoint, cluster, event, e, value)
-		}
-	}
-	hostAlive := h.SubscriptionAlive
-	h.SubscriptionAlive = func() {
-		if n := holder.get(); n != nil && n.latchLabel() {
-			r.goWork(func() { r.reconcileLabel(n) })
-		}
-		if hostAlive != nil {
-			hostAlive()
-		}
-	}
-	return h
 }

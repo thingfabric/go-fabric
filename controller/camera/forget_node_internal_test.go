@@ -10,7 +10,7 @@ import (
 )
 
 // TestForgottenNodeIsRemoved: a node that leaves the registry without a
-// decommission — Registry.Forget fires Hooks.Deleted only — is forgotten
+// decommission — Registry.Forget fires OnNodeDeleted only — is forgotten
 // by the camera service as a decommissioned one is: the requestor's
 // sessions of the node go (review II, R2-P2-fabric-08).
 func TestForgottenNodeIsRemoved(t *testing.T) {

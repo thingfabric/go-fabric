@@ -941,7 +941,7 @@ func (m *Manager) preparePeerForUpdate(n *client.Node) (prepared, bool) {
 // manager observes a node through once it prepared it for an update —
 // softwareVersion$Changed, startUp and subscriptionStatusChanged
 // (SoftwareUpdateManager.ts:964-990 at db91886c). The controller feeds
-// them from every node's hooks (client.RegistryConfig.HooksFor).
+// them from its observers of every node (client.Registry.OnNode…).
 
 // NodeChanged takes a change of the node's image.
 func (m *Manager) NodeChanged(n *client.Node) { m.versionMaybeChanged(n) }
@@ -2551,7 +2551,7 @@ func (m *Manager) RemoveConsent(p Peer, version uint32) {
 }
 
 // NodeDeleted forgets the node at p at once, when it left the registry
-// (client.Hooks.Deleted): its consent (reported as [UpdateConsentChanged],
+// (client.Registry.OnNodeDeleted): its consent (reported as [UpdateConsentChanged],
 // Go-only), a startUp suppression, the update found for it, what the
 // manager observed of it, its reboot arming, its attempts and its BDX
 // scope (a transfer that runs is closed). Its queued update leaves the

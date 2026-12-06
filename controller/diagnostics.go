@@ -371,46 +371,25 @@ func (c *Controller) peerAdded(p *peer.Peer) {
 // gauge is taken again.
 func (c *Controller) peerRemoved(*peer.Peer) { c.gaugeSessions() }
 
-// diagHooks chains the trace in front of inner's hooks: a connection-state
-// transition is recorded, a commissioned node's ICD Check-Ins are watched
-// and a decommissioned node's no longer; inner's hooks run after.
-func (c *Controller) diagHooks(inner func(id string) client.Hooks) func(id string) client.Hooks {
-	return func(id string) client.Hooks {
-		h := inner(id)
-		state := h.ConnectionStateChanged
-		h.ConnectionStateChanged = func(s client.ConnectionState) {
-			c.connectionStateChanged(id, s)
-			if state != nil {
-				state(s)
-			}
+// observeTrace observes every node for the trace, before the update
+// manager and the host (openRegistry): a connection-state transition is
+// recorded, a commissioned node's ICD Check-Ins are watched and a
+// decommissioned node's no longer.
+func (c *Controller) observeTrace(r *client.Registry) {
+	r.OnNodeConnectionStateChanged(func(n *client.Node, s client.ConnectionState) {
+		c.connectionStateChanged(n.ID(), s)
+	})
+	r.OnNodeCommissioned(func(n *client.Node) {
+		if c.nodeByID(n.ID()) == n {
+			c.watchICD(n)
 		}
-		commissioned := h.Commissioned
-		h.Commissioned = func() {
-			if n := c.nodeByID(id); n != nil {
-				c.watchICD(n)
-			}
-			if commissioned != nil {
-				commissioned()
-			}
+	})
+	r.OnNodeDecommissioned(func(n *client.Node) {
+		if c.nodeByID(n.ID()) == n {
+			c.unwatchICD(n)
 		}
-		decommissioned := h.Decommissioned
-		h.Decommissioned = func() {
-			if n := c.nodeByID(id); n != nil {
-				c.unwatchICD(n)
-			}
-			if decommissioned != nil {
-				decommissioned()
-			}
-		}
-		deleted := h.Deleted
-		h.Deleted = func() {
-			c.unwatchDeletedICD(id)
-			if deleted != nil {
-				deleted()
-			}
-		}
-		return h
-	}
+	})
+	r.OnNodeDeleted(func(n *client.Node) { c.unwatchDeletedICD(n.ID()) })
 }
 
 // nodeByID is the registry's node with local id, nil before the registry

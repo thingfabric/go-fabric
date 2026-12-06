@@ -70,27 +70,26 @@ type liveRegHooks struct {
 	changed chan struct{}
 }
 
-func (h *liveRegHooks) hooksFor(string) client.Hooks {
-	return client.Hooks{
-		SubscriptionAlive: func() {
+// observe registers the recorder on every node of r.
+func (h *liveRegHooks) observe(r *client.Registry) {
+	r.OnNodeSubscriptionAlive(func(*client.Node) {
+		h.mu.Lock()
+		h.alive++
+		h.mu.Unlock()
+	})
+	r.OnNodeEvent(func(_ *client.Node, e client.RecordedEvent) {
+		if e.Path.Cluster == basicinfo.ClusterID && e.Path.Event == basicinfo.EventStartUp {
 			h.mu.Lock()
-			h.alive++
+			h.startUp++
 			h.mu.Unlock()
-		},
-		Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, _ any) {
-			if cluster == basicinfo.ClusterID && event == basicinfo.EventStartUp {
-				h.mu.Lock()
-				h.startUp++
-				h.mu.Unlock()
-			}
-		},
-		Changed: func() {
-			select {
-			case h.changed <- struct{}{}:
-			default:
-			}
-		},
-	}
+		}
+	})
+	r.OnNodeChanged(func(*client.Node) {
+		select {
+		case h.changed <- struct{}{}:
+		default:
+		}
+	})
 }
 
 func (h *liveRegHooks) count(f *int) int {
@@ -196,12 +195,13 @@ func (lr *liveRegistry) registry(t *testing.T) *client.Registry {
 	t.Helper()
 	r, err := client.NewRegistry(client.RegistryConfig{
 		Store: lr.store, Commissioner: lr.com, Peers: lr.set, Exchanges: lr.mgr, Fabrics: []*commissioner.Fabric{lr.fabric},
-		Subscriptions: lr.subs, AutoStart: true, Logger: discardLog(), Clock: lr.clock, HooksFor: lr.hooks.hooksFor,
+		Subscriptions: lr.subs, AutoStart: true, Logger: discardLog(), Clock: lr.clock,
 		Node: client.Config{Logger: discardLog(), Rand: func() float64 { return 0 }},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	lr.hooks.observe(r)
 	t.Cleanup(func() { _ = r.Close(context.Background()) })
 	return r
 }

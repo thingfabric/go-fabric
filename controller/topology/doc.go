@@ -26,8 +26,8 @@
 // debounce after a node's change, a periodic rebuild, [Service.Refresh]
 // re-reading the diagnostics of every online node, and
 // [Service.OnChanged] observers called only when the graph moved.
-// [Changes] carries the nodes' hooks to the service; it is installed on
-// the controller.Config before controller.New.
+// [New] observes the nodes' changes on the controller's registry, built
+// before or after the controller started.
 // [Service.AddSource] merges nodes the controller has not commissioned —
 // a [Source] the service builds from but never reads.
 //

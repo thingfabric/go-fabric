@@ -369,11 +369,9 @@ entries directly.
 `get_network_topology`:
 
 ```go
-var changes topology.Changes
-changes.Install(&cfg) // before controller.New: the nodes' hooks reach the service
 ctrl, err := controller.New(ctx, cfg)
 // …
-svc := topology.New(ctrl, topology.Config{Changes: &changes, Clock: cfg.Clock})
+svc := topology.New(ctrl, topology.Config{Clock: cfg.Clock}) // observes ctrl.Registry()
 defer svc.Close()
 svc.OnChanged(func(t topology.Topology) { /* push it */ })
 ```
@@ -385,7 +383,7 @@ node the client was shown and that is removed before the next debounced
 rebuild is still told as removed. `Topology` is a pure read, as
 matterjs-server's `getTopology` is.
 
-**Costs.** A node's change hook says that a report applied, not which
+**Costs.** A node's change event says that a report applied, not which
 cluster: every report schedules a debounced rebuild (matterjs-server
 filters to the four network clusters), so a burst is bounded at five
 debounces, or a node that reports every second would hold every rebuild

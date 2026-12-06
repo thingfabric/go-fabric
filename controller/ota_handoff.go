@@ -11,8 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
-// otaHandoffs are the update manager's NodeDeleted calls the node hooks
-// handed to goroutines (ota.go otaHooks, decision 219). Close waits for
+// otaHandoffs are the update manager's NodeDeleted calls the node
+// observers handed to goroutines (ota.go observeOTA, decision 219). Close waits for
 // each, within its ctx, until its NodeDeleted returned — the only release.
 // Since C-17 NodeDeleted reports no event for the deleted node — its
 // queued update ends silently (#forgetPeer,
@@ -33,33 +33,36 @@ type otaHandoffs struct {
 	open    int                                   // hand-offs not yet released
 	idle    chan struct{}                         // closed when open reaches 0 while Close waits
 
-	// lastPeers holds, per node id, the address that node's hooks hand
-	// NodeDeleted (ota.go otaHooks): set by every hook that saw the node
+	// lastPeers holds, per node id, the address that node's observers hand
+	// NodeDeleted (ota.go observeOTA): set by every observer that saw the node
 	// with an address, and seeded by startOTA for the nodes the registry
 	// restored, so a node no hook saw is still forgotten (review II,
 	// R2-C2-fsm-2302).
 	lastPeers sync.Map // string → *atomic.Pointer[softwareupdate.Peer]
 }
 
-// track registers the address cell of node id's hooks.
-func (h *otaHandoffs) track(id string) *atomic.Pointer[softwareupdate.Peer] {
-	cell := &atomic.Pointer[softwareupdate.Peer]{}
-	h.lastPeers.Store(id, cell)
+// cell is node id's address cell, made on first use.
+func (h *otaHandoffs) cell(id string) *atomic.Pointer[softwareupdate.Peer] {
+	v, _ := h.lastPeers.LoadOrStore(id, &atomic.Pointer[softwareupdate.Peer]{})
+	cell, _ := v.(*atomic.Pointer[softwareupdate.Peer])
 	return cell
 }
 
-// untrack drops cell, node id's, once its Deleted ran.
-func (h *otaHandoffs) untrack(id string, cell *atomic.Pointer[softwareupdate.Peer]) {
-	h.lastPeers.CompareAndDelete(id, cell)
+// take drops node id's cell once its Deleted ran and returns the address
+// it held, nil when none was seen.
+func (h *otaHandoffs) take(id string) *softwareupdate.Peer {
+	v, ok := h.lastPeers.LoadAndDelete(id)
+	if !ok {
+		return nil
+	}
+	cell, _ := v.(*atomic.Pointer[softwareupdate.Peer])
+	return cell.Load()
 }
 
-// seed gives node id's cell the address p unless a hook set one already.
+// seed gives node id's cell the address p unless an observer set one
+// already.
 func (h *otaHandoffs) seed(id string, p softwareupdate.Peer) {
-	if v, ok := h.lastPeers.Load(id); ok {
-		if cell, ok := v.(*atomic.Pointer[softwareupdate.Peer]); ok {
-			cell.CompareAndSwap(nil, &p)
-		}
-	}
+	h.cell(id).CompareAndSwap(nil, &p)
 }
 
 // otaHandoff is one NodeDeleted call; released once it returned or

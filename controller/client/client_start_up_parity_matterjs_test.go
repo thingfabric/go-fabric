@@ -30,14 +30,14 @@ func TestClientStartUpParity(t *testing.T) {
 		t.Parallel()
 		var mu sync.Mutex
 		startUps := 0
-		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-			rc.Node.Hooks.Event = func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, _ any) {
+		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+			observeHooks(r, nodeHooks{Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, _ any) {
 				if cluster == basicinfo.ClusterID && event == basicinfo.EventStartUp {
 					mu.Lock()
 					startUps++
 					mu.Unlock()
 				}
-			}
+			}})
 		}}})
 		addr, _ := cp.node.PeerAddress()
 		live := fabrictestseam.Peers(cp.pair.Controller).Get(addr).NewestSession()

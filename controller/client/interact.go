@@ -61,7 +61,7 @@ type SubscribeRequest struct {
 // gets the report as the peer sent it, its chunks merged.
 //
 // A host's read returns its events in the Report only: they reach neither
-// Hooks.Event nor the persisted event cursor — matter.js
+// OnEvent nor the persisted event cursor — matter.js
 // ClientNodeInteraction.ts:97-98 passes the request's own emitEvents,
 // which a plain read leaves unset (ClientStructure.ts:412).
 func (n *Node) Read(ctx context.Context, req ReadRequest) (*Report, error) {

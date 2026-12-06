@@ -106,7 +106,8 @@ func (o *otaTH) observeEvents(fn func(cluster datatype.ClusterID, event datatype
 	o.mu.Unlock()
 }
 
-func (o *otaTH) event(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e client.EventData, value any) {
+func (o *otaTH) event(_ *client.Node, rec client.RecordedEvent) {
+	cluster, event, e, value := rec.Path.Cluster, rec.Path.Event, rec.EventData, rec.Decoded
 	o.mu.Lock()
 	obs := slices.Clone(o.observers)
 	o.mu.Unlock()
@@ -128,7 +129,6 @@ func (th *goTH) otaProvider(label string) (*otaTH, error) {
 	}
 	c, err := gocontroller.New(th.ctx, gocontroller.Config{
 		DB: db, Attestation: attestation.TestStore(), Label: label, Logger: th.log,
-		HooksFor: func(string) client.Hooks { return client.Hooks{Event: o.event} },
 		OTA: &gocontroller.OTAConfig{
 			Images: o.images, AllowTestImages: true,
 			ScriptQueryImage: o.scriptQuery, ScriptApplyUpdate: o.scriptApply, OnProviderExchange: o.record,
@@ -139,6 +139,8 @@ func (th *goTH) otaProvider(label string) (*otaTH, error) {
 	}
 	th.ctrls = append(th.ctrls, c)
 	o.ctrl = c
+	// The controller starts with no node, so the observer misses none.
+	c.Registry().OnNodeEvent(o.event)
 	// The provider is the controller itself: RootNodeID at its provider
 	// endpoint (phase 37, one identity).
 	o.nodeID, o.endpoint = c.Fabric().RootNodeID, gocontroller.OTAProviderEndpoint

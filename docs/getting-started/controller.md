@@ -661,24 +661,33 @@ The calls below cover what a resident controller program (a daemon that
 serves other clients) needs beyond pairing and the four interactions.
 Each names its matter.js counterpart in its doc comment.
 
-### Hooks per node
+### Observers per node
 
-`Config.Node.Hooks` is one set of hooks for every node.
-`Config.HooksFor(id)` returns the hooks of the node with that local id
-instead, so a host attributes a report, an event or a subscription signal
-to its node, as matter.js gives each paired node its own events.
+Each event of a node has its own registration: `Node.OnChanged`,
+`Node.OnEvent`, `Node.OnSubscriptionAlive`, `Node.OnConnectionStateChanged`
+and the rest, each `func(…) (stop func())`, as matter.js gives each paired
+node its own events. `Controller.Registry()` carries the same events for
+every node of the registry, the node first (`Registry.OnNodeChanged(func(n
+*client.Node))`, `Registry.OnNodeEvent(func(n *client.Node, e
+client.RecordedEvent))`, …), so a host attributes a report, an event or a
+subscription signal to its node. Observers run in the order they were
+registered, a node's own before the registry's; the controller's trace and
+update manager register first. A registration sees the events from the
+moment it is made: a host that observes its nodes from their start sets
+`Config.ManualStart`, registers, and calls `Registry().Start`. A panicking
+observer is contained and logged; the others still run.
 
-The hooks of a subscription report run on the node's ordered job queue,
+The observers of a subscription report run on the node's ordered job queue,
 after the report's StatusResponse, so a hook may block without holding the
 peer's exchange. `Node.Stop` and `Node.Close` (and with them
 `Registry.Stop`, `Decommission`, `Forget` and `Close`) drain that queue
-within their context, so a hook must not call them. A hook still blocked
+within their context, so an observer must not call them. An observer still blocked
 when the context ends makes them return the context's error: the node is
 offline and its flush timer stopped, and the queue runs its jobs to their
 end and then the store's final flush as its last job — the stop completes
-by itself when the hook returns. A second `Node.Stop`, `Node.Close`,
+by itself when the observer returns. A second `Node.Stop`, `Node.Close`,
 `Registry.Stop` or `Registry.Close` waits for it within its own context
-and returns nil once it is complete. A database closed before the hook
+and returns nil once it is complete. A database closed before the observer
 returned loses that final flush; the write is refused once and not
 retried. A node whose stop failed is not erased and stays in the
 registry. `Node.Start` and `Node.SetDefaultSubscription` wait for the
@@ -688,7 +697,7 @@ node, a `SetDefaultSubscription` that does has not replaced the default
 subscription — the one a started node held has ended — and either call
 can be made again.
 
-*Source: `controller/client/config.go` (`Hooks`), `controller/client/node.go` (`Node.Stop`), `controller/client/jobs.go`.*
+*Source: `controller/client/observers.go`, `controller/client/node.go` (`Node.Stop`), `controller/client/jobs.go`.*
 
 ### JSON values
 

@@ -19,7 +19,7 @@ import (
 
 // TestBlockingHookDoesNotDelayStatusResponse (W4-ctlim-04): a subscription
 // report's final StatusResponse goes out before the image, the store and
-// the host hooks see the report, so a blocking Hooks.Changed does not hold
+// the host hooks see the report, so a blocking OnChanged does not hold
 // it. Mirrors matter.js ClientStructure.ts:417-439 ("Serial FIFO for
 // deferred persist/emit so Status.Success is not gated on internal and
 // consumer data processing") and InteractionMessenger.ts:1020-1045.
@@ -30,26 +30,24 @@ func TestBlockingHookDoesNotDelayStatusResponse(t *testing.T) {
 	release := make(chan struct{})
 	alive := make(chan struct{}, 1)
 	sr := newScriptedRegistry(t, seedCommissioned(3), func(c *client.RegistryConfig) {
-		c.HooksFor = func(string) client.Hooks {
-			return client.Hooks{
-				Changed: func() {
-					if !armed.Load() {
-						return
-					}
-					select {
-					case entered <- struct{}{}:
-					default:
-					}
-					<-release
-				},
-				SubscriptionAlive: func() {
-					select {
-					case alive <- struct{}{}:
-					default:
-					}
-				},
-			}
-		}
+		withHooks(c, nodeHooks{
+			Changed: func() {
+				if !armed.Load() {
+					return
+				}
+				select {
+				case entered <- struct{}{}:
+				default:
+				}
+				<-release
+			},
+			SubscriptionAlive: func() {
+				select {
+				case alive <- struct{}{}:
+				default:
+				}
+			},
+		})
 	})
 	n := sr.reg.Get("peer1")
 	const id = 0x51

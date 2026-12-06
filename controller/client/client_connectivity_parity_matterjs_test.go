@@ -140,12 +140,12 @@ func TestClientConnectivityParity(t *testing.T) {
 		t.Parallel()
 		var mu sync.Mutex
 		alive := 0
-		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-			rc.Node.Hooks.SubscriptionAlive = func() {
+		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+			observeHooks(r, nodeHooks{SubscriptionAlive: func() {
 				mu.Lock()
 				alive++
 				mu.Unlock()
-			}
+			}})
 		}}})
 		if err := cp.pair.Device.Stop(parityCtx(t)); err != nil {
 			t.Fatal(err)

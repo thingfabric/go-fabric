@@ -26,7 +26,7 @@ import (
 // its stored address, and when the registry forgets it the update manager
 // forgets that address (logged ota.manager.node_deleted) and the consent
 // the host gave for it goes. Before the fix the unavailable node did not
-// carry the controller's HooksFor chain, so startOTA's seed found no
+// carry the controller's per-node hooks, so startOTA's seed found no
 // address cell and NodeDeleted never ran for it.
 func TestOTAForgetsADeletedNodeThatFailedToLoad(t *testing.T) {
 	t.Parallel()

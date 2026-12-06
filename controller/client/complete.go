@@ -153,9 +153,7 @@ func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o Co
 	now := r.clock.Now()
 	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.CommissionedAt = now }))
 	r.log.Info("matter.controller.client.registry.commissioning_completed", slog.String("node", n.ID()), slog.String("peer", peerAddressString(addr)))
-	if h := n.cfg.Hooks.Commissioned; h != nil {
-		h()
-	}
+	fire(n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
 	return perr, nil
 }
 

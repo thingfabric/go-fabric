@@ -54,11 +54,13 @@ func reportsOn(t *testing.T, n int) (*Reports, controller.Config, *atomic.Int32,
 // every report reached the service once per Install.
 func TestReportsInstallIsIdempotent(t *testing.T) {
 	t.Parallel()
-	_, once, onceReads, onceSvc := reportsOn(t, 1)
-	once.HooksFor("n").SubscriptionAlive()
+	onceR, once, onceReads, onceSvc := reportsOn(t, 1)
+	_ = once
+	onceR.alive("n")
 	onceSvc.w.wait()
-	_, twice, twiceReads, twiceSvc := reportsOn(t, 2)
-	twice.HooksFor("n").SubscriptionAlive()
+	twiceR, twice, twiceReads, twiceSvc := reportsOn(t, 2)
+	_ = twice
+	twiceR.alive("n")
 	twiceSvc.w.wait()
 	if onceReads.Load() == 0 || twiceReads.Load() != onceReads.Load() {
 		t.Errorf("a report read the image %d times after two Installs, %d after one", twiceReads.Load(), onceReads.Load())
@@ -71,16 +73,15 @@ func TestReportsInstallIsIdempotent(t *testing.T) {
 // by it. Before, the map kept every node ever seen.
 func TestReportsForgetDeletedNode(t *testing.T) {
 	t.Parallel()
-	r, cfg, _, _ := reportsOn(t, 1)
-	h := cfg.HooksFor("n")
-	h.Decommissioned()
+	r, _, _, _ := reportsOn(t, 1)
+	r.decommissioned("n")
 	r.mu.Lock()
 	_, kept := r.known["n"]
 	r.mu.Unlock()
 	if !kept {
 		t.Fatal("the decommission forgot the node's id before Deleted")
 	}
-	h.Deleted()
+	r.deleted("n")
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if len(r.known) != 0 {

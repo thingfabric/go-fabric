@@ -292,77 +292,52 @@ func (a armerSession) Peer() exchange.PeerAddress {
 func (a armerSession) Initiator() bool      { return a.c.initiated(a.s) }
 func (a armerSession) CreatedAt() time.Time { return a.s.CreatedAt() }
 
-// otaHooks feeds every node's hooks to the update manager before the
-// program's — the manager is built after the registry, so each hook reads
-// it when it runs.
-func (c *Controller) otaHooks(user func(id string) client.Hooks) func(id string) client.Hooks {
-	return func(id string) client.Hooks {
-		var h client.Hooks
-		if user != nil {
-			h = user(id)
+// observeOTA feeds every node's events to the update manager, before the
+// host's observers (the controller registers first, openRegistry). The
+// manager is built after the registry, so each observer reads it when it
+// runs, and it acts only for a node the registry holds.
+func (c *Controller) observeOTA(r *client.Registry) {
+	held := func(n *client.Node) (*softwareupdate.Manager, bool) {
+		m := c.ota.Load()
+		if m == nil || r.Get(n.ID()) != n {
+			return nil, false
 		}
-		inner := h
-		nodeOf := func() *client.Node {
-			if r := c.registry.Load(); r != nil {
-				return r.Get(id)
-			}
-			return nil
+		// The node's address as the last observer saw it: Deleted runs
+		// once the registry no longer holds the node. A node no observer
+		// saw — restored and never started, or unavailable — has it from
+		// startOTA's seed (otaHandoffs.lastPeers).
+		if p, ok := n.PeerAddress(); ok {
+			c.otaHandoffs.cell(n.ID()).Store(&p)
 		}
-		// lastPeer is the node's address as the last hook saw it: Deleted
-		// runs once the registry no longer holds the node, so nodeOf is nil
-		// there. A node no hook saw — restored and never started, or
-		// unavailable — has it from startOTA's seed (otaHandoffs.lastPeers).
-		lastPeer := c.otaHandoffs.track(id)
-		seen := func(n *client.Node) {
-			if p, ok := n.PeerAddress(); ok {
-				lastPeer.Store(&p)
-			}
-		}
-		h.Changed = func() {
-			if m, n := c.ota.Load(), nodeOf(); m != nil && n != nil {
-				seen(n)
-				m.NodeChanged(n)
-			}
-			if inner.Changed != nil {
-				inner.Changed()
-			}
-		}
-		// The manager forgets a node that left the registry at once — its
-		// consent and its queued update, the update without an event (review
-		// II, R2-P6-bound-1914, decision 219; C-17). Deleted can run inside
-		// the registry's fabric operation (Erase, a peer's leave), and
-		// NodeDeleted's queue run may call the host's OnUpdateFailed for
-		// another node: it runs on its own goroutine, after the hook
-		// returned, so a host callback that starts a fabric operation does
-		// not wait for the one running. Close waits for it within its ctx
-		// (otaHandoffs).
-		h.Deleted = func() {
-			c.otaHandoffs.untrack(id, lastPeer)
-			if p := lastPeer.Load(); p != nil {
-				c.otaNodeDeleted(*p)
-			}
-			if inner.Deleted != nil {
-				inner.Deleted()
-			}
-		}
-		h.Event = func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e client.EventData, value any) {
-			if m, n := c.ota.Load(), nodeOf(); m != nil && n != nil {
-				seen(n)
-				m.NodeEvent(n, endpoint, cluster, event, value)
-			}
-			if inner.Event != nil {
-				inner.Event(endpoint, cluster, event, e, value)
-			}
-		}
-		h.SubscriptionStatusChanged = func(active bool) {
-			if m, n := c.ota.Load(), nodeOf(); m != nil && n != nil {
-				seen(n)
-				m.NodeSubscription(n, active)
-			}
-			if inner.SubscriptionStatusChanged != nil {
-				inner.SubscriptionStatusChanged(active)
-			}
-		}
-		return h
+		return m, true
 	}
+	r.OnNodeChanged(func(n *client.Node) {
+		if m, ok := held(n); ok {
+			m.NodeChanged(n)
+		}
+	})
+	// The manager forgets a node that left the registry at once — its
+	// consent and its queued update, the update without an event (review
+	// II, R2-P6-bound-1914, decision 219; C-17). Deleted can run inside
+	// the registry's fabric operation (Erase, a peer's leave), and
+	// NodeDeleted's queue run may call the host's OnUpdateFailed for
+	// another node: it runs on its own goroutine, after the observer
+	// returned, so a host callback that starts a fabric operation does
+	// not wait for the one running. Close waits for it within its ctx
+	// (otaHandoffs).
+	r.OnNodeDeleted(func(n *client.Node) {
+		if p := c.otaHandoffs.take(n.ID()); p != nil {
+			c.otaNodeDeleted(*p)
+		}
+	})
+	r.OnNodeEvent(func(n *client.Node, e client.RecordedEvent) {
+		if m, ok := held(n); ok {
+			m.NodeEvent(n, e.Path.Endpoint, e.Path.Cluster, e.Path.Event, e.Decoded)
+		}
+	})
+	r.OnNodeSubscriptionStatusChanged(func(n *client.Node, active bool) {
+		if m, ok := held(n); ok {
+			m.NodeSubscription(n, active)
+		}
+	})
 }

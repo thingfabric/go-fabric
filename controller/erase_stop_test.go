@@ -49,23 +49,22 @@ func TestEraseWaitsForTheNodesStop(t *testing.T) {
 	release := make(chan struct{})
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	var nodes *sqlstore.Store
-	site, dev, c, n := sitePair(t, fabrictest.Topology{}, func(cfg *controller.Config) {
+	site, dev, c, n := sitePairObserved(t, fabrictest.Topology{}, func(cfg *controller.Config) {
 		nodes = sqlstore.New(cfg.DB)
 		// The store is written by the queue's final flush, not by a timer
 		// that might run while the hook is held.
 		cfg.Node.FlushInterval = time.Hour
-		cfg.HooksFor = func(string) client.Hooks {
-			return client.Hooks{Changed: func() {
-				if !armed.Load() {
-					return
-				}
-				select {
-				case entered <- struct{}{}:
-					<-release
-				default:
-				}
-			}}
-		}
+	}, func(r *client.Registry) {
+		r.OnNodeChanged(func(*client.Node) {
+			if !armed.Load() {
+				return
+			}
+			select {
+			case entered <- struct{}{}:
+				<-release
+			default:
+			}
+		})
 	})
 	t.Cleanup(releaseOnce) // a failing test still lets the queue end
 
@@ -126,21 +125,20 @@ func TestConcurrentErasesOfAStoppingNode(t *testing.T) {
 	release := make(chan struct{})
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	var nodes *sqlstore.Store
-	site, dev, c, _ := sitePair(t, fabrictest.Topology{}, func(cfg *controller.Config) {
+	site, dev, c, _ := sitePairObserved(t, fabrictest.Topology{}, func(cfg *controller.Config) {
 		nodes = sqlstore.New(cfg.DB)
 		cfg.Node.FlushInterval = time.Hour
-		cfg.HooksFor = func(string) client.Hooks {
-			return client.Hooks{Changed: func() {
-				if !armed.Load() {
-					return
-				}
-				select {
-				case entered <- struct{}{}:
-					<-release
-				default:
-				}
-			}}
-		}
+	}, func(r *client.Registry) {
+		r.OnNodeChanged(func(*client.Node) {
+			if !armed.Load() {
+				return
+			}
+			select {
+			case entered <- struct{}{}:
+				<-release
+			default:
+			}
+		})
 	})
 	t.Cleanup(releaseOnce)
 
@@ -195,21 +193,20 @@ func TestEraseDuringAnotherClose(t *testing.T) {
 	release := make(chan struct{})
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	var nodes *sqlstore.Store
-	site, dev, c, n := sitePair(t, fabrictest.Topology{}, func(cfg *controller.Config) {
+	site, dev, c, n := sitePairObserved(t, fabrictest.Topology{}, func(cfg *controller.Config) {
 		nodes = sqlstore.New(cfg.DB)
 		cfg.Node.FlushInterval = time.Hour
-		cfg.HooksFor = func(string) client.Hooks {
-			return client.Hooks{Changed: func() {
-				if !armed.Load() {
-					return
-				}
-				select {
-				case entered <- struct{}{}:
-					<-release
-				default:
-				}
-			}}
-		}
+	}, func(r *client.Registry) {
+		r.OnNodeChanged(func(*client.Node) {
+			if !armed.Load() {
+				return
+			}
+			select {
+			case entered <- struct{}{}:
+				<-release
+			default:
+			}
+		})
 	})
 	t.Cleanup(releaseOnce)
 
@@ -271,20 +268,19 @@ func TestSecondCloseWaitsForTheNodesStop(t *testing.T) {
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
 	releaseOnce := sync.OnceFunc(func() { close(release) })
-	site, dev, c, _ := sitePair(t, fabrictest.Topology{}, func(cfg *controller.Config) {
+	site, dev, c, _ := sitePairObserved(t, fabrictest.Topology{}, func(cfg *controller.Config) {
 		cfg.Node.FlushInterval = time.Hour
-		cfg.HooksFor = func(string) client.Hooks {
-			return client.Hooks{Changed: func() {
-				if !armed.Load() {
-					return
-				}
-				select {
-				case entered <- struct{}{}:
-					<-release
-				default:
-				}
-			}}
-		}
+	}, func(r *client.Registry) {
+		r.OnNodeChanged(func(*client.Node) {
+			if !armed.Load() {
+				return
+			}
+			select {
+			case entered <- struct{}{}:
+				<-release
+			default:
+			}
+		})
 	})
 	t.Cleanup(releaseOnce)
 

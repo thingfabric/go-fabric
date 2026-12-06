@@ -111,7 +111,7 @@ func oneInteraction(chunks ...*report) *report {
 func bridgePeer(t *testing.T) (*Node, *recorder, *warnRecorder) {
 	t.Helper()
 	rec, logs := &recorder{}, &warnRecorder{}
-	n, err := New(Config{ID: "n", Store: &MemoryStore{}, Interaction: interaction.Bind(nil, interaction.Config{}), Hooks: rec.hooks(), Logger: slog.New(logs)})
+	n, err := New(Config{ID: "n", Store: &MemoryStore{}, Interaction: interaction.Bind(nil, interaction.Config{}), observe: rec.observe, Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -517,7 +517,7 @@ func TestClientBridgeStructureNestedAggregatorParity(t *testing.T) {
 		var announced, detached []uint16
 		// endpointInstalled(BridgedNodeEndpoint): an endpoint whose
 		// DeviceTypeList names BridgedNode.
-		n.cfg.Hooks.EndpointInstalled = func(ep *Endpoint) {
+		n.OnEndpointInstalled(func(ep *Endpoint) {
 			c := ep.Cluster(descriptor.ClusterID)
 			if c == nil {
 				return
@@ -542,7 +542,7 @@ func TestClientBridgeStructureNestedAggregatorParity(t *testing.T) {
 			if a == nil {
 				detached = append(detached, uint16(ep.Number()))
 			}
-		}
+		})
 		n.apply(wildcard, &nestedInteraction(func(ep datatype.EndpointNumber) bool { return ep == datatype.EndpointNumber(silent) }).r, true)
 		mu.Lock()
 		early := slices.Clone(announced)

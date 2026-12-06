@@ -31,10 +31,8 @@ func TestICDReportDrivenLITFlipKeepsSubscriptionLive(t *testing.T) {
 	)
 	record := func(active bool) { mu.Lock(); statuses = append(statuses, active); mu.Unlock() }
 	p := newICDPair(t, icdPairOptions{
-		cfg: icdLITConfig(true),
-		controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-			rc.Node.Hooks.SubscriptionStatusChanged = record
-		}},
+		cfg:        icdLITConfig(true),
+		controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) { observeHooks(r, nodeHooks{SubscriptionStatusChanged: record}) }},
 	})
 	forceSIT(t, p)
 	p.register(t, uncovered)

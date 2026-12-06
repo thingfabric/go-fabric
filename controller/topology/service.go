@@ -34,7 +34,7 @@ const (
 )
 
 // Config configures a [Service]; the zero value is matterjs-server's
-// defaults on the system clock, without change hooks.
+// defaults on the system clock.
 type Config struct {
 	// Debounce is the trailing debounce of a change-driven rebuild: every
 	// change restarts it, but a burst of changes waits at most
@@ -42,7 +42,7 @@ type Config struct {
 	// [DefaultDebounce].
 	Debounce time.Duration
 	// Periodic is the interval of the periodic rebuild, which catches what
-	// arrives without a change hook; 0 is [DefaultPeriodic].
+	// arrives without a node event; 0 is [DefaultPeriodic].
 	Periodic time.Duration
 	// RefreshTimeout bounds a [Service.Refresh]: no read starts after it;
 	// 0 is [DefaultRefreshTimeout].
@@ -54,9 +54,6 @@ type Config struct {
 	// deadline and stamps CollectedAt; nil is the system clock. The
 	// controller's own (controller.Config.Clock) is the natural choice.
 	Clock clock.Clock
-	// Changes carries the nodes' hooks to the service; nil leaves the
-	// service with its periodic rebuild and [Service.Refresh] alone.
-	Changes *Changes
 	// BorderRouters is the border-router registry the service builds
 	// with and rebuilds on; nil is the controller's own
 	// (controller.Controller.BorderRouters) for [New], none otherwise.
@@ -130,7 +127,7 @@ func (m clientMember) read(ctx context.Context, paths []client.AttributePath) er
 // after a [Service.Refresh]. matterjs-server at 0bd06f22 schedules a
 // rebuild for an attribute change of NetworkCommissioning,
 // GeneralDiagnostics, ThreadNetworkDiagnostics and WiFiNetworkDiagnostics
-// only (NetworkTopologyService.ts:46, :161-166); client.Hooks.Changed carries no
+// only (NetworkTopologyService.ts:46, :161-166); a node's changed event carries no
 // path, so here every applied report schedules one — the debounce
 // collapses a burst, and the hash keeps an unchanged graph from reaching
 // the observers.
@@ -156,6 +153,8 @@ type Service struct {
 	nextObs   int
 	sources   []Source
 	unwatchBR func()
+	// unwatchNodes stops observing the members' changes; nil without.
+	unwatchNodes func()
 	// logged are the claim collisions logged, by kind and value (logMu).
 	logMu  sync.Mutex
 	logged map[string]bool
@@ -173,10 +172,17 @@ type flight struct {
 }
 
 // New starts a service over ctrl's commissioned nodes (controller.Nodes).
-// cfg.Changes, installed on ctrl's configuration before controller.New,
-// brings the nodes' changes; the controller's border-router registry,
-// unless cfg.BorderRouters names another, classifies the Thread
-// neighbours; the periodic rebuild starts at once.
+// It observes the nodes' changes on ctrl's registry from the moment it is
+// built, whenever that is — a node's applied report or read, its
+// connection-state change, its commission and its decommission schedule a
+// rebuild — matterjs-server's attributeChanged, nodeAvailabilityChanged,
+// nodeAdded and nodeDecommissioned at 0bd06f22
+// (NetworkTopologyService.ts:161-169) — and so does its leaving the
+// registry (a Forget, an Erase, a cull), which no decommission announces
+// (review II, rework of R2-P2-fabric-08). The controller's border-router
+// registry, unless cfg.BorderRouters names another, classifies the Thread
+// neighbours; the periodic rebuild starts at once. Over a controller
+// whose Close has begun it observes nothing and rebuilds on its timer.
 func New(ctrl *controller.Controller, cfg Config) *Service {
 	if cfg.BorderRouters == nil {
 		if r := ctrl.BorderRouters(); r != nil {
@@ -190,10 +196,35 @@ func New(ctrl *controller.Controller, cfg Config) *Service {
 			out[i] = clientMember{n}
 		}
 		return out
+	}, func(changed func()) (stop func()) {
+		return observeNodes(ctrl.Registry(), changed)
 	}, cfg)
 }
 
-func newService(members func() []member, cfg Config) *Service {
+// observeNodes calls changed for every node event that schedules a
+// rebuild; nothing over a nil registry. It only restarts a timer, so it
+// is safe on a node's job queue.
+func observeNodes(r *client.Registry, changed func()) (stop func()) {
+	if r == nil {
+		return func() {}
+	}
+	stops := []func(){
+		r.OnNodeChanged(func(*client.Node) { changed() }),
+		r.OnNodeConnectionStateChanged(func(*client.Node, client.ConnectionState) { changed() }),
+		r.OnNodeCommissioned(func(*client.Node) { changed() }),
+		r.OnNodeDecommissioned(func(*client.Node) { changed() }),
+		r.OnNodeDeleted(func(*client.Node) { changed() }),
+	}
+	return func() {
+		for _, stop := range stops {
+			stop()
+		}
+	}
+}
+
+// newService starts a service over members; watch, when not nil, tells it
+// of the members' changes until the service closes.
+func newService(members func() []member, watch func(changed func()) (stop func()), cfg Config) *Service {
 	if cfg.Debounce <= 0 {
 		cfg.Debounce = DefaultDebounce
 	}
@@ -211,8 +242,8 @@ func newService(members func() []member, cfg Config) *Service {
 	s.mu.Lock()
 	s.armPeriodicLocked()
 	s.mu.Unlock()
-	if cfg.Changes != nil {
-		cfg.Changes.attach(s)
+	if watch != nil {
+		s.unwatchNodes = watch(s.changed)
 	}
 	if cfg.BorderRouters != nil {
 		// A border router added, updated or removed schedules a rebuild
@@ -504,7 +535,7 @@ func (s *Service) runWithDeadline(tasks []func()) {
 
 // maxDebounceBursts bounds a burst: its rebuild runs at the latest this
 // many debounces after its first change. Every applied report of every
-// node is a change here (Changes.Install), where matterjs-server
+// node is a change here (observeNodes), where matterjs-server
 // schedules only on a diagnostics attribute it reads; without the bound
 // one node that reports more often than every debounce — a power meter —
 // would hold off every change-driven rebuild until the periodic one
@@ -590,7 +621,7 @@ func sortedKeys(m map[int]func(Topology)) []int {
 }
 
 // Close stops the timers, cancels the reads of a refresh in flight, drops
-// the sources and detaches from [Config].Changes; nothing is told afterwards
+// the sources and stops observing the nodes; nothing is told afterwards
 // (NetworkTopologyService.ts:247-258, matterjs-server at 0bd06f22). It
 // returns once no observer is being called and every refresh and timer
 // rebuild has returned (review #154), so an observer must not call it. It
@@ -611,8 +642,8 @@ func (s *Service) Close() {
 	}
 	s.mu.Unlock()
 	s.cancel()
-	if s.cfg.Changes != nil {
-		s.cfg.Changes.detach(s)
+	if s.unwatchNodes != nil {
+		s.unwatchNodes()
 	}
 	if s.unwatchBR != nil {
 		s.unwatchBR()
@@ -646,99 +677,4 @@ func hashTopology(t Topology) string {
 		Connections []Connection
 	}{nodes, conns})
 	return string(b)
-}
-
-// Changes carries the hooks of a controller's nodes to the [Service]s
-// built with it ([Config].Changes). The zero value is ready; install it on
-// the controller's configuration before controller.New:
-//
-//	var changes topology.Changes
-//	changes.Install(&cfg)
-//	ctrl, err := controller.New(ctx, cfg)
-//	…
-//	svc := topology.New(ctrl, topology.Config{Changes: &changes, Clock: cfg.Clock})
-//	defer svc.Close()
-type Changes struct {
-	mu   sync.Mutex
-	subs []*Service
-}
-
-// Install wraps cfg's node hooks — cfg.HooksFor, else the template
-// cfg.Node.Hooks — so a node's applied report or read (Changed), its
-// connection-state change, its commission and its decommission also
-// schedule a rebuild of the attached services — matterjs-server's
-// attributeChanged, nodeAvailabilityChanged, nodeAdded and
-// nodeDecommissioned at 0bd06f22 (NetworkTopologyService.ts:161-169) —
-// and so does its leaving the registry (Deleted: a Forget, an Erase, a
-// cull), which no decommission announces (review II, rework of
-// R2-P2-fabric-08).
-// The host's hooks run first and keep their behaviour; the service's part
-// only restarts a timer, so it is safe on the node's job queue. The
-// composition follows the controller's own OTA hooks.
-func (c *Changes) Install(cfg *controller.Config) {
-	user := cfg.HooksFor
-	template := cfg.Node.Hooks
-	cfg.HooksFor = func(id string) client.Hooks {
-		h := template
-		if user != nil {
-			h = user(id)
-		}
-		return c.wrap(h)
-	}
-}
-
-func (c *Changes) wrap(h client.Hooks) client.Hooks {
-	changed, state, commissioned, decommissioned, deleted := h.Changed, h.ConnectionStateChanged, h.Commissioned, h.Decommissioned, h.Deleted
-	h.Changed = func() {
-		if changed != nil {
-			changed()
-		}
-		c.notify()
-	}
-	h.ConnectionStateChanged = func(st client.ConnectionState) {
-		if state != nil {
-			state(st)
-		}
-		c.notify()
-	}
-	h.Commissioned = func() {
-		if commissioned != nil {
-			commissioned()
-		}
-		c.notify()
-	}
-	h.Decommissioned = func() {
-		if decommissioned != nil {
-			decommissioned()
-		}
-		c.notify()
-	}
-	h.Deleted = func() {
-		if deleted != nil {
-			deleted()
-		}
-		c.notify()
-	}
-	return h
-}
-
-func (c *Changes) attach(s *Service) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.subs = append(c.subs, s)
-}
-
-func (c *Changes) detach(s *Service) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.subs = slices.DeleteFunc(c.subs, func(x *Service) bool { return x == s })
-}
-
-func (c *Changes) notify() {
-	c.mu.Lock()
-	subs := slices.Clone(c.subs)
-	c.mu.Unlock()
-	for _, s := range subs {
-		s.changed()
-	}
 }

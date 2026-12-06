@@ -54,14 +54,14 @@ func TestClientStructureOffloadParity(t *testing.T) {
 		var presses []any
 		p := site.UncommissionedPair(fabrictest.PairOptions{
 			Device: fabrictest.Topology{Bridged: []node.Endpoint{sw}},
-			Controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-				rc.Node.Hooks.Event = func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, v any) {
+			Controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+				observeHooks(r, nodeHooks{Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, v any) {
 					if cluster == swdef.ClusterID && event == swdef.EventInitialPress {
 						mu.Lock()
 						presses = append(presses, v)
 						mu.Unlock()
 					}
-				}
+				}})
 			}},
 		})
 		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{})
