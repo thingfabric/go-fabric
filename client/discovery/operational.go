@@ -76,7 +76,7 @@ func (s *Service) Resolve(ctx context.Context) ([]Address, error) {
 // ctx ends before a new address is known and [ErrClosed] when the cache
 // closes.
 func (n *Names) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
-	svc := n.Service(compressedFabricID, nodeID)
+	svc := n.Service(compressedFabricID, nodeID) //nolint:contextcheck // the view lives on the cache's own loop until Close below; Resolve takes ctx
 	defer svc.Close()
 	found, err := svc.Resolve(ctx)
 	if err != nil {

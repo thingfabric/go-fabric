@@ -1408,6 +1408,16 @@ func (n *Node) Start(ctx context.Context) error {
 	return nil
 }
 
+// reestablishFormerSubscriptions attaches the node's operational resolver
+// (attachOperationalResolver) and re-establishes the former subscriptions;
+// work, Start's count, is paused while it waits on the controllers.
+func (n *Node) reestablishFormerSubscriptions(ctx context.Context, work *countedWork) {
+	n.attachOperationalResolver()
+	work.pause()
+	n.br.ReestablishFormerSubscriptions(ctx)
+	work.resume()
+}
+
 // startLocked is Start's work; the lifecycle slot is held. It fails only before it has
 // started anything (see Start): every fallible step comes first.
 func (n *Node) startLocked(ctx context.Context) error {
@@ -1505,10 +1515,7 @@ func (n *Node) startLocked(ctx context.Context) error {
 	// would mark it again from this stale count.
 	n.commissioned.Store(err == nil && stored > 0)
 	loaded := n.loadStoredFabrics(ctx, fabrics)
-	n.attachOperationalResolver()
-	work.pause()
-	n.br.ReestablishFormerSubscriptions(ctx)
-	work.resume()
+	n.reestablishFormerSubscriptions(ctx, work)
 	if n.root.OTARequestor != nil {
 		if err := n.root.OTARequestor.Start(ctx); err != nil {
 			n.logger.Warn("ota.requestor_start", slog.Any("err", err))
