@@ -318,7 +318,8 @@ func (n *Node) Invoke(ctx context.Context, path CommandPath, fields spec.Encodab
 // with #invokeWithSplitting (packages/protocol/src/action/client/ClientInteraction.ts:654-737
 // at db021da0) behind ClientNodeInteraction.invoke
 // (packages/node/src/node/client/ClientNodeInteraction.ts). A batch's
-// exchange failure is the error; the Results of the other batches stand.
+// exchange failure is the error and the Err of each of its commands'
+// Results; the Results of the other batches stand.
 func (n *Node) InvokeBatch(ctx context.Context, cmds []CommandRequest, opts InvokeOptions) ([]Result, error) {
 	ia, err := n.interaction()
 	if err != nil {

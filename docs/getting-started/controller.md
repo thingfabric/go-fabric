@@ -913,7 +913,11 @@ commands go in batches of the peer's `Node.MaxPathsPerInvoke()` (its
 session parameters; 1 when it reported none), each batch on an exchange of
 its own, in parallel, as matter.js splits an invoke. A command's own status
 is its `Result.Status` — `NoCommandResponse` for a command the peer did not
-answer — and not an error; the error is an exchange that failed.
+answer — and not an error; the error is an exchange that failed. Every
+command of a batch whose exchange failed has that failure as its
+`Result.Err`, and its `Status` means nothing: read a `Result` only when its
+`Err` is nil. With `SuppressResponse` no answer comes back and the results
+are nil.
 
 ### OTA push
 
