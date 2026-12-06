@@ -126,7 +126,7 @@ func (n *Node) buildOTAProvider() error {
 		// The provider reports the statuses to the node's listeners,
 		// whichever manager runs.
 		OnAttemptStatus: func(peer OTAPeer, status OTAUpdateStatus, version uint32) {
-			n.otaStatusListeners.emit(n.logger, "ota_provider_status", otaProviderStatus{peer, status, version})
+			n.otaStatusListeners.Emit(n.logger, observerPanic, "ota_provider_status", otaProviderStatus{peer, status, version})
 		},
 	}
 	if cfg.Manager != nil {
@@ -164,7 +164,7 @@ func (n *Node) OnOTAProviderStatus(fn func(peer OTAPeer, status OTAUpdateStatus,
 	if fn == nil {
 		return func() {}
 	}
-	return n.otaStatusListeners.add(func(s otaProviderStatus) { fn(s.peer, s.status, s.version) })
+	return n.otaStatusListeners.Add(func(s otaProviderStatus) { fn(s.peer, s.status, s.version) })
 }
 
 // OnOTAProviderStatusAsync is [Node.OnOTAProviderStatus] with fn queued on
@@ -174,7 +174,7 @@ func (n *Node) OnOTAProviderStatusAsync(fn func(peer OTAPeer, status OTAUpdateSt
 	if fn == nil {
 		return func() {}
 	}
-	return n.otaStatusListeners.add(func(s otaProviderStatus) {
+	return n.otaStatusListeners.Add(func(s otaProviderStatus) {
 		n.queued("ota_provider_status", func() { fn(s.peer, s.status, s.version) })
 	})
 }

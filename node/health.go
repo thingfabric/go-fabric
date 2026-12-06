@@ -64,7 +64,7 @@ func (n *Node) startHealthProbe() {
 	if h == nil {
 		return
 	}
-	p := &healthProbe{onSample: func(s HealthSample) { n.healthListeners.emit(n.logger, "health_sample", s) }}
+	p := &healthProbe{onSample: func(s HealthSample) { n.healthListeners.Emit(n.logger, observerPanic, "health_sample", s) }}
 	p.stop = bridge.StartHealthProbeWithClock(n.life, n.cfg.Clock, n.br, p, h.Interval)
 	n.healthMu.Lock()
 	n.health = p
@@ -91,7 +91,7 @@ func (n *Node) stopHealthProbe() {
 // goroutine and must not block; [Node.OnHealthSampleAsync] queues it
 // instead. It returns the unsubscribe function (ADR 0025 principle 8).
 func (n *Node) OnHealthSample(fn func(HealthSample)) (unsubscribe func()) {
-	return n.healthListeners.add(fn)
+	return n.healthListeners.Add(fn)
 }
 
 // OnHealthSampleAsync is [Node.OnHealthSample] with fn queued on the
@@ -101,7 +101,7 @@ func (n *Node) OnHealthSampleAsync(fn func(HealthSample)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}
-	return n.healthListeners.add(func(s HealthSample) { n.queued("health_sample", func() { fn(s) }) })
+	return n.healthListeners.Add(func(s HealthSample) { n.queued("health_sample", func() { fn(s) }) })
 }
 
 // Health returns the health probe's last verdict; false before the first

@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/serialqueue"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
@@ -161,9 +162,16 @@ type Node struct {
 	// Observers' session hooks (sessions_events.go).
 	sessionEvents sessionEvents
 	// healthListeners and otaStatusListeners are the host's On…
-	// callbacks of the health probe and the OTA provider.
-	healthListeners    listeners[HealthSample]
-	otaStatusListeners listeners[otaProviderStatus]
+	// callbacks of the health probe and the OTA provider, in registration
+	// order. Every node event follows the one callback rule (ADR 0025
+	// principle 8): `On…` runs the callback inline on the event's
+	// goroutine, `On…Async` queues it on the node's callback goroutine, and
+	// both return the unsubscribe function — as matter.js's node events are
+	// Observables a handler attaches to with `on` and detaches from with
+	// `off` (packages/general/src/util/Observable.ts:55, :70 at db021da0).
+	// A callback's panic is contained and logged as observerPanic.
+	healthListeners    obs.Listeners[HealthSample]
+	otaStatusListeners obs.Listeners[otaProviderStatus]
 	// attestationErr is the load error of Attestation.Files under
 	// BlockCommissioningOnError (attestation.go).
 	attestationErr error
@@ -1075,15 +1083,15 @@ func (n *Node) observedFabricInstalled(ctx context.Context, fabricIndex datatype
 	n.dropFabricState(ctx, fabricIndex)
 	n.fabricInstalled(ctx, fabricIndex, uint64(fabricID), uint64(nodeID), rootPublicKey)
 	n.setAnnounced(fabricIndex, true)
-	obs := n.observerList()
-	if !slices.ContainsFunc(obs, func(o Observers) bool { return o.OnFabricAdded != nil }) {
+	list := n.observerList()
+	if !slices.ContainsFunc(list, func(o Observers) bool { return o.OnFabricAdded != nil }) {
 		return
 	}
 	info := FabricInfo{FabricIndex: fabricIndex, FabricID: fabricID, NodeID: nodeID, RootPublicKey: append([]byte(nil), rootPublicKey...)}
 	if stored, ok := n.fabricInfo(ctx, fabricIndex); ok {
 		info.CompressedFabricID = stored.CompressedFabricID
 	}
-	for _, o := range obs {
+	for _, o := range list {
 		if fn := o.OnFabricAdded; fn != nil {
 			observe(n.logger, "fabric_added", func() { fn(info) })
 		}
@@ -1370,12 +1378,12 @@ func (n *Node) leaveRadioWhenCommissioned() {
 // notifyFabricUpdated runs every OnFabricUpdated with the fabric as the
 // store now holds it.
 func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	obs := n.observerList()
-	if !slices.ContainsFunc(obs, func(o Observers) bool { return o.OnFabricUpdated != nil }) {
+	list := n.observerList()
+	if !slices.ContainsFunc(list, func(o Observers) bool { return o.OnFabricUpdated != nil }) {
 		return
 	}
 	info, _ := n.fabricInfo(ctx, fabricIndex)
-	for _, o := range obs {
+	for _, o := range list {
 		if fn := o.OnFabricUpdated; fn != nil {
 			observe(n.logger, "fabric_updated", func() { fn(info) })
 		}
