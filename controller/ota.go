@@ -43,7 +43,9 @@ import (
 // removes them.
 type OTAConfig struct {
 	// Images is the image store and the ledger lookups; nil is an
-	// in-memory store without ledgers, which offers local images only.
+	// in-memory store without ledgers, which finds only the images the
+	// host stores in it — a local one is offered only with
+	// AllowLocalImages, a test-net one only with AllowTestImages.
 	Images *softwareupdate.Images
 	// AllowTestImages, AllowLocalImages, UpdateCheck,
 	// AnnounceAsDefaultProvider, AnnouncementInterval, MaxBDXBlockSize,

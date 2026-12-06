@@ -20,10 +20,11 @@
 // [Config].AnnounceAsDefaultProvider it also writes itself as each node's
 // default provider once a day.
 //
-// The provider itself is node/'s: matter.js serves it from the
+// The provider itself is the device side's: matter.js serves it from the
 // controller's own ServerNode, and the controller of this module mounts
-// the same server (cluster/core.OTAProvider) on a node of its own on the
-// fabric, the manager as its image source, consent and apply policy and
-// the observer of its statuses (controller.Config.OTA). There is no second
-// provider implementation.
+// the same server (cluster/core.OTAProvider) at controller.OTAProviderEndpoint
+// of its own endpoint tree, served under the controller's one operational
+// identity, with the manager as its image source, consent and apply policy
+// and the observer of its statuses (controller.Config.OTA). There is no
+// second provider implementation and no second node.
 package softwareupdate

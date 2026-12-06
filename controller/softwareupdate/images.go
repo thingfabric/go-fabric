@@ -27,7 +27,7 @@ import (
 
 // The image store: the storage half of matter.js's DclOtaUpdateService
 // (packages/protocol/src/dcl/DclOtaUpdateService.ts at db91886c) over the
-// ledger lookups of controller/dcl (dcl.OTAVersions) — stored images by
+// ledger lookups of package dcl (dcl.OTAVersions) — stored images by
 // vendor, product, mode and version, the update check over stored images
 // and the ledgers, and the download of a ledger's image into the store.
 
