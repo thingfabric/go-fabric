@@ -333,7 +333,7 @@ func TestManagerCleanupPurgesTestImagesParity(t *testing.T) {
 // hands every event to the test's on.
 func (r *managerRig) record(ev softwareupdate.UpdateEvent) {
 	r.mu.Lock()
-	switch ev.Kind {
+	switch ev.Kind { //nolint:exhaustive // the rig counts the two outcomes; on sees every kind
 	case softwareupdate.UpdateFailed:
 		r.failed = append(r.failed, ev.Peer)
 	case softwareupdate.UpdateDone:

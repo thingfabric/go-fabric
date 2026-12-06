@@ -7,18 +7,19 @@
 // storage half of its DclOtaUpdateService
 // (packages/protocol/src/dcl/DclOtaUpdateService.ts).
 //
-// A [Manager] keeps the update queue of the controller's commissioned
-// nodes: it checks the ledgers and the stored images ([Images]) for
-// updates, asks the host for consent ([Config].OnUpdateAvailable) or
-// queues an update it holds a consent for ([Manager.AddUpdateConsent],
-// [Manager.ForceUpdate]), announces the provider to one node at a time
-// (AnnounceOTAProvider, reason UpdateAvailable), follows the update's
-// status through the provider, and detects the outcome — the new version,
-// a reboot into the old one, a resubscription after a restart that did not
-// apply — arming the reboot re-subscription of client/peer
-// (RebootResubscribeArmer) while the node applies. With
-// [Config].AnnounceAsDefaultProvider it also writes itself as each node's
-// default provider once a day.
+// The manager itself is the controller's (controller/internal/updates,
+// built from controller.Config.OTA, driven through
+// controller.SoftwareUpdates): it keeps the update queue of the
+// controller's commissioned nodes, checks the ledgers and the stored
+// images ([Images]) for updates, queues an update it holds a consent for,
+// announces the provider to one node at a time (AnnounceOTAProvider,
+// reason UpdateAvailable), follows the update's status through the
+// provider, and detects the outcome — the new version, a reboot into the
+// old one, a resubscription after a restart that did not apply — arming
+// the reboot re-subscription of client/peer (RebootResubscribeArmer) while
+// the node applies. This package holds what a host handles of it: the
+// image store, the targets, consents and queue entries, the check policy
+// and the [UpdateEvent]s.
 //
 // The provider itself is the device side's: matter.js serves it from the
 // controller's own ServerNode, and the controller of this module mounts

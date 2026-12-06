@@ -23,8 +23,7 @@ func TestContextPeerAdded(t *testing.T) {
 	var mu sync.Mutex
 	var added []handshake.PeerAddress
 	sessions := map[handshake.PeerAddress]int{}
-	var h *harness
-	h = newHarness(t, nil)
+	h := newHarness(t, nil)
 	h.set.OnPeerAdded(func(p *Peer) {
 		if !h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it
 			t.Errorf("peer %v is not in the set yet", p.Address())
@@ -176,8 +175,7 @@ func TestContextPeerRemoved(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	var removed []handshake.PeerAddress
-	var h *harness
-	h = newHarness(t, nil)
+	h := newHarness(t, nil)
 	h.set.OnPeerRemoved(func(p *Peer) {
 		if h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it
 			t.Errorf("peer %v is still in the set", p.Address())

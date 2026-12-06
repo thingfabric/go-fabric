@@ -637,7 +637,7 @@ func (c *Controller) openPeers(pctx peer.Context) (err error) {
 	// The controller observes its peers as a host would: the reboot armer
 	// first, then the diagnostic trace.
 	c.peers.OnPeerAdded(func(p *peer.Peer) {
-		p.OnSessionAdded(func(s *exchange.Session) { c.sessionAdded(p, s) })
+		p.OnSessionAdded(c.sessionAdded)
 	})
 	c.peers.OnPeerAdded(c.peerAdded)
 	c.peers.OnPeerRemoved(c.peerRemoved)

@@ -244,7 +244,7 @@ type armerObserver struct {
 
 // sessionAdded feeds a peer's new session to the armer
 // (RebootResubscribeArmer.ts:133-164 at db91886c).
-func (c *Controller) sessionAdded(p *peer.Peer, s *exchange.Session) {
+func (c *Controller) sessionAdded(s *exchange.Session) {
 	if c.armer != nil && s.IsSecure() {
 		c.armer.SessionAdded(armerSession{s: s, c: c})
 	}

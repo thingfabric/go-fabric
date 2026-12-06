@@ -384,7 +384,7 @@ func TestOTAPushScriptedProvider(t *testing.T) {
 func (r *otaRig) record(ev softwareupdate.UpdateEvent) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	switch ev.Kind {
+	switch ev.Kind { //nolint:exhaustive // the rig records what its cases count
 	case softwareupdate.UpdateStatus:
 		r.statuses = append(r.statuses, ev.Status)
 	case softwareupdate.UpdateDone:
