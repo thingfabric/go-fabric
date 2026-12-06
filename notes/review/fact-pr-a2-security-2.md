@@ -42,6 +42,9 @@ Inventar — dort „laut Inventar, nicht nachgelesen".
   Eintrag in `by_design.md` oder im Findings-Register gefunden
   (`grep MAX_64BIT_TIME` ohne Treffer). Kandidat für das Findings-Register,
   nicht für diesen PR.
+- Korrigiert durch `fact-pr-a-fixes-read.md` Punkt 3: in (a) passiert matter.js
+  die Prüfungen und antwortet FAILURE, nichts gespeichert
+  (`FabricGroups.ts:144-146`, `CommandInvokeResponse.ts:509-520`); umgesetzt als R7.
 
 ### A2 OperationalCredentials (AddNOC, UpdateNOC, CSR, AddTrustedRoot) — hält
 
