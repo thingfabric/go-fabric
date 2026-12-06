@@ -40,19 +40,19 @@ type recordingPaseHandler struct {
 	pake1Err      error
 }
 
-func (h *recordingPaseHandler) ProcessPBKDFParamRequest(_ []byte) (opcode uint8, payload []byte, err error) {
+func (h *recordingPaseHandler) ProcessPBKDFParamRequest(_ []byte) (mrp.HandshakeReply, error) {
 	h.pbkdfCalls.Add(1)
-	return 0, nil, nil
+	return mrp.HandshakeReply{}, nil
 }
 
-func (h *recordingPaseHandler) ProcessPake1(_ []byte) (opcode uint8, payload []byte, err error) {
+func (h *recordingPaseHandler) ProcessPake1(_ []byte) (mrp.HandshakeReply, error) {
 	h.pake1Calls.Add(1)
-	return h.pake1RespCode, h.pake1Resp, h.pake1Err
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(h.pake1RespCode), Payload: h.pake1Resp}, h.pake1Err
 }
 
-func (h *recordingPaseHandler) ProcessPake3(_ []byte) (opcode uint8, payload []byte, err error) {
+func (h *recordingPaseHandler) ProcessPake3(_ []byte) (mrp.HandshakeReply, error) {
 	h.pake3Calls.Add(1)
-	return 0, nil, nil
+	return mrp.HandshakeReply{}, nil
 }
 
 // recordingCaseHandler implements CaseHandler and records every call.
@@ -69,19 +69,19 @@ type recordingCaseHandler struct {
 	sigma2ResumeErr      error
 }
 
-func (h *recordingCaseHandler) ProcessSigma1(_ []byte) (opcode uint8, payload []byte, err error) {
+func (h *recordingCaseHandler) ProcessSigma1(_ []byte) (mrp.HandshakeReply, error) {
 	h.sigma1Calls.Add(1)
-	return h.sigma1RespCode, h.sigma1Resp, h.sigma1Err
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(h.sigma1RespCode), Payload: h.sigma1Resp}, h.sigma1Err
 }
 
-func (h *recordingCaseHandler) ProcessSigma3(_ []byte) (opcode uint8, payload []byte, err error) {
+func (h *recordingCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, error) {
 	h.sigma3Calls.Add(1)
-	return 0, nil, nil
+	return mrp.HandshakeReply{}, nil
 }
 
-func (h *recordingCaseHandler) ProcessSigma2Resume(_ []byte) (opcode uint8, payload []byte, err error) {
+func (h *recordingCaseHandler) ProcessSigma2Resume(_ []byte) (mrp.HandshakeReply, error) {
 	h.sigma2ResumeCalls.Add(1)
-	return h.sigma2ResumeRespCode, h.sigma2ResumeResp, h.sigma2ResumeErr
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(h.sigma2ResumeRespCode), Payload: h.sigma2ResumeResp}, h.sigma2ResumeErr
 }
 
 // recordingAckHandler implements AckHandler and records every Discharge call,
@@ -549,7 +549,7 @@ func TestResolvePaseHandler_NoneFallsBackToNoop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		h := b.resolvePaseHandler(onExchange(1))
-		_, _, err := h.ProcessPake1(nil)
+		_, err := h.ProcessPake1(nil)
 		if !errors.Is(err, ErrPaseHandlerMissing) {
 			t.Errorf("want ErrPaseHandlerMissing from noop, got %v", err)
 		}
@@ -787,17 +787,17 @@ type errorCaseHandler struct {
 	resp     []byte
 }
 
-func (h *errorCaseHandler) ProcessSigma1(_ []byte) (opcode uint8, payload []byte, err error) {
+func (h *errorCaseHandler) ProcessSigma1(_ []byte) (mrp.HandshakeReply, error) {
 	h.calls.Add(1)
-	return h.respCode, h.resp, h.err
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(h.respCode), Payload: h.resp}, h.err
 }
 
-func (h *errorCaseHandler) ProcessSigma3(_ []byte) (opcode uint8, payload []byte, err error) {
-	return 0, nil, h.err
+func (h *errorCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, h.err
 }
 
-func (h *errorCaseHandler) ProcessSigma2Resume(_ []byte) (opcode uint8, payload []byte, err error) {
-	return 0, nil, h.err
+func (h *errorCaseHandler) ProcessSigma2Resume(_ []byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, h.err
 }
 
 // TestHandleCase_SigmaRejectSendsStatusReport verifies that a genuine
@@ -861,7 +861,7 @@ func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 	})
 
 	t.Run("invalid_point_uses_invalid_parameter_code", func(t *testing.T) {
-		// ErrInvalidPoint maps to SCStatusProtocolInvalidParameter.
+		// ErrInvalidPoint maps to SecureChannelStatusInvalidParam.
 		// The UDP send will fail silently; we only verify the error
 		// is propagated and the handler was invoked.
 		t.Parallel()
@@ -889,19 +889,19 @@ type errorPaseHandler struct {
 	calls atomic.Int32
 }
 
-func (h *errorPaseHandler) ProcessPBKDFParamRequest(_ []byte) (opcode uint8, payload []byte, err error) {
+func (h *errorPaseHandler) ProcessPBKDFParamRequest(_ []byte) (mrp.HandshakeReply, error) {
 	h.calls.Add(1)
-	return 0, nil, h.err
+	return mrp.HandshakeReply{}, h.err
 }
 
-func (h *errorPaseHandler) ProcessPake1(_ []byte) (opcode uint8, payload []byte, err error) {
+func (h *errorPaseHandler) ProcessPake1(_ []byte) (mrp.HandshakeReply, error) {
 	h.calls.Add(1)
-	return 0, nil, h.err
+	return mrp.HandshakeReply{}, h.err
 }
 
-func (h *errorPaseHandler) ProcessPake3(_ []byte) (opcode uint8, payload []byte, err error) {
+func (h *errorPaseHandler) ProcessPake3(_ []byte) (mrp.HandshakeReply, error) {
 	h.calls.Add(1)
-	return 0, nil, h.err
+	return mrp.HandshakeReply{}, h.err
 }
 
 // TestHandlePase_ErrorPath_InvokesStatusReport verifies that a genuine PASE
@@ -950,16 +950,15 @@ func TestHandlePase_MissingHandler_NoStatusReport(t *testing.T) {
 func TestCloseSessionNeedsGeneralSuccess(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name     string
-		general  uint16
-		protocol uint32
-		code     uint16
-		closes   bool
+		name   string
+		report mrp.StatusReport
+		closes bool
 	}{
-		{"CloseSession", mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), scStatusProtocolCloseSession, true},
-		{"general failure", mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), scStatusProtocolCloseSession, false},
-		{"another protocol", mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID) + 1, scStatusProtocolCloseSession, false},
-		{"another code", mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, false},
+		{"CloseSession", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, true},
+		{"general failure", mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, false},
+		{"another protocol", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID + 1, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, false},
+		{"another vendor", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, VendorID: 0xFFF1, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, false},
+		{"another code", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusSuccess)}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -967,7 +966,7 @@ func TestCloseSessionNeedsGeneralSuccess(t *testing.T) {
 				b := newStartedBridge(t)
 				reg := &fakeSessionRegistry{}
 				b.AttachSessionRegistry(reg)
-				report := mrp.EncodeStatusReport(c.general, c.protocol, c.code, nil)
+				report := c.report.Encode()
 				if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 1}, scProto(mrp.SCOpcodeStatusReport, 5, false, 0), report); err != nil {
 					t.Fatal(err)
 				}
@@ -1085,7 +1084,7 @@ func TestSigma3StepKeepsTheParamsItTook(t *testing.T) {
 	own := &sessionparams.Parameters{SessionIdleInterval: 300}
 	h := &paramsThenOtherHandler{params: own}
 	step := &sigma3Step{handler: h}
-	if _, _, err := processSigma3With(h, []byte{0x15, 0x18}, step); err != nil {
+	if _, err := processSigma3With(h, []byte{0x15, 0x18}, step); err != nil {
 		t.Fatal(err)
 	}
 	h.set(&sessionparams.Parameters{SessionIdleInterval: 5000})
@@ -1120,7 +1119,7 @@ func TestSigma1StepKeepsWhatItTook(t *testing.T) {
 	own := &sessionparams.Parameters{SessionIdleInterval: 300}
 	h := &paramsThenOtherHandler{params: own}
 	step := &sigma1Step{handler: h}
-	if _, _, err := processSigma1With(h, []byte{0x15, 0x18}, step); err != nil {
+	if _, err := processSigma1With(h, []byte{0x15, 0x18}, step); err != nil {
 		t.Fatal(err)
 	}
 	h.set(&sessionparams.Parameters{SessionIdleInterval: 5000})

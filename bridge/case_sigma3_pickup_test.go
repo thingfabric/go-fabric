@@ -41,7 +41,7 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, s2, err := a.ProcessSigma1(s1)
+	_, s2, err := replyParts(a.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := a.ProcessSigma3(s3); err == nil {
+	if _, err := a.ProcessSigma3(s3); err == nil {
 		t.Fatal("the Sigma3 pickup error did not come back")
 	}
 	if _, est := a.establishedSession(); est {
@@ -77,7 +77,7 @@ func TestCaseSetOnEstablishedBesideSigma3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, s2, err := a.ProcessSigma1(s1)
+	_, s2, err := replyParts(a.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,6 +91,6 @@ func TestCaseSetOnEstablishedBesideSigma3(t *testing.T) {
 			a.SetOnEstablished(func(sigma.Established) error { return nil })
 		}
 	})
-	_, _, _, _, _ = a.processSigma3(s3)
+	_, _, _, _ = a.processSigma3(s3)
 	wg.Wait()
 }

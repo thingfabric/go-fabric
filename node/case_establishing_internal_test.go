@@ -59,7 +59,8 @@ func newEstablishingRigLogged(t *testing.T, logger *slog.Logger) *establishingRi
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, sigma2, err := adapter.ProcessSigma1(sigma1)
+	sigma2Reply, err := adapter.ProcessSigma1(sigma1)
+	sigma2 := sigma2Reply.Payload
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -67,7 +68,7 @@ func newEstablishingRigLogged(t *testing.T, logger *slog.Logger) *establishingRi
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
-	if _, _, err := adapter.ProcessSigma3(sigma3); err != nil {
+	if _, err := adapter.ProcessSigma3(sigma3); err != nil {
 		t.Fatalf("ProcessSigma3: %v", err)
 	}
 	snap := bridgeseam.CaseResponder(adapter)

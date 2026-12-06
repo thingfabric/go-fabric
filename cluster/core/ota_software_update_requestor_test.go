@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // Every test names the OtaSoftwareUpdateRequestorServer.ts lines (matter.js
@@ -272,7 +273,7 @@ func serveImage(p *pipe, image []byte, fail bdx.StatusCode) {
 		return
 	}
 	if fail != 0 {
-		_ = p.Send(ctx, bdx.SecureChannelProtocolID, bdx.OpcodeStatusReport, bdx.EncodeStatusReport(bdx.GeneralFailure, fail))
+		_ = p.Send(ctx, bdx.SecureChannelProtocolID, bdx.OpcodeStatusReport, mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: bdx.ProtocolID, Protocol: uint16(fail)}.Encode())
 		return
 	}
 	init, _ := bdx.DecodeInit(m.Payload)

@@ -342,8 +342,7 @@ func TestTCPInboundCloseSessionClosesConn(t *testing.T) {
 		Initiator: true, Opcode: mrp.SCOpcodeStatusReport,
 		ExchangeID: 0x304, ProtocolID: mrp.SecureChannelProtocolID,
 	}
-	plain := append(headerBytes(proto), mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), scStatusProtocolCloseSession, nil)...)
+	plain := append(headerBytes(proto), secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)...)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
 	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
 	if err != nil {

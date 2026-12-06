@@ -81,12 +81,14 @@ func (r *unsecuredRig) ackLastReply(t *testing.T, exchangeID datatype.ExchangeID
 	}
 }
 
-func replyWith(opcode uint8) func([]byte) (uint8, []byte, error) {
-	return func([]byte) (uint8, []byte, error) { return opcode, []byte{0x15, 0x18}, nil }
+func replyWith(opcode uint8) func([]byte) (mrp.HandshakeReply, error) {
+	return func([]byte) (mrp.HandshakeReply, error) {
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(opcode), Payload: []byte{0x15, 0x18}}, nil
+	}
 }
 
-func refuseStep([]byte) (opcode uint8, payload []byte, err error) {
-	return 0, nil, errors.New("bridge: test: refused")
+func refuseStep([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, errors.New("bridge: test: refused")
 }
 
 // paseFailsAtPake1 runs PBKDFParamRequest, then a Pake1 the handler refuses.
@@ -109,12 +111,12 @@ func paseFailsAtPake1(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 // passcode fails the key confirmation.
 type pake3Refuser struct{ noopPaseHandler }
 
-func (pake3Refuser) ProcessPake1([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodePake2, []byte{0x15, 0x18}, nil
+func (pake3Refuser) ProcessPake1([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodePake2), Payload: []byte{0x15, 0x18}}, nil
 }
 
-func (pake3Refuser) ProcessPake3([]byte) (opcode uint8, payload []byte, err error) {
-	return 0, nil, errors.New("bridge: test: key confirmation failed")
+func (pake3Refuser) ProcessPake3([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, errors.New("bridge: test: key confirmation failed")
 }
 
 // paseFailsAtPake3 runs Pake1, then a Pake3 the handler refuses, through
@@ -335,4 +337,10 @@ func TestUnreportedRetransmissionEndsWithStop(t *testing.T) {
 			}
 		}
 	})
+}
+
+// replyParts splits a handshake step's result into its opcode, body and
+// error, the form the tests check a reply in.
+func replyParts(r mrp.HandshakeReply, err error) (opcode uint8, payload []byte, _ error) {
+	return uint8(r.Opcode), r.Payload, err
 }

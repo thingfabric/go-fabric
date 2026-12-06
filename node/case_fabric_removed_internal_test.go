@@ -125,7 +125,8 @@ func TestCASEResponderRefusesASessionOfARemovedFabric(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, sigma2, err := adapter.ProcessSigma1(sigma1)
+	sigma2Reply, err := adapter.ProcessSigma1(sigma1)
+	sigma2 := sigma2Reply.Payload
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -141,7 +142,7 @@ func TestCASEResponderRefusesASessionOfARemovedFabric(t *testing.T) {
 	}
 	sessions.CloseFabric(1)
 
-	if _, _, err := adapter.ProcessSigma3(sigma3); err == nil {
+	if _, err := adapter.ProcessSigma3(sigma3); err == nil {
 		t.Fatal("Sigma3 of a handshake whose fabric was removed completed")
 	}
 	for _, s := range sessions.Sessions() {

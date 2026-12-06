@@ -18,18 +18,19 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"slices"
 	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
-	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -590,7 +591,7 @@ func responderSessionParams(tcp bridge.TCPConfig, maxPathsPerInvoke uint16, inte
 	if maxPathsPerInvoke != 0 {
 		p.MaxPathsPerInvoke = maxPathsPerInvoke
 	}
-	intervals.apply(&p)
+	resolvedSessions(intervals).Apply(&p)
 	return &p
 }
 
@@ -726,7 +727,7 @@ func wireSecurity(
 	// Skip these and every restart costs each controller its subscription
 	// liveness timeout before it re-subscribes.
 	br.AttachSubscriptionStore(st)
-	br.AttachOperationalResolver(operationalResolver(logger, br.Clock()))
+	br.AttachOperationalResolver(operationalResolver{logger: logger})
 	br.AttachCaseInitiatorProvider(caseInitiatorProvider(st, sessions, ids, logger, events.opened))
 
 	return &security{sessions: sessions, lookup: lookup, subs: subs, pase: paseProvider, salts: pase.salts, casep: caseProvider, br: br, responderParams: responderParams}
@@ -1607,12 +1608,46 @@ func (rejectingVerifier) VerifyAndExtractPubKey(_, _ []byte) (*ecdsa.PublicKey, 
 	return nil, errors.New("node: no fabric installed yet: commission the bridge before opening a CASE session")
 }
 
-// operationalResolver is the mDNS resolver of the node's CASE initiator,
-// its query retries on c.
-func operationalResolver(logger *slog.Logger, c clock.Clock) *mdns.OperationalResolver {
-	r := mdns.NewOperationalResolver(logger)
-	r.SetClock(c)
-	return r
+// operationalResolver is the [bridge.OperationalResolver] of the node's
+// CASE initiator: the one operational resolution of the module,
+// [discovery.Service.Resolve], which mirrors matter.js IpServiceResolution
+// (packages/general/src/net/dns-sd/IpServiceResolution.ts:26-134: the SRV
+// query, A/AAAA for each SRV target without an address, done at the first
+// new address). Each resolution runs on a DNS-SD cache of its own, opened
+// for it and closed after it, so the bridge's re-establishment of former
+// subscriptions needs no client stack.
+type operationalResolver struct {
+	logger *slog.Logger
+	// open opens the resolution's cache; nil is discovery.Open on the
+	// mDNS groups.
+	open func(*slog.Logger) (*discovery.Names, error)
+}
+
+// ResolveOperational implements [bridge.OperationalResolver]: the
+// addresses of nodeID's operational instance on the fabric with
+// compressedFabricID, most desirable first. It returns ctx's error when
+// ctx ends before an address is known.
+func (r operationalResolver) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
+	open := r.open
+	if open == nil {
+		open = discovery.Open
+	}
+	names, err := open(r.logger)
+	if err != nil {
+		return nil, fmt.Errorf("node: operational resolve: %w", err)
+	}
+	defer func() { _ = names.Close() }()
+	svc := names.Service(compressedFabricID, nodeID) //nolint:contextcheck // the service view lives on the cache's own loop until Close below; Resolve takes ctx
+	defer svc.Close()
+	found, err := svc.Resolve(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("node: operational resolve %s: %w", discovery.OperationalQName(compressedFabricID, nodeID), err)
+	}
+	addrs := make([]*net.UDPAddr, len(found))
+	for i, a := range found {
+		addrs[i] = a.UDPAddr()
+	}
+	return addrs, nil
 }
 
 // handshakeAdapterTTL is how long an idle PASE or CASE handshake adapter

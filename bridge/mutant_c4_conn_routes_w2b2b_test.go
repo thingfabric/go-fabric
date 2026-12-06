@@ -128,15 +128,15 @@ func TestRetransmittedFirstMessageKeepsTheHoldW2B2b(t *testing.T) {
 func TestSettleHandshakeBindsOnlyAnEstablishedSessionW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
-	success := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil)
-	failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), 0, nil)
+	success := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
+	failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusSuccess)
 	key := HandshakeKey{ExchangeID: 4, InitiatorNodeID: 0xA}
 
-	b.settleHandshake(&connRoute{conn: &fakeConn{}}, key, sessionReporterW2B2b{sid: 21, ok: true}, mrp.SCOpcodeStatusReport, failure, nil)
+	b.settleHandshake(&connRoute{conn: &fakeConn{}}, key, sessionReporterW2B2b{sid: 21, ok: true}, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: failure}, nil)
 	if boundW2B2b(b, 21) {
 		t.Error("a failure StatusReport bound the handshake's session to the connection")
 	}
-	b.settleHandshake(nil, key, sessionReporterW2B2b{sid: 22, ok: true}, mrp.SCOpcodeStatusReport, success, nil)
+	b.settleHandshake(nil, key, sessionReporterW2B2b{sid: 22, ok: true}, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: success}, nil)
 	if boundW2B2b(b, 22) {
 		t.Error("a handshake with no source bound its session")
 	}

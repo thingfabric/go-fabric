@@ -192,7 +192,7 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 		if s1Proto.Opcode != mrp.SCOpcodeSigma1 {
 			t.Fatalf("the peer got opcode %#x, want Sigma1", s1Proto.Opcode)
 		}
-		op, s2, err := adapter.ProcessSigma1(s1)
+		op, s2, err := replyParts(adapter.ProcessSigma1(s1))
 		if err != nil || op != mrp.SCOpcodeSigma2 {
 			t.Fatalf("the responder answered opcode %#x, err %v; want a Sigma2", op, err)
 		}
@@ -207,7 +207,7 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 		if s3Proto.Opcode != mrp.SCOpcodeSigma3 {
 			t.Fatalf("the peer got opcode %#x, want Sigma3", s3Proto.Opcode)
 		}
-		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		report := message.ProtocolHeader{
 			Opcode: mrp.SCOpcodeStatusReport, ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s3Hdr.MessageCounter,

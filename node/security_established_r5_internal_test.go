@@ -53,9 +53,11 @@ func TestCASEResponderInstallsTheSigma3SessionDespiteAResumeMeanwhile(t *testing
 		}
 		interleaved = true
 		var err error
-		if resumeOp, _, err = a.ProcessSigma1(resumeSigma1); err != nil {
+		var reply mrp.HandshakeReply
+		if reply, err = a.ProcessSigma1(resumeSigma1); err != nil {
 			t.Errorf("the interleaved resume: %v", err)
 		}
+		resumeOp = uint8(reply.Opcode)
 	}
 
 	initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
@@ -69,7 +71,8 @@ func TestCASEResponderInstallsTheSigma3SessionDespiteAResumeMeanwhile(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, s2, err := a.ProcessSigma1(s1)
+	s2Reply, err := a.ProcessSigma1(s1)
+	s2 := s2Reply.Payload
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -77,7 +80,7 @@ func TestCASEResponderInstallsTheSigma3SessionDespiteAResumeMeanwhile(t *testing
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
-	_, _, pickup := a.ProcessSigma3(s3)
+	_, pickup := a.ProcessSigma3(s3)
 	if resumeOp != mrp.SCOpcodeSigma2Resume {
 		t.Fatalf("the interleaved resume answered %#x; the test checks nothing", resumeOp)
 	}

@@ -163,7 +163,7 @@ func TestCASEAdapterReturnsItsSessionIDWhenItsHandshakeDoesNotFinish(t *testing.
 		var evicted []HandshakeKey
 		provider.SetOnEvict(func(key HandshakeKey) { evicted = append(evicted, key) })
 		key := HandshakeKey{InitiatorNodeID: 0xC0DE, ExchangeID: 7}
-		opcode, _, err := provider.Resolve(key).ProcessSigma1([]byte{0x15, 0x18})
+		opcode, _, err := replyParts(provider.Resolve(key).ProcessSigma1([]byte{0x15, 0x18}))
 		if err != nil || opcode != mrp.SCOpcodeStatusReport {
 			t.Fatalf("ProcessSigma1 of a malformed Sigma1 = (%#x, %v), want a failure StatusReport", opcode, err)
 		}

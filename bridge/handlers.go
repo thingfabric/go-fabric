@@ -308,16 +308,16 @@ func (a *PaseAdapter) PeerSessionParams() *sessionparams.Parameters {
 // Returns [ErrPBKDFParamsMissing] when [SetPBKDFParams] hasn't been
 // called yet — the SecureChannel router degrades to a debug log so
 // the bridge's pre-commissioner boot phase doesn't flood warnings.
-func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (opcode uint8, respPayload []byte, err error) {
+func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.HandshakeReply, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.pbkdfIterations == 0 || len(a.pbkdfSalt) == 0 {
-		return 0, nil, ErrPBKDFParamsMissing
+		return mrp.HandshakeReply{}, ErrPBKDFParamsMissing
 	}
 	req, err := spake2.DecodePBKDFParamRequest(payload)
 	if err != nil {
 		a.endHandshakeLocked()
-		return 0, nil, fmt.Errorf("bridge: PBKDFParamRequest decode: %w", err)
+		return mrp.HandshakeReply{}, fmt.Errorf("bridge: PBKDFParamRequest decode: %w", err)
 	}
 	// Reject a non-default PasscodeId before assembling the response.
 	// Commissioning uses DEFAULT_PASSCODE_ID (0); a non-zero id names a
@@ -330,7 +330,7 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (opcode uint8, re
 	// check) → :94-95 (catch → #pairingErrors++).
 	if req.PasscodeID != 0 {
 		a.endHandshakeLocked()
-		return 0, nil, fmt.Errorf("%w: %d", ErrUnsupportedPasscodeID, req.PasscodeID)
+		return mrp.HandshakeReply{}, fmt.Errorf("%w: %d", ErrUnsupportedPasscodeID, req.PasscodeID)
 	}
 	source := a.randomSource
 	if source == nil {
@@ -363,7 +363,7 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (opcode uint8, re
 	// Retain the commissioner's SessionParameters (tag 5) for the
 	// session opener — matter.js PaseServer.ts:155-157.
 	a.peerSessionParams = req.InitiatorSessionParams
-	return mrp.SCOpcodePBKDFParamResponse, respBytes, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodePBKDFParamResponse), Payload: respBytes}, nil
 }
 
 // randPBKDFRandom is the production random source for ResponderRandom.
@@ -389,19 +389,19 @@ func randPBKDFRandom() [spake2.PBKDFRandomSize]byte {
 // the channel during the PBKDF round. Without it the prover and
 // verifier compute different transcript hashes and the cB tag
 // verification on the prover side fails.
-func (a *PaseAdapter) ProcessPake1(payload []byte) (opcode uint8, respPayload []byte, err error) {
+func (a *PaseAdapter) ProcessPake1(payload []byte) (reply mrp.HandshakeReply, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.verifierFactory == nil {
-		return 0, nil, errors.New("bridge: PaseAdapter without verifier factory")
+		return mrp.HandshakeReply{}, errors.New("bridge: PaseAdapter without verifier factory")
 	}
 	context, err := a.computePaseContextLocked()
 	if err != nil {
-		return 0, nil, err
+		return mrp.HandshakeReply{}, err
 	}
 	v := a.verifierFactory(context)
 	if v == nil {
-		return 0, nil, errors.New("bridge: PaseAdapter factory returned nil verifier")
+		return mrp.HandshakeReply{}, errors.New("bridge: PaseAdapter factory returned nil verifier")
 	}
 	if a.verifier != v {
 		// A verifier of an earlier Pake1 on this adapter is dropped here.
@@ -420,7 +420,7 @@ func (a *PaseAdapter) ProcessPake1(payload []byte) (opcode uint8, respPayload []
 		// matter.js packages/protocol/src/session/pase/PaseServer.ts:172
 		// (readPasePake1) → :94-95 (catch → #pairingErrors++).
 		a.endHandshakeLocked()
-		return 0, nil, fmt.Errorf("bridge: Pake1 decode: %w", err)
+		return mrp.HandshakeReply{}, fmt.Errorf("bridge: Pake1 decode: %w", err)
 	}
 	out, err := v.ProcessPake1(pA)
 	if err != nil {
@@ -431,9 +431,9 @@ func (a *PaseAdapter) ProcessPake1(payload []byte) (opcode uint8, respPayload []
 		// packages/protocol/src/session/pase/PaseServer.ts:174
 		// (computeSecretAndVerifiersFromX) → :94-95 (catch → #pairingErrors++).
 		a.endHandshakeLocked()
-		return 0, nil, fmt.Errorf("bridge: Pake1 verify: %w", err)
+		return mrp.HandshakeReply{}, fmt.Errorf("bridge: Pake1 verify: %w", err)
 	}
-	return mrp.SCOpcodePake2, spake2.EncodePake2(out), nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodePake2), Payload: spake2.EncodePake2(out)}, nil
 }
 
 // endHandshakeLocked drops the state of the handshake a refused step — or
@@ -523,10 +523,10 @@ func (a *PaseAdapter) establishedSession() (datatype.SessionID, bool) {
 // at b25ed960 (throw UnexpectedDataError on incorrect key confirmation) →
 // :100-106 (catch, cancelPairing) → :116-118 (pairingFailed, counted by
 // packages/protocol/src/protocol/DeviceCommissioner.ts:251).
-func (a *PaseAdapter) ProcessPake3(payload []byte) (opcode uint8, respPayload []byte, err error) {
+func (a *PaseAdapter) ProcessPake3(payload []byte) (reply mrp.HandshakeReply, err error) {
 	cb, sharedSecret, peerSessionID, err := a.consumePake3(payload)
 	if err != nil {
-		return 0, nil, err
+		return mrp.HandshakeReply{}, err
 	}
 	// The pickup callback runs OUTSIDE a.mu: the daemon's production
 	// callback calls back into adapter getters (PeerSessionParams), and a
@@ -540,7 +540,7 @@ func (a *PaseAdapter) ProcessPake3(payload []byte) (opcode uint8, respPayload []
 	// SC router's single-active-PASE claim serialises handshakes.
 	if cb != nil {
 		if err := cb(sharedSecret, peerSessionID); err != nil {
-			return 0, nil, fmt.Errorf("bridge: PASE session pickup: %w", err)
+			return mrp.HandshakeReply{}, fmt.Errorf("bridge: PASE session pickup: %w", err)
 		}
 		a.mu.Lock()
 		a.established = true
@@ -550,13 +550,8 @@ func (a *PaseAdapter) ProcessPake3(payload []byte) (opcode uint8, respPayload []
 	// handshake with a StatusReport(SUCCESS, SESSION_ESTABLISHMENT_SUCCESS).
 	// chip-tool retransmits Pake3 until it sees this; a bare MRP
 	// StandaloneAck is not enough.
-	body := mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolSessionEstablishmentSuccess,
-		nil,
-	)
-	return mrp.SCOpcodeStatusReport, body, nil
+	body := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: body}, nil
 }
 
 // consumePake3 decodes + verifies the commissioner's cA under a.mu
@@ -953,12 +948,7 @@ func (a *CaseAdapter) endedDuringStepLocked(id datatype.SessionID) bool {
 // nothing here and is refused as a Sigma1 the responder refuses; the
 // initiator's next Sigma1 meets a fresh adapter.
 func endedRefusal() []byte {
-	return mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralFailure,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolInvalidParameter,
-		nil,
-	)
+	return secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 }
 
 // handshakeEnded reports whether the router ended the adapter's handshake
@@ -1149,9 +1139,9 @@ func (a *CaseAdapter) dropEstablished(est *sigma.Established) {
 // immediately — no Sigma3 is expected. Otherwise Full Sigma runs as before.
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts::#handleSigma1.
-func (a *CaseAdapter) ProcessSigma1(payload []byte) (opcode uint8, respPayload []byte, err error) {
-	opcode, respPayload, _, err = a.processSigma1(payload)
-	return opcode, respPayload, err
+func (a *CaseAdapter) ProcessSigma1(payload []byte) (reply mrp.HandshakeReply, err error) {
+	reply, _, err = a.processSigma1(payload)
+	return reply, err
 }
 
 // processSigma1 is [CaseAdapter.ProcessSigma1] with what this one call
@@ -1161,17 +1151,17 @@ func (a *CaseAdapter) ProcessSigma1(payload []byte) (opcode uint8, respPayload [
 // paces the reply by them: read back from the adapter afterwards either
 // could belong to another Sigma1 or a Sigma3 that ran on the adapter since
 // (R4-sec-4401, the shape of R3-sec-3404).
-func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload []byte, taken caseStepTaken, err error) {
+func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, taken caseStepTaken, err error) {
 	taken.peer = statedSigma1Params(payload)
 	r := a.snapshotResponder()
 	if r == nil {
-		return 0, nil, taken, errors.New("bridge: CaseAdapter without responder")
+		return mrp.HandshakeReply{}, taken, errors.New("bridge: CaseAdapter without responder")
 	}
 	if a.handshakeEnded() {
 		// The router ended this adapter's handshake while the Sigma1 was
 		// on its way to it: refused without a responder step. An end
 		// during the step is caught where the step commits, under a.mu.
-		return mrp.SCOpcodeStatusReport, endedRefusal(), taken, nil
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: endedRefusal()}, taken, nil
 	}
 	result, err := r.ProcessSigma1WithResume(payload)
 	if err != nil {
@@ -1183,12 +1173,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 		// everything else is InvalidParameter — matter.js CaseServer.ts:
 		// 88-95 (FabricNotFoundError → NoSharedTrustRoots, else
 		// InvalidParam).
-		body := mrp.EncodeStatusReport(
-			mrp.SCStatusGeneralFailure,
-			uint32(mrp.SecureChannelProtocolID),
-			caseFailureProtocolCode(err),
-			nil,
-		)
+		body := secureChannelReport(mrp.GeneralStatusFailure, caseFailureProtocolCode(err))
 		// A refused Sigma1 changes nothing of the responder
 		// ([sigma.Responder.ProcessSigma1WithResume] commits only a
 		// Sigma1 it accepts), so it ends no handshake of this adapter:
@@ -1202,7 +1187,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 		if !begun {
 			a.handshakeFailed()
 		}
-		return mrp.SCOpcodeStatusReport, body, taken, nil //nolint:nilerr // Sigma1 failure is converted to a StatusReport wire frame; the caller receives nil err by design
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: body}, taken, nil //nolint:nilerr // Sigma1 failure is converted to a StatusReport wire frame; the caller receives nil err by design
 	}
 
 	if result.IsResume() {
@@ -1238,7 +1223,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 			// session value is dropped.
 			result.Claim.Release()
 			a.dropEstablished(result.Established)
-			return mrp.SCOpcodeStatusReport, endedRefusal(), taken, nil
+			return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: endedRefusal()}, taken, nil
 		}
 		install := !a.established || sessionID != a.establishedSessionID
 		prevEstablished, prevSessionID, prevPeer := a.established, a.establishedSessionID, a.stepPeer
@@ -1286,7 +1271,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 				if !begun {
 					a.handshakeFailed()
 				}
-				return 0, nil, taken, fmt.Errorf("bridge: CASE resume session pickup: %w", err)
+				return mrp.HandshakeReply{}, taken, fmt.Errorf("bridge: CASE resume session pickup: %w", err)
 			}
 			// The installed session travels with this step, not in a slot
 			// of the adapter a resume that lands meanwhile overwrites
@@ -1295,7 +1280,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 		}
 		a.sigma1BeganHandshake()
 		taken.sessionID, taken.named = sessionID, true
-		return mrp.SCOpcodeSigma2Resume, out, taken, nil
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2Resume), Payload: out}, taken, nil
 	}
 
 	// Full Sigma path — reset established so the Sigma3 completion
@@ -1313,7 +1298,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 	a.mu.Lock()
 	if a.endedDuringStepLocked(result.Sigma2.ResponderSessionID) {
 		// No Sigma2 goes out.
-		return mrp.SCOpcodeStatusReport, endedRefusal(), taken, nil
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: endedRefusal()}, taken, nil
 	}
 	if !bytes.Equal(out, a.lastSigma2) {
 		a.established = false
@@ -1322,7 +1307,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 	}
 	a.mu.Unlock()
 	a.sigma1BeganHandshake()
-	return mrp.SCOpcodeSigma2, out, taken, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: out}, taken, nil
 }
 
 // statedSigma1Params returns the initiator's SessionParameters a Sigma1
@@ -1357,11 +1342,11 @@ func (a *CaseAdapter) pendingOnFabric(fabricIndex datatype.FabricIndex) bool {
 // Secure-Channel protocol code the StatusReport carries: a Sigma1 that
 // addresses no fabric this node holds is NoSharedTrustRoots, any other
 // failure InvalidParameter. Mirrors matter.js CaseServer.ts:88-95.
-func caseFailureProtocolCode(err error) uint16 {
+func caseFailureProtocolCode(err error) mrp.SecureChannelStatusCode {
 	if errors.Is(err, sigma.ErrNoSharedTrustRoots) {
-		return mrp.SCStatusProtocolNoSharedTrustRoots
+		return mrp.SecureChannelStatusNoSharedTrustRoots
 	}
-	return mrp.SCStatusProtocolInvalidParameter
+	return mrp.SecureChannelStatusInvalidParam
 }
 
 // ProcessSigma3 hands the wire payload to [sigma.Responder.ProcessSigma3].
@@ -1380,9 +1365,9 @@ func caseFailureProtocolCode(err error) uint16 {
 // reaches the responder nor changes the session (review II,
 // R2-P3-rr-dev-01, R2-P4-nv-03, R2-P4-nw-01; phase 7, decisions 284, 286;
 // [Bridge.dispatchSigma3]).
-func (a *CaseAdapter) ProcessSigma3(payload []byte) (opcode uint8, respPayload []byte, err error) {
-	opcode, respPayload, _, _, err = a.processSigma3(payload)
-	return opcode, respPayload, err
+func (a *CaseAdapter) ProcessSigma3(payload []byte) (reply mrp.HandshakeReply, err error) {
+	reply, _, _, err = a.processSigma3(payload)
+	return reply, err
 }
 
 // sigma3Outcome is what one Sigma3 did to the handshake it names.
@@ -1411,7 +1396,7 @@ const (
 // shared state either could belong to another, concurrent Sigma3 or a
 // Sigma1 that ran on the adapter since (R3-sec-3404, R4-sec-4401,
 // R4-sec-4402).
-func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload []byte, outcome sigma3Outcome, taken caseStepTaken, err error) {
+func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, outcome sigma3Outcome, taken caseStepTaken, err error) {
 	// Held across the responder's step so the check of an established
 	// handshake and the establishment itself are one step for concurrent
 	// Sigma3 datagrams; released before the callbacks.
@@ -1420,7 +1405,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 	r := a.responder
 	if r == nil {
 		a.mu.Unlock()
-		return 0, nil, sigma3Failed, taken, errors.New("bridge: CaseAdapter without responder")
+		return mrp.HandshakeReply{}, sigma3Failed, taken, errors.New("bridge: CaseAdapter without responder")
 	}
 	if a.ended {
 		// The router ended the handshake ([CaseAdapter.endHandshake]) while
@@ -1428,7 +1413,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 		// acknowledged and not answered, as a Sigma3 after the record's end
 		// is ([Bridge.dispatchSigma3]).
 		a.mu.Unlock()
-		return 0, nil, sigma3OfEnded, taken, nil
+		return mrp.HandshakeReply{}, sigma3OfEnded, taken, nil
 	}
 	if a.established {
 		// Every Sigma3 after establishment is acknowledged and not
@@ -1439,7 +1424,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 		// db91886c), and a repeat on its exchange is a duplicate that does
 		// not reach it (packages/protocol/src/protocol/MessageExchange.ts:514-524).
 		a.mu.Unlock()
-		return 0, nil, sigma3OfCompleted, taken, nil
+		return mrp.HandshakeReply{}, sigma3OfCompleted, taken, nil
 	}
 	est, err := r.ProcessSigma3Established(payload)
 	if err != nil {
@@ -1448,7 +1433,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 		// terminates the CASE exchange immediately instead of retransmitting
 		// Sigma3. Mirrors chip CASESession.cpp error-exit pattern.
 		a.handshakeFailed()
-		return mrp.SCOpcodeStatusReport, caseSigma3Refusal(), sigma3Failed, taken, nil //nolint:nilerr // Sigma3 failure is converted to a StatusReport wire frame; the caller receives nil err by design
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: caseSigma3Refusal()}, sigma3Failed, taken, nil //nolint:nilerr // Sigma3 failure is converted to a StatusReport wire frame; the caller receives nil err by design
 	}
 	// onEstablished must fire EXACTLY ONCE per CASE handshake. Apple's
 	// MRP-layer retransmits Sigma3 when our StatusReport ACK is
@@ -1466,7 +1451,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 	if est == nil {
 		a.mu.Unlock()
 		a.handshakeFailed()
-		return 0, nil, sigma3Failed, taken, errors.New("bridge: Sigma3 step established no session (the accepted retransmission of the finishing Sigma3)")
+		return mrp.HandshakeReply{}, sigma3Failed, taken, errors.New("bridge: Sigma3 step established no session (the accepted retransmission of the finishing Sigma3)")
 	}
 	a.established = true
 	sessionID := est.SessionID
@@ -1491,10 +1476,10 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 	} else if err := onEstablished(*est); err != nil {
 		a.dropEstablished(est)
 		a.sigma3PickupFailed()
-		return 0, nil, sigma3Failed, taken, fmt.Errorf("bridge: CASE session pickup: %w", err)
+		return mrp.HandshakeReply{}, sigma3Failed, taken, fmt.Errorf("bridge: CASE session pickup: %w", err)
 	}
 	taken.sessionID, taken.named = sessionID, true
-	return mrp.SCOpcodeStatusReport, caseEstablishedReport(), sigma3Established, taken, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: caseEstablishedReport()}, sigma3Established, taken, nil
 }
 
 // sigma3PickupFailed ends a handshake whose Sigma3 the responder verified
@@ -1519,23 +1504,13 @@ func (a *CaseAdapter) sigma3PickupFailed() {
 // Apple Home keeps retransmitting Sigma1 and never sends a single packet
 // on the freshly-allocated session.
 func caseEstablishedReport() []byte {
-	return mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolSessionEstablishmentSuccess,
-		nil,
-	)
+	return secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 }
 
 // caseSigma3Refusal is the StatusReport(FAILURE, InvalidParameter) that
 // refuses a Sigma3.
 func caseSigma3Refusal() []byte {
-	return mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralFailure,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolInvalidParameter,
-		nil,
-	)
+	return secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 }
 
 // ProcessSigma2Resume handles an inbound Sigma2_Resume (opcode 0x33)
@@ -1545,8 +1520,8 @@ func caseSigma3Refusal() []byte {
 // (via ProcessSigma1 on the resume fast path) and does NOT receive it.
 // Implemented as a stub that rejects with an error; the commissioner
 // (if it ever sends 0x33 in error) falls back to a fresh Sigma1.
-func (a *CaseAdapter) ProcessSigma2Resume(_ []byte) (opcode uint8, respPayload []byte, err error) {
-	return 0, nil, errors.New("bridge: inbound Sigma2_Resume not supported (bridge is CASE responder)")
+func (a *CaseAdapter) ProcessSigma2Resume(_ []byte) (reply mrp.HandshakeReply, err error) {
+	return mrp.HandshakeReply{}, errors.New("bridge: inbound Sigma2_Resume not supported (bridge is CASE responder)")
 }
 
 // OperationalSessionLookup wraps a session-lookup function from the

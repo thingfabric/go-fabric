@@ -243,9 +243,9 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, _, code, ok := decodeStatusReport(buf[hl+protocolHeaderSize(proto) : n])
-			if proto.Opcode != mrp.SCOpcodeStatusReport || !proto.NeedsAck || !ok || code != mrp.SCStatusProtocolNoSharedTrustRoots {
-				t.Fatalf("the flood's Sigma1 earned opcode %#x, needs ack %v, protocol code %d — want a reliable StatusReport(NoSharedTrustRoots): the test floods with something else than it says", proto.Opcode, proto.NeedsAck, code)
+			r, ok := mrp.DecodeStatusReport(buf[hl+protocolHeaderSize(proto) : n])
+			if proto.Opcode != mrp.SCOpcodeStatusReport || !proto.NeedsAck || !ok || r.Protocol != uint16(mrp.SecureChannelStatusNoSharedTrustRoots) {
+				t.Fatalf("the flood's Sigma1 earned opcode %#x, needs ack %v, protocol code %d — want a reliable StatusReport(NoSharedTrustRoots): the test floods with something else than it says", proto.Opcode, proto.NeedsAck, r.Protocol)
 			}
 			_ = flooder.SetReadDeadline(time.Time{})
 		}
@@ -311,8 +311,8 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 			t.Fatalf("Pake3: %v", err)
 		}
 		status, counter, needsAck := commissioner.recv(mrp.SCOpcodeStatusReport, "the PASE StatusReport")
-		if general, _, code, ok := decodeStatusReport(status); !ok || general != mrp.SCStatusGeneralSuccess || code != mrp.SCStatusProtocolSessionEstablishmentSuccess {
-			t.Fatalf("the PASE handshake ended with general %d, protocol code %d, want SessionEstablishmentSuccess", general, code)
+		if r, ok := mrp.DecodeStatusReport(status); !ok || r.General != mrp.GeneralStatusSuccess || r.Protocol != uint16(mrp.SecureChannelStatusSuccess) {
+			t.Fatalf("the PASE handshake ended with general %d, protocol code %d, want SessionEstablishmentSuccess", r.General, r.Protocol)
 		}
 		if got := paseSessions.Load(); got != 1 {
 			t.Fatalf("%d PASE sessions established, want 1", got)
@@ -362,8 +362,8 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 			t.Fatalf("Sigma3: %v", err)
 		}
 		status, counter, needsAck = controller.recv(mrp.SCOpcodeStatusReport, "the CASE StatusReport")
-		if general, _, code, ok := decodeStatusReport(status); !ok || general != mrp.SCStatusGeneralSuccess || code != mrp.SCStatusProtocolSessionEstablishmentSuccess {
-			t.Fatalf("the CASE handshake ended with general %d, protocol code %d, want SessionEstablishmentSuccess", general, code)
+		if r, ok := mrp.DecodeStatusReport(status); !ok || r.General != mrp.GeneralStatusSuccess || r.Protocol != uint16(mrp.SecureChannelStatusSuccess) {
+			t.Fatalf("the CASE handshake ended with general %d, protocol code %d, want SessionEstablishmentSuccess", r.General, r.Protocol)
 		}
 		if got := caseSessions.Load(); got != 1 {
 			t.Fatalf("%d CASE sessions established, want 1", got)

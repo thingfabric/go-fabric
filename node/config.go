@@ -998,7 +998,7 @@ func (c *Config) Validate() error {
 		errs = append(errs, fmt.Errorf("node: SupportedFabrics %d exceeds %d", f, maxSupportedFabrics))
 	}
 	errs = append(errs, c.Limits.validate()...)
-	errs = append(errs, c.Sessions.validate()...)
+	errs = append(errs, sessionsErrors(c.Sessions)...)
 	errs = append(errs, c.timeSynchronizationErrors()...)
 	if at := c.Attestation; at.Provider != nil && (at.Files != nil || at.Chain != nil || at.CertificationDeclaration != nil) {
 		errs = append(errs, errors.New("node: Attestation.Provider excludes Files, Chain and CertificationDeclaration"))

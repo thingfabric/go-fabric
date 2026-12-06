@@ -67,13 +67,13 @@ func TestR2P6Sec3320Release(t *testing.T) {
 	installs := 0
 	a.SetOnEstablished(func(sigma.Established) error { installs++; return nil })
 
-	if op, _, err := a.ProcessSigma1(first); err != nil || op != mrp.SCOpcodeSigma2Resume {
+	if op, _, err := replyParts(a.ProcessSigma1(first)); err != nil || op != mrp.SCOpcodeSigma2Resume {
 		t.Fatalf("first resume: opcode %#x, err %v", op, err)
 	}
 	if installs != 1 || !store.holds(rid1) {
 		t.Fatalf("first resume: %d installs, claim held %v; want 1 and held (the owner ends it)", installs, store.holds(rid1))
 	}
-	if op, _, err := a.ProcessSigma1(second); err != nil || op != mrp.SCOpcodeSigma2Resume {
+	if op, _, err := replyParts(a.ProcessSigma1(second)); err != nil || op != mrp.SCOpcodeSigma2Resume {
 		t.Fatalf("second resume: opcode %#x, err %v", op, err)
 	}
 	if installs != 1 {

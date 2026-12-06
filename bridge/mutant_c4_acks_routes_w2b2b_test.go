@@ -80,7 +80,7 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, tracker, nw := trackedBridgeW2B2b(t)
-		body := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), 0, nil)
+		body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusSuccess)
 		hdr := &message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xA}
 
 		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x5200, Initiator: true}

@@ -55,7 +55,8 @@ func TestCASEResponderRefusesASessionAcrossAnUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, sigma2, err := adapter.ProcessSigma1(sigma1)
+	sigma2Reply, err := adapter.ProcessSigma1(sigma1)
+	sigma2 := sigma2Reply.Payload
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -64,7 +65,7 @@ func TestCASEResponderRefusesASessionAcrossAnUpdate(t *testing.T) {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
 	fx.updateIdentity(sessions)
-	if _, _, err := adapter.ProcessSigma3(sigma3); err == nil {
+	if _, err := adapter.ProcessSigma3(sigma3); err == nil {
 		t.Fatal("Sigma3 of a handshake whose fabric was updated completed")
 	}
 	for _, s := range sessions.Sessions() {
@@ -162,7 +163,8 @@ func TestCASEResponderRefusesASessionWhoseUpdateFollowsItsStake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, sigma2, err := adapter.ProcessSigma1(sigma1)
+	sigma2Reply, err := adapter.ProcessSigma1(sigma1)
+	sigma2 := sigma2Reply.Payload
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -171,7 +173,7 @@ func TestCASEResponderRefusesASessionWhoseUpdateFollowsItsStake(t *testing.T) {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
 	fx.ids.testAfterStake = func() { fx.updateIdentity(sessions) }
-	if _, _, err := adapter.ProcessSigma3(sigma3); err == nil {
+	if _, err := adapter.ProcessSigma3(sigma3); err == nil {
 		t.Fatal("Sigma3 completed although an update landed after its stake")
 	}
 	for _, s := range sessions.Sessions() {
@@ -218,7 +220,8 @@ func TestCASEResponderKeepsTheResolutionOfItsAcceptedSigma1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, sigma2, err := adapter.ProcessSigma1(sigma1)
+	sigma2Reply, err := adapter.ProcessSigma1(sigma1)
+	sigma2 := sigma2Reply.Payload
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -239,11 +242,11 @@ func TestCASEResponderKeepsTheResolutionOfItsAcceptedSigma1(t *testing.T) {
 		t.Fatal("no ephemeral key in the Sigma1")
 	}
 	bad[at+3] = 0x05
-	if op, _, err := adapter.ProcessSigma1(bad); err != nil || op != mrp.SCOpcodeStatusReport {
-		t.Fatalf("the spoiled Sigma1: opcode %#x, err %v; want a StatusReport", op, err)
+	if reply, err := adapter.ProcessSigma1(bad); err != nil || reply.Opcode != mrp.SCOpcode(mrp.SCOpcodeStatusReport) {
+		t.Fatalf("the spoiled Sigma1: opcode %#x, err %v; want a StatusReport", reply.Opcode, err)
 	}
 
-	if _, _, err := adapter.ProcessSigma3(sigma3); err == nil {
+	if _, err := adapter.ProcessSigma3(sigma3); err == nil {
 		t.Fatal("Sigma3 completed under the load a refused Sigma1 resolved")
 	}
 	for _, s := range sessions.Sessions() {

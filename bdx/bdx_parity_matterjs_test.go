@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // bdx-wire-fixtures.json is matter.js's own encoding of every BDX message,
@@ -267,12 +268,13 @@ func TestBdxStatusReportParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, fx := range loadFixtures(t).StatusReports {
 		want, _ := hex.DecodeString(fx.BytesHex)
-		if got := bdx.EncodeStatusReport(fx.GeneralStatus, bdx.StatusCode(fx.ProtocolStatus)); !bytes.Equal(got, want) {
+		r := mrp.StatusReport{General: mrp.GeneralStatusCode(fx.GeneralStatus), ProtocolID: bdx.ProtocolID, Protocol: fx.ProtocolStatus}
+		if got := r.Encode(); !bytes.Equal(got, want) {
 			t.Fatalf("status %d/%d = %x, matter.js %x", fx.GeneralStatus, fx.ProtocolStatus, got, want)
 		}
-		sr, err := bdx.DecodeStatusReport(want)
-		if err != nil || sr.GeneralStatus != fx.GeneralStatus || sr.ProtocolStatus != bdx.StatusCode(fx.ProtocolStatus) || sr.ProtocolID != bdx.ProtocolID {
-			t.Fatalf("decode %x = %+v, %v", want, sr, err)
+		sr, ok := mrp.DecodeStatusReport(want)
+		if !ok || sr.General != r.General || sr.Protocol != fx.ProtocolStatus || sr.ProtocolID != bdx.ProtocolID || sr.Data != nil {
+			t.Fatalf("decode %x = %+v, %v", want, sr, ok)
 		}
 	}
 }

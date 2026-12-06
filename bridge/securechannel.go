@@ -6,7 +6,6 @@ package bridge
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -44,11 +43,12 @@ var (
 // PaseHandler is the inbound PASE port — the Spake2+ verifier the
 // `secure/spake2.Verifier` typically backs. Each method takes the
 // inbound TLV payload (already stripped of message + protocol
-// headers) and returns either a response opcode + payload pair (the
-// router ships it back via [Bridge.sendReply]) or an error. A nil
-// response with nil error indicates "no reply needed" (e.g. Pake3
-// completes the exchange and the bridge's session manager picks up
-// the new session in a separate hook).
+// headers) and returns either the reply to send — an
+// [mrp.HandshakeReply], its opcode and body (the router ships it back
+// via [Bridge.sendReply]) — or an error. The zero reply with a nil error
+// is "no reply needed" (e.g. Pake3 completes the exchange and the
+// bridge's session manager picks up the new session in a separate
+// hook).
 //
 // Method naming mirrors the spec opcode names. The bridge's router
 // fans out by opcode → method, so adding a new PASE opcode is a
@@ -56,14 +56,14 @@ var (
 type PaseHandler interface {
 	// ProcessPBKDFParamRequest handles the commissioner's PBKDF param
 	// request and produces a PBKDFParamResponse (opcode 0x21).
-	ProcessPBKDFParamRequest(payload []byte) (uint8, []byte, error)
+	ProcessPBKDFParamRequest(payload []byte) (mrp.HandshakeReply, error)
 	// ProcessPake1 handles Pake1 and produces Pake2 (opcode 0x23).
-	ProcessPake1(payload []byte) (uint8, []byte, error)
+	ProcessPake1(payload []byte) (mrp.HandshakeReply, error)
 	// ProcessPake3 handles Pake3 and produces no reply (the bridge's
 	// operational manager picks up the freshly-derived session keys
 	// out-of-band). A non-nil response is allowed — the router ships
 	// it if returned, useful for status acks.
-	ProcessPake3(payload []byte) (uint8, []byte, error)
+	ProcessPake3(payload []byte) (mrp.HandshakeReply, error)
 }
 
 // CaseHandler is the inbound CASE (Sigma) port — typically backed
@@ -71,17 +71,17 @@ type PaseHandler interface {
 type CaseHandler interface {
 	// ProcessSigma1 handles the commissioner's Sigma1 and produces
 	// Sigma2 (opcode 0x31).
-	ProcessSigma1(payload []byte) (uint8, []byte, error)
+	ProcessSigma1(payload []byte) (mrp.HandshakeReply, error)
 	// ProcessSigma3 handles Sigma3 and produces no reply on success
 	// (the operational session is registered out-of-band). May
 	// return a status ack.
-	ProcessSigma3(payload []byte) (uint8, []byte, error)
+	ProcessSigma3(payload []byte) (mrp.HandshakeReply, error)
 	// ProcessSigma2Resume handles the resumption variant. Returns
 	// either a Sigma2_Resume reply or an error rejecting the
 	// resumption (commissioner falls back to full Sigma1). The bridge's
 	// router does not call it: a Sigma2_Resume the responder receives
 	// is acknowledged and not answered ([Bridge.dispatchSigma2Resume]).
-	ProcessSigma2Resume(payload []byte) (uint8, []byte, error)
+	ProcessSigma2Resume(payload []byte) (mrp.HandshakeReply, error)
 }
 
 // AckHandler is the inbound MRP-ack port: the router calls Discharge for
@@ -104,31 +104,31 @@ type AckHandler interface {
 // noopPaseHandler is the default when no PASE handler is wired.
 type noopPaseHandler struct{}
 
-func (noopPaseHandler) ProcessPBKDFParamRequest([]byte) (opcode uint8, payload []byte, err error) {
-	return 0, nil, ErrPaseHandlerMissing
+func (noopPaseHandler) ProcessPBKDFParamRequest([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, ErrPaseHandlerMissing
 }
 
-func (noopPaseHandler) ProcessPake1([]byte) (opcode uint8, payload []byte, err error) {
-	return 0, nil, ErrPaseHandlerMissing
+func (noopPaseHandler) ProcessPake1([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, ErrPaseHandlerMissing
 }
 
-func (noopPaseHandler) ProcessPake3([]byte) (opcode uint8, payload []byte, err error) {
-	return 0, nil, ErrPaseHandlerMissing
+func (noopPaseHandler) ProcessPake3([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, ErrPaseHandlerMissing
 }
 
 // noopCaseHandler is the default when no CASE handler is wired.
 type noopCaseHandler struct{}
 
-func (noopCaseHandler) ProcessSigma1([]byte) (opcode uint8, payload []byte, err error) {
-	return 0, nil, ErrCaseHandlerMissing
+func (noopCaseHandler) ProcessSigma1([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, ErrCaseHandlerMissing
 }
 
-func (noopCaseHandler) ProcessSigma3([]byte) (opcode uint8, payload []byte, err error) {
-	return 0, nil, ErrCaseHandlerMissing
+func (noopCaseHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, ErrCaseHandlerMissing
 }
 
-func (noopCaseHandler) ProcessSigma2Resume([]byte) (opcode uint8, payload []byte, err error) {
-	return 0, nil, ErrCaseHandlerMissing
+func (noopCaseHandler) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, ErrCaseHandlerMissing
 }
 
 // noopAckHandler is the default when no ack handler is wired —
@@ -324,12 +324,7 @@ func (b *Bridge) refusePaseWindowClosed(src net.Addr, requestHdr *message.Header
 	b.logger.Info("matter.rx.sc.pase_window_closed",
 		slog.String("src", srcString(src)),
 		slog.Int("exchange_id", int(proto.ExchangeID)))
-	body := mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralFailure,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolInvalidParameter,
-		nil,
-	)
+	body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 	if err := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
 		b.logger.Debug("matter.rx.sc.pase_window_closed.status_report_send_failed", slog.Any("err", err))
 	}
@@ -524,7 +519,7 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 		if requestHdr.SessionID == 0 {
 			// The peer ended a handshake on this exchange with a failure:
 			// it no longer holds a connection open.
-			if general, _, _, ok := decodeStatusReport(payload); ok && general != mrp.SCStatusGeneralSuccess {
+			if r, ok := mrp.DecodeStatusReport(payload); ok && r.General != mrp.GeneralStatusSuccess {
 				b.releaseHandshake(src, handshakeKeyOf(requestHdr, proto.ExchangeID))
 			}
 			// The initiator's answer to a Sigma2_Resume ends the wait of
@@ -610,8 +605,8 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 	// The session's route is bound, and its establishment recorded,
 	// for the one Sigma3 that established it ([sigma3Step]).
 	step := &sigma3Step{handler: ch}
-	processSigma3 := func(p []byte) (uint8, []byte, error) {
-		op, reply, err := processSigma3With(ch, p, step)
+	processSigma3 := func(p []byte) (mrp.HandshakeReply, error) {
+		reply, err := processSigma3With(ch, p, step)
 		outcome := step.outcome
 		// A Sigma3 that fails drops nothing: an unacknowledged Sigma2
 		// goes on being retransmitted (owner decision 173).
@@ -627,9 +622,9 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 			// acknowledged and not answered, as one of a completed
 			// handshake is (review II, R2-P4-nw-01, decision 284); its
 			// record stays as it is ([Bridge.sigma3Handled]).
-			return 0, nil, nil
+			return mrp.HandshakeReply{}, nil
 		}
-		return op, reply, err
+		return reply, err
 	}
 	err := b.handleCase(src, requestHdr, proto, payload, "sigma3", processSigma3, step)
 	// A handler's error fails the handshake as a failure report does — its
@@ -787,12 +782,12 @@ func (b *Bridge) dispatchPase(
 		// whether the Pake2 was unacknowledged before (F-db021da0-7). A
 		// Pake3 that fails drops nothing: an unacknowledged Pake2 goes on
 		// being retransmitted (owner decision 173).
-		processPake3 := func(p []byte) (uint8, []byte, error) {
-			op, reply, err := h.ProcessPake3(p)
-			if err == nil && !failureReport(op, reply) {
+		processPake3 := func(p []byte) (mrp.HandshakeReply, error) {
+			reply, err := h.ProcessPake3(p)
+			if err == nil && !failureReport(reply) {
 				b.abandonHandshakeReplies(key)
 			}
-			return op, reply, err
+			return reply, err
 		}
 		err := b.handlePase(src, requestHdr, proto, payload, "pake3",
 			processPake3, h)
@@ -994,7 +989,7 @@ func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, pr
 		slog.Int("exchange_id", int(key.ExchangeID)))
 	// Unreported while the pairing's last reply waits for its
 	// acknowledgement ([Bridge.sendHandshakeFailureReport]).
-	body := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+	body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 	if err := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
 		b.logger.Debug("matter.rx.sc.pase_request_repeated.status_report_send_failed", slog.Any("err", err))
 	}
@@ -1128,12 +1123,12 @@ func (b *Bridge) endHandshakeUnreported(key HandshakeKey, stage string) {
 
 // failureReport reports whether a handshake reply is a failure
 // StatusReport.
-func failureReport(respOpcode uint8, respPayload []byte) bool {
-	if respOpcode != mrp.SCOpcodeStatusReport {
+func failureReport(reply mrp.HandshakeReply) bool {
+	if reply.Opcode != mrp.SCOpcode(mrp.SCOpcodeStatusReport) {
 		return false
 	}
-	general, _, _, ok := decodeStatusReport(respPayload)
-	return ok && general != mrp.SCStatusGeneralSuccess
+	r, ok := mrp.DecodeStatusReport(reply.Payload)
+	return ok && r.General != mrp.GeneralStatusSuccess
 }
 
 // releasePaseInFlight clears the single-active-PASE claim held by the
@@ -1321,7 +1316,7 @@ func (b *Bridge) handlePase(
 	proto message.ProtocolHeader,
 	payload []byte,
 	stage string,
-	process func([]byte) (uint8, []byte, error),
+	process func([]byte) (mrp.HandshakeReply, error),
 	handler any,
 ) error {
 	// Entry marker BEFORE the handler runs: a stage log with no
@@ -1334,7 +1329,7 @@ func (b *Bridge) handlePase(
 	rxAt := b.clk().Now()
 	// Read before the handler runs: a step may drop what came before it.
 	replyUnacked := b.handshakeReplyUnacknowledged(handshakeKeyOf(requestHdr, proto.ExchangeID))
-	respOpcode, respPayload, err := process(payload)
+	reply, err := process(payload)
 	if stage == "pake3" && err == nil {
 		// The session is established: free the single-active-PASE slot
 		// before the reply goes out. A commissioner that reads the reply
@@ -1348,7 +1343,7 @@ func (b *Bridge) handlePase(
 		// the next exchange.
 		b.releasePaseInFlight(handshakeKeyOf(requestHdr, proto.ExchangeID))
 	}
-	b.settleHandshake(src, handshakeKeyOf(requestHdr, proto.ExchangeID), handler, respOpcode, respPayload, err)
+	b.settleHandshake(src, handshakeKeyOf(requestHdr, proto.ExchangeID), handler, reply, err)
 	if err != nil {
 		// Missing-handler is a routine pre-PASE-wiring condition
 		// (commissioner pings before the daemon's PASE port is up);
@@ -1381,12 +1376,7 @@ func (b *Bridge) handlePase(
 			// PASE failure. Mirrors matter.js
 			// packages/protocol/src/session/pase/PaseServer.ts:207-212
 			// (cancelPairing → sendError(InvalidParam)).
-			body := mrp.EncodeStatusReport(
-				mrp.SCStatusGeneralFailure,
-				uint32(mrp.SecureChannelProtocolID),
-				mrp.SCStatusProtocolInvalidParameter,
-				nil,
-			)
+			body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 			if replyUnacked {
 				b.endHandshakeUnreported(handshakeKeyOf(requestHdr, proto.ExchangeID), stage)
 			} else if sendErr := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(handler, rxAt)); sendErr != nil {
@@ -1420,12 +1410,12 @@ func (b *Bridge) handlePase(
 		}
 		return err
 	}
-	if respPayload == nil {
+	if reply.Payload == nil {
 		// Handler completed without producing a wire reply (Pake3
 		// happy-path, for instance). Nothing more to do.
 		return nil
 	}
-	if replyUnacked && failureReport(respOpcode, respPayload) {
+	if replyUnacked && failureReport(reply) {
 		b.endHandshakeUnreported(handshakeKeyOf(requestHdr, proto.ExchangeID), stage)
 		return nil
 	}
@@ -1436,7 +1426,7 @@ func (b *Bridge) handlePase(
 	// makes every non-standalone-ack reply reliable (MessageExchange.ts:602);
 	// the Sigma3/Pake3 piggyback ack (or a standalone ack) stops the
 	// retransmit via the universal inbound Ack path (receive.go).
-	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, respOpcode, respPayload, handshakePeerTimingOf(handler, rxAt), 0); err != nil {
+	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, uint8(reply.Opcode), reply.Payload, handshakePeerTimingOf(handler, rxAt), 0); err != nil {
 		debugReplyError(b.logger, "send_"+stage, src, err)
 		return err
 	}
@@ -1450,15 +1440,15 @@ func (b *Bridge) handleCase(
 	proto message.ProtocolHeader,
 	payload []byte,
 	stage string,
-	process func([]byte) (uint8, []byte, error),
+	process func([]byte) (mrp.HandshakeReply, error),
 	handler any,
 ) error {
 	rxAt := b.clk().Now()
 	// Read before the handler runs: a Sigma3 drops the Sigma2 before its
 	// reply goes out (dispatchCase).
 	replyUnacked := b.handshakeReplyUnacknowledged(handshakeKeyOf(requestHdr, proto.ExchangeID))
-	respOpcode, respPayload, err := process(payload)
-	b.settleHandshake(src, handshakeKeyOf(requestHdr, proto.ExchangeID), handler, respOpcode, respPayload, err)
+	reply, err := process(payload)
+	b.settleHandshake(src, handshakeKeyOf(requestHdr, proto.ExchangeID), handler, reply, err)
 	if err != nil {
 		// Most "case_err"s on a healthy pair are MRP retransmissions of
 		// an already-processed sigma message: the per-exchange responder
@@ -1497,12 +1487,7 @@ func (b *Bridge) handleCase(
 			// NoSharedTrustRoots, every other failure (decode error,
 			// bad ephemeral key, signature verify) InvalidParameter —
 			// matter.js CaseServer.ts:88-95.
-			body := mrp.EncodeStatusReport(
-				mrp.SCStatusGeneralFailure,
-				uint32(mrp.SecureChannelProtocolID),
-				caseFailureProtocolCode(err),
-				nil,
-			)
+			body := secureChannelReport(mrp.GeneralStatusFailure, caseFailureProtocolCode(err))
 			// The handshake is over. While the Sigma2 still waits for its
 			// acknowledgement no report is sent and the Sigma2 goes on
 			// being retransmitted (owner decision 173); otherwise the
@@ -1517,10 +1502,10 @@ func (b *Bridge) handleCase(
 		}
 		return err
 	}
-	if respPayload == nil {
+	if reply.Payload == nil {
 		return nil
 	}
-	if replyUnacked && failureReport(respOpcode, respPayload) {
+	if replyUnacked && failureReport(reply) {
 		b.endHandshakeUnreported(handshakeKeyOf(requestHdr, proto.ExchangeID), stage)
 		return nil
 	}
@@ -1549,7 +1534,7 @@ func (b *Bridge) handleCase(
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
 	var installed, tracked datatype.SessionID
 	resumer := caseAdapterOf(handler)
-	if step, ok := handler.(*sigma1Step); ok && resumer != nil && respOpcode == mrp.SCOpcodeSigma2Resume {
+	if step, ok := handler.(*sigma1Step); ok && resumer != nil && reply.Opcode == mrp.SCOpcode(mrp.SCOpcodeSigma2Resume) {
 		if installed = step.resumeInstalled; installed != 0 {
 			if !resumer.completesEstablishment() {
 				tracked = installed
@@ -1564,7 +1549,7 @@ func (b *Bridge) handleCase(
 		}
 	}
 	establisher, establishing := sigma3EstablisherOf(handler)
-	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, respOpcode, respPayload, handshakePeerTimingOf(handler, rxAt), tracked); err != nil {
+	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, uint8(reply.Opcode), reply.Payload, handshakePeerTimingOf(handler, rxAt), tracked); err != nil {
 		debugReplyError(b.logger, "send_"+stage, src, err)
 		if installed != 0 {
 			// matter.js closes the session when the Sigma2_Resume cannot
@@ -1655,12 +1640,12 @@ func (b *Bridge) settleAwaitedResume(key HandshakeKey, payload []byte) {
 	if !ok {
 		return
 	}
-	general, _, protocolCode, decoded := decodeStatusReport(payload)
-	success := decoded && general == mrp.SCStatusGeneralSuccess && protocolCode == mrp.SCStatusProtocolSessionEstablishmentSuccess
+	r, decoded := mrp.DecodeStatusReport(payload)
+	success := decoded && r.General == mrp.GeneralStatusSuccess && r.Protocol == uint16(mrp.SecureChannelStatusSuccess)
 	if !a.completeEstablishment(id, success) {
 		b.logger.Debug("matter.rx.sc.resume_not_established",
 			slog.Int("session_id", int(id)),
-			slog.Int("general_code", int(general)))
+			slog.Int("general_code", int(r.General)))
 	}
 	// The wait was what held the resumption's record.
 	b.endSigma1RecordIfOver(key)
@@ -2165,14 +2150,14 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 	// A resumed session's route is bound, and the reply paced, by what
 	// this Sigma1's own step took ([sigma1Step]).
 	step := &sigma1Step{handler: ch}
-	processSigma1 := func(p []byte) (uint8, []byte, error) {
-		op, reply, err := processSigma1With(ch, p, step)
-		begun = sigma1Began(op, reply, err)
-		established = err == nil && establishedBy(op, reply)
+	processSigma1 := func(p []byte) (mrp.HandshakeReply, error) {
+		reply, err := processSigma1With(ch, p, step)
+		begun = sigma1Began(reply, err)
+		established = err == nil && establishedBy(reply)
 		if !begun && overRecord {
-			return 0, nil, errSigma1OverCompleted
+			return mrp.HandshakeReply{}, errSigma1OverCompleted
 		}
-		return op, reply, err
+		return reply, err
 	}
 	err := b.handleCase(src, requestHdr, proto, payload, "sigma1", processSigma1, step)
 	switch {
@@ -2209,13 +2194,13 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 // progress: not when the handler failed it — unless its state refused a
 // repeated Sigma1, which leaves the handshake it already runs — nor when
 // it answered with a failure report.
-func sigma1Began(respOpcode uint8, respPayload []byte, err error) bool {
+func sigma1Began(reply mrp.HandshakeReply, err error) bool {
 	if err != nil {
 		return errors.Is(err, sigma.ErrSessionState)
 	}
-	if respOpcode == mrp.SCOpcodeStatusReport {
-		general, _, _, ok := decodeStatusReport(respPayload)
-		return ok && general == mrp.SCStatusGeneralSuccess
+	if reply.Opcode == mrp.SCOpcode(mrp.SCOpcodeStatusReport) {
+		r, ok := mrp.DecodeStatusReport(reply.Payload)
+		return ok && r.General == mrp.GeneralStatusSuccess
 	}
 	return true
 }
@@ -2646,14 +2631,14 @@ type sigma1Step struct {
 // processSigma1With runs a Sigma1 through h and takes into step what it
 // established and stated: a [CaseAdapter] returns them from its own step;
 // any other handler is asked once, at once after its step (R4-sec-4401).
-func processSigma1With(h CaseHandler, payload []byte, step *sigma1Step) (opcode uint8, respPayload []byte, err error) {
+func processSigma1With(h CaseHandler, payload []byte, step *sigma1Step) (reply mrp.HandshakeReply, err error) {
 	if a, ok := h.(*CaseAdapter); ok {
-		opcode, respPayload, step.caseStepTaken, err = a.processSigma1(payload)
-		return opcode, respPayload, err
+		reply, step.caseStepTaken, err = a.processSigma1(payload)
+		return reply, err
 	}
-	opcode, respPayload, err = h.ProcessSigma1(payload)
-	step.takeFrom(h, err == nil && establishedBy(opcode, respPayload))
-	return opcode, respPayload, err
+	reply, err = h.ProcessSigma1(payload)
+	step.takeFrom(h, err == nil && establishedBy(reply))
+	return reply, err
 }
 
 // sigma3Step is the handler a Sigma3 is settled with
@@ -2685,20 +2670,20 @@ func (s *sigma3Step) establishedSession() (datatype.SessionID, bool) {
 // [CaseAdapter] returns them from its own step; another handler
 // ([establishedSessionReporter], [peerSessionParamsSource]) is asked once,
 // at once after its step (R3-sec-3404, R4-sec-4401).
-func processSigma3With(h CaseHandler, payload []byte, step *sigma3Step) (opcode uint8, respPayload []byte, err error) {
+func processSigma3With(h CaseHandler, payload []byte, step *sigma3Step) (reply mrp.HandshakeReply, err error) {
 	if a, ok := h.(*CaseAdapter); ok {
-		opcode, respPayload, step.outcome, step.caseStepTaken, err = a.processSigma3(payload)
-		return opcode, respPayload, err
+		reply, step.outcome, step.caseStepTaken, err = a.processSigma3(payload)
+		return reply, err
 	}
-	op, reply, err := h.ProcessSigma3(payload)
-	established := err == nil && establishedBy(op, reply)
+	reply, err = h.ProcessSigma3(payload)
+	established := err == nil && establishedBy(reply)
 	step.takeFrom(h, established)
 	if established {
 		step.outcome = sigma3Established
-		return op, reply, nil
+		return reply, nil
 	}
 	step.outcome = sigma3Failed
-	return op, reply, err
+	return reply, err
 }
 
 // forgetSigma1Replied removes the dedupe entry for a handshake. Called
@@ -2744,12 +2729,6 @@ func (b *Bridge) ForgetSigma1Replied(key HandshakeKey) {
 // ---------------------------------------------------------------------------
 // Graceful secure-session teardown (Secure-Channel CloseSession).
 // ---------------------------------------------------------------------------
-
-// scStatusProtocolCloseSession is the Secure-Channel StatusReport
-// protocol code announcing that the sender will close the current
-// session. Verbatim from matter.js packages/types/src/protocol/
-// definitions/secure-channel.ts:76 (`CloseSession = 0x0003`).
-const scStatusProtocolCloseSession uint16 = 0x0003
 
 // stopSessionCloseBudget caps the total time [Bridge.Stop] spends on
 // graceful secure-session teardown. Each per-session notification is a
@@ -2856,8 +2835,8 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 	if requestHdr.SessionID != 0 {
 		return false
 	}
-	generalCode, _, protocolCode, ok := decodeStatusReport(payload)
-	if !ok || generalCode == mrp.SCStatusGeneralSuccess {
+	r, ok := mrp.DecodeStatusReport(payload)
+	if !ok || r.General == mrp.GeneralStatusSuccess {
 		return false
 	}
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
@@ -2870,8 +2849,8 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 	b.logger.Info("matter.rx.sc.pase_aborted_by_peer",
 		slog.String("src", srcString(src)),
 		slog.Int("exchange_id", int(proto.ExchangeID)),
-		slog.Int("general_code", int(generalCode)),
-		slog.Int("protocol_code", int(protocolCode)))
+		slog.Int("general_code", int(r.General)),
+		slog.Int("protocol_code", int(r.Protocol)))
 	b.recordFailedAttempt(attemptPASEPairing)
 	b.releasePaseInFlight(key)
 	b.abandonHandshakeReplies(key)
@@ -2880,20 +2859,21 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 	return true
 }
 
-// decodeStatusReport splits a Secure-Channel StatusReport body into
-// its fixed fields per Matter §4.10.1.1: LE uint16 generalCode ||
-// uint32 protocolID || uint16 protocolCode (|| optional protocolData,
-// ignored here). Mirrors matter.js SecureChannelStatusMessageSchema
-// decode (packages/protocol/src/securechannel/
-// SecureChannelStatusMessageSchema.ts). ok=false on a truncated body.
-func decodeStatusReport(payload []byte) (generalCode uint16, protocolID uint32, protocolCode uint16, ok bool) {
-	if len(payload) < 8 {
-		return 0, 0, 0, false
-	}
-	return binary.LittleEndian.Uint16(payload[0:2]),
-		binary.LittleEndian.Uint32(payload[2:6]),
-		binary.LittleEndian.Uint16(payload[6:8]),
-		true
+// secureChannelReport is the body of a Secure Channel StatusReport with
+// the general code general and the protocol code code, without protocol
+// data — matter.js's SecureChannelStatusMessageSchema, an instance of the
+// one ProtocolStatusMessage schema
+// (packages/protocol/src/securechannel/SecureChannelStatusMessageSchema.ts:10-14),
+// encoded by [mrp.StatusReport.Encode].
+func secureChannelReport(general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode) []byte {
+	return mrp.StatusReport{General: general, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code)}.Encode()
+}
+
+// onSecureChannel reports whether r is a Secure Channel report of the
+// standard vendor: protocol id 0 with vendor id 0, the whole 32-bit
+// vendor-qualified protocol id the bridge has always compared.
+func onSecureChannel(r mrp.StatusReport) bool {
+	return r.ProtocolID == mrp.SecureChannelProtocolID && r.VendorID == 0
 }
 
 // handleSecureChannelStatusReport services an inbound Secure-Channel
@@ -2907,11 +2887,11 @@ func decodeStatusReport(payload []byte) (generalCode uint16, protocolID uint32, 
 // and calls session.handlePeerClose (SecureChannelProtocol.ts:81-82
 // "Closed by peer").
 func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *message.Header, payload []byte) error {
-	generalCode, protocolID, protocolCode, ok := decodeStatusReport(payload)
+	r, ok := mrp.DecodeStatusReport(payload)
 	isClose := ok &&
-		generalCode == mrp.SCStatusGeneralSuccess &&
-		protocolID == uint32(mrp.SecureChannelProtocolID) &&
-		protocolCode == scStatusProtocolCloseSession
+		r.General == mrp.GeneralStatusSuccess &&
+		onSecureChannel(r) &&
+		r.Protocol == uint16(mrp.SecureChannelStatusCloseSession)
 	if !isClose || requestHdr.SessionID == 0 {
 		// matter.js ignores unexpected initial StatusReports with a
 		// debug log (SecureChannelProtocol.ts:71-77); an unsecured
@@ -3061,12 +3041,7 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 		ProtocolID: mrp.SecureChannelProtocolID,
 		NeedsAck:   false,
 	}
-	body, err := payloadBytes(proto, mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		scStatusProtocolCloseSession,
-		nil,
-	))
+	body, err := payloadBytes(proto, secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession))
 	if err != nil {
 		b.logger.Debug("matter.tx.sc.close_session.encode",
 			slog.Int("session_id", int(sessionID)),

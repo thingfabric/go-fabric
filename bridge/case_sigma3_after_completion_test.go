@@ -72,7 +72,7 @@ func completeCASE(t *testing.T, clk clock.Clock) *completedCase {
 	if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 		t.Fatal(err)
 	}
-	c.report = c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
+	c.report = c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the report on Sigma3")
 	if got := c.route(t); got != c.controller.conn.LocalAddr().String() {
 		t.Fatalf("the established session's route is %s, want the controller's %s", got, c.controller.conn.LocalAddr())
 	}
@@ -172,12 +172,12 @@ func (c *completedCase) otherPeer(t *testing.T) *pipelinePeer {
 
 // expectReport reads the StatusReport p receives, checks its general
 // status and returns its message counter.
-func (c *completedCase) expectReport(t *testing.T, p *pipelinePeer, want uint16, what string) datatype.MessageCounter {
+func (c *completedCase) expectReport(t *testing.T, p *pipelinePeer, want mrp.GeneralStatusCode, what string) datatype.MessageCounter {
 	t.Helper()
 	report, counter, _ := p.recv(mrp.SCOpcodeStatusReport, what)
-	general, _, protocol, ok := decodeStatusReport(report)
-	if !ok || general != want {
-		t.Fatalf("%s: general status %d (protocol %d), want %d", what, general, protocol, want)
+	r, ok := mrp.DecodeStatusReport(report)
+	if !ok || r.General != want {
+		t.Fatalf("%s: general status %d (protocol %d), want %d", what, r.General, r.Protocol, want)
 	}
 	return counter
 }
@@ -581,7 +581,7 @@ func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &counter); err != nil {
 			t.Fatal(err)
 		}
-		failure := c.expectReport(t, c.controller, mrp.SCStatusGeneralFailure, "the finished handshake's Sigma3 after the fresh Sigma2")
+		failure := c.expectReport(t, c.controller, mrp.GeneralStatusFailure, "the finished handshake's Sigma3 after the fresh Sigma2")
 		if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &failure); err != nil {
 			t.Fatal(err)
 		}

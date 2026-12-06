@@ -146,8 +146,8 @@ func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 					t.Fatal(err)
 				}
 				report, _, _ := holder.recv(mrp.SCOpcodeStatusReport, "the answer to a repeated PBKDFParamRequest")
-				if general, _, code, ok := decodeStatusReport(report); !ok || general != mrp.SCStatusGeneralFailure || code != mrp.SCStatusProtocolInvalidParameter {
-					t.Fatalf("report general %#x code %#x, want failure / InvalidParameter", general, code)
+				if sr, ok := mrp.DecodeStatusReport(report); !ok || sr.General != mrp.GeneralStatusFailure || sr.Protocol != uint16(mrp.SecureChannelStatusInvalidParam) {
+					t.Fatalf("report general %#x code %#x, want failure / InvalidParameter", sr.General, sr.Protocol)
 				}
 				if got := r.b.failedAttempts.Load(); got != 1 {
 					t.Fatalf("PASE failures after a repeated PBKDFParamRequest: %d, want 1", got)
@@ -202,7 +202,7 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		}
 		key := HandshakeKey{InitiatorNodeID: 0x1111, ExchangeID: 0x40}
 		b.holdHandshake(route, key, true)
-		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		hdr := &message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0x2222}
 		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodeStatusReport, ExchangeID: key.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID}
 		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
@@ -212,7 +212,7 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		if !held {
 			t.Fatal("a failure report of another initiator released the hold")
 		}
-		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.SCOpcodeStatusReport, failure, nil)
+		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: failure}, nil)
 		b.routeBindMu.Lock()
 		_, held = r.handshakes[key.ExchangeID]
 		b.routeBindMu.Unlock()

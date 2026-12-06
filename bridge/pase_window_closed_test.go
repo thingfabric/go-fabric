@@ -39,12 +39,12 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
 			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
 			body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the window-closed StatusReport")
-			if len(body) < 8 {
+			sr, ok := mrp.DecodeStatusReport(body)
+			if !ok {
 				t.Fatalf("StatusReport body %x too short", body)
 			}
-			general, protocol := binary.LittleEndian.Uint16(body[0:2]), binary.LittleEndian.Uint16(body[6:8])
-			if general != mrp.SCStatusGeneralFailure || protocol != mrp.SCStatusProtocolInvalidParameter {
-				t.Fatalf("StatusReport general %#x protocol %#x, want GeneralFailure / InvalidParameter", general, protocol)
+			if sr.General != mrp.GeneralStatusFailure || sr.Protocol != uint16(mrp.SecureChannelStatusInvalidParam) {
+				t.Fatalf("StatusReport general %#x protocol %#x, want GeneralFailure / InvalidParameter", sr.General, sr.Protocol)
 			}
 			if got := r.b.failedAttempts.Load(); got != 0 {
 				t.Fatalf("PASE failures = %d, want 0", got)
@@ -127,7 +127,7 @@ func TestPBKDFParamRequestOnAClosedWindowBesideALivePASESession(t *testing.T) {
 		peer := newPipelinePeer(t, r.b, r.net, 0xD00E)
 		_ = peer.send(mrp.SCOpcodePBKDFParamRequest, 0x3200, buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x23}, 32)), nil)
 		body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the window-closed StatusReport")
-		if len(body) < 8 || binary.LittleEndian.Uint16(body[6:8]) != mrp.SCStatusProtocolInvalidParameter {
+		if len(body) < 8 || mrp.SecureChannelStatusCode(binary.LittleEndian.Uint16(body[6:8])) != mrp.SecureChannelStatusInvalidParam {
 			t.Fatalf("StatusReport body %x, want InvalidParameter", body)
 		}
 	})

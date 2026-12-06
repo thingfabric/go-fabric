@@ -418,7 +418,7 @@ type establishedSessionReporter interface {
 }
 
 // settleHandshake follows one handshake step on exchangeID over src — the
-// handler h's answer (respOpcode, respPayload) or its error — and ends the
+// handler h's answer (reply) or its error — and ends the
 // handshake's hold on a connection when the step ended the handshake. A
 // session it established is bound to the connection first, as matter.js
 // creates the secure session on the channel the handshake ran on
@@ -434,9 +434,9 @@ type establishedSessionReporter interface {
 // authenticated message yet still has an address for its CloseSession on
 // fabric removal or NOC rotation; the session's first authenticated
 // message rebinds it as before (receive.go). Only a connection is held.
-func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, h any, respOpcode uint8, respPayload []byte, err error) {
+func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, h any, reply mrp.HandshakeReply, err error) {
 	if !isConnRoute(src) {
-		if src != nil && err == nil && establishedBy(respOpcode, respPayload) {
+		if src != nil && err == nil && establishedBy(reply) {
 			b.bindEstablishedSession(src, h)
 		}
 		return
@@ -446,10 +446,10 @@ func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, h any, respOpco
 		if errors.Is(err, spake2.ErrSessionState) || errors.Is(err, sigma.ErrSessionState) {
 			return
 		}
-	case respOpcode == mrp.SCOpcodeSigma2Resume:
+	case reply.Opcode == mrp.SCOpcode(mrp.SCOpcodeSigma2Resume):
 		b.bindEstablishedSession(src, h)
-	case respOpcode == mrp.SCOpcodeStatusReport:
-		if general, _, _, ok := decodeStatusReport(respPayload); ok && general == mrp.SCStatusGeneralSuccess {
+	case reply.Opcode == mrp.SCOpcode(mrp.SCOpcodeStatusReport):
+		if r, ok := mrp.DecodeStatusReport(reply.Payload); ok && r.General == mrp.GeneralStatusSuccess {
 			b.bindEstablishedSession(src, h)
 		}
 	default:
@@ -460,13 +460,13 @@ func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, h any, respOpco
 
 // establishedBy reports whether a handshake reply establishes the session:
 // a Sigma2Resume, or a success StatusReport (after Sigma3 or Pake3).
-func establishedBy(respOpcode uint8, respPayload []byte) bool {
-	switch respOpcode {
-	case mrp.SCOpcodeSigma2Resume:
+func establishedBy(reply mrp.HandshakeReply) bool {
+	switch reply.Opcode {
+	case mrp.SCOpcode(mrp.SCOpcodeSigma2Resume):
 		return true
-	case mrp.SCOpcodeStatusReport:
-		general, _, _, ok := decodeStatusReport(respPayload)
-		return ok && general == mrp.SCStatusGeneralSuccess
+	case mrp.SCOpcode(mrp.SCOpcodeStatusReport):
+		r, ok := mrp.DecodeStatusReport(reply.Payload)
+		return ok && r.General == mrp.GeneralStatusSuccess
 	}
 	return false
 }

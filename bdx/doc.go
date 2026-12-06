@@ -14,7 +14,7 @@
 //	schema/BdxInitMessagesSchema.ts              Init, TransferControl
 //	schema/BdxAcceptMessagesSchema.ts            SendAccept, ReceiveAccept
 //	schema/BdxBlockMessagesSchema.ts             Block, CounterOnly, BlockQueryWithSkip
-//	schema/BdxStatusMessageSchema.ts             EncodeStatusReport, DecodeStatusReport
+//	schema/BdxStatusMessageSchema.ts             mrp.StatusReport (BDX protocol id, no data)
 //	schema/BdxMessage.ts                         Decode
 //	BdxError.ts                                  Error, StatusResponseError
 //	BdxMessenger.ts                              Messenger, TransferIdleTimeout

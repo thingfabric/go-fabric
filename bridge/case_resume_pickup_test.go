@@ -38,7 +38,7 @@ func TestResumePickupFailureEndsTheAdapter(t *testing.T) {
 	if !ok {
 		t.Fatal("no adapter")
 	}
-	if _, _, err := a.ProcessSigma1(sigma1Bytes); err == nil {
+	if _, err := a.ProcessSigma1(sigma1Bytes); err == nil {
 		t.Fatal("the resume's pickup error did not come back")
 	}
 	if p.Active() != 0 || len(evicted) != 1 || evicted[0] != k {

@@ -63,7 +63,7 @@ func TestMessagesUnderAHandshakeInProgressChangeNothing(t *testing.T) {
 				if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 					t.Fatal(err)
 				}
-				report := c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the controller's Sigma3")
+				report := c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the controller's Sigma3")
 				if got := c.sessions.Load(); got != 1 {
 					t.Fatalf("%d sessions installed, want 1", got)
 				}
@@ -114,7 +114,7 @@ func TestAcknowledgingMessagesUnderAHandshakeInProgressChangeNothing(t *testing.
 					if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 						t.Fatal(err)
 					}
-					c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the controller's Sigma3")
+					c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the controller's Sigma3")
 					if got := c.sessions.Load(); got != 1 {
 						t.Fatalf("%d sessions installed, want 1", got)
 					}

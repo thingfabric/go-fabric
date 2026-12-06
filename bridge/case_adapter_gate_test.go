@@ -11,7 +11,6 @@ package bridge
 
 import (
 	"bytes"
-	"encoding/binary"
 	"errors"
 	"testing"
 	"time"
@@ -22,13 +21,14 @@ import (
 )
 
 // statusReportCodes splits a Secure-Channel StatusReport body into its
-// general and protocol codes ([mrp.EncodeStatusReport] layout).
-func statusReportCodes(t *testing.T, body []byte) (general, protocol uint16) {
+// general and protocol codes ([mrp.StatusReport] layout).
+func statusReportCodes(t *testing.T, body []byte) (general mrp.GeneralStatusCode, protocol mrp.SecureChannelStatusCode) {
 	t.Helper()
-	if len(body) < 8 {
+	r, ok := mrp.DecodeStatusReport(body)
+	if !ok {
 		t.Fatalf("StatusReport body too short: %d bytes", len(body))
 	}
-	return binary.LittleEndian.Uint16(body[0:2]), binary.LittleEndian.Uint16(body[6:8])
+	return r.General, mrp.SecureChannelStatusCode(r.Protocol)
 }
 
 // missingFabricResolver reports every Sigma1 destination as unknown.
@@ -54,7 +54,7 @@ func TestCaseAdapter_UnknownFabricSigma1_AnswersNoSharedTrustRoots(t *testing.T)
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	op, payload, err := a.ProcessSigma1(sigma1Bytes)
+	op, payload, err := replyParts(a.ProcessSigma1(sigma1Bytes))
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -62,11 +62,11 @@ func TestCaseAdapter_UnknownFabricSigma1_AnswersNoSharedTrustRoots(t *testing.T)
 		t.Fatalf("opcode = %#x, want StatusReport %#x (a Sigma2 must not be produced for an unknown fabric)", op, mrp.SCOpcodeStatusReport)
 	}
 	general, protocol := statusReportCodes(t, payload)
-	if general != mrp.SCStatusGeneralFailure {
-		t.Errorf("general code = %#x, want FAILURE %#x", general, mrp.SCStatusGeneralFailure)
+	if general != mrp.GeneralStatusFailure {
+		t.Errorf("general code = %#x, want FAILURE %#x", general, mrp.GeneralStatusFailure)
 	}
-	if protocol != mrp.SCStatusProtocolNoSharedTrustRoots {
-		t.Errorf("protocol code = %#x, want NoSharedTrustRoots %#x", protocol, mrp.SCStatusProtocolNoSharedTrustRoots)
+	if protocol != mrp.SecureChannelStatusNoSharedTrustRoots {
+		t.Errorf("protocol code = %#x, want NoSharedTrustRoots %#x", protocol, mrp.SecureChannelStatusNoSharedTrustRoots)
 	}
 	if fired {
 		t.Error("onEstablished fired for a rejected Sigma1")
@@ -76,16 +76,16 @@ func TestCaseAdapter_UnknownFabricSigma1_AnswersNoSharedTrustRoots(t *testing.T)
 // erroringCaseHandler returns a fixed error from ProcessSigma1.
 type erroringCaseHandler struct{ err error }
 
-func (h erroringCaseHandler) ProcessSigma1([]byte) (opcode uint8, respPayload []byte, err error) {
-	return 0, nil, h.err
+func (h erroringCaseHandler) ProcessSigma1([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, h.err
 }
 
-func (h erroringCaseHandler) ProcessSigma3([]byte) (opcode uint8, respPayload []byte, err error) {
-	return 0, nil, h.err
+func (h erroringCaseHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, h.err
 }
 
-func (h erroringCaseHandler) ProcessSigma2Resume([]byte) (opcode uint8, respPayload []byte, err error) {
-	return 0, nil, h.err
+func (h erroringCaseHandler) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, h.err
 }
 
 // TestHandleCase_ErrorMapsToSecureChannelStatusCode pins the router's
@@ -96,10 +96,10 @@ func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 	cases := []struct {
 		name string
 		err  error
-		want uint16
+		want mrp.SecureChannelStatusCode
 	}{
-		{"no shared trust roots", sigma.ErrNoSharedTrustRoots, mrp.SCStatusProtocolNoSharedTrustRoots},
-		{"other failure", errors.New("sigma: signature verify failed"), mrp.SCStatusProtocolInvalidParameter},
+		{"no shared trust roots", sigma.ErrNoSharedTrustRoots, mrp.SecureChannelStatusNoSharedTrustRoots},
+		{"other failure", errors.New("sigma: signature verify failed"), mrp.SecureChannelStatusInvalidParam},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,7 +118,7 @@ func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 					t.Fatalf("reading StatusReport from bridge: %v", err)
 				}
 				general, protocol := decodeStatusReportCodes(t, buf[:n])
-				if general != mrp.SCStatusGeneralFailure {
+				if general != mrp.GeneralStatusFailure {
 					t.Errorf("general code = %#x, want FAILURE", general)
 				}
 				if protocol != tc.want {
@@ -147,7 +147,7 @@ func TestCaseAdapter_Sigma1ReplayDoesNotReopenTheEstablishedGate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	op1, sigma2First, err := a.ProcessSigma1(sigma1Bytes)
+	op1, sigma2First, err := replyParts(a.ProcessSigma1(sigma1Bytes))
 	if err != nil || op1 != mrp.SCOpcodeSigma2 {
 		t.Fatalf("ProcessSigma1: op=%#x err=%v", op1, err)
 	}
@@ -162,7 +162,7 @@ func TestCaseAdapter_Sigma1ReplayDoesNotReopenTheEstablishedGate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("initiator.ProcessSigma2: %v", err)
 	}
-	if _, _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
+	if _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
 		t.Fatalf("ProcessSigma3: %v", err)
 	}
 	if calls != 1 {
@@ -170,7 +170,7 @@ func TestCaseAdapter_Sigma1ReplayDoesNotReopenTheEstablishedGate(t *testing.T) {
 	}
 	// The establishing Sigma3 again is not answered (review II, phase 7,
 	// decision 286).
-	if op, reply, err := a.ProcessSigma3(sigma3Bytes); err != nil || op != 0 || reply != nil {
+	if op, reply, err := replyParts(a.ProcessSigma3(sigma3Bytes)); err != nil || op != 0 || reply != nil {
 		t.Fatalf("the establishing Sigma3 again: op=%#x reply=%x err=%v, want no answer", op, reply, err)
 	}
 	if calls != 1 {
@@ -178,19 +178,19 @@ func TestCaseAdapter_Sigma1ReplayDoesNotReopenTheEstablishedGate(t *testing.T) {
 	}
 
 	// MRP retransmit of Sigma1 (our Sigma2 ack was in flight), then of Sigma3.
-	op2, sigma2Again, err := a.ProcessSigma1(sigma1Bytes)
+	op2, sigma2Again, err := replyParts(a.ProcessSigma1(sigma1Bytes))
 	if err != nil || op2 != mrp.SCOpcodeSigma2 {
 		t.Fatalf("ProcessSigma1 replay: op=%#x err=%v", op2, err)
 	}
 	if bytes.Equal(sigma2First, sigma2Again) {
 		t.Fatal("the Sigma1 replay after the handshake finished produced the finished handshake's Sigma2, want a fresh one")
 	}
-	op3, report, err := a.ProcessSigma3(sigma3Bytes)
+	op3, report, err := replyParts(a.ProcessSigma3(sigma3Bytes))
 	if err != nil {
 		t.Fatalf("ProcessSigma3 retransmit: %v", err)
 	}
-	if general, _, _, ok := decodeStatusReport(report); op3 != mrp.SCOpcodeStatusReport || !ok || general != mrp.SCStatusGeneralFailure {
-		t.Errorf("the finished handshake's Sigma3 after the fresh Sigma2 answered opcode %#x general %d, want a failure StatusReport", op3, general)
+	if r, ok := mrp.DecodeStatusReport(report); op3 != mrp.SCOpcodeStatusReport || !ok || r.General != mrp.GeneralStatusFailure {
+		t.Errorf("the finished handshake's Sigma3 after the fresh Sigma2 answered opcode %#x general %d, want a failure StatusReport", op3, r.General)
 	}
 	if calls != 1 {
 		t.Errorf("onEstablished calls = %d after a Sigma1 + Sigma3 retransmit, want 1 (a replayed Sigma1 restarts no handshake)", calls)
@@ -220,7 +220,7 @@ func TestCaseAdapter_SecondResumeWithFreshSessionIDFiresOnEstablished(t *testing
 	})
 
 	for round := 1; round <= 2; round++ {
-		op, _, err := a.ProcessSigma1(sigma1Bytes)
+		op, _, err := replyParts(a.ProcessSigma1(sigma1Bytes))
 		if err != nil {
 			t.Fatalf("ProcessSigma1 resume #%d: %v", round, err)
 		}
@@ -253,7 +253,7 @@ func TestCaseAdapter_SecondResumeWithSameSessionIDDoesNotRefire(t *testing.T) {
 	calls := 0
 	a.SetOnEstablished(func(sigma.Established) error { calls++; return nil })
 	for round := 1; round <= 2; round++ {
-		if _, _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
+		if _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
 			t.Fatalf("ProcessSigma1 resume #%d: %v", round, err)
 		}
 	}

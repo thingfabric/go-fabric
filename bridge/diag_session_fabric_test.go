@@ -97,7 +97,7 @@ func TestSessionEventsNameTheirFabric(t *testing.T) {
 				}
 				hdr := scHdr()
 				hdr.SessionID = sid
-				body := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), scStatusProtocolCloseSession, nil)
+				body := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)
 				if err := b.dispatchSecureChannel(loopbackSrc(), hdr, scProto(mrp.SCOpcodeStatusReport, 3, false, 0), body); err != nil {
 					t.Fatalf("CloseSession: %v", err)
 				}

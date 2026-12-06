@@ -100,7 +100,8 @@ func (r *recordRig) full(t *testing.T) (uint16, *caseEstablishment) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, sigma2, err := a.ProcessSigma1(sigma1)
+	sigma2Reply, err := a.ProcessSigma1(sigma1)
+	sigma2 := sigma2Reply.Payload
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -108,7 +109,7 @@ func (r *recordRig) full(t *testing.T) (uint16, *caseEstablishment) {
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
-	if _, _, err := a.ProcessSigma3(sigma3); err != nil {
+	if _, err := a.ProcessSigma3(sigma3); err != nil {
 		t.Fatalf("ProcessSigma3: %v", err)
 	}
 	return uint16(bridgeseam.CaseResponder(a).SessionID()), est
@@ -134,7 +135,8 @@ func (r *recordRig) resume(t *testing.T, rec store.ResumptionRecord) (op uint8, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	op, _, err = a.ProcessSigma1(sigma1)
+	reply, err := a.ProcessSigma1(sigma1)
+	op = uint8(reply.Opcode)
 	if err != nil {
 		t.Fatalf("ProcessSigma1 (resume): %v", err)
 	}

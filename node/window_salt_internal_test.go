@@ -28,7 +28,8 @@ func TestBasicWindowsUseFreshSalts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, resp, err := pa.ProcessPBKDFParamRequest(pbkdfParamRequest())
+		respReply, err := pa.ProcessPBKDFParamRequest(pbkdfParamRequest())
+		resp := respReply.Payload
 		if err != nil {
 			t.Fatal(err)
 		}

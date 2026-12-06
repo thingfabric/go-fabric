@@ -96,13 +96,13 @@ func assertOneCloseSession(t *testing.T, got []peerDatagram, peerSID datatype.Se
 	if len(d.body) != 8 {
 		t.Fatalf("StatusReport body %d bytes, want 8", len(d.body))
 	}
-	if general := binary.LittleEndian.Uint16(d.body[0:2]); general != mrp.SCStatusGeneralSuccess {
+	if general := mrp.GeneralStatusCode(binary.LittleEndian.Uint16(d.body[0:2])); general != mrp.GeneralStatusSuccess {
 		t.Errorf("GeneralCode = %#x, want Success", general)
 	}
 	if pid := binary.LittleEndian.Uint32(d.body[2:6]); pid != uint32(mrp.SecureChannelProtocolID) {
 		t.Errorf("ProtocolId = %#x, want Secure Channel", pid)
 	}
-	if code := binary.LittleEndian.Uint16(d.body[6:8]); code != scStatusProtocolCloseSession {
+	if code := mrp.SecureChannelStatusCode(binary.LittleEndian.Uint16(d.body[6:8])); code != mrp.SecureChannelStatusCloseSession {
 		t.Errorf("ProtocolCode = %#x, want CloseSession", code)
 	}
 }

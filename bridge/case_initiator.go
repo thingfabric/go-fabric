@@ -64,7 +64,8 @@ type CaseInitiatorProvider func(ctx context.Context, fabricIndex datatype.Fabric
 
 // OperationalResolver finds the addresses of a peer's operational instance
 // (`<CompressedFabricID>-<NodeID>._matter._tcp.local`), most desirable
-// first. *mdns.OperationalResolver implements it.
+// first. The node implements it over client/discovery's one operational
+// resolution; the bridge stays off client/ (ADR 0032).
 type OperationalResolver interface {
 	ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error)
 }
@@ -422,7 +423,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 			return 0, perr
 		}
 		abandon()
-		ok := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+		ok := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 		// matter.js CaseClient: "Error sending Sigma2Resume-Success,
 		// assume session still valid" — a send failure is not fatal.
 		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeStatusReport, ok, &reply.counter); err != nil {
@@ -482,11 +483,11 @@ func statusReportSuccess(payload []byte) error {
 }
 
 func statusReportSuccessOr(payload []byte, failure error) error {
-	general, protocolID, code, ok := decodeStatusReport(payload)
-	if ok && general == mrp.SCStatusGeneralSuccess && protocolID == uint32(mrp.SecureChannelProtocolID) && code == mrp.SCStatusProtocolSessionEstablishmentSuccess {
+	r, ok := mrp.DecodeStatusReport(payload)
+	if ok && r.General == mrp.GeneralStatusSuccess && onSecureChannel(r) && r.Protocol == uint16(mrp.SecureChannelStatusSuccess) {
 		return nil
 	}
-	return fmt.Errorf("%w: general=%d protocol=%#x code=%d", failure, general, protocolID, code)
+	return fmt.Errorf("%w: general=%d protocol=%#x code=%d", failure, r.General, uint32(r.VendorID)<<16|uint32(r.ProtocolID), r.Protocol)
 }
 
 // sendCASEError reports a failed handshake to the peer, best effort —
@@ -505,7 +506,7 @@ func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID datatype.ExchangeID
 			slog.String("reason", "reply_unacknowledged"))
 		return
 	}
-	report := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+	report := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 	if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeStatusReport, report, &ackCounter); err != nil {
 		b.logger.Debug("matter.case.initiator.error_send", slog.Any("err", err))
 	}

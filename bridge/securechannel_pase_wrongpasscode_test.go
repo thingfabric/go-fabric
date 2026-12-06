@@ -54,7 +54,7 @@ func primePaseAdapterToPake1(t *testing.T, a *PaseAdapter) {
 	a.SetPBKDFParams(wrongPasscodeTestIterations, salt, 1)
 	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
-	if _, _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
+	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
 	}
 	prover, err := spake2.NewProver(wrongPasscodeTestPasscode, salt, wrongPasscodeTestIterations, nil, nil, nil)
@@ -65,7 +65,7 @@ func primePaseAdapterToPake1(t *testing.T, a *PaseAdapter) {
 	if err != nil {
 		t.Fatalf("GeneratePake1: %v", err)
 	}
-	if _, _, err := a.ProcessPake1(spake2.EncodePake1(pA)); err != nil {
+	if _, err := a.ProcessPake1(spake2.EncodePake1(pA)); err != nil {
 		t.Fatalf("ProcessPake1: %v", err)
 	}
 }
@@ -94,7 +94,7 @@ func TestPaseAdapter_Pake3ConfirmationMismatch_SurfacesErrorForBruteForceCount(t
 		return nil
 	})
 
-	opcode, body, err := a.ProcessPake3(spake2.EncodePake3(wrongConfirmationTag()))
+	opcode, body, err := replyParts(a.ProcessPake3(spake2.EncodePake3(wrongConfirmationTag())))
 
 	if !errors.Is(err, spake2.ErrConfirmationFailed) {
 		t.Fatalf("ProcessPake3 err = %v, want spake2.ErrConfirmationFailed surfaced so handlePase counts the brute-force attempt", err)
@@ -198,12 +198,12 @@ func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParamet
 			t.Fatalf("reading StatusReport from bridge: %v", err)
 		}
 		general, protocol := decodeStatusReportCodes(t, buf[:n])
-		if general != mrp.SCStatusGeneralFailure {
-			t.Errorf("StatusReport general code = 0x%04X, want FAILURE 0x%04X", general, mrp.SCStatusGeneralFailure)
+		if general != mrp.GeneralStatusFailure {
+			t.Errorf("StatusReport general code = 0x%04X, want FAILURE 0x%04X", general, mrp.GeneralStatusFailure)
 		}
-		if protocol != mrp.SCStatusProtocolInvalidParameter {
+		if protocol != mrp.SecureChannelStatusInvalidParam {
 			t.Errorf("StatusReport protocol code = 0x%04X, want InvalidParameter 0x%04X (matter.js sends InvalidParam on PASE failure, not NoSharedTrustRoots 0x%04X)",
-				protocol, mrp.SCStatusProtocolInvalidParameter, mrp.SCStatusProtocolNoSharedTrustRoots)
+				protocol, mrp.SecureChannelStatusInvalidParam, mrp.SecureChannelStatusNoSharedTrustRoots)
 		}
 	})
 }
@@ -235,13 +235,13 @@ func TestPaseAdapter_HappyPathPake3_StillEstablishes(t *testing.T) {
 	if len(body) < 8 {
 		t.Fatalf("success StatusReport body = %d bytes, want ≥ 8", len(body))
 	}
-	general := binary.LittleEndian.Uint16(body[0:2])
-	protocol := binary.LittleEndian.Uint16(body[6:8])
-	if general != mrp.SCStatusGeneralSuccess {
-		t.Errorf("success general code = 0x%04X, want SUCCESS 0x%04X", general, mrp.SCStatusGeneralSuccess)
+	general := mrp.GeneralStatusCode(binary.LittleEndian.Uint16(body[0:2]))
+	protocol := mrp.SecureChannelStatusCode(binary.LittleEndian.Uint16(body[6:8]))
+	if general != mrp.GeneralStatusSuccess {
+		t.Errorf("success general code = 0x%04X, want SUCCESS 0x%04X", general, mrp.GeneralStatusSuccess)
 	}
-	if protocol != mrp.SCStatusProtocolSessionEstablishmentSuccess {
-		t.Errorf("success protocol code = 0x%04X, want SESSION_ESTABLISHMENT_SUCCESS 0x%04X", protocol, mrp.SCStatusProtocolSessionEstablishmentSuccess)
+	if protocol != mrp.SecureChannelStatusSuccess {
+		t.Errorf("success protocol code = 0x%04X, want SESSION_ESTABLISHMENT_SUCCESS 0x%04X", protocol, mrp.SecureChannelStatusSuccess)
 	}
 }
 
@@ -277,7 +277,7 @@ func TestPaseAdapter_TheCallbackOwnsKe(t *testing.T) {
 // captured Secure-Channel datagram and returns the StatusReport general
 // + protocol codes (little-endian uint16s at body offsets 0 and 6 per
 // Matter §4.10.1.1).
-func decodeStatusReportCodes(t *testing.T, datagram []byte) (general, protocol uint16) {
+func decodeStatusReportCodes(t *testing.T, datagram []byte) (general mrp.GeneralStatusCode, protocol mrp.SecureChannelStatusCode) {
 	t.Helper()
 	_, n1, err := message.UnmarshalHeader(datagram)
 	if err != nil {
@@ -287,9 +287,9 @@ func decodeStatusReportCodes(t *testing.T, datagram []byte) (general, protocol u
 	if err != nil {
 		t.Fatalf("UnmarshalProtocolHeader: %v", err)
 	}
-	body := datagram[n1+n2:]
-	if len(body) < 8 {
-		t.Fatalf("StatusReport body too short: %d bytes", len(body))
+	r, ok := mrp.DecodeStatusReport(datagram[n1+n2:])
+	if !ok {
+		t.Fatalf("StatusReport body too short: %d bytes", len(datagram[n1+n2:]))
 	}
-	return binary.LittleEndian.Uint16(body[0:2]), binary.LittleEndian.Uint16(body[6:8])
+	return r.General, mrp.SecureChannelStatusCode(r.Protocol)
 }

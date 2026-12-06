@@ -47,7 +47,7 @@ func TestAnUnacceptedSigma1ClosesNoLiveSession(t *testing.T) {
 	if h == nil {
 		t.Fatal("no handler for the Sigma1")
 	}
-	_, _, _ = h.ProcessSigma1([]byte{0x15, 0x18})
+	_, _ = h.ProcessSigma1([]byte{0x15, 0x18})
 	if occ := sessions.Occupancy(); occ.Live != operational.SessionIDSpace {
 		t.Fatalf("after a Sigma1 that does not parse: occupancy %+v, want every live session kept", occ)
 	}

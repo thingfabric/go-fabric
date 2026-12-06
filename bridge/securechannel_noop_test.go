@@ -21,7 +21,7 @@ import (
 func TestNoopPaseHandler_ProcessPBKDFParamRequest(t *testing.T) {
 	t.Parallel()
 	h := noopPaseHandler{}
-	_, _, err := h.ProcessPBKDFParamRequest(nil)
+	_, err := h.ProcessPBKDFParamRequest(nil)
 	if !errors.Is(err, ErrPaseHandlerMissing) {
 		t.Errorf("expected ErrPaseHandlerMissing, got %v", err)
 	}
@@ -30,7 +30,7 @@ func TestNoopPaseHandler_ProcessPBKDFParamRequest(t *testing.T) {
 func TestNoopPaseHandler_ProcessPake1(t *testing.T) {
 	t.Parallel()
 	h := noopPaseHandler{}
-	_, _, err := h.ProcessPake1(nil)
+	_, err := h.ProcessPake1(nil)
 	if !errors.Is(err, ErrPaseHandlerMissing) {
 		t.Errorf("expected ErrPaseHandlerMissing, got %v", err)
 	}
@@ -39,7 +39,7 @@ func TestNoopPaseHandler_ProcessPake1(t *testing.T) {
 func TestNoopPaseHandler_ProcessPake3(t *testing.T) {
 	t.Parallel()
 	h := noopPaseHandler{}
-	_, _, err := h.ProcessPake3(nil)
+	_, err := h.ProcessPake3(nil)
 	if !errors.Is(err, ErrPaseHandlerMissing) {
 		t.Errorf("expected ErrPaseHandlerMissing, got %v", err)
 	}
@@ -50,7 +50,7 @@ func TestNoopPaseHandler_ProcessPake3(t *testing.T) {
 func TestNoopCaseHandler_ProcessSigma1(t *testing.T) {
 	t.Parallel()
 	h := noopCaseHandler{}
-	_, _, err := h.ProcessSigma1(nil)
+	_, err := h.ProcessSigma1(nil)
 	if !errors.Is(err, ErrCaseHandlerMissing) {
 		t.Errorf("expected ErrCaseHandlerMissing, got %v", err)
 	}
@@ -59,7 +59,7 @@ func TestNoopCaseHandler_ProcessSigma1(t *testing.T) {
 func TestNoopCaseHandler_ProcessSigma3(t *testing.T) {
 	t.Parallel()
 	h := noopCaseHandler{}
-	_, _, err := h.ProcessSigma3(nil)
+	_, err := h.ProcessSigma3(nil)
 	if !errors.Is(err, ErrCaseHandlerMissing) {
 		t.Errorf("expected ErrCaseHandlerMissing, got %v", err)
 	}
@@ -68,7 +68,7 @@ func TestNoopCaseHandler_ProcessSigma3(t *testing.T) {
 func TestNoopCaseHandler_ProcessSigma2Resume(t *testing.T) {
 	t.Parallel()
 	h := noopCaseHandler{}
-	_, _, err := h.ProcessSigma2Resume(nil)
+	_, err := h.ProcessSigma2Resume(nil)
 	if !errors.Is(err, ErrCaseHandlerMissing) {
 		t.Errorf("expected ErrCaseHandlerMissing, got %v", err)
 	}
