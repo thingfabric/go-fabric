@@ -5,9 +5,9 @@ package spec
 
 import (
 	"math"
-	"reflect"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // Stored returns v, a value of an element of type t that the definition's
@@ -21,31 +21,7 @@ import (
 // or list is returned as given. It is the conversion specserver.Server.MatterWrite
 // applies before its veto, for a self-held server that runs its veto
 // itself (R2-P6-api-1505).
-func Stored(t Type, v any) any { return stored(t, underlying(v)) }
-
-// underlying turns a value of a named scalar type (a generated enum, a
-// bitmap) into its underlying type, the form the checks read; a value of
-// any other type is returned as given.
-func underlying(v any) any {
-	if v == nil {
-		return nil
-	}
-	r := reflect.ValueOf(v)
-	switch r.Kind() {
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		return r.Uint()
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		return r.Int()
-	case reflect.Float32, reflect.Float64:
-		return r.Float()
-	case reflect.Bool:
-		return r.Bool()
-	case reflect.String:
-		return r.String()
-	default:
-		return v
-	}
-}
+func Stored(t Type, v any) any { return stored(t, specbase.Underlying(v)) }
 
 // stored turns a checked value (uint64, int64, float64) into the Go type
 // of the attribute's width, and an identifier into its datatype type

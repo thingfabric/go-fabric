@@ -239,7 +239,7 @@ var floors = []packageFloor{
 		unmeasurable: true,
 		why:          "declaration-only seam (M9 module wave): a function variable cluster/core installs from its init, so the package holds no statement a test could execute",
 	},
-	{pkg: "thingfabric.dev/go-fabric/internal/dclseam", min: 0, unmeasurable: true, why: "function variables and a config type only: dcl installs them from its init, controller/dcl calls them (review II, R3-api-3780, decision 577)"},
+	{pkg: "thingfabric.dev/go-fabric/internal/dclseam", min: 0, unmeasurable: true, why: "function variables only: dcl installs them from its init, controller/dcl calls them (review II, R3-api-3780, decision 577)"},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/exchangeseam",
 		min:          0,
@@ -270,6 +270,8 @@ var floors = []packageFloor{
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/idvalue", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/specbase", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/dclguard", min: 0, unmeasurable: true, why: "a constant, a sentinel error and a config type: no statement a test could execute (dcl and controller/dcl import them)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/paritytest", min: 97},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/sealseam",

@@ -22,10 +22,6 @@ var (
 	rhsOf           = vocabseam.RHSOf.(func(spec.Conformance) spec.Conformance)
 	checkElementIDs = vocabseam.CheckElementIDs.(func(*spec.Cluster) error)
 	featuresOnly    = vocabseam.FeaturesOnly.(func(spec.FeatureContext) spec.FeatureContext)
-	underlying      = vocabseam.Underlying
 	nullValue       = vocabseam.NullValue
 	nullableType    = vocabseam.NullableType
-	bitWidth        = vocabseam.BitWidth
-
-	fabricIndexFieldID = vocabseam.FabricIndexFieldID
 )

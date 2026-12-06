@@ -15,7 +15,6 @@ func init() {
 	vocabseam.RHSOf = rhsOf
 	vocabseam.CheckElementIDs = checkElementIDs
 	vocabseam.FeaturesOnly = func(ctx FeatureContext) FeatureContext { return featuresOnly{ctx} }
-	vocabseam.Underlying = underlying
 	vocabseam.NullValue = func(v any) (any, bool, bool) {
 		n, ok := v.(nullable)
 		if !ok {
@@ -25,6 +24,4 @@ func init() {
 		return x, isNull, true
 	}
 	vocabseam.NullableType = nullableType
-	vocabseam.BitWidth = bitWidth
-	vocabseam.FabricIndexFieldID = fabricIndexFieldID
 }

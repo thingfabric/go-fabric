@@ -2452,7 +2452,7 @@
   },
   {
     "file": "controller/dcl/github.go",
-    "line": 38,
+    "line": 39,
     "citation": "packages/general/src/util/Github.ts:131-133",
     "resolved": "packages/general/src/util/Github.ts",
     "identifier": "GitHub",

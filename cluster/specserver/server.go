@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // Server errors; each error [New], [Server.Set] or [Server.EmitEvent]
@@ -756,7 +757,7 @@ func (s *Server) checkInState(attrID datatype.AttributeID, v any, peers Siblings
 	if a == nil {
 		return fmt.Errorf("%w: %s attribute 0x%04X is not defined", ErrInvalidValue, s.def.Name, attrID)
 	}
-	if _, err := s.checkValueIn(a.Name, a.Type, a.Quality.Nullable, a.Constraint, underlying(v), peers, nameScope{peers: peers, bits: attrID != featureMapAttributeID, conformance: true, enums: true}); err != nil {
+	if _, err := s.checkValueIn(a.Name, a.Type, a.Quality.Nullable, a.Constraint, specbase.Underlying(v), peers, nameScope{peers: peers, bits: attrID != featureMapAttributeID, conformance: true, enums: true}); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidValue, err)
 	}
 	if err := s.checkIn(attrID, v, peers); err != nil {

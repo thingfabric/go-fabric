@@ -49,20 +49,15 @@ var (
 	FeaturesOnly any
 )
 
-// The helpers whose signatures name no cluster/spec type. Each is set by
-// cluster/spec's init; nil (zero) until that package is linked.
+// The helpers whose signatures name no cluster/spec type but whose bodies
+// read the vocabulary's unexported nullable interface. Each is set by
+// cluster/spec's init; nil until that package is linked. The helpers that
+// need no cluster/spec type at all are plain functions in
+// internal/specbase.
 var (
-	// Underlying is v with a named scalar type turned into its underlying
-	// type.
-	Underlying func(v any) any
 	// NullValue reports whether v is a spec.Nullable and, if so, its value
 	// and whether it is null.
 	NullValue func(v any) (value any, isNull, ok bool)
 	// NullableType is the interface every spec.Nullable implements.
 	NullableType reflect.Type
-	// BitWidth is bits, 64 when out of 1..64, as spec.UintMax reads it.
-	BitWidth func(bits int) int
-	// FabricIndexFieldID is the field id of a fabric-scoped struct's
-	// FabricIndex field.
-	FabricIndexFieldID uint32
 )

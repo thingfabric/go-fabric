@@ -4,9 +4,10 @@
 // Package dclseam carries the one-way seam through which the commissioner's
 // ledger machinery in controller/dcl reaches the internals of the ledger
 // client in package dcl: the guarded client of a ledger-named download, the
-// client of a host-configured request, the bound on an answer's size, and,
-// for the tests of the CRL and GitHub downloads, the test seam of the
-// destination guard.
+// client of a host-configured request and, for the tests of the CRL and
+// GitHub downloads, the test seam of the destination guard. The bound on an
+// answer's size, the guard's refusal and its configuration are plain values
+// in internal/dclguard, which both packages import.
 //
 // Direction of the edge: package dcl installs the hooks below from its init;
 // package controller/dcl reads them. It mirrors
@@ -24,11 +25,9 @@
 package dclseam
 
 import (
-	"crypto/tls"
-	"net"
 	"net/http"
-	"net/netip"
-	"net/url"
+
+	"thingfabric.dev/go-fabric/internal/dclguard"
 )
 
 // LedgerURLClient returns the client of the download of a URL a ledger
@@ -48,30 +47,8 @@ var LedgerURLClient func(c any) *http.Client
 // non-nil *dcl.Client.
 var HTTPClient func(c any) *http.Client
 
-// MaxResponseBody returns the bound on an answer the ledger client reads,
-// which the GitHub fallback's answers share.
-var MaxResponseBody func() int64
-
-// IsDestinationRefused reports whether err is, or wraps, the refusal of a
-// ledger-named download by the destination guard — for the tests of the CRL
-// and GitHub downloads.
-var IsDestinationRefused func(err error) bool
-
-// GuardConfig configures the destination guard [SetTestGuard] installs. Its
-// zero value is the module's guard; every field is a test seam.
-type GuardConfig struct {
-	// Resolver resolves the names; nil is net.DefaultResolver.
-	Resolver *net.Resolver
-	// Admit, when it reports true, admits an address the guard refuses.
-	Admit func(netip.AddrPort) bool
-	// Proxy is the transport's proxy; nil is http.ProxyFromEnvironment.
-	Proxy func(*http.Request) (*url.URL, error)
-	// TLS is the transport's TLS configuration; nil is net/http's.
-	TLS *tls.Config
-}
-
-// SetTestGuard gives the *dcl.Client c a destination guard built from cfg in
+// SetTestGuard gives the *dcl.Client c a destination guard built from cfg (a dclguard.GuardConfig) in
 // place of the module's, for a test of a ledger-named download. It reports
 // false when c is not a non-nil *dcl.Client. Production code does not call
 // it.
-var SetTestGuard func(c any, cfg GuardConfig) bool
+var SetTestGuard func(c any, cfg dclguard.GuardConfig) bool
