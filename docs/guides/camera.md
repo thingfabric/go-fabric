@@ -580,7 +580,7 @@ in `notes/parity/by_design.md`):
 ctrl, _ := controller.New(ctx, controller.Config{ /* … */
 	Camera: &controller.CameraConfig{}, TCP: controller.TCPConfig{Outgoing: true},
 })
-svc, _ := camera.New(ctx, ctrl, camera.Config{Reports: reports, Observer: obs})
+svc, _ := camera.New(ctx, ctrl, camera.Config{Observer: obs}) // observes ctrl.Registry() until svc.Close
 sess, err := svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: 1, Usage: camera.UsageLiveView, Offer: &offer})
 for sig := range sess.Signals() { /* Answer, ICECandidates, End */ }
 _, _ = sess.Stop()

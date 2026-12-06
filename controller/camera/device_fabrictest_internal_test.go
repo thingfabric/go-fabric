@@ -34,7 +34,7 @@ import (
 // packages/ws-controller/test/WebRtcProviderDeviceTest.ts:66-392 at
 // 0bd06f2 that run against a device, ported onto fabrictest: a camera
 // device with cluster/camera's Provider, the controller over TCP, the
-// service attached with its Reports. The clock cases run against the
+// service attached. The clock cases run against the
 // session layer in provider_sessions_parity_matterjsserver_test.go.
 
 // devPort is the simulated camera's WebRTC stack and encoders; every
@@ -142,7 +142,6 @@ type devSite struct {
 	signals func() []Signal
 	svc     *Service
 	cfg     controller.Config
-	rep     *Reports
 }
 
 func (d *devSite) run(fn func(ctx context.Context) error) {
@@ -191,7 +190,7 @@ func (d *devSite) startService() {
 	// The recorder is installed by the constructor, before the session
 	// watch can read it: assigning svc.reported after New raced with the
 	// watch's goroutine.
-	svc, err := newService(context.Background(), d.c, Config{Reports: d.rep, Observer: Observer{Signal: func(s Signal) { mu.Lock(); signals = append(signals, s); mu.Unlock() }}}, record)
+	svc, err := newService(context.Background(), d.c, Config{Observer: Observer{Signal: func(s Signal) { mu.Lock(); signals = append(signals, s); mu.Unlock() }}}, record)
 	if err != nil {
 		d.t.Fatal(err)
 	}
@@ -203,7 +202,14 @@ func (d *devSite) startService() {
 
 func newDevSite(t *testing.T) *devSite {
 	t.Helper()
-	d := &devSite{t: t, site: fabrictest.NewSite(t, fabrictest.Options{Loopback: true}), port: &devPort{}, rep: &Reports{}}
+	return newDevSiteWith(t, false, nil)
+}
+
+// newDevSiteWith is newDevSite with the controller's ManualStart set to
+// manual and beforePair run between controller.New and the pairing.
+func newDevSiteWith(t *testing.T, manual bool, beforePair func(d *devSite)) *devSite {
+	t.Helper()
+	d := &devSite{t: t, site: fabrictest.NewSite(t, fabrictest.Options{Loopback: true}), port: &devPort{}}
 	d.cam = devCamera(t, d.port, "camera")
 	d.dev = d.site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{d.cam}, Configure: func(cfg *node.Config) {
 		cfg.Network.TCP = node.TCPConfig{Incoming: true}
@@ -211,9 +217,12 @@ func newDevSite(t *testing.T) *devSite {
 	d.cfg = d.site.ControllerConfig(fabrictest.ControllerOptions{})
 	d.cfg.Camera = &controller.CameraConfig{}
 	d.cfg.TCP = controller.TCPConfig{Outgoing: true}
-	d.rep.Install(&d.cfg)
+	d.cfg.ManualStart = manual
 	d.run(func(ctx context.Context) (err error) { d.c, err = controller.New(ctx, d.cfg); return err })
 	t.Cleanup(func() { d.run(d.c.Close) })
+	if beforePair != nil {
+		beforePair(d)
+	}
 	d.run(func(ctx context.Context) error {
 		code, err := setup.ManualCode(d.dev.Discriminator(), d.dev.Passcode())
 		if err != nil {
@@ -380,7 +389,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 // and ("…missingCameraClusters") (MatterCameraDeviceIoTest.ts:734-909,
 // matterjs-server at 0bd06f2), on a camera and a snapshot camera.
 func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
-	d := &devSite{t: t, site: fabrictest.NewSite(t, fabrictest.Options{Loopback: true}), port: &devPort{}, rep: &Reports{}}
+	d := &devSite{t: t, site: fabrictest.NewSite(t, fabrictest.Options{Loopback: true}), port: &devPort{}}
 	d.cam = devCamera(t, d.port, "camera")
 	usages := []csdef.StreamUsageEnum{csdef.StreamUsageLiveView}
 	snap, err := device.NewSnapshotCamera(device.Options{StableKey: device.StringKey("snapshot"), Name: "Snapshot"},
@@ -394,7 +403,6 @@ func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 	d.cfg = d.site.ControllerConfig(fabrictest.ControllerOptions{})
 	d.cfg.Camera = &controller.CameraConfig{}
 	d.cfg.TCP = controller.TCPConfig{Outgoing: true}
-	d.rep.Install(&d.cfg)
 	d.run(func(ctx context.Context) (err error) { d.c, err = controller.New(ctx, d.cfg); return err })
 	t.Cleanup(func() { d.run(d.c.Close) })
 	d.run(func(ctx context.Context) error {

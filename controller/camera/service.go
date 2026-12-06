@@ -30,16 +30,11 @@ var (
 	// ErrNoRequestor: the controller serves no WebRtcTransportRequestor
 	// (controller.Config.Camera).
 	ErrNoRequestor = errors.New("camera: the controller serves no camera requestor (controller.Config.Camera)")
-	// ErrReportsNotInstalled: Config.Reports is nil, or was not installed
-	// on the controller's configuration before controller.New.
-	ErrReportsNotInstalled = errors.New("camera: Config.Reports is not installed on the controller's configuration")
+	// ErrControllerClosed: the controller's Close has begun; its registry,
+	// whose nodes the service observes, is gone.
+	ErrControllerClosed = errors.New("camera: the controller is closed")
 	// ErrClosed: the service was closed.
 	ErrClosed = errors.New("camera: the service is closed")
-	// ErrReportsInUse: Config.Reports is held by a Service that is not
-	// closed. The refusal also matches [ErrInvalidArgument] with
-	// errors.Is, as it did before this sentinel existed (review II,
-	// R2-P6-api-2208, decision 248).
-	ErrReportsInUse = errors.New("camera: Config.Reports is held by a camera Service that is not closed")
 	// ErrServiceInUse: a Service over the same controller is not closed.
 	// One Service runs per controller: the requestor's table and the
 	// camera signals are the controller's, and a Service's Close and its
@@ -95,10 +90,6 @@ const (
 
 // Config configures a [Service].
 type Config struct {
-	// Reports brings the cameras' reports to the service: installed with
-	// [Reports.Install] on the controller's configuration before
-	// controller.New. Required.
-	Reports *Reports
 	// Observer receives what no call's own result reports.
 	Observer Observer
 	// SyncTime pushes the controller's time to a camera that refused an
@@ -190,6 +181,8 @@ type Service struct {
 	m    *manager
 	ps   *providerSessions
 	w    *sessionWatch
+	// reports bring the cameras' reports from the controller's registry.
+	reports nodeReports
 
 	life   context.Context //nolint:containedctx // the service's lifetime, cancelled by Close
 	cancel context.CancelFunc
@@ -219,12 +212,9 @@ type Service struct {
 
 // New starts a service over ctrl, attaching to its requestor
 // (ctrl.CameraRequestor) and its signals (ctrl.OnCameraSignal). It
-// refuses a controller without a requestor ([ErrNoRequestor]), without
-// outgoing TCP ([ErrTCPRequired]), a Config whose Reports were not
-// installed ([ErrReportsNotInstalled]), one whose Reports a Service
-// that is not closed holds ([ErrReportsInUse], which also matches
-// [ErrInvalidArgument]): the first would stop getting its reports (review
-// II, R2-P6-api-2208), and a controller a Service that is not closed runs
+// refuses a controller whose Close has begun ([ErrControllerClosed]), one
+// without a requestor ([ErrNoRequestor]), without outgoing TCP
+// ([ErrTCPRequired]), and a controller a Service that is not closed runs
 // over ([ErrServiceInUse], which also matches [ErrInvalidArgument]): the
 // second's Close would end the first's sessions (review II,
 // R2-C2-api-2201). A Service's claim on its controller ends when its
@@ -238,15 +228,18 @@ func New(ctx context.Context, ctrl *controller.Controller, cfg Config) (*Service
 // can receive a report, so a test that records the reports does not
 // write the hook while the session watch reads it.
 func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, observe func(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool)) (*Service, error) {
+	// The service observes the nodes of the controller's registry from
+	// here to its Close, whether the controller started its nodes already
+	// or a ManualStart host starts them later: a node it has not heard of
+	// is learnt at attach, and its next report reaches the service.
+	reg := ctrl.Registry()
 	switch {
+	case reg == nil:
+		return nil, ErrControllerClosed
 	case ctrl.CameraRequestor() == nil:
 		return nil, ErrNoRequestor
 	case !ctrl.TCP().Outgoing:
 		return nil, ErrTCPRequired
-	case cfg.Reports == nil || !cfg.Reports.installed():
-		return nil, ErrReportsNotInstalled
-	case !cfg.Reports.claim():
-		return nil, &argumentError{msg: "Config.Reports is held by a camera Service that is not closed; close that Service first", also: ErrReportsInUse}
 	}
 	log := cfg.Logger
 	if log == nil {
@@ -256,7 +249,6 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 	s := &Service{ctrl: ctrl, cfg: cfg, log: log, life: life, cancel: cancel, sessions: map[sessionKey]*Session{}, lastSeen: map[watchKey][]sessionPeer{}}
 	if !claimController(ctrl, s) {
 		cancel()
-		cfg.Reports.unclaim()
 		return nil, &argumentError{msg: "a camera Service over this controller is not closed; one Service runs per controller, close that Service first", also: ErrServiceInUse}
 	}
 	s.io = &clientIO{ctrl: ctrl, svc: s, syncTime: cfg.SyncTime, clk: ctrl.Clock(), log: log}
@@ -274,7 +266,7 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 	s.ps = &providerSessions{nodes: clientProviderNodes{s.io}, requestor: requestor{ctrl.CameraRequestor()}, fabricIndex: ctrl.Fabric().FabricIndex, watch: s.w, log: log, cleanup: s.m.cleanupContext, offers: map[providerKey]*sentOffer{}}
 	s.wire()
 	s.unsub = ctrl.OnCameraSignal(s.onSignal)
-	cfg.Reports.attach(s)
+	s.reports.attach(s, reg)
 	return s, nil
 }
 
@@ -334,9 +326,7 @@ func (s *Service) Close(ctx context.Context) error {
 	s.ps.close()
 	s.m.sessions.closeStarts()
 	raw := s.untrackedSessions()
-	if s.cfg.Reports != nil {
-		s.cfg.Reports.detach(s)
-	}
+	s.reports.detach(s)
 	// The EndSessions need the camera connections, so the sessions end
 	// before the service lets go of the controller.
 	s.closeErr = s.m.shutdown(ctx, func(ctx context.Context) error { return s.m.releaseUntracked(ctx, raw, s.ps.sendEndSession) })

@@ -33,6 +33,5 @@ func TestServiceOutlivingItsControllerDoesNotPanic(t *testing.T) {
 			t.Errorf("clientIO.node after Close = %v, want nil", n)
 		}
 	})
-	try("Reports.attach", func() { d.rep.attach(d.svc) })
-	try("Reports.with", func() { d.rep.with(d.n.ID(), func(*Service, datatype.NodeID) {}) })
+	try("nodeReports.with", func() { d.svc.reports.with(d.n.ID(), func(*Service, datatype.NodeID) {}) })
 }
