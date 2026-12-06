@@ -88,3 +88,28 @@ func TestResolveOperational_OnAClosedCache(t *testing.T) {
 		t.Fatalf("err %v, want ErrClosed", err)
 	}
 }
+
+// TestResolveOperational_ZonesLinkLocalByInterface: a link-local address
+// reaches the port bound to the interface its AAAA arrived on, as a
+// socket address a send can use (the deleted mdns resolver's
+// TestResolution_ZonesLinkLocalByInterface, held at the port).
+func TestResolveOperational_ZonesLinkLocalByInterface(t *testing.T) {
+	t.Parallel()
+	n, conn, _ := testNames(t)
+	resolved := make(chan []*net.UDPAddr, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		addrs, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+		if err != nil {
+			t.Error(err)
+		}
+		resolved <- addrs
+	}()
+	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
+	deliver(t, n, 7, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true)}, aaaaRR("ctrl.local", "fe80::1", 120, true))
+	addrs := <-resolved
+	if len(addrs) != 1 || addrs[0].Zone != "eth7" || addrs[0].String() != "[fe80::1%eth7]:5540" {
+		t.Fatalf("addresses %v, want [fe80::1%%eth7]:5540", addrs)
+	}
+}
