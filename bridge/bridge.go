@@ -2310,12 +2310,19 @@ func (b *Bridge) CommissioningWindow() *CommissioningWindow {
 // [contract.FailSafeServer]: the bridge wires its fail-safe to close the
 // PASE sessions, and without that the commissioning channel's implicit
 // Administer grant would outlive the fail-safe. One that does not is an
-// error, and nothing is attached. A [contract.CommissioningWindowServer]
+// error, and nothing is attached. With OperationalCredentials and
+// AccessControl both among servers, they must implement
+// [AdminEntrySource] and [AdminEntryReporter], which the bridge connects
+// so the Administer entry AddNOC installs is reported as an ACL change;
+// one that does not is an error too. A [contract.CommissioningWindowServer]
 // ends the commissioning window on a successful CommissioningComplete
 // ([Bridge.AttachCommissioningWindow]).
 func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	cp := append([]contract.ClusterServer(nil), servers...)
 	if err := b.wireFailSafeExpiry(cp); err != nil {
+		return err
+	}
+	if err := wireAdminEntryEvents(cp); err != nil {
 		return err
 	}
 	b.wireDeviceLoad(cp)

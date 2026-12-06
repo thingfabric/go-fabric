@@ -240,7 +240,8 @@ func (o *OperationalCredentials) SetOnFabricLeaving(hook func(ctx context.Contex
 // SetOnAdminEntryInstalled wires the hook AddNOC calls with the default
 // Administer entry it installed for CaseAdminSubject — where the
 // AccessControl cluster reports the change ([AccessControl.NotifyAdminEntryInstalled]).
-// The bridge wires it when both servers are attached to the root. Pass nil
+// The bridge wires it when both servers are attached to the root
+// (bridge.AdminEntrySource). Pass nil
 // to detach.
 func (o *OperationalCredentials) SetOnAdminEntryInstalled(hook func(entry store.ACLEntry)) {
 	o.mu.Lock()

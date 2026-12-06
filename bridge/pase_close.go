@@ -12,10 +12,13 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/operational"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // generalCommissioningClusterID is the GeneralCommissioning cluster.
@@ -114,6 +117,58 @@ func (b *Bridge) wireFailSafeExpiry(servers []contract.ClusterServer) error {
 		gc.SetFailSafeSessionCloser(b.failSafeSessionsClosed)
 		gc.SetFailSafeAttemptTracker(b.trackFailSafeAttempt)
 	}
+	return nil
+}
+
+// AdminEntrySource is the capability of an OperationalCredentials server
+// the bridge wires on the root: AddNOC calls hook with the default
+// Administer entry it installed for CaseAdminSubject.
+type AdminEntrySource interface {
+	SetOnAdminEntryInstalled(hook func(entry store.ACLEntry))
+}
+
+// AdminEntryReporter is the capability of an AccessControl server the
+// bridge wires on the root: it reports the entry AddNOC installed as an
+// ACL change (DataVersion and AccessControlEntryChanged), as matter.js's
+// AccessControlServer does for the entry it adds on fabric creation, and
+// settles what the fabric index owes before the new fabric uses it.
+//
+// Both capabilities name store.ACLEntry, which package contract cannot
+// import, so they are the bridge's ports rather than contract's.
+type AdminEntryReporter interface {
+	NotifyAdminEntryInstalled(entry store.ACLEntry)
+}
+
+// wireAdminEntryEvents connects the root's OperationalCredentials to its
+// AccessControl through [AdminEntrySource] and [AdminEntryReporter] — the
+// root's servers or a host's own alike. It fails closed: with both
+// clusters served, a server lacking its capability is an error, because
+// without the link the ACL change is never reported and what the fabric
+// index owes is not settled before the new fabric uses it. With either
+// cluster absent there is nothing to connect.
+func wireAdminEntryEvents(servers []contract.ClusterServer) error {
+	var source contract.ClusterServer
+	var reporter contract.ClusterServer
+	for _, s := range servers {
+		switch s.MatterClusterID() {
+		case opcredsdef.ClusterID:
+			source = s
+		case acdef.ClusterID:
+			reporter = s
+		}
+	}
+	if source == nil || reporter == nil {
+		return nil
+	}
+	src, ok := source.(AdminEntrySource)
+	if !ok {
+		return fmt.Errorf("bridge: the root's OperationalCredentials server %T lacks bridge.AdminEntrySource: the Administer entry AddNOC installs would never be reported", source)
+	}
+	rep, ok := reporter.(AdminEntryReporter)
+	if !ok {
+		return fmt.Errorf("bridge: the root's AccessControl server %T lacks bridge.AdminEntryReporter: the Administer entry AddNOC installs would never be reported", reporter)
+	}
+	src.SetOnAdminEntryInstalled(rep.NotifyAdminEntryInstalled)
 	return nil
 }
 

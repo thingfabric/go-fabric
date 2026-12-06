@@ -267,12 +267,6 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		return nil, fmt.Errorf("access control: %w", err)
 	}
 	r.AccessControl.SetLogger(d.logger)
-	// The default Administer entry AddNOC installs is an ACL change the
-	// AccessControl cluster reports (DataVersion and
-	// AccessControlEntryChanged), as matter.js's AccessControlServer does
-	// for the entry it adds on fabric creation: the two root servers are
-	// connected here, where both are built.
-	r.OperationalCredentials.SetOnAdminEntryInstalled(r.AccessControl.NotifyAdminEntryInstalled)
 	r.GroupKeyManagement, err = mattercore.NewGroupKeyManagement(d.st, mattercore.GroupKeyMgmtConfig{ //nolint:contextcheck // the constructor takes no context; it repairs the store once
 		MaxGroupsPerFabric:    cfg.Limits.MaxGroupsPerFabric,
 		MaxGroupKeysPerFabric: cfg.Limits.MaxGroupKeysPerFabric,
