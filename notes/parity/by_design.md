@@ -682,7 +682,7 @@ refused at emit while an attribute value answers a status is the time of
 encoding, not a missing answer path (decision 701's reasoning, corrected
 in wave v0.35.0, E6): an event read has its EventStatusIB, and a payload
 that fails at report time answers `Failure` there
-(`internal/reportchunk/reportchunk.go:631-641`); an event is encoded when
+(`internal/reportchunk/reportchunk.go:633-643`); an event is encoded when
 it is emitted, where no requester exists, so it is dropped and logged
 without an event number (`bridge/subscribe.go:525-531`), and an attribute
 value is encoded when it is read, so its reader gets the status.
@@ -692,23 +692,27 @@ value is encoded when it is read, so its reader gets the status.
 A value the attribute writer has no encoding for — a host's struct or list
 without `EncodeTLV`, a non-empty `[]any` — is `im.ErrUnencodableValue`
 (wave v0.35.0, E6): its path answers an AttributeStatusIB `Failure` on a
-Read, a priming or an ongoing report (`internal/reportchunk/reportchunk.go:613-623`;
+Read, a priming or an ongoing report (`internal/reportchunk/reportchunk.go:615-625`;
 on the direct `im.ReportData.MarshalTLV` path the encoder is rewound to the
 attribute and the status written in its place), an event payload of such a
 type is refused at emit as
 [BD-Matter-HostEncoderFailureCostsItsPath](#bd-matter-hostencoderfailurecostsitspath)
 refuses a failing one, and a client's `im.WriteRequest.MarshalTLVWith` fails
 before a byte is sent. Until then the writer served it as a TLV null (a
-non-empty `[]any` as an empty list), logged once per Go type
-(`bridge/reply.go`, `cluster/wire/appcodec.go` before E6) — a divergence
-no entry recorded. matter.js at `db91886c` sends no null for a value it
-cannot encode: it encodes at send time (`tlv.encodeTlv`,
+non-empty `[]any` as an empty list) — `bridge/reply.go`, which logged it
+once per Go type, and `cluster/wire/appcodec.go`, which did not, both
+before E6 — a divergence no entry recorded. matter.js at `db91886c` has
+no null fallback at any place read: it encodes at send time
+(`tlv.encodeTlv`,
 `packages/protocol/src/interaction/AttributeDataEncoder.ts:107`, called in
 `sendDataReport` without a catch, `InteractionMessenger.ts:582`, events
 `:627`), a throw there fails the Read, the priming report or the ongoing
-update as the entry above describes, and a state value of the wrong type
-is refused already when it is set — the property setter validates and
-reverts (`packages/node/src/behavior/state/managed/values/StructManager.ts:278-296`),
+update as the entry above describes; what `encodeTlv` writes for a
+wrongly typed value that does not throw was not read. A state value of
+the wrong type is refused already when it is set — the property setter
+validates and reverts
+(`packages/node/src/behavior/state/managed/values/StructManager.ts:278-296`),
+unless the session accepts invalid values (`StructManager.ts:278`) —
 a `DatatypeError` with the default code `InvalidDataType`
 (`packages/protocol/src/action/errors.ts:55-59`, `:64-72`). The status per
 path instead of the aborted message is connectedhomeip's checkpoint and
