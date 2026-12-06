@@ -1438,9 +1438,10 @@ type sessionFabricAdopter interface {
 // request that hands the session's [contract.CommissioningSession] to a
 // command of OperationalCredentials on endpoint 0 and to no other: a
 // server of another cluster, or on another endpoint, never reaches the
-// session's owner (review of PR A, R1). A wildcard-endpoint command goes
-// through [endpointpkg.TopologyDispatcher.InvokeAuthorized], which this does
-// not override: it gets no session either.
+// session's owner (review of PR A, R1). The scope is the resolved concrete
+// path: a wildcard-endpoint command of OperationalCredentials gets the
+// session where it runs on endpoint 0 and nowhere else
+// ([rootCommissioningDispatcher.InvokeAuthorized], review of PR A, R8).
 type rootCommissioningDispatcher struct {
 	*endpointpkg.TopologyDispatcher
 	session commissioningSession
@@ -1452,6 +1453,38 @@ func (d rootCommissioningDispatcher) Invoke(ctx context.Context, path im.Concret
 		ctx = contract.WithCommissioningSession(ctx, d.session)
 	}
 	return d.TopologyDispatcher.Invoke(ctx, path, fields)
+}
+
+// InvokeAuthorized implements [im.AuthorizingInvoker] with the scope of
+// [rootCommissioningDispatcher.Invoke] on each resolved concrete path: a
+// wildcard-endpoint command of OperationalCredentials runs on endpoint 0
+// with the session and on every other endpoint without it. matter.js moves
+// the session onto the new fabric in the server, whichever path the AddNOC
+// came by (review of PR A, R8; Fable's read, fact-pr-a-fixes-read.md V,
+// low 1). The expansion is the topology dispatcher's, in two passes that
+// partition its targets — endpoint 0, which the expansion visits first,
+// then the rest — so the results keep their order and authorize is asked
+// once per endpoint, in that order, as one pass asks it.
+func (d rootCommissioningDispatcher) InvokeAuthorized(ctx context.Context, path im.ConcreteCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
+	if path.HasEndpoint {
+		return []im.InvokeResult{d.Invoke(ctx, path, fields)}
+	}
+	if path.Cluster != opcredsdef.ClusterID {
+		return d.TopologyDispatcher.InvokeAuthorized(ctx, path, fields, authorize)
+	}
+	only := func(root bool) im.CommandAuthorizer {
+		return func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) im.StatusCode {
+			if (endpoint == 0) != root {
+				return im.StatusUnsupportedEndpoint
+			}
+			if authorize == nil {
+				return im.StatusSuccess
+			}
+			return authorize(endpoint, cluster, command)
+		}
+	}
+	results := d.TopologyDispatcher.InvokeAuthorized(contract.WithCommissioningSession(ctx, d.session), path, fields, only(true))
+	return append(results, d.TopologyDispatcher.InvokeAuthorized(ctx, path, fields, only(false))...)
 }
 
 // withCommissioningSession returns dispatcher as the request on sessionID

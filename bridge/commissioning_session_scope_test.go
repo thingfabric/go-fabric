@@ -6,6 +6,7 @@ package bridge
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -67,6 +68,66 @@ func TestCommissioningSessionOnlyForTheRootsOperationalCredentials(t *testing.T)
 	}
 	if _, ok := scoped.(im.CommandPathChecker); !ok {
 		t.Error("the scoped dispatcher lost the topology dispatcher's capabilities")
+	}
+}
+
+// TestCommissioningSessionForAWildcardAddNOCOnTheRoot (review of PR A, R8):
+// a wildcard-endpoint command of OperationalCredentials gets the session
+// where it resolves to endpoint 0 and nowhere else — the scope is the
+// resolved concrete path — and its results keep the order and the
+// authorizer's verdicts of one expansion. Another cluster's wildcard
+// command runs without the session.
+func TestCommissioningSessionForAWildcardAddNOCOnTheRoot(t *testing.T) {
+	t.Parallel()
+	b := newUnstartedBridge(t)
+	var rootOpCreds, otherOpCreds, deniedOpCreds, otherCluster bool
+	root := &endpointpkg.Endpoint{ID: 0}
+	root.PublishClusterServers([]contract.ClusterServer{
+		sessionSeeingServer{cluster: opcredsdef.ClusterID, saw: &rootOpCreds},
+	})
+	d := endpointpkg.NewTopologyDispatcher(&endpointpkg.Topology{Endpoints: []*endpointpkg.Endpoint{
+		root,
+		{ID: 2, Source: answeringSource{srvs: []contract.ClusterServer{
+			sessionSeeingServer{cluster: opcredsdef.ClusterID, saw: &otherOpCreds},
+			sessionSeeingServer{cluster: 0x0006, saw: &otherCluster},
+		}}},
+		{ID: 3, Source: answeringSource{srvs: []contract.ClusterServer{
+			sessionSeeingServer{cluster: opcredsdef.ClusterID, saw: &deniedOpCreds},
+		}}},
+	}})
+	scoped, ok := b.withCommissioningSession(d, 5).(im.AuthorizingInvoker)
+	if !ok {
+		t.Fatal("the scoped dispatcher is not an im.AuthorizingInvoker")
+	}
+	var asked []datatype.EndpointNumber
+	authorize := func(ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.CommandID) im.StatusCode {
+		asked = append(asked, ep)
+		if ep == 3 {
+			return im.StatusUnsupportedAccess
+		}
+		return im.StatusSuccess
+	}
+	wild := im.ConcreteCommandPath{Cluster: opcredsdef.ClusterID, Command: opcredsdef.CmdAddNoc}
+	results := scoped.InvokeAuthorized(context.Background(), wild, nil, authorize)
+	var ran []datatype.EndpointNumber
+	for _, r := range results {
+		ran = append(ran, r.Path.Endpoint)
+	}
+	if !slices.Equal(ran, []datatype.EndpointNumber{0, 2}) {
+		t.Errorf("ran on %v, want [0 2]", ran)
+	}
+	if !slices.Equal(asked, []datatype.EndpointNumber{0, 2, 3}) {
+		t.Errorf("authorizer asked for %v, want [0 2 3], once each in order", asked)
+	}
+	if !rootOpCreds {
+		t.Error("the wildcard AddNOC ran on the root without the commissioning session")
+	}
+	if otherOpCreds || deniedOpCreds {
+		t.Errorf("the commissioning session reached OperationalCredentials on endpoint 2 (%v) or the denied endpoint 3 (%v)", otherOpCreds, deniedOpCreds)
+	}
+	scoped.InvokeAuthorized(context.Background(), im.ConcreteCommandPath{Cluster: 0x0006}, nil, authorize)
+	if otherCluster {
+		t.Error("the commissioning session reached another cluster's wildcard command")
 	}
 }
 

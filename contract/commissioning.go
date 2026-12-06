@@ -11,8 +11,10 @@ import (
 
 // CommissioningSession is what the root's OperationalCredentials server
 // reaches of the session a command arrived on: the dispatcher hands it to
-// a command of OperationalCredentials on endpoint 0 — and to no other
-// command — through the command's context ([WithCommissioningSession]),
+// a command of OperationalCredentials on endpoint 0, addressed by a
+// concrete path or by a wildcard endpoint that resolves to endpoint 0 —
+// and to no other command, the same command on another endpoint included
+// — through the command's context ([WithCommissioningSession]),
 // and the server calls it at the step the specification names, inside its
 // own handling; a host's own OperationalCredentials server calls it the
 // same way. A server never learns of the session by any other path, and

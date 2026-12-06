@@ -120,6 +120,13 @@
 //     operational.Manager does. Without it AttestationRequest, CSRRequest
 //     and SignVIDVerificationRequest answer FAILURE, so commissioning
 //     stops at the attestation step.
+//     One is silent: the registry (or the session lookup) moves a PASE
+//     session onto the fabric an AddNOC on it installed (AdoptFabricIndex,
+//     as operational.Manager does), through the contract.CommissioningSession
+//     the dispatcher hands a command of OperationalCredentials on endpoint
+//     0 — addressed by a concrete path or by a wildcard endpoint that
+//     resolves to endpoint 0, and no other command. Without it the PASE
+//     session stays on no fabric after AddNOC.
 //     Another is silent: the registry lists its sessions (Sessions, as
 //     operational.Manager does), which is how the bridge clears the PASE
 //     sessions when a commissioning ends — when the root's
