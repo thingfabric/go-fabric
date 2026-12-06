@@ -5398,7 +5398,7 @@
       "identifier": "TestMain",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/valueenc_tripwire_test.go",
-      "line": 17
+      "line": 18
     },
     {
       "package": "bridge",
