@@ -8,14 +8,14 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 |---|---|
 | Citations | 11961 |
 | Go files citing | 1902 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3507 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3510 |
 | Resolved: unique suffix | 246 |
-| Resolved: unique basename | 8208 |
-| Checked at their own `at <sha>`, the pin | 2233 |
-| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3207 |
+| Resolved: unique basename | 8205 |
+| Checked at their own `at <sha>`, the pin | 2231 |
+| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3205 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 679 |
-| Drift-checked (the sentence names a name the file contains) | 5394 |
-| Hard-checked only | 6567 |
+| Drift-checked (the sentence names a name the file contains) | 5399 |
+| Hard-checked only | 6562 |
 | **Hard errors** | 0 |
 | **Drift** | 400 |
 
@@ -28,7 +28,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | `0ceb202d` | 113 | 7 |
 | `862ad75f` | 3 | 120 |
 | `9892fa39` | 2 | 0 |
-| `b25ed960` | 667 | 12 |
+| `b25ed960` | 665 | 12 |
 | `d87d1de4` | 2 | 0 |
 | `db021da0` | 2419 | 180 |
 | `e812bd07` | 1 | 0 |
@@ -37,13 +37,13 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2772 |
+| A .ts file named without a line part | 2769 |
 | … whose sentence names another matter.js commit | 612 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 609 |
 | … checked at another matter.js commit | 319 |
 | … with a hard error at the commit it was checked at | 3 |
-| A bare line part after a .ts citation or after no file (not checked) | 3176 |
-| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1823 |
+| A bare line part after a .ts citation or after no file (not checked) | 3187 |
+| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1821 |
 | … naming a commit that is no matter.js commit | 882 |
 | … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 5 |
 

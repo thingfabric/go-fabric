@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 11134 across 303 test packages, and 384 package initializers.
+Entry points: 11147 across 303 test packages, and 384 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 27640 |
-| Reached by a test | 21465 |
-| Whitelisted | 6155 |
+| Total exported | 27654 |
+| Reached by a test | 21471 |
+| Whitelisted | 6163 |
 | **Unreached** | **20** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -34,9 +34,9 @@ Entry points: 11134 across 303 test packages, and 384 package initializers.
 |---|---|---|---|
 | bdx | ServerSession.InitType | bdx/responder.go | 572 |
 | bdx | ServerSession.Scope | bdx/responder.go | 566 |
-| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3404 |
+| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3412 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 258 |
-| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 770 |
+| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 780 |
 | cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1055 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 629 |
 | cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 730 |
@@ -50,7 +50,7 @@ Entry points: 11134 across 303 test packages, and 384 package initializers.
 | node | ICD.OnModeChangeAsync | node/icd.go | 321 |
 | node | Node.OTAProviderEndpoint | node/ota_provider.go | 203 |
 | node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 173 |
-| secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 177 |
+| secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 168 |
 | transport/tcp | Dialer.OnPanicRecovered | transport/tcp/dialer.go | 36 |
 
 ## Full by-package breakdown
