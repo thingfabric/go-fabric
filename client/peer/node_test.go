@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -179,7 +180,7 @@ func newLiveSet(t *testing.T, names *discovery.Names, fabric handshake.Fabric, l
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(ctx, mgr.HandleDatagram)
+		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	ls := &liveSet{mgr: mgr, resume: &peer.MemoryResumptionStore{}, names: names}
 	c := peer.Context{

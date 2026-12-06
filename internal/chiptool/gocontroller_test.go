@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -69,7 +70,7 @@ func TestGoControllerCommissionsReferenceBridge(t *testing.T) {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(serveCtx, mgr.HandleDatagram)
+		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
@@ -294,7 +295,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(serveCtx, mgr.HandleDatagram)
+		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {

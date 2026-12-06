@@ -147,7 +147,7 @@ func (s *scripted) send(t *testing.T, proto message.ProtocolHeader, payload []by
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.mgr.HandleDatagram(append(headerBytes(hdr), sealed.Ciphertext...), peerAddr)
+	s.mgr.HandleMessage(append(headerBytes(hdr), sealed.Ciphertext...), route.FromUDPAddr(peerAddr))
 }
 
 // scriptedNode is a client node over a scripted session.

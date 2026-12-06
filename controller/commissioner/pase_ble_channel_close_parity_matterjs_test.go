@@ -102,7 +102,7 @@ func newForwardingChannel(t *testing.T, peer *net.UDPAddr, onInbound func(c *for
 	go func() {
 		defer close(served)
 		_ = l.Serve(ctx, func(b []byte, src *net.UDPAddr) {
-			mgr.HandleDatagram(b, src)
+			mgr.HandleMessage(b, route.FromUDPAddr(src))
 			if onInbound != nil {
 				onInbound(c, b)
 			}

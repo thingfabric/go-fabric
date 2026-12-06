@@ -281,7 +281,7 @@ func (c *Controller) build() (*stack, error) {
 		// ends before the stack stopped it is reported, not seen only as
 		// the timeouts that follow (R2-P6-test-2519); the close waits for
 		// this goroutine, so the report lands before the test ends.
-		err := l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleDatagram(buf, src) })
+		err := l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 		if ctx.Err() == nil {
 			c.site.logTeardown(fmt.Sprintf("controller %d: the socket's serve ended", c.index), cmp.Or(err, errServeEnded))
 		}

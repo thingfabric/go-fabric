@@ -235,7 +235,7 @@ func (c *Commissioner) start() error {
 		// In arrival order per secure session, as controller.New serves
 		// its socket (controller/controller.go, openNetwork).
 		mgr := c.mgr
-		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleDatagram(buf, src) })
+		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	c.conn = &queryConn{out: make(chan mdns.QueryResponse, 64), onQuery: c.feedOperational}
 	c.names = discovery.NewNames(c.conn, discard)

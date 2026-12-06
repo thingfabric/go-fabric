@@ -64,8 +64,8 @@ const (
 )
 
 // Conn is the send side of the socket a [Manager] uses. A
-// *transport/udp.Listener satisfies it; its Serve handler is
-// [Manager.HandleDatagram].
+// *transport/udp.Listener satisfies it; its Serve handler calls
+// [Manager.HandleMessage] with route.FromUDPAddr of the datagram's source.
 type Conn interface {
 	Send(dst *net.UDPAddr, payload []byte) error
 }
@@ -880,13 +880,6 @@ func (m *Manager) cleanupSessionExchanges(s *Session) {
 	// On a goroutine of the manager: the caller is the receive path or an
 	// Initiate. A closed manager closed the session's exchanges already.
 	m.goWork(lru.Close)
-}
-
-// HandleDatagram processes one datagram the manager's UDP socket received
-// from src: it is the transport/udp Handler of the controller's socket,
-// [Manager.HandleMessage] on the UDP route to src.
-func (m *Manager) HandleDatagram(buf []byte, src *net.UDPAddr) {
-	m.HandleMessage(buf, route.FromUDPAddr(src))
 }
 
 // HandleMessage processes one message received on the route src — the

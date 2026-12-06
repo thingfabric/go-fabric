@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -36,7 +37,7 @@ func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { m.HandleDatagram(buf, src) })
+		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { m.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	t.Cleanup(func() { cancel(); <-served; _ = l.Close() })
 

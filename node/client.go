@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -158,7 +159,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		// In arrival order per secure session, as controller.New serves
 		// its socket (controller/controller.go, openNetwork).
 		mgr := cs.exchanges
-		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleDatagram(buf, src) })
+		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	return cs, nil
 }

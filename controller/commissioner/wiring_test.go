@@ -38,7 +38,7 @@ func loopbackManager(t *testing.T) (*exchange.Manager, *net.UDPAddr) {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(ctx, mgr.HandleDatagram)
+		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	t.Cleanup(func() {
 		mgr.Close()

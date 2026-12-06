@@ -62,7 +62,7 @@ func paseTo(t *testing.T, addr *net.UDPAddr) (*exchange.Manager, *exchange.Sessi
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = l.Serve(ctx, m.HandleDatagram)
+		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { m.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	t.Cleanup(func() {
 		m.Close()

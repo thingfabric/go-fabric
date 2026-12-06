@@ -80,7 +80,7 @@ func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
 		Opcode: uint8(r.opcode), ExchangeID: proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	datagram := append(append(headerBytes(out), headerBytes(p)...), r.payload...)
-	go c.m.HandleDatagram(datagram, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540})
+	go c.m.HandleMessage(datagram, route.FromUDPAddr(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}))
 	return nil
 }
 

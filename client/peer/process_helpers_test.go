@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // pending are the remaining durations of the live timers, sorted.
@@ -143,7 +144,7 @@ func (h *harness) reply(to unsecured, from string, opcode mrp.SCOpcode, payload 
 	hdr := message.Header{MessageCounter: c, DestSize: message.DestNodeID, DestNodeID: to.hdr.SourceNodeID}
 	proto := message.ProtocolHeader{Opcode: uint8(opcode), ExchangeID: to.proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: to.hdr.MessageCounter}
 	b := append(headerBytes(hdr), headerBytes(proto)...)
-	h.mgr.HandleDatagram(append(b, payload...), udpAddr(from))
+	h.mgr.HandleMessage(append(b, payload...), route.FromUDPAddr(udpAddr(from)))
 }
 
 // status answers a Sigma1 with a StatusReport.
