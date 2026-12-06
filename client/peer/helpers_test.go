@@ -366,3 +366,9 @@ func udpAddr(s string) *net.UDPAddr {
 
 // closingCtx is the context of a Close in a cleanup.
 func closingCtx() context.Context { return context.Background() }
+
+// onEveryUpdate registers fn for the descriptor saves of every peer that
+// joins s from now on.
+func onEveryUpdate(s *Set, fn func()) {
+	s.OnPeerAdded(func(p *Peer) { p.OnUpdated(fn) })
+}

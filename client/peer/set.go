@@ -28,8 +28,10 @@ import (
 type ErrorHandler func(err error) (delay time.Duration, replace bool, fatal error)
 
 // Context is what a [Set] works with — matter.js PeerSetContext
-// (PeerSet.ts:43-51) and Peer.Context (Peer.ts:677-681). Exchanges, Names
-// and Fabrics are required.
+// (PeerSet.ts:43-51) and Peer.Context (Peer.ts:677-681): its
+// collaborators only; the set's and its peers' events are observed with
+// the On… registrations (observer.go). Exchanges, Names and Fabrics are
+// required.
 type Context struct {
 	// Exchanges is the controller's exchange manager: its socket is the one
 	// a peer connects over (matter.js PeerSet.#openSocket, PeerSet.ts:274-304,
@@ -58,44 +60,6 @@ type Context struct {
 	// math/rand/v2.Float64.
 	Rand func() float64
 
-	// Disconnected is called when a peer's last session went — matter.js
-	// PeerSet.disconnected (PeerSet.ts:95-102).
-	Disconnected func(p *Peer)
-	// Updated is called after a peer's descriptor was saved — matter.js
-	// Peer.updated (Peer.ts:190-195, :575-579).
-	Updated func(p *Peer)
-	// SessionMigrated is called after the address monitor moved a session
-	// to another of the peer's addresses: subscriptions still target the
-	// old address for the peer's reports, so matter.js closes them to be
-	// re-established (PeerAddressMonitor.ts:244-246,
-	// ClientSubscriptions.closeForPeer) — interaction.Subscriptions.CloseForPeer.
-	// Nil ignores it.
-	SessionMigrated func(addr handshake.PeerAddress)
-	// EstablishmentUnresponsive is called when a CASE establishment
-	// attempt retransmitted past the MRP budget — matter.js
-	// Peer.establishmentUnresponsive (Peer.ts:197-204).
-	EstablishmentUnresponsive func(p *Peer)
-	// PeerAdded is called once for every peer that joins the set, right
-	// after it joined and outside the set's lock, before the peer's
-	// connection process starts and before the call that created it
-	// (AddKnownPeer, Adopt, For) gives it a session — so an [Observer]
-	// registered here sees the sessions the peer's own connection
-	// establishes. A session another goroutine hands the already
-	// published peer in between (an Adopt of the same address) may
-	// precede it. nil ignores it. This module's seam: matter.js's PeerSet
-	// emits no per-peer addition (the controller's diagnostic trace
-	// registers its observer here).
-	PeerAdded func(p *Peer)
-	// PeerRemoved is called once a closed peer left the set, outside its
-	// lock. Its sessions leave without a SessionDeleted (the peer's
-	// context ends first, Peer.Close), so a count of sessions over the set
-	// is taken again here. nil ignores it. This module's seam, as
-	// PeerAdded.
-	PeerRemoved func(p *Peer)
-	// SessionAdded is called when a peer takes a session — the
-	// SessionManager's sessions.added a controller's reboot armer watches
-	// (RebootResubscribeArmer.ts:117-150 at db021da0); nil ignores it.
-	SessionAdded func(p *Peer, s *exchange.Session)
 	// DialTCP opens a TCP connection for a connection attempt over TCP;
 	// nil is no TCP interface — an attempt over TCP fails as a network
 	// error (PeerSet.ts:284-288 at db91886c).
@@ -124,6 +88,9 @@ type Set struct {
 	// initiated are the sessions a connection process of the set opened
 	// (Initiated).
 	initiated sync.Map
+
+	// events are the set's observers (observer.go).
+	events setEvents
 
 	// mu guards disconnected, handleError, peers and timing.
 	mu           sync.Mutex
@@ -275,9 +242,7 @@ func (s *Set) AddKnownPeer(d Descriptor) (*Peer, error) {
 	p.preferTCP = s.ctx.TransportPreference == route.TransportTCP
 	s.peers = append(s.peers, p)
 	s.mu.Unlock()
-	if fn := s.ctx.PeerAdded; fn != nil {
-		fn(p)
-	}
+	s.events.peerAdded.Emit(s.log, observerPanic, "peer_added", p)
 	p.start()
 	return p, nil
 }
@@ -335,8 +300,8 @@ func (s *Set) remove(p *Peer) {
 	s.peers = slices.DeleteFunc(s.peers, func(x *Peer) bool { return x == p })
 	removed := len(s.peers) < n
 	s.mu.Unlock()
-	if fn := s.ctx.PeerRemoved; removed && fn != nil {
-		fn(p)
+	if removed {
+		s.events.peerRemoved.Emit(s.log, observerPanic, "peer_removed", p)
 	}
 }
 

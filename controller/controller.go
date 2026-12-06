@@ -541,8 +541,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	fabrics := []*commissioner.Fabric{c.fabric}
 	pctx := peer.Context{
 		Exchanges: c.mgr, Names: c.names, Fabrics: c.fabric.Lookup, Resumption: resumption, Logger: log, Clock: clk, Networks: networks,
-		TransportPreference: cfg.TransportPreference, SessionAdded: c.sessionAdded, PeerAdded: c.peerAdded,
-		PeerRemoved: c.peerRemoved, Timing: cfg.PeerTiming,
+		TransportPreference: cfg.TransportPreference, Timing: cfg.PeerTiming,
 	}
 	if cfg.TCP.Outgoing {
 		pctx.DialTCP = c.dialTCP()
@@ -644,6 +643,13 @@ func (c *Controller) openPeers(pctx peer.Context) (err error) {
 	if c.peers, err = peer.NewSet(pctx); err != nil {
 		return err
 	}
+	// The controller observes its peers as a host would: the reboot armer
+	// first, then the diagnostic trace.
+	c.peers.OnPeerAdded(func(p *peer.Peer) {
+		p.OnSessionAdded(func(s *exchange.Session) { c.sessionAdded(p, s) })
+	})
+	c.peers.OnPeerAdded(c.peerAdded)
+	c.peers.OnPeerRemoved(c.peerRemoved)
 	c.live.peers.Store(c.peers)
 	return nil
 }

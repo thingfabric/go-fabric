@@ -1104,7 +1104,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1774,
+    "line": 1767,
     "citation": "PeerConnection.ts:674-696",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "handleConnectionError",
@@ -1113,7 +1113,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1818,
+    "line": 1811,
     "citation": "SessionManager.ts:468-480",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "deleteResumptionRecord",
@@ -1122,7 +1122,7 @@
   },
   {
     "file": "client/peer/observer.go",
-    "line": 26,
+    "line": 76,
     "citation": "Peer.ts:190-195",
     "resolved": "packages/protocol/src/peer/Peer.ts",
     "at": "db021da0",
@@ -1142,7 +1142,7 @@
   },
   {
     "file": "client/peer/set.go",
-    "line": 41,
+    "line": 43,
     "citation": "session/SessionManager.ts:404-409",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "fabricFor",

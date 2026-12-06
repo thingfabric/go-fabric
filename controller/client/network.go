@@ -580,23 +580,23 @@ func (n *Node) observePeer() func() {
 			}
 		}()
 	}
-	stop := p.Observe(peer.Observer{
-		SessionAdded: func(*exchange.Session) {
-			n.mu.Lock()
-			n.likelyOffline = false
-			n.mu.Unlock()
-			n.recompute()
-		},
-		SessionDeleted: func(*exchange.Session) { n.recompute() },
-		EstablishmentUnresponsive: func() {
-			n.mu.Lock()
-			n.likelyOffline = true
-			n.mu.Unlock()
-			n.recompute()
-		},
+	stopAdded := p.OnSessionAdded(func(*exchange.Session) {
+		n.mu.Lock()
+		n.likelyOffline = false
+		n.mu.Unlock()
+		n.recompute()
+	})
+	stopDeleted := p.OnSessionDeleted(func(*exchange.Session) { n.recompute() })
+	stopUnresponsive := p.OnEstablishmentUnresponsive(func() {
+		n.mu.Lock()
+		n.likelyOffline = true
+		n.mu.Unlock()
+		n.recompute()
 	})
 	return func() {
-		stop()
+		stopAdded()
+		stopDeleted()
+		stopUnresponsive()
 		cancel()
 	}
 }

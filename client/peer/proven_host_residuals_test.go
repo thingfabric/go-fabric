@@ -20,7 +20,8 @@ func TestProvenHostLearnedFromDiscovery(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var updates atomic.Int32
-		h := newHarness(t, func(c *Context) { c.Updated = func(*Peer) { updates.Add(1) } })
+		h := newHarness(t, nil)
+		onEveryUpdate(h.set, func() { updates.Add(1) })
 		p, _ := h.set.For(testAddr)
 		s := h.secureSession(t, 0x51, udpAddr(addr1))
 		if h.set.Adopt(s) != p {

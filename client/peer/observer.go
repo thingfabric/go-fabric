@@ -4,67 +4,129 @@
 package peer
 
 import (
-	"slices"
-
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
-// Observer receives one peer's signals — what matter.js's node layer
-// observes on a Peer directly (NetworkClient.ts:85-87 at db021da0): its
-// session set's added and deleted events (Peer.ts:68, :259-261, a
-// BasicSet) and establishmentUnresponsive (Peer.ts:90-92, :197-205). Each
-// field is optional; the set-wide [Context] hooks stay as they are.
-type Observer struct {
-	// SessionAdded is called when the peer takes a session.
-	SessionAdded func(s *exchange.Session)
-	// SessionDeleted is called when a session leaves the peer.
-	SessionDeleted func(s *exchange.Session)
-	// EstablishmentUnresponsive is called when a CASE establishment
-	// attempt retransmitted past the MRP budget.
-	EstablishmentUnresponsive func()
-	// Updated is called after the peer's descriptor was saved — matter.js
-	// Peer.updated, emitted by #save (Peer.ts:190-195, :576-580 at
-	// db021da0), which CommissioningClient observes per node
-	// (CommissioningClient.ts:743).
-	Updated func()
-	// ReachabilityVerified is called once at the end of an address
-	// monitor run that probed the peer ([Peer.VerifyReachability], the
-	// address check): ok when the session answered — on its address or,
-	// migrated, on an alternate — with address the session's address
-	// after the run; false with address "" when no probe answered and the
-	// session was given up. A run that needs no probe (no live session, a
-	// TCP session, a sleeping ICD, an address still discovered or probed
-	// within the cooldown) and a run the peer's closing cut short report
-	// nothing. This module's seam, for the controller's diagnostic trace:
-	// matter.js's PeerAddressMonitor logs the verdict and emits nothing.
-	ReachabilityVerified func(reason ReachabilityReason, ok bool, address string)
+// The events of a [Set] and of its peers. Each event has one
+// registration, on the object that emits it — a set's on the [Set], a
+// peer's on the [Peer] — so none is delivered twice over two paths
+// (review 2026-12, #167). A registration returns the function that removes
+// it, which may be called more than once. The observers of an event run in
+// registration order, after the emitter released its lock and on the
+// emitter's goroutine; a panic in one is logged
+// (matter.controller.peer.observer_panic) and the others run (ADR 0025
+// principle 8, the same rule as the node facade's observers).
+
+// observerPanic is the log message of a panicking observer.
+const observerPanic = "matter.controller.peer.observer_panic"
+
+// Reachability is the verdict of one address monitor run that probed the
+// peer ([Peer.OnReachabilityVerified]).
+type Reachability struct {
+	// Reason is why the run verified the peer's reachability.
+	Reason ReachabilityReason
+	// OK is true when the session answered — on its address or, migrated,
+	// on an alternate.
+	OK bool
+	// Address is the session's address after the run; "" when no probe
+	// answered and the session was given up.
+	Address string
 }
 
-// observerEntry is a registered observer; its address identifies it for
-// stop.
-type observerEntry struct{ o Observer }
-
-// Observe registers o and returns the function that removes it. Observers
-// are called after the peer's lock is released, in registration order.
-func (p *Peer) Observe(o Observer) (stop func()) {
-	e := &observerEntry{o: o}
-	p.mu.Lock()
-	p.observers = append(p.observers, e)
-	p.mu.Unlock()
-	return func() {
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		p.observers = slices.DeleteFunc(p.observers, func(x *observerEntry) bool { return x == e })
-	}
+// peerEvents are a peer's observers.
+type peerEvents struct {
+	sessionAdded, sessionDeleted       observe.Listeners[*exchange.Session]
+	updated, establishmentUnresponsive observe.Listeners[struct{}]
+	reachabilityVerified               observe.Listeners[Reachability]
 }
 
-// observing is a snapshot of the observers.
-func (p *Peer) observing() []Observer {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	out := make([]Observer, 0, len(p.observers))
-	for _, e := range p.observers {
-		out = append(out, e.o)
+// setEvents are a set's observers.
+type setEvents struct {
+	peerAdded, peerRemoved, disconnected observe.Listeners[*Peer]
+	sessionMigrated                      observe.Listeners[handshake.PeerAddress]
+}
+
+// signal adapts an observer without a value; nil stays nil, so it
+// registers nothing.
+func signal(fn func()) func(struct{}) {
+	if fn == nil {
+		return nil
 	}
-	return out
+	return func(struct{}) { fn() }
+}
+
+// OnSessionAdded registers fn for every session the peer takes — the
+// peer's session set's added event (Peer.ts:68, :259-261, a BasicSet),
+// which matter.js's node layer observes per peer (NetworkClient.ts:85-87
+// at db021da0).
+func (p *Peer) OnSessionAdded(fn func(s *exchange.Session)) (stop func()) {
+	return p.events.sessionAdded.Add(fn)
+}
+
+// OnSessionDeleted registers fn for every session that leaves the peer —
+// the session set's deleted event. When it was the peer's last session,
+// the set's [Set.OnDisconnected] observers run first.
+func (p *Peer) OnSessionDeleted(fn func(s *exchange.Session)) (stop func()) {
+	return p.events.sessionDeleted.Add(fn)
+}
+
+// OnUpdated registers fn for every save of the peer's descriptor —
+// matter.js Peer.updated, emitted by #save (Peer.ts:190-195, :576-580 at
+// db021da0), which CommissioningClient observes per node
+// (CommissioningClient.ts:743).
+func (p *Peer) OnUpdated(fn func()) (stop func()) {
+	return p.events.updated.Add(signal(fn))
+}
+
+// OnEstablishmentUnresponsive registers fn for every CASE establishment
+// attempt that retransmitted past the MRP budget — matter.js
+// Peer.establishmentUnresponsive (Peer.ts:90-92, :197-205).
+func (p *Peer) OnEstablishmentUnresponsive(fn func()) (stop func()) {
+	return p.events.establishmentUnresponsive.Add(signal(fn))
+}
+
+// OnReachabilityVerified registers fn for the verdict at the end of every
+// address monitor run that probed the peer ([Peer.VerifyReachability], the
+// address check). A run that needs no probe (no live session, a TCP
+// session, a sleeping ICD, an address still discovered or probed within
+// the cooldown) and a run the peer's closing cut short report nothing.
+// This module's event, for the controller's diagnostic trace: matter.js's
+// PeerAddressMonitor logs the verdict and emits nothing.
+func (p *Peer) OnReachabilityVerified(fn func(r Reachability)) (stop func()) {
+	return p.events.reachabilityVerified.Add(fn)
+}
+
+// OnPeerAdded registers fn for every peer that joins the set, called once
+// per peer right after it joined and outside the set's lock, before the
+// peer's connection process starts and before the call that created it
+// (AddKnownPeer, Adopt, For) gives it a session — so a peer observer
+// registered here sees the sessions the peer's own connection establishes.
+// A session another goroutine hands the already published peer in between
+// (an Adopt of the same address) may precede it. This module's event:
+// matter.js's PeerSet emits no per-peer addition (the controller's
+// diagnostic trace observes its peers from here).
+func (s *Set) OnPeerAdded(fn func(p *Peer)) (stop func()) { return s.events.peerAdded.Add(fn) }
+
+// OnPeerRemoved registers fn for every closed peer that left the set,
+// called outside its lock. Its sessions leave without a session-deleted
+// event (the peer's context ends first, [Peer.Close]), so a count of
+// sessions over the set is taken again here. This module's event, as
+// [Set.OnPeerAdded].
+func (s *Set) OnPeerRemoved(fn func(p *Peer)) (stop func()) { return s.events.peerRemoved.Add(fn) }
+
+// OnDisconnected registers fn for every peer whose last session went —
+// matter.js PeerSet.disconnected (PeerSet.ts:95-102).
+func (s *Set) OnDisconnected(fn func(p *Peer)) (stop func()) {
+	return s.events.disconnected.Add(fn)
+}
+
+// OnSessionMigrated registers fn for every move of a session the address
+// monitor made to another of its peer's addresses: subscriptions still
+// target the old address for the peer's reports, so matter.js closes them
+// to be re-established (PeerAddressMonitor.ts:244-246,
+// ClientSubscriptions.closeForPeer) — interaction.Subscriptions.CloseForPeer.
+func (s *Set) OnSessionMigrated(fn func(addr handshake.PeerAddress)) (stop func()) {
+	return s.events.sessionMigrated.Add(fn)
 }

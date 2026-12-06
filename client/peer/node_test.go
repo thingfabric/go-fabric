@@ -222,7 +222,8 @@ func TestConnectToANodeThroughTheProcess(t *testing.T) {
 	conn := newFakeMDNS()
 	names := discovery.NewNames(conn, slog.New(slog.DiscardHandler))
 	var disconnected atomic.Int32
-	ls := newLiveSet(t, names, fabric, "127.0.0.1:0", func(c *peer.Context) { c.Disconnected = func(*peer.Peer) { disconnected.Add(1) } })
+	ls := newLiveSet(t, names, fabric, "127.0.0.1:0", nil)
+	ls.set.OnDisconnected(func(*peer.Peer) { disconnected.Add(1) })
 	p, err := ls.set.For(testAddr)
 	if err != nil {
 		t.Fatal(err)

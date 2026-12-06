@@ -14,8 +14,9 @@ import (
 )
 
 // TestObserve: a peer's observers see its sessions come and go, in
-// registration order, after the set's own hook (NetworkClient.ts:81-83,
-// Peer.ts:258-260, PeerSet.ts:95-102); stop removes one.
+// registration order, after the set's disconnected observers
+// (NetworkClient.ts:81-83, Peer.ts:258-260, PeerSet.ts:95-102); stop
+// removes one.
 func TestObserve(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -26,18 +27,16 @@ func TestObserve(t *testing.T) {
 			seen = append(seen, s)
 			mu.Unlock()
 		}
-		h := newHarness(t, func(c *Context) { c.Disconnected = func(*Peer) { note("set disconnected") } })
+		h := newHarness(t, nil)
+		h.set.OnDisconnected(func(*Peer) { note("set disconnected") })
 		s1 := h.secureSession(t, 0x10, udpAddr("[fd00::1]:5540"))
 		p := h.set.Adopt(s1)
-		stopA := p.Observe(Observer{
-			SessionAdded:   func(*exchange.Session) { note("a added") },
-			SessionDeleted: func(*exchange.Session) { note("a deleted") },
-		})
-		p.Observe(Observer{
-			SessionAdded:   func(*exchange.Session) { note("b added") },
-			SessionDeleted: func(*exchange.Session) { note("b deleted") },
-		})
-		p.Observe(Observer{})
+		stopAdded := p.OnSessionAdded(func(*exchange.Session) { note("a added") })
+		stopDeleted := p.OnSessionDeleted(func(*exchange.Session) { note("a deleted") })
+		stopA := func() { stopAdded(); stopDeleted() }
+		p.OnSessionAdded(func(*exchange.Session) { note("b added") })
+		p.OnSessionDeleted(func(*exchange.Session) { note("b deleted") })
+		p.OnSessionAdded(nil)
 		s2 := h.secureSession(t, 0x11, udpAddr("[fd00::2]:5540"))
 		h.set.Adopt(s2)
 		s2.Close()
@@ -75,20 +74,21 @@ func TestObserve(t *testing.T) {
 	})
 }
 
-// TestObserveEstablishmentUnresponsive: the observers learn of an
-// unresponsive establishment after the set's hook (Peer.ts:197-204,
+// TestObserveEstablishmentUnresponsive: every observer learns of an
+// unresponsive establishment, in registration order (Peer.ts:197-204,
 // PeerConnection.ts:815-826).
 func TestObserveEstablishmentUnresponsive(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		var set, observed atomic.Int32
-		h := newHarness(t, func(c *Context) { c.EstablishmentUnresponsive = func(*Peer) { set.Add(1) } })
+		var first, observed atomic.Int32
+		h := newHarness(t, nil)
 		p, _ := h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr(addr1)})
-		p.Observe(Observer{EstablishmentUnresponsive: func() {
-			if set.Load() == 1 {
+		p.OnEstablishmentUnresponsive(func() { first.Add(1) })
+		p.OnEstablishmentUnresponsive(func() {
+			if first.Load() == 1 {
 				observed.Add(1)
 			}
-		}})
+		})
 		connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
 		h.sigma1(t, addr1)
 		for range 40 {
@@ -99,5 +99,52 @@ func TestObserveEstablishmentUnresponsive(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 		eventually(t, "the observer", func() bool { return observed.Load() == 1 })
+	})
+}
+
+// TestEventsReachEveryObserverOnce: the three events review #167 found
+// delivered over two paths — a session added, a descriptor saved, an
+// unresponsive establishment — reach each of two observers of the peer
+// (the module's and a host's beside it) exactly once per occurrence, and
+// a panicking observer keeps neither from them (E20).
+func TestEventsReachEveryObserverOnce(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		type counts struct{ added, updated, unresponsive atomic.Int32 }
+		var module, host counts
+		h := newHarness(t, nil)
+		h.set.OnPeerAdded(func(p *Peer) {
+			p.OnSessionAdded(func(*exchange.Session) { module.added.Add(1) })
+			p.OnUpdated(func() { module.updated.Add(1) })
+			p.OnEstablishmentUnresponsive(func() { module.unresponsive.Add(1) })
+			p.OnUpdated(func() { panic("observer") })
+			p.OnSessionAdded(func(*exchange.Session) { host.added.Add(1) })
+			p.OnUpdated(func() { host.updated.Add(1) })
+			p.OnEstablishmentUnresponsive(func() { host.unresponsive.Add(1) })
+		})
+		p, _ := h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr(addr1)})
+		connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
+		h.sigma1(t, addr1)
+		for range 40 {
+			h.clock.Advance(10 * time.Second)
+			if host.unresponsive.Load() > 0 {
+				break
+			}
+			time.Sleep(time.Millisecond)
+		}
+		eventually(t, "the unresponsive establishment", func() bool { return host.unresponsive.Load() == 1 })
+		synctest.Wait()
+		if m, o := module.unresponsive.Load(), host.unresponsive.Load(); m != 1 || o != 1 {
+			t.Fatalf("establishment unresponsive: module %d, host %d, want 1 each", m, o)
+		}
+		h.set.Adopt(h.secureSession(t, 0x12, udpAddr("[fd00::7]:5540"))) // a new address: the descriptor is saved
+		eventually(t, "the saved descriptor", func() bool { return host.updated.Load() > 0 })
+		synctest.Wait()
+		if m, o := module.added.Load(), host.added.Load(); m != 1 || o != 1 {
+			t.Fatalf("session added: module %d, host %d, want 1 each", m, o)
+		}
+		if m, o := module.updated.Load(), host.updated.Load(); m == 0 || m != o {
+			t.Fatalf("updated: module %d, host %d, want the same count", m, o)
+		}
 	})
 }

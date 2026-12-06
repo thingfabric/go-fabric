@@ -76,7 +76,8 @@ func TestAddKnownPeerMergeAndCoalescedSave(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var updates atomic.Int32
-		h := newHarness(t, func(c *Context) { c.Updated = func(*Peer) { updates.Add(1) } })
+		h := newHarness(t, nil)
+		onEveryUpdate(h.set, func() { updates.Add(1) })
 		first := Descriptor{
 			Address:                   testAddr,
 			OperationalAddress:        udpAddr("[fd00::1]:5540"),
@@ -171,7 +172,8 @@ func TestAdoptSessions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var disconnected atomic.Int32
-		h := newHarness(t, func(c *Context) { c.Disconnected = func(*Peer) { disconnected.Add(1) } })
+		h := newHarness(t, nil)
+		h.set.OnDisconnected(func(*Peer) { disconnected.Add(1) })
 		if h.set.Adopt(nil) != nil {
 			t.Fatal("adopted nil")
 		}

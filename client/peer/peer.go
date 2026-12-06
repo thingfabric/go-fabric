@@ -52,7 +52,9 @@ type Peer struct {
 	connecting            *connection
 	connectionInitiatedAt time.Time
 	monitor               *monitor
-	observers             []*observerEntry
+
+	// events are the peer's observers (observer.go).
+	events peerEvents
 
 	// icdAwait reports a sleeping LIT ICD peer the controller awaits
 	// (SetICDAwait); nil for a peer that is no registered ICD.
@@ -404,14 +406,7 @@ func (p *Peer) save() (again bool) {
 			p.log.Error("matter.controller.peer.save_failed", slog.Any("err", err))
 		}
 	}
-	if h := p.set.ctx.Updated; h != nil {
-		h(p)
-	}
-	for _, o := range p.observing() {
-		if o.Updated != nil {
-			o.Updated()
-		}
-	}
+	p.events.updated.Emit(p.log, observerPanic, "updated", struct{}{})
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	again = p.resave
@@ -465,14 +460,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 	}
 	p.mu.Unlock()
 	p.sessionAdded()
-	if fn := p.set.ctx.SessionAdded; fn != nil {
-		fn(p, s)
-	}
-	for _, o := range p.observing() {
-		if o.SessionAdded != nil {
-			o.SessionAdded(s)
-		}
-	}
+	p.events.sessionAdded.Emit(p.log, observerPanic, "session_added", s)
 	p.goWork(func() {
 		defer stopFollow()
 		select {
@@ -548,9 +536,9 @@ func (p *Peer) followAddress(s *exchange.Session) {
 	p.followAddressLocked(s, discovered)
 }
 
-// removeSession drops a closing session; the set's Disconnected hook runs
-// when it was the last (PeerSet.ts:97-101), then the observers'
-// SessionDeleted (the set observes the peer's sessions first).
+// removeSession drops a closing session; the set's disconnected observers
+// run when it was the last (PeerSet.ts:97-101), then the peer's
+// session-deleted ones (the set observes the peer's sessions first).
 func (p *Peer) removeSession(s *exchange.Session) {
 	p.mu.Lock()
 	n := len(p.sessions)
@@ -558,17 +546,13 @@ func (p *Peer) removeSession(s *exchange.Session) {
 	removed := n > len(p.sessions)
 	last := removed && len(p.sessions) == 0
 	p.mu.Unlock()
-	if last && p.set.ctx.Disconnected != nil {
-		p.set.ctx.Disconnected(p)
+	if last {
+		p.set.events.disconnected.Emit(p.set.log, observerPanic, "disconnected", p)
 	}
 	if !removed {
 		return
 	}
-	for _, o := range p.observing() {
-		if o.SessionDeleted != nil {
-			o.SessionDeleted(s)
-		}
-	}
+	p.events.sessionDeleted.Emit(p.log, observerPanic, "session_deleted", s)
 }
 
 // Exchanges is the exchange manager the peer's sessions live on — the

@@ -653,5 +653,5 @@ func (realLink) release(ctx context.Context, p *peer.Peer) {
 }
 
 func (realLink) observe(p *peer.Peer, sessionAdded func()) func() {
-	return p.Observe(peer.Observer{SessionAdded: func(*exchange.Session) { sessionAdded() }})
+	return p.OnSessionAdded(func(*exchange.Session) { sessionAdded() })
 }
