@@ -35,7 +35,11 @@ import (
 // not know (bridge/reply.go defaultAttributeValueWriter): the path answers
 // FAILURE, never a null in the value's place.
 func AttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
-	if v.IsNull || v.Value == nil {
+	if v.IsNull || v.Value == nil || valueenc.IsNilPointer(v.Value) {
+		// A nil *T of a generated struct is a null value too, as the
+		// bridge's writer answers it (bridge/reply.go
+		// defaultAttributeValueWriter): its value-receiver EncodeTLV would
+		// panic.
 		enc.PutNull(tag)
 		return nil
 	}
@@ -107,7 +111,12 @@ func ResponseCommandOf(ent *im.InvokeResponseEntry) {
 
 // EncodeApplicationValue encodes v when it is a [spec.Encodable], a list of
 // them, a list of strings or a list of scalars, and reports whether it did.
+// A typed nil pointer is encoded as a TLV null.
 func EncodeApplicationValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
+	if valueenc.IsNilPointer(v) {
+		enc.PutNull(tag)
+		return true
+	}
 	switch x := v.(type) {
 	case []string:
 		spec.PutList(spec.PutString)(enc, tag, x)
@@ -120,10 +129,12 @@ func EncodeApplicationValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
 }
 
 // EncodeApplicationResponse encodes v when it is a [spec.Encodable] and
-// reports whether it did.
+// reports whether it did. A typed nil pointer is not encoded (false): the
+// response is absent, and [CommandFieldsWriter] writes it as an empty
+// structure.
 func EncodeApplicationResponse(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
 	x, ok := v.(spec.Encodable)
-	if !ok {
+	if !ok || valueenc.IsNilPointer(v) {
 		return false
 	}
 	x.EncodeTLV(enc, tag)

@@ -422,3 +422,42 @@ func TestAppCodecNamedScalar(t *testing.T) {
 		t.Fatalf("read back %+v, want 4", got)
 	}
 }
+
+// TestTypedNilPointerIsNullNotAPanic (review of PR A, M1 of reviewer 3):
+// the client stack's writers answer a typed nil pointer of a generated
+// struct as the bridge's do — a null attribute value, an absent (empty)
+// command response — instead of panicking in its value-receiver EncodeTLV.
+func TestTypedNilPointerIsNullNotAPanic(t *testing.T) {
+	t.Parallel()
+	enc := tlv.NewEncoder()
+	if err := wire.AttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: (*opdef.ErrorStateStruct)(nil)}); err != nil {
+		t.Fatal(err)
+	}
+	if !wire.EncodeApplicationValue(enc, tlv.AnonymousTag(), (*opdef.ErrorStateStruct)(nil)) {
+		t.Fatal("EncodeApplicationValue did not encode a typed nil pointer")
+	}
+	raw, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec := tlv.NewDecoder(raw)
+	for i := range 2 {
+		el, err := dec.Next()
+		if err != nil || !el.IsNull {
+			t.Fatalf("element %d: %+v (%v), want a null", i, el, err)
+		}
+	}
+
+	if wire.EncodeApplicationResponse(tlv.NewEncoder(), tlv.AnonymousTag(), (*opdef.OperationalCommandResponse)(nil)) {
+		t.Fatal("EncodeApplicationResponse encoded a typed nil response")
+	}
+	resp := tlv.NewEncoder()
+	wire.CommandFieldsWriter(resp, tlv.AnonymousTag(), (*opdef.OperationalCommandResponse)(nil))
+	raw, err = resp.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if el, err := tlv.NewDecoder(raw).Next(); err != nil || el.Type != tlv.TypeStructure {
+		t.Fatalf("a typed nil response wrote %+v (%v), want an empty structure", el, err)
+	}
+}

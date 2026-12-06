@@ -7,6 +7,7 @@ import (
 	"reflect"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -114,7 +115,7 @@ func encodeScalarSlice(enc *tlv.Encoder, tag tlv.Tag, rv reflect.Value) bool {
 // their generated codecs; it reports false for a value it does not know.
 func encodeApplicationResponse(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
 	x, ok := v.(spec.Encodable)
-	if !ok {
+	if !ok || valueenc.IsNilPointer(v) {
 		return false
 	}
 	x.EncodeTLV(enc, tag)

@@ -37,3 +37,12 @@ func PutScalarKind(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
 	}
 	return true
 }
+
+// IsNilPointer reports whether v is a typed nil pointer — a nil *T in an
+// interface, which a value-receiver EncodeTLV of T would panic on. The
+// device's and the client stack's value writers both answer it as a null
+// value, and their response writers as an absent response.
+func IsNilPointer(v any) bool {
+	rv := reflect.ValueOf(v)
+	return rv.Kind() == reflect.Pointer && rv.IsNil()
+}
