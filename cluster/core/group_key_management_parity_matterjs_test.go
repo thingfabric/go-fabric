@@ -10,6 +10,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -19,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	mstore "thingfabric.dev/go-fabric/store"
 )
 
 func gkmStatus(t *testing.T, err error) im.StatusCode {
@@ -217,22 +219,56 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 // (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:294-303
 // at db91886c) before the MAX_64BIT_TIME rule nulls a disabled slot of the
 // key set it stores (:308-319), and the checks read the locals (:321-353).
-// So an EpochStartTime0 of MAX_64BIT_TIME with EpochKey0 passes the checks
-// (:321, :324), and a null EpochKey1 with an EpochStartTime1 of
-// MAX_64BIT_TIME is refused INVALID_COMMAND (:335-337). Both answered the
-// other way while the rule ran before the checks (review of PR A, R5).
+// A null EpochKey1 with an EpochStartTime1 of MAX_64BIT_TIME is refused
+// INVALID_COMMAND (:335-337). An EpochStartTime0 of MAX_64BIT_TIME with
+// EpochKey0 passes the checks (:321, :324) and then fails: the key set it
+// stores has no EpochKey0, the fabric's group manager throws
+// (packages/protocol/src/groups/FabricGroups.ts:144-146), and the invoke
+// answers FAILURE with its transaction rolled back
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:509-520) —
+// nothing is stored, and an existing key set of that id stays as it was
+// (review of PR A, R5 and R7).
 func TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel(t *testing.T) {
 	t.Parallel()
 	const max64 = uint64(0xFFFFFFFFFFFFFFFF)
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 
-	t.Run("EpochStartTime0 at the sentinel with its key is accepted", func(t *testing.T) {
+	t.Run("EpochStartTime0 at the sentinel with its key is FAILURE and stores nothing", func(t *testing.T) {
 		t.Parallel()
-		gkm, _ := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{})
+		fs := newFakeStore()
+		gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{})
 		gks := validCoreKeySet(7)
 		gks.EpochStartTime0 = max64
-		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); err != nil {
-			t.Fatalf("KeySetWrite: %v, want it accepted", err)
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != im.StatusFailure {
+			t.Fatalf("KeySetWrite: %v, want FAILURE", err)
+		}
+		if _, err := fs.GetGroupKeySet(context.Background(), 1, 7); !errors.Is(err, mstore.ErrGroupKeySetNotFound) {
+			t.Fatalf("GetGroupKeySet after the FAILURE: %v, want ErrGroupKeySetNotFound", err)
+		}
+	})
+
+	t.Run("EpochStartTime0 at the sentinel leaves an existing key set as it was", func(t *testing.T) {
+		t.Parallel()
+		fs := newFakeStore()
+		gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{})
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(validCoreKeySet(7))); err != nil {
+			t.Fatalf("first KeySetWrite: %v", err)
+		}
+		before, err := fs.GetGroupKeySet(context.Background(), 1, 7)
+		if err != nil {
+			t.Fatalf("GetGroupKeySet: %v", err)
+		}
+		gks := validCoreKeySet(7)
+		gks.EpochStartTime0 = max64
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); gkmStatus(t, err) != im.StatusFailure {
+			t.Fatalf("KeySetWrite: %v, want FAILURE", err)
+		}
+		after, err := fs.GetGroupKeySet(context.Background(), 1, 7)
+		if err != nil {
+			t.Fatalf("GetGroupKeySet after the FAILURE: %v", err)
+		}
+		if !reflect.DeepEqual(before, after) {
+			t.Fatalf("key set 7 changed by the refused write:\nbefore %+v\nafter  %+v", before, after)
 		}
 	})
 

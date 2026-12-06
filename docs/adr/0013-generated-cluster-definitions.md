@@ -335,7 +335,11 @@ those.**
   unchanged (`notes/review/read-core-readers-inventory.md`) but two the
   review of the wave aligned with matter.js: an AddScene pair that carries
   a value tag twice is accepted with its last value, and KeySetWrite checks
-  its start times before the MAX_64BIT_TIME rule clears a disabled slot.
+  its start times before the MAX_64BIT_TIME rule clears a disabled slot —
+  a null EpochKey1 with an EpochStartTime1 of MAX_64BIT_TIME is refused,
+  and an EpochStartTime0 of MAX_64BIT_TIME with EpochKey0 passes the checks
+  and answers FAILURE with nothing stored, as matter.js's group manager
+  refuses a key set without EpochKey0 and the invoke rolls back.
   This withdraws the Requests bullet of the amendment of 2026-11-14: no
   request is read by hand — ScenesManagement's AddScene, the last, decodes
   through its definition too (`BD-Matter-Commissioning-HandDecoders`,

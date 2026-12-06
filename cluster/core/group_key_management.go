@@ -1329,10 +1329,16 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 	// are read into locals first (:294-303), the MAX_64BIT_TIME rule then
 	// nulls a disabled slot of the key set it stores (:308-319), and the
 	// checks read the locals, as the request carried them (:321-353) — so
-	// the rule changes what is stored, never what is checked. An
-	// EpochStartTime0 of MAX_64BIT_TIME with EpochKey0 is accepted, and a
-	// null EpochKey1 with an EpochStartTime1 of MAX_64BIT_TIME is refused
-	// (review of PR A, R5). The checks, every failure INVALID_COMMAND:
+	// the rule changes what is stored, never what is checked. A null
+	// EpochKey1 with an EpochStartTime1 of MAX_64BIT_TIME is refused
+	// (:335-337). An EpochStartTime0 of MAX_64BIT_TIME with EpochKey0 passes
+	// the checks (:321, :324) and then fails: the key set it stores has no
+	// EpochKey0, the fabric's group manager throws
+	// (packages/protocol/src/groups/FabricGroups.ts:144-146), and the invoke
+	// answers FAILURE with its transaction rolled back
+	// (packages/protocol/src/action/server/CommandInvokeResponse.ts:509-520)
+	// — nothing is stored (review of PR A, R5 and R7). The checks, every
+	// failure INVALID_COMMAND:
 	//
 	//   1. EpochKey0 + EpochStartTime0 are mandatory and EpochStartTime0
 	//      must exceed IPK_DEFAULT_EPOCH_START_TIME.
@@ -1346,12 +1352,14 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 	if err := validateKeySet(gks, start1Set, start2Set); err != nil {
 		return nil, err
 	}
-	// MAX_64BIT_TIME on EpochStartTimeN disables the slot in the stored key
-	// set: its start time and key are null.
+	// MAX_64BIT_TIME on EpochStartTime0 would store a key set without
+	// EpochKey0: FAILURE before anything is written, as matter.js's group
+	// manager refuses that set and the invoke rolls back (see above).
 	if gks.EpochStartTime0 == max64BitTime {
-		gks.EpochStartTime0 = 0
-		gks.EpochKey0 = nil
+		return nil, spec.Errorf(im.StatusFailure, "core: KeySetWrite: EpochStartTime0 of MAX_64BIT_TIME leaves the key set without EpochKey0")
 	}
+	// MAX_64BIT_TIME on EpochStartTime1/2 disables the slot in the stored
+	// key set: its start time and key are null.
 	if gks.EpochStartTime1 == max64BitTime {
 		gks.EpochStartTime1 = 0
 		gks.EpochKey1 = nil
