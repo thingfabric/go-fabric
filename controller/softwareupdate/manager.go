@@ -500,6 +500,10 @@ type Manager struct {
 	// them. consentSeq numbers the snapshots unlock takes for a save.
 	consentsDirty, consentsLoaded bool
 	consentSeq                    uint64
+	// removedBeforeStart are the consents RemoveConsent and NodeDeleted
+	// removed before Start restored the stored ones, by peer: the versions
+	// removed, 0 for all. Start does not restore them and drops the set.
+	removedBeforeStart map[Peer][]uint32
 	// saveMu serialises the saves; savedSeq is the newest snapshot a save
 	// was attempted for, so an older one never overwrites it. saves are
 	// the saves under way, which Close waits for. saveMu is taken before
@@ -681,6 +685,7 @@ func (m *Manager) Start() {
 	if loaded {
 		m.restoreConsentsLocked(restored)
 	}
+	m.removedBeforeStart = nil
 	m.unlock()
 }
 
@@ -2483,6 +2488,7 @@ func (m *Manager) HasConsent(p Peer, version uint32) bool {
 func (m *Manager) RemoveConsent(p Peer, version uint32) {
 	removesAll := version == 0
 	m.mu.Lock()
+	m.rememberRemovedLocked(p, version)
 	c := m.consents[p]
 	if c != nil && (removesAll || c.TargetSoftwareVersion == version) {
 		delete(m.consents, p)
@@ -2539,16 +2545,18 @@ func (m *Manager) RemoveConsent(p Peer, version uint32) {
 // scope (a transfer that runs is closed). Its queued update leaves the
 // queue without an event when the queue runs, as no node has the address
 // any more, and the queue runs on for the other nodes. A node the manager
-// never saw is no error. Nothing happens while updates are suppressed —
-// before [Manager.Start] and after [Manager.Close]; the next full check
-// drops the same for a node whose deletion was not reported (review II,
-// R2-P6-bound-1914).
+// never saw is no error. While updates are suppressed nothing happens
+// but this: before [Manager.Start] the peer is marked, so Start does not
+// restore a stored consent of it ([Config].Consents); after
+// [Manager.Close] nothing at all. The next full check drops the same for
+// a node whose deletion was not reported (review II, R2-P6-bound-1914).
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:312-342 at db91886c
 // (#forgetPeer).
 func (m *Manager) NodeDeleted(p Peer) {
 	m.mu.Lock()
 	if m.suppress {
+		m.rememberRemovedLocked(p, 0)
 		m.mu.Unlock()
 		return
 	}

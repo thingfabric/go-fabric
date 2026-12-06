@@ -432,3 +432,44 @@ func TestConsentsSaveFailureRetriedByTheNextOperation(t *testing.T) {
 		}
 	})
 }
+
+// TestConsentsRemovedBeforeStartNotRestored (#705): a consent removed
+// before Start — by RemoveConsent, of its version or of every one, or by
+// NodeDeleted — is not restored by Start, and the store loses it; a
+// RemoveConsent of another version keeps it.
+func TestConsentsRemovedBeforeStartNotRestored(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		remove   func(m *Manager)
+		restored bool
+	}{
+		{"RemoveConsent of every version", func(m *Manager) { m.RemoveConsent(testPeer, 0) }, false},
+		{"RemoveConsent of its version", func(m *Manager) { m.RemoveConsent(testPeer, 2) }, false},
+		{"RemoveConsent of another version", func(m *Manager) { m.RemoveConsent(testPeer, 3) }, true},
+		{"NodeDeleted", func(m *Manager) { m.NodeDeleted(testPeer) }, false},
+		{"NodeDeleted of another peer", func(m *Manager) { m.NodeDeleted(otherPeer) }, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := newPersistRig()
+			r.store.stored = []StoredConsent{{Peer: testPeer, Target: storedTarget(2)}}
+			m := r.manager(t)
+			tc.remove(m)
+			m.Start()
+			if got := m.HasConsent(testPeer, 2); got != tc.restored {
+				t.Fatalf("consent restored %v, want %v", got, tc.restored)
+			}
+			stored, _ := r.store.snapshot()
+			if (len(stored) == 1) != tc.restored {
+				t.Fatalf("stored %+v after Start, restored %v", stored, tc.restored)
+			}
+			m.mu.Lock()
+			left := m.removedBeforeStart
+			m.mu.Unlock()
+			if left != nil {
+				t.Fatalf("the removals %v outlived Start", left)
+			}
+		})
+	}
+}

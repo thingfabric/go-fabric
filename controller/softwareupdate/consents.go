@@ -103,15 +103,47 @@ func (m *Manager) loadConsents() (out []restoredConsent, ok bool) {
 	return out, true
 }
 
+// rememberRemovedLocked marks the consent of p to version (0: every
+// version) as removed while the stored consents are not restored yet —
+// before Start, with a store — so Start does not bring it back. m.mu is
+// held.
+func (m *Manager) rememberRemovedLocked(p Peer, version uint32) {
+	if m.cfg.Consents == nil || m.consentsLoaded || m.closed || !m.suppress {
+		return
+	}
+	if m.removedBeforeStart == nil {
+		m.removedBeforeStart = map[Peer][]uint32{}
+	}
+	m.removedBeforeStart[p] = append(m.removedBeforeStart[p], version)
+}
+
+// removedBeforeStartLocked reports whether the consent of p to version was
+// removed before Start. m.mu is held.
+func (m *Manager) removedBeforeStartLocked(p Peer, version uint32) bool {
+	for _, v := range m.removedBeforeStart[p] {
+		if v == 0 || v == version {
+			return true
+		}
+	}
+	return false
+}
+
 // restoreConsentsLocked takes the restored consents as storeConsentLocked
 // takes a new one — reported as [UpdateConsentChanged], an applicable
 // node's update queued — keeping a failed one's failedAt, so its retention
 // runs on and its entry waits as failed. A consent given before Start
-// stays and the stored one of that peer is dropped. From now on the
+// stays and the stored one of that peer is dropped, as is one that
+// RemoveConsent or NodeDeleted removed before Start. From now on the
 // consents are saved. m.mu is held.
 func (m *Manager) restoreConsentsLocked(restored []restoredConsent) {
 	for _, rc := range restored {
 		p, t := rc.Peer, rc.Target
+		if m.removedBeforeStartLocked(p, t.TargetSoftwareVersion) {
+			m.log.Info("ota.manager.stored_consent_dropped", slog.String("node", peerString(p)),
+				slog.Uint64("target", uint64(t.TargetSoftwareVersion)), slog.String("reason", "removed before Start"))
+			m.consentsDirty = true
+			continue
+		}
 		if m.consents[p] != nil {
 			m.consentsDirty = true
 			continue
