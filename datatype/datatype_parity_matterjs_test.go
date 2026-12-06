@@ -33,6 +33,11 @@ func TestDatatypeWidthParityMatterJS(t *testing.T) {
 		{"FabricID", FabricID(0), reflect.Uint64, "packages/types/src/datatype/FabricId.ts:28 TlvUInt64"},
 		{"EventNumber", EventNumber(0), reflect.Uint64, "packages/types/src/datatype/EventNumber.ts:25 TlvUInt64"},
 		{"DataVersion", DataVersion(0), reflect.Uint32, "packages/types/src/datatype/DataVersion.ts:25 TlvUInt32"},
+		// The transport identifiers, which matter.js does not brand: the width
+		// its message codec reads and writes.
+		{"SessionID", SessionID(0), reflect.Uint16, "packages/protocol/src/codec/MessageCodec.ts:226 readUInt16, :509 writeUInt16"},
+		{"ExchangeID", ExchangeID(0), reflect.Uint16, "packages/protocol/src/codec/MessageCodec.ts:467 readUInt16, :536"},
+		{"MessageCounter", MessageCounter(0), reflect.Uint32, "packages/protocol/src/codec/MessageCodec.ts:276 readUInt32, :511; acked :470, :541"},
 	} {
 		if got := reflect.TypeOf(c.v).Kind(); got != c.kind {
 			t.Errorf("%s is %v, want %v (%s)", c.name, got, c.kind, c.cite)
@@ -57,6 +62,7 @@ func TestDatatypeSpecialValuesParityMatterJS(t *testing.T) {
 		{"AllNodesGroupID", uint64(AllNodesGroupID), 0xffff, "packages/types/src/datatype/GroupId.ts:38 ALL_NODES"},
 		{"AllNonICDNodesGroupID", uint64(AllNonICDNodesGroupID), 0xfffe, "packages/types/src/datatype/GroupId.ts:43 ALL_NON_ICD_NODES"},
 		{"NoFabricID", uint64(NoFabricID), 0, "packages/types/src/datatype/FabricId.ts:23 NO_FABRIC"},
+		{"UnsecuredSessionID", uint64(UnsecuredSessionID), 0, "packages/protocol/src/codec/MessageCodec.ts:33 UNICAST_UNSECURE_SESSION_ID"},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s = %#x, want %#x (%s)", c.name, c.got, c.want, c.cite)
