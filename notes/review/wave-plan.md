@@ -44,3 +44,19 @@ tragenden Zeilen am Pin `db91886c` / chip `6170af84` vom Koordinator nachgelesen
   nicht fehlender Antwortpfad — Event-Reads haben EventStatusIB).
 - Nebenbefund für das Register: Admin-CAT-Identifier 0xfffd (matter.js
   `CaseAuthenticatedTag.ts:56`) vs. 0xFFFF (chip `CASEAuthTag.h:35`) — nicht Teil von A.
+
+## PR A — Review von Teil 1 und Entscheidungen A4–A7 (Owner, 2026-12-06, Wizard)
+
+Review: Opus (0 high, 0 medium, 5 low), Fable (E6-Texte: 5 Korrekturen; FabricIndex-Stempel ok,
+nie eine Lücke in einem Release — v0.34.0 hatte nur `uint8`-Felder).
+
+- **A4:** apidiff-Klasse `script/apidiff/typing.go` bleibt (gleich breite Typisierung = ein Fall).
+- **A5:** Benannte Skalare ohne `EncodeTLV` (bool/int/uint/float/string-Kinds) werden über
+  `reflect.Kind` als ihr Wert kodiert; FAILURE nur für Formen ohne bekannte Kodierung.
+- **A6:** Die vom Dispatcher synthetisierten globalen Listen werden typisiert
+  (`[]datatype.AttributeID/CommandID/EventID`); eine Form je Attribut.
+- **A7:** Session-, Exchange- (und verwandte Transport-)IDs bekommen eigene Typen — über matter.js
+  hinaus (matter.js brandet sie nicht); wird mit E18 in PR A Teil 2 geplant. `tlv` bleibt roh.
+- Gap für `notes/parity/matter_behaviour_findings.md`: matter.js stempelt FabricIndex nach Feld-ID
+  254 in jeder Tiefe und durch Nullable (`AttributeWriteResponse.ts:477-484`, `TlvObject.ts:299-319`,
+  `TlvArray.ts:85-96`, `TlvNullable.ts:111-116`); go-fabric nach Feldname auf oberster Ebene.
