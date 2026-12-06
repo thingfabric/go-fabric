@@ -256,3 +256,21 @@ statt je Paket ein Warm-up.
   aufgehoben ist; C8: `by_design.md:3958` und `testparity/register.json:4510` („retired"), by_design-Kandidat
   „Applier fehlt → Fehler bei `New`"; Flake-Liste vor Release: `controller` `TestOTAObserveAppliedUpdate`
   (Reihenfolge), `controller/topology` `TestServiceOnASite` (Zeitgrenze unter Last).
+- **W1 integriert** (765917ee1; ci/ci-net/race grün): B1 `PeerVerifier`/`PeerIdentity`, `crypto.Signer` (DAC und
+  Betriebsschlüssel), `OpenEstablishing`/`CompleteEstablishment`, `CaseAdapter.SetOnEstablishmentCompletion`,
+  `attestation.{Sign,CheckSigner,ErrSignerNotP256}` (Owner: öffentlich); B2 `client.ErrNotPersisted`, Lookups
+  `(T, error)`, `interaction.Result.Err`, `PAAStore` ctx-first mit `IsRevoked` + `attestation.NoRevocationCheck`,
+  Close/Release mit Fehler; B3 `Clock.Monotonic()`, `mdns.Advertiser`-Vertrag (Ereignisse, `Enabled`, `Err`),
+  `udp.NewFromConn`, `OpenListener`-Factory (bridge, node.Network, node.ClientConfig), `node.Config.PeerClient`;
+  #715-Ursache war ein Lookup von `999.999.999.999` in `bridge/lifecycle_teardown_test.go` (nicht mDNS), Warm-up
+  entfernt; B4 `specserver.Server.Begin() *Tx` (`SetAttributes(origin, Patch)`, `MarkChanged`, `MarkQuietChanged`,
+  `Commit`). `internal/specseam.SetAttributesStored` bleibt für die Kamera — **Owner: Entscheidung in B8**.
+- **Fable W1** (`fact-w1-security.md`): 0 high/medium, 11 low; L1, L4 (Panik bei nil-Schlüssel/-PublicKey), L8 (Pin
+  `b25ed960` in Mirror-Kommentaren) → Lows-Agent in W2; Rest in die Fix-Runde vor dem Release. by_design: CAT-Fehler
+  ist Parität (CHANGELOG-Satz); `BD-Controller-KeysBehindSigner` heben (Fabric.ts:75, :355-357, :375-380 am Pin);
+  `BD-Matter-CaseInitiatorPeerCATs` evtl. caught up (B9 prüft).
+- **Merkliste W1:** C6/E9 gleicht `OpenListener`/`SetOnEstablishmentCompletion` an; B4-Stellen ohne generierten Patch
+  (`boolcfg`, `energy/*`, `sensing/*`, unexportiertes `attrs` je Paket) → C5; ADR-0033-Amendment-Text (B4-Bericht) →
+  B9; by_design-Kandidaten B2 (DCL-Fetch-Fehler getrennt von Not-Found; fail-closed bei ctx) und B3 (Reannounce nur
+  Ereignis; `advertiser_failed` evtl. Ahead-Zeile) → Fable in B9; **Host-Migration:** go-fabric-server
+  `controllerapi/camera_events.go:168` (`svc.Release` gibt jetzt `error`).
