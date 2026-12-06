@@ -1637,7 +1637,7 @@ func (r operationalResolver) ResolveOperational(ctx context.Context, compressedF
 		return nil, fmt.Errorf("node: operational resolve: %w", err)
 	}
 	defer func() { _ = names.Close() }()
-	svc := names.Service(compressedFabricID, nodeID)
+	svc := names.Service(compressedFabricID, nodeID) //nolint:contextcheck // the service view lives on the cache's own loop until Close below; Resolve takes ctx
 	defer svc.Close()
 	found, err := svc.Resolve(ctx)
 	if err != nil {

@@ -341,6 +341,6 @@ func TestUnreportedRetransmissionEndsWithStop(t *testing.T) {
 
 // replyParts splits a handshake step's result into its opcode, body and
 // error, the form the tests check a reply in.
-func replyParts(r mrp.HandshakeReply, err error) (uint8, []byte, error) {
+func replyParts(r mrp.HandshakeReply, err error) (opcode uint8, payload []byte, _ error) {
 	return uint8(r.Opcode), r.Payload, err
 }
