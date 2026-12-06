@@ -40,7 +40,7 @@ Status auf INVALID_COMMAND um.
 | --- | --- | --- | --- |
 | Falscher TLV-Typ (String statt uint, Null auf nicht-nullable, signed statt unsigned) | `UnexpectedDataError` beim Decodieren | INVALID_COMMAND | `TlvNumber.ts:124-131`; `CommandInvokeResponse.ts:554-563` |
 | Pflichtfeld fehlt | `ValidationMandatoryFieldMissingError` (Code InvalidAction, `ValidationError.ts:45-49`) | INVALID_COMMAND (umgeschrieben) | `TlvObject.ts:253-261`; `CommandInvokeResponse.ts:529-535` |
-| Wert ausserhalb des Bereichs (auch über der Breite: uint8-Feld mit 300) | `ValidationOutOfBoundsError` (Code ConstraintError, `ValidationError.ts:16-29`) | CONSTRAINT_ERROR | `TlvNumber.ts:151-156`; `CommandInvokeResponse.ts:525-526` |
+| Wert ausserhalb des Bereichs (auch über der Breite: uint8-Feld mit 300) | `ValidationOutOfBoundsError` (Code ConstraintError, `ValidationError.ts:16-29`) | CONSTRAINT_ERROR | `TlvNumber.ts:151-156`; `CommandInvokeResponse.ts:522` |
 | `ValidationDatatypeMismatchError` aus `validate` (Code InvalidAction, `ValidationError.ts:35-39`) | — | INVALID_COMMAND (umgeschrieben) | `CommandInvokeResponse.ts:533-535` |
 | Unbekannter Enum-Wert (Modellprüfung im Node) | `UnknownEnumValueError` (ConstraintError) | CONSTRAINT_ERROR | `packages/protocol/src/action/errors.ts:99-103`; `packages/node/src/node/integration/ProtocolService.ts:692-696` |
 
@@ -91,8 +91,8 @@ cluster/` auf den Hand-Decodern).
 
 - matter.js: `SecureMessageType` springt von `PasePake3 = 0x24` auf
   `Sigma1 = 0x30` (`packages/types/src/protocol/definitions/secure-channel.ts`,
-  Enum ab `:12`, `PasePake3` bis `Sigma1` in `:40-43`); kein 0x25.
-- chip: `enum class MsgType` (`src/protocols/secure_channel/Constants.h:52-76`)
+  Enum ab `:12`, `PasePake3` bis `Sigma1` in `:44-47`); kein 0x25.
+- chip: `enum class MsgType` (`src/protocols/secure_channel/Constants.h:51-76`)
   hat `PASE_Pake3 = 0x24` (`:65`), danach `CASE_Sigma1 = 0x30` (`:68`); kein
   0x25. `grep -rn "PakeFinished\|0x25" src/protocols/secure_channel/*.h *.cpp`
   ohne Treffer.
