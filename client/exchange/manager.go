@@ -66,8 +66,17 @@ const (
 // Conn is the send side of the socket a [Manager] uses. A
 // *transport/udp.Listener satisfies it; its Serve handler calls
 // [Manager.HandleMessage] with route.FromUDPAddr of the datagram's source.
+// A Conn that also names its transport ([TransportNamer]: the UDP listener
+// and the BTP channel do) holds the manager to it: a session on a UDP or
+// BLE route of another transport is refused with [ErrUnboundRoute].
 type Conn interface {
 	Send(dst *net.UDPAddr, payload []byte) error
+}
+
+// TransportNamer is a [Conn] (or a [Channel]) that names the transport it
+// carries.
+type TransportNamer interface {
+	Transport() route.Transport
 }
 
 // Config configures a [Manager].
@@ -361,6 +370,9 @@ func (m *Manager) NewUnsecuredSession(r route.Route, peer *sessionparams.Paramet
 	if m.closed {
 		return nil, ErrSessionClosed
 	}
+	if err := m.stillBound(r, ch); err != nil {
+		return nil, err
+	}
 	for tries := 0; ; tries++ {
 		id, err := randomOperationalNodeID()
 		if err != nil {
@@ -565,6 +577,11 @@ func (m *Manager) newSecureSession(cfg SecureSessionConfig, establishing bool) (
 		m.mu.Unlock()
 		ch.Close()
 		return nil, fmt.Errorf("exchange: session id %d is taken", cfg.ID)
+	}
+	if err := m.stillBound(cfg.Route, bound); err != nil {
+		m.mu.Unlock()
+		ch.Close()
+		return nil, err
 	}
 	s.position = m.registrations.Load()
 	m.registrations.Add(1)
@@ -885,7 +902,7 @@ func (m *Manager) cleanupSessionExchanges(s *Session) {
 // HandleMessage processes one message received on the route src — the
 // UDP route of a datagram, the route of an attached channel
 // ([Manager.HandleChannelMessage]), the BLE route of a BTP manager.
-// Mirrors matter.js ExchangeManager.ts:220-475 (#receiveMessage) for unicast messages: a
+// Mirrors matter.js ExchangeManager.ts:282-533 at db91886c (#onMessage) for unicast messages: a
 // message for an unknown session is dropped, the counter goes through
 // the session's reception window (a duplicate still reaches its
 // exchange, which acknowledges it), every decoded message marks the peer
@@ -1065,6 +1082,11 @@ func (m *Manager) newInboundSession(hdr *message.Header, src route.Route) *Sessi
 	}
 	if _, taken := m.unsecured[s.nodeID]; taken {
 		m.mu.Unlock()
+		return nil
+	}
+	if err := m.stillBound(src, ch); err != nil {
+		m.mu.Unlock()
+		m.log.Debug("matter.controller.drop", slog.String("reason", "route"), slog.Any("err", err))
 		return nil
 	}
 	var evicted *Session

@@ -584,6 +584,10 @@ func (c *Channel) deliver(msg []byte) error {
 	return nil
 }
 
+// Transport is the channel's transport, [route.TransportBLE]: its
+// exchange manager binds BLE routes only.
+func (c *Channel) Transport() route.Transport { return route.TransportBLE }
+
 // Send is the exchange manager's carrier: one Matter message on the BTP
 // session; dst, the socket address of the channel's BLE route, is nil
 // and ignored. It waits for a renegotiation

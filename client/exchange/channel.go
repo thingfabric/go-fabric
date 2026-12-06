@@ -27,7 +27,7 @@ type Channel interface {
 	// Send sends one framed message.
 	Send(msg []byte) error
 	// Reliable reports a carrier the layers above run no MRP over
-	// (Session.ts:355-356) — true for TCP.
+	// (Session.ts:368-369) — true for TCP.
 	Reliable() bool
 	// MaxMessageSize is the largest message Send accepts.
 	MaxMessageSize() int
@@ -63,11 +63,16 @@ var ErrUnboundRoute = errors.New("exchange: route names no carrier of the manage
 // them closes, so does ch (:668-710). It is matter.js's ServerAddress
 // with type "tcp" a session's channel is opened for
 // (packages/protocol/src/peer/PeerSet.ts:262-300). Attaching ch again
-// returns its route. A channel whose transport is not TCP is refused with
-// [ErrUnboundRoute].
+// returns its route. A channel whose transport is not TCP, or whose remote
+// address is not an IP address and port, is refused with [ErrUnboundRoute]:
+// no route could name it.
 func (m *Manager) AttachChannel(ch Channel) (route.Route, error) {
 	if t := ch.Transport(); t != route.TransportTCP {
 		return route.Route{}, fmt.Errorf("%w: a %s channel", ErrUnboundRoute, t)
+	}
+	remote := remoteAddrPort(ch.Remote())
+	if !remote.IsValid() {
+		return route.Route{}, fmt.Errorf("%w: a channel to %v, not an IP address and port", ErrUnboundRoute, ch.Remote())
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -75,7 +80,7 @@ func (m *Manager) AttachChannel(ch Channel) (route.Route, error) {
 		return r, nil
 	}
 	m.lastChannel++
-	r := route.TCP(remoteAddrPort(ch.Remote()), m.lastChannel)
+	r := route.TCP(remote, m.lastChannel)
 	m.channels[r] = ch
 	m.channelRoutes[ch] = r
 	if !m.closed {
@@ -99,13 +104,18 @@ func remoteAddrPort(a net.Addr) netip.AddrPort {
 // bind is the channel a session on r sends on: none for a UDP or BLE
 // route (the manager's [Conn]), the attached channel for a TCP route. A
 // UDP route never selects a channel, whatever its address. A route that
-// names no carrier — the zero route, a TCP route of no attached channel —
-// is [ErrUnboundRoute].
+// names no carrier — the zero route, a TCP route of no attached channel, a
+// UDP or BLE route of another transport than a [TransportNamer] Conn
+// names — is [ErrUnboundRoute]. The caller registers the session with
+// [Manager.stillBound] under the same hold of m.mu that enters it.
 func (m *Manager) bind(r route.Route) (Channel, error) {
 	if !r.IsValid() {
 		return nil, fmt.Errorf("%w: %s", ErrUnboundRoute, r)
 	}
 	if r.Transport() != route.TransportTCP {
+		if n, ok := m.conn.(TransportNamer); ok && n.Transport() != r.Transport() {
+			return nil, fmt.Errorf("%w: %s on a %s connection", ErrUnboundRoute, r, n.Transport())
+		}
 		return nil, nil
 	}
 	m.mu.Lock()
@@ -114,6 +124,18 @@ func (m *Manager) bind(r route.Route) (Channel, error) {
 		return ch, nil
 	}
 	return nil, fmt.Errorf("%w: %s", ErrUnboundRoute, r)
+}
+
+// stillBound reports, with m.mu held, whether ch — the channel [Manager.bind]
+// returned for r — is still attached: a channel that closed between the
+// bind and the registration has had its sessions evicted already, and a
+// session registered on it then would never be (review of PR A, F1). A
+// session without a channel is always bound.
+func (m *Manager) stillBound(r route.Route, ch Channel) error {
+	if ch == nil || m.channels[r] == ch {
+		return nil
+	}
+	return fmt.Errorf("%w: %s", ErrTransportClosed, r)
 }
 
 // watchChannel evicts ch's sessions once it closes (ExchangeManager.ts:628-666).
