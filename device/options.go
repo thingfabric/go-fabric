@@ -72,6 +72,12 @@ type Options struct {
 	Surface surface.Policies
 }
 
+// The names below are the lower packages' own, re-exported so a host that
+// declares a device through this package names [Options]' field types
+// without importing cluster/spec/descriptor or endpoint, as node's facade
+// does for its own (node/facade.go). Each is an alias, the same type as its
+// original: a value passes between the two names unconverted.
+
 // SemanticTag is one entry of a Descriptor's TagList, as [Options].Tags
 // declares it ([descdef.Semtag]).
 type SemanticTag = descdef.Semtag
