@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11099,
+  "entry_points": 11105,
   "initializers": 382,
   "entry_packages": [
     ".",
@@ -305,9 +305,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28204,
-    "reachable": 21778,
-    "whitelisted": 6406,
+    "total_exported": 28211,
+    "reachable": 21779,
+    "whitelisted": 6412,
     "unreachable": 20
   },
   "by_package": [
@@ -10197,6 +10197,62 @@
     },
     {
       "package": "client/discovery",
+      "identifier": "TestResolveOperational_AnswersTheSRVTargetsAddresses",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/resolve_operational_test.go",
+      "line": 33
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestResolveOperational_EndsWhenCancelled",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/resolve_operational_test.go",
+      "line": 204
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestResolveOperational_EndsWithItsContext",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/resolve_operational_test.go",
+      "line": 71
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestResolveOperational_ExpiredAddressIsResolvedAgain",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/resolve_operational_test.go",
+      "line": 180
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestResolveOperational_KnownAddressesAnswerAtOnce",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/resolve_operational_test.go",
+      "line": 122
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestResolveOperational_OnAClosedCache",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/resolve_operational_test.go",
+      "line": 83
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestResolveOperational_WithoutAnAddressWaitsForTheAnswer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/resolve_operational_test.go",
+      "line": 151
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestResolveOperational_ZonesLinkLocalByInterface",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/resolve_operational_test.go",
+      "line": 96
+    },
+    {
+      "package": "client/discovery",
       "identifier": "TestRetrySchedule_NeverShrinksBelowItsFirstInterval",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/retries_bound_test.go",
@@ -10879,7 +10935,7 @@
       "identifier": "TestOrderedServeKeepsASessionsDatagramsInOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/ordered_serve_test.go",
-      "line": 27
+      "line": 28
     },
     {
       "package": "client/exchange",
@@ -26034,7 +26090,7 @@
       "identifier": "TestAcceptedFailedAttestation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 392
+      "line": 393
     },
     {
       "package": "controller/commissioner",
@@ -26146,7 +26202,7 @@
       "identifier": "TestCommissionForgetsTheDevice",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 440
+      "line": 441
     },
     {
       "package": "controller/commissioner",
@@ -26181,7 +26237,7 @@
       "identifier": "TestCommissionTheNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 227
+      "line": 228
     },
     {
       "package": "controller/commissioner",
@@ -26384,7 +26440,7 @@
       "identifier": "TestEstablishPASE",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 361
+      "line": 362
     },
     {
       "package": "controller/commissioner",
@@ -26475,7 +26531,7 @@
       "identifier": "TestFinalizeCommissioning",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 303
+      "line": 304
     },
     {
       "package": "controller/commissioner",
@@ -26839,7 +26895,7 @@
       "identifier": "TestRejectedAttestation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 335
+      "line": 336
     },
     {
       "package": "controller/commissioner",
@@ -27182,14 +27238,14 @@
       "identifier": "TestCommissionRevokedDAC",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/commission_test.go",
-      "line": 185
+      "line": 186
     },
     {
       "package": "controller/dcl",
       "identifier": "TestCommissionWithDCLStore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/commission_test.go",
-      "line": 131
+      "line": 132
     },
     {
       "package": "controller/dcl",
@@ -38729,27 +38785,6 @@
     },
     {
       "package": "node",
-      "identifier": "TestOperationalResolverEndsWithItsContext",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "node/security_resolver_internal_test.go",
-      "line": 135
-    },
-    {
-      "package": "node",
-      "identifier": "TestOperationalResolverOpenFailure",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "node/security_resolver_internal_test.go",
-      "line": 151
-    },
-    {
-      "package": "node",
-      "identifier": "TestOperationalResolverResolvesThroughDiscovery",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "node/security_resolver_internal_test.go",
-      "line": 97
-    },
-    {
-      "package": "node",
       "identifier": "TestOtaApplierCloseWaitsForTheRestart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/ota_owner_internal_test.go",
@@ -38810,6 +38845,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/stop_keepers_internal_test.go",
       "line": 78
+    },
+    {
+      "package": "node",
+      "identifier": "TestResolverCacheIsTheClientStacks",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/operational_resolver_internal_test.go",
+      "line": 38
     },
     {
       "package": "node",
