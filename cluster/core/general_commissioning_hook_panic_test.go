@@ -5,6 +5,7 @@ package core_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store/memstore"
 )
 
 // TestGencomm_HookPanicLeavesTheLockFree is R2-P2-rr-dev-03: a hook an arm
@@ -88,5 +90,50 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 				t.Fatalf("FailSafeArmed still blocked after the recovered panic (%v): the cluster's lock stays held", recovered)
 			}
 		})
+	}
+}
+
+// TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE (review of
+// PR A, low 2 of Fable's read): the host's OnCommissioningComplete runs
+// after the fail-safe is disarmed, before the window's end and the PASE
+// sessions' clearing. A hook that panics skips neither — they run, in that
+// order — and the panic still reaches the caller.
+func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := memstore.New()
+	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		LocationCapability:      core.RegulatoryIndoor,
+		FailSafeMaxSeconds:      900,
+		Settings:                st,
+		OnCommissioningComplete: func(context.Context, datatype.FabricIndex) { panic("complete hook") },
+	})
+	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
+		SupportedFabrics:       5,
+		FailSafe:               gc.FailSafeFabric,
+		RearmFailSafeForFabric: gc.SetCurrentFabric,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wireFailSafeRig(gc, oc)
+	var order []string
+	gc.SetOnCommissioned(func() { order = append(order, "window") })
+	gc.SetCommissioningCompleteSessionCloser(func() { order = append(order, "pase") })
+	idx := failSafeRig{gc: gc, oc: oc}.armAndAddNOC(ctx, t)
+
+	recovered := func() (p any) {
+		defer func() { p = recover() }()
+		_, _ = gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x04, nil)
+		return nil
+	}()
+	if recovered != "complete hook" {
+		t.Fatalf("recovered %v, want the hook's panic to reach the caller", recovered)
+	}
+	if !slices.Equal(order, []string{"window", "pase"}) {
+		t.Fatalf("after the hook's panic ran %v, want [window pase]", order)
+	}
+	if gc.FailSafeArmed() {
+		t.Fatal("the fail-safe is armed after the completed CommissioningComplete")
 	}
 }

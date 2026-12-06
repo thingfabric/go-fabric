@@ -1378,21 +1378,15 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	// commit's hold is released.
 	g.mu.Unlock()
 	return CommissioningCompleteResponse{ErrorCode: CommissioningErrorOK}, func() {
-		if hook != nil {
-			// chip's CommissioningWindowManager auto-closes the open
-			// enhanced-commissioning window on a successful
-			// CommissioningComplete (Matter §11.20.6.1). Wire the same
-			// behaviour via the daemon-supplied hook so the window does
-			// not stay open until its full timeout (typ. 180s) and admit
-			// a second, unintended fabric.
-			hook(ctx, sessFabric)
-		}
-		if commissioned != nil {
-			commissioned()
-		}
+		// The window's end and the PASE sessions' clearing are deferred,
+		// in that order, so a host hook that panics skips neither — the
+		// fail-safe is already disarmed and its closer will not run — and
+		// the panic goes on to the caller after them (review of PR A, low 2
+		// of Fable's read).
+		//
 		// Step 4 of the commissioning's completion: the PASE sessions
 		// still established are cleared, at once and before the response
-		// goes out, after the window ended (onCommissioned above) — through
+		// goes out, after the window ended (onCommissioned) — through
 		// the closer the bridge wired
 		// (contract.GeneralCommissioningServer).
 		//
@@ -1404,7 +1398,19 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		// Server SHALL be cleared") calls :191-196 (closePaseSession →
 		// initiateForceClose, no current exchange).
 		if closePASE != nil {
-			closePASE()
+			defer closePASE()
+		}
+		if commissioned != nil {
+			defer commissioned()
+		}
+		if hook != nil {
+			// chip's CommissioningWindowManager auto-closes the open
+			// enhanced-commissioning window on a successful
+			// CommissioningComplete (Matter §11.20.6.1). Wire the same
+			// behaviour via the daemon-supplied hook so the window does
+			// not stay open until its full timeout (typ. 180s) and admit
+			// a second, unintended fabric.
+			hook(ctx, sessFabric)
 		}
 	}, nil
 }
