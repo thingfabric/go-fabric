@@ -33,9 +33,9 @@
 // FanModeSequence / Auto pairing ("[!AUT].a" / "[AUT].b"), the attribute
 // and command lists, the write privileges and every write check but
 // FanMode's — the definition refuses the deprecated On and Smart, which
-// this server maps the way connectedhomeip does. Step keeps its
-// hand-written decoder: [clusterwire.FanStepRequest] is what a [Stepper]
-// host receives.
+// this server maps the way connectedhomeip does. Step takes the generated
+// [fandef.StepRequest] alone; a [Stepper] host receives it with the
+// element defaults of its optional fields applied.
 package fan
 
 import (
@@ -51,7 +51,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -160,8 +159,7 @@ const (
 	AirflowReverse = fandef.AirflowDirectionReverse
 )
 
-// StepDirectionEnum values, as the uint8 [clusterwire.FanStepRequest]
-// carries.
+// StepDirectionEnum values, as uint8.
 const (
 	StepIncrease = uint8(fandef.StepDirectionIncrease)
 	StepDecrease = uint8(fandef.StepDirectionDecrease)
@@ -870,17 +868,17 @@ func sameFanState(a, b fanState) bool {
 }
 
 // stepValue moves current one unit along [lowest, ceiling].
-func stepValue(current uint8, req clusterwire.FanStepRequest, ceiling uint8) uint8 {
+func stepValue(current uint8, req stepRequest, ceiling uint8) uint8 {
 	lowest := uint8(1)
-	if req.LowestOff {
+	if req.lowestOff {
 		lowest = 0
 	}
 	current = min(max(current, lowest), ceiling)
-	if req.Direction == StepIncrease {
+	if req.direction == fandef.StepDirectionIncrease {
 		if current < ceiling {
 			return current + 1
 		}
-		if req.Wrap {
+		if req.wrap {
 			return lowest
 		}
 		return ceiling
@@ -888,7 +886,7 @@ func stepValue(current uint8, req clusterwire.FanStepRequest, ceiling uint8) uin
 	if current > lowest {
 		return current - 1
 	}
-	if req.Wrap {
+	if req.wrap {
 		return ceiling
 	}
 	return lowest
@@ -897,10 +895,10 @@ func stepValue(current uint8, req clusterwire.FanStepRequest, ceiling uint8) uin
 // stepMode moves one rung along the sequence's speed modes. Off below the
 // ladder and Auto above it are positions, not rungs, unless LowestOff
 // makes Off one.
-func (s *Server) stepMode(current FanMode, req clusterwire.FanStepRequest) FanMode {
+func (s *Server) stepMode(current FanMode, req stepRequest) FanMode {
 	var rungs []FanMode
 	for _, m := range []FanMode{FanModeOff, FanModeLow, FanModeMedium, FanModeHigh} {
-		if (m != FanModeOff || req.LowestOff) && s.supports(m) {
+		if (m != FanModeOff || req.lowestOff) && s.supports(m) {
 			rungs = append(rungs, m)
 		}
 	}
@@ -914,11 +912,11 @@ func (s *Server) stepMode(current FanMode, req clusterwire.FanStepRequest) FanMo
 			pos = len(rungs)
 		}
 	}
-	if req.Direction == StepIncrease {
+	if req.direction == fandef.StepDirectionIncrease {
 		switch {
 		case pos < last:
 			return rungs[pos+1]
-		case req.Wrap:
+		case req.wrap:
 			return rungs[0]
 		case pos == last:
 			return rungs[last]
@@ -931,7 +929,7 @@ func (s *Server) stepMode(current FanMode, req clusterwire.FanStepRequest) FanMo
 		return rungs[last]
 	case pos > 0:
 		return rungs[pos-1]
-	case req.Wrap:
+	case req.wrap:
 		return rungs[last]
 	case pos == 0:
 		return rungs[0]
@@ -940,65 +938,37 @@ func (s *Server) stepMode(current FanMode, req clusterwire.FanStepRequest) FanMo
 	}
 }
 
-// stepRequestFrom normalises the Step payload into the shape a
-// [Stepper] host receives. The primary form is the generated
-// [fandef.StepRequest], value or pointer, which the generated decoder
-// hands over: an absent Wrap reads as false and an absent LowestOff as
-// true, the element defaults (fan-control.element.ts:72-73). The
-// [clusterwire.FanStepRequest] of the bridge's earlier hand decoder is
-// still taken as it is; a generic tag map (a host decoding the command
-// itself) is read with the same defaults. Direction is mandatory, and
-// must be a StepDirectionEnum value.
-func stepRequestFrom(fields any) (clusterwire.FanStepRequest, error) {
-	req := clusterwire.FanStepRequest{LowestOff: true}
-	if v, ok := specserver.RequestOf[fandef.StepRequest](fields); ok {
-		req = fromStepRequest(v)
-		return req, checkDirection(req)
-	}
-	switch v := fields.(type) {
-	case clusterwire.FanStepRequest:
-		req = v
-	case map[uint8]any:
-		raw, present := v[clusterwire.FanStepFieldDirection]
-		if !present {
-			return req, statusError{im.StatusInvalidCommand, "fan: Step without Direction"}
-		}
-		n, ok := cluster.AsUintMax(raw, 0xFF)
-		if !ok {
-			return req, statusError{im.StatusInvalidCommand, fmt.Sprintf("fan: Step Direction %v is not an enum", raw)}
-		}
-		req.Direction = uint8(n) //nolint:gosec // ≤ 0xFF per AsUintMax
-		if w, ok := v[clusterwire.FanStepFieldWrap].(bool); ok {
-			req.Wrap = w
-		}
-		if l, ok := v[clusterwire.FanStepFieldLowestOff].(bool); ok {
-			req.LowestOff = l
-		}
-	default:
-		return req, statusError{im.StatusInvalidCommand, fmt.Sprintf("fan: Step payload %T", fields)}
-	}
-	return req, checkDirection(req)
+// stepRequest is a Step request with the element defaults applied to its
+// absent optional fields — Wrap false, LowestOff true
+// (fan-control.element.ts:72-73) — so the step logic never has to tell
+// "absent" from "the default".
+type stepRequest struct {
+	direction fandef.StepDirectionEnum
+	wrap      bool
+	lowestOff bool
 }
 
-// checkDirection refuses a Direction outside StepDirectionEnum.
-func checkDirection(req clusterwire.FanStepRequest) error {
-	if req.Direction > StepDecrease {
-		return statusError{im.StatusConstraintError, fmt.Sprintf("fan: Step Direction %d is not a StepDirectionEnum value", req.Direction)}
+// stepRequestFrom reads the Step request: the generated
+// [fandef.StepRequest], by value or by pointer ([specserver.RequestOf]) —
+// what the bridge's definition decoder hands over and an in-process
+// caller builds. Any other payload is INVALID_COMMAND; Direction must be a
+// StepDirectionEnum value.
+func stepRequestFrom(fields any) (stepRequest, error) {
+	v, ok := specserver.RequestOf[fandef.StepRequest](fields)
+	if !ok {
+		return stepRequest{}, statusError{im.StatusInvalidCommand, fmt.Sprintf("fan: Step payload %T", fields)}
 	}
-	return nil
-}
-
-// fromStepRequest carries the generated request over with the element
-// defaults for its absent optional fields.
-func fromStepRequest(v fandef.StepRequest) clusterwire.FanStepRequest {
-	req := clusterwire.FanStepRequest{Direction: uint8(v.Direction), LowestOff: true}
+	req := stepRequest{direction: v.Direction, lowestOff: true}
 	if v.Wrap != nil {
-		req.Wrap = *v.Wrap
+		req.wrap = *v.Wrap
 	}
 	if v.LowestOff != nil {
-		req.LowestOff = *v.LowestOff
+		req.lowestOff = *v.LowestOff
 	}
-	return req
+	if req.direction > fandef.StepDirectionDecrease {
+		return req, statusError{im.StatusConstraintError, fmt.Sprintf("fan: Step Direction %d is not a StepDirectionEnum value", req.direction)}
+	}
+	return req, nil
 }
 
 // SetAttributes implements [specserver.AttributeSetter]. The values are checked

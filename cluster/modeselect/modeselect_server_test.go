@@ -165,10 +165,8 @@ func TestSupportedModesReadIsACopy(t *testing.T) {
 	}
 }
 
-// TestChangeToModeReachesThePort pins the command path for the two
-// payload shapes the server accepts: the typed request, and the tag map
-// the bridge's generic fields reader produces for a cluster with no
-// typed decoder.
+// TestChangeToModeReachesThePort pins the command path for the payload
+// the server accepts: the generated request, by value and by pointer.
 func TestChangeToModeReachesThePort(t *testing.T) {
 	t.Parallel()
 
@@ -178,7 +176,6 @@ func TestChangeToModeReachesThePort(t *testing.T) {
 	}{
 		{name: "typed request", fields: modeselect.ChangeToModeRequest{NewMode: 1}},
 		{name: "pointer to typed request", fields: &modeselect.ChangeToModeRequest{NewMode: 1}},
-		{name: "generic tag map from the bridge", fields: map[uint8]any{modeselect.ChangeToModeFieldNewMode: uint64(1)}},
 	}
 
 	for _, tc := range tests {

@@ -1906,73 +1906,18 @@ func (s *ThermostatServer) SetAbsoluteSetpointLimit(attrID datatype.AttributeID,
 	return nil
 }
 
-// SetpointRaiseLower field tags (thermostat-cluster.element.ts:322-323).
-const (
-	setpointRaiseLowerFieldMode   uint8 = 0
-	setpointRaiseLowerFieldAmount uint8 = 1
-)
-
-// setpointRaiseLowerRequest normalises the command payload the bridge
-// hands over. The bridge decodes the command through the generated
-// definition, so a real invocation arrives as
-// [tdef.SetpointRaiseLowerRequest] (a missing field already answered
-// INVALID_COMMAND there, as matter.js's request schema answers it), by
-// value or by pointer — the primary form; a host that decodes the command
-// itself may pass the tag-keyed map of the bridge's generic salvage path
-// (bridge/fields_reader.go decodeGenericTagMap: unsigned as uint64, signed
-// as int64). The "mode" / "amount"
-// string-keyed map stays accepted for direct callers.
-//
-// Both fields are conformance M (element :322-323), so a payload without
-// Mode is refused rather than acknowledged as a no-op.
+// setpointRaiseLowerRequest reads the SetpointRaiseLower request: the
+// generated [tdef.SetpointRaiseLowerRequest], by value or by pointer
+// ([specserver.RequestOf]) — what the bridge's definition decoder hands
+// over and what an in-process caller builds. Any other payload, a nil
+// pointer included, is INVALID_COMMAND: both fields are conformance M
+// (element :322-323), so no payload is not a no-op.
 func setpointRaiseLowerRequest(fields any) (tdef.SetpointRaiseLowerRequest, error) {
 	if req, ok := specserver.RequestOf[tdef.SetpointRaiseLowerRequest](fields); ok {
 		return req, nil
 	}
-	switch v := fields.(type) {
-	case *tdef.SetpointRaiseLowerRequest: // nil: RequestOf takes a non-nil one
-		return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{"thermo: SetpointRaiseLower carried no fields"}
-	case map[uint8]any:
-		rawMode, ok := v[setpointRaiseLowerFieldMode]
-		if !ok {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{"thermo: SetpointRaiseLower is missing the mandatory Mode field"}
-		}
-		mode, ok := cluster.AsUint8(rawMode)
-		if !ok {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{fmt.Sprintf("thermo: SetpointRaiseLower Mode is %T, want an enum8", rawMode)}
-		}
-		rawAmount, ok := v[setpointRaiseLowerFieldAmount]
-		if !ok {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{"thermo: SetpointRaiseLower is missing the mandatory Amount field"}
-		}
-		amount, ok := cluster.AsInt16(rawAmount)
-		if !ok || amount < math.MinInt8 || amount > math.MaxInt8 {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{fmt.Sprintf("thermo: SetpointRaiseLower Amount %v (%T) is not an int8", rawAmount, rawAmount)}
-		}
-		return tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeEnum(mode), Amount: int8(amount)}, nil
-	case map[string]any:
-		var req tdef.SetpointRaiseLowerRequest
-		rawMode, has := v["mode"]
-		if !has {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{"thermo: SetpointRaiseLower is missing the mandatory Mode field"}
-		}
-		mode, ok := cluster.AsUint8(rawMode)
-		if !ok {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{fmt.Sprintf("thermo: SetpointRaiseLower mode is %T, want an enum8", rawMode)}
-		}
-		req.Mode = tdef.SetpointRaiseLowerModeEnum(mode)
-		if rawAmount, has := v["amount"]; has {
-			amount, ok := cluster.AsInt16(rawAmount)
-			if !ok || amount < math.MinInt8 || amount > math.MaxInt8 {
-				return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{fmt.Sprintf("thermo: SetpointRaiseLower amount %v (%T) is not an int8", rawAmount, rawAmount)}
-			}
-			req.Amount = int8(amount)
-		}
-		return req, nil
-	default:
-		return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{
-			fmt.Sprintf("thermo: SetpointRaiseLower expected thermostat.SetpointRaiseLowerRequest or map[uint8]any, got %T", fields),
-		}
+	return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{
+		fmt.Sprintf("thermo: SetpointRaiseLower expected thermostat.SetpointRaiseLowerRequest, got %T", fields),
 	}
 }
 

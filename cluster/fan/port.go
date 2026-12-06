@@ -7,7 +7,6 @@ import (
 	"context"
 
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -93,7 +92,7 @@ func (s portStepper) Step(ctx context.Context, req fandef.StepRequest) error {
 
 // stepRequestOf is the decoded Step as the generated request a [Stepper]
 // takes.
-func stepRequestOf(req clusterwire.FanStepRequest) fandef.StepRequest {
-	wrap, lowestOff := req.Wrap, req.LowestOff
-	return fandef.StepRequest{Direction: fandef.StepDirectionEnum(req.Direction), Wrap: &wrap, LowestOff: &lowestOff}
+func stepRequestOf(req stepRequest) fandef.StepRequest {
+	wrap, lowestOff := req.wrap, req.lowestOff
+	return fandef.StepRequest{Direction: req.direction, Wrap: &wrap, LowestOff: &lowestOff}
 }

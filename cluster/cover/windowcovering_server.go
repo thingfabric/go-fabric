@@ -172,11 +172,6 @@ func openOrClose(pct uint16, both func(uint16) command) command {
 	return both(10000)
 }
 
-// goToPercentageFieldValue is the LiftPercent100thsValue /
-// TiltPercent100thsValue context tag (window-covering-cluster.element.ts:95,
-// :99, id 0x0).
-const goToPercentageFieldValue uint8 = 0
-
 // Config carries the initial state and type-specific attributes for a
 // [WindowCoveringServer].
 type Config struct {
@@ -708,7 +703,7 @@ func (s *WindowCoveringServer) parseCommand(cmdID datatype.CommandID, fields any
 		if s.lift == nil {
 			return command{}, spec.Errorf(im.StatusUnsupportedCommand, "cover: GoToLiftPercentage without the Lift feature")
 		}
-		pct, err := extractPercent100ths(fields, "GoToLiftPercentage")
+		pct, err := liftPercent100ths(fields)
 		if err != nil {
 			return command{}, err
 		}
@@ -720,7 +715,7 @@ func (s *WindowCoveringServer) parseCommand(cmdID datatype.CommandID, fields any
 		if s.tilt == nil {
 			return command{}, spec.Errorf(im.StatusUnsupportedCommand, "cover: GoToTiltPercentage without the Tilt feature")
 		}
-		pct, err := extractPercent100ths(fields, "GoToTiltPercentage")
+		pct, err := tiltPercent100ths(fields)
 		if err != nil {
 			return command{}, err
 		}
@@ -1104,62 +1099,36 @@ func (s *WindowCoveringServer) MatterAttributes() []datatype.AttributeID {
 	return s.inst.MatterAttributes()
 }
 
-// extractPercent100ths pulls the LiftPercent100thsValue /
+// liftPercent100ths and tiltPercent100ths read LiftPercent100thsValue /
 // TiltPercent100thsValue (field 0, window-covering-cluster.element.ts:95,
-// :99) out of the GoToLiftPercentage / GoToTiltPercentage command fields.
-// The bridge decodes the command through the generated definition, so a
-// real invocation arrives as [wcdef.GoToLiftPercentageRequest] or
-// [wcdef.GoToTiltPercentageRequest] (a missing field already answered
+// :99) from the command's generated request,
+// [wcdef.GoToLiftPercentageRequest] or [wcdef.GoToTiltPercentageRequest],
+// by value or by pointer ([specserver.RequestOf]) — what the bridge's
+// definition decoder hands over (a missing field already answered
 // INVALID_COMMAND there, a value above 10000 CONSTRAINT_ERROR, as
-// matter.js's request schema answers them); a host that decodes the
-// command itself may pass the tag-keyed map of the bridge's generic
-// salvage path (bridge/fields_reader.go
-// decodeGenericTagMap, the value a uint64), and the bare uint16 and the
-// "percent"-keyed map stay accepted for direct callers. Values > 10000
-// are rejected with ConstraintError per
-// window-covering-cluster.element.ts:72, :76 constraint "max 10000".
-func extractPercent100ths(fields any, cmd string) (uint16, error) {
-	var pct uint16
-	switch v := fields.(type) {
-	case uint16:
-		pct = v
-	case wcdef.GoToLiftPercentageRequest:
-		pct = v.LiftPercent100thsValue
-	case *wcdef.GoToLiftPercentageRequest:
-		if v == nil {
-			return 0, fmt.Errorf("cover: %s carried no fields", cmd)
-		}
-		pct = v.LiftPercent100thsValue
-	case wcdef.GoToTiltPercentageRequest:
-		pct = v.TiltPercent100thsValue
-	case *wcdef.GoToTiltPercentageRequest:
-		if v == nil {
-			return 0, fmt.Errorf("cover: %s carried no fields", cmd)
-		}
-		pct = v.TiltPercent100thsValue
-	case map[uint8]any:
-		raw, ok := v[goToPercentageFieldValue]
-		if !ok {
-			return 0, fmt.Errorf("cover: %s missing Percent100thsValue (field 0)", cmd)
-		}
-		n, isUint := raw.(uint64)
-		if !isUint || n > math.MaxUint16 {
-			return 0, fmt.Errorf("cover: %s Percent100thsValue %v (%T) is not a uint16", cmd, raw, raw)
-		}
-		pct = uint16(n)
-	case map[string]any:
-		raw, ok := v["percent"]
-		if !ok {
-			return 0, fmt.Errorf("cover: %s missing percent field", cmd)
-		}
-		var castOK bool
-		pct, castOK = raw.(uint16)
-		if !castOK {
-			return 0, fmt.Errorf("cover: %s percent expected, got %T", cmd, raw)
-		}
-	default:
-		return 0, fmt.Errorf("cover: %s expected map[uint8]any, a GoTo…PercentageRequest, uint16 or map[string]any, got %T", cmd, fields)
+// matter.js's request schema answers them) and what an in-process caller
+// builds. Any other payload is INVALID_COMMAND.
+func liftPercent100ths(fields any) (uint16, error) {
+	r, ok := specserver.RequestOf[wcdef.GoToLiftPercentageRequest](fields)
+	if !ok {
+		return 0, spec.Errorf(im.StatusInvalidCommand, "cover: GoToLiftPercentage expected windowcovering.GoToLiftPercentageRequest, got %T", fields)
 	}
+	return checkPercent100ths(r.LiftPercent100thsValue, "GoToLiftPercentage")
+}
+
+// tiltPercent100ths is [liftPercent100ths] for GoToTiltPercentage.
+func tiltPercent100ths(fields any) (uint16, error) {
+	r, ok := specserver.RequestOf[wcdef.GoToTiltPercentageRequest](fields)
+	if !ok {
+		return 0, spec.Errorf(im.StatusInvalidCommand, "cover: GoToTiltPercentage expected windowcovering.GoToTiltPercentageRequest, got %T", fields)
+	}
+	return checkPercent100ths(r.TiltPercent100thsValue, "GoToTiltPercentage")
+}
+
+// checkPercent100ths refuses a value above 10000 with CONSTRAINT_ERROR
+// (window-covering-cluster.element.ts:72, :76 constraint "max 10000") for
+// an in-process caller the definition decoder did not hold.
+func checkPercent100ths(pct uint16, cmd string) (uint16, error) {
 	// Constraint max 10000 per matter.js window-covering-cluster.element.ts:72, :76.
 	if pct > 10000 {
 		return 0, windowCoveringConstraintErr{fmt.Sprintf("cover: %s value %d exceeds constraint max 10000", cmd, pct)}

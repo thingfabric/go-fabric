@@ -32,7 +32,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -372,12 +371,11 @@ func (s *ControlServer) MatterWriteChanged(ctx context.Context, attrID datatype.
 }
 
 // closureInvalidCommandErr is a typed [im.StatusCodeError] for a MoveTo
-// that carries none of its fields.
+// payload the server cannot read or that carries none of its fields.
 type closureInvalidCommandErr struct{ msg string }
 
 func (e closureInvalidCommandErr) Error() string                 { return e.msg }
 func (closureInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
-func (closureInvalidCommandErr) Unwrap() error                   { return wire.ErrClosureControlMalformed }
 
 // closureConstraintErr is a typed [im.StatusCodeError] for a MoveTo
 // carrying a position outside the advertised feature set.
@@ -451,9 +449,6 @@ func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fi
 // speed, motion, latch.
 func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	req, err := moveToRequest(fields)
-	if errors.Is(err, wire.ErrClosureControlMalformed) {
-		return closureInvalidCommandErr{"closure: MoveTo carries none of Position, Latch and Speed"}
-	}
 	if err != nil {
 		return err
 	}
@@ -721,75 +716,21 @@ func (s *ControlServer) checkPositionSupported(p wire.ClosureTargetPosition) err
 	return nil
 }
 
-// moveToRequest normalises the command payload the bridge hands over. The
-// bridge decodes MoveTo through the generated definition, so a real
-// invocation arrives as [closuredef.MoveToRequest] (a field of the wrong
-// TLV type already answered INVALID_COMMAND there, as matter.js's request
-// schema answers it), by value or by pointer — the primary form; a host
-// that decodes the command itself may pass the tag-keyed map of the
-// bridge's generic salvage path (bridge/fields_reader.go
-// decodeGenericTagMap).
+// moveToRequest reads the MoveTo request: the generated
+// [closuredef.MoveToRequest], by value or by pointer
+// ([specserver.RequestOf]) — what the bridge's definition decoder hands
+// over (a field of the wrong TLV type already answered INVALID_COMMAND
+// there, as matter.js's request schema answers it) and what an in-process
+// caller builds. Any other payload, and a request carrying none of its
+// three "O.a+" fields (closure-control.element.ts:79-81), is
+// INVALID_COMMAND.
 func moveToRequest(fields any) (closuredef.MoveToRequest, error) {
-	if req, ok := specserver.RequestOf[closuredef.MoveToRequest](fields); ok {
-		if req.Position == nil && req.Latch == nil && req.Speed == nil {
-			return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
-		}
-		return req, nil
-	}
-	switch v := fields.(type) {
-	case map[uint8]any:
-		return moveToRequestFromTagMap(v)
-	case *closuredef.MoveToRequest: // nil: RequestOf takes a non-nil one
-		return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
-	}
-	return closuredef.MoveToRequest{}, fmt.Errorf(
-		"closure: MoveTo expected closurecontrol.MoveToRequest or map[uint8]any, got %T", fields,
-	)
-}
-
-// MoveTo field tags (closure-control.element.ts:79-81).
-const (
-	moveToFieldPosition uint8 = 0
-	moveToFieldLatch    uint8 = 1
-	moveToFieldSpeed    uint8 = 2
-)
-
-// moveToRequestFromTagMap reads the three "O.a+" MoveTo fields out of the
-// generic tag map. Unsigned TLV integers surface as uint64 and an explicit
-// null keeps its tag with a nil value (decodeGenericTagMap), which counts
-// as absent here — the same reading the generated decoder gives a
-// null element. A map carrying none of the three fields is malformed for
-// the same reason the TLV decoder says so: at least one is mandatory.
-func moveToRequestFromTagMap(m map[uint8]any) (closuredef.MoveToRequest, error) {
-	var req closuredef.MoveToRequest
-	if raw, present := m[moveToFieldPosition]; present && raw != nil {
-		// TargetPositionEnum is enum8: a wider value is a malformed field,
-		// not a large position.
-		n, ok := raw.(uint64)
-		if !ok || n > math.MaxUint8 {
-			return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
-		}
-		pos := closuredef.TargetPositionEnum(n)
-		req.Position = &pos
-	}
-	if raw, present := m[moveToFieldLatch]; present && raw != nil {
-		latch, ok := raw.(bool)
-		if !ok {
-			return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
-		}
-		req.Latch = &latch
-	}
-	if raw, present := m[moveToFieldSpeed]; present && raw != nil {
-		// ThreeLevelAutoEnum is enum8; same reasoning as Position.
-		n, ok := raw.(uint64)
-		if !ok || n > math.MaxUint8 {
-			return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
-		}
-		speed := closuredef.ThreeLevelAutoEnum(n)
-		req.Speed = &speed
+	req, ok := specserver.RequestOf[closuredef.MoveToRequest](fields)
+	if !ok {
+		return closuredef.MoveToRequest{}, closureInvalidCommandErr{fmt.Sprintf("closure: MoveTo expected closurecontrol.MoveToRequest, got %T", fields)}
 	}
 	if req.Position == nil && req.Latch == nil && req.Speed == nil {
-		return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
+		return closuredef.MoveToRequest{}, closureInvalidCommandErr{"closure: MoveTo carries none of Position, Latch and Speed"}
 	}
 	return req, nil
 }

@@ -673,15 +673,14 @@ func TestNegativeInvokeParity(t *testing.T) {
 				return newFanServer()
 			},
 			cmdID:      fan.CmdStep,
-			fields:     wire.FanStepRequest{Direction: 2},
+			fields:     fandef.StepRequest{Direction: 2},
 			wantStatus: im.StatusConstraintError,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:189-193
 			// setpointRaiseLower — mode=Heat without HEAT feature → InvalidCommand.
 			// Heat is 0x0 per SetpointRaiseLowerModeEnum
-			// (thermostat-cluster.element.ts:511); the payload is the bridge's
-			// tag-map shape (field 0 Mode, field 1 Amount, element :322-323).
+			// (thermostat-cluster.element.ts:511).
 			name: "Thermostat/SetpointRaiseLower mode=Heat without HEAT feature → InvalidCommand",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
@@ -689,7 +688,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 				return newCoolOnlyServer()
 			},
 			cmdID:      0x00, // SetpointRaiseLower
-			fields:     map[uint8]any{0: uint64(tdef.SetpointRaiseLowerModeHeat), 1: int64(5)},
+			fields:     tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 5},
 			wantStatus: im.StatusInvalidCommand,
 		},
 		{
@@ -703,7 +702,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 				return newRefusingThermostatServer()
 			},
 			cmdID:      0x00, // SetpointRaiseLower
-			fields:     map[uint8]any{0: uint64(tdef.SetpointRaiseLowerModeBoth), 1: int64(5)},
+			fields:     tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeBoth, Amount: 5},
 			wantStatus: im.StatusFailure,
 		},
 		{
@@ -715,10 +714,8 @@ func TestNegativeInvokeParity(t *testing.T) {
 			} {
 				return newWindowCoveringServer()
 			},
-			cmdID: wcdef.CmdGoToLiftPercentage, // 0x05
-			fields: map[string]any{
-				"percent": uint16(10001),
-			},
+			cmdID:      wcdef.CmdGoToLiftPercentage, // 0x05
+			fields:     wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10001},
 			wantStatus: im.StatusConstraintError,
 		},
 		{
@@ -942,7 +939,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 		_, err := srv.MatterInvoke(
 			context.Background(),
 			wcdef.CmdGoToLiftPercentage,
-			map[string]any{"percent": uint16(10000)},
+			wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10000},
 		)
 		if err != nil {
 			t.Fatalf("GoToLiftPercentage(10000) boundary: %v", err)

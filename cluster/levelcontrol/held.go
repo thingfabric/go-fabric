@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 
 	"thingfabric.dev/go-fabric/clock"
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -210,7 +210,7 @@ func (h *heldLevel) SetOnLevel(_ context.Context, level *uint8) error {
 
 // MoveToLevel implements [LevelSource]: under the engine, the level it
 // applies — the only command method a held server calls.
-func (h *heldLevel) MoveToLevel(_ context.Context, req wire.MoveToLevelRequest) error {
+func (h *heldLevel) MoveToLevel(_ context.Context, req lvldef.MoveToLevelRequest) error {
 	h.setLevel(&req.Level)
 	return nil
 }
@@ -218,15 +218,15 @@ func (h *heldLevel) MoveToLevel(_ context.Context, req wire.MoveToLevelRequest) 
 // The other seven command methods are never called: the engine runs the
 // commands and applies each level through MoveToLevel ([LevelSource]).
 
-func (h *heldLevel) MoveToLevelWithOnOff(ctx context.Context, req wire.MoveToLevelRequest) error {
+func (h *heldLevel) MoveToLevelWithOnOff(ctx context.Context, req lvldef.MoveToLevelRequest) error {
 	return h.MoveToLevel(ctx, req)
 }
-func (*heldLevel) Move(context.Context, wire.MoveRequest) error          { return nil }
-func (*heldLevel) MoveWithOnOff(context.Context, wire.MoveRequest) error { return nil }
-func (*heldLevel) Step(context.Context, wire.StepRequest) error          { return nil }
-func (*heldLevel) StepWithOnOff(context.Context, wire.StepRequest) error { return nil }
-func (*heldLevel) Stop(context.Context, wire.StopRequest) error          { return nil }
-func (*heldLevel) StopWithOnOff(context.Context, wire.StopRequest) error { return nil }
+func (*heldLevel) Move(context.Context, lvldef.MoveRequest) error          { return nil }
+func (*heldLevel) MoveWithOnOff(context.Context, lvldef.MoveRequest) error { return nil }
+func (*heldLevel) Step(context.Context, lvldef.StepRequest) error          { return nil }
+func (*heldLevel) StepWithOnOff(context.Context, lvldef.StepRequest) error { return nil }
+func (*heldLevel) Stop(context.Context, lvldef.StopRequest) error          { return nil }
+func (*heldLevel) StopWithOnOff(context.Context, lvldef.StopRequest) error { return nil }
 
 var _ source = (*heldLevel)(nil)
 

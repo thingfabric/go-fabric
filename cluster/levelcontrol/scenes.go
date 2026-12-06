@@ -7,8 +7,8 @@ import (
 	"context"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -122,9 +122,9 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 		return
 	}
 	tenths := uint16(min(transitionMs/100, maxTransitionTenths)) //nolint:gosec // bounded by maxTransitionTenths (native.go)
-	req := wire.MoveToLevelRequest{
-		Level: level, TransitionTime: &tenths,
-		OptionsMask: OptionExecuteIfOff, OptionsOverride: OptionExecuteIfOff,
+	req := lvldef.MoveToLevelRequest{
+		Level: level, TransitionTime: spec.Nullable[uint16]{Value: tenths},
+		OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
 	}
 	s.forwarding.Add(1)
 	err := s.src.MoveToLevel(ctx, req)

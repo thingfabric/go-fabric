@@ -9,7 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -42,7 +42,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	run := func(cmd datatype.CommandID, fields any) any {
 		t.Helper()
-		resp, err := scenes.MatterInvoke(ctx, cmd, fields)
+		resp, err := scenes.MatterInvoke(ctx, cmd, forCommand(cmd, fields))
 		if err != nil {
 			t.Fatalf("ScenesManagement command 0x%02X: %v", cmd, err)
 		}
@@ -73,7 +73,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	if !valid() {
 		t.Error("the recalled scene is not the valid current scene")
 	}
-	if _, err := lc.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 50, TransitionTime: u16(0)}); err != nil {
+	if _, err := lc.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 50, TransitionTime: nullable(u16(0))}); err != nil {
 		t.Fatal(err)
 	}
 	if calls != 1 || !valid() {

@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -52,55 +51,55 @@ func TestCommandsTakeTheGeneratedRequests(t *testing.T) {
 			levelcontrol.CmdMoveToLevel,
 			lvldef.MoveToLevelRequest{Level: 7, TransitionTime: tt, OptionsMask: 1, OptionsOverride: 1},
 			"MoveToLevel",
-			wire.MoveToLevelRequest{Level: 7, TransitionTime: &twenty, OptionsMask: 1, OptionsOverride: 1},
+			lvldef.MoveToLevelRequest{Level: 7, TransitionTime: nullable(&twenty), OptionsMask: 1, OptionsOverride: 1},
 		},
 		{
 			levelcontrol.CmdMoveToLevelWithOnOff,
 			lvldef.MoveToLevelWithOnOffRequest{Level: 7, TransitionTime: null16},
 			"MoveToLevelWithOnOff",
-			wire.MoveToLevelRequest{Level: 7},
+			lvldef.MoveToLevelRequest{Level: 7, TransitionTime: spec.NullOf[uint16]()},
 		},
 		{
 			levelcontrol.CmdMove,
 			lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: rate},
 			"Move",
-			wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: &five},
+			lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(&five)},
 		},
 		{
 			levelcontrol.CmdMoveWithOnOff,
 			lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeUp, Rate: null8},
 			"MoveWithOnOff",
-			wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp},
+			lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.NullOf[uint8]()},
 		},
 		{
 			levelcontrol.CmdStep,
 			lvldef.StepRequest{StepMode: lvldef.StepModeDown, StepSize: 3, TransitionTime: tt},
 			"Step",
-			wire.StepRequest{StepMode: levelcontrol.StepModeDown, StepSize: 3, TransitionTime: &twenty},
+			lvldef.StepRequest{StepMode: lvldef.StepModeDown, StepSize: 3, TransitionTime: nullable(&twenty)},
 		},
 		{
 			levelcontrol.CmdStepWithOnOff,
 			lvldef.StepWithOnOffRequest{StepSize: 3, TransitionTime: null16, OptionsMask: 1},
 			"StepWithOnOff",
-			wire.StepRequest{StepSize: 3, OptionsMask: 1},
+			lvldef.StepRequest{StepSize: 3, OptionsMask: 1, TransitionTime: spec.NullOf[uint16]()},
 		},
 		{
 			levelcontrol.CmdStop,
 			lvldef.StopRequest{OptionsMask: 1, OptionsOverride: 1},
 			"Stop",
-			wire.StopRequest{OptionsMask: 1, OptionsOverride: 1},
+			lvldef.StopRequest{OptionsMask: 1, OptionsOverride: 1},
 		},
 		{
 			levelcontrol.CmdStopWithOnOff,
 			lvldef.StopWithOnOffRequest{},
 			"StopWithOnOff",
-			wire.StopRequest{},
+			lvldef.StopRequest{},
 		},
 	}
 	for _, tc := range cases {
 		host := &fakeHost{}
 		srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-		if _, err := srv.MatterInvoke(context.Background(), tc.cmd, tc.fields); err != nil {
+		if _, err := srv.MatterInvoke(context.Background(), tc.cmd, forCommand(tc.cmd, tc.fields)); err != nil {
 			t.Fatalf("%s: %v", tc.call, err)
 		}
 		if len(host.calls) != 1 || host.calls[0] != tc.call {

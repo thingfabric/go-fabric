@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // eventLog is an EventEmitter that keeps every event it is handed.
@@ -211,9 +212,11 @@ func TestNoPortReadsNull(t *testing.T) {
 	}
 }
 
-// TestOpenReadsTheTagMapsDurations: an in-process caller's tag-keyed map
-// carries the duration in whatever integer width it has; a value that is
-// no uint32 is a ConstraintError.
+// TestOpenReadsTheTagMapsDurations: the wire payload carries the duration
+// in whatever unsigned width the controller chose, which the definition
+// decodes ([invokeWire]); a value that is no uint32 is refused there, the
+// zero one by the "min 1" constraint. The tag map handed over as it is no
+// longer read (E8).
 func TestOpenReadsTheTagMapsDurations(t *testing.T) {
 	t.Parallel()
 
@@ -227,15 +230,10 @@ func TestOpenReadsTheTagMapsDurations(t *testing.T) {
 		{"uint16", uint16(500), 500},
 		{"uint32", uint32(70000), 70000},
 		{"uint64", uint64(80000), 80000},
-		{"int", 90, 90},
-		{"int8", int8(100), 100},
-		{"int16", int16(1000), 1000},
-		{"int32", int32(100000), 100000},
-		{"int64", int64(1) << 31, 1 << 31},
 	} {
 		host := fullyObservedHost()
 		srv := valve.NewServer(valve.Config{Source: host})
-		if _, err := srv.MatterInvoke(ctx, valve.CmdOpen, map[uint8]any{0: tc.in}); err != nil {
+		if _, err := invokeWire(ctx, srv, valve.CmdOpen, map[uint8]any{0: tc.in}); err != nil {
 			t.Errorf("%s: %v", tc.name, err)
 			continue
 		}
@@ -249,27 +247,45 @@ func TestOpenReadsTheTagMapsDurations(t *testing.T) {
 		in   any
 	}{
 		{"negative", int8(-1)},
-		{"beyond uint32 as signed", int64(1) << 40},
+		{"beyond uint32", uint64(1) << 40},
 		{"a string", "ten"},
-		{"a float", 1.5},
+		{"zero", uint8(0)},
 	} {
-		srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
-		_, err := srv.MatterInvoke(ctx, valve.CmdOpen, map[uint8]any{0: tc.in})
-		if err == nil || statusOf(t, err) != im.StatusConstraintError || err.Error() == "" {
-			t.Errorf("%s: %v, want a ConstraintError", tc.name, err)
+		host := fullyObservedHost()
+		srv := valve.NewServer(valve.Config{Source: host})
+		if _, err := invokeWire(ctx, srv, valve.CmdOpen, map[uint8]any{0: tc.in}); err == nil || len(host.openCalls) != 0 {
+			t.Errorf("%s: %v, port saw %+v; want a refusal", tc.name, err, host.openCalls)
 		}
 	}
 
-	// A map without the duration is the default opening; a payload of
+	// A payload without the duration is the default opening; a payload of
 	// another type is refused.
 	host := fullyObservedHost()
 	srv := valve.NewServer(valve.Config{Source: host})
-	if _, err := srv.MatterInvoke(ctx, valve.CmdOpen, map[uint8]any{}); err != nil || len(host.openCalls) != 1 || host.openCalls[0].OpenDuration != nil {
-		t.Errorf("an empty map: err %v, port saw %+v", err, host.openCalls)
+	if _, err := invokeWire(ctx, srv, valve.CmdOpen, map[uint8]any{}); err != nil || len(host.openCalls) != 1 || host.openCalls[0].OpenDuration != nil {
+		t.Errorf("an empty payload: err %v, port saw %+v", err, host.openCalls)
 	}
-	if _, err := srv.MatterInvoke(ctx, valve.CmdOpen, "fast"); err == nil || !strings.Contains(err.Error(), "string") {
-		t.Errorf("a string payload: %v, want an error naming the type", err)
+	for _, fields := range []any{"fast", map[uint8]any{0: uint64(5)}} {
+		if _, err := srv.MatterInvoke(ctx, valve.CmdOpen, fields); statusOf(t, err) != im.StatusInvalidCommand || !strings.Contains(err.Error(), "map") && !strings.Contains(err.Error(), "string") {
+			t.Errorf("a %T payload: %v, want INVALID_COMMAND naming the type", fields, err)
+		}
 	}
+}
+
+// invokeWire invokes cmd on srv as the bridge does: a tag map stands for
+// the payload a controller sends, decoded through the
+// ValveConfigurationAndControl definition first
+// ([paritytest.WireRequest]), whose refusal answers the command; any
+// other value is handed over as it is.
+func invokeWire(ctx context.Context, srv *valve.Server, cmd datatype.CommandID, fields any) (any, error) {
+	if m, ok := fields.(map[uint8]any); ok {
+		req, err := paritytest.WireRequest(valvedef.Definition, cmd, m)
+		if err != nil {
+			return nil, err
+		}
+		fields = req
+	}
+	return srv.MatterInvoke(ctx, cmd, fields)
 }
 
 // TestCommandAdvancesTheDataVersion: a Close advances the server's own

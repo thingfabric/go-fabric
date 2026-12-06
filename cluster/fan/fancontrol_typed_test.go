@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -113,7 +112,7 @@ func TestTypedFanServer(t *testing.T) {
 
 // TestStepRequestForms pins the Step payload forms: the generated request
 // by value and by pointer (absent LowestOff reads as true,
-// fan-control.element.ts:73) and the earlier clusterwire form.
+// fan-control.element.ts:73, a present one is taken).
 func TestStepRequestForms(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -122,17 +121,17 @@ func TestStepRequestForms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wrap := true
+	wrap, lowestOff := true, false
 	for _, fields := range []any{
 		fandef.StepRequest{Direction: fandef.StepDirectionDecrease},
 		&fandef.StepRequest{Direction: fandef.StepDirectionIncrease, Wrap: &wrap},
-		clusterwire.FanStepRequest{Direction: fan.StepIncrease, LowestOff: false},
+		fandef.StepRequest{Direction: fandef.StepDirectionIncrease, LowestOff: &lowestOff},
 	} {
 		if _, err := srv.MatterInvoke(ctx, fan.CmdStep, fields); err != nil {
 			t.Fatalf("%T: %v", fields, err)
 		}
 	}
-	want := []clusterwire.FanStepRequest{
+	want := []stepCall{
 		{Direction: fan.StepDecrease, LowestOff: true},
 		{Direction: fan.StepIncrease, Wrap: true, LowestOff: true},
 		{Direction: fan.StepIncrease},

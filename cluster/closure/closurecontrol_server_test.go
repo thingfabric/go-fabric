@@ -115,7 +115,7 @@ func TestClosureControlMoveToForwardsAndRecordsTheTarget(t *testing.T) {
 			h := &recordingHandlers{}
 			s := ready(closure.NewControlServer(h.config()))
 
-			_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
+			_, err := invokeWire(context.Background(), s, clusterwire.ClosureControlCmdMoveTo,
 				closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(new(tc.target))})
 			if err != nil {
 				t.Fatalf("MoveTo: %v", err)
@@ -142,7 +142,7 @@ func TestClosureControlMoveToRejectsAPositionOutsideTheFeatureSet(t *testing.T) 
 	h := &recordingHandlers{}
 	s := ready(closure.NewControlServer(h.config()))
 
-	_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
+	_, err := invokeWire(context.Background(), s, clusterwire.ClosureControlCmdMoveTo,
 		closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(new(clusterwire.ClosureTargetPositionMoveToPedestrianPosition))})
 	if err == nil {
 		t.Fatal("MoveTo to an unadvertised position must be refused")
@@ -166,7 +166,7 @@ func TestClosureControlMoveToKeepsTheTargetUnchangedWhenTheDeviceRefuses(t *test
 	h := &recordingHandlers{moveErr: errors.New("ccu unreachable")}
 	s := ready(closure.NewControlServer(h.config()))
 
-	_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
+	_, err := invokeWire(context.Background(), s, clusterwire.ClosureControlCmdMoveTo,
 		closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(new(clusterwire.ClosureTargetPositionMoveToFullyOpen))})
 	if specserver.StatusOf(err) != im.StatusFailure {
 		t.Fatalf("MoveTo the device refused: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
@@ -184,7 +184,7 @@ func TestClosureControlMoveToWithoutAPositionIsRefused(t *testing.T) {
 	h := &recordingHandlers{}
 	s := ready(closure.NewControlServer(h.config()))
 
-	_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
+	_, err := invokeWire(context.Background(), s, clusterwire.ClosureControlCmdMoveTo,
 		closuredef.MoveToRequest{})
 	if specserver.StatusOf(err) != im.StatusInvalidCommand {
 		t.Fatalf("MoveTo carrying no supported field: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidCommand)
@@ -203,7 +203,7 @@ func TestClosureControlStopKeepsTheTarget(t *testing.T) {
 	h := &recordingHandlers{}
 	s := ready(closure.NewControlServer(h.config()))
 
-	if _, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
+	if _, err := invokeWire(context.Background(), s, clusterwire.ClosureControlCmdMoveTo,
 		closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(new(clusterwire.ClosureTargetPositionMoveToFullyOpen))}); err != nil {
 		t.Fatalf("MoveTo: %v", err)
 	}
@@ -380,13 +380,12 @@ func TestClosureControlNoAttributeIsWritable(t *testing.T) {
 	}
 }
 
-// TestClosureControlMoveToAcceptsTheBridgeTagMap pins the shape a real
-// controller's MoveTo arrives in. The bridge has no typed decoder for
-// ClosureControl, so its generic salvage path (bridge/fields_reader.go
-// decodeGenericTagMap) hands the server a map keyed by context tag with
-// unsigned integers surfaced as uint64. A server that only accepts the
-// typed struct answers every MoveTo from chip-tool or Apple Home with
-// Failure while its own struct-driven tests stay green.
+// TestClosureControlMoveToAcceptsTheBridgeTagMap pins the path a real
+// controller's MoveTo takes: the bridge decodes the payload through the
+// generated definition and hands the server the generated request
+// ([invokeWire]); a server refusing it would answer every MoveTo from
+// chip-tool or Apple Home with Failure while its own struct-driven tests
+// stay green.
 func TestClosureControlMoveToAcceptsTheBridgeTagMap(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -400,8 +399,8 @@ func TestClosureControlMoveToAcceptsTheBridgeTagMap(t *testing.T) {
 			clusterwire.ClosureTargetPositionMoveToFullyOpen,
 		},
 		{
-			"position with explicit null latch",
-			map[uint8]any{0: uint64(clusterwire.ClosureTargetPositionMoveToVentilationPosition), 1: nil},
+			"position with latch false",
+			map[uint8]any{0: uint64(clusterwire.ClosureTargetPositionMoveToVentilationPosition), 1: false},
 			clusterwire.ClosureTargetPositionMoveToVentilationPosition,
 		},
 	}
@@ -411,7 +410,7 @@ func TestClosureControlMoveToAcceptsTheBridgeTagMap(t *testing.T) {
 			h := &recordingHandlers{}
 			s := ready(closure.NewControlServer(h.config()))
 
-			_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, tc.fields)
+			_, err := invokeWire(context.Background(), s, clusterwire.ClosureControlCmdMoveTo, tc.fields)
 			if err != nil {
 				t.Fatalf("MoveTo(map[uint8]any): %v", err)
 			}
@@ -422,19 +421,21 @@ func TestClosureControlMoveToAcceptsTheBridgeTagMap(t *testing.T) {
 	}
 }
 
-// TestClosureControlMoveToTagMapWithoutAnyFieldIsMalformed pins that an
-// empty tag map (what the generic decoder returns for an empty command
-// structure) is refused the same way the TLV decoder refuses it: the
-// "O.a+" conformance makes at least one field mandatory.
+// TestClosureControlMoveToTagMapWithoutAnyFieldIsMalformed pins that a
+// MoveTo carrying none of its fields — an empty structure on the wire, an
+// empty generated request in process — is INVALID_COMMAND: the "O.a+"
+// conformance makes at least one field mandatory.
 func TestClosureControlMoveToTagMapWithoutAnyFieldIsMalformed(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
 	s := ready(closure.NewControlServer(h.config()))
 
-	var empty map[uint8]any
-	_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, empty)
-	if !errors.Is(err, clusterwire.ErrClosureControlMalformed) {
-		t.Fatalf("MoveTo(empty map) error = %v, want ErrClosureControlMalformed", err)
+	for _, fields := range []any{map[uint8]any{}, closuredef.MoveToRequest{}} {
+		_, err := invokeWire(context.Background(), s, clusterwire.ClosureControlCmdMoveTo, fields)
+		var st im.StatusCodeError
+		if !errors.As(err, &st) || st.MatterStatusCode() != im.StatusInvalidCommand {
+			t.Fatalf("MoveTo(%T without fields) error = %v, want INVALID_COMMAND", fields, err)
+		}
 	}
 	if len(h.moved) != 0 {
 		t.Fatalf("handler moved %v for an empty request", h.moved)

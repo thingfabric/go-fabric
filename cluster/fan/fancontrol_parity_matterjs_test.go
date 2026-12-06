@@ -11,7 +11,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/fan"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
@@ -203,7 +202,7 @@ func TestParityMatterJS_FanControlDeviceTypes(t *testing.T) {
 
 // TestParityMatterJS_FanControlEnumValues pins the enum and bitmap values
 // against fan-control.element.ts:76-118 (the snapshot carries no
-// datatypes), and the Step field tags against :71-73.
+// datatypes); the Step field tags (:71-73) are the definition's.
 func TestParityMatterJS_FanControlEnumValues(t *testing.T) {
 	t.Parallel()
 	got := []uint8{
@@ -215,9 +214,8 @@ func TestParityMatterJS_FanControlEnumValues(t *testing.T) {
 		uint8(fan.WindSleep), uint8(fan.WindNatural),
 		fan.StepIncrease, fan.StepDecrease,
 		uint8(fan.AirflowForward), uint8(fan.AirflowReverse),
-		clusterwire.FanStepFieldDirection, clusterwire.FanStepFieldWrap, clusterwire.FanStepFieldLowestOff,
 	}
-	want := []uint8{0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 1, 2, 4, 1, 2, 0, 1, 0, 1, 0, 1, 2}
+	want := []uint8{0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 1, 2, 4, 1, 2, 0, 1, 0, 1}
 	if !slices.Equal(got, want) {
 		t.Errorf("enum values %v, want %v", got, want)
 	}

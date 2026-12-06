@@ -5,143 +5,30 @@ package light
 
 import (
 	"fmt"
-	"math"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
-// A command's fields reach the server in one of three shapes: the
-// generated request struct the bridge decodes through the ColorControl
-// definition (cluster/spec/colorcontrol, with matter.js's TlvSchema checks
-// and statuses) — by value or by pointer, the primary form — the generic
-// tag map an in-process caller hands over. Every shape is normalised to the generated
-// struct, and its values are checked against the field constraints and
-// enums of color-control.element.ts — CONSTRAINT_ERROR, as matter.js's
-// ValueValidator answers a request field out of range — so a shape that
-// bypassed the decoder is held to the same rules.
+// A command's fields reach the server as the generated request struct of
+// the command (cluster/spec/colorcontrol), by value or by pointer
+// ([specserver.RequestOf]): what the bridge decodes through the
+// definition, with matter.js's TlvSchema checks and statuses, and what an
+// in-process caller builds. Its values are checked against the field
+// constraints and enums of color-control.element.ts — CONSTRAINT_ERROR, as
+// matter.js's ValueValidator answers a request field out of range — so a
+// request that bypassed the decoder is held to the same rules.
 
-// requestOf normalises fields to T: T itself, a *T, or a tag map fromMap
-// reads. A tag map is held to the statuses the generated decoder gives the
-// wire form ([tagMap]): the first field that fails answers the command.
-func requestOf[T any](fields any, name string, fromMap func(*tagMap) T) (T, error) {
-	switch v := fields.(type) {
-	case map[uint8]any:
-		m := &tagMap{m: v, cmd: name}
-		r := fromMap(m)
-		return r, m.err
-	case *T:
-		if v != nil {
-			return *v, nil
-		}
-	case T:
-		return v, nil
+// requestOf is fields as the generated request T; any other payload, a
+// nil *T included, is INVALID_COMMAND.
+func requestOf[T any](fields any, name string) (T, error) {
+	if r, ok := specserver.RequestOf[T](fields); ok {
+		return r, nil
 	}
 	var zero T
 	return zero, colorControlInvalidCommandErr(fmt.Sprintf("light: %s carried %T", name, fields))
 }
-
-// tagMap reads the generic tag map an in-process caller hands over, field
-// by field, held to what the generated decoder answers for the wire form
-// (spec.DecodeFields, spec.DecodeUintIn, spec.DecodeIntIn): every field of
-// a ColorControl request is mandatory ("M"), so an absent or null field is
-// INVALID_COMMAND; a value that is not an integer of the field's
-// signedness is INVALID_COMMAND; one outside the field's width is
-// CONSTRAINT_ERROR (R2-P6-api-1411). err keeps the first failure; a field
-// read after it reads 0.
-type tagMap struct {
-	m   map[uint8]any
-	cmd string
-	err error
-}
-
-func (t *tagMap) fail(err error) {
-	if t.err == nil {
-		t.err = err
-	}
-}
-
-// raw returns the field at tag, or records it as missing.
-func (t *tagMap) raw(tag uint8) (any, bool) {
-	v, ok := t.m[tag]
-	if !ok || v == nil {
-		t.fail(colorControlInvalidCommandErr(fmt.Sprintf("light: %s is missing the mandatory field %d", t.cmd, tag)))
-		return nil, false
-	}
-	return v, true
-}
-
-// uint reads an unsigned field of at most limit.
-func (t *tagMap) uint(tag uint8, limit uint64) uint64 {
-	raw, ok := t.raw(tag)
-	if !ok {
-		return 0
-	}
-	if _, ok := cluster.AsUintMax(raw, math.MaxUint64); !ok {
-		t.fail(colorControlInvalidCommandErr(fmt.Sprintf("light: %s field %d is %T, not an unsigned integer", t.cmd, tag, raw)))
-		return 0
-	}
-	v, ok := cluster.AsUintMax(raw, limit)
-	if !ok {
-		t.fail(colorControlConstraintErr(fmt.Sprintf("light: %s field %d is outside 0..%d", t.cmd, tag, limit)))
-		return 0
-	}
-	return v
-}
-
-// int reads a signed field within lo..hi.
-func (t *tagMap) int(tag uint8, lo, hi int64) int64 {
-	raw, ok := t.raw(tag)
-	if !ok {
-		return 0
-	}
-	var n int64
-	switch v := raw.(type) {
-	case int64:
-		n = v
-	case int:
-		n = int64(v)
-	case int32:
-		n = int64(v)
-	case int16:
-		n = int64(v)
-	case int8:
-		n = int64(v)
-	case uint64:
-		if v > math.MaxInt64 {
-			t.fail(colorControlConstraintErr(fmt.Sprintf("light: %s field %d is outside %d..%d", t.cmd, tag, lo, hi)))
-			return 0
-		}
-		n = int64(v)
-	case uint8, uint16, uint32:
-		u, _ := cluster.AsUintMax(v, math.MaxUint32)
-		n = int64(u) //nolint:gosec // at most MaxUint32
-	default:
-		t.fail(colorControlInvalidCommandErr(fmt.Sprintf("light: %s field %d is %T, not an integer", t.cmd, tag, raw)))
-		return 0
-	}
-	if n < lo || n > hi {
-		t.fail(colorControlConstraintErr(fmt.Sprintf("light: %s field %d is outside %d..%d", t.cmd, tag, lo, hi)))
-		return 0
-	}
-	return n
-}
-
-// u8 / u16 / i16 / opts read bounded tag map fields.
-func u8(m *tagMap, tag uint8) uint8 {
-	return uint8(m.uint(tag, math.MaxUint8)) //nolint:gosec // bounded by tagMap.uint
-}
-
-func u16(m *tagMap, tag uint8) uint16 {
-	return uint16(m.uint(tag, math.MaxUint16)) //nolint:gosec // bounded by tagMap.uint
-}
-
-func i16(m *tagMap, tag uint8) int16 {
-	return int16(m.int(tag, math.MinInt16, math.MaxInt16)) //nolint:gosec // bounded by tagMap.int
-}
-
-func opts(m *tagMap, tag uint8) ccdef.OptionsBitmap { return ccdef.OptionsBitmap(u8(m, tag)) }
 
 // The field constraints of color-control.element.ts.
 const (
@@ -190,13 +77,7 @@ func firstErr(errs ...error) error {
 }
 
 func moveToHueFields(fields any) (ccdef.MoveToHueRequest, error) {
-	r, err := requestOf(fields, "MoveToHue",
-		func(m *tagMap) ccdef.MoveToHueRequest {
-			return ccdef.MoveToHueRequest{
-				Hue: u8(m, 0), Direction: ccdef.DirectionEnum(u8(m, 1)), TransitionTime: u16(m, 2),
-				OptionsMask: opts(m, 3), OptionsOverride: opts(m, 4),
-			}
-		})
+	r, err := requestOf[ccdef.MoveToHueRequest](fields, "MoveToHue")
 	if err != nil {
 		return r, err
 	}
@@ -208,12 +89,7 @@ func moveToHueFields(fields any) (ccdef.MoveToHueRequest, error) {
 }
 
 func moveHueFields(fields any) (ccdef.MoveHueRequest, error) {
-	r, err := requestOf(fields, "MoveHue",
-		func(m *tagMap) ccdef.MoveHueRequest {
-			return ccdef.MoveHueRequest{
-				MoveMode: ccdef.MoveModeEnum(u8(m, 0)), Rate: u8(m, 1), OptionsMask: opts(m, 2), OptionsOverride: opts(m, 3),
-			}
-		})
+	r, err := requestOf[ccdef.MoveHueRequest](fields, "MoveHue")
 	if err != nil {
 		return r, err
 	}
@@ -221,13 +97,7 @@ func moveHueFields(fields any) (ccdef.MoveHueRequest, error) {
 }
 
 func stepHueFields(fields any) (ccdef.StepHueRequest, error) {
-	r, err := requestOf(fields, "StepHue",
-		func(m *tagMap) ccdef.StepHueRequest {
-			return ccdef.StepHueRequest{
-				StepMode: ccdef.StepModeEnum(u8(m, 0)), StepSize: u8(m, 1), TransitionTime: u8(m, 2),
-				OptionsMask: opts(m, 3), OptionsOverride: opts(m, 4),
-			}
-		})
+	r, err := requestOf[ccdef.StepHueRequest](fields, "StepHue")
 	if err != nil {
 		return r, err
 	}
@@ -235,12 +105,7 @@ func stepHueFields(fields any) (ccdef.StepHueRequest, error) {
 }
 
 func moveToSaturationFields(fields any) (ccdef.MoveToSaturationRequest, error) {
-	r, err := requestOf(fields, "MoveToSaturation",
-		func(m *tagMap) ccdef.MoveToSaturationRequest {
-			return ccdef.MoveToSaturationRequest{
-				Saturation: u8(m, 0), TransitionTime: u16(m, 1), OptionsMask: opts(m, 2), OptionsOverride: opts(m, 3),
-			}
-		})
+	r, err := requestOf[ccdef.MoveToSaturationRequest](fields, "MoveToSaturation")
 	if err != nil {
 		return r, err
 	}
@@ -251,12 +116,7 @@ func moveToSaturationFields(fields any) (ccdef.MoveToSaturationRequest, error) {
 }
 
 func moveSaturationFields(fields any) (ccdef.MoveSaturationRequest, error) {
-	r, err := requestOf(fields, "MoveSaturation",
-		func(m *tagMap) ccdef.MoveSaturationRequest {
-			return ccdef.MoveSaturationRequest{
-				MoveMode: ccdef.MoveModeEnum(u8(m, 0)), Rate: u8(m, 1), OptionsMask: opts(m, 2), OptionsOverride: opts(m, 3),
-			}
-		})
+	r, err := requestOf[ccdef.MoveSaturationRequest](fields, "MoveSaturation")
 	if err != nil {
 		return r, err
 	}
@@ -264,13 +124,7 @@ func moveSaturationFields(fields any) (ccdef.MoveSaturationRequest, error) {
 }
 
 func stepSaturationFields(fields any) (ccdef.StepSaturationRequest, error) {
-	r, err := requestOf(fields, "StepSaturation",
-		func(m *tagMap) ccdef.StepSaturationRequest {
-			return ccdef.StepSaturationRequest{
-				StepMode: ccdef.StepModeEnum(u8(m, 0)), StepSize: u8(m, 1), TransitionTime: u8(m, 2),
-				OptionsMask: opts(m, 3), OptionsOverride: opts(m, 4),
-			}
-		})
+	r, err := requestOf[ccdef.StepSaturationRequest](fields, "StepSaturation")
 	if err != nil {
 		return r, err
 	}
@@ -278,12 +132,7 @@ func stepSaturationFields(fields any) (ccdef.StepSaturationRequest, error) {
 }
 
 func moveToHueAndSaturationFields(fields any) (ccdef.MoveToHueAndSaturationRequest, error) {
-	r, err := requestOf(fields, "MoveToHueAndSaturation",
-		func(m *tagMap) ccdef.MoveToHueAndSaturationRequest {
-			return ccdef.MoveToHueAndSaturationRequest{
-				Hue: u8(m, 0), Saturation: u8(m, 1), TransitionTime: u16(m, 2), OptionsMask: opts(m, 3), OptionsOverride: opts(m, 4),
-			}
-		})
+	r, err := requestOf[ccdef.MoveToHueAndSaturationRequest](fields, "MoveToHueAndSaturation")
 	if err != nil {
 		return r, err
 	}
@@ -295,12 +144,7 @@ func moveToHueAndSaturationFields(fields any) (ccdef.MoveToHueAndSaturationReque
 }
 
 func moveToColorFields(fields any) (ccdef.MoveToColorRequest, error) {
-	r, err := requestOf(fields, "MoveToColor",
-		func(m *tagMap) ccdef.MoveToColorRequest {
-			return ccdef.MoveToColorRequest{
-				ColorX: u16(m, 0), ColorY: u16(m, 1), TransitionTime: u16(m, 2), OptionsMask: opts(m, 3), OptionsOverride: opts(m, 4),
-			}
-		})
+	r, err := requestOf[ccdef.MoveToColorRequest](fields, "MoveToColor")
 	if err != nil {
 		return r, err
 	}
@@ -312,19 +156,11 @@ func moveToColorFields(fields any) (ccdef.MoveToColorRequest, error) {
 }
 
 func moveColorFields(fields any) (ccdef.MoveColorRequest, error) {
-	return requestOf(fields, "MoveColor",
-		func(m *tagMap) ccdef.MoveColorRequest {
-			return ccdef.MoveColorRequest{RateX: i16(m, 0), RateY: i16(m, 1), OptionsMask: opts(m, 2), OptionsOverride: opts(m, 3)}
-		})
+	return requestOf[ccdef.MoveColorRequest](fields, "MoveColor")
 }
 
 func stepColorFields(fields any) (ccdef.StepColorRequest, error) {
-	r, err := requestOf(fields, "StepColor",
-		func(m *tagMap) ccdef.StepColorRequest {
-			return ccdef.StepColorRequest{
-				StepX: i16(m, 0), StepY: i16(m, 1), TransitionTime: u16(m, 2), OptionsMask: opts(m, 3), OptionsOverride: opts(m, 4),
-			}
-		})
+	r, err := requestOf[ccdef.StepColorRequest](fields, "StepColor")
 	if err != nil {
 		return r, err
 	}
@@ -332,12 +168,7 @@ func stepColorFields(fields any) (ccdef.StepColorRequest, error) {
 }
 
 func moveToColorTemperatureFields(fields any) (ccdef.MoveToColorTemperatureRequest, error) {
-	r, err := requestOf(fields, "MoveToColorTemperature",
-		func(m *tagMap) ccdef.MoveToColorTemperatureRequest {
-			return ccdef.MoveToColorTemperatureRequest{
-				ColorTemperatureMireds: u16(m, 0), TransitionTime: u16(m, 1), OptionsMask: opts(m, 2), OptionsOverride: opts(m, 3),
-			}
-		})
+	r, err := requestOf[ccdef.MoveToColorTemperatureRequest](fields, "MoveToColorTemperature")
 	if err != nil {
 		return r, err
 	}
@@ -348,13 +179,7 @@ func moveToColorTemperatureFields(fields any) (ccdef.MoveToColorTemperatureReque
 }
 
 func moveColorTemperatureFields(fields any) (ccdef.MoveColorTemperatureRequest, error) {
-	r, err := requestOf(fields, "MoveColorTemperature",
-		func(m *tagMap) ccdef.MoveColorTemperatureRequest {
-			return ccdef.MoveColorTemperatureRequest{
-				MoveMode: ccdef.MoveModeEnum(u8(m, 0)), Rate: u16(m, 1), ColorTemperatureMinimumMireds: u16(m, 2),
-				ColorTemperatureMaximumMireds: u16(m, 3), OptionsMask: opts(m, 4), OptionsOverride: opts(m, 5),
-			}
-		})
+	r, err := requestOf[ccdef.MoveColorTemperatureRequest](fields, "MoveColorTemperature")
 	if err != nil {
 		return r, err
 	}
@@ -366,14 +191,7 @@ func moveColorTemperatureFields(fields any) (ccdef.MoveColorTemperatureRequest, 
 }
 
 func stepColorTemperatureFields(fields any) (ccdef.StepColorTemperatureRequest, error) {
-	r, err := requestOf(fields, "StepColorTemperature",
-		func(m *tagMap) ccdef.StepColorTemperatureRequest {
-			return ccdef.StepColorTemperatureRequest{
-				StepMode: ccdef.StepModeEnum(u8(m, 0)), StepSize: u16(m, 1), TransitionTime: u16(m, 2),
-				ColorTemperatureMinimumMireds: u16(m, 3), ColorTemperatureMaximumMireds: u16(m, 4),
-				OptionsMask: opts(m, 5), OptionsOverride: opts(m, 6),
-			}
-		})
+	r, err := requestOf[ccdef.StepColorTemperatureRequest](fields, "StepColorTemperature")
 	if err != nil {
 		return r, err
 	}
@@ -386,13 +204,7 @@ func stepColorTemperatureFields(fields any) (ccdef.StepColorTemperatureRequest, 
 }
 
 func enhancedMoveToHueFields(fields any) (ccdef.EnhancedMoveToHueRequest, error) {
-	r, err := requestOf(fields, "EnhancedMoveToHue",
-		func(m *tagMap) ccdef.EnhancedMoveToHueRequest {
-			return ccdef.EnhancedMoveToHueRequest{
-				EnhancedHue: u16(m, 0), Direction: ccdef.DirectionEnum(u8(m, 1)), TransitionTime: u16(m, 2),
-				OptionsMask: opts(m, 3), OptionsOverride: opts(m, 4),
-			}
-		})
+	r, err := requestOf[ccdef.EnhancedMoveToHueRequest](fields, "EnhancedMoveToHue")
 	if err != nil {
 		return r, err
 	}
@@ -403,12 +215,7 @@ func enhancedMoveToHueFields(fields any) (ccdef.EnhancedMoveToHueRequest, error)
 }
 
 func enhancedMoveHueFields(fields any) (ccdef.EnhancedMoveHueRequest, error) {
-	r, err := requestOf(fields, "EnhancedMoveHue",
-		func(m *tagMap) ccdef.EnhancedMoveHueRequest {
-			return ccdef.EnhancedMoveHueRequest{
-				MoveMode: ccdef.MoveModeEnum(u8(m, 0)), Rate: u16(m, 1), OptionsMask: opts(m, 2), OptionsOverride: opts(m, 3),
-			}
-		})
+	r, err := requestOf[ccdef.EnhancedMoveHueRequest](fields, "EnhancedMoveHue")
 	if err != nil {
 		return r, err
 	}
@@ -416,13 +223,7 @@ func enhancedMoveHueFields(fields any) (ccdef.EnhancedMoveHueRequest, error) {
 }
 
 func enhancedStepHueFields(fields any) (ccdef.EnhancedStepHueRequest, error) {
-	r, err := requestOf(fields, "EnhancedStepHue",
-		func(m *tagMap) ccdef.EnhancedStepHueRequest {
-			return ccdef.EnhancedStepHueRequest{
-				StepMode: ccdef.StepModeEnum(u8(m, 0)), StepSize: u16(m, 1), TransitionTime: u16(m, 2),
-				OptionsMask: opts(m, 3), OptionsOverride: opts(m, 4),
-			}
-		})
+	r, err := requestOf[ccdef.EnhancedStepHueRequest](fields, "EnhancedStepHue")
 	if err != nil {
 		return r, err
 	}
@@ -433,13 +234,7 @@ func enhancedStepHueFields(fields any) (ccdef.EnhancedStepHueRequest, error) {
 }
 
 func enhancedMoveToHueAndSaturationFields(fields any) (ccdef.EnhancedMoveToHueAndSaturationRequest, error) {
-	r, err := requestOf(fields, "EnhancedMoveToHueAndSaturation",
-		func(m *tagMap) ccdef.EnhancedMoveToHueAndSaturationRequest {
-			return ccdef.EnhancedMoveToHueAndSaturationRequest{
-				EnhancedHue: u16(m, 0), Saturation: u8(m, 1), TransitionTime: u16(m, 2),
-				OptionsMask: opts(m, 3), OptionsOverride: opts(m, 4),
-			}
-		})
+	r, err := requestOf[ccdef.EnhancedMoveToHueAndSaturationRequest](fields, "EnhancedMoveToHueAndSaturation")
 	if err != nil {
 		return r, err
 	}
@@ -450,14 +245,7 @@ func enhancedMoveToHueAndSaturationFields(fields any) (ccdef.EnhancedMoveToHueAn
 }
 
 func colorLoopSetFields(fields any) (ccdef.ColorLoopSetRequest, error) {
-	r, err := requestOf(fields, "ColorLoopSet",
-		func(m *tagMap) ccdef.ColorLoopSetRequest {
-			return ccdef.ColorLoopSetRequest{
-				UpdateFlags: ccdef.UpdateFlagsBitmap(u8(m, 0)), Action: ccdef.ColorLoopActionEnum(u8(m, 1)),
-				Direction: ccdef.ColorLoopDirectionEnum(u8(m, 2)), Time: u16(m, 3), StartHue: u16(m, 4),
-				OptionsMask: opts(m, 5), OptionsOverride: opts(m, 6),
-			}
-		})
+	r, err := requestOf[ccdef.ColorLoopSetRequest](fields, "ColorLoopSet")
 	if err != nil {
 		return r, err
 	}
@@ -474,8 +262,5 @@ func stopMoveStepFields(fields any) (ccdef.StopMoveStepRequest, error) {
 	if fields == nil {
 		return ccdef.StopMoveStepRequest{}, nil
 	}
-	return requestOf(fields, "StopMoveStep",
-		func(m *tagMap) ccdef.StopMoveStepRequest {
-			return ccdef.StopMoveStepRequest{OptionsMask: opts(m, 0), OptionsOverride: opts(m, 1)}
-		})
+	return requestOf[ccdef.StopMoveStepRequest](fields, "StopMoveStep")
 }

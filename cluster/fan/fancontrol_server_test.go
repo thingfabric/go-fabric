@@ -14,9 +14,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // device is a host fan. ApplyFanSettings applies the resolved settings
@@ -124,15 +124,21 @@ func (p plainDevice) ApplyFanSettings(ctx context.Context, patch fandef.Patch) e
 // stepper takes Step over.
 type stepper struct {
 	plainDevice
-	steps []clusterwire.FanStepRequest
+	steps []stepCall
 	err   error
+}
+
+// stepCall is a Step a [stepper] received, its optional fields resolved.
+type stepCall struct {
+	Direction       uint8
+	Wrap, LowestOff bool
 }
 
 func (s *stepper) Step(_ context.Context, req fandef.StepRequest) error {
 	if s.err != nil {
 		return s.err
 	}
-	s.steps = append(s.steps, clusterwire.FanStepRequest{Direction: uint8(req.Direction), Wrap: req.Wrap != nil && *req.Wrap, LowestOff: req.LowestOff != nil && *req.LowestOff})
+	s.steps = append(s.steps, stepCall{Direction: uint8(req.Direction), Wrap: req.Wrap != nil && *req.Wrap, LowestOff: req.LowestOff != nil && *req.LowestOff})
 	return nil
 }
 
@@ -486,7 +492,7 @@ func TestHostRefusalSurfaces(t *testing.T) {
 	if err := srv.MatterWrite(ctx, fan.AttrPercentSetting, uint64(5)); !errors.Is(err, d.applyErr) {
 		t.Errorf("host failure: %v", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, clusterwire.FanStepRequest{}); !errors.Is(err, d.applyErr) {
+	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease}); !errors.Is(err, d.applyErr) {
 		t.Errorf("Step host failure: %v", err)
 	}
 }
@@ -590,8 +596,24 @@ func TestWriteAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	}
 }
 
-func step(dir uint8, wrap, lowestOff bool) clusterwire.FanStepRequest {
-	return clusterwire.FanStepRequest{Direction: dir, Wrap: wrap, LowestOff: lowestOff}
+// step is the generated Step request with both optional fields present.
+func step(dir uint8, wrap, lowestOff bool) fandef.StepRequest {
+	return fandef.StepRequest{Direction: fandef.StepDirectionEnum(dir), Wrap: &wrap, LowestOff: &lowestOff}
+}
+
+// invokeWire invokes cmd on srv as the bridge does: a tag map stands for
+// the payload a controller sends, decoded through the FanControl
+// definition first ([paritytest.WireRequest]), whose refusal answers the
+// command; any other value is handed over as it is.
+func invokeWire(ctx context.Context, srv *fan.Server, cmd datatype.CommandID, fields any) (any, error) {
+	if m, ok := fields.(map[uint8]any); ok {
+		req, err := paritytest.WireRequest(fandef.Definition, cmd, m)
+		if err != nil {
+			return nil, err
+		}
+		fields = req
+	}
+	return srv.MatterInvoke(ctx, cmd, fields)
 }
 
 func TestDefaultStepAlongSpeed(t *testing.T) {
@@ -601,7 +623,7 @@ func TestDefaultStepAlongSpeed(t *testing.T) {
 		name  string
 		from  *uint8
 		cur   uint8
-		req   clusterwire.FanStepRequest
+		req   fandef.StepRequest
 		speed uint8
 	}{
 		{"up", u8(2), 0, step(fan.StepIncrease, false, true), 3},
@@ -634,7 +656,7 @@ func TestDefaultStepAlongModes(t *testing.T) {
 		name string
 		seq  fan.Sequence
 		from fan.FanMode
-		req  clusterwire.FanStepRequest
+		req  fandef.StepRequest
 		want fan.FanMode
 	}{
 		// The specification's own example: sequence 0, Medium, Increase → High.
@@ -678,37 +700,40 @@ func TestStepPayloadsAndStepper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The generic tag map a host decoder hands over: defaults applied.
-	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, map[uint8]any{0: uint64(1)}); err != nil {
+	// The wire payload, decoded through the definition: defaults applied.
+	if _, err := invokeWire(ctx, srv, fan.CmdStep, map[uint8]any{0: uint64(1)}); err != nil {
 		t.Fatal(err)
 	}
-	if got := st.steps[0]; got != (clusterwire.FanStepRequest{Direction: 1, Wrap: false, LowestOff: true}) {
-		t.Errorf("tag-map step = %+v", got)
+	if got := st.steps[0]; got != (stepCall{Direction: 1, Wrap: false, LowestOff: true}) {
+		t.Errorf("wire step = %+v", got)
 	}
-	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, map[uint8]any{0: uint64(0), 1: true, 2: false}); err != nil || st.steps[1] != step(0, true, false) {
-		t.Errorf("tag-map with fields: %v %+v", err, st.steps)
+	if _, err := invokeWire(ctx, srv, fan.CmdStep, map[uint8]any{0: uint64(0), 1: true, 2: false}); err != nil || st.steps[1] != (stepCall{0, true, false}) {
+		t.Errorf("wire step with fields: %v %+v", err, st.steps)
 	}
 	for name, fields := range map[string]any{
 		"no direction":   map[uint8]any{1: true},
 		"direction text": map[uint8]any{0: "up"},
 		"nil":            nil,
 	} {
-		if _, err := srv.MatterInvoke(ctx, fan.CmdStep, fields); statusOf(t, err) != im.StatusInvalidCommand {
+		if _, err := invokeWire(ctx, srv, fan.CmdStep, fields); statusOf(t, err) != im.StatusInvalidCommand {
 			t.Errorf("%s: %v, want InvalidCommand", name, err)
 		}
 	}
-	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, clusterwire.FanStepRequest{Direction: 2}); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, map[uint8]any{0: uint64(1)}); statusOf(t, err) != im.StatusInvalidCommand {
+		t.Errorf("a tag map handed over: %v, want InvalidCommand", err)
+	}
+	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, fandef.StepRequest{Direction: 2}); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("direction 2: %v, want ConstraintError", err)
 	}
 	st.err = errors.New("motor")
-	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, clusterwire.FanStepRequest{}); !errors.Is(err, st.err) {
+	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease}); !errors.Is(err, st.err) {
 		t.Errorf("stepper failure: %v", err)
 	}
 	if len(d.applied) != 0 {
 		t.Error("a Stepper host also received the default step")
 	}
 	noStep := newBasic(t, d, fan.SequenceOffHigh, 0)
-	if _, err := noStep.MatterInvoke(ctx, fan.CmdStep, clusterwire.FanStepRequest{}); statusOf(t, err) != im.StatusUnsupportedCommand {
+	if _, err := noStep.MatterInvoke(ctx, fan.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease}); statusOf(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("Step without STEP: %v", err)
 	}
 	if _, err := srv.MatterInvoke(ctx, 0x01, nil); statusOf(t, err) != im.StatusUnsupportedCommand {

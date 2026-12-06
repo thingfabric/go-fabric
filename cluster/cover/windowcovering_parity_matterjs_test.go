@@ -15,10 +15,12 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/cover"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	matterparity "thingfabric.dev/go-fabric/parity"
+	"thingfabric.dev/go-fabric/tlv"
 )
 
 // matterClusterEntry is a minimal schema entry used by the parity tests.
@@ -251,13 +253,13 @@ func TestWindowCoveringServer_StopMotion(t *testing.T) {
 }
 
 // TestWindowCoveringServer_GoToLiftPercentage moves the cover to a
-// specific position via bare uint16 payload.
+// specific position through its generated request.
 func TestWindowCoveringServer_GoToLiftPercentage(t *testing.T) {
 	t.Parallel()
 
 	srv := cover.NewWindowCoveringServer(cover.Config{})
 	const target uint16 = 3500
-	_, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, target)
+	_, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: target})
 	if err != nil {
 		t.Fatalf("GoToLiftPercentage: %v", err)
 	}
@@ -270,25 +272,6 @@ func TestWindowCoveringServer_GoToLiftPercentage(t *testing.T) {
 	v2, _ := srv.MatterRead(wcdef.AttrTargetPositionLiftPercent100ths)
 	if got, _ := v2.(uint16); got != target {
 		t.Errorf("after GoToLiftPercentage(%d): TargetPosition = %d, want %d", target, got, target)
-	}
-}
-
-// TestWindowCoveringServer_GoToLiftPercentageMapPayload moves the cover
-// using the map-with-percent-key payload variant.
-func TestWindowCoveringServer_GoToLiftPercentageMapPayload(t *testing.T) {
-	t.Parallel()
-
-	srv := cover.NewWindowCoveringServer(cover.Config{})
-	const target uint16 = 2000
-	fields := map[string]any{"percent": target}
-	_, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, fields)
-	if err != nil {
-		t.Fatalf("GoToLiftPercentage(map): %v", err)
-	}
-
-	v, _ := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths)
-	if got, _ := v.(uint16); got != target {
-		t.Errorf("CurrentPosition = %d, want %d", got, target)
 	}
 }
 
@@ -367,7 +350,7 @@ func TestWindowCoveringServer_GoToLiftPercent_ConstraintMax10000(t *testing.T) {
 	t.Parallel()
 
 	srv := cover.NewWindowCoveringServer(cover.Config{})
-	_, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, uint16(10001))
+	_, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10001})
 	if err == nil {
 		t.Fatal("GoToLiftPercentage(10001) expected ConstraintError, got nil")
 	}
@@ -463,45 +446,56 @@ func TestParityMatterJS_WindowCoveringServesGlobalAttributes(t *testing.T) {
 }
 
 // TestParityMatterJS_WindowCoveringGoToLiftPercentageAcceptsTheBridgeTagMap
-// pins the payload shape a real controller's GoToLiftPercentage arrives
-// in: the bridge has no typed decoder for cluster 0x0102, so its generic
-// salvage path hands over map[uint8]any with field 0
-// (LiftPercent100thsValue, window-covering-cluster.element.ts:95) as a
-// uint64. The generated request stays accepted for hosts that decode
-// the command themselves.
+// pins the payload a real controller's GoToLiftPercentage arrives in: the
+// bridge decodes it through the generated definition (field 0,
+// LiftPercent100thsValue, window-covering-cluster.element.ts:95) and hands
+// over the generated request, which the server takes. The definition
+// refuses a value above 10000 with CONSTRAINT_ERROR, and so does the
+// server for an in-process caller.
 func TestParityMatterJS_WindowCoveringGoToLiftPercentageAcceptsTheBridgeTagMap(t *testing.T) {
 	t.Parallel()
 
-	cases := []struct {
-		name   string
-		fields any
-	}{
-		{"bridge tag map", map[uint8]any{0: uint64(2500)}},
-		{"typed request", wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 2500}},
+	decode := func(pct uint64) (any, error) {
+		e := tlv.NewEncoder()
+		e.StartStruct(tlv.AnonymousTag())
+		e.PutUint(tlv.ContextTag(0), pct)
+		if err := e.EndContainer(); err != nil {
+			t.Fatal(err)
+		}
+		payload, err := e.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		dec := tlv.NewDecoder(payload)
+		el, err := dec.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := spec.ReadContainer(dec, el)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return wcdef.Definition.Command(wcdef.CmdGoToLiftPercentage, spec.Request).DecodeRequest(n)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			srv := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0x05})
-			if _, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, tc.fields); err != nil {
-				t.Fatalf("GoToLiftPercentage(%T): %v", tc.fields, err)
-			}
-			v, ok := srv.MatterRead(wcdef.AttrTargetPositionLiftPercent100ths)
-			if !ok {
-				t.Fatal("TargetPositionLiftPercent100ths: ok=false")
-			}
-			if got := v.(uint16); got != 2500 {
-				t.Errorf("TargetPositionLiftPercent100ths = %d, want 2500", got)
-			}
-		})
+	fields, err := decode(2500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0x05})
+	if _, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, fields); err != nil {
+		t.Fatalf("GoToLiftPercentage(%T): %v", fields, err)
+	}
+	if v, _ := srv.MatterRead(wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(2500) {
+		t.Errorf("TargetPositionLiftPercent100ths = %v, want 2500", v)
 	}
 
-	// The constraint still bites through the tag map.
-	srv := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0x05})
-	_, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, map[uint8]any{0: uint64(10001)})
 	var sc im.StatusCodeError
+	if _, err := decode(10001); !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
+		t.Fatalf("definition decode of 10001: %v, want ConstraintError", err)
+	}
+	_, err = srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10001})
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
-		t.Fatalf("GoToLiftPercentage(10001 via tag map) error = %v, want ConstraintError", err)
+		t.Fatalf("GoToLiftPercentage(10001) error = %v, want ConstraintError", err)
 	}
 }
 
@@ -531,7 +525,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	for _, cmd := range lift.MatterAcceptedCommands() {
 		var fields any
 		if cmd == 0x05 {
-			fields = uint16(5000)
+			fields = wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 5000}
 		}
 		if _, err := lift.MatterInvoke(context.Background(), cmd, fields); err != nil {
 			t.Errorf("listed command 0x%02X: %v", cmd, err)

@@ -31,7 +31,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -39,7 +39,7 @@ import (
 )
 
 // changeLevelRequest is changeLevel's MoveToLevel (LevelControlServerTest.ts:297-310).
-var changeLevelRequest = wire.MoveToLevelRequest{Level: 254, TransitionTime: u16(150)}
+var changeLevelRequest = lvldef.MoveToLevelRequest{Level: 254, TransitionTime: nullable(u16(150))}
 
 func TestParityMatterJS_LevelControlServerTest(t *testing.T) {
 	t.Run("stops transition timers when destroyed", testStopsTimersWhenDestroyed)

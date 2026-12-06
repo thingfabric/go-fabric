@@ -9,7 +9,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -81,7 +80,8 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 	if p.patches[2].RockSetting == nil || p.patches[3].WindSetting == nil || p.patches[4].AirflowDirection == nil {
 		t.Errorf("rock, wind, airflow as %+v", p.patches[2:])
 	}
-	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, clusterwire.FanStepRequest{Direction: 0, Wrap: true}); err != nil {
+	wrap := true
+	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease, Wrap: &wrap}); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.steps) != 1 || p.steps[0].Wrap == nil || !*p.steps[0].Wrap {

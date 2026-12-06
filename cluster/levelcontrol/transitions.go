@@ -11,11 +11,10 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
-
-	"thingfabric.dev/go-fabric/cluster/wire"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
@@ -166,10 +165,9 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 	// is the command's.
 	s.forwarding.Add(1)
 	for _, c := range changes {
-		zero := uint16(0)
-		if err := s.src.MoveToLevel(ctx, wire.MoveToLevelRequest{
-			Level: uint8(c.Value), TransitionTime: &zero, //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
-			OptionsMask: OptionExecuteIfOff, OptionsOverride: OptionExecuteIfOff,
+		if err := s.src.MoveToLevel(ctx, lvldef.MoveToLevelRequest{
+			Level: uint8(c.Value), TransitionTime: spec.Nullable[uint16]{}, //nolint:gosec // the engine keeps the value between MinLevel and MaxLevel
+			OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff,
 		}); err != nil {
 			s.forwarding.Add(-1)
 			return fmt.Errorf("levelcontrol: apply level %v: %w", c.Value, err)
@@ -347,17 +345,17 @@ func (s *Server) currentLevel() (uint8, error) {
 // TransitionTime (none for a null or zero TransitionTime — no
 // OnOffTransitionTime is served), and the plain command gated by
 // ExecuteIfOff.
-func (s *Server) runMoveToLevel(ctx context.Context, req wire.MoveToLevelRequest, withOnOff bool) error {
+func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
-	options := s.effectiveOptions(req.OptionsMask, req.OptionsOverride)
+	options := s.effectiveOptions(uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
 	}
 	level := float64(min(max(req.Level, s.minLevel()), lvldef.LevelMax))
 	var rateFrom func(current float64) float64
-	if tt := req.TransitionTime; tt != nil && *tt != 0 {
-		tenths := float64(*tt)
+	if tt := req.TransitionTime; !tt.Null && tt.Value != 0 {
+		tenths := float64(tt.Value)
 		rateFrom = func(current float64) float64 { return (level - current) / tenths * 10 }
 	}
 	return s.transitionAndInvalidate(ctx, level, 0, rateFrom, withOnOff, options)
@@ -367,21 +365,21 @@ func (s *Server) runMoveToLevel(ctx context.Context, req wire.MoveToLevelRequest
 // bound in the direction of MoveMode at Rate per second, at once for a
 // null Rate (no DefaultMoveRate is served). The zero Rate was refused
 // before.
-func (s *Server) runMove(ctx context.Context, req wire.MoveRequest, withOnOff bool) error {
+func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
-	options := s.effectiveOptions(req.OptionsMask, req.OptionsOverride)
+	options := s.effectiveOptions(uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
 	}
 	target, sign := math.Inf(1), 1.0
-	if req.MoveMode == MoveModeDown {
+	if req.MoveMode == lvldef.MoveModeDown {
 		target, sign = math.Inf(-1), -1
 	}
 	// A null Rate is the rate 0, which the engine applies at once.
 	var rate float64
-	if req.Rate != nil {
-		rate = float64(*req.Rate) * sign
+	if !req.Rate.Null {
+		rate = float64(req.Rate.Value) * sign
 	}
 	return s.transitionAndInvalidate(ctx, target, rate, nil, withOnOff, options)
 }
@@ -389,15 +387,15 @@ func (s *Server) runMove(ctx context.Context, req wire.MoveRequest, withOnOff bo
 // runStep is matter.js step / stepWithOnOff and stepLogic: StepSize from
 // the current level, over TransitionTime (at once for a null one, or a
 // zero one, whose rate is infinite).
-func (s *Server) runStep(ctx context.Context, req wire.StepRequest, withOnOff bool) error {
+func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
-	options := s.effectiveOptions(req.OptionsMask, req.OptionsOverride)
+	options := s.effectiveOptions(uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
 	}
 	sign := 1.0
-	if req.StepMode == StepModeDown {
+	if req.StepMode == lvldef.StepModeDown {
 		sign = -1
 	}
 	current, err := s.currentLevel()
@@ -405,8 +403,8 @@ func (s *Server) runStep(ctx context.Context, req wire.StepRequest, withOnOff bo
 		return err
 	}
 	var rate float64
-	if tt := req.TransitionTime; tt != nil {
-		rate = float64(req.StepSize) / float64(*tt) * 10 * sign
+	if tt := req.TransitionTime; !tt.Null {
+		rate = float64(req.StepSize) / float64(tt.Value) * 10 * sign
 	}
 	return s.transitionAndInvalidate(ctx, float64(current)+float64(req.StepSize)*sign, rate, nil, withOnOff, options)
 }
@@ -414,10 +412,10 @@ func (s *Server) runStep(ctx context.Context, req wire.StepRequest, withOnOff bo
 // runStop is matter.js stop / stopWithOnOff and stopLogic: the transition
 // ends where it is and RemainingTime reports 0. Only the plain Stop is
 // gated by ExecuteIfOff.
-func (s *Server) runStop(req wire.StopRequest, withOnOff bool) error {
+func (s *Server) runStop(req lvldef.StopRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
-	if !withOnOff && !s.executes(s.effectiveOptions(req.OptionsMask, req.OptionsOverride)) {
+	if !withOnOff && !s.executes(s.effectiveOptions(uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
 		return nil
 	}
 	s.engine.CancelAll()

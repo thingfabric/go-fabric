@@ -93,7 +93,7 @@ func (r *ctReports) reset() {
 
 func ctInvoke(t *testing.T, srv *light.ColorControlServer, cmd datatype.CommandID, fields any) error {
 	t.Helper()
-	_, err := srv.MatterInvoke(context.Background(), cmd, fields)
+	_, err := invokeWire(context.Background(), srv, cmd, fields)
 	return err
 }
 

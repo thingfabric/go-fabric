@@ -206,11 +206,11 @@ func TestValveOpenLevelChip(t *testing.T) {
 			t.Errorf("TargetLevel %d: %v", l, err)
 		}
 	}
-	// The tag map's TargetLevel: "1 to 100" (element :62).
-	if _, err := stepped.MatterInvoke(ctx, valve.CmdOpen, map[uint8]any{1: uint64(0)}); status(err) != im.StatusConstraintError {
+	// The wire payload's TargetLevel: "1 to 100" (element :62).
+	if _, err := invokeWire(ctx, stepped, valve.CmdOpen, map[uint8]any{1: uint64(0)}); status(err) != im.StatusConstraintError {
 		t.Errorf("tag-map TargetLevel 0 = %v, want CONSTRAINT_ERROR", err)
 	}
-	if _, err := stepped.MatterInvoke(ctx, valve.CmdOpen, map[uint8]any{1: uint64(80)}); err != nil || *h.openCalls[len(h.openCalls)-1].TargetLevel != 80 {
+	if _, err := invokeWire(ctx, stepped, valve.CmdOpen, map[uint8]any{1: uint64(80)}); err != nil || *h.openCalls[len(h.openCalls)-1].TargetLevel != 80 {
 		t.Errorf("tag-map TargetLevel 80: %v", err)
 	}
 

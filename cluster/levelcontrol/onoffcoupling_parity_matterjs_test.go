@@ -22,7 +22,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 )
 
 func TestParityMatterJS_OnOffCouplingTest(t *testing.T) {
@@ -30,7 +31,7 @@ func TestParityMatterJS_OnOffCouplingTest(t *testing.T) {
 		// coupledLight() (OnOffCouplingTest.ts:134-145): off, level 1,
 		// OnLevel 100.
 		l := newNodeLight(t, nodeLightOptions{level: 1, on: false, onLevel: u8(100)})
-		l.invoke(t, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 50})
+		l.invoke(t, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 50, TransitionTime: spec.NullOf[uint16]()})
 		// The level is moved once: not a second time, to OnLevel.
 		lv, on := l.lamp.state()
 		if !on || lv != 50 {

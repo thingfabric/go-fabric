@@ -46,8 +46,9 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -76,12 +77,12 @@ func coupledColorLight(t *testing.T, options uint8) *nodeLight {
 // request is REQUEST (ColorTemperatureCouplingTest.ts:35): level 1, a null
 // transition time, no override; at sets the level, override the
 // coupling override (nil: none).
-func request(level uint8, override *bool) wire.MoveToLevelRequest {
-	r := wire.MoveToLevelRequest{Level: level}
+func request(level uint8, override *bool) lvldef.MoveToLevelRequest {
+	r := lvldef.MoveToLevelRequest{Level: level, TransitionTime: spec.NullOf[uint16]()}
 	if override != nil {
-		r.OptionsMask = coupleOption
+		r.OptionsMask = lvldef.OptionsBitmap(coupleOption)
 		if *override {
-			r.OptionsOverride = coupleOption
+			r.OptionsOverride = lvldef.OptionsBitmap(coupleOption)
 		}
 	}
 	return r
@@ -119,14 +120,14 @@ func TestParityMatterJS_ColorTemperatureCouplingTest(t *testing.T) {
 
 	t.Run("couples a WithOnOff step when the Options attribute asks for it", func(t *testing.T) {
 		l := coupledColorLight(t, coupleOption)
-		l.invoke(t, levelcontrol.CmdStepWithOnOff, wire.StepRequest{StepMode: levelcontrol.StepModeDown, StepSize: 126})
+		l.invoke(t, levelcontrol.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeDown, StepSize: 126, TransitionTime: spec.NullOf[uint16]()})
 		l.wantLevel(t, 128)
 		l.wantMireds(t, 285)
 	})
 
 	t.Run("couples a WithOnOff move when the Options attribute asks for it", func(t *testing.T) {
 		l := coupledColorLight(t, coupleOption)
-		l.invoke(t, levelcontrol.CmdMoveWithOnOff, wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: u8(254)})
+		l.invoke(t, levelcontrol.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(254))})
 		l.advance(1, time.Second) // the managed move at 254 per second
 		l.wantLevel(t, 1)
 		l.wantMireds(t, miredsAtMinLevel)
@@ -134,7 +135,7 @@ func TestParityMatterJS_ColorTemperatureCouplingTest(t *testing.T) {
 
 	t.Run("couples every step of a managed transition", func(t *testing.T) {
 		l := coupledColorLight(t, coupleOption)
-		l.invoke(t, levelcontrol.CmdMoveWithOnOff, wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: u8(100)})
+		l.invoke(t, levelcontrol.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(100))})
 		l.advance(1, time.Second)
 		if mid := l.mireds(t); mid <= miredsAtMaxLevel || mid >= miredsAtMinLevel {
 			t.Errorf("mid-transition ColorTemperatureMireds %d, want between %d and %d", mid, miredsAtMaxLevel, miredsAtMinLevel)
@@ -186,11 +187,11 @@ func TestParityMatterJS_ColorTemperatureCouplingTest(t *testing.T) {
 
 // invokeAll runs MoveToLevelWithOnOff with each request inside one
 // Device.Act: two commands of one matter.js transaction.
-func (l *nodeLight) invokeAll(t *testing.T, reqs ...wire.MoveToLevelRequest) {
+func (l *nodeLight) invokeAll(t *testing.T, reqs ...lvldef.MoveToLevelRequest) {
 	t.Helper()
 	if err := l.dev.Act(func(*node.Node) error {
 		for _, r := range reqs {
-			if _, err := l.srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevelWithOnOff, r); err != nil {
+			if _, err := l.srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevelWithOnOff, forCommand(levelcontrol.CmdMoveToLevelWithOnOff, r)); err != nil {
 				return err
 			}
 		}
@@ -238,7 +239,7 @@ func testWaitsForColorTemperature(t *testing.T) {
 	<-w.entered // the holder holds the colour temperature
 	coupled := make(chan error, 1)
 	go func() {
-		_, err := l.srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevelWithOnOff, request(1, nil))
+		_, err := l.srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest(request(1, nil)))
 		coupled <- err
 	}()
 	l.site.Fake().Yield()
