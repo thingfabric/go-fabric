@@ -587,6 +587,7 @@ type LeaveEvent = bidef.LeaveEvent
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer                  = (*BasicInformation)(nil)
+	_ contract.ConfigurationVersionServer     = (*BasicInformation)(nil)
 	_ contract.ClusterEventLister             = (*BasicInformation)(nil)
 	_ contract.EventReceiver                  = (*BasicInformation)(nil)
 	_ contract.ClusterDataVersion             = (*BasicInformation)(nil)

@@ -558,6 +558,8 @@ func (g *GeneralCommissioning) SetIsCommissioningWindowOpen(fn func() bool) {
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer                  = (*GeneralCommissioning)(nil)
+	_ contract.FailSafeServer                 = (*GeneralCommissioning)(nil)
+	_ contract.CommissioningWindowServer      = (*GeneralCommissioning)(nil)
 	_ contract.ClusterCommandLister           = (*GeneralCommissioning)(nil)
 	_ contract.ClusterDataVersion             = (*GeneralCommissioning)(nil)
 	_ contract.ClusterCommandInvokePrivilege  = (*GeneralCommissioning)(nil)
@@ -1356,6 +1358,22 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		}
 		if commissioned != nil {
 			commissioned()
+		}
+		// Step 4 of the commissioning's completion: the PASE sessions
+		// still established are cleared, at once and before the response
+		// goes out, after the window ended (onCommissioned above) — the
+		// server calls the session's owner through the command's context
+		// (contract.CommissioningSession).
+		//
+		// Mirrors matter.js packages/protocol/src/common/FailsafeContext.ts:138-160
+		// at b25ed960 (completeCommission), which
+		// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:255
+		// awaits before :268 builds the response. Its step 4 at :156-157 ("The
+		// Secure Session Context of any PASE session still established at the
+		// Server SHALL be cleared") calls :191-196 (closePaseSession →
+		// initiateForceClose, no current exchange).
+		if s := contract.CommissioningSessionFromContext(ctx); s != nil {
+			s.ClosePASESessions()
 		}
 	}, nil
 }

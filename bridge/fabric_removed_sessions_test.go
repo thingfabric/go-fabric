@@ -8,7 +8,6 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -87,19 +86,14 @@ func TestAddNOCOverPASEAdoptsTheSession(t *testing.T) {
 	b.AttachSessionLookup(NewOperationalSessionLookup(nil).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
 		return id == 5, true
 	}))
-	nocResp := func(status, idx uint8) im.InvokeResponse {
-		return im.InvokeResponse{Responses: []im.InvokeResponseEntry{{
-			Path:        im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003E, Command: 0x08},
-			Response:    core.NOCResponse{StatusCode: status, FabricIndex: datatype.FabricIndex(idx)},
-			HasResponse: true,
-		}}}
-	}
-	b.adoptPASESessionOnAddNOC(6, nocResp(core.NOCStatusOK, 3))
-	b.adoptPASESessionOnAddNOC(5, nocResp(core.NOCStatusInvalidNOC, 3))
+	// OperationalCredentials calls AdoptFabric only for a successful
+	// AddNOC (cluster/core); the bridge moves a PASE session only.
+	commissioningSession{b: b, sessionID: 6}.AdoptFabric(3)
+	commissioningSession{b: b, sessionID: 0}.AdoptFabric(3)
 	if len(reg.adopted) != 0 {
-		t.Fatalf("adopted %v from a CASE session or a failed AddNOC", reg.adopted)
+		t.Fatalf("adopted %v from a CASE session or the unsecured id", reg.adopted)
 	}
-	b.adoptPASESessionOnAddNOC(5, nocResp(core.NOCStatusOK, 3))
+	commissioningSession{b: b, sessionID: 5}.AdoptFabric(3)
 	if reg.adopted[5] != 3 {
 		t.Fatalf("adopted %v, want PASE session 5 on fabric 3", reg.adopted)
 	}

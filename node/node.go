@@ -286,7 +286,7 @@ type Node struct {
 // the node was started. ctx bounds New only: the node's lifetime is its
 // own, ended by Stop. Mirrors matter.js ServerNode.create, the awaited
 // construction (packages/node/src/node/ServerNode.ts:107-127).
-func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // the composition root: one sequential wiring pass, as main.go
+func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyclo // the composition root: one sequential wiring pass, as main.go
 	// The root's surface is decided before anything is opened or built.
 	rootDecisions, rootCandidates, err := validateAndComposeRoot(&cfg)
 	if err != nil {
@@ -446,7 +446,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 	// (ADR 0021).
 	n.root.DiagnosticLogs.AttachExchangeOpener(n.br)
 	n.root.DiagnosticLogs.SetLogger(n.logger)
-	n.br.AttachRootClusters(n.root.Servers())
+	if err := n.br.AttachRootClusters(n.root.Servers()); err != nil {
+		return nil, err
+	}
 	if n.commissionerControl, err = n.buildCommissionerControl(); err != nil {
 		return nil, err
 	}

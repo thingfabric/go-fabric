@@ -213,7 +213,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 			// db91886c, getPaseSession skips a closing session).
 			r := newDeferredRevokeRig(t)
 			r.revokeOverPASE(t, true)
-			r.dev.br.FailSafeExpired(context.Background())
+			r.dev.br.failSafeSessionsClosed(context.Background())
 			r.assertOpenAndQuiet(t, "after the fail-safe's expiry")
 			r.ackResponse(t)
 			assertOneCloseSession(t, r.peer.read(t), r.peerSID)

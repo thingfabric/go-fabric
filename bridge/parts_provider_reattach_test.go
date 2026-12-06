@@ -28,7 +28,7 @@ func TestReattachedDescriptorKeepsTheHostsProvider(t *testing.T) {
 		attach     func(*Bridge, []contract.ClusterServer)
 		provide    func(*Bridge, func() []datatype.EndpointNumber) bool
 	}{
-		{"root", 0x0016, (*Bridge).AttachRootClusters, (*Bridge).AttachRootPartsListProvider},
+		{"root", 0x0016, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachRootClusters(s) }, (*Bridge).AttachRootPartsListProvider},
 		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, (*Bridge).AttachAggregatorPartsListProvider},
 	} {
 		t.Run(ep.name, func(t *testing.T) {

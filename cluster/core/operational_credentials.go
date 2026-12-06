@@ -2581,6 +2581,20 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 		hook(ctx, idx, rec.FabricID, rec.NodeID, rec.RootPublicKey)
 	}
 
+	// The PASE session the AddNOC arrived on moves onto the fabric it
+	// installed, so the commands that follow on it have that fabric as
+	// their accessing fabric — the server calls the session's owner
+	// through the command's context (contract.CommissioningSession), which
+	// leaves a CASE session as it is. Without it a CommissioningComplete
+	// sent over PASE after AddNOC was refused by the fabric-scoped access
+	// gate (UnsupportedAccess) instead of reaching GeneralCommissioning,
+	// which answers InvalidAuthentication (TC-CGEN-2.4). matter.js
+	// OperationalCredentialsServer.addNoc sets `session.fabric = fabric`
+	// for a PASE session, chip calls SecureSession::AdoptFabricIndex.
+	if s := contract.CommissioningSessionFromContext(ctx); s != nil {
+		s.AdoptFabric(idx)
+	}
+
 	return NOCResponse{StatusCode: NOCStatusOK, FabricIndex: idx}, nil
 }
 

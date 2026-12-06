@@ -193,7 +193,7 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 		want       []datatype.EndpointNumber
 	}
 	endpoints := []endpointCase{
-		{"root", 0x0016, (*Bridge).AttachRootClusters, (*Bridge).AttachRootPartsListProvider, []datatype.EndpointNumber{1, 2}},
+		{"root", 0x0016, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachRootClusters(s) }, (*Bridge).AttachRootPartsListProvider, []datatype.EndpointNumber{1, 2}},
 		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, (*Bridge).AttachAggregatorPartsListProvider, []datatype.EndpointNumber{2}},
 	}
 	for _, ep := range endpoints {
@@ -356,8 +356,7 @@ func TestStopLeavesNoPASECloseTimer(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b, mgr, clk := paseCloseBridge(t)
 			after := &im.AfterResponse{}
-			ctx := im.WithAfterResponse(context.Background(), after)
-			b.closePASESessionsOnCommissioningComplete(ctx, commissioningCompleteAnswer(mattercore.CommissioningErrorOK))
+			b.closePASESessionsOnCommissioningComplete()
 			if got := openPASESessions(mgr); got != 0 {
 				t.Fatalf("PASE sessions after CommissioningComplete = %d, want 0", got)
 			}

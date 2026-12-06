@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -27,37 +28,24 @@ type sessionLister interface {
 	Sessions() []operational.SessionInfo
 }
 
-// FailSafeExpired clears every PASE session open now, the ones AddNOC
-// adopted onto a fabric included: the fail-safe expired without a
-// CommissioningComplete, and what it covered is rolled back. Inside an
-// interaction that arrived on one of those PASE sessions (ctx is the
-// command's context — ArmFailSafe with expiry 0 or RevokeCommissioning over
-// the PASE session) the sessions close once its response is out; otherwise
-// — a command over CASE, or the fail-safe's timer, whose context belongs to
-// an interaction long answered — at once.
-//
-// The bridge calls it itself: [Bridge.AttachRootClusters] wires it into the
-// fail-safe expiry of a core.GeneralCommissioning among the root clusters
-// (wireFailSafeExpiry), where it runs after the host's own
-// fail-safe-expiry hook, for every host. A host that calls it from that
-// hook as well — the wiring before the bridge had its own — loses nothing:
-// a second call closes the same sessions again and finds them gone. Needs a
-// [SessionRegistry] that lists its sessions (the operational manager
-// does); without one it does nothing.
+// failSafeSessionsClosed is the root's GeneralCommissioning's session
+// closer ([contract.FailSafeServer]): it clears every PASE session open
+// now, the ones AddNOC adopted onto a fabric included — the fail-safe
+// ended without a CommissioningComplete, and what it covered is rolled
+// back — and names them, so an arm for a PASE session opened after the
+// close is not refused (review II, R2-P2-comm-11). Inside an interaction
+// that arrived on one of those PASE sessions (ctx is the command's context
+// — ArmFailSafe with expiry 0 or RevokeCommissioning over the PASE
+// session) the sessions close once its response is out; otherwise — a
+// command over CASE, or the fail-safe's timer, whose context belongs to an
+// interaction long answered — at once. Needs a [SessionRegistry] that
+// lists its sessions (the operational manager does); without one it
+// closes nothing.
 //
 // Mirrors matter.js packages/protocol/src/common/FailsafeContext.ts:281-283
 // at db91886c (rollback, step 1: "Terminate any open PASE secure session by
 // clearing any associated Secure Session Context at the Server" →
 // closePaseSession with the current exchange).
-func (b *Bridge) FailSafeExpired(ctx context.Context) {
-	b.closePASESessions(ctx, nil)
-}
-
-// failSafeSessionsClosed is [Bridge.FailSafeExpired] that names the PASE
-// sessions it closes: the root's GeneralCommissioning's session closer
-// (core.GeneralCommissioning.SetFailSafeSessionCloser), so an arm for a PASE
-// session opened after the close is not refused (review II,
-// R2-P2-comm-11).
 //
 // The closer runs on every end of the fail-safe without commissioning —
 // its timer, ArmFailSafe with expiry 0, an expiry by RevokeCommissioning,
@@ -104,25 +92,29 @@ func (b *Bridge) trackFailSafeAttempt(_ context.Context, started bool) {
 }
 
 // wireFailSafeExpiry has the root's GeneralCommissioning clear the PASE
-// sessions when its fail-safe expires — the bridge's own hook, beside the
-// host's (core.GeneralCommissioning.SetFailSafeSessionCloser). Before, the
-// close was the host's call from its fail-safe-expiry hook, and a host
-// that wired the bridge without the node facade and did not make it kept
-// the commissioning channel's implicit Administer open (review II,
-// R2-P0-sec-A03, owner decision 9). Like wireCommissioned and
-// adoptPASESessionOnAddNOC it covers a host that mounts
-// core.GeneralCommissioning; a host with a GeneralCommissioning server of
-// its own calls [Bridge.FailSafeExpired]. It wires the attempt tracker
-// (core.GeneralCommissioning.SetFailSafeAttemptTracker) beside the closer:
-// the two together count a fail-safe that ends without commissioning as a
-// failed commissioning attempt ([Bridge.failSafeSessionsClosed]).
-func (b *Bridge) wireFailSafeExpiry(servers []contract.ClusterServer) {
+// sessions when its fail-safe ends without commissioning, and count that
+// end as a failed commissioning attempt ([Bridge.failSafeSessionsClosed]
+// with [Bridge.trackFailSafeAttempt]), through its
+// [contract.FailSafeServer] capability — the root's server or a host's own
+// alike. Before, the close was the host's call from its fail-safe-expiry
+// hook, and a host that wired the bridge without the node facade and did
+// not make it kept the commissioning channel's implicit Administer open
+// (review II, R2-P0-sec-A03, owner decision 9). It fails closed: a server
+// of GeneralCommissioning without the capability is an error, and
+// [Bridge.AttachRootClusters] attaches nothing.
+func (b *Bridge) wireFailSafeExpiry(servers []contract.ClusterServer) error {
 	for _, s := range servers {
-		if gc, ok := s.(*core.GeneralCommissioning); ok {
-			gc.SetFailSafeSessionCloser(b.failSafeSessionsClosed)
-			gc.SetFailSafeAttemptTracker(b.trackFailSafeAttempt)
+		if s.MatterClusterID() != generalCommissioningClusterID {
+			continue
 		}
+		gc, ok := s.(contract.FailSafeServer)
+		if !ok {
+			return fmt.Errorf("bridge: the root's GeneralCommissioning server %T lacks contract.FailSafeServer: its fail-safe could not close the PASE sessions", s)
+		}
+		gc.SetFailSafeSessionCloser(b.failSafeSessionsClosed)
+		gc.SetFailSafeAttemptTracker(b.trackFailSafeAttempt)
 	}
+	return nil
 }
 
 // notifySessionsClosing sends a CloseSession on each of ids that is still
@@ -147,29 +139,18 @@ func (b *Bridge) notifySessionsClosing(ids []datatype.SessionID) {
 
 // closePASESessionsOnCommissioningComplete clears the PASE sessions open
 // now — the one AddNOC adopted onto the fabric included — when the root's
-// GeneralCommissioning answered a CommissioningComplete OK (Matter
-// §11.10.6.6 step 4): at once, inside the command's handling and before
-// its response goes out, silently (no CloseSession). It reads the
-// command's own response, as adoptPASESessionOnAddNOC does, so it runs for
-// every host that mounts core.GeneralCommissioning, with or without the
-// node facade. ctx is not consulted: nothing waits for the response.
-//
-// Mirrors matter.js packages/protocol/src/common/FailsafeContext.ts:138-160
-// at b25ed960 (completeCommission), which
-// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:255
-// awaits before :268 builds the response. Its step 4 at :156-157 ("The
-// Secure Session Context of any PASE session still established at the
-// Server SHALL be cleared") calls :191-196 (closePaseSession →
-// initiateForceClose, no current exchange): the session is marked peer
-// lost (packages/protocol/src/session/NodeSession.ts:450-453), its
-// exchanges close with no deferral (Session.ts:331-344) and it closes
-// without gracefulClose (NodeSession.ts:485-504) — no timer on the path.
-// The response cannot need the PASE session: the command is CASE-only
-// (GeneralCommissioningServer.ts:222-227; here
-// cluster/core/general_commissioning.go refuses it over PASE and closes
-// nothing). Before, the bridge closed after the response plus a 100 ms
-// grace, inside which a request on the PASE session was still served
-// with the commissioning channel's implicit Administer grant.
+// GeneralCommissioning completed a CommissioningComplete (Matter
+// §11.10.6.6 step 4): the server calls it through the command's context
+// ([contract.CommissioningSession]) inside its handling, before the
+// response goes out — at once and silently (no CloseSession). The
+// response cannot need the PASE session: the command is CASE-only
+// (cluster/core/general_commissioning.go refuses it over PASE and closes
+// nothing). The session is marked closed with no timer on the path
+// (matter.js packages/protocol/src/session/NodeSession.ts:450-453,
+// Session.ts:331-344, NodeSession.ts:485-504 at b25ed960). Before, the
+// bridge closed after the response plus a 100 ms grace, inside which a
+// request on the PASE session was still served with the commissioning
+// channel's implicit Administer grant.
 //
 // It logs the ids it closes (matter.session.pase_close,
 // reason=commissioning_complete) as they close: the line a test harness
@@ -177,29 +158,19 @@ func (b *Bridge) notifySessionsClosing(ids []datatype.SessionID) {
 // where matter.js logs "Session ended" for the PASE session and chip
 // "Released - Type:1 LSID" (matter.js
 // support/chip-testing/test/cert/TC-DD-3.5.test.ts:71-74 at db021da0).
-func (b *Bridge) closePASESessionsOnCommissioningComplete(_ context.Context, resp im.InvokeResponse) {
-	for _, e := range resp.Responses {
-		if e.Path.Cluster != generalCommissioningClusterID || !e.HasResponse {
-			continue
-		}
-		done, ok := e.Response.(core.CommissioningCompleteResponse)
-		if !ok || done.ErrorCode != core.CommissioningErrorOK {
-			continue
-		}
-		closeNow, ids := b.paseSessionsCloser()
-		if closeNow == nil {
-			return
-		}
-		named := make([]string, len(ids))
-		for i, id := range ids {
-			named[i] = strconv.Itoa(int(id))
-		}
-		b.logger.Info("matter.session.pase_close",
-			slog.String("reason", "commissioning_complete"),
-			slog.String("ids", strings.Join(named, ",")))
-		closeNow()
+func (b *Bridge) closePASESessionsOnCommissioningComplete() {
+	closeNow, ids := b.paseSessionsCloser()
+	if closeNow == nil {
 		return
 	}
+	named := make([]string, len(ids))
+	for i, id := range ids {
+		named[i] = strconv.Itoa(int(id))
+	}
+	b.logger.Info("matter.session.pase_close",
+		slog.String("reason", "commissioning_complete"),
+		slog.String("ids", strings.Join(named, ",")))
+	closeNow()
 }
 
 // closePASESessions clears the PASE sessions open now, including the ones

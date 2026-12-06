@@ -805,6 +805,11 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	if challenge, ok := b.sessionAttestationChallenge(requestHdr.SessionID); ok {
 		invokeCtx = core.WithInvokeAttestationChallenge(invokeCtx, challenge)
 	}
+	// The session's owner, as the root's commissioning servers reach it:
+	// OperationalCredentials moves the PASE session onto the fabric an
+	// AddNOC installed, GeneralCommissioning clears the PASE sessions when
+	// a CommissioningComplete succeeds (contract.CommissioningSession).
+	invokeCtx = contract.WithCommissioningSession(invokeCtx, commissioningSession{b: b, sessionID: requestHdr.SessionID})
 	// The gate above passed, so a set Timed flag means a valid window.
 	invokeCtx = im.WithTimedInteraction(invokeCtx, req.TimedRequest)
 	// Whether the session carries Large Messages: it does exactly over a
@@ -831,8 +836,6 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 		// snapshotInvokedClusters opened.
 		defer b.reportInvokeChanges(invokeCtx, dispatcher, before)
 		resp = im.HandleInvokeRequest(invokeCtx, dispatcher, req)
-		b.adoptPASESessionOnAddNOC(requestHdr.SessionID, resp)
-		b.closePASESessionsOnCommissioningComplete(invokeCtx, resp)
 	}()
 	for i := range resp.Responses {
 		rewriteInvokeResponseCommand(&resp.Responses[i])
@@ -1429,42 +1432,42 @@ type sessionFabricAdopter interface {
 	AdoptFabricIndex(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) error
 }
 
-// adoptPASESessionOnAddNOC moves the PASE session an AddNOC succeeded on
-// onto the fabric it installed, so the commands that follow on it have
-// that fabric as their accessing fabric — matter.js
-// OperationalCredentialsServer.addNoc sets `session.fabric = fabric` for a
-// PASE session, chip calls SecureSession::AdoptFabricIndex. Without it a
-// CommissioningComplete sent over PASE after AddNOC was refused by the
-// fabric-scoped access gate (UnsupportedAccess) instead of reaching the
-// cluster, which answers InvalidAuthentication (TC-CGEN-2.4). The session
-// stays a PASE session (its implicit Administer grant and the PASE-only
-// rules still apply).
-func (b *Bridge) adoptPASESessionOnAddNOC(sessionID datatype.SessionID, resp im.InvokeResponse) {
-	if sessionID == 0 || !b.resolveSessionPASE(sessionID) {
+// commissioningSession is the bridge's [contract.CommissioningSession]
+// for a command that arrived on sessionID.
+type commissioningSession struct {
+	b         *Bridge
+	sessionID datatype.SessionID
+}
+
+// AdoptFabric moves the PASE session the command arrived on onto fabric —
+// chip calls SecureSession::AdoptFabricIndex — through the session table's
+// optional capability ([sessionFabricAdopter]); a CASE session, the
+// unsecured id 0 or a table without the capability is left as it is. The
+// session stays a PASE session (its implicit Administer grant and the
+// PASE-only rules still apply).
+func (c commissioningSession) AdoptFabric(fabric datatype.FabricIndex) {
+	b := c.b
+	if c.sessionID == 0 || fabric == 0 || !b.resolveSessionPASE(c.sessionID) {
 		return
 	}
-	for _, e := range resp.Responses {
-		if e.Path.Cluster != 0x003E || !e.HasResponse { // OperationalCredentials
-			continue
-		}
-		noc, ok := e.Response.(core.NOCResponse)
-		if !ok || noc.StatusCode != core.NOCStatusOK || noc.FabricIndex == 0 {
-			continue
-		}
-		b.mu.RLock()
-		adopter, ok := b.sessionRegistry.(sessionFabricAdopter)
-		if !ok {
-			adopter, ok = b.sessions.(sessionFabricAdopter)
-		}
-		b.mu.RUnlock()
-		if !ok {
-			return
-		}
-		if err := adopter.AdoptFabricIndex(sessionID, noc.FabricIndex); err != nil {
-			b.logger.Debug("matter.rx.im.addnoc.adopt_failed",
-				slog.Int("session_id", int(sessionID)), slog.Any("err", err))
-		}
+	b.mu.RLock()
+	adopter, ok := b.sessionRegistry.(sessionFabricAdopter)
+	if !ok {
+		adopter, ok = b.sessions.(sessionFabricAdopter)
 	}
+	b.mu.RUnlock()
+	if !ok {
+		return
+	}
+	if err := adopter.AdoptFabricIndex(c.sessionID, fabric); err != nil {
+		b.logger.Debug("matter.rx.im.addnoc.adopt_failed",
+			slog.Int("session_id", int(c.sessionID)), slog.Any("err", err))
+	}
+}
+
+// ClosePASESessions is [Bridge.closePASESessionsOnCommissioningComplete].
+func (c commissioningSession) ClosePASESessions() {
+	c.b.closePASESessionsOnCommissioningComplete()
 }
 
 // lookupSession is the live session of the id, nil for none (or the

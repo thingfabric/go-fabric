@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11076,
+  "entry_points": 11077,
   "initializers": 382,
   "entry_packages": [
     ".",
@@ -305,8 +305,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28189,
-    "reachable": 21787,
+    "total_exported": 28193,
+    "reachable": 21791,
     "whitelisted": 6382,
     "unreachable": 20
   },
@@ -397,7 +397,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3360,
+      "line": 3372,
       "kind": "method"
     },
     {
@@ -757,7 +757,7 @@
       "identifier": "SessionIntervals",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "bridge/bridge.go",
-      "line": 407
+      "line": 409
     },
     {
       "package": "bridge",
@@ -967,7 +967,7 @@
       "identifier": "TestAddNOCOverPASEAdoptsTheSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fabric_removed_sessions_test.go",
-      "line": 82
+      "line": 81
     },
     {
       "package": "bridge",
@@ -2514,7 +2514,7 @@
       "identifier": "TestCloseSessionNeedsGeneralSuccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 950
+      "line": 951
     },
     {
       "package": "bridge",
@@ -2780,7 +2780,7 @@
       "identifier": "TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_peer_w2b2a_test.go",
-      "line": 25
+      "line": 24
     },
     {
       "package": "bridge",
@@ -4124,7 +4124,7 @@
       "identifier": "TestEmitFabricRemovedContextClosesTheFabricsSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fabric_removed_sessions_test.go",
-      "line": 39
+      "line": 38
     },
     {
       "package": "bridge",
@@ -4404,14 +4404,14 @@
       "identifier": "TestFailSafeExpiredAfterItsInteractionClosesAtOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_close_failsafe_expiry_test.go",
-      "line": 213
+      "line": 186
     },
     {
       "package": "bridge",
       "identifier": "TestFailSafeExpiredClosesThePASESessionsParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_close_test.go",
-      "line": 153
+      "line": 105
     },
     {
       "package": "bridge",
@@ -5258,7 +5258,7 @@
       "identifier": "TestInvokeRefusesARequestLargerThanOneMessageW2B2a",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_peer_w2b2a_test.go",
-      "line": 95
+      "line": 94
     },
     {
       "package": "bridge",
@@ -5888,7 +5888,7 @@
       "identifier": "TestPASEClosedOnCommissioningCompleteParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_close_test.go",
-      "line": 80
+      "line": 72
     },
     {
       "package": "bridge",
@@ -5931,13 +5931,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/handshake_session_id_test.go",
       "line": 75
-    },
-    {
-      "package": "bridge",
-      "identifier": "TestPASEStaysOpenDuringCommissioning",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/pase_close_test.go",
-      "line": 109
     },
     {
       "package": "bridge",
@@ -6861,7 +6854,7 @@
       "identifier": "TestReassembleQueuedAcrossStopTakesNoSnapshot",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 435
+      "line": 434
     },
     {
       "package": "bridge",
@@ -6917,7 +6910,7 @@
       "identifier": "TestReceiveTimeoutOnAClosedExchangeDeclaresNothingW2B2a",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_peer_w2b2a_test.go",
-      "line": 132
+      "line": 131
     },
     {
       "package": "bridge",
@@ -7470,7 +7463,7 @@
       "identifier": "TestResumeBindsTheSessionItsSigma1Established",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 1012
+      "line": 1013
     },
     {
       "package": "bridge",
@@ -7533,7 +7526,7 @@
       "identifier": "TestRevokeWindowThroughTheBridgeClosesThePASESessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_close_failsafe_expiry_test.go",
-      "line": 237
+      "line": 210
     },
     {
       "package": "bridge",
@@ -7639,6 +7632,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_listener_wiring_w2b2b_test.go",
       "line": 209
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestRootGeneralCommissioningNeedsTheFailSafeCapability",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/root_failsafe_capability_test.go",
+      "line": 55
     },
     {
       "package": "bridge",
@@ -8107,7 +8107,7 @@
       "identifier": "TestSigma1StepKeepsWhatItTook",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 1117
+      "line": 1118
     },
     {
       "package": "bridge",
@@ -8163,7 +8163,7 @@
       "identifier": "TestSigma3EstablisherNamesTheStepsSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 1100
+      "line": 1101
     },
     {
       "package": "bridge",
@@ -8205,7 +8205,7 @@
       "identifier": "TestSigma3StepKeepsTheParamsItTook",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 1082
+      "line": 1083
     },
     {
       "package": "bridge",
@@ -8548,7 +8548,7 @@
       "identifier": "TestStrictValidationSetAfterStartJudgesEveryEndpointAsAdded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 405
+      "line": 404
     },
     {
       "package": "bridge",

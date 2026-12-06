@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/contract"
@@ -1317,9 +1319,9 @@ func (b *Bridge) IncreaseNodeConfigurationVersion() uint32 {
 		return 0
 	}
 	for _, srv := range endpoint.ClusterServers(root) {
-		if bi, ok := srv.(*core.BasicInformation); ok {
+		if bi, ok := srv.(contract.ConfigurationVersionServer); ok && srv.MatterClusterID() == bidef.ClusterID {
 			v := bi.IncreaseConfigurationVersion()
-			markConfigurationVersionDirty(b.subscriptionManagerLocked(), 0, 0x0028) // BasicInformation
+			markConfigurationVersionDirty(b.subscriptionManagerLocked(), 0, bidef.ClusterID)
 			return v
 		}
 	}
@@ -1336,27 +1338,6 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.Endpoi
 	})
 }
 
-// wireAdminEntryEvents connects the root's OperationalCredentials to its
-// AccessControl: the default Administer entry AddNOC installs is an ACL
-// change the AccessControl cluster reports (DataVersion and
-// AccessControlEntryChanged), as matter.js's AccessControlServer does for
-// the entry it adds on fabric creation.
-func wireAdminEntryEvents(servers []contract.ClusterServer) {
-	var opcreds *core.OperationalCredentials
-	var acl *core.AccessControl
-	for _, s := range servers {
-		switch v := s.(type) {
-		case *core.OperationalCredentials:
-			opcreds = v
-		case *core.AccessControl:
-			acl = v
-		}
-	}
-	if opcreds != nil && acl != nil {
-		opcreds.SetOnAdminEntryInstalled(acl.NotifyAdminEntryInstalled)
-	}
-}
-
 // wireCommissioned has the root's GeneralCommissioning end the
 // commissioning window after a successful CommissioningComplete, as matter.js
 // DeviceCommissioner does on failsafeContext.commissioned. Wired from
@@ -1366,7 +1347,7 @@ func wireCommissioned(servers []contract.ClusterServer, w *CommissioningWindow) 
 		return
 	}
 	for _, s := range servers {
-		if gc, ok := s.(*core.GeneralCommissioning); ok {
+		if gc, ok := s.(contract.CommissioningWindowServer); ok {
 			gc.SetOnCommissioned(w.EndCommissioning)
 			// ArmFailSafe over CASE answers BusyWithOtherAdmin while a
 			// window is open and the fail-safe is not armed: matter.js

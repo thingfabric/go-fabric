@@ -9,7 +9,6 @@ import (
 	"net"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -42,7 +41,7 @@ func TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a(t *testing.T)
 					t.Fatalf("closePASESessionsOnCommissioningComplete panicked: %v", p)
 				}
 			}()
-			b.closePASESessionsOnCommissioningComplete(context.Background(), commissioningCompleteAnswer(core.CommissioningErrorOK))
+			b.closePASESessionsOnCommissioningComplete()
 		})
 	}
 }

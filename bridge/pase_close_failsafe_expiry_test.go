@@ -119,8 +119,8 @@ func (r *failSafeRig) waitClosed(t *testing.T) []datatype.SessionID {
 // TestFailSafeExpiryThroughTheBridgeClosesThePASESessions: the bridge
 // clears the PASE sessions when the fail-safe of the root's
 // GeneralCommissioning expires without a CommissioningComplete, for a host
-// that wired nothing for it — no node facade, no fail-safe-expiry hook, no
-// call of Bridge.FailSafeExpired. Mirrors matter.js
+// that wired nothing for it — no node facade, no fail-safe-expiry hook.
+// Mirrors matter.js
 // packages/protocol/src/common/FailsafeContext.ts:281-283 at db91886c
 // (rollback: "1. Terminate any open PASE secure session by clearing any
 // associated Secure Session Context at the Server" → closePaseSession,
@@ -175,37 +175,10 @@ func TestFailSafeExpiryThroughTheBridgeClosesThePASESessions(t *testing.T) {
 			}
 		})
 	})
-	t.Run("a host hook that calls FailSafeExpired as well", func(t *testing.T) {
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			// The wiring the second wave documented: the host's own hook
-			// calls Bridge.FailSafeExpired. It keeps working beside the
-			// bridge's hook, on the timer too — whose context is the one of
-			// the ArmFailSafe that armed it, an interaction long answered.
-			r := newFailSafeRig(t)
-			hostRan := make(chan struct{}, 1)
-			r.gc.SetOnFailSafeExpiry(func(ctx context.Context, _ core.FailSafeExpiry) {
-				r.b.FailSafeExpired(ctx)
-				hostRan <- struct{}{}
-			})
-			r.send(0x3005, 10)
-			r.clk.Advance(11 * time.Second)
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-			defer cancel()
-			select {
-			case <-hostRan:
-			case <-ctx.Done():
-				t.Fatal("the host's fail-safe-expiry hook did not run")
-			}
-			if got := r.waitClosed(t); !slices.Equal(got, []datatype.SessionID{failSafeRigPASE}) {
-				t.Fatalf("sessions closed after the fail-safe's timer = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
-			}
-		})
-	})
 }
 
-// TestFailSafeExpiredAfterItsInteractionClosesAtOnce holds the host's call
-// on its own: Bridge.FailSafeExpired with the context of an interaction
+// TestFailSafeExpiredAfterItsInteractionClosesAtOnce holds the bridge's
+// session closer on its own: called with the context of an interaction
 // whose response is out — what a fail-safe's timer hands its hooks, the
 // context of the ArmFailSafe that armed it — closes the sessions at once.
 // Before, the close was registered with that interaction's spent
@@ -216,13 +189,13 @@ func TestFailSafeExpiredAfterItsInteractionClosesAtOnce(t *testing.T) {
 	after := &im.AfterResponse{}
 	ctx := im.WithAfterResponse(context.Background(), after)
 	after.Run() // the interaction's response is out
-	b.FailSafeExpired(ctx)
+	b.failSafeSessionsClosed(ctx)
 	if got := openPASESessions(mgr); got != 0 {
 		t.Errorf("PASE sessions after the fail-safe expired = %d, want 0", got)
 	}
 	// A second call finds nothing and does nothing.
-	b.FailSafeExpired(ctx)
-	b.FailSafeExpired(context.Background())
+	b.failSafeSessionsClosed(ctx)
+	b.failSafeSessionsClosed(context.Background())
 	if got := openPASESessions(mgr); got != 0 {
 		t.Errorf("PASE sessions after a repeated call = %d, want 0", got)
 	}

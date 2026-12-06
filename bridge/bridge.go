@@ -122,11 +122,13 @@
 //     stops at the attestation step.
 //     Another is silent: the registry lists its sessions (Sessions, as
 //     operational.Manager does), which is how the bridge clears the PASE
-//     sessions when a commissioning ends — after a CommissioningComplete
-//     core.GeneralCommissioning answered OK, when that server's fail-safe
-//     expires ([Bridge.FailSafeExpired], which AttachRootClusters wires
-//     into it) and when the attached commissioning window is revoked. The
-//     bridge does all three by itself. Without the capability a PASE
+//     sessions when a commissioning ends — when the root's
+//     GeneralCommissioning completes a CommissioningComplete (the server
+//     calls contract.CommissioningSession through the command's context),
+//     when that server's fail-safe ends without one (its
+//     contract.FailSafeServer closer, which AttachRootClusters wires) and
+//     when the attached commissioning window is revoked. The bridge does
+//     all three by itself. Without the capability a PASE
 //     session keeps the commissioning channel's implicit Administer after
 //     the commissioning it served is over, until it is reaped.
 //   - AttachSubscriptionStore — silent. Start loads the previous run's
@@ -2303,11 +2305,20 @@ func (b *Bridge) CommissioningWindow() *CommissioningWindow {
 // (review II, R2-P6-api-0604). Then it gets the host's provider: an
 // override holds for every later attach until the bridge stops (review II,
 // R2-C2-api-0601).
-func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) {
+//
+// A server of GeneralCommissioning among servers must implement
+// [contract.FailSafeServer]: the bridge wires its fail-safe to close the
+// PASE sessions, and without that the commissioning channel's implicit
+// Administer grant would outlive the fail-safe. One that does not is an
+// error, and nothing is attached. A [contract.CommissioningWindowServer]
+// ends the commissioning window on a successful CommissioningComplete
+// ([Bridge.AttachCommissioningWindow]).
+func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	cp := append([]contract.ClusterServer(nil), servers...)
+	if err := b.wireFailSafeExpiry(cp); err != nil {
+		return err
+	}
 	b.wireDeviceLoad(cp)
-	wireAdminEntryEvents(cp)
-	b.wireFailSafeExpiry(cp)
 	b.mu.Lock()
 	b.rootClusters = cp
 	if b.rootPartsByHost {
@@ -2323,6 +2334,7 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) {
 	}
 	b.mu.Unlock()
 	wireCommissioned(cp, window)
+	return nil
 }
 
 // PartsListProviderSetter is the duck-typed surface a root-endpoint
