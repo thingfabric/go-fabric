@@ -202,8 +202,9 @@ func OpenCertificateStore(ctx context.Context, opts CertificateOptions) (*Certif
 	if err := s.loadIndex(ctx); err != nil {
 		return nil, fmt.Errorf("dcl: load the trust store: %w", err)
 	}
-	// update answers an offline store by doing nothing (:342-343).
-	s.Update(ctx, false)
+	// update answers an offline store by doing nothing (:342-343); a
+	// failed first update is logged, and the store opens on what it holds.
+	_ = s.Update(ctx, false)
 	if !s.offline() && opts.UpdateInterval >= 0 {
 		s.scheduleUpdate() //nolint:contextcheck // the periodic update outlives the opening context
 	}
@@ -228,7 +229,7 @@ func (s *CertificateStore) scheduleUpdate() {
 		return
 	}
 	s.timer = s.clock.AfterFunc(s.interval(), func() {
-		s.Update(s.periodic, false)
+		_ = s.Update(s.periodic, false) // logged by Update; the next one is scheduled regardless
 		s.scheduleUpdate()
 	})
 }
@@ -464,38 +465,48 @@ type GetOrFetchCertificateOptions struct {
 }
 
 // GetOrFetchCertificate is a certificate's metadata, fetched from the
-// ledger's roots and stored when the store lacks it and is not offline;
-// false when neither has it, the trust policy filters it out or the ledger
-// fails. Mirrors matter.js packages/protocol/src/dcl/
+// ledger's roots and stored when the store lacks it and is not offline.
+// [ErrCertificateNotFound] is an answer — neither has it, or the trust
+// policy filters it out; any other error is a failed fetch or the end of
+// ctx. Mirrors matter.js packages/protocol/src/dcl/
 // DclCertificateService.ts:747-792 (getOrFetchCertificate).
-func (s *CertificateStore) GetOrFetchCertificate(ctx context.Context, skid string, o GetOrFetchCertificateOptions) (CertificateMetadata, bool) {
+func (s *CertificateStore) GetOrFetchCertificate(ctx context.Context, skid string, o GetOrFetchCertificateOptions) (CertificateMetadata, error) {
 	id := normalizeKeyID(skid)
 	if m, ok := s.Certificate(id, o.GetCertificateOptions); ok {
-		return m, true
+		return m, nil
 	}
 	if s.offline() {
-		return CertificateMetadata{}, false
+		return CertificateMetadata{}, ErrCertificateNotFound
 	}
 	if !s.tryLockFetch() {
 		// An update is running: its outcome is the answer (:764-768 at
 		// 862ad75f), unless the caller's context ends first.
-		if s.awaitUpdate(ctx) != nil {
-			return CertificateMetadata{}, false
+		if err := s.awaitUpdate(ctx); err != nil {
+			return CertificateMetadata{}, err
 		}
-		return s.Certificate(id, o.GetCertificateOptions)
+		return s.certificate(id, o.GetCertificateOptions)
 	}
 	defer s.unlockFetch()
 	isProduction := o.IsProduction == nil || *o.IsProduction
 	stored, err := s.fetchAndStoreRootCertificateBySkid(ctx, id, isProduction, false)
 	if err != nil {
 		s.log.Debug("dcl.certificates.fetch_failed", slog.String("skid", id), slog.Any("err", err))
-		return CertificateMetadata{}, false
+		return CertificateMetadata{}, err
 	}
 	if !stored {
 		s.log.Debug("dcl.certificates.not_in_dcl", slog.String("skid", id), slog.Bool("production", isProduction))
-		return CertificateMetadata{}, false
+		return CertificateMetadata{}, ErrCertificateNotFound
 	}
-	return s.Certificate(id, o.GetCertificateOptions)
+	return s.certificate(id, o.GetCertificateOptions)
+}
+
+// certificate is [CertificateStore.Certificate] with
+// [ErrCertificateNotFound] for false.
+func (s *CertificateStore) certificate(id string, o GetCertificateOptions) (CertificateMetadata, error) {
+	if m, ok := s.Certificate(id, o); ok {
+		return m, nil
+	}
+	return CertificateMetadata{}, ErrCertificateNotFound
 }
 
 // DeleteCertificate removes a certificate from the store; one it does not
@@ -813,23 +824,23 @@ func (s *CertificateStore) storeCertificateLocked(id string, der []byte, m Certi
 
 // Update fetches the ledger's roots (and, with the options, the test
 // ledger's and GitHub's) — update (:952-972). One update runs at a time;
-// an offline or closed store does nothing. It reports false when the
-// update failed (the failure is logged).
-func (s *CertificateStore) Update(ctx context.Context, force bool) bool {
+// an offline or closed store does nothing. A failed update is logged and
+// returned.
+func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 	if s.isClosed() || s.offline() {
-		return true
+		return nil
 	}
 	if err := s.lockFetch(ctx); err != nil {
 		s.log.Info("dcl.certificates.update_failed", slog.Any("err", err), slog.String("message", "Certificate update failed"))
-		return false
+		return err
 	}
 	defer s.unlockFetch()
 	s.log.Debug("dcl.certificates.update", slog.Bool("force", force))
 	if err := s.fetchCertificates(ctx, force); err != nil {
 		s.log.Info("dcl.certificates.update_failed", slog.Any("err", err), slog.String("message", "Certificate update failed"))
-		return false
+		return err
 	}
-	return true
+	return nil
 }
 
 // fetchCertificates is #fetchCertificates (:977-1023).

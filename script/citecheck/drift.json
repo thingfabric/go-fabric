@@ -2397,7 +2397,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 333,
+    "line": 334,
     "citation": "DeviceAttestationValidator.ts:235",
     "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
     "identifier": "considerTestCertificates",
@@ -2406,7 +2406,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 881,
+    "line": 892,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "db021da0",
@@ -2533,7 +2533,7 @@
   },
   {
     "file": "controller/softwareupdate/images_parity_matterjs_test.go",
-    "line": 214,
+    "line": 220,
     "citation": "DclOtaUpdateService.ts:573-574",
     "resolved": "packages/protocol/src/dcl/DclOtaUpdateService.ts",
     "identifier": "#verifyUpdate",
@@ -2569,7 +2569,7 @@
   },
   {
     "file": "dcl/ota_test.go",
-    "line": 310,
+    "line": 312,
     "citation": "DclOtaUpdateService.ts:811-816",
     "resolved": "packages/protocol/src/dcl/DclOtaUpdateService.ts",
     "identifier": "maxApplicableSoftwareVersion",

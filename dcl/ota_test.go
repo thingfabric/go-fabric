@@ -61,26 +61,26 @@ func TestOTAVersions(t *testing.T) {
 	f.bytes("/img/3", img)
 	o := &OTAVersions{Client: f.client()}
 
-	u, ok := o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, nil)
+	u, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, nil))
 	if !ok || u.SoftwareVersion.SoftwareVersion != 3 || u.Source != SourceProduction || u.OTAChecksum != sum256(img) {
 		t.Fatalf("CheckForUpdate %+v %v", u, ok)
 	}
-	if _, ok := o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 6, nil); ok {
+	if _, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 6, nil)); ok {
 		t.Fatal("an update over the newest version")
 	}
-	if _, ok := o.CheckForUpdate(ctx, 0xFFF1, 0x8001, 1, nil); ok {
+	if _, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8001, 1, nil)); ok {
 		t.Fatal("an update for an unknown product")
 	}
 	target := uint32(3)
-	if u, ok := o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, &target); !ok || u.SoftwareVersion.SoftwareVersion != 3 {
+	if u, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, &target)); !ok || u.SoftwareVersion.SoftwareVersion != 3 {
 		t.Fatalf("targeted %+v %v", u, ok)
 	}
 	target = 4
-	if _, ok := o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, &target); ok {
+	if _, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, &target)); ok {
 		t.Fatal("a targeted version outside its range")
 	}
 	target = 9
-	if _, ok := o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, &target); ok {
+	if _, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, &target)); ok {
 		t.Fatal("an unknown targeted version")
 	}
 
@@ -124,24 +124,26 @@ func TestOTATestNet(t *testing.T) {
 		f.json(fmt.Sprintf("/dcl/model/versions/65521/32768/%d", v), 200, map[string]any{"modelVersion": r})
 	}
 	o := &OTAVersions{Client: prod.client(), TestClient: test.client()}
-	u, ok := o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, nil)
+	u, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, nil))
 	if !ok || u.SoftwareVersion.SoftwareVersion != 3 || u.Source != SourceTest {
 		t.Fatalf("%+v %v", u, ok)
 	}
 	target := uint32(2)
-	if u, ok := o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, &target); !ok || u.Source != SourceProduction {
+	if u, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, &target)); !ok || u.Source != SourceProduction {
 		t.Fatalf("targeted %+v %v", u, ok)
 	}
 	prod.mu.Lock()
 	prod.failPath["/dcl/model/versions/65521/32768"] = 500
 	prod.mu.Unlock()
-	if u, ok := o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, nil); !ok || u.Source != SourceTest {
+	if u, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, nil)); !ok || u.Source != SourceTest {
 		t.Fatal("a failing production ledger hid the test-net update")
 	}
 	// A version record that answers another version (:735-740).
 	test.json("/dcl/model/versions/65521/32768/3", 200, map[string]any{"modelVersion": versionRecord(4, "https://x", "1", "", 0)})
-	if _, ok := o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, nil); ok {
-		t.Fatal("a mismatching record was an update")
+	// With the production ledger failing as well, the check is a failure,
+	// not "no update" (review #6).
+	if u, err := o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, nil); err == nil || errors.Is(err, ErrNotFound) {
+		t.Fatalf("a mismatching record: %+v, %v; want a failure", u, err)
 	}
 }
 
@@ -321,7 +323,7 @@ func TestOTAVersionWithoutMaximum(t *testing.T) {
 	delete(r, "maxApplicableSoftwareVersion")
 	f.json("/dcl/model/versions/65521/32768/3", 200, map[string]any{"modelVersion": r})
 	o := &OTAVersions{Client: f.client()}
-	u, ok := o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 2, nil)
+	u, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 2, nil))
 	if !ok || u.SoftwareVersion.SoftwareVersion != 3 || u.MaxApplicableSoftwareVersion != math.MaxUint32 {
 		t.Fatalf("CheckForUpdate %+v %v, want version 3 with an unbounded maximum", u, ok)
 	}

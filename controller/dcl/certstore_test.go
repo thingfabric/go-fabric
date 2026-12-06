@@ -63,7 +63,7 @@ func TestCertificateStoreRoundTrip(t *testing.T) {
 	if revoked, err := off.IsRevoked(pki.pai.skid(), []byte{1}, ""); revoked || err != nil {
 		t.Fatal("an offline store checked revocation")
 	}
-	if !off.Update(context.Background(), true) {
+	if off.Update(context.Background(), true) != nil {
 		t.Fatal("an offline update failed")
 	}
 }
@@ -151,7 +151,7 @@ func TestCertificateStoreTestNet(t *testing.T) {
 	prod.mu.Lock()
 	prod.failPath["/dcl/pki/root-certificates"] = 500
 	prod.mu.Unlock()
-	if s2.Update(context.Background(), false) {
+	if s2.Update(context.Background(), false) == nil {
 		t.Fatal("a failed update reported success")
 	}
 }

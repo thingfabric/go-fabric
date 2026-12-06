@@ -315,7 +315,7 @@ func TestImagesStreamedDownloadUnderTheChecksumRule(t *testing.T) {
 	if err != nil || !bytes.Equal(got, img) {
 		t.Fatalf("served %d bytes (%v), want the image's %d", len(got), err, len(img))
 	}
-	if u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}); !ok || u.SoftwareVersion != 3 {
+	if u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true})); !ok || u.SoftwareVersion != 3 {
 		t.Fatalf("CheckForUpdate with IncludeStored = %+v, %v; want the stored image offered", u, ok)
 	}
 }

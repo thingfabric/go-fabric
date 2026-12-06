@@ -107,7 +107,7 @@ func TestImagesServeStoredLedgerImagesBoundToTheirChecksum(t *testing.T) {
 	img := createOtaImage(t, 0xfff1, 0x8000, 3)
 	const name = "fff1.8000.prod.3"
 	offered := func(imgs *Images) bool {
-		u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true})
+		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}))
 		return ok && u.SoftwareVersion == 3
 	}
 	opens := func(imgs *Images) bool {
@@ -133,7 +133,7 @@ func TestImagesServeStoredLedgerImagesBoundToTheirChecksum(t *testing.T) {
 		if offered(strict) || opens(strict) {
 			t.Fatalf("offered %v, opened %v; want neither without the option", offered(strict), opens(strict))
 		}
-		u, ok := admitting.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true})
+		u, ok := found(admitting.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}))
 		if !ok || !opens(admitting) {
 			t.Fatalf("with the option: offered %v, opened %v; want both", ok, opens(admitting))
 		}

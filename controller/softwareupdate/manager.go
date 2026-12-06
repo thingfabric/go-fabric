@@ -26,6 +26,7 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 // Peer is a node's address on our fabric.
@@ -2028,9 +2029,12 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		yes := true
 		opts.IsProduction = &yes
 	}
-	info, ok := m.cfg.Images.CheckForUpdate(ctx, vid, pid, version, opts)
-	if !ok || m.suppressed() {
+	info, err := m.cfg.Images.CheckForUpdate(ctx, vid, pid, version, opts)
+	if errors.Is(err, dcl.ErrNotFound) || m.suppressed() {
 		return nil, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	if _, err := m.cfg.Images.DownloadUpdate(ctx, info, false); err != nil {
 		return nil, err

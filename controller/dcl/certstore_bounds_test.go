@@ -6,6 +6,7 @@ package dcl
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -113,7 +114,7 @@ func TestCertificateWaitersHonourTheirContext(t *testing.T) {
 		_, _ = w.Write([]byte(`{"approvedRootCertificates":{"certs":[],"schemaVersion":0}}`))
 	})
 	running := make(chan bool, 1)
-	go func() { running <- s.Update(context.Background(), false) }()
+	go func() { running <- s.Update(context.Background(), false) == nil }()
 	<-entered
 	defer func() { close(release); <-running }()
 
@@ -132,13 +133,13 @@ func TestCertificateWaitersHonourTheirContext(t *testing.T) {
 		}
 	}
 	wait("GetOrFetchCertificate", func(ctx context.Context) {
-		if _, ok := s.GetOrFetchCertificate(ctx, "AB", GetOrFetchCertificateOptions{}); ok {
-			t.Error("found a certificate the store does not hold")
+		if _, err := s.GetOrFetchCertificate(ctx, "AB", GetOrFetchCertificateOptions{}); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("got %v, want the context's end", err)
 		}
 	})
 	wait("the re-fetch", func(ctx context.Context) { s.tryRefetchRootCertificate(ctx, "AB", true, true) })
 	wait("Update", func(ctx context.Context) {
-		if s.Update(ctx, false) {
+		if s.Update(ctx, false) == nil {
 			t.Error("an update that never ran reported success")
 		}
 	})

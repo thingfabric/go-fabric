@@ -301,7 +301,7 @@ func TestDclCertificateServiceRevocationOffline(t *testing.T) {
 
 	t.Run("still updates nothing when asked to", func(t *testing.T) {
 		s := dclRevOpen(t, CertificateOptions{UpdateInterval: -1})
-		if !s.Update(context.Background(), true) {
+		if s.Update(context.Background(), true) != nil {
 			t.Fatal("offline update reported a failure")
 		}
 		if n := len(s.Certificates()); n != 0 {

@@ -412,7 +412,7 @@ func TestDclCertificateServicePeriodicUpdates(t *testing.T) {
 		}
 		g := f.gate()
 		updating := make(chan bool)
-		go func() { updating <- s.Update(context.Background(), true) }()
+		go func() { updating <- s.Update(context.Background(), true) == nil }()
 		<-g.started
 		closing := make(chan struct{})
 		go func() { s.Close(); close(closing) }()
@@ -439,7 +439,7 @@ func TestDclCertificateServicePeriodicUpdates(t *testing.T) {
 		s := dclCertSvcOpen(t, f, CertificateOptions{Clock: clock, Store: store, UpdateInterval: time.Minute})
 		g := f.gate()
 		updating := make(chan bool)
-		go func() { updating <- s.Update(context.Background(), true) }()
+		go func() { updating <- s.Update(context.Background(), true) == nil }()
 		<-g.started
 		first, second := make(chan struct{}), make(chan struct{})
 		go func() { s.Close(); close(first) }()
@@ -525,7 +525,7 @@ func TestDclCertificateServiceErrorHandling(t *testing.T) {
 		if _, ok := s.Certificate(normalized, GetCertificateOptions{}); ok {
 			t.Fatal("the mismatched certificate is held")
 		}
-		if _, ok := s.GetOrFetchCertificate(context.Background(), normalized, GetOrFetchCertificateOptions{}); ok {
+		if _, ok := found(s.GetOrFetchCertificate(context.Background(), normalized, GetOrFetchCertificateOptions{})); ok {
 			t.Fatal("the mismatched certificate was fetched")
 		}
 	})
@@ -751,7 +751,7 @@ func TestDclCertificateServiceGetOrFetchCertificate(t *testing.T) {
 		f.addMocks("")
 		s := dclCertSvcOpen(t, f, CertificateOptions{})
 		initial := f.callCount()
-		m, ok := s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{})
+		m, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{}))
 		if !ok || m.SubjectKeyID != dclCertSvcNoVIDSKID {
 			t.Fatalf("%+v %v", m, ok)
 		}
@@ -764,7 +764,7 @@ func TestDclCertificateServiceGetOrFetchCertificate(t *testing.T) {
 		f := &dclCertSvcFetch{}
 		f.addMocks("")
 		s := dclCertSvcOpen(t, f, CertificateOptions{})
-		m, ok := s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDColons, GetOrFetchCertificateOptions{})
+		m, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDColons, GetOrFetchCertificateOptions{}))
 		if !ok || m.SubjectKeyID != dclCertSvcNoVIDSKID {
 			t.Fatalf("%+v %v", m, ok)
 		}
@@ -781,7 +781,7 @@ func TestDclCertificateServiceGetOrFetchCertificate(t *testing.T) {
 		}
 		f.add(dclCertSvcRootListPath, dclCertSvcMockList())
 		f.add(dclCertSvcNoVIDPath, dclCertSvcNoVID())
-		m, ok := s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{})
+		m, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{}))
 		if !ok || m.SubjectKeyID != dclCertSvcNoVIDSKID {
 			t.Fatalf("%+v %v", m, ok)
 		}
@@ -792,7 +792,7 @@ func TestDclCertificateServiceGetOrFetchCertificate(t *testing.T) {
 		f := &dclCertSvcFetch{}
 		f.add(dclCertSvcRootListPath, dclCertSvcRootList())
 		s := dclCertSvcOpen(t, f, CertificateOptions{UpdateInterval: -1})
-		if _, ok := s.GetOrFetchCertificate(ctx, "NONEXISTENTCERTIFICATE", GetOrFetchCertificateOptions{}); ok {
+		if _, ok := found(s.GetOrFetchCertificate(ctx, "NONEXISTENTCERTIFICATE", GetOrFetchCertificateOptions{})); ok {
 			t.Fatal("found")
 		}
 	})
@@ -801,8 +801,10 @@ func TestDclCertificateServiceGetOrFetchCertificate(t *testing.T) {
 		f := &dclCertSvcFetch{}
 		f.add(dclCertSvcRootListPath, map[string]any{"error": "Server error"}, 500)
 		s := dclCertSvcOpen(t, f, CertificateOptions{UpdateInterval: -1})
-		if _, ok := s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{}); ok {
-			t.Fatal("found")
+		// matter.js answers undefined; the Go lookup returns the failure,
+		// apart from ErrCertificateNotFound (review #6).
+		if m, err := s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{}); err == nil || errors.Is(err, ErrCertificateNotFound) {
+			t.Fatalf("%+v, %v; want a failure other than ErrCertificateNotFound", m, err)
 		}
 	})
 }
@@ -839,7 +841,7 @@ func TestDclCertificateServiceBytesSubjectKeyIDs(t *testing.T) {
 	})
 	t.Run("getOrFetchCertificate accepts Bytes", func(t *testing.T) {
 		t.Parallel()
-		m, ok := open(t).GetOrFetchCertificate(context.Background(), skid, GetOrFetchCertificateOptions{})
+		m, ok := found(open(t).GetOrFetchCertificate(context.Background(), skid, GetOrFetchCertificateOptions{}))
 		if !ok || m.SubjectKeyID != dclCertSvcNoVIDSKID {
 			t.Fatalf("%+v %v", m, ok)
 		}
@@ -1271,7 +1273,7 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 		s := dclCertSvcOpen(t, f, CertificateOptions{Clock: newManualClock(), UpdateInterval: time.Minute})
 		g := f.gate()
 		updating := make(chan bool)
-		go func() { updating <- s.Update(context.Background(), true) }()
+		go func() { updating <- s.Update(context.Background(), true) == nil }()
 		<-g.started
 		closing := make(chan struct{})
 		go func() { s.Close(); close(closing) }()
@@ -1542,10 +1544,10 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	t.Run("getOrFetchCertificate respects the considerTestCertificates override on local hits", func(t *testing.T) {
 		t.Parallel()
 		s := open(t, seed(t), false, nil)
-		if _, ok := s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{}); ok {
+		if _, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{})); ok {
 			t.Fatal("visible without the override")
 		}
-		m, ok := s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{GetCertificateOptions: dclCertSvcConsider(true)})
+		m, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{GetCertificateOptions: dclCertSvcConsider(true)}))
 		if !ok || m.IsProduction {
 			t.Fatalf("%+v %v", m, ok)
 		}
@@ -1561,10 +1563,10 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 			t.Fatal("held before the fetch")
 		}
 		test := dclCertSvcBool(false)
-		if _, ok := s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{IsProduction: test}); ok {
+		if _, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{IsProduction: test})); ok {
 			t.Fatal("a fetched test certificate passed the policy")
 		}
-		m, ok := s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{IsProduction: test, GetCertificateOptions: dclCertSvcConsider(true)})
+		m, ok := found(s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{IsProduction: test, GetCertificateOptions: dclCertSvcConsider(true)}))
 		if !ok || m.IsProduction {
 			t.Fatalf("%+v %v", m, ok)
 		}
