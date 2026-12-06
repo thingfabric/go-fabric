@@ -977,6 +977,15 @@ _, err = c.SoftwareUpdates().AddUpdateConsent(ctx, peer, softwareupdate.Target{
 })
 ```
 
+`Images.Store` takes the image as a byte slice. `Images.StoreFrom(ctx, r,
+mode, info)` takes it from a reader — an upload's body, a staging file —
+and, on a `softwareupdate.BlobStreamer` backend, writes it into a new file
+as it reads it, checks it on the way, and commits only an image that
+passes: a refused one leaves no file and a stored image of the same name
+as it was. Its records and errors are `Store`'s for the same bytes; it does
+not bound the size, so the caller limits the reader. Without a
+`BlobStreamer` it reads the image whole and calls `Store`.
+
 A store without a ledger offers stored images only. `ImagesConfig.Ledger`
 (a `dcl.OTAVersions` with a `dcl.Client` for the production ledger, the
 test-net ledger or both) turns the ledger lookups and the downloads on:

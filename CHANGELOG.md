@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `controller/softwareupdate`: `Images.StoreFrom(ctx, r io.Reader, mode, info)` stores an image read from `r` without holding it in memory when the store's `Blobs` implements `BlobStreamer` (issue 707): the header names the file, the image is written into a new file as it is read and checked on the way with `Store`'s checks, and only an image that passes is committed — a refused one leaves no file, and a stored image of the same name stays as it was. It returns `Store`'s record and `Store`'s errors for the same bytes; it does not bound the size (the caller limits `r`). Without a `BlobStreamer` it reads `r` whole and calls `Store`.
+
 ### Changed
 
 - **Breaking:** `controller/softwareupdate`: `Config.AllowLocalImages` (and `controller.OTAConfig.AllowLocalImages`, default off) offers the stored local images — those the host stored with `ModeLocal` — in the update check and at QueryImage, and `AllowTestImages` no longer offers them: it asks the test-net ledger and offers stored test-net images only (issue 708, by_design `BD-Matter-OTAManager-LocalImagesOwnGate`). A host that uploads its vendor's production image no longer has to admit the test ledger to offer it. `CheckOptions.StoredModes` names the stored modes `Images.CheckForUpdate` considers whatever `IsProduction` says; nil keeps the selection by `IsProduction`; with the slice field `softwareupdate.CheckOptions` is no longer comparable. Migration: a host that stores images with `ModeLocal` and set `AllowTestImages: true` to offer them sets `AllowLocalImages: true` — beside `AllowTestImages` only when it wants the test-net ledger and test-net images too (matter.js's `allowTestOtaImages` is both). Known consumers: go-fabric-server `internal/daemon/ota.go`, `controllerapi/harness_test.go` and `controllerapi/ota_e2e_test.go`, go-fabric-ui `fabricui/gofabric/updates_e2e_test.go`.

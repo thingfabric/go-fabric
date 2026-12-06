@@ -222,7 +222,7 @@ type Config struct {
 	// (BD-Matter-OTAManager-LocalImagesOwnGate).
 	AllowTestImages bool
 	// AllowLocalImages offers the stored local images — those the host
-	// stored itself ([Images.Store] with [ModeLocal]) —
+	// stored itself ([Images.Store], [Images.StoreFrom] with [ModeLocal]) —
 	// in the check and at QueryImage, independent of AllowTestImages;
 	// default false. The obsolete-image cleanup leaves local images stored
 	// either way.

@@ -515,7 +515,8 @@ func fileName(vid, pid uint16, mode Mode, version uint32) string {
 // removes it. Store and [Images.DownloadUpdate] of one file name run one
 // at a time. A provenance record that cannot be removed before the image
 // is written fails the call with [ErrOTA] and nothing is written (review
-// II, 5b-dcl R9).
+// II, 5b-dcl R9). Store holds the whole image in memory; [Images.StoreFrom]
+// stores one from a reader without that.
 func (i *Images) Store(ctx context.Context, image []byte, mode Mode, info *UpdateInfo) (StoredImage, error) {
 	h, err := checkImage(image, info)
 	if err != nil {
@@ -530,11 +531,81 @@ func (i *Images) Store(ctx context.Context, image []byte, mode Mode, info *Updat
 	return i.store(ctx, name, image, info)
 }
 
+// StoreFrom is [Images.Store] for an image read from r, without holding it
+// in memory when the store's Blobs implements [BlobStreamer]: the header
+// is read first and names the file, then the image is written into a new
+// file of that name as it is read, and checked on the way — the file
+// (storeValidation) and, when info is given, its header against info's
+// vendor, product and version, as Store checks. Only an image that passes
+// is committed; a refused one is aborted, so it leaves no file, and a
+// stored image of the same name stays as it was. It returns Store's record
+// and Store's errors for the same bytes; a read error of r ends it with
+// [ErrOTA] wrapping that error. StoreFrom does not bound the size of the
+// image: the caller bounds r (an upload's limit). Without a BlobStreamer it
+// reads r whole and calls Store.
+//
+// matter.js stores from a stream too (store(stream, updateInfo, mode),
+// DclOtaUpdateService.ts:562-567 at db91886c), writes the file first and
+// checks it read back (:590-614); here, as in Store, the check comes
+// before the file is visible (BD-Matter-OtaImageDigestAtStore).
+func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *UpdateInfo) (StoredImage, error) {
+	s, ok := i.blobs.(BlobStreamer)
+	if !ok {
+		image, err := io.ReadAll(r)
+		if err != nil {
+			return StoredImage{}, fmt.Errorf("%w: read image: %w", ErrOTA, err)
+		}
+		return i.Store(ctx, image, mode, info)
+	}
+	h, _, raw, err := otaimage.ReadHeader(r)
+	if err != nil {
+		return StoredImage{}, fmt.Errorf("%w: %w", ErrOTA, err)
+	}
+	name := fileName(h.VendorID, h.ProductID, mode, h.SoftwareVersion)
+	unlock, err := i.names.lock(ctx, name)
+	if err != nil {
+		return StoredImage{}, err
+	}
+	defer unlock()
+	w, err := s.CreateBlob(ctx, name)
+	if err != nil {
+		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
+	}
+	if _, err := checkStream(io.TeeReader(io.MultiReader(bytes.NewReader(raw), r), w), info); err != nil {
+		_ = w.Abort()
+		return StoredImage{}, err
+	}
+	// The provenance record of a former image of the name goes before the
+	// new bytes are visible, as store removes it before Put.
+	if err := i.forgetOrigin(ctx, name); err != nil {
+		_ = w.Abort()
+		return StoredImage{}, err
+	}
+	if err := w.Commit(); err != nil {
+		_ = w.Abort()
+		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
+	}
+	var spec uint32
+	if info != nil {
+		spec = info.SpecificationVersion
+	}
+	i.recordMeta(ctx, name, spec)
+	i.recordOrigin(ctx, name, info)
+	i.log.Debug("ota.images.stored", slog.String("file", name))
+	st, _ := i.entry(ctx, name)
+	return st, nil
+}
+
 // checkImage is Store's check of a whole image before it is kept: the
 // file (storeValidation) and, when info is given, its header against
 // info's vendor, product and version.
 func checkImage(image []byte, info *UpdateInfo) (otaimage.Header, error) {
-	h, err := otaimage.ValidateFile(bytes.NewReader(image), storeValidation(info))
+	return checkStream(bytes.NewReader(image), info)
+}
+
+// checkStream is checkImage over an image read from r, to its end.
+func checkStream(r io.Reader, info *UpdateInfo) (otaimage.Header, error) {
+	h, err := otaimage.ValidateFile(r, storeValidation(info))
 	if err != nil {
 		return otaimage.Header{}, fmt.Errorf("%w: %w", ErrOTA, err)
 	}

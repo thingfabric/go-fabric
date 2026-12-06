@@ -6326,7 +6326,15 @@ decision 2026-11-02). Reasoning: the store is the one place that reads the
 whole file once; a digest failure at serve time would surface as a device's
 failed download. Pinned by `TestImagesStoreValidatesFileParity`. The reuse
 check of `Images.DownloadUpdate` validates a stored image the same way, as
-matter.js's `#checkStoredImage` runs `#verifyUpdate` on it (`:433-451`).
+matter.js's `#checkStoredImage` runs `#verifyUpdate` on it (`:433-451`). The order differs too: matter.js's `store(stream, updateInfo, mode)`
+(`DclOtaUpdateService.ts:562-567` at `db91886c`) writes the file first
+(`writeFromStream`, `:590`), reads it back for `#verifyUpdate` (`:593`) and
+deletes file and metadata when that fails (`:600-614`); `Images.Store`
+checks before `Put`, and `Images.StoreFrom` (go-fabric#707) checks the
+image as it streams it into an uncommitted file and commits only one that
+passes — a refused image is never visible and leaves a stored image of the
+same name as it was. Pinned by `TestImagesStoreFromAsStore` and
+`TestImagesStoreFromRefusedKeepsTheStoredImage`.
 
 ### BD-Matter-OtaImages-DeleteProductWithoutMode — `Images.Delete` narrows by product without a mode too
 
