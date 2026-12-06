@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
   "entry_points": 11129,
-  "initializers": 382,
+  "initializers": 384,
   "entry_packages": [
     ".",
     "bdx",
@@ -247,6 +247,8 @@
     "internal/reportchunk",
     "internal/serialqueue",
     "internal/sessionseam",
+    "internal/sessionturn",
+    "internal/specbase",
     "internal/valueenc",
     "internal/valuejson",
     "logring",
@@ -306,9 +308,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27639,
-    "reachable": 21465,
-    "whitelisted": 6154,
+    "total_exported": 27638,
+    "reachable": 21463,
+    "whitelisted": 6155,
     "unreachable": 20
   },
   "by_package": [
@@ -398,7 +400,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3403,
+      "line": 3404,
       "kind": "method"
     },
     {
@@ -758,7 +760,7 @@
       "identifier": "SessionIntervals",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "bridge/bridge.go",
-      "line": 425
+      "line": 426
     },
     {
       "package": "bridge",
@@ -4377,14 +4379,14 @@
       "identifier": "TestFabricLeavingFlushesTheInvokingSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fabric_leaving_flush_test.go",
-      "line": 28
+      "line": 29
     },
     {
       "package": "bridge",
       "identifier": "TestFabricLeavingKeepsTheTurnWithoutSubscriptions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fabric_leaving_flush_test.go",
-      "line": 85
+      "line": 86
     },
     {
       "package": "bridge",
@@ -5351,13 +5353,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/appliance_clusters_wire_test.go",
       "line": 344
-    },
-    {
-      "package": "bridge",
-      "identifier": "TestLeaveSessionOrder",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/session_order_test.go",
-      "line": 13
     },
     {
       "package": "bridge",
@@ -8906,7 +8901,7 @@
       "identifier": "TestTCPCloseEvictsSessionBoundByHandlerInFlight",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_close_inflight_test.go",
-      "line": 33
+      "line": 34
     },
     {
       "package": "bridge",
@@ -10705,7 +10700,7 @@
       "identifier": "TestMessageExchangeOnTransmitted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/messageexchange_parity_matterjs_test.go",
-      "line": 653
+      "line": 652
     },
     {
       "package": "client/exchange",
@@ -15591,14 +15586,14 @@
       "identifier": "TestDecodeRequestRefusal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/vocabulary_internal_test.go",
-      "line": 114
+      "line": 107
     },
     {
       "package": "cluster/spec",
       "identifier": "TestElementIDChecks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/vocabulary_internal_test.go",
-      "line": 76
+      "line": 69
     },
     {
       "package": "cluster/spec",
@@ -15633,7 +15628,7 @@
       "identifier": "TestVocabSeamInstalled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/vocabulary_internal_test.go",
-      "line": 135
+      "line": 128
     },
     {
       "package": "cluster/spec",
@@ -20295,7 +20290,7 @@
       "identifier": "TestCheckInStateRefusesAnUndefinedAttribute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/specserver/server_internal_test.go",
-      "line": 76
+      "line": 47
     },
     {
       "package": "cluster/specserver",
@@ -20394,13 +20389,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/specserver/dotted_bound_internal_test.go",
       "line": 33
-    },
-    {
-      "package": "cluster/specserver",
-      "identifier": "TestUnderlying",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/specserver/server_internal_test.go",
-      "line": 45
     },
     {
       "package": "cluster/specserver",
@@ -25524,14 +25512,14 @@
       "identifier": "TestHeld5bDclF6",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/guard_proxy_dial_test.go",
-      "line": 19
+      "line": 20
     },
     {
       "package": "controller/dcl",
       "identifier": "TestHeld5bDclR8",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/guard_proxy_dial_test.go",
-      "line": 54
+      "line": 55
     },
     {
       "package": "controller/dcl",
@@ -26805,7 +26793,7 @@
       "identifier": "TestConnectTargetRefusesAnUnmappedHost",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "dcl/connect_target_ascii_test.go",
-      "line": 15
+      "line": 17
     },
     {
       "package": "dcl",
@@ -26952,21 +26940,21 @@
       "identifier": "TestGuardDropsTheHostsDots",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "dcl/guard_proxy_dial_test.go",
-      "line": 17
+      "line": 19
     },
     {
       "package": "dcl",
       "identifier": "TestHeld5bDclF6Retry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "dcl/guard_proxy_dial_test.go",
-      "line": 33
+      "line": 35
     },
     {
       "package": "dcl",
       "identifier": "TestIPv4Legacy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "dcl/bounds_net_test.go",
-      "line": 239
+      "line": 241
     },
     {
       "package": "dcl",
@@ -27015,14 +27003,14 @@
       "identifier": "TestOTADownloadByURLSchemesAndDestinations",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "dcl/bounds_net_test.go",
-      "line": 210
+      "line": 212
     },
     {
       "package": "dcl",
       "identifier": "TestOTADownloadConnectsToPublicDestinationsOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "dcl/bounds_net_test.go",
-      "line": 117
+      "line": 119
     },
     {
       "package": "dcl",
@@ -27036,7 +27024,7 @@
       "identifier": "TestOTADownloadRefusesARedirectFromHTTPSToHTTP",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "dcl/bounds_net_test.go",
-      "line": 28
+      "line": 30
     },
     {
       "package": "dcl",
@@ -27071,7 +27059,7 @@
       "identifier": "TestPublicDestination",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "dcl/bounds_net_test.go",
-      "line": 68
+      "line": 70
     },
     {
       "package": "dcl",
@@ -27218,21 +27206,21 @@
       "identifier": "TestAheadThermostatEnabled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/surface_ahead_test.go",
-      "line": 156
+      "line": 152
     },
     {
       "package": "device",
       "identifier": "TestAheadThermostatNotSelected",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/surface_ahead_test.go",
-      "line": 131
+      "line": 127
     },
     {
       "package": "device",
       "identifier": "TestAheadThermostatSchedulesNeedNoExtension",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/surface_ahead_test.go",
-      "line": 96
+      "line": 95
     },
     {
       "package": "device",
@@ -30197,13 +30185,6 @@
     },
     {
       "package": "examples/reference-bridge",
-      "identifier": "TestApplyOTAHarnessFailsWhenTheSeamRefuses",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "examples/reference-bridge/ota_test.go",
-      "line": 284
-    },
-    {
-      "package": "examples/reference-bridge",
       "identifier": "TestAttestationConfig",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/attestation_test.go",
@@ -30585,7 +30566,7 @@
       "identifier": "TestDumpSurfaceWithThermostatSchedules",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/surface_test.go",
-      "line": 109
+      "line": 108
     },
     {
       "package": "examples/reference-bridge",
@@ -30662,7 +30643,7 @@
       "identifier": "TestFormatSurface",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/surface_test.go",
-      "line": 155
+      "line": 148
     },
     {
       "package": "examples/reference-bridge",
@@ -30876,6 +30857,13 @@
     },
     {
       "package": "examples/reference-bridge",
+      "identifier": "TestOTAHarnessConfig",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/ota_test.go",
+      "line": 284
+    },
+    {
+      "package": "examples/reference-bridge",
       "identifier": "TestOTAProviderFlag",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/ota_provider_test.go",
@@ -30907,7 +30895,7 @@
       "identifier": "TestOtaApplierRemovesTheImageWhenItCannotKeepIt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/ota_test.go",
-      "line": 302
+      "line": 308
     },
     {
       "package": "examples/reference-bridge",
@@ -30921,7 +30909,7 @@
       "identifier": "TestOtaHarnessRestartEndsWithTheDaemon",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/ota_test.go",
-      "line": 345
+      "line": 351
     },
     {
       "package": "examples/reference-bridge",
@@ -31096,7 +31084,7 @@
       "identifier": "TestSurfacePolicies",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/surface_test.go",
-      "line": 132
+      "line": 124
     },
     {
       "package": "examples/reference-bridge",
@@ -31383,7 +31371,7 @@
       "identifier": "TestReferenceController",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-controller/cli/main_test.go",
-      "line": 340
+      "line": 339
     },
     {
       "package": "examples/reference-controller/cli",
@@ -31397,7 +31385,7 @@
       "identifier": "TestReferenceControllerOTA",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-controller/cli/main_test.go",
-      "line": 527
+      "line": 526
     },
     {
       "package": "examples/reference-controller/cli",
@@ -35201,6 +35189,34 @@
       "line": 16
     },
     {
+      "package": "internal/sessionturn",
+      "identifier": "TestLeave",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/sessionturn/sessionturn_test.go",
+      "line": 13
+    },
+    {
+      "package": "internal/sessionturn",
+      "identifier": "TestLeaveNilRelease",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/sessionturn/sessionturn_test.go",
+      "line": 28
+    },
+    {
+      "package": "internal/specbase",
+      "identifier": "TestBitWidth",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/specbase/specbase_test.go",
+      "line": 38
+    },
+    {
+      "package": "internal/specbase",
+      "identifier": "TestUnderlying",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/specbase/specbase_test.go",
+      "line": 9
+    },
+    {
       "package": "logring",
       "identifier": "TestConcurrent",
       "reason": "auto-whitelist:pattern=test-file",
@@ -36542,7 +36558,7 @@
       "identifier": "TestBuildOtaRequestorTransferProtocols",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/ota_owner_internal_test.go",
-      "line": 60
+      "line": 19
     },
     {
       "package": "node",
@@ -36759,7 +36775,7 @@
       "identifier": "TestCaseAdapterTTLIsABackstop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_adapter_ttl_internal_test.go",
-      "line": 19
+      "line": 17
     },
     {
       "package": "node",
@@ -36977,13 +36993,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/wiring_internal_test.go",
       "line": 70
-    },
-    {
-      "package": "node",
-      "identifier": "TestOtaApplierCloseWaitsForTheRestart",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "node/ota_owner_internal_test.go",
-      "line": 21
     },
     {
       "package": "node",
@@ -38492,6 +38501,13 @@
     },
     {
       "package": "secure/operational",
+      "identifier": "TestManagerCloseEntryClosesOnlyThatEntry",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/operational/seam_test.go",
+      "line": 41
+    },
+    {
+      "package": "secure/operational",
       "identifier": "TestNewManager_SeedsRandomInitialSessionID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/manager_session_seed_test.go",
@@ -38734,13 +38750,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/sessionmanager_parity_matterjs_test.go",
       "line": 156
-    },
-    {
-      "package": "secure/operational",
-      "identifier": "TestSessionSeamCloseEntryClosesOnlyThatEntry",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "secure/operational/seam_test.go",
-      "line": 41
     },
     {
       "package": "secure/operational",
