@@ -200,3 +200,44 @@ Owner-Entscheidungen R1–R9 oben; R6 = Issue #713 (vor dem Release). Worktree `
 :353 statt :384) — Fable-Briefs verlangen „bis zum Speichern/zur Antwort lesen". citecheck-Drift entsteht auch durch
 einen Bezeichner neben einem neuen Zitat; nach jedem Kommentar mit Zitat `make cite-report` vor dem Guard-Lauf.
 Agenten senden ihren Bericht bei Hintergrundarbeit mehrfach — nach Erhalt per SendMessage beenden.
+
+## PR B ∥ C — Planung und Entscheidungen (Owner, 2026-12-06, Wizard)
+
+Fable-Pläne: `notes/review/plan-pr-b.md` (B0–B9), `notes/review/plan-pr-c.md` (C0–C8; #705–#709 nicht mehr
+enthalten, v0.35.0). Pfadabgleich der beiden Inventare (Koordinator, Skript im Scratchpad, Matrix Brief × Brief
+ohne CHANGELOG/README/notes/docs/script): B6/B7 überschneiden jeden C-Brief außer C0/C8, C5 jeden B-Brief ab B4;
+überschneidungsfrei sind B0∥C0∥C1, B5∥C2, C1∥C3, B4∥C2. R9 („B ∥ C") ist damit nur wellenweise erfüllbar.
+
+**Entscheidungen (alle wie empfohlen):**
+- **S1 Schnitt:** eine gemeinsame Folge auf einem Wellen-Branch, zwei PRs.
+  W0 B0∥C0∥C1 · W1 B1∥B2∥B3∥B4 · W2 B5∥C2 · W3 C3 · W4 B6 (allein) · W5 B7 (allein) · W6 C4∥C5 (C5 ohne
+  `cluster/core`, im Brief prüfen) · W7 C6 · W8 B8 · W9 C7 (Alias-Sweep, allein) · W10 B9+C8 (ein Abschluss).
+  PR 1 = W0–W3 (Seams, Sicherheit, Controller, OTA, Bridge-Ports), PR 2 = W4–W10.
+- **S2 Beobachter:** C0 liefert `internal/observe` (`On…(fn) (stop func())`); B5 baut darauf die vier
+  facadeseam-Abos und die ACL-Operation; C4 nur Rolle, Slot, Sicht. Kein `internal/listeners`.
+- **B-O2** `MatterRead(ctx, attrID)`, `FabricScopedReader` geht auf. **B-O3** `changed []datatype.AttributeID`.
+  **B-O4** Subject explizit bis `im.Dispatcher`/`ACLChecker`, zu Servern `contract.SubjectOf(ctx)`, fehlend =
+  fail-closed. **B-O5** E13 nur Signer-Form; Keystore-Port mit E14 (PR D). **B-O6**
+  `(*Bridge).OperationalResolverAttached() bool` in B0. **B-O7** `(*AccessControl).EnsureEntry(ctx, entry)
+  (added bool, err error)`.
+- **C-O3** Aliase nur in `node`, `controller`, `device`, `controller/client`. **C-O4** überall
+  `New…(Config) (*T, error)`, `NewServer` → `New`. **C-O5** `Set(patch)` mit generiertem `Patch`;
+  `AttributeSetter` und B4-`Tx` nehmen `specserver.Patch`. **C-O6** Implementierung nach
+  `controller/internal/updates`, schmale Fassade (docscheck für verschachteltes `internal/` in C2 prüfen).
+  **C-O7** sechs Pflicht-Ports (ACLLister oder `endpoint.UnenforcedACL`, SessionLookup, SessionRegistry,
+  AckTracker, SubscriptionManager, CaseHandlerProvider). **C-O8** `node.OTAConfig.CanConsent`, Default false.
+  **C-O9** `Root()` behält Felder, ersetzende Setter fallen, Fassaden-Ports nach `Start` nicht ersetzbar.
+
+**Folgen für die Briefs:** B4 nimmt `specserver.Patch` (C-O5) — die Form legt C's Plan fest, B übernimmt; die
+Setter-/Config-Namen aus B1/B3 folgen E9 (C-O4); `nodeseam.UseOTAHarness` fällt mit C-O8 in C1, B8 lässt es aus.
+
+**#715-Fund (2026-12-06):** `certification families (commissioning)` rot — TC-CGEN-2.5: `TCUpdateDeadline` gab
+`spec.Nullable[uint32]` an den Bridge-Writer, seit E6 FAILURE. Fix 62205a590 (nil/uint32, Test über
+`bridge.AttributeValueTLV`, rot→grün). Lehre: der chip-tool-Lauf vor dem PR deckte CGEN nicht ab — bei E6-artigen
+Änderungen am Writer die Familie `commissioning` mitlaufen lassen.
+**#715 zweiter Fund:** `coverage floor` rot durch `fatal error: send on synctest channel from outside bubble` —
+net's Resolver-Semaphor (`net/dnsclient_unix.go:386`, `sync.Once`) wurde in einer Bubble angelegt (mDNS
+Host-Namen-Prüfung beim Start), später von außen benutzt. Flake, unabhängig vom Fix. 58cfa5d8e: bridge-`TestMain`
+löst `localhost` vor allen Tests auf. Offen für **B3** (fasst mDNS an): `node`, `examples/reference-bridge`,
+`controller/*` starten ebenfalls Bridges in Bubbles — dort den System-Resolver in Tests per Injektion fernhalten
+statt je Paket ein Warm-up.
