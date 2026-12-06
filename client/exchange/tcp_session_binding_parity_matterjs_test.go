@@ -17,6 +17,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -63,8 +64,8 @@ func (c *fakeChannel) isClosed() bool {
 func sessionOn(t *testing.T, m *Manager, id uint16, ch Channel) *Session {
 	t.Helper()
 	s, err := m.NewSecureSession(SecureSessionConfig{
-		ID: id, Addr: m.AttachChannel(ch), FabricIndex: 1,
-		Channel:        channel.Config{EncryptKey: keyI2R, DecryptKey: keyR2I, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7000 + id},
+		ID: datatype.SessionID(id), Addr: m.AttachChannel(ch), FabricIndex: 1,
+		Channel:        channel.Config{EncryptKey: keyI2R, DecryptKey: keyR2I, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: datatype.SessionID(0x7000 + id)},
 		PeerParameters: PeerParameters(nil),
 	})
 	if err != nil {

@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
@@ -38,7 +40,7 @@ type scripted struct {
 	m       *exchange.Manager
 	script  func(opcode uint8, payload []byte) (reply, bool)
 	mu      sync.Mutex
-	counter uint32
+	counter datatype.MessageCounter
 	sent    []uint8
 	reports []exchange.StatusReport
 }

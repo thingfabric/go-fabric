@@ -11,6 +11,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -136,7 +138,7 @@ func TestHandlerNotForUnsecuredOrSecureChannel(t *testing.T) {
 
 // unsecuredRequest delivers a peer-initiated unsecured message from source
 // node id src.
-func unsecuredRequest(m *Manager, src uint64, counter uint32, xid, protocol uint16, opcode uint8, payload []byte) {
+func unsecuredRequest(m *Manager, src uint64, counter datatype.MessageCounter, xid datatype.ExchangeID, protocol uint16, opcode uint8, payload []byte) {
 	hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: src}
 	proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: opcode, ExchangeID: xid, ProtocolID: protocol}
 	m.HandleDatagram(append(append(hdr.Marshal(), proto.Marshal()...), payload...), peerAddr)

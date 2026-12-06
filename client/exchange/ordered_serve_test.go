@@ -51,7 +51,7 @@ func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {
 	onReceive := func(msg *Message, _ bool) {
 		mu.Lock()
 		defer mu.Unlock()
-		counters = append(counters, msg.Counter)
+		counters = append(counters, uint32(msg.Counter))
 		if len(counters) == burst {
 			close(all)
 		}

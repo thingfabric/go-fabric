@@ -215,11 +215,11 @@ func TestManagerSuppressNextStartUpParity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			r := newManagerRig(t, func(c *Config) {
-				c.SessionID = func(p Peer) (uint16, bool) { return tc.session, p == testPeer }
+				c.SessionID = func(p Peer) (datatype.SessionID, bool) { return datatype.SessionID(tc.session), p == testPeer }
 			})
 			r.queue(2, statusPtr(tc.status))
 			r.m.mu.Lock()
-			r.m.startUpSuppress[testPeer] = tc.suppress
+			r.m.startUpSuppress[testPeer] = datatype.SessionID(tc.suppress)
 			r.m.mu.Unlock()
 			r.m.onSoftwareVersionChanged(testPeer, 1, true)
 			if failed, _ := r.counts(); failed != tc.wantFailed {

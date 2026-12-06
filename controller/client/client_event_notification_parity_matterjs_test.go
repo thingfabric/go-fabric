@@ -303,7 +303,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 			sessions := sp.pair.Device.Node().SessionDiagnostics().Sessions
 			ids := make([]uint16, 0, len(sessions))
 			for _, s := range sessions {
-				ids = append(ids, s.ID)
+				ids = append(ids, uint16(s.ID))
 			}
 			return ids
 		}
@@ -313,7 +313,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		// (subscription.Manager.CloseSession closes, never terminates).
 		if err := sp.pair.Device.Act(func(n *node.Node) error {
 			for _, id := range sessions {
-				n.Subscriptions().CloseSession(id)
+				n.Subscriptions().CloseSession(datatype.SessionID(id))
 			}
 			return nil
 		}); err != nil {

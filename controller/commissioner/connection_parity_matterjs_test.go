@@ -37,6 +37,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
@@ -230,7 +231,7 @@ func (h *ccHarness) session() *exchange.Session {
 	id := h.nextID
 	h.mu.Unlock()
 	key := make([]byte, 16)
-	s, err := h.mgr.NewSecureSession(exchange.SecureSessionConfig{ID: id, Addr: deviceAddr, Channel: channel.Config{EncryptKey: key, DecryptKey: key, PeerSessionID: id}, PeerParameters: exchange.PeerParameters(nil)})
+	s, err := h.mgr.NewSecureSession(exchange.SecureSessionConfig{ID: datatype.SessionID(id), Addr: deviceAddr, Channel: channel.Config{EncryptKey: key, DecryptKey: key, PeerSessionID: datatype.SessionID(id)}, PeerParameters: exchange.PeerParameters(nil)})
 	if err != nil {
 		panic(err)
 	}

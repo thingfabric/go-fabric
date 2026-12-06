@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -50,7 +51,7 @@ func TestInboundConnectionWithASessionIsNotReclaimedAsSessionless(t *testing.T) 
 		t.Fatal(err)
 	}
 	t.Cleanup(mgr.Close)
-	const sid = uint16(0x0101)
+	const sid = datatype.SessionID(0x0101)
 	handle := inboundTCPHandler(mgr)
 	handled := make(chan struct{}, 4)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -58,9 +59,9 @@ func TestInboundConnectionWithASessionIsNotReclaimedAsSessionless(t *testing.T) 
 	go func() {
 		defer close(served)
 		_ = l.Serve(ctx, func(conn *tcp.Conn, msg []byte, release func()) {
-			if mgr.Session(sid) == nil { // the session established on this connection
+			if mgr.Session(datatype.SessionID(sid)) == nil { // the session established on this connection
 				if _, err := mgr.NewSecureSession(exchange.SecureSessionConfig{
-					ID: sid, Addr: mgr.AttachChannel(conn), FabricIndex: 1,
+					ID: datatype.SessionID(sid), Addr: mgr.AttachChannel(conn), FabricIndex: 1,
 					Channel: channel.Config{EncryptKey: bytes.Repeat([]byte{0xAA}, 16), DecryptKey: bytes.Repeat([]byte{0xBB}, 16), LocalNodeID: 1, PeerNodeID: 2, PeerSessionID: 0x0202},
 				}); err != nil {
 					t.Error(err)
@@ -77,7 +78,7 @@ func TestInboundConnectionWithASessionIsNotReclaimedAsSessionless(t *testing.T) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = a.Close() })
-	msg := append((&message.Header{SessionID: sid, MessageCounter: 1}).Marshal(), bytes.Repeat([]byte{0xCC}, 24)...)
+	msg := append((&message.Header{SessionID: datatype.SessionID(sid), MessageCounter: 1}).Marshal(), bytes.Repeat([]byte{0xCC}, 24)...)
 	if _, err := a.Write(framed(msg)); err != nil {
 		t.Fatal(err)
 	}

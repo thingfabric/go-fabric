@@ -13,6 +13,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ble"
@@ -29,7 +31,7 @@ func echo(t *testing.T, got chan<- message.ProtocolHeader) *bletest.Peripheral {
 	return &bletest.Peripheral{
 		Address: "11:22:33:44:55:66", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001, ATTMTU: 100,
 		Serve: func(conn *btp.Conn) (func([]byte), func()) {
-			var counter uint32 = 7
+			var counter datatype.MessageCounter = 7
 			return func(msg []byte) {
 				hdr, hl, err := message.UnmarshalHeader(msg)
 				if err != nil {

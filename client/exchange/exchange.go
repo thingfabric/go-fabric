@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -21,19 +23,19 @@ import (
 // Message is one message received on an exchange.
 type Message struct {
 	// Counter is the message counter of the packet header.
-	Counter uint32
+	Counter datatype.MessageCounter
 	// ProtocolID and Opcode name the message.
 	ProtocolID uint16
 	Opcode     uint8
 	// ExchangeID is the exchange the message belongs to.
-	ExchangeID uint16
+	ExchangeID datatype.ExchangeID
 	// Initiator is the sender's I flag.
 	Initiator bool
 	// RequiresAck is the R flag; HasAck and AckCounter the piggybacked
 	// acknowledgement.
 	RequiresAck bool
 	HasAck      bool
-	AckCounter  uint32
+	AckCounter  datatype.MessageCounter
 	// Payload is the application payload.
 	Payload []byte
 }
@@ -163,10 +165,10 @@ type ReceiveOptions struct {
 
 // pending is the reliable message an exchange waits to have acknowledged.
 type pending struct {
-	counter    uint32
+	counter    datatype.MessageCounter
 	datagram   []byte
 	hasAck     bool
-	ackCounter uint32
+	ackCounter datatype.MessageCounter
 	started    time.Time
 	done       chan sendResult
 	resolved   bool
@@ -193,7 +195,7 @@ func (p *pending) resolve(msg *Message, err error) {
 type Exchange struct {
 	m                *Manager
 	session          *Session
-	id               uint16
+	id               datatype.ExchangeID
 	protocol         uint16
 	suppressPeerLoss bool
 	initiator        bool
@@ -293,7 +295,7 @@ func (x *Exchange) releaseHeldLocked() {
 
 // newExchange builds an exchange we initiate (initiator) or one the peer
 // opened; index is its key in the manager's table.
-func newExchange(m *Manager, s *Session, id, protocol uint16, initiator bool, opts Options) *Exchange {
+func newExchange(m *Manager, s *Session, id datatype.ExchangeID, protocol uint16, initiator bool, opts Options) *Exchange {
 	index := uint32(id)
 	if initiator {
 		index |= initiatedExchangeFlag
@@ -322,7 +324,7 @@ func newExchange(m *Manager, s *Session, id, protocol uint16, initiator bool, op
 }
 
 // ID is the exchange id.
-func (x *Exchange) ID() uint16 { return x.id }
+func (x *Exchange) ID() datatype.ExchangeID { return x.id }
 
 // SetQueueNotifier installs fn, called on the receive goroutine with every
 // message the exchange queues for [Exchange.Next], just before it is
@@ -550,7 +552,7 @@ func (x *Exchange) reportsPeerLoss(suppressed bool) bool {
 // transmitLocked frames and sends one message. ackFor is the counter a
 // standalone ack acknowledges, nil for any other message. It returns the
 // pending entry of a reliable message.
-func (x *Exchange) transmitLocked(opcode uint8, payload []byte, ackFor *uint32) (*pending, error) {
+func (x *Exchange) transmitLocked(opcode uint8, payload []byte, ackFor *datatype.MessageCounter) (*pending, error) {
 	isAck := ackFor != nil
 	// Without MRP nothing asks for an acknowledgement and no standalone
 	// ack is sent (MessageExchange.ts:660, :666-668).

@@ -68,7 +68,7 @@ func (c *fakeConn) Send(to *net.UDPAddr, payload []byte) error {
 		if c.to == nil {
 			c.to = map[uint32]*net.UDPAddr{}
 		}
-		c.to[hdr.MessageCounter] = to
+		c.to[uint32(hdr.MessageCounter)] = to
 	}
 	c.mu.Unlock()
 	c.ch <- append([]byte(nil), payload...)
@@ -98,7 +98,7 @@ type scripted struct {
 	conn    *fakeConn
 	session *exchange.Session
 	peer    *channel.Session
-	counter uint32
+	counter datatype.MessageCounter
 }
 
 func newScripted(t *testing.T) *scripted {
@@ -170,7 +170,7 @@ func (s *scripted) next(t *testing.T) msg {
 			if proto.ProtocolID == 0 && proto.Opcode == 0x10 { // standalone ack
 				continue
 			}
-			return msg{hdr: hdr, proto: proto, payload: plain[pl:], to: s.conn.dest(hdr.MessageCounter)}
+			return msg{hdr: hdr, proto: proto, payload: plain[pl:], to: s.conn.dest(uint32(hdr.MessageCounter))}
 		case <-time.After(5 * time.Second):
 			t.Fatal("the manager sent nothing")
 			return msg{}

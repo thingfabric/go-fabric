@@ -49,7 +49,7 @@ func (h *msgLog) has(msg string) bool {
 // session.
 func (sr *scriptedRegistry) pushEvents(t *testing.T, id uint32, events ...im.EventReport) {
 	t.Helper()
-	sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: uint16(0x7000 + sr.counter), ProtocolID: im.InteractionModelProtocolID},
+	sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: datatype.ExchangeID(0x7000 + sr.counter), ProtocolID: im.InteractionModelProtocolID},
 		dataReport(t, id, nil, events...))
 }
 
@@ -241,7 +241,7 @@ func (sr *scriptedRegistry) secondSession(t *testing.T) (b *exchange.Session, ch
 func (sr *scriptedRegistry) sendOn(t *testing.T, ch *channel.Session, id uint16, proto message.ProtocolHeader, payload []byte) {
 	t.Helper()
 	sr.counter++
-	hdr := message.Header{SessionID: id, MessageCounter: 0x100 + sr.counter}
+	hdr := message.Header{SessionID: datatype.SessionID(id), MessageCounter: 0x100 + sr.counter}
 	sealed, err := ch.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
 	if err != nil {
 		t.Fatal(err)

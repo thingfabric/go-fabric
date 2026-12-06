@@ -210,7 +210,7 @@ type Config struct {
 	// fallback of the startUp suppression's session
 	// (SoftwareUpdateManager.ts:1045-1047 at db91886c); nil knows
 	// none.
-	SessionID func(p Peer) (uint16, bool)
+	SessionID func(p Peer) (datatype.SessionID, bool)
 
 	// AllowTestImages also offers test-net and local images
 	// (State.allowTestOtaImages, SoftwareUpdateManager.ts:2144 at db91886c,
@@ -473,7 +473,7 @@ type Manager struct {
 	known    map[Peer]SoftwareUpdateInfo
 	// startUpSuppress is internal.pendingStartUpSuppress
 	// (SoftwareUpdateManager.ts:2266 at db91886c).
-	startUpSuppress map[Peer]uint16
+	startUpSuppress map[Peer]datatype.SessionID
 	// observed are the nodes preparePeerForUpdate registered on, with the
 	// software version last seen (the versionUpdateObservers,
 	// SoftwareUpdateManager.ts:2253-2254 at db91886c).
@@ -584,7 +584,7 @@ func New(cfg Config) (*Manager, error) {
 	}
 	m := &Manager{
 		cfg: cfg, clock: clock.Or(cfg.Clock), rand: cfg.Rand, log: cfg.Logger,
-		suppress: true, known: map[Peer]SoftwareUpdateInfo{}, startUpSuppress: map[Peer]uint16{},
+		suppress: true, known: map[Peer]SoftwareUpdateInfo{}, startUpSuppress: map[Peer]datatype.SessionID{},
 		observed: map[Peer]uint32{}, consents: map[Peer]*consent{}, running: map[*announcement]struct{}{},
 		touched:  map[Peer]uint64{},
 		attempts: mattercore.NewOTAUpdateAttempts(cfg.Clock),
@@ -990,7 +990,7 @@ func (m *Manager) onSoftwareVersionChanged(p Peer, newVersion uint32, isStartUp 
 	if isStartUp {
 		if suppressed, ok := m.startUpSuppress[p]; ok {
 			delete(m.startUpSuppress, p)
-			var current uint16
+			var current datatype.SessionID
 			var have bool
 			if m.cfg.SessionID != nil {
 				m.mu.Unlock()
@@ -1910,7 +1910,7 @@ func (m *Manager) forgetGone() {
 		}
 	}
 	maps.DeleteFunc(m.known, func(p Peer, _ SoftwareUpdateInfo) bool { return gone(p) })
-	maps.DeleteFunc(m.startUpSuppress, func(p Peer, _ uint16) bool { return gone(p) })
+	maps.DeleteFunc(m.startUpSuppress, func(p Peer, _ datatype.SessionID) bool { return gone(p) })
 	for p, c := range m.consents {
 		if gone(p) {
 			delete(m.consents, p)

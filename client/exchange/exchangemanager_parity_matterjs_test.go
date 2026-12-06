@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -133,7 +135,7 @@ func TestExchangeManagerInboundSecureMessages(t *testing.T) {
 }
 
 // emUnsecured is unsecuredMessage (ExchangeManagerTest.ts:566-589).
-func emUnsecured(src uint64, counter uint32, opcode uint8, requiresAck bool) []byte {
+func emUnsecured(src uint64, counter datatype.MessageCounter, opcode uint8, requiresAck bool) []byte {
 	hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: src}
 	proto := message.ProtocolHeader{Initiator: true, NeedsAck: requiresAck, Opcode: opcode, ExchangeID: 1, ProtocolID: mrp.SecureChannelProtocolID}
 	return append(hdr.Marshal(), proto.Marshal()...)
@@ -159,7 +161,7 @@ func TestExchangeManagerInboundUnsecuredSessions(t *testing.T) {
 			handled <- struct{}{}
 		})
 		for i := range 3 {
-			m.HandleDatagram(emUnsecured(uint64(i+1), uint32(i+1), mrp.SCOpcodeSigma1, false), peerAddr)
+			m.HandleDatagram(emUnsecured(uint64(i+1), datatype.MessageCounter(i+1), mrp.SCOpcodeSigma1, false), peerAddr)
 			<-handled
 		}
 		for i := 0; i < 1000 && emUnsecuredCount(m) != 0; i++ {

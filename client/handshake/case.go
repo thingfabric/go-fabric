@@ -239,7 +239,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 }
 
 // resume is the Sigma2Resume branch, CaseClient.ts:168-233.
-func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *ResumptionRecord, sessionID uint16, raw []byte) (*exchange.Session, ResumptionRecord, error) {
+func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *ResumptionRecord, sessionID datatype.SessionID, raw []byte) (*exchange.Session, ResumptionRecord, error) {
 	if record == nil {
 		return nil, ResumptionRecord{}, sigma.ErrUnexpectedSigma2Resume
 	}
@@ -285,7 +285,7 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 }
 
 // full is the Sigma2 branch, CaseClient.ts:234-367.
-func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID uint16, raw []byte) (*exchange.Session, ResumptionRecord, error) {
+func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID datatype.SessionID, raw []byte) (*exchange.Session, ResumptionRecord, error) {
 	sigma2, err := sigma.UnmarshalSigma2(raw)
 	if err != nil {
 		return nil, ResumptionRecord{}, fmt.Errorf("%w: malformed Sigma2: %w", ErrUnexpectedData, err)

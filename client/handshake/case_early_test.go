@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -73,14 +74,14 @@ func TestCASEInitiatorReceivesTheResponderMessageBeforeSuccess(t *testing.T) {
 				t.Errorf("Sigma2: %v", err)
 				return
 			}
-			responder = s2.ResponderSessionID
+			responder = uint16(s2.ResponderSessionID)
 		case mrp.SCOpcodeStatusReport:
 			sr, ok := exchange.DecodeStatusReport(payload)
 			if !ok || sr.ProtocolCode != mrp.SCStatusProtocolSessionEstablishmentSuccess {
 				return
 			}
 			once.Do(func() {
-				s := r.serverMgr.Session(responder)
+				s := r.serverMgr.Session(datatype.SessionID(responder))
 				if s == nil {
 					t.Errorf("responder session %d not registered at its Success", responder)
 					return
@@ -139,7 +140,7 @@ func TestCASEInitiatorClosesTheEstablishingSessionWithoutSuccess(t *testing.T) {
 		if opcode, payload, ok := unsecuredMessage(d); ok && opcode == mrp.SCOpcodeSigma1 {
 			if s1, err := sigma.UnmarshalSigma1(payload); err == nil {
 				select {
-				case ids <- s1.InitiatorSessionID:
+				case ids <- uint16(s1.InitiatorSessionID):
 				default:
 				}
 			}
@@ -165,7 +166,7 @@ func TestCASEInitiatorClosesTheEstablishingSessionWithoutSuccess(t *testing.T) {
 	default:
 		t.Fatal("no Sigma1 sent")
 	}
-	if got := r.nodeMgr.Session(id); got != nil {
+	if got := r.nodeMgr.Session(datatype.SessionID(id)); got != nil {
 		t.Fatalf("session %d still registered after the handshake failed (closed %v)", id, got.IsClosed())
 	}
 }

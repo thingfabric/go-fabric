@@ -87,7 +87,7 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 	mgr, err := softwareupdate.New(softwareupdate.Config{
 		Registry: c.reg, Images: images, FabricIndex: c.fabricIndex(), ProviderNodeID: c.fabric.RootNodeID, ProviderEndpoint: OTAProviderEndpoint,
 		VendorID: c.fabric.RootVendorID, Armer: c.armer,
-		SessionID: func(p softwareupdate.Peer) (uint16, bool) {
+		SessionID: func(p softwareupdate.Peer) (datatype.SessionID, bool) {
 			peers := c.live.peers.Load()
 			if peers == nil {
 				return 0, false

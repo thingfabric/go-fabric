@@ -82,7 +82,7 @@ func TestUnsolicitedMessageWithoutAckIsDropped(t *testing.T) {
 		conn.none(t)
 		c := p.reply(0x4242, 0, 0x40, true, nil, nil)
 		ack := decodeUnsecured(t, conn.next(t).bytes)
-		if ack.proto.AckCounter != c || !ack.proto.Initiator || !ack.hdr.HasSourceNodeID || datatype.NodeID(ack.hdr.SourceNodeID) != p.s.NodeID() {
+		if ack.proto.AckCounter != datatype.MessageCounter(c) || !ack.proto.Initiator || !ack.hdr.HasSourceNodeID || datatype.NodeID(ack.hdr.SourceNodeID) != p.s.NodeID() {
 			t.Fatalf("ack = %+v / %+v", ack.hdr, ack.proto)
 		}
 		// An unsecured response for a session we do not have, and a secure
@@ -118,7 +118,7 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 			t.Fatal("HasUnackedMessage false while waiting for the ack")
 		}
 		// The response acknowledges and itself asks for an ack.
-		c := p.reply(x.ID(), 0, mrp.SCOpcodePBKDFParamResponse, true, u32(first.hdr.MessageCounter), []byte{3})
+		c := p.reply(x.ID(), 0, mrp.SCOpcodePBKDFParamResponse, true, counterPtr(first.hdr.MessageCounter), []byte{3})
 		if err := waitErr(t, done); err != nil {
 			t.Fatalf("Send: %v", err)
 		}
@@ -133,13 +133,13 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 		conn.none(t)
 		done = sendAsync(x, mrp.SCOpcodePake1, nil, SendOptions{})
 		second := decodeUnsecured(t, conn.nextOn(t, x).bytes)
-		if !second.proto.HasAck || second.proto.AckCounter != c {
+		if !second.proto.HasAck || second.proto.AckCounter != datatype.MessageCounter(c) {
 			t.Fatalf("second message does not piggyback the ack of %d: %+v", c, second.proto)
 		}
 		// The owed ack's timer was stopped: no standalone ack follows.
 		clock.Advance(StandaloneAckTimeout)
 		conn.none(t)
-		p.reply(x.ID(), 0, mrp.StandaloneAckOpcode, false, u32(second.hdr.MessageCounter), nil)
+		p.reply(x.ID(), 0, mrp.StandaloneAckOpcode, false, counterPtr(second.hdr.MessageCounter), nil)
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
@@ -158,7 +158,7 @@ func TestSecondSendWhileUnackedIsFlowError(t *testing.T) {
 		if err := x.Send(context.Background(), 0x22, nil, SendOptions{}); !errors.Is(err, ErrFlow) {
 			t.Fatalf("second Send = %v, want ErrFlow", err)
 		}
-		p.reply(x.ID(), 0, mrp.StandaloneAckOpcode, false, u32(first.hdr.MessageCounter), nil)
+		p.reply(x.ID(), 0, mrp.StandaloneAckOpcode, false, counterPtr(first.hdr.MessageCounter), nil)
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
@@ -176,20 +176,20 @@ func TestDuplicateIsAckedAtOnceAndNotDelivered(t *testing.T) {
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		done := sendAsync(x, 0x20, nil, SendOptions{})
 		first := decodeUnsecured(t, conn.nextOn(t, x).bytes)
-		c := p.reply(x.ID(), 0, 0x21, true, u32(first.hdr.MessageCounter), []byte{9})
+		c := p.reply(x.ID(), 0, 0x21, true, counterPtr(first.hdr.MessageCounter), []byte{9})
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
 		clock.Advance(StandaloneAckTimeout - time.Millisecond)
 		conn.none(t)
-		p.replyWith(c, x.ID(), 0, 0x21, true, u32(first.hdr.MessageCounter), []byte{9})
+		p.replyWith(datatype.MessageCounter(c), x.ID(), 0, 0x21, true, counterPtr(first.hdr.MessageCounter), []byte{9})
 		dup := decodeUnsecured(t, conn.next(t).bytes)
-		if dup.proto.Opcode != mrp.StandaloneAckOpcode || dup.proto.AckCounter != c || dup.proto.NeedsAck || !dup.proto.Initiator {
+		if dup.proto.Opcode != mrp.StandaloneAckOpcode || dup.proto.AckCounter != datatype.MessageCounter(c) || dup.proto.NeedsAck || !dup.proto.Initiator {
 			t.Fatalf("duplicate ack %+v", dup.proto)
 		}
 		clock.Advance(time.Millisecond)
 		timed := decodeUnsecured(t, conn.next(t).bytes)
-		if timed.proto.Opcode != mrp.StandaloneAckOpcode || timed.proto.AckCounter != c {
+		if timed.proto.Opcode != mrp.StandaloneAckOpcode || timed.proto.AckCounter != datatype.MessageCounter(c) {
 			t.Fatalf("timed ack %+v", timed.proto)
 		}
 		if _, err := x.Next(context.Background(), ReceiveOptions{}); err != nil {
@@ -214,13 +214,13 @@ func TestSecondReliableMessageAcksTheFirstAtOnce(t *testing.T) {
 		x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 		done := sendAsync(x, im.OpcodeReadRequest, nil, SendOptions{})
 		first := decodeUnsecured(t, conn.nextOn(t, x).bytes)
-		c1 := p.reply(x.ID(), im.InteractionModelProtocolID, im.OpcodeReportData, true, u32(first.hdr.MessageCounter), nil)
+		c1 := p.reply(x.ID(), im.InteractionModelProtocolID, im.OpcodeReportData, true, counterPtr(first.hdr.MessageCounter), nil)
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
 		p.reply(x.ID(), im.InteractionModelProtocolID, im.OpcodeReportData, true, nil, nil)
 		ack := decodeUnsecured(t, conn.next(t).bytes)
-		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.AckCounter != c1 || ack.proto.ProtocolID != mrp.SecureChannelProtocolID {
+		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.AckCounter != datatype.MessageCounter(c1) || ack.proto.ProtocolID != mrp.SecureChannelProtocolID {
 			t.Fatalf("ack %+v", ack.proto)
 		}
 		// A message of a foreign protocol is dropped.
@@ -460,13 +460,13 @@ func TestCloseBehaviour(t *testing.T) {
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		done := sendAsync(x, 0x20, nil, SendOptions{})
 		first := decodeUnsecured(t, conn.nextOn(t, x).bytes)
-		c := p.reply(x.ID(), 0, 0x40, true, u32(first.hdr.MessageCounter), nil)
+		c := p.reply(x.ID(), 0, 0x40, true, counterPtr(first.hdr.MessageCounter), nil)
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
 		x.Close()
 		ack := decodeUnsecured(t, conn.next(t).bytes)
-		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.AckCounter != c {
+		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.AckCounter != datatype.MessageCounter(c) {
 			t.Fatalf("Close did not ack: %+v", ack.proto)
 		}
 		<-x.Done()
@@ -483,7 +483,7 @@ func TestCloseBehaviour(t *testing.T) {
 		// The close timer is the maximum of the remaining transmissions; a
 		// message after Close is acked and closes the exchange, a late
 		// standalone ack closes it.
-		p.reply(y.ID(), 0, mrp.StandaloneAckOpcode, false, u32(pending.hdr.MessageCounter), nil)
+		p.reply(y.ID(), 0, mrp.StandaloneAckOpcode, false, counterPtr(pending.hdr.MessageCounter), nil)
 		<-y.Done()
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
@@ -495,7 +495,7 @@ func TestCloseBehaviour(t *testing.T) {
 		z.Close()
 		// Data arriving on a closing exchange is acked and the exchange closed.
 		c = p.reply(z.ID(), 0, 0x21, true, nil, nil)
-		if a := decodeUnsecured(t, conn.next(t).bytes); a.proto.AckCounter != c {
+		if a := decodeUnsecured(t, conn.next(t).bytes); a.proto.AckCounter != datatype.MessageCounter(c) {
 			t.Fatalf("ack on closing exchange %+v", a.proto)
 		}
 		clock.Advance(time.Hour)
@@ -735,8 +735,8 @@ func TestSessionIDAllocation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got = append(got, id)
-			newSecurePair(t, m, id, false)
+			got = append(got, uint16(id))
+			newSecurePair(t, m, uint16(id), false)
 			clock.Advance(time.Second)
 		}
 		if got[0] != 2 || got[1] != 3 || got[2] != 1 {

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -46,7 +48,7 @@ type scripted struct {
 	conn    *fakeConn
 	session *exchange.Session
 	peer    *channel.Session
-	counter uint32
+	counter datatype.MessageCounter
 }
 
 func newScripted(t *testing.T) *scripted {

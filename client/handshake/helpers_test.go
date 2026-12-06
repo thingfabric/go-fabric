@@ -106,10 +106,10 @@ func (r *recorder) unsecuredStatusReports() []exchange.StatusReport {
 			continue
 		}
 		hdr, _, _ := message.UnmarshalHeader(d)
-		if seen[hdr.MessageCounter] {
+		if seen[uint32(hdr.MessageCounter)] {
 			continue
 		}
-		seen[hdr.MessageCounter] = true
+		seen[uint32(hdr.MessageCounter)] = true
 		if sr, ok := exchange.DecodeStatusReport(payload); ok {
 			out = append(out, sr)
 		}

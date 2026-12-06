@@ -17,18 +17,17 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// UnsecuredSessionID is the session id of the unsecured session. Mirrors
-// matter.js packages/protocol/src/codec/MessageCodec.ts:32
-// (UNICAST_UNSECURE_SESSION_ID) at db021da0.
-const UnsecuredSessionID uint16 = 0
+// UnsecuredSessionID is the session id of the unsecured session,
+// [datatype.UnsecuredSessionID].
+const UnsecuredSessionID = datatype.UnsecuredSessionID
 
 // Session is one session of the controller with a peer: the unsecured
 // session a PASE or CASE handshake runs on, or a secure session the
 // handshake established. It is safe for concurrent use.
 type Session struct {
 	m    *Manager
-	id   uint16
-	peer uint16 // the peer's session id, stamped into outbound headers
+	id   datatype.SessionID
+	peer datatype.SessionID // the peer's session id, stamped into outbound headers
 
 	// Secure session state; secure is nil on the unsecured session.
 	secure               *channel.Session
@@ -113,10 +112,10 @@ type Session struct {
 
 // ID is the local session id: [UnsecuredSessionID] for the unsecured
 // session, the id the peer addresses its messages to otherwise.
-func (s *Session) ID() uint16 { return s.id }
+func (s *Session) ID() datatype.SessionID { return s.id }
 
 // PeerSessionID is the peer's session id for this session.
-func (s *Session) PeerSessionID() uint16 { return s.peer }
+func (s *Session) PeerSessionID() datatype.SessionID { return s.peer }
 
 // Addr is the peer's UDP address.
 func (s *Session) Addr() *net.UDPAddr {

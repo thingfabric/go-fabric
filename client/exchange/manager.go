@@ -44,7 +44,7 @@ const initiatedExchangeFlag uint32 = 0x10000
 // sessionIDUpperBound is the largest local session id; ids cycle through
 // 1..sessionIDUpperBound — matter.js session/SessionManager.ts:183
 // (ID_SPACE_UPPER_BOUND = 0xffff), :552-557.
-const sessionIDUpperBound uint16 = 0xFFFF
+const sessionIDUpperBound datatype.SessionID = 0xFFFF
 
 // maxSessionsPerPeer is the number of sessions one peer may hold that it
 // established with us (the CASE responder's): a new CASE does not close
@@ -155,7 +155,7 @@ type Manager struct {
 	closed    bool
 	handlers  map[uint16]ProtocolHandler
 	checkIn   CheckInReceiver
-	sessions  map[uint16]*Session
+	sessions  map[datatype.SessionID]*Session
 	unsecured map[datatype.NodeID]*Session
 	// registrations counts the secure sessions registered so far: the
 	// next one's registration position ([Session].position). Written
@@ -178,9 +178,9 @@ type Manager struct {
 	// that names them and back (channel.go).
 	channels       map[*net.UDPAddr]Channel
 	channelAddrs   map[Channel]*net.UDPAddr
-	exchangeID     uint16
-	nextSessionID  uint16
-	sessionIDLimit uint16
+	exchangeID     datatype.ExchangeID
+	nextSessionID  datatype.SessionID
+	sessionIDLimit datatype.SessionID
 
 	// afterUnsecuredLookup, when set (tests only), runs after an
 	// unsecured message found the session it names, before the message
@@ -213,7 +213,7 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 		counter:         counter,
 		localAdditional: cfg.LocalAdditionalMrpDelay,
 		localFixed:      cfg.LocalFixedMrpBackoff,
-		sessions:        make(map[uint16]*Session),
+		sessions:        make(map[datatype.SessionID]*Session),
 		// unsecured is keyed by our ephemeral initiator node id
 		// (SessionManager.ts:446-454).
 		unsecured:    make(map[datatype.NodeID]*Session),
@@ -223,10 +223,10 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 		channelAddrs: make(map[Channel]*net.UDPAddr),
 		// The exchange counter and the session-id cursor start at a
 		// random value (ExchangeManager.ts:729-734, SessionManager.ts:264).
-		exchangeID:     binary.LittleEndian.Uint16(seed[0:2]),
+		exchangeID:     datatype.ExchangeID(binary.LittleEndian.Uint16(seed[0:2])),
 		sessionIDLimit: sessionIDUpperBound,
 	}
-	m.nextSessionID = binary.LittleEndian.Uint16(seed[2:4])%sessionIDUpperBound + 1
+	m.nextSessionID = datatype.SessionID(binary.LittleEndian.Uint16(seed[2:4]))%sessionIDUpperBound + 1
 	m.lifetime, m.cancelLifetime = context.WithCancel(context.Background())
 	if cfg.LocalParameters != nil {
 		m.local = *cfg.LocalParameters
@@ -404,7 +404,7 @@ func randomOperationalNodeID() (datatype.NodeID, error) {
 // session is closed (the peer is told) and its id reused. Mirrors matter.js
 // SessionManager.ts:504-557 (getNextAvailableSessionId,
 // findOldestInactiveSession, #takeSessionId).
-func (m *Manager) AllocateSessionID(ctx context.Context) (uint16, error) {
+func (m *Manager) AllocateSessionID(ctx context.Context) (datatype.SessionID, error) {
 	m.mu.Lock()
 	for range int(m.sessionIDLimit) {
 		id := m.takeSessionIDLocked()
@@ -431,7 +431,7 @@ func (m *Manager) AllocateSessionID(ctx context.Context) (uint16, error) {
 }
 
 // takeSessionIDLocked returns the cursor's id and advances it.
-func (m *Manager) takeSessionIDLocked() uint16 {
+func (m *Manager) takeSessionIDLocked() datatype.SessionID {
 	id := m.nextSessionID
 	if id >= m.sessionIDLimit {
 		m.nextSessionID = 1
@@ -444,7 +444,7 @@ func (m *Manager) takeSessionIDLocked() uint16 {
 // SecureSessionConfig describes a session a handshake established.
 type SecureSessionConfig struct {
 	// ID is the local session id ([Manager.AllocateSessionID]).
-	ID uint16
+	ID datatype.SessionID
 	// Addr is the peer's address.
 	Addr *net.UDPAddr
 	// Channel carries the keys, the node ids and the peer's session id.
@@ -653,7 +653,7 @@ func (m *Manager) excessPeerSessionsLocked(added *Session) []*Session {
 }
 
 // Session returns the secure session with local id id, nil for none.
-func (m *Manager) Session(id uint16) *Session {
+func (m *Manager) Session(id datatype.SessionID) *Session {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.sessions[id]
@@ -819,7 +819,7 @@ func (m *Manager) Initiate(s *Session, protocol uint16, opts Options) (*Exchange
 		return nil, ErrSessionClosed
 	}
 	m.mu.Lock()
-	var id uint16
+	var id datatype.ExchangeID
 	free := false
 	for range 0x10000 {
 		m.exchangeID++
@@ -955,7 +955,7 @@ func (m *Manager) receive(hdr *message.Header, body []byte, src *net.UDPAddr) (a
 
 // deliver routes the decoded body of a message received on s; released
 // is [Manager.route]'s.
-func (m *Manager) deliver(s *Session, counter uint32, body []byte, duplicate bool, src *net.UDPAddr) (released bool) {
+func (m *Manager) deliver(s *Session, counter datatype.MessageCounter, body []byte, duplicate bool, src *net.UDPAddr) (released bool) {
 	proto, pl, err := message.UnmarshalProtocolHeader(body)
 	if err != nil {
 		m.log.Debug("matter.controller.drop", slog.String("reason", "protocol header"), slog.Any("err", err))
@@ -1508,7 +1508,7 @@ func (m *Manager) sendAck(s *Session, msg *Message, dest uint64) {
 // counter and our ephemeral node id as source (or dest as destination),
 // on a secure session encrypted under the peer's session id. It returns
 // the datagram and the message counter.
-func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte, dest uint64) (datagram []byte, counter uint32, err error) {
+func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte, dest uint64) (datagram []byte, counter datatype.MessageCounter, err error) {
 	plain := append(proto.Marshal(), payload...)
 	if s.secure == nil {
 		hdr := message.Header{MessageCounter: m.counter.Next()}

@@ -11,6 +11,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -28,7 +30,7 @@ type hookRecorder struct {
 // and the duplicate flag.
 type receipt struct {
 	opcode    uint8
-	counter   uint32
+	counter   datatype.MessageCounter
 	duplicate bool
 }
 
@@ -181,7 +183,7 @@ func TestQueueNotifierSeesOnlyQueuedMessages(t *testing.T) {
 	x, _ := m.Initiate(s, bdxProtocol, Options{OnReceive: rec.onReceive})
 	x.SetQueueNotifier(func(msg *Message) {
 		mu.Lock()
-		queued = append(queued, msg.Counter)
+		queued = append(queued, uint32(msg.Counter))
 		mu.Unlock()
 	})
 	queuedSnapshot := func() []uint32 {
@@ -215,7 +217,7 @@ func TestQueueNotifierSeesOnlyQueuedMessages(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	msg, err := x.Next(ctx, ReceiveOptions{})
-	if err != nil || msg.Counter != got[0] || msg.Opcode != blockAckEOF {
+	if err != nil || msg.Counter != datatype.MessageCounter(got[0]) || msg.Opcode != blockAckEOF {
 		t.Fatalf("Next %+v, %v; want the notified BlockAckEof", msg, err)
 	}
 	if n := len(rec.receivedSnapshot()); n != 4 {

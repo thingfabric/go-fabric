@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -52,7 +54,7 @@ func replay(t *testing.T, conn *net.UDPConn, to *net.UDPAddr, sigma1 []byte, cou
 	for i := range count {
 		h := hdr
 		h.SourceNodeID = base + i
-		h.MessageCounter = uint32(base + i) //nolint:gosec // a test counter
+		h.MessageCounter = datatype.MessageCounter(base + i) //nolint:gosec // a test counter
 		if _, err := conn.WriteToUDP(append(h.Marshal(), sigma1[hl:]...), to); err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +74,7 @@ func sigma2Answers(conn *net.UDPConn, want int, quiet time.Duration) int {
 		}
 		if op, _, ok := unsecuredMessage(buf[:n]); ok && op == mrp.SCOpcodeSigma2 {
 			h, _, _ := message.UnmarshalHeader(buf[:n])
-			seen[h.MessageCounter] = true
+			seen[uint32(h.MessageCounter)] = true
 		}
 	}
 	return len(seen)
@@ -136,7 +138,7 @@ func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 		repeated := false
 		type sent struct {
 			fromServer bool
-			counter    uint32
+			counter    datatype.MessageCounter
 		}
 		passed := map[sent]bool{}
 		buf := make([]byte, 4096)

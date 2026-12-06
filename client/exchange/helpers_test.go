@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -161,16 +163,16 @@ func decodeUnsecured(t *testing.T, b []byte) decoded {
 type peer struct {
 	m       *Manager
 	s       *Session
-	counter uint32
+	counter datatype.MessageCounter
 }
 
 // reply sends the peer's message on exchange xid as the responder.
-func (p *peer) reply(xid, protocol uint16, opcode uint8, needsAck bool, ack *uint32, payload []byte) uint32 {
+func (p *peer) reply(xid datatype.ExchangeID, protocol uint16, opcode uint8, needsAck bool, ack *datatype.MessageCounter, payload []byte) uint32 {
 	p.counter++
 	return p.replyWith(p.counter, xid, protocol, opcode, needsAck, ack, payload)
 }
 
-func (p *peer) replyWith(counter uint32, xid, protocol uint16, opcode uint8, needsAck bool, ack *uint32, payload []byte) uint32 {
+func (p *peer) replyWith(counter datatype.MessageCounter, xid datatype.ExchangeID, protocol uint16, opcode uint8, needsAck bool, ack *datatype.MessageCounter, payload []byte) uint32 {
 	hdr := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: uint64(p.s.NodeID())}
 	proto := message.ProtocolHeader{NeedsAck: needsAck, Opcode: opcode, ExchangeID: xid, ProtocolID: protocol}
 	if ack != nil {
@@ -178,7 +180,7 @@ func (p *peer) replyWith(counter uint32, xid, protocol uint16, opcode uint8, nee
 	}
 	b := append(hdr.Marshal(), proto.Marshal()...)
 	p.m.HandleDatagram(append(b, payload...), peerAddr)
-	return counter
+	return uint32(counter)
 }
 
 // securePeer is the far side of a secure session.
@@ -202,11 +204,11 @@ func newSecureConfig() channel.Config {
 func newSecurePair(t *testing.T, m *Manager, id uint16, suppress bool) (*Session, *securePeer) {
 	t.Helper()
 	s, err := m.NewSecureSession(SecureSessionConfig{
-		ID:   id,
+		ID:   datatype.SessionID(id),
 		Addr: peerAddr,
 		Channel: channel.Config{
 			EncryptKey: keyI2R, DecryptKey: keyR2I,
-			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7000 + id,
+			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: datatype.SessionID(0x7000 + id),
 		},
 		PeerParameters:   PeerParameters(nil),
 		SuppressPeerLoss: suppress,
@@ -214,7 +216,7 @@ func newSecurePair(t *testing.T, m *Manager, id uint16, suppress bool) (*Session
 	if err != nil {
 		t.Fatal(err)
 	}
-	ch, err := channel.New(channel.Config{EncryptKey: keyR2I, DecryptKey: keyI2R, LocalNodeID: 0x2222, PeerNodeID: 0x1111, PeerSessionID: id})
+	ch, err := channel.New(channel.Config{EncryptKey: keyR2I, DecryptKey: keyI2R, LocalNodeID: 0x2222, PeerNodeID: 0x1111, PeerSessionID: datatype.SessionID(id)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,13 +242,13 @@ func (p *securePeer) decode(t *testing.T, b []byte) decoded {
 }
 
 // send delivers the peer's message to the manager and returns its bytes.
-func (p *securePeer) send(t *testing.T, sessionID uint16, proto message.ProtocolHeader, payload []byte) []byte {
+func (p *securePeer) send(t *testing.T, sessionID datatype.SessionID, proto message.ProtocolHeader, payload []byte) []byte {
 	t.Helper()
 	return p.sendFrom(t, peerAddr, sessionID, proto, payload)
 }
 
 // sendFrom is send from the source address src.
-func (p *securePeer) sendFrom(t *testing.T, src *net.UDPAddr, sessionID uint16, proto message.ProtocolHeader, payload []byte) []byte {
+func (p *securePeer) sendFrom(t *testing.T, src *net.UDPAddr, sessionID datatype.SessionID, proto message.ProtocolHeader, payload []byte) []byte {
 	t.Helper()
 	hdr := message.Header{SessionID: sessionID}
 	sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
@@ -276,4 +278,4 @@ func waitErr(t *testing.T, ch <-chan error) error {
 	}
 }
 
-func u32(v uint32) *uint32 { return &v }
+func counterPtr(v datatype.MessageCounter) *datatype.MessageCounter { return &v }

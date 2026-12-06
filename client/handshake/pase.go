@@ -13,6 +13,8 @@ import (
 	"log/slog"
 	"net"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -227,7 +229,7 @@ func paseKeyBlock(prover *spake2.Prover) ([]byte, error) {
 // packages/protocol/src/session/pase/PaseMessages.ts:68-75
 // (TlvPbkdfParamRequest): [1] initiatorRandom, [2] initiatorSessionId,
 // [3] passcodeId, [4] hasPbkdfParameters, [5] initiatorSessionParams.
-func encodePBKDFParamRequest(random []byte, sessionID uint16, params *sessionparams.Parameters) []byte {
+func encodePBKDFParamRequest(random []byte, sessionID datatype.SessionID, params *sessionparams.Parameters) []byte {
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutOctets(tlv.ContextTag(1), random)

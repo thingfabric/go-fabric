@@ -150,7 +150,7 @@ func (s providerPorts) EndQuery(a *mattercore.OTAUpdateAttempt) {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1802-1881 at db91886c
 // (admitQuery).
-func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sessionID uint16, reportedVersion uint32) bool {
+func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sessionID datatype.SessionID, reportedVersion uint32) bool {
 	m := s.m
 	p := peerOf(op)
 	transfer := m.admissionTransferOf(p)

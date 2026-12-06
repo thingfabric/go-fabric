@@ -28,6 +28,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/im"
@@ -69,14 +71,14 @@ func (b *handlerLog) has(key string) bool {
 // registry logs to log, has the peer push the first chunk of a report with
 // more to follow, and acknowledges our Success status to it: the next chunk
 // is what the peer owes.
-func chunkRig(t *testing.T, log *handlerLog, xid uint16) (*scripted, *interaction.Subscriptions, *interaction.Subscription, time.Duration, msg) {
+func chunkRig(t *testing.T, log *handlerLog, xid datatype.ExchangeID) (*scripted, *interaction.Subscriptions, *interaction.Subscription, time.Duration, msg) {
 	t.Helper()
 	return chunkRigClock(t, log, xid, nil)
 }
 
 // chunkRigClock is chunkRig with the registry on clock, when set, in place
 // of the rig's fake clock.
-func chunkRigClock(t *testing.T, log *handlerLog, xid uint16, clock func(*scripted) exchange.Clock) (*scripted, *interaction.Subscriptions, *interaction.Subscription, time.Duration, msg) {
+func chunkRigClock(t *testing.T, log *handlerLog, xid datatype.ExchangeID, clock func(*scripted) exchange.Clock) (*scripted, *interaction.Subscriptions, *interaction.Subscription, time.Duration, msg) {
 	t.Helper()
 	s := newScripted(t)
 	var regClock exchange.Clock = s.clock

@@ -9,13 +9,15 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // peerOpens is the header of a message the peer sends to open exchange xid.
-func peerOpens(xid, protocol uint16, opcode uint8, needsAck bool) message.ProtocolHeader {
+func peerOpens(xid datatype.ExchangeID, protocol uint16, opcode uint8, needsAck bool) message.ProtocolHeader {
 	return message.ProtocolHeader{Initiator: true, NeedsAck: needsAck, Opcode: opcode, ExchangeID: xid, ProtocolID: protocol}
 }
 

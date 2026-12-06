@@ -75,7 +75,7 @@ func (h *ssLevels) warnings() int {
 
 // ssPushEvents pushes a single-chunk live report of the events numbered
 // numbers on subscription id and answers our StatusResponse's ack.
-func ssPushEvents(t *testing.T, r *ssRig, xid uint16, id uint32, numbers ...uint64) {
+func ssPushEvents(t *testing.T, r *ssRig, xid datatype.ExchangeID, id uint32, numbers ...uint64) {
 	t.Helper()
 	r.s.push(t, xid, im.OpcodeReportData, ssEventReport(t, id, false, false, numbers...))
 	r.s.ackPushed(t, expectStatus(t, r.s, im.StatusSuccess))

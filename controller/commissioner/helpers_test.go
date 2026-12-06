@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -90,7 +92,7 @@ type scriptedDevice struct {
 	lose func(req imRequest) bool
 
 	mu      sync.Mutex
-	counter uint32
+	counter datatype.MessageCounter
 	inbox   chan []byte
 	// stop, when set, ends run without closing inbox (newLossyTestFlow's
 	// cleanup), so a synctest bubble's device goroutine exits with it.
@@ -107,8 +109,8 @@ func newScriptedSession(t *testing.T, mgr *exchange.Manager, dev *scriptedDevice
 	_, _ = rand.Read(i2r)
 	_, _ = rand.Read(r2i)
 	s, err := mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID: dev.session, Addr: deviceAddr,
-		Channel:              channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0, PeerNodeID: 0, PeerSessionID: 0x7000 + dev.session},
+		ID: datatype.SessionID(dev.session), Addr: deviceAddr,
+		Channel:              channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0, PeerNodeID: 0, PeerSessionID: datatype.SessionID(0x7000 + dev.session)},
 		PeerParameters:       exchange.PeerParameters(nil),
 		AttestationChallenge: bytes.Repeat([]byte{0xCC}, 16),
 		SuppressPeerLoss:     true,
@@ -116,7 +118,7 @@ func newScriptedSession(t *testing.T, mgr *exchange.Manager, dev *scriptedDevice
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev.ch, err = channel.New(channel.Config{EncryptKey: r2i, DecryptKey: i2r, PeerSessionID: dev.session})
+	dev.ch, err = channel.New(channel.Config{EncryptKey: r2i, DecryptKey: i2r, PeerSessionID: datatype.SessionID(dev.session)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +181,7 @@ func (d *scriptedDevice) run() {
 func (d *scriptedDevice) send(proto message.ProtocolHeader, payload []byte) {
 	d.mu.Lock()
 	d.counter++
-	hdr := message.Header{SessionID: d.session, MessageCounter: 0x1000 + d.counter}
+	hdr := message.Header{SessionID: datatype.SessionID(d.session), MessageCounter: 0x1000 + d.counter}
 	d.mu.Unlock()
 	sealed, err := d.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
 	if err != nil {

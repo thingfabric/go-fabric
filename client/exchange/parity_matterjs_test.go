@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -35,8 +37,8 @@ func TestParityMRPConstants(t *testing.T) {
 		{"PEER_RESPONSE_TIME_BUFFER (MRP.ts:61)", peerResponseTimeBuffer, 5 * time.Second},
 		{"MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION (ExchangeManager.ts:54)", MaxConcurrentExchangesPerSession, 30},
 		{"exchange index flag (ExchangeManager.ts:147)", initiatedExchangeFlag, uint32(0x10000)},
-		{"ID_SPACE_UPPER_BOUND (SessionManager.ts:183)", sessionIDUpperBound, uint16(0xFFFF)},
-		{"UNICAST_UNSECURE_SESSION_ID (UnsecuredSession.ts:18)", UnsecuredSessionID, uint16(0)},
+		{"ID_SPACE_UPPER_BOUND (SessionManager.ts:183)", sessionIDUpperBound, datatype.SessionID(0xFFFF)},
+		{"UNICAST_UNSECURE_SESSION_ID (UnsecuredSession.ts:18)", UnsecuredSessionID, datatype.SessionID(0)},
 	}
 	for _, c := range checks {
 		if c.got != c.want {

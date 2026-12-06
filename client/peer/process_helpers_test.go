@@ -100,11 +100,11 @@ func (h *harness) sigma1(t *testing.T, addr string) unsecured {
 			continue
 		}
 		h.mu.Lock()
-		seen := h.seen[u.hdr.MessageCounter]
+		seen := h.seen[uint32(u.hdr.MessageCounter)]
 		if h.seen == nil {
 			h.seen = map[uint32]bool{}
 		}
-		h.seen[u.hdr.MessageCounter] = true
+		h.seen[uint32(u.hdr.MessageCounter)] = true
 		h.mu.Unlock()
 		if !seen {
 			return u
@@ -123,7 +123,7 @@ func (h *harness) noSigma1(t *testing.T, addr string) {
 		case d := <-h.udp.ch:
 			u := decodeUnsecured(t, d.bytes)
 			h.mu.Lock()
-			seen := h.seen[u.hdr.MessageCounter]
+			seen := h.seen[uint32(u.hdr.MessageCounter)]
 			h.mu.Unlock()
 			if d.to.String() == addr && u.proto.Opcode == mrp.SCOpcodeSigma1 && !seen {
 				t.Fatalf("unexpected Sigma1 to %s", addr)

@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -151,7 +152,7 @@ func TestInboundUnsecuredSessionHoldsOneHandshake(t *testing.T) {
 		m.SetProtocolHandler(mrp.SecureChannelProtocolID, h)
 		const sigma1s = 8
 		for i := range uint16(sigma1s) {
-			unsecuredRequest(m, 0xAAAA, uint32(i)+1, 0x6300+i, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, []byte{0x15, 0x18})
+			unsecuredRequest(m, 0xAAAA, datatype.MessageCounter(uint32(i)+1), datatype.ExchangeID(0x6300+i), mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, []byte{0x15, 0x18})
 		}
 		synctest.Wait()
 		first := waitHandled(t, calls)
@@ -171,9 +172,9 @@ func TestInboundUnsecuredSessionHoldsOneHandshake(t *testing.T) {
 		for range sigma1s - 1 {
 			busy := decodeUnsecured(t, conn.next(t).bytes)
 			expectBusy(t, busy, 5000)
-			answered[busy.proto.ExchangeID] = true
+			answered[uint16(busy.proto.ExchangeID)] = true
 			ackCounter := busy.hdr.MessageCounter
-			ack := message.Header{MessageCounter: uint32(sigma1s) + uint32(busy.proto.ExchangeID), HasSourceNodeID: true, SourceNodeID: 0xAAAA}
+			ack := message.Header{MessageCounter: datatype.MessageCounter(sigma1s) + datatype.MessageCounter(busy.proto.ExchangeID), HasSourceNodeID: true, SourceNodeID: 0xAAAA}
 			proto := message.ProtocolHeader{Initiator: true, HasAck: true, AckCounter: ackCounter, Opcode: mrp.StandaloneAckOpcode, ExchangeID: busy.proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID}
 			m.HandleDatagram(append(ack.Marshal(), proto.Marshal()...), peerAddr)
 		}
@@ -323,7 +324,7 @@ func TestSigma1AfterTheHandlerEndedIsServed(t *testing.T) {
 		m, conn, _ := newTestManager(t, Config{})
 		calls := make(chan uint16, 4)
 		m.SetProtocolHandler(mrp.SecureChannelProtocolID, func(x *Exchange, _ *Message) {
-			calls <- x.ID()
+			calls <- uint16(x.ID())
 			if x.ID() == 0x6600 {
 				// Sent, never acknowledged, the wait for it given up: the
 				// exchange stays open, closing, for the message's
@@ -396,13 +397,13 @@ func TestPeerOpenedHandshakeOnInitiatedSessionIsRefused(t *testing.T) {
 				}
 				const n = 8
 				for i := range uint16(n) {
-					hdr := message.Header{MessageCounter: uint32(i) + 1}
+					hdr := message.Header{MessageCounter: datatype.MessageCounter(uint32(i) + 1)}
 					if i%2 == 0 {
 						hdr.DestSize, hdr.DestNodeID = message.DestNodeID, uint64(s.NodeID())
 					} else {
 						hdr.HasSourceNodeID, hdr.SourceNodeID = true, uint64(s.NodeID())
 					}
-					proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: c.opcode, ExchangeID: 0x7700 + i, ProtocolID: mrp.SecureChannelProtocolID}
+					proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: c.opcode, ExchangeID: datatype.ExchangeID(0x7700 + i), ProtocolID: mrp.SecureChannelProtocolID}
 					m.HandleDatagram(append(append(hdr.Marshal(), proto.Marshal()...), 0x15, 0x18), peerAddr)
 				}
 				synctest.Wait()
@@ -417,7 +418,7 @@ func TestPeerOpenedHandshakeOnInitiatedSessionIsRefused(t *testing.T) {
 				}
 				for i := range uint16(n) {
 					ack := decodeUnsecured(t, conn.next(t).bytes)
-					if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.ExchangeID != 0x7700+i {
+					if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.ExchangeID != datatype.ExchangeID(0x7700+i) {
 						t.Fatalf("datagram %d: answer %+v, want its acknowledgement", i, ack.proto)
 					}
 				}

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -84,7 +85,7 @@ func rolloverSession(t *testing.T, m *Manager, initial uint32) (*Session, *secur
 		Channel: channel.Config{
 			EncryptKey: keyI2R, DecryptKey: keyR2I,
 			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7000 + id,
-			InitialCounter: initial,
+			InitialCounter: datatype.MessageCounter(initial),
 		},
 	})
 	if err != nil {

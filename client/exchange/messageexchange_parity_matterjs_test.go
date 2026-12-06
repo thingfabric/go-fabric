@@ -24,6 +24,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -137,15 +139,15 @@ func (e *mxEnv) counts(t *testing.T) (payload, acks int) {
 // firstCounter is the message counter of the first datagram sent.
 func (e *mxEnv) firstCounter(t *testing.T) uint32 {
 	t.Helper()
-	return e.peer.decode(t, e.conn.datagrams()[0]).hdr.MessageCounter
+	return uint32(e.peer.decode(t, e.conn.datagrams()[0]).hdr.MessageCounter)
 }
 
 // inbound is fakeInboundMessage (MessageExchangeTest.ts:67-87).
-func inbound(x *Exchange, counter uint32, protocol uint16, opcode uint8) *Message {
+func inbound(x *Exchange, counter datatype.MessageCounter, protocol uint16, opcode uint8) *Message {
 	return &Message{Counter: counter, ProtocolID: protocol, Opcode: opcode, ExchangeID: x.ID()}
 }
 
-func acking(m *Message, counter uint32) *Message {
+func acking(m *Message, counter datatype.MessageCounter) *Message {
 	m.HasAck, m.AckCounter = true, counter
 	return m
 }
@@ -255,7 +257,7 @@ func TestMessageExchangeHasUnackedMessage(t *testing.T) {
 		if !x.HasUnackedMessage() {
 			t.Fatal("not unacked while awaiting the ack")
 		}
-		x.onMessageReceived(acking(inbound(x, 2, mrp.SecureChannelProtocolID, 1), e.firstCounter(t)), false)
+		x.onMessageReceived(acking(inbound(x, 2, mrp.SecureChannelProtocolID, 1), datatype.MessageCounter(e.firstCounter(t))), false)
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
@@ -313,7 +315,7 @@ func sendThenDuplicate(t *testing.T, o kickOptions) (retransmissions, standalone
 	}
 	x.onMessageReceived(dup, true)
 	sends, acks := e.counts(t)
-	x.onMessageReceived(acking(inbound(x, 11, o.protocol, 1), e.firstCounter(t)), false)
+	x.onMessageReceived(acking(inbound(x, 11, o.protocol, 1), datatype.MessageCounter(e.firstCounter(t))), false)
 	_ = waitErr(t, done)
 	return sends - sendsBefore, acks - acksBefore
 }
@@ -370,7 +372,7 @@ func TestMessageExchangeRetransmissionTimersDoNotOutliveTheirMessage(t *testing.
 		advanced := make(chan struct{})
 		go func() { e.clock.Advance(20 * time.Second); close(advanced) }()
 		<-inFlight
-		x.onMessageReceived(acking(inbound(x, 11, mrp.SecureChannelProtocolID, 1), e.firstCounter(t)), false)
+		x.onMessageReceived(acking(inbound(x, 11, mrp.SecureChannelProtocolID, 1), datatype.MessageCounter(e.firstCounter(t))), false)
 		if x.HasUnackedMessage() {
 			t.Fatal("still unacked")
 		}
@@ -405,7 +407,7 @@ func retransmissionsWithin(t *testing.T, protocol uint16, window time.Duration, 
 		e.clock.Advance(500 * time.Millisecond)
 	}
 	sends, _ := e.counts(t)
-	x.onMessageReceived(acking(inbound(x, 11, protocol, 1), e.firstCounter(t)), false)
+	x.onMessageReceived(acking(inbound(x, 11, protocol, 1), datatype.MessageCounter(e.firstCounter(t))), false)
 	_ = waitErr(t, done)
 	return sends - 1
 }

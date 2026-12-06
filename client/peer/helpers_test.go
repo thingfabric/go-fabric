@@ -249,7 +249,7 @@ type harness struct {
 
 	mu      sync.Mutex
 	seen    map[uint32]bool
-	counter uint32
+	counter datatype.MessageCounter
 }
 
 const testNode datatype.NodeID = 0x1234
@@ -317,16 +317,16 @@ func (h *harness) securePair(t *testing.T, id uint16, addr *net.UDPAddr) (s *exc
 	key := make([]byte, 16)
 	_, _ = rand.Read(key)
 	s, err := h.mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID:             id,
+		ID:             datatype.SessionID(id),
 		Addr:           addr,
-		Channel:        channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 1, PeerNodeID: testNode, PeerSessionID: id},
+		Channel:        channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 1, PeerNodeID: testNode, PeerSessionID: datatype.SessionID(id)},
 		PeerParameters: exchange.PeerParameters(nil),
 		FabricIndex:    1,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	node, err = channel.New(channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: testNode, PeerNodeID: 1, PeerSessionID: id})
+	node, err = channel.New(channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: testNode, PeerNodeID: 1, PeerSessionID: datatype.SessionID(id)})
 	if err != nil {
 		t.Fatal(err)
 	}

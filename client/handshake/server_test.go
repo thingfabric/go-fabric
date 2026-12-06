@@ -395,7 +395,7 @@ func TestCASEServerRegistersTheResumedSessionBeforeSigma2Resume(t *testing.T) {
 			t.Errorf("Sigma2_Resume: %v", err)
 			return
 		}
-		looks <- look{id: s2r.ResponderSessionID, registered: r.serverMgr.Session(s2r.ResponderSessionID) != nil}
+		looks <- look{id: uint16(s2r.ResponderSessionID), registered: r.serverMgr.Session(s2r.ResponderSessionID) != nil}
 	})
 	client, resumed, err := r.open(ctx, r.nodeFabric)
 	if err != nil {
@@ -407,7 +407,7 @@ func TestCASEServerRegistersTheResumedSessionBeforeSigma2Resume(t *testing.T) {
 	}
 	select {
 	case l := <-looks:
-		if l.id != server.ID() {
+		if datatype.SessionID(l.id) != server.ID() {
 			t.Fatalf("Sigma2_Resume names session %d, the responder's is %d", l.id, server.ID())
 		}
 		if !l.registered {

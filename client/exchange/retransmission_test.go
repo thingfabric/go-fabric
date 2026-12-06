@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -61,7 +63,7 @@ func TestRetransmissionCountAndRestartSaving(t *testing.T) {
 }
 
 // ackFor is the peer's standalone ack of our message counter on exchange xid.
-func ackFor(xid uint16, counter uint32) message.ProtocolHeader {
+func ackFor(xid datatype.ExchangeID, counter datatype.MessageCounter) message.ProtocolHeader {
 	return message.ProtocolHeader{HasAck: true, AckCounter: counter, Opcode: mrp.StandaloneAckOpcode, ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
 }
 

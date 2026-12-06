@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/bdx"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
@@ -36,7 +38,7 @@ func (s attemptSource) Open(context.Context, string) (bdx.Blob, error) {
 }
 
 // attemptCtx is an invoke of testPeer on its CASE session sessionID.
-func attemptCtx(sessionID uint16) context.Context {
+func attemptCtx(sessionID datatype.SessionID) context.Context {
 	ctx := im.WithFabricFilter(context.Background(), false, testPeer.FabricIndex)
 	ctx = im.WithSubject(ctx, testPeer.NodeID, nil)
 	return mattercore.WithInvokeSessionID(ctx, sessionID)
@@ -60,7 +62,7 @@ func newAttemptRig(t *testing.T, edit ...func(*Config)) *attemptRig {
 	return r
 }
 
-func (r *attemptRig) query(t *testing.T, sessionID uint16, version uint32) provdef.QueryImageResponse {
+func (r *attemptRig) query(t *testing.T, sessionID datatype.SessionID, version uint32) provdef.QueryImageResponse {
 	t.Helper()
 	resp, err := r.p.MatterInvoke(attemptCtx(sessionID), provdef.CmdQueryImage, provdef.QueryImageRequest{
 		VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: version,
@@ -93,7 +95,7 @@ func (r *attemptRig) notify(t *testing.T, token []byte, version uint32) {
 // negotiation — it records it before it serves the first block, so the
 // first Block is the event that proves it, with no wait on the clock;
 // done closes when the responder ends the transfer.
-func (r *attemptRig) startTransfer(t *testing.T, sessionID uint16, uri string) (done chan struct{}) {
+func (r *attemptRig) startTransfer(t *testing.T, sessionID datatype.SessionID, uri string) (done chan struct{}) {
 	t.Helper()
 	fd, _, err := bdx.ParseBdxURI(uri)
 	if err != nil {
@@ -351,7 +353,7 @@ func TestManagerAttemptsUnderTheManagerLock(t *testing.T) {
 		wg.Go(func() {
 			for i := range 25 {
 				session := uint16(10 + g)
-				q := r.query(t, session, 1)
+				q := r.query(t, datatype.SessionID(session), 1)
 				if q.UpdateToken == nil {
 					continue
 				}
@@ -417,7 +419,7 @@ type restartedTransfer struct {
 }
 
 func (f restartedTransfer) Peer() bdx.Peer {
-	return bdx.Peer{FabricIndex: testPeer.FabricIndex, NodeID: testPeer.NodeID, SessionID: f.id}
+	return bdx.Peer{FabricIndex: testPeer.FabricIndex, NodeID: testPeer.NodeID, SessionID: datatype.SessionID(f.id)}
 }
 func (f restartedTransfer) LastActivity() time.Time { return f.at }
 

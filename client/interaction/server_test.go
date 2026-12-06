@@ -297,7 +297,7 @@ func TestServeRefusals(t *testing.T) {
 		s, reg, _ := serverRig(t, 0)
 		garbage := []byte{0x15, 0x24}
 		for i, op := range []uint8{im.OpcodeReadRequest, im.OpcodeWriteRequest, im.OpcodeInvokeRequest, im.OpcodeTimedRequest} {
-			s.push(t, 0x7220+uint16(i), op, garbage)
+			s.push(t, datatype.ExchangeID(0x7220+uint16(i)), op, garbage)
 			s.ackPushed(t, expectStatus(t, s, im.StatusFailure))
 		}
 		// A typed decode error answers its own status: an endpoint beyond
@@ -322,7 +322,7 @@ func TestServeRefusals(t *testing.T) {
 			_ = e.EndContainer()
 		})
 		for i, op := range []uint8{im.OpcodeWriteRequest, im.OpcodeInvokeRequest} {
-			s.push(t, 0x722C+uint16(i), op, suppressed)
+			s.push(t, datatype.ExchangeID(0x722C+uint16(i)), op, suppressed)
 			synctest.Wait()
 			for done := false; !done; {
 				select {
