@@ -43,6 +43,67 @@ const (
 	ModeLocal Mode = "local"
 )
 
+// ModeSet is a set of storage modes: the stored images
+// [Images.CheckForUpdate] considers ([CheckOptions].StoredModes). A set
+// built by [StoredModes] always holds [ModeProd]; the zero value holds no
+// mode and stands for no choice — CheckForUpdate then selects the stored
+// modes by [CheckOptions].IsProduction. A ModeSet is comparable.
+type ModeSet uint8
+
+// The bits of a ModeSet.
+const (
+	modeSetProd ModeSet = 1 << iota
+	modeSetTest
+	modeSetLocal
+)
+
+// StoredModes is the set of prod and the given modes; a value other than
+// the three modes adds nothing.
+func StoredModes(modes ...Mode) ModeSet {
+	s := modeSetProd
+	for _, m := range modes {
+		s |= modeBit(m)
+	}
+	return s
+}
+
+// modeBit is the bit of m in a ModeSet, 0 for no mode.
+func modeBit(m Mode) ModeSet {
+	switch m {
+	case ModeProd:
+		return modeSetProd
+	case ModeTest:
+		return modeSetTest
+	case ModeLocal:
+		return modeSetLocal
+	}
+	return 0
+}
+
+// Has reports whether the set holds m; the zero value holds none.
+func (s ModeSet) Has(m Mode) bool { return modeBit(m) != 0 && s&modeBit(m) != 0 }
+
+// Modes are the modes of the set, in the order prod, test, local; none
+// for the zero value.
+func (s ModeSet) Modes() []Mode {
+	var out []Mode
+	for _, m := range []Mode{ModeProd, ModeTest, ModeLocal} {
+		if s.Has(m) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// String names the modes of the set, "{}" for the zero value.
+func (s ModeSet) String() string {
+	names := make([]string, 0, 3)
+	for _, m := range s.Modes() {
+		names = append(names, string(m))
+	}
+	return "{" + strings.Join(names, ",") + "}"
+}
+
 // Sources of an update — OtaUpdateSource (DclOtaUpdateService.ts:39 at
 // db91886c).
 const (
@@ -911,18 +972,19 @@ type CheckOptions struct {
 	// IncludeStored considers the stored images beside the ledgers.
 	IncludeStored bool
 	// IsProduction, when set, asks the production ledger only (true) or
-	// the test-net one only (false); nil asks both. Without StoredModes,
-	// true also restricts the stored images to production ones, a stored
+	// the test-net one only (false); nil asks both. With the zero
+	// StoredModes, true also restricts the stored images to production ones, a stored
 	// test or local image is then not considered, and false and nil
 	// consider every stored image — matter.js's
 	// includeNonProductionImages (DclOtaUpdateService.ts:318-324 at
 	// db91886c).
 	IsProduction *bool
-	// StoredModes, when set, are the modes of the stored images considered
-	// whatever IsProduction says; prod is always one of them. The
-	// [Manager]'s check sets them from [Config].AllowTestImages and
-	// [Config].AllowLocalImages, as its QueryImage answer selects.
-	StoredModes []Mode
+	// StoredModes, when not the zero value, are the modes of the stored
+	// images considered whatever IsProduction says; prod is always one of
+	// them ([StoredModes]). The [Manager]'s check sets them from
+	// [Config].AllowTestImages and [Config].AllowLocalImages, as its
+	// QueryImage answer selects.
+	StoredModes ModeSet
 	// Target, when set, considers that version only.
 	Target *uint32
 }
@@ -941,10 +1003,10 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid, pid uint16, current ui
 	var found []UpdateInfo
 	if opts.IncludeStored {
 		modes := opts.StoredModes
-		if modes == nil {
-			modes = []Mode{ModeProd}
+		if modes == 0 {
+			modes = StoredModes()
 			if opts.IsProduction == nil || !*opts.IsProduction {
-				modes = append(modes, ModeTest, ModeLocal)
+				modes = StoredModes(ModeTest, ModeLocal)
 			}
 		}
 		for _, e := range i.applicable(ctx, vid, pid, current, modes) {
@@ -1007,10 +1069,10 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid, pid uint16, current ui
 // Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:394-407 at db91886c
 // (findApplicable; STORED_MODE_PRECEDENCE at
 // DclOtaUpdateService.ts:59 at db91886c).
-func (i *Images) applicable(ctx context.Context, vid, pid uint16, current uint32, modes []Mode) []StoredImage {
+func (i *Images) applicable(ctx context.Context, vid, pid uint16, current uint32, modes ModeSet) []StoredImage {
 	var out []StoredImage
 	for _, st := range i.Find(ctx, FindOptions{VendorID: &vid, ProductID: &pid, CurrentVersion: &current}) {
-		if st.SoftwareVersion <= current || (st.Mode != ModeProd && !slices.Contains(modes, st.Mode)) {
+		if st.SoftwareVersion <= current || (st.Mode != ModeProd && !modes.Has(st.Mode)) {
 			continue
 		}
 		if !i.servable(ctx, st.Filename) {

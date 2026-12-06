@@ -1787,15 +1787,15 @@ func (m *Manager) storedCandidates(ctx context.Context, vid, pid uint16, version
 // storedModes are the modes of the stored images the manager offers, in
 // the check and at QueryImage: prod always, test with AllowTestImages,
 // local with AllowLocalImages.
-func (m *Manager) storedModes() []Mode {
-	modes := []Mode{ModeProd}
+func (m *Manager) storedModes() ModeSet {
+	var modes []Mode
 	if m.cfg.AllowTestImages {
 		modes = append(modes, ModeTest)
 	}
 	if m.cfg.AllowLocalImages {
 		modes = append(modes, ModeLocal)
 	}
-	return modes
+	return StoredModes(modes...)
 }
 
 // CheckForUpdates checks every node for updates, stored images included,
