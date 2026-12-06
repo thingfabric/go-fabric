@@ -106,37 +106,36 @@ removed group under `### Removed` with its migration, the route its
 `Deprecated:` paragraph named; the sections below that announced a
 deprecation keep their tables as the route.
 
-## Retired in v0.29.0, removable in v0.31.0: the extension `BD-chip-Thermostat-Schedules`
+## Retired in v0.29.0, removed in v0.36.0: the extension `BD-chip-Thermostat-Schedules`
 
 matter.js released MatterScheduleConfiguration (#5044, pin `db91886c`), so
 the Thermostat's MSCH is no longer ahead of matter.js: the device layer
 composes it when the declaration sets
 `thermostatdef.FeatureMatterScheduleConfiguration` (or
 `ThermostatConfig.Features` has `thermo.ThermostatFeatureMSCH`), under any
-policies. The register ID is retired (`surface.RetiredExtensions`,
-`surface.ExtensionRetired`). Until its removal it stays known:
+policies. From v0.29.0 to v0.35.0 the register ID was retired
+(`surface.RetiredExtensions`, `surface.ExtensionRetired`): still accepted,
+selecting nothing. v0.36.0 removes both functions and the ID with them:
 
-- `surface.Policies.Extensions` may still name it; it selects nothing.
-- `node.AheadRows()` still lists it, so a host that validates its
-  configuration against that list keeps starting. A page that offers the
-  extensions for selection leaves out what `surface.ExtensionRetired`
-  reports.
-- It is left out of `surface.Policies.Digest()` and of
-  `surface.Report.Extensions`: a host that names it moves its policies
-  digest once, at the upgrade, and its surface page no longer shows it.
-  `Extensions.Has` and `Extensions.IDs` still return it as named.
-- `thermo.Ahead` has no key for it any more.
+- `node.AheadRows()` no longer lists it, so a host that validates its
+  configuration against that list refuses it as an unknown extension.
+- `surface.Policies.Extensions` treats it like any ID the module does not
+  declare: it selects nothing, but it now counts in
+  `surface.Policies.Digest()` and appears in `surface.Report.Extensions`.
+  Drop it from the policies.
+- `thermo.Ahead` has no key for it.
 
 | Before | Route |
 | --- | --- |
 | `surface.NewExtensions("BD-chip-Thermostat-Schedules")` beside a Thermostat that declares MSCH | drop the ID; declaring the feature is enough |
 | a host flag that enabled the ID *and* made the device request MSCH | keep the flag on the device's feature; the policies need nothing |
 | a test asserting `ErrExtensionNotEnabled` for MSCH, or `Reference.Ahead == "BD-chip-Thermostat-Schedules"` | MSCH composes under the zero-value policies and no decision names a row |
-| a test asserting the ID in `Report.Extensions` | the report lists no retired ID |
+| a test asserting the ID in `Report.Extensions` | drop the ID from the policies |
+| `surface.RetiredExtensions()`, `surface.ExtensionRetired(id)` | removed; `node.AheadRows()` lists the open rows only |
 
 The reference daemon's `--thermostat-schedules` keeps its meaning (MSCH on
 the demo thermostat, off by default); `--extensions
-BD-chip-Thermostat-Schedules` is accepted with a warning and does nothing.
+BD-chip-Thermostat-Schedules` stops it with the unknown-extension error.
 
 ## Deprecated in v0.24.0, removed after v0.33.0: the OTA provider's hooks
 

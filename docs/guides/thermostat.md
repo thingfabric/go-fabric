@@ -49,9 +49,9 @@ matter.js implements MatterScheduleConfiguration and released it in
 This server mirrors it — the write rules, the normalisation, the commit
 checks and the ScheduleTypes start checks — and serves it when the host
 declares the feature; no extension is needed. The former extension
-`BD-chip-Thermostat-Schedules` is retired: `surface.Policies.Extensions`
-still accepts it for the deprecation window, and it selects nothing
-(`surface.RetiredExtensions`). The reference bridge serves MSCH on its
+`BD-chip-Thermostat-Schedules` is gone: `node.AheadRows` does not list it,
+and a host that validates its configuration against that list refuses it
+as unknown. The reference bridge serves MSCH on its
 demo thermostat with `--thermostat-schedules`, off by default (see
 *Ecosystems* below).
 

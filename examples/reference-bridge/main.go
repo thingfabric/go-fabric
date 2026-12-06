@@ -63,7 +63,6 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
-	"thingfabric.dev/go-fabric/surface"
 )
 
 // CSA test identity. 0xFFF1 is the Connectivity Standards Alliance's test
@@ -316,12 +315,6 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	policies, err := surfacePolicies(f)
 	if err != nil {
 		return nil, nil, err
-	}
-	for _, id := range policies.Extensions.IDs() {
-		if surface.ExtensionRetired(id) {
-			logger.Warn("surface.extension_retired", slog.String("extension", id),
-				slog.String("note", "a retired extension selects nothing; see the CHANGELOG"))
-		}
 	}
 	devices := newFleet()
 	devices.surface = policies

@@ -312,7 +312,7 @@ func (p Policies) Report() Report {
 	if names := p.profileNames(); len(names) > 0 {
 		r.Profiles = names
 	}
-	if ids := p.Extensions.effectiveIDs(); len(ids) > 0 {
+	if ids := p.Extensions.IDs(); len(ids) > 0 {
 		r.Extensions = ids
 	}
 	return r

@@ -145,6 +145,8 @@ pseudo-version of `main`.
 
 ### Removed
 
+- **Breaking:** `surface.RetiredExtensions` and `surface.ExtensionRetired` are removed, and with them the retired register ID `BD-chip-Thermostat-Schedules` (wave v0.36.0, E5). `node.AheadRows` lists the open rows only; a host that validates its configuration against it refuses the ID as unknown, and the reference daemon's `--extensions BD-chip-Thermostat-Schedules` stops with the unknown-extension error. `surface.Policies.Extensions` treats the ID like any ID the module does not declare: it selects nothing, and it now counts in `Policies.Digest` and appears in `Report.Extensions`.
+  - Migration: drop the ID from `Policies.Extensions` — it has selected nothing since v0.29.0; MSCH composes by its feature bit.
 - **Breaking:** `mrp.SCOpcodePakeFinished` (0x25) is removed without a replacement: neither matter.js's `SecureMessageType` nor connectedhomeip's Secure Channel `MsgType` defines opcode 0x25, and nothing in the module sent or received it.
 
 ### Fixed

@@ -38,10 +38,9 @@ import (
 )
 
 // declaredRows are the register IDs the servers declare: the device
-// layer's and the node's, sorted and unique. The retired IDs node.AheadRows
-// also lists (surface.RetiredExtensions) are no row of the register.
+// layer's and the node's, sorted and unique.
 func declaredRows() []string {
-	out := slices.DeleteFunc(node.AheadRows(), surface.ExtensionRetired)
+	out := node.AheadRows()
 	slices.Sort(out)
 	return slices.Compact(out)
 }

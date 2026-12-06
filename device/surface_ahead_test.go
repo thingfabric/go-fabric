@@ -78,9 +78,8 @@ func TestAheadThermostatDisabled(t *testing.T) {
 		if !strings.Contains(err.Error(), r.row) {
 			t.Errorf("%s: error %q does not name the row", r.row, err)
 		}
-		// Every other row enabled, the retired ones included, does not
-		// enable this one.
-		others := slices.DeleteFunc(append(aheadRows(), surface.RetiredExtensions()...), func(id string) bool { return id == r.row })
+		// Every other row enabled does not enable this one.
+		others := slices.DeleteFunc(aheadRows(), func(id string) bool { return id == r.row })
 		other := surface.Policies{Extensions: surface.NewExtensions(others...)}
 		if _, err := aheadThermostat("refused", r.feature, &other); !errors.Is(err, surface.ErrExtensionNotEnabled) {
 			t.Errorf("%s: with only %v enabled, err = %v", r.row, others, err)
@@ -90,13 +89,13 @@ func TestAheadThermostatDisabled(t *testing.T) {
 
 // TestAheadThermostatSchedulesNeedNoExtension: matter.js released
 // MatterScheduleConfiguration (#5044), so the feature composes under the
-// zero-value policies, untagged; naming the retired ID
-// BD-chip-Thermostat-Schedules changes nothing — not the surface, not the
-// digest, not the report's extensions (owner decisions 731, 740).
+// zero-value policies, untagged; the closed row's ID
+// BD-chip-Thermostat-Schedules is no declared row any more and enables
+// nothing — it does not change the surface (owner decision 731).
 func TestAheadThermostatSchedulesNeedNoExtension(t *testing.T) {
-	const retired = "BD-chip-Thermostat-Schedules"
-	if !surface.ExtensionRetired(retired) || thermo.Ahead.Row(surface.KindFeature, uint32(thermostatdef.FeatureMatterScheduleConfiguration)) != "" {
-		t.Fatalf("%s is not retired, or MSCH still names a row", retired)
+	const closed = "BD-chip-Thermostat-Schedules"
+	if slices.Contains(aheadRows(), closed) || thermo.Ahead.Row(surface.KindFeature, uint32(thermostatdef.FeatureMatterScheduleConfiguration)) != "" {
+		t.Fatalf("%s is still declared, or MSCH still names a row", closed)
 	}
 	plain, err := aheadThermostat("msch", thermostatdef.FeatureMatterScheduleConfiguration, nil)
 	if err != nil {
@@ -111,17 +110,14 @@ func TestAheadThermostatSchedulesNeedNoExtension(t *testing.T) {
 			t.Errorf("decision %+v names a row", d)
 		}
 	}
-	named := surface.Policies{Extensions: surface.NewExtensions(retired)}
+	named := surface.Policies{Extensions: surface.NewExtensions(closed)}
 	withID, err := aheadThermostat("msch", thermostatdef.FeatureMatterScheduleConfiguration, &named)
 	if err != nil {
-		t.Fatalf("MSCH with the retired ID named: %v", err)
+		t.Fatalf("MSCH with the closed ID named: %v", err)
 	}
 	got := withID.Surface()
 	if diff := surface.Diff(rep.Effective, got.Effective); len(diff) != 0 {
-		t.Errorf("the retired ID changes the surface: %v", diff)
-	}
-	if got.Policies != rep.Policies || got.Extensions != nil {
-		t.Errorf("the retired ID reaches the report: digest equal %v, extensions %v", got.Policies == rep.Policies, got.Extensions)
+		t.Errorf("the closed ID changes the surface: %v", diff)
 	}
 }
 

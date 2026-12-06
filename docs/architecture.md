@@ -123,10 +123,8 @@ matter.js* register row (`surface.AheadSet`; Thermostat TEVT, the
 root's TimeSynchronization features, the Thread NetworkCommissioning
 variant) unless `surface.Policies.Extensions` enables that row
 (`surface.ErrExtensionNotEnabled`). A row matter.js caught up with closes,
-and its ID is retired (`surface.RetiredExtensions`): accepted for the
-deprecation window, it selects nothing and is left out of the policies'
-digest and report; otherwise the zero-value policies keep
-everything, so a node that selects no ahead element composes as it did
+and its ID leaves `node.AheadRows` in the same release; otherwise the
+zero-value policies keep everything, so a node that selects no ahead element composes as it did
 before. The second built-in policy composes at a specification level
 (`surface.Policies.Level`, the daemon's `--spec-level`): a Matter revision
 matter.js has shipped, whose table (`schema.Levels`, `schema/levels_gen.go`)
