@@ -68,7 +68,7 @@ type SessionDiagnostics struct {
 // SessionInfo is one open PASE or CASE session.
 type SessionInfo struct {
 	// ID is the local session id.
-	ID uint16
+	ID datatype.SessionID
 	// FabricIndex is the session's fabric; 0 for a PASE session before
 	// AddNOC.
 	FabricIndex datatype.FabricIndex
@@ -169,5 +169,5 @@ type PeerInfo struct {
 	SubscriptionActive bool
 	// SessionIDs are the ids of the peer's sessions, each listed in
 	// [SessionDiagnostics].Sessions.
-	SessionIDs []uint16
+	SessionIDs []datatype.SessionID
 }

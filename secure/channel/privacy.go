@@ -10,6 +10,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Privacy-mode constants per Matter Core Spec §4.9.
@@ -100,7 +102,7 @@ func DerivePrivacyKey(sessionKey []byte) ([]byte, error) {
 //
 // SessionID is encoded big-endian in the nonce — the one place in the
 // Matter wire protocol where a multi-byte integer is not little-endian.
-func PrivacyMask(privacyKey []byte, sessionID uint16, mic []byte) ([]byte, error) {
+func PrivacyMask(privacyKey []byte, sessionID datatype.SessionID, mic []byte) ([]byte, error) {
 	return PrivacyKeystream(privacyKey, sessionID, mic, PrivacyKeySize)
 }
 
@@ -122,7 +124,7 @@ const maxPrivacyKeystreamLen = 0xFFFF * PrivacyKeySize
 // Masking only the first block leaves the tail of the destination id
 // obfuscated on receive and in the clear on send, and the AEAD tag
 // check then fails on whichever side unmasked the wrong bytes.
-func PrivacyKeystream(privacyKey []byte, sessionID uint16, mic []byte, n int) ([]byte, error) {
+func PrivacyKeystream(privacyKey []byte, sessionID datatype.SessionID, mic []byte, n int) ([]byte, error) {
 	if len(privacyKey) != PrivacyKeySize {
 		return nil, fmt.Errorf("%w: privacy key got %d", ErrPrivacyKeySource, len(privacyKey))
 	}
@@ -146,7 +148,7 @@ func PrivacyKeystream(privacyKey []byte, sessionID uint16, mic []byte, n int) ([
 	// counter block: 0x01 || SessionID(BE) || MIC[5:16] || counter(BE16).
 	block := make([]byte, PrivacyKeySize)
 	block[0] = privacyCTRFlags
-	binary.BigEndian.PutUint16(block[1:3], sessionID)
+	binary.BigEndian.PutUint16(block[1:3], uint16(sessionID))
 	copy(block[3:1+PrivacyNonceSize], tag[privacyMICLength-privacyNonceMICBytes:])
 	blocks := (n + PrivacyKeySize - 1) / PrivacyKeySize
 	if blocks == 0 {

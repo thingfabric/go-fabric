@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // warnCounter counts the near-rollover warnings a manager logs.
@@ -54,7 +56,7 @@ func TestGroupDataCounterFirstRun(t *testing.T) {
 		t.Fatalf("persisted %d (%v) before the first value, want start+1000", v, ok)
 	}
 	for want := uint32(0x0123_4568); want < 0x0123_4567+5; want++ {
-		if got, err := c.next(context.Background()); err != nil || got != want {
+		if got, err := c.next(context.Background()); err != nil || got != datatype.MessageCounter(want) {
 			t.Fatalf("next = %d (%v), want %d", got, err, want)
 		}
 	}
@@ -82,7 +84,7 @@ func TestGroupDataCounterRestartResumesPastTheMark(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var last uint32
+	var last datatype.MessageCounter
 	for range 1500 {
 		if last, err = c.next(ctx); err != nil {
 			t.Fatal(err)

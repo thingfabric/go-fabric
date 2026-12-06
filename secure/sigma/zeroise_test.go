@@ -9,6 +9,8 @@ import (
 	"errors"
 	"io"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // CASE key material is overwritten once it has served or the handshake has
@@ -79,7 +81,7 @@ func count(seen []held, name string) int {
 }
 
 // fullHandshake runs Sigma1–Sigma3 between a fresh initiator and r.
-func fullHandshake(t *testing.T, f peerFixture, r *Responder, sessionID uint16) *Initiator {
+func fullHandshake(t *testing.T, f peerFixture, r *Responder, sessionID datatype.SessionID) *Initiator {
 	t.Helper()
 	i := f.initiator(t, sessionID, nil)
 	s1, err := i.GenerateSigma1()

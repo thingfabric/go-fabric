@@ -237,7 +237,7 @@ type FabricIndexResolver interface {
 // Sigma1 is the first message: plaintext on the wire.
 type Sigma1 struct {
 	InitiatorRandom    [RandomSize]byte
-	InitiatorSessionID uint16
+	InitiatorSessionID datatype.SessionID
 	DestinationID      [32]byte // HMAC-SHA256 truncated/full over fabric+nodeID
 	InitiatorEphPubKey []byte   // 65-byte uncompressed P-256
 	// ResumptionID is the optional 16-byte resumption id from a prior CASE
@@ -466,7 +466,7 @@ func encodeSessionParameters(enc *sigmaEncoder, outerTag uint8, sp SessionParame
 // Encrypted2 (AES-CCM under S2K).
 type Sigma2 struct {
 	ResponderRandom    [RandomSize]byte
-	ResponderSessionID uint16
+	ResponderSessionID datatype.SessionID
 	ResponderEphPubKey []byte // 65-byte uncompressed P-256
 	Encrypted2         []byte // AES-CCM ciphertext + 16-byte tag
 	// SessionParams, when non-nil and non-empty, emits Sigma2's
@@ -502,7 +502,7 @@ func (s Sigma2) Marshal() []byte {
 	enc := sigmaTLVEncoder()
 	enc.startStruct()
 	enc.putOctets(1, s.ResponderRandom[:])
-	enc.putUint16(2, s.ResponderSessionID)
+	enc.putUint16(2, uint16(s.ResponderSessionID))
 	enc.putOctets(3, s.ResponderEphPubKey)
 	enc.putOctets(4, s.Encrypted2)
 	if s.SessionParams != nil && !s.SessionParams.IsEmpty() {
@@ -742,7 +742,7 @@ type Sigma2Resume struct {
 	// holds the same shared secret as the initiator (KDFSR2 path).
 	Sigma2ResumeMIC []byte
 	// ResponderSessionID is the bridge's newly-allocated session id.
-	ResponderSessionID uint16
+	ResponderSessionID datatype.SessionID
 	// SessionParams, when non-nil and non-empty, emits the optional
 	// context-tag-4 responderSessionParams sub-struct so a resuming
 	// peer learns the bridge's preferred MRP intervals.
@@ -776,7 +776,7 @@ func MarshalSigma2Resume(s Sigma2Resume) []byte {
 	enc.startStruct()
 	enc.putOctets(1, s.ResumptionID)
 	enc.putOctets(2, s.Sigma2ResumeMIC)
-	enc.putUint16(3, s.ResponderSessionID)
+	enc.putUint16(3, uint16(s.ResponderSessionID))
 	if s.SessionParams != nil && !s.SessionParams.IsEmpty() {
 		encodeSessionParameters(enc, 4, *s.SessionParams)
 	}

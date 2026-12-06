@@ -58,9 +58,9 @@ type Manager struct {
 
 	// mu guards the session table (sessions, nextID) and the hooks below.
 	mu             sync.RWMutex
-	sessions       map[uint16]*Entry
-	nextID         uint16
-	onSessionClose func(sessionID uint16)
+	sessions       map[datatype.SessionID]*Entry
+	nextID         datatype.SessionID
+	onSessionClose func(sessionID datatype.SessionID)
 	// placeholders are the ids [Manager.AllocateStake] staked, oldest first,
 	// each with the entry it staked: at a full table the allocator takes
 	// the oldest that still stakes its id from the front instead of
@@ -70,10 +70,10 @@ type Manager struct {
 	placeholders []placeholderRef
 	// onPaseSessionClose fires after onSessionClose for a session
 	// established via PASE (SetOnPaseSessionClose).
-	onPaseSessionClose func(sessionID uint16)
+	onPaseSessionClose func(sessionID datatype.SessionID)
 	// onSessionSuperseded fires once per older session a newly
 	// established one supersedes (SetOnSessionSuperseded).
-	onSessionSuperseded func(olderID, newerID uint16)
+	onSessionSuperseded func(olderID, newerID datatype.SessionID)
 	// testBeforeSupersede, set by tests only, runs at every establishment
 	// between the table's unlock and the supersession hooks.
 	testBeforeSupersede func(newer *Entry)
@@ -112,7 +112,7 @@ type Manager struct {
 	// teardown paths (CloseFabric / CloseFabricExcept /
 	// ClosePASESessions), where the close is the protocol-visible
 	// consequence of a command the peer itself issued.
-	onGracefulClose func(sessionID uint16, sess *channel.Session)
+	onGracefulClose func(sessionID datatype.SessionID, sess *channel.Session)
 
 	// onReannounce, when non-nil, fires once per distinct (fabric, peer)
 	// pair of a teardown sweep that has no remaining live session, with
@@ -142,7 +142,7 @@ type Manager struct {
 	// reapExempt, when non-nil, is asked by the idle reaper for every
 	// session it found idle; true spares the session
 	// ([Manager.SetReapExemption]).
-	reapExempt func(sessionID uint16) bool
+	reapExempt func(sessionID datatype.SessionID) bool
 }
 
 // SetGracefulCloseNotifier registers the wire-layer callback invoked
@@ -152,7 +152,7 @@ type Manager struct {
 // The callback runs outside the manager's lock and must be fast
 // (single best-effort datagram); it MUST NOT call back into APIs that
 // mutate the session table.
-func (m *Manager) SetGracefulCloseNotifier(fn func(sessionID uint16, sess *channel.Session)) {
+func (m *Manager) SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session)) {
 	m.mu.Lock()
 	m.onGracefulClose = fn
 	m.mu.Unlock()
@@ -225,7 +225,7 @@ func (m *Manager) SetOnPeerGone(fn func(fabricIndex datatype.FabricIndex, peerNo
 // [SessionIdleTimeout] (review II, R2-P2-sess-02, owner decision 43).
 // matter.js has no idle reaper (BD-Matter-IdleSessionReaper). The
 // callback runs outside the manager's lock; passing nil clears it.
-func (m *Manager) SetReapExemption(fn func(sessionID uint16) bool) {
+func (m *Manager) SetReapExemption(fn func(sessionID datatype.SessionID) bool) {
 	m.mu.Lock()
 	m.reapExempt = fn
 	m.mu.Unlock()
@@ -349,7 +349,7 @@ func (m *Manager) fireReannounceIfPeerGone(victims []*Entry, cause PeerGoneCause
 // Passing nil clears any prior hook. The callback fires outside the
 // manager's lock; it MUST be re-entrant-safe with respect to its own
 // state but may call back into other manager APIs safely.
-func (m *Manager) SetOnSessionClose(fn func(sessionID uint16)) {
+func (m *Manager) SetOnSessionClose(fn func(sessionID datatype.SessionID)) {
 	m.mu.Lock()
 	m.onSessionClose = fn
 	m.mu.Unlock()
@@ -366,7 +366,7 @@ func (m *Manager) SetOnSessionClose(fn func(sessionID uint16)) {
 // session with `isPase` (packages/protocol/src/protocol/DeviceAdvertiser.ts:131-162
 // at db021da0). Passing nil clears any prior hook; the callback fires
 // outside the manager's lock.
-func (m *Manager) SetOnPaseSessionClose(fn func(sessionID uint16)) {
+func (m *Manager) SetOnPaseSessionClose(fn func(sessionID datatype.SessionID)) {
 	m.mu.Lock()
 	m.onPaseSessionClose = fn
 	m.mu.Unlock()
@@ -403,7 +403,7 @@ func (m *Manager) SetOnPaseSessionClose(fn func(sessionID uint16)) {
 // then the per-peer eviction) and :1233-1250 (supersedes, hasEqualCats),
 // chip src/transport/SecureSessionTable.h:100-120 at 6170af84
 // (NewerSessionAvailable). Passing nil clears any prior hook.
-func (m *Manager) SetOnSessionSuperseded(fn func(olderID, newerID uint16)) {
+func (m *Manager) SetOnSessionSuperseded(fn func(olderID, newerID datatype.SessionID)) {
 	m.mu.Lock()
 	m.onSessionSuperseded = fn
 	m.mu.Unlock()
@@ -501,7 +501,7 @@ func (m *Manager) unindexPeerLocked(e *Entry) {
 // placeholder's removal ([Manager.ReleaseStake], the reaper's and the
 // allocator's) may delete the id directly: it was never indexed. Caller
 // holds m.mu for writing.
-func (m *Manager) removeLocked(id uint16, e *Entry) {
+func (m *Manager) removeLocked(id datatype.SessionID, e *Entry) {
 	delete(m.sessions, id)
 	m.unindexPeerLocked(e)
 }
@@ -624,7 +624,7 @@ const SessionIDSpace = 0xFFFE
 type Entry struct {
 	// SessionID is the local 16-bit session identifier carried in
 	// every encrypted Message Header.
-	SessionID uint16
+	SessionID datatype.SessionID
 	// fabricIndex is the fabric this session belongs to. The bridge
 	// uses it to scope Read / Write / Invoke against fabric-scoped
 	// attributes (e.g. ACL). Guarded by mu — [Manager.AdoptFabricIndex]
@@ -961,7 +961,7 @@ func (m *Manager) clk() clock.Clock { return m.clock.Load() }
 func NewManager(s ResumptionStore) *Manager {
 	return &Manager{
 		store:    s,
-		sessions: make(map[uint16]*Entry),
+		sessions: make(map[datatype.SessionID]*Entry),
 		nextID:   randomInitialSessionID(),
 	}
 }
@@ -975,7 +975,7 @@ func NewManager(s ResumptionStore) *Manager {
 // cached from a prior session — which would otherwise let the peer's
 // new traffic land on a session-table slot it misidentifies. Falls
 // back to 1 if the entropy source is unavailable.
-func randomInitialSessionID() uint16 {
+func randomInitialSessionID() datatype.SessionID {
 	var b [2]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return 1
@@ -984,7 +984,7 @@ func randomInitialSessionID() uint16 {
 	// Map onto the allocator's valid range [1, 0xFFFE]; id 0 is
 	// reserved by Matter for unsecured traffic and 0xFFFF is out of
 	// range for allocateIDLocked.
-	return v%0xFFFE + 1
+	return datatype.SessionID(v%0xFFFE + 1)
 }
 
 // OpenFromSigma constructs a session from the Sigma key-derivation
@@ -1068,7 +1068,7 @@ func (m *Manager) OpenFromSigma(fabricIndex datatype.FabricIndex, localNodeID, p
 // R2-P3-dr-dev-07). The zero Stake reserves nothing.
 type Stake struct {
 	// ID is the reserved session id.
-	ID uint16
+	ID datatype.SessionID
 	e  *Entry
 }
 
@@ -1197,7 +1197,7 @@ func (m *Manager) closeEvicted(e *Entry) {
 // placeholderRef is one id [Manager.AllocateStake] staked and the entry it
 // staked it with.
 type placeholderRef struct {
-	id uint16
+	id datatype.SessionID
 	e  *Entry
 }
 
@@ -1257,7 +1257,7 @@ func (m *Manager) ReleaseStake(s Stake) {
 // peer's NOC subject at Sigma3 verification. Stored on the session
 // so the IM dispatcher's ACL gate can match CAT-bearing ACEs (Matter
 // §9.10.5.6). Pass nil when the peer NOC carried no CATs.
-func (m *Manager) OpenFromSigmaWithStake(s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
+func (m *Manager) OpenFromSigmaWithStake(s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
 	return m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, false, false)
 }
 
@@ -1267,7 +1267,7 @@ func (m *Manager) OpenFromSigmaWithStake(s Stake, fabricIndex datatype.FabricInd
 // re-establishes former subscriptions after a restart (docs/adr/0008);
 // matter.js creates the same session from CaseClient.ts:#doPair with
 // `isInitiator: true`.
-func (m *Manager) OpenFromSigmaAsInitiatorWithStake(s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
+func (m *Manager) OpenFromSigmaAsInitiatorWithStake(s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
 	return m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, true, false)
 }
 
@@ -1285,7 +1285,7 @@ func (m *Manager) OpenFromSigmaAsInitiatorWithStake(s Stake, fabricIndex datatyp
 // b25ed960 (createSecureSession with `establishing: true`) and
 // SessionManager.ts:1266-1284 (RegisteredSessions.add: an establishing
 // session joins the established set on its established event only).
-func (m *Manager) openFromSigma(id uint16, stake *Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys, initiator, establishing bool) (*Entry, error) {
+func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys, initiator, establishing bool) (*Entry, error) {
 	encryptKey, decryptKey := keys.R2IKey[:], keys.I2RKey[:]
 	if initiator {
 		encryptKey, decryptKey = keys.I2RKey[:], keys.R2IKey[:]
@@ -1398,7 +1398,7 @@ func (m *Manager) openFromSigma(id uint16, stake *Stake, fabricIndex datatype.Fa
 // the operational fabric exists). The Entry's FabricIndex stays 0
 // to signal that; callers that need to gate fabric-scoped operations
 // must check for FabricIndex==0.
-func (m *Manager) OpenFromPase(localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, sharedSecret []byte) (*Entry, error) {
+func (m *Manager) OpenFromPase(localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, sharedSecret []byte) (*Entry, error) {
 	sess, challenge, err := paseSession(localNodeID, peerNodeID, peerSessionID, sharedSecret)
 	if err != nil {
 		return nil, err
@@ -1446,7 +1446,7 @@ func (m *Manager) OpenFromPase(localNodeID, peerNodeID datatype.NodeID, peerSess
 // their own. sharedSecret is the caller's and is not touched; what lives
 // on is what the session is — its two keys, for as long as it is open, and
 // the challenge in the entry (review II, W1-sec-05, R2-P0-rv-B03).
-func paseSession(localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, sharedSecret []byte) (*channel.Session, []byte, error) {
+func paseSession(localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, sharedSecret []byte) (*channel.Session, []byte, error) {
 	if len(sharedSecret) == 0 {
 		return nil, nil, errors.New("operational: empty PASE shared secret")
 	}
@@ -1493,7 +1493,7 @@ var secretHook = func(string, []byte) {}
 // s still holds its id, and otherwise returns [ErrStakeLost] and
 // installs nothing; another handshake's stake, or the session it
 // established under the id, stays as it is (review II, decision 159).
-func (m *Manager) OpenFromPaseWithStake(s Stake, localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, sharedSecret []byte) (*Entry, error) {
+func (m *Manager) OpenFromPaseWithStake(s Stake, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, sharedSecret []byte) (*Entry, error) {
 	return m.openFromPase(s.ID, &s, localNodeID, peerNodeID, peerSessionID, sharedSecret)
 }
 
@@ -1501,7 +1501,7 @@ func (m *Manager) OpenFromPaseWithStake(s Stake, localNodeID, peerNodeID datatyp
 // stake contract: a non-nil stake must still hold id, or nothing is
 // installed and the error is [ErrStakeLost]. A nil stake installs under
 // the bare id; only tests ask for that.
-func (m *Manager) openFromPase(id uint16, stake *Stake, localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, sharedSecret []byte) (*Entry, error) {
+func (m *Manager) openFromPase(id datatype.SessionID, stake *Stake, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, sharedSecret []byte) (*Entry, error) {
 	sess, challenge, err := paseSession(localNodeID, peerNodeID, peerSessionID, sharedSecret)
 	if err != nil {
 		return nil, err
@@ -1553,7 +1553,7 @@ func (m *Manager) openFromPase(id uint16, stake *Stake, localNodeID, peerNodeID 
 // The install is the session's registration ([Manager.registerLocked]).
 //
 // The caller must hold m.mu in write mode.
-func (m *Manager) installEntryLocked(id uint16, entry *Entry) *Entry {
+func (m *Manager) installEntryLocked(id datatype.SessionID, entry *Entry) *Entry {
 	m.registerLocked(entry)
 	displaced := m.sessions[id]
 	m.sessions[id] = entry
@@ -1613,7 +1613,7 @@ func (m *Manager) RegistrationCount() uint64 {
 // stub, so a reserved id resolves to nothing there. The stub is ours
 // alone (it keeps two concurrent allocators apart); keeping it out of
 // Get restores the same observable contract.
-func (m *Manager) Get(sessionID uint16) (*Entry, error) {
+func (m *Manager) Get(sessionID datatype.SessionID) (*Entry, error) {
 	m.mu.RLock()
 	entry, ok := m.sessions[sessionID]
 	m.mu.RUnlock()
@@ -1627,7 +1627,7 @@ func (m *Manager) Get(sessionID uint16) (*Entry, error) {
 // sessionID (Matter §4.13.2.6), or false when the session is unknown or has
 // none. SignVIDVerificationRequest signs over the challenge of the session
 // it arrived on (matter.js session.attestationChallengeKey).
-func (m *Manager) AttestationChallengeFor(sessionID uint16) ([]byte, bool) {
+func (m *Manager) AttestationChallengeFor(sessionID datatype.SessionID) ([]byte, bool) {
 	m.mu.RLock()
 	entry, ok := m.sessions[sessionID]
 	m.mu.RUnlock()
@@ -1655,7 +1655,7 @@ func (m *Manager) AttestationChallengeFor(sessionID uint16) ([]byte, bool) {
 //
 // Returns [ErrSessionNotFound] when no session matches sessionID.
 // Idempotent: setting the same FabricIndex twice is a no-op.
-func (m *Manager) AdoptFabricIndex(sessionID uint16, newFabricIndex datatype.FabricIndex) error {
+func (m *Manager) AdoptFabricIndex(sessionID datatype.SessionID, newFabricIndex datatype.FabricIndex) error {
 	m.mu.RLock()
 	entry, ok := m.sessions[sessionID]
 	m.mu.RUnlock()
@@ -1677,7 +1677,7 @@ func (m *Manager) AdoptFabricIndex(sessionID uint16, newFabricIndex datatype.Fab
 // fires when the peer has no remaining session, matching matter.js
 // DeviceAdvertiser.ts:132-149 (every session deletion conditionally
 // resumes broadcast).
-func (m *Manager) Close(sessionID uint16) error {
+func (m *Manager) Close(sessionID datatype.SessionID) error {
 	m.mu.Lock()
 	entry, ok := m.sessions[sessionID]
 	if !ok {
@@ -1831,7 +1831,7 @@ func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 // FabricTable::AbortAllOtherCommunicationOnFabric, which pins the invoking
 // exchange's session. exceptSessionID==0 falls back to closing every session
 // on the fabric — no operational session is keyed under ID 0.
-func (m *Manager) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID uint16) {
+func (m *Manager) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	m.mu.Lock()
 	victims := make([]*Entry, 0)
 	for id, entry := range m.sessions {
@@ -1875,10 +1875,10 @@ func (m *Manager) ClosePASESessions() int {
 // ignores a new PASE exchange while `getPaseSession()` finds a PASE session
 // that is not closing (packages/protocol/src/session/SessionManager.ts:614-618,
 // packages/protocol/src/session/pase/PaseServer.ts:80-82 at db021da0).
-func (m *Manager) PASESessionIDs() []uint16 {
+func (m *Manager) PASESessionIDs() []datatype.SessionID {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	var ids []uint16
+	var ids []datatype.SessionID
 	for id, entry := range m.sessions {
 		if entry.isPase && entry.Session != nil {
 			ids = append(ids, id)
@@ -2108,7 +2108,7 @@ func (m *Manager) reapIdle(idleTimeout time.Duration) {
 	cutoff := now.Add(-idleTimeout)
 	placeholderCutoff := now.Add(-PlaceholderIDTTL)
 	type idleEntry struct {
-		id uint16
+		id datatype.SessionID
 		e  *Entry
 	}
 	m.mu.Lock()
@@ -2237,8 +2237,8 @@ func GenerateResumptionID() ([]byte, error) {
 // outside this lock, so [Manager.AllocateStake] does that after this returns
 // [ErrSessionExhausted] (review II, R2-P3-admin-05); see
 // notes/parity/by_design.md BD-Matter-CASE-IDExhaustionEvictsPlaceholdersOnly.
-func (m *Manager) allocateIDLocked() (uint16, error) {
-	const maxID = uint16(SessionIDSpace)
+func (m *Manager) allocateIDLocked() (datatype.SessionID, error) {
+	const maxID = datatype.SessionID(SessionIDSpace)
 	// The table holds ids 1..maxID only, so below that size an id is free
 	// and the walk finds it; at that size there is none to find, and the
 	// walk is skipped (review II, R2-P3-lan-dev-02).
@@ -2275,7 +2275,7 @@ func (m *Manager) allocateIDLocked() (uint16, error) {
 type SessionInfo struct {
 	// SessionID is the local 16-bit identifier carried in the message
 	// header of every encrypted exchange with this peer.
-	SessionID uint16
+	SessionID datatype.SessionID
 	// FabricIndex is the fabric the session belongs to. Zero means a
 	// PASE session, which exists only during commissioning.
 	FabricIndex datatype.FabricIndex
@@ -2360,9 +2360,9 @@ func (m *Manager) Occupancy() SessionTableOccupancy {
 // so the list can hold several ids, and the bridge picks among them
 // (bridge/case_initiator.go, the fallback when the registry has no
 // [Manager.NewestSessionForPeer]).
-func (m *Manager) SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []uint16 {
+func (m *Manager) SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []datatype.SessionID {
 	m.mu.RLock()
-	var out []uint16
+	var out []datatype.SessionID
 	for _, e := range m.sessions {
 		if e == nil || e.Session == nil || e.establishing {
 			continue
@@ -2398,9 +2398,9 @@ func (m *Manager) SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID
 // packages/protocol/src/session/SessionManager.ts:683-700 at db91886c; the
 // isEstablishing table, NodeSession.ts:214-217), so a request is not
 // routed onto a session whose handshake has not completed.
-func (m *Manager) NewestSessionForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, usable func(id uint16) bool) (uint16, bool) {
+func (m *Manager) NewestSessionForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, usable func(id datatype.SessionID) bool) (datatype.SessionID, bool) {
 	type candidate struct {
-		id   uint16
+		id   datatype.SessionID
 		mono time.Duration
 	}
 	var cands []candidate

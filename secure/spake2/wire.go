@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -244,6 +246,12 @@ func uint16Member(el tlv.Element, name string) (uint16, error) {
 	return uint16(el.Uint), nil
 }
 
+// sessionIDMember reads a session id member: a UInt16 on the wire.
+func sessionIDMember(el tlv.Element, name string) (datatype.SessionID, error) {
+	v, err := uint16Member(el, name)
+	return datatype.SessionID(v), err
+}
+
 // isUnsignedInt reports whether t is a TLV unsigned integer of any width.
 func isUnsignedInt(t tlv.ElementType) bool {
 	return t >= tlv.TypeUnsignedInt1 && t <= tlv.TypeUnsignedInt8
@@ -325,7 +333,7 @@ type PBKDFParamRequest struct {
 	// InitiatorSessionID is the local session ID the commissioner
 	// has reserved for the eventual PASE session. Goes into every
 	// inbound encrypted Header.SessionID once the exchange completes.
-	InitiatorSessionID uint16
+	InitiatorSessionID datatype.SessionID
 	// PasscodeID identifies which passcode on the bridge the
 	// commissioner expects to authenticate against. The default
 	// passcode lives at PasscodeID=0; multi-passcode bridges use
@@ -388,7 +396,7 @@ func DecodePBKDFParamRequest(payload []byte) (PBKDFParamRequest, error) {
 				return req, err
 			}
 		case tagPBKDFReqInitiatorSessionID:
-			if req.InitiatorSessionID, err = uint16Member(el, "PBKDFParamRequest.InitiatorSessionID"); err != nil {
+			if req.InitiatorSessionID, err = sessionIDMember(el, "PBKDFParamRequest.InitiatorSessionID"); err != nil {
 				return req, err
 			}
 			hasSessionID = true
@@ -449,7 +457,7 @@ type PBKDFParamResponse struct {
 	// ResponderSessionID is the local session ID the bridge has
 	// reserved for the eventual PASE session. Goes into every
 	// outbound encrypted Header.SessionID once the exchange completes.
-	ResponderSessionID uint16
+	ResponderSessionID datatype.SessionID
 	// Parameters is included only when the request flagged
 	// HasPBKDFParameters=false; nil otherwise.
 	Parameters *PBKDFParameters
@@ -569,7 +577,7 @@ func DecodePBKDFParamResponse(payload []byte) (PBKDFParamResponse, error) {
 				return resp, err
 			}
 		case tagPBKDFRespResponderSessionID:
-			if resp.ResponderSessionID, err = uint16Member(el, "PBKDFParamResponse.ResponderSessionID"); err != nil {
+			if resp.ResponderSessionID, err = sessionIDMember(el, "PBKDFParamResponse.ResponderSessionID"); err != nil {
 				return resp, err
 			}
 			hasSessionID = true

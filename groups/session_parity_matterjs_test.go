@@ -62,7 +62,7 @@ func secureSessionGroupFabric(t *testing.T) (*Manager, *memStore, *fakeTransport
 // (SecureSessionTest.ts:190-215): counter, source node id, group 2, P flag
 // as given, an initiator payload header with exchange 0x1234, protocol 1,
 // opcode 5, and the payload 00112233.
-func secureSessionGroupEncode(t *testing.T, s *Sender, counter uint32, source uint64, privacy bool) []byte {
+func secureSessionGroupEncode(t *testing.T, s *Sender, counter datatype.MessageCounter, source uint64, privacy bool) []byte {
 	t.Helper()
 	hdr := message.Header{
 		SessionID: s.sessionID, MessageCounter: counter,

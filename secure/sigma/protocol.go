@@ -226,9 +226,9 @@ type Established struct {
 	// Keys are the session keys.
 	Keys SessionKeys
 	// SessionID is the local session id the step announced.
-	SessionID uint16
+	SessionID datatype.SessionID
 	// PeerSessionID is the initiator's session id from its Sigma1.
-	PeerSessionID uint16
+	PeerSessionID datatype.SessionID
 	// PeerNodeID and PeerCATs are the peer's operational node id and CASE
 	// Authenticated Tags: from its NOC for a full handshake, from the
 	// resumption record for a resume.
@@ -297,13 +297,13 @@ type Responder struct {
 
 	identity         *Identity
 	verifier         PeerVerifier
-	sessionID        uint16
+	sessionID        datatype.SessionID
 	resumptionStore  ResumptionStore
 	identityResolver IdentityResolver
 	// sessionIDRenewer, when wired, supplies a fresh local session id
 	// every time the responder resets for a NEW Sigma1 — see
 	// [Responder.SetSessionIDRenewer].
-	sessionIDRenewer func(previous uint16) (uint16, bool)
+	sessionIDRenewer func(previous datatype.SessionID) (datatype.SessionID, bool)
 	// idPending: the handshake has no local session id of its own yet —
 	// the responder was built without one, or starts over after a
 	// handshake — and takes one from sessionIDRenewer once its Sigma1 is
@@ -325,10 +325,10 @@ type Responder struct {
 	resume ResumeInfo
 
 	sigma1Bytes   []byte
-	initEphPub    []byte          // initiator ephemeral pub key parsed from Sigma1
-	peerSessionID uint16          // initiatorSessionID from Sigma1; the value we stamp into outbound Header.SessionID
-	peerNodeID    datatype.NodeID // NodeID extracted from the peer's NOC at Sigma3 verification; feeds the AES-CCM nonce
-	peerCATs      []uint32        // CASE Authenticated Tags from the peer's NOC subject; feeds the ACL gate's per-subject match
+	initEphPub    []byte             // initiator ephemeral pub key parsed from Sigma1
+	peerSessionID datatype.SessionID // initiatorSessionID from Sigma1; the value we stamp into outbound Header.SessionID
+	peerNodeID    datatype.NodeID    // NodeID extracted from the peer's NOC at Sigma3 verification; feeds the AES-CCM nonce
+	peerCATs      []uint32           // CASE Authenticated Tags from the peer's NOC subject; feeds the ACL gate's per-subject match
 	// peerSessionParams retains the initiator's MRP tuning hints from
 	// Sigma1 tag 5 so the operational session can size its
 	// retransmission backoff to the peer (matter.js MRP.ts:129).
@@ -351,7 +351,7 @@ type Responder struct {
 // SessionID the commissioner expects in its lookup table; without
 // it Apple Home / chip-tool drops every reply on the encrypted
 // path with `secure session not found`.
-func (r *Responder) PeerSessionID() uint16 {
+func (r *Responder) PeerSessionID() datatype.SessionID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.peerSessionID
@@ -389,8 +389,8 @@ type ResumeInfo struct {
 	// session id around the resume. They are equal while the resume
 	// path reuses the id; keeping both means a future change to that
 	// choice shows up in the record without touching the caller.
-	SessionIDBefore uint16
-	SessionIDAfter  uint16
+	SessionIDBefore datatype.SessionID
+	SessionIDAfter  datatype.SessionID
 }
 
 // ResumeInfo returns a copy of the resumption record for the session the
@@ -495,7 +495,7 @@ const (
 // of 0 — no secure session's id — leaves the id to the renewer
 // ([Responder.SetSessionIDRenewer]), which supplies it once a Sigma1 is
 // accepted.
-func NewResponder(identity *Identity, verifier PeerVerifier, sessionID uint16) *Responder {
+func NewResponder(identity *Identity, verifier PeerVerifier, sessionID datatype.SessionID) *Responder {
 	return &Responder{identity: identity, verifier: verifier, sessionID: sessionID, idPending: sessionID == 0}
 }
 
@@ -514,7 +514,7 @@ func (r *Responder) SetResumptionStore(s ResumptionStore) {
 // remember the id the responder was constructed with: a second Sigma1
 // on the same exchange renews it (see
 // [Responder.SetSessionIDRenewer]).
-func (r *Responder) SessionID() uint16 {
+func (r *Responder) SessionID() datatype.SessionID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.sessionID
@@ -545,7 +545,7 @@ func (r *Responder) SessionID() uint16 {
 //
 // The callback runs while the responder's own lock is held, so it must
 // not call back into the responder.
-func (r *Responder) SetSessionIDRenewer(fn func(previous uint16) (uint16, bool)) {
+func (r *Responder) SetSessionIDRenewer(fn func(previous datatype.SessionID) (datatype.SessionID, bool)) {
 	r.mu.Lock()
 	r.sessionIDRenewer = fn
 	r.mu.Unlock()
@@ -569,7 +569,7 @@ var errNoSessionID = errors.New("sigma: no local session id for the handshake")
 // responder holds; a responder without a renewer keeps the id it was
 // built with. It changes nothing of the responder: the caller commits the
 // id. Caller holds r.mu.
-func (r *Responder) nextSessionIDLocked(pending bool) (uint16, error) {
+func (r *Responder) nextSessionIDLocked(pending bool) (datatype.SessionID, error) {
 	if !pending || r.sessionIDRenewer == nil {
 		return r.sessionID, nil
 	}

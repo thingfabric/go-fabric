@@ -168,10 +168,10 @@ func collidingEpochKeys(t *testing.T) (a, b []byte) {
 		ek[0], ek[1], ek[2], ek[3] = byte(i), byte(i>>8), byte(i>>16), 0xEE
 		op, _ := OperationalKey(ek, senderCompressed)
 		sid, _ := SessionID(op)
-		if prev, ok := seen[sid]; ok {
+		if prev, ok := seen[uint16(sid)]; ok {
 			return prev, ek
 		}
-		seen[sid] = ek
+		seen[uint16(sid)] = ek
 	}
 	t.Fatal("no session id collision found")
 	return nil, nil
@@ -293,14 +293,14 @@ func TestSenderSendsTheGroupMessage(t *testing.T) {
 			t.Fatal(err)
 		}
 		if msg.Duplicate || msg.SourceNodeID != senderNodeID || msg.GroupID != 257 || msg.Header.SessionID != s.SessionID() ||
-			!msg.Header.Privacy || msg.Header.MessageCounter != 0x0010_0001+uint32(i) || msg.KeySetID != 417 {
+			!msg.Header.Privacy || msg.Header.MessageCounter != datatype.MessageCounter(0x0010_0001+uint32(i)) || msg.KeySetID != 417 {
 			t.Fatalf("decoded %+v", msg)
 		}
 		ph, n, err := message.UnmarshalProtocolHeader(msg.Payload)
 		if err != nil || !ph.Initiator || ph.NeedsAck || ph.HasAck || ph.ProtocolID != 1 || ph.Opcode != 8 || !bytes.Equal(msg.Payload[n:], []byte{0x15, 0x18}) {
 			t.Fatalf("payload header %+v (%v)", ph, err)
 		}
-		exchanges = append(exchanges, ph.ExchangeID)
+		exchanges = append(exchanges, uint16(ph.ExchangeID))
 	}
 	if exchanges[1] != exchanges[0]+1 || exchanges[2] != exchanges[1]+1 {
 		t.Errorf("exchange ids %v do not count up", exchanges)
@@ -349,7 +349,7 @@ func TestNextExchangeIDWraps(t *testing.T) {
 	m, _ := NewManager(newMemStore(), nil)
 	m.exchangeSeeded, m.exchangeID = true, 0xFFFE
 	for _, want := range []uint16{0xFFFF, 0, 1} {
-		if got, err := m.nextExchangeID(); err != nil || got != want {
+		if got, err := m.nextExchangeID(); err != nil || got != datatype.ExchangeID(want) {
 			t.Fatalf("%#x (%v), want %#x", got, err, want)
 		}
 	}

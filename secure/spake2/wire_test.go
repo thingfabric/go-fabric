@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/tlv"
@@ -204,7 +206,7 @@ func random32() []byte {
 // buildPBKDFParamRequestPayload builds a raw TLV PBKDFParamRequest
 // payload using the encoder API (no production EncodePBKDFParamRequest
 // helper exists — only the decode side is public for this message).
-func buildPBKDFParamRequestPayload(rand32 []byte, sessionID, passcodeID uint16, hasPBKDF bool) []byte {
+func buildPBKDFParamRequestPayload(rand32 []byte, sessionID datatype.SessionID, passcodeID uint16, hasPBKDF bool) []byte {
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutOctets(tlv.ContextTag(1), rand32)

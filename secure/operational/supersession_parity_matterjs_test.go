@@ -33,9 +33,9 @@ type supersessionLog struct {
 
 func recordSupersession(m *Manager) *supersessionLog {
 	l := &supersessionLog{newer: map[uint16][]uint16{}}
-	m.SetOnSessionSuperseded(func(olderID, newerID uint16) {
+	m.SetOnSessionSuperseded(func(olderID, newerID datatype.SessionID) {
 		l.mu.Lock()
-		l.newer[olderID] = append(l.newer[olderID], newerID)
+		l.newer[uint16(olderID)] = append(l.newer[uint16(olderID)], uint16(newerID))
 		l.events = append(l.events, "superseded")
 		l.mu.Unlock()
 	})
@@ -45,7 +45,7 @@ func recordSupersession(m *Manager) *supersessionLog {
 func (l *supersessionLog) of(older *Entry) []uint16 {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return slices.Clone(l.newer[older.SessionID])
+	return slices.Clone(l.newer[uint16(older.SessionID)])
 }
 
 type supersessionOpts struct {
@@ -65,7 +65,7 @@ func supersessionOpen(t *testing.T, m *Manager, next *uint16, o supersessionOpts
 	if peer == 0 {
 		peer = establishingPeer
 	}
-	e, err := m.openFromSigma(id, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), id, o.cats, closeParityKeys(byte(id)), o.initiator, o.establishing)
+	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), datatype.SessionID(id), o.cats, closeParityKeys(byte(id)), o.initiator, o.establishing)
 	if err != nil {
 		t.Fatalf("open session %#x: %v", id, err)
 	}
@@ -76,7 +76,7 @@ func expectSupersededBy(t *testing.T, got []uint16, want ...*Entry) {
 	t.Helper()
 	ids := make([]uint16, 0, len(want))
 	for _, e := range want {
-		ids = append(ids, e.SessionID)
+		ids = append(ids, uint16(e.SessionID))
 	}
 	if !slices.Equal(got, ids) {
 		t.Fatalf("superseded by %#x; want %#x", got, ids)
@@ -211,7 +211,7 @@ func TestSessionManagerSupersession(t *testing.T) {
 		older := supersessionOpen(t, m, next, supersessionOpts{})
 		// older never carried traffic and has the lowest id: the least
 		// recently used session (lessRecentlyActive).
-		m.SetOnSessionClose(func(id uint16) {
+		m.SetOnSessionClose(func(id datatype.SessionID) {
 			if id != older.SessionID {
 				return
 			}

@@ -86,7 +86,7 @@ func (m *Manager) SetTransport(t MulticastTransport) {
 type senderKey struct {
 	fabricIndex datatype.FabricIndex
 	groupID     datatype.GroupID
-	sessionID   uint16
+	sessionID   datatype.SessionID
 	key         string
 }
 
@@ -102,7 +102,7 @@ type Sender struct {
 
 	fabricIndex datatype.FabricIndex
 	groupID     datatype.GroupID
-	sessionID   uint16
+	sessionID   datatype.SessionID
 	keySetID    uint16
 	key         []byte
 	privacyKey  []byte
@@ -118,7 +118,7 @@ func (s *Sender) GroupID() datatype.GroupID { return s.groupID }
 
 // SessionID is the group session id of the operational key — the
 // Session ID of every message the sender sends.
-func (s *Sender) SessionID() uint16 { return s.sessionID }
+func (s *Sender) SessionID() datatype.SessionID { return s.sessionID }
 
 // KeySetID is the key set whose current epoch key the sender uses.
 func (s *Sender) KeySetID() uint16 { return s.keySetID }
@@ -274,7 +274,7 @@ func (m *Manager) closeSenders(fabricIndex datatype.FabricIndex) {
 // matter.js ExchangeCounter (packages/protocol/src/protocol/
 // ExchangeManager.ts:729-743) as initiateExchangeForSession uses it
 // (:145-146).
-func (m *Manager) nextExchangeID() (uint16, error) {
+func (m *Manager) nextExchangeID() (datatype.ExchangeID, error) {
 	m.senderMu.Lock()
 	defer m.senderMu.Unlock()
 	if !m.exchangeSeeded {
@@ -282,7 +282,7 @@ func (m *Manager) nextExchangeID() (uint16, error) {
 		if _, err := rand.Read(b[:]); err != nil {
 			return 0, fmt.Errorf("groups: exchange id seed: %w", err)
 		}
-		m.exchangeID, m.exchangeSeeded = binary.LittleEndian.Uint16(b[:]), true
+		m.exchangeID, m.exchangeSeeded = datatype.ExchangeID(binary.LittleEndian.Uint16(b[:])), true
 	}
 	m.exchangeID++ // wraps 0xFFFF to 0 as :738-740 does
 	return m.exchangeID, nil
@@ -347,7 +347,7 @@ func (s *Sender) seal(ctx context.Context, payload []byte, protocol uint16, opco
 
 // encode frames, seals and obfuscates one group message with the given
 // message counter and exchange id.
-func (s *Sender) encode(messageID uint32, exchangeID uint16, payload []byte, protocol uint16, opcode uint8) ([]byte, error) {
+func (s *Sender) encode(messageID datatype.MessageCounter, exchangeID datatype.ExchangeID, payload []byte, protocol uint16, opcode uint8) ([]byte, error) {
 	hdr := message.Header{
 		SessionID: s.sessionID, MessageCounter: messageID,
 		HasSourceNodeID: true, SourceNodeID: uint64(s.nodeID),

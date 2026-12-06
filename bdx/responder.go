@@ -26,7 +26,7 @@ type Peer struct {
 	FabricIndex datatype.FabricIndex
 	NodeID      datatype.NodeID
 	// SessionID is this node's id of the secure session.
-	SessionID uint16
+	SessionID datatype.SessionID
 }
 
 // key is the peer address without the session (PeerAddress.is compares

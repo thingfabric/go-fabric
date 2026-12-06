@@ -36,19 +36,19 @@ var stakeInstalls = []stakeInstall{
 // closedIDs records the ids [Manager.SetOnSessionClose] reports.
 type closedIDs struct {
 	mu  sync.Mutex
-	ids []uint16
+	ids []datatype.SessionID
 }
 
-func (c *closedIDs) add(id uint16) {
+func (c *closedIDs) add(id datatype.SessionID) {
 	c.mu.Lock()
 	c.ids = append(c.ids, id)
 	c.mu.Unlock()
 }
 
-func (c *closedIDs) snapshot() []uint16 {
+func (c *closedIDs) snapshot() []datatype.SessionID {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return append([]uint16(nil), c.ids...)
+	return append([]datatype.SessionID(nil), c.ids...)
 }
 
 // fillAndTakeOver stakes every id of the space, then allocates once more:

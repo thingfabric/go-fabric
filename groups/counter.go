@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // GroupDataCounterKey is the matter_metadata key of the node-global Group
@@ -147,7 +149,7 @@ func (c *dataCounter) reserveAhead(ctx context.Context) error {
 //     be rotated);
 //   - :170-174 at or past the mark, or below the mark's window after the
 //     wrap, a new mark is persisted before the value is handed out.
-func (c *dataCounter) next(ctx context.Context) (uint32, error) {
+func (c *dataCounter) next(ctx context.Context) (datatype.MessageCounter, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.value++
@@ -161,7 +163,7 @@ func (c *dataCounter) next(ctx context.Context) (uint32, error) {
 			return 0, err
 		}
 	}
-	return uint32(c.value), nil //nolint:gosec // wrapped to 0 above past maxCounterValue
+	return datatype.MessageCounter(c.value), nil //nolint:gosec // wrapped to 0 above past maxCounterValue
 }
 
 // aboutToRollover is the aboutToRolloverCallback of

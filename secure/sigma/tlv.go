@@ -6,6 +6,8 @@ package sigma
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -146,7 +148,7 @@ func (d *sigmaDecoder) next() (tag uint8, val sigmaValue, end bool, err error) {
 // bits — a wider encoding of such a value included. Any other element
 // refuses the message, as the session parameters' fields are refused
 // ([sessionparams.DecodeFields]).
-func sessionIDOf(v sigmaValue) (uint16, error) {
+func sessionIDOf(v sigmaValue) (datatype.SessionID, error) {
 	switch v.elemType {
 	case tlv.TypeUnsignedInt1, tlv.TypeUnsignedInt2, tlv.TypeUnsignedInt4, tlv.TypeUnsignedInt8:
 	default:
@@ -155,7 +157,7 @@ func sessionIDOf(v sigmaValue) (uint16, error) {
 	if v.u > 0xFFFF {
 		return 0, fmt.Errorf("sigma: session id: value %d exceeds 16 bits", v.u)
 	}
-	return uint16(v.u & 0xFFFF), nil
+	return datatype.SessionID(v.u & 0xFFFF), nil
 }
 
 // anyLength is [octetsOf]'s want for a member of any length.

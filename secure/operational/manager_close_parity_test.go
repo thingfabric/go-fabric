@@ -39,23 +39,23 @@ import (
 // reannounce-trigger invocations for assertion.
 type closeRecorder struct {
 	mu         sync.Mutex
-	graceful   []uint16 // sessionIDs passed to the graceful-close notifier
-	encryptOK  []bool   // whether the session could still encrypt inside the notifier
-	closed     []uint16 // sessionIDs passed to the onSessionClose hook
+	graceful   []datatype.SessionID // sessionIDs passed to the graceful-close notifier
+	encryptOK  []bool               // whether the session could still encrypt inside the notifier
+	closed     []datatype.SessionID // sessionIDs passed to the onSessionClose hook
 	reannounce int
 	fabrics    []datatype.FabricIndex // fabric index of every reannounce-trigger invocation
 }
 
 // wire installs all three hooks on m.
 func (r *closeRecorder) wire(m *Manager) {
-	m.SetGracefulCloseNotifier(func(sessionID uint16, sess *channel.Session) {
+	m.SetGracefulCloseNotifier(func(sessionID datatype.SessionID, sess *channel.Session) {
 		_, err := sess.Encrypt(&message.Header{}, 0, []byte{0x01})
 		r.mu.Lock()
 		r.graceful = append(r.graceful, sessionID)
 		r.encryptOK = append(r.encryptOK, err == nil)
 		r.mu.Unlock()
 	})
-	m.SetOnSessionClose(func(sessionID uint16) {
+	m.SetOnSessionClose(func(sessionID datatype.SessionID) {
 		r.mu.Lock()
 		r.closed = append(r.closed, sessionID)
 		r.mu.Unlock()
@@ -68,11 +68,11 @@ func (r *closeRecorder) wire(m *Manager) {
 	})
 }
 
-func (r *closeRecorder) snapshot() (graceful, closed []uint16, encryptOK []bool, reannounce int) {
+func (r *closeRecorder) snapshot() (graceful, closed []datatype.SessionID, encryptOK []bool, reannounce int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]uint16(nil), r.graceful...),
-		append([]uint16(nil), r.closed...),
+	return append([]datatype.SessionID(nil), r.graceful...),
+		append([]datatype.SessionID(nil), r.closed...),
 		append([]bool(nil), r.encryptOK...),
 		r.reannounce
 }
@@ -211,7 +211,7 @@ func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T
 		if err != nil {
 			t.Fatalf("AllocateStake (#%d): %v", i+1, err)
 		}
-		e, err := m.OpenFromSigmaWithStake(stake, fabricIndex, localNodeID, peerNodeID, 0x1000+uint16(i), nil, closeParityKeys(byte(i)))
+		e, err := m.OpenFromSigmaWithStake(stake, fabricIndex, localNodeID, peerNodeID, datatype.SessionID(0x1000+uint16(i)), nil, closeParityKeys(byte(i)))
 		if err != nil {
 			t.Fatalf("OpenFromSigmaWithStake (#%d): %v", i+1, err)
 		}
@@ -351,9 +351,9 @@ func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 	if len(graceful) != 2 {
 		t.Fatalf("graceful notifier calls = %v, want both sessions", graceful)
 	}
-	want := map[uint16]bool{first.SessionID: true, second.SessionID: true}
+	want := map[uint16]bool{uint16(first.SessionID): true, uint16(second.SessionID): true}
 	for _, id := range graceful {
-		if !want[id] {
+		if !want[uint16(id)] {
 			t.Errorf("graceful notifier saw unexpected session %d", id)
 		}
 	}
@@ -457,13 +457,13 @@ func TestClosePeerLost_ForceClosesWithoutCloseSession(t *testing.T) {
 	if reannounce != 0 {
 		t.Errorf("reannounce fired %d times, want 0 — the later session keeps the peer connected", reannounce)
 	}
-	for _, id := range []uint16{first.SessionID, second.SessionID} {
-		if _, err := m.Get(id); err == nil {
+	for _, id := range []uint16{uint16(first.SessionID), uint16(second.SessionID)} {
+		if _, err := m.Get(datatype.SessionID(id)); err == nil {
 			t.Errorf("session %d still live after the peer was lost", id)
 		}
 	}
-	for _, id := range []uint16{later.SessionID, other.SessionID} {
-		if _, err := m.Get(id); err != nil {
+	for _, id := range []uint16{uint16(later.SessionID), uint16(other.SessionID)} {
+		if _, err := m.Get(datatype.SessionID(id)); err != nil {
 			t.Errorf("session %d must survive: %v", id, err)
 		}
 	}

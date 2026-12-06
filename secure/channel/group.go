@@ -103,7 +103,7 @@ func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header me
 //     region.
 //
 // The input slices are not modified.
-func ObfuscateGroupHeader(privacyKey []byte, sessionID uint16, headerBytes, ciphertext []byte) ([]byte, error) {
+func ObfuscateGroupHeader(privacyKey []byte, sessionID datatype.SessionID, headerBytes, ciphertext []byte) ([]byte, error) {
 	if len(headerBytes) < privacyHeaderOffset {
 		return nil, fmt.Errorf("channel: group header is %d bytes", len(headerBytes))
 	}
@@ -128,12 +128,12 @@ func ObfuscateGroupHeader(privacyKey []byte, sessionID uint16, headerBytes, ciph
 // big-endian, then the last 11 bytes of the 16-byte MIC. Mirrors matter.js
 // MessagePrivacy.buildNonce (MessagePrivacy.ts:38-47), which refuses a MIC
 // of any other length (:40-42).
-func PrivacyNonce(sessionID uint16, mic []byte) ([]byte, error) {
+func PrivacyNonce(sessionID datatype.SessionID, mic []byte) ([]byte, error) {
 	if len(mic) != privacyMICLength {
 		return nil, fmt.Errorf("%w: privacy nonce requires a %d-byte MIC, got %d", ErrPrivacyMICShort, privacyMICLength, len(mic))
 	}
 	nonce := make([]byte, 0, PrivacyNonceSize)
-	nonce = binary.BigEndian.AppendUint16(nonce, sessionID)                   // :44
+	nonce = binary.BigEndian.AppendUint16(nonce, uint16(sessionID))           // :44
 	return append(nonce, mic[privacyMICLength-privacyNonceMICBytes:]...), nil // :45 NONCE_MIC_OFFSET = 16 - 11
 }
 

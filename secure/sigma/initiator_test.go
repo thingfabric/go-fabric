@@ -111,13 +111,13 @@ func newPeerFixture(t *testing.T) peerFixture {
 
 // responder builds the controller side, resolving destinations against
 // the controller's identity exactly as a production responder does.
-func (f peerFixture) responder(sessionID uint16) *Responder {
+func (f peerFixture) responder(sessionID datatype.SessionID) *Responder {
 	r := NewResponder(f.controller, f.verifier, sessionID)
 	r.SetIdentityResolver(singleFabricResolver{id: f.controller, verifier: f.verifier, root: f.root})
 	return r
 }
 
-func (f peerFixture) initiator(t *testing.T, sessionID uint16, rec *ResumptionRecord) *Initiator {
+func (f peerFixture) initiator(t *testing.T, sessionID datatype.SessionID, rec *ResumptionRecord) *Initiator {
 	t.Helper()
 	i, err := NewPeerInitiator(InitiatorConfig{
 		Identity:      f.device,

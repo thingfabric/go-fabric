@@ -191,10 +191,10 @@ func (s *memStore) mapGroup(idx datatype.FabricIndex, gid, ksID uint16) {
 // the Security Flags naming a group session (with P when privacy is on),
 // the AEAD nonce from the Security Flags, the counter and the source node
 // id, and the privacy obfuscation of the header past the Security Flags.
-func sealGroup(tb testing.TB, opKey []byte, sessionID, groupID datatype.GroupID, source uint64, counter uint32, privacy bool, plain []byte) []byte {
+func sealGroup(tb testing.TB, opKey []byte, sessionID, groupID datatype.GroupID, source uint64, counter datatype.MessageCounter, privacy bool, plain []byte) []byte {
 	tb.Helper()
 	hdr := message.Header{
-		SessionID: uint16(sessionID), MessageCounter: counter,
+		SessionID: datatype.SessionID(sessionID), MessageCounter: counter,
 		HasSourceNodeID: true, SourceNodeID: source,
 		DestSize: message.DestGroup, DestGroupID: uint16(groupID),
 		SessionType: message.SessionGroup, Privacy: privacy,
@@ -202,7 +202,7 @@ func sealGroup(tb testing.TB, opKey []byte, sessionID, groupID datatype.GroupID,
 	raw := hdr.Marshal()
 	nonce := make([]byte, aesccm.NonceSize)
 	nonce[0] = raw[3]
-	binary.LittleEndian.PutUint32(nonce[1:5], counter)
+	binary.LittleEndian.PutUint32(nonce[1:5], uint32(counter))
 	binary.LittleEndian.PutUint64(nonce[5:13], source)
 	ccm, err := aesccm.New(opKey)
 	if err != nil {
@@ -219,7 +219,7 @@ func sealGroup(tb testing.TB, opKey []byte, sessionID, groupID datatype.GroupID,
 			tb.Fatal(err)
 		}
 		region := out[4:len(raw)]
-		mask, err := channel.PrivacyKeystream(pk, uint16(sessionID), out[len(out)-aesccm.TagSize:], len(region))
+		mask, err := channel.PrivacyKeystream(pk, datatype.SessionID(sessionID), out[len(out)-aesccm.TagSize:], len(region))
 		if err != nil {
 			tb.Fatal(err)
 		}

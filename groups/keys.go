@@ -48,12 +48,12 @@ func OperationalKey(epochKey []byte, compressedFabricID [8]byte) ([]byte, error)
 // SessionID derives the group session id of an operational group key: the
 // two-byte HKDF-SHA256 "GroupKeyHash" over the key with an empty salt,
 // read big-endian. Mirrors matter.js KeySets.sessionIdFromKey.
-func SessionID(operationalKey []byte) (uint16, error) {
+func SessionID(operationalKey []byte) (datatype.SessionID, error) {
 	hash, err := hkdf.Key(sha256.New, operationalKey, nil, groupKeyInfo, 2)
 	if err != nil {
 		return 0, fmt.Errorf("groups: session id: %w", err)
 	}
-	return binary.BigEndian.Uint16(hash), nil
+	return datatype.SessionID(binary.BigEndian.Uint16(hash)), nil
 }
 
 // PrivacyKey derives the privacy key of an operational group key, the

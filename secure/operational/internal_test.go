@@ -63,7 +63,7 @@ func TestAllocateIDLocked_WrapAround(t *testing.T) {
 
 	m := &Manager{
 		store:    newMinimalFakeStore(),
-		sessions: make(map[uint16]*Entry),
+		sessions: make(map[datatype.SessionID]*Entry),
 		nextID:   0xFFFE, // next allocation will use 0xFFFE, then increment to 0xFFFF → wrap to 1
 	}
 
@@ -104,14 +104,14 @@ func TestAllocateIDLocked_Exhausted(t *testing.T) {
 
 	m := &Manager{
 		store:    newMinimalFakeStore(),
-		sessions: make(map[uint16]*Entry),
+		sessions: make(map[datatype.SessionID]*Entry),
 		nextID:   1,
 	}
 
 	// Fill every slot.
 	const maxID = uint16(0xFFFE)
 	for id := uint16(1); id <= maxID; id++ {
-		m.sessions[id] = &Entry{SessionID: id}
+		m.sessions[datatype.SessionID(id)] = &Entry{SessionID: datatype.SessionID(id)}
 	}
 
 	m.mu.Lock()
@@ -131,14 +131,14 @@ func TestAllocateID_Exhausted(t *testing.T) {
 
 	m := &Manager{
 		store:    newMinimalFakeStore(),
-		sessions: make(map[uint16]*Entry),
+		sessions: make(map[datatype.SessionID]*Entry),
 		nextID:   1,
 	}
 
 	// Fill every slot.
 	const maxID = uint16(0xFFFE)
 	for id := uint16(1); id <= maxID; id++ {
-		m.sessions[id] = &Entry{SessionID: id}
+		m.sessions[datatype.SessionID(id)] = &Entry{SessionID: datatype.SessionID(id)}
 	}
 
 	_, err := m.AllocateStake()
@@ -155,14 +155,14 @@ func TestOpenFromSigma_ExhaustedIDSpaceReturnsError(t *testing.T) {
 
 	m := &Manager{
 		store:    newMinimalFakeStore(),
-		sessions: make(map[uint16]*Entry),
+		sessions: make(map[datatype.SessionID]*Entry),
 		nextID:   1,
 	}
 
 	// Fill every slot.
 	const maxID = uint16(0xFFFE)
 	for id := uint16(1); id <= maxID; id++ {
-		m.sessions[id] = &Entry{SessionID: id}
+		m.sessions[datatype.SessionID(id)] = &Entry{SessionID: datatype.SessionID(id)}
 	}
 
 	var keys sigma.SessionKeys
@@ -186,14 +186,14 @@ func TestOpenFromPase_ExhaustedIDSpaceReturnsError(t *testing.T) {
 
 	m := &Manager{
 		store:    newMinimalFakeStore(),
-		sessions: make(map[uint16]*Entry),
+		sessions: make(map[datatype.SessionID]*Entry),
 		nextID:   1,
 	}
 
 	// Fill every slot.
 	const maxID = uint16(0xFFFE)
 	for id := uint16(1); id <= maxID; id++ {
-		m.sessions[id] = &Entry{SessionID: id}
+		m.sessions[datatype.SessionID(id)] = &Entry{SessionID: datatype.SessionID(id)}
 	}
 
 	secret := make([]byte, 16)

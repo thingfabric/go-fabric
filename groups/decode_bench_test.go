@@ -59,7 +59,7 @@ func benchEpochKey(fabric datatype.FabricIndex, keySet uint16, epoch int, shared
 // newBenchManager is a manager over fabrics fabrics with keySets key sets
 // each, every set holding three epoch keys and mapped to a group of its
 // own. It returns the manager and the group session id of the first key.
-func newBenchManager(tb testing.TB, fabrics, keySets int, shared bool) (m *Manager, firstSessionID uint16) {
+func newBenchManager(tb testing.TB, fabrics, keySets int, shared bool) (m *Manager, firstSessionID datatype.SessionID) {
 	tb.Helper()
 	st := newMemStore()
 	for f := 1; f <= fabrics; f++ {
@@ -100,11 +100,11 @@ func newBenchManager(tb testing.TB, fabrics, keySets int, shared bool) (m *Manag
 }
 
 // unusedSessionID is a group session id no epoch key of m carries.
-func unusedSessionID(tb testing.TB, m *Manager) uint16 {
+func unusedSessionID(tb testing.TB, m *Manager) datatype.SessionID {
 	tb.Helper()
 	for sid := range uint16(0xFFFF) {
-		if len(m.candidates(sid)) == 0 {
-			return sid
+		if len(m.candidates(datatype.SessionID(sid))) == 0 {
+			return datatype.SessionID(sid)
 		}
 	}
 	tb.Fatal("every group session id is carried by a key")
@@ -131,12 +131,12 @@ func BenchmarkDecodeUnopenedDatagram(b *testing.B) {
 		for _, sid := range []struct {
 			name string
 			id   uint16
-		}{{"session-id-unused", unusedSessionID(b, m)}, {"session-id-carried", carried}} {
+		}{{"session-id-unused", uint16(unusedSessionID(b, m))}, {"session-id-carried", uint16(carried)}} {
 			b.Run(c.name+"/"+sid.name, func(b *testing.B) {
 				// Sealed under a key the node does not hold, with the
 				// session id under test in its header.
 				datagram := sealGroup(b, foreignKey, datatype.GroupID(sid.id), 0x0101, 0x77, 1, false, imPayload([]byte("toggle")))
-				candidates := len(m.candidates(sid.id))
+				candidates := len(m.candidates(datatype.SessionID(sid.id)))
 				b.ReportAllocs()
 				for b.Loop() {
 					_, err := m.Decode(ctx, datagram)

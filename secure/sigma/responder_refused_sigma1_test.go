@@ -93,7 +93,7 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 			responder := NewResponder(ours, testVerifier{}, 0x2001)
 			responder.SetIdentityResolver(oneDestination{dest: decoded.DestinationID, ours: ours})
 			renewed := new(int)
-			responder.SetSessionIDRenewer(func(previous uint16) (uint16, bool) {
+			responder.SetSessionIDRenewer(func(previous datatype.SessionID) (datatype.SessionID, bool) {
 				*renewed++
 				return previous + 0x10, true
 			})

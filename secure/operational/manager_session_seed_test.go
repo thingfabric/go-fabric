@@ -16,7 +16,7 @@ func TestRandomInitialSessionID_InRangeAndVaries(t *testing.T) {
 		if id == 0 || id > 0xFFFE {
 			t.Fatalf("randomInitialSessionID() = %d, want in [1, 0xFFFE]", id)
 		}
-		seen[id] = true
+		seen[uint16(id)] = true
 	}
 	if len(seen) < 2 {
 		t.Fatalf("randomInitialSessionID() produced %d distinct values over 256 draws; want a randomized seed", len(seen))
@@ -34,7 +34,7 @@ func TestNewManager_SeedsRandomInitialSessionID(t *testing.T) {
 		if m.nextID == 0 || m.nextID > 0xFFFE {
 			t.Fatalf("NewManager nextID = %d, want in [1, 0xFFFE]", m.nextID)
 		}
-		seen[m.nextID] = true
+		seen[uint16(m.nextID)] = true
 	}
 	if len(seen) < 2 {
 		t.Fatalf("NewManager seeded the same nextID across 64 constructions; want randomized")

@@ -38,7 +38,7 @@ func TestReceptionStateIsBoundedPerKey(t *testing.T) {
 	}
 	beyond := uint64(maxGroupSendersPerKey + 1)
 	for counter := uint32(1); counter <= 3; counter++ {
-		if msg, err := m.Decode(ctx, sealGroup(t, op, datatype.GroupID(sid), 0x0101, beyond, counter, true, imPayload([]byte("toggle")))); err == nil {
+		if msg, err := m.Decode(ctx, sealGroup(t, op, datatype.GroupID(sid), 0x0101, beyond, datatype.MessageCounter(counter), true, imPayload([]byte("toggle")))); err == nil {
 			t.Fatalf("sender %d beyond the bound was taken (duplicate %v)", beyond, msg.Duplicate)
 		}
 	}

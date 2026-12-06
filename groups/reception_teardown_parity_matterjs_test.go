@@ -30,7 +30,7 @@ func TestReceptionStateTeardownParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	op, sid := opKeyOf(t, 0xA1)
-	duplicate := func(t *testing.T, m *Manager, counter uint32) bool {
+	duplicate := func(t *testing.T, m *Manager, counter datatype.MessageCounter) bool {
 		t.Helper()
 		msg, err := m.Decode(ctx, sealGroup(t, op, datatype.GroupID(sid), 0x0101, 2, counter, true, imPayload([]byte("x"))))
 		if err != nil {

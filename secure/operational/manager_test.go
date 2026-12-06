@@ -122,10 +122,10 @@ func TestManager_OpenFromSigma_UniqueIDs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OpenFromSigma #%d: %v", i, err)
 		}
-		if seen[e.SessionID] {
+		if seen[uint16(e.SessionID)] {
 			t.Fatalf("Duplicate session ID %d", e.SessionID)
 		}
-		seen[e.SessionID] = true
+		seen[uint16(e.SessionID)] = true
 		if e.SessionID == 0 {
 			t.Fatal("Session ID 0 is reserved, should not be allocated")
 		}
@@ -848,19 +848,19 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 	// hookCollector accumulates every sessionID the hook is called with.
 	type hookCollector struct {
 		mu  sync.Mutex
-		ids []uint16
+		ids []datatype.SessionID
 	}
-	collect := func(c *hookCollector) func(uint16) {
-		return func(sid uint16) {
+	collect := func(c *hookCollector) func(datatype.SessionID) {
+		return func(sid datatype.SessionID) {
 			c.mu.Lock()
 			c.ids = append(c.ids, sid)
 			c.mu.Unlock()
 		}
 	}
-	seen := func(c *hookCollector) []uint16 {
+	seen := func(c *hookCollector) []datatype.SessionID {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		out := make([]uint16, len(c.ids))
+		out := make([]datatype.SessionID, len(c.ids))
 		copy(out, c.ids)
 		return out
 	}
@@ -937,8 +937,8 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		if len(ids) != 2 {
 			t.Fatalf("hook fires = %d, want 2; ids=%v", len(ids), ids)
 		}
-		got := map[uint16]bool{ids[0]: true, ids[1]: true}
-		if !got[f1a.SessionID] || !got[f1b.SessionID] {
+		got := map[uint16]bool{uint16(ids[0]): true, uint16(ids[1]): true}
+		if !got[uint16(f1a.SessionID)] || !got[uint16(f1b.SessionID)] {
 			t.Fatalf("hook ids = %v, want %d and %d", ids, f1a.SessionID, f1b.SessionID)
 		}
 		// Fabric-2 session must still be reachable.
@@ -1304,7 +1304,7 @@ func TestOpenFromPaseWithID_UsesPreallocatedSlot(t *testing.T) {
 	}
 	peerSessionID := uint16(0xBEEF)
 
-	entry, err := m.OpenFromPaseWithStake(preStake, 0, 0, peerSessionID, secret)
+	entry, err := m.OpenFromPaseWithStake(preStake, 0, 0, datatype.SessionID(peerSessionID), secret)
 	if err != nil {
 		t.Fatalf("OpenFromPaseWithStake: %v", err)
 	}

@@ -26,7 +26,7 @@ var errSeamManager = errors.New("operational: sessionseam: not a *operational.Ma
 var errSeamStake = errors.New("operational: sessionseam: not an operational.Stake")
 
 func init() {
-	sessionseam.OpenAt = func(mgr any, id uint16, initiator bool, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (any, error) {
+	sessionseam.OpenAt = func(mgr any, id datatype.SessionID, initiator bool, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (any, error) {
 		m, ok := mgr.(*Manager)
 		if !ok || m == nil {
 			return nil, errSeamManager
@@ -45,7 +45,7 @@ func init() {
 		e, ok := entry.(*Entry)
 		return ok && m.closeEntry(e)
 	}
-	sessionseam.OpenEstablishing = func(mgr, stake any, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (any, error) {
+	sessionseam.OpenEstablishing = func(mgr, stake any, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (any, error) {
 		m, ok := mgr.(*Manager)
 		if !ok || m == nil {
 			return nil, errSeamManager

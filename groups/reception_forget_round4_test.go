@@ -19,7 +19,7 @@ var errStoreDown = errors.New("store down")
 // twoFabricManager is newTestManager plus fabric 2 (compressed id 0x22…,
 // key set 0x20 with epoch key 0xC3… mapped to group 0x0202), both loaded,
 // and fabric 2's operational key and session id.
-func twoFabricManager(t *testing.T) (m *Manager, st *memStore, op2 []byte, sid2 uint16) {
+func twoFabricManager(t *testing.T) (m *Manager, st *memStore, op2 []byte, sid2 datatype.SessionID) {
 	t.Helper()
 	m, st = newTestManager(t)
 	compressed2 := [8]byte{0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22}
@@ -124,7 +124,7 @@ func TestParkedWindowWinsOverAFreshOne(t *testing.T) {
 	m, _ := newTestManager(t)
 	recorded := make([][]byte, 3) // counters 100, 101, 102 of source 7
 	for i := range recorded {
-		recorded[i] = sealGroup(t, op, datatype.GroupID(sid), 0x0101, 7, uint32(100+i), true, imPayload([]byte("toggle")))
+		recorded[i] = sealGroup(t, op, datatype.GroupID(sid), 0x0101, 7, datatype.MessageCounter(100+i), true, imPayload([]byte("toggle")))
 		if msg, err := m.Decode(ctx, recorded[i]); err != nil || msg.Duplicate {
 			t.Fatalf("message %d: err %v", i, err)
 		}
@@ -200,7 +200,7 @@ func TestOwedReloadIsPacedOnTheReceivePath(t *testing.T) {
 	flood := func(n int) {
 		for range n {
 			counter++
-			if _, err := m.Decode(ctx, sealGroup(t, op2, datatype.GroupID(sid2), 0x0202, 9, counter, true, imPayload([]byte("x")))); err != nil {
+			if _, err := m.Decode(ctx, sealGroup(t, op2, datatype.GroupID(sid2), 0x0202, 9, datatype.MessageCounter(counter), true, imPayload([]byte("x")))); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -288,7 +288,7 @@ func TestNewForgetStartsUnpaced(t *testing.T) {
 	st.mu.Unlock()
 	m.ForgetFabric(1)
 	for c := range uint32(3) { // paced attempts fail: a backoff is set
-		if _, err := m.Decode(ctx, sealGroup(t, op2, datatype.GroupID(sid2), 0x0202, 9, c+1, true, imPayload([]byte("x")))); err != nil {
+		if _, err := m.Decode(ctx, sealGroup(t, op2, datatype.GroupID(sid2), 0x0202, 9, datatype.MessageCounter(c+1), true, imPayload([]byte("x")))); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -36,7 +36,7 @@ import (
 // under id is overwritten, a live session under it closed — and returns
 // the *operational.Entry. TEST SUPPORT ONLY: production code installs
 // under a Stake.
-var OpenAt func(m any, id uint16, initiator bool, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (entry any, err error)
+var OpenAt func(m any, id datatype.SessionID, initiator bool, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (entry any, err error)
 
 // CloseEntry closes e (an *operational.Entry) in m (a
 // *operational.Manager) only while e still holds its session id, as
@@ -51,7 +51,7 @@ var CloseEntry func(m, e any) bool
 // cap leave it out until [CompleteEstablishment] (matter.js
 // CaseServer.ts:177-190, :314-327 at b25ed960, `establishing: true`).
 // Returns the *operational.Entry.
-var OpenEstablishing func(m, stake any, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (entry any, err error)
+var OpenEstablishing func(m, stake any, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (entry any, err error)
 
 // CompleteEstablishment ends the establishment of e (an *operational.Entry
 // [OpenEstablishing] installed) in m: the pickers return it from now on

@@ -60,11 +60,11 @@ func TestNewestSessionForPeer_OrdersByLastPeerActivity(t *testing.T) {
 		t.Fatalf("a send of ours moved the order: NewestSessionForPeer = %d, want %d", id, older.SessionID)
 	}
 	// usable filters: refusing the newest yields the next.
-	id, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), func(id uint16) bool { return id != older.SessionID })
+	id, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), func(id datatype.SessionID) bool { return id != older.SessionID })
 	if !ok || id != newer.SessionID {
 		t.Fatalf("NewestSessionForPeer with the newest refused = %d, %v; want %d", id, ok, newer.SessionID)
 	}
-	if _, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), func(uint16) bool { return false }); ok {
+	if _, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), func(datatype.SessionID) bool { return false }); ok {
 		t.Error("NewestSessionForPeer reported a session usable refused")
 	}
 	if _, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric+1), datatype.NodeID(peer), nil); ok {
@@ -74,11 +74,11 @@ func TestNewestSessionForPeer_OrdersByLastPeerActivity(t *testing.T) {
 	// whose id is the one returned (bridge livePeerLink keeps what that
 	// call found; review II, phase 5b).
 	var asked []uint16
-	id, ok = m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), func(id uint16) bool {
-		asked = append(asked, id)
+	id, ok = m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), func(id datatype.SessionID) bool {
+		asked = append(asked, uint16(id))
 		return true
 	})
-	if !ok || id != older.SessionID || len(asked) != 1 || asked[0] != older.SessionID {
+	if !ok || id != older.SessionID || len(asked) != 1 || datatype.SessionID(asked[0]) != older.SessionID {
 		t.Fatalf("NewestSessionForPeer = %d, %v after asking %v; want %d after asking it alone", id, ok, asked, older.SessionID)
 	}
 }

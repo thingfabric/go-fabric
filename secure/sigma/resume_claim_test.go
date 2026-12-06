@@ -218,7 +218,7 @@ func TestResumeClaim_RefusedForNoSessionIDReleasesAndCommitsNothing(t *testing.T
 	refused := NewResponder(ours, testVerifier{}, 0)
 	refused.SetResumptionStore(store)
 	refused.SetIdentityResolver(committingResolver{ours: ours, commits: &commits})
-	refused.SetSessionIDRenewer(func(uint16) (uint16, bool) { return 0, false })
+	refused.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false })
 	if _, err := refused.ProcessSigma1WithResume(sigma1Bytes); !errors.Is(err, errNoSessionID) {
 		t.Fatalf("resume without a session id: %v, want %v", err, errNoSessionID)
 	}
@@ -258,7 +258,7 @@ func TestResume_RenewerWithoutAnIDKeepsTheOneHeld(t *testing.T) {
 	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
 	responder.SetResumptionStore(store)
 	asked := 0
-	responder.SetSessionIDRenewer(func(uint16) (uint16, bool) {
+	responder.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) {
 		asked++
 		return 0, false
 	})
@@ -310,7 +310,7 @@ func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 
 	noID := NewResponder(ours, testVerifier{}, 0)
 	noID.SetIdentityResolver(resolver)
-	noID.SetSessionIDRenewer(func(uint16) (uint16, bool) { return 0, false })
+	noID.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false })
 	if _, err := noID.ProcessSigma1(s1); !errors.Is(err, errNoSessionID) {
 		t.Fatalf("a Sigma1 on a responder without a session id: %v, want %v", err, errNoSessionID)
 	}

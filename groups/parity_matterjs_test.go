@@ -27,22 +27,22 @@ import (
 var cryptoFixturesJSON []byte
 
 type cryptoFixture struct {
-	Label              string           `json:"label"`
-	FabricID           string           `json:"fabricId"`
-	CompressedFabricID string           `json:"compressedFabricId"`
-	SourceNodeID       string           `json:"sourceNodeId"`
-	KeySetID           uint16           `json:"keySetId"`
-	EpochKey           string           `json:"epochKey"`
-	GroupID            datatype.GroupID `json:"groupId"`
-	Counter            uint32           `json:"counter"`
-	ExchangeID         uint16           `json:"exchangeId"`
-	Privacy            bool             `json:"privacy"`
-	OperationalKey     string           `json:"operationalKey"`
-	GroupSessionID     uint16           `json:"groupSessionId"`
-	PrivacyKey         string           `json:"privacyKey"`
-	MulticastAddress   string           `json:"multicastAddress"`
-	Plaintext          string           `json:"plaintext"`
-	Datagram           string           `json:"datagram"`
+	Label              string                  `json:"label"`
+	FabricID           string                  `json:"fabricId"`
+	CompressedFabricID string                  `json:"compressedFabricId"`
+	SourceNodeID       string                  `json:"sourceNodeId"`
+	KeySetID           uint16                  `json:"keySetId"`
+	EpochKey           string                  `json:"epochKey"`
+	GroupID            datatype.GroupID        `json:"groupId"`
+	Counter            datatype.MessageCounter `json:"counter"`
+	ExchangeID         datatype.ExchangeID     `json:"exchangeId"`
+	Privacy            bool                    `json:"privacy"`
+	OperationalKey     string                  `json:"operationalKey"`
+	GroupSessionID     datatype.SessionID      `json:"groupSessionId"`
+	PrivacyKey         string                  `json:"privacyKey"`
+	MulticastAddress   string                  `json:"multicastAddress"`
+	Plaintext          string                  `json:"plaintext"`
+	Datagram           string                  `json:"datagram"`
 }
 
 func mustHex(t *testing.T, s string) []byte {

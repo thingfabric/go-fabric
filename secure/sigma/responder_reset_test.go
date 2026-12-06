@@ -87,7 +87,7 @@ func TestResponderResetForNewSigma1_RenewsSessionID(t *testing.T) {
 	const fabricID = uint64(0x2A)
 	var renewCalls int
 	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x2001)
-	responder.SetSessionIDRenewer(func(previous uint16) (uint16, bool) {
+	responder.SetSessionIDRenewer(func(previous datatype.SessionID) (datatype.SessionID, bool) {
 		renewCalls++
 		return previous + 0x10, true
 	})
@@ -122,7 +122,7 @@ func TestResponderSigma1Replay_KeepsSessionID(t *testing.T) {
 	const fabricID = uint64(0x2A)
 	var renewCalls int
 	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x2001)
-	responder.SetSessionIDRenewer(func(previous uint16) (uint16, bool) {
+	responder.SetSessionIDRenewer(func(previous datatype.SessionID) (datatype.SessionID, bool) {
 		renewCalls++
 		return previous + 0x10, true
 	})
@@ -165,9 +165,9 @@ func TestResponderTakesItsSessionIDForAnAcceptedSigma1Only(t *testing.T) {
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
 	var renewed []uint16
-	renewer := func(previous uint16) (uint16, bool) {
-		renewed = append(renewed, previous)
-		return 0x3000 + uint16(len(renewed)), true
+	renewer := func(previous datatype.SessionID) (datatype.SessionID, bool) {
+		renewed = append(renewed, uint16(previous))
+		return datatype.SessionID(0x3000 + uint16(len(renewed))), true
 	}
 
 	refusing := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0)

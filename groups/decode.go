@@ -187,7 +187,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 	if message.SessionType(secFlags&0x03) != message.SessionGroup {
 		return nil, ErrNotGroupMessage
 	}
-	sessionID := binary.LittleEndian.Uint16(datagram[1:3])
+	sessionID := datatype.SessionID(binary.LittleEndian.Uint16(datagram[1:3]))
 	if err := m.ensureAllLoaded(ctx, loadForDatagram); err != nil {
 		return nil, err
 	}
@@ -283,7 +283,7 @@ func (m *Manager) mappingAllows(c candidate, groupID datatype.GroupID) bool {
 // is a walk of the fabrics whatever the datagram's session id (review II,
 // R2-C2-bound-0301). Mirrors matter.js GroupSession.ts:366-376 at
 // db021da0 (fabric.groups.isKeySetMapped).
-func (m *Manager) candidates(sessionID uint16) []candidate {
+func (m *Manager) candidates(sessionID datatype.SessionID) []candidate {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	idxs := make([]datatype.FabricIndex, 0, len(m.fabrics))
@@ -299,7 +299,7 @@ func (m *Manager) candidates(sessionID uint16) []candidate {
 }
 
 // tryDecrypt attempts one candidate on a private copy of the datagram.
-func tryDecrypt(datagram []byte, sessionID uint16, privacy bool, c candidate) (*Message, bool) {
+func tryDecrypt(datagram []byte, sessionID datatype.SessionID, privacy bool, c candidate) (*Message, bool) {
 	buf := slices.Clone(datagram)
 	if len(buf) < 4+aesccm.TagSize {
 		return nil, false
@@ -322,7 +322,7 @@ func tryDecrypt(datagram []byte, sessionID uint16, privacy bool, c candidate) (*
 	}
 	nonce := make([]byte, aesccm.NonceSize)
 	nonce[0] = hdr.NonceSecurityFlags()
-	binary.LittleEndian.PutUint32(nonce[1:5], hdr.MessageCounter)
+	binary.LittleEndian.PutUint32(nonce[1:5], uint32(hdr.MessageCounter))
 	binary.LittleEndian.PutUint64(nonce[5:13], hdr.SourceNodeID)
 	plain, err := c.epoch.ccm.Open(nil, nonce, buf[hdrLen:], hdr.AAD())
 	if err != nil {

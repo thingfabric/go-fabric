@@ -24,7 +24,7 @@ func TestDecodeInFlightAcrossForgetIsDropped(t *testing.T) {
 	m, _ := newTestManager(t)
 	recorded := make([][]byte, 3)
 	for i := range recorded {
-		recorded[i] = sealGroup(t, op, datatype.GroupID(sid), 0x0101, 7, uint32(100+i), true, imPayload([]byte("toggle")))
+		recorded[i] = sealGroup(t, op, datatype.GroupID(sid), 0x0101, 7, datatype.MessageCounter(100+i), true, imPayload([]byte("toggle")))
 		if msg, err := m.Decode(ctx, recorded[i]); err != nil || msg.Duplicate {
 			t.Fatalf("message %d: err %v", i, err)
 		}

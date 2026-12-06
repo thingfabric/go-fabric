@@ -60,7 +60,7 @@ type TableEntry struct {
 type epochKey struct {
 	key       []byte
 	privacy   []byte
-	sessionID uint16
+	sessionID datatype.SessionID
 	ccm       *aesccm.CCM
 	// start is the epoch's EpochStartTime in microseconds, which
 	// selects the current key a sender uses (KeySets.currentKeyForId).
@@ -99,7 +99,7 @@ type fabricGroups struct {
 	// once by loadFabric from keySets and idMap, which nothing changes
 	// afterwards — a change installs a newly loaded fabricGroups (review
 	// II, R2-C2-bound-0301).
-	bySession map[uint16][]candidate
+	bySession map[datatype.SessionID][]candidate
 	table     map[datatype.GroupID]*TableEntry
 	// props is the Groupcast cluster's per-group state (matter.js
 	// GroupcastServer groupProperties): existence of a Groupcast
@@ -196,7 +196,7 @@ type Manager struct {
 	senderMu       sync.Mutex
 	senders        map[senderKey]*Sender
 	transport      MulticastTransport
-	exchangeID     uint16
+	exchangeID     datatype.ExchangeID
 	exchangeSeeded bool
 	// clock selects the current epoch key of a send and paces the owed
 	// reload; clockMu guards it alone, so reading it waits for no send.
@@ -380,7 +380,7 @@ func (f *fabricGroups) indexSessions() {
 		}
 	}
 	slices.Sort(ids)
-	f.bySession = make(map[uint16][]candidate)
+	f.bySession = make(map[datatype.SessionID][]candidate)
 	for _, id := range ids {
 		for _, e := range f.keySets[id].epochs {
 			f.bySession[e.sessionID] = append(f.bySession[e.sessionID], candidate{fabric: f, keySetID: uint16(id), epoch: e})

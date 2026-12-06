@@ -57,7 +57,7 @@ func decodeOrRefused(t *testing.T, m *Manager, datagram []byte) *Message {
 	return nil
 }
 
-func opKeyOf(t *testing.T, seed byte) (opKey []byte, sessionID uint16) {
+func opKeyOf(t *testing.T, seed byte) (opKey []byte, sessionID datatype.SessionID) {
 	t.Helper()
 	op, err := OperationalKey(epochKeyOf(seed), testCompressed)
 	if err != nil {
@@ -245,7 +245,7 @@ func TestDecodeRoutesAMappedGroupMessage(t *testing.T) {
 		if !privacy {
 			counter = 200
 		}
-		msg, err := m.Decode(ctx, sealGroup(t, op, datatype.GroupID(sid), 0x0101, 0x1B669, counter, privacy, imPayload([]byte("payload"))))
+		msg, err := m.Decode(ctx, sealGroup(t, op, datatype.GroupID(sid), 0x0101, 0x1B669, datatype.MessageCounter(counter), privacy, imPayload([]byte("payload"))))
 		if err != nil {
 			t.Fatalf("privacy=%v: %v", privacy, err)
 		}
@@ -344,7 +344,7 @@ func TestReplayWindowPerSenderAndKey(t *testing.T) {
 	ctx := context.Background()
 	m, st := newTestManager(t)
 	op, sid := opKeyOf(t, 0xA1)
-	seal := func(source uint64, counter uint32) []byte {
+	seal := func(source uint64, counter datatype.MessageCounter) []byte {
 		return sealGroup(t, op, datatype.GroupID(sid), 0x0101, source, counter, true, imPayload([]byte("x")))
 	}
 	dup := func(b []byte) bool {
@@ -426,7 +426,7 @@ func TestConcurrentDecodeAndChanges(t *testing.T) {
 	datagrams := make([][][]byte, 4)
 	for w := range datagrams {
 		for i := range 50 {
-			datagrams[w] = append(datagrams[w], sealGroup(t, op, datatype.GroupID(sid), 0x0101, uint64(w+1), uint32(i+1), true, imPayload([]byte("x"))))
+			datagrams[w] = append(datagrams[w], sealGroup(t, op, datatype.GroupID(sid), 0x0101, uint64(w+1), datatype.MessageCounter(i+1), true, imPayload([]byte("x"))))
 		}
 	}
 	var wg sync.WaitGroup

@@ -48,7 +48,7 @@ type Initiator struct {
 	verifier    PeerVerifier
 	ephPriv     *ecdh.PrivateKey
 	ephPubBytes []byte
-	sessionID   uint16
+	sessionID   datatype.SessionID
 	dest        [32]byte
 	random      [RandomSize]byte
 
@@ -66,7 +66,7 @@ type Initiator struct {
 	state       initiatorState
 
 	// Outcome, valid once state == initiatorStateFinished.
-	peerSessionID     uint16
+	peerSessionID     datatype.SessionID
 	peerSessionParams *SessionParameters
 	peerCATs          []uint32
 	peerNOC           []byte
@@ -87,7 +87,7 @@ const (
 // NewInitiator returns an Initiator ready to emit Sigma1 towards a fixed
 // destination id. It performs no peer node-id binding and offers no
 // resumption; use [NewPeerInitiator] to reach a real peer.
-func NewInitiator(identity *Identity, verifier PeerVerifier, sessionID uint16, destinationID [32]byte) *Initiator {
+func NewInitiator(identity *Identity, verifier PeerVerifier, sessionID datatype.SessionID, destinationID [32]byte) *Initiator {
 	return &Initiator{
 		identity:  identity,
 		verifier:  verifier,
@@ -108,7 +108,7 @@ type InitiatorConfig struct {
 	// responder's CATs are lifted for the session.
 	Verifier PeerVerifier
 	// SessionID is the local session id announced in Sigma1.
-	SessionID uint16
+	SessionID datatype.SessionID
 	// PeerNodeID is the operational node id of the responder.
 	PeerNodeID datatype.NodeID
 	// RootPublicKey is the 65-byte uncompressed fabric root key; it is an
@@ -170,7 +170,7 @@ func NewPeerInitiator(cfg InitiatorConfig) (*Initiator, error) {
 }
 
 // SessionID returns the local session id announced in Sigma1.
-func (i *Initiator) SessionID() uint16 { return i.sessionID }
+func (i *Initiator) SessionID() datatype.SessionID { return i.sessionID }
 
 // PeerNodeID returns the node the initiator was built to reach (zero for
 // a [NewInitiator] fixture).
@@ -503,7 +503,7 @@ type InitiatorResult struct {
 	Keys SessionKeys
 	// PeerSessionID is the responder's session id (Sigma2 tag 2 or
 	// Sigma2_Resume tag 3).
-	PeerSessionID uint16
+	PeerSessionID datatype.SessionID
 	// PeerNodeID is the responder's operational node id.
 	PeerNodeID datatype.NodeID
 	// PeerCATs are the responder's CASE Authenticated Tags: lifted from

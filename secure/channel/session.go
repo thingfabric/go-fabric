@@ -67,7 +67,7 @@ type Session struct {
 	// inbound table. 0 is a valid wire value pre-establishment;
 	// callers that need to detect "not configured" must check
 	// out-of-band.
-	peerSessionID uint16
+	peerSessionID datatype.SessionID
 
 	out *mrp.Counter
 	in  *mrp.Window
@@ -113,10 +113,10 @@ type Config struct {
 	// for PASE, Sigma1.InitiatorSessionID for CASE. Stamped into
 	// Header.SessionID by [Bridge.sendReply] so the peer resolves the
 	// session in its own table.
-	PeerSessionID uint16
+	PeerSessionID datatype.SessionID
 	// InitialCounter primes the outbound counter. Pass 0 to seed from
 	// crypto/rand. Tests typically pass a deterministic value.
-	InitialCounter uint32
+	InitialCounter datatype.MessageCounter
 }
 
 // New constructs a Session from cfg. Returns an error when the keys
@@ -191,13 +191,13 @@ func (s *Session) RolloverDue() bool {
 // PeerSessionID returns the SessionID the peer expects in our
 // outbound Header.SessionID — see [Config.PeerSessionID] for the
 // origin.
-func (s *Session) PeerSessionID() uint16 { return s.peerSessionID }
+func (s *Session) PeerSessionID() datatype.SessionID { return s.peerSessionID }
 
 // EncryptResult bundles the wire-ready bytes plus the counter the
 // session consumed — the caller writes the counter into the outbound
 // Message Header and concatenates Header || ciphertext for the wire.
 type EncryptResult struct {
-	Counter    uint32
+	Counter    datatype.MessageCounter
 	Ciphertext []byte // ciphertext || 16-byte MIC
 }
 
@@ -374,10 +374,10 @@ func (s *Session) Close() {
 //	nonce[0]    = secFlags
 //	nonce[1:5]  = counter (LE)
 //	nonce[5:13] = sourceNodeID (LE)
-func buildNonce(secFlags uint8, counter uint32, sourceNodeID datatype.NodeID) []byte {
+func buildNonce(secFlags uint8, counter datatype.MessageCounter, sourceNodeID datatype.NodeID) []byte {
 	n := make([]byte, aesccm.NonceSize)
 	n[0] = secFlags
-	binary.LittleEndian.PutUint32(n[1:5], counter)
+	binary.LittleEndian.PutUint32(n[1:5], uint32(counter))
 	binary.LittleEndian.PutUint64(n[5:13], uint64(sourceNodeID))
 	return n
 }
