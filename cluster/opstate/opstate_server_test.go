@@ -608,3 +608,14 @@ func TestCountdownTimeLimits(t *testing.T) {
 		t.Errorf("CountdownTime = %v", v)
 	}
 }
+
+// TestMatterWriteChangedRefusesEveryWrite: the server stores no written
+// value, so a write reports no change and answers the definition's refusal.
+func TestMatterWriteChangedRefusesEveryWrite(t *testing.T) {
+	t.Parallel()
+	srv := newWasher(t, &device{}, nil)
+	changed, err := srv.MatterWriteChanged(context.Background(), opstate.AttrOperationalState, uint8(0))
+	if changed || err == nil {
+		t.Errorf("MatterWriteChanged = %v, %v; want false and a refusal", changed, err)
+	}
+}

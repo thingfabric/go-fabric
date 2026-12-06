@@ -298,10 +298,12 @@ var (
 	rvcCleanKind      = kind{rvccleanmode.Definition, rvccleanmode.ModeChangeStatusDef, checkRvcClean, rvccleanmodeModes, rvccleanmodeResponse}
 	ovenKind          = kind{ovenmode.Definition, ovenmode.ModeChangeStatusDef, requireTag(OvenTagBake, "Bake"), ovenmodeModes, ovenmodeResponse}
 	refrigeratorKind  = kind{rtcc.Definition, rtcc.ModeChangeStatusDef, requireTag(uint16(rtcc.ModeTagAuto), "Auto"), rtccModes, rtccResponse}
-	microwaveKind     = kind{microwaveovenmode.Definition, microwaveovenmode.ModeChangeStatusDef, checkMicrowaveOven, microwaveovenmodeModes, microwaveovenmodeResponse}
-	evseKind          = kind{energyevsemode.Definition, energyevsemode.ModeChangeStatusDef, checkEnergyEvse, energyevsemodeModes, energyevsemodeResponse}
-	waterHeaterKind   = kind{waterheatermode.Definition, waterheatermode.ModeChangeStatusDef, checkWaterHeater, waterheatermodeModes, waterheatermodeResponse}
-	demKind           = kind{deviceenergymanagementmode.Definition, deviceenergymanagementmode.ModeChangeStatusDef, checkDeviceEnergyManagement, deviceenergymanagementmodeModes, deviceenergymanagementmodeResponse}
+	// MicrowaveOvenMode's ChangeToMode is "X": the server never answers one,
+	// so its kind has no response builder.
+	microwaveKind   = kind{microwaveovenmode.Definition, microwaveovenmode.ModeChangeStatusDef, checkMicrowaveOven, microwaveovenmodeModes, nil}
+	evseKind        = kind{energyevsemode.Definition, energyevsemode.ModeChangeStatusDef, checkEnergyEvse, energyevsemodeModes, energyevsemodeResponse}
+	waterHeaterKind = kind{waterheatermode.Definition, waterheatermode.ModeChangeStatusDef, checkWaterHeater, waterheatermodeModes, waterheatermodeResponse}
+	demKind         = kind{deviceenergymanagementmode.Definition, deviceenergymanagementmode.ModeChangeStatusDef, checkDeviceEnergyManagement, deviceenergymanagementmodeModes, deviceenergymanagementmodeResponse}
 )
 
 // The per-derivation builders of [kind]: the same ModeBase shapes, each in
@@ -413,10 +415,6 @@ func microwaveovenmodeModes(modes []ModeOption) any {
 		out[i] = microwaveovenmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
 	}
 	return out
-}
-
-func microwaveovenmodeResponse(status Status, text string) any {
-	return microwaveovenmode.ChangeToModeResponse{Status: microwaveovenmode.ModeChangeStatus(status), StatusText: text}
 }
 
 func energyevsemodeModes(modes []ModeOption) any {

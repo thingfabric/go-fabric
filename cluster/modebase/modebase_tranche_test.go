@@ -203,8 +203,12 @@ func TestMicrowaveOvenModeAcceptsNoCommand(t *testing.T) {
 // OvenMode.
 func TestMicrowaveOvenModeAcceptsAModeWithoutTags(t *testing.T) {
 	t.Parallel()
-	if _, err := modebase.NewMicrowaveOvenMode(modebase.Config{SupportedModes: append(microwaveModes[:2:2], mode("Plain", 2))}); err != nil {
+	srv, err := modebase.NewMicrowaveOvenMode(modebase.Config{SupportedModes: append(microwaveModes[:2:2], mode("Plain", 2))})
+	if err != nil {
 		t.Fatalf("MicrowaveOvenMode with a mode without tags: %v", err)
+	}
+	if got := supportedModes(t, srv); len(got) != 3 || len(got[2].Tags) != 0 {
+		t.Errorf("SupportedModes = %+v, want the third mode without tags", got)
 	}
 	if _, err := modebase.NewOvenMode(modebase.Config{Changer: &changer{}, SupportedModes: append(ovenModes[:2:2], mode("Plain", 2))}); !errors.Is(err, modebase.ErrTagCount) {
 		t.Errorf("OvenMode with a mode without tags: %v, want ErrTagCount", err)

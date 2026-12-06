@@ -71,7 +71,7 @@ var floors = []packageFloor{
 	// (native.go settle/pay); TestNativeSourceOwedOffAfterHostSwitchedOff
 	// covers pay's early return whatever the order, so the package measures
 	// 86.1 every run (review 2026-11 W6-test-13; the floor was 85 for it).
-	{pkg: "thingfabric.dev/go-fabric/cluster/levelcontrol", min: 86},
+	{pkg: "thingfabric.dev/go-fabric/cluster/levelcontrol", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/cluster/light", min: 94},
 	{pkg: "thingfabric.dev/go-fabric/cluster/lock", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/cluster/measurement", min: 92},

@@ -344,3 +344,19 @@ func TestChangeNotifierWithoutASource(t *testing.T) {
 		t.Error("a change with no callback did not move the data version")
 	}
 }
+
+// TestOpenWithAnUnservedTargetLevelNamesTheConstraint: a TargetLevel on a
+// valve without Level is a CONSTRAINT_ERROR whose message says why, and a
+// valve without TimeSync needs no Matter time.
+func TestOpenWithAnUnservedTargetLevelNamesTheConstraint(t *testing.T) {
+	t.Parallel()
+	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
+	level := uint8(50)
+	_, err := srv.MatterInvoke(context.Background(), valve.CmdOpen, valve.OpenRequest{TargetLevel: &level})
+	if err == nil || statusOf(t, err) != im.StatusConstraintError || !strings.Contains(err.Error(), "TargetLevel") {
+		t.Errorf("Open TargetLevel without LVL = %v, want a CONSTRAINT_ERROR naming TargetLevel", err)
+	}
+	if srv.RequiresMatterTime() {
+		t.Error("RequiresMatterTime = true for a valve without TimeSync")
+	}
+}
