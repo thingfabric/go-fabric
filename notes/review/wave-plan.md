@@ -170,3 +170,9 @@ chip-tool-Familien ACL,ACE,OPCREDS,GRPKEY,CGEN,G,S,CADMIN: Run 47657946577.
 **chip-tool-Lauf 47657946577 (39c399502):** alle Familien ACL,ACE,OPCREDS,GRPKEY,CGEN,G,S,CADMIN grün; Go-TH grün außer
 **TC-DD-3.5 Schritt 15** (keine `matter.session.pase_close reason=commissioning_complete` nach CommissioningComplete;
 auf main cb0801c49 grün) → Regression aus #131, an den Fix-Agenten gegeben. Nach dem Fix: chiptool.yml erneut (gocert + Familien).
+
+**Nach Fix-Runde + R3-Merge (fcedbee88, ci/ci-net/race grün):** Fable-Gegenlesung `fact-pr-a-fixes-read.md` — Sicherheitspfad
+hält; medium: KeySetWrite Slot 0 am MAX-Sentinel antwortet SUCCESS mit leerem Set. R6 = Issue #713.
+**Owner 2026-12-06 (wie empfohlen):** R7 KeySetWrite Slot 0 @ MAX → FAILURE, nichts gespeichert (matter.js `FabricGroups.ts:144-146`);
+R8 Wildcard-AddNOC: Session stempeln, wenn der aufgelöste Pfad EP0/0x3E ist (`OperationalCredentialsServer.ts:281-284`);
+R9 Tempo: B ∥ C in Worktrees (disjunkte Pfade), Fable nur Referenz-/Sicherheitspfade, E nach Release v0.36.0.
