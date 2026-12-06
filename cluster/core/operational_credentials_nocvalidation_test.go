@@ -411,7 +411,7 @@ func TestUpdateNOC_RevertedOnFailSafeExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc.SetOnFabricUpdated(func(context.Context, datatype.FabricIndex) { updated++ })
+	oc.OnFabricUpdated(func(context.Context, datatype.FabricIndex) { updated++ })
 	_, rootPriv, fabricIndex := commissionTestFabric(ctx, t, oc)
 	before, _ := fs.GetIdentity(ctx, fabricIndex)
 	fabBefore, _ := fs.GetFabric(ctx, fabricIndex)

@@ -196,7 +196,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2964,
+    "line": 2965,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "db91886c",
@@ -216,7 +216,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1176,
+    "line": 1192,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -1325,7 +1325,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 345,
+    "line": 346,
     "citation": "Fabric.ts:548",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "identifier": "UpdateNOC",
@@ -1334,7 +1334,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 503,
+    "line": 504,
     "citation": "OperationalCredentialsServer.ts:247-252",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "identifier": "addNoc",
@@ -3025,7 +3025,7 @@
   },
   {
     "file": "node/commissioning.go",
-    "line": 704,
+    "line": 705,
     "citation": "packages/protocol/src/protocol/DeviceCommissioner.ts:236-256",
     "resolved": "packages/protocol/src/protocol/DeviceCommissioner.ts",
     "identifier": "commissioningConfig",
@@ -3083,7 +3083,7 @@
   },
   {
     "file": "node/node.go",
-    "line": 1878,
+    "line": 1880,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",

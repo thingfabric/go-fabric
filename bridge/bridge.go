@@ -1898,7 +1898,7 @@ type matterSwitchPositionReporter = contract.SwitchPositionSource
 
 // SetOnFabricRemoved wires the post-RemoveFabric hook, nil-safe. Used by the daemon's
 // WS-event publisher; the operational + subscription manager
-// cleanup runs separately on [core.OperationalCredentials.SetOnFabricRemoved].
+// cleanup runs separately on [core.OperationalCredentials.OnFabricRemoved].
 func (b *Bridge) SetOnFabricRemoved(fn func(fabricIndex datatype.FabricIndex)) {
 	b.mu.Lock()
 	b.onFabricRemoved = fn
@@ -2124,8 +2124,8 @@ func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, e
 }
 
 // EmitFabricRemoved is the bridge-side dispatch helper the daemon
-// invokes inside the [core.OperationalCredentials.SetOnFabricRemoved]
-// closure. Forwards to whatever closure the daemon wired via
+// invokes inside its [core.OperationalCredentials.OnFabricRemoved]
+// callback. Forwards to whatever closure the daemon wired via
 // [SetOnFabricRemoved]; nil-safe. It drops the removed fabric's index from
 // the diagnostics ring once, at the call, and closes none of the fabric's
 // sessions: an event a session of the fabric records afterwards carries the
@@ -2268,6 +2268,7 @@ func (b *Bridge) clk() clock.Clock { return clock.Or(b.clock) }
 func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) {
 	if w != nil {
 		w.SetClock(b.clk())
+		w.setLogger(b.logger)
 		// The bridge owns the sessions: a revoke of its window closes
 		// the PASE sessions, whether or not the host wired a
 		// [PaseSessionCloser] (pase_close.go).

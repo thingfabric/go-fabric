@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -139,9 +138,11 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 	// No PaseSessionCloser: the bridge closes the PASE sessions of the
 	// registry by itself, each by id once it is idle (F-b25ed960-56).
 	window.SetPaseVerifierInstaller(h)
-	// In the facade's own slot (internal/facadeseam): a host's
-	// SetTransitionHook adds to it.
-	facadeSlot(facadeseam.SetTransitionHook(window, func() {
+	// The facade's callback is the window's first: the window is not yet
+	// reachable by a host ([Node.Bridge] hands it out after New), so every
+	// host callback registers after it, runs after it and cannot remove it
+	// — the stop is dropped.
+	window.OnTransition(func() {
 		//nolint:contextcheck // the hook fires on a window transition, outside any request; the announce is bounded by the node's lifetime
 		reopen := h.transition(ctx, window)
 		// The host's observer runs after the facade's handling.
@@ -153,7 +154,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 			// close, then open.
 			h.reopenIfDecommissioned(ctx, st) //nolint:contextcheck // as above
 		}
-	}), "commissioning window transition")
+	})
 }
 
 // transition is the facade's handling of a window transition: the PASE

@@ -272,7 +272,7 @@ func newRowRig(t *testing.T, st *rowStore, tc *core.TermsAndConditionsConfig) *r
 	}
 	r := &rowRig{failSafeRig: failSafeRig{gc: gc, oc: oc}, st: st}
 	wireFailSafeRig(gc, oc)
-	oc.SetOnFabricRemoved(func(context.Context, datatype.FabricIndex) { r.removed.Add(1) })
+	oc.OnFabricRemoved(func(context.Context, datatype.FabricIndex) { r.removed.Add(1) })
 	return r
 }
 
@@ -766,7 +766,7 @@ func TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession(t *tes
 				session uint16
 			}
 			var reports []report
-			r.oc.SetOnFabricUpdated(func(ctx context.Context, fabricIndex datatype.FabricIndex) {
+			r.oc.OnFabricUpdated(func(ctx context.Context, fabricIndex datatype.FabricIndex) {
 				reports = append(reports, report{fabricIndex, uint16(core.InvokeSessionIDFromContext(ctx))})
 			})
 			arming := second

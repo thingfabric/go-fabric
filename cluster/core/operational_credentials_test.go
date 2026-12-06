@@ -1326,22 +1326,22 @@ func TestFabricDescriptorStruct_VidVerificationStatementField(t *testing.T) {
 	}
 }
 
-// TestOpcreds_SetOnFabricRemovedNoOp verifies SetOnFabricRemoved accepts
+// TestOpcreds_OnFabricRemovedNoOp verifies OnFabricRemoved accepts
 // a non-nil function and nil without panicking.
-func TestOpcreds_SetOnFabricRemovedNoOp(t *testing.T) {
+func TestOpcreds_OnFabricRemovedNoOp(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	oc.SetOnFabricRemoved(func(_ context.Context, _ datatype.FabricIndex) {})
-	oc.SetOnFabricRemoved(nil)
+	oc.OnFabricRemoved(func(_ context.Context, _ datatype.FabricIndex) {})
+	oc.OnFabricRemoved(nil)
 }
 
-// TestOpcreds_SetOnFabricUpdatedNoOp verifies SetOnFabricUpdated accepts
+// TestOpcreds_OnFabricUpdatedNoOp verifies OnFabricUpdated accepts
 // a non-nil function and nil without panicking.
-func TestOpcreds_SetOnFabricUpdatedNoOp(t *testing.T) {
+func TestOpcreds_OnFabricUpdatedNoOp(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	oc.SetOnFabricUpdated(func(_ context.Context, _ datatype.FabricIndex) {})
-	oc.SetOnFabricUpdated(nil)
+	oc.OnFabricUpdated(func(_ context.Context, _ datatype.FabricIndex) {})
+	oc.OnFabricUpdated(nil)
 }
 
 // TestOpcreds_SetFailSafeNoOp verifies SetFailSafe accepts

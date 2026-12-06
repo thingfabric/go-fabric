@@ -122,9 +122,9 @@ Ports the facade leaves to the host are reached through `Node.Root()` and
 A fabric's installation (AddNOC) reaches the host through
 `Observers.OnFabricAdded`; the bridge has no hook for it.
 
-Setting a cluster hook that the facade wires itself, such as
-OperationalCredentials `SetOnFabricRemoved`, replaces the facade's wiring.
-Use `Observers` instead.
+Registering a callback on an event the facade observes itself, such as
+`OperationalCredentials.OnFabricRemoved`, adds to the facade's handler,
+which runs first; `Observers` is the facade's form of the same events.
 
 *Source: `node/config.go` (`Config`, `Network`, `Store`, `Attestation`, `OTAConfig`), `node/client.go` (`Client`), `node/ota_provider.go` (`OTAProviderConfig`), `node/commissioner_control.go` (`CommissionerControlConfig`), `node/observers.go` (`Observers`), `node/persist.go` (`NewEndpointState`), `node/root.go` (`buildRootOptional`, `unknownEthernet`), `node/doc.go` (package doc), `bridge/bridge.go` (`Bridge.Stop`).*
 

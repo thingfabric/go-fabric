@@ -493,13 +493,15 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	// --- fabric hooks (main.go:362-414 at b4ea1f96^) ---------------------------------
 	// The host's observers run after each (observers.go).
 	n.root.OperationalCredentials.SetOnFabricLeaving(n.fabricLeaving)
-	// In the facade's own slot (internal/facadeseam): a host's
-	// SetOnFabricRemoved / SetOnFabricUpdated adds to them.
-	facadeSlot(facadeseam.SetOnFabricRemoved(n.root.OperationalCredentials, n.observedFabricRemoved), "OperationalCredentials fabric removed")
+	// The facade's callbacks are the server's first: the root is not yet
+	// reachable by a host ([Node.Root] hands it out after New), so every
+	// host callback registers after them, runs after them and cannot
+	// remove them — the stops are dropped.
+	n.root.OperationalCredentials.OnFabricRemoved(n.observedFabricRemoved)
+	n.root.OperationalCredentials.OnFabricUpdated(n.observedFabricUpdated)
 	// The node drops a removed fabric's state from every server itself
 	// (dropFabricState); the bridge's own drop stands aside.
 	facadeSlot(facadeseam.OwnFabricState(n.br), "bridge fabric state")
-	facadeSlot(facadeseam.SetOnFabricUpdated(n.root.OperationalCredentials, n.observedFabricUpdated), "OperationalCredentials fabric updated")
 	// A run-time rollback's owed event is acknowledged behind the
 	// ObserveAsync hooks it queued, as one delivered at start.
 	facadeSlot(facadeseam.SetOwedFabricEvent(n.root.OperationalCredentials, n.owedFabricEvent), "OperationalCredentials owed fabric event")

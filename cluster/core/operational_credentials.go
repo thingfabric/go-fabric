@@ -81,11 +81,9 @@ type OperationalCredentials struct {
 	// AddNOC installed; see [OpcredsConfig.RearmFailSafeForFabric].
 	rearmFailSafeForFabric func(fabricIndex datatype.FabricIndex)
 	onFabricLeaving        func(ctx context.Context, fabricIndex datatype.FabricIndex)
-	onFabricRemoved        func(ctx context.Context, fabricIndex datatype.FabricIndex)
-	// facadeOnFabricRemoved and facadeOnFabricUpdated are the node
-	// facade's slots of the fabric-removed and fabric-updated hooks
-	// (internal/facadeseam), run before the host's.
-	facadeOnFabricRemoved, facadeOnFabricUpdated func(ctx context.Context, fabricIndex datatype.FabricIndex)
+	// fabricRemoved are the callbacks of a fabric's removal
+	// ([OperationalCredentials.OnFabricRemoved]), in registration order.
+	fabricRemoved fabricHooks
 	// facadeOwedFabricEvent is the node facade's delivery of an owed
 	// fabric event a run-time rollback landed (deliverOwedFabricEvent,
 	// internal/facadeseam).
@@ -171,16 +169,17 @@ type OperationalCredentials struct {
 	// II W2-sec-06).
 	failSafe func() (datatype.FabricIndex, bool)
 
-	// onFabricUpdated fires after a successful UpdateNOC. The daemon
-	// wires this hook to close all CASE sessions for the updated fabric
+	// fabricUpdated are the callbacks of a successful UpdateNOC and of
+	// its rollback ([OperationalCredentials.OnFabricUpdated]). The daemon
+	// registers one to close all CASE sessions for the updated fabric
 	// except the invoking one, so the commissioner must re-CASE with the
 	// new NOC. Mirrors matter.js FabricManager.ts `replacing` event →
 	// SessionManager.closeAllSessionsForFabricExcept and chip
 	// operational-credentials-server.cpp
-	// FabricTable::AbortAllOtherCommunicationOnFabric. May be nil —
+	// FabricTable::AbortAllOtherCommunicationOnFabric. May be empty —
 	// the cluster works without session teardown; callers that need strict
-	// re-CASE enforcement must wire the hook.
-	onFabricUpdated func(ctx context.Context, fabricIndex datatype.FabricIndex)
+	// re-CASE enforcement must register one.
+	fabricUpdated fabricHooks
 
 	// onFabricChanged fires after UpdateFabricLabel or
 	// SetVIDVerificationStatement changed a fabric the node keeps under
@@ -214,24 +213,26 @@ type OperationalCredentials struct {
 	dataVersion cluster.DataVersionTracker
 }
 
-// SetOnFabricRemoved wires the fabric-removed hook after construction.
-// The bridge wires its operational + subscription managers after the
-// cluster is built (since both managers depend on the bridge that
-// owns the cluster), so the hook cannot be passed via [OpcredsConfig]
-// at NewOperationalCredentials time. Idempotent — re-wiring (e.g. on
-// topology rebuild) replaces the closure cleanly. Pass nil to detach.
-// The node facade wires a handler of its own in a separate slot, which
-// runs first; this one is the host's and replacing it leaves the
-// facade's in place.
-func (o *OperationalCredentials) SetOnFabricRemoved(hook func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
-	o.mu.Lock()
-	o.onFabricRemoved = hook
-	o.mu.Unlock()
+// OnFabricRemoved registers fn to run after a fabric's removal — a
+// RemoveFabric, a host's revoke or factory reset, and the rollback of an
+// AddNOC by an expired fail-safe ([OpcredsConfig.OnFabricRemoved] says
+// when) — and returns the function that removes it.
+//
+// The callbacks run inline on the removing goroutine, without the
+// server's locks, in registration order; a callback that panics is logged
+// and the next one still runs (ADR 0025 principles 8 and 10). A second
+// registration adds to the first, never replaces it: the node facade
+// registers its own at construction, before a host can reach the server
+// ([node.Node.Root]), so the facade's eviction of the fabric's sessions,
+// subscriptions and state runs first, and a host can neither remove it
+// nor, by panicking, stop it. A nil fn registers nothing; stop is
+// idempotent.
+func (o *OperationalCredentials) OnFabricRemoved(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) (stop func()) {
+	return o.fabricRemoved.add(fn)
 }
 
 // SetOnFabricLeaving wires the fabric-leaving hook after construction
-// ([OpcredsConfig.OnFabricLeaving]); as [OperationalCredentials.SetOnFabricRemoved],
-// nil detaches it.
+// ([OpcredsConfig.OnFabricLeaving]); nil detaches it.
 func (o *OperationalCredentials) SetOnFabricLeaving(hook func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
 	o.mu.Lock()
 	o.onFabricLeaving = hook
@@ -578,7 +579,9 @@ type OpcredsConfig struct {
 	// stale state survives the fabric's death and a subsequent pair
 	// retry collides on session-id 1 with `aesccm: authentication
 	// failed`, the chip-tool / Apple Home pair retry chain abort.
-	// May be nil — the cluster works regardless.
+	// May be nil — the cluster works regardless. It is the first callback
+	// of [OperationalCredentials.OnFabricRemoved], registered at
+	// construction.
 	OnFabricRemoved func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// OnFabricLeaving fires inside RemoveFabric before the fabric's rows go,
 	// while the store still holds the fabric and its ACL entries — the node
@@ -630,7 +633,9 @@ type OpcredsConfig struct {
 	// invoking one) so the commissioner must re-establish CASE with the
 	// new NOC. Mirrors matter.js FabricManager.ts `replacing` event →
 	// SessionManager and chip operational-credentials-server.cpp
-	// FabricTable::AbortAllOtherCommunicationOnFabric. May be nil.
+	// FabricTable::AbortAllOtherCommunicationOnFabric. May be nil. It is
+	// the first callback of [OperationalCredentials.OnFabricUpdated],
+	// registered at construction.
 	//
 	// From UpdateNOC it runs under the server's NOC lock, as
 	// OnFabricInstalled does (review II, R4-conc-4054, decision 660): it
@@ -693,11 +698,11 @@ func NewOperationalCredentials(s StoreFacade, cfg OpcredsConfig) (*OperationalCr
 		onFabricInstalled:      cfg.OnFabricInstalled,
 		rearmFailSafeForFabric: cfg.RearmFailSafeForFabric,
 		onFabricLeaving:        cfg.OnFabricLeaving,
-		onFabricRemoved:        cfg.OnFabricRemoved,
-		onFabricUpdated:        cfg.OnFabricUpdated,
 		onFabricWithdraw:       cfg.OnFabricWithdraw,
 		failSafe:               cfg.FailSafe,
 	}
+	o.fabricRemoved.add(cfg.OnFabricRemoved)
+	o.fabricUpdated.add(cfg.OnFabricUpdated)
 	// A restart inside a fail-safe window left what AddNOC or UpdateNOC
 	// wrote uncommitted; it goes before anything reads the stored fabrics
 	// (review II, R2-P1-core-01, owner decision 36). Fails closed: a
@@ -782,8 +787,7 @@ func (o *OperationalCredentials) RolledBackUpdates() []store.FabricRecord {
 }
 
 // SetFailSafe wires the fail-safe accessor ([OpcredsConfig.FailSafe])
-// after construction. Mirrors [SetOnFabricRemoved]'s post-construction
-// wiring pattern — [GeneralCommissioning] is built alongside
+// after construction — [GeneralCommissioning] is built alongside
 // [OperationalCredentials] in the bridge and the back-reference is wired
 // once both are constructed. Idempotent. Pass nil to detach: without a
 // port no fail-safe is armed and the commands that need one answer
@@ -814,15 +818,14 @@ func (o *OperationalCredentials) failSafeRequired(ctx context.Context) bool {
 	return !FailSafeArmedFor(failSafe, accessing)
 }
 
-// SetOnFabricUpdated wires the fabric-updated hook after construction.
-// The daemon wires this once both the cluster and the session manager
-// are constructed. Idempotent. Pass nil to detach. The node facade
-// wires a handler of its own in a separate slot, which runs first; this
-// one is the host's and replacing it leaves the facade's in place.
-func (o *OperationalCredentials) SetOnFabricUpdated(hook func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
-	o.mu.Lock()
-	o.onFabricUpdated = hook
-	o.mu.Unlock()
+// OnFabricUpdated registers fn to run after a successful UpdateNOC and
+// after the rollback of one ([OpcredsConfig.OnFabricUpdated] says under
+// which lock), and returns the function that removes it. Delivery,
+// panic policy and order are [OperationalCredentials.OnFabricRemoved]'s:
+// inline, in registration order, the node facade's callback first. A nil
+// fn registers nothing; stop is idempotent.
+func (o *OperationalCredentials) OnFabricUpdated(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) (stop func()) {
+	return o.fabricUpdated.add(fn)
 }
 
 // SetOnFabricChanged wires the hook UpdateFabricLabel and
@@ -1034,13 +1037,8 @@ func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, up
 		// fabric's group keys, group table and multicast memberships).
 		o.notifyFabricRemoved(f.FabricIndex)
 		o.notifyChanged()
-		o.mu.RLock()
-		hook := chainFabricHooks(o.facadeOnFabricRemoved, o.onFabricRemoved)
-		o.mu.RUnlock()
 		o.deliverOwedFabricEvent(ctx, store.FabricPendingAdd, f.FabricIndex, func(ctx context.Context) {
-			if hook != nil {
-				hook(ctx, f.FabricIndex)
-			}
+			o.fabricRemoved.emit(ctx, o.logger(), "fabric_removed", f.FabricIndex)
 		})
 	}
 }
@@ -1126,7 +1124,7 @@ func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (add
 // reportUpdateRolledBack lets the node follow a rolled-back UpdateNOC:
 // the record of the node id the update installed is withdrawn when the
 // rollback moved the node id back, the cluster reports the change, and
-// the host re-reads the fabric (onFabricUpdated: CASE identity,
+// the host re-reads the fabric (OnFabricUpdated: CASE identity,
 // operational record). before is the row as the update left it. Mirrors
 // matter.js FailsafeContext rollback, which restores the fabric the update
 // replaced (FailsafeContext.ts:299-305 at db021da0).
@@ -1143,16 +1141,13 @@ func (o *OperationalCredentials) reportUpdateRolledBack(ctx context.Context, bef
 	after, err := o.store.GetFabric(context.WithoutCancel(ctx), before.FabricIndex)
 	o.mu.RLock()
 	withdraw := o.onFabricWithdraw
-	hook := chainFabricHooks(o.facadeOnFabricUpdated, o.onFabricUpdated)
 	o.mu.RUnlock()
 	if err == nil && after.NodeID != before.NodeID && withdraw != nil {
 		withdraw(ctx, before.CompressedID, before.NodeID)
 	}
 	o.dataVersion.Bump()
 	o.notifyChanged()
-	if hook != nil {
-		hook(ctx, before.FabricIndex)
-	}
+	o.fabricUpdated.emit(ctx, o.logger(), "fabric_updated", before.FabricIndex)
 }
 
 // lockNOCForRollback takes nocMu for the fail-safe's rollback, running
@@ -2842,7 +2837,6 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	o.pendingFabric = idx
 	o.pendingPrivKey = nil
 	o.pendingCSRForUpdate = false
-	hook := chainFabricHooks(o.facadeOnFabricUpdated, o.onFabricUpdated)
 	o.mu.Unlock()
 	// Bump DataVersion after successful UpdateNOC — fabric list changed.
 	o.dataVersion.Bump()
@@ -2851,12 +2845,10 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// operational-credentials-server.cpp
 	// FabricTable::AbortAllOtherCommunicationOnFabric(fabricIndex) and
 	// matter.js FabricManager.ts `replacing` event →
-	// SessionManager.closeAllSessionsForFabricExcept(sessionID). The hook
-	// is nil in test environments and bridge setups that handle session
-	// cleanup elsewhere.
-	if hook != nil {
-		hook(ctx, idx)
-	}
+	// SessionManager.closeAllSessionsForFabricExcept(sessionID). No
+	// callback is registered in test environments and bridge setups that
+	// handle session cleanup elsewhere.
+	o.fabricUpdated.emit(ctx, o.logger(), "fabric_updated", idx)
 	return NOCResponse{StatusCode: NOCStatusOK, FabricIndex: idx}, nil
 }
 
@@ -3055,21 +3047,19 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 	o.notifyChanged()
 
 	o.mu.Lock()
-	hook := chainFabricHooks(o.facadeOnFabricRemoved, o.onFabricRemoved)
 	withdrawHook := o.onFabricWithdraw
 	o.mu.Unlock()
 
-	if hook != nil {
-		// Fires AFTER fabric persistence is gone but BEFORE we return
-		// NOCResponse to the controller. The node facade wires this hook
-		// (node.observedFabricRemoved) to evict the operational sessions,
-		// subscriptions and resumption records bound to the removed
-		// fabric — without the eviction stale state survives the fabric's
-		// death and a subsequent pair retry collides on session-id 1.
-		// Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts
-		// removeFabric (which fans out to SessionManager + InteractionServer).
-		hook(ctx, fabricIndex)
-	}
+	// Fires AFTER fabric persistence is gone but BEFORE we return
+	// NOCResponse to the controller. The node facade registers the first
+	// callback (node.observedFabricRemoved) to evict the operational
+	// sessions, subscriptions and resumption records bound to the removed
+	// fabric — without the eviction stale state survives the fabric's
+	// death and a subsequent pair retry collides on session-id 1. A later
+	// callback's panic is contained and does not stop it.
+	// Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts
+	// removeFabric (which fans out to SessionManager + InteractionServer).
+	o.fabricRemoved.emit(ctx, o.logger(), "fabric_removed", fabricIndex)
 	if withdrawHook != nil && gerr == nil {
 		// Withdraw the removed fabric's operational _matter._tcp
 		// instance; the stale <compressedID>-<nodeID> record would

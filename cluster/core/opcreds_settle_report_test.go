@@ -53,7 +53,7 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 				t.Fatal(err)
 			}
 			var called, free bool
-			oc.SetOnFabricRemoved(func(context.Context, datatype.FabricIndex) {
+			oc.OnFabricRemoved(func(context.Context, datatype.FabricIndex) {
 				called = true
 				free = oc.NOCLockFree()
 			})
