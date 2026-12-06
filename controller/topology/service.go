@@ -161,6 +161,9 @@ type Service struct {
 	logged map[string]bool
 	life   context.Context //nolint:containedctx // the service's lifetime, cancelled by Close: a refresh's reads outlive their caller
 	cancel context.CancelFunc
+	// work counts the refreshes and timer rebuilds running; Close waits
+	// for them. Added to under mu while not closed only (enter).
+	work sync.WaitGroup
 }
 
 // flight is one refresh, shared by the callers that arrive while it runs.
@@ -223,6 +226,10 @@ func newService(members func() []member, cfg Config) *Service {
 // (NetworkTopologyService.ts:174, matterjs-server at 0bd06f22).
 func (s *Service) armPeriodicLocked() {
 	s.periodic = s.clk.AfterFunc(s.cfg.Periodic, func() {
+		if !s.enter() {
+			return
+		}
+		defer s.work.Done()
 		s.rebuild()
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -353,7 +360,7 @@ func (s *Service) Snapshot() Topology { return s.emitBuilt() }
 // runs on the service's goroutine, one call at a time — or on the
 // goroutine of a [Service.Snapshot] call; it must not call
 // [Service.Refresh], which waits for that goroutine, nor
-// [Service.Snapshot].
+// [Service.Snapshot], nor [Service.Close], which waits for the observers.
 func (s *Service) OnChanged(fn func(Topology)) (unsubscribe func()) {
 	s.mu.Lock()
 	id := s.nextObs
@@ -408,12 +415,26 @@ func (s *Service) joinRefresh() *flight {
 	if f == nil {
 		f = &flight{done: make(chan struct{})}
 		s.inflight = f
+		s.work.Add(1)
 		go s.runRefresh(f)
 	}
 	return f
 }
 
+// enter counts a timer's rebuild into work, unless the service is closed:
+// false tells the timer to do nothing.
+func (s *Service) enter() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	s.work.Add(1)
+	return true
+}
+
 func (s *Service) runRefresh(f *flight) {
+	defer s.work.Done()
 	defer func() {
 		s.mu.Lock()
 		if s.inflight == f {
@@ -513,7 +534,13 @@ func (s *Service) changed() {
 		if s.debounce == t {
 			s.debounce = nil
 		}
+		if s.closed {
+			s.mu.Unlock()
+			return
+		}
+		s.work.Add(1)
 		s.mu.Unlock()
+		defer s.work.Done()
 		s.rebuild()
 	})
 	s.debounce = t
@@ -565,6 +592,8 @@ func sortedKeys(m map[int]func(Topology)) []int {
 // Close stops the timers, cancels the reads of a refresh in flight, drops
 // the sources and detaches from [Config].Changes; nothing is told afterwards
 // (NetworkTopologyService.ts:247-258, matterjs-server at 0bd06f22). It
+// returns once no observer is being called and every refresh and timer
+// rebuild has returned (review #154), so an observer must not call it. It
 // is idempotent.
 func (s *Service) Close() {
 	s.mu.Lock()
@@ -588,6 +617,11 @@ func (s *Service) Close() {
 	if s.unwatchBR != nil {
 		s.unwatchBR()
 	}
+	// An emit that passed its closed check finishes telling under emitMu;
+	// every later one finds the service closed.
+	s.emitMu.Lock()
+	s.emitMu.Unlock() //nolint:staticcheck,gocritic // an empty critical section: waits for the emit under way
+	s.work.Wait()
 }
 
 // hashTopology is the graph's identity without CollectedAt: the nodes

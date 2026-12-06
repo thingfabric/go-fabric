@@ -23,11 +23,10 @@ import (
 func TestBackgroundContextsAreNamed(t *testing.T) {
 	t.Parallel()
 	allowed := map[string]string{
-		"dcl/certstore.go OpenCertificateStore":             "the root of the periodic context Close cancels",
-		"dcl/certstore.go Close":                            "Close waits for an update in flight after it cancelled the periodic one",
-		"ledger/vendorinfo.go NewVendorInfoService":         "the root of the periodic context Close cancels",
-		"softwareupdate/manager.go New":                     "the root of the manager's life Close cancels",
-		"softwareupdate/announcements.go processQueueEntry": "an announcement, bounded by the node's own timeouts; announcements.close stops the queue",
+		"dcl/certstore.go OpenCertificateStore":     "the root of the periodic context Close cancels",
+		"dcl/certstore.go Close":                    "Close waits for an update in flight after it cancelled the periodic one",
+		"ledger/vendorinfo.go NewVendorInfoService": "the root of the periodic context Close cancels",
+		"softwareupdate/manager.go New":             "the root of the manager's life Close cancels",
 	}
 	seen := map[string]bool{}
 	fset := token.NewFileSet()

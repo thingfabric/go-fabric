@@ -46,10 +46,16 @@ type announcements struct {
 	running  bool        // an announcement is in flight
 	closed   bool
 	work     sync.WaitGroup
+	// life is the announcements' lifetime, under the manager's: an
+	// announcement's write runs under it, and close cancels it before it
+	// waits for the write (review #153).
+	life context.Context
+	stop context.CancelFunc
 }
 
 func newAnnouncements(m *Manager) *announcements {
-	return &announcements{m: m, clock: m.clock, log: m.log}
+	life, stop := context.WithCancel(m.life)
+	return &announcements{m: m, clock: m.clock, log: m.log, life: life, stop: stop}
 }
 
 // setInterval turns the daily default-provider write on with interval (at
@@ -148,7 +154,7 @@ func (a *announcements) processQueueEntry() {
 	a.work.Add(1)
 	a.mu.Unlock()
 	defer a.work.Done()
-	if err := a.announceDefaultProvider(context.Background(), p); err != nil {
+	if err := a.announceDefaultProvider(a.life, p); err != nil {
 		a.log.Warn("ota.announcements.error", slog.String("node", peerString(p)), slog.Any("err", err))
 	}
 	a.mu.Lock()
@@ -231,6 +237,8 @@ func (a *announcements) announceOtaProvider(ctx context.Context, n *client.Node,
 	return err
 }
 
+// close stops the timers, cancels the lifetime and then waits for the
+// announcement in flight, which its cancel ends.
 func (a *announcements) close() {
 	a.mu.Lock()
 	a.closed = true
@@ -240,6 +248,7 @@ func (a *announcements) close() {
 		}
 	}
 	a.mu.Unlock()
+	a.stop()
 	a.work.Wait()
 }
 

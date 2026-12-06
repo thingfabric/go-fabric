@@ -212,6 +212,9 @@ type Service struct {
 	// returns; a second Close waits for it (review II, R2-P2-stop-07).
 	ending    sync.WaitGroup
 	closeDone chan struct{}
+	// closeErr is the teardown's failed ends, written by the Close that
+	// set closed before closeDone can close, read after it.
+	closeErr error
 }
 
 // New starts a service over ctrl, attaching to its requestor
@@ -305,7 +308,9 @@ func (s *Service) wire() {
 // error and leaves the service closing — the rest of the teardown runs
 // once the commands returned — and a later Close waits for it again. A
 // second Close returns once the teardown finished, or with ctx's error
-// when ctx ends first.
+// when ctx ends first. The EndSessions that failed, and the cleanup
+// budget's end when sessions were still ending, are returned joined, by
+// this Close and every later one (review #151).
 func (s *Service) Close(ctx context.Context) error {
 	s.mu.Lock()
 	if s.closed {
@@ -313,7 +318,7 @@ func (s *Service) Close(ctx context.Context) error {
 		s.mu.Unlock()
 		select {
 		case <-done:
-			return nil
+			return s.closeErr
 		case <-ctx.Done():
 			return ctx.Err()
 		}
@@ -334,7 +339,7 @@ func (s *Service) Close(ctx context.Context) error {
 	}
 	// The EndSessions need the camera connections, so the sessions end
 	// before the service lets go of the controller.
-	s.m.shutdown(ctx, func(ctx context.Context) { s.m.releaseUntracked(ctx, raw, s.ps.sendEndSession) })
+	s.closeErr = s.m.shutdown(ctx, func(ctx context.Context) error { return s.m.releaseUntracked(ctx, raw, s.ps.sendEndSession) })
 	go func() {
 		defer close(done)
 		s.ending.Wait()
@@ -342,11 +347,11 @@ func (s *Service) Close(ctx context.Context) error {
 	}()
 	select {
 	case <-done:
-		return nil
+		return s.closeErr
 	case <-ctx.Done():
 		select {
 		case <-done:
-			return nil
+			return s.closeErr
 		default:
 		}
 		return ctx.Err()
@@ -499,9 +504,10 @@ func (s *Service) StopByKey(ctx context.Context, node *client.Node, endpoint dat
 // method that does: Close claimed every session, so it finds none, or
 // retries the EndSession of one whose end failed at Close. Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2327-2331 at
-// 0bd06f2.
-func (s *Service) Release(ctx context.Context, owner string) {
-	s.m.releaseConnection(ctx, owner)
+// 0bd06f2. The EndSessions that failed, and the cleanup budget's end when
+// sessions were still ending, are returned joined (review #151).
+func (s *Service) Release(ctx context.Context, owner string) error {
+	return s.m.releaseConnection(ctx, owner)
 }
 
 // sessionEnded announces an end: to the session's Signals, closed after

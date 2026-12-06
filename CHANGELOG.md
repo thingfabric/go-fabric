@@ -169,6 +169,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `controller/camera`: `Service.Close` and `Service.Release` report the EndSessions that failed, and the cleanup budget's end when sessions were still ending, instead of only logging them (wave v0.36.0, B2, review #151). `Release(ctx, owner)` now returns an `error` — a caller that used it as a statement keeps compiling; one that passed it as a `func(context.Context, string)` wraps it. `controller/softwareupdate`: closing the manager cancels a default-provider write in flight instead of waiting for it without bound (#153). `controller/topology`: `Service.Close` returns only after the observer being called and every refresh and timer rebuild have returned; an observer must not call it (#154).
 - `endpoint`: a wildcard path served endpoint 1 twice when it was not an aggregator, and left out an aggregator that was not endpoint 1; every endpoint is now served once, root first and endpoint 1 second (`TopologyDispatcher.resolveEndpoints`).
 - `cluster/core`: a GeneralCommissioning `OnCommissioningComplete` hook that panics no longer skips the commissioning window's end and the clearing of the PASE sessions after a successful CommissioningComplete; both still run, in that order, and the panic goes on to the caller (review of the wave, Fable's read, low 2).
 - `cluster/lock`: a lock command handed as a typed nil pointer of its generated request is refused INVALID_COMMAND instead of panicking; the server reads the request by value or pointer through `specserver.RequestOf`.
