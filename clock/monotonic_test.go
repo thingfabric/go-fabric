@@ -8,20 +8,20 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 )
 
-// wallOnly is a Clock without a Monotonic reading: MonotonicOf falls back
-// to its wall reading since the Unix epoch.
-type wallOnly struct{ at time.Time }
-
-func (w wallOnly) Now() time.Time { return w.at }
-func (wallOnly) AfterFunc(d time.Duration, f func()) clock.Timer {
-	return clock.System{}.AfterFunc(d, f)
+// wrapped is a clock wrapper of the shape every owner's own clock takes:
+// it embeds the Clock it decorates and overrides one method.
+type wrapped struct {
+	clock.Clock
+	afters int
 }
 
-func (wallOnly) NewTimer(d time.Duration) clock.Timer { return clock.System{}.NewTimer(d) }
-
-func (wallOnly) NewTicker(d time.Duration) clock.Ticker { return clock.System{}.NewTicker(d) }
+func (w *wrapped) AfterFunc(d time.Duration, f func()) clock.Timer {
+	w.afters++
+	return w.Clock.AfterFunc(d, f)
+}
 
 func TestSystemMonotonicAdvancesAndIsTheNilClocks(t *testing.T) {
 	t.Parallel()
@@ -42,17 +42,20 @@ func TestSystemMonotonicAdvancesAndIsTheNilClocks(t *testing.T) {
 	}
 }
 
-func TestMonotonicOfFallsBackToTheWallReading(t *testing.T) {
+// TestWrapperKeepsTheMonotonicReading: a wrapper that embeds a Clock
+// tells the monotonic reading of the clock it wraps — a wall step moves
+// its Now and not its Monotonic, and WallOf converts on the wrapped clock.
+func TestWrapperKeepsTheMonotonicReading(t *testing.T) {
 	t.Parallel()
-	at := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
-	c := wallOnly{at: at}
-	if got, want := clock.MonotonicOf(c), at.Sub(time.Unix(0, 0)); got != want {
-		t.Fatalf("MonotonicOf(wall-only clock) = %v, want %v", got, want)
+	start := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
+	f := clocktest.New(start)
+	w := &wrapped{Clock: f}
+	f.Advance(time.Second)
+	f.StepWall(time.Hour)
+	if got := clock.MonotonicOf(w); got != time.Second {
+		t.Fatalf("MonotonicOf(wrapper) = %v after a 1s advance and a 1h wall step, want 1s", got)
 	}
-	// WallOf inverts MonotonicOf: a reading one hour before the current
-	// one is the wall time one hour ago.
-	mono := clock.MonotonicOf(c) - time.Hour
-	if got, want := clock.WallOf(c, mono), at.Add(-time.Hour); !got.Equal(want) {
-		t.Fatalf("WallOf(wall-only clock, now-1h) = %v, want %v", got, want)
+	if got, want := clock.WallOf(w, w.Monotonic()-time.Second), start.Add(time.Hour); !got.Equal(want) {
+		t.Fatalf("WallOf(wrapper, now-1s) = %v, want %v", got, want)
 	}
 }

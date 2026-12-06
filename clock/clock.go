@@ -31,6 +31,13 @@ import "time"
 type Clock interface {
 	// Now is the current time.
 	Now() time.Time
+	// Monotonic is the elapsed reading: it only advances and a wall-clock
+	// step (an NTP correction, a manual clock set) leaves it alone. Only
+	// differences of two readings of the same clock mean anything; see
+	// [MonotonicOf] and [WallOf]. [System] reads the monotonic component
+	// time.Now carries; [thingfabric.dev/go-fabric/clock/clocktest.Fake]
+	// its advanced time, which its StepWall leaves alone.
+	Monotonic() time.Duration
 	// AfterFunc calls f in its own goroutine once d has elapsed. The
 	// returned Timer's C is nil.
 	AfterFunc(d time.Duration, f func()) Timer
