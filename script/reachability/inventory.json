@@ -305,8 +305,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28188,
-    "reachable": 21759,
+    "total_exported": 28187,
+    "reachable": 21758,
     "whitelisted": 6409,
     "unreachable": 20
   },
@@ -2668,7 +2668,7 @@
       "identifier": "TestCommandFieldsReader_DefinitionFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fields_definition_test.go",
-      "line": 57
+      "line": 56
     },
     {
       "package": "bridge",
@@ -23528,7 +23528,7 @@
       "identifier": "TestDeviceIOImageParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/device_fabrictest_internal_test.go",
-      "line": 381
+      "line": 382
     },
     {
       "package": "controller/camera",
@@ -23759,7 +23759,7 @@
       "identifier": "TestProviderDeviceParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/device_fabrictest_internal_test.go",
-      "line": 238
+      "line": 239
     },
     {
       "package": "controller/camera",
