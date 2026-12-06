@@ -10,7 +10,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -61,10 +62,10 @@ func TestCommandsInvalidateTheSceneAfterTheGate(t *testing.T) {
 		cmd    datatype.CommandID
 		fields any
 	}{
-		{levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 200, TransitionTime: zero}},
-		{levelcontrol.CmdMove, wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp}},
-		{levelcontrol.CmdStep, wire.StepRequest{StepMode: levelcontrol.StepModeUp, StepSize: 10, TransitionTime: zero}},
-		{levelcontrol.CmdStop, wire.StopRequest{}},
+		{levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(zero)}},
+		{levelcontrol.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.NullOf[uint8]()}},
+		{levelcontrol.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: nullable(zero)}},
+		{levelcontrol.CmdStop, lvldef.StopRequest{}},
 	}
 	for _, c := range plain {
 		if err := invoke(t, srv, c.cmd, c.fields); err != nil {
@@ -81,10 +82,10 @@ func TestCommandsInvalidateTheSceneAfterTheGate(t *testing.T) {
 		cmd    datatype.CommandID
 		fields any
 	}{
-		{levelcontrol.CmdStopWithOnOff, wire.StopRequest{}},
-		{levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 150, TransitionTime: zero}},
-		{levelcontrol.CmdMoveWithOnOff, wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown}},
-		{levelcontrol.CmdStepWithOnOff, wire.StepRequest{StepMode: levelcontrol.StepModeUp, StepSize: 10, TransitionTime: zero}},
+		{levelcontrol.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}},
+		{levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 150, TransitionTime: nullable(zero)}},
+		{levelcontrol.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: spec.NullOf[uint8]()}},
+		{levelcontrol.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: nullable(zero)}},
 	}
 	for _, c := range withOnOff {
 		if err := invoke(t, srv, c.cmd, c.fields); err != nil {
@@ -127,15 +128,15 @@ func TestHandOffCommandsInvalidateTheScene(t *testing.T) {
 	srv, _ := nativeServer(100, false, true, levelcontrol.NativeConfig{})
 	port := &scenesPort{}
 	srv.SetScenes(port)
-	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 200, TransitionTime: u16(0)}); err != nil {
+	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(u16(0))}); err != nil {
 		t.Fatal(err)
 	}
 	if n := port.take(); n != 0 {
 		t.Errorf("a gated MoveToLevel over a NativeSource invalidated the scene %d times", n)
 	}
-	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{
-		Level: 200, TransitionTime: u16(0),
-		OptionsMask: levelcontrol.OptionExecuteIfOff, OptionsOverride: levelcontrol.OptionExecuteIfOff,
+	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{
+		Level: 200, TransitionTime: nullable(u16(0)),
+		OptionsMask: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff), OptionsOverride: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +146,7 @@ func TestHandOffCommandsInvalidateTheScene(t *testing.T) {
 
 	host := levelcontrol.NewServer(levelcontrol.Config{Source: newDevice(100, false), Lighting: true})
 	host.SetScenes(port)
-	if err := invoke(t, host, levelcontrol.CmdStop, wire.StopRequest{}); err != nil {
+	if err := invoke(t, host, levelcontrol.CmdStop, lvldef.StopRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	if n := port.take(); n != 1 {
@@ -171,7 +172,7 @@ func TestReplacedCommandIsTheWholeCommand(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 50, TransitionTime: u16(0)}); err != nil {
+	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 50, TransitionTime: nullable(u16(0))}); err != nil {
 		t.Fatal(err)
 	}
 	if n := port.take(); n != 0 {
@@ -181,7 +182,7 @@ func TestReplacedCommandIsTheWholeCommand(t *testing.T) {
 		t.Errorf("the server moved the level of a replaced command to %d", l)
 	}
 	refuse = true
-	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 60, TransitionTime: u16(0)}); !errors.Is(err, refusal) {
+	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: nullable(u16(0))}); !errors.Is(err, refusal) {
 		t.Fatalf("the handler's refusal: %v", err)
 	}
 	if n := port.take(); n != 0 {

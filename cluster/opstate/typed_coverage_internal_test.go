@@ -225,3 +225,20 @@ func TestStringsOf(t *testing.T) {
 }
 
 func ptrTo[T any](v T) *T { return &v }
+
+// TestLabelOfFollowsTheConformance pins the manufacturer-specific range
+// the OperationalStateLabel / ErrorStateLabel conformance names,
+// "OperationalStateID >= 128 & OperationalStateID <= 191"
+// (operational-state.element.ts:93-95, :110-113): the label is sent there
+// and nowhere else (moved from cluster/wire's TestHasOperationalStateLabel).
+func TestLabelOfFollowsTheConformance(t *testing.T) {
+	t.Parallel()
+	for id, want := range map[uint8]bool{0x00: false, 0x03: false, 0x46: false, 0x7F: false, 0x80: true, 0xBF: true, 0xC0: false, 0xFF: false} {
+		if got := labelOf(id, "x") != nil; got != want {
+			t.Errorf("labelOf(0x%02X) present = %v, want %v", id, got, want)
+		}
+	}
+	if detailsOf("") != nil || detailsOf("d") == nil {
+		t.Error("detailsOf: want absent for an empty string, present otherwise")
+	}
+}

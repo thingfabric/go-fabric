@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 )
 
 // blockingChanger holds its first change until release is closed.
@@ -42,7 +41,7 @@ func TestConcurrentChangeToModeIsOneAtATime(t *testing.T) {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup
-	var second clusterwire.ChangeToModeResponse
+	var second modeResponse
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
@@ -56,7 +55,7 @@ func TestConcurrentChangeToModeIsOneAtATime(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		second, _ = resp.(clusterwire.ChangeToModeResponse)
+		second, _ = responseOf(srv, resp)
 	}()
 	for i := 0; i < 10000 && c.calls.Load() < 2; i++ {
 		runtime.Gosched()

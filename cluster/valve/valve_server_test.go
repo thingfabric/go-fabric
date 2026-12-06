@@ -222,7 +222,7 @@ func TestServer_OpenReachesPort(t *testing.T) {
 			host := fullyObservedHost()
 			srv := valve.NewServer(valve.Config{Source: host})
 
-			resp, err := srv.MatterInvoke(context.Background(), valve.CmdOpen, tc.fields)
+			resp, err := invokeWire(context.Background(), srv, valve.CmdOpen, tc.fields)
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
@@ -312,7 +312,7 @@ func TestServer_OpenRejectsFieldsTheFeatureSetCannotHonour(t *testing.T) {
 			t.Parallel()
 			host := fullyObservedHost()
 			srv := valve.NewServer(valve.Config{Source: host})
-			_, err := srv.MatterInvoke(context.Background(), valve.CmdOpen, tc.fields)
+			_, err := invokeWire(context.Background(), srv, valve.CmdOpen, tc.fields)
 			if err == nil {
 				t.Fatal("Open accepted a request it cannot honour")
 			}

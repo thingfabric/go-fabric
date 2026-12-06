@@ -13,7 +13,6 @@ import (
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -22,7 +21,7 @@ import (
 // --- fakes ---
 
 // fakeSwitch is a momentary press source: it satisfies
-// cluster/wire's GenericSwitchSource by method set alone, which is all
+// cluster/switch's GenericSwitchSource by method set alone, which is all
 // the materialiser asserts.
 type fakeSwitch struct{}
 
@@ -2370,7 +2369,7 @@ func (r richSwitch) MatterSwitchActionSwitch() bool      { return r.action }
 func (r richSwitch) MatterSwitchCurrentPosition() uint8  { return r.current }
 
 // stated is what a source states through the three optional capabilities.
-func stated(m wire.GenericSwitchMultiPressSource, a wire.GenericSwitchActionSource, p wire.GenericSwitchPositionSource) (multiPressMax uint8, action bool, current uint8) {
+func stated(m switchserver.GenericSwitchMultiPressSource, a switchserver.GenericSwitchActionSource, p switchserver.GenericSwitchPositionSource) (multiPressMax uint8, action bool, current uint8) {
 	return m.MatterSwitchMultiPressMax(), a.MatterSwitchActionSwitch(), p.MatterSwitchCurrentPosition()
 }
 
@@ -2382,7 +2381,7 @@ func TestMomentarySwitchFeaturesFollowTheSource(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name        string
-		src         wire.GenericSwitchSource
+		src         switchserver.GenericSwitchSource
 		featureMap  uint32
 		positions   uint8
 		multiPress  any

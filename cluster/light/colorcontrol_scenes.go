@@ -35,7 +35,7 @@ import (
 func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
-	tenths := float64(min(transitionMs/100, maxTransitionTime))
+	tenths := float64(min(int64(transitionMs/100), maxTransitionTime))
 
 	mode := ColorModeHueSaturation
 	if v, ok := values[ccdef.AttrEnhancedColorMode]; ok && v <= uint64(ColorModeEnhancedHueSaturation) {

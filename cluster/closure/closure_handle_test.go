@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
 )
 
 // TestHandleNilHandsTheCommandBack: a handler registered with Handle
@@ -16,8 +15,8 @@ import (
 // hands the command back to it.
 func TestHandleNilHandsTheCommandBack(t *testing.T) {
 	t.Parallel()
-	srv, _, h := newEmittingServer(t, wire.ClosureControlFeaturePositioning)
-	srv.SetMainState(wire.ClosureMainStateMoving) // so the server's own Stop reaches the mover
+	srv, _, h := newEmittingServer(t, uint32(closuredef.FeaturePositioning))
+	srv.SetMainState(closuredef.MainStateMoving) // so the server's own Stop reaches the mover
 	var ran []string
 	if err := srv.Handle(closuredef.CmdStop, func(context.Context, any) (any, error) { ran = append(ran, "Handle"); return nil, nil }); err != nil {
 		t.Fatal(err)

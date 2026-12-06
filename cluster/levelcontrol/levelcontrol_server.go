@@ -84,15 +84,14 @@
 // levelcontrol, ADR 0013): ids, revision, the attribute and command lists
 // of the selection, the Options bits the selection makes conformant, the
 // write checks (OnLevel's "minLevel to maxLevel" through the definition's
-// peer bound) and the write privileges. The requests keep the bridge's
-// lenient decoding — MoveToLevel and MoveToLevelWithOnOff its hand-written
-// decoder, the other six the tag map — because Google Home omits the
-// mandatory-but-nullable TransitionTime, which the generated decoder
-// refuses (notes/parity/by_design.md
-// BD-Matter-LevelControl-LenientDecoders); the generated request structs
-// are accepted from an in-process caller and carried over to the
-// cluster/wire structs the server's engine drives; a host's [LevelSource]
-// receives the generated requests again (port.go).
+// peer bound) and the write privileges. Each command takes its generated
+// request alone (lvldef.MoveToLevelRequest, …WithOnOffRequest), by value
+// or by pointer: the bridge decodes every payload through the definition,
+// giving an omitted TransitionTime or Rate — Google Home omits the
+// mandatory-but-nullable field — its null fallback first
+// (bridge/fields_definition.go requestFallbacks, notes/parity/by_design.md
+// BD-Matter-LevelControl-LenientDecoders). The engine and a host's
+// [LevelSource] receive the same generated requests (port.go).
 package levelcontrol
 
 import (
@@ -107,7 +106,6 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/transition"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -209,20 +207,6 @@ const (
 // have.
 const optionsSupportedMask = OptionExecuteIfOff
 
-// MoveMode values, taken from the wire package (MoveModeEnum, element
-// :131-135).
-const (
-	MoveModeUp   = wire.LevelMoveModeUp
-	MoveModeDown = wire.LevelMoveModeDown
-)
-
-// StepMode values, taken from the wire package (StepModeEnum, element
-// :136-140).
-const (
-	StepModeUp   = wire.LevelStepModeUp
-	StepModeDown = wire.LevelStepModeDown
-)
-
 // LevelSource is the narrow host port this server reads and drives, in the
 // generated requests of cluster/spec/levelcontrol — what
 // levelcontroldef.Declare carries. The documentation of its methods
@@ -236,7 +220,8 @@ const (
 // shows it when the setter returns, so a host may apply it later.
 type LevelSource = lvldef.LevelSource
 
-// source is the LevelSource the server drives, in cluster/wire's requests. The
+// source is the LevelSource the server drives, in the generated requests,
+// a WithOnOff command in the plain request its payload shares. The
 // host implements it over whatever actually owns the level; nothing in
 // this package caches or invents a value.
 //
@@ -261,9 +246,8 @@ type LevelSource = lvldef.LevelSource
 // TransitionTime 0 and ExecuteIfOff forced, once per level it applies;
 // the other seven command methods are not called.
 //
-// The server drives the cluster/wire form internally (source); a host's
-// [LevelSource] — the same methods in the generated requests — reaches it
-// through portSource, the module's [NativeSource] directly.
+// A host's [LevelSource] reaches the server through portSource, the
+// module's [NativeSource] directly.
 type source interface {
 	// CurrentLevel reports the level the device is at.
 	CurrentLevel() (level uint8, known bool)
@@ -282,25 +266,25 @@ type source interface {
 	SetOnLevel(ctx context.Context, level *uint8) error
 
 	// MoveToLevel drives the device to req.Level without touching OnOff.
-	MoveToLevel(ctx context.Context, req wire.MoveToLevelRequest) error
+	MoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest) error
 	// MoveToLevelWithOnOff drives the device to req.Level and drives the
 	// endpoint's OnOff state with it.
-	MoveToLevelWithOnOff(ctx context.Context, req wire.MoveToLevelRequest) error
+	MoveToLevelWithOnOff(ctx context.Context, req lvldef.MoveToLevelRequest) error
 	// Move starts a continuous move without touching OnOff.
-	Move(ctx context.Context, req wire.MoveRequest) error
+	Move(ctx context.Context, req lvldef.MoveRequest) error
 	// MoveWithOnOff starts a continuous move and drives the endpoint's
 	// OnOff state with it.
-	MoveWithOnOff(ctx context.Context, req wire.MoveRequest) error
+	MoveWithOnOff(ctx context.Context, req lvldef.MoveRequest) error
 	// Step applies one step without touching OnOff.
-	Step(ctx context.Context, req wire.StepRequest) error
+	Step(ctx context.Context, req lvldef.StepRequest) error
 	// StepWithOnOff applies one step and drives the endpoint's OnOff
 	// state with it.
-	StepWithOnOff(ctx context.Context, req wire.StepRequest) error
+	StepWithOnOff(ctx context.Context, req lvldef.StepRequest) error
 	// Stop halts a running move or step without touching OnOff.
-	Stop(ctx context.Context, req wire.StopRequest) error
+	Stop(ctx context.Context, req lvldef.StopRequest) error
 	// StopWithOnOff halts a running move or step and drives the
 	// endpoint's OnOff state with it.
-	StopWithOnOff(ctx context.Context, req wire.StopRequest) error
+	StopWithOnOff(ctx context.Context, req lvldef.StopRequest) error
 }
 
 // EffectiveOptions folds a command's OptionsMask and OptionsOverride
@@ -875,7 +859,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // (0x4), which share a payload (element :101, type "MoveToLevel").
 func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
-	req, err := moveToLevelRequestFrom(name, fields)
+	req, err := moveToLevelRequestFrom(cmdID, name, fields)
 	if err != nil {
 		return nil, err
 	}
@@ -895,7 +879,7 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 	if cmdID == CmdMoveToLevelWithOnOff {
 		call = s.src.MoveToLevelWithOnOff
 	}
-	executes := s.handOffExecutes(cmdID == CmdMoveToLevelWithOnOff, req.OptionsMask, req.OptionsOverride)
+	executes := s.handOffExecutes(cmdID == CmdMoveToLevelWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
@@ -903,14 +887,14 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 // payload (element :105, type "Move").
 func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
-	req, err := moveRequestFrom(name, fields)
+	req, err := moveRequestFrom(cmdID, name, fields)
 	if err != nil {
 		return nil, err
 	}
 	if err := checkMoveMode(name, req.MoveMode); err != nil {
 		return nil, err
 	}
-	if req.Rate != nil && *req.Rate == 0 {
+	if !req.Rate.Null && req.Rate.Value == 0 {
 		// matter.js LevelControlServer.ts:305-308 #assertRateValue:
 		// `Illegal move rate of 0`, Status.InvalidCommand.
 		return nil, invalidCommandErr{fmt.Sprintf("levelcontrol: %s carries an illegal move rate of 0", name)}
@@ -926,7 +910,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 	if cmdID == CmdMoveWithOnOff {
 		call = s.src.MoveWithOnOff
 	}
-	executes := s.handOffExecutes(cmdID == CmdMoveWithOnOff, req.OptionsMask, req.OptionsOverride)
+	executes := s.handOffExecutes(cmdID == CmdMoveWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
@@ -934,7 +918,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 // payload (element :109, type "Step").
 func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
-	req, err := stepRequestFrom(name, fields)
+	req, err := stepRequestFrom(cmdID, name, fields)
 	if err != nil {
 		return nil, err
 	}
@@ -952,7 +936,7 @@ func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, field
 	if cmdID == CmdStepWithOnOff {
 		call = s.src.StepWithOnOff
 	}
-	executes := s.handOffExecutes(cmdID == CmdStepWithOnOff, req.OptionsMask, req.OptionsOverride)
+	executes := s.handOffExecutes(cmdID == CmdStepWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
@@ -960,7 +944,7 @@ func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, field
 // payload (element :113, type "Stop").
 func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
-	req, err := stopRequestFrom(name, fields)
+	req, err := stopRequestFrom(cmdID, name, fields)
 	if err != nil {
 		return nil, err
 	}
@@ -975,7 +959,7 @@ func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, field
 	if cmdID == CmdStopWithOnOff {
 		call = s.src.StopWithOnOff
 	}
-	executes := s.handOffExecutes(cmdID == CmdStopWithOnOff, req.OptionsMask, req.OptionsOverride)
+	executes := s.handOffExecutes(cmdID == CmdStopWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
@@ -1056,8 +1040,8 @@ func commandName(cmdID datatype.CommandID) string {
 // carries constraint "desc" (element :82) and the enum defines exactly
 // Up (0x0) and Down (0x1) (element :131-135), so a third value names no
 // direction — forwarding it would let a host pick one.
-func checkMoveMode(name string, mode uint8) error {
-	if mode != MoveModeUp && mode != MoveModeDown {
+func checkMoveMode(name string, mode lvldef.MoveModeEnum) error {
+	if mode != lvldef.MoveModeUp && mode != lvldef.MoveModeDown {
 		return constraintErr{fmt.Sprintf("levelcontrol: %s MoveMode %d is not in MoveModeEnum", name, mode)}
 	}
 	return nil
@@ -1065,401 +1049,71 @@ func checkMoveMode(name string, mode uint8) error {
 
 // checkStepMode mirrors [checkMoveMode] for StepModeEnum
 // (element :90, :136-140).
-func checkStepMode(name string, mode uint8) error {
-	if mode != StepModeUp && mode != StepModeDown {
+func checkStepMode(name string, mode lvldef.StepModeEnum) error {
+	if mode != lvldef.StepModeUp && mode != lvldef.StepModeDown {
 		return constraintErr{fmt.Sprintf("levelcontrol: %s StepMode %d is not in StepModeEnum", name, mode)}
 	}
 	return nil
 }
 
-// moveToLevelRequestFrom normalises the payload the bridge hands over.
-//
-// The bridge decodes MoveToLevel and MoveToLevelWithOnOff into the
-// cluster/wire request (bridge/fields_reader.go commandFieldsReader, case
-// 0x0008) and hands every other LevelControl command over as the lenient
-// tag map; the generated request structs (cluster/spec/levelcontrol) an
-// in-process caller builds are carried over to the cluster/wire struct
-// the engine drives, and the raw payload goes through
-// [wire.DecodeMoveToLevel].
-func moveToLevelRequestFrom(name string, fields any) (wire.MoveToLevelRequest, error) {
-	switch v := generatedValue(fields).(type) {
-	case nil:
-		return wire.MoveToLevelRequest{}, missingFields(name)
-	case wire.MoveToLevelRequest:
-		return v, nil
-	case lvldef.MoveToLevelRequest:
-		return wire.MoveToLevelRequest{
-			Level: v.Level, TransitionTime: nullablePtr(v.TransitionTime),
-			OptionsMask: uint8(v.OptionsMask), OptionsOverride: uint8(v.OptionsOverride),
-		}, nil
-	case lvldef.MoveToLevelWithOnOffRequest:
-		return wire.MoveToLevelRequest{
-			Level: v.Level, TransitionTime: nullablePtr(v.TransitionTime),
-			OptionsMask: uint8(v.OptionsMask), OptionsOverride: uint8(v.OptionsOverride),
-		}, nil
-	case *wire.MoveToLevelRequest:
-		if v == nil {
-			return wire.MoveToLevelRequest{}, missingFields(name)
-		}
-		return *v, nil
-	case []byte:
-		req, err := wire.DecodeMoveToLevel(v)
-		if err != nil {
-			// A field of the wrong type or out of range carries its
-			// status (INVALID_ACTION / CONSTRAINT_ERROR, W3-clucore-08).
-			if specserver.CarriesStatus(err) {
-				return req, err
-			}
-			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}
-		}
-		return req, nil
-	case map[uint8]any:
-		return moveToLevelFromTagMap(name, v)
-	default:
-		return wire.MoveToLevelRequest{}, unexpectedFields(name, "MoveToLevelRequest", fields)
+// moveToLevelRequestFrom reads the request of MoveToLevel or
+// MoveToLevelWithOnOff: the command's generated request
+// (cluster/spec/levelcontrol), by value or by pointer — what the bridge's
+// definition decoder hands over (bridge/fields_definition.go, with the
+// fallbacks of notes/parity/by_design.md
+// BD-Matter-LevelControl-LenientDecoders) and what an in-process caller
+// builds. The WithOnOff request is carried over to the plain one the
+// engine drives: both share a payload (element :101).
+func moveToLevelRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.MoveToLevelRequest, error) {
+	if cmdID == CmdMoveToLevelWithOnOff {
+		r, err := requestOf[lvldef.MoveToLevelWithOnOffRequest](name, fields)
+		return lvldef.MoveToLevelRequest(r), err
 	}
-}
-
-// generatedValue is a generated request given by pointer as its value,
-// so the converters take both forms; a nil pointer is no payload. Any
-// other payload is returned as it is.
-func generatedValue(fields any) any {
-	switch v := fields.(type) {
-	case *lvldef.MoveToLevelRequest:
-		return derefOrNil(v)
-	case *lvldef.MoveToLevelWithOnOffRequest:
-		return derefOrNil(v)
-	case *lvldef.MoveRequest:
-		return derefOrNil(v)
-	case *lvldef.MoveWithOnOffRequest:
-		return derefOrNil(v)
-	case *lvldef.StepRequest:
-		return derefOrNil(v)
-	case *lvldef.StepWithOnOffRequest:
-		return derefOrNil(v)
-	case *lvldef.StopRequest:
-		return derefOrNil(v)
-	case *lvldef.StopWithOnOffRequest:
-		return derefOrNil(v)
-	default:
-		return fields
-	}
-}
-
-// derefOrNil is *p, or nil for a nil p.
-func derefOrNil[T any](p *T) any {
-	if p == nil {
-		return nil
-	}
-	return *p
-}
-
-// moveToLevelFromTagMap reads the four MoveToLevel fields out of the
-// generic tag map (element :73-77).
-func moveToLevelFromTagMap(name string, m map[uint8]any) (wire.MoveToLevelRequest, error) {
-	var req wire.MoveToLevelRequest
-	level, err := requiredUint8(name, m, 0, "Level")
-	if err != nil {
-		return req, err
-	}
-	req.Level = level
-	if req.TransitionTime, err = nullableUint16(name, m, 1, "TransitionTime"); err != nil {
-		return req, err
-	}
-	if req.OptionsMask, err = optionalBitmap(name, m, 2, "OptionsMask"); err != nil {
-		return req, err
-	}
-	req.OptionsOverride, err = optionalBitmap(name, m, 3, "OptionsOverride")
-	return req, err
+	return requestOf[lvldef.MoveToLevelRequest](name, fields)
 }
 
 // moveRequestFrom mirrors [moveToLevelRequestFrom] for Move /
-// MoveWithOnOff, reusing [wire.DecodeMove] for the raw-payload shape.
-func moveRequestFrom(name string, fields any) (wire.MoveRequest, error) {
-	switch v := generatedValue(fields).(type) {
-	case nil:
-		return wire.MoveRequest{}, missingFields(name)
-	case wire.MoveRequest:
-		return v, nil
-	case lvldef.MoveRequest:
-		return wire.MoveRequest{MoveMode: uint8(v.MoveMode), Rate: nullablePtr(v.Rate), OptionsMask: uint8(v.OptionsMask), OptionsOverride: uint8(v.OptionsOverride)}, nil
-	case lvldef.MoveWithOnOffRequest:
-		return wire.MoveRequest{MoveMode: uint8(v.MoveMode), Rate: nullablePtr(v.Rate), OptionsMask: uint8(v.OptionsMask), OptionsOverride: uint8(v.OptionsOverride)}, nil
-	case *wire.MoveRequest:
-		if v == nil {
-			return wire.MoveRequest{}, missingFields(name)
-		}
-		return *v, nil
-	case []byte:
-		req, err := wire.DecodeMove(v)
-		if err != nil {
-			// A field of the wrong type or out of range carries its
-			// status (INVALID_ACTION / CONSTRAINT_ERROR, W3-clucore-08).
-			if specserver.CarriesStatus(err) {
-				return req, err
-			}
-			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}
-		}
-		return req, nil
-	case map[uint8]any:
-		return moveFromTagMap(name, v)
-	default:
-		return wire.MoveRequest{}, unexpectedFields(name, "MoveRequest", fields)
+// MoveWithOnOff (element :105).
+func moveRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.MoveRequest, error) {
+	if cmdID == CmdMoveWithOnOff {
+		r, err := requestOf[lvldef.MoveWithOnOffRequest](name, fields)
+		return lvldef.MoveRequest(r), err
 	}
-}
-
-// moveFromTagMap reads the four Move fields out of the generic tag map
-// (element :81-85).
-func moveFromTagMap(name string, m map[uint8]any) (wire.MoveRequest, error) {
-	var req wire.MoveRequest
-	mode, err := requiredUint8(name, m, 0, "MoveMode")
-	if err != nil {
-		return req, err
-	}
-	req.MoveMode = mode
-	if req.Rate, err = nullableUint8(name, m, 1, "Rate"); err != nil {
-		return req, err
-	}
-	if req.OptionsMask, err = optionalBitmap(name, m, 2, "OptionsMask"); err != nil {
-		return req, err
-	}
-	req.OptionsOverride, err = optionalBitmap(name, m, 3, "OptionsOverride")
-	return req, err
+	return requestOf[lvldef.MoveRequest](name, fields)
 }
 
 // stepRequestFrom mirrors [moveToLevelRequestFrom] for Step /
-// StepWithOnOff, reusing [wire.DecodeStep] for the raw-payload shape.
-func stepRequestFrom(name string, fields any) (wire.StepRequest, error) {
-	switch v := generatedValue(fields).(type) {
-	case nil:
-		return wire.StepRequest{}, missingFields(name)
-	case wire.StepRequest:
-		return v, nil
-	case lvldef.StepRequest:
-		return wire.StepRequest{
-			StepMode: uint8(v.StepMode), StepSize: v.StepSize, TransitionTime: nullablePtr(v.TransitionTime),
-			OptionsMask: uint8(v.OptionsMask), OptionsOverride: uint8(v.OptionsOverride),
-		}, nil
-	case lvldef.StepWithOnOffRequest:
-		return wire.StepRequest{
-			StepMode: uint8(v.StepMode), StepSize: v.StepSize, TransitionTime: nullablePtr(v.TransitionTime),
-			OptionsMask: uint8(v.OptionsMask), OptionsOverride: uint8(v.OptionsOverride),
-		}, nil
-	case *wire.StepRequest:
-		if v == nil {
-			return wire.StepRequest{}, missingFields(name)
-		}
-		return *v, nil
-	case []byte:
-		req, err := wire.DecodeStep(v)
-		if err != nil {
-			// A field of the wrong type or out of range carries its
-			// status, as MoveToLevel's and Move's (R2-P6-wire-1416).
-			if specserver.CarriesStatus(err) {
-				return req, err
-			}
-			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}
-		}
-		return req, nil
-	case map[uint8]any:
-		return stepFromTagMap(name, v)
-	default:
-		return wire.StepRequest{}, unexpectedFields(name, "StepRequest", fields)
+// StepWithOnOff (element :109).
+func stepRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.StepRequest, error) {
+	if cmdID == CmdStepWithOnOff {
+		r, err := requestOf[lvldef.StepWithOnOffRequest](name, fields)
+		return lvldef.StepRequest(r), err
 	}
-}
-
-// stepFromTagMap reads the five Step fields out of the generic tag map
-// (element :89-94).
-func stepFromTagMap(name string, m map[uint8]any) (wire.StepRequest, error) {
-	var req wire.StepRequest
-	mode, err := requiredUint8(name, m, 0, "StepMode")
-	if err != nil {
-		return req, err
-	}
-	req.StepMode = mode
-	if req.StepSize, err = requiredUint8(name, m, 1, "StepSize"); err != nil {
-		return req, err
-	}
-	if req.TransitionTime, err = nullableUint16(name, m, 2, "TransitionTime"); err != nil {
-		return req, err
-	}
-	if req.OptionsMask, err = optionalBitmap(name, m, 3, "OptionsMask"); err != nil {
-		return req, err
-	}
-	req.OptionsOverride, err = optionalBitmap(name, m, 4, "OptionsOverride")
-	return req, err
+	return requestOf[lvldef.StepRequest](name, fields)
 }
 
 // stopRequestFrom mirrors [moveToLevelRequestFrom] for Stop /
-// StopWithOnOff, reusing [wire.DecodeStop] for the raw-payload shape.
-func stopRequestFrom(name string, fields any) (wire.StopRequest, error) {
-	switch v := generatedValue(fields).(type) {
-	case nil:
-		return wire.StopRequest{}, missingFields(name)
-	case wire.StopRequest:
-		return v, nil
-	case lvldef.StopRequest:
-		return wire.StopRequest{OptionsMask: uint8(v.OptionsMask), OptionsOverride: uint8(v.OptionsOverride)}, nil
-	case lvldef.StopWithOnOffRequest:
-		return wire.StopRequest{OptionsMask: uint8(v.OptionsMask), OptionsOverride: uint8(v.OptionsOverride)}, nil
-	case *wire.StopRequest:
-		if v == nil {
-			return wire.StopRequest{}, missingFields(name)
-		}
-		return *v, nil
-	case []byte:
-		req, err := wire.DecodeStop(v)
-		if err != nil {
-			// A field of the wrong type or out of range carries its
-			// status, as MoveToLevel's and Move's (R2-P6-wire-1416).
-			if specserver.CarriesStatus(err) {
-				return req, err
-			}
-			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}
-		}
-		return req, nil
-	case map[uint8]any:
-		return stopFromTagMap(name, v)
-	default:
-		return wire.StopRequest{}, unexpectedFields(name, "StopRequest", fields)
+// StopWithOnOff (element :113).
+func stopRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.StopRequest, error) {
+	if cmdID == CmdStopWithOnOff {
+		r, err := requestOf[lvldef.StopWithOnOffRequest](name, fields)
+		return lvldef.StopRequest(r), err
 	}
+	return requestOf[lvldef.StopRequest](name, fields)
 }
 
-// stopFromTagMap reads the two Stop fields out of the generic tag map
-// (element :98-99).
-func stopFromTagMap(name string, m map[uint8]any) (wire.StopRequest, error) {
-	var req wire.StopRequest
-	var err error
-	if req.OptionsMask, err = optionalBitmap(name, m, 0, "OptionsMask"); err != nil {
-		return req, err
+// requestOf is fields as the generated request T ([specserver.RequestOf]):
+// no payload, or a nil *T, is [missingFields]; any other shape is
+// [unexpectedFields].
+func requestOf[T any](name string, fields any) (T, error) {
+	if r, ok := specserver.RequestOf[T](fields); ok {
+		return r, nil
 	}
-	req.OptionsOverride, err = optionalBitmap(name, m, 1, "OptionsOverride")
-	return req, err
-}
-
-// requiredUint8 reads a mandatory, non-nullable uint8 field. An absent
-// or null tag is a malformed command rather than a zero value, because
-// zero is a legal Level, MoveMode and StepMode.
-func requiredUint8(name string, m map[uint8]any, tag uint8, field string) (uint8, error) {
-	raw, present := m[tag]
-	if !present || raw == nil {
-		return 0, invalidCommandErr{fmt.Sprintf("levelcontrol: %s is missing the mandatory %s field", name, field)}
+	var zero T
+	if p, isPtr := fields.(*T); fields == nil || (isPtr && p == nil) {
+		return zero, missingFields(name)
 	}
-	v, ok := asUint8(raw)
-	if !ok {
-		return 0, constraintErr{fmt.Sprintf("levelcontrol: %s %s is %T, want a uint8", name, field, raw)}
-	}
-	return v, nil
-}
-
-// nullableUint8 reads a mandatory but quality-X uint8 field. An absent
-// tag is read as null, mirroring bridge/fields_reader.go
-// decodeMoveToLevelRequest, which leaves an absent nullable field nil.
-func nullableUint8(name string, m map[uint8]any, tag uint8, field string) (*uint8, error) {
-	raw, present := m[tag]
-	if !present || raw == nil {
-		return nil, nil
-	}
-	v, ok := asUint8(raw)
-	if !ok {
-		return nil, constraintErr{fmt.Sprintf("levelcontrol: %s %s is %T, want a uint8", name, field, raw)}
-	}
-	return &v, nil
-}
-
-// nullableUint16 mirrors [nullableUint8] for the uint16 TransitionTime
-// fields.
-func nullableUint16(name string, m map[uint8]any, tag uint8, field string) (*uint16, error) {
-	raw, present := m[tag]
-	if !present || raw == nil {
-		return nil, nil
-	}
-	v, ok := asUint16(raw)
-	if !ok {
-		return nil, constraintErr{fmt.Sprintf("levelcontrol: %s %s is %T, want a uint16", name, field, raw)}
-	}
-	return &v, nil
-}
-
-// optionalBitmap reads an OptionsMask / OptionsOverride field. Both are
-// conformance M, but an absent bitmap means "override nothing", which is
-// the same as the zero value — so absence is accepted rather than
-// refused.
-func optionalBitmap(name string, m map[uint8]any, tag uint8, field string) (uint8, error) {
-	raw, present := m[tag]
-	if !present || raw == nil {
-		return 0, nil
-	}
-	v, ok := asUint8(raw)
-	if !ok {
-		return 0, constraintErr{fmt.Sprintf("levelcontrol: %s %s is %T, want a map8", name, field, raw)}
-	}
-	return v, nil
-}
-
-// asUint8 narrows a decoded wire value to the uint8 a level, enum or
-// map8 field carries. The bridge surfaces unsigned TLV integers as
-// uint64 and signed ones as int64 (bridge/attribute_value_reader.go
-// primitiveAttributeValue), so a strict assertion on uint8 would reject
-// every value that actually arrives. Out-of-range and negative values
-// are rejected rather than wrapped, which would turn level 300 into
-// level 44.
-func asUint8(v any) (uint8, bool) {
-	n, ok := asInt64(v)
-	if !ok || n < 0 || n > 0xFF {
-		return 0, false
-	}
-	return uint8(n), true //nolint:gosec // range-checked against 0 and uint8 max above
-}
-
-// asUint16 mirrors [asUint8] for the uint16 TransitionTime fields.
-func asUint16(v any) (uint16, bool) {
-	n, ok := asInt64(v)
-	if !ok || n < 0 || n > 0xFFFF {
-		return 0, false
-	}
-	return uint16(n), true //nolint:gosec // range-checked against 0 and uint16 max above
-}
-
-// asInt64 funnels every numeric shape the decoders produce to int64 so
-// the two narrowing helpers share one range check.
-func asInt64(v any) (int64, bool) {
-	const maxInt64 = uint64(1)<<63 - 1
-	switch x := v.(type) {
-	case uint8:
-		return int64(x), true
-	case uint16:
-		return int64(x), true
-	case uint32:
-		return int64(x), true
-	case uint64:
-		if x > maxInt64 {
-			return 0, false
-		}
-		return int64(x), true //nolint:gosec // range-checked against int64 max on the line above
-	case int:
-		return int64(x), true
-	case int8:
-		return int64(x), true
-	case int16:
-		return int64(x), true
-	case int32:
-		return int64(x), true
-	case int64:
-		return x, true
-	default:
-		return 0, false
-	}
-}
-
-// nullablePtr carries a decoded nullable field over to the pointer form
-// the cluster/wire structs use: nil for null.
-func nullablePtr[T any](n spec.Nullable[T]) *T {
-	if n.Null {
-		return nil
-	}
-	v := n.Value
-	return &v
+	return zero, unexpectedFields(name, fmt.Sprintf("%T", zero), fields)
 }
 
 // missingFields reports an invocation that carried no payload at all.
@@ -1471,9 +1125,7 @@ func missingFields(name string) error {
 
 // unexpectedFields reports a payload shape this server cannot read.
 func unexpectedFields(name, want string, got any) error {
-	return invalidCommandErr{fmt.Sprintf(
-		"levelcontrol: %s expected %s, []byte or map[uint8]any, got %T", name, want, got,
-	)}
+	return invalidCommandErr{fmt.Sprintf("levelcontrol: %s expected %s, got %T", name, want, got)}
 }
 
 // errNoSource reports that the server has no host port to reach.

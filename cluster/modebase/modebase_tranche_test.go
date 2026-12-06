@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -163,12 +162,12 @@ func TestChangeToModeAcceptsGeneratedRequests(t *testing.T) {
 			t.Fatal(err)
 		}
 		resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, tc.req)
-		if err != nil || resp != (clusterwire.ChangeToModeResponse{Status: uint8(modebase.StatusSuccess)}) || current(srv) == tc.modes[0].Mode || len(c.asked) != 1 {
+		if err != nil || !isResponse(srv, resp, modeResponse{Status: uint8(modebase.StatusSuccess)}) || current(srv) == tc.modes[0].Mode || len(c.asked) != 1 {
 			t.Errorf("0x%04X %T: %+v, %v, current %d", srv.MatterClusterID(), tc.req, resp, err, current(srv))
 		}
 		// An unsupported mode through a generated request: UnsupportedMode.
 		resp, err = srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, ovenmode.ChangeToModeRequest{NewMode: 200})
-		if r, ok := resp.(clusterwire.ChangeToModeResponse); err != nil || !ok || r.Status != uint8(modebase.StatusUnsupportedMode) {
+		if r, ok := responseOf(srv, resp); err != nil || !ok || r.Status != uint8(modebase.StatusUnsupportedMode) {
 			t.Errorf("0x%04X unsupported mode: %+v, %v", srv.MatterClusterID(), resp, err)
 		}
 	}
@@ -194,5 +193,24 @@ func TestMicrowaveOvenModeAcceptsNoCommand(t *testing.T) {
 	// The device still moves CurrentMode out of band.
 	if err := srv.SetCurrentMode(1); err != nil || current(srv) != 1 {
 		t.Errorf("SetCurrentMode: %v", err)
+	}
+}
+
+// TestMicrowaveOvenModeAcceptsAModeWithoutTags: MicrowaveOvenMode's
+// ModeTags constraint has no lower bound, where every other derivation's
+// has one; the bound is read from each derivation's generated definition
+// (#176), so a mode without tags is accepted here and refused by
+// OvenMode.
+func TestMicrowaveOvenModeAcceptsAModeWithoutTags(t *testing.T) {
+	t.Parallel()
+	srv, err := modebase.NewMicrowaveOvenMode(modebase.Config{SupportedModes: append(microwaveModes[:2:2], mode("Plain", 2))})
+	if err != nil {
+		t.Fatalf("MicrowaveOvenMode with a mode without tags: %v", err)
+	}
+	if got := supportedModes(t, srv); len(got) != 3 || len(got[2].Tags) != 0 {
+		t.Errorf("SupportedModes = %+v, want the third mode without tags", got)
+	}
+	if _, err := modebase.NewOvenMode(modebase.Config{Changer: &changer{}, SupportedModes: append(ovenModes[:2:2], mode("Plain", 2))}); !errors.Is(err, modebase.ErrTagCount) {
+		t.Errorf("OvenMode with a mode without tags: %v, want ErrTagCount", err)
 	}
 }

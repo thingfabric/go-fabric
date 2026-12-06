@@ -75,7 +75,6 @@ import (
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	rvcdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -218,17 +217,13 @@ type ErrorState struct {
 	Details string
 }
 
-func (e ErrorState) wire() clusterwire.ErrorStateStruct {
-	return clusterwire.ErrorStateStruct{ErrorStateID: uint8(e.ID), ErrorStateLabel: e.Label, ErrorStateDetails: e.Details}
-}
-
 // OperationCompletion is the OperationCompletion event the host raises
 // when an operation ends: Code is the ErrorStateEnum result (NoError for
 // success); the two times are optional, nil leaves them out.
 type OperationCompletion struct {
 	Code                 ErrorID
-	TotalOperationalTime *clusterwire.ElapsedS
-	PausedTime           *clusterwire.ElapsedS
+	TotalOperationalTime *spec.Nullable[uint32]
+	PausedTime           *spec.Nullable[uint32]
 }
 
 // Command names the cluster's request commands, as a set.
@@ -331,6 +326,7 @@ type variant struct {
 	// the command is not valid in, NoError otherwise — matter.js
 	// OperationalStateUtils.
 	pause, resume, goHome func(State) ErrorID
+	gen                   generated
 }
 
 var (
@@ -342,6 +338,7 @@ var (
 		deviceTypes: []datatype.DeviceTypeID{DeviceTypeLaundryWasher, DeviceTypeDishwasher, DeviceTypeLaundryDryer, DeviceTypeMicrowaveOven},
 		pause:       assertPause,
 		resume:      assertResume,
+		gen:         opGenerated,
 	}
 	rvcVariant = variant{
 		def:         rvcdef.Definition,
@@ -352,6 +349,7 @@ var (
 		pause:       assertRvcPause,
 		resume:      assertRvcResume,
 		goHome:      assertRvcGoHome,
+		gen:         rvcGenerated,
 	}
 	// ovenVariant: Pause and Resume are "X"; Start and Stop keep their
 	// base conformance (ovencavityoperationalstate.CmdStart "O", CmdStop
@@ -363,8 +361,119 @@ var (
 		errors:      ovendef.ErrorStateEnumDef,
 		deviceTypes: []datatype.DeviceTypeID{DeviceTypeTemperatureControlledCabinet},
 		phases:      OvenCavityPhases,
+		gen:         ovenGenerated,
 	}
 )
+
+// generated builds a derivation's values in its own generated types, so a
+// value is the definition's and a response names its own cluster's
+// response command ([spec.ResponsePayload]).
+type generated struct {
+	errorState func(ErrorState) any
+	stateList  func([]StateEntry) any
+	response   func(ErrorState) any
+	errorEvent func(ErrorState) any
+	completion func(OperationCompletion) any
+}
+
+// labelOf is the OperationalStateLabel / ErrorStateLabel of id: sent for
+// a manufacturer-specific id (0x80-0xBF), absent for any other — the
+// label's conformance, as [StateEntry] states it.
+func labelOf(id uint8, label string) *string {
+	if id < 0x80 || id > 0xBF {
+		return nil
+	}
+	return &label
+}
+
+// detailsOf is the optional ErrorStateDetails: absent when empty.
+func detailsOf(details string) *string {
+	if details == "" {
+		return nil
+	}
+	return &details
+}
+
+// opGenerated builds the OperationalState values from its generated definition
+// (cluster/spec/operationalstate).
+var opGenerated = generated{
+	errorState: func(e ErrorState) any { return opdefErrorState(e) },
+	stateList: func(entries []StateEntry) any {
+		out := make([]opdef.OperationalStateStruct, len(entries))
+		for i, e := range entries {
+			out[i] = opdef.OperationalStateStruct{OperationalStateId: opdef.OperationalStateEnum(e.ID), OperationalStateLabel: labelOf(uint8(e.ID), e.Label)}
+		}
+		return out
+	},
+	response: func(e ErrorState) any {
+		return opdef.OperationalCommandResponse{CommandResponseState: opdefErrorState(e)}
+	},
+	errorEvent: func(e ErrorState) any { return opdef.OperationalErrorEvent{ErrorState: opdefErrorState(e)} },
+	completion: func(ev OperationCompletion) any {
+		return opdef.OperationCompletionEvent{
+			CompletionErrorCode: uint8(ev.Code), TotalOperationalTime: ev.TotalOperationalTime, PausedTime: ev.PausedTime,
+		}
+	},
+}
+
+// opdefErrorState is e as the OperationalState ErrorStateStruct.
+func opdefErrorState(e ErrorState) opdef.ErrorStateStruct {
+	return opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateEnum(e.ID), ErrorStateLabel: labelOf(uint8(e.ID), e.Label), ErrorStateDetails: detailsOf(e.Details)}
+}
+
+// rvcGenerated builds the RvcOperationalState values from its generated definition
+// (cluster/spec/rvcoperationalstate).
+var rvcGenerated = generated{
+	errorState: func(e ErrorState) any { return rvcdefErrorState(e) },
+	stateList: func(entries []StateEntry) any {
+		out := make([]rvcdef.OperationalStateStruct, len(entries))
+		for i, e := range entries {
+			out[i] = rvcdef.OperationalStateStruct{OperationalStateId: rvcdef.OperationalStateEnum(e.ID), OperationalStateLabel: labelOf(uint8(e.ID), e.Label)}
+		}
+		return out
+	},
+	response: func(e ErrorState) any {
+		return rvcdef.OperationalCommandResponse{CommandResponseState: rvcdefErrorState(e)}
+	},
+	errorEvent: func(e ErrorState) any { return rvcdef.OperationalErrorEvent{ErrorState: rvcdefErrorState(e)} },
+	completion: func(ev OperationCompletion) any {
+		return rvcdef.OperationCompletionEvent{
+			CompletionErrorCode: uint8(ev.Code), TotalOperationalTime: ev.TotalOperationalTime, PausedTime: ev.PausedTime,
+		}
+	},
+}
+
+// rvcdefErrorState is e as the RvcOperationalState ErrorStateStruct.
+func rvcdefErrorState(e ErrorState) rvcdef.ErrorStateStruct {
+	return rvcdef.ErrorStateStruct{ErrorStateId: rvcdef.ErrorStateEnum(e.ID), ErrorStateLabel: labelOf(uint8(e.ID), e.Label), ErrorStateDetails: detailsOf(e.Details)}
+}
+
+// ovenGenerated builds the OvenCavityOperationalState values from its generated definition
+// (cluster/spec/ovencavityoperationalstate).
+var ovenGenerated = generated{
+	errorState: func(e ErrorState) any { return ovendefErrorState(e) },
+	stateList: func(entries []StateEntry) any {
+		out := make([]ovendef.OperationalStateStruct, len(entries))
+		for i, e := range entries {
+			out[i] = ovendef.OperationalStateStruct{OperationalStateId: ovendef.OperationalStateEnum(e.ID), OperationalStateLabel: labelOf(uint8(e.ID), e.Label)}
+		}
+		return out
+	},
+	response: func(e ErrorState) any {
+		return ovendef.OperationalCommandResponse{CommandResponseState: ovendefErrorState(e)}
+	},
+	errorEvent: func(e ErrorState) any { return ovendef.OperationalErrorEvent{ErrorState: ovendefErrorState(e)} },
+	completion: func(ev OperationCompletion) any {
+		return ovendef.OperationCompletionEvent{
+			CompletionErrorCode: uint8(ev.Code), TotalOperationalTime: ev.TotalOperationalTime, PausedTime: ev.PausedTime,
+		}
+	},
+}
+
+// ovendefErrorState is e as the OvenCavityOperationalState ErrorStateStruct.
+func ovendefErrorState(e ErrorState) ovendef.ErrorStateStruct {
+	return ovendef.ErrorStateStruct{ErrorStateId: ovendef.ErrorStateEnum(e.ID), ErrorStateLabel: labelOf(uint8(e.ID), e.Label), ErrorStateDetails: detailsOf(e.Details)}
+}
 
 // assertPause mirrors OperationalStateUtils.assertPause: Pause is invalid
 // in Stopped and Error.
@@ -756,11 +865,7 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 		return v, true
 	}
 	if attrID == AttrOperationalStateList {
-		out := make([]clusterwire.OperationalStateStruct, 0, len(s.states))
-		for _, e := range s.states {
-			out = append(out, clusterwire.OperationalStateStruct{OperationalStateID: uint8(e.ID), OperationalStateLabel: e.Label})
-		}
-		return out, true
+		return s.v.gen.stateList(s.states), true
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -786,7 +891,7 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	case AttrOperationalState:
 		return uint8(s.state), true
 	case AttrOperationalError:
-		return s.opError.wire(), true
+		return s.v.gen.errorState(s.opError), true
 	}
 	return nil, false
 }
@@ -838,7 +943,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 		verdict, target = s.v.goHome(st), StateSeekingCharger
 	}
 	if verdict != ErrorNoError || st == target {
-		return response(ErrorState{ID: verdict}), nil
+		return s.v.gen.response(ErrorState{ID: verdict}), nil
 	}
 	s.running.Add(1)
 	reply, err := s.handler.HandleOperationalCommand(ctx, cmd)
@@ -849,11 +954,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	if err := s.checkErrorState(reply); err != nil {
 		return nil, statusError{im.StatusFailure, fmt.Sprintf("%v: %v", ErrInvalidHandlerReply, err)}
 	}
-	return response(reply), nil
-}
-
-func response(e ErrorState) clusterwire.OperationalCommandResponse {
-	return clusterwire.OperationalCommandResponse{CommandResponseState: e.wire()}
+	return s.v.gen.response(reply), nil
 }
 
 func commandFor(id datatype.CommandID) (Command, bool) {
@@ -944,7 +1045,7 @@ func (s *Server) setOperationalError(tx *changetx.Tx, e ErrorState) error {
 	s.changed(tx, changed...)
 	if e.ID != ErrorNoError && emitter != nil {
 		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), EventOperationalError,
-			clusterwire.OperationalErrorEvent{ErrorState: e.wire()}, s.inst.EventPriority(EventOperationalError))
+			s.v.gen.errorEvent(e), s.inst.EventPriority(EventOperationalError))
 	}
 	return nil
 }
@@ -1064,9 +1165,7 @@ func (s *Server) EmitOperationCompletion(ev OperationCompletion) error {
 	emitter, endpoint := s.emitter, s.endpoint
 	s.mu.Unlock()
 	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), EventOperationCompletion, clusterwire.OperationCompletionEvent{
-			CompletionErrorCode: uint8(ev.Code), TotalOperationalTime: ev.TotalOperationalTime, PausedTime: ev.PausedTime,
-		}, s.inst.EventPriority(EventOperationCompletion))
+		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), EventOperationCompletion, s.v.gen.completion(ev), s.inst.EventPriority(EventOperationCompletion))
 	}
 	return nil
 }

@@ -6,6 +6,7 @@ package opstate_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -206,5 +207,65 @@ func TestStateChangeAdvancesTheDataVersion(t *testing.T) {
 	}
 	if srv.MatterDataVersion() == before {
 		t.Errorf("server version %d (was %d)", srv.MatterDataVersion(), before)
+	}
+}
+
+// TestDerivationsBuildTheirOwnGeneratedTypes: RvcOperationalState and
+// OvenCavityOperationalState answer the state list, the command response,
+// the OperationalError and the OperationCompletion events with their own
+// definition's types, not OperationalState's.
+func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		build func(opstate.Config) (*opstate.Server, error)
+		cmds  opstate.Command
+		cmd   datatype.CommandID
+		want  string // the generated package's name
+	}{
+		{"rvc", opstate.NewRvcServer, opstate.CommandPause | opstate.CommandResume, opstate.CmdPause, "rvcoperationalstate."},
+		{"oven", opstate.NewOvenCavityServer, opstate.CommandStop | opstate.CommandStart, opstate.CmdStop, "ovencavityoperationalstate."},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			rec := &recorder{}
+			srv, err := c.build(opstate.Config{
+				Handler: &device{}, Commands: c.cmds, States: washerStates, State: opstate.StateRunning,
+				OperationCompletion: true,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			srv.SetMatterEventEmitter(rec)
+			typeOf := func(what string, v any) {
+				t.Helper()
+				if got := fmt.Sprintf("%T", v); !strings.Contains(got, c.want) {
+					t.Errorf("%s is a %s, want a type of %s", what, got, c.want)
+				}
+			}
+			list, ok := srv.MatterRead(opstate.AttrOperationalStateList)
+			if !ok {
+				t.Fatal("OperationalStateList unreadable")
+			}
+			typeOf("OperationalStateList", list)
+			resp, err := srv.MatterInvoke(context.Background(), c.cmd, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			typeOf("the command response", resp)
+			if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
+				t.Fatal(err)
+			}
+			if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); err != nil {
+				t.Fatal(err)
+			}
+			events := rec.all()
+			if len(events) != 2 {
+				t.Fatalf("events = %+v, want OperationalError and OperationCompletion", events)
+			}
+			typeOf("OperationalError", events[0].data)
+			typeOf("OperationCompletion", events[1].data)
+		})
 	}
 }

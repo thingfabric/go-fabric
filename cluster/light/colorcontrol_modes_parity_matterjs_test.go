@@ -120,7 +120,7 @@ func colorLight(t *testing.T, features light.ColorFeature, managed bool) *light.
 
 func invoke(t *testing.T, srv *light.ColorControlServer, cmd datatype.CommandID, fields any) {
 	t.Helper()
-	if _, err := srv.MatterInvoke(context.Background(), cmd, fields); err != nil {
+	if _, err := invokeWire(context.Background(), srv, cmd, fields); err != nil {
 		t.Fatalf("command 0x%02X: %v", cmd, err)
 	}
 }
@@ -340,7 +340,7 @@ func TestXYCommands(t *testing.T) {
 		if x, y2 := read(t, srv, ccdef.AttrCurrentX), read(t, srv, ccdef.AttrCurrentY); x != 0xFEFF-1000 || y2 != y+300 {
 			t.Errorf("StepColor at once: x %d y %d", x, y2)
 		}
-		_, err := srv.MatterInvoke(context.Background(), ccdef.CmdStepColor, ccdef.StepColorRequest{})
+		_, err := invokeWire(context.Background(), srv, ccdef.CmdStepColor, ccdef.StepColorRequest{})
 		if !statusIs(err, im.StatusInvalidCommand) {
 			t.Errorf("StepColor 0/0: %v, want INVALID_COMMAND", err)
 		}
@@ -399,7 +399,7 @@ func TestHueAndSaturationCommands(t *testing.T) {
 		"ColorLoopSet direction 2": {ccdef.CmdColorLoopSet, ccdef.ColorLoopSetRequest{Direction: 2}, im.StatusConstraintError},
 		"MoveToHue no fields":      {ccdef.CmdMoveToHue, nil, im.StatusInvalidCommand},
 	} {
-		_, err := srv.MatterInvoke(context.Background(), tc.cmd, tc.fields)
+		_, err := invokeWire(context.Background(), srv, tc.cmd, tc.fields)
 		if !statusIs(err, tc.want) {
 			t.Errorf("%s: %v, want %v", name, err, tc.want)
 		}
@@ -561,7 +561,7 @@ func TestColorWriterRefusal(t *testing.T) {
 	t.Parallel()
 	srv := colorLight(t, allColorFeatures, false)
 	srv.SetColorWriter(&colorSink{err: errors.New("bulb gone")})
-	if _, err := srv.MatterInvoke(context.Background(), ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 100, ColorY: 100}); err == nil {
+	if _, err := invokeWire(context.Background(), srv, ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 100, ColorY: 100}); err == nil {
 		t.Fatal("a refused colour succeeded")
 	}
 	if read(t, srv, ccdef.AttrColorMode) != uint64(light.ColorModeHueSaturation) || read(t, srv, ccdef.AttrCurrentX) != 24939 {

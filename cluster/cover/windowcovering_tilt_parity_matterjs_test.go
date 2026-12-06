@@ -298,9 +298,9 @@ func TestSetTargetPosition_DuringAFailingMoverStands(t *testing.T) {
 	}
 }
 
-// TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape: the generated and
-// the wire request, by value and pointer, the bridge's tag map and the
-// bare value; a nil pointer is refused. A failing Mover restores the tilt
+// TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape: the generated
+// request, by value and pointer; a nil pointer, the tag map and the bare
+// value are refused. A failing Mover restores the tilt
 // target it moved.
 func TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape(t *testing.T) {
 	t.Parallel()
@@ -309,8 +309,6 @@ func TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape(t *testing.T) {
 	for i, req := range []any{
 		wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 100},
 		&wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 200},
-		map[uint8]any{0: uint64(300)},
-		uint16(400),
 	} {
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdGoToTiltPercentage, req); err != nil {
 			t.Fatalf("shape %d (%T): %v", i, req, err)
@@ -320,14 +318,14 @@ func TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape(t *testing.T) {
 			t.Errorf("shape %d: tilt target %v, want %d", i, v, want)
 		}
 	}
-	for _, req := range []any{(*wcdef.GoToTiltPercentageRequest)(nil)} {
+	for _, req := range []any{(*wcdef.GoToTiltPercentageRequest)(nil), map[uint8]any{0: uint64(300)}, uint16(400)} {
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdGoToTiltPercentage, req); err == nil {
 			t.Errorf("%T accepted", req)
 		}
 	}
 	m := &axesMover{err: errors.New("drive refused")}
 	moved, _ := cover.New(cover.Config{Type: uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind), FeatureMap: cover.ServedLiftTiltFeatureMap, InitialTiltPositionPercent100ths: 5000, Mover: m})
-	if _, err := moved.MatterInvoke(ctx, wcdef.CmdGoToTiltPercentage, uint16(1)); err == nil {
+	if _, err := moved.MatterInvoke(ctx, wcdef.CmdGoToTiltPercentage, wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 1}); err == nil {
 		t.Fatal("GoToTiltPercentage succeeded, want the Mover's failure")
 	}
 	if v, _ := moved.MatterRead(wcdef.AttrTargetPositionTiltPercent100ths); v != uint16(5000) {

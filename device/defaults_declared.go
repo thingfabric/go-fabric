@@ -122,13 +122,13 @@ func newPumpServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("pump: %w", errNoPort))
 	}
 	cfg := pump.Config{
-		Source: d.StateSource, Features: pump.Feature(b.opts.Features), Optional: pump.OptionalFor(b.opts.Attributes),
+		Source: d.StateSource, Features: pumpdef.Feature(b.opts.Features), Optional: pump.OptionalFor(b.opts.Attributes),
 		Events: slices.Clone(b.opts.Events),
 	}
 	// A limit the declaration's Initial sets is in the selection whether
 	// its own feature mandates it or AUTO offers it ("SPD, [AUTO]"); the
 	// group of optional limits is AUTO's alone.
-	if cfg.Features&pump.FeatureAutomatic == 0 {
+	if cfg.Features&pumpdef.FeatureAutomatic == 0 {
 		cfg.Optional &^= pump.OptionalAutomaticLimits
 	}
 	configFrom(&cfg.Limits, b.def, b.initial)
@@ -324,7 +324,7 @@ func newSmokeCoAlarmServer(b defaultBuild) (contract.ClusterServer, error) {
 	}
 	hostState(b.initial)
 	return alarm.NewServer(alarm.Config{
-		Source: d.StateSource, Features: alarm.Feature(b.opts.Features), Optional: alarm.OptionalFor(b.opts.Attributes),
+		Source: d.StateSource, Features: smokedef.Feature(b.opts.Features), Optional: alarm.OptionalFor(b.opts.Attributes),
 	})
 }
 

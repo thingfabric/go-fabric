@@ -4,7 +4,7 @@
 package closure
 
 import (
-	"thingfabric.dev/go-fabric/cluster/wire"
+	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -29,7 +29,7 @@ var Ahead = surface.AheadSet{
 
 // AheadFeatures are the ClosureControl features this server serves ahead
 // of matter.js: MotionLatching, Instantaneous, Speed and Calibration.
-const AheadFeatures = wire.ClosureControlFeatureMotionLatching |
-	wire.ClosureControlFeatureInstantaneous |
-	wire.ClosureControlFeatureSpeed |
-	wire.ClosureControlFeatureCalibration
+const AheadFeatures = uint32(closuredef.FeatureMotionLatching |
+	closuredef.FeatureInstantaneous |
+	closuredef.FeatureSpeed |
+	closuredef.FeatureCalibration)

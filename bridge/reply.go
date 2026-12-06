@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"reflect"
 
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -735,7 +736,11 @@ func AttributeValueTLV(v any) ([]byte, error) {
 // MatterRead. Add a case here when a new cluster server starts
 // returning a richer type (struct, list, …).
 func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error { //nolint:gocognit,gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
-	if v.IsNull || v.Value == nil {
+	if v.IsNull || v.Value == nil || isNilPointer(v.Value) {
+		// A nil pointer is a null value too: a server answering a
+		// nullable struct attribute with a nil *T of a generated struct
+		// (whose EncodeTLV has a value receiver) would otherwise panic
+		// in the encoder.
 		enc.PutNull(tag)
 		return nil
 	}
@@ -1446,4 +1451,10 @@ func encodeGroupcastTestingEvent(enc *tlv.Encoder, tag tlv.Tag, x mattercore.Gro
 	enc.PutUint(tlv.ContextTag(7), uint64(x.GroupcastTestResult))
 	enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
 	_ = enc.EndContainer()
+}
+
+// isNilPointer reports whether v is a typed nil pointer.
+func isNilPointer(v any) bool {
+	rv := reflect.ValueOf(v)
+	return rv.Kind() == reflect.Pointer && rv.IsNil()
 }

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 )
 
 // laggingOnOff is a device whose OnOff() keeps reading off after
@@ -31,7 +31,7 @@ func TestOffDuringAWithOnOffFadeEndsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(10, false)
 		srv := engineServer(d, nil)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 200, TransitionTime: u16(100)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: nullable(u16(100))}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(time.Second)
@@ -61,7 +61,7 @@ func TestOffDuringAWithOnOffFadeEndsIt(t *testing.T) {
 			Source: d, Lighting: true,
 			Transitions: &levelcontrol.Transitions{OnOff: laggingOnOff{d}},
 		})
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 200, TransitionTime: u16(20)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: nullable(u16(20))}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(5 * time.Second)

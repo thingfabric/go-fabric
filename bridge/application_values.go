@@ -7,7 +7,6 @@ import (
 	"reflect"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -18,10 +17,10 @@ import (
 // writer as attribute data, and the list / struct attributes. Every one
 // of them encodes through a generated codec (spec.Encodable), as
 // matter.js's TlvOfModel writes it (application-wire-fixtures.json,
-// appliance-wire-fixtures.json); the event and struct types of
-// cluster/wire and cluster/alarm implement it themselves. A list arrives
-// as a plain slice, which carries no method, so the three list shapes
-// are converted to their generated list here. It reports false for a
+// appliance-wire-fixtures.json); the generated struct and event types
+// and those of cluster/alarm implement it themselves. A list arrives as a
+// plain slice, which carries no method: a []string is written here, a
+// slice of generated structs by encodeEncodableSlice. It reports false for a
 // value it does not know, which the caller then answers with
 // im.ErrUnencodableValue (E6). Kept out
 // of defaultAttributeValueWriter's own switch so each cluster's shapes sit
@@ -33,12 +32,6 @@ func encodeApplicationValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
 		// a nil value and never reaches here), list[string] in the
 		// generated codec.
 		spec.PutList(spec.PutString)(enc, tag, x)
-	case []clusterwire.OperationalStateStruct:
-		// OperationalState.OperationalStateList.
-		clusterwire.OperationalStateList(x).EncodeTLV(enc, tag)
-	case []clusterwire.ModeOptionStruct:
-		// ModeBase SupportedModes.
-		clusterwire.ModeOptionList(x).EncodeTLV(enc, tag)
 	case spec.Encodable:
 		// A value of a generated cluster definition (cluster/spec/...):
 		// a struct, a spec.List of structs or an event payload, which

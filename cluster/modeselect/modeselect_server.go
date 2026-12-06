@@ -23,7 +23,6 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -86,18 +85,12 @@ func must[T any](v T, err error) T {
 	return v
 }
 
-// DescriptionMaxBytes is the Description constraint "max 64"
-// (matter.js mode-select-cluster.element.ts:25-28). The bound is applied
-// at encode time rather than trusted from the host, because a host
-// string longer than the constraint is a wire violation a controller
-// sees before anyone reads the host's code.
-const DescriptionMaxBytes = 64
-
-// ChangeToModeFieldNewMode is the context tag of the ChangeToMode
-// NewMode field (id 0x0, uint8, conformance M).
-//
-// Mirrors matter.js mode-select-cluster.element.ts:53.
-const ChangeToModeFieldNewMode uint8 = 0x00
+// descriptionMaxBytes is the bound of the Description constraint, read
+// from the generated definition (#176). The bound is applied at encode
+// time rather than trusted from the host, because a host string longer
+// than the constraint is a wire violation a controller sees before anyone
+// reads the host's code.
+var descriptionMaxBytes = int(msdef.Definition.Attribute(msdef.AttrDescription).Constraint.Max.Int)
 
 // SemanticTagStruct is one semantic tag on a mode: a value within a
 // namespace, either a standard namespace or the vendor's own (MfgCode, a
@@ -277,7 +270,7 @@ func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
 	case AttrDescription:
 		// BoundedString so the encoder applies the spec's "max 64" at
 		// encode time instead of trusting the host's string length.
-		return tlv.BoundedString{Value: s.src.ModeDescription(), MaxBytes: DescriptionMaxBytes}, true
+		return tlv.BoundedString{Value: s.src.ModeDescription(), MaxBytes: descriptionMaxBytes}, true
 	case AttrStandardNamespace:
 		// Quality "X F", default null (element :29-32). The datatype
 		// `namespace` is enum8 (matter.js namespace.element.ts:13).
@@ -395,38 +388,18 @@ func (s *Server) isSupported(mode uint8) bool {
 	return false
 }
 
-// changeToModeRequest normalises the decoded command payload. The bridge
-// decodes it through the generated definition into a [ChangeToModeRequest]
-// (a missing NewMode is INVALID_COMMAND there, as matter.js's request
-// schema answers it); the tag map is accepted so an in-process caller can
-// invoke the server directly.
+// changeToModeRequest reads the ChangeToMode request: the generated
+// [ChangeToModeRequest], by value or by pointer ([specserver.RequestOf]) —
+// what the bridge decodes through the definition (a missing NewMode is
+// INVALID_COMMAND there, as matter.js's request schema answers it) and
+// what an in-process caller builds. Any other payload, a nil pointer
+// included, is INVALID_COMMAND.
 func changeToModeRequest(fields any) (ChangeToModeRequest, error) {
-	switch v := fields.(type) {
-	case ChangeToModeRequest:
-		return v, nil
-	case *ChangeToModeRequest:
-		if v == nil {
-			return ChangeToModeRequest{}, invalidCommandErr{"modeselect: ChangeToMode carried no fields"}
-		}
-		return *v, nil
-	case map[uint8]any:
-		raw, ok := v[ChangeToModeFieldNewMode]
-		if !ok {
-			return ChangeToModeRequest{}, invalidCommandErr{
-				"modeselect: ChangeToMode is missing the mandatory NewMode field",
-			}
-		}
-		mode, ok := cluster.AsUint8(raw)
-		if !ok {
-			return ChangeToModeRequest{}, invalidCommandErr{
-				fmt.Sprintf("modeselect: ChangeToMode NewMode is %T, want a uint8", raw),
-			}
-		}
-		return ChangeToModeRequest{NewMode: mode}, nil
-	default:
-		return ChangeToModeRequest{}, invalidCommandErr{
-			fmt.Sprintf("modeselect: ChangeToMode expected ChangeToModeRequest or map[uint8]any, got %T", fields),
-		}
+	if r, ok := specserver.RequestOf[ChangeToModeRequest](fields); ok {
+		return r, nil
+	}
+	return ChangeToModeRequest{}, invalidCommandErr{
+		fmt.Sprintf("modeselect: ChangeToMode expected ChangeToModeRequest, got %T", fields),
 	}
 }
 

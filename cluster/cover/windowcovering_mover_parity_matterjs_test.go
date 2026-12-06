@@ -167,7 +167,7 @@ func TestMoverErrorAnswersFailureAndRestoresTheTarget(t *testing.T) {
 		}
 	}
 	// A command the server refuses itself never reaches the Mover.
-	_, err := srv.MatterInvoke(ctx, wcdef.CmdGoToLiftPercentage, uint16(10001))
+	_, err := srv.MatterInvoke(ctx, wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10001})
 	var sc im.StatusCodeError
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
 		t.Errorf("GoToLiftPercentage 10001: error %v, want CONSTRAINT_ERROR", err)
@@ -231,7 +231,7 @@ func TestMoverMayReportFromInsideGoTo(t *testing.T) {
 	m.mu.Lock()
 	m.srv = srv
 	m.mu.Unlock()
-	if _, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, uint16(7000)); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 7000}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readU16(t, srv, wcdef.AttrCurrentPositionLiftPercent100ths); got != 7000 {

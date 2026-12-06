@@ -6,6 +6,8 @@ package pump_test
 import (
 	"testing"
 
+	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+
 	"thingfabric.dev/go-fabric/cluster/pump"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -19,24 +21,24 @@ func TestReadServesOnlyAdmittedModes(t *testing.T) {
 	t.Parallel()
 	d := &device{}
 	srv, err := pump.NewServer(pump.Config{
-		Source: d, Features: pump.FeatureConstantFlow | pump.FeatureLocalOperation,
+		Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureLocalOperation,
 		Optional: pump.OptionalControlMode,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	report := func(op pump.OperationMode, ctl pump.ControlMode) {
+	report := func(op pumpdef.OperationModeEnum, ctl pumpdef.ControlModeEnum) {
 		d.mu.Lock()
 		d.st.OperationMode, d.st.EffectiveOperationMode = op, op
 		d.st.ControlMode, d.st.EffectiveControlMode = ctl, ctl
 		d.mu.Unlock()
 	}
-	attrs := []datatype.AttributeID{pump.AttrOperationMode, pump.AttrEffectiveOperationMode, pump.AttrControlMode, pump.AttrEffectiveControlMode}
+	attrs := []datatype.AttributeID{pumpdef.AttrOperationMode, pumpdef.AttrEffectiveOperationMode, pumpdef.AttrControlMode, pumpdef.AttrEffectiveControlMode}
 	check := func(when string, op, ctl uint8) {
 		t.Helper()
 		for _, id := range attrs {
 			want := op
-			if id == pump.AttrControlMode || id == pump.AttrEffectiveControlMode {
+			if id == pumpdef.AttrControlMode || id == pumpdef.AttrEffectiveControlMode {
 				want = ctl
 			}
 			if v, _ := srv.MatterRead(id); v != want {

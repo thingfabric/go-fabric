@@ -13,9 +13,9 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -79,7 +79,7 @@ func (h *fakeHost) record(name string, req any) error {
 		return h.refuse
 	}
 	h.calls = append(h.calls, name)
-	h.payloads = append(h.payloads, levelcontrol.WireOf(req))
+	h.payloads = append(h.payloads, levelcontrol.PlainOf(req))
 	return nil
 }
 
@@ -148,6 +148,26 @@ func buildPayload(t *testing.T, fields func(e *tlv.Encoder)) []byte {
 		t.Fatalf("buildPayload Bytes: %v", err)
 	}
 	return b
+}
+
+// decodeByDefinition decodes payload as the request of cmd through the
+// generated definition, the bridge's one decoding path.
+func decodeByDefinition(t *testing.T, cmd datatype.CommandID, payload []byte) any {
+	t.Helper()
+	dec := tlv.NewDecoder(payload)
+	el, err := dec.Next()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := spec.ReadContainer(dec, el)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields, err := lvldef.Definition.Command(cmd, spec.Request).DecodeRequest(n)
+	if err != nil {
+		t.Fatalf("decode 0x%02X: %v", cmd, err)
+	}
+	return fields
 }
 
 // wantStatus asserts that err carries the named Matter status. A host
@@ -275,51 +295,51 @@ func TestEveryCommandReachesThePort(t *testing.T) {
 		want   string
 	}{
 		{
-			name:   "MoveToLevel via the bridge's typed decoder",
+			name:   "MoveToLevel via the typed request",
 			cmdID:  levelcontrol.CmdMoveToLevel,
-			fields: wire.MoveToLevelRequest{Level: 40},
+			fields: lvldef.MoveToLevelRequest{Level: 40, TransitionTime: spec.NullOf[uint16]()},
 			want:   "MoveToLevel",
 		},
 		{
-			name:   "MoveToLevelWithOnOff via the bridge's typed decoder",
+			name:   "MoveToLevelWithOnOff via the typed request",
 			cmdID:  levelcontrol.CmdMoveToLevelWithOnOff,
-			fields: wire.MoveToLevelRequest{Level: 40},
+			fields: lvldef.MoveToLevelRequest{Level: 40, TransitionTime: spec.NullOf[uint16]()},
 			want:   "MoveToLevelWithOnOff",
 		},
 		{
-			name:   "Move via the generic tag map",
+			name:   "Move via the typed request",
 			cmdID:  levelcontrol.CmdMove,
-			fields: map[uint8]any{0: uint64(levelcontrol.MoveModeUp), 1: uint64(20)},
+			fields: lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.ValueOf(uint8(20))},
 			want:   "Move",
 		},
 		{
-			name:   "MoveWithOnOff via the generic tag map",
+			name:   "MoveWithOnOff via the typed request",
 			cmdID:  levelcontrol.CmdMoveWithOnOff,
-			fields: map[uint8]any{0: uint64(levelcontrol.MoveModeDown), 1: nil},
+			fields: lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: spec.NullOf[uint8]()},
 			want:   "MoveWithOnOff",
 		},
 		{
-			name:   "Step via the generic tag map",
+			name:   "Step via the typed request",
 			cmdID:  levelcontrol.CmdStep,
-			fields: map[uint8]any{0: uint64(levelcontrol.StepModeUp), 1: uint64(5), 2: uint64(10)},
+			fields: lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 5, TransitionTime: spec.ValueOf(uint16(10))},
 			want:   "Step",
 		},
 		{
 			name:   "StepWithOnOff via the typed request",
 			cmdID:  levelcontrol.CmdStepWithOnOff,
-			fields: wire.StepRequest{StepMode: levelcontrol.StepModeDown, StepSize: 5},
+			fields: lvldef.StepRequest{StepMode: lvldef.StepModeDown, StepSize: 5, TransitionTime: spec.NullOf[uint16]()},
 			want:   "StepWithOnOff",
 		},
 		{
-			name:   "Stop via the generic tag map",
+			name:   "Stop via the typed request",
 			cmdID:  levelcontrol.CmdStop,
-			fields: map[uint8]any{0: uint64(0), 1: uint64(0)},
+			fields: lvldef.StopRequest{},
 			want:   "Stop",
 		},
 		{
 			name:   "StopWithOnOff via the typed request",
 			cmdID:  levelcontrol.CmdStopWithOnOff,
-			fields: wire.StopRequest{},
+			fields: lvldef.StopRequest{},
 			want:   "StopWithOnOff",
 		},
 	}
@@ -332,7 +352,7 @@ func TestEveryCommandReachesThePort(t *testing.T) {
 			reports := countChanges(t, srv)
 			before := currentLevel(srv)
 
-			resp, err := srv.MatterInvoke(context.Background(), tc.cmdID, tc.fields)
+			resp, err := srv.MatterInvoke(context.Background(), tc.cmdID, forCommand(tc.cmdID, tc.fields))
 			if err != nil {
 				t.Fatalf("MatterInvoke(0x%02X): %v", tc.cmdID, err)
 			}
@@ -352,9 +372,10 @@ func TestEveryCommandReachesThePort(t *testing.T) {
 	}
 }
 
-// TestRawPayloadGoesThroughTheWireDecoders pins the raw-bytes shape for
-// all four payload types: the server hands them to cluster/wire rather
-// than parsing them a second time.
+// TestRawPayloadGoesThroughTheWireDecoders pins the wire payload of all
+// four payload types on the one decoding path: the generated definition
+// decodes it (as the bridge does, bridge/fields_definition.go) and the
+// server takes the generated request it returns.
 func TestRawPayloadGoesThroughTheWireDecoders(t *testing.T) {
 	t.Parallel()
 
@@ -375,11 +396,11 @@ func TestRawPayloadGoesThroughTheWireDecoders(t *testing.T) {
 			},
 			verify: func(t *testing.T, got any) {
 				t.Helper()
-				req, ok := got.(wire.MoveToLevelRequest)
+				req, ok := got.(lvldef.MoveToLevelRequest)
 				if !ok {
 					t.Fatalf("port saw %T, want MoveToLevelRequest", got)
 				}
-				if req.Level != 77 || req.TransitionTime == nil || *req.TransitionTime != 10 {
+				if req.Level != 77 || req.TransitionTime.Null || req.TransitionTime.Value != 10 {
 					t.Errorf("port saw %#v, want Level 77 and TransitionTime 10", req)
 				}
 			},
@@ -388,18 +409,18 @@ func TestRawPayloadGoesThroughTheWireDecoders(t *testing.T) {
 			name:  "Move",
 			cmdID: levelcontrol.CmdMoveWithOnOff,
 			build: func(e *tlv.Encoder) {
-				e.PutUint(tlv.ContextTag(0), uint64(levelcontrol.MoveModeDown))
+				e.PutUint(tlv.ContextTag(0), uint64(lvldef.MoveModeDown))
 				e.PutNull(tlv.ContextTag(1))
 				e.PutUint(tlv.ContextTag(2), 0) // OptionsMask, mandatory (R2-P6-wire-1209)
 				e.PutUint(tlv.ContextTag(3), 0) // OptionsOverride
 			},
 			verify: func(t *testing.T, got any) {
 				t.Helper()
-				req, ok := got.(wire.MoveRequest)
+				req, ok := got.(lvldef.MoveRequest)
 				if !ok {
 					t.Fatalf("port saw %T, want MoveRequest", got)
 				}
-				if req.MoveMode != levelcontrol.MoveModeDown || req.Rate != nil {
+				if req.MoveMode != lvldef.MoveModeDown || !req.Rate.Null {
 					t.Errorf("port saw %#v, want MoveMode Down and a null Rate", req)
 				}
 			},
@@ -408,7 +429,7 @@ func TestRawPayloadGoesThroughTheWireDecoders(t *testing.T) {
 			name:  "Step",
 			cmdID: levelcontrol.CmdStep,
 			build: func(e *tlv.Encoder) {
-				e.PutUint(tlv.ContextTag(0), uint64(levelcontrol.StepModeUp))
+				e.PutUint(tlv.ContextTag(0), uint64(lvldef.StepModeUp))
 				e.PutUint(tlv.ContextTag(1), 3)
 				e.PutUint(tlv.ContextTag(2), 25)
 				e.PutUint(tlv.ContextTag(3), 0) // OptionsMask, mandatory (R2-P6-wire-1209)
@@ -416,11 +437,11 @@ func TestRawPayloadGoesThroughTheWireDecoders(t *testing.T) {
 			},
 			verify: func(t *testing.T, got any) {
 				t.Helper()
-				req, ok := got.(wire.StepRequest)
+				req, ok := got.(lvldef.StepRequest)
 				if !ok {
 					t.Fatalf("port saw %T, want StepRequest", got)
 				}
-				if req.StepSize != 3 || req.TransitionTime == nil || *req.TransitionTime != 25 {
+				if req.StepSize != 3 || req.TransitionTime.Null || req.TransitionTime.Value != 25 {
 					t.Errorf("port saw %#v, want StepSize 3 and TransitionTime 25", req)
 				}
 			},
@@ -434,11 +455,11 @@ func TestRawPayloadGoesThroughTheWireDecoders(t *testing.T) {
 			},
 			verify: func(t *testing.T, got any) {
 				t.Helper()
-				req, ok := got.(wire.StopRequest)
+				req, ok := got.(lvldef.StopRequest)
 				if !ok {
 					t.Fatalf("port saw %T, want StopRequest", got)
 				}
-				if req.OptionsMask != levelcontrol.OptionExecuteIfOff {
+				if uint8(req.OptionsMask) != levelcontrol.OptionExecuteIfOff {
 					t.Errorf("port saw %#v, want OptionsMask ExecuteIfOff", req)
 				}
 			},
@@ -450,7 +471,7 @@ func TestRawPayloadGoesThroughTheWireDecoders(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-			if _, err := srv.MatterInvoke(context.Background(), tc.cmdID, buildPayload(t, tc.build)); err != nil {
+			if _, err := srv.MatterInvoke(context.Background(), tc.cmdID, decodeByDefinition(t, tc.cmdID, buildPayload(t, tc.build))); err != nil {
 				t.Fatalf("MatterInvoke: %v", err)
 			}
 			if len(host.payloads) != 1 {
@@ -474,22 +495,22 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 		cmdID  datatype.CommandID
 		fields any
 	}{
-		{name: "MoveToLevel", cmdID: levelcontrol.CmdMoveToLevel, fields: wire.MoveToLevelRequest{Level: 1}},
-		{name: "Move", cmdID: levelcontrol.CmdMove, fields: wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp}},
-		{name: "Step", cmdID: levelcontrol.CmdStep, fields: wire.StepRequest{StepSize: 1}},
-		{name: "Stop", cmdID: levelcontrol.CmdStop, fields: wire.StopRequest{}},
+		{name: "MoveToLevel", cmdID: levelcontrol.CmdMoveToLevel, fields: lvldef.MoveToLevelRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()}},
+		{name: "Move", cmdID: levelcontrol.CmdMove, fields: lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.NullOf[uint8]()}},
+		{name: "Step", cmdID: levelcontrol.CmdStep, fields: lvldef.StepRequest{StepSize: 1, TransitionTime: spec.NullOf[uint16]()}},
+		{name: "Stop", cmdID: levelcontrol.CmdStop, fields: lvldef.StopRequest{}},
 		{
 			name:   "MoveToLevelWithOnOff",
 			cmdID:  levelcontrol.CmdMoveToLevelWithOnOff,
-			fields: wire.MoveToLevelRequest{Level: 1},
+			fields: lvldef.MoveToLevelRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()},
 		},
 		{
 			name:   "MoveWithOnOff",
 			cmdID:  levelcontrol.CmdMoveWithOnOff,
-			fields: wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp},
+			fields: lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.NullOf[uint8]()},
 		},
-		{name: "StepWithOnOff", cmdID: levelcontrol.CmdStepWithOnOff, fields: wire.StepRequest{StepSize: 1}},
-		{name: "StopWithOnOff", cmdID: levelcontrol.CmdStopWithOnOff, fields: wire.StopRequest{}},
+		{name: "StepWithOnOff", cmdID: levelcontrol.CmdStepWithOnOff, fields: lvldef.StepWithOnOffRequest{StepSize: 1, TransitionTime: spec.NullOf[uint16]()}},
+		{name: "StopWithOnOff", cmdID: levelcontrol.CmdStopWithOnOff, fields: lvldef.StopWithOnOffRequest{}},
 	}
 
 	for _, tc := range tests {
@@ -501,7 +522,7 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 			reports := countChanges(t, srv)
 			before := currentLevel(srv)
 
-			_, err := srv.MatterInvoke(context.Background(), tc.cmdID, tc.fields)
+			_, err := srv.MatterInvoke(context.Background(), tc.cmdID, forCommand(tc.cmdID, tc.fields))
 			if specserver.StatusOf(err) != im.StatusFailure {
 				t.Fatalf("%s although the host refused: status %v (%v), want %v", tc.name, specserver.StatusOf(err), err, im.StatusFailure)
 			}
@@ -522,7 +543,7 @@ func TestNoHostPortIsNotSuccess(t *testing.T) {
 
 	srv := levelcontrol.NewServer(levelcontrol.Config{})
 	if _, err := srv.MatterInvoke(
-		context.Background(), levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 1},
+		context.Background(), levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()},
 	); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("MoveToLevel with no host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
@@ -606,7 +627,7 @@ func TestHandOffCommandReportsTheMoveOnce(t *testing.T) {
 				}
 				if scene {
 					srv.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{levelcontrol.AttrCurrentLevel: 60}, 0)
-				} else if _, err := srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 60}); err != nil {
+				} else if _, err := srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 					t.Fatal(err)
 				}
 				if lvl, _ := host.CurrentLevel(); lvl != 60 {
@@ -700,7 +721,7 @@ func TestHandOffCommandReportsEveryLevelOnItsOwn(t *testing.T) {
 					reported = append(reported, currentLevel(srv))
 				}
 			})()
-			if _, err := srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 60}); err != nil {
+			if _, err := srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 				t.Fatal(err)
 			}
 			if got := currentLevel(srv); got != uint8(60) {
@@ -791,25 +812,25 @@ func TestRejectedPayloadsCarryTheRightStatus(t *testing.T) {
 		{
 			name:   "Level above the max-254 constraint",
 			cmdID:  levelcontrol.CmdMoveToLevel,
-			fields: wire.MoveToLevelRequest{Level: 255},
+			fields: lvldef.MoveToLevelRequest{Level: 255, TransitionTime: spec.NullOf[uint16]()},
 			want:   im.StatusConstraintError,
 		},
 		{
 			name:   "MoveMode outside MoveModeEnum",
 			cmdID:  levelcontrol.CmdMove,
-			fields: wire.MoveRequest{MoveMode: 7},
+			fields: lvldef.MoveRequest{MoveMode: 7, Rate: spec.NullOf[uint8]()},
 			want:   im.StatusConstraintError,
 		},
 		{
 			name:   "StepMode outside StepModeEnum",
 			cmdID:  levelcontrol.CmdStepWithOnOff,
-			fields: wire.StepRequest{StepMode: 9},
+			fields: lvldef.StepRequest{StepMode: 9, TransitionTime: spec.NullOf[uint16]()},
 			want:   im.StatusConstraintError,
 		},
 		{
 			name:   "a move rate of zero",
 			cmdID:  levelcontrol.CmdMove,
-			fields: map[uint8]any{0: uint64(levelcontrol.MoveModeUp), 1: uint64(0)},
+			fields: map[uint8]any{0: uint64(lvldef.MoveModeUp), 1: uint64(0)},
 			want:   im.StatusInvalidCommand,
 		},
 		{
@@ -821,7 +842,7 @@ func TestRejectedPayloadsCarryTheRightStatus(t *testing.T) {
 		{
 			name:   "Step missing its mandatory StepSize",
 			cmdID:  levelcontrol.CmdStep,
-			fields: map[uint8]any{0: uint64(levelcontrol.StepModeUp)},
+			fields: map[uint8]any{0: uint64(lvldef.StepModeUp)},
 			want:   im.StatusInvalidCommand,
 		},
 		{
@@ -837,7 +858,7 @@ func TestRejectedPayloadsCarryTheRightStatus(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-			_, err := srv.MatterInvoke(context.Background(), tc.cmdID, tc.fields)
+			_, err := srv.MatterInvoke(context.Background(), tc.cmdID, forCommand(tc.cmdID, tc.fields))
 			wantStatus(t, err, tc.want)
 			if len(host.calls) != 0 {
 				t.Errorf("the port saw %v, but the command should not have reached it", host.calls)
@@ -910,7 +931,7 @@ func TestUnknownCommandIsUnsupported(t *testing.T) {
 
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: observedHost()})
 	// 0x8 is MoveToClosestFrequency, which carries conformance "FQ".
-	_, err := srv.MatterInvoke(context.Background(), 0x08, nil)
+	_, err := srv.MatterInvoke(context.Background(), 0x08, forCommand(0x08, nil))
 	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 		t.Fatalf("MoveToClosestFrequency without FQ: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 	}
@@ -1021,7 +1042,7 @@ func TestReportsOnlyAChange(t *testing.T) {
 		}
 	}
 	invoke := func(cmd datatype.CommandID, fields any) func() error {
-		return func() error { _, err := srv.MatterInvoke(ctx, cmd, fields); return err }
+		return func() error { _, err := srv.MatterInvoke(ctx, cmd, forCommand(cmd, fields)); return err }
 	}
 	// A write goes through the dispatcher and is judged by the endpoint's
 	// DataVersion, the one a controller is served ([serve]).
@@ -1046,9 +1067,9 @@ func TestReportsOnlyAChange(t *testing.T) {
 			t.Errorf("%s changed an attribute and advanced the endpoint's DataVersion %d -> %d, want one advance", what, before, got)
 		}
 	}
-	unchanged("MoveToLevel the ExecuteIfOff gate refused", invoke(levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 200}))
-	unchanged("Stop the ExecuteIfOff gate refused", invoke(levelcontrol.CmdStop, wire.StopRequest{}))
-	execute := wire.MoveToLevelRequest{Level: 100, OptionsMask: levelcontrol.OptionExecuteIfOff, OptionsOverride: levelcontrol.OptionExecuteIfOff}
+	unchanged("MoveToLevel the ExecuteIfOff gate refused", invoke(levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: spec.NullOf[uint16]()}))
+	unchanged("Stop the ExecuteIfOff gate refused", invoke(levelcontrol.CmdStop, lvldef.StopRequest{}))
+	execute := lvldef.MoveToLevelRequest{Level: 100, OptionsMask: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff), OptionsOverride: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff), TransitionTime: spec.NullOf[uint16]()}
 	unchanged("MoveToLevel to the current level", invoke(levelcontrol.CmdMoveToLevel, execute))
 	execute.Level = 150
 	moved("MoveToLevel to a new level", 150, invoke(levelcontrol.CmdMoveToLevel, execute))

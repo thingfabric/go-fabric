@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -83,7 +84,7 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 		{
 			name:   "Description carries the spec's max-64 bound",
 			attrID: modeselect.AttrDescription,
-			want:   tlv.BoundedString{Value: "Milk", MaxBytes: modeselect.DescriptionMaxBytes},
+			want:   tlv.BoundedString{Value: "Milk", MaxBytes: int(msdef.Definition.Attribute(msdef.AttrDescription).Constraint.Max.Int)},
 		},
 		{
 			name:   "StandardNamespace is the port's enum8",
@@ -165,10 +166,8 @@ func TestSupportedModesReadIsACopy(t *testing.T) {
 	}
 }
 
-// TestChangeToModeReachesThePort pins the command path for the two
-// payload shapes the server accepts: the typed request, and the tag map
-// the bridge's generic fields reader produces for a cluster with no
-// typed decoder.
+// TestChangeToModeReachesThePort pins the command path for the payload
+// the server accepts: the generated request, by value and by pointer.
 func TestChangeToModeReachesThePort(t *testing.T) {
 	t.Parallel()
 
@@ -178,7 +177,6 @@ func TestChangeToModeReachesThePort(t *testing.T) {
 	}{
 		{name: "typed request", fields: modeselect.ChangeToModeRequest{NewMode: 1}},
 		{name: "pointer to typed request", fields: &modeselect.ChangeToModeRequest{NewMode: 1}},
-		{name: "generic tag map from the bridge", fields: map[uint8]any{modeselect.ChangeToModeFieldNewMode: uint64(1)}},
 	}
 
 	for _, tc := range tests {

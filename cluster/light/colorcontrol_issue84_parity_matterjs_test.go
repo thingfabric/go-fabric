@@ -56,7 +56,7 @@ func TestIssue84_OneWritePerCommand(t *testing.T) {
 			srv.Set(light.Color{Mode: light.ColorModeHueSaturation, Hue: 127, Saturation: 127})
 			dev := &hsDevice{srv: srv}
 			srv.SetColorWriter(dev)
-			if _, err := srv.MatterInvoke(context.Background(), tc.cmd, tc.fields); err != nil {
+			if _, err := invokeWire(context.Background(), srv, tc.cmd, tc.fields); err != nil {
 				t.Fatalf("%s: %v", tc.name, err)
 			}
 			writes := dev.writes()

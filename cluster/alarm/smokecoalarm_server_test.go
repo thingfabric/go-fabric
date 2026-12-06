@@ -15,7 +15,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/alarm"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -27,7 +26,7 @@ type device struct {
 	selfTests   int
 	selfTestErr error
 	setErr      error
-	written     []alarm.Sensitivity
+	written     []smokedef.SensitivityEnum
 }
 
 func (d *device) SmokeCOState() smokedef.State {
@@ -53,7 +52,7 @@ func (d *device) SelfTest(context.Context) error {
 	return nil
 }
 
-func (d *device) SetSmokeSensitivityLevel(_ context.Context, level alarm.Sensitivity) error {
+func (d *device) SetSmokeSensitivityLevel(_ context.Context, level smokedef.SensitivityEnum) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.setErr != nil {
@@ -113,7 +112,7 @@ func newFull(t *testing.T, d *device) *alarm.Server {
 	t.Helper()
 	srv, err := alarm.NewServer(alarm.Config{
 		Source:   d,
-		Features: alarm.FeatureSmokeAlarm | alarm.FeatureCOAlarm,
+		Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
 		Optional: everyOptional,
 	})
 	if err != nil {
@@ -139,12 +138,12 @@ func TestNewServerEnforcesConformance(t *testing.T) {
 		want error
 	}{
 		{"no feature", alarm.Config{Source: &device{}}, alarm.ErrNoAlarmFeature},
-		{"contamination without SMOKE", alarm.Config{Source: &device{}, Features: alarm.FeatureCOAlarm, Optional: alarm.OptionalContaminationState}, alarm.ErrOptionalNeedsSmoke},
-		{"sensitivity without SMOKE", alarm.Config{Source: &device{}, Features: alarm.FeatureCOAlarm, Optional: alarm.OptionalSmokeSensitivityLevel}, alarm.ErrOptionalNeedsSmoke},
-		{"sensitivity without setter", alarm.Config{Source: readOnlyDevice{}, Features: alarm.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel}, alarm.ErrSensitivityNotWritable},
-		{"priority names CO without CO", alarm.Config{Source: &device{}, Features: alarm.FeatureSmokeAlarm, ExpressedStatePriority: []alarm.ExpressedState{alarm.ExpressedCOAlarm}}, alarm.ErrPriorityEntry},
-		{"priority names Normal", alarm.Config{Source: &device{}, Features: alarm.FeatureSmokeAlarm, ExpressedStatePriority: []alarm.ExpressedState{alarm.ExpressedNormal}}, alarm.ErrPriorityEntry},
-		{"priority names an unknown value", alarm.Config{Source: &device{}, Features: alarm.FeatureSmokeAlarm, ExpressedStatePriority: []alarm.ExpressedState{42}}, alarm.ErrPriorityEntry},
+		{"contamination without SMOKE", alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm, Optional: alarm.OptionalContaminationState}, alarm.ErrOptionalNeedsSmoke},
+		{"sensitivity without SMOKE", alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm, Optional: alarm.OptionalSmokeSensitivityLevel}, alarm.ErrOptionalNeedsSmoke},
+		{"sensitivity without setter", alarm.Config{Source: readOnlyDevice{}, Features: smokedef.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel}, alarm.ErrSensitivityNotWritable},
+		{"priority names CO without CO", alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, ExpressedStatePriority: []smokedef.ExpressedStateEnum{smokedef.ExpressedStateCoAlarm}}, alarm.ErrPriorityEntry},
+		{"priority names Normal", alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, ExpressedStatePriority: []smokedef.ExpressedStateEnum{smokedef.ExpressedStateNormal}}, alarm.ErrPriorityEntry},
+		{"priority names an unknown value", alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, ExpressedStatePriority: []smokedef.ExpressedStateEnum{42}}, alarm.ErrPriorityEntry},
 	}
 	for _, tc := range cases {
 		if _, err := alarm.NewServer(tc.cfg); !errors.Is(err, tc.want) {
@@ -158,7 +157,7 @@ func TestNewServerEnforcesConformance(t *testing.T) {
 
 func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 	t.Parallel()
-	smokeOnly, err := alarm.NewServer(alarm.Config{Source: readOnlyDevice{}, Features: alarm.FeatureSmokeAlarm})
+	smokeOnly, err := alarm.NewServer(alarm.Config{Source: readOnlyDevice{}, Features: smokedef.FeatureSmokeAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +165,7 @@ func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 	if got := smokeOnly.MatterAttributes(); !slices.Equal(got, want) {
 		t.Errorf("SMOKE-only attributes = %v, want %v", got, want)
 	}
-	if _, ok := smokeOnly.MatterRead(alarm.AttrCOState); ok {
+	if _, ok := smokeOnly.MatterRead(smokedef.AttrCoState); ok {
 		t.Error("CoState readable without CO")
 	}
 	full := newFull(t, &device{})
@@ -174,7 +173,7 @@ func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 	if got := full.MatterAttributes(); !slices.Equal(got, want) {
 		t.Errorf("full attributes = %v, want %v", got, want)
 	}
-	if got := full.MatterReportable(); slices.Contains(got, alarm.AttrExpiryDate) || len(got) != len(want)-1 {
+	if got := full.MatterReportable(); slices.Contains(got, smokedef.AttrExpiryDate) || len(got) != len(want)-1 {
 		t.Errorf("reportable = %v, want every attribute but the fixed ExpiryDate", got)
 	}
 }
@@ -182,30 +181,30 @@ func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 func TestReadsProjectTheHostState(t *testing.T) {
 	t.Parallel()
 	d := &device{st: smokedef.State{
-		SmokeState: alarm.AlarmWarning, CoState: alarm.AlarmCritical, BatteryAlert: alarm.AlarmWarning,
-		DeviceMuted: alarm.Muted, TestInProgress: true, HardwareFaultAlert: true,
-		EndOfServiceAlert: alarm.EndOfServiceExpired, InterconnectSmokeAlarm: alarm.AlarmCritical,
-		InterconnectCoAlarm: alarm.AlarmWarning, ContaminationState: alarm.ContaminationLow,
-		SmokeSensitivityLevel: alarm.SensitivityLow, ExpiryDate: 123456, Unmounted: true,
+		SmokeState: smokedef.AlarmStateWarning, CoState: smokedef.AlarmStateCritical, BatteryAlert: smokedef.AlarmStateWarning,
+		DeviceMuted: smokedef.MuteStateMuted, TestInProgress: true, HardwareFaultAlert: true,
+		EndOfServiceAlert: smokedef.EndOfServiceExpired, InterconnectSmokeAlarm: smokedef.AlarmStateCritical,
+		InterconnectCoAlarm: smokedef.AlarmStateWarning, ContaminationState: smokedef.ContaminationStateLow,
+		SmokeSensitivityLevel: smokedef.SensitivityLow, ExpiryDate: 123456, Unmounted: true,
 	}}
 	srv := newFull(t, d)
 	want := map[datatype.AttributeID]any{
-		alarm.AttrExpressedState:          uint8(alarm.ExpressedSmokeAlarm),
-		alarm.AttrSmokeState:              uint8(1),
-		alarm.AttrCOState:                 uint8(2),
-		alarm.AttrBatteryAlert:            uint8(1),
-		alarm.AttrDeviceMuted:             uint8(1),
-		alarm.AttrTestInProgress:          true,
-		alarm.AttrHardwareFaultAlert:      true,
-		alarm.AttrEndOfServiceAlert:       uint8(1),
-		alarm.AttrInterconnectSmokeAlarm:  uint8(2),
-		alarm.AttrInterconnectCOAlarm:     uint8(1),
-		alarm.AttrContaminationState:      uint8(1),
-		alarm.AttrSmokeSensitivityLevel:   uint8(2),
-		alarm.AttrExpiryDate:              uint32(123456),
-		alarm.AttrUnmounted:               true,
-		cluster.AttrGlobalFeatureMap:      uint32(3),
-		cluster.AttrGlobalClusterRevision: alarm.Revision(),
+		smokedef.AttrExpressedState:         uint8(smokedef.ExpressedStateSmokeAlarm),
+		smokedef.AttrSmokeState:             uint8(1),
+		smokedef.AttrCoState:                uint8(2),
+		smokedef.AttrBatteryAlert:           uint8(1),
+		smokedef.AttrDeviceMuted:            uint8(1),
+		smokedef.AttrTestInProgress:         true,
+		smokedef.AttrHardwareFaultAlert:     true,
+		smokedef.AttrEndOfServiceAlert:      uint8(1),
+		smokedef.AttrInterconnectSmokeAlarm: uint8(2),
+		smokedef.AttrInterconnectCoAlarm:    uint8(1),
+		smokedef.AttrContaminationState:     uint8(1),
+		smokedef.AttrSmokeSensitivityLevel:  uint8(2),
+		smokedef.AttrExpiryDate:             uint32(123456),
+		smokedef.AttrUnmounted:              true,
+		cluster.AttrGlobalFeatureMap:        uint32(3),
+		cluster.AttrGlobalClusterRevision:   alarm.Revision(),
 	}
 	for id, w := range want {
 		got, ok := srv.MatterRead(id)
@@ -222,7 +221,7 @@ func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 	t.Parallel()
 	// matter.js SmokeCoAlarmBaseServer.initialize: everything Normal /
 	// false; the sensitivity reads Standard.
-	srv, err := alarm.NewServer(alarm.Config{Features: alarm.FeatureSmokeAlarm | alarm.FeatureCOAlarm, Optional: alarm.OptionalContaminationState})
+	srv, err := alarm.NewServer(alarm.Config{Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm, Optional: alarm.OptionalContaminationState})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +244,7 @@ func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 	if got := srv.MatterAcceptedCommands(); len(got) != 0 {
 		t.Errorf("AcceptedCommandList without a SelfTester = %v, want empty", got)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), alarm.CmdSelfTestRequest, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(context.Background(), smokedef.CmdSelfTestRequest, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("SelfTestRequest without a SelfTester = %v", err)
 	}
 }
@@ -257,18 +256,18 @@ func TestExpressedStatePriority(t *testing.T) {
 	steps := []struct {
 		name string
 		st   smokedef.State
-		want alarm.ExpressedState
+		want smokedef.ExpressedStateEnum
 	}{
-		{"nothing", smokedef.State{}, alarm.ExpressedNormal},
-		{"battery only", smokedef.State{BatteryAlert: alarm.AlarmWarning}, alarm.ExpressedBatteryAlert},
-		{"end of service beats battery", smokedef.State{BatteryAlert: alarm.AlarmCritical, EndOfServiceAlert: alarm.EndOfServiceExpired}, alarm.ExpressedEndOfService},
-		{"testing beats end of service", smokedef.State{EndOfServiceAlert: alarm.EndOfServiceExpired, TestInProgress: true}, alarm.ExpressedTesting},
-		{"hardware fault beats testing", smokedef.State{TestInProgress: true, HardwareFaultAlert: true}, alarm.ExpressedHardwareFault},
-		{"interconnect CO beats fault", smokedef.State{HardwareFaultAlert: true, InterconnectCoAlarm: alarm.AlarmWarning}, alarm.ExpressedInterconnectCO},
-		{"CO beats interconnect CO", smokedef.State{InterconnectCoAlarm: alarm.AlarmWarning, CoState: alarm.AlarmWarning}, alarm.ExpressedCOAlarm},
-		{"interconnect smoke beats CO", smokedef.State{CoState: alarm.AlarmCritical, InterconnectSmokeAlarm: alarm.AlarmWarning}, alarm.ExpressedInterconnectSmoke},
-		{"smoke beats everything", smokedef.State{InterconnectSmokeAlarm: alarm.AlarmWarning, SmokeState: alarm.AlarmCritical, BatteryAlert: alarm.AlarmCritical}, alarm.ExpressedSmokeAlarm},
-		{"inoperative is expressed first", smokedef.State{SmokeState: alarm.AlarmCritical, ExpressedState: smokedef.ExpressedStateInoperative}, alarm.ExpressedInoperative},
+		{"nothing", smokedef.State{}, smokedef.ExpressedStateNormal},
+		{"battery only", smokedef.State{BatteryAlert: smokedef.AlarmStateWarning}, smokedef.ExpressedStateBatteryAlert},
+		{"end of service beats battery", smokedef.State{BatteryAlert: smokedef.AlarmStateCritical, EndOfServiceAlert: smokedef.EndOfServiceExpired}, smokedef.ExpressedStateEndOfService},
+		{"testing beats end of service", smokedef.State{EndOfServiceAlert: smokedef.EndOfServiceExpired, TestInProgress: true}, smokedef.ExpressedStateTesting},
+		{"hardware fault beats testing", smokedef.State{TestInProgress: true, HardwareFaultAlert: true}, smokedef.ExpressedStateHardwareFault},
+		{"interconnect CO beats fault", smokedef.State{HardwareFaultAlert: true, InterconnectCoAlarm: smokedef.AlarmStateWarning}, smokedef.ExpressedStateInterconnectCo},
+		{"CO beats interconnect CO", smokedef.State{InterconnectCoAlarm: smokedef.AlarmStateWarning, CoState: smokedef.AlarmStateWarning}, smokedef.ExpressedStateCoAlarm},
+		{"interconnect smoke beats CO", smokedef.State{CoState: smokedef.AlarmStateCritical, InterconnectSmokeAlarm: smokedef.AlarmStateWarning}, smokedef.ExpressedStateInterconnectSmoke},
+		{"smoke beats everything", smokedef.State{InterconnectSmokeAlarm: smokedef.AlarmStateWarning, SmokeState: smokedef.AlarmStateCritical, BatteryAlert: smokedef.AlarmStateCritical}, smokedef.ExpressedStateSmokeAlarm},
+		{"inoperative is expressed first", smokedef.State{SmokeState: smokedef.AlarmStateCritical, ExpressedState: smokedef.ExpressedStateInoperative}, smokedef.ExpressedStateInoperative},
 	}
 	for _, s := range steps {
 		if got := srv.ExpressedStateOf(s.st); got != s.want {
@@ -278,26 +277,26 @@ func TestExpressedStatePriority(t *testing.T) {
 
 	// A CO-only alarm never expresses SmokeAlarm or an interconnect it
 	// does not serve, whatever the host reports.
-	coOnly, err := alarm.NewServer(alarm.Config{Source: d, Features: alarm.FeatureCOAlarm})
+	coOnly, err := alarm.NewServer(alarm.Config{Source: d, Features: smokedef.FeatureCoAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := coOnly.ExpressedStateOf(smokedef.State{SmokeState: alarm.AlarmCritical, InterconnectSmokeAlarm: alarm.AlarmCritical}); got != alarm.ExpressedNormal {
+	if got := coOnly.ExpressedStateOf(smokedef.State{SmokeState: smokedef.AlarmStateCritical, InterconnectSmokeAlarm: smokedef.AlarmStateCritical}); got != smokedef.ExpressedStateNormal {
 		t.Errorf("CO-only ExpressedState = %d, want Normal", got)
 	}
 
 	// A manufacturer order replaces the default.
 	custom, err := alarm.NewServer(alarm.Config{
-		Source: d, Features: alarm.FeatureSmokeAlarm,
-		ExpressedStatePriority: []alarm.ExpressedState{alarm.ExpressedBatteryAlert, alarm.ExpressedSmokeAlarm},
+		Source: d, Features: smokedef.FeatureSmokeAlarm,
+		ExpressedStatePriority: []smokedef.ExpressedStateEnum{smokedef.ExpressedStateBatteryAlert, smokedef.ExpressedStateSmokeAlarm},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := custom.ExpressedStateOf(smokedef.State{SmokeState: alarm.AlarmWarning, BatteryAlert: alarm.AlarmWarning}); got != alarm.ExpressedBatteryAlert {
+	if got := custom.ExpressedStateOf(smokedef.State{SmokeState: smokedef.AlarmStateWarning, BatteryAlert: smokedef.AlarmStateWarning}); got != smokedef.ExpressedStateBatteryAlert {
 		t.Errorf("custom order ExpressedState = %d, want BatteryAlert", got)
 	}
-	if got := custom.ExpressedStateOf(smokedef.State{HardwareFaultAlert: true}); got != alarm.ExpressedNormal {
+	if got := custom.ExpressedStateOf(smokedef.State{HardwareFaultAlert: true}); got != smokedef.ExpressedStateNormal {
 		t.Errorf("custom order without HardwareFault expresses %d, want Normal", got)
 	}
 }
@@ -308,10 +307,10 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 	d := &device{}
 	srv := newFull(t, d)
 	before := srv.MatterDataVersion()
-	if err := srv.MatterWrite(ctx, alarm.AttrSmokeSensitivityLevel, uint64(alarm.SensitivityLow)); err != nil {
+	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
 		t.Fatalf("write Low: %v", err)
 	}
-	if !slices.Equal(d.written, []alarm.Sensitivity{alarm.SensitivityLow}) {
+	if !slices.Equal(d.written, []smokedef.SensitivityEnum{smokedef.SensitivityLow}) {
 		t.Errorf("device received %v", d.written)
 	}
 	if srv.MatterDataVersion() == before {
@@ -320,30 +319,30 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 	// The level the alarm holds, written again, changes nothing and leaves
 	// the version (Datasource.ts:1456-1457, :1479 at db021da0).
 	before = srv.MatterDataVersion()
-	if changed, err := srv.MatterWriteChanged(ctx, alarm.AttrSmokeSensitivityLevel, uint64(alarm.SensitivityLow)); err != nil || changed || srv.MatterDataVersion() != before {
+	if changed, err := srv.MatterWriteChanged(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil || changed || srv.MatterDataVersion() != before {
 		t.Errorf("an unchanged level: changed %v, %v, version %d → %d", changed, err, before, srv.MatterDataVersion())
 	}
 	for _, bad := range []any{uint64(3), int64(-1), nil, "high"} {
-		if err := srv.MatterWrite(ctx, alarm.AttrSmokeSensitivityLevel, bad); statusOf(t, err) != im.StatusConstraintError {
+		if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, bad); statusOf(t, err) != im.StatusConstraintError {
 			t.Errorf("write %v: %v, want ConstraintError", bad, err)
 		}
 	}
-	if err := srv.MatterWrite(ctx, alarm.AttrExpressedState, uint64(0)); statusOf(t, err) != im.StatusUnsupportedWrite {
+	if err := srv.MatterWrite(ctx, smokedef.AttrExpressedState, uint64(0)); statusOf(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("write ExpressedState: %v, want UnsupportedWrite", err)
 	}
 	if err := srv.MatterWrite(ctx, 0x0E, uint64(0)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write undefined: %v, want UnsupportedAttribute", err)
 	}
 	d.setErr = errors.New("radio down")
-	if err := srv.MatterWrite(ctx, alarm.AttrSmokeSensitivityLevel, uint64(1)); err == nil || !errors.Is(err, d.setErr) {
+	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); err == nil || !errors.Is(err, d.setErr) {
 		t.Errorf("host failure surfaced as %v", err)
 	}
 	// Without the optional attribute the write path does not exist.
-	plain, _ := alarm.NewServer(alarm.Config{Source: d, Features: alarm.FeatureSmokeAlarm})
-	if err := plain.MatterWrite(ctx, alarm.AttrSmokeSensitivityLevel, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	plain, _ := alarm.NewServer(alarm.Config{Source: d, Features: smokedef.FeatureSmokeAlarm})
+	if err := plain.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write without the attribute: %v, want UnsupportedAttribute", err)
 	}
-	if srv.MinWritePrivilege(alarm.AttrSmokeSensitivityLevel) != 4 || srv.MinWritePrivilege(alarm.AttrExpressedState) != 3 {
+	if srv.MinWritePrivilege(smokedef.AttrSmokeSensitivityLevel) != 4 || srv.MinWritePrivilege(smokedef.AttrExpressedState) != 3 {
 		t.Error("SmokeSensitivityLevel is written with Manage, the rest with the Operate default")
 	}
 }
@@ -355,7 +354,7 @@ func TestSelfTestRequest(t *testing.T) {
 	srv := newFull(t, d)
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{alarm.CmdSelfTestRequest}) {
+	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{smokedef.CmdSelfTestRequest}) {
 		t.Fatalf("AcceptedCommandList = %v", got)
 	}
 	if got := srv.MatterGeneratedCommands(); len(got) != 0 {
@@ -364,14 +363,14 @@ func TestSelfTestRequest(t *testing.T) {
 
 	// Busy while alarming or testing (resource :201-204).
 	for name, st := range map[string]smokedef.State{
-		"smoke":              {SmokeState: alarm.AlarmWarning},
-		"co":                 {CoState: alarm.AlarmCritical},
+		"smoke":              {SmokeState: smokedef.AlarmStateWarning},
+		"co":                 {CoState: smokedef.AlarmStateCritical},
 		"testing":            {TestInProgress: true},
-		"interconnect smoke": {InterconnectSmokeAlarm: alarm.AlarmWarning},
-		"interconnect co":    {InterconnectCoAlarm: alarm.AlarmWarning},
+		"interconnect smoke": {InterconnectSmokeAlarm: smokedef.AlarmStateWarning},
+		"interconnect co":    {InterconnectCoAlarm: smokedef.AlarmStateWarning},
 	} {
 		d.set(func(s *smokedef.State) { *s = st })
-		if _, err := srv.MatterInvoke(ctx, alarm.CmdSelfTestRequest, nil); statusOf(t, err) != im.StatusBusy {
+		if _, err := srv.MatterInvoke(ctx, smokedef.CmdSelfTestRequest, nil); statusOf(t, err) != im.StatusBusy {
 			t.Errorf("%s: SelfTestRequest = %v, want Busy", name, err)
 		}
 	}
@@ -380,27 +379,27 @@ func TestSelfTestRequest(t *testing.T) {
 	}
 
 	// A battery alert does not block the test.
-	d.set(func(s *smokedef.State) { *s = smokedef.State{BatteryAlert: alarm.AlarmWarning} })
+	d.set(func(s *smokedef.State) { *s = smokedef.State{BatteryAlert: smokedef.AlarmStateWarning} })
 	srv.Refresh()
 	rec.take()
-	if _, err := srv.MatterInvoke(ctx, alarm.CmdSelfTestRequest, nil); err != nil {
+	if _, err := srv.MatterInvoke(ctx, smokedef.CmdSelfTestRequest, nil); err != nil {
 		t.Fatalf("SelfTestRequest: %v", err)
 	}
 	if d.selfTests != 1 {
 		t.Fatalf("self-tests = %d, want 1", d.selfTests)
 	}
-	if v, _ := srv.MatterRead(alarm.AttrExpressedState); v != uint8(alarm.ExpressedTesting) {
+	if v, _ := srv.MatterRead(smokedef.AttrExpressedState); v != uint8(smokedef.ExpressedStateTesting) {
 		t.Errorf("ExpressedState during the test = %v, want Testing", v)
 	}
 	// The test ends: SelfTestComplete.
 	d.set(func(s *smokedef.State) { s.TestInProgress = false })
 	srv.Refresh()
-	if got := ids(rec.take()); !slices.Equal(got, []datatype.EventID{alarm.EventSelfTestComplete}) {
+	if got := ids(rec.take()); !slices.Equal(got, []datatype.EventID{smokedef.EventSelfTestComplete}) {
 		t.Errorf("events at test end = %v, want SelfTestComplete", got)
 	}
 
 	d.selfTestErr = errors.New("horn stuck")
-	if _, err := srv.MatterInvoke(ctx, alarm.CmdSelfTestRequest, nil); !errors.Is(err, d.selfTestErr) {
+	if _, err := srv.MatterInvoke(ctx, smokedef.CmdSelfTestRequest, nil); !errors.Is(err, d.selfTestErr) {
 		t.Errorf("host failure surfaced as %v", err)
 	}
 	if _, err := srv.MatterInvoke(ctx, 0x01, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
@@ -425,44 +424,45 @@ func TestRefreshEmitsTheSpecifiedEvents(t *testing.T) {
 			t.Errorf("%s: events %v, want %v", name, ids(got), want)
 		}
 		for _, e := range got {
-			if e.endpoint != 9 || e.cluster != alarm.ClusterID {
+			if e.endpoint != 9 || e.cluster != smokedef.ClusterID {
 				t.Errorf("%s: event addressed to %d/0x%04X", name, e.endpoint, e.cluster)
 			}
 		}
 		return got
 	}
 
-	got := step("smoke warning", func(s *smokedef.State) { s.SmokeState = alarm.AlarmWarning }, alarm.EventSmokeAlarm)
-	if len(got) == 1 && (got[0].data != alarm.AlarmSeverityEvent{AlarmSeverityLevel: alarm.AlarmWarning} || got[0].priority != contract.EventPriorityCritical) {
+	got := step("smoke warning", func(s *smokedef.State) { s.SmokeState = smokedef.AlarmStateWarning }, smokedef.EventSmokeAlarm)
+	if len(got) == 1 && (got[0].data != smokedef.SmokeAlarmEvent{AlarmSeverityLevel: smokedef.AlarmStateWarning} || got[0].priority != contract.EventPriorityCritical) {
 		t.Errorf("SmokeAlarm = %+v", got[0])
 	}
 	step("unchanged", func(*smokedef.State) {})
-	step("warning to critical", func(s *smokedef.State) { s.SmokeState = alarm.AlarmCritical }, alarm.EventSmokeAlarm)
-	step("smoke clears: all clear", func(s *smokedef.State) { s.SmokeState = alarm.AlarmNormal }, alarm.EventAllClear)
-	step("co", func(s *smokedef.State) { s.CoState = alarm.AlarmCritical }, alarm.EventCOAlarm)
+	step("warning to critical", func(s *smokedef.State) { s.SmokeState = smokedef.AlarmStateCritical }, smokedef.EventSmokeAlarm)
+	step("smoke clears: all clear", func(s *smokedef.State) { s.SmokeState = smokedef.AlarmStateNormal }, smokedef.EventAllClear)
+	step("co", func(s *smokedef.State) { s.CoState = smokedef.AlarmStateCritical }, smokedef.EventCoAlarm)
 	step("co clears with battery low: no all clear", func(s *smokedef.State) {
-		s.CoState = alarm.AlarmNormal
-		s.BatteryAlert = alarm.AlarmWarning
-	}, alarm.EventLowBattery)
+		s.CoState = smokedef.AlarmStateNormal
+		s.BatteryAlert = smokedef.AlarmStateWarning
+	}, smokedef.EventLowBattery)
 	got = step("hardware fault + end of service", func(s *smokedef.State) {
 		s.HardwareFaultAlert = true
-		s.EndOfServiceAlert = alarm.EndOfServiceExpired
-	}, alarm.EventHardwareFault, alarm.EventEndOfService)
-	for _, e := range got {
-		if e.data != (clusterwire.FieldlessEvent{}) || e.priority != contract.EventPriorityInfo {
+		s.EndOfServiceAlert = smokedef.EndOfServiceExpired
+	}, smokedef.EventHardwareFault, smokedef.EventEndOfService)
+	for i, e := range got {
+		want := []any{smokedef.HardwareFaultEvent{}, smokedef.EndOfServiceEvent{}}[i]
+		if e.data != want || e.priority != contract.EventPriorityInfo {
 			t.Errorf("fieldless event = %+v", e)
 		}
 	}
-	step("muted", func(s *smokedef.State) { s.DeviceMuted = alarm.Muted }, alarm.EventAlarmMuted)
-	step("mute ended", func(s *smokedef.State) { s.DeviceMuted = alarm.NotMuted }, alarm.EventMuteEnded)
-	step("interconnect smoke", func(s *smokedef.State) { s.InterconnectSmokeAlarm = alarm.AlarmWarning }, alarm.EventInterconnectSmokeAlarm)
-	step("interconnect co", func(s *smokedef.State) { s.InterconnectCoAlarm = alarm.AlarmCritical }, alarm.EventInterconnectCOAlarm)
-	step("everything clears", func(s *smokedef.State) { *s = smokedef.State{} }, alarm.EventAllClear)
+	step("muted", func(s *smokedef.State) { s.DeviceMuted = smokedef.MuteStateMuted }, smokedef.EventAlarmMuted)
+	step("mute ended", func(s *smokedef.State) { s.DeviceMuted = smokedef.MuteStateNotMuted }, smokedef.EventMuteEnded)
+	step("interconnect smoke", func(s *smokedef.State) { s.InterconnectSmokeAlarm = smokedef.AlarmStateWarning }, smokedef.EventInterconnectSmokeAlarm)
+	step("interconnect co", func(s *smokedef.State) { s.InterconnectCoAlarm = smokedef.AlarmStateCritical }, smokedef.EventInterconnectCoAlarm)
+	step("everything clears", func(s *smokedef.State) { *s = smokedef.State{} }, smokedef.EventAllClear)
 }
 
 func TestRefreshWithoutEmitterAdvancesTheBaseline(t *testing.T) {
 	t.Parallel()
-	d := &device{st: smokedef.State{SmokeState: alarm.AlarmCritical}}
+	d := &device{st: smokedef.State{SmokeState: smokedef.AlarmStateCritical}}
 	srv := newFull(t, d)
 	srv.Refresh() // nobody listening
 	rec := &recorder{}
@@ -476,23 +476,23 @@ func TestRefreshWithoutEmitterAdvancesTheBaseline(t *testing.T) {
 func TestEventsNotServedAreNeverEmitted(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	srv, err := alarm.NewServer(alarm.Config{Source: d, Features: alarm.FeatureCOAlarm})
+	srv, err := alarm.NewServer(alarm.Config{Source: d, Features: smokedef.FeatureCoAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
 	d.set(func(s *smokedef.State) {
-		s.SmokeState = alarm.AlarmCritical
-		s.DeviceMuted = alarm.Muted
-		s.InterconnectCoAlarm = alarm.AlarmCritical
-		s.InterconnectSmokeAlarm = alarm.AlarmCritical
+		s.SmokeState = smokedef.AlarmStateCritical
+		s.DeviceMuted = smokedef.MuteStateMuted
+		s.InterconnectCoAlarm = smokedef.AlarmStateCritical
+		s.InterconnectSmokeAlarm = smokedef.AlarmStateCritical
 	})
 	srv.Refresh()
 	if got := rec.take(); len(got) != 0 {
 		t.Errorf("events outside the configuration were emitted: %v", ids(got))
 	}
-	want := []datatype.EventID{alarm.EventCOAlarm, alarm.EventLowBattery, alarm.EventHardwareFault, alarm.EventEndOfService, alarm.EventSelfTestComplete, alarm.EventAllClear}
+	want := []datatype.EventID{smokedef.EventCoAlarm, smokedef.EventLowBattery, smokedef.EventHardwareFault, smokedef.EventEndOfService, smokedef.EventSelfTestComplete, smokedef.EventAllClear}
 	if got := srv.MatterEvents(); !slices.Equal(got, want) {
 		t.Errorf("EventList = %v, want %v", got, want)
 	}
@@ -504,18 +504,18 @@ func TestEventsNotServedAreNeverEmitted(t *testing.T) {
 
 func TestWriteAdvancesTheServersDataVersion(t *testing.T) {
 	t.Parallel()
-	srv, err := alarm.NewServer(alarm.Config{Source: &device{}, Features: alarm.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel})
+	srv, err := alarm.NewServer(alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel})
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := srv.MatterDataVersion()
-	if err := srv.MatterWrite(context.Background(), alarm.AttrSmokeSensitivityLevel, uint64(1)); err != nil {
+	if err := srv.MatterWrite(context.Background(), smokedef.AttrSmokeSensitivityLevel, uint64(1)); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == before {
 		t.Error("the server's data version did not carry the write")
 	}
-	if srv.MatterClusterID() != alarm.ClusterID {
+	if srv.MatterClusterID() != smokedef.ClusterID {
 		t.Error("cluster id")
 	}
 }

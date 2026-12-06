@@ -8,14 +8,14 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 )
 
 // The host port speaks the generated requests ([LevelSource]); the
-// server's engine drives the cluster/wire form (source). portSource
-// carries a host's port over, field by field; the module's [NativeSource]
-// implements both and is driven directly.
+// server's engine drives the same requests through source, whose four
+// WithOnOff methods take the plain request their payload shares
+// (element :101-113). portSource carries a host's port over; the module's
+// [NativeSource] implements both and is driven directly.
 
 // sourceOf returns the source the server drives for src: the module's own
 // source as it is, a host's port through portSource (keeping its change
@@ -24,8 +24,8 @@ func sourceOf(src LevelSource) source {
 	switch s := src.(type) {
 	case nil:
 		return nil
-	case interface{ wireSource() source }:
-		return s.wireSource()
+	case interface{ drivenSource() source }:
+		return s.drivenSource()
 	case contract.ChangeNotifier:
 		return notifyingPortSource{portSource{src}, s}
 	default:
@@ -65,45 +65,40 @@ func (s portSource) SetOnLevel(ctx context.Context, level *uint8) error {
 	return s.p.SetOnLevel(ctx, level)
 }
 
-func (s portSource) MoveToLevel(ctx context.Context, req wire.MoveToLevelRequest) error {
-	return s.p.MoveToLevel(ctx, moveToLevelOf(req))
+func (s portSource) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest) error {
+	return s.p.MoveToLevel(ctx, req)
 }
 
-func (s portSource) MoveToLevelWithOnOff(ctx context.Context, req wire.MoveToLevelRequest) error {
-	return s.p.MoveToLevelWithOnOff(ctx, lvldef.MoveToLevelWithOnOffRequest(moveToLevelOf(req)))
+func (s portSource) MoveToLevelWithOnOff(ctx context.Context, req lvldef.MoveToLevelRequest) error {
+	return s.p.MoveToLevelWithOnOff(ctx, lvldef.MoveToLevelWithOnOffRequest(req))
 }
 
-func (s portSource) Move(ctx context.Context, req wire.MoveRequest) error {
-	return s.p.Move(ctx, moveOf(req))
+func (s portSource) Move(ctx context.Context, req lvldef.MoveRequest) error {
+	return s.p.Move(ctx, req)
 }
 
-func (s portSource) MoveWithOnOff(ctx context.Context, req wire.MoveRequest) error {
-	return s.p.MoveWithOnOff(ctx, lvldef.MoveWithOnOffRequest(moveOf(req)))
+func (s portSource) MoveWithOnOff(ctx context.Context, req lvldef.MoveRequest) error {
+	return s.p.MoveWithOnOff(ctx, lvldef.MoveWithOnOffRequest(req))
 }
 
-func (s portSource) Step(ctx context.Context, req wire.StepRequest) error {
-	return s.p.Step(ctx, stepOf(req))
+func (s portSource) Step(ctx context.Context, req lvldef.StepRequest) error {
+	return s.p.Step(ctx, req)
 }
 
-func (s portSource) StepWithOnOff(ctx context.Context, req wire.StepRequest) error {
-	return s.p.StepWithOnOff(ctx, lvldef.StepWithOnOffRequest(stepOf(req)))
+func (s portSource) StepWithOnOff(ctx context.Context, req lvldef.StepRequest) error {
+	return s.p.StepWithOnOff(ctx, lvldef.StepWithOnOffRequest(req))
 }
 
-func (s portSource) Stop(ctx context.Context, req wire.StopRequest) error {
-	return s.p.Stop(ctx, stopOf(req))
+func (s portSource) Stop(ctx context.Context, req lvldef.StopRequest) error {
+	return s.p.Stop(ctx, req)
 }
 
-func (s portSource) StopWithOnOff(ctx context.Context, req wire.StopRequest) error {
-	return s.p.StopWithOnOff(ctx, lvldef.StopWithOnOffRequest(stopOf(req)))
+func (s portSource) StopWithOnOff(ctx context.Context, req lvldef.StopRequest) error {
+	return s.p.StopWithOnOff(ctx, lvldef.StopWithOnOffRequest(req))
 }
 
-func nullableOf[T any](p *T) spec.Nullable[T] {
-	if p == nil {
-		return spec.Nullable[T]{Null: true}
-	}
-	return spec.Nullable[T]{Value: *p}
-}
-
+// pointerOf is a nullable field as the pointer [TransitionDuration]
+// takes: nil for null.
 func pointerOf[T any](n spec.Nullable[T]) *T {
 	if n.Null {
 		return nil
@@ -112,146 +107,96 @@ func pointerOf[T any](n spec.Nullable[T]) *T {
 	return &v
 }
 
-func moveToLevelOf(r wire.MoveToLevelRequest) lvldef.MoveToLevelRequest {
-	return lvldef.MoveToLevelRequest{
-		Level: r.Level, TransitionTime: nullableOf(r.TransitionTime),
-		OptionsMask: lvldef.OptionsBitmap(r.OptionsMask), OptionsOverride: lvldef.OptionsBitmap(r.OptionsOverride),
-	}
+// nativeDriven is a [NativeSource] as the source the server drives.
+type nativeDriven struct{ *NativeSource }
+
+var _ source = nativeDriven{}
+
+// drivenSource is the NativeSource the server drives directly.
+func (n *NativeSource) drivenSource() source { return nativeDriven{n} }
+
+func (w nativeDriven) Options() uint8 { return w.optionsDriven() }
+
+func (w nativeDriven) SetOptions(ctx context.Context, options uint8) error {
+	return w.setOptionsDriven(ctx, options)
 }
 
-func moveOf(r wire.MoveRequest) lvldef.MoveRequest {
-	return lvldef.MoveRequest{
-		MoveMode: lvldef.MoveModeEnum(r.MoveMode), Rate: nullableOf(r.Rate),
-		OptionsMask: lvldef.OptionsBitmap(r.OptionsMask), OptionsOverride: lvldef.OptionsBitmap(r.OptionsOverride),
-	}
+func (w nativeDriven) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest) error {
+	return w.moveToLevelDriven(ctx, req)
 }
 
-func stepOf(r wire.StepRequest) lvldef.StepRequest {
-	return lvldef.StepRequest{
-		StepMode: lvldef.StepModeEnum(r.StepMode), StepSize: r.StepSize, TransitionTime: nullableOf(r.TransitionTime),
-		OptionsMask: lvldef.OptionsBitmap(r.OptionsMask), OptionsOverride: lvldef.OptionsBitmap(r.OptionsOverride),
-	}
+func (w nativeDriven) MoveToLevelWithOnOff(ctx context.Context, req lvldef.MoveToLevelRequest) error {
+	return w.moveToLevelWithOnOffDriven(ctx, req)
 }
 
-func stopOf(r wire.StopRequest) lvldef.StopRequest {
-	return lvldef.StopRequest{OptionsMask: lvldef.OptionsBitmap(r.OptionsMask), OptionsOverride: lvldef.OptionsBitmap(r.OptionsOverride)}
+func (w nativeDriven) Move(ctx context.Context, req lvldef.MoveRequest) error {
+	return w.moveDriven(ctx, req)
 }
 
-func wireMoveToLevel(r lvldef.MoveToLevelRequest) wire.MoveToLevelRequest {
-	return wire.MoveToLevelRequest{
-		Level: r.Level, TransitionTime: pointerOf(r.TransitionTime),
-		OptionsMask: uint8(r.OptionsMask), OptionsOverride: uint8(r.OptionsOverride),
-	}
+func (w nativeDriven) MoveWithOnOff(ctx context.Context, req lvldef.MoveRequest) error {
+	return w.moveWithOnOffDriven(ctx, req)
 }
 
-func wireMove(r lvldef.MoveRequest) wire.MoveRequest {
-	return wire.MoveRequest{
-		MoveMode: uint8(r.MoveMode), Rate: pointerOf(r.Rate),
-		OptionsMask: uint8(r.OptionsMask), OptionsOverride: uint8(r.OptionsOverride),
-	}
+func (w nativeDriven) Step(ctx context.Context, req lvldef.StepRequest) error {
+	return w.stepDriven(ctx, req)
 }
 
-func wireStep(r lvldef.StepRequest) wire.StepRequest {
-	return wire.StepRequest{
-		StepMode: uint8(r.StepMode), StepSize: r.StepSize, TransitionTime: pointerOf(r.TransitionTime),
-		OptionsMask: uint8(r.OptionsMask), OptionsOverride: uint8(r.OptionsOverride),
-	}
+func (w nativeDriven) StepWithOnOff(ctx context.Context, req lvldef.StepRequest) error {
+	return w.stepWithOnOffDriven(ctx, req)
 }
 
-func wireStop(r lvldef.StopRequest) wire.StopRequest {
-	return wire.StopRequest{OptionsMask: uint8(r.OptionsMask), OptionsOverride: uint8(r.OptionsOverride)}
+func (w nativeDriven) Stop(ctx context.Context, req lvldef.StopRequest) error {
+	return w.stopDriven(ctx, req)
 }
 
-// nativeWire is a [NativeSource] as the source the server drives.
-type nativeWire struct{ *NativeSource }
-
-var _ source = nativeWire{}
-
-// wireSource is the NativeSource the server drives directly.
-func (n *NativeSource) wireSource() source { return nativeWire{n} }
-
-func (w nativeWire) Options() uint8 { return w.optionsWire() }
-
-func (w nativeWire) SetOptions(ctx context.Context, options uint8) error {
-	return w.setOptionsWire(ctx, options)
-}
-
-func (w nativeWire) MoveToLevel(ctx context.Context, req wire.MoveToLevelRequest) error {
-	return w.moveToLevelWire(ctx, req)
-}
-
-func (w nativeWire) MoveToLevelWithOnOff(ctx context.Context, req wire.MoveToLevelRequest) error {
-	return w.moveToLevelWithOnOffWire(ctx, req)
-}
-
-func (w nativeWire) Move(ctx context.Context, req wire.MoveRequest) error {
-	return w.moveWire(ctx, req)
-}
-
-func (w nativeWire) MoveWithOnOff(ctx context.Context, req wire.MoveRequest) error {
-	return w.moveWithOnOffWire(ctx, req)
-}
-
-func (w nativeWire) Step(ctx context.Context, req wire.StepRequest) error {
-	return w.stepWire(ctx, req)
-}
-
-func (w nativeWire) StepWithOnOff(ctx context.Context, req wire.StepRequest) error {
-	return w.stepWithOnOffWire(ctx, req)
-}
-
-func (w nativeWire) Stop(ctx context.Context, req wire.StopRequest) error {
-	return w.stopWire(ctx, req)
-}
-
-func (w nativeWire) StopWithOnOff(ctx context.Context, req wire.StopRequest) error {
-	return w.stopWithOnOffWire(ctx, req)
+func (w nativeDriven) StopWithOnOff(ctx context.Context, req lvldef.StopRequest) error {
+	return w.stopWithOnOffDriven(ctx, req)
 }
 
 // Options implements [LevelSource]: the stored OptionsBitmap.
-func (n *NativeSource) Options() lvldef.OptionsBitmap { return lvldef.OptionsBitmap(n.optionsWire()) }
+func (n *NativeSource) Options() lvldef.OptionsBitmap { return lvldef.OptionsBitmap(n.optionsDriven()) }
 
 // SetOptions implements [LevelSource]: the server has checked the bitmap.
 func (n *NativeSource) SetOptions(ctx context.Context, options lvldef.OptionsBitmap) error {
-	return n.setOptionsWire(ctx, uint8(options))
+	return n.setOptionsDriven(ctx, uint8(options))
 }
 
-// MoveToLevel implements [LevelSource] (see moveToLevelWire).
+// MoveToLevel implements [LevelSource] (see moveToLevelDriven).
 func (n *NativeSource) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest) error {
-	return n.moveToLevelWire(ctx, wireMoveToLevel(req))
+	return n.moveToLevelDriven(ctx, req)
 }
 
 // MoveToLevelWithOnOff implements [LevelSource].
 func (n *NativeSource) MoveToLevelWithOnOff(ctx context.Context, req lvldef.MoveToLevelWithOnOffRequest) error {
-	return n.moveToLevelWithOnOffWire(ctx, wireMoveToLevel(lvldef.MoveToLevelRequest(req)))
+	return n.moveToLevelWithOnOffDriven(ctx, lvldef.MoveToLevelRequest(req))
 }
 
 // Move implements [LevelSource].
 func (n *NativeSource) Move(ctx context.Context, req lvldef.MoveRequest) error {
-	return n.moveWire(ctx, wireMove(req))
+	return n.moveDriven(ctx, req)
 }
 
 // MoveWithOnOff implements [LevelSource].
 func (n *NativeSource) MoveWithOnOff(ctx context.Context, req lvldef.MoveWithOnOffRequest) error {
-	return n.moveWithOnOffWire(ctx, wireMove(lvldef.MoveRequest(req)))
+	return n.moveWithOnOffDriven(ctx, lvldef.MoveRequest(req))
 }
 
 // Step implements [LevelSource].
 func (n *NativeSource) Step(ctx context.Context, req lvldef.StepRequest) error {
-	return n.stepWire(ctx, wireStep(req))
+	return n.stepDriven(ctx, req)
 }
 
 // StepWithOnOff implements [LevelSource].
 func (n *NativeSource) StepWithOnOff(ctx context.Context, req lvldef.StepWithOnOffRequest) error {
-	return n.stepWithOnOffWire(ctx, wireStep(lvldef.StepRequest(req)))
+	return n.stepWithOnOffDriven(ctx, lvldef.StepRequest(req))
 }
 
 // Stop implements [LevelSource].
 func (n *NativeSource) Stop(ctx context.Context, req lvldef.StopRequest) error {
-	return n.stopWire(ctx, wireStop(req))
+	return n.stopDriven(ctx, req)
 }
 
 // StopWithOnOff implements [LevelSource].
 func (n *NativeSource) StopWithOnOff(ctx context.Context, req lvldef.StopWithOnOffRequest) error {
-	return n.stopWithOnOffWire(ctx, wireStop(lvldef.StopRequest(req)))
+	return n.stopWithOnOffDriven(ctx, lvldef.StopRequest(req))
 }

@@ -17,10 +17,8 @@ import (
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
-	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -708,10 +706,6 @@ func rewriteInvokeResponseCommand(ent *im.InvokeResponseEntry) {
 		ent.Path.Command = 0x05
 	case mattercore.LeaveGroupResponse:
 		ent.Path.Command = 0x02
-	case wire.OperationalCommandResponse:
-		ent.Path.Command = opdef.CmdOperationalCommandResponse
-	case wire.ChangeToModeResponse:
-		ent.Path.Command = wire.ModeBaseCmdChangeToModeResponse
 	case spec.ResponsePayload:
 		// A response payload of a generated cluster definition names its
 		// own response command.

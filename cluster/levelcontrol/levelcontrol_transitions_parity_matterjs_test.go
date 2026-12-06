@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -77,13 +76,13 @@ func (d *device) SetOnLevel(_ context.Context, l *uint8) error {
 }
 
 func (d *device) MoveToLevel(_ context.Context, generated lvldef.MoveToLevelRequest) error {
-	req, _ := levelcontrol.WireOf(generated).(wire.MoveToLevelRequest)
+	req, _ := levelcontrol.PlainOf(generated).(lvldef.MoveToLevelRequest)
 	d.mu.Lock()
 	if d.refuse != nil {
 		d.mu.Unlock()
 		return d.refuse
 	}
-	if req.TransitionTime == nil || *req.TransitionTime != 0 || req.OptionsMask&req.OptionsOverride&levelcontrol.OptionExecuteIfOff == 0 {
+	if req.TransitionTime.Null || req.TransitionTime.Value != 0 || uint8(req.OptionsMask&req.OptionsOverride)&levelcontrol.OptionExecuteIfOff == 0 {
 		d.forward = append(d.forward, "MoveToLevel")
 	}
 	d.level, d.known = req.Level, true
@@ -211,12 +210,21 @@ func engineServer(d *device, ct levelcontrol.ColorTemperatureCoupling) *levelcon
 
 func invoke(t *testing.T, srv *levelcontrol.Server, cmd datatype.CommandID, fields any) error {
 	t.Helper()
-	_, err := srv.MatterInvoke(context.Background(), cmd, fields)
+	_, err := srv.MatterInvoke(context.Background(), cmd, forCommand(cmd, fields))
 	return err
 }
 
 func u16(v uint16) *uint16 { return &v }
 func u8(v uint8) *uint8    { return &v }
+
+// nullable is a pointer as the nullable request field it stands for: nil
+// is null.
+func nullable[T any](p *T) spec.Nullable[T] {
+	if p == nil {
+		return spec.NullOf[T]()
+	}
+	return spec.ValueOf(*p)
+}
 
 func level(t *testing.T, srv *levelcontrol.Server) uint8 {
 	t.Helper()
@@ -253,7 +261,7 @@ func TestMoveToLevelTransitionReadsPartWay(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(50, true)
 		srv := engineServer(d, nil)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 200, TransitionTime: u16(300)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(u16(300))}); err != nil {
 			t.Fatal(err)
 		}
 		if got := remaining(t, srv); got != 300 {
@@ -293,7 +301,7 @@ func TestEveryLevelChangeIsReportedOnce(t *testing.T) {
 		srv := engineServer(d, nil)
 		r := observe(t, srv)
 		reports := countChanges(t, srv)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 200, TransitionTime: u16(300)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(u16(300))}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(35 * time.Second)
@@ -309,7 +317,7 @@ func TestEveryLevelChangeIsReportedOnce(t *testing.T) {
 		}
 
 		before := reports.count()
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 100, TransitionTime: u16(0)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: nullable(u16(0))}); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
@@ -334,7 +342,7 @@ func TestRemainingTimeIsReportedOnItsOwn(t *testing.T) {
 		srv := engineServer(d, nil)
 		r := observe(t, srv)
 		reports := countChanges(t, srv)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 11, TransitionTime: u16(60000)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 11, TransitionTime: nullable(u16(60000))}); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
@@ -347,7 +355,7 @@ func TestRemainingTimeIsReportedOnItsOwn(t *testing.T) {
 		}
 
 		before := reports.count()
-		if err := invoke(t, srv, levelcontrol.CmdStop, wire.StopRequest{}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdStop, lvldef.StopRequest{}); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
@@ -375,7 +383,7 @@ func TestImmediateMoveEndsTheRunningTransition(t *testing.T) {
 		d := newDevice(10, true)
 		srv := engineServer(d, nil)
 		r := observe(t, srv)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 200, TransitionTime: u16(600)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(u16(600))}); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
@@ -383,7 +391,7 @@ func TestImmediateMoveEndsTheRunningTransition(t *testing.T) {
 			t.Fatal("no transition runs")
 		}
 		_, before := r.snapshot()
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 100, TransitionTime: u16(0)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: nullable(u16(0))}); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
@@ -404,11 +412,11 @@ func TestMoveAndStop(t *testing.T) {
 		d := newDevice(50, true)
 		srv := engineServer(d, nil)
 		r := listen(t, srv)
-		if err := invoke(t, srv, levelcontrol.CmdMove, wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp, Rate: u8(5)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(5))}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(5 * time.Second)
-		if err := invoke(t, srv, levelcontrol.CmdStop, wire.StopRequest{}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdStop, lvldef.StopRequest{}); err != nil {
 			t.Fatal(err)
 		}
 		stopped := level(t, srv)
@@ -423,7 +431,7 @@ func TestMoveAndStop(t *testing.T) {
 			t.Errorf("RemainingTime reports %v, want [408 0] (204 units at 5/s, then the stop)", times)
 		}
 
-		err := invoke(t, srv, levelcontrol.CmdMove, wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp, Rate: u8(0)})
+		err := invoke(t, srv, levelcontrol.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(0))})
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
 			t.Errorf("Move with Rate 0 = %v, want INVALID_COMMAND", err)
@@ -432,7 +440,7 @@ func TestMoveAndStop(t *testing.T) {
 			t.Errorf("Move with Rate 0 moved the level to %d", l)
 		}
 
-		if err := invoke(t, srv, levelcontrol.CmdMove, wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: spec.NullOf[uint8]()}); err != nil {
 			t.Fatal(err)
 		}
 		if l := level(t, srv); l != lvldef.LightingLevelMin {
@@ -448,7 +456,7 @@ func TestStepTransition(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(50, true)
 		srv := engineServer(d, nil)
-		if err := invoke(t, srv, levelcontrol.CmdStep, wire.StepRequest{StepMode: levelcontrol.StepModeUp, StepSize: 150, TransitionTime: u16(300)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 150, TransitionTime: nullable(u16(300))}); err != nil {
 			t.Fatal(err)
 		}
 		for _, step := range []struct{ lo, hi uint8 }{{85, 115}, {127, 173}, {170, 200}} {
@@ -463,13 +471,13 @@ func TestStepTransition(t *testing.T) {
 		}
 		// A step with TransitionTime 0 or null lands at once; one past the
 		// maximum stops at it.
-		if err := invoke(t, srv, levelcontrol.CmdStep, wire.StepRequest{StepMode: levelcontrol.StepModeUp, StepSize: 100, TransitionTime: u16(0)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 100, TransitionTime: nullable(u16(0))}); err != nil {
 			t.Fatal(err)
 		}
 		if l := level(t, srv); l != lvldef.LevelMax {
 			t.Errorf("CurrentLevel = %d, want %d", l, lvldef.LevelMax)
 		}
-		if err := invoke(t, srv, levelcontrol.CmdStep, wire.StepRequest{StepMode: levelcontrol.StepModeDown, StepSize: 54}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeDown, StepSize: 54, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 			t.Fatal(err)
 		}
 		if l := level(t, srv); l != 200 {
@@ -489,7 +497,7 @@ func TestQuieterReportsOfATransition(t *testing.T) {
 		d := newDevice(1, false)
 		srv := engineServer(d, nil)
 		r := listen(t, srv)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 254, TransitionTime: u16(100)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 254, TransitionTime: nullable(u16(100))}); err != nil {
 			t.Fatal(err)
 		}
 		if _, on := d.state(); !on {
@@ -507,11 +515,11 @@ func TestQuieterReportsOfATransition(t *testing.T) {
 		r.mu.Lock()
 		r.levels, r.times = nil, nil
 		r.mu.Unlock()
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 1, TransitionTime: u16(100)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 1, TransitionTime: nullable(u16(100))}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(5 * time.Second)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 1, TransitionTime: u16(150)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 1, TransitionTime: nullable(u16(150))}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(20 * time.Second)
@@ -539,11 +547,11 @@ func TestOnOffCoupling(t *testing.T) {
 		wantOn bool
 		want   uint8
 	}{
-		"move down reaches the minimum":   {254, true, levelcontrol.CmdMoveWithOnOff, wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: u8(254)}, 2 * time.Second, false, 1},
-		"step down overshoots":            {50, true, levelcontrol.CmdStepWithOnOff, wire.StepRequest{StepMode: levelcontrol.StepModeDown, StepSize: 100}, 0, false, 1},
-		"move down while off":             {50, false, levelcontrol.CmdMoveWithOnOff, wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: u8(254)}, 2 * time.Second, false, 1},
-		"move up while off":               {50, false, levelcontrol.CmdMoveWithOnOff, wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp, Rate: u8(254)}, 2 * time.Second, true, 254},
-		"MoveToLevel 0 crops to MinLevel": {128, true, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 0, TransitionTime: u16(0)}, 0, false, 1},
+		"move down reaches the minimum":   {254, true, levelcontrol.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(254))}, 2 * time.Second, false, 1},
+		"step down overshoots":            {50, true, levelcontrol.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeDown, StepSize: 100, TransitionTime: spec.NullOf[uint16]()}, 0, false, 1},
+		"move down while off":             {50, false, levelcontrol.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(254))}, 2 * time.Second, false, 1},
+		"move up while off":               {50, false, levelcontrol.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(254))}, 2 * time.Second, true, 254},
+		"MoveToLevel 0 crops to MinLevel": {128, true, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 0, TransitionTime: nullable(u16(0))}, 0, false, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -563,7 +571,7 @@ func TestOnOffCoupling(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(128, true)
 		srv := engineServer(d, nil)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 1, TransitionTime: u16(40)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(40))}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(3800 * time.Millisecond)
@@ -586,7 +594,7 @@ func TestOnLevelOnSwitchOn(t *testing.T) {
 		d := newDevice(1, false)
 		d.onLevel = u8(100)
 		srv := engineServer(d, nil)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 200, TransitionTime: u16(100)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: nullable(u16(100))}); err != nil {
 			t.Fatal(err)
 		}
 		if l, on := d.state(); l != 100 || !on {
@@ -607,28 +615,28 @@ func TestExecuteIfOff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(1, false)
 		srv := engineServer(d, nil)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 120, TransitionTime: u16(0)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 120, TransitionTime: nullable(u16(0))}); err != nil {
 			t.Fatal(err)
 		}
 		if l := level(t, srv); l != 1 {
 			t.Fatalf("MoveToLevel on an off device moved the level to %d", l)
 		}
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{
-			Level: 254, TransitionTime: u16(300),
-			OptionsMask: levelcontrol.OptionExecuteIfOff, OptionsOverride: levelcontrol.OptionExecuteIfOff,
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{
+			Level: 254, TransitionTime: nullable(u16(300)),
+			OptionsMask: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff), OptionsOverride: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff),
 		}); err != nil {
 			t.Fatal(err)
 		}
 		if remaining(t, srv) == 0 {
 			t.Fatal("the ExecuteIfOff override started no transition")
 		}
-		if err := invoke(t, srv, levelcontrol.CmdStop, wire.StopRequest{}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdStop, lvldef.StopRequest{}); err != nil {
 			t.Fatal(err)
 		}
 		if remaining(t, srv) == 0 {
 			t.Error("Stop on an off device ended the transition")
 		}
-		if err := invoke(t, srv, levelcontrol.CmdStopWithOnOff, wire.StopRequest{}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}); err != nil {
 			t.Fatal(err)
 		}
 		if remaining(t, srv) != 0 {
@@ -639,7 +647,7 @@ func TestExecuteIfOff(t *testing.T) {
 		if err := srv.MatterWrite(context.Background(), levelcontrol.AttrOptions, levelcontrol.OptionExecuteIfOff); err != nil {
 			t.Fatal(err)
 		}
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 60, TransitionTime: u16(0)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: nullable(u16(0))}); err != nil {
 			t.Fatal(err)
 		}
 		if l := level(t, srv); l != 60 {
@@ -671,13 +679,13 @@ func TestColorTemperatureCoupling(t *testing.T) {
 		fields                  any
 		want                    uint16
 	}{
-		"WithOnOff to the minimum":           {couple, 0, 0, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 1}, 370},
-		"to 128":                             {couple, 0, 0, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 128}, 261},
-		"step down to 128":                   {couple, 0, 0, levelcontrol.CmdStepWithOnOff, wire.StepRequest{StepMode: levelcontrol.StepModeDown, StepSize: 126}, 261},
-		"plain command":                      {couple, 0, 0, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 1}, 370},
-		"option not set":                     {0, 0, 0, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 1}, 300},
-		"override sets it for one command":   {0, couple, couple, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 1}, 370},
-		"override clears it for one command": {couple, couple, 0, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 1}, 300},
+		"WithOnOff to the minimum":           {couple, 0, 0, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()}, 370},
+		"to 128":                             {couple, 0, 0, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 128, TransitionTime: spec.NullOf[uint16]()}, 261},
+		"step down to 128":                   {couple, 0, 0, levelcontrol.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeDown, StepSize: 126, TransitionTime: spec.NullOf[uint16]()}, 261},
+		"plain command":                      {couple, 0, 0, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()}, 370},
+		"option not set":                     {0, 0, 0, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()}, 300},
+		"override sets it for one command":   {0, couple, couple, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()}, 370},
+		"override clears it for one command": {couple, couple, 0, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()}, 300},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -686,11 +694,14 @@ func TestColorTemperatureCoupling(t *testing.T) {
 				ct := newCT()
 				srv := engineServer(d, ct)
 				switch f := tc.fields.(type) {
-				case wire.MoveToLevelRequest:
-					f.OptionsMask, f.OptionsOverride = tc.mask, tc.override
+				case lvldef.MoveToLevelRequest:
+					f.OptionsMask, f.OptionsOverride = lvldef.OptionsBitmap(tc.mask), lvldef.OptionsBitmap(tc.override)
 					tc.fields = f
-				case wire.StepRequest:
-					f.OptionsMask, f.OptionsOverride = tc.mask, tc.override
+				case lvldef.MoveToLevelWithOnOffRequest:
+					f.OptionsMask, f.OptionsOverride = lvldef.OptionsBitmap(tc.mask), lvldef.OptionsBitmap(tc.override)
+					tc.fields = f
+				case lvldef.StepWithOnOffRequest:
+					f.OptionsMask, f.OptionsOverride = lvldef.OptionsBitmap(tc.mask), lvldef.OptionsBitmap(tc.override)
 					tc.fields = f
 				}
 				if err := invoke(t, srv, tc.cmd, tc.fields); err != nil {
@@ -709,7 +720,7 @@ func TestColorTemperatureCoupling(t *testing.T) {
 			d.options = couple
 			ct := newCT()
 			srv := engineServer(d, ct)
-			if err := invoke(t, srv, levelcontrol.CmdMoveWithOnOff, wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: u8(100)}); err != nil {
+			if err := invoke(t, srv, levelcontrol.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(100))}); err != nil {
 				t.Fatal(err)
 			}
 			sleep(time.Second)
@@ -819,7 +830,7 @@ func TestQuiesceAndRefusal(t *testing.T) {
 		d := newDevice(1, true)
 		srv := engineServer(d, nil)
 		r := listen(t, srv)
-		_ = invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 254, TransitionTime: u16(100)})
+		_ = invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 254, TransitionTime: nullable(u16(100))})
 		sleep(2 * time.Second)
 		srv.MatterQuiesce()
 		at := level(t, srv)
@@ -831,7 +842,7 @@ func TestQuiesceAndRefusal(t *testing.T) {
 			t.Errorf("RemainingTime reports %v, want [100]: quiescing reports nothing", times)
 		}
 
-		_ = invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 1, TransitionTime: u16(100)})
+		_ = invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 1, TransitionTime: nullable(u16(100))})
 		d.mu.Lock()
 		d.refuse = errors.New("lamp gone")
 		d.mu.Unlock()
@@ -839,14 +850,14 @@ func TestQuiesceAndRefusal(t *testing.T) {
 		if remaining(t, srv) != 0 {
 			t.Error("a refused step left the transition running")
 		}
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 5, TransitionTime: u16(0)}); err == nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 5, TransitionTime: nullable(u16(0))}); err == nil {
 			t.Error("an immediate MoveToLevel the host refused reported success")
 		}
 
 		d.mu.Lock()
 		d.known = false
 		d.mu.Unlock()
-		err := invoke(t, srv, levelcontrol.CmdStep, wire.StepRequest{StepMode: levelcontrol.StepModeUp, StepSize: 1})
+		err := invoke(t, srv, levelcontrol.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 1, TransitionTime: spec.NullOf[uint16]()})
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure {
 			t.Errorf("Step from a null level = %v, want FAILURE", err)

@@ -29,6 +29,8 @@ import (
 	"errors"
 	"testing"
 
+	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -51,7 +53,6 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -138,15 +139,15 @@ type smokeAlarmSource struct{ st smokedef.State }
 
 func (s *smokeAlarmSource) SmokeCOState() smokedef.State { return s.st }
 
-func (s *smokeAlarmSource) SetSmokeSensitivityLevel(_ context.Context, level alarm.Sensitivity) error {
+func (s *smokeAlarmSource) SetSmokeSensitivityLevel(_ context.Context, level smokedef.SensitivityEnum) error {
 	s.st.SmokeSensitivityLevel = level
 	return nil
 }
 
 func newSmokeAlarmServer() *alarm.Server {
 	srv, err := alarm.NewServer(alarm.Config{
-		Source:   &smokeAlarmSource{st: smokedef.State{SmokeSensitivityLevel: alarm.SensitivityStandard}},
-		Features: alarm.FeatureSmokeAlarm,
+		Source:   &smokeAlarmSource{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}},
+		Features: smokedef.FeatureSmokeAlarm,
 		Optional: alarm.OptionalSmokeSensitivityLevel,
 	})
 	if err != nil {
@@ -181,10 +182,10 @@ func (f *fanSource) ApplyFanSettings(_ context.Context, p fandef.Patch) error {
 func newFanServer() *fan.Server {
 	srv, err := fan.NewServer(fan.Config{
 		Source:      &fanSource{},
-		Features:    fan.FeatureMultiSpeed | fan.FeatureRocking | fan.FeatureStep,
-		Sequence:    fan.SequenceOffLowHigh,
+		Features:    fandef.FeatureMultiSpeed | fandef.FeatureRocking | fandef.FeatureStep,
+		Sequence:    fandef.FanModeSequenceOffLowHigh,
 		SpeedMax:    4,
-		RockSupport: fan.RockLeftRight,
+		RockSupport: fandef.RockRockLeftRight,
 	})
 	if err != nil {
 		panic(err)
@@ -236,16 +237,16 @@ func newDishwasherModeServer() *modebase.Server {
 
 // pumpSource is a PumpConfigurationAndControl host that accepts every
 // write.
-type pumpSource struct{ st pump.State }
+type pumpSource struct{ st pumpdef.State }
 
-func (p *pumpSource) PumpState() pump.State { return p.st }
+func (p *pumpSource) PumpState() pumpdef.State { return p.st }
 
-func (p *pumpSource) SetOperationMode(_ context.Context, m pump.OperationMode) error {
+func (p *pumpSource) SetOperationMode(_ context.Context, m pumpdef.OperationModeEnum) error {
 	p.st.OperationMode = m
 	return nil
 }
 
-func (p *pumpSource) SetControlMode(_ context.Context, m pump.ControlMode) error {
+func (p *pumpSource) SetControlMode(_ context.Context, m pumpdef.ControlModeEnum) error {
 	p.st.ControlMode = m
 	return nil
 }
@@ -260,7 +261,7 @@ func (p *pumpSource) SetLifetimeRunningHours(_ context.Context, h *uint32) error
 func newPumpServer() *pump.Server {
 	srv, err := pump.NewServer(pump.Config{
 		Source:   &pumpSource{},
-		Features: pump.FeatureConstantPressure,
+		Features: pumpdef.FeatureConstantPressure,
 		Optional: pump.OptionalControlMode | pump.OptionalLifetimeRunningHours,
 	})
 	if err != nil {
@@ -429,8 +430,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrFanMode,
-			value:      uint64(fan.FanModeAuto),
+			attrID:     fandef.AttrFanMode,
+			value:      uint64(fandef.FanModeAuto),
 			wantStatus: im.StatusConstraintError,
 		},
 		{
@@ -442,8 +443,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrFanMode,
-			value:      uint64(fan.FanModeMedium),
+			attrID:     fandef.AttrFanMode,
+			value:      uint64(fandef.FanModeMedium),
 			wantStatus: im.StatusConstraintError,
 		},
 		{
@@ -454,7 +455,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrPercentSetting,
+			attrID:     fandef.AttrPercentSetting,
 			value:      uint64(101),
 			wantStatus: im.StatusConstraintError,
 		},
@@ -466,7 +467,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrSpeedSetting,
+			attrID:     fandef.AttrSpeedSetting,
 			value:      uint64(5),
 			wantStatus: im.StatusConstraintError,
 		},
@@ -479,8 +480,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrRockSetting,
-			value:      uint64(fan.RockUpDown),
+			attrID:     fandef.AttrRockSetting,
+			value:      uint64(fandef.RockRockUpDown),
 			wantStatus: im.StatusConstraintError,
 		},
 		{
@@ -491,7 +492,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newFanServer()
 			},
-			attrID:     fan.AttrPercentCurrent,
+			attrID:     fandef.AttrPercentCurrent,
 			value:      uint64(10),
 			wantStatus: im.StatusUnsupportedWrite,
 		},
@@ -506,8 +507,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newPumpServer()
 			},
-			attrID:     pump.AttrOperationMode,
-			value:      uint64(pump.OperationMinimum),
+			attrID:     pumpdef.AttrOperationMode,
+			value:      uint64(pumpdef.OperationModeMinimum),
 			wantStatus: im.StatusConstraintError,
 		},
 		{
@@ -519,8 +520,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newPumpServer()
 			},
-			attrID:     pump.AttrControlMode,
-			value:      uint64(pump.ControlConstantFlow),
+			attrID:     pumpdef.AttrControlMode,
+			value:      uint64(pumpdef.ControlModeConstantFlow),
 			wantStatus: im.StatusConstraintError,
 		},
 		{
@@ -533,7 +534,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newPumpServer()
 			},
-			attrID:     pump.AttrLifetimeRunningHours,
+			attrID:     pumpdef.AttrLifetimeRunningHours,
 			value:      uint64(0xFFFFFF),
 			wantStatus: im.StatusConstraintError,
 		},
@@ -548,7 +549,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newSmokeAlarmServer()
 			},
-			attrID:     alarm.AttrSmokeSensitivityLevel,
+			attrID:     smokedef.AttrSmokeSensitivityLevel,
 			value:      uint64(3),
 			wantStatus: im.StatusConstraintError,
 		},
@@ -561,7 +562,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newSmokeAlarmServer()
 			},
-			attrID:     alarm.AttrExpressedState,
+			attrID:     smokedef.AttrExpressedState,
 			value:      uint64(0),
 			wantStatus: im.StatusUnsupportedWrite,
 		},
@@ -672,16 +673,15 @@ func TestNegativeInvokeParity(t *testing.T) {
 			} {
 				return newFanServer()
 			},
-			cmdID:      fan.CmdStep,
-			fields:     wire.FanStepRequest{Direction: 2},
+			cmdID:      fandef.CmdStep,
+			fields:     fandef.StepRequest{Direction: 2},
 			wantStatus: im.StatusConstraintError,
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:189-193
 			// setpointRaiseLower — mode=Heat without HEAT feature → InvalidCommand.
 			// Heat is 0x0 per SetpointRaiseLowerModeEnum
-			// (thermostat-cluster.element.ts:511); the payload is the bridge's
-			// tag-map shape (field 0 Mode, field 1 Amount, element :322-323).
+			// (thermostat-cluster.element.ts:511).
 			name: "Thermostat/SetpointRaiseLower mode=Heat without HEAT feature → InvalidCommand",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
@@ -689,7 +689,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 				return newCoolOnlyServer()
 			},
 			cmdID:      0x00, // SetpointRaiseLower
-			fields:     map[uint8]any{0: uint64(tdef.SetpointRaiseLowerModeHeat), 1: int64(5)},
+			fields:     tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 5},
 			wantStatus: im.StatusInvalidCommand,
 		},
 		{
@@ -703,7 +703,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 				return newRefusingThermostatServer()
 			},
 			cmdID:      0x00, // SetpointRaiseLower
-			fields:     map[uint8]any{0: uint64(tdef.SetpointRaiseLowerModeBoth), 1: int64(5)},
+			fields:     tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeBoth, Amount: 5},
 			wantStatus: im.StatusFailure,
 		},
 		{
@@ -715,10 +715,8 @@ func TestNegativeInvokeParity(t *testing.T) {
 			} {
 				return newWindowCoveringServer()
 			},
-			cmdID: wcdef.CmdGoToLiftPercentage, // 0x05
-			fields: map[string]any{
-				"percent": uint16(10001),
-			},
+			cmdID:      wcdef.CmdGoToLiftPercentage, // 0x05
+			fields:     wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10001},
 			wantStatus: im.StatusConstraintError,
 		},
 		{
@@ -870,13 +868,13 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 	t.Run("FanControl/PercentSetting == 100 and SpeedSetting == SpeedMax accepted", func(t *testing.T) {
 		t.Parallel()
 		srv := newFanServer()
-		if err := srv.MatterWrite(context.Background(), fan.AttrPercentSetting, uint64(100)); err != nil {
+		if err := srv.MatterWrite(context.Background(), fandef.AttrPercentSetting, uint64(100)); err != nil {
 			t.Fatalf("PercentSetting 100: %v", err)
 		}
-		if err := srv.MatterWrite(context.Background(), fan.AttrSpeedSetting, uint64(4)); err != nil {
+		if err := srv.MatterWrite(context.Background(), fandef.AttrSpeedSetting, uint64(4)); err != nil {
 			t.Fatalf("SpeedSetting 4 (SpeedMax): %v", err)
 		}
-		if v, _ := srv.MatterRead(fan.AttrPercentSetting); v != uint8(100) {
+		if v, _ := srv.MatterRead(fandef.AttrPercentSetting); v != uint8(100) {
 			t.Errorf("PercentSetting after SpeedSetting=SpeedMax = %v, want 100 (speed rule)", v)
 		}
 	})
@@ -884,13 +882,13 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 	t.Run("PumpConfigurationAndControl/ControlMode == ConstantPressure and LifetimeRunningHours == 0xFFFFFE accepted", func(t *testing.T) {
 		t.Parallel()
 		srv := newPumpServer()
-		if err := srv.MatterWrite(context.Background(), pump.AttrControlMode, uint64(pump.ControlConstantPressure)); err != nil {
+		if err := srv.MatterWrite(context.Background(), pumpdef.AttrControlMode, uint64(pumpdef.ControlModeConstantPressure)); err != nil {
 			t.Fatalf("ControlMode ConstantPressure: %v", err)
 		}
-		if err := srv.MatterWrite(context.Background(), pump.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil {
+		if err := srv.MatterWrite(context.Background(), pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil {
 			t.Fatalf("LifetimeRunningHours 0xFFFFFE: %v", err)
 		}
-		if v, _ := srv.MatterRead(pump.AttrLifetimeRunningHours); v != uint32(0xFFFFFE) {
+		if v, _ := srv.MatterRead(pumpdef.AttrLifetimeRunningHours); v != uint32(0xFFFFFE) {
 			t.Errorf("LifetimeRunningHours = %v", v)
 		}
 	})
@@ -898,10 +896,10 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 	t.Run("SmokeCoAlarm/SmokeSensitivityLevel == Low(2) accepted", func(t *testing.T) {
 		t.Parallel()
 		srv := newSmokeAlarmServer()
-		if err := srv.MatterWrite(context.Background(), alarm.AttrSmokeSensitivityLevel, uint64(alarm.SensitivityLow)); err != nil {
+		if err := srv.MatterWrite(context.Background(), smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
 			t.Fatalf("write Low: %v", err)
 		}
-		if v, _ := srv.MatterRead(alarm.AttrSmokeSensitivityLevel); v != uint8(alarm.SensitivityLow) {
+		if v, _ := srv.MatterRead(smokedef.AttrSmokeSensitivityLevel); v != uint8(smokedef.SensitivityLow) {
 			t.Errorf("SmokeSensitivityLevel = %v, want 2", v)
 		}
 	})
@@ -916,7 +914,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 		t.Parallel()
 		srv := newDishwasherModeServer()
 		resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, dishdef.ChangeToModeRequest{NewMode: 1})
-		if err != nil || resp.(wire.ChangeToModeResponse).Status != 0 {
+		if err != nil || resp.(dishdef.ChangeToModeResponse).Status != 0 {
 			t.Fatalf("ChangeToMode 1: %+v, %v", resp, err)
 		}
 		if v, _ := srv.MatterRead(modebase.AttrCurrentMode); v != uint8(1) {
@@ -930,7 +928,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GoHome: %v", err)
 		}
-		if r := resp.(wire.OperationalCommandResponse); r.CommandResponseState.ErrorStateID != 0 {
+		if r := resp.(rvcopdef.OperationalCommandResponse); r.CommandResponseState.ErrorStateId != 0 {
 			t.Errorf("GoHome = %+v, want NoError", r)
 		}
 	})
@@ -942,7 +940,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 		_, err := srv.MatterInvoke(
 			context.Background(),
 			wcdef.CmdGoToLiftPercentage,
-			map[string]any{"percent": uint16(10000)},
+			wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10000},
 		)
 		if err != nil {
 			t.Fatalf("GoToLiftPercentage(10000) boundary: %v", err)

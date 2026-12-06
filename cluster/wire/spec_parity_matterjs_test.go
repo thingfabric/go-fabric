@@ -25,14 +25,14 @@ func TestServersMatchTheGeneratedDefinitions(t *testing.T) {
 	spectest.CheckServer(t, wire.NewAdministratorCommissioning(), admdef.Definition, 0)
 }
 
-// TestSwitchEventsAreTheGeneratedPayloads round-trips the press payload
-// aliases through the definition's event decoders.
+// TestSwitchEventsAreTheGeneratedPayloads round-trips the press payloads
+// the Switch server emits through the definition's event decoders.
 func TestSwitchEventsAreTheGeneratedPayloads(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTripEvent(t, swdef.Definition, swdef.EventInitialPress, wire.SwitchInitialPressEvent{NewPosition: 1})
-	spectest.RoundTripEvent(t, swdef.Definition, swdef.EventLongPress, wire.SwitchLongPressEvent{NewPosition: 1})
-	spectest.RoundTripEvent(t, swdef.Definition, swdef.EventShortRelease, wire.SwitchShortReleaseEvent{PreviousPosition: 1})
-	spectest.RoundTripEvent(t, swdef.Definition, swdef.EventLongRelease, wire.SwitchLongReleaseEvent{PreviousPosition: 1})
+	spectest.RoundTripEvent(t, swdef.Definition, swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: 1})
+	spectest.RoundTripEvent(t, swdef.Definition, swdef.EventLongPress, swdef.LongPressEvent{NewPosition: 1})
+	spectest.RoundTripEvent(t, swdef.Definition, swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: 1})
+	spectest.RoundTripEvent(t, swdef.Definition, swdef.EventLongRelease, swdef.LongReleaseEvent{PreviousPosition: 1})
 }
 
 // TestAdmCommTakesTheGeneratedOpenWindowRequest pins that an in-process

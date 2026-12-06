@@ -47,7 +47,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -730,7 +729,7 @@ func (s *DoorLockServer) MatterWriteAttribute(_ context.Context, attrID datatype
 
 // MatterReportable returns the attribute IDs that change on wire events.
 func (*DoorLockServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{wire.DoorLockAttrLockState}
+	return []datatype.AttributeID{lockdef.AttrLockState}
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

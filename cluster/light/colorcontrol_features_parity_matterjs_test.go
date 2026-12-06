@@ -114,7 +114,7 @@ func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
 	for _, cmd := range []datatype.CommandID{ccdef.CmdMoveToHue, ccdef.CmdMoveToColor, ccdef.CmdEnhancedMoveHue, ccdef.CmdColorLoopSet} {
-		_, err := srv.MatterInvoke(context.Background(), cmd, map[uint8]any{})
+		_, err := srv.MatterInvoke(context.Background(), cmd, nil)
 		if !statusIs(err, im.StatusUnsupportedCommand) {
 			t.Errorf("CT-only command 0x%02X: %v, want UNSUPPORTED_COMMAND", cmd, err)
 		}

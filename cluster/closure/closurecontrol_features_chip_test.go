@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -70,11 +69,11 @@ func (m *fullMover) SetSpeed(_ context.Context, sp closuredef.ThreeLevelAutoEnum
 func (m *fullMover) Calibrate(context.Context) error { return m.record("calibrate") }
 
 const (
-	fPS = clusterwire.ClosureControlFeaturePositioning
-	fLT = clusterwire.ClosureControlFeatureMotionLatching
-	fIS = clusterwire.ClosureControlFeatureInstantaneous
-	fSP = clusterwire.ClosureControlFeatureSpeed
-	fCL = clusterwire.ClosureControlFeatureCalibration
+	fPS = uint32(closuredef.FeaturePositioning)
+	fLT = uint32(closuredef.FeatureMotionLatching)
+	fIS = uint32(closuredef.FeatureInstantaneous)
+	fSP = uint32(closuredef.FeatureSpeed)
+	fCL = uint32(closuredef.FeatureCalibration)
 )
 
 const bothLatchModes = closuredef.LatchControlModesRemoteLatching | closuredef.LatchControlModesRemoteUnlatching
@@ -144,17 +143,17 @@ func TestClosureControlFeatureLists(t *testing.T) {
 	if got := is.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x01}) {
 		t.Errorf("PS|IS accepted = %v, want MoveTo alone", got)
 	}
-	if slices.Contains(is.MatterEvents(), clusterwire.ClosureControlEventMovementCompleted) {
+	if slices.Contains(is.MatterEvents(), closuredef.EventMovementCompleted) {
 		t.Error("PS|IS lists MovementCompleted")
 	}
 	lt := newFeatured(t, fPS|fLT, &fullMover{modes: closuredef.LatchControlModesRemoteLatching})
-	if !slices.Contains(lt.MatterAttributes(), clusterwire.ClosureControlAttrLatchControlModes) {
+	if !slices.Contains(lt.MatterAttributes(), closuredef.AttrLatchControlModes) {
 		t.Error("PS|LT does not list LatchControlModes")
 	}
-	if v, ok := lt.MatterRead(clusterwire.ClosureControlAttrLatchControlModes); !ok || v != uint8(1) {
+	if v, ok := lt.MatterRead(closuredef.AttrLatchControlModes); !ok || v != uint8(1) {
 		t.Errorf("LatchControlModes = %v, %v; want 1 (the Latcher's, fixed)", v, ok)
 	}
-	if _, ok := cl.MatterRead(clusterwire.ClosureControlAttrLatchControlModes); ok {
+	if _, ok := cl.MatterRead(closuredef.AttrLatchControlModes); ok {
 		t.Error("LatchControlModes answered without MotionLatching")
 	}
 }
@@ -163,43 +162,43 @@ func TestClosureControlFeatureLists(t *testing.T) {
 // TestHandleCalibrateDelegateFailure (ClosureControlCluster.cpp:642-665).
 func TestClosureControlHandleCalibrateChip(t *testing.T) {
 	t.Parallel()
-	if got := invokeStatus(t, newFeatured(t, fPS, &fullMover{}), clusterwire.ClosureControlCmdCalibrate, nil); got != im.StatusUnsupportedCommand {
+	if got := invokeStatus(t, newFeatured(t, fPS, &fullMover{}), closuredef.CmdCalibrate, nil); got != im.StatusUnsupportedCommand {
 		t.Errorf("Calibrate without CL = %v, want UNSUPPORTED_COMMAND", got)
 	}
 	m := &fullMover{}
 	s := newFeatured(t, fPS|fCL, m)
-	s.SetMainState(clusterwire.ClosureMainStateMoving)
-	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdCalibrate, nil); got != im.StatusInvalidInState {
+	s.SetMainState(closuredef.MainStateMoving)
+	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != im.StatusInvalidInState {
 		t.Errorf("Calibrate while Moving = %v, want INVALID_IN_STATE", got)
 	}
-	s.SetMainState(clusterwire.ClosureMainStateStopped)
-	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdCalibrate, nil); got != im.StatusSuccess {
+	s.SetMainState(closuredef.MainStateStopped)
+	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != im.StatusSuccess {
 		t.Errorf("Calibrate while Stopped = %v", got)
 	}
-	if st, _ := s.MatterRead(clusterwire.ClosureControlAttrMainState); st != uint8(clusterwire.ClosureMainStateCalibrating) {
+	if st, _ := s.MatterRead(closuredef.AttrMainState); st != uint8(closuredef.MainStateCalibrating) {
 		t.Errorf("MainState after Calibrate = %v, want Calibrating", st)
 	}
 	// Already Calibrating: SUCCESS without another call (chip :650).
-	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdCalibrate, nil); got != im.StatusSuccess || !slices.Equal(m.calls, []string{"calibrate"}) {
+	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != im.StatusSuccess || !slices.Equal(m.calls, []string{"calibrate"}) {
 		t.Errorf("Calibrate while Calibrating = %v, calls %v; want SUCCESS and one call", got, m.calls)
 	}
 	// SetupRequired is a starting state too (chip :655).
 	sr := &fullMover{}
 	s2, _ := closure.New(closure.Config{FeatureMap: fPS | fCL, Mover: sr})
-	if got := invokeStatus(t, s2, clusterwire.ClosureControlCmdCalibrate, nil); got != im.StatusSuccess {
+	if got := invokeStatus(t, s2, closuredef.CmdCalibrate, nil); got != im.StatusSuccess {
 		t.Errorf("Calibrate in SetupRequired = %v", got)
 	}
 	failing := &fullMover{err: errors.New("busy")}
 	s3 := newFeatured(t, fPS|fCL, failing)
-	if got := invokeStatus(t, s3, clusterwire.ClosureControlCmdCalibrate, nil); got == im.StatusSuccess {
+	if got := invokeStatus(t, s3, closuredef.CmdCalibrate, nil); got == im.StatusSuccess {
 		t.Error("a failing Calibrator answered SUCCESS")
 	}
-	if st, _ := s3.MatterRead(clusterwire.ClosureControlAttrMainState); st != uint8(clusterwire.ClosureMainStateStopped) {
+	if st, _ := s3.MatterRead(closuredef.AttrMainState); st != uint8(closuredef.MainStateStopped) {
 		t.Errorf("MainState after a refused Calibrate = %v, want Stopped", st)
 	}
 	// Stop ends a calibration (chip :541).
-	s.SetMainState(clusterwire.ClosureMainStateCalibrating)
-	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdStop, nil); got != im.StatusSuccess {
+	s.SetMainState(closuredef.MainStateCalibrating)
+	if got := invokeStatus(t, s, closuredef.CmdStop, nil); got != im.StatusSuccess {
 		t.Errorf("Stop while Calibrating = %v", got)
 	}
 }
@@ -210,8 +209,8 @@ func TestClosureControlInstantaneousStopChip(t *testing.T) {
 	t.Parallel()
 	m := &fullMover{}
 	s := newFeatured(t, fPS|fIS, m)
-	s.SetMainState(clusterwire.ClosureMainStateMoving)
-	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdStop, nil); got != im.StatusUnsupportedCommand || len(m.calls) != 0 {
+	s.SetMainState(closuredef.MainStateMoving)
+	if got := invokeStatus(t, s, closuredef.CmdStop, nil); got != im.StatusUnsupportedCommand || len(m.calls) != 0 {
 		t.Errorf("Stop with IS = %v, calls %v; want UNSUPPORTED_COMMAND and no call", got, m.calls)
 	}
 }
@@ -224,23 +223,23 @@ func TestClosureControlMoveToAllFeaturesChip(t *testing.T) {
 	t.Parallel()
 	m := &fullMover{modes: bothLatchModes}
 	s := newFeatured(t, fPS|fLT|fSP, m)
-	partial := clusterwire.ClosureCurrentPositionPartiallyOpened
+	partial := closuredef.CurrentPositionPartiallyOpened
 	s.SetCurrentPosition(&partial)
 	s.SetCurrentLatch(ptr(true))
 	s.SetCurrentSpeed(closuredef.ThreeLevelAutoLow)
 	req := moveTo(ptr(closuredef.TargetPositionMoveToFullyOpen), ptr(false), ptr(closuredef.ThreeLevelAutoHigh))
-	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdMoveTo, req); got != im.StatusSuccess {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, req); got != im.StatusSuccess {
 		t.Fatalf("MoveTo = %v", got)
 	}
 	if want := []string{"unlatch", "speed3", "move1"}; !slices.Equal(m.calls, want) {
 		t.Errorf("mover calls = %v, want %v", m.calls, want)
 	}
 	tgt := readOverallTarget(t, s)
-	if tgt.Position == nil || *tgt.Position != clusterwire.ClosureTargetPositionMoveToFullyOpen ||
+	if tgt.Position == nil || *tgt.Position != closuredef.TargetPositionMoveToFullyOpen ||
 		!tgt.HasLatch || tgt.Latch == nil || *tgt.Latch || tgt.Speed == nil || *tgt.Speed != closuredef.ThreeLevelAutoHigh {
 		t.Errorf("OverallTargetState = %+v", tgt)
 	}
-	if st, _ := s.MatterRead(clusterwire.ClosureControlAttrMainState); st != uint8(clusterwire.ClosureMainStateMoving) {
+	if st, _ := s.MatterRead(closuredef.AttrMainState); st != uint8(closuredef.MainStateMoving) {
 		t.Errorf("MainState = %v, want Moving", st)
 	}
 	cur := readOverallCurrent(t, s)
@@ -250,7 +249,7 @@ func TestClosureControlMoveToAllFeaturesChip(t *testing.T) {
 	// A latch after the motion: latch last.
 	m.calls = nil
 	s.SetCurrentLatch(ptr(false))
-	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdMoveTo, moveTo(ptr(closuredef.TargetPositionMoveToFullyClosed), ptr(true), nil)); got != im.StatusSuccess {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(ptr(closuredef.TargetPositionMoveToFullyClosed), ptr(true), nil)); got != im.StatusSuccess {
 		t.Fatalf("MoveTo close+latch = %v", got)
 	}
 	if want := []string{"move0", "latch"}; !slices.Equal(m.calls, want) {
@@ -270,7 +269,7 @@ func TestClosureControlMoveToLatchedNeedsUnlatchChip(t *testing.T) {
 		latch *bool
 		want  im.StatusCode
 	}{{nil, im.StatusInvalidInState}, {ptr(true), im.StatusInvalidInState}, {ptr(false), im.StatusSuccess}} {
-		if got := invokeStatus(t, s, clusterwire.ClosureControlCmdMoveTo, moveTo(open, c.latch, nil)); got != c.want {
+		if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(open, c.latch, nil)); got != c.want {
 			t.Errorf("MoveTo FullyOpen latch %v on a latched closure = %v, want %v", c.latch, got, c.want)
 		}
 	}
@@ -296,7 +295,7 @@ func TestClosureControlMoveToRemoteLatchingChip(t *testing.T) {
 	} {
 		m := &fullMover{modes: c.modes}
 		s := newFeatured(t, fPS|fLT, m)
-		got := invokeStatus(t, s, clusterwire.ClosureControlCmdMoveTo, moveTo(nil, ptr(c.latch), nil))
+		got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, ptr(c.latch), nil))
 		if got != c.want || (got != im.StatusSuccess && len(m.calls) != 0) {
 			t.Errorf("modes %d latch %t = %v, calls %v; want %v", c.modes, c.latch, got, m.calls, c.want)
 		}
@@ -310,21 +309,21 @@ func TestClosureControlMoveToConstraintChip(t *testing.T) {
 	t.Parallel()
 	m := &fullMover{}
 	s := newFeatured(t, fPS|fLT|fSP, m)
-	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdMoveTo, moveTo(ptr(closuredef.TargetPositionEnum(9)), nil, nil)); got != im.StatusConstraintError {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(ptr(closuredef.TargetPositionEnum(9)), nil, nil)); got != im.StatusConstraintError {
 		t.Errorf("unknown Position = %v, want CONSTRAINT_ERROR", got)
 	}
-	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdMoveTo, moveTo(nil, nil, ptr(closuredef.ThreeLevelAutoEnum(4)))); got != im.StatusConstraintError {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, nil, ptr(closuredef.ThreeLevelAutoEnum(4)))); got != im.StatusConstraintError {
 		t.Errorf("unknown Speed = %v, want CONSTRAINT_ERROR", got)
 	}
 	// Speed alone: accepted, recorded, Moving (chip :592-597, :626-635).
-	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdMoveTo, moveTo(nil, nil, ptr(closuredef.ThreeLevelAutoMedium))); got != im.StatusSuccess || !slices.Equal(m.calls, []string{"speed2"}) {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, nil, ptr(closuredef.ThreeLevelAutoMedium))); got != im.StatusSuccess || !slices.Equal(m.calls, []string{"speed2"}) {
 		t.Errorf("Speed alone = %v, calls %v", got, m.calls)
 	}
 	// Latch and Speed without their features: ignored; the request falls
 	// back to OverallTargetState.Position, null here, so nothing moves.
 	plain := &fullMover{}
 	ps := newFeatured(t, fPS, plain)
-	if got := invokeStatus(t, ps, clusterwire.ClosureControlCmdMoveTo, moveTo(nil, ptr(true), ptr(closuredef.ThreeLevelAutoHigh))); got != im.StatusSuccess || len(plain.calls) != 0 {
+	if got := invokeStatus(t, ps, closuredef.CmdMoveTo, moveTo(nil, ptr(true), ptr(closuredef.ThreeLevelAutoHigh))); got != im.StatusSuccess || len(plain.calls) != 0 {
 		t.Errorf("unserved Latch/Speed = %v, calls %v; want SUCCESS and nothing forwarded", got, plain.calls)
 	}
 	if tgt := readOverallTarget(t, ps); tgt.HasLatch || tgt.Speed != nil {
@@ -339,7 +338,7 @@ func TestClosureControlMoveToConstraintChip(t *testing.T) {
 func TestClosureControlSecureStateWithLatchChip(t *testing.T) {
 	t.Parallel()
 	s := newFeatured(t, fPS|fLT, &fullMover{modes: bothLatchModes})
-	closed := clusterwire.ClosureCurrentPositionFullyClosed
+	closed := closuredef.CurrentPositionFullyClosed
 	s.SetCurrentPosition(&closed)
 	if cur := readOverallCurrent(t, s); cur.SecureState != nil {
 		t.Errorf("SecureState with an unknown latch = %v, want null", *cur.SecureState)
@@ -365,16 +364,16 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 		{Latch: &spec.Nullable[bool]{Value: true}},
 		{Speed: ptr(closuredef.ThreeLevelAutoLow)},
 	} {
-		if err := ps.SetAttributes(map[datatype.AttributeID]any{clusterwire.ClosureControlAttrOverallCurrentState: st}); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := ps.SetAttributes(map[datatype.AttributeID]any{closuredef.AttrOverallCurrentState: st}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("PS-only report %+v: %v, want ErrInvalidValue", st, err)
 		}
 	}
 	m := &fullMover{modes: bothLatchModes}
 	s := newFeatured(t, fPS|fLT|fSP, m)
-	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdMoveTo, moveTo(nil, ptr(true), nil)); got != im.StatusSuccess {
+	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, ptr(true), nil)); got != im.StatusSuccess {
 		t.Fatalf("MoveTo latch = %v", got)
 	}
-	err := s.SetAttributes(map[datatype.AttributeID]any{clusterwire.ClosureControlAttrOverallCurrentState: closuredef.OverallCurrentStateStruct{
+	err := s.SetAttributes(map[datatype.AttributeID]any{closuredef.AttrOverallCurrentState: closuredef.OverallCurrentStateStruct{
 		Position: &spec.Nullable[closuredef.CurrentPositionEnum]{Value: closuredef.CurrentPositionFullyClosed},
 		Latch:    &spec.Nullable[bool]{Value: true},
 		Speed:    ptr(closuredef.ThreeLevelAutoHigh),
@@ -409,24 +408,24 @@ func TestClosureControlStateReadsByValue(t *testing.T) {
 	s := newFeatured(t, fPS|fLT|fSP, &fullMover{modes: bothLatchModes})
 	s.SetCurrentLatch(ptr(false))
 	latch := true
-	beforeCmd, _ := s.MatterRead(clusterwire.ClosureControlAttrOverallCurrentState)
-	if _, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, moveTo(nil, &latch, nil)); err != nil {
+	beforeCmd, _ := s.MatterRead(closuredef.AttrOverallCurrentState)
+	if _, err := s.MatterInvoke(context.Background(), closuredef.CmdMoveTo, moveTo(nil, &latch, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if afterCmd, _ := s.MatterRead(clusterwire.ClosureControlAttrOverallCurrentState); !reflect.DeepEqual(beforeCmd, afterCmd) {
+	if afterCmd, _ := s.MatterRead(closuredef.AttrOverallCurrentState); !reflect.DeepEqual(beforeCmd, afterCmd) {
 		t.Errorf("a MoveTo of the latch alone moved OverallCurrentState: %+v / %+v", beforeCmd, afterCmd)
 	}
-	before, _ := s.MatterRead(clusterwire.ClosureControlAttrOverallCurrentState)
+	before, _ := s.MatterRead(closuredef.AttrOverallCurrentState)
 	s.SetCurrentLatch(ptr(true))
-	if after, _ := s.MatterRead(clusterwire.ClosureControlAttrOverallCurrentState); reflect.DeepEqual(before, after) {
+	if after, _ := s.MatterRead(closuredef.AttrOverallCurrentState); reflect.DeepEqual(before, after) {
 		t.Error("a changed OverallCurrentState reads as before")
 	}
 	// An equal state set again — fresh pointers from the drive — reads as
 	// the state before.
-	again, _ := s.MatterRead(clusterwire.ClosureControlAttrOverallCurrentState)
+	again, _ := s.MatterRead(closuredef.AttrOverallCurrentState)
 	s.SetCurrentLatch(ptr(true))
 	s.SetCurrentSpeed(closuredef.ThreeLevelAutoAuto)
-	if now, _ := s.MatterRead(clusterwire.ClosureControlAttrOverallCurrentState); !reflect.DeepEqual(again, now) {
+	if now, _ := s.MatterRead(closuredef.AttrOverallCurrentState); !reflect.DeepEqual(again, now) {
 		t.Errorf("an equal state reads differently: %+v / %+v", again, now)
 	}
 	// A read does not alias the state: writing through it changes nothing.
@@ -435,13 +434,13 @@ func TestClosureControlStateReadsByValue(t *testing.T) {
 	if cur := readOverallCurrent(t, s); cur.Latch == nil || !*cur.Latch {
 		t.Errorf("a write through a read value reached the state: %+v", cur)
 	}
-	tgt, _ := s.MatterRead(clusterwire.ClosureControlAttrOverallTargetState)
-	tgtState, ok := tgt.(*clusterwire.ClosureOverallTargetState)
+	tgt, _ := s.MatterRead(closuredef.AttrOverallTargetState)
+	tgtState, ok := tgt.(*closuredef.OverallTargetStateStruct)
 	if !ok || tgtState.Speed == nil {
 		t.Fatalf("OverallTargetState = %#v", tgt)
 	}
 	*tgtState.Speed = closuredef.ThreeLevelAutoHigh
-	if again, _ := s.MatterRead(clusterwire.ClosureControlAttrOverallTargetState); *again.(*clusterwire.ClosureOverallTargetState).Speed == closuredef.ThreeLevelAutoHigh {
+	if again, _ := s.MatterRead(closuredef.AttrOverallTargetState); *again.(*closuredef.OverallTargetStateStruct).Speed == closuredef.ThreeLevelAutoHigh {
 		t.Error("a write through a read OverallTargetState reached the state")
 	}
 }

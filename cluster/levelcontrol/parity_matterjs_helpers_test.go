@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -114,7 +115,7 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 func (l *nodeLight) invoke(t *testing.T, cmd datatype.CommandID, fields any) {
 	t.Helper()
 	if err := l.dev.Act(func(*node.Node) error {
-		_, err := l.srv.MatterInvoke(context.Background(), cmd, fields)
+		_, err := l.srv.MatterInvoke(context.Background(), cmd, forCommand(cmd, fields))
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -141,3 +142,28 @@ func (l *nodeLight) mireds(t *testing.T) uint16 {
 
 // colorTemperatureMireds is ColorControl's ColorTemperatureMireds (0x0007).
 const colorTemperatureMireds uint32 = 0x0007
+
+// forCommand is req as the request cmd takes: a WithOnOff command takes
+// its own generated request, whose payload the plain one shares, so a
+// table written in the plain requests reaches either command.
+func forCommand(cmd datatype.CommandID, req any) any {
+	switch cmd {
+	case levelcontrol.CmdMoveToLevelWithOnOff:
+		if r, ok := req.(lvldef.MoveToLevelRequest); ok {
+			return lvldef.MoveToLevelWithOnOffRequest(r)
+		}
+	case levelcontrol.CmdMoveWithOnOff:
+		if r, ok := req.(lvldef.MoveRequest); ok {
+			return lvldef.MoveWithOnOffRequest(r)
+		}
+	case levelcontrol.CmdStepWithOnOff:
+		if r, ok := req.(lvldef.StepRequest); ok {
+			return lvldef.StepWithOnOffRequest(r)
+		}
+	case levelcontrol.CmdStopWithOnOff:
+		if r, ok := req.(lvldef.StopRequest); ok {
+			return lvldef.StopWithOnOffRequest(r)
+		}
+	}
+	return req
+}

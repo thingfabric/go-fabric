@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -31,7 +31,7 @@ func moveTo(level uint8) spectest.OriginCase {
 		Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			ctx := contract.WithOrigin(context.Background(), contract.OriginCommand)
-			if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: level, OptionsMask: levelcontrol.OptionExecuteIfOff, OptionsOverride: levelcontrol.OptionExecuteIfOff}); err != nil {
+			if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: level, OptionsMask: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff), OptionsOverride: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff), TransitionTime: spec.NullOf[uint16]()}); err != nil {
 				tb.Fatal(err)
 			}
 		},
@@ -171,7 +171,7 @@ func TestHostSeesEveryStepOfATransition(t *testing.T) {
 		srv := engineServer(d, nil)
 		host := observe(t, srv)
 		onWire := listen(t, srv)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 254, TransitionTime: u16(50)}); err != nil {
+		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 254, TransitionTime: nullable(u16(50))}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(10 * time.Second)

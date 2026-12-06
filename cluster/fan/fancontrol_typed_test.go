@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -26,7 +25,7 @@ import (
 func TestTypedFanServer(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	d := &device{st: fandef.State{FanMode: fan.FanModeLow, PercentSetting: u8(30), PercentCurrent: 30}}
+	d := &device{st: fandef.State{FanMode: fandef.FanModeLow, PercentSetting: u8(30), PercentCurrent: 30}}
 	srv := newFull(t, d)
 	s := fandef.Wrap(srv)
 
@@ -60,7 +59,7 @@ func TestTypedFanServer(t *testing.T) {
 	}
 	applied := len(d.applied)
 	req := fandef.StepRequest{Direction: fandef.StepDirectionIncrease}
-	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, &req); err != nil {
+	if _, err := srv.MatterInvoke(ctx, fandef.CmdStep, &req); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 1 || got[0].Direction != fandef.StepDirectionIncrease || len(d.applied) != applied {
@@ -70,7 +69,7 @@ func TestTypedFanServer(t *testing.T) {
 	if err := s.HandleStep(nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, req); err != nil {
+	if _, err := srv.MatterInvoke(ctx, fandef.CmdStep, req); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 1 || len(d.applied) != applied+1 {
@@ -93,16 +92,16 @@ func TestTypedFanServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	applied = len(d.applied)
-	if err := srv.MatterWrite(ctx, fan.AttrPercentSetting, uint64(90)); !errors.Is(err, refusal) {
+	if err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(90)); !errors.Is(err, refusal) {
 		t.Errorf("vetoed write: %v", err)
 	}
 	if len(d.applied) != applied {
 		t.Error("a vetoed write reached the StateSource")
 	}
-	if err := srv.MatterWrite(ctx, fan.AttrPercentSetting, uint64(40)); err != nil || len(d.applied) != applied+1 {
+	if err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(40)); err != nil || len(d.applied) != applied+1 {
 		t.Errorf("an accepted write: %v, %d applied", err, len(d.applied)-applied)
 	}
-	if len(seen) != 2 || datatype.AttributeID(seen[0]) != fan.AttrPercentSetting {
+	if len(seen) != 2 || datatype.AttributeID(seen[0]) != fandef.AttrPercentSetting {
 		t.Errorf("the veto saw %v", seen)
 	}
 
@@ -113,29 +112,29 @@ func TestTypedFanServer(t *testing.T) {
 
 // TestStepRequestForms pins the Step payload forms: the generated request
 // by value and by pointer (absent LowestOff reads as true,
-// fan-control.element.ts:73) and the earlier clusterwire form.
+// fan-control.element.ts:73, a present one is taken).
 func TestStepRequestForms(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := &stepper{plainDevice: plainDevice{d: &device{}}}
-	srv, err := fan.NewServer(fan.Config{Source: st, Stepper: st, Features: fan.FeatureStep, Sequence: fan.SequenceOffLowMedHigh})
+	srv, err := fan.NewServer(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wrap := true
+	wrap, lowestOff := true, false
 	for _, fields := range []any{
 		fandef.StepRequest{Direction: fandef.StepDirectionDecrease},
 		&fandef.StepRequest{Direction: fandef.StepDirectionIncrease, Wrap: &wrap},
-		clusterwire.FanStepRequest{Direction: fan.StepIncrease, LowestOff: false},
+		fandef.StepRequest{Direction: fandef.StepDirectionIncrease, LowestOff: &lowestOff},
 	} {
-		if _, err := srv.MatterInvoke(ctx, fan.CmdStep, fields); err != nil {
+		if _, err := srv.MatterInvoke(ctx, fandef.CmdStep, fields); err != nil {
 			t.Fatalf("%T: %v", fields, err)
 		}
 	}
-	want := []clusterwire.FanStepRequest{
-		{Direction: fan.StepDecrease, LowestOff: true},
-		{Direction: fan.StepIncrease, Wrap: true, LowestOff: true},
-		{Direction: fan.StepIncrease},
+	want := []stepCall{
+		{Direction: fandef.StepDirectionDecrease, LowestOff: true},
+		{Direction: fandef.StepDirectionIncrease, Wrap: true, LowestOff: true},
+		{Direction: fandef.StepDirectionIncrease},
 	}
 	if len(st.steps) != len(want) {
 		t.Fatalf("steps %+v", st.steps)
@@ -145,7 +144,7 @@ func TestStepRequestForms(t *testing.T) {
 			t.Errorf("step %d: %+v, want %+v", i, st.steps[i], want[i])
 		}
 	}
-	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, (*fandef.StepRequest)(nil)); statusOf(t, err) != im.StatusInvalidCommand {
+	if _, err := srv.MatterInvoke(ctx, fandef.CmdStep, (*fandef.StepRequest)(nil)); statusOf(t, err) != im.StatusInvalidCommand {
 		t.Errorf("nil pointer: %v", err)
 	}
 }

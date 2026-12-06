@@ -69,7 +69,7 @@ func TestOverlappingRefreshesKeepTheNewestBaseline(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		src := &gatedSource{entered: make(chan struct{}), release: make(chan struct{})}
-		srv, err := alarm.NewServer(alarm.Config{Source: src, Features: alarm.FeatureSmokeAlarm})
+		srv, err := alarm.NewServer(alarm.Config{Source: src, Features: smokedef.FeatureSmokeAlarm})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -88,7 +88,7 @@ func TestOverlappingRefreshesKeepTheNewestBaseline(t *testing.T) {
 		close(src.release)
 		<-first
 		<-second
-		want := []uint32{uint32(alarm.EventSmokeAlarm), uint32(alarm.EventAllClear)}
+		want := []uint32{uint32(smokedef.EventSmokeAlarm), uint32(smokedef.EventAllClear)}
 		if got := ev.seen(); !slices.Equal(got, want) {
 			t.Fatalf("events %v after both refreshes, want %v (SmokeAlarm, then AllClear)", got, want)
 		}

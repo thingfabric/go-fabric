@@ -112,9 +112,8 @@ func TestChangeToModeRejectsMalformedPayloads(t *testing.T) {
 		fields any
 		want   string
 	}{
-		{"nil request pointer", nilReq, "carried no fields"},
-		{"missing NewMode", map[uint8]any{}, "missing the mandatory NewMode"},
-		{"NewMode of the wrong type", map[uint8]any{modeselect.ChangeToModeFieldNewMode: "one"}, "want a uint8"},
+		{"nil request pointer", nilReq, "expected ChangeToModeRequest"},
+		{"tag map", map[uint8]any{0: uint64(1)}, "expected ChangeToModeRequest"},
 		{"unknown payload type", 42, "expected ChangeToModeRequest"},
 	}
 	for _, tt := range tests {

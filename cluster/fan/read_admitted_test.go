@@ -18,7 +18,7 @@ import (
 func TestReadServesOnlyAdmittedFanModeAndAirflow(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	srv, err := fan.NewServer(fan.Config{Source: d, Features: fan.FeatureAirflowDirection, Sequence: fan.SequenceOffLowMedHigh})
+	srv, err := fan.NewServer(fan.Config{Source: d, Features: fandef.FeatureAirflowDirection, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,8 +28,8 @@ func TestReadServesOnlyAdmittedFanModeAndAirflow(t *testing.T) {
 		d.mu.Unlock()
 	}
 	read := func() (any, any) {
-		m, _ := srv.MatterRead(fan.AttrFanMode)
-		a, _ := srv.MatterRead(fan.AttrAirflowDirection)
+		m, _ := srv.MatterRead(fandef.AttrFanMode)
+		a, _ := srv.MatterRead(fandef.AttrAirflowDirection)
 		return m, a
 	}
 	report(9, 5)

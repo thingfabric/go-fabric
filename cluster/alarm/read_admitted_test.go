@@ -20,16 +20,16 @@ func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 	d := &device{}
 	srv, err := alarm.NewServer(alarm.Config{
 		Source:   d,
-		Features: alarm.FeatureSmokeAlarm | alarm.FeatureCOAlarm,
+		Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
 		Optional: everyOptional,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	attrs := []datatype.AttributeID{
-		alarm.AttrSmokeState, alarm.AttrCOState, alarm.AttrBatteryAlert, alarm.AttrDeviceMuted,
-		alarm.AttrEndOfServiceAlert, alarm.AttrInterconnectSmokeAlarm, alarm.AttrInterconnectCOAlarm,
-		alarm.AttrContaminationState, alarm.AttrSmokeSensitivityLevel,
+		smokedef.AttrSmokeState, smokedef.AttrCoState, smokedef.AttrBatteryAlert, smokedef.AttrDeviceMuted,
+		smokedef.AttrEndOfServiceAlert, smokedef.AttrInterconnectSmokeAlarm, smokedef.AttrInterconnectCoAlarm,
+		smokedef.AttrContaminationState, smokedef.AttrSmokeSensitivityLevel,
 	}
 	read := func(id uint32) uint8 {
 		v, _ := srv.MatterRead(datatype.AttributeID(id))

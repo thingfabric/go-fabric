@@ -6,6 +6,7 @@ package modebase_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -25,8 +26,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/modebase"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -89,13 +90,68 @@ func newRun(t *testing.T, c *changer) *modebase.Server {
 	return srv
 }
 
-func change(t *testing.T, srv *modebase.Server, mode uint8) clusterwire.ChangeToModeResponse {
+func change(t *testing.T, srv *modebase.Server, mode uint8) modeResponse {
 	t.Helper()
 	resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, changeRequest(srv, mode))
 	if err != nil {
 		t.Fatalf("ChangeToMode %d: %v", mode, err)
 	}
-	return resp.(clusterwire.ChangeToModeResponse)
+	r, ok := responseOf(srv, resp)
+	if !ok {
+		t.Fatalf("ChangeToMode %d answered %T, not the cluster's own ChangeToModeResponse", mode, resp)
+	}
+	return r
+}
+
+// modeResponse is a ChangeToModeResponse with the derivation's types
+// taken off, so one comparison serves every derivation.
+type modeResponse struct {
+	Status     uint8
+	StatusText string
+}
+
+// responseOf reads resp as srv's own generated ChangeToModeResponse: a
+// spec.ResponsePayload naming srv's cluster and ChangeToModeResponse
+// (0x01), with the Status and StatusText fields every derivation
+// generates.
+func responseOf(srv *modebase.Server, resp any) (modeResponse, bool) {
+	p, ok := resp.(spec.ResponsePayload)
+	if !ok {
+		return modeResponse{}, false
+	}
+	if clusterID, cmd := p.ResponseCommand(); clusterID != srv.MatterClusterID() || cmd != 0x01 {
+		return modeResponse{}, false
+	}
+	v := reflect.ValueOf(resp)
+	return modeResponse{Status: uint8(v.FieldByName("Status").Uint()), StatusText: v.FieldByName("StatusText").String()}, true
+}
+
+// supportedModes reads srv's SupportedModes, a list of the derivation's
+// generated ModeOptionStruct, back as [modebase.ModeOption]s.
+func supportedModes(t *testing.T, srv *modebase.Server) []modebase.ModeOption {
+	t.Helper()
+	v, _ := srv.MatterRead(modebase.AttrSupportedModes)
+	list := reflect.ValueOf(v)
+	if list.Kind() != reflect.Slice || list.Type().Elem().Name() != "ModeOptionStruct" ||
+		list.Type().Elem().PkgPath() == "thingfabric.dev/go-fabric/cluster/wire" {
+		t.Fatalf("SupportedModes is %T, want the derivation's generated []ModeOptionStruct", v)
+	}
+	out := make([]modebase.ModeOption, list.Len())
+	for i := range out {
+		e := list.Index(i)
+		out[i] = modebase.ModeOption{Label: e.FieldByName("Label").String(), Mode: uint8(e.FieldByName("Mode").Uint())}
+		tags := e.FieldByName("ModeTags")
+		for j := range tags.Len() {
+			tag := tags.Index(j)
+			mt := modebase.ModeTag{Value: uint16(tag.FieldByName("Value").Uint())}
+			if mfg := tag.FieldByName("MfgCode"); !mfg.IsNil() {
+				id := datatype.VendorID(mfg.Elem().Uint())
+				mt.MfgCode = &id
+			}
+			out[i].Tags = append(out[i].Tags, mt)
+		}
+	}
+	return out
 }
 
 func current(srv *modebase.Server) uint8 {
@@ -181,9 +237,8 @@ func TestReadsAndLists(t *testing.T) {
 		if current(srv) != tc.modes[1].Mode {
 			t.Errorf("0x%04X CurrentMode %d", tc.id, current(srv))
 		}
-		v, _ := srv.MatterRead(modebase.AttrSupportedModes)
-		list := v.([]clusterwire.ModeOptionStruct)
-		if len(list) != len(tc.modes) || list[0].Label != tc.modes[0].Label || list[0].ModeTags[0].Value != tc.modes[0].Tags[0].Value {
+		list := supportedModes(t, srv)
+		if !reflect.DeepEqual(list, tc.modes) {
 			t.Errorf("0x%04X SupportedModes %+v", tc.id, list)
 		}
 		if !slices.Equal(srv.MatterAttributes(), []datatype.AttributeID{0, 1}) || !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{1}) ||
@@ -216,11 +271,11 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 
 	// The current mode: Success, the device is not asked.
-	if r := change(t, srv, 0); r != (clusterwire.ChangeToModeResponse{Status: 0}) || len(c.asked) != 0 {
+	if r := change(t, srv, 0); r != (modeResponse{Status: 0}) || len(c.asked) != 0 {
 		t.Errorf("current mode: %+v, asked %v", r, c.asked)
 	}
 	// An unsupported mode: UnsupportedMode with matter.js's text.
-	if r := change(t, srv, 9); r != (clusterwire.ChangeToModeResponse{Status: 1, StatusText: "Unsupported mode: 9"}) || len(c.asked) != 0 {
+	if r := change(t, srv, 9); r != (modeResponse{Status: 1, StatusText: "Unsupported mode: 9"}) || len(c.asked) != 0 {
 		t.Errorf("unsupported mode: %+v", r)
 	}
 	// The device accepts: CurrentMode moves, a change is reported.
@@ -362,4 +417,11 @@ func changeRequest(srv *modebase.Server, mode uint8) any {
 	default:
 		return deviceenergymanagementmode.ChangeToModeRequest{NewMode: mode}
 	}
+}
+
+// isResponse reports whether resp is srv's own ChangeToModeResponse
+// carrying want.
+func isResponse(srv *modebase.Server, resp any, want modeResponse) bool {
+	r, ok := responseOf(srv, resp)
+	return ok && r == want
 }

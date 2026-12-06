@@ -88,13 +88,6 @@ const (
 	CmdClose = valvedef.CmdClose
 )
 
-// Open command field tags of the tag map an in-process caller hands over
-// (element :61-62).
-const (
-	openFieldOpenDuration uint8 = 0
-	openFieldTargetLevel  uint8 = 1
-)
-
 // FeatureMap bits. TS carries conformance "desc" and constraint "0"; LVL
 // carries "O" and constraint "1" (element :24-25).
 const (
@@ -702,29 +695,20 @@ func (s *Server) setAutoClose(at *uint64) {
 	s.mu.Unlock()
 }
 
-// openRequestFrom normalises the payload the bridge hands over. The
-// bridge decodes the request through the generated definition into a
-// [OpenRequest], with matter.js's field checks (OpenDuration "min
-// 1", TargetLevel "1 to 100"); an in-process caller may hand over the
-// tag-keyed map, and a parameterless Open arrives as nil.
+// openRequestFrom reads the Open request: the generated [OpenRequest], by
+// value or by pointer ([specserver.RequestOf]) — what the bridge decodes
+// through the definition, with matter.js's field checks (OpenDuration "min
+// 1", TargetLevel "1 to 100"), and what an in-process caller builds. A
+// parameterless Open arrives as nil (or a nil pointer); any other payload
+// is INVALID_COMMAND.
 func openRequestFrom(fields any) (OpenRequest, error) {
-	switch v := fields.(type) {
-	case nil:
-		return OpenRequest{}, nil
-	case OpenRequest:
-		return openRequestFromGenerated(v)
-	case *OpenRequest:
-		if v == nil {
-			return OpenRequest{}, nil
-		}
-		return openRequestFromGenerated(*v)
-	case map[uint8]any:
-		return openRequestFromTagMap(v)
-	default:
-		return OpenRequest{}, fmt.Errorf(
-			"valve: Open expected valve.OpenRequest or map[uint8]any, got %T", fields,
-		)
+	if r, ok := specserver.RequestOf[OpenRequest](fields); ok {
+		return openRequestFromGenerated(r)
 	}
+	if p, isPtr := fields.(*OpenRequest); fields == nil || (isPtr && p == nil) {
+		return OpenRequest{}, nil
+	}
+	return OpenRequest{}, spec.Errorf(im.StatusInvalidCommand, "valve: Open expected valve.OpenRequest, got %T", fields)
 }
 
 // openRequestFromGenerated takes a decoded request as it is: an absent
@@ -738,82 +722,6 @@ func openRequestFromGenerated(r OpenRequest) (OpenRequest, error) { return r, ni
 // got told was impossible.
 var errTargetLevel = constraintError{
 	"valve: Open carries TargetLevel, which needs the Level feature this server does not advertise",
-}
-
-// openRequestFromTagMap reads the Open command's two fields out of the
-// generic tag map. Unsigned TLV integers surface as uint64 there
-// (bridge/fields_reader.go decodeGenericTagMap), and an explicit null
-// keeps its tag with a nil value — which is how presence stays
-// distinguishable from absence.
-func openRequestFromTagMap(m map[uint8]any) (OpenRequest, error) {
-	var req OpenRequest
-	if raw, present := m[openFieldTargetLevel]; present {
-		// percent, constraint "1 to 100" (element :62).
-		level, ok := asUint32(raw)
-		if !ok || level < 1 || level > uint32(maxLevel) {
-			return req, constraintError{fmt.Sprintf("valve: Open TargetLevel violates constraint 1 to 100: %v", raw)}
-		}
-		l := uint8(level)
-		req.TargetLevel = &l
-	}
-	raw, present := m[openFieldOpenDuration]
-	if !present {
-		return req, nil
-	}
-	if raw == nil {
-		req.OpenDuration = &spec.Nullable[uint32]{Null: true}
-		return req, nil
-	}
-	seconds, ok := asUint32(raw)
-	if !ok {
-		return req, constraintError{fmt.Sprintf("valve: Open OpenDuration expected a number, got %T", raw)}
-	}
-	if seconds < 1 {
-		// constraint "min 1" (element :61).
-		return req, constraintError{"valve: Open OpenDuration violates constraint min 1"}
-	}
-	req.OpenDuration = &spec.Nullable[uint32]{Value: seconds}
-	return req, nil
-}
-
-// asUint32 narrows a decoded wire value to the uint32 an elapsed-s field
-// carries. The bridge surfaces unsigned TLV integers as uint64 and
-// signed ones as int64 (bridge/attribute_value_reader.go
-// primitiveAttributeValue), so a strict type assertion on uint32 would
-// reject every value that actually arrives. Out-of-range and negative
-// values are rejected rather than wrapped.
-func asUint32(v any) (uint32, bool) {
-	const maxUint32 = int64(^uint32(0))
-	var n int64
-	switch x := v.(type) {
-	case uint8:
-		n = int64(x)
-	case uint16:
-		n = int64(x)
-	case uint32:
-		n = int64(x)
-	case uint64:
-		if x > uint64(maxUint32) {
-			return 0, false
-		}
-		n = int64(x) //nolint:gosec // range-checked against uint32 max on the line above
-	case int:
-		n = int64(x)
-	case int8:
-		n = int64(x)
-	case int16:
-		n = int64(x)
-	case int32:
-		n = int64(x)
-	case int64:
-		n = x
-	default:
-		return 0, false
-	}
-	if n < 0 || n > maxUint32 {
-		return 0, false
-	}
-	return uint32(n), true //nolint:gosec // range-checked against 0 and uint32 max above
 }
 
 // MatterReportable lists the attributes that move while the valve runs:

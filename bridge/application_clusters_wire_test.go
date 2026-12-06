@@ -19,6 +19,8 @@ import (
 	"sync"
 	"testing"
 
+	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -26,7 +28,6 @@ import (
 	matterfan "thingfabric.dev/go-fabric/cluster/fan"
 	matterpump "thingfabric.dev/go-fabric/cluster/pump"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
@@ -182,7 +183,7 @@ func (d *smokeDevice) SelfTest(context.Context) error {
 	return nil
 }
 
-func (d *smokeDevice) SetSmokeSensitivityLevel(_ context.Context, level matteralarm.Sensitivity) error {
+func (d *smokeDevice) SetSmokeSensitivityLevel(_ context.Context, level smokedef.SensitivityEnum) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.st.SmokeSensitivityLevel = level
@@ -192,10 +193,10 @@ func (d *smokeDevice) SetSmokeSensitivityLevel(_ context.Context, level matteral
 func TestSmokeCoAlarmOverTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		dev := &smokeDevice{st: smokedef.State{SmokeSensitivityLevel: matteralarm.SensitivityStandard}}
+		dev := &smokeDevice{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}}
 		srv, err := matteralarm.NewServer(matteralarm.Config{
 			Source:   dev,
-			Features: matteralarm.FeatureSmokeAlarm | matteralarm.FeatureCOAlarm,
+			Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
 			Optional: matteralarm.OptionalSmokeSensitivityLevel,
 		})
 		if err != nil {
@@ -205,35 +206,35 @@ func TestSmokeCoAlarmOverTheWire(t *testing.T) {
 		ep := h.endpoints[uint16(matteralarm.DeviceTypeSmokeCoAlarm)]
 
 		// SelfTestRequest: accepted, reaches the device, then Testing.
-		if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), matteralarm.ClusterID, matteralarm.CmdSelfTestRequest, nil)); !isStatus || status != im.StatusSuccess {
+		if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.CmdSelfTestRequest, nil)); !isStatus || status != im.StatusSuccess {
 			t.Fatalf("SelfTestRequest = %v (status=%v)", status, isStatus)
 		}
 		if dev.selfTests != 1 {
 			t.Fatalf("device saw %d self-tests, want 1", dev.selfTests)
 		}
-		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), matteralarm.ClusterID, matteralarm.AttrExpressedState); data.El.Uint != uint64(matteralarm.ExpressedTesting) {
+		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.AttrExpressedState); data.El.Uint != uint64(smokedef.ExpressedStateTesting) {
 			t.Errorf("ExpressedState over the wire = %d, want Testing", data.El.Uint)
 		}
 		// A second request while testing: Busy.
-		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), matteralarm.ClusterID, matteralarm.CmdSelfTestRequest, nil)); status != im.StatusBusy {
+		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.CmdSelfTestRequest, nil)); status != im.StatusBusy {
 			t.Errorf("SelfTestRequest while testing = %v, want Busy", status)
 		}
 
 		// SmokeSensitivityLevel: a write lands, an out-of-enum one does not.
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), matteralarm.ClusterID, matteralarm.AttrSmokeSensitivityLevel, func(enc *tlv.Encoder, tag tlv.Tag) {
-			enc.PutUint(tag, uint64(matteralarm.SensitivityHigh))
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.AttrSmokeSensitivityLevel, func(enc *tlv.Encoder, tag tlv.Tag) {
+			enc.PutUint(tag, uint64(smokedef.SensitivityHigh))
 		}); st != 0 {
 			t.Fatalf("SmokeSensitivityLevel write status 0x%02X", st)
 		}
-		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), matteralarm.ClusterID, matteralarm.AttrSmokeSensitivityLevel); data.El.Uint != uint64(matteralarm.SensitivityHigh) {
+		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.AttrSmokeSensitivityLevel); data.El.Uint != uint64(smokedef.SensitivityHigh) {
 			t.Errorf("SmokeSensitivityLevel read back %d", data.El.Uint)
 		}
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), matteralarm.ClusterID, matteralarm.AttrSmokeSensitivityLevel, func(enc *tlv.Encoder, tag tlv.Tag) {
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.AttrSmokeSensitivityLevel, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 7)
 		}); st != uint64(im.StatusConstraintError) {
 			t.Errorf("out-of-enum write status 0x%02X, want ConstraintError", st)
 		}
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), matteralarm.ClusterID, matteralarm.AttrExpressedState, func(enc *tlv.Encoder, tag tlv.Tag) {
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), smokedef.ClusterID, smokedef.AttrExpressedState, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 0)
 		}); st != uint64(im.StatusUnsupportedWrite) {
 			t.Errorf("ExpressedState write status 0x%02X, want UnsupportedWrite", st)
@@ -243,19 +244,19 @@ func TestSmokeCoAlarmOverTheWire(t *testing.T) {
 		// was wired into the host's instance at reassembly.
 		dev.mu.Lock()
 		dev.st.TestInProgress = false
-		dev.st.SmokeState = matteralarm.AlarmCritical
+		dev.st.SmokeState = smokedef.AlarmStateCritical
 		dev.mu.Unlock()
 		srv.Refresh()
-		events := h.readEvents(datatype.EndpointNumber(ep), matteralarm.ClusterID)
+		events := h.readEvents(datatype.EndpointNumber(ep), smokedef.ClusterID)
 		var gotSmoke, gotComplete bool
 		for _, ev := range events {
 			switch datatype.EventID(ev.id) {
-			case matteralarm.EventSmokeAlarm:
+			case smokedef.EventSmokeAlarm:
 				gotSmoke = true
-				if ev.data.El.Type != tlv.TypeStructure || ev.data.mustChild(t, 0).El.Uint != uint64(matteralarm.AlarmCritical) {
+				if ev.data.El.Type != tlv.TypeStructure || ev.data.mustChild(t, 0).El.Uint != uint64(smokedef.AlarmStateCritical) {
 					t.Errorf("SmokeAlarm data = %+v, want {0: Critical}", ev.data)
 				}
-			case matteralarm.EventSelfTestComplete:
+			case smokedef.EventSelfTestComplete:
 				gotComplete = true
 				if ev.data.El.Type != tlv.TypeStructure || len(ev.data.Children) != 0 {
 					t.Errorf("SelfTestComplete data = %+v, want an empty structure", ev.data)
@@ -281,11 +282,11 @@ func TestApplicationValueWriterEncodesEventPayloads(t *testing.T) {
 		}
 		return decodeTLVTree(t, b)
 	}
-	n := encode(clusterwire.FieldlessEvent{})
+	n := encode(smokedef.HardwareFaultEvent{})
 	if n.El.Type != tlv.TypeStructure || len(n.Children) != 0 {
-		t.Errorf("FieldlessEvent = %+v, want an empty structure", n)
+		t.Errorf("HardwareFaultEvent = %+v, want an empty structure", n)
 	}
-	n = encode(matteralarm.AlarmSeverityEvent{AlarmSeverityLevel: matteralarm.AlarmWarning})
+	n = encode(smokedef.SmokeAlarmEvent{AlarmSeverityLevel: smokedef.AlarmStateWarning})
 	if n.El.Type != tlv.TypeStructure || len(n.Children) != 1 || n.mustChild(t, 0).El.Uint != 1 {
 		t.Errorf("AlarmSeverityEvent = %+v, want {0: 1}", n)
 	}
@@ -334,8 +335,8 @@ func TestFanControlOverTheWire(t *testing.T) {
 		dev := &fanDevice{}
 		srv, err := matterfan.NewServer(matterfan.Config{
 			Source:   dev,
-			Features: matterfan.FeatureMultiSpeed | matterfan.FeatureAuto | matterfan.FeatureStep,
-			Sequence: matterfan.SequenceOffLowMedHighAuto, SpeedMax: 4,
+			Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
+			Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
 			DeviceType: matterfan.DeviceTypeFan,
 		})
 		if err != nil {
@@ -345,37 +346,37 @@ func TestFanControlOverTheWire(t *testing.T) {
 		ep := h.endpoints[uint16(matterfan.DeviceTypeFan)]
 
 		// PercentSetting 50 → SpeedSetting ceil(4 × 0.5) = 2, read back.
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), matterfan.ClusterID, matterfan.AttrPercentSetting, func(enc *tlv.Encoder, tag tlv.Tag) {
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.AttrPercentSetting, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 50)
 		}); st != 0 {
 			t.Fatalf("PercentSetting write status 0x%02X", st)
 		}
-		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), matterfan.ClusterID, matterfan.AttrSpeedSetting); data.El.Uint != 2 {
+		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.AttrSpeedSetting); data.El.Uint != 2 {
 			t.Errorf("SpeedSetting after PercentSetting 50 = %d, want 2", data.El.Uint)
 		}
 		// A null PercentSetting write succeeds and changes nothing.
 		n := len(dev.applied)
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), matterfan.ClusterID, matterfan.AttrPercentSetting, func(enc *tlv.Encoder, tag tlv.Tag) {
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.AttrPercentSetting, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutNull(tag)
 		}); st != 0 || len(dev.applied) != n {
 			t.Errorf("null PercentSetting write status 0x%02X, applied %d → %d", st, n, len(dev.applied))
 		}
 		// FanMode Auto → both settings null on the wire.
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), matterfan.ClusterID, matterfan.AttrFanMode, func(enc *tlv.Encoder, tag tlv.Tag) {
-			enc.PutUint(tag, uint64(matterfan.FanModeAuto))
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.AttrFanMode, func(enc *tlv.Encoder, tag tlv.Tag) {
+			enc.PutUint(tag, uint64(fandef.FanModeAuto))
 		}); st != 0 {
 			t.Fatalf("FanMode write status 0x%02X", st)
 		}
-		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), matterfan.ClusterID, matterfan.AttrPercentSetting); !data.El.IsNull {
+		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.AttrPercentSetting); !data.El.IsNull {
 			t.Errorf("PercentSetting in Auto = %+v, want null", data.El)
 		}
 		// Out-of-range writes.
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), matterfan.ClusterID, matterfan.AttrSpeedSetting, func(enc *tlv.Encoder, tag tlv.Tag) {
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.AttrSpeedSetting, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 5)
 		}); st != uint64(im.StatusConstraintError) {
 			t.Errorf("SpeedSetting 5 > SpeedMax status 0x%02X", st)
 		}
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), matterfan.ClusterID, matterfan.AttrSpeedMax, func(enc *tlv.Encoder, tag tlv.Tag) {
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.AttrSpeedMax, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 3)
 		}); st != uint64(im.StatusUnsupportedWrite) {
 			t.Errorf("SpeedMax write status 0x%02X, want UnsupportedWrite", st)
@@ -386,23 +387,23 @@ func TestFanControlOverTheWire(t *testing.T) {
 		dev.mu.Lock()
 		dev.st.SpeedSetting = new(uint8)
 		dev.mu.Unlock()
-		if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), matterfan.ClusterID, matterfan.CmdStep, func(enc *tlv.Encoder) {
-			enc.PutUint(tlv.ContextTag(0), uint64(matterfan.StepDecrease))
+		if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.CmdStep, func(enc *tlv.Encoder) {
+			enc.PutUint(tlv.ContextTag(0), uint64(fandef.StepDirectionDecrease))
 			enc.PutBool(tlv.ContextTag(1), true)
 		})); !isStatus || status != im.StatusSuccess {
 			t.Fatalf("Step = %v", status)
 		}
-		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), matterfan.ClusterID, matterfan.AttrSpeedSetting); data.El.Uint != 4 {
+		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.AttrSpeedSetting); data.El.Uint != 4 {
 			t.Errorf("SpeedSetting after a wrapping Step down = %d, want 4", data.El.Uint)
 		}
 		// A Step without its mandatory Direction: InvalidCommand.
-		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), matterfan.ClusterID, matterfan.CmdStep, func(enc *tlv.Encoder) {
+		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.CmdStep, func(enc *tlv.Encoder) {
 			enc.PutBool(tlv.ContextTag(1), true)
 		})); status != im.StatusInvalidCommand {
 			t.Errorf("Step without Direction = %v, want InvalidCommand", status)
 		}
 		// An undefined Direction: ConstraintError.
-		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), matterfan.ClusterID, matterfan.CmdStep, func(enc *tlv.Encoder) {
+		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), fandef.ClusterID, fandef.CmdStep, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 2)
 		})); status != im.StatusConstraintError {
 			t.Errorf("Step Direction 2 = %v, want ConstraintError", status)
@@ -468,16 +469,16 @@ func TestFanStepDecoderRejectsMalformedFields(t *testing.T) {
 // pumpDevice is a host pump.
 type pumpDevice struct {
 	mu sync.Mutex
-	st matterpump.State
+	st pumpdef.State
 }
 
-func (d *pumpDevice) PumpState() matterpump.State {
+func (d *pumpDevice) PumpState() pumpdef.State {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.st
 }
 
-func (d *pumpDevice) SetOperationMode(_ context.Context, m matterpump.OperationMode) error {
+func (d *pumpDevice) SetOperationMode(_ context.Context, m pumpdef.OperationModeEnum) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.st.OperationMode = m
@@ -503,9 +504,9 @@ func TestPumpOverTheWire(t *testing.T) {
 		dev := &pumpDevice{}
 		srv, err := matterpump.NewServer(matterpump.Config{
 			Source:   dev,
-			Features: matterpump.FeatureConstantSpeed,
+			Features: pumpdef.FeatureConstantSpeed,
 			Limits:   matterpump.Limits{MaxSpeed: new(uint16)},
-			Events:   []datatype.EventID{matterpump.EventDryRunning},
+			Events:   []datatype.EventID{pumpdef.EventDryRunning},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -514,33 +515,33 @@ func TestPumpOverTheWire(t *testing.T) {
 		ep := h.endpoints[uint16(matterpump.DeviceTypePump)]
 
 		// OperationMode Maximum (SPD) lands; Local (no LOCAL) does not.
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), matterpump.ClusterID, matterpump.AttrOperationMode, func(enc *tlv.Encoder, tag tlv.Tag) {
-			enc.PutUint(tag, uint64(matterpump.OperationMaximum))
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), pumpdef.ClusterID, pumpdef.AttrOperationMode, func(enc *tlv.Encoder, tag tlv.Tag) {
+			enc.PutUint(tag, uint64(pumpdef.OperationModeMaximum))
 		}); st != 0 {
 			t.Fatalf("OperationMode write status 0x%02X", st)
 		}
-		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), matterpump.ClusterID, matterpump.AttrOperationMode); data.El.Uint != uint64(matterpump.OperationMaximum) {
+		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), pumpdef.ClusterID, pumpdef.AttrOperationMode); data.El.Uint != uint64(pumpdef.OperationModeMaximum) {
 			t.Errorf("OperationMode read back %d", data.El.Uint)
 		}
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), matterpump.ClusterID, matterpump.AttrOperationMode, func(enc *tlv.Encoder, tag tlv.Tag) {
-			enc.PutUint(tag, uint64(matterpump.OperationLocal))
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), pumpdef.ClusterID, pumpdef.AttrOperationMode, func(enc *tlv.Encoder, tag tlv.Tag) {
+			enc.PutUint(tag, uint64(pumpdef.OperationModeLocal))
 		}); st != uint64(im.StatusConstraintError) {
 			t.Errorf("OperationMode Local status 0x%02X, want ConstraintError", st)
 		}
 		// Capacity unknown: null on the wire. MaxSpeed 0 at the smallest
 		// width, as matter.js's TlvUInt16 encodes it (TlvNumber.ts).
-		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), matterpump.ClusterID, matterpump.AttrCapacity); !data.El.IsNull {
+		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), pumpdef.ClusterID, pumpdef.AttrCapacity); !data.El.IsNull {
 			t.Errorf("Capacity = %+v, want null", data.El)
 		}
-		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), matterpump.ClusterID, matterpump.AttrMaxSpeed); data.El.Type != tlv.TypeUnsignedInt1 || data.El.Uint != 0 {
+		if data, _, _ := h.readAttribute(datatype.EndpointNumber(ep), pumpdef.ClusterID, pumpdef.AttrMaxSpeed); data.El.Type != tlv.TypeUnsignedInt1 || data.El.Uint != 0 {
 			t.Errorf("MaxSpeed TLV type 0x%02X value %d, want a one-byte unsigned 0", data.El.Type, data.El.Uint)
 		}
 		// The host raises DryRunning; it reads back as an empty structure.
-		if err := srv.EmitEvent(matterpump.EventDryRunning, nil); err != nil {
+		if err := srv.EmitEvent(pumpdef.EventDryRunning, nil); err != nil {
 			t.Fatal(err)
 		}
-		events := h.readEvents(datatype.EndpointNumber(ep), matterpump.ClusterID)
-		if len(events) != 1 || events[0].id != uint64(matterpump.EventDryRunning) ||
+		events := h.readEvents(datatype.EndpointNumber(ep), pumpdef.ClusterID)
+		if len(events) != 1 || events[0].id != uint64(pumpdef.EventDryRunning) ||
 			events[0].data.El.Type != tlv.TypeStructure || len(events[0].data.Children) != 0 {
 			t.Errorf("events = %+v, want one DryRunning with an empty structure", events)
 		}
@@ -552,8 +553,8 @@ func TestPumpOverTheWire(t *testing.T) {
 		}}); err != nil {
 			t.Fatal(err)
 		}
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), matterpump.ClusterID, matterpump.AttrOperationMode, func(enc *tlv.Encoder, tag tlv.Tag) {
-			enc.PutUint(tag, uint64(matterpump.OperationNormal))
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), pumpdef.ClusterID, pumpdef.AttrOperationMode, func(enc *tlv.Encoder, tag tlv.Tag) {
+			enc.PutUint(tag, uint64(pumpdef.OperationModeNormal))
 		}); st != uint64(im.StatusUnsupportedAccess) {
 			t.Errorf("Operate-only OperationMode write status 0x%02X, want UnsupportedAccess", st)
 		}

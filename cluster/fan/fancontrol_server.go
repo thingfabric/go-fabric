@@ -33,9 +33,9 @@
 // FanModeSequence / Auto pairing ("[!AUT].a" / "[AUT].b"), the attribute
 // and command lists, the write privileges and every write check but
 // FanMode's — the definition refuses the deprecated On and Smart, which
-// this server maps the way connectedhomeip does. Step keeps its
-// hand-written decoder: [clusterwire.FanStepRequest] is what a [Stepper]
-// host receives.
+// this server maps the way connectedhomeip does. Step takes the generated
+// [fandef.StepRequest] alone; a [fandef.Stepper] host receives it with the
+// element defaults of its optional fields applied.
 package fan
 
 import (
@@ -51,14 +51,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
-
-// ClusterID is the FanControl cluster id.
-const ClusterID = fandef.ClusterID
 
 // Device types that mandate FanControl (schema/devicetypes.go, from
 // matter.js fan.element.ts, air-purifier.element.ts,
@@ -69,107 +65,9 @@ const (
 	DeviceTypeExtractorHood datatype.DeviceTypeID = 0x007A
 )
 
-// Attribute ids (fan-control.element.ts:32-67).
-const (
-	AttrFanMode          = fandef.AttrFanMode          // M, RW VO
-	AttrFanModeSequence  = fandef.AttrFanModeSequence  // M, fixed
-	AttrPercentSetting   = fandef.AttrPercentSetting   // M, RW VO, nullable, max 100
-	AttrPercentCurrent   = fandef.AttrPercentCurrent   // M, max 100
-	AttrSpeedMax         = fandef.AttrSpeedMax         // SPD, fixed, 1 to 100
-	AttrSpeedSetting     = fandef.AttrSpeedSetting     // SPD, RW VO, nullable, max speedMax
-	AttrSpeedCurrent     = fandef.AttrSpeedCurrent     // SPD, max speedMax
-	AttrRockSupport      = fandef.AttrRockSupport      // RCK, fixed, min 1
-	AttrRockSetting      = fandef.AttrRockSetting      // RCK, RW VO
-	AttrWindSupport      = fandef.AttrWindSupport      // WND, fixed, min 1
-	AttrWindSetting      = fandef.AttrWindSetting      // WND, RW VO
-	AttrAirflowDirection = fandef.AttrAirflowDirection // DIR, RW VO
-)
-
-// CmdStep is the Step command (STEP feature).
-const CmdStep = fandef.CmdStep
-
-// Feature is a FanControl FeatureMap bit (fan-control.element.ts:22-30).
-type Feature = fandef.Feature
-
-// FeatureMap bits; all six are conformance "O".
-const (
-	FeatureMultiSpeed       = fandef.FeatureMultiSpeed       // SPD
-	FeatureAuto             = fandef.FeatureAuto             // AUT
-	FeatureRocking          = fandef.FeatureRocking          // RCK
-	FeatureWind             = fandef.FeatureWind             // WND
-	FeatureStep             = fandef.FeatureStep             // STEP
-	FeatureAirflowDirection = fandef.FeatureAirflowDirection // DIR
-)
-
-// FanMode is the FanModeEnum (fan-control.element.ts:99-108).
-//
-//nolint:revive // FanMode mirrors the Matter FanModeEnum and the FanMode attribute verbatim.
-type FanMode = fandef.FanModeEnum
-
-// FanModeEnum values. On and Smart are deprecated (conformance "D").
-const (
-	FanModeOff    = fandef.FanModeOff
-	FanModeLow    = fandef.FanModeLow
-	FanModeMedium = fandef.FanModeMedium
-	FanModeHigh   = fandef.FanModeHigh
-	FanModeOn     = fandef.FanModeOn
-	FanModeAuto   = fandef.FanModeAuto
-	FanModeSmart  = fandef.FanModeSmart
-)
-
-// Sequence is the FanModeSequenceEnum (fan-control.element.ts:110-118).
-type Sequence = fandef.FanModeSequenceEnum
-
-// FanModeSequenceEnum values. The three without Auto carry "[!AUT].a",
-// the three with it "[AUT].b".
-const (
-	SequenceOffLowMedHigh     = fandef.FanModeSequenceOffLowMedHigh
-	SequenceOffLowHigh        = fandef.FanModeSequenceOffLowHigh
-	SequenceOffLowMedHighAuto = fandef.FanModeSequenceOffLowMedHighAuto
-	SequenceOffLowHighAuto    = fandef.FanModeSequenceOffLowHighAuto
-	SequenceOffHighAuto       = fandef.FanModeSequenceOffHighAuto
-	SequenceOffHigh           = fandef.FanModeSequenceOffHigh
-)
-
-// RockBitmap is the RockBitmap (fan-control.element.ts:76-81).
-type RockBitmap = fandef.RockBitmap
-
-// RockBitmap bits.
-const (
-	RockLeftRight = fandef.RockRockLeftRight
-	RockUpDown    = fandef.RockRockUpDown
-	RockRound     = fandef.RockRockRound
-)
-
-// WindBitmap is the WindBitmap (fan-control.element.ts:83-87).
-type WindBitmap = fandef.WindBitmap
-
-// WindBitmap bits.
-const (
-	WindSleep   = fandef.WindSleepWind
-	WindNatural = fandef.WindNaturalWind
-)
-
-// AirflowDirection is the AirflowDirectionEnum
-// (fan-control.element.ts:93-97).
-type AirflowDirection = fandef.AirflowDirectionEnum
-
-// AirflowDirectionEnum values.
-const (
-	AirflowForward = fandef.AirflowDirectionForward
-	AirflowReverse = fandef.AirflowDirectionReverse
-)
-
-// StepDirectionEnum values, as the uint8 [clusterwire.FanStepRequest]
-// carries.
-const (
-	StepIncrease = uint8(fandef.StepDirectionIncrease)
-	StepDecrease = uint8(fandef.StepDirectionDecrease)
-)
-
 // fanState is one observation of the host's fan.
 type fanState struct {
-	FanMode FanMode
+	FanMode fandef.FanModeEnum
 	// PercentSetting is nil for null — the value FanMode Auto requires
 	// (resource :82-84).
 	PercentSetting *uint8
@@ -177,9 +75,9 @@ type fanState struct {
 	// SpeedSetting is nil for null; read only with MultiSpeed.
 	SpeedSetting     *uint8
 	SpeedCurrent     uint8
-	RockSetting      RockBitmap
-	WindSetting      WindBitmap
-	AirflowDirection AirflowDirection
+	RockSetting      fandef.RockBitmap
+	WindSetting      fandef.WindBitmap
+	AirflowDirection fandef.AirflowDirectionEnum
 }
 
 // setting is a resolved PercentSetting or SpeedSetting: a value, or the
@@ -204,31 +102,11 @@ type setting struct {
 //   - SpeedSetting s → PercentSetting floor(s × 100 / SpeedMax); FanMode
 //     Off when s is 0, nil otherwise.
 type settings struct {
-	FanMode        *FanMode
+	FanMode        *fandef.FanModeEnum
 	PercentSetting *setting
 	// SpeedSetting is always nil without MultiSpeed.
 	SpeedSetting *setting
 }
-
-// StateSource is the host port in the generated types
-// (fancontroldef.StateSource): FanState is read on every attribute read
-// and must not block on the device; ApplyFanSettings carries every
-// change a controller's write or a Step resolved to as a Patch — the
-// fields the coupling rules determine, a null setting in Null, the rock,
-// wind and airflow settings too.
-//
-// A host that cannot honour a change in the fan's current state returns
-// [ErrInvalidInState] (or an error wrapping it): the specification's
-// answer for "the fan is not in a state where this attribute can be
-// changed to the requested value" (resource :53-55, :87-88, :126-128).
-//
-// A controller's write reaches ApplyFanSettings (or the Rock, Wind and
-// Airflow setters) only when the written value differs from the one
-// FanState reads at that moment; a write of the held value reaches no
-// setter. A write that reaches a setter counts as a change — its
-// DataVersion advances and it is reported — whether or not FanState
-// shows it when the setter returns, so a host may apply it later.
-type StateSource = fandef.StateSource
 
 // source is the port the server drives internally (port.go carries a
 // StateSource over to it).
@@ -239,48 +117,40 @@ type source interface {
 
 // rockSetter applies a RockSetting write; required with Rocking.
 type rockSetter interface {
-	SetRockSetting(ctx context.Context, rock RockBitmap) error
+	SetRockSetting(ctx context.Context, rock fandef.RockBitmap) error
 }
 
 // windSetter applies a WindSetting write; required with Wind.
 type windSetter interface {
-	SetWindSetting(ctx context.Context, wind WindBitmap) error
+	SetWindSetting(ctx context.Context, wind fandef.WindBitmap) error
 }
 
 // airflowSetter applies an AirflowDirection write; required with
 // AirflowDirection.
 type airflowSetter interface {
-	SetAirflowDirection(ctx context.Context, dir AirflowDirection) error
+	SetAirflowDirection(ctx context.Context, dir fandef.AirflowDirectionEnum) error
 }
-
-// Stepper is the optional capability that takes the Step command over
-// entirely. How a step maps onto the speed-oriented attributes "is
-// implementation specific" (resource :214-215); a host with its own
-// idea implements Stepper, and one without gets the server's default
-// (see [Server.MatterInvoke]). It takes the generated request
-// (fancontroldef.StepRequest), what fancontroldef.Declare's Stepper is.
-type Stepper = fandef.Stepper
 
 // Config carries the construction parameters for [Server].
 type Config struct {
 	// Source is the fan: its fanState, and a Patch for every setting a
 	// controller's write or a Step resolves to — what fancontroldef.Declare
 	// carries.
-	Source StateSource
+	Source fandef.StateSource
 	// Stepper takes the Step command over; nil steps by the server's own
 	// rule.
-	Stepper  Stepper
-	Features Feature
+	Stepper  fandef.Stepper
+	Features fandef.Feature
 	// Sequence is FanModeSequence (fixed). It must be one of the three
 	// sequences with Auto when FeatureAuto is set and one of the three
 	// without it otherwise.
-	Sequence Sequence
+	Sequence fandef.FanModeSequenceEnum
 	// SpeedMax is required with MultiSpeed, 1 to 100.
 	SpeedMax uint8
 	// RockSupport is required with Rocking: at least one bit.
-	RockSupport RockBitmap
+	RockSupport fandef.RockBitmap
 	// WindSupport is required with Wind: at least one bit.
-	WindSupport WindBitmap
+	WindSupport fandef.WindBitmap
 	// DeviceType, when set, is checked against the device type's own
 	// restrictions on the cluster: ExtractorHood excludes RCK, WND and
 	// DIR (extractor-hood.element.ts).
@@ -346,20 +216,20 @@ func NewServer(cfg Config) (*Server, error) {
 	if !spec.EnumSupported(fandef.FanModeSequenceEnumDef, uint64(cfg.Sequence), spec.Context(fandef.Definition, uint32(cfg.Features))) {
 		return nil, fmt.Errorf("%w: sequence %d", ErrSequence, cfg.Sequence)
 	}
-	if cfg.Features&FeatureMultiSpeed != 0 && (cfg.SpeedMax < 1 || cfg.SpeedMax > 100) {
+	if cfg.Features&fandef.FeatureMultiSpeed != 0 && (cfg.SpeedMax < 1 || cfg.SpeedMax > 100) {
 		return nil, ErrSpeedMax
 	}
-	if cfg.Features&FeatureRocking != 0 {
+	if cfg.Features&fandef.FeatureRocking != 0 {
 		if cfg.RockSupport == 0 || uint64(cfg.RockSupport)&^fandef.RockBitmapDef.Defined() != 0 {
 			return nil, ErrRockSupport
 		}
 	}
-	if cfg.Features&FeatureWind != 0 {
+	if cfg.Features&fandef.FeatureWind != 0 {
 		if cfg.WindSupport == 0 || uint64(cfg.WindSupport)&^fandef.WindBitmapDef.Defined() != 0 {
 			return nil, ErrWindSupport
 		}
 	}
-	if cfg.DeviceType == DeviceTypeExtractorHood && cfg.Features&(FeatureRocking|FeatureWind|FeatureAirflowDirection) != 0 {
+	if cfg.DeviceType == DeviceTypeExtractorHood && cfg.Features&(fandef.FeatureRocking|fandef.FeatureWind|fandef.FeatureAirflowDirection) != 0 {
 		return nil, ErrDeviceTypeFeature
 	}
 	// Without declared optionals the feature check above is the only
@@ -375,10 +245,10 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 	return &s.embedded
 }
 
-func (s *Server) has(f Feature) bool { return s.cfg.Features&f != 0 }
+func (s *Server) has(f fandef.Feature) bool { return s.cfg.Features&f != 0 }
 
 // MatterClusterID returns 0x0202.
-func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
+func (*Server) MatterClusterID() datatype.ClusterID { return fandef.ClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
@@ -426,30 +296,30 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	}
 	st := s.src.FanState()
 	switch attrID {
-	case AttrFanMode:
-		return s.admitted(AttrFanMode, uint8(st.FanMode), &s.fanMode), true
-	case AttrFanModeSequence:
+	case fandef.AttrFanMode:
+		return s.admitted(fandef.AttrFanMode, uint8(st.FanMode), &s.fanMode), true
+	case fandef.AttrFanModeSequence:
 		return uint8(s.cfg.Sequence), true
-	case AttrPercentSetting:
+	case fandef.AttrPercentSetting:
 		return nullableCapped(st.PercentSetting, 100)
-	case AttrPercentCurrent:
+	case fandef.AttrPercentCurrent:
 		return min(st.PercentCurrent, 100), true
-	case AttrSpeedMax:
+	case fandef.AttrSpeedMax:
 		return s.cfg.SpeedMax, true
-	case AttrSpeedSetting:
+	case fandef.AttrSpeedSetting:
 		return nullableCapped(st.SpeedSetting, s.cfg.SpeedMax)
-	case AttrSpeedCurrent:
+	case fandef.AttrSpeedCurrent:
 		return min(st.SpeedCurrent, s.cfg.SpeedMax), true
-	case AttrRockSupport:
+	case fandef.AttrRockSupport:
 		return uint8(s.cfg.RockSupport), true
-	case AttrRockSetting:
+	case fandef.AttrRockSetting:
 		return uint8(st.RockSetting & s.cfg.RockSupport), true
-	case AttrWindSupport:
+	case fandef.AttrWindSupport:
 		return uint8(s.cfg.WindSupport), true
-	case AttrWindSetting:
+	case fandef.AttrWindSetting:
 		return uint8(st.WindSetting & s.cfg.WindSupport), true
 	default: // AttrAirflowDirection, the last one MatterAttributes can list
-		return s.admitted(AttrAirflowDirection, uint8(st.AirflowDirection), &s.airflow), true
+		return s.admitted(fandef.AttrAirflowDirection, uint8(st.AirflowDirection), &s.airflow), true
 	}
 }
 
@@ -529,7 +399,7 @@ func (s *Server) MatterWriteCommit(ctx context.Context, attrID datatype.Attribut
 		stored bool
 		err    error
 	)
-	if attrID == AttrFanMode {
+	if attrID == fandef.AttrFanMode {
 		set, stored, err = s.writeFanMode(ctx, value)
 	} else {
 		set, stored, err = s.writeChecked(ctx, attrID, value)
@@ -543,9 +413,9 @@ func (s *Server) MatterWriteCommit(ctx context.Context, attrID datatype.Attribut
 			changed = append(changed, id)
 		}
 	}
-	name(AttrFanMode, set.FanMode != nil && *set.FanMode != before.FanMode)
-	name(AttrPercentSetting, set.PercentSetting != nil && !set.PercentSetting.equals(before.PercentSetting))
-	name(AttrSpeedSetting, set.SpeedSetting != nil && !set.SpeedSetting.equals(before.SpeedSetting))
+	name(fandef.AttrFanMode, set.FanMode != nil && *set.FanMode != before.FanMode)
+	name(fandef.AttrPercentSetting, set.PercentSetting != nil && !set.PercentSetting.equals(before.PercentSetting))
+	name(fandef.AttrSpeedSetting, set.SpeedSetting != nil && !set.SpeedSetting.equals(before.SpeedSetting))
 	s.tracker().Bump()
 	return changed, nil
 }
@@ -574,7 +444,7 @@ func (s *Server) writeChecked(ctx context.Context, attrID datatype.AttributeID, 
 	}
 	n, isNum := v.(uint64) // per ValidateWrite: nil only for a nullable null
 	switch attrID {
-	case AttrPercentSetting:
+	case fandef.AttrPercentSetting:
 		if !isNum {
 			return settings{}, false, nil // null: "the attribute value shall NOT change" (resource :86-87)
 		}
@@ -586,7 +456,7 @@ func (s *Server) writeChecked(ctx context.Context, attrID datatype.AttributeID, 
 		}
 		set = s.percentSettings(uint8(n)) //nolint:gosec // ≤ 100 per ValidateWrite
 		return set, true, s.apply(ctx, "PercentSetting write", set)
-	case AttrSpeedSetting:
+	case fandef.AttrSpeedSetting:
 		if !isNum {
 			return settings{}, false, nil // null, as PercentSetting
 		}
@@ -598,14 +468,14 @@ func (s *Server) writeChecked(ctx context.Context, attrID datatype.AttributeID, 
 		}
 		set = s.speedSettings(uint8(n)) //nolint:gosec // ≤ SpeedMax per ValidateWrite
 		return set, true, s.apply(ctx, "SpeedSetting write", set)
-	case AttrRockSetting:
-		stored, err = s.writeRockSetting(ctx, RockBitmap(n), veto) //nolint:gosec // a map8 per ValidateWrite
+	case fandef.AttrRockSetting:
+		stored, err = s.writeRockSetting(ctx, fandef.RockBitmap(n), veto) //nolint:gosec // a map8 per ValidateWrite
 		return settings{}, stored, err
-	case AttrWindSetting:
-		stored, err = s.writeWindSetting(ctx, WindBitmap(n), veto) //nolint:gosec // a map8 per ValidateWrite
+	case fandef.AttrWindSetting:
+		stored, err = s.writeWindSetting(ctx, fandef.WindBitmap(n), veto) //nolint:gosec // a map8 per ValidateWrite
 		return settings{}, stored, err
 	default: // AttrAirflowDirection, the last writable attribute
-		dir := AirflowDirection(n) //nolint:gosec // an enum8 per ValidateWrite
+		dir := fandef.AirflowDirectionEnum(n) //nolint:gosec // an enum8 per ValidateWrite
 		if s.src.FanState().AirflowDirection == dir {
 			return settings{}, false, nil
 		}
@@ -628,16 +498,16 @@ func (s *Server) peer(datatype.AttributeID) (any, bool) { return s.cfg.SpeedMax,
 // Off and High always, Low "if and only if the FanModeSequence attribute
 // value is less than 4", Medium "if and only if [it] is 0 or 2"
 // (resource :48-51), Auto with the three Auto sequences.
-func (s *Server) supports(m FanMode) bool {
+func (s *Server) supports(m fandef.FanModeEnum) bool {
 	switch m {
-	case FanModeOff, FanModeHigh:
+	case fandef.FanModeOff, fandef.FanModeHigh:
 		return true
-	case FanModeLow:
-		return s.cfg.Sequence < SequenceOffHighAuto
-	case FanModeMedium:
-		return s.cfg.Sequence == SequenceOffLowMedHigh || s.cfg.Sequence == SequenceOffLowMedHighAuto
-	case FanModeAuto:
-		return s.has(FeatureAuto)
+	case fandef.FanModeLow:
+		return s.cfg.Sequence < fandef.FanModeSequenceOffHighAuto
+	case fandef.FanModeMedium:
+		return s.cfg.Sequence == fandef.FanModeSequenceOffLowMedHigh || s.cfg.Sequence == fandef.FanModeSequenceOffLowMedHighAuto
+	case fandef.FanModeAuto:
+		return s.has(fandef.FeatureAuto)
 	default:
 		return false
 	}
@@ -654,21 +524,21 @@ func (s *Server) supports(m FanMode) bool {
 // does not offer, is CONSTRAINT_ERROR (resource :62-63; TC_FAN_3_3 and
 // TC_FAN_3_4 assert it) — connectedhomeip answers INVALID_IN_STATE for the
 // second until its cases move (:394-398, a TODO for CONSTRAINT_ERROR).
-func (s *Server) resolveFanMode(value any) (FanMode, error) {
-	n, ok := cluster.AsUintMax(value, uint64(FanModeSmart))
+func (s *Server) resolveFanMode(value any) (fandef.FanModeEnum, error) {
+	n, ok := cluster.AsUintMax(value, uint64(fandef.FanModeSmart))
 	if !ok {
 		return 0, statusError{im.StatusConstraintError, fmt.Sprintf("fan: FanMode %v is not a FanModeEnum value", value)}
 	}
-	m := FanMode(n) //nolint:gosec // range-checked against FanModeSmart by AsUintMax above
+	m := fandef.FanModeEnum(n) //nolint:gosec // range-checked against FanModeSmart by AsUintMax above
 	switch m {
-	case FanModeOn:
-		m = FanModeHigh
-	case FanModeSmart:
-		m = FanModeHigh
-		if s.supports(FanModeAuto) {
-			m = FanModeAuto
+	case fandef.FanModeOn:
+		m = fandef.FanModeHigh
+	case fandef.FanModeSmart:
+		m = fandef.FanModeHigh
+		if s.supports(fandef.FanModeAuto) {
+			m = fandef.FanModeAuto
 		}
-	case FanModeOff, FanModeLow, FanModeMedium, FanModeHigh, FanModeAuto:
+	case fandef.FanModeOff, fandef.FanModeLow, fandef.FanModeMedium, fandef.FanModeHigh, fandef.FanModeAuto:
 		// Current values pass through to the sequence check.
 	}
 	if !s.supports(m) {
@@ -678,20 +548,20 @@ func (s *Server) resolveFanMode(value any) (FanMode, error) {
 }
 
 // fanModeSettings is what a FanMode resolves to.
-func (s *Server) fanModeSettings(m FanMode) settings {
+func (s *Server) fanModeSettings(m fandef.FanModeEnum) settings {
 	out := settings{FanMode: &m}
 	switch m {
-	case FanModeOff:
+	case fandef.FanModeOff:
 		out.PercentSetting = &setting{Value: 0}
-		if s.has(FeatureMultiSpeed) {
+		if s.has(fandef.FeatureMultiSpeed) {
 			out.SpeedSetting = &setting{Value: 0}
 		}
-	case FanModeAuto:
+	case fandef.FanModeAuto:
 		out.PercentSetting = &setting{Null: true}
-		if s.has(FeatureMultiSpeed) {
+		if s.has(fandef.FeatureMultiSpeed) {
 			out.SpeedSetting = &setting{Null: true}
 		}
-	case FanModeLow, FanModeMedium, FanModeHigh, FanModeOn, FanModeSmart:
+	case fandef.FanModeLow, fandef.FanModeMedium, fandef.FanModeHigh, fandef.FanModeOn, fandef.FanModeSmart:
 		// The percentage a speed mode means is the manufacturer's: both
 		// settings stay nil for the device's own mapping.
 	}
@@ -707,10 +577,10 @@ func (s *Server) fanModeSettings(m FanMode) settings {
 func (s *Server) percentSettings(p uint8) settings {
 	out := settings{PercentSetting: &setting{Value: p}}
 	if p == 0 {
-		off := FanModeOff
+		off := fandef.FanModeOff
 		out.FanMode = &off
 	}
-	if s.has(FeatureMultiSpeed) {
+	if s.has(fandef.FeatureMultiSpeed) {
 		speed := uint8((uint16(s.cfg.SpeedMax)*uint16(p) + 99) / 100) //nolint:gosec // p ≤ 100 and SpeedMax ≤ 100: at most SpeedMax
 		out.SpeedSetting = &setting{Value: speed}
 	}
@@ -725,7 +595,7 @@ func (s *Server) speedSettings(v uint8) settings {
 	percent := uint8(uint16(v) * 100 / uint16(s.cfg.SpeedMax)) //nolint:gosec // v ≤ SpeedMax: at most 100
 	out := settings{PercentSetting: &setting{Value: percent}, SpeedSetting: &setting{Value: v}}
 	if v == 0 {
-		off := FanModeOff
+		off := fandef.FanModeOff
 		out.FanMode = &off
 	}
 	return out
@@ -749,7 +619,7 @@ func (s *Server) writeFanMode(ctx context.Context, value any) (set settings, sto
 	if s.src.FanState().FanMode == m {
 		return settings{}, false, nil
 	}
-	if err := s.veto.Check(ctx, AttrFanMode, spec.Stored(fandef.Definition.Attribute(AttrFanMode).Type, m)); err != nil {
+	if err := s.veto.Check(ctx, fandef.AttrFanMode, spec.Stored(fandef.Definition.Attribute(fandef.AttrFanMode).Type, m)); err != nil {
 		return settings{}, false, err
 	}
 	set = s.fanModeSettings(m)
@@ -764,7 +634,7 @@ func (s *Server) writeFanMode(ctx context.Context, value any) (set settings, sto
 // host does that.
 // The RockSetting the host holds, written again, reaches no setter
 // (stored false).
-func (s *Server) writeRockSetting(ctx context.Context, rock RockBitmap, veto func() error) (stored bool, err error) {
+func (s *Server) writeRockSetting(ctx context.Context, rock fandef.RockBitmap, veto func() error) (stored bool, err error) {
 	if rock&^s.cfg.RockSupport != 0 {
 		return false, statusError{im.StatusConstraintError, fmt.Sprintf("fan: RockSetting 0x%02X outside RockSupport 0x%02X", rock, s.cfg.RockSupport)}
 	}
@@ -782,7 +652,7 @@ func (s *Server) writeRockSetting(ctx context.Context, rock RockBitmap, veto fun
 }
 
 // writeWindSetting is writeRockSetting for WindSetting (resource :186-188).
-func (s *Server) writeWindSetting(ctx context.Context, wind WindBitmap, veto func() error) (stored bool, err error) {
+func (s *Server) writeWindSetting(ctx context.Context, wind fandef.WindBitmap, veto func() error) (stored bool, err error) {
 	if wind&^s.cfg.WindSupport != 0 {
 		return false, statusError{im.StatusConstraintError, fmt.Sprintf("fan: WindSetting 0x%02X outside WindSupport 0x%02X", wind, s.cfg.WindSupport)}
 	}
@@ -801,7 +671,7 @@ func (s *Server) writeWindSetting(ctx context.Context, wind WindBitmap, veto fun
 
 // MatterInvoke dispatches Step.
 //
-// A [Stepper] host decides what a step means. Without one the server
+// A [fandef.Stepper] host decides what a step means. Without one the server
 // steps itself, along the axis the fan exposes: with MultiSpeed one unit
 // of SpeedSetting (0 or 1 … SpeedMax), resolved as a SpeedSetting write;
 // without it one rung of the FanModeSequence's speed modes (Off, Low,
@@ -810,7 +680,7 @@ func (s *Server) writeWindSetting(ctx context.Context, wind WindBitmap, veto fun
 // rung only with LowestOff; Wrap carries a step past either end round
 // to the other, and without it the step stops at the end.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	if cmdID != CmdStep || !s.has(FeatureStep) {
+	if cmdID != fandef.CmdStep || !s.has(fandef.FeatureStep) {
 		return nil, im.UnsupportedCommandf("fan: unknown command 0x%02X", cmdID)
 	}
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
@@ -821,7 +691,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 		return nil, err
 	}
 	before := s.src.FanState()
-	if stepper, ok := s.src.(Stepper); ok {
+	if stepper, ok := s.src.(fandef.Stepper); ok {
 		if err := stepper.Step(ctx, stepRequestOf(req)); err != nil {
 			return nil, fmt.Errorf("fan: Step: %w", err)
 		}
@@ -830,7 +700,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	}
 	st := before
 	var set settings
-	if s.has(FeatureMultiSpeed) {
+	if s.has(fandef.FeatureMultiSpeed) {
 		current := st.SpeedCurrent
 		if st.SpeedSetting != nil {
 			current = *st.SpeedSetting
@@ -870,17 +740,17 @@ func sameFanState(a, b fanState) bool {
 }
 
 // stepValue moves current one unit along [lowest, ceiling].
-func stepValue(current uint8, req clusterwire.FanStepRequest, ceiling uint8) uint8 {
+func stepValue(current uint8, req stepRequest, ceiling uint8) uint8 {
 	lowest := uint8(1)
-	if req.LowestOff {
+	if req.lowestOff {
 		lowest = 0
 	}
 	current = min(max(current, lowest), ceiling)
-	if req.Direction == StepIncrease {
+	if req.direction == fandef.StepDirectionIncrease {
 		if current < ceiling {
 			return current + 1
 		}
-		if req.Wrap {
+		if req.wrap {
 			return lowest
 		}
 		return ceiling
@@ -888,7 +758,7 @@ func stepValue(current uint8, req clusterwire.FanStepRequest, ceiling uint8) uin
 	if current > lowest {
 		return current - 1
 	}
-	if req.Wrap {
+	if req.wrap {
 		return ceiling
 	}
 	return lowest
@@ -897,10 +767,10 @@ func stepValue(current uint8, req clusterwire.FanStepRequest, ceiling uint8) uin
 // stepMode moves one rung along the sequence's speed modes. Off below the
 // ladder and Auto above it are positions, not rungs, unless LowestOff
 // makes Off one.
-func (s *Server) stepMode(current FanMode, req clusterwire.FanStepRequest) FanMode {
-	var rungs []FanMode
-	for _, m := range []FanMode{FanModeOff, FanModeLow, FanModeMedium, FanModeHigh} {
-		if (m != FanModeOff || req.LowestOff) && s.supports(m) {
+func (s *Server) stepMode(current fandef.FanModeEnum, req stepRequest) fandef.FanModeEnum {
+	var rungs []fandef.FanModeEnum
+	for _, m := range []fandef.FanModeEnum{fandef.FanModeOff, fandef.FanModeLow, fandef.FanModeMedium, fandef.FanModeHigh} {
+		if (m != fandef.FanModeOff || req.lowestOff) && s.supports(m) {
 			rungs = append(rungs, m)
 		}
 	}
@@ -910,15 +780,15 @@ func (s *Server) stepMode(current FanMode, req clusterwire.FanStepRequest) FanMo
 		// Off (not a rung) sits below the first rung; Auto and the
 		// deprecated values above the last.
 		pos = -1
-		if current != FanModeOff {
+		if current != fandef.FanModeOff {
 			pos = len(rungs)
 		}
 	}
-	if req.Direction == StepIncrease {
+	if req.direction == fandef.StepDirectionIncrease {
 		switch {
 		case pos < last:
 			return rungs[pos+1]
-		case req.Wrap:
+		case req.wrap:
 			return rungs[0]
 		case pos == last:
 			return rungs[last]
@@ -931,7 +801,7 @@ func (s *Server) stepMode(current FanMode, req clusterwire.FanStepRequest) FanMo
 		return rungs[last]
 	case pos > 0:
 		return rungs[pos-1]
-	case req.Wrap:
+	case req.wrap:
 		return rungs[last]
 	case pos == 0:
 		return rungs[0]
@@ -940,65 +810,37 @@ func (s *Server) stepMode(current FanMode, req clusterwire.FanStepRequest) FanMo
 	}
 }
 
-// stepRequestFrom normalises the Step payload into the shape a
-// [Stepper] host receives. The primary form is the generated
-// [fandef.StepRequest], value or pointer, which the generated decoder
-// hands over: an absent Wrap reads as false and an absent LowestOff as
-// true, the element defaults (fan-control.element.ts:72-73). The
-// [clusterwire.FanStepRequest] of the bridge's earlier hand decoder is
-// still taken as it is; a generic tag map (a host decoding the command
-// itself) is read with the same defaults. Direction is mandatory, and
-// must be a StepDirectionEnum value.
-func stepRequestFrom(fields any) (clusterwire.FanStepRequest, error) {
-	req := clusterwire.FanStepRequest{LowestOff: true}
-	if v, ok := specserver.RequestOf[fandef.StepRequest](fields); ok {
-		req = fromStepRequest(v)
-		return req, checkDirection(req)
-	}
-	switch v := fields.(type) {
-	case clusterwire.FanStepRequest:
-		req = v
-	case map[uint8]any:
-		raw, present := v[clusterwire.FanStepFieldDirection]
-		if !present {
-			return req, statusError{im.StatusInvalidCommand, "fan: Step without Direction"}
-		}
-		n, ok := cluster.AsUintMax(raw, 0xFF)
-		if !ok {
-			return req, statusError{im.StatusInvalidCommand, fmt.Sprintf("fan: Step Direction %v is not an enum", raw)}
-		}
-		req.Direction = uint8(n) //nolint:gosec // ≤ 0xFF per AsUintMax
-		if w, ok := v[clusterwire.FanStepFieldWrap].(bool); ok {
-			req.Wrap = w
-		}
-		if l, ok := v[clusterwire.FanStepFieldLowestOff].(bool); ok {
-			req.LowestOff = l
-		}
-	default:
-		return req, statusError{im.StatusInvalidCommand, fmt.Sprintf("fan: Step payload %T", fields)}
-	}
-	return req, checkDirection(req)
+// stepRequest is a Step request with the element defaults applied to its
+// absent optional fields — Wrap false, LowestOff true
+// (fan-control.element.ts:72-73) — so the step logic never has to tell
+// "absent" from "the default".
+type stepRequest struct {
+	direction fandef.StepDirectionEnum
+	wrap      bool
+	lowestOff bool
 }
 
-// checkDirection refuses a Direction outside StepDirectionEnum.
-func checkDirection(req clusterwire.FanStepRequest) error {
-	if req.Direction > StepDecrease {
-		return statusError{im.StatusConstraintError, fmt.Sprintf("fan: Step Direction %d is not a StepDirectionEnum value", req.Direction)}
+// stepRequestFrom reads the Step request: the generated
+// [fandef.StepRequest], by value or by pointer ([specserver.RequestOf]) —
+// what the bridge's definition decoder hands over and an in-process
+// caller builds. Any other payload is INVALID_COMMAND; Direction must be a
+// StepDirectionEnum value.
+func stepRequestFrom(fields any) (stepRequest, error) {
+	v, ok := specserver.RequestOf[fandef.StepRequest](fields)
+	if !ok {
+		return stepRequest{}, statusError{im.StatusInvalidCommand, fmt.Sprintf("fan: Step payload %T", fields)}
 	}
-	return nil
-}
-
-// fromStepRequest carries the generated request over with the element
-// defaults for its absent optional fields.
-func fromStepRequest(v fandef.StepRequest) clusterwire.FanStepRequest {
-	req := clusterwire.FanStepRequest{Direction: uint8(v.Direction), LowestOff: true}
+	req := stepRequest{direction: v.Direction, lowestOff: true}
 	if v.Wrap != nil {
-		req.Wrap = *v.Wrap
+		req.wrap = *v.Wrap
 	}
 	if v.LowestOff != nil {
-		req.LowestOff = *v.LowestOff
+		req.lowestOff = *v.LowestOff
 	}
-	return req
+	if req.direction > fandef.StepDirectionDecrease {
+		return req, statusError{im.StatusConstraintError, fmt.Sprintf("fan: Step Direction %d is not a StepDirectionEnum value", req.direction)}
+	}
+	return req, nil
 }
 
 // SetAttributes implements [specserver.AttributeSetter]. The values are checked
@@ -1023,7 +865,7 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 }
 
 // Handle implements [specserver.CommandRegistrar]: fn replaces the server's own
-// handling of Step — its checks, the [Stepper] and the default step
+// handling of Step — its checks, the [fandef.Stepper] and the default step
 // included; nil hands it back. Step is accepted with the Step feature
 // only; any other command is refused with [specserver.ErrNotAccepted].
 func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {

@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -28,7 +27,7 @@ import (
 // minLevel..maxLevel (:186-195).
 func TestStepLevel(t *testing.T) {
 	t.Parallel()
-	up, down := levelcontrol.StepModeUp, levelcontrol.StepModeDown
+	up, down := uint8(lvldef.StepModeUp), uint8(lvldef.StepModeDown)
 	for _, c := range []struct {
 		current, mode, size, min, want uint8
 	}{
@@ -236,54 +235,54 @@ func TestNativeSourceCommands(t *testing.T) {
 	}{
 		{
 			"MoveToLevel over 2 s", levelcontrol.CmdMoveToLevel,
-			wire.MoveToLevelRequest{Level: 150, TransitionTime: u16(20)},
+			lvldef.MoveToLevelRequest{Level: 150, TransitionTime: nullable(u16(20))},
 			[]string{"ramp 150 2s false"},
 		},
 		{
 			"MoveToLevel null time is at once", levelcontrol.CmdMoveToLevel,
-			wire.MoveToLevelRequest{Level: 120},
+			lvldef.MoveToLevelRequest{Level: 120, TransitionTime: spec.NullOf[uint16]()},
 			[]string{"ramp 120 0s false"},
 		},
 		{
 			"MoveToLevel 0 is cropped to the Lighting minimum", levelcontrol.CmdMoveToLevel,
-			wire.MoveToLevelRequest{Level: 0, TransitionTime: u16(0)},
+			lvldef.MoveToLevelRequest{Level: 0, TransitionTime: nullable(u16(0))},
 			[]string{"ramp 1 0s false"},
 		},
 		{
 			"MoveToLevel to where the device is ramps nothing", levelcontrol.CmdMoveToLevel,
-			wire.MoveToLevelRequest{Level: 1, TransitionTime: u16(5)},
+			lvldef.MoveToLevelRequest{Level: 1, TransitionTime: nullable(u16(5))},
 			nil,
 		},
 		{
 			"Move up at 10/s from 1: 25.3 s", levelcontrol.CmdMove,
-			wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp, Rate: u8(10)},
+			lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(10))},
 			[]string{"ramp 254 25.3s false"},
 		},
 		{
 			"Move down with a null rate is at once", levelcontrol.CmdMove,
-			wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown},
+			lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: spec.NullOf[uint8]()},
 			[]string{"ramp 1 0s false"},
 		},
 		{
 			"Step up 100 over 4 s", levelcontrol.CmdStep,
-			wire.StepRequest{StepMode: levelcontrol.StepModeUp, StepSize: 100, TransitionTime: u16(40)},
+			lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 100, TransitionTime: nullable(u16(40))},
 			[]string{"ramp 101 4s false"},
 		},
 		{
 			"Step up cropped arrives sooner: 153 of 200 over 2 s", levelcontrol.CmdStep,
-			wire.StepRequest{StepMode: levelcontrol.StepModeUp, StepSize: 200, TransitionTime: u16(20)},
+			lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 200, TransitionTime: nullable(u16(20))},
 			[]string{"ramp 254 1.5s false"},
 		},
 		{
 			"Step down with a null time is at once", levelcontrol.CmdStep,
-			wire.StepRequest{StepMode: levelcontrol.StepModeDown, StepSize: 4},
+			lvldef.StepRequest{StepMode: lvldef.StepModeDown, StepSize: 4, TransitionTime: spec.NullOf[uint16]()},
 			[]string{"ramp 250 0s false"},
 		},
-		{"Stop", levelcontrol.CmdStop, wire.StopRequest{}, []string{"stop"}},
-		{"StopWithOnOff", levelcontrol.CmdStopWithOnOff, wire.StopRequest{}, []string{"stop"}},
+		{"Stop", levelcontrol.CmdStop, lvldef.StopRequest{}, []string{"stop"}},
+		{"StopWithOnOff", levelcontrol.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}, []string{"stop"}},
 	}
 	for _, s := range steps {
-		if _, err := srv.MatterInvoke(ctx, s.cmd, s.fields); err != nil {
+		if _, err := srv.MatterInvoke(ctx, s.cmd, forCommand(s.cmd, s.fields)); err != nil {
 			t.Fatalf("%s: %v", s.name, err)
 		}
 		if got := d.take(); !slices.Equal(got, s.want) {
@@ -308,13 +307,13 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 		cmd    datatype.CommandID
 		fields any
 	}{
-		{levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 50}},
-		{levelcontrol.CmdMove, wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp}},
-		{levelcontrol.CmdStep, wire.StepRequest{StepMode: levelcontrol.StepModeUp, StepSize: 5}},
-		{levelcontrol.CmdStop, wire.StopRequest{}},
+		{levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 50, TransitionTime: spec.NullOf[uint16]()}},
+		{levelcontrol.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.NullOf[uint8]()}},
+		{levelcontrol.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 5, TransitionTime: spec.NullOf[uint16]()}},
+		{levelcontrol.CmdStop, lvldef.StopRequest{}},
 	}
 	for _, g := range gated {
-		if _, err := srv.MatterInvoke(ctx, g.cmd, g.fields); err != nil {
+		if _, err := srv.MatterInvoke(ctx, g.cmd, forCommand(g.cmd, g.fields)); err != nil {
 			t.Fatalf("0x%x: %v", g.cmd, err)
 		}
 	}
@@ -324,7 +323,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 	// attribute.
 	ex := levelcontrol.OptionExecuteIfOff
 	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevel,
-		wire.MoveToLevelRequest{Level: 50, OptionsMask: ex, OptionsOverride: ex}); err != nil {
+		lvldef.MoveToLevelRequest{Level: 50, OptionsMask: lvldef.OptionsBitmap(ex), OptionsOverride: lvldef.OptionsBitmap(ex), TransitionTime: spec.NullOf[uint16]()}); err != nil {
 		t.Fatal(err)
 	}
 	wantLog(t, d, "ramp 50 0s false")
@@ -333,11 +332,11 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 	if err := srv.MatterWrite(ctx, levelcontrol.AttrOptions, uint64(ex)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdStop, wire.StopRequest{OptionsMask: ex}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdStop, lvldef.StopRequest{OptionsMask: lvldef.OptionsBitmap(ex)}); err != nil {
 		t.Fatal(err)
 	}
 	wantLog(t, d)
-	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdStop, wire.StopRequest{}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdStop, lvldef.StopRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	wantLog(t, d, "stop")
@@ -346,7 +345,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 	if err := srv.MatterWrite(ctx, levelcontrol.AttrOptions, uint64(0)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdStopWithOnOff, wire.StopRequest{}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	wantLog(t, d, "stop")
@@ -355,7 +354,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 	_ = d.SetOnOff(ctx, true)
 	d.take()
 	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdStep,
-		wire.StepRequest{StepMode: levelcontrol.StepModeDown, StepSize: 10}); err != nil {
+		lvldef.StepRequest{StepMode: lvldef.StepModeDown, StepSize: 10, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 		t.Fatal(err)
 	}
 	wantLog(t, d, "ramp 40 0s false")
@@ -376,7 +375,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 		// MoveWithOnOff up from off: on first (OnLevel 51), then 203 left
 		// at 10/s.
 		if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveWithOnOff,
-			wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp, Rate: u8(10)}); err != nil {
+			lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(10))}); err != nil {
 			t.Fatal(err)
 		}
 		wantLog(t, d, "on", "ramp 254 20.3s true")
@@ -385,7 +384,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 		// MoveToLevelWithOnOff to the minimum over 1 s: the device stays
 		// on while it ramps and goes off once it is there.
 		if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff,
-			wire.MoveToLevelRequest{Level: 0, TransitionTime: u16(10)}); err != nil {
+			lvldef.MoveToLevelWithOnOffRequest{Level: 0, TransitionTime: nullable(u16(10))}); err != nil {
 			t.Fatal(err)
 		}
 		wantLog(t, d, "ramp 1 1s true")
@@ -399,7 +398,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 		// StepWithOnOff down to the minimum when already there and off:
 		// no ramp, no switch.
 		if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdStepWithOnOff,
-			wire.StepRequest{StepMode: levelcontrol.StepModeDown, StepSize: 10, TransitionTime: u16(5)}); err != nil {
+			lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeDown, StepSize: 10, TransitionTime: nullable(u16(5))}); err != nil {
 			t.Fatal(err)
 		}
 		wantLog(t, d)
@@ -408,7 +407,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 		// taken from the level before the coupling (1 + 20), as matter.js
 		// evaluates it (:478), and the rest of the way at 20 per 2 s.
 		if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdStepWithOnOff,
-			wire.StepRequest{StepMode: levelcontrol.StepModeUp, StepSize: 20, TransitionTime: u16(20)}); err != nil {
+			lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 20, TransitionTime: nullable(u16(20))}); err != nil {
 			t.Fatal(err)
 		}
 		wantLog(t, d, "on", "ramp 21 3s true")
@@ -417,12 +416,12 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 		// MoveWithOnOff down, then StopWithOnOff part-way: the pending
 		// switch-off is dropped with the ramp.
 		if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveWithOnOff,
-			wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: u8(10)}); err != nil {
+			lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(10))}); err != nil {
 			t.Fatal(err)
 		}
 		wantLog(t, d, "ramp 1 2s true")
 		sleep(time.Second)
-		if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdStopWithOnOff, wire.StopRequest{}); err != nil {
+		if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(5 * time.Second)
@@ -434,14 +433,14 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 		// The plain commands never couple: MoveToLevel to the minimum
 		// leaves the device on.
 		if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevel,
-			wire.MoveToLevelRequest{Level: 1}); err != nil {
+			lvldef.MoveToLevelRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 			t.Fatal(err)
 		}
 		wantLog(t, d, "ramp 1 0s false")
 		// MoveToLevelWithOnOff to the minimum at once, already there:
 		// switched off at once (#coupleOnCommit).
 		if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff,
-			wire.MoveToLevelRequest{Level: 1}); err != nil {
+			lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 			t.Fatal(err)
 		}
 		wantLog(t, d, "off")
@@ -461,7 +460,7 @@ func TestNativeSourceOwedOffAfterHostSwitchedOff(t *testing.T) {
 		ctx := context.Background()
 		srv, d := nativeServer(100, true, true, levelcontrol.NativeConfig{})
 		if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff,
-			wire.MoveToLevelRequest{Level: 1, TransitionTime: u16(10)}); err != nil {
+			lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(10))}); err != nil {
 			t.Fatal(err)
 		}
 		wantLog(t, d, "ramp 1 1s true")
@@ -540,7 +539,7 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 	d.mu.Lock()
 	d.refuse = fail
 	d.mu.Unlock()
-	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 3}); !errors.Is(err, fail) {
+	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 3, TransitionTime: spec.NullOf[uint16]()}); !errors.Is(err, fail) {
 		t.Errorf("refused ramp: %v, want %v", err, fail)
 	}
 	// A null level cannot be stepped (matter.js stepLogic reads the
@@ -549,7 +548,7 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 	d.mu.Lock()
 	d.refuse, d.known = nil, false
 	d.mu.Unlock()
-	_, err := srv.MatterInvoke(ctx, levelcontrol.CmdStep, wire.StepRequest{StepSize: 1})
+	_, err := srv.MatterInvoke(ctx, levelcontrol.CmdStep, lvldef.StepRequest{StepSize: 1, TransitionTime: spec.NullOf[uint16]()})
 	wantStatus(t, err, im.StatusFailure)
 	if v, _ := srv.MatterRead(levelcontrol.AttrCurrentLevel); v != nil {
 		t.Errorf("CurrentLevel of an unknown level = %v, want null", v)
@@ -593,11 +592,11 @@ func TestNativeSourceWithoutOnOff(t *testing.T) {
 		cmd    datatype.CommandID
 		fields any
 	}{
-		{levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 0}},
-		{levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 0, TransitionTime: u16(3)}},
-		{levelcontrol.CmdStop, wire.StopRequest{}},
+		{levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 0, TransitionTime: spec.NullOf[uint16]()}},
+		{levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 0, TransitionTime: nullable(u16(3))}},
+		{levelcontrol.CmdStop, lvldef.StopRequest{}},
 	} {
-		if _, err := srv.MatterInvoke(ctx, c.cmd, c.fields); err != nil {
+		if _, err := srv.MatterInvoke(ctx, c.cmd, forCommand(c.cmd, c.fields)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -617,11 +616,11 @@ func TestNativeSourceRatedMoveOnUnknownLevel(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		cmd  datatype.CommandID
-		req  wire.MoveRequest
+		req  any
 		want []string
 	}{
-		{"up", levelcontrol.CmdMove, wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp, Rate: u8(10)}, []string{"ramp 254 0s false"}},
-		{"down with on/off", levelcontrol.CmdMoveWithOnOff, wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: u8(10)}, []string{"ramp 1 0s true", "off"}},
+		{"up", levelcontrol.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(10))}, []string{"ramp 254 0s false"}},
+		{"down with on/off", levelcontrol.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(10))}, []string{"ramp 1 0s true", "off"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -629,7 +628,7 @@ func TestNativeSourceRatedMoveOnUnknownLevel(t *testing.T) {
 			d.mu.Lock()
 			d.known = false
 			d.mu.Unlock()
-			if _, err := srv.MatterInvoke(ctx, c.cmd, c.req); err != nil {
+			if _, err := srv.MatterInvoke(ctx, c.cmd, forCommand(c.cmd, c.req)); err != nil {
 				t.Fatalf("rated Move on an unknown level: %v, want success", err)
 			}
 			wantLog(t, d, c.want...)
@@ -645,7 +644,7 @@ func TestNativeSourceSettlesBelowMinLevel(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	srv, d := nativeServer(100, true, true, levelcontrol.NativeConfig{})
-	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 1, TransitionTime: u16(5)}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(5))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff: %v", err)
 	}
 	if !d.OnOff() {
@@ -693,7 +692,7 @@ func TestNativeSourceMover(t *testing.T) {
 	d.src = levelcontrol.NewNativeSource(m, d, levelcontrol.NativeConfig{Lighting: true})
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: d.src, Lighting: true})
 	for _, cmd := range []datatype.CommandID{levelcontrol.CmdMove, levelcontrol.CmdMoveWithOnOff} {
-		if _, err := srv.MatterInvoke(ctx, cmd, wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: u8(10)}); err != nil {
+		if _, err := srv.MatterInvoke(ctx, cmd, forCommand(cmd, lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(10))})); err != nil {
 			t.Fatalf("Move %#x through a NativeMover: %v", cmd, err)
 		}
 	}
@@ -711,7 +710,7 @@ func TestNativeSourceMover(t *testing.T) {
 	}
 
 	plain, pd := nativeServer(100, true, true, levelcontrol.NativeConfig{})
-	if _, err := plain.MatterInvoke(ctx, levelcontrol.CmdMove, wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp}); err != nil {
+	if _, err := plain.MatterInvoke(ctx, levelcontrol.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.NullOf[uint8]()}); err != nil {
 		t.Fatalf("Move without a NativeMover: %v", err)
 	}
 	wantLog(t, pd, "ramp 254 0s false")
@@ -741,7 +740,7 @@ func TestNativeSourceImmediateSwitchOff(t *testing.T) {
 	s := &slowReportDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(s, d, levelcontrol.NativeConfig{Lighting: true})
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: d.src, Lighting: true})
-	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 1, TransitionTime: u16(0)}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(0))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff(1, 0): %v", err)
 	}
 	if d.OnOff() {
@@ -805,13 +804,13 @@ func TestNativeSourceSwitcher(t *testing.T) {
 	sw := &switcherDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(sw, d, levelcontrol.NativeConfig{Lighting: true})
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: d.src, Lighting: true})
-	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 80, TransitionTime: u16(10)}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 80, TransitionTime: nullable(u16(10))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff from off: %v", err)
 	}
 	d.mu.Lock()
 	d.on = true
 	d.mu.Unlock()
-	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 1, TransitionTime: u16(5)}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(5))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff to the minimum: %v", err)
 	}
 	if want := []string{"on 80 1s", "off 500ms"}; !slices.Equal(sw.calls, want) {
@@ -831,7 +830,7 @@ func TestNativeSourceSettlesAtDeadline(t *testing.T) {
 	s := &slowReportDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(s, d, levelcontrol.NativeConfig{Lighting: true})
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: d.src, Lighting: true})
-	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 1, TransitionTime: u16(1)}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(1))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff(1, 0.1 s): %v", err)
 	}
 	if !d.OnOff() {

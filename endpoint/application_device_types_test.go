@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -145,7 +147,7 @@ func (fanReading) FanState() fandef.State                               { return
 func (fanReading) ApplyFanSettings(context.Context, fandef.Patch) error { return nil }
 
 func fanServer(dt uint16) contract.ClusterServer {
-	srv, err := fan.NewServer(fan.Config{Source: fanReading{}, Sequence: fan.SequenceOffLowMedHigh, DeviceType: datatype.DeviceTypeID(dt)})
+	srv, err := fan.NewServer(fan.Config{Source: fanReading{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, DeviceType: datatype.DeviceTypeID(dt)})
 	if err != nil {
 		panic(err)
 	}
@@ -155,8 +157,8 @@ func fanServer(dt uint16) contract.ClusterServer {
 // pumpReading is a host pump's port.
 type pumpReading struct{}
 
-func (pumpReading) PumpState() pump.State                                      { return pump.State{} }
-func (pumpReading) SetOperationMode(context.Context, pump.OperationMode) error { return nil }
+func (pumpReading) PumpState() pumpdef.State                                          { return pumpdef.State{} }
+func (pumpReading) SetOperationMode(context.Context, pumpdef.OperationModeEnum) error { return nil }
 
 // applianceServer is the OperationalState server a washer, dryer or
 // dishwasher host builds for its device type.
@@ -207,11 +209,11 @@ func rvcServers() []contract.ClusterServer {
 }
 
 func applicationDeviceCases() []applicationDeviceCase {
-	smoke, err := alarm.NewServer(alarm.Config{Source: smokeReading{}, Features: alarm.FeatureSmokeAlarm | alarm.FeatureCOAlarm})
+	smoke, err := alarm.NewServer(alarm.Config{Source: smokeReading{}, Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm})
 	if err != nil {
 		panic(err)
 	}
-	pumpServer, err := pump.NewServer(pump.Config{Source: pumpReading{}, Features: pump.FeatureConstantSpeed})
+	pumpServer, err := pump.NewServer(pump.Config{Source: pumpReading{}, Features: pumpdef.FeatureConstantSpeed})
 	if err != nil {
 		panic(err)
 	}

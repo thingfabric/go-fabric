@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -47,8 +47,8 @@ func (p *positionSource) WireMatterSwitchPositions(sink contract.SwitchPositionS
 }
 
 var (
-	_ clusterwire.GenericSwitchSource           = (*positionSource)(nil)
-	_ clusterwire.GenericSwitchMultiPressSource = (*positionSource)(nil)
+	_ switchserver.GenericSwitchSource           = (*positionSource)(nil)
+	_ switchserver.GenericSwitchMultiPressSource = (*positionSource)(nil)
 )
 
 // TestSwitchPositionsReachTheWire: the bridge hands a position source the

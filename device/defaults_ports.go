@@ -69,19 +69,19 @@ func newFanControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	}
 	cfg := fan.Config{
 		Source: d.StateSource, Stepper: d.Stepper,
-		Features: fan.Feature(b.opts.Features), DeviceType: b.deviceType,
+		Features: fandef.Feature(b.opts.Features), DeviceType: b.deviceType,
 	}
 	if v, ok := consume8(b.initial, fandef.AttrFanModeSequence); ok {
-		cfg.Sequence = fan.Sequence(v)
+		cfg.Sequence = fandef.FanModeSequenceEnum(v)
 	}
 	if v, ok := consume8(b.initial, fandef.AttrSpeedMax); ok {
 		cfg.SpeedMax = v
 	}
 	if v, ok := consume8(b.initial, fandef.AttrRockSupport); ok {
-		cfg.RockSupport = fan.RockBitmap(v)
+		cfg.RockSupport = fandef.RockBitmap(v)
 	}
 	if v, ok := consume8(b.initial, fandef.AttrWindSupport); ok {
-		cfg.WindSupport = fan.WindBitmap(v)
+		cfg.WindSupport = fandef.WindBitmap(v)
 	}
 	return fan.NewServer(cfg)
 }

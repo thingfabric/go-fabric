@@ -12,6 +12,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -223,11 +225,11 @@ func TestAppCodecWriterEncodesLists(t *testing.T) {
 			e.PutBool(tlv.AnonymousTag(), false)
 			_ = e.EndContainer()
 		}},
-		{"operational states", []wire.OperationalStateStruct{{OperationalStateID: 1}}, func(e *tlv.Encoder) {
-			wire.OperationalStateList{{OperationalStateID: 1}}.EncodeTLV(e, tlv.AnonymousTag())
+		{"operational states", []opdef.OperationalStateStruct{{OperationalStateId: 1}}, func(e *tlv.Encoder) {
+			spec.List[opdef.OperationalStateStruct]{{OperationalStateId: 1}}.EncodeTLV(e, tlv.AnonymousTag())
 		}},
-		{"mode options", []wire.ModeOptionStruct{{Label: "Eco", Mode: 4}}, func(e *tlv.Encoder) {
-			wire.ModeOptionList{{Label: "Eco", Mode: 4}}.EncodeTLV(e, tlv.AnonymousTag())
+		{"mode options", []rvcrunmode.ModeOptionStruct{{Label: "Eco", Mode: 4}}, func(e *tlv.Encoder) {
+			spec.List[rvcrunmode.ModeOptionStruct]{{Label: "Eco", Mode: 4}}.EncodeTLV(e, tlv.AnonymousTag())
 		}},
 		{"encodables with nil", []spec.Encodable{nil, groups.AddGroupResponse{GroupId: 9}}, func(e *tlv.Encoder) {
 			e.StartArray(tlv.AnonymousTag())

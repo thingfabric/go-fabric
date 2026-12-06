@@ -19,14 +19,14 @@ import (
 // the 64 FeatureMaps, with a sequence its Auto bit admits.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	for f := range fan.Feature(64) {
-		seq := fan.SequenceOffLowMedHigh
-		if f&fan.FeatureAuto != 0 {
-			seq = fan.SequenceOffLowMedHighAuto
+	for f := range fandef.Feature(64) {
+		seq := fandef.FanModeSequenceOffLowMedHigh
+		if f&fandef.FeatureAuto != 0 {
+			seq = fandef.FanModeSequenceOffLowMedHighAuto
 		}
 		srv, err := fan.NewServer(fan.Config{
 			Source: &device{}, Features: f, Sequence: seq, SpeedMax: 10,
-			RockSupport: fan.RockLeftRight, WindSupport: fan.WindSleep,
+			RockSupport: fandef.RockRockLeftRight, WindSupport: fandef.WindSleepWind,
 		})
 		if err != nil {
 			t.Fatalf("features 0x%X: %v", f, err)
@@ -42,7 +42,7 @@ func TestStepTakesTheGeneratedRequest(t *testing.T) {
 	t.Parallel()
 	d := &device{}
 	srv := newFull(t, d)
-	if _, err := srv.MatterInvoke(context.Background(), fan.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease}); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), fandef.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease}); err != nil {
 		t.Fatalf("Step: %v", err)
 	}
 	if got := d.last(); got.SpeedSetting == nil || got.SpeedSetting.Value != 1 {
@@ -50,7 +50,7 @@ func TestStepTakesTheGeneratedRequest(t *testing.T) {
 	}
 	no, yes := false, true
 	req := fandef.StepRequest{Direction: fandef.StepDirectionDecrease, Wrap: &yes, LowestOff: &no}
-	if _, err := srv.MatterInvoke(context.Background(), fan.CmdStep, req); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), fandef.CmdStep, req); err != nil {
 		t.Fatalf("Step: %v", err)
 	}
 	if got := d.last(); got.SpeedSetting == nil || got.SpeedSetting.Value != 10 {
@@ -76,8 +76,8 @@ func (r *refusingDevice) ApplyFanSettings(ctx context.Context, p fandef.Patch) e
 func TestSetterRefusalReachesTheController(t *testing.T) {
 	t.Parallel()
 	srv, err := fan.NewServer(fan.Config{
-		Source: &refusingDevice{}, Features: fan.FeatureRocking | fan.FeatureWind | fan.FeatureAirflowDirection,
-		Sequence: fan.SequenceOffHigh, RockSupport: fan.RockLeftRight, WindSupport: fan.WindSleep,
+		Source: &refusingDevice{}, Features: fandef.FeatureRocking | fandef.FeatureWind | fandef.FeatureAirflowDirection,
+		Sequence: fandef.FanModeSequenceOffHigh, RockSupport: fandef.RockRockLeftRight, WindSupport: fandef.WindSleepWind,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +85,7 @@ func TestSetterRefusalReachesTheController(t *testing.T) {
 	for _, w := range []struct {
 		attr  datatype.AttributeID
 		value any
-	}{{fan.AttrRockSetting, uint8(1)}, {fan.AttrWindSetting, uint8(1)}, {fan.AttrAirflowDirection, uint8(1)}} {
+	}{{fandef.AttrRockSetting, uint8(1)}, {fandef.AttrWindSetting, uint8(1)}, {fandef.AttrAirflowDirection, uint8(1)}} {
 		if err := srv.MatterWrite(context.Background(), w.attr, w.value); !errors.Is(err, errRefused) {
 			t.Errorf("attribute 0x%04X: %v, want the host's refusal", w.attr, err)
 		}
