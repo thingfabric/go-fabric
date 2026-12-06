@@ -9736,7 +9736,7 @@
       "status": "partial",
       "go": [
         "secure/operational:TestDeviceAdvertiserSessionDeletedHandler",
-        "bridge:TestTriggerSessionReannounce_RepublishesActiveRecords",
+        "bridge:TestTriggerSessionReannounce_ReconnectEvent",
         "bridge:TestDeviceAdvertiserTcpTKey",
         "bridge:TestDeviceAdvertiserIcdAdvertisementProvider"
       ],

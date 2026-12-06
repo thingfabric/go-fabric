@@ -303,7 +303,7 @@ const citecheckDriftRatchet = 400
 // whose lines hold at db91886c onto the pin (FailsafeContext.ts,
 // Session.ts, GroupKeyManagementServer.ts, MessageCodec.ts,
 // NodeSession.ts, ExchangeManager.ts, MessageChannel.ts, MessageExchange).
-const citecheckOffPinRatchet = 3208
+const citecheckOffPinRatchet = 3207
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
