@@ -22,16 +22,6 @@ func init() {
 		o.mu.Unlock()
 		return true
 	}
-	facadeseam.WithACLWriteLock = func(server any, fn func()) bool {
-		a, ok := server.(*AccessControl)
-		if !ok || a == nil {
-			return false
-		}
-		a.writeMu.Lock()
-		defer a.writeMu.Unlock()
-		fn()
-		return true
-	}
 }
 
 // deliverOwedFabricEvent runs hooks, the fan-out of a rollback that

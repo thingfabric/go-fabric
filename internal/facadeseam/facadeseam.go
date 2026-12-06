@@ -4,15 +4,14 @@
 // Package facadeseam carries the one-way seam through which the node
 // facade reaches into the root servers and the bridge where no public
 // method serves it: it lets the node deliver the owed fabric events
-// OperationalCredentials' run-time rollback lands ([SetOwedFabricEvent]),
-// hands the node the AccessControl server's write lock for the entries
-// the node adds to a fabric's ACL itself ([WithACLWriteLock]), and tells
-// the bridge that the node drops a removed fabric's state
+// OperationalCredentials' run-time rollback lands ([SetOwedFabricEvent])
+// and tells the bridge that the node drops a removed fabric's state
 // ([OwnFabricState]). The node's handlers of the fabric-removed,
 // fabric-updated, commissioning-complete and window-transition events are
 // not here: the node registers them through the servers' public `On…`
 // methods at construction, before a host can reach the servers, so they
 // run first and a host's registration adds to them.
+// Nor is its own ACL entry: it is AccessControl.EnsureEntry's, public.
 //
 // Direction of the edge: cluster/core and bridge install the setters from
 // their init; package node calls them. The seam is module-internal, so the
@@ -44,12 +43,4 @@ var (
 	// host without the node, then stands aside, so each server is asked
 	// once.
 	OwnFabricState func(bridge any) bool
-	// WithACLWriteLock runs fn while it holds the write lock of a
-	// *core.AccessControl — the lock a controller's ACL write holds across
-	// its read of the fabric's list, its comparison and its store — and
-	// reports true; it runs nothing and reports false when server is not
-	// one. The node's own read-modify-write of a fabric's ACL (the entries
-	// it adds for a served requestor or OTA provider) runs inside fn
-	// (review II, R2-P6-sec-2401).
-	WithACLWriteLock func(server any, fn func()) bool
 )

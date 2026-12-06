@@ -86,7 +86,7 @@ type AccessControl struct {
 	// aclHeld names each fabric whose Acl rows the server last saw
 	// non-empty in the store: at construction, at a read or a write of the
 	// fabric's list, at a new fabric's default admin entry and at an entry
-	// the node appended (NotifyLocalEntryInstalledOn). The store's
+	// a local actor appended (EnsureEntry). The store's
 	// fabric cascade removes a fabric's rows before the drop runs, so the
 	// drop asks the store only for a fabric named here, and an empty answer
 	// is the Acl shrinking (review II, R4-par-4051).
@@ -1631,27 +1631,81 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry store.ACLEntry) {
 		}, contract.EventPriorityInfo)
 }
 
-// NotifyLocalEntryInstalledOn reports an entry the node itself appended
-// to fabricIndex's ACL — the WebRtcTransportRequestor's and the OTA
-// provider's Operate entries (node/webrtc_requestor_acl.go,
-// node/ota_provider.go): the ACL changed, so the DataVersion moves, and no
-// AccessControlEntryChanged event is emitted, because matter.js emits none
-// for a change without a remote actor
+// EnsureEntry appends entry to the ACL of its fabric (entry.FabricIndex)
+// unless the fabric's list already holds an equal entry, and reports
+// whether it stored one. It is the local actor's write — the node's own
+// Operate entries for a served WebRtcTransportRequestor and OTA provider —
+// as matter.js WebRtcTransportRequestorServer.ts #nodeOnline reads the
+// fabric's acl, checks it with .some(…) and appends through
+// node.setStateOf(AccessControlServer, { acl })
+// (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:157-166,
+// :178 at db91886c).
+//
+// The read of the fabric record, the read of the list, the comparison and
+// the store are one step under the server's write lock (writeMu), the lock
+// a controller's write of Acl holds across the same steps, so neither
+// undoes the other (review II, R2-P6-sec-2401). Nothing is stored for a
+// fabric the store does not list when the lock is taken, nor for one an
+// AddNOC has not committed (store.FabricPendingAdd): its ACL is AddNOC's
+// until the commit; both answer (false, nil). A store that cannot list
+// fabrics answers an error and stores nothing (fail closed). An entry
+// without a valid fabric index is refused. Equal is equal as a written
+// list compares entries (privilege, auth mode, subjects, targets; position
+// and id ignored).
+//
+// A stored entry moves the cluster's DataVersion and marks the fabric as
+// holding Acl rows, so its removal is reported as the Acl shrinking
+// ([AccessControl.MatterDropFabric]; review II, R5-par-5003). It emits no
+// AccessControlEntryChanged event, because matter.js emits none for a
+// change without a remote actor
 // (packages/node/src/behaviors/access-control/AccessControlServer.ts:
-// 286-302, #handleAccessControlListChange returns when the context has no
-// session's fabric). The fabric is
-// marked as holding Acl rows when the store holds them, so the fabric's
-// removal is reported as the Acl shrinking ([AccessControl.MatterDropFabric];
-// review II, R5-par-5003). The store is asked under the server's write
-// lock, as a drop asks it; a list that fails marks the fabric, so its
-// removal is asked about rather than missed. Call it after the entry is
-// stored and the write lock the entry was written under is released.
-func (a *AccessControl) NotifyLocalEntryInstalledOn(ctx context.Context, fabricIndex datatype.FabricIndex) {
+// 286-302 at db91886c, #handleAccessControlListChange returns when the
+// context has no session's fabric). No callback runs while the lock is held: the version
+// moves after its release.
+func (a *AccessControl) EnsureEntry(ctx context.Context, entry store.ACLEntry) (added bool, err error) {
+	fabric := entry.FabricIndex
+	if !fabric.IsValid() {
+		return false, fmt.Errorf("core: AccessControl.EnsureEntry: fabric index %d is not valid", fabric)
+	}
+	added, err = a.ensureEntryLocked(ctx, entry)
+	if added {
+		a.dataVersion.Bump()
+	}
+	return added, err
+}
+
+// ensureEntryLocked is EnsureEntry's read-compare-store, run under
+// writeMu; it marks the fabric held when it stored the entry.
+func (a *AccessControl) ensureEntryLocked(ctx context.Context, entry store.ACLEntry) (bool, error) {
+	fabric := entry.FabricIndex
 	a.writeMu.Lock()
-	rows, err := a.store.ListACL(ctx, fabricIndex)
-	a.markACLHeld(fabricIndex, err != nil || len(rows) > 0)
-	a.writeMu.Unlock()
-	a.dataVersion.Bump()
+	defer a.writeMu.Unlock()
+	lister, ok := a.store.(fabricLister)
+	if !ok {
+		return false, errors.New("core: AccessControl.EnsureEntry: the store lists no fabrics")
+	}
+	fabrics, err := lister.ListFabrics(ctx)
+	if err != nil {
+		return false, fmt.Errorf("core: AccessControl.EnsureEntry: list fabrics: %w", err)
+	}
+	i := slices.IndexFunc(fabrics, func(r store.FabricRecord) bool { return r.FabricIndex == fabric })
+	if i < 0 || fabrics[i].Pending == store.FabricPendingAdd {
+		return false, nil
+	}
+	acl, err := a.store.ListACL(ctx, fabric)
+	if err != nil {
+		return false, fmt.Errorf("core: AccessControl.EnsureEntry: list the ACL of fabric %d: %w", fabric, err)
+	}
+	want := aclEntryStruct(entry)
+	if slices.ContainsFunc(acl, func(e store.ACLEntry) bool { return reflect.DeepEqual(aclEntryStruct(e), want) }) {
+		return false, nil
+	}
+	entry.ID, entry.Position = 0, 0
+	if err := a.store.ReplaceACL(ctx, fabric, append(slices.Clip(acl), entry)); err != nil {
+		return false, fmt.Errorf("core: AccessControl.EnsureEntry: store the ACL of fabric %d: %w", fabric, err)
+	}
+	a.markACLHeld(fabric, true)
+	return true, nil
 }
 
 // aclEntriesEqual reports whether two stored ACL lists hold the same

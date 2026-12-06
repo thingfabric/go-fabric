@@ -105,14 +105,11 @@ func (n *Node) ensureRequestorACL(ctx context.Context) {
 
 // ensureRequestorACLOn adds the requestor's Operate/CASE entry to
 // fabricIndex's ACL unless it is there (the duplicate check :154-167, the
-// entry :168-177), under the AccessControl server's write lock
+// entry :168-177) through AccessControl.EnsureEntry
 // (addLocalOperateEntry).
 func (n *Node) ensureRequestorACLOn(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber) {
 	if !n.addLocalOperateEntry(ctx, fabricIndex, epID, webrtctransportrequestor.ClusterID, "webrtc.requestor.acl") {
 		return
 	}
-	// After addLocalOperateEntry returned: the write lock is released, as
-	// NotifyLocalEntryInstalledOn requires (review II, R5-par-5003).
-	n.root.AccessControl.NotifyLocalEntryInstalledOn(ctx, fabricIndex)
 	n.logger.Info("webrtc.requestor.acl_added", slog.Int("fabric_index", int(fabricIndex)), slog.Int("endpoint", int(epID)))
 }
