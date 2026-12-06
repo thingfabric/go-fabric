@@ -161,9 +161,9 @@ keine Autorität, also gehört die Zeile hinein.
 ### Referenz am Pin
 - matter.js speichert aus einem Stream — **bestätigt** (Issue: „unverified"):
   `store(stream: ReadableStream<Uint8Array>, updateInfo, mode)` `DCL.ts:562-567`;
-  schreibt per `fileDesignator.writeFromStream(stream)` `:590`, liest zurück und prüft
-  `#verifyUpdate` `:593` (`:409-429`), Metadaten `:595`, löscht Datei und Metadaten
-  bei Fehler `:600-614`.
+  schreibt per `fileDesignator.writeFromStream(stream)` `:592`, liest zurück und prüft
+  `#verifyUpdate` `:595` (`:409-429`), Metadaten `:597`, löscht Datei und Metadaten
+  bei Fehler `:602-614`.
 - Der Dateiname kommt dort aus `updateInfo` (`:577-579`), nicht aus dem Header;
   `updateInfo` ist Pflicht.
 - `updateInfoFromStream(stream, otaUrl, options)` liest nur den Header `DCL.ts:862-922`.
