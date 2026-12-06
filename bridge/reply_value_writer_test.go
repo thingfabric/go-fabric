@@ -16,6 +16,8 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	mattermeasure "thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -144,7 +146,7 @@ func TestDefaultAttributeValueWriter_CapabilityMinimaStruct(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_ProductAppearanceStruct(t *testing.T) {
 	t.Parallel()
-	v := mattercore.ProductAppearanceStruct{Finish: 1, PrimaryColor: 2}
+	v := bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bidef.ColorEnum](2)}
 	verifyNonEmpty(t, "ProductAppearanceStruct", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 

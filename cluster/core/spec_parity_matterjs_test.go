@@ -95,7 +95,7 @@ func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	}
 	spectest.CheckServer(t, b, bidef.Definition, 0)
 	cfg.ManufacturingDate, cfg.PartNumber, cfg.ProductURL, cfg.ProductLabel = "20260101", "PN", "https://example.org", "Label"
-	cfg.ProductAppearance = ProductAppearanceStruct{Finish: 1, PrimaryColor: PrimaryColorAbsent}
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.NullOf[bidef.ColorEnum]()}
 	full, err := NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	spectest.CheckServer(t, full, bidef.Definition, 0)
 
 	v, _ := full.MatterRead(bidef.AttrProductAppearance)
-	pa, err := spec.DecodeStruct[bidef.ProductAppearanceStruct](spectest.Decode(t, spectest.Encode(t, v.(ProductAppearanceStruct))))
+	pa, err := spec.DecodeStruct[bidef.ProductAppearanceStruct](spectest.Decode(t, spectest.Encode(t, v.(bidef.ProductAppearanceStruct))))
 	if err != nil || pa.Finish != 1 || !pa.PrimaryColor.Null {
 		t.Errorf("ProductAppearance decoded as %+v (%v)", pa, err)
 	}
@@ -131,7 +131,7 @@ func TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition(t *testing.T
 		NodeLabel: "Lamp", UniqueID: "u1", VendorName: "V", VendorID: 0x1234, ProductName: "P", ProductID: 1,
 		HardwareVersion: 1, HardwareVersionStr: "1", SoftwareVersion: 1, SoftwareVersionStr: "1",
 		ManufacturingDate: "20260101", PartNumber: "PN", ProductURL: "https://example.org", ProductLabel: "L",
-		SerialNumber: "S", ProductAppearance: ProductAppearanceStruct{Finish: 2, PrimaryColor: 3},
+		SerialNumber: "S", ProductAppearance: &bdbidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bdbidef.ColorEnum](3)},
 	})
 	if err != nil {
 		t.Fatal(err)

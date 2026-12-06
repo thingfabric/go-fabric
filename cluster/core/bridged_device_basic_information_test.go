@@ -13,6 +13,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -108,7 +110,7 @@ func TestBridgedBasicInfo_ReadAllAttributes(t *testing.T) {
 		ProductURL:         "https://example.com",
 		ProductLabel:       "Thermostat",
 		SerialNumber:       "SN123",
-		ProductAppearance:  core.ProductAppearanceStruct{Finish: 1, PrimaryColor: 3},
+		ProductAppearance:  &bdbidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bdbidef.ColorEnum](3)},
 		Reachable:          true,
 	}
 	b, err := core.NewBridgedDeviceBasicInformation(cfg)
@@ -495,7 +497,7 @@ func TestBridgedBasicInfo_MatterAttributes_WithProductAppearance(t *testing.T) {
 		UniqueID:          "ua-001",
 		NodeLabel:         "Fancy Device",
 		Reachable:         true,
-		ProductAppearance: core.ProductAppearanceStruct{Finish: 2, PrimaryColor: 5},
+		ProductAppearance: &bdbidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bdbidef.ColorEnum](5)},
 	})
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)

@@ -66,7 +66,7 @@ type BasicInformation struct {
 	productID         uint16
 	productLabel      string
 	productURL        string
-	productAppearance ProductAppearanceStruct
+	productAppearance *bidef.ProductAppearanceStruct
 	hardwareVersion   uint16
 	hardwareString    string
 	softwareVersion   uint32
@@ -122,24 +122,6 @@ type BasicInformation struct {
 	// ([BasicInformation.OnAttributeChange]).
 	changes cluster.AttributeChanges
 }
-
-// ProductAppearanceStruct mirrors Matter §11.1.5.20 (added in 1.4 as
-// mandatory). Finish + PrimaryColor describe the physical look of
-// the bridge for commissioner UIs.
-//
-// PrimaryColor uses Quality "X" (nullable). The zero value (0) encodes
-// the "Black" enum variant. PrimaryColorAbsent (0xFF) is the sentinel
-// that the wire encoder translates to a TLV-Null element; all other
-// values encode as uint8. Valid enum range per spec is 0–19.
-type ProductAppearanceStruct struct {
-	Finish       uint8 // ProductFinishEnum: 0=Other, 1=Matte, 2=Satin, 3=Polished, 4=Rugged, 5=Fabric
-	PrimaryColor uint8 // ColorEnum 0–19 or PrimaryColorAbsent (0xFF) for null
-}
-
-// PrimaryColorAbsent is the sentinel that signals the PrimaryColor field
-// should be encoded as TLV-Null (Quality "X" per Matter §11.1.5.20.2).
-// Values 0–19 are valid color enum entries.
-const PrimaryColorAbsent uint8 = 0xFF
 
 // CapabilityMinimaStruct mirrors Matter §11.1.5.18.
 //
@@ -208,14 +190,16 @@ var errBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: BasicInf
 // the Matter BasicInformation attributes; non-empty values pass
 // through to the cluster as-is.
 type Config struct {
-	DataModelRevision  uint16 // Matter §11.1.5.1 — 0 selects 21, the 1.6.x value (matter.js HEAD Specification.ts DATA_MODEL_REVISION)
-	VendorName         string
-	VendorID           datatype.VendorID
-	ProductName        string
-	ProductID          uint16
-	ProductLabel       string
-	ProductURL         string
-	ProductAppearance  ProductAppearanceStruct
+	DataModelRevision uint16 // Matter §11.1.5.1 — 0 selects 21, the 1.6.x value (matter.js HEAD Specification.ts DATA_MODEL_REVISION)
+	VendorName        string
+	VendorID          datatype.VendorID
+	ProductName       string
+	ProductID         uint16
+	ProductLabel      string
+	ProductURL        string
+	// ProductAppearance is served when not nil (an optional attribute,
+	// Rev >= v2); a null PrimaryColor is served as null.
+	ProductAppearance  *bidef.ProductAppearanceStruct
 	HardwareVersion    uint16
 	HardwareVersionStr string
 	SoftwareVersion    uint32
@@ -357,7 +341,7 @@ func NewBasicInformation(cfg Config) (*BasicInformation, error) {
 		productID:            cfg.ProductID,
 		productLabel:         productLabel,
 		productURL:           cfg.ProductURL,
-		productAppearance:    cfg.ProductAppearance,
+		productAppearance:    clonePtr(cfg.ProductAppearance),
 		hardwareVersion:      cfg.HardwareVersion,
 		hardwareString:       hwStr,
 		softwareVersion:      swVersion,
@@ -408,7 +392,7 @@ func (b *BasicInformation) instanceOptions() specserver.Selection {
 		{b.partNumber != "", basicInfoAttrPartNumber},
 		{b.productURL != "", basicInfoAttrProductURL},
 		{b.productLabel != "", basicInfoAttrProductLabel},
-		{b.productAppearance != (ProductAppearanceStruct{}), basicInfoAttrProductAppearance},
+		{b.productAppearance != nil, basicInfoAttrProductAppearance},
 	} {
 		if o.set {
 			opts.Attributes = append(opts.Attributes, o.attr)
@@ -582,17 +566,6 @@ func (c CapabilityMinimaStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	}.EncodeTLV(enc, tag)
 }
 
-// EncodeTLV implements spec.Encodable with the generated codec of
-// basic-information.element.ts: [PrimaryColorAbsent] encodes as null
-// (quality X).
-func (p ProductAppearanceStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	color := spec.ValueOf(bidef.ColorEnum(p.PrimaryColor))
-	if p.PrimaryColor == PrimaryColorAbsent {
-		color = spec.NullOf[bidef.ColorEnum]()
-	}
-	bidef.ProductAppearanceStruct{Finish: bidef.ProductFinishEnum(p.Finish), PrimaryColor: color}.EncodeTLV(enc, tag)
-}
-
 // capabilityMinimaRev6Default is matter.js's default for the four rev-6
 // CapabilityMinima fields (DEFAULT_SIMULTANEOUS_INVOCATIONS_SUPPORTED …
 // DEFAULT_SUBSCRIBE_PATHS_SUPPORTED, all 20).
@@ -717,10 +690,10 @@ func (b *BasicInformation) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	case basicInfoAttrCapabilityMinima:
 		return b.capabilityMinima, true
 	case basicInfoAttrProductAppearance:
-		if b.productAppearance == (ProductAppearanceStruct{}) {
+		if b.productAppearance == nil {
 			return nil, false
 		}
-		return b.productAppearance, true
+		return *b.productAppearance, true
 	case basicInfoAttrSpecificationVersion:
 		return b.specVersion, true
 	case basicInfoAttrMaxPathsPerInvoke:
@@ -1251,4 +1224,14 @@ func (b *BasicInformation) logger() *slog.Logger {
 		return b.log
 	}
 	return slog.Default()
+}
+
+// clonePtr is a copy of *p behind a new pointer, nil for nil: a config
+// value the server keeps is not shared with the caller.
+func clonePtr[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
 }

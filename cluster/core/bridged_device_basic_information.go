@@ -68,7 +68,7 @@ type BridgedDeviceBasicInformation struct {
 	productID         uint16
 	productLabel      string
 	productURL        string
-	productAppearance ProductAppearanceStruct
+	productAppearance *bdbidef.ProductAppearanceStruct
 	hardwareVersion   uint16
 	hardwareString    string
 	softwareVersion   uint32
@@ -162,13 +162,15 @@ var errBridgedBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: B
 // An empty NodeLabel is served as the empty string; a controller may write
 // its own.
 type BridgedConfig struct {
-	VendorName         string
-	VendorID           datatype.VendorID
-	ProductName        string
-	ProductID          uint16
-	ProductLabel       string
-	ProductURL         string
-	ProductAppearance  ProductAppearanceStruct
+	VendorName   string
+	VendorID     datatype.VendorID
+	ProductName  string
+	ProductID    uint16
+	ProductLabel string
+	ProductURL   string
+	// ProductAppearance is served when not nil (an optional attribute,
+	// Rev >= v2); a null PrimaryColor is served as null.
+	ProductAppearance  *bdbidef.ProductAppearanceStruct
 	HardwareVersion    uint16
 	HardwareVersionStr string
 	SoftwareVersion    uint32
@@ -258,7 +260,7 @@ func NewBridgedDeviceBasicInformation(cfg BridgedConfig) (*BridgedDeviceBasicInf
 		productID:         cfg.ProductID,
 		productLabel:      cfg.ProductLabel,
 		productURL:        cfg.ProductURL,
-		productAppearance: cfg.ProductAppearance,
+		productAppearance: clonePtr(cfg.ProductAppearance),
 		hardwareVersion:   cfg.HardwareVersion,
 		hardwareString:    cfg.HardwareVersionStr,
 		softwareVersion:   cfg.SoftwareVersion,
@@ -308,7 +310,7 @@ func (b *BridgedDeviceBasicInformation) instanceOptions() specserver.Selection {
 		{b.productURL != "", bridgedBasicInfoAttrProductURL},
 		{b.productLabel != "", bridgedBasicInfoAttrProductLabel},
 		{b.serialNumber != "", bridgedBasicInfoAttrSerialNumber},
-		{b.productAppearance != (ProductAppearanceStruct{}), bridgedBasicInfoAttrProductAppearance},
+		{b.productAppearance != nil, bridgedBasicInfoAttrProductAppearance},
 	} {
 		if o.set {
 			opts.Attributes = append(opts.Attributes, o.attr)
@@ -479,10 +481,10 @@ func (b *BridgedDeviceBasicInformation) MatterRead(attrID datatype.AttributeID) 
 	case bridgedBasicInfoAttrUniqueID:
 		return b.uniqueID, true
 	case bridgedBasicInfoAttrProductAppearance:
-		if b.productAppearance == (ProductAppearanceStruct{}) {
+		if b.productAppearance == nil {
 			return nil, false
 		}
-		return b.productAppearance, true
+		return *b.productAppearance, true
 	case bridgedBasicInfoAttrConfigurationVersion:
 		// The owner raises it when the bridged device's functionality
 		// changes (endpoint.Endpoint.IncreaseConfigurationVersion), as

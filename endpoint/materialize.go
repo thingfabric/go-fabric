@@ -647,11 +647,8 @@ func applyStatedBridgedInfo(cfg *mattercore.BridgedConfig, st bdbidef.Patch) {
 	if st.ProductUrl != nil {
 		cfg.ProductURL = *st.ProductUrl
 	}
-	if pa := st.ProductAppearance; pa != nil {
-		cfg.ProductAppearance = mattercore.ProductAppearanceStruct{Finish: uint8(pa.Finish), PrimaryColor: mattercore.PrimaryColorAbsent}
-		if !pa.PrimaryColor.Null {
-			cfg.ProductAppearance.PrimaryColor = uint8(pa.PrimaryColor.Value)
-		}
+	if st.ProductAppearance != nil {
+		cfg.ProductAppearance = st.ProductAppearance
 	}
 }
 

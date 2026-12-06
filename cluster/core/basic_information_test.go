@@ -15,6 +15,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -230,7 +232,7 @@ func TestBasicInfo_OptionalAttributesPresentWhenSet(t *testing.T) {
 	cfg.ProductURL = "https://example.com"
 	cfg.ProductLabel = "My Bridge"
 	cfg.SerialNumber = "SN-001"
-	cfg.ProductAppearance = core.ProductAppearanceStruct{Finish: 1, PrimaryColor: 3}
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bidef.ColorEnum](3)}
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
@@ -447,7 +449,7 @@ func TestBasicInfo_ReadConfigurationVersion(t *testing.T) {
 func TestBasicInfo_ReadProductAppearanceRoundTrip(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
-	cfg.ProductAppearance = core.ProductAppearanceStruct{Finish: 2, PrimaryColor: 5}
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bidef.ColorEnum](5)}
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
@@ -456,9 +458,41 @@ func TestBasicInfo_ReadProductAppearanceRoundTrip(t *testing.T) {
 	if !ok {
 		t.Fatal("ProductAppearance: ok=false")
 	}
-	pa := v.(core.ProductAppearanceStruct)
-	if pa.Finish != 2 || pa.PrimaryColor != 5 {
+	pa := v.(bidef.ProductAppearanceStruct)
+	if pa.Finish != 2 || pa.PrimaryColor != spec.ValueOf[bidef.ColorEnum](5) {
 		t.Fatalf("ProductAppearance = %+v, want {Finish:2 PrimaryColor:5}", pa)
+	}
+}
+
+// TestBasicInfo_ProductAppearanceOtherBlackIsServed (#123): the zero
+// appearance — Finish Other, PrimaryColor Black — is a value, not "unset":
+// a configured {Other, Black} is served, and only nil leaves the optional
+// attribute out.
+func TestBasicInfo_ProductAppearanceOtherBlackIsServed(t *testing.T) {
+	t.Parallel()
+	cfg := validBasicInfoConfig()
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: bidef.ProductFinishEnum(0), PrimaryColor: spec.ValueOf(bidef.ColorEnum(0))}
+	b, err := core.NewBasicInformation(cfg)
+	if err != nil {
+		t.Fatalf("NewBasicInformation: %v", err)
+	}
+	v, ok := b.MatterRead(bidef.AttrProductAppearance)
+	if !ok {
+		t.Fatal("ProductAppearance {Other, Black}: not served")
+	}
+	if pa := v.(bidef.ProductAppearanceStruct); pa.Finish != 0 || pa.PrimaryColor != spec.ValueOf(bidef.ColorEnum(0)) {
+		t.Fatalf("ProductAppearance = %+v, want {Other, Black}", pa)
+	}
+	if !slices.Contains(b.MatterAttributes(), bidef.AttrProductAppearance) {
+		t.Error("MatterAttributes: ProductAppearance {Other, Black} not listed")
+	}
+	cfg.ProductAppearance = nil
+	bare, err := core.NewBasicInformation(cfg)
+	if err != nil {
+		t.Fatalf("NewBasicInformation: %v", err)
+	}
+	if _, ok := bare.MatterRead(bidef.AttrProductAppearance); ok {
+		t.Error("ProductAppearance nil: served")
 	}
 }
 
@@ -1091,7 +1125,7 @@ func TestBasicInfo_MatterAttributesWithOptionals(t *testing.T) {
 	cfg.ProductURL = "https://example.com"
 	cfg.ProductLabel = "My Bridge"
 	cfg.SerialNumber = "SN-001"
-	cfg.ProductAppearance = core.ProductAppearanceStruct{Finish: 1, PrimaryColor: 3}
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bidef.ColorEnum](3)}
 	cfg.ConfigurationVersion = 7
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
