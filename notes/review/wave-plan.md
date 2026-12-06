@@ -95,3 +95,13 @@ Stichprobe vom Koordinator: `MessageCodec.ts:440-456`, `OperationalCredentialsSe
   Fable-Read vor Merge, `chiptool.yml`-Familien vor dem PR; nicht Abbildbares wird gemeldet, nicht erzwungen.
 
 Ablauf: V (Sonnet, `read-consumers-pr-a2.md`) ∥ B0 → B1 ∥ B2 ∥ B3 → B4 → B5 (Plan §2).
+
+## Umschnitt (Owner, 2026-12-06, Wizard): #705–#709 vorgezogen
+
+Die softwareupdate-Issues #705–#709 verlassen PR C und gehen vorab als eigenes kleines Release von `main`
+(Branch `ota-consents-and-policy`, Worktree, eigener PR) — **v0.35.0**; die Welle A–D wird **v0.36.0**.
+Grund: go-fabric-server (S17) ist der einzige wartende Konsument. Meine Empfehlung war, beim einen Release zu
+bleiben; der Owner hat das Vorziehen gewählt (kehrt seine Entscheidung vom 2026-12-05 um). Ablauf: Fable-Fakten-
+und Formnotiz `notes/review/fact-ota-705-709.md` → Owner-Wizard für offene Formen → Opus-Implementierung →
+Review (Opus + Fable) → `make ci` + `ci-net` → PR → Release + Nested → go-fabric-server-Lift. Der Wellen-Branch
+rebased danach auf `main`.
