@@ -316,10 +316,14 @@ those.**
   servers; its vocabulary, raw decoders and helpers are removed
   (`notes/review/read-wire-inventory.md`), the GenericSwitch ports move to
   `cluster/switch`, and the AdministratorCommissioning server moves to
-  `cluster/core` (O5). A second name of a generated identifier in a server
-  package (`cluster/pump`, `alarm`, `fan`, `onoff`, `modebase`,
-  `modeselect`) is removed where the generated one exists (#100, O6), and
-  an exported limit is read from the definition (#176).
+  `cluster/core` (O5). A second name of a generated identifier — an
+  exported constant or type alias of a server package that only names it —
+  is removed (#100, O6; every `cluster/` server package but `cluster/core`
+  in R3 of 2026-12-06): a host names the identifier of
+  `cluster/spec/<cluster>`. The ModeTag `uint16` names of
+  `cluster/modebase` stay, as the one server serves the derivations'
+  distinct tag types (#103). An exported limit is read from the definition
+  (#176), or, where it stays (`cluster/opstate`), held to it by a test.
 - **Requests of the `cluster/core` servers (O6).** The requests of
   GeneralCommissioning, OperationalCredentials, AdministratorCommissioning,
   AccessControl, Groups, GroupKeyManagement, Groupcast and ScenesManagement
