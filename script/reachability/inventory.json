@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11147,
+  "entry_points": 11151,
   "initializers": 384,
   "entry_packages": [
     ".",
@@ -308,9 +308,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27654,
+    "total_exported": 27658,
     "reachable": 21471,
-    "whitelisted": 6163,
+    "whitelisted": 6167,
     "unreachable": 20
   },
   "by_package": [
@@ -37661,6 +37661,13 @@
     },
     {
       "package": "secure/attestation",
+      "identifier": "TestCheckSigner_TypedNilAndNilPublicAreErrors",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/attestation/signer_test.go",
+      "line": 113
+    },
+    {
+      "package": "secure/attestation",
       "identifier": "TestEncodeCDInnerTLV_NonEmpty",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/attestation/cd_test.go",
@@ -39222,6 +39229,13 @@
     },
     {
       "package": "secure/sigma",
+      "identifier": "TestCheckSigner_TypedNilAndNilPublicAreErrors",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/sigma/initiator_test.go",
+      "line": 546
+    },
+    {
+      "package": "secure/sigma",
       "identifier": "TestComputeDestinationID_Deterministic",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/sigma/sigma_test.go",
@@ -39474,6 +39488,13 @@
     },
     {
       "package": "secure/sigma",
+      "identifier": "TestProcessSigma2_VerifierWithoutUsableKey_Rejected",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/sigma/peer_identity_key_test.go",
+      "line": 68
+    },
+    {
+      "package": "secure/sigma",
       "identifier": "TestProcessSigma3BeforeSigma1Fails",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/sigma/sigma_test.go",
@@ -39506,6 +39527,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/sigma/protocol_fabricid_test.go",
       "line": 86
+    },
+    {
+      "package": "secure/sigma",
+      "identifier": "TestProcessSigma3_VerifierWithoutUsableKey_Rejected",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/sigma/peer_identity_key_test.go",
+      "line": 46
     },
     {
       "package": "secure/sigma",
