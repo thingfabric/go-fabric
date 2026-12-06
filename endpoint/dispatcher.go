@@ -953,15 +953,21 @@ func (d *TopologyDispatcher) resolveEndpoints(path im.ConcreteAttributePath) []*
 	// Every other endpoint follows in topology order — the parts of a
 	// bridged endpoint ([Spec.Parts]) included, which `Topology.Bridged()`
 	// leaves out.
+	// Each endpoint appears once: endpoint 1 is taken out of the loop by
+	// its id, not by its Aggregator flag, so an endpoint 1 that is not an
+	// aggregator is not served twice and an aggregator elsewhere is not
+	// left out.
 	out := make([]*Endpoint, 0, len(d.topology.Endpoints))
-	if root := d.topology.FindByID(0); root != nil {
+	root := d.topology.FindByID(0)
+	if root != nil {
 		out = append(out, root)
 	}
-	if agg := d.topology.FindByID(1); agg != nil {
+	agg := d.topology.FindByID(1)
+	if agg != nil {
 		out = append(out, agg)
 	}
 	for _, ep := range d.topology.Endpoints {
-		if ep != nil && !ep.IsRoot() && !ep.IsAggregator() {
+		if ep != nil && ep != root && ep != agg && !ep.IsRoot() {
 			out = append(out, ep)
 		}
 	}
