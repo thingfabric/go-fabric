@@ -378,8 +378,7 @@ type generated struct {
 
 // labelOf is the OperationalStateLabel / ErrorStateLabel of id: sent for
 // a manufacturer-specific id (0x80-0xBF), absent for any other — the
-// label's conformance "ID >= 128 & ID <= 191"
-// (operational-state.element.ts:94-97 at db91886c).
+// label's conformance, as [StateEntry] states it.
 func labelOf(id uint8, label string) *string {
 	if id < 0x80 || id > 0xBF {
 		return nil

@@ -33,7 +33,6 @@ import (
 	"fmt"
 
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -182,7 +181,7 @@ func powerSourceServers(src any, mc contract.MeasurementContext) []contract.Clus
 // or as narrated gestures (WireMatterSwitchHandler), both wired by the
 // bridge at assembly.
 func genericSwitchServers(src any, mc contract.MeasurementContext) []contract.ClusterServer {
-	s, ok := src.(wire.GenericSwitchSource)
+	s, ok := src.(switchserver.GenericSwitchSource)
 	if !ok {
 		return nil
 	}
@@ -201,10 +200,10 @@ func genericSwitchServers(src any, mc contract.MeasurementContext) []contract.Cl
 // with AS, which makes it mandatory ("AS, [MS & MSR]", matter.js
 // switch.element.ts). Two positions at the least ("min 2"); the start
 // position is the source's live one, when it has one in range.
-func switchConfig(endpoint datatype.EndpointNumber, s wire.GenericSwitchSource) switchserver.Config {
+func switchConfig(endpoint datatype.EndpointNumber, s switchserver.GenericSwitchSource) switchserver.Config {
 	features := switchserver.FeatureMS
 	action := false
-	if a, ok := s.(wire.GenericSwitchActionSource); ok && a.MatterSwitchActionSwitch() {
+	if a, ok := s.(switchserver.GenericSwitchActionSource); ok && a.MatterSwitchActionSwitch() {
 		action = true
 		features |= switchserver.FeatureAS
 	} else {
@@ -214,7 +213,7 @@ func switchConfig(endpoint datatype.EndpointNumber, s wire.GenericSwitchSource) 
 		features |= switchserver.FeatureMSL
 	}
 	var multiPressMax uint8
-	if m, ok := s.(wire.GenericSwitchMultiPressSource); ok && m.MatterSwitchMultiPressMax() >= 2 {
+	if m, ok := s.(switchserver.GenericSwitchMultiPressSource); ok && m.MatterSwitchMultiPressMax() >= 2 {
 		multiPressMax = m.MatterSwitchMultiPressMax()
 	}
 	if multiPressMax >= 2 || action {
@@ -222,7 +221,7 @@ func switchConfig(endpoint datatype.EndpointNumber, s wire.GenericSwitchSource) 
 	}
 	n := max(s.MatterSwitchPositions(), 2)
 	cfg := switchserver.Config{Features: features, Endpoint: endpoint, NumberOfPositions: n, MultiPressMax: multiPressMax}
-	if p, ok := s.(wire.GenericSwitchPositionSource); ok && p.MatterSwitchCurrentPosition() < n {
+	if p, ok := s.(switchserver.GenericSwitchPositionSource); ok && p.MatterSwitchCurrentPosition() < n {
 		cfg.CurrentPosition = p.MatterSwitchCurrentPosition()
 	}
 	return cfg

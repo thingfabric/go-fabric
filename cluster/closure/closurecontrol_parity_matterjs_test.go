@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
@@ -49,11 +49,11 @@ func closureSchema(t *testing.T) matterClusterEntry {
 		t.Fatalf("unmarshal matter-schema-snapshot.json: %v", err)
 	}
 	for i := range s.Clusters {
-		if datatype.ClusterID(s.Clusters[i].ID) == clusterwire.ClosureControlClusterID {
+		if datatype.ClusterID(s.Clusters[i].ID) == closuredef.ClusterID {
 			return s.Clusters[i]
 		}
 	}
-	t.Fatalf("matter.js schema has no cluster 0x%04X (ClosureControl)", clusterwire.ClosureControlClusterID)
+	t.Fatalf("matter.js schema has no cluster 0x%04X (ClosureControl)", closuredef.ClusterID)
 	return matterClusterEntry{}
 }
 
@@ -91,12 +91,12 @@ func TestParityMatterJS_ClosureControlAttributeIDs(t *testing.T) {
 		name string
 		got  uint32
 	}{
-		{"CountdownTime", uint32(clusterwire.ClosureControlAttrCountdownTime)},
-		{"MainState", uint32(clusterwire.ClosureControlAttrMainState)},
-		{"CurrentErrorList", uint32(clusterwire.ClosureControlAttrCurrentErrorList)},
-		{"OverallCurrentState", uint32(clusterwire.ClosureControlAttrOverallCurrentState)},
-		{"OverallTargetState", uint32(clusterwire.ClosureControlAttrOverallTargetState)},
-		{"LatchControlModes", uint32(clusterwire.ClosureControlAttrLatchControlModes)},
+		{"CountdownTime", uint32(closuredef.AttrCountdownTime)},
+		{"MainState", uint32(closuredef.AttrMainState)},
+		{"CurrentErrorList", uint32(closuredef.AttrCurrentErrorList)},
+		{"OverallCurrentState", uint32(closuredef.AttrOverallCurrentState)},
+		{"OverallTargetState", uint32(closuredef.AttrOverallTargetState)},
+		{"LatchControlModes", uint32(closuredef.AttrLatchControlModes)},
 	}
 	for _, tc := range cases {
 		if want := idOf(t, "attribute", js.Attributes, tc.name); tc.got != want {
@@ -114,9 +114,9 @@ func TestParityMatterJS_ClosureControlCommandIDs(t *testing.T) {
 		name string
 		got  uint32
 	}{
-		{"Stop", uint32(clusterwire.ClosureControlCmdStop)},
-		{"MoveTo", uint32(clusterwire.ClosureControlCmdMoveTo)},
-		{"Calibrate", uint32(clusterwire.ClosureControlCmdCalibrate)},
+		{"Stop", uint32(closuredef.CmdStop)},
+		{"MoveTo", uint32(closuredef.CmdMoveTo)},
+		{"Calibrate", uint32(closuredef.CmdCalibrate)},
 	}
 	for _, tc := range cases {
 		if want := idOf(t, "command", js.Commands, tc.name); tc.got != want {
@@ -134,10 +134,10 @@ func TestParityMatterJS_ClosureControlEventIDs(t *testing.T) {
 		name string
 		got  uint32
 	}{
-		{"OperationalError", uint32(clusterwire.ClosureControlEventOperationalError)},
-		{"MovementCompleted", uint32(clusterwire.ClosureControlEventMovementCompleted)},
-		{"EngageStateChanged", uint32(clusterwire.ClosureControlEventEngageStateChanged)},
-		{"SecureStateChanged", uint32(clusterwire.ClosureControlEventSecureStateChanged)},
+		{"OperationalError", uint32(closuredef.EventOperationalError)},
+		{"MovementCompleted", uint32(closuredef.EventMovementCompleted)},
+		{"EngageStateChanged", uint32(closuredef.EventEngageStateChanged)},
+		{"SecureStateChanged", uint32(closuredef.EventSecureStateChanged)},
 	}
 	for _, tc := range cases {
 		if want := idOf(t, "event", js.Events, tc.name); tc.got != want {
@@ -161,15 +161,15 @@ func TestParityMatterJS_ClosureControlFeatureBits(t *testing.T) {
 		name string
 		got  uint32
 	}{
-		{"PS", clusterwire.ClosureControlFeaturePositioning},
-		{"LT", clusterwire.ClosureControlFeatureMotionLatching},
-		{"IS", clusterwire.ClosureControlFeatureInstantaneous},
-		{"SP", clusterwire.ClosureControlFeatureSpeed},
-		{"VT", clusterwire.ClosureControlFeatureVentilation},
-		{"PD", clusterwire.ClosureControlFeaturePedestrian},
-		{"CL", clusterwire.ClosureControlFeatureCalibration},
-		{"PT", clusterwire.ClosureControlFeatureProtection},
-		{"MO", clusterwire.ClosureControlFeatureManuallyOperable},
+		{"PS", uint32(closuredef.FeaturePositioning)},
+		{"LT", uint32(closuredef.FeatureMotionLatching)},
+		{"IS", uint32(closuredef.FeatureInstantaneous)},
+		{"SP", uint32(closuredef.FeatureSpeed)},
+		{"VT", uint32(closuredef.FeatureVentilation)},
+		{"PD", uint32(closuredef.FeaturePedestrian)},
+		{"CL", uint32(closuredef.FeatureCalibration)},
+		{"PT", uint32(closuredef.FeatureProtection)},
+		{"MO", uint32(closuredef.FeatureManuallyOperable)},
 	}
 	for _, tc := range cases {
 		bit := -1
@@ -212,10 +212,10 @@ func TestParityMatterJS_ClosureControlVentilationRequiresPositioning(t *testing.
 	}
 
 	fm := closure.PositioningVentilationFeatureMap
-	if fm&clusterwire.ClosureControlFeatureVentilation == 0 {
+	if fm&uint32(closuredef.FeatureVentilation) == 0 {
 		t.Error("PositioningVentilationFeatureMap does not advertise Ventilation")
 	}
-	if fm&clusterwire.ClosureControlFeaturePositioning == 0 {
+	if fm&uint32(closuredef.FeaturePositioning) == 0 {
 		t.Error("PositioningVentilationFeatureMap advertises Ventilation without Positioning, " +
 			"which its \"[PS]\" conformance forbids")
 	}

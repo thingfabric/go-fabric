@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/lock"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -31,7 +31,7 @@ func TestParity_DoorLock_LockType_SupportedOperatingModes(t *testing.T) {
 	t.Parallel()
 	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Features: lock.FeatureUBOLT, Source: &fakeLockSource{}})
 
-	lt, ok := srv.MatterRead(wire.DoorLockAttrLockType)
+	lt, ok := srv.MatterRead(lockdef.AttrLockType)
 	if !ok {
 		t.Fatal("LockType: ok=false")
 	}
@@ -39,7 +39,7 @@ func TestParity_DoorLock_LockType_SupportedOperatingModes(t *testing.T) {
 		t.Errorf("LockType = %d, want 0 (DeadBolt)", got)
 	}
 
-	som, ok := srv.MatterRead(wire.DoorLockAttrSupportedOperatingModes)
+	som, ok := srv.MatterRead(lockdef.AttrSupportedOperatingModes)
 	if !ok {
 		t.Fatal("SupportedOperatingModes: ok=false")
 	}

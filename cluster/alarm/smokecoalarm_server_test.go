@@ -15,7 +15,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/alarm"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -448,8 +447,9 @@ func TestRefreshEmitsTheSpecifiedEvents(t *testing.T) {
 		s.HardwareFaultAlert = true
 		s.EndOfServiceAlert = alarm.EndOfServiceExpired
 	}, alarm.EventHardwareFault, alarm.EventEndOfService)
-	for _, e := range got {
-		if e.data != (clusterwire.FieldlessEvent{}) || e.priority != contract.EventPriorityInfo {
+	for i, e := range got {
+		want := []any{smokedef.HardwareFaultEvent{}, smokedef.EndOfServiceEvent{}}[i]
+		if e.data != want || e.priority != contract.EventPriorityInfo {
 			t.Errorf("fieldless event = %+v", e)
 		}
 	}

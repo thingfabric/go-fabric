@@ -11,7 +11,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -68,8 +67,8 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 		t.Errorf("generated commands = %v, want none", got)
 	}
 	// ManuallyOperable adds EngageStateChanged and nothing else.
-	mo := closure.NewControlServer(closure.Config{FeatureMap: clusterwire.ClosureControlFeaturePositioning |
-		clusterwire.ClosureControlFeatureManuallyOperable})
+	mo := closure.NewControlServer(closure.Config{FeatureMap: uint32(closuredef.FeaturePositioning) |
+		uint32(closuredef.FeatureManuallyOperable)})
 	if got := mo.MatterEvents(); !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x02, 0x03}) {
 		t.Errorf("PS+MO events = %v", got)
 	}
@@ -82,8 +81,8 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 	// decision recorded in ADR 0013: the server derives FeatureMap from what
 	// it serves).
 	for _, fm := range []uint32{
-		clusterwire.ClosureControlFeaturePositioning | clusterwire.ClosureControlFeatureCalibration | clusterwire.ClosureControlFeatureManuallyOperable,
-		clusterwire.ClosureControlFeatureMotionLatching | clusterwire.ClosureControlFeatureInstantaneous,
+		uint32(closuredef.FeaturePositioning) | uint32(closuredef.FeatureCalibration) | uint32(closuredef.FeatureManuallyOperable),
+		uint32(closuredef.FeatureMotionLatching) | uint32(closuredef.FeatureInstantaneous),
 	} {
 		if _, err := closure.New(closure.Config{FeatureMap: fm}); !errors.Is(err, closure.ErrFeatureMap) {
 			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatureMap", fm, err)
@@ -98,18 +97,18 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 func TestClosureControlEvents(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := newEmittingServer(t, 0)
-	closed := clusterwire.ClosureCurrentPositionFullyClosed
-	opened := clusterwire.ClosureCurrentPositionFullyOpened
+	closed := closuredef.CurrentPositionFullyClosed
+	opened := closuredef.CurrentPositionFullyOpened
 	srv.SetCurrentPosition(&closed)
-	srv.SetMainState(clusterwire.ClosureMainStateStopped)
-	open := clusterwire.ClosureTargetPositionMoveToFullyOpen
-	if _, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(&open)}); err != nil {
+	srv.SetMainState(closuredef.MainStateStopped)
+	open := closuredef.TargetPositionMoveToFullyOpen
+	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open}); err != nil {
 		t.Fatal(err)
 	}
 	srv.SetCurrentPosition(&opened)
-	srv.SetMainState(clusterwire.ClosureMainStateStopped)
+	srv.SetMainState(closuredef.MainStateStopped)
 	srv.SetCurrentPosition(&opened) // no change, no event
-	srv.ReportError(clusterwire.ClosureErrorList{clusterwire.ClosureError(0)})
+	srv.ReportError([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorEnum(0)})
 	srv.ReportError(nil) // an error event carries at least one error
 	want := []datatype.EventID{0x03, 0x03, 0x01, 0x00}
 	if got := rec.ids(); !slices.Equal(got, want) {
@@ -124,15 +123,15 @@ func TestClosureControlEvents(t *testing.T) {
 	if e := rec.events[3]; e.priority != contract.EventPriorityCritical || e.endpoint != 7 {
 		t.Errorf("OperationalError %+v, want critical on endpoint 7", e)
 	}
-	if raw, _ := srv.MatterRead(clusterwire.ClosureControlAttrMainState); raw.(uint8) != uint8(clusterwire.ClosureMainStateError) {
+	if raw, _ := srv.MatterRead(closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateError) {
 		t.Errorf("MainState after an error = %v, want Error", raw)
 	}
-	if raw, _ := srv.MatterRead(clusterwire.ClosureControlAttrCurrentErrorList); len(raw.(clusterwire.ClosureErrorList)) != 1 {
+	if raw, _ := srv.MatterRead(closuredef.AttrCurrentErrorList); len(raw.([]closuredef.ClosureErrorEnum)) != 1 {
 		t.Errorf("CurrentErrorList = %v, want the reported error", raw)
 	}
 
 	enc := tlv.NewEncoder()
-	closure.OperationalErrorEvent{ErrorState: clusterwire.ClosureErrorList{1, 3}}.EncodeTLV(enc, tlv.AnonymousTag())
+	closure.OperationalErrorEvent{ErrorState: []closuredef.ClosureErrorEnum{1, 3}}.EncodeTLV(enc, tlv.AnonymousTag())
 	if b, _ := enc.Bytes(); len(b) == 0 {
 		t.Error("OperationalError encodes to nothing")
 	}
@@ -142,14 +141,14 @@ func TestClosureControlEvents(t *testing.T) {
 // emits it and moves MainState in and out of Disengaged.
 func TestClosureControlEngageState(t *testing.T) {
 	t.Parallel()
-	srv, rec, _ := newEmittingServer(t, clusterwire.ClosureControlFeaturePositioning|clusterwire.ClosureControlFeatureManuallyOperable)
+	srv, rec, _ := newEmittingServer(t, uint32(closuredef.FeaturePositioning)|uint32(closuredef.FeatureManuallyOperable))
 	srv.SetEngaged(false)
 	srv.SetEngaged(false)
 	srv.SetEngaged(true)
 	if got := rec.ids(); !slices.Equal(got, []datatype.EventID{0x02, 0x02}) {
 		t.Fatalf("events %v, want two EngageStateChanged", got)
 	}
-	if raw, _ := srv.MatterRead(clusterwire.ClosureControlAttrMainState); raw.(uint8) != uint8(clusterwire.ClosureMainStateStopped) {
+	if raw, _ := srv.MatterRead(closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateStopped) {
 		t.Errorf("MainState after re-engaging = %v, want Stopped", raw)
 	}
 	plain, prec, _ := newEmittingServer(t, 0)
@@ -166,26 +165,26 @@ func TestClosureControlEngageState(t *testing.T) {
 func TestClosureControlMoveToAndStopRules(t *testing.T) {
 	t.Parallel()
 	srv, _, h := newEmittingServer(t, 0)
-	_, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, map[uint8]any{})
+	_, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, map[uint8]any{})
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
 		t.Errorf("MoveTo with no field: %v, want INVALID_COMMAND", err)
 	}
-	vent := clusterwire.ClosureTargetPositionMoveToVentilationPosition
-	if _, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(&vent)}); err != nil {
+	vent := closuredef.TargetPositionMoveToVentilationPosition
+	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &vent}); err != nil {
 		t.Fatal(err)
 	}
 	latch := true
-	if _, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, closuredef.MoveToRequest{Latch: &latch}); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Latch: &latch}); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(h.moved, []clusterwire.ClosureTargetPosition{vent, vent}) {
+	if !slices.Equal(h.moved, []closuredef.TargetPositionEnum{vent, vent}) {
 		t.Errorf("moves %v, want the ventilation target twice (the second from the OverallTargetState fallback)", h.moved)
 	}
-	srv.SetMainState(clusterwire.ClosureMainStateSetupRequired)
-	if _, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdStop, nil); err != nil || h.stopped != 0 {
+	srv.SetMainState(closuredef.MainStateSetupRequired)
+	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, nil); err != nil || h.stopped != 0 {
 		t.Errorf("Stop in SetupRequired: err %v, stopped %d — want SUCCESS and no action", err, h.stopped)
 	}
-	if raw, _ := srv.MatterRead(clusterwire.ClosureControlAttrMainState); raw.(uint8) != uint8(clusterwire.ClosureMainStateSetupRequired) {
+	if raw, _ := srv.MatterRead(closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateSetupRequired) {
 		t.Errorf("MainState after Stop in SetupRequired = %v", raw)
 	}
 }
@@ -199,20 +198,20 @@ func TestClosureControlNotifiesChangedAttributes(t *testing.T) {
 	var got [][]datatype.AttributeID
 	unsub := srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; got = append(got, slices.Clone(ids)) })
 	defer unsub()
-	open := clusterwire.ClosureTargetPositionMoveToFullyOpen
-	if _, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(&open)}); err != nil {
+	open := closuredef.TargetPositionMoveToFullyOpen
+	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open}); err != nil {
 		t.Fatal(err)
 	}
-	opened := clusterwire.ClosureCurrentPositionFullyOpened
+	opened := closuredef.CurrentPositionFullyOpened
 	srv.SetCurrentPosition(&opened)
-	srv.SetMainState(clusterwire.ClosureMainStateStopped)
-	srv.SetMainState(clusterwire.ClosureMainStateStopped) // unchanged: no notification
-	srv.ReportError(clusterwire.ClosureErrorList{clusterwire.ClosureError(1)})
+	srv.SetMainState(closuredef.MainStateStopped)
+	srv.SetMainState(closuredef.MainStateStopped) // unchanged: no notification
+	srv.ReportError([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorEnum(1)})
 	want := [][]datatype.AttributeID{
-		{clusterwire.ClosureControlAttrMainState, clusterwire.ClosureControlAttrOverallTargetState},
-		{clusterwire.ClosureControlAttrOverallCurrentState, clusterwire.ClosureControlAttrOverallTargetState},
-		{clusterwire.ClosureControlAttrMainState},
-		{clusterwire.ClosureControlAttrMainState, clusterwire.ClosureControlAttrCurrentErrorList},
+		{closuredef.AttrMainState, closuredef.AttrOverallTargetState},
+		{closuredef.AttrOverallCurrentState, closuredef.AttrOverallTargetState},
+		{closuredef.AttrMainState},
+		{closuredef.AttrMainState, closuredef.AttrCurrentErrorList},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("notifications %v, want %v", got, want)
@@ -244,7 +243,7 @@ func TestClosureControlEventPayloadBytes(t *testing.T) {
 	for name, tc := range map[string]struct {
 		got, want []byte
 	}{
-		"OperationalError":   {enc(closure.OperationalErrorEvent{ErrorState: clusterwire.ClosureErrorList{1, 3}}), []byte{0x15, 0x36, 0x00, 0x04, 0x01, 0x04, 0x03, 0x18, 0x18}},
+		"OperationalError":   {enc(closure.OperationalErrorEvent{ErrorState: []closuredef.ClosureErrorEnum{1, 3}}), []byte{0x15, 0x36, 0x00, 0x04, 0x01, 0x04, 0x03, 0x18, 0x18}},
 		"MovementCompleted":  {enc(closure.MovementCompletedEvent{}), []byte{0x15, 0x18}},
 		"EngageStateChanged": {enc(closure.EngageStateChangedEvent{EngageValue: true}), []byte{0x15, 0x29, 0x00, 0x18}},
 		"SecureStateChanged": {enc(closure.SecureStateChangedEvent{SecureValue: false}), []byte{0x15, 0x28, 0x00, 0x18}},
@@ -259,20 +258,20 @@ func TestClosureControlEventPayloadBytes(t *testing.T) {
 func TestClosureControlReportErrorTruncates(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := newEmittingServer(t, 0)
-	srv.ReportError(make(clusterwire.ClosureErrorList, 12))
+	srv.ReportError(make([]closuredef.ClosureErrorEnum, 12))
 	if v := rec.events[0].data.(closure.OperationalErrorEvent); len(v.ErrorState) != 10 {
 		t.Errorf("event carries %d errors, want 10", len(v.ErrorState))
 	}
-	pd := clusterwire.ClosureTargetPositionMoveToPedestrianPosition
-	_, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(&pd)})
+	pd := closuredef.TargetPositionMoveToPedestrianPosition
+	_, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &pd})
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusConstraintError || err.Error() == "" {
 		t.Errorf("MoveTo Pedestrian without PD: %v, want CONSTRAINT_ERROR", err)
 	}
-	_, err = srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, map[uint8]any{})
+	_, err = srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, map[uint8]any{})
 	if err == nil || err.Error() == "" {
 		t.Error("an empty MoveTo carries no message")
 	}
-	_, err = srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdCalibrate, nil)
+	_, err = srv.MatterInvoke(context.Background(), closuredef.CmdCalibrate, nil)
 	if err == nil || err.Error() == "" {
 		t.Error("Calibrate without CL carries no message")
 	}

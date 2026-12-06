@@ -51,7 +51,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sdef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -917,7 +916,7 @@ func (s *Server) transitions(prev, cur snapshot, prevExpr, curExpr ExpressedStat
 	}
 	fieldless := func(id datatype.EventID, fire bool) {
 		if fire {
-			out = append(out, pendingEvent{id, clusterwire.FieldlessEvent{}, s.inst.EventPriority(id)})
+			out = append(out, pendingEvent{id, fieldlessPayloads[id], s.inst.EventPriority(id)})
 		}
 	}
 	if s.hasFeature(FeatureSmokeAlarm) {
@@ -957,3 +956,14 @@ var _ im.StatusCodeError = statusError{}
 
 // The host methods the typed server's Host returns (brief CK-2).
 var _ sdef.Host = (*Server)(nil)
+
+// fieldlessPayloads are the generated payloads of the cluster's fieldless
+// events (an empty structure on the wire).
+var fieldlessPayloads = map[datatype.EventID]spec.Encodable{
+	sdef.EventHardwareFault:    sdef.HardwareFaultEvent{},
+	sdef.EventEndOfService:     sdef.EndOfServiceEvent{},
+	sdef.EventSelfTestComplete: sdef.SelfTestCompleteEvent{},
+	sdef.EventAlarmMuted:       sdef.AlarmMutedEvent{},
+	sdef.EventMuteEnded:        sdef.MuteEndedEvent{},
+	sdef.EventAllClear:         sdef.AllClearEvent{},
+}

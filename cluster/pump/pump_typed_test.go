@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -48,7 +47,7 @@ func TestTypedPumpServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(rec.events) != 1 || rec.events[0].endpoint != 3 || rec.events[0].event != pump.EventDryRunning ||
-		rec.events[0].data != (clusterwire.FieldlessEvent{}) || rec.events[0].priority != contract.EventPriorityCritical {
+		rec.events[0].data != (pumpdef.DryRunningEvent{}) || rec.events[0].priority != contract.EventPriorityCritical {
 		t.Errorf("emitted %+v", rec.events)
 	}
 	if err := s.RecordPumpBlocked(pumpdef.PumpBlockedEvent{}); !errors.Is(err, specserver.ErrNotEmitted) || !errors.Is(err, pump.ErrEventUndeclared) {

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -41,7 +41,7 @@ func (p *pressSource) WireMatterSwitchHandler(e contract.SwitchEventEmitter) fun
 	return func() {}
 }
 
-var _ clusterwire.GenericSwitchSource = (*pressSource)(nil)
+var _ switchserver.GenericSwitchSource = (*pressSource)(nil)
 
 // TestSwitchPressEventsMatchMatterJSOverTheWire fires the four press
 // events through the production path — the bridge's switch hook, the

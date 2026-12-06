@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
@@ -34,7 +35,7 @@ func (s *freshStructServer) MatterRead(attrID datatype.AttributeID) (any, bool) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	latch, secure := s.latch, false
-	return &wire.ClosureOverallCurrentState{Latch: &latch, SecureState: &secure, HasLatch: true}, true
+	return &closuredef.OverallCurrentStateStruct{Latch: &spec.Nullable[bool]{Value: latch}, SecureState: spec.ValueOf(secure)}, true
 }
 
 func (s *freshStructServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }

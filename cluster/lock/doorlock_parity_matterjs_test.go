@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	doorlockcluster "thingfabric.dev/go-fabric/cluster/lock"
+	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	matterparity "thingfabric.dev/go-fabric/parity"
@@ -66,9 +66,9 @@ func TestParityMatterJS_DoorLockClusterRevision(t *testing.T) {
 	t.Parallel()
 
 	schema := loadSchema(t)
-	js, ok := clusterByID(schema, uint32(wire.DoorLockClusterID))
+	js, ok := clusterByID(schema, uint32(lockdef.ClusterID))
 	if !ok {
-		t.Fatalf("matter.js schema has no cluster 0x%04X (DoorLock)", wire.DoorLockClusterID)
+		t.Fatalf("matter.js schema has no cluster 0x%04X (DoorLock)", lockdef.ClusterID)
 	}
 
 	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{
@@ -85,7 +85,7 @@ func TestParityMatterJS_DoorLockClusterRevision(t *testing.T) {
 	rev, _ := revAny.(uint16)
 	if rev != js.Revision {
 		t.Errorf("DoorLockServer cluster revision %d != matter.js %d for DoorLock (0x%04X)",
-			rev, js.Revision, wire.DoorLockClusterID)
+			rev, js.Revision, lockdef.ClusterID)
 	}
 }
 
@@ -109,11 +109,11 @@ func TestParityMatterJS_DoorLockMandatoryAttributes(t *testing.T) {
 		id   uint32
 		name string
 	}{
-		{uint32(wire.DoorLockAttrLockState), "LockState (0x0000)"},
-		{uint32(wire.DoorLockAttrLockType), "LockType (0x0001)"},
-		{uint32(wire.DoorLockAttrActuatorEnabled), "ActuatorEnabled (0x0002)"},
-		{uint32(wire.DoorLockAttrOperatingMode), "OperatingMode (0x0025)"},
-		{uint32(wire.DoorLockAttrSupportedOperatingModes), "SupportedOperatingModes (0x0026)"},
+		{uint32(lockdef.AttrLockState), "LockState (0x0000)"},
+		{uint32(lockdef.AttrLockType), "LockType (0x0001)"},
+		{uint32(lockdef.AttrActuatorEnabled), "ActuatorEnabled (0x0002)"},
+		{uint32(lockdef.AttrOperatingMode), "OperatingMode (0x0025)"},
+		{uint32(lockdef.AttrSupportedOperatingModes), "SupportedOperatingModes (0x0026)"},
 	}
 
 	for _, m := range mandatory {
@@ -166,7 +166,7 @@ func TestParityMatterJS_DoorLockLockStateMapping(t *testing.T) {
 			t.Parallel()
 			src := tc.src
 			srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: doorlockcluster.FeatureUBOLT, Source: &src})
-			val, ok := srv.MatterRead(wire.DoorLockAttrLockState)
+			val, ok := srv.MatterRead(lockdef.AttrLockState)
 			if !ok {
 				t.Fatal("MatterRead returned ok=false")
 			}
@@ -191,9 +191,9 @@ func TestParityMatterJS_DoorLockCommandDispatch(t *testing.T) {
 	t.Parallel()
 
 	cmds := []uint32{
-		uint32(wire.DoorLockCmdLockDoor),
-		uint32(wire.DoorLockCmdUnlockDoor),
-		uint32(wire.DoorLockCmdUnboltDoor),
+		uint32(lockdef.CmdLockDoor),
+		uint32(lockdef.CmdUnlockDoor),
+		uint32(lockdef.CmdUnboltDoor),
 	}
 
 	for _, cmdID := range cmds {
@@ -235,9 +235,9 @@ func TestParityMatterJS_DoorLockAcceptedCommands(t *testing.T) {
 		id   uint32
 		name string
 	}{
-		{uint32(wire.DoorLockCmdLockDoor), "LockDoor (0x00)"},
-		{uint32(wire.DoorLockCmdUnlockDoor), "UnlockDoor (0x01)"},
-		{uint32(wire.DoorLockCmdUnboltDoor), "UnboltDoor (0x27)"},
+		{uint32(lockdef.CmdLockDoor), "LockDoor (0x00)"},
+		{uint32(lockdef.CmdUnlockDoor), "UnlockDoor (0x01)"},
+		{uint32(lockdef.CmdUnboltDoor), "UnboltDoor (0x27)"},
 	}
 	for _, r := range required {
 		if !accepted[r.id] {
@@ -256,24 +256,24 @@ func TestParityMatterJS_DoorLock_OperatingModeWritable(t *testing.T) {
 	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: doorlockcluster.FeatureUBOLT, Source: &stubSource{observed: true}})
 	ctx := context.Background()
 	for _, mode := range []uint8{0, 3} {
-		if err := srv.MatterWrite(ctx, wire.DoorLockAttrOperatingMode, mode); err != nil {
+		if err := srv.MatterWrite(ctx, lockdef.AttrOperatingMode, mode); err != nil {
 			t.Fatalf("write OperatingMode=%d: %v", mode, err)
 		}
-		if v, _ := srv.MatterRead(wire.DoorLockAttrOperatingMode); v != mode {
+		if v, _ := srv.MatterRead(lockdef.AttrOperatingMode); v != mode {
 			t.Fatalf("OperatingMode after writing %d = %v", mode, v)
 		}
 	}
 	for _, mode := range []uint8{1, 2, 4, 5} {
-		err := srv.MatterWrite(ctx, wire.DoorLockAttrOperatingMode, mode)
+		err := srv.MatterWrite(ctx, lockdef.AttrOperatingMode, mode)
 		var st interface{ MatterStatusCode() im.StatusCode }
 		if !errors.As(err, &st) || st.MatterStatusCode() != im.StatusConstraintError {
 			t.Errorf("write OperatingMode=%d: %v, want ConstraintError", mode, err)
 		}
 	}
-	if err := srv.MatterWrite(ctx, wire.DoorLockAttrLockState, uint8(1)); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+	if err := srv.MatterWrite(ctx, lockdef.AttrLockState, uint8(1)); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("LockState write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
-	if err := srv.MatterWrite(ctx, wire.DoorLockAttrOperatingMode, "normal"); err == nil {
+	if err := srv.MatterWrite(ctx, lockdef.AttrOperatingMode, "normal"); err == nil {
 		t.Error("a non-numeric OperatingMode was accepted")
 	}
 }

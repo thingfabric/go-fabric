@@ -5,7 +5,7 @@ package closure_test
 
 import (
 	"thingfabric.dev/go-fabric/cluster/closure"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 )
 
 // ready puts a fresh ControlServer, which starts in SetupRequired, into
@@ -13,6 +13,6 @@ import (
 // (connectedhomeip ClosureControlCluster.cpp:599-605 at 6170af84 refuses
 // it in SetupRequired).
 func ready(s *closure.ControlServer) *closure.ControlServer {
-	s.SetMainState(clusterwire.ClosureMainStateStopped)
+	s.SetMainState(closuredef.MainStateStopped)
 	return s
 }

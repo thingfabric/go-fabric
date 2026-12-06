@@ -5,7 +5,6 @@ package closure
 
 import (
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
@@ -28,7 +27,7 @@ import (
 // a manually operable closure is disengaged or engaged again.
 
 // OperationalErrorEvent is the OperationalError payload.
-type OperationalErrorEvent struct{ ErrorState wire.ClosureErrorList }
+type OperationalErrorEvent struct{ ErrorState []closuredef.ClosureErrorEnum }
 
 // EncodeTLV implements spec.Encodable.
 func (e OperationalErrorEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
@@ -126,26 +125,26 @@ func (s *ControlServer) emit(events []pendingEvent) {
 // ReportError puts the closure into the Error state with the errors that
 // caused it (CurrentErrorList, at most ten) and emits OperationalError. An
 // empty list is refused: the event carries at least one error.
-func (s *ControlServer) ReportError(errs wire.ClosureErrorList) {
+func (s *ControlServer) ReportError(errs []closuredef.ClosureErrorEnum) {
 	s.reportError(nil, errs)
 }
 
 // reportError is [ControlServer.ReportError] as a part of the host set tx
 // collects (internal/changetx); nil outside one.
-func (s *ControlServer) reportError(tx *changetx.Tx, errs wire.ClosureErrorList) {
+func (s *ControlServer) reportError(tx *changetx.Tx, errs []closuredef.ClosureErrorEnum) {
 	if len(errs) == 0 {
 		return
 	}
-	if len(errs) > wire.ClosureErrorListMax {
-		errs = errs[:wire.ClosureErrorListMax]
+	if len(errs) > errorListMax {
+		errs = errs[:errorListMax]
 	}
-	list := make(wire.ClosureErrorList, len(errs))
+	list := make([]closuredef.ClosureErrorEnum, len(errs))
 	copy(list, errs)
 	s.mu.Lock()
 	s.errorList = list
-	s.reportMainStateLocked(wire.ClosureMainStateError)
+	s.reportMainStateLocked(closuredef.MainStateError)
 	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrMainState, wire.ClosureControlAttrCurrentErrorList)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrMainState, closuredef.AttrCurrentErrorList)
 	s.emit([]pendingEvent{{closuredef.EventOperationalError, OperationalErrorEvent{ErrorState: list}, s.inst.EventPriority(closuredef.EventOperationalError)}})
 }
 
@@ -163,15 +162,15 @@ func (s *ControlServer) setEngaged(tx *changetx.Tx, engaged bool) {
 		return
 	}
 	s.mu.Lock()
-	was := s.mainState != wire.ClosureMainStateDisengaged
+	was := s.mainState != closuredef.MainStateDisengaged
 	switch {
 	case !engaged:
-		s.reportMainStateLocked(wire.ClosureMainStateDisengaged)
-	case s.mainState == wire.ClosureMainStateDisengaged:
-		s.reportMainStateLocked(wire.ClosureMainStateStopped)
+		s.reportMainStateLocked(closuredef.MainStateDisengaged)
+	case s.mainState == closuredef.MainStateDisengaged:
+		s.reportMainStateLocked(closuredef.MainStateStopped)
 	}
 	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrMainState)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrMainState)
 	if was != engaged {
 		s.emit([]pendingEvent{{closuredef.EventEngageStateChanged, EngageStateChangedEvent{EngageValue: engaged}, s.inst.EventPriority(closuredef.EventEngageStateChanged)}})
 	}

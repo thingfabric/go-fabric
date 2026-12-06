@@ -19,7 +19,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/opstate"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -357,10 +357,10 @@ func TestLaundryWasherModeOverTheWire(t *testing.T) {
 		}
 		h := newAppHarness(t, appDevice{deviceType: opstate.DeviceTypeLaundryDryer, servers: []contract.ClusterServer{state, mode}})
 		ep := h.endpoints[uint16(opstate.DeviceTypeLaundryDryer)]
-		if st, _ := h.changeToMode(t, datatype.EndpointNumber(ep), clusterwire.LaundryWasherModeClusterID, 3); st != 0 {
+		if st, _ := h.changeToMode(t, datatype.EndpointNumber(ep), laundrywashermode.ClusterID, 3); st != 0 {
 			t.Errorf("ChangeToMode 3 = %d", st)
 		}
-		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), clusterwire.LaundryWasherModeClusterID, modebase.AttrCurrentMode); v.El.Uint != 3 {
+		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), laundrywashermode.ClusterID, modebase.AttrCurrentMode); v.El.Uint != 3 {
 			t.Errorf("CurrentMode = %d", v.El.Uint)
 		}
 	})

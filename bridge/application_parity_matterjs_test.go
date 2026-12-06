@@ -11,7 +11,9 @@ import (
 
 	matteralarm "thingfabric.dev/go-fabric/cluster/alarm"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -89,7 +91,11 @@ func TestApplicationPayloadsMatchMatterJS(t *testing.T) {
 					t.Fatalf("encoded %s, matter.js %s", got, f.BytesHex)
 				}
 			case f.Kind == "events":
-				if got := encodeValue(t, clusterwire.FieldlessEvent{}); got != f.BytesHex {
+				payload, ok := fieldlessEvents[f.Element]
+				if !ok {
+					t.Fatalf("no generated payload for the fieldless event %s", f.Element)
+				}
+				if got := encodeValue(t, payload); got != f.BytesHex {
 					t.Fatalf("encoded %s, matter.js %s", got, f.BytesHex)
 				}
 			default:
@@ -108,13 +114,13 @@ func switchEventPayload(t *testing.T, event string, newPosition, previousPositio
 	t.Helper()
 	switch event {
 	case "InitialPress":
-		return clusterwire.SwitchInitialPressEvent{NewPosition: newPosition}
+		return swdef.InitialPressEvent{NewPosition: newPosition}
 	case "LongPress":
-		return clusterwire.SwitchLongPressEvent{NewPosition: newPosition}
+		return swdef.LongPressEvent{NewPosition: newPosition}
 	case "ShortRelease":
-		return clusterwire.SwitchShortReleaseEvent{PreviousPosition: previousPosition}
+		return swdef.ShortReleaseEvent{PreviousPosition: previousPosition}
 	case "LongRelease":
-		return clusterwire.SwitchLongReleaseEvent{PreviousPosition: previousPosition}
+		return swdef.LongReleaseEvent{PreviousPosition: previousPosition}
 	}
 	t.Fatalf("no Switch event %s", event)
 	return nil
@@ -126,4 +132,32 @@ func samePtr[T comparable](a, b *T) bool {
 		return a == b
 	}
 	return *a == *b
+}
+
+// fieldlessEvents are the generated payloads of the alarm and pump
+// servers' fieldless events, by event name.
+var fieldlessEvents = map[string]any{
+	"HardwareFault":             smokecoalarm.HardwareFaultEvent{},
+	"EndOfService":              smokecoalarm.EndOfServiceEvent{},
+	"SelfTestComplete":          smokecoalarm.SelfTestCompleteEvent{},
+	"AlarmMuted":                smokecoalarm.AlarmMutedEvent{},
+	"MuteEnded":                 smokecoalarm.MuteEndedEvent{},
+	"AllClear":                  smokecoalarm.AllClearEvent{},
+	"SupplyVoltageLow":          pumpconfigurationandcontrol.SupplyVoltageLowEvent{},
+	"SupplyVoltageHigh":         pumpconfigurationandcontrol.SupplyVoltageHighEvent{},
+	"PowerMissingPhase":         pumpconfigurationandcontrol.PowerMissingPhaseEvent{},
+	"SystemPressureLow":         pumpconfigurationandcontrol.SystemPressureLowEvent{},
+	"SystemPressureHigh":        pumpconfigurationandcontrol.SystemPressureHighEvent{},
+	"DryRunning":                pumpconfigurationandcontrol.DryRunningEvent{},
+	"MotorTemperatureHigh":      pumpconfigurationandcontrol.MotorTemperatureHighEvent{},
+	"PumpMotorFatalFailure":     pumpconfigurationandcontrol.PumpMotorFatalFailureEvent{},
+	"ElectronicTemperatureHigh": pumpconfigurationandcontrol.ElectronicTemperatureHighEvent{},
+	"PumpBlocked":               pumpconfigurationandcontrol.PumpBlockedEvent{},
+	"SensorFailure":             pumpconfigurationandcontrol.SensorFailureEvent{},
+	"ElectronicNonFatalFailure": pumpconfigurationandcontrol.ElectronicNonFatalFailureEvent{},
+	"ElectronicFatalFailure":    pumpconfigurationandcontrol.ElectronicFatalFailureEvent{},
+	"GeneralFault":              pumpconfigurationandcontrol.GeneralFaultEvent{},
+	"Leakage":                   pumpconfigurationandcontrol.LeakageEvent{},
+	"AirDetection":              pumpconfigurationandcontrol.AirDetectionEvent{},
+	"TurbineOperation":          pumpconfigurationandcontrol.TurbineOperationEvent{},
 }

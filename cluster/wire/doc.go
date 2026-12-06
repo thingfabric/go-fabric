@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-// Package wire holds the TLV codecs for Matter application-cluster
-// command payloads. The IM dispatcher calls these to decode inbound
-// InvokeRequest payloads into typed Go structs before handing them
-// off to the cluster-server implementations on Custom DPs.
+// Package wire holds the codec glue between the Interaction Model and the
+// cluster servers (appcodec.go: the attribute-value and command-fields
+// writers and readers a client or a bridge plugs into im) and the
+// AdministratorCommissioning server (admincommissioning.go).
 //
-// Layout: one file per cluster (onoff.go, levelcontrol.go, doorlock.go,
-// …). Each file defines:
-//
-//   - Request / response structs with exported fields.
-//   - DecodeXRequest(tlv.Element) (X, error) functions.
-//   - EncodeXResponse(*tlv.Encoder, X) writers (for clusters that
-//     emit response payloads; OnOff reports a status).
-//
-// Reference: Matter Core Spec 1.5.1 §1.5 (OnOff), §1.6 (LevelControl).
+// The application clusters' request, response, attribute and event types
+// are the generated ones of cluster/spec/<cluster>; their identifiers,
+// enums and payload structs no longer have a second copy here (E8).
 package wire

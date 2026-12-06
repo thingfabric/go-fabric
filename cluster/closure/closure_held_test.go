@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -21,7 +20,7 @@ import (
 // endpoint's emitter, and a host handler takes a command.
 func TestClosureControlEventsAndHandlerAfterTheHooks(t *testing.T) {
 	t.Parallel()
-	srv, rec, _ := newEmittingServer(t, wire.ClosureControlFeaturePositioning)
+	srv, rec, _ := newEmittingServer(t, uint32(closuredef.FeaturePositioning))
 	srv.SetEndpoint(3)
 	if err := srv.EmitEvent(closuredef.EventSecureStateChanged, closure.SecureStateChangedEvent{SecureValue: true}); err != nil {
 		t.Fatal(err)
@@ -77,7 +76,7 @@ func TestSetTargetRoundedAboveTheTopAnswersFailureAfterTheHandler(t *testing.T) 
 // MatterWriteChanged too; MoveTo and Calibrate are timed, Stop is not.
 func TestClosureWritesAndTimedCommands(t *testing.T) {
 	t.Parallel()
-	ctrl, _, _ := newEmittingServer(t, wire.ClosureControlFeaturePositioning)
+	ctrl, _, _ := newEmittingServer(t, uint32(closuredef.FeaturePositioning))
 	dim := newDimension(t, chipPanel(&panel{}))
 	for _, tc := range []struct {
 		name string
@@ -85,7 +84,7 @@ func TestClosureWritesAndTimedCommands(t *testing.T) {
 			MatterWriteChanged(context.Context, datatype.AttributeID, any) (bool, error)
 		}
 		attr datatype.AttributeID
-	}{{"ClosureControl", ctrl, wire.ClosureControlAttrMainState}, {"ClosureDimension", dim, cd.AttrCurrentState}} {
+	}{{"ClosureControl", ctrl, closuredef.AttrMainState}, {"ClosureDimension", dim, cd.AttrCurrentState}} {
 		changed, err := tc.w.MatterWriteChanged(context.Background(), tc.attr, uint8(1))
 		var sc im.StatusCodeError
 		if changed || !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedWrite {

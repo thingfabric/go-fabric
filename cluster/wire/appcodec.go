@@ -111,10 +111,6 @@ func EncodeApplicationValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
 	switch x := v.(type) {
 	case []string:
 		spec.PutList(spec.PutString)(enc, tag, x)
-	case []OperationalStateStruct:
-		OperationalStateList(x).EncodeTLV(enc, tag)
-	case []ModeOptionStruct:
-		ModeOptionList(x).EncodeTLV(enc, tag)
 	case spec.Encodable:
 		x.EncodeTLV(enc, tag)
 	default:

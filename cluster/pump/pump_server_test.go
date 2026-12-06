@@ -12,8 +12,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/pump"
+	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -358,7 +358,7 @@ func TestEmitRaisesDeclaredEventsAtTheirPriority(t *testing.T) {
 	if len(rec.events) != 2 {
 		t.Fatalf("emitted %d events, want 2", len(rec.events))
 	}
-	if e := rec.events[0]; e.endpoint != 4 || e.event != pump.EventDryRunning || e.priority != contract.EventPriorityCritical || e.data != (clusterwire.FieldlessEvent{}) {
+	if e := rec.events[0]; e.endpoint != 4 || e.event != pump.EventDryRunning || e.priority != contract.EventPriorityCritical || e.data != (pumpdef.DryRunningEvent{}) {
 		t.Errorf("DryRunning = %+v", e)
 	}
 	if e := rec.events[1]; e.priority != contract.EventPriorityInfo {

@@ -26,7 +26,6 @@ import (
 	matterfan "thingfabric.dev/go-fabric/cluster/fan"
 	matterpump "thingfabric.dev/go-fabric/cluster/pump"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
@@ -281,9 +280,9 @@ func TestApplicationValueWriterEncodesEventPayloads(t *testing.T) {
 		}
 		return decodeTLVTree(t, b)
 	}
-	n := encode(clusterwire.FieldlessEvent{})
+	n := encode(smokedef.HardwareFaultEvent{})
 	if n.El.Type != tlv.TypeStructure || len(n.Children) != 0 {
-		t.Errorf("FieldlessEvent = %+v, want an empty structure", n)
+		t.Errorf("HardwareFaultEvent = %+v, want an empty structure", n)
 	}
 	n = encode(matteralarm.AlarmSeverityEvent{AlarmSeverityLevel: matteralarm.AlarmWarning})
 	if n.El.Type != tlv.TypeStructure || len(n.Children) != 1 || n.mustChild(t, 0).El.Uint != 1 {

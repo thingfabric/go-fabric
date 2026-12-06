@@ -42,7 +42,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -720,9 +719,8 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 
 // EmitEvent emits eventID on the endpoint the server is mounted on — the
 // call the typed Record<Event> makes — at the priority matter.js declares
-// for it. Every alarm event of the cluster is fieldless: data nil (or a
-// [clusterwire.FieldlessEvent] or the generated event struct) sends the
-// empty structure. An event not in Config.Events is refused
+// for it. Every alarm event of the cluster is fieldless: whatever data
+// carries, the event's generated payload (an empty structure) is sent. An event not in Config.Events is refused
 // ([ErrEventUndeclared]), so EventList never under-reports what the server
 // sends; one while the server is not in the topology (no endpoint or no
 // emitter) is [specserver.ErrNotMounted].
@@ -736,7 +734,7 @@ func (s *Server) EmitEvent(eventID datatype.EventID, _ any) error {
 	if !mounted || emitter == nil {
 		return fmt.Errorf("%w: PumpConfigurationAndControl event 0x%02X", specserver.ErrNotMounted, eventID)
 	}
-	emitter.MatterEmitEvent(endpoint, ClusterID, eventID, clusterwire.FieldlessEvent{}, s.inst.EventPriority(eventID))
+	emitter.MatterEmitEvent(endpoint, ClusterID, eventID, eventPayloads[eventID], s.inst.EventPriority(eventID))
 	return nil
 }
 
@@ -763,4 +761,26 @@ func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 			cb()
 		}
 	})
+}
+
+// eventPayloads are the generated payloads of the cluster's events, all
+// fieldless (an empty structure on the wire).
+var eventPayloads = map[datatype.EventID]spec.Encodable{
+	pumpdef.EventSupplyVoltageLow:          pumpdef.SupplyVoltageLowEvent{},
+	pumpdef.EventSupplyVoltageHigh:         pumpdef.SupplyVoltageHighEvent{},
+	pumpdef.EventPowerMissingPhase:         pumpdef.PowerMissingPhaseEvent{},
+	pumpdef.EventSystemPressureLow:         pumpdef.SystemPressureLowEvent{},
+	pumpdef.EventSystemPressureHigh:        pumpdef.SystemPressureHighEvent{},
+	pumpdef.EventDryRunning:                pumpdef.DryRunningEvent{},
+	pumpdef.EventMotorTemperatureHigh:      pumpdef.MotorTemperatureHighEvent{},
+	pumpdef.EventPumpMotorFatalFailure:     pumpdef.PumpMotorFatalFailureEvent{},
+	pumpdef.EventElectronicTemperatureHigh: pumpdef.ElectronicTemperatureHighEvent{},
+	pumpdef.EventPumpBlocked:               pumpdef.PumpBlockedEvent{},
+	pumpdef.EventSensorFailure:             pumpdef.SensorFailureEvent{},
+	pumpdef.EventElectronicNonFatalFailure: pumpdef.ElectronicNonFatalFailureEvent{},
+	pumpdef.EventElectronicFatalFailure:    pumpdef.ElectronicFatalFailureEvent{},
+	pumpdef.EventGeneralFault:              pumpdef.GeneralFaultEvent{},
+	pumpdef.EventLeakage:                   pumpdef.LeakageEvent{},
+	pumpdef.EventAirDetection:              pumpdef.AirDetectionEvent{},
+	pumpdef.EventTurbineOperation:          pumpdef.TurbineOperationEvent{},
 }
