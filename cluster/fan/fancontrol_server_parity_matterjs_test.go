@@ -33,12 +33,12 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 	t.Run("accepts local mode tags", func(t *testing.T) {
 		t.Parallel()
 		half := uint8(50)
-		host := &device{st: fandef.State{FanMode: fan.FanModeOn, PercentSetting: &half, PercentCurrent: 50}}
-		srv, err := fan.NewServer(fan.Config{Source: host, Sequence: fan.SequenceOffLowMedHigh})
+		host := &device{st: fandef.State{FanMode: fandef.FanModeOn, PercentSetting: &half, PercentCurrent: 50}}
+		srv, err := fan.NewServer(fan.Config{Source: host, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 		if err != nil {
 			t.Fatalf("building the server: %v", err)
 		}
-		if v, ok := srv.MatterRead(fan.AttrFanMode); !ok || v != uint8(fan.FanModeOn) {
+		if v, ok := srv.MatterRead(fandef.AttrFanMode); !ok || v != uint8(fandef.FanModeOn) {
 			t.Errorf("FanMode %v, %v, want On", v, ok)
 		}
 	})

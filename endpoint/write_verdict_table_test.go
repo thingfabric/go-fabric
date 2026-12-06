@@ -173,9 +173,9 @@ func verdictCases() []verdictCase {
 		}, valvedef.AttrDefaultOpenDuration, uint32(30)},
 		{"fan.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := fan.NewServer(fan.Config{Source: &heldFan{}, Sequence: fan.SequenceOffLowMedHigh, SpeedMax: 3})
+			s, err := fan.NewServer(fan.Config{Source: &heldFan{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, SpeedMax: 3})
 			return must(t, s, err)
-		}, fan.AttrFanMode, uint8(fan.FanModeHigh)},
+		}, fandef.AttrFanMode, uint8(fandef.FanModeHigh)},
 		{"sensing.Occupancy", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared, Attributes: []datatype.AttributeID{occdef.AttrHoldTime}})
@@ -210,16 +210,16 @@ func verdictCases() []verdictCase {
 			u := func(v uint16) *uint16 { return &v }
 			s, err := pump.NewServer(pump.Config{
 				Source:   &heldPump{},
-				Features: pump.FeatureConstantSpeed,
+				Features: pumpdef.FeatureConstantSpeed,
 				Limits:   pump.Limits{MaxPressure: p(1000), MaxSpeed: u(3000), MinConstSpeed: u(500), MaxConstSpeed: u(2500)},
 			})
 			return must(t, s, err)
-		}, pump.AttrOperationMode, uint8(pump.OperationMaximum)},
+		}, pumpdef.AttrOperationMode, uint8(pumpdef.OperationModeMaximum)},
 		{"alarm.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := alarm.NewServer(alarm.Config{Source: &heldAlarm{}, Features: alarm.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel})
+			s, err := alarm.NewServer(alarm.Config{Source: &heldAlarm{}, Features: smokedef.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel})
 			return must(t, s, err)
-		}, alarm.AttrSmokeSensitivityLevel, uint8(alarm.SensitivityLow)},
+		}, smokedef.AttrSmokeSensitivityLevel, uint8(smokedef.SensitivityLow)},
 		{"onoff.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
@@ -669,12 +669,12 @@ func (a *heldAlarm) SmokeCOState() smokedef.State {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.set {
-		a.st.SmokeSensitivityLevel, a.set = alarm.SensitivityStandard, true
+		a.st.SmokeSensitivityLevel, a.set = smokedef.SensitivityStandard, true
 	}
 	return a.st
 }
 
-func (a *heldAlarm) SetSmokeSensitivityLevel(_ context.Context, level alarm.Sensitivity) error {
+func (a *heldAlarm) SetSmokeSensitivityLevel(_ context.Context, level smokedef.SensitivityEnum) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.st.SmokeSensitivityLevel, a.set = level, true

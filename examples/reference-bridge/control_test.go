@@ -19,7 +19,6 @@ import (
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/cluster/alarm"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	"thingfabric.dev/go-fabric/contract"
@@ -95,23 +94,23 @@ func TestSmokeTestEventTriggers(t *testing.T) {
 		trigger uint64
 		check   func(smokedef.State) bool
 	}{
-		{triggerForceSmokeCritical, func(s smokedef.State) bool { return s.SmokeState == alarm.AlarmCritical }},
-		{triggerClearSmoke, func(s smokedef.State) bool { return s.SmokeState == alarm.AlarmNormal }},
-		{triggerForceCOWarning, func(s smokedef.State) bool { return s.CoState == alarm.AlarmWarning }},
-		{triggerForceLowBatteryCrit, func(s smokedef.State) bool { return s.BatteryAlert == alarm.AlarmCritical }},
-		{triggerForceSilence, func(s smokedef.State) bool { return s.DeviceMuted == alarm.Muted }},
-		{triggerClearSilence, func(s smokedef.State) bool { return s.DeviceMuted == alarm.NotMuted }},
+		{triggerForceSmokeCritical, func(s smokedef.State) bool { return s.SmokeState == smokedef.AlarmStateCritical }},
+		{triggerClearSmoke, func(s smokedef.State) bool { return s.SmokeState == smokedef.AlarmStateNormal }},
+		{triggerForceCOWarning, func(s smokedef.State) bool { return s.CoState == smokedef.AlarmStateWarning }},
+		{triggerForceLowBatteryCrit, func(s smokedef.State) bool { return s.BatteryAlert == smokedef.AlarmStateCritical }},
+		{triggerForceSilence, func(s smokedef.State) bool { return s.DeviceMuted == smokedef.MuteStateMuted }},
+		{triggerClearSilence, func(s smokedef.State) bool { return s.DeviceMuted == smokedef.MuteStateNotMuted }},
 		// A critical alarm cannot be muted (TC-SMOKECO-2.5 step 55).
-		{triggerForceSmokeCritical, func(s smokedef.State) bool { return s.SmokeState == alarm.AlarmCritical }},
-		{triggerForceSilence, func(s smokedef.State) bool { return s.DeviceMuted == alarm.NotMuted }},
-		{triggerClearSmoke, func(s smokedef.State) bool { return s.SmokeState == alarm.AlarmNormal }},
+		{triggerForceSmokeCritical, func(s smokedef.State) bool { return s.SmokeState == smokedef.AlarmStateCritical }},
+		{triggerForceSilence, func(s smokedef.State) bool { return s.DeviceMuted == smokedef.MuteStateNotMuted }},
+		{triggerClearSmoke, func(s smokedef.State) bool { return s.SmokeState == smokedef.AlarmStateNormal }},
 		{triggerForceMalfunction, func(s smokedef.State) bool { return s.HardwareFaultAlert }},
-		{triggerForceEndOfLife, func(s smokedef.State) bool { return s.EndOfServiceAlert == alarm.EndOfServiceExpired }},
-		{triggerForceContaminationHigh, func(s smokedef.State) bool { return s.ContaminationState == alarm.ContaminationCritical }},
-		{triggerForceSensitivityLow, func(s smokedef.State) bool { return s.SmokeSensitivityLevel == alarm.SensitivityLow }},
+		{triggerForceEndOfLife, func(s smokedef.State) bool { return s.EndOfServiceAlert == smokedef.EndOfServiceExpired }},
+		{triggerForceContaminationHigh, func(s smokedef.State) bool { return s.ContaminationState == smokedef.ContaminationStateCritical }},
+		{triggerForceSensitivityLow, func(s smokedef.State) bool { return s.SmokeSensitivityLevel == smokedef.SensitivityLow }},
 		{triggerForceUnmounted, func(s smokedef.State) bool { return s.Unmounted }},
 		// The endpoint bits CHIP clears (clearEndpointInEventTrigger).
-		{triggerForceSmokeInterconnect | 0x0000_0009_0000_0000, func(s smokedef.State) bool { return s.InterconnectSmokeAlarm == alarm.AlarmWarning }},
+		{triggerForceSmokeInterconnect | 0x0000_0009_0000_0000, func(s smokedef.State) bool { return s.InterconnectSmokeAlarm == smokedef.AlarmStateWarning }},
 	}
 	for _, tc := range cases {
 		if err := f.testEventTrigger(context.Background(), tc.trigger); err != nil {
@@ -256,7 +255,7 @@ func TestSmokeTestButtonIsIgnoredWhileAlarming(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.bind(d)
-	a.update(func(s *smokedef.State) { s.SmokeState = alarm.AlarmWarning })
+	a.update(func(s *smokedef.State) { s.SmokeState = smokedef.AlarmStateWarning })
 	if err := a.pressTestButton(context.Background()); err != nil {
 		t.Fatalf("press while alarming: %v", err)
 	}

@@ -17,18 +17,18 @@ import (
 // Patch, the rock, wind and airflow settings included.
 type portSource struct{ p fandef.StateSource }
 
-// portStepper is a [portSource] whose host also steps ([Stepper]).
+// portStepper is a [portSource] whose host also steps ([fandef.Stepper]).
 type portStepper struct {
 	portSource
 	step fandef.Stepper
 }
 
 var (
-	_ source        = portSource{}
-	_ rockSetter    = portSource{}
-	_ windSetter    = portSource{}
-	_ airflowSetter = portSource{}
-	_ Stepper       = portStepper{}
+	_ source         = portSource{}
+	_ rockSetter     = portSource{}
+	_ windSetter     = portSource{}
+	_ airflowSetter  = portSource{}
+	_ fandef.Stepper = portStepper{}
 )
 
 // sourceOf returns the port as the server's source.
@@ -71,26 +71,26 @@ func (s portSource) ApplyFanSettings(ctx context.Context, set settings) error {
 }
 
 // SetRockSetting implements [rockSetter].
-func (s portSource) SetRockSetting(ctx context.Context, rock RockBitmap) error {
+func (s portSource) SetRockSetting(ctx context.Context, rock fandef.RockBitmap) error {
 	return s.p.ApplyFanSettings(ctx, fandef.Patch{RockSetting: &rock})
 }
 
 // SetWindSetting implements [windSetter].
-func (s portSource) SetWindSetting(ctx context.Context, wind WindBitmap) error {
+func (s portSource) SetWindSetting(ctx context.Context, wind fandef.WindBitmap) error {
 	return s.p.ApplyFanSettings(ctx, fandef.Patch{WindSetting: &wind})
 }
 
 // SetAirflowDirection implements [airflowSetter].
-func (s portSource) SetAirflowDirection(ctx context.Context, dir AirflowDirection) error {
+func (s portSource) SetAirflowDirection(ctx context.Context, dir fandef.AirflowDirectionEnum) error {
 	return s.p.ApplyFanSettings(ctx, fandef.Patch{AirflowDirection: &dir})
 }
 
-// Step implements [Stepper].
+// Step implements [fandef.Stepper].
 func (s portStepper) Step(ctx context.Context, req fandef.StepRequest) error {
 	return s.step.Step(ctx, req)
 }
 
-// stepRequestOf is the decoded Step as the generated request a [Stepper]
+// stepRequestOf is the decoded Step as the generated request a [fandef.Stepper]
 // takes.
 func stepRequestOf(req stepRequest) fandef.StepRequest {
 	wrap, lowestOff := req.wrap, req.lowestOff

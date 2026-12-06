@@ -6,7 +6,7 @@
 // (0x0076).
 //
 // The server owns no alarm state. The host reports its device as one
-// [State] snapshot through a [StateSource]; the server projects it onto
+// [sdef.State] snapshot through a [sdef.StateSource]; the server projects it onto
 // the cluster's attributes, derives ExpressedState from it, gates the
 // SelfTestRequest command, and turns transitions between two snapshots
 // into the events the cluster specification says "shall be generated".
@@ -56,136 +56,20 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// ClusterID is the SmokeCoAlarm cluster id.
-const ClusterID = sdef.ClusterID
-
 // DeviceTypeSmokeCoAlarm is the device type the cluster is mandatory on
 // (matter.js smoke-co-alarm-device.element.ts).
 const DeviceTypeSmokeCoAlarm datatype.DeviceTypeID = 0x0076
 
-// Attribute ids (smoke-co-alarm-cluster.element.ts:27-46).
-const (
-	AttrExpressedState         = sdef.AttrExpressedState         // M
-	AttrSmokeState             = sdef.AttrSmokeState             // SMOKE
-	AttrCOState                = sdef.AttrCoState                // CO
-	AttrBatteryAlert           = sdef.AttrBatteryAlert           // M
-	AttrDeviceMuted            = sdef.AttrDeviceMuted            // O
-	AttrTestInProgress         = sdef.AttrTestInProgress         // M
-	AttrHardwareFaultAlert     = sdef.AttrHardwareFaultAlert     // M
-	AttrEndOfServiceAlert      = sdef.AttrEndOfServiceAlert      // M
-	AttrInterconnectSmokeAlarm = sdef.AttrInterconnectSmokeAlarm // O
-	AttrInterconnectCOAlarm    = sdef.AttrInterconnectCoAlarm    // O
-	AttrContaminationState     = sdef.AttrContaminationState     // [SMOKE]
-	AttrSmokeSensitivityLevel  = sdef.AttrSmokeSensitivityLevel  // [SMOKE], RW VM
-	AttrExpiryDate             = sdef.AttrExpiryDate             // O
-	AttrUnmounted              = sdef.AttrUnmounted              // [Rev >= v2]
-)
-
-// Event ids (smoke-co-alarm-cluster.element.ts:47-72).
-const (
-	EventSmokeAlarm             = sdef.EventSmokeAlarm             // SMOKE, critical
-	EventCOAlarm                = sdef.EventCoAlarm                // CO, critical
-	EventLowBattery             = sdef.EventLowBattery             // M, info
-	EventHardwareFault          = sdef.EventHardwareFault          // M, info
-	EventEndOfService           = sdef.EventEndOfService           // M, info
-	EventSelfTestComplete       = sdef.EventSelfTestComplete       // M, info
-	EventAlarmMuted             = sdef.EventAlarmMuted             // O, info
-	EventMuteEnded              = sdef.EventMuteEnded              // O, info
-	EventInterconnectSmokeAlarm = sdef.EventInterconnectSmokeAlarm // [SMOKE], critical
-	EventInterconnectCOAlarm    = sdef.EventInterconnectCoAlarm    // [CO], critical
-	EventAllClear               = sdef.EventAllClear               // M, info
-)
-
-// CmdSelfTestRequest is the cluster's one command: conformance O,
-// response "status" (smoke-co-alarm-cluster.element.ts:73).
-const CmdSelfTestRequest = sdef.CmdSelfTestRequest
-
-// Feature is a SmokeCoAlarm FeatureMap bit.
-type Feature = sdef.Feature
-
-// FeatureMap bits (smoke-co-alarm-cluster.element.ts:24-25). Both carry
-// conformance "O.a+": at least one of the two is required.
-const (
-	FeatureSmokeAlarm = sdef.FeatureSmokeAlarm // SMOKE
-	FeatureCOAlarm    = sdef.FeatureCoAlarm    // CO
-)
-
-// AlarmState is the AlarmStateEnum (element :75-80).
-//
-//nolint:revive // AlarmState mirrors the Matter AlarmStateEnum name verbatim.
-type AlarmState = sdef.AlarmStateEnum
-
-// AlarmStateEnum values.
-const (
-	AlarmNormal   = sdef.AlarmStateNormal
-	AlarmWarning  = sdef.AlarmStateWarning
-	AlarmCritical = sdef.AlarmStateCritical
-)
-
 // alarming reports whether the state is Warning or Critical — the two
 // values every "changes to either Warning or Critical state" event rule
 // is written against (resource :124, :133, :142-143 at b25ed960).
-func alarming(a AlarmState) bool { return a == AlarmWarning || a == AlarmCritical }
-
-// Sensitivity is the SensitivityEnum (element :82-87).
-type Sensitivity = sdef.SensitivityEnum
-
-// SensitivityEnum values. Standard is the mandatory one.
-const (
-	SensitivityHigh     = sdef.SensitivityHigh
-	SensitivityStandard = sdef.SensitivityStandard
-	SensitivityLow      = sdef.SensitivityLow
-)
-
-// ExpressedState is the ExpressedStateEnum (element :89-101).
-type ExpressedState = sdef.ExpressedStateEnum
-
-// ExpressedStateEnum values.
-const (
-	ExpressedNormal            = sdef.ExpressedStateNormal
-	ExpressedSmokeAlarm        = sdef.ExpressedStateSmokeAlarm // SMOKE
-	ExpressedCOAlarm           = sdef.ExpressedStateCoAlarm    // CO
-	ExpressedBatteryAlert      = sdef.ExpressedStateBatteryAlert
-	ExpressedTesting           = sdef.ExpressedStateTesting
-	ExpressedHardwareFault     = sdef.ExpressedStateHardwareFault
-	ExpressedEndOfService      = sdef.ExpressedStateEndOfService
-	ExpressedInterconnectSmoke = sdef.ExpressedStateInterconnectSmoke // O
-	ExpressedInterconnectCO    = sdef.ExpressedStateInterconnectCo    // O
-	ExpressedInoperative       = sdef.ExpressedStateInoperative       // [Rev >= v2]
-)
-
-// MuteState is the MuteStateEnum (element :103-107).
-type MuteState = sdef.MuteStateEnum
-
-// MuteStateEnum values.
-const (
-	NotMuted = sdef.MuteStateNotMuted
-	Muted    = sdef.MuteStateMuted
-)
-
-// EndOfService is the EndOfServiceEnum (element :108-112).
-type EndOfService = sdef.EndOfServiceEnum
-
-// EndOfServiceEnum values.
-const (
-	EndOfServiceNormal  = sdef.EndOfServiceNormal
-	EndOfServiceExpired = sdef.EndOfServiceExpired
-)
-
-// ContaminationState is the ContaminationStateEnum (element :114-120).
-type ContaminationState = sdef.ContaminationStateEnum
-
-// ContaminationStateEnum values.
-const (
-	ContaminationNormal   = sdef.ContaminationStateNormal
-	ContaminationLow      = sdef.ContaminationStateLow
-	ContaminationWarning  = sdef.ContaminationStateWarning
-	ContaminationCritical = sdef.ContaminationStateCritical
-)
+func alarming(a sdef.AlarmStateEnum) bool {
+	return a == sdef.AlarmStateWarning || a == sdef.AlarmStateCritical
+}
 
 // Optional names the optional attributes a host declares it serves.
 // Each one is a promise: the attribute joins AttributeList and reads
-// from the [State] the source reports.
+// from the [sdef.State] the source reports.
 type Optional uint32
 
 // Optional attributes. The event rows each one brings with it follow the
@@ -207,7 +91,7 @@ const (
 	OptionalContaminationState
 	// OptionalSmokeSensitivityLevel serves the writable
 	// SmokeSensitivityLevel (0xB); conformance "[SMOKE]", so it needs
-	// FeatureSmokeAlarm and a source implementing [SensitivitySetter].
+	// FeatureSmokeAlarm and a source implementing [sdef.SensitivitySetter].
 	OptionalSmokeSensitivityLevel
 	// OptionalExpiryDate serves ExpiryDate (0xC).
 	OptionalExpiryDate
@@ -221,13 +105,13 @@ var optionalAttributes = []struct {
 	opt  Optional
 	attr datatype.AttributeID
 }{
-	{OptionalDeviceMuted, AttrDeviceMuted},
-	{OptionalInterconnectSmokeAlarm, AttrInterconnectSmokeAlarm},
-	{OptionalInterconnectCOAlarm, AttrInterconnectCOAlarm},
-	{OptionalContaminationState, AttrContaminationState},
-	{OptionalSmokeSensitivityLevel, AttrSmokeSensitivityLevel},
-	{OptionalExpiryDate, AttrExpiryDate},
-	{OptionalUnmounted, AttrUnmounted},
+	{OptionalDeviceMuted, sdef.AttrDeviceMuted},
+	{OptionalInterconnectSmokeAlarm, sdef.AttrInterconnectSmokeAlarm},
+	{OptionalInterconnectCOAlarm, sdef.AttrInterconnectCoAlarm},
+	{OptionalContaminationState, sdef.AttrContaminationState},
+	{OptionalSmokeSensitivityLevel, sdef.AttrSmokeSensitivityLevel},
+	{OptionalExpiryDate, sdef.AttrExpiryDate},
+	{OptionalUnmounted, sdef.AttrUnmounted},
 }
 
 // OptionalFor is the Optional set that serves attrIDs: each optional
@@ -249,17 +133,17 @@ func OptionalFor(attrIDs []datatype.AttributeID) Optional {
 // or faulted — except SmokeSensitivityLevel, whose zero is High; a host
 // that serves that attribute reports its real level.
 type snapshot struct {
-	SmokeState             AlarmState
-	COState                AlarmState
-	BatteryAlert           AlarmState
-	DeviceMuted            MuteState
+	SmokeState             sdef.AlarmStateEnum
+	COState                sdef.AlarmStateEnum
+	BatteryAlert           sdef.AlarmStateEnum
+	DeviceMuted            sdef.MuteStateEnum
 	TestInProgress         bool
 	HardwareFaultAlert     bool
-	EndOfServiceAlert      EndOfService
-	InterconnectSmokeAlarm AlarmState
-	InterconnectCOAlarm    AlarmState
-	ContaminationState     ContaminationState
-	SmokeSensitivityLevel  Sensitivity
+	EndOfServiceAlert      sdef.EndOfServiceEnum
+	InterconnectSmokeAlarm sdef.AlarmStateEnum
+	InterconnectCOAlarm    sdef.AlarmStateEnum
+	ContaminationState     sdef.ContaminationStateEnum
+	SmokeSensitivityLevel  sdef.SensitivityEnum
 	// ExpiryDate is epoch-s (seconds since 2000-01-01 UTC).
 	ExpiryDate uint32
 	Unmounted  bool
@@ -271,34 +155,6 @@ type snapshot struct {
 	// ExpressedState then reads Inoperative.
 	Inoperative bool
 }
-
-// StateSource is the host port. SmokeCOState is read on every attribute
-// read and on every [Server.Refresh]; it must be cheap and must not
-// block on the device.
-//
-// It is the generated port (smokecoalarmdef.StateSource): the source
-// reports the generated State, and an ExpressedState of Inoperative in it
-// is the host's "the sensor cannot detect" ([snapshot] Inoperative); any
-// other ExpressedState is the server's to derive. A source that is a
-// [contract.ChangeNotifier] has the server refresh — emit the events of
-// the change — before each of its notifications reaches the bridge.
-type StateSource = sdef.StateSource
-
-// SelfTester is the optional capability that enables SelfTestRequest.
-// A source without it leaves the command out of AcceptedCommandList, as
-// matter.js does for an optional command it was given no implementation
-// for. SelfTest starts the test and returns; the host then reports
-// TestInProgress true until the test finishes, and the transition back
-// to false is what emits SelfTestComplete.
-type SelfTester = sdef.SelfTester
-
-// SensitivitySetter is the capability [OptionalSmokeSensitivityLevel]
-// requires: a write that reaches the device. A controller's write reaches
-// it only when the written level differs from the one SmokeCOState reads
-// at that moment; such a write counts as a change — its DataVersion
-// advances and it is reported — whether or not SmokeCOState shows it when
-// the setter returns, so a host may apply it later.
-type SensitivitySetter = sdef.SensitivitySetter
 
 // DefaultExpressedStatePriority is the order ExpressedState is derived
 // in when the host gives none: the condition earliest in the list that
@@ -312,39 +168,39 @@ type SensitivitySetter = sdef.SensitivitySetter
 // it: when the host reports [State.Inoperative] it is expressed ahead of
 // everything, because an alarm that cannot detect has nothing else to
 // say truthfully.
-var DefaultExpressedStatePriority = []ExpressedState{
-	ExpressedSmokeAlarm,
-	ExpressedInterconnectSmoke,
-	ExpressedCOAlarm,
-	ExpressedInterconnectCO,
-	ExpressedHardwareFault,
-	ExpressedTesting,
-	ExpressedEndOfService,
-	ExpressedBatteryAlert,
+var DefaultExpressedStatePriority = []sdef.ExpressedStateEnum{
+	sdef.ExpressedStateSmokeAlarm,
+	sdef.ExpressedStateInterconnectSmoke,
+	sdef.ExpressedStateCoAlarm,
+	sdef.ExpressedStateInterconnectCo,
+	sdef.ExpressedStateHardwareFault,
+	sdef.ExpressedStateTesting,
+	sdef.ExpressedStateEndOfService,
+	sdef.ExpressedStateBatteryAlert,
 }
 
 // Config carries the construction parameters for [Server].
 type Config struct {
 	// Source is the host port; nil reads as the matter.js initial state.
-	Source StateSource
+	Source sdef.StateSource
 	// Features is the FeatureMap. At least one of SMOKE and CO is
 	// required (conformance "O.a+").
-	Features Feature
+	Features sdef.Feature
 	// Optional lists the optional attributes served.
 	Optional Optional
 	// ExpressedStatePriority overrides [DefaultExpressedStatePriority].
 	// Every entry must be a condition the server can evaluate.
-	ExpressedStatePriority []ExpressedState
+	ExpressedStatePriority []sdef.ExpressedStateEnum
 }
 
 // Server implements [contract.ClusterServer] for SmokeCoAlarm.
 type Server struct {
 	embedded cluster.DataVersionTracker
 
-	src      StateSource
-	features Feature
+	src      sdef.StateSource
+	features sdef.Feature
 	optional Optional
-	priority []ExpressedState
+	priority []sdef.ExpressedStateEnum
 	inst     *specserver.Elements
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
@@ -368,7 +224,7 @@ type Server struct {
 	// last is the snapshot the previous Refresh saw; events are the
 	// differences between it and the next one.
 	last     snapshot
-	lastExpr ExpressedState
+	lastExpr sdef.ExpressedStateEnum
 
 	// admitted holds, per enum attribute, the last defined value the host
 	// reported, served in place of an undefined one (R2-C2-wire-1553);
@@ -379,8 +235,8 @@ type Server struct {
 // enumAttrs are the enum attributes [Server.MatterRead] holds to their
 // enum on the way out.
 var enumAttrs = []datatype.AttributeID{
-	AttrSmokeState, AttrCOState, AttrBatteryAlert, AttrDeviceMuted, AttrEndOfServiceAlert,
-	AttrInterconnectSmokeAlarm, AttrInterconnectCOAlarm, AttrContaminationState, AttrSmokeSensitivityLevel,
+	sdef.AttrSmokeState, sdef.AttrCoState, sdef.AttrBatteryAlert, sdef.AttrDeviceMuted, sdef.AttrEndOfServiceAlert,
+	sdef.AttrInterconnectSmokeAlarm, sdef.AttrInterconnectCoAlarm, sdef.AttrContaminationState, sdef.AttrSmokeSensitivityLevel,
 }
 
 // Compile-time assertions.
@@ -419,11 +275,11 @@ func NewServer(cfg Config) (*Server, error) {
 		}
 		return nil, fmt.Errorf("%w: %w", ErrNoAlarmFeature, err)
 	}
-	if cfg.Optional&(OptionalContaminationState|OptionalSmokeSensitivityLevel) != 0 && cfg.Features&FeatureSmokeAlarm == 0 {
+	if cfg.Optional&(OptionalContaminationState|OptionalSmokeSensitivityLevel) != 0 && cfg.Features&sdef.FeatureSmokeAlarm == 0 {
 		return nil, ErrOptionalNeedsSmoke
 	}
 	if cfg.Optional&OptionalSmokeSensitivityLevel != 0 {
-		if _, ok := cfg.Source.(SensitivitySetter); !ok {
+		if _, ok := cfg.Source.(sdef.SensitivitySetter); !ok {
 			return nil, ErrSensitivityNotWritable
 		}
 	}
@@ -433,7 +289,7 @@ func NewServer(cfg Config) (*Server, error) {
 		features: cfg.Features,
 		optional: cfg.Optional,
 		priority: DefaultExpressedStatePriority,
-		lastExpr: ExpressedNormal,
+		lastExpr: sdef.ExpressedStateNormal,
 	}
 	srv, err := newHeld(sdef.Definition, instanceOptions(cfg), s.MatterRead, s.invoke)
 	if err != nil {
@@ -452,7 +308,7 @@ func NewServer(cfg Config) (*Server, error) {
 	}
 	if cfg.ExpressedStatePriority != nil {
 		for _, e := range cfg.ExpressedStatePriority {
-			if !s.canExpress(e) || e == ExpressedNormal || e == ExpressedInoperative {
+			if !s.canExpress(e) || e == sdef.ExpressedStateNormal || e == sdef.ExpressedStateInoperative {
 				return nil, fmt.Errorf("%w: %d", ErrPriorityEntry, e)
 			}
 		}
@@ -502,17 +358,17 @@ func instanceOptions(cfg Config) specserver.Selection {
 			opts.Attributes = append(opts.Attributes, o.attr)
 		}
 	}
-	if _, ok := cfg.Source.(SelfTester); ok {
-		opts.Commands = []datatype.CommandID{CmdSelfTestRequest}
+	if _, ok := cfg.Source.(sdef.SelfTester); ok {
+		opts.Commands = []datatype.CommandID{sdef.CmdSelfTestRequest}
 	}
 	if cfg.Optional&OptionalDeviceMuted != 0 {
-		opts.Events = append(opts.Events, EventAlarmMuted, EventMuteEnded)
+		opts.Events = append(opts.Events, sdef.EventAlarmMuted, sdef.EventMuteEnded)
 	}
-	if cfg.Features&FeatureSmokeAlarm != 0 && cfg.Optional&OptionalInterconnectSmokeAlarm != 0 {
-		opts.Events = append(opts.Events, EventInterconnectSmokeAlarm)
+	if cfg.Features&sdef.FeatureSmokeAlarm != 0 && cfg.Optional&OptionalInterconnectSmokeAlarm != 0 {
+		opts.Events = append(opts.Events, sdef.EventInterconnectSmokeAlarm)
 	}
-	if cfg.Features&FeatureCOAlarm != 0 && cfg.Optional&OptionalInterconnectCOAlarm != 0 {
-		opts.Events = append(opts.Events, EventInterconnectCOAlarm)
+	if cfg.Features&sdef.FeatureCoAlarm != 0 && cfg.Optional&OptionalInterconnectCOAlarm != 0 {
+		opts.Events = append(opts.Events, sdef.EventInterconnectCoAlarm)
 	}
 	return opts
 }
@@ -526,24 +382,24 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 
 func (s *Server) has(o Optional) bool { return s.optional&o != 0 }
 
-func (s *Server) hasFeature(f Feature) bool { return s.features&f != 0 }
+func (s *Server) hasFeature(f sdef.Feature) bool { return s.features&f != 0 }
 
 // canExpress reports whether ExpressedState may take e under the
 // configured features and optional attributes: SmokeAlarm needs SMOKE,
 // CoAlarm needs CO, the two Interconnect values need their attribute
 // (element :89-101).
-func (s *Server) canExpress(e ExpressedState) bool {
+func (s *Server) canExpress(e sdef.ExpressedStateEnum) bool {
 	switch e {
-	case ExpressedSmokeAlarm:
-		return s.hasFeature(FeatureSmokeAlarm)
-	case ExpressedCOAlarm:
-		return s.hasFeature(FeatureCOAlarm)
-	case ExpressedInterconnectSmoke:
+	case sdef.ExpressedStateSmokeAlarm:
+		return s.hasFeature(sdef.FeatureSmokeAlarm)
+	case sdef.ExpressedStateCoAlarm:
+		return s.hasFeature(sdef.FeatureCoAlarm)
+	case sdef.ExpressedStateInterconnectSmoke:
 		return s.has(OptionalInterconnectSmokeAlarm)
-	case ExpressedInterconnectCO:
+	case sdef.ExpressedStateInterconnectCo:
 		return s.has(OptionalInterconnectCOAlarm)
-	case ExpressedNormal, ExpressedBatteryAlert, ExpressedTesting, ExpressedHardwareFault,
-		ExpressedEndOfService, ExpressedInoperative:
+	case sdef.ExpressedStateNormal, sdef.ExpressedStateBatteryAlert, sdef.ExpressedStateTesting, sdef.ExpressedStateHardwareFault,
+		sdef.ExpressedStateEndOfService, sdef.ExpressedStateInoperative:
 		return true
 	default:
 		return false
@@ -554,7 +410,7 @@ func (s *Server) canExpress(e ExpressedState) bool {
 // a source.
 func (s *Server) state() snapshot {
 	if s.src == nil {
-		return snapshot{SmokeSensitivityLevel: SensitivityStandard}
+		return snapshot{SmokeSensitivityLevel: sdef.SensitivityStandard}
 	}
 	return snapshotOf(s.src.SmokeCOState())
 }
@@ -566,7 +422,7 @@ func snapshotOf(st sdef.State) snapshot {
 		TestInProgress: st.TestInProgress, HardwareFaultAlert: st.HardwareFaultAlert, EndOfServiceAlert: st.EndOfServiceAlert,
 		InterconnectSmokeAlarm: st.InterconnectSmokeAlarm, InterconnectCOAlarm: st.InterconnectCoAlarm,
 		ContaminationState: st.ContaminationState, SmokeSensitivityLevel: st.SmokeSensitivityLevel,
-		ExpiryDate: st.ExpiryDate, Unmounted: st.Unmounted, Inoperative: st.ExpressedState == ExpressedInoperative,
+		ExpiryDate: st.ExpiryDate, Unmounted: st.Unmounted, Inoperative: st.ExpressedState == sdef.ExpressedStateInoperative,
 	}
 }
 
@@ -587,23 +443,23 @@ func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 // holds reports whether the condition behind e is present in st —
 // the "attribute corresponding to the value shall NOT be Normal" rule
 // (resource :30-34) read from the other side.
-func holds(e ExpressedState, st snapshot) bool {
+func holds(e sdef.ExpressedStateEnum, st snapshot) bool {
 	switch e {
-	case ExpressedSmokeAlarm:
+	case sdef.ExpressedStateSmokeAlarm:
 		return alarming(st.SmokeState)
-	case ExpressedCOAlarm:
+	case sdef.ExpressedStateCoAlarm:
 		return alarming(st.COState)
-	case ExpressedBatteryAlert:
+	case sdef.ExpressedStateBatteryAlert:
 		return alarming(st.BatteryAlert)
-	case ExpressedTesting:
+	case sdef.ExpressedStateTesting:
 		return st.TestInProgress
-	case ExpressedHardwareFault:
+	case sdef.ExpressedStateHardwareFault:
 		return st.HardwareFaultAlert
-	case ExpressedEndOfService:
-		return st.EndOfServiceAlert == EndOfServiceExpired
-	case ExpressedInterconnectSmoke:
+	case sdef.ExpressedStateEndOfService:
+		return st.EndOfServiceAlert == sdef.EndOfServiceExpired
+	case sdef.ExpressedStateInterconnectSmoke:
 		return alarming(st.InterconnectSmokeAlarm)
-	case ExpressedInterconnectCO:
+	case sdef.ExpressedStateInterconnectCo:
 		return alarming(st.InterconnectCOAlarm)
 	default:
 		return false
@@ -615,25 +471,25 @@ func holds(e ExpressedState, st snapshot) bool {
 // priority order that holds, otherwise Normal. Only conditions the
 // configuration can express are considered, so a value the
 // ExpressedStateEnum conformance forbids never reaches the wire.
-func (s *Server) ExpressedStateOf(st sdef.State) ExpressedState {
+func (s *Server) ExpressedStateOf(st sdef.State) sdef.ExpressedStateEnum {
 	return s.expressedOf(snapshotOf(st))
 }
 
 // expressedOf is [Server.ExpressedStateOf] of the server's reading.
-func (s *Server) expressedOf(st snapshot) ExpressedState {
+func (s *Server) expressedOf(st snapshot) sdef.ExpressedStateEnum {
 	if st.Inoperative {
-		return ExpressedInoperative
+		return sdef.ExpressedStateInoperative
 	}
 	for _, e := range s.priority {
 		if s.canExpress(e) && holds(e, st) {
 			return e
 		}
 	}
-	return ExpressedNormal
+	return sdef.ExpressedStateNormal
 }
 
 // MatterClusterID returns 0x005C.
-func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
+func (*Server) MatterClusterID() datatype.ClusterID { return sdef.ClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
@@ -651,31 +507,31 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	}
 	st := s.state()
 	switch attrID {
-	case AttrExpressedState:
+	case sdef.AttrExpressedState:
 		return uint8(s.expressedOf(st)), true
-	case AttrSmokeState:
+	case sdef.AttrSmokeState:
 		return s.admit(attrID, uint8(st.SmokeState)), true
-	case AttrCOState:
+	case sdef.AttrCoState:
 		return s.admit(attrID, uint8(st.COState)), true
-	case AttrBatteryAlert:
+	case sdef.AttrBatteryAlert:
 		return s.admit(attrID, uint8(st.BatteryAlert)), true
-	case AttrDeviceMuted:
+	case sdef.AttrDeviceMuted:
 		return s.admit(attrID, uint8(st.DeviceMuted)), true
-	case AttrTestInProgress:
+	case sdef.AttrTestInProgress:
 		return st.TestInProgress, true
-	case AttrHardwareFaultAlert:
+	case sdef.AttrHardwareFaultAlert:
 		return st.HardwareFaultAlert, true
-	case AttrEndOfServiceAlert:
+	case sdef.AttrEndOfServiceAlert:
 		return s.admit(attrID, uint8(st.EndOfServiceAlert)), true
-	case AttrInterconnectSmokeAlarm:
+	case sdef.AttrInterconnectSmokeAlarm:
 		return s.admit(attrID, uint8(st.InterconnectSmokeAlarm)), true
-	case AttrInterconnectCOAlarm:
+	case sdef.AttrInterconnectCoAlarm:
 		return s.admit(attrID, uint8(st.InterconnectCOAlarm)), true
-	case AttrContaminationState:
+	case sdef.AttrContaminationState:
 		return s.admit(attrID, uint8(st.ContaminationState)), true
-	case AttrSmokeSensitivityLevel:
+	case sdef.AttrSmokeSensitivityLevel:
 		return s.admit(attrID, uint8(st.SmokeSensitivityLevel)), true
-	case AttrExpiryDate:
+	case sdef.AttrExpiryDate:
 		return st.ExpiryDate, true
 	default: // AttrUnmounted, the last one MatterAttributes can list
 		return st.Unmounted, true
@@ -728,8 +584,8 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 	if err != nil {
 		return false, err
 	}
-	n, _ := v.(uint64)      // an enum8 per ValidateWrite
-	level := Sensitivity(n) //nolint:gosec // an enum8 per ValidateWrite
+	n, _ := v.(uint64)               // an enum8 per ValidateWrite
+	level := sdef.SensitivityEnum(n) //nolint:gosec // an enum8 per ValidateWrite
 	if s.state().SmokeSensitivityLevel == level {
 		return false, nil
 	}
@@ -737,7 +593,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 	if err := s.veto.Check(ctx, attrID, spec.Stored(sdef.Definition.Attribute(attrID).Type, v)); err != nil {
 		return false, err
 	}
-	setter, _ := s.src.(SensitivitySetter) // guaranteed by NewServer
+	setter, _ := s.src.(sdef.SensitivitySetter) // guaranteed by NewServer
 	if err := setter.SetSmokeSensitivityLevel(ctx, level); err != nil {
 		return false, fmt.Errorf("alarm: SmokeSensitivityLevel write: %w", err)
 	}
@@ -753,9 +609,9 @@ func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
 
 // selfTestBusy lists the ExpressedState values under which a self-test
 // is refused with BUSY (resource :201-204).
-var selfTestBusy = []ExpressedState{
-	ExpressedSmokeAlarm, ExpressedCOAlarm, ExpressedTesting,
-	ExpressedInterconnectSmoke, ExpressedInterconnectCO,
+var selfTestBusy = []sdef.ExpressedStateEnum{
+	sdef.ExpressedStateSmokeAlarm, sdef.ExpressedStateCoAlarm, sdef.ExpressedStateTesting,
+	sdef.ExpressedStateInterconnectSmoke, sdef.ExpressedStateInterconnectCo,
 }
 
 // MatterInvoke dispatches SelfTestRequest.
@@ -767,7 +623,7 @@ var selfTestBusy = []ExpressedState{
 // refreshes, so the TestInProgress / Testing the host now reports is
 // diffed from here on.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	if _, ok := s.src.(SelfTester); cmdID != CmdSelfTestRequest || !ok {
+	if _, ok := s.src.(sdef.SelfTester); cmdID != sdef.CmdSelfTestRequest || !ok {
 		return nil, im.UnsupportedCommandf("alarm: unknown command 0x%02X", cmdID)
 	}
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
@@ -776,7 +632,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // invoke is the server's own SelfTestRequest, which [specserver.InvokeHeld] runs
 // when the host registered no handler.
 func (s *Server) invoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
-	tester, _ := s.src.(SelfTester) // MatterInvoke admitted only a SelfTester's
+	tester, _ := s.src.(sdef.SelfTester) // MatterInvoke admitted only a SelfTester's
 	if slices.Contains(selfTestBusy, s.expressedOf(s.state())) {
 		return nil, statusError{im.StatusBusy, "alarm: SelfTestRequest while alarming or testing"}
 	}
@@ -836,22 +692,6 @@ func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
-// AlarmSeverityEvent is the payload of the SmokeAlarm, CoAlarm,
-// LowBattery, InterconnectSmokeAlarm and InterconnectCoAlarm events: one
-// field, AlarmSeverityLevel (tag 0, AlarmStateEnum), carrying the new
-// value of the attribute that triggered it (element :48-71,
-// resource :127, :135, :146, :179, :189).
-//
-// It is the generated SmokeAlarm payload: the five events share one
-// shape (field 0 AlarmSeverityLevel, AlarmStateEnum) and the generated
-// SmokeAlarmEvent, CoAlarmEvent, LowBatteryEvent,
-// InterconnectSmokeAlarmEvent and InterconnectCoAlarmEvent codecs are
-// identical, so the bridge encodes it through the generated codec
-// (spec.Encodable).
-//
-//nolint:revive // named after the event field it carries, AlarmSeverityLevel.
-type AlarmSeverityEvent = sdef.SmokeAlarmEvent
-
 // pendingEvent is one event a Refresh decided to emit.
 type pendingEvent struct {
 	id       datatype.EventID
@@ -901,17 +741,17 @@ func (s *Server) Refresh() {
 		return
 	}
 	for _, ev := range events {
-		emitter.MatterEmitEvent(endpoint, ClusterID, ev.id, ev.data, ev.priority)
+		emitter.MatterEmitEvent(endpoint, sdef.ClusterID, ev.id, ev.data, ev.priority)
 	}
 }
 
 // transitions lists the events between two snapshots, in event-id order
 // with AllClear last.
-func (s *Server) transitions(prev, cur snapshot, prevExpr, curExpr ExpressedState) []pendingEvent {
+func (s *Server) transitions(prev, cur snapshot, prevExpr, curExpr sdef.ExpressedStateEnum) []pendingEvent {
 	var out []pendingEvent
-	severity := func(id datatype.EventID, was, now AlarmState) {
+	severity := func(id datatype.EventID, was, now sdef.AlarmStateEnum) {
 		if now != was && alarming(now) {
-			out = append(out, pendingEvent{id, AlarmSeverityEvent{AlarmSeverityLevel: now}, s.inst.EventPriority(id)})
+			out = append(out, pendingEvent{id, sdef.SmokeAlarmEvent{AlarmSeverityLevel: now}, s.inst.EventPriority(id)})
 		}
 	}
 	fieldless := func(id datatype.EventID, fire bool) {
@@ -919,27 +759,27 @@ func (s *Server) transitions(prev, cur snapshot, prevExpr, curExpr ExpressedStat
 			out = append(out, pendingEvent{id, fieldlessPayloads[id], s.inst.EventPriority(id)})
 		}
 	}
-	if s.hasFeature(FeatureSmokeAlarm) {
-		severity(EventSmokeAlarm, prev.SmokeState, cur.SmokeState)
+	if s.hasFeature(sdef.FeatureSmokeAlarm) {
+		severity(sdef.EventSmokeAlarm, prev.SmokeState, cur.SmokeState)
 	}
-	if s.hasFeature(FeatureCOAlarm) {
-		severity(EventCOAlarm, prev.COState, cur.COState)
+	if s.hasFeature(sdef.FeatureCoAlarm) {
+		severity(sdef.EventCoAlarm, prev.COState, cur.COState)
 	}
-	severity(EventLowBattery, prev.BatteryAlert, cur.BatteryAlert)
-	fieldless(EventHardwareFault, !prev.HardwareFaultAlert && cur.HardwareFaultAlert)
-	fieldless(EventEndOfService, prev.EndOfServiceAlert != EndOfServiceExpired && cur.EndOfServiceAlert == EndOfServiceExpired)
-	fieldless(EventSelfTestComplete, prev.TestInProgress && !cur.TestInProgress)
+	severity(sdef.EventLowBattery, prev.BatteryAlert, cur.BatteryAlert)
+	fieldless(sdef.EventHardwareFault, !prev.HardwareFaultAlert && cur.HardwareFaultAlert)
+	fieldless(sdef.EventEndOfService, prev.EndOfServiceAlert != sdef.EndOfServiceExpired && cur.EndOfServiceAlert == sdef.EndOfServiceExpired)
+	fieldless(sdef.EventSelfTestComplete, prev.TestInProgress && !cur.TestInProgress)
 	if s.has(OptionalDeviceMuted) {
-		fieldless(EventAlarmMuted, prev.DeviceMuted != Muted && cur.DeviceMuted == Muted)
-		fieldless(EventMuteEnded, prev.DeviceMuted == Muted && cur.DeviceMuted == NotMuted)
+		fieldless(sdef.EventAlarmMuted, prev.DeviceMuted != sdef.MuteStateMuted && cur.DeviceMuted == sdef.MuteStateMuted)
+		fieldless(sdef.EventMuteEnded, prev.DeviceMuted == sdef.MuteStateMuted && cur.DeviceMuted == sdef.MuteStateNotMuted)
 	}
-	if s.hasFeature(FeatureSmokeAlarm) && s.has(OptionalInterconnectSmokeAlarm) {
-		severity(EventInterconnectSmokeAlarm, prev.InterconnectSmokeAlarm, cur.InterconnectSmokeAlarm)
+	if s.hasFeature(sdef.FeatureSmokeAlarm) && s.has(OptionalInterconnectSmokeAlarm) {
+		severity(sdef.EventInterconnectSmokeAlarm, prev.InterconnectSmokeAlarm, cur.InterconnectSmokeAlarm)
 	}
-	if s.hasFeature(FeatureCOAlarm) && s.has(OptionalInterconnectCOAlarm) {
-		severity(EventInterconnectCOAlarm, prev.InterconnectCOAlarm, cur.InterconnectCOAlarm)
+	if s.hasFeature(sdef.FeatureCoAlarm) && s.has(OptionalInterconnectCOAlarm) {
+		severity(sdef.EventInterconnectCoAlarm, prev.InterconnectCOAlarm, cur.InterconnectCOAlarm)
 	}
-	fieldless(EventAllClear, prevExpr != ExpressedNormal && curExpr == ExpressedNormal)
+	fieldless(sdef.EventAllClear, prevExpr != sdef.ExpressedStateNormal && curExpr == sdef.ExpressedStateNormal)
 	return out
 }
 

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/fan"
 	"thingfabric.dev/go-fabric/datatype"
@@ -25,15 +27,15 @@ type (
 
 func fanSnapshot(t *testing.T) snapCluster {
 	t.Helper()
-	return paritytest.ClusterSnapshot(t, fan.ClusterID)
+	return paritytest.ClusterSnapshot(t, fandef.ClusterID)
 }
 
 // conformance is the shared matter.js conformance evaluator.
 var conformance = paritytest.Conformance
 
-var featureByName = map[string]fan.Feature{
-	"SPD": fan.FeatureMultiSpeed, "AUT": fan.FeatureAuto, "RCK": fan.FeatureRocking,
-	"WND": fan.FeatureWind, "STEP": fan.FeatureStep, "DIR": fan.FeatureAirflowDirection,
+var featureByName = map[string]fandef.Feature{
+	"SPD": fandef.FeatureMultiSpeed, "AUT": fandef.FeatureAuto, "RCK": fandef.FeatureRocking,
+	"WND": fandef.FeatureWind, "STEP": fandef.FeatureStep, "DIR": fandef.FeatureAirflowDirection,
 }
 
 func TestParityMatterJS_FanControlRevisionIDsAndFeatures(t *testing.T) {
@@ -43,12 +45,12 @@ func TestParityMatterJS_FanControlRevisionIDsAndFeatures(t *testing.T) {
 		t.Errorf("Revision = %d, want %d", fan.Revision(), js.Revision)
 	}
 	attrs := map[string]uint32{
-		"FanMode": uint32(fan.AttrFanMode), "FanModeSequence": uint32(fan.AttrFanModeSequence), "PercentSetting": uint32(fan.AttrPercentSetting),
-		"PercentCurrent": uint32(fan.AttrPercentCurrent), "SpeedMax": uint32(fan.AttrSpeedMax), "SpeedSetting": uint32(fan.AttrSpeedSetting),
-		"SpeedCurrent": uint32(fan.AttrSpeedCurrent), "RockSupport": uint32(fan.AttrRockSupport), "RockSetting": uint32(fan.AttrRockSetting),
-		"WindSupport": uint32(fan.AttrWindSupport), "WindSetting": uint32(fan.AttrWindSetting), "AirflowDirection": uint32(fan.AttrAirflowDirection),
+		"FanMode": uint32(fandef.AttrFanMode), "FanModeSequence": uint32(fandef.AttrFanModeSequence), "PercentSetting": uint32(fandef.AttrPercentSetting),
+		"PercentCurrent": uint32(fandef.AttrPercentCurrent), "SpeedMax": uint32(fandef.AttrSpeedMax), "SpeedSetting": uint32(fandef.AttrSpeedSetting),
+		"SpeedCurrent": uint32(fandef.AttrSpeedCurrent), "RockSupport": uint32(fandef.AttrRockSupport), "RockSetting": uint32(fandef.AttrRockSetting),
+		"WindSupport": uint32(fandef.AttrWindSupport), "WindSetting": uint32(fandef.AttrWindSetting), "AirflowDirection": uint32(fandef.AttrAirflowDirection),
 	}
-	writable := []datatype.AttributeID{fan.AttrFanMode, fan.AttrPercentSetting, fan.AttrSpeedSetting, fan.AttrRockSetting, fan.AttrWindSetting, fan.AttrAirflowDirection}
+	writable := []datatype.AttributeID{fandef.AttrFanMode, fandef.AttrPercentSetting, fandef.AttrSpeedSetting, fandef.AttrRockSetting, fandef.AttrWindSetting, fandef.AttrAirflowDirection}
 	for _, a := range js.Attributes {
 		if a.ID >= 0xFFF0 {
 			continue
@@ -64,7 +66,7 @@ func TestParityMatterJS_FanControlRevisionIDsAndFeatures(t *testing.T) {
 			t.Errorf("%s access %q: the server writes everything at the Operate default", a.Name, a.Access)
 		}
 	}
-	if len(js.Commands) != 1 || js.Commands[0].Name != "Step" || datatype.CommandID(js.Commands[0].ID) != fan.CmdStep ||
+	if len(js.Commands) != 1 || js.Commands[0].Name != "Step" || datatype.CommandID(js.Commands[0].ID) != fandef.CmdStep ||
 		js.Commands[0].Conformance != "STEP" || js.Commands[0].Response != "status" {
 		t.Errorf("matter.js commands %+v; the server serves Step (0, STEP, status)", js.Commands)
 	}
@@ -88,14 +90,14 @@ func TestParityMatterJS_FanControlConformance(t *testing.T) {
 	t.Parallel()
 	js := fanSnapshot(t)
 	built := 0
-	for f := range fan.Feature(1 << 6) {
-		seq := fan.SequenceOffLowMedHigh
-		if f&fan.FeatureAuto != 0 {
-			seq = fan.SequenceOffLowMedHighAuto
+	for f := range fandef.Feature(1 << 6) {
+		seq := fandef.FanModeSequenceOffLowMedHigh
+		if f&fandef.FeatureAuto != 0 {
+			seq = fandef.FanModeSequenceOffLowMedHighAuto
 		}
 		srv, err := fan.NewServer(fan.Config{
 			Source: &device{}, Features: f, Sequence: seq, SpeedMax: 5,
-			RockSupport: fan.RockRound, WindSupport: fan.WindSleep,
+			RockSupport: fandef.RockRockRound, WindSupport: fandef.WindSleepWind,
 		})
 		if err != nil {
 			t.Fatalf("features 0x%02X rejected: %v", f, err)
@@ -156,8 +158,8 @@ func TestParityMatterJS_FanControlConstraints(t *testing.T) {
 		ok   uint64
 		bad  uint64
 	}{
-		{fan.AttrPercentSetting, 100, 101},
-		{fan.AttrSpeedSetting, 10, 11}, // SpeedMax 10
+		{fandef.AttrPercentSetting, 100, 101},
+		{fandef.AttrSpeedSetting, 10, 11}, // SpeedMax 10
 	} {
 		if err := srv.MatterWrite(ctx, w.attr, w.ok); err != nil {
 			t.Errorf("0x%04X = %d rejected: %v", w.attr, w.ok, err)
@@ -167,7 +169,7 @@ func TestParityMatterJS_FanControlConstraints(t *testing.T) {
 		}
 	}
 	for _, sm := range []uint8{0, 101} {
-		if _, err := fan.NewServer(fan.Config{Source: &device{}, Features: fan.FeatureMultiSpeed, Sequence: fan.SequenceOffHigh, SpeedMax: sm}); err == nil {
+		if _, err := fan.NewServer(fan.Config{Source: &device{}, Features: fandef.FeatureMultiSpeed, Sequence: fandef.FanModeSequenceOffHigh, SpeedMax: sm}); err == nil {
 			t.Errorf("SpeedMax %d accepted against \"1 to 100\"", sm)
 		}
 	}
@@ -185,14 +187,14 @@ func TestParityMatterJS_FanControlDeviceTypes(t *testing.T) {
 		if got, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); got != name {
 			t.Errorf("device type 0x%04X is %q, want %q", id, got, name)
 		}
-		if !schema.DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(id), fan.ClusterID) {
+		if !schema.DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(id), fandef.ClusterID) {
 			t.Errorf("%s does not mandate FanControl in the snapshot", name)
 		}
 	}
-	for _, f := range []fan.Feature{fan.FeatureRocking, fan.FeatureWind, fan.FeatureAirflowDirection} {
+	for _, f := range []fandef.Feature{fandef.FeatureRocking, fandef.FeatureWind, fandef.FeatureAirflowDirection} {
 		_, err := fan.NewServer(fan.Config{
-			Source: &device{}, DeviceType: fan.DeviceTypeExtractorHood, Features: f, Sequence: fan.SequenceOffHigh,
-			RockSupport: fan.RockRound, WindSupport: fan.WindSleep,
+			Source: &device{}, DeviceType: fan.DeviceTypeExtractorHood, Features: f, Sequence: fandef.FanModeSequenceOffHigh,
+			RockSupport: fandef.RockRockRound, WindSupport: fandef.WindSleepWind,
 		})
 		if err == nil {
 			t.Errorf("ExtractorHood accepted feature 0x%02X", f)
@@ -206,14 +208,14 @@ func TestParityMatterJS_FanControlDeviceTypes(t *testing.T) {
 func TestParityMatterJS_FanControlEnumValues(t *testing.T) {
 	t.Parallel()
 	got := []uint8{
-		uint8(fan.FanModeOff), uint8(fan.FanModeLow), uint8(fan.FanModeMedium), uint8(fan.FanModeHigh),
-		uint8(fan.FanModeOn), uint8(fan.FanModeAuto), uint8(fan.FanModeSmart),
-		uint8(fan.SequenceOffLowMedHigh), uint8(fan.SequenceOffLowHigh), uint8(fan.SequenceOffLowMedHighAuto),
-		uint8(fan.SequenceOffLowHighAuto), uint8(fan.SequenceOffHighAuto), uint8(fan.SequenceOffHigh),
-		uint8(fan.RockLeftRight), uint8(fan.RockUpDown), uint8(fan.RockRound),
-		uint8(fan.WindSleep), uint8(fan.WindNatural),
-		fan.StepIncrease, fan.StepDecrease,
-		uint8(fan.AirflowForward), uint8(fan.AirflowReverse),
+		uint8(fandef.FanModeOff), uint8(fandef.FanModeLow), uint8(fandef.FanModeMedium), uint8(fandef.FanModeHigh),
+		uint8(fandef.FanModeOn), uint8(fandef.FanModeAuto), uint8(fandef.FanModeSmart),
+		uint8(fandef.FanModeSequenceOffLowMedHigh), uint8(fandef.FanModeSequenceOffLowHigh), uint8(fandef.FanModeSequenceOffLowMedHighAuto),
+		uint8(fandef.FanModeSequenceOffLowHighAuto), uint8(fandef.FanModeSequenceOffHighAuto), uint8(fandef.FanModeSequenceOffHigh),
+		uint8(fandef.RockRockLeftRight), uint8(fandef.RockRockUpDown), uint8(fandef.RockRockRound),
+		uint8(fandef.WindSleepWind), uint8(fandef.WindNaturalWind),
+		uint8(fandef.StepDirectionIncrease), uint8(fandef.StepDirectionDecrease),
+		uint8(fandef.AirflowDirectionForward), uint8(fandef.AirflowDirectionReverse),
 	}
 	want := []uint8{0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 1, 2, 4, 1, 2, 0, 1, 0, 1}
 	if !slices.Equal(got, want) {

@@ -9,7 +9,6 @@ import (
 	"slices"
 	"testing"
 
-	matteralarm "thingfabric.dev/go-fabric/cluster/alarm"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
@@ -81,8 +80,8 @@ func TestApplicationPayloadsMatchMatterJS(t *testing.T) {
 				if !ok || uint8(got.Direction) != f.Fixture.Direction || !samePtr(got.Wrap, f.Fixture.Wrap) || !samePtr(got.LowestOff, f.Fixture.LowestOff) {
 					t.Fatalf("decoded %+v, want Direction %d, Wrap %v, LowestOff %v", got, f.Fixture.Direction, f.Fixture.Wrap, f.Fixture.LowestOff)
 				}
-			case f.Kind == "events" && f.Cluster == matteralarm.ClusterID && f.Fixture.AlarmSeverityLevel != 0:
-				ev := matteralarm.AlarmSeverityEvent{AlarmSeverityLevel: matteralarm.AlarmState(f.Fixture.AlarmSeverityLevel)}
+			case f.Kind == "events" && f.Cluster == smokecoalarm.ClusterID && f.Fixture.AlarmSeverityLevel != 0:
+				ev := smokecoalarm.SmokeAlarmEvent{AlarmSeverityLevel: smokecoalarm.AlarmStateEnum(f.Fixture.AlarmSeverityLevel)}
 				if got := encodeValue(t, ev); got != f.BytesHex {
 					t.Fatalf("encoded %s, matter.js %s", got, f.BytesHex)
 				}

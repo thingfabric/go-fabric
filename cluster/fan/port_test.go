@@ -50,15 +50,15 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(fan.AttrPercentCurrent); v != uint8(33) && v != uint64(33) {
+	if v, _ := srv.MatterRead(fandef.AttrPercentCurrent); v != uint8(33) && v != uint64(33) {
 		t.Errorf("PercentCurrent %v, want the port's 33", v)
 	}
 	writes := []struct {
 		attr  datatype.AttributeID
 		value any
 	}{
-		{fan.AttrFanMode, uint64(fan.FanModeAuto)},
-		{fan.AttrPercentSetting, uint64(40)},
+		{fandef.AttrFanMode, uint64(fandef.FanModeAuto)},
+		{fandef.AttrPercentSetting, uint64(40)},
 		{fandef.AttrRockSetting, uint64(fandef.RockRockLeftRight)},
 		{fandef.AttrWindSetting, uint64(fandef.WindSleepWind)},
 		{fandef.AttrAirflowDirection, uint64(fandef.AirflowDirectionReverse)},
@@ -81,7 +81,7 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 		t.Errorf("rock, wind, airflow as %+v", p.patches[2:])
 	}
 	wrap := true
-	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease, Wrap: &wrap}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, fandef.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease, Wrap: &wrap}); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.steps) != 1 || p.steps[0].Wrap == nil || !*p.steps[0].Wrap {

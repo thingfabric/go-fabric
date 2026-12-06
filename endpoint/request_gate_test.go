@@ -81,7 +81,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		return newOr(cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)}))
 	}
 	fanServer := func() contract.ClusterServer {
-		return newOr(fan.NewServer(fan.Config{Features: fan.FeatureStep, Source: fanState{}}))
+		return newOr(fan.NewServer(fan.Config{Features: fandef.FeatureStep, Source: fanState{}}))
 	}
 	level := func() contract.ClusterServer {
 		lvl := uint8(10)

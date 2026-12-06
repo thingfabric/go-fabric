@@ -88,8 +88,8 @@ func newNotifyingFan(t *testing.T, dev *notifyingFanHost) *matterfan.Server {
 	t.Helper()
 	srv, err := matterfan.NewServer(matterfan.Config{
 		Source:   dev,
-		Features: matterfan.FeatureMultiSpeed | matterfan.FeatureAuto | matterfan.FeatureStep,
-		Sequence: matterfan.SequenceOffLowMedHighAuto, SpeedMax: 4,
+		Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
+		Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
 		DeviceType: matterfan.DeviceTypeFan,
 	})
 	if err != nil {
@@ -321,12 +321,12 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 			dev := &notifyingFanHost{}
 			h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{newNotifyingFan(t, dev)}})
 			epID := h.endpoints[uint16(matterfan.DeviceTypeFan)]
-			w := watchCluster(t, h, datatype.EndpointNumber(epID), matterfan.ClusterID)
-			w.expect("the PercentSetting write", write(h, datatype.EndpointNumber(epID), matterfan.ClusterID, matterfan.AttrPercentSetting, 50), matterfan.AttrPercentSetting, 1, 1)
-			w.expect("a later notification that moved nothing", dev.fire, matterfan.AttrPercentSetting, 0, 0)
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), fandef.ClusterID)
+			w.expect("the PercentSetting write", write(h, datatype.EndpointNumber(epID), fandef.ClusterID, fandef.AttrPercentSetting, 50), fandef.AttrPercentSetting, 1, 1)
+			w.expect("a later notification that moved nothing", dev.fire, fandef.AttrPercentSetting, 0, 0)
 			// FanMode Auto moves PercentSetting (to null) with it: one commit, one
 			// advance, and the attribute the host moved is reported.
-			w.expect("the FanMode write, PercentSetting moved with it", write(h, datatype.EndpointNumber(epID), matterfan.ClusterID, matterfan.AttrFanMode, uint64(matterfan.FanModeAuto)), matterfan.AttrPercentSetting, 1, 1)
+			w.expect("the FanMode write, PercentSetting moved with it", write(h, datatype.EndpointNumber(epID), fandef.ClusterID, fandef.AttrFanMode, uint64(fandef.FanModeAuto)), fandef.AttrPercentSetting, 1, 1)
 		})
 	})
 
@@ -340,9 +340,9 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), tempdef.ClusterID)
 			fan := h.bridge.Topology().FindByID(datatype.EndpointNumber(epID))
 			w.expect("a host change outside a write", temp.move, tempdef.AttrMeasuredValue, 1, 1)
-			fanV := fan.ClusterDataVersion(matterfan.ClusterID)
-			w.expect("the PercentSetting write, MeasuredValue moved by the host", write(h, datatype.EndpointNumber(epID), matterfan.ClusterID, matterfan.AttrPercentSetting, 50), tempdef.AttrMeasuredValue, 1, 1)
-			if d := fan.ClusterDataVersion(matterfan.ClusterID) - fanV; d != 1 {
+			fanV := fan.ClusterDataVersion(fandef.ClusterID)
+			w.expect("the PercentSetting write, MeasuredValue moved by the host", write(h, datatype.EndpointNumber(epID), fandef.ClusterID, fandef.AttrPercentSetting, 50), tempdef.AttrMeasuredValue, 1, 1)
+			if d := fan.ClusterDataVersion(fandef.ClusterID) - fanV; d != 1 {
 				t.Errorf("FanControl DataVersion advanced %d, want 1", d)
 			}
 		})
@@ -354,9 +354,9 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 			dev := &notifyingFanHost{}
 			h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{unchangedVerdictFan{newNotifyingFan(t, dev)}}})
 			epID := h.endpoints[uint16(matterfan.DeviceTypeFan)]
-			w := watchCluster(t, h, datatype.EndpointNumber(epID), matterfan.ClusterID)
-			w.expect("the PercentSetting write", write(h, datatype.EndpointNumber(epID), matterfan.ClusterID, matterfan.AttrPercentSetting, 50), matterfan.AttrPercentSetting, 1, 1)
-			w.expect("a later notification that moved nothing", dev.fire, matterfan.AttrPercentSetting, 0, 0)
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), fandef.ClusterID)
+			w.expect("the PercentSetting write", write(h, datatype.EndpointNumber(epID), fandef.ClusterID, fandef.AttrPercentSetting, 50), fandef.AttrPercentSetting, 1, 1)
+			w.expect("a later notification that moved nothing", dev.fire, fandef.AttrPercentSetting, 0, 0)
 		})
 	})
 

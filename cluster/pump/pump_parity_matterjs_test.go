@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/pump"
 	"thingfabric.dev/go-fabric/contract"
@@ -23,16 +25,16 @@ type snapCluster = *paritytest.Cluster
 
 func pumpSnapshot(t *testing.T) snapCluster {
 	t.Helper()
-	return paritytest.ClusterSnapshot(t, pump.ClusterID)
+	return paritytest.ClusterSnapshot(t, pumpdef.ClusterID)
 }
 
 // conformance is the shared matter.js conformance evaluator.
 var conformance = paritytest.Conformance
 
-var featureByName = map[string]pump.Feature{
-	"PRSCONST": pump.FeatureConstantPressure, "PRSCOMP": pump.FeatureCompensatedPressure,
-	"FLW": pump.FeatureConstantFlow, "SPD": pump.FeatureConstantSpeed, "TEMP": pump.FeatureConstantTemperature,
-	"AUTO": pump.FeatureAutomatic, "LOCAL": pump.FeatureLocalOperation,
+var featureByName = map[string]pumpdef.Feature{
+	"PRSCONST": pumpdef.FeatureConstantPressure, "PRSCOMP": pumpdef.FeatureCompensatedPressure,
+	"FLW": pumpdef.FeatureConstantFlow, "SPD": pumpdef.FeatureConstantSpeed, "TEMP": pumpdef.FeatureConstantTemperature,
+	"AUTO": pumpdef.FeatureAutomatic, "LOCAL": pumpdef.FeatureLocalOperation,
 }
 
 func TestParityMatterJS_PumpRevisionIDsAndAccess(t *testing.T) {
@@ -42,19 +44,19 @@ func TestParityMatterJS_PumpRevisionIDsAndAccess(t *testing.T) {
 		t.Errorf("Revision = %d, want %d", pump.Revision(), js.Revision)
 	}
 	attrs := map[string]uint32{
-		"MaxPressure": uint32(pump.AttrMaxPressure), "MaxSpeed": uint32(pump.AttrMaxSpeed), "MaxFlow": uint32(pump.AttrMaxFlow),
-		"MinConstPressure": uint32(pump.AttrMinConstPressure), "MaxConstPressure": uint32(pump.AttrMaxConstPressure),
-		"MinCompPressure": uint32(pump.AttrMinCompPressure), "MaxCompPressure": uint32(pump.AttrMaxCompPressure),
-		"MinConstSpeed": uint32(pump.AttrMinConstSpeed), "MaxConstSpeed": uint32(pump.AttrMaxConstSpeed),
-		"MinConstFlow": uint32(pump.AttrMinConstFlow), "MaxConstFlow": uint32(pump.AttrMaxConstFlow),
-		"MinConstTemp": uint32(pump.AttrMinConstTemp), "MaxConstTemp": uint32(pump.AttrMaxConstTemp),
-		"PumpStatus": uint32(pump.AttrPumpStatus), "EffectiveOperationMode": uint32(pump.AttrEffectiveOperationMode),
-		"EffectiveControlMode": uint32(pump.AttrEffectiveControlMode), "Capacity": uint32(pump.AttrCapacity), "Speed": uint32(pump.AttrSpeed),
-		"LifetimeRunningHours": uint32(pump.AttrLifetimeRunningHours), "Power": uint32(pump.AttrPower),
-		"LifetimeEnergyConsumed": uint32(pump.AttrLifetimeEnergyConsumed), "OperationMode": uint32(pump.AttrOperationMode),
-		"ControlMode": uint32(pump.AttrControlMode),
+		"MaxPressure": uint32(pumpdef.AttrMaxPressure), "MaxSpeed": uint32(pumpdef.AttrMaxSpeed), "MaxFlow": uint32(pumpdef.AttrMaxFlow),
+		"MinConstPressure": uint32(pumpdef.AttrMinConstPressure), "MaxConstPressure": uint32(pumpdef.AttrMaxConstPressure),
+		"MinCompPressure": uint32(pumpdef.AttrMinCompPressure), "MaxCompPressure": uint32(pumpdef.AttrMaxCompPressure),
+		"MinConstSpeed": uint32(pumpdef.AttrMinConstSpeed), "MaxConstSpeed": uint32(pumpdef.AttrMaxConstSpeed),
+		"MinConstFlow": uint32(pumpdef.AttrMinConstFlow), "MaxConstFlow": uint32(pumpdef.AttrMaxConstFlow),
+		"MinConstTemp": uint32(pumpdef.AttrMinConstTemp), "MaxConstTemp": uint32(pumpdef.AttrMaxConstTemp),
+		"PumpStatus": uint32(pumpdef.AttrPumpStatus), "EffectiveOperationMode": uint32(pumpdef.AttrEffectiveOperationMode),
+		"EffectiveControlMode": uint32(pumpdef.AttrEffectiveControlMode), "Capacity": uint32(pumpdef.AttrCapacity), "Speed": uint32(pumpdef.AttrSpeed),
+		"LifetimeRunningHours": uint32(pumpdef.AttrLifetimeRunningHours), "Power": uint32(pumpdef.AttrPower),
+		"LifetimeEnergyConsumed": uint32(pumpdef.AttrLifetimeEnergyConsumed), "OperationMode": uint32(pumpdef.AttrOperationMode),
+		"ControlMode": uint32(pumpdef.AttrControlMode),
 	}
-	writable := []datatype.AttributeID{pump.AttrLifetimeRunningHours, pump.AttrLifetimeEnergyConsumed, pump.AttrOperationMode, pump.AttrControlMode}
+	writable := []datatype.AttributeID{pumpdef.AttrLifetimeRunningHours, pumpdef.AttrLifetimeEnergyConsumed, pumpdef.AttrOperationMode, pumpdef.AttrControlMode}
 	srv := newFull(t, &device{})
 	for _, a := range js.Attributes {
 		if a.ID >= 0xFFF0 || a.Name == "AlarmMask" {
@@ -88,7 +90,7 @@ func TestParityMatterJS_PumpWireTypes(t *testing.T) {
 	d := &device{}
 	d.st.Capacity, d.st.Speed, d.st.LifetimeRunningHours, d.st.Power, d.st.LifetimeEnergyConsumed = i16(1), u16(1), u32(1), u32(1), u32(1)
 	srv, err := pump.NewServer(pump.Config{
-		Source: d, Features: pump.FeatureConstantFlow | pump.FeatureAutomatic, Optional: everyOptional | pump.OptionalAutomaticLimits,
+		Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic, Optional: everyOptional | pump.OptionalAutomaticLimits,
 		Limits: pump.Limits{
 			MaxPressure: i16(1), MaxSpeed: u16(1), MaxFlow: u16(1), MinConstPressure: i16(1), MaxConstPressure: i16(1),
 			MinCompPressure: i16(1), MaxCompPressure: i16(1), MinConstSpeed: u16(1), MaxConstSpeed: u16(1),
@@ -124,7 +126,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 	t.Parallel()
 	js := pumpSnapshot(t)
 	built := 0
-	for f := range pump.Feature(1 << 7) {
+	for f := range pumpdef.Feature(1 << 7) {
 		for _, opt := range []pump.Optional{0, everyOptional, everyOptional | pump.OptionalAutomaticLimits} {
 			srv, err := pump.NewServer(pump.Config{Source: &device{}, Features: f, Optional: opt})
 			if err != nil {
@@ -157,7 +159,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 		t.Fatal("no configuration built")
 	}
 	// "O.a+": no control feature at all is refused.
-	if _, err := pump.NewServer(pump.Config{Source: &device{}, Features: pump.FeatureAutomatic | pump.FeatureLocalOperation}); err == nil {
+	if _, err := pump.NewServer(pump.Config{Source: &device{}, Features: pumpdef.FeatureAutomatic | pumpdef.FeatureLocalOperation}); err == nil {
 		t.Error("a pump without any control feature was accepted")
 	}
 }
@@ -179,7 +181,7 @@ func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 			want[e.ID] = contract.EventPriorityCritical
 		}
 	}
-	srv, err := pump.NewServer(pump.Config{Source: &device{}, Features: pump.FeatureConstantSpeed, Events: all})
+	srv, err := pump.NewServer(pump.Config{Source: &device{}, Features: pumpdef.FeatureConstantSpeed, Events: all})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +210,7 @@ func TestParityMatterJS_PumpDeviceType(t *testing.T) {
 	if name, _ := schema.DeviceTypeName(pump.DeviceTypePump); name != "Pump" {
 		t.Errorf("device type 0x%04X is %q", pump.DeviceTypePump, name)
 	}
-	for _, c := range []uint32{uint32(pump.ClusterID), 0x0006} {
+	for _, c := range []uint32{uint32(pumpdef.ClusterID), 0x0006} {
 		if !schema.DeviceTypeRequiresServerCluster(pump.DeviceTypePump, datatype.ClusterID(c)) {
 			t.Errorf("Pump does not mandate 0x%04X in the snapshot", c)
 		}
@@ -220,12 +222,12 @@ func TestParityMatterJS_PumpDeviceType(t *testing.T) {
 func TestParityMatterJS_PumpEnumValues(t *testing.T) {
 	t.Parallel()
 	got := []uint16{
-		uint16(pump.OperationNormal), uint16(pump.OperationMinimum), uint16(pump.OperationMaximum), uint16(pump.OperationLocal),
-		uint16(pump.ControlConstantSpeed), uint16(pump.ControlConstantPressure), uint16(pump.ControlProportionalPressure),
-		uint16(pump.ControlConstantFlow), uint16(pump.ControlConstantTemperature), uint16(pump.ControlAutomatic),
-		uint16(pump.StatusDeviceFault), uint16(pump.StatusSupplyFault), uint16(pump.StatusSpeedLow), uint16(pump.StatusSpeedHigh),
-		uint16(pump.StatusLocalOverride), uint16(pump.StatusRunning), uint16(pump.StatusRemotePressure),
-		uint16(pump.StatusRemoteFlow), uint16(pump.StatusRemoteTemperature),
+		uint16(pumpdef.OperationModeNormal), uint16(pumpdef.OperationModeMinimum), uint16(pumpdef.OperationModeMaximum), uint16(pumpdef.OperationModeLocal),
+		uint16(pumpdef.ControlModeConstantSpeed), uint16(pumpdef.ControlModeConstantPressure), uint16(pumpdef.ControlModeProportionalPressure),
+		uint16(pumpdef.ControlModeConstantFlow), uint16(pumpdef.ControlModeConstantTemperature), uint16(pumpdef.ControlModeAutomatic),
+		uint16(pumpdef.PumpStatusDeviceFault), uint16(pumpdef.PumpStatusSupplyFault), uint16(pumpdef.PumpStatusSpeedLow), uint16(pumpdef.PumpStatusSpeedHigh),
+		uint16(pumpdef.PumpStatusLocalOverride), uint16(pumpdef.PumpStatusRunning), uint16(pumpdef.PumpStatusRemotePressure),
+		uint16(pumpdef.PumpStatusRemoteFlow), uint16(pumpdef.PumpStatusRemoteTemperature),
 	}
 	want := []uint16{0, 1, 2, 3, 0, 1, 2, 3, 5, 7, 1, 2, 4, 8, 16, 32, 64, 128, 256}
 	if !slices.Equal(got, want) {

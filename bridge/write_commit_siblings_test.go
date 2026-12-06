@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
+
 	"thingfabric.dev/go-fabric/cluster/cover"
 	matterfan "thingfabric.dev/go-fabric/cluster/fan"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
@@ -66,14 +68,14 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 	fan := func(t *testing.T, notifying bool) {
 		t.Helper()
 		dev := &notifyingFanHost{}
-		var src matterfan.StateSource = &dev.fanDevice
+		var src fandef.StateSource = &dev.fanDevice
 		if notifying {
 			src = dev
 		}
 		srv, err := matterfan.NewServer(matterfan.Config{
 			Source:   src,
-			Features: matterfan.FeatureMultiSpeed | matterfan.FeatureAuto | matterfan.FeatureStep,
-			Sequence: matterfan.SequenceOffLowMedHighAuto, SpeedMax: 4,
+			Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
+			Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
 			DeviceType: matterfan.DeviceTypeFan,
 		})
 		if err != nil {
@@ -81,17 +83,17 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 		}
 		h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[uint16(matterfan.DeviceTypeFan)]
-		w := watchCluster(t, h, datatype.EndpointNumber(epID), matterfan.ClusterID)
+		w := watchCluster(t, h, datatype.EndpointNumber(epID), fandef.ClusterID)
 		before := dev.FanState()
-		advanced, reports := w.stepAll(write(h, datatype.EndpointNumber(epID), matterfan.ClusterID, matterfan.AttrPercentSetting, 50),
-			matterfan.AttrFanMode, matterfan.AttrPercentSetting, matterfan.AttrSpeedSetting)
+		advanced, reports := w.stepAll(write(h, datatype.EndpointNumber(epID), fandef.ClusterID, fandef.AttrPercentSetting, 50),
+			fandef.AttrFanMode, fandef.AttrPercentSetting, fandef.AttrSpeedSetting)
 		after := dev.FanState()
 		moved := map[datatype.AttributeID]bool{
-			matterfan.AttrFanMode:        before.FanMode != after.FanMode,
-			matterfan.AttrPercentSetting: !sameSetting(before.PercentSetting, after.PercentSetting),
-			matterfan.AttrSpeedSetting:   !sameSetting(before.SpeedSetting, after.SpeedSetting),
+			fandef.AttrFanMode:        before.FanMode != after.FanMode,
+			fandef.AttrPercentSetting: !sameSetting(before.PercentSetting, after.PercentSetting),
+			fandef.AttrSpeedSetting:   !sameSetting(before.SpeedSetting, after.SpeedSetting),
 		}
-		if !moved[matterfan.AttrFanMode] && !moved[matterfan.AttrSpeedSetting] {
+		if !moved[fandef.AttrFanMode] && !moved[fandef.AttrSpeedSetting] {
 			t.Fatalf("the PercentSetting write moved no sibling (before %+v, after %+v): the test checks nothing", before, after)
 		}
 		if advanced != 1 {
