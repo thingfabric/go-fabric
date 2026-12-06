@@ -1028,9 +1028,9 @@ func TestSynthesizeGlobalRead_AcceptedCommandList_WithLister(t *testing.T) {
 	if r.Status != im.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
-	cmds, ok := r.Value.Value.([]uint32)
+	cmds, ok := r.Value.Value.([]datatype.CommandID)
 	if !ok {
-		t.Fatalf("value type = %T, want []uint32", r.Value.Value)
+		t.Fatalf("value type = %T, want []datatype.CommandID", r.Value.Value)
 	}
 	if len(cmds) != 3 {
 		t.Errorf("len(cmds) = %d, want 3", len(cmds))
@@ -1050,9 +1050,9 @@ func TestSynthesizeGlobalRead_GeneratedCommandList_WithLister(t *testing.T) {
 	if r.Status != im.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
-	cmds, ok := r.Value.Value.([]uint32)
+	cmds, ok := r.Value.Value.([]datatype.CommandID)
 	if !ok {
-		t.Fatalf("value type = %T, want []uint32", r.Value.Value)
+		t.Fatalf("value type = %T, want []datatype.CommandID", r.Value.Value)
 	}
 	if len(cmds) != 2 {
 		t.Errorf("len(cmds) = %d, want 2", len(cmds))
@@ -1588,14 +1588,17 @@ func TestCommandListsReadAscending(t *testing.T) {
 	t.Parallel()
 	own := []datatype.CommandID{0x40, 0x00, 0x02}
 	srv := unsortedCommands{dtServer{id: 0x0008, cmds: own}}
-	for attr, want := range map[uint32][]uint32{
-		uint32(cluster.AttrGlobalAcceptedCommandList):  {0x00, 0x02, 0x40},
-		uint32(cluster.AttrGlobalGeneratedCommandList): {0x01, 0x05, 0x0B},
+	for attr, want := range map[datatype.AttributeID][]datatype.CommandID{
+		cluster.AttrGlobalAcceptedCommandList:  {0x00, 0x02, 0x40},
+		cluster.AttrGlobalGeneratedCommandList: {0x01, 0x05, 0x0B},
 	} {
-		if got, ok := synthesizeGlobalRead(srv, datatype.AttributeID(attr)); !ok || !slices.Equal(got.([]uint32), want) {
-			t.Errorf("0x%04X reads %v, want %v", attr, got, want)
+		// The synthesized list is typed (A6), one form per attribute.
+		got, ok := synthesizeGlobalRead(srv, attr)
+		typed, isTyped := got.([]datatype.CommandID)
+		if !ok || !isTyped || !slices.Equal(typed, want) {
+			t.Errorf("0x%04X reads %T %v, want []datatype.CommandID %v", attr, got, got, want)
 		}
-		if got := GlobalList(srv, datatype.AttributeID(attr)); !slices.Equal(got, want) {
+		if got := GlobalList(srv, attr); !slices.Equal(got, plainIDs(want)) {
 			t.Errorf("GlobalList 0x%04X = %v, want %v", attr, got, want)
 		}
 	}

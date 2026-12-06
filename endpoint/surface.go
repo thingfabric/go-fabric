@@ -24,8 +24,11 @@ const (
 // GlobalList reads a list-valued global attribute of srv — AttributeList,
 // AcceptedCommandList or GeneratedCommandList — as the dispatcher serves
 // it: the server's own answer, the dispatcher's synthesis
-// (synthesizeGlobalRead) otherwise, in the order of [readOne]. Nil when
-// neither answers a plain id list.
+// (synthesizeGlobalRead) otherwise, in the order of [readOne]. A global
+// list has one form (A6): the AttributeList a []datatype.AttributeID,
+// the command lists a []datatype.CommandID, as the dispatcher synthesizes
+// them and the generated servers answer them. Nil when neither answers
+// that form.
 func GlobalList(srv contract.ClusterServer, attrID datatype.AttributeID) []uint32 {
 	v, ok := srv.MatterRead(attrID)
 	if !ok {
@@ -35,14 +38,14 @@ func GlobalList(srv contract.ClusterServer, attrID datatype.AttributeID) []uint3
 		return nil
 	}
 	switch l := v.(type) {
-	case []uint32:
-		return l
 	case []datatype.AttributeID:
-		return plainIDs(l)
+		if attrID == cluster.AttrGlobalAttributeList {
+			return plainIDs(l)
+		}
 	case []datatype.CommandID:
-		return plainIDs(l)
-	case []datatype.EventID:
-		return plainIDs(l)
+		if attrID != cluster.AttrGlobalAttributeList {
+			return plainIDs(l)
+		}
 	}
 	return nil
 }

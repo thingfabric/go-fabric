@@ -1256,14 +1256,14 @@ func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeI
 	// at db021da0 (acceptedIds.sort, [...generatedIds].sort, ascending).
 	case cluster.AttrGlobalAcceptedCommandList:
 		if lister, ok := srv.(contract.ClusterCommandLister); ok {
-			return plainIDs(ascending(lister.MatterAcceptedCommands())), true
+			return ascending(lister.MatterAcceptedCommands()), true
 		}
-		return []uint32{}, true
+		return []datatype.CommandID{}, true
 	case cluster.AttrGlobalGeneratedCommandList:
 		if lister, ok := srv.(contract.ClusterCommandLister); ok {
-			return plainIDs(ascending(lister.MatterGeneratedCommands())), true
+			return ascending(lister.MatterGeneratedCommands()), true
 		}
-		return []uint32{}, true
+		return []datatype.CommandID{}, true
 	case cluster.AttrGlobalEventList:
 		// Apple's iOS 26 Matter SDK does not yet ship a schema for
 		// the Matter 1.4 EventList attribute. Returning [] (or any
