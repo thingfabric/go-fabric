@@ -45,8 +45,8 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    BDX instantiate (`securechannel/SecureChannelStatusMessageSchema.ts:10-14`,
    `bdx/schema/BdxStatusMessageSchema.ts:10-14`, BDX without protocol
    data). The codes are typed: `mrp.GeneralStatusCode` (matter.js
-   `GeneralStatusCode`, `packages/types/src/protocol/definitions/general.ts:7-60`)
-   and `mrp.SecureChannelStatusCode` (`secure-channel.ts:65-84`). A body
+   `GeneralStatusCode`, `packages/types/src/protocol/definitions/general.ts:7-61`)
+   and `mrp.SecureChannelStatusCode` (`secure-channel.ts:65-85`). A body
    shorter than 8 bytes decodes as `ok=false`; that form is the module's
    own (matter.js's reader throws). An initial StatusReport closes its
    session when its general code is Success and its protocol code
@@ -163,7 +163,8 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
   here a lookup the cache can answer costs no mDNS round. The CloseSession
   check is the same as its own.
 - **Than before**: one decoder per message where there were three, one
-  intervals type where there were three, one resolver where there were
+  session-intervals type a role is configured with where there were three
+  (the client stack's MRP timing value stays, below), one resolver where there were
   two, a carrier that is a value instead of a pointer's identity, an
   encoder that cannot emit a header matter.js refuses, and ids the
   compiler tells apart. The removals are breaks (`CHANGELOG.md`, wave
@@ -184,6 +185,9 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
 - **The bridge's carrier.** The bridge addresses its sessions through
   `connRoute` (`bridge/conn.go`), not `route.Route` (O3: it moves with the
   one session layer, review finding E4).
+- **The MRP timing value.** `client/exchange.Intervals` stays the timing
+  value of one side of a session inside the client stack;
+  `sessionparams.Intervals` is the one type a role is configured with.
 - **The ADR 0008 initiator.** `bridge/case_initiator.go` stays for the
   re-establishment of former subscriptions.
 - **The long-lived resolver.** A service per peer with its reachability

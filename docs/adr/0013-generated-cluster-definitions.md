@@ -319,16 +319,24 @@ those.**
   `cluster/core` (O5). A second name of a generated identifier in a server
   package (`cluster/pump`, `alarm`, `fan`, `onoff`, `modebase`,
   `modeselect`) is removed where the generated one exists (#100, O6), and
-  an exported limit is read from the definition (#176).
+  an exported limit is read from the definition (#176) — but for
+  `cluster/opstate`'s `PhaseListMaxEntries`, `PhaseMaxBytes`,
+  `LabelMaxBytes` and `CountdownTimeMax`, which stay exported: the server
+  checks against them, and `TestLimitsMatchTheDefinition` holds each to the
+  definition.
 - **Requests of the `cluster/core` servers (O6).** The requests of
   GeneralCommissioning, OperationalCredentials, AdministratorCommissioning,
   AccessControl, Groups, GroupKeyManagement, Groupcast and ScenesManagement
   decode through their definitions into the generated structs, which each
   server converts into the struct its logic reads; every status is
-  unchanged (`notes/review/read-core-readers-inventory.md`). This narrows
-  the Requests bullet of the amendment of 2026-11-14: the one request still
-  read by hand is ScenesManagement's AddScene, held to its definition first
-  (`BD-Matter-Commissioning-HandDecoders`, which names why). The bridge's
+  unchanged (`notes/review/read-core-readers-inventory.md`) but two the
+  review of the wave aligned with matter.js: an AddScene pair that carries
+  a value tag twice is accepted with its last value, and KeySetWrite checks
+  its start times before the MAX_64BIT_TIME rule clears a disabled slot.
+  This withdraws the Requests bullet of the amendment of 2026-11-14: no
+  request is read by hand — ScenesManagement's AddScene, the last, decodes
+  through its definition too (`BD-Matter-Commissioning-HandDecoders`,
+  closed). The bridge's
   `handWrittenServers` list is gone; `script/clustergen`'s `definitionOnly`
   still names AccessControl, OperationalCredentials and GroupKeyManagement,
   whose packages carry the definition and the typed state but no generated
@@ -377,7 +385,7 @@ generated definition, and what blocks it.
 | AdministratorCommissioning | `cluster/core` (was `cluster/wire`, O5) | **migrated** | ids, revision, FeatureMap, lists, privileges and write statuses from the definition; OpenCommissioningWindow decodes through it, with matter.js's relaxed PAKE constraints, and the server converts the generated request into `OpenWindowParams`, the struct the `WindowController` port takes (`BD-Matter-AdminCommissioning-OpenWindowParams`); the window gates stay |
 | Groups, ScenesManagement stubs | — | **removed** | the stubs are gone (`wire.Groups` first, ScenesManagement's later); the servers are `cluster/core`'s |
 | Schedules | — | **removed** | 0x0024 is not in the matter.js model; the stub left with the deprecated surface, the Thermostat server serves schedules |
-| Identify, Descriptor, BasicInformation, BridgedDeviceBasicInformation, GeneralDiagnostics, GeneralCommissioning, NetworkCommissioning, TimeSynchronization, DiagnosticLogs, Binding, IcdManagement, OtaSoftwareUpdateRequestor, Groups, ScenesManagement | `cluster/core` | **migrated** | ids, revisions, FeatureMaps, the attribute / command / event lists (BasicInformation's and BridgedDeviceBasicInformation's per the optional values the host set), event priorities, read / write / invoke privileges and the statuses of a refused write from the definitions (`definitions.go`). Revision-gated elements ("Rev >= v3") are declared, as the runtime leaves revision conditions to the server. Identify, GeneralDiagnostics, TimeSynchronization, DiagnosticLogs, OtaSoftwareUpdateRequestor and IcdManagement requests decode through the definitions; since wave v0.36.0 (O6) so do GeneralCommissioning's, Groups' and ScenesManagement's but AddScene, which keeps its hand-written reader (`BD-Matter-Commissioning-HandDecoders`). The event payloads and the CapabilityMinima, ProductAppearance, NetworkInterface, TimeSnapshotResponse and RetrieveLogsResponse values encode through the generated codecs (RetrieveLogsResponse had no encoder and went out as an empty structure); DeviceTypeList and BasicCommissioningInfo keep their fixed-width encoders (`BD-Matter-FixedWidthStructs`). Descriptor and Groups still list the globals in AttributeList themselves. OtaSoftwareUpdateRequestor lists and emits its three events since #49 (ADR 0019) |
-| AccessControl, OperationalCredentials, GroupKeyManagement, Groupcast | `cluster/core` | **requests migrated** (wave v0.36.0, O6) | the requests decode through the definitions into the generated structs and the servers convert them, every status unchanged (the ACL, ACE, OPCREDS, GRPKEY and GC families pin them); the servers stay hand-written (`definitionOnly`): their lists carry fabric-sensitive structures with their own encoders, and the NOC, ACL and key-set validation stays in them |
+| Identify, Descriptor, BasicInformation, BridgedDeviceBasicInformation, GeneralDiagnostics, GeneralCommissioning, NetworkCommissioning, TimeSynchronization, DiagnosticLogs, Binding, IcdManagement, OtaSoftwareUpdateRequestor, Groups, ScenesManagement | `cluster/core` | **migrated** | ids, revisions, FeatureMaps, the attribute / command / event lists (BasicInformation's and BridgedDeviceBasicInformation's per the optional values the host set), event priorities, read / write / invoke privileges and the statuses of a refused write from the definitions (`definitions.go`). Revision-gated elements ("Rev >= v3") are declared, as the runtime leaves revision conditions to the server. Identify, GeneralDiagnostics, TimeSynchronization, DiagnosticLogs, OtaSoftwareUpdateRequestor and IcdManagement requests decode through the definitions; since wave v0.36.0 (O6) so do GeneralCommissioning's, Groups' and ScenesManagement's, AddScene's included since the review of the wave (R4; `BD-Matter-Commissioning-HandDecoders`, closed). The event payloads and the CapabilityMinima, ProductAppearance, NetworkInterface, TimeSnapshotResponse and RetrieveLogsResponse values encode through the generated codecs (RetrieveLogsResponse had no encoder and went out as an empty structure); DeviceTypeList and BasicCommissioningInfo keep their fixed-width encoders (`BD-Matter-FixedWidthStructs`). Descriptor and Groups still list the globals in AttributeList themselves. OtaSoftwareUpdateRequestor lists and emits its three events since #49 (ADR 0019) |
+| AccessControl, OperationalCredentials, GroupKeyManagement, Groupcast | `cluster/core` | **requests migrated** (wave v0.36.0, O6) | the requests decode through the definitions into the generated structs and the servers convert them, every status unchanged but KeySetWrite's MAX_64BIT_TIME order (the ACL, ACE, OPCREDS, GRPKEY and CGEN families hold them: chip-tool run 47657946577 on 39c399502); the servers stay hand-written (`definitionOnly`): their lists carry fabric-sensitive structures with their own encoders, and the NOC, ACL and key-set validation stays in them |
 | LocalizationConfiguration, TimeFormatLocalization, UnitLocalization | — | — | no server in this module |
 | AccessRestriction | `cluster/core` | no | constant and integration point only |

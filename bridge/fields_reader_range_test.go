@@ -101,9 +101,9 @@ func TestCertificateChainRequest_UndefinedTypeIsInvalidCommand(t *testing.T) {
 }
 
 // viaFieldsReader decodes the fields after the struct opener through
-// commandFieldsReader, the public path of a hand-read command: the
-// definition's check refuses an over-wide field before the hand reader
-// reads it (R2-P6-test-0811 — the readers' own width checks are gone).
+// commandFieldsReader, the public path of a command: the definition's
+// decode refuses an over-wide field (R2-P6-test-0811 — the hand readers'
+// own width checks went with the readers).
 func viaFieldsReader(cluster datatype.ClusterID, command datatype.CommandID) func(*tlv.Decoder) error {
 	return func(d *tlv.Decoder) error {
 		path := im.ConcreteCommandPath{Cluster: cluster, Command: command, HasCluster: true, HasCommand: true}

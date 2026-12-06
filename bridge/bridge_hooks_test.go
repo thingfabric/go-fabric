@@ -175,7 +175,9 @@ func TestBridge_AttachRootClusters_NoDescriptor_ReturnsFalse(t *testing.T) {
 	t.Parallel()
 	b := newTestBridge(t)
 	c := &fakeMatterClusterServer{id: 0x0006} // OnOff, not Descriptor
-	b.AttachRootClusters([]contract.ClusterServer{c})
+	if err := b.AttachRootClusters([]contract.ClusterServer{c}); err != nil {
+		t.Fatal(err)
+	}
 	if b.AttachRootPartsListProvider(func() []datatype.EndpointNumber { return nil }) {
 		t.Error("AttachRootPartsListProvider returned true but no Descriptor cluster is mounted")
 	}
@@ -187,7 +189,9 @@ func TestBridge_AttachRootClusters_WithDescriptor_ReturnsTrue(t *testing.T) {
 	desc := &fakeDescriptor{
 		id: 0x001D,
 	}
-	b.AttachRootClusters([]contract.ClusterServer{desc})
+	if err := b.AttachRootClusters([]contract.ClusterServer{desc}); err != nil {
+		t.Fatal(err)
+	}
 	if !b.AttachRootPartsListProvider(func() []datatype.EndpointNumber { return []datatype.EndpointNumber{2, 3} }) {
 		t.Error("AttachRootPartsListProvider returned false but Descriptor cluster is mounted")
 	}
@@ -227,7 +231,9 @@ func TestBridge_AttachRootClusters_NilClearsServers(t *testing.T) {
 	desc := &fakeDescriptor{
 		id: 0x001D,
 	}
-	b.AttachRootClusters([]contract.ClusterServer{desc})
+	if err := b.AttachRootClusters([]contract.ClusterServer{desc}); err != nil {
+		t.Fatal(err)
+	}
 	b.AttachRootClusters(nil)
 	// After clearing, no Descriptor should be reachable.
 	if b.AttachRootPartsListProvider(func() []datatype.EndpointNumber { return nil }) {
@@ -247,7 +253,9 @@ func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b := newTestBridge(t)
 			root, agg := &fakeDescriptor{id: 0x001D}, &fakeDescriptor{id: 0x001D}
-			b.AttachRootClusters([]contract.ClusterServer{root})
+			if err := b.AttachRootClusters([]contract.ClusterServer{root}); err != nil {
+				t.Fatal(err)
+			}
 			b.AttachAggregatorClusters([]contract.ClusterServer{agg})
 			serveInMemory(t, b)
 			if err := b.Start(context.Background()); err != nil {
@@ -278,7 +286,9 @@ func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b := newTestBridge(t)
 			root := &fakeDescriptor{id: 0x001D}
-			b.AttachRootClusters([]contract.ClusterServer{root})
+			if err := b.AttachRootClusters([]contract.ClusterServer{root}); err != nil {
+				t.Fatal(err)
+			}
 			if !b.AttachRootPartsListProvider(func() []datatype.EndpointNumber { return []datatype.EndpointNumber{42} }) {
 				t.Fatal("AttachRootPartsListProvider refused a mounted Descriptor")
 			}

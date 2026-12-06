@@ -86,7 +86,9 @@ func newHostRig(t *testing.T) *hostRig {
 	b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
 	r.closed = make(chan uint16, 16)
 	b.AttachSessionRegistry(signallingRegistry{Manager: sessions, closed: r.closed})
-	b.AttachRootClusters([]contract.ClusterServer{gc})
+	if err := b.AttachRootClusters([]contract.ClusterServer{gc}); err != nil {
+		t.Fatal(err)
+	}
 
 	vc, err := spake2.NewVerifierContext(hostPasscode, hostSalt, hostIterations)
 	if err != nil {

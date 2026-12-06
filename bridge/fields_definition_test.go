@@ -50,8 +50,8 @@ func readFields(t *testing.T, cluster datatype.ClusterID, command datatype.Comma
 // the four ColorControl moves, FanControl Step, the four mode clusters'
 // ChangeToMode — and DoorLock decodes through the generated definition,
 // into the generated request every self-held server takes as its primary
-// form. Only AddScene's reader still runs first, into its cluster/core
-// request struct (BD-Matter-Commissioning-HandDecoders).
+// form; since the review of PR A (R4) AddScene does too, and no hand
+// reader runs (BD-Matter-Commissioning-HandDecoders, closed).
 func TestCommandFieldsReader_DefinitionFirst(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

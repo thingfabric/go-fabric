@@ -93,7 +93,7 @@ two forms differ); verdict.
 
 | Cmd | Generated | Conversion | Verdict |
 | --- | --- | --- | --- |
-| 0x00 AddScene | `AddSceneRequest` | the extension field sets: per pair the value fields present are counted (`Fields`, matter.js wants exactly one) and the last present one is the value, signed ones as their raw bits — from the eight optional pointers of `AttributeValuePairStruct` instead of the tags 1..8. Edge: the same value tag twice in one pair counted 2 before — the server refused the command INVALID_COMMAND (`cluster/core/scenes_attributes.go` `decodeExtensionFieldSets`, `pair.Fields != 1`) — and counts 1 after, because the generated decoder keeps the last of two equal tags (`cluster/spec/codec.go` `DecodeFields`), so the pair is accepted with its last value. **Behaviour change on that malformed edge only**; what matter.js does with it is not read here ([U]) | mappable, edge reported |
+| 0x00 AddScene | `AddSceneRequest` | the extension field sets: per pair the value fields present are counted (`Fields`, matter.js wants exactly one) and the last present one is the value, signed ones as their raw bits — from the eight optional pointers of `AttributeValuePairStruct` instead of the tags 1..8. Edge: the same value tag twice in one pair counted 2 before — the server refused the command INVALID_COMMAND (`cluster/core/scenes_attributes.go` `decodeExtensionFieldSets`, `pair.Fields != 1`) — and counts 1 after, because the generated decoder keeps the last of two equal tags (`cluster/spec/codec.go` `DecodeFields`), so the pair is accepted with its last value. **Behaviour change on that malformed edge only**; what matter.js does with it is not read here ([U]) — read since: matter.js accepts it with its last value (see the decision below the count) | mappable, edge reported |
 | 0x01 ViewScene, 0x02 RemoveScene, 0x04 StoreScene | `ViewSceneRequest`, `RemoveSceneRequest`, `StoreSceneRequest` | identical (`SceneRef`) | mappable |
 | 0x03 RemoveAllScenes, 0x06 GetSceneMembership | `RemoveAllScenesRequest`, `GetSceneMembershipRequest` | identical (`SceneGroupRequest`) | mappable |
 | 0x05 RecallScene | `RecallSceneRequest` | `TransitionTime *spec.Nullable[uint32]`: absent or null = nil | mappable |
@@ -111,3 +111,8 @@ dispatcher answers the path first when the command is not accepted. Unchanged on
 1 done in step 2 (KeySetWrite). One malformed edge does not map without a change — a scene
 attribute-value pair with the same value tag twice: INVALID_COMMAND before, accepted after (above); reported
 for Fable, not forced. Nothing else unmappable.
+
+Decision after the inventory: AddScene first stayed hand-read for that edge (`BD-Matter-Commissioning-HandDecoders`).
+Fable read both references (`fact-pr-a2-security-2.md` C2): matter.js and connectedhomeip accept the pair with its last
+value. The review of PR A (owner decision R4) then moved AddScene onto its definition as this table maps it, the edge
+accepted as matter.js accepts it; the by_design entry is closed and `TestParityMatterJS_AddSceneDuplicateValueTag` pins it.

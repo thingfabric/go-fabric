@@ -564,9 +564,9 @@ record (the claim that Google Home's brightness slider omits it came with
 the extraction commit `f2f65e6a`); the lenient decode follows chip,
 BD-Matter-LevelControl-LenientDecoders: when the mandatory-but-nullable
 TransitionTime field of LevelControl MoveToLevel / MoveToLevelWithOnOff /
-Step is absent (an absent context tag, not TLV Null), the bridge's generated LevelControl
-decoder fills the omitted field with its fallback, null
-(`bridge/fields_definition.go` `requestFallbacks`, BD-Matter-LevelControl-LenientDecoders).
+Step is absent (an absent context tag, not TLV Null), the bridge adds the
+omitted field as its fallback, null, before the generated LevelControl
+decoder runs (`bridge/fields_definition.go` `requestFallbacks`, BD-Matter-LevelControl-LenientDecoders).
 matter.js HEAD itself decodes an absent struct
 member leniently (`packages/types/src/tlv/TlvObject.ts:205`
 `decodeTlvInternalValue` leaves it unset); the strict mandatory-field
@@ -3957,6 +3957,7 @@ names one of these IDs is stale.
 | BD-Matter-PeerLoss-OwnSessionAtTheSameInstant | 2026-11-21 (pin lift b25ed960, unit P4-D1, decisions 405, 417) | Not a divergence at the pin: at db91886c the cutoff is the registration count read when the exchange's context is created (`packages/protocol/src/protocol/ExchangeManager.ts:623`), and the exchange's session registered before that (`packages/protocol/src/session/SessionManager.ts:1266-1284`), so matter.js gives it up as this module does: no divergence remains. The entry recorded `client/exchange`'s exception to the time cutoff `asOf` of db021da0; the bridge now cuts by registration order too (`secure/operational` `Manager.ClosePeerLostBefore`, F-b25ed960-49 closed). `client/exchange:TestExchangePeerLossLosesItsOwnSessionAtTheSameInstant` stays as a parity case. |
 | BD-chip-Thermostat-Schedules | 2026-11-27 (pin lift db91886c, unit P1-F, owner decisions 731, 732, 740) | Caught up and closed: matter.js released MatterScheduleConfiguration (#5044): `"thermostat-msch"` is no longer a `ForwardFeature` (`packages/model/src/common/Specification.ts:95` at `db91886c`) and `ThermostatServer.ts`'s `initialize` has no MSCH gate at `db91886c`. `cluster/thermo` already mirrored the implementation (pin lift b25ed960, unit P3-A); the feature now composes by its bit alone, `thermo.Ahead` lost the key, and the ID is retired (`surface.RetiredExtensions`: accepted for the deprecation window, `node.AheadRows` lists it, it selects nothing and is left out of `surface.Policies.Digest` and `surface.Report.Extensions`). What stays the module's own is `BD-chip-Thermostat-SchedulePort`; the events paragraph the entry carried is `BD-chip-Thermostat-Events`. |
 | BD-chip-Commissioner-AbortDisarmsFailSafe | 2026-11-27 (pin lift db91886c, unit P1-D, decision 736) | Caught up and closed: matter.js's flow takes the caller's abort signal and ends the fail-safe on a cancel (#5049) — `#failSafeMayBeArmed` from PASE on (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:354-355`, the gate of `#expireFailsafe` `:1157` at `db91886c`, where the end-time return of marker 1 stood), the cancel checked at each step's entry (`:413`), the expiry after a cancel bounded by `CANCELED_EXPIRY_WAIT` = 2 s (`:323`, `:1166-1173`), the cancel's reason returned (`:479-487`) and the cancel cut off when CommissioningComplete starts (`:2176`, `#requestAbort` `:557-559`). `controller/commissioner` reconciled onto it: `flow.execute`, `expireFailsafe` (one path for failure and cancel), `requestContext`, `cancelError`, `canceledExpiryWait`; `disarmAfterAbort`, `disarmAfterFailure` and `callerAborted` are gone, the 10 s `abortDisarmTimeout` too. A canceled commissioning now returns the cancel's reason (matching `ctx.Err()`), not the step's error. The surviving half — the disarm of a PASE session given up before its flow — is `BD-Matter-Commissioner-GivenUpPASEDisarmed`. Pinned by `controller/commissioner:TestCommissioningCancelParity` (`CommissioningCancelTest.ts`), `TestFlowDisarmsFailsafeWhenCallerAborts`, `TestFlowDisarmsFailsafeStartedNotAnswered`, `TestFlowReconnectAbort`, `TestCommissioningFailsafeExpiry`. Closes F-db91886c-5. |
+| BD-Matter-Commissioning-HandDecoders | 2026-12-06 (wave v0.36.0, review of PR A, owner decision R4) | Closed: ScenesManagement's AddScene, the last request the bridge read by hand, decodes through its generated definition like every other `cluster/core` request; the hand reader (`handReader`, `heldByDefinition`, `scenesFieldsReader`) and the `specserver.HandForm` carrier are gone, and the server reads the generated `scenesmanagement.AddSceneRequest`. An `AttributeValuePairStruct` that carries a value tag twice, which the hand reader refused with INVALID_COMMAND, is accepted with its last value, as both references accept it: matter.js's struct decoder overwrites a field it decodes twice (`packages/types/src/tlv/TlvObject.ts:229-233` at `db91886c`; a repeat throws only for a tagged list, `:230-232`, `:393`), and its server counts the members of the decoded pair, two for the attribute id and one value (`packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:644-655`); connectedhomeip's generated decoder assigns the member again (`zzz_generated/app-common/clusters/ScenesManagement/Structs.ipp:48-66` at `6170af84`; `src/app/data-model/StructDecodeIterator.cpp:24-56` checks no repeat) and its validator counts the populated members (`src/app/clusters/scenes-server/CodegenAttributeValuePairValidator.cpp:52-72`, `:136`). Pinned by `bridge:TestParityMatterJS_AddSceneDuplicateValueTag` and `TestEveryCoreRequestDecodesToItsGeneratedForm`. |
 
 ### BD-Matter-LevelControl-LenientDecoders — LevelControl's omitted request fields take a fallback
 
@@ -4022,46 +4023,12 @@ the PAKE parameters and INVALID_COMMAND for a discriminator above 0xFFF
 (`:92-97`) rather than the interaction layer answering CONSTRAINT_ERROR. Since
 2026-11-14 (review II, owner decision 64) the generated definition carries
 that extension: the four fields are entries of the relaxation table
-(`script/clustergen/relaxed.go:71-79`), written into the definition as
+(`script/clustergen/relaxed.go:94-101`), written into the definition as
 `spec.Field.Relaxed`, and the definition's decode holds the request to
 its check — a missing mandatory field is INVALID_COMMAND — while the PAKE
 and discriminator checks stay with the server. What is left of this entry
 is the first reason, the port's `OpenWindowParams`. Retire when the
 `WindowController` port takes the generated request.
-
-### BD-Matter-Commissioning-HandDecoders — ScenesManagement's AddScene keeps its hand-written decoder
-
-Since wave v0.36.0 (owner decision O6) the requests of the `cluster/core`
-servers — GeneralCommissioning, OperationalCredentials,
-AdministratorCommissioning, AccessControl, Groups, GroupKeyManagement,
-Groupcast and ScenesManagement — decode through their generated
-definitions into the generated request structs, which each server converts
-into the struct its logic reads; the bridge's hand-written readers and its
-`handWrittenServers` list are gone, and every status a request answers is
-unchanged (`notes/review/read-core-readers-inventory.md`: 35 of the 36
-commands map without a status change, KeySetWrite was already generated).
-One reader stays, AddScene's (`bridge/fields_reader.go` `handReader`,
-`bridge/fields_reader_scenes.go`): the generated decoder of
-`AttributeValuePairStruct` keeps the last of two equal value tags
-(`cluster/spec/codec.go` `DecodeFields`), where the hand reader counts both
-and the server refuses a pair that does not carry exactly one value with
-INVALID_COMMAND (`cluster/core/scenes_attributes.go`, `pair.Fields != 1`).
-Through the definition such a malformed pair would be accepted with its
-last value; what matter.js answers to it was not read (unverified). AddScene
-is first held to its definition's request check (`heldByDefinition`), so
-its statuses are those of matter.js's request schema — a field outside its
-constraint is CONSTRAINT_ERROR, a missing mandatory field INVALID_COMMAND,
-before the server runs
-(`packages/protocol/src/action/server/CommandInvokeResponse.ts:484-487` at
-`db021da0`) — with ScenesManagement's relaxations of
-`script/clustergen/relaxed.go` (SceneId, TransitionTime, SceneName), and a
-member the definition does not know is skipped whole (`definedFields`), as
-matter.js skips an unknown field
-(`packages/types/src/tlv/TlvObject.ts:215-217` at `db91886c`). Pinned by
-`bridge:TestScenesHandFormCarriesTheRequestW2B2a` and
-`TestCoreRequestsDecodeByDefinition`. Retire when the duplicated value tag
-is decided: the generated decoder refuses the pair, or the server follows
-it.
 
 ### BD-Matter-FixedWidthStructs — DeviceTypeList and BasicCommissioningInfo keep their fixed-width encoders
 
@@ -9622,7 +9589,7 @@ At the third failed update in a row the module ends the subscription whatever th
 
 ### BD-Matter-PeerPath-TwoStacksOnePath — the device side's peer path composes two stacks, the bridge's and the client stack's
 
-matter.js holds a peer's sessions in one set over one exchange layer: the peer's session set holds every fabric session whoever opened it (`packages/protocol/src/peer/PeerSet.ts:104`, `:108-110`, `:116-125` at `db021da0`), and `Peer.connect` first reuses the newest live session of the required transport (`packages/protocol/src/peer/Peer.ts:369-376`, `:440-448`, `:449-460`), newest meaning the highest `activeTimestamp` among the sessions neither closing nor peer-lost (`:582-602`). This module keeps two stacks, the bridge's (its server socket, `secure/operational`) and `client/` (its own socket, `exchange.Manager`), and a session lives in exactly one. `node` composes them into one unexported peer path (`node/peer_path.go`): the requirement comes from the command (Large Message → TCP), the live session of either stack that meets it and on which the peer sent last is reused, and a new session is established on the client stack, built on demand when `Config.Client` is nil (ADR 0032, Shape 1). By design (owner decision 115): the Large Message gate needs the path now, and one session layer for both roles is ADR 0032's direction, decided after review II under its own ADR. What the cut leaves is recorded in [`matter_behaviour_findings.md`](./matter_behaviour_findings.md): a session the client stack opened is served with the bridge's gates but not the rest of the bridge's server. Who sees it: a peer, only through what the cut leaves; the path itself reuses a live session of either stack and opens TCP for a Large Message command. Pinned by `node:TestPeerPathEstablishesTCPBesideAUDPSession`, `bridge:TestLivePeerSessionNewestByPeerActivity` and `client/handshake:TestStoreResumptionOneRecordForBothRoles`. Since wave v0.36.0 ([ADR 0034](../../docs/adr/0034-one-transport-seam.md)) the two stacks share the transport seam — one StatusReport codec (`mrp.StatusReport`), one handshake reply, one session-intervals type (`sessionparams.Intervals`), one operational resolver (`client/discovery`, behind the bridge's `OperationalResolver` port) and the typed transport ids — while a client session carries a `route.Route` and the bridge's sessions still their `connRoute`; the two session-id spaces and the ADR 0008 initiator remain until the one session layer.
+matter.js holds a peer's sessions in one set over one exchange layer: the peer's session set holds every fabric session whoever opened it (`packages/protocol/src/peer/PeerSet.ts:104`, `:108-110`, `:116-125` at `db021da0`), and `Peer.connect` first reuses the newest live session of the required transport (`packages/protocol/src/peer/Peer.ts:369-376`, `:440-448`, `:449-460`), newest meaning the highest `activeTimestamp` among the sessions neither closing nor peer-lost (`:582-602`). This module keeps two stacks, the bridge's (its server socket, `secure/operational`) and `client/` (its own socket, `exchange.Manager`), and a session lives in exactly one. `node` composes them into one unexported peer path (`node/peer_path.go`): the requirement comes from the command (Large Message → TCP), the live session of either stack that meets it and on which the peer sent last is reused, and a new session is established on the client stack, built on demand when `Config.Client` is nil (ADR 0032, Shape 1). By design (owner decision 115): the Large Message gate needs the path now, and one session layer for both roles is ADR 0032's direction, decided after review II under its own ADR. What the cut leaves is recorded in [`matter_behaviour_findings.md`](./matter_behaviour_findings.md): a session the client stack opened is served with the bridge's gates but not the rest of the bridge's server. Who sees it: a peer, only through what the cut leaves; the path itself reuses a live session of either stack and opens TCP for a Large Message command. Pinned by `node:TestPeerPathEstablishesTCPBesideAUDPSession`, `bridge:TestLivePeerSessionNewestByPeerActivity` and `client/handshake:TestStoreResumptionOneRecordForBothRoles`. Since wave v0.36.0 ([ADR 0034](../../docs/adr/0034-one-transport-seam.md)) the two stacks share the transport seam — one StatusReport codec (`mrp.StatusReport`), one handshake reply, one session-intervals type a role is configured with (`sessionparams.Intervals`; the client stack keeps `client/exchange.Intervals` as its MRP timing value), one operational resolver (`client/discovery`, behind the bridge's `OperationalResolver` port) and the typed transport ids — while a client session carries a `route.Route` and the bridge's sessions still their `connRoute`; the two session-id spaces and the ADR 0008 initiator remain until the one session layer.
 
 ### BD-Matter-Controller-DclDownloadDestination — a URL a ledger names is fetched from public addresses only, an OTA record's over https only
 
