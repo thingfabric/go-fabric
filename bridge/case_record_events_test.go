@@ -546,7 +546,7 @@ func TestCASEResumedRecordEndsWithItsWait(t *testing.T) {
 				t.Fatal(err)
 			}
 			rr.expectEnded(t, established, "at the Success")
-			stepTo(rr.clk, rr.clk.Now().Add(rr.r.b.caseHandshakeLifetime()))
+			stepTo(rr.clk, rr.clk.Now().Add(rr.r.b.CaseHandshakeLifetime()))
 			rr.expectEnded(t, established, "long after the Success")
 		})
 	})
@@ -818,7 +818,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			wg.Go(func() { c.r.b.unsecuredReplyGivenUp(caseKey, time.Second) })
 			wg.Go(func() { c.r.b.sigma1DeadlineExpired(caseKey, seq) })
 			wg.Wait()
-			stepTo(clk, clk.Now().Add(c.r.b.caseHandshakeLifetime()))
+			stepTo(clk, clk.Now().Add(c.r.b.CaseHandshakeLifetime()))
 			c.expectEnded(t, 1, "after the races and the lifetime")
 		})
 	})
@@ -869,7 +869,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 				_ = c.controller.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(completedCaseExchange), append([]byte(nil), c.sigma1...), nil)
 			})
 			wg.Wait()
-			stepTo(clk, clk.Now().Add(c.r.b.caseHandshakeLifetime()+time.Second))
+			stepTo(clk, clk.Now().Add(c.r.b.CaseHandshakeLifetime()+time.Second))
 			if records, _, _ := handshakeState(c.r.b); records != 0 || c.provider.Active() != 0 {
 				t.Fatalf("%d records, %d adapters after the lifetime; want none", records, c.provider.Active())
 			}
@@ -1010,7 +1010,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 // TestCASEHandshakeLifetimeBoundsTheLongestPath: the longest path the
 // handshake's own events allow — a Sigma2 the table evicted, its Sigma3 at
 // the last instant of the wait after it, and a success report the table
-// evicted too — ends within [Bridge.caseHandshakeLifetime] of the Sigma1,
+// evicted too — ends within [Bridge.CaseHandshakeLifetime] of the Sigma1,
 // the bound node's reaper TTL is set above (owner decision D2).
 func TestCASEHandshakeLifetimeBoundsTheLongestPath(t *testing.T) {
 	t.Parallel()
@@ -1018,7 +1018,7 @@ func TestCASEHandshakeLifetimeBoundsTheLongestPath(t *testing.T) {
 		clk := newFakeClock()
 		c := beginCASEOn(t, clk)
 		began := clk.Now()
-		life := c.r.b.caseHandshakeLifetime()
+		life := c.r.b.CaseHandshakeLifetime()
 		dropRepliesSilently(c.r.b, caseKey)
 		stepTo(clk, began.Add(c.r.b.caseSigma3Wait(false)+unsecuredEntryLifetime-time.Millisecond))
 		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {

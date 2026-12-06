@@ -90,6 +90,16 @@ func (b *Bridge) AttachOperationalResolver(r OperationalResolver) {
 	b.resumption.mu.Unlock()
 }
 
+// OperationalResolverAttached reports whether an operational resolver is
+// attached ([Bridge.AttachOperationalResolver]). A host that attaches its
+// own resolver at Start only when none is reads it first, so a resolver
+// attached earlier stays.
+func (b *Bridge) OperationalResolverAttached() bool {
+	b.resumption.mu.Lock()
+	defer b.resumption.mu.Unlock()
+	return b.resumption.resolver != nil
+}
+
 // peerLink is a secure session to a peer, ready to carry reports.
 type peerLink struct {
 	sessionID datatype.SessionID

@@ -10,8 +10,7 @@
 //
 // Direction of the edge: package bridge installs the hooks below from its
 // init; bridgetest reads them, fabrictest and node's tests one
-// ([UseListener]) and node four ([SetCaseEstablishmentCompletion],
-// [WindowStateOf], [CaseHandshakeLifetime], [OperationalResolverAttached]).
+// ([UseListener]) and node one ([SetCaseEstablishmentCompletion]).
 // The seam exists
 // because Go has no visibility level between "exported to every consumer"
 // and "this package only" — and bridgetest and node are necessarily other
@@ -27,7 +26,6 @@ package bridgeseam
 import (
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport"
@@ -97,39 +95,3 @@ var SubscriptionPersistence func(b any) (enabled bool, former int, ok bool)
 // API: the adapter's exported callbacks stay the ones a host that installs
 // established sessions needs.
 var SetCaseEstablishmentCompletion func(a any, fn func(sessionID datatype.SessionID, completed bool) bool) bool
-
-// CaseHandshakeLifetime is the longest a CASE handshake the bridge b
-// answers is held by its own events, counted from the Sigma1 that began
-// it: the bridge ends the handshake and its provider's adapter by then.
-// node sets its CASE provider's reaper TTL above it, so the reaper is a
-// backstop that never ends a handshake the events still hold. ok is false
-// when b is not a bridge.
-var CaseHandshakeLifetime func(b any) (d time.Duration, ok bool)
-
-// OperationalResolverAttached reports whether an operational resolver is
-// attached to the bridge b (Bridge.AttachOperationalResolver). node
-// attaches its own at Start only when none is: a resolver the host
-// attached before Start stays. ok is false when b is not a bridge.
-var OperationalResolverAttached func(b any) (attached, ok bool)
-
-// WindowState is a commissioning window read under one lock: the fields
-// the node facade's WindowSnapshot takes from the bridge.
-type WindowState struct {
-	// Open and Own: a window is open, and it is the node's own.
-	Open, Own bool
-	// Generation names the window open now or, with none open, the last
-	// one; it moves on every open (an administrator's window, the node's
-	// own, a restart of the node's own) and is 0 only before the first.
-	Generation uint64
-	// Administrator is the AdministratorCommissioning view of the window.
-	Administrator core.WindowStatusSnapshot
-	// OpenedAt, Deadline and Timeout are the window's timing; zero while
-	// none is open.
-	OpenedAt, Deadline time.Time
-	Timeout            time.Duration
-}
-
-// WindowStateOf reads the window w (a *bridge.CommissioningWindow) under
-// one lock (issue #657); false when w is not one. Not public API: the
-// facade's WindowSnapshot is the public view of it.
-var WindowStateOf func(w any) (WindowState, bool)

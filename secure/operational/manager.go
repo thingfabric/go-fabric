@@ -1690,12 +1690,14 @@ func (m *Manager) Close(sessionID datatype.SessionID) error {
 	return nil
 }
 
-// closeEntry is [Manager.Close] of e itself rather than of its id: it
+// CloseEntry is [Manager.Close] of e itself rather than of its id: it
 // closes e only while e still holds its id, and reports whether it did.
 // A caller that closes the session it installed a moment ago uses it, so
 // an id another session or stake holds by then is left alone (review
-// II, decision 159 / Fable Q1 record).
-func (m *Manager) closeEntry(e *Entry) bool {
+// II, decision 159 / Fable Q1 record): between the install and the close,
+// the id may have been released and staked or installed again, and
+// Close(id) would end that other session.
+func (m *Manager) CloseEntry(e *Entry) bool {
 	if e == nil {
 		return false
 	}

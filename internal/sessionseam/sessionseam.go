@@ -3,11 +3,10 @@
 
 // Package sessionseam carries the one-way seams into the session table of
 // secure/operational that are not public API: the install of a session
-// under a chosen id, which only a test fixture may ask for, and the close
-// of one installed session by itself rather than by its id, which the node
-// facade needs right after an install, and the CASE responder's
-// establishing session — installed before its handshake completed and
-// completed once it did — which only the node facade's responder drives.
+// under a chosen id, which only a test fixture may ask for, and the CASE
+// responder's establishing session — installed before its handshake
+// completed and completed once it did — which only the node facade's
+// responder drives.
 //
 // Direction of the edge: package secure/operational installs every hook
 // from its init; node and the module's tests read them. The manager and
@@ -37,12 +36,6 @@ import (
 // the *operational.Entry. TEST SUPPORT ONLY: production code installs
 // under a Stake.
 var OpenAt func(m any, id datatype.SessionID, initiator bool, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (entry any, err error)
-
-// CloseEntry closes e (an *operational.Entry) in m (a
-// *operational.Manager) only while e still holds its session id, as
-// Manager.Close would close that id, and reports whether it did. An id
-// another session or stake holds by then is left alone.
-var CloseEntry func(m, e any) bool
 
 // OpenEstablishing installs a CASE responder session under stake (an
 // operational.Stake) in m (a *operational.Manager) as

@@ -5,9 +5,8 @@ package operational
 
 // This file installs the module-internal seams of internal/sessionseam. It
 // declares no exported identifier on purpose: an install under a chosen id
-// is what the stake installs exist to refuse in production, and the close
-// of one entry is the node facade's, not a consumer's. See the sessionseam
-// package doc.
+// is what the stake installs exist to refuse in production. See the
+// sessionseam package doc.
 
 import (
 	"errors"
@@ -36,14 +35,6 @@ func init() {
 			return nil, err
 		}
 		return e, nil
-	}
-	sessionseam.CloseEntry = func(mgr, entry any) bool {
-		m, ok := mgr.(*Manager)
-		if !ok || m == nil {
-			return false
-		}
-		e, ok := entry.(*Entry)
-		return ok && m.closeEntry(e)
 	}
 	sessionseam.OpenEstablishing = func(mgr, stake any, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (any, error) {
 		m, ok := mgr.(*Manager)

@@ -386,7 +386,7 @@ func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricInd
 	if err := c.admissible(fabricIndex, gen); err != nil {
 		// The entry itself, not its id: by now the id may name another
 		// session or another handshake's stake (decision 159).
-		sessionseam.CloseEntry(sessions, entry)
+		sessions.CloseEntry(entry)
 		return nil, err
 	}
 	return entry, nil
@@ -1056,7 +1056,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// 6170af84, MarkForEviction and HandleFailedAttempt; review II,
 		// R2-P3-pase-03).
 		if err := root.GeneralCommissioning.ArmOnPaseSession(life, sessionID); err != nil {
-			sessionseam.CloseEntry(sessions, entry)
+			sessions.CloseEntry(entry)
 			return fmt.Errorf("node: the PASE session's fail-safe: %w", err)
 		}
 		return nil
@@ -1447,7 +1447,7 @@ func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed boo
 	}
 	entry := p.entry
 	if !completed {
-		sessionseam.CloseEntry(s.sessions, entry)
+		s.sessions.CloseEntry(entry)
 		p.discard(&s.ids.claims)
 		return false
 	}
@@ -1621,16 +1621,15 @@ const (
 // caseAdapterTTL is the CASE provider's reaper TTL: a backstop, never the
 // end of a handshake. The bridge ends a CASE handshake and its adapter by
 // the handshake's own events, at the latest the bridge's own bound after
-// the Sigma1 that began it (internal/bridgeseam CaseHandshakeLifetime); the
+// the Sigma1 that began it ([bridge.Bridge.CaseHandshakeLifetime]); the
 // TTL lies one reap interval above that bound, so the reaper takes only
 // adapters no event ends — one whose Sigma1 is still judged, one a host
 // keeps without its bridge — and it is never below the PASE adapters' TTL.
 func caseAdapterTTL(br *bridge.Bridge) time.Duration {
-	life, ok := bridgeseam.CaseHandshakeLifetime(br)
-	if !ok {
+	if br == nil {
 		return handshakeAdapterTTL
 	}
-	return max(handshakeAdapterTTL, life+handshakeReapInterval)
+	return max(handshakeAdapterTTL, br.CaseHandshakeLifetime()+handshakeReapInterval)
 }
 
 // wireSupersession hands a newer CASE session of the same subscriber the

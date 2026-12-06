@@ -216,7 +216,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1161,
+    "line": 1176,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -451,7 +451,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 156,
+    "line": 167,
     "citation": "MessageExchange.ts:134-148",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "ExchangeReceiveOptions",
@@ -460,7 +460,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 391,
+    "line": 402,
     "citation": "MessageExchange.ts:410-413",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "retransmissionCount",
@@ -469,7 +469,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 418,
+    "line": 429,
     "citation": "MessageExchange.ts:376-378",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "considerClosed",
@@ -478,7 +478,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 436,
+    "line": 447,
     "citation": "MessageExchange.ts:376-378",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "considerClosed",
@@ -487,7 +487,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 670,
+    "line": 669,
     "citation": "MessageExchange.ts:812-818",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "#endAckWait",
@@ -496,7 +496,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 695,
+    "line": 694,
     "citation": "MessageExchange.ts:987-997",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "#endAckWait",
@@ -3025,7 +3025,7 @@
   },
   {
     "file": "node/commissioning.go",
-    "line": 705,
+    "line": 704,
     "citation": "packages/protocol/src/protocol/DeviceCommissioner.ts:236-256",
     "resolved": "packages/protocol/src/protocol/DeviceCommissioner.ts",
     "identifier": "commissioningConfig",
@@ -3377,7 +3377,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 2156,
+    "line": 2158,
     "citation": "ExchangeManager.ts:693",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "gracefulClose",

@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/client/discovery"
@@ -352,7 +351,7 @@ func (cs *clientStack) close(ctx context.Context) {
 // ICD check-in finds no address beyond a live session's. A resolver the
 // host attached before Start stays, and the node opens no cache for it.
 func (n *Node) attachOperationalResolver() {
-	if attached, _ := bridgeseam.OperationalResolverAttached(n.br); attached {
+	if n.br.OperationalResolverAttached() {
 		return // the host's, attached before Start
 	}
 	n.peerClient.mu.Lock()

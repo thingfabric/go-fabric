@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -451,7 +450,7 @@ func (h *commissioningHost) notifyTransition(window *bridge.CommissioningWindow)
 func (h *commissioningHost) snapshot(window *bridge.CommissioningWindow) WindowSnapshot {
 	// One read of the window's state, so Open, Own, Generation, the
 	// administrator's view and the timing describe one window (issue #657).
-	st, _ := bridgeseam.WindowStateOf(window)
+	st := window.Snapshot()
 	snap := WindowSnapshot{
 		Open:          st.Open,
 		Own:           st.Own,

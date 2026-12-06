@@ -2505,17 +2505,18 @@ func (b *Bridge) endSigma1RecordsForStop() {
 	}
 }
 
-// caseHandshakeLifetime is the longest a CASE handshake's record lives by
+// CaseHandshakeLifetime is the longest a CASE handshake's record lives by
 // its own events, counted from the Sigma1 that began it: in progress, the
 // deadline at the Sigma2's send — the Sigma3 wait after the Sigma2's whole
 // time on the unsecured session ([Bridge.sigma1BeganHandshake]), which no
 // acknowledgement, give-up or expiry of that Sigma2 outlasts — then,
 // completed by a Sigma3 that arrives at its last instant, the bound of its
 // success report ([Bridge.sigma3Handled]). A resumption's record ends with
-// its wait for the initiator's Success, within the first term. A host's
-// reaper of the adapters is a backstop above it (node, through
-// internal/bridgeseam).
-func (b *Bridge) caseHandshakeLifetime() time.Duration {
+// its wait for the initiator's Success, within the first term: the bridge
+// ends the handshake and its provider's adapter by then. A host's reaper
+// of the adapters is a backstop above it, so it never ends a handshake
+// the events still hold.
+func (b *Bridge) CaseHandshakeLifetime() time.Duration {
 	return b.caseSigma3Wait(false) + 2*unsecuredEntryLifetime
 }
 

@@ -53,7 +53,7 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 			return 1
 		}},
 		{"closeEntry", func(_ *testing.T, m *Manager, a, _ *Entry) int {
-			m.closeEntry(a)
+			m.CloseEntry(a)
 			return 1
 		}},
 		{"CloseFabric", func(_ *testing.T, m *Manager, _, _ *Entry) int {

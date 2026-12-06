@@ -19,6 +19,10 @@ pseudo-version of `main`.
 - `sessionparams.Intervals` with `Validate`, `Resolved` and `Apply`: the session intervals of either role in one type, as matter.js's `SessionIntervals`, with the defaults (`DefaultIdleInterval`, `DefaultActiveInterval`, `DefaultActiveThreshold`), `MaxActiveThreshold` and two errors that keep matter.js's one bound (`ErrActiveThresholdTooLarge`) apart from this module's own (`ErrIntervalNotRepresentable`) (wave v0.36.0, E18 #173). `node.SessionIntervals`, `controller.SessionIntervals` and `bridge.SessionIntervals` are aliases of it (below).
 - `im.ErrUnencodableValue`: the error an `im.AttributeValueWriter` returns for a value it has no encoding for.
 - `node.OTAConfig.CanConsent`: the node declares that it can ask its user for consent — the requestor sends RequestorCanConsent and asks `OTAApplier.RequestUserConsent` for an update that needs consent; false, the default, ignores such an update, as matter.js's `canConsent` (wave v0.36.0, E19). `node.ErrOTAApplierRequired`: the `node.New` failure, inside `node.ErrInvalidConfig`, of an `OTAConfig` without its `Applier`.
+- `bridge.Bridge.CaseHandshakeLifetime`: the longest a CASE handshake the bridge answers is held by its own events, counted from the Sigma1 that began it; a host that reaps its CASE adapters itself sets its reaper above it. `bridge.Bridge.OperationalResolverAttached` reports whether an operational resolver is attached, so a host that attaches its own at Start only when none is keeps one attached earlier. Both were read by `node` through a module-internal seam (wave v0.36.0, B0).
+- `bridge.CommissioningWindow.Snapshot` with `bridge.WindowState`: the window read under one lock — open, the node's own, its generation, the AdministratorCommissioning view and the timing — so the parts describe one window (issue #657). `node`'s `WindowSnapshot` reads it (wave v0.36.0, B0).
+- `operational.Manager.CloseEntry`: closes an installed session only while it still holds its session id and reports whether it did; an id another session or stake holds by then is left alone, where `Close(id)` would end that other session (wave v0.36.0, B0).
+- `exchange.SendOptions.OnTransmitted`: runs once when the first transmission of the message went out, before the wait for its acknowledgement, never for a retransmission. The func field makes `exchange.SendOptions` not comparable with `==` (wave v0.36.0, B0).
 
 ### Changed
 
@@ -143,6 +147,7 @@ pseudo-version of `main`.
   - Named for the API guard (second names, wave v0.36.0 R3), `cluster/threadbr`: `threadbr.BorderRouter`.
   - Named for the API guard (second names, wave v0.36.0 R3), `cluster/tls`: `tls.CertificateManagement.ClientCertificate`, `tls.CertificateManagement.RootCertificate`, `tls.CertificateManagementClusterID`, `tls.CertificatePort`, `tls.ClientCertificate`, `tls.ClientManagement.ProvisionedEndpoint`, `tls.ClientManagementClusterID`, `tls.DependencyChecker`, `tls.Endpoint`, `tls.RootCertificate`.
   - Named for the API guard (second names, wave v0.36.0 R3), `cluster/valve`: `valve.AttrCurrentState`, `valve.AttrDefaultOpenDuration`, `valve.AttrOpenDuration`, `valve.AttrRemainingDuration`, `valve.AttrTargetState`, `valve.ClusterID`, `valve.CmdClose`, `valve.CmdOpen`, `valve.DefaultOpenLevelSource`, `valve.LevelSource`, `valve.OpenRequest`, `valve.State`, `valve.StateClosed`, `valve.StateOpen`, `valve.StateSource`, `valve.StateTransitioning`.
+- `exchange.SendOptions` is no longer comparable with `==`: its new field `OnTransmitted` (above, Added) is a func. A caller that compared two send options compares the fields it cares about instead (wave v0.36.0, B0).
 
 ### Removed
 

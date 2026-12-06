@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/clockvar"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
@@ -377,17 +376,33 @@ func (w *CommissioningWindow) windowGeneration() (generation uint64, open bool) 
 	return w.generation, w.open
 }
 
-// state is the window under one read lock: whether it is open and the
-// node's own, its generation ([CommissioningWindow.windowGeneration]: with
-// none open, the last window's), its AdministratorCommissioning view
-// ([CommissioningWindow.CurrentWindow]) and its timing
-// ([CommissioningWindow.Timing]: zero while none is open). Read apart,
-// those four could straddle a transition and describe two windows; the
-// node facade's WindowSnapshot reads them here (issue #657).
-func (w *CommissioningWindow) state() bridgeseam.WindowState {
+// WindowState is a commissioning window read under one lock
+// ([CommissioningWindow.Snapshot]).
+type WindowState struct {
+	// Open and Own: a window is open, and it is the node's own
+	// ([CommissioningWindow.OpenOwnWindow]).
+	Open, Own bool
+	// Generation names the window open now or, with none open, the last
+	// one; it moves on every open (an administrator's window, the node's
+	// own, a restart of the node's own) and is 0 only before the first.
+	Generation uint64
+	// Administrator is the AdministratorCommissioning view of the window
+	// ([CommissioningWindow.CurrentWindow]).
+	Administrator core.WindowStatusSnapshot
+	// OpenedAt, Deadline and Timeout are the window's timing
+	// ([CommissioningWindow.Timing]); zero while none is open.
+	OpenedAt, Deadline time.Time
+	Timeout            time.Duration
+}
+
+// Snapshot is the window under one read lock: whether it is open and the
+// node's own, its generation (with none open, the last window's), its
+// AdministratorCommissioning view and its timing. Read apart, those four
+// could straddle a transition and describe two windows (issue #657).
+func (w *CommissioningWindow) Snapshot() WindowState {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
-	st := bridgeseam.WindowState{
+	st := WindowState{
 		Open:          w.open,
 		Own:           w.open && w.own,
 		Generation:    w.generation,
