@@ -210,21 +210,21 @@ func TestParityPeerOpenedExchangeDispatch(t *testing.T) {
 		opcode   uint8
 		want     string
 	}{
-		{"Sigma1 unsecured (SecureChannelProtocol.ts:146-148)", unsecured, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, "installed"},
-		{"PBKDFParamRequest unsecured (:129-137)", unsecured, mrp.SecureChannelProtocolID, mrp.SCOpcodePBKDFParamRequest, "refusal"},
-		{"StatusReport unsecured (:152-153, no answer but the ack)", unsecured, mrp.SecureChannelProtocolID, mrp.SCOpcodeStatusReport, "none"},
-		{"Sigma1 secure (built-in StatusReport-only handler)", secure, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, "none"},
+		{"Sigma1 unsecured (SecureChannelProtocol.ts:146-148)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "installed"},
+		{"PBKDFParamRequest unsecured (:129-137)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), "refusal"},
+		{"StatusReport unsecured (:152-153, no answer but the ack)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), "none"},
+		{"Sigma1 secure (built-in StatusReport-only handler)", secure, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "none"},
 		{"ReportData secure (ClientSubscriptionHandler.ts:25)", secure, im.InteractionModelProtocolID, im.OpcodeReportData, "installed"},
 		{"ReportData unsecured (requiresSecureSession mismatch, ExchangeManager.ts:393-405)", unsecured, im.InteractionModelProtocolID, im.OpcodeReportData, "none"},
-		{"Sigma1 on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, "none"},
-		{"PBKDFParamRequest on a session this node opened (ahead, R2-P6-bound-1802)", initiated, mrp.SecureChannelProtocolID, mrp.SCOpcodePBKDFParamRequest, "none"},
-		{"Check-In on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, mrp.SCOpcodeIcdCheckIn, "none"},
+		{"Sigma1 on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "none"},
+		{"PBKDFParamRequest on a session this node opened (ahead, R2-P6-bound-1802)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), "none"},
+		{"Check-In on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeIcdCheckIn), "none"},
 	} {
 		h := m.handlerFor(c.s, &Message{ProtocolID: c.protocol, Opcode: c.opcode})
 		got := "none"
 		switch {
 		case h == nil:
-		case c.protocol == mrp.SecureChannelProtocolID && c.opcode == mrp.SCOpcodePBKDFParamRequest:
+		case c.protocol == mrp.SecureChannelProtocolID && mrp.SCOpcode(c.opcode) == mrp.SCOpcodePBKDFParamRequest:
 			got = "refusal"
 		default:
 			got = "installed"

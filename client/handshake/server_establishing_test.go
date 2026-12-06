@@ -217,6 +217,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 				if sr, ok := mrp.DecodeStatusReport(payload); ok && sr.General == mrp.GeneralStatusFailure {
 					reported <- struct{}{}
 				}
+			default:
 			}
 		})
 		if _, resumed, err := r.open(ctx, r.nodeFabric); err != nil || !resumed {

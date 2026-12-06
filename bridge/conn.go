@@ -446,9 +446,9 @@ func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, h any, reply mr
 		if errors.Is(err, spake2.ErrSessionState) || errors.Is(err, sigma.ErrSessionState) {
 			return
 		}
-	case reply.Opcode == mrp.SCOpcode(mrp.SCOpcodeSigma2Resume):
+	case reply.Opcode == mrp.SCOpcodeSigma2Resume:
 		b.bindEstablishedSession(src, h)
-	case reply.Opcode == mrp.SCOpcode(mrp.SCOpcodeStatusReport):
+	case reply.Opcode == mrp.SCOpcodeStatusReport:
 		if r, ok := mrp.DecodeStatusReport(reply.Payload); ok && r.General == mrp.GeneralStatusSuccess {
 			b.bindEstablishedSession(src, h)
 		}
@@ -462,13 +462,14 @@ func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, h any, reply mr
 // a Sigma2Resume, or a success StatusReport (after Sigma3 or Pake3).
 func establishedBy(reply mrp.HandshakeReply) bool {
 	switch reply.Opcode {
-	case mrp.SCOpcode(mrp.SCOpcodeSigma2Resume):
+	case mrp.SCOpcodeSigma2Resume:
 		return true
-	case mrp.SCOpcode(mrp.SCOpcodeStatusReport):
+	case mrp.SCOpcodeStatusReport:
 		r, ok := mrp.DecodeStatusReport(reply.Payload)
 		return ok && r.General == mrp.GeneralStatusSuccess
+	default:
+		return false
 	}
-	return false
 }
 
 // bindEstablishedSession binds the secure session handler h established

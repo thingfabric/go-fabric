@@ -38,7 +38,7 @@ func TestEvictedCASEResponderReleasesOnlyItsOwnConnectionHold(t *testing.T) {
 			peers[i].route = route
 			hdr := &message.Header{MessageCounter: 10, HasSourceNodeID: true, SourceNodeID: uint64(peers[i].nodeID)}
 			proto := message.ProtocolHeader{
-				Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: datatype.ExchangeID(exchange), ProtocolID: mrp.SecureChannelProtocolID,
+				Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: datatype.ExchangeID(exchange), ProtocolID: mrp.SecureChannelProtocolID,
 			}
 			if err := b.dispatchSecureChannel(route, hdr, proto, distinctSigma1(i)); err != nil { // a Sigma1 is held once across keys
 				t.Fatalf("Sigma1 of %#x: %v", peers[i].nodeID, err)

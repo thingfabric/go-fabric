@@ -66,7 +66,7 @@ func farewells(t *testing.T, conn *fakeConn, peer *securePeer) int {
 		select {
 		case sent := <-conn.ch:
 			d := peer.decode(t, sent.bytes)
-			if d.proto.ProtocolID == mrp.SecureChannelProtocolID && d.proto.Opcode == mrp.SCOpcodeStatusReport {
+			if d.proto.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(d.proto.Opcode) == mrp.SCOpcodeStatusReport {
 				n++
 			}
 		default:

@@ -140,7 +140,7 @@ func (r *recordRig) resume(t *testing.T, rec store.ResumptionRecord) (op uint8, 
 	if err != nil {
 		t.Fatalf("ProcessSigma1 (resume): %v", err)
 	}
-	if op != mrp.SCOpcodeSigma2Resume {
+	if mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
 		return op, 0, est
 	}
 	return op, uint16(bridgeseam.CaseResponder(a).SessionID()), est
@@ -181,7 +181,7 @@ func TestCASEResponderSavesTheRecordOfAnEstablishedSessionOnly(t *testing.T) {
 		r := newRecordRig(t)
 		r1 := r.established(t)
 		op, id, est := r.resume(t, r1)
-		if op != mrp.SCOpcodeSigma2Resume {
+		if mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
 			t.Fatalf("resume answered with opcode %#x", op)
 		}
 		if err := r.sessions.Close(datatype.SessionID(id)); err != nil {
@@ -248,7 +248,7 @@ func TestCASEResumeRecordReplacedOnlyOnceConfirmed(t *testing.T) {
 		r := newRecordRig(t)
 		r1 := r.established(t)
 		op, id, est := r.resume(t, r1)
-		if op != mrp.SCOpcodeSigma2Resume {
+		if mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
 			t.Fatalf("resume answered with opcode %#x", op)
 		}
 		if got, ok := r.record(t); !ok || !bytes.Equal(got.ResumptionID, r1.ResumptionID) {
@@ -260,7 +260,7 @@ func TestCASEResumeRecordReplacedOnlyOnceConfirmed(t *testing.T) {
 		if got, ok := r.record(t); !ok || !bytes.Equal(got.ResumptionID, r1.ResumptionID) {
 			t.Fatalf("record %x, %v after the failure; want the former %x", got.ResumptionID, ok, r1.ResumptionID)
 		}
-		if op, _, _ := r.resume(t, r1); op != mrp.SCOpcodeSigma2Resume {
+		if op, _, _ := r.resume(t, r1); mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
 			t.Fatalf("the next resume with the kept record answered %#x; its id is still claimed", op)
 		}
 	})
@@ -293,7 +293,7 @@ func TestCASEResumeRecordReplacedOnlyOnceConfirmed(t *testing.T) {
 			t.Fatal("the confirmed resume was not established")
 		}
 		r.st.fail.Store(false)
-		if op, _, _ := r.resume(t, r1); op == mrp.SCOpcodeSigma2Resume {
+		if op, _, _ := r.resume(t, r1); mrp.SCOpcode(op) == mrp.SCOpcodeSigma2Resume {
 			t.Fatal("the presented id resumed again after its replacement failed to store")
 		}
 	})

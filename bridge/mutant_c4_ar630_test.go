@@ -145,7 +145,7 @@ func readPayloadAR630(t *testing.T, r *unsecuredRig, what string) (message.Heade
 		if err != nil {
 			t.Fatalf("%s: protocol header: %v", what, err)
 		}
-		if proto.Opcode != mrp.StandaloneAckOpcode {
+		if mrp.SCOpcode(proto.Opcode) != mrp.StandaloneAckOpcode {
 			return hdr, proto, append([]byte(nil), buf[hl+pl:n]...)
 		}
 	}
@@ -189,7 +189,7 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 			done <- err
 		}()
 		s1Hdr, s1Proto, s1 := readPayloadAR630(t, r, "the Sigma1 this node sends")
-		if s1Proto.Opcode != mrp.SCOpcodeSigma1 {
+		if mrp.SCOpcode(s1Proto.Opcode) != mrp.SCOpcodeSigma1 {
 			t.Fatalf("the peer got opcode %#x, want Sigma1", s1Proto.Opcode)
 		}
 		op, s2, err := replyParts(adapter.ProcessSigma1(s1))
@@ -197,19 +197,19 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 			t.Fatalf("the responder answered opcode %#x, err %v; want a Sigma2", op, err)
 		}
 		sigma2 := message.ProtocolHeader{
-			Opcode: mrp.SCOpcodeSigma2, ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+			Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s1Hdr.MessageCounter,
 		}
 		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(s1Hdr.SourceNodeID), sigma2, s2), r.peer.LocalAddr()); err != nil {
 			t.Fatalf("dispatch(Sigma2): %v", err)
 		}
 		s3Hdr, s3Proto, _ := readPayloadAR630(t, r, "the Sigma3 this node sends")
-		if s3Proto.Opcode != mrp.SCOpcodeSigma3 {
+		if mrp.SCOpcode(s3Proto.Opcode) != mrp.SCOpcodeSigma3 {
 			t.Fatalf("the peer got opcode %#x, want Sigma3", s3Proto.Opcode)
 		}
 		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		report := message.ProtocolHeader{
-			Opcode: mrp.SCOpcodeStatusReport, ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+			Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s3Hdr.MessageCounter,
 		}
 		if err := r.b.dispatch(ctx, responderDatagram(78, datatype.NodeID(s1Hdr.SourceNodeID), report, failure), r.peer.LocalAddr()); err != nil {

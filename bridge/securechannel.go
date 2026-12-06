@@ -422,7 +422,8 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 		return nil
 	}
 
-	if requestHdr.SessionID == 0 && endsAwaitedResume(proto.Opcode) {
+	op := mrp.SCOpcode(proto.Opcode)
+	if requestHdr.SessionID == 0 && endsAwaitedResume(op) {
 		// A message other than the awaited StatusReport on the exchange of
 		// a resumption fails it: matter.js's read of the initiator's
 		// Success throws on another message type and force-closes the
@@ -432,7 +433,7 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 		b.endAwaitedResume(handshakeKeyOf(requestHdr, proto.ExchangeID))
 	}
 
-	switch proto.Opcode {
+	switch op {
 	case mrp.StandaloneAckOpcode:
 		// Pure StandaloneAck has no payload after the protocol header.
 		// receive.go stopped the retransmission it acknowledges;
@@ -684,7 +685,8 @@ func (b *Bridge) dispatchPase(
 	proto message.ProtocolHeader,
 	payload []byte,
 ) error {
-	if proto.Opcode == mrp.SCOpcodePBKDFParamRequest && b.paseWindowClosed() {
+	op := mrp.SCOpcode(proto.Opcode)
+	if op == mrp.SCOpcodePBKDFParamRequest && b.paseWindowClosed() {
 		// Before the PASE-session gate: the window's timer closes the
 		// window without closing a PASE session that is still alive
 		// (CommissioningWindow.closeLocked), and with no PASE server set
@@ -708,7 +710,7 @@ func (b *Bridge) dispatchPase(
 		return nil
 	}
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
-	if proto.Opcode != mrp.SCOpcodePBKDFParamRequest && b.paseHandshakeOfAnother(key) {
+	if op != mrp.SCOpcodePBKDFParamRequest && b.paseHandshakeOfAnother(key) {
 		// A pairing is in progress and this Pake1 / Pake3 is not of it:
 		// ignored before a handler is resolved and before anything is
 		// counted, as matter.js ignores every new exchange while a pairing
@@ -721,7 +723,7 @@ func (b *Bridge) dispatchPase(
 			slog.Int("exchange_id", int(proto.ExchangeID)))
 		return nil
 	}
-	switch proto.Opcode {
+	switch op {
 	case mrp.SCOpcodePBKDFParamRequest:
 		claim := b.claimPase(key)
 		if claim == paseClaimRepeated {
@@ -798,8 +800,9 @@ func (b *Bridge) dispatchPase(
 		// onNewExchange (PaseServer.ts:112-118).
 		b.releasePaseInFlight(key)
 		return err
+	default:
+		return nil
 	}
-	return nil
 }
 
 // paseMaxErrors is the number of failed commissioning attempts within a
@@ -1124,7 +1127,7 @@ func (b *Bridge) endHandshakeUnreported(key HandshakeKey, stage string) {
 // failureReport reports whether a handshake reply is a failure
 // StatusReport.
 func failureReport(reply mrp.HandshakeReply) bool {
-	if reply.Opcode != mrp.SCOpcode(mrp.SCOpcodeStatusReport) {
+	if reply.Opcode != mrp.SCOpcodeStatusReport {
 		return false
 	}
 	r, ok := mrp.DecodeStatusReport(reply.Payload)
@@ -1426,7 +1429,7 @@ func (b *Bridge) handlePase(
 	// makes every non-standalone-ack reply reliable (MessageExchange.ts:602);
 	// the Sigma3/Pake3 piggyback ack (or a standalone ack) stops the
 	// retransmit via the universal inbound Ack path (receive.go).
-	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, uint8(reply.Opcode), reply.Payload, handshakePeerTimingOf(handler, rxAt), 0); err != nil {
+	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, reply.Opcode, reply.Payload, handshakePeerTimingOf(handler, rxAt), 0); err != nil {
 		debugReplyError(b.logger, "send_"+stage, src, err)
 		return err
 	}
@@ -1534,7 +1537,7 @@ func (b *Bridge) handleCase(
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
 	var installed, tracked datatype.SessionID
 	resumer := caseAdapterOf(handler)
-	if step, ok := handler.(*sigma1Step); ok && resumer != nil && reply.Opcode == mrp.SCOpcode(mrp.SCOpcodeSigma2Resume) {
+	if step, ok := handler.(*sigma1Step); ok && resumer != nil && reply.Opcode == mrp.SCOpcodeSigma2Resume {
 		if installed = step.resumeInstalled; installed != 0 {
 			if !resumer.completesEstablishment() {
 				tracked = installed
@@ -1549,7 +1552,7 @@ func (b *Bridge) handleCase(
 		}
 	}
 	establisher, establishing := sigma3EstablisherOf(handler)
-	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, uint8(reply.Opcode), reply.Payload, handshakePeerTimingOf(handler, rxAt), tracked); err != nil {
+	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, reply.Opcode, reply.Payload, handshakePeerTimingOf(handler, rxAt), tracked); err != nil {
 		debugReplyError(b.logger, "send_"+stage, src, err)
 		if installed != 0 {
 			// matter.js closes the session when the Sigma2_Resume cannot
@@ -1659,12 +1662,13 @@ func (b *Bridge) settleAwaitedResume(key HandshakeKey, payload []byte) {
 // resumption (same bytes, [Bridge.markSigma1Replied]) leaves the wait, as
 // matter.js never reads a duplicate (ExchangeManager.ts:353-359,
 // MessageExchange.ts:514-524 at db91886c), and any other Sigma1 ends it.
-func endsAwaitedResume(opcode uint8) bool {
+func endsAwaitedResume(opcode mrp.SCOpcode) bool {
 	switch opcode {
 	case mrp.SCOpcodeStatusReport, mrp.StandaloneAckOpcode, mrp.SCOpcodeSigma1:
 		return false
+	default:
+		return true
 	}
-	return true
 }
 
 // awaitingResumeAdapter is the CASE adapter that may hold a resumed
@@ -2198,7 +2202,7 @@ func sigma1Began(reply mrp.HandshakeReply, err error) bool {
 	if err != nil {
 		return errors.Is(err, sigma.ErrSessionState)
 	}
-	if reply.Opcode == mrp.SCOpcode(mrp.SCOpcodeStatusReport) {
+	if reply.Opcode == mrp.SCOpcodeStatusReport {
 		r, ok := mrp.DecodeStatusReport(reply.Payload)
 		return ok && r.General == mrp.GeneralStatusSuccess
 	}
@@ -3036,7 +3040,7 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 	}
 	proto := message.ProtocolHeader{
 		Initiator:  true,
-		Opcode:     mrp.SCOpcodeStatusReport,
+		Opcode:     uint8(mrp.SCOpcodeStatusReport),
 		ExchangeID: b.nextOutboundExchangeID(),
 		ProtocolID: mrp.SecureChannelProtocolID,
 		NeedsAck:   false,

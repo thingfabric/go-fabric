@@ -363,7 +363,7 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.Handsh
 	// Retain the commissioner's SessionParameters (tag 5) for the
 	// session opener — matter.js PaseServer.ts:155-157.
 	a.peerSessionParams = req.InitiatorSessionParams
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodePBKDFParamResponse), Payload: respBytes}, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodePBKDFParamResponse, Payload: respBytes}, nil
 }
 
 // randPBKDFRandom is the production random source for ResponderRandom.
@@ -433,7 +433,7 @@ func (a *PaseAdapter) ProcessPake1(payload []byte) (reply mrp.HandshakeReply, er
 		a.endHandshakeLocked()
 		return mrp.HandshakeReply{}, fmt.Errorf("bridge: Pake1 verify: %w", err)
 	}
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodePake2), Payload: spake2.EncodePake2(out)}, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodePake2, Payload: spake2.EncodePake2(out)}, nil
 }
 
 // endHandshakeLocked drops the state of the handshake a refused step — or
@@ -551,7 +551,7 @@ func (a *PaseAdapter) ProcessPake3(payload []byte) (reply mrp.HandshakeReply, er
 	// chip-tool retransmits Pake3 until it sees this; a bare MRP
 	// StandaloneAck is not enough.
 	body := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: body}, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: body}, nil
 }
 
 // consumePake3 decodes + verifies the commissioner's cA under a.mu
@@ -1161,7 +1161,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 		// The router ended this adapter's handshake while the Sigma1 was
 		// on its way to it: refused without a responder step. An end
 		// during the step is caught where the step commits, under a.mu.
-		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: endedRefusal()}, taken, nil
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
 	}
 	result, err := r.ProcessSigma1WithResume(payload)
 	if err != nil {
@@ -1187,7 +1187,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 		if !begun {
 			a.handshakeFailed()
 		}
-		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: body}, taken, nil //nolint:nilerr // Sigma1 failure is converted to a StatusReport wire frame; the caller receives nil err by design
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: body}, taken, nil //nolint:nilerr // Sigma1 failure is converted to a StatusReport wire frame; the caller receives nil err by design
 	}
 
 	if result.IsResume() {
@@ -1223,7 +1223,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 			// session value is dropped.
 			result.Claim.Release()
 			a.dropEstablished(result.Established)
-			return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: endedRefusal()}, taken, nil
+			return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
 		}
 		install := !a.established || sessionID != a.establishedSessionID
 		prevEstablished, prevSessionID, prevPeer := a.established, a.establishedSessionID, a.stepPeer
@@ -1280,7 +1280,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 		}
 		a.sigma1BeganHandshake()
 		taken.sessionID, taken.named = sessionID, true
-		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2Resume), Payload: out}, taken, nil
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: out}, taken, nil
 	}
 
 	// Full Sigma path — reset established so the Sigma3 completion
@@ -1298,7 +1298,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 	a.mu.Lock()
 	if a.endedDuringStepLocked(result.Sigma2.ResponderSessionID) {
 		// No Sigma2 goes out.
-		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: endedRefusal()}, taken, nil
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
 	}
 	if !bytes.Equal(out, a.lastSigma2) {
 		a.established = false
@@ -1307,7 +1307,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 	}
 	a.mu.Unlock()
 	a.sigma1BeganHandshake()
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: out}, taken, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: out}, taken, nil
 }
 
 // statedSigma1Params returns the initiator's SessionParameters a Sigma1
@@ -1433,7 +1433,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 		// terminates the CASE exchange immediately instead of retransmitting
 		// Sigma3. Mirrors chip CASESession.cpp error-exit pattern.
 		a.handshakeFailed()
-		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: caseSigma3Refusal()}, sigma3Failed, taken, nil //nolint:nilerr // Sigma3 failure is converted to a StatusReport wire frame; the caller receives nil err by design
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseSigma3Refusal()}, sigma3Failed, taken, nil //nolint:nilerr // Sigma3 failure is converted to a StatusReport wire frame; the caller receives nil err by design
 	}
 	// onEstablished must fire EXACTLY ONCE per CASE handshake. Apple's
 	// MRP-layer retransmits Sigma3 when our StatusReport ACK is
@@ -1479,7 +1479,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 		return mrp.HandshakeReply{}, sigma3Failed, taken, fmt.Errorf("bridge: CASE session pickup: %w", err)
 	}
 	taken.sessionID, taken.named = sessionID, true
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: caseEstablishedReport()}, sigma3Established, taken, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseEstablishedReport()}, sigma3Established, taken, nil
 }
 
 // sigma3PickupFailed ends a handshake whose Sigma3 the responder verified

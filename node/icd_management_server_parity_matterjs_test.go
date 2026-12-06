@@ -49,6 +49,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 var (
@@ -88,7 +89,7 @@ func (r *icdRecorder) install(n *node.Node) {
 		ResolveAddress: func(context.Context, datatype.FabricIndex, datatype.NodeID) (*net.UDPAddr, error) {
 			return &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, nil
 		},
-		SendUnsecured: func(context.Context, *net.UDPAddr, uint8, []byte) (bool, error) { return true, nil },
+		SendUnsecured: func(context.Context, *net.UDPAddr, mrp.SCOpcode, []byte) (bool, error) { return true, nil },
 	})
 	n.Root().ICDManagement.SetCheckInSender(func(ctx context.Context, req icd.CheckInRequest) (bool, error) {
 		ok, err := s.Send(ctx, req)

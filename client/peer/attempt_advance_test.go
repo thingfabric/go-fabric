@@ -79,7 +79,7 @@ func TestFailedAttemptAdvances(t *testing.T) {
 				for drained := false; !drained && !seen; {
 					select {
 					case d := <-h.udp.ch:
-						seen = d.to.String() == addr2 && decodeUnsecured(t, d.bytes).proto.Opcode == mrp.SCOpcodeSigma1
+						seen = d.to.String() == addr2 && mrp.SCOpcode(decodeUnsecured(t, d.bytes).proto.Opcode) == mrp.SCOpcodeSigma1
 					default:
 						drained = true
 					}

@@ -81,7 +81,7 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 
 		// A standalone acknowledgement of another counter is ignored.
 		ack := headerBytes(message.ProtocolHeader{
-			ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.StandaloneAckOpcode, ExchangeID: x, Initiator: true,
+			ProtocolID: mrp.SecureChannelProtocolID, Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: x, Initiator: true,
 			HasAck: true, AckCounter: datatype.MessageCounter(outstanding + 1),
 		})
 		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, ack, nil), p.conn.LocalAddr()); err != nil {
@@ -136,7 +136,7 @@ func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 		standalone := func(ex uint16, counter datatype.MessageCounter) {
 			t.Helper()
 			proto := headerBytes(message.ProtocolHeader{
-				ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.StandaloneAckOpcode, ExchangeID: datatype.ExchangeID(ex), Initiator: true,
+				ProtocolID: mrp.SecureChannelProtocolID, Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: datatype.ExchangeID(ex), Initiator: true,
 				HasAck: true, AckCounter: counter,
 			})
 			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, nil), p.conn.LocalAddr()); err != nil {

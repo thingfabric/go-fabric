@@ -122,7 +122,7 @@ func TestExchangeManagerInboundSecureMessages(t *testing.T) {
 		s, peer := newSecurePair(t, m, 0x0410, false)
 		// An unsolicited standalone ack (ExchangeManagerTest.ts:460-470).
 		ack := peer.send(t, s.ID(), message.ProtocolHeader{
-			Opcode: mrp.StandaloneAckOpcode, ExchangeID: 0x1234, ProtocolID: mrp.SecureChannelProtocolID,
+			Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: 0x1234, ProtocolID: mrp.SecureChannelProtocolID,
 			HasAck: true, AckCounter: 0x5678,
 		}, nil)
 		first := s.ActiveTimestamp()
@@ -135,9 +135,9 @@ func TestExchangeManagerInboundSecureMessages(t *testing.T) {
 }
 
 // emUnsecured is unsecuredMessage (ExchangeManagerTest.ts:566-589).
-func emUnsecured(src uint64, counter datatype.MessageCounter, opcode uint8, requiresAck bool) []byte {
+func emUnsecured(src uint64, counter datatype.MessageCounter, opcode mrp.SCOpcode, requiresAck bool) []byte {
 	hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: src}
-	proto := message.ProtocolHeader{Initiator: true, NeedsAck: requiresAck, Opcode: opcode, ExchangeID: 1, ProtocolID: mrp.SecureChannelProtocolID}
+	proto := message.ProtocolHeader{Initiator: true, NeedsAck: requiresAck, Opcode: uint8(opcode), ExchangeID: 1, ProtocolID: mrp.SecureChannelProtocolID}
 	return append(headerBytes(hdr), headerBytes(proto)...)
 }
 

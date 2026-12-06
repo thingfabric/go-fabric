@@ -190,7 +190,11 @@ import (
 // Issue 682 removes the deprecated surface and the citations on it: 411;
 // its follow-up re-cuts secure/operational's peer-loss parity comments to
 // db91886c: 408.
-const citecheckDriftRatchet = 406
+// The E18 integration (PR A part 2: device side, client stack, typed
+// Secure Channel opcodes) leaves two GeneralStatusCode citations of
+// client/exchange/manager.go and client/peer/connection.go out of the
+// drift rows: 404 (measured by make cite-report).
+const citecheckDriftRatchet = 404
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -284,7 +288,9 @@ const citecheckDriftRatchet = 406
 // citation moves to the pin: 3291. Issue 668: node/reserve.go's Endpoint.ts
 // citations move from b25ed960 to the pin: 3289.
 // Issue 682 removes the deprecated surface and the citations on it: 3275.
-const citecheckOffPinRatchet = 3222
+// 3219 after the E18 integration (PR A part 2), measured by make
+// cite-report.
+const citecheckOffPinRatchet = 3219
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

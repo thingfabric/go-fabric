@@ -87,7 +87,7 @@ func assertOneCloseSession(t *testing.T, got []peerDatagram, peerSID datatype.Se
 	if d.sessionID != peerSID {
 		t.Errorf("datagram on peer session %#x, want %#x", d.sessionID, peerSID)
 	}
-	if d.proto.ProtocolID != mrp.SecureChannelProtocolID || d.proto.Opcode != mrp.SCOpcodeStatusReport {
+	if d.proto.ProtocolID != mrp.SecureChannelProtocolID || mrp.SCOpcode(d.proto.Opcode) != mrp.SCOpcodeStatusReport {
 		t.Fatalf("protocol %#x opcode %#x, want Secure Channel StatusReport", d.proto.ProtocolID, d.proto.Opcode)
 	}
 	if d.proto.NeedsAck {

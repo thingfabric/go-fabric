@@ -44,7 +44,7 @@ func TestConnectionRefreshesUnacknowledgedSigma1Parity(t *testing.T) {
 						continue
 					}
 					u := decodeUnsecured(t, d.bytes)
-					if u.proto.Opcode != mrp.SCOpcodeSigma1 {
+					if mrp.SCOpcode(u.proto.Opcode) != mrp.SCOpcodeSigma1 {
 						continue
 					}
 					elapsed := h.clock.Now().Sub(start)

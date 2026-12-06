@@ -26,7 +26,7 @@ import (
 // and that the handshake's unacknowledged reply (opcode want) is still
 // tracked for retransmission (owner decision 173); then the peer's
 // acknowledgement ends it.
-func (r *unsecuredRig) wantUnreportedRetransmitting(t *testing.T, key HandshakeKey, want uint8) {
+func (r *unsecuredRig) wantUnreportedRetransmitting(t *testing.T, key HandshakeKey, want mrp.SCOpcode) {
 	t.Helper()
 	if got := r.tracked(t, key.ExchangeID); len(got) != 1 || got[0] != want {
 		t.Errorf("entries of the exchange after its handshake ended unreported: opcodes %#x, want the unacknowledged reply %#x alone", got, want)
@@ -46,7 +46,7 @@ func (r *unsecuredRig) wantUnreportedRetransmitting(t *testing.T, key HandshakeK
 			continue
 		}
 		proto, _, err := message.UnmarshalProtocolHeader(buf[hl:n])
-		if err == nil && proto.Opcode == mrp.SCOpcodeStatusReport {
+		if err == nil && mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodeStatusReport {
 			t.Fatal("a StatusReport reached the peer while the handshake's reply was unacknowledged")
 		}
 	}
@@ -70,20 +70,20 @@ func (r *unsecuredRig) wantUnreportedRetransmitting(t *testing.T, key HandshakeK
 
 // ackLastReply reads the bridge's reply on the wire and acknowledges it as
 // the peer's next message would, on the handshake key of [scKey].
-func (r *unsecuredRig) ackLastReply(t *testing.T, exchangeID datatype.ExchangeID, want uint8) {
+func (r *unsecuredRig) ackLastReply(t *testing.T, exchangeID datatype.ExchangeID, want mrp.SCOpcode) {
 	t.Helper()
 	hdr, proto := r.nextMessage(t, "the handshake's reply")
-	if proto.Opcode != want {
-		t.Fatalf("the peer got opcode %#x, want %#x", proto.Opcode, want)
+	if op := mrp.SCOpcode(proto.Opcode); op != want {
+		t.Fatalf("the peer got opcode %#x, want %#x", op, want)
 	}
 	if !r.b.outboundReliable.AckUnsecured(scKey(exchangeID), hdr.MessageCounter) {
 		t.Fatal("the acknowledgement of the reply cleared nothing")
 	}
 }
 
-func replyWith(opcode uint8) func([]byte) (mrp.HandshakeReply, error) {
+func replyWith(opcode mrp.SCOpcode) func([]byte) (mrp.HandshakeReply, error) {
 	return func([]byte) (mrp.HandshakeReply, error) {
-		return mrp.HandshakeReply{Opcode: mrp.SCOpcode(opcode), Payload: []byte{0x15, 0x18}}, nil
+		return mrp.HandshakeReply{Opcode: opcode, Payload: []byte{0x15, 0x18}}, nil
 	}
 }
 
@@ -112,7 +112,7 @@ func paseFailsAtPake1(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 type pake3Refuser struct{ noopPaseHandler }
 
 func (pake3Refuser) ProcessPake1([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodePake2), Payload: []byte{0x15, 0x18}}, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodePake2, Payload: []byte{0x15, 0x18}}, nil
 }
 
 func (pake3Refuser) ProcessPake3([]byte) (mrp.HandshakeReply, error) {
@@ -199,7 +199,7 @@ func TestHandshakeFailureUnreportedWhileAReplyIsUnacknowledged(t *testing.T) {
 	cases := []struct {
 		name  string
 		run   func(t *testing.T, r *unsecuredRig, x uint16, acked bool)
-		reply uint8 // the reply the failing message did not acknowledge
+		reply mrp.SCOpcode // the reply the failing message did not acknowledge
 	}{
 		{"PASE, the handler refuses Pake1", paseFailsAtPake1, mrp.SCOpcodePBKDFParamResponse},
 		{"PASE, the handler refuses Pake3 (through the router)", paseFailsAtPake3, mrp.SCOpcodePake2},
@@ -270,13 +270,13 @@ func TestInitiatedHandshakeFailureUnreportedWhileSigma1IsUnacknowledged(t *testi
 			done <- err
 		}()
 		sigma1Hdr, sigma1 := r.nextMessage(t, "the Sigma1 this node sends")
-		if sigma1.Opcode != mrp.SCOpcodeSigma1 {
+		if mrp.SCOpcode(sigma1.Opcode) != mrp.SCOpcodeSigma1 {
 			t.Fatalf("the peer got opcode %#x, want Sigma1", sigma1.Opcode)
 		}
 		// A Sigma2 that is none, and that carries no acknowledgement.
 		hdr := message.Header{MessageCounter: 78, DestSize: message.DestNodeID, DestNodeID: sigma1Hdr.SourceNodeID}
 		proto := message.ProtocolHeader{
-			Opcode: mrp.SCOpcodeSigma2, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+			Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true,
 		}
 		datagram := append(headerBytes(hdr), headerBytes(proto)...)
@@ -309,10 +309,10 @@ func TestUnreportedRetransmissionEndsWithStop(t *testing.T) {
 		const x = 0x5200
 		paseFailsAtPake3(t, r, x, false)
 		// The Pake2 the failure left goes out again.
-		if _, proto := r.nextMessage(t, "the Pake2 before the failure"); proto.Opcode != mrp.SCOpcodePake2 {
+		if _, proto := r.nextMessage(t, "the Pake2 before the failure"); mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodePake2 {
 			t.Fatalf("first datagram %#x, want Pake2", proto.Opcode)
 		}
-		if _, proto := r.nextMessage(t, "the Pake2 retransmitted after the failure"); proto.Opcode != mrp.SCOpcodePake2 {
+		if _, proto := r.nextMessage(t, "the Pake2 retransmitted after the failure"); mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodePake2 {
 			t.Fatalf("retransmission %#x, want Pake2", proto.Opcode)
 		}
 		if err := r.b.Stop(context.Background()); err != nil {
@@ -332,7 +332,7 @@ func TestUnreportedRetransmissionEndsWithStop(t *testing.T) {
 			if err != nil {
 				continue
 			}
-			if proto, _, err := message.UnmarshalProtocolHeader(buf[hl:n]); err == nil && proto.Opcode == mrp.SCOpcodePake2 {
+			if proto, _, err := message.UnmarshalProtocolHeader(buf[hl:n]); err == nil && mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodePake2 {
 				t.Fatal("the Pake2 was retransmitted after Stop")
 			}
 		}
@@ -341,6 +341,6 @@ func TestUnreportedRetransmissionEndsWithStop(t *testing.T) {
 
 // replyParts splits a handshake step's result into its opcode, body and
 // error, the form the tests check a reply in.
-func replyParts(r mrp.HandshakeReply, err error) (opcode uint8, payload []byte, _ error) {
-	return uint8(r.Opcode), r.Payload, err
+func replyParts(r mrp.HandshakeReply, err error) (opcode mrp.SCOpcode, payload []byte, _ error) {
+	return r.Opcode, r.Payload, err
 }

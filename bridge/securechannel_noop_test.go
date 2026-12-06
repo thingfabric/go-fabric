@@ -129,7 +129,7 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 	} {
 		for _, tc := range []struct {
 			name   string
-			opcode uint8
+			opcode mrp.SCOpcode
 			want   error
 		}{
 			{"PBKDFParamRequest", mrp.SCOpcodePBKDFParamRequest, ErrPaseHandlerMissing},
@@ -150,6 +150,7 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 						beginPase(t, b, scKey(datatype.ExchangeID(exchange)))
 					case mrp.SCOpcodeSigma3:
 						b.markSigma1Replied(scKey(datatype.ExchangeID(exchange)), sha256.Sum256([]byte("Sigma1")))
+					default:
 					}
 					err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(tc.opcode, datatype.ExchangeID(exchange), false, 0), []byte{0x15, 0x18})
 					if !errors.Is(err, tc.want) {

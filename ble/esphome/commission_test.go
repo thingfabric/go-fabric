@@ -191,7 +191,7 @@ func echo(t *testing.T, got chan<- message.ProtocolHeader) *bletest.Peripheral {
 				got <- proto
 				counter++
 				rh := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
-				rp := message.ProtocolHeader{NeedsAck: true, Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
+				rp := message.ProtocolHeader{NeedsAck: true, Opcode: uint8(mrp.SCOpcodePBKDFParamResponse), ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
 				out := append(headerBytes(rh), headerBytes(rp)...)
 				_ = conn.Send(append(out, msg[hl+pl:]...))
 			}, nil
@@ -232,7 +232,7 @@ func dialRunsExchangesWithoutMRP(t *testing.T, discover bool) {
 	}
 	payload := make([]byte, 300) // several BTP segments
 	payload[299] = 0x5a
-	if err := x.Send(ctx, mrp.SCOpcodePBKDFParamRequest, payload, exchange.SendOptions{}); err != nil {
+	if err := x.Send(ctx, uint8(mrp.SCOpcodePBKDFParamRequest), payload, exchange.SendOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if proto := <-got; proto.NeedsAck || proto.HasAck {
@@ -242,7 +242,7 @@ func dialRunsExchangesWithoutMRP(t *testing.T, discover bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if msg.Opcode != mrp.SCOpcodePBKDFParamResponse || len(msg.Payload) != 300 || msg.Payload[299] != 0x5a || msg.RequiresAck {
+	if mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse || len(msg.Payload) != 300 || msg.Payload[299] != 0x5a || msg.RequiresAck {
 		t.Fatalf("response %+v", msg)
 	}
 	if err := ch.Close(); err != nil {

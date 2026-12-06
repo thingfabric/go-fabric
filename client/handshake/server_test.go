@@ -439,7 +439,7 @@ func TestCASEServerResumptionPairRequired(t *testing.T) {
 	}
 	defer x.Close()
 	sigma1 := sigma.Sigma1{InitiatorSessionID: 7, InitiatorEphPubKey: bytes.Repeat([]byte{4}, 65), ResumptionID: bytes.Repeat([]byte{1}, 16)}
-	if err := x.Send(ctx, mrp.SCOpcodeSigma1, sigma1.Marshal(), exchange.SendOptions{}); err != nil {
+	if err := x.Send(ctx, uint8(mrp.SCOpcodeSigma1), sigma1.Marshal(), exchange.SendOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	msg, err := x.Next(ctx, exchange.ReceiveOptions{})
@@ -447,7 +447,7 @@ func TestCASEServerResumptionPairRequired(t *testing.T) {
 		t.Fatal(err)
 	}
 	report, ok := mrp.DecodeStatusReport(msg.Payload)
-	if msg.Opcode != mrp.SCOpcodeStatusReport || !ok || mrp.SecureChannelStatusCode(report.Protocol) != mrp.SecureChannelStatusInvalidParam {
+	if mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodeStatusReport || !ok || mrp.SecureChannelStatusCode(report.Protocol) != mrp.SecureChannelStatusInvalidParam {
 		t.Fatalf("answer 0x%02X %+v, want InvalidParam", msg.Opcode, report)
 	}
 }

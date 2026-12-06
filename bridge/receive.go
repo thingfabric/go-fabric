@@ -1445,7 +1445,7 @@ func (b *Bridge) refuseUnacknowledging(src net.Addr, hdr *message.Header, proto 
 		return fmt.Errorf("%w: session=%d exchange=%d", errPreviousAckMissing, hdr.SessionID, proto.ExchangeID)
 	case slices.Contains(expected, proto.AckCounter):
 		return nil
-	case proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode:
+	case isStandaloneAck(proto):
 		return nil
 	default:
 		attrs = append(attrs,
@@ -1454,4 +1454,11 @@ func (b *Bridge) refuseUnacknowledging(src net.Addr, hdr *message.Header, proto 
 		b.logger.Debug("matter.rx.incorrect_ack", attrs...)
 		return fmt.Errorf("%w: session=%d exchange=%d expected=%d received=%d", errIncorrectAck, hdr.SessionID, proto.ExchangeID, expected[len(expected)-1], proto.AckCounter)
 	}
+}
+
+// isStandaloneAck reports whether proto names a Secure Channel standalone
+// ack: the one place the header's opcode byte meets
+// [mrp.StandaloneAckOpcode] outside the Secure Channel dispatcher.
+func isStandaloneAck(proto message.ProtocolHeader) bool {
+	return proto.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(proto.Opcode) == mrp.StandaloneAckOpcode
 }

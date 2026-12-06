@@ -106,6 +106,7 @@ func TestCASEInitiatorReceivesTheResponderMessageBeforeSuccess(t *testing.T) {
 					t.Error("the responder's early message did not reach the socket")
 				}
 			})
+		default:
 		}
 	})
 

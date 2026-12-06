@@ -372,7 +372,7 @@ func TestSessionViews(t *testing.T) {
 		for _, s := range []*Session{establishing, established} {
 			m.CloseSession(context.Background(), s)
 			d := p.decode(t, conn.next(t).bytes)
-			if d.hdr.SessionID != s.PeerSessionID() || d.proto.Opcode != mrp.SCOpcodeStatusReport {
+			if d.hdr.SessionID != s.PeerSessionID() || mrp.SCOpcode(d.proto.Opcode) != mrp.SCOpcodeStatusReport {
 				t.Fatalf("session %#x: sent opcode %#x on session %#x, want a CloseSession on it", s.ID(), d.proto.Opcode, d.hdr.SessionID)
 			}
 		}

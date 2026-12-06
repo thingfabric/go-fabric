@@ -381,6 +381,6 @@ func tcpSession(t *testing.T, m *Manager, r route.Route) *Session {
 // sigma1Datagram is a Sigma1 a peer opens an unsecured session with.
 func sigma1Datagram() []byte {
 	hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xAAAA}
-	proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x1234, ProtocolID: mrp.SecureChannelProtocolID}
+	proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x1234, ProtocolID: mrp.SecureChannelProtocolID}
 	return append(append(headerBytes(hdr), headerBytes(proto)...), 0x15, 0x18)
 }

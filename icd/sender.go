@@ -23,7 +23,7 @@ type SenderContext struct {
 	ResolveAddress func(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*net.UDPAddr, error)
 	// SendUnsecured sends payload as an unsecured Secure Channel message
 	// of opcode to addr, without MRP, and reports whether it went out.
-	SendUnsecured func(ctx context.Context, addr *net.UDPAddr, opcode uint8, payload []byte) (bool, error)
+	SendUnsecured func(ctx context.Context, addr *net.UDPAddr, opcode mrp.SCOpcode, payload []byte) (bool, error)
 	// Logger receives the debug lines of a failed delivery; nil is
 	// slog.Default.
 	Logger *slog.Logger

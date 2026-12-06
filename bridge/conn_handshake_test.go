@@ -27,14 +27,14 @@ type handshakeCaseHandler struct {
 }
 
 func (h *handshakeCaseHandler) ProcessSigma1([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: []byte{0x15, 0x18}}, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{0x15, 0x18}}, nil
 }
 
 func (h *handshakeCaseHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
 	h.mu.Lock()
 	h.established = true
 	h.mu.Unlock()
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
 func (h *handshakeCaseHandler) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
@@ -48,9 +48,9 @@ func (h *handshakeCaseHandler) establishedSession() (datatype.SessionID, bool) {
 }
 
 // unsecuredSC is an unsecured Secure-Channel message from the initiator.
-func unsecuredSC(opcode uint8, xid datatype.ExchangeID, counter datatype.MessageCounter) []byte {
+func unsecuredSC(opcode mrp.SCOpcode, xid datatype.ExchangeID, counter datatype.MessageCounter) []byte {
 	hdr := message.Header{SessionID: 0, MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-	proto := message.ProtocolHeader{Initiator: true, Opcode: opcode, ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
+	proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(opcode), ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
 	return append(append(headerBytes(hdr), headerBytes(proto)...), 0x15, 0x18)
 }
 
@@ -80,7 +80,7 @@ func TestTCPHandshakeHoldsConnection(t *testing.T) {
 	if err := conn.Send(unsecuredSC(mrp.SCOpcodeSigma1, xid, 1)); err != nil {
 		t.Fatal(err)
 	}
-	if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); got != mrp.SCOpcodeSigma2 {
+	if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); mrp.SCOpcode(got) != mrp.SCOpcodeSigma2 {
 		t.Fatalf("Sigma1 answered with opcode %#x", got)
 	}
 
@@ -90,7 +90,7 @@ func TestTCPHandshakeHoldsConnection(t *testing.T) {
 	if err := conn.Send(unsecuredSC(mrp.SCOpcodeSigma3, xid, 2)); err != nil {
 		t.Fatal(err)
 	}
-	if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); got != mrp.SCOpcodeStatusReport {
+	if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); mrp.SCOpcode(got) != mrp.SCOpcodeStatusReport {
 		t.Fatalf("Sigma3 answered with opcode %#x", got)
 	}
 	raw, ok = h.bridge.sessionPeerAddrs.Load(established)
@@ -163,13 +163,13 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 
 		b.holdHandshake(route, onExchange(1), false)
 		b.holdHandshake(route, onExchange(1), false) // a retransmitted Sigma1 counts once
-		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: []byte{1}}, nil)
+		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{1}}, nil)
 		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{}, sigma.ErrSessionState)
 		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{}, spake2.ErrSessionState)
 		if n := held(); n != 1 {
 			t.Fatalf("%d holds after a continuing and two replayed steps, want 1", n)
 		}
-		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: failure}, nil)
+		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
 		b.holdHandshake(route, onExchange(2), false)
 		b.settleHandshake(route, onExchange(2), nil, mrp.HandshakeReply{}, errors.New("decode"))
 		b.holdHandshake(route, onExchange(3), false)
@@ -191,7 +191,7 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 		// A resume establishes at once; without a named session the hold
 		// just ends.
 		b.holdHandshake(route, onExchange(5), false)
-		b.settleHandshake(route, onExchange(5), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2Resume), Payload: []byte{1}}, nil)
+		b.settleHandshake(route, onExchange(5), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: []byte{1}}, nil)
 		if n := held(); n != 0 {
 			t.Fatalf("%d holds after a resume, want 0", n)
 		}
@@ -221,7 +221,7 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 		// Over UDP nothing is held.
 		udp := loopbackSrc()
 		b.holdHandshake(udp, onExchange(8), false)
-		b.settleHandshake(udp, onExchange(8), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: failure}, nil)
+		b.settleHandshake(udp, onExchange(8), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
 		b.releaseHandshake(udp, onExchange(8))
 		b.releaseHandshake(nil, onExchange(8))
 	})

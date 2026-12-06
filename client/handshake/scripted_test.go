@@ -31,7 +31,7 @@ import (
 // reply is one scripted answer: opcode and payload, acknowledging the
 // message it answers.
 type reply struct {
-	opcode  uint8
+	opcode  mrp.SCOpcode
 	payload []byte
 }
 
@@ -39,10 +39,10 @@ type reply struct {
 // message with what script returns (nothing for ok false).
 type scripted struct {
 	m       *exchange.Manager
-	script  func(opcode uint8, payload []byte) (reply, bool)
+	script  func(opcode mrp.SCOpcode, payload []byte) (reply, bool)
 	mu      sync.Mutex
 	counter datatype.MessageCounter
-	sent    []uint8
+	sent    []mrp.SCOpcode
 	reports []mrp.StatusReport
 }
 
@@ -55,12 +55,13 @@ func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
 	if err != nil {
 		return err
 	}
-	if proto.Opcode == mrp.StandaloneAckOpcode {
+	op := mrp.SCOpcode(proto.Opcode)
+	if op == mrp.StandaloneAckOpcode {
 		return nil
 	}
 	c.mu.Lock()
-	c.sent = append(c.sent, proto.Opcode)
-	if proto.Opcode == mrp.SCOpcodeStatusReport {
+	c.sent = append(c.sent, op)
+	if op == mrp.SCOpcodeStatusReport {
 		if r, ok := mrp.DecodeStatusReport(d[hl+pl:]); ok {
 			c.reports = append(c.reports, r)
 		}
@@ -68,7 +69,7 @@ func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
 	c.counter++
 	counter := c.counter
 	c.mu.Unlock()
-	r, ok := c.script(proto.Opcode, d[hl+pl:])
+	r, ok := c.script(op, d[hl+pl:])
 	if !ok {
 		// Acknowledge only.
 		r = reply{opcode: mrp.StandaloneAckOpcode}
@@ -76,14 +77,14 @@ func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
 	out := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
 	p := message.ProtocolHeader{
 		NeedsAck: r.opcode != mrp.StandaloneAckOpcode, HasAck: true, AckCounter: hdr.MessageCounter,
-		Opcode: r.opcode, ExchangeID: proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+		Opcode: uint8(r.opcode), ExchangeID: proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	datagram := append(append(headerBytes(out), headerBytes(p)...), r.payload...)
 	go c.m.HandleDatagram(datagram, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540})
 	return nil
 }
 
-func newScripted(t *testing.T, script func(opcode uint8, payload []byte) (reply, bool)) (*exchange.Manager, *scripted) {
+func newScripted(t *testing.T, script func(opcode mrp.SCOpcode, payload []byte) (reply, bool)) (*exchange.Manager, *scripted) {
 	t.Helper()
 	c := &scripted{script: script}
 	m, err := exchange.NewManager(c, exchange.Config{})
@@ -132,7 +133,7 @@ func TestPASEScriptedFailures(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			m, c := newScripted(t, func(opcode uint8, _ []byte) (reply, bool) {
+			m, c := newScripted(t, func(opcode mrp.SCOpcode, _ []byte) (reply, bool) {
 				if opcode == mrp.SCOpcodePBKDFParamRequest {
 					return tc.answer, true
 				}
@@ -155,12 +156,13 @@ func TestPASEScriptedFailures(t *testing.T) {
 func TestPASEScriptedPake2(t *testing.T) {
 	t.Parallel()
 	for _, pake2 := range [][]byte{{0x15, 0x18}, spake2.EncodePake2(&spake2.Pake2Output{Y: make([]byte, 65), CB: make([]byte, 32)})} {
-		m, c := newScripted(t, func(opcode uint8, _ []byte) (reply, bool) {
+		m, c := newScripted(t, func(opcode mrp.SCOpcode, _ []byte) (reply, bool) {
 			switch opcode {
 			case mrp.SCOpcodePBKDFParamRequest:
 				return reply{mrp.SCOpcodePBKDFParamResponse, pbkdfResponse(true)}, true
 			case mrp.SCOpcodePake1:
 				return reply{mrp.SCOpcodePake2, pake2}, true
+			default:
 			}
 			return reply{}, false
 		})
@@ -191,7 +193,7 @@ func TestCASEScriptedFailures(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			m, c := newScripted(t, func(opcode uint8, _ []byte) (reply, bool) {
+			m, c := newScripted(t, func(opcode mrp.SCOpcode, _ []byte) (reply, bool) {
 				if opcode == mrp.SCOpcodeSigma1 {
 					return tc.answer, true
 				}

@@ -851,7 +851,7 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 		Initiator:  obl.Initiator,
 		HasAck:     true,
 		AckCounter: obl.AckCounter,
-		Opcode:     mrp.StandaloneAckOpcode,
+		Opcode:     uint8(mrp.StandaloneAckOpcode),
 		ExchangeID: obl.ExchangeID,
 		ProtocolID: mrp.SecureChannelProtocolID,
 	}

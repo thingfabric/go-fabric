@@ -32,7 +32,7 @@ import (
 func buildNeedsAckProto(exchangeID datatype.ExchangeID, msgCounter datatype.MessageCounter) message.ProtocolHeader {
 	return message.ProtocolHeader{
 		ProtocolID: mrp.SecureChannelProtocolID,
-		Opcode:     mrp.SCOpcodePake1,
+		Opcode:     uint8(mrp.SCOpcodePake1),
 		ExchangeID: exchangeID,
 		NeedsAck:   true,
 	}
@@ -126,7 +126,7 @@ func TestAckPump_OweAndEmit(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UnmarshalProtocolHeader: %v", err)
 		}
-		if rxProto.Opcode != mrp.StandaloneAckOpcode {
+		if mrp.SCOpcode(rxProto.Opcode) != mrp.StandaloneAckOpcode {
 			t.Errorf("Opcode = 0x%02X, want StandaloneAckOpcode (0x%02X)", rxProto.Opcode, mrp.StandaloneAckOpcode)
 		}
 		if rxProto.ProtocolID != mrp.SecureChannelProtocolID {
@@ -593,7 +593,7 @@ func TestAckPump_ExpediteDuplicateAck(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UnmarshalProtocolHeader: %v", err)
 		}
-		if rxProto.Opcode != mrp.StandaloneAckOpcode {
+		if mrp.SCOpcode(rxProto.Opcode) != mrp.StandaloneAckOpcode {
 			t.Errorf("Opcode = 0x%02X, want StandaloneAckOpcode (0x%02X)", rxProto.Opcode, mrp.StandaloneAckOpcode)
 		}
 		if rxProto.AckCounter != msgCounter {
@@ -648,7 +648,7 @@ func TestAckPump_PeerAckLeavesTheAckTheBridgeOwes(t *testing.T) {
 
 		proto := message.ProtocolHeader{
 			ProtocolID: mrp.SecureChannelProtocolID,
-			Opcode:     mrp.StandaloneAckOpcode,
+			Opcode:     uint8(mrp.StandaloneAckOpcode),
 			ExchangeID: exchangeID,
 			HasAck:     true,
 			AckCounter: msgCounter,

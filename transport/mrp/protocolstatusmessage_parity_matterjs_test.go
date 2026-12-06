@@ -113,15 +113,15 @@ func TestStatusCodesParityMatterJS(t *testing.T) {
 
 // TestHandshakeReplyZeroIsNoReply holds the zero HandshakeReply to "no
 // reply": its opcode is 0x00, which no handshake step answers with, and an
-// SCOpcode carries an SCOpcode… constant unchanged.
+// opcode survives the round trip through the protocol header's byte.
 func TestHandshakeReplyZeroIsNoReply(t *testing.T) {
 	t.Parallel()
 	var r mrp.HandshakeReply
 	if r.Opcode != 0 || r.Payload != nil {
 		t.Errorf("zero HandshakeReply = %+v", r)
 	}
-	r = mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: []byte{1}}
-	if uint8(r.Opcode) != mrp.SCOpcodeSigma2 {
+	r = mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{1}}
+	if mrp.SCOpcode(uint8(r.Opcode)) != mrp.SCOpcodeSigma2 {
 		t.Errorf("opcode %#02x, want Sigma2 %#02x", uint8(r.Opcode), mrp.SCOpcodeSigma2)
 	}
 }

@@ -57,7 +57,7 @@ func startInitiatedHandshake(t *testing.T, r *unsecuredRig) initiatedHandshake {
 		done <- err
 	}()
 	hdr, proto := r.nextMessage(t, "the Sigma1 this node sends")
-	if proto.Opcode != mrp.SCOpcodeSigma1 {
+	if mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodeSigma1 {
 		t.Fatalf("the peer got opcode %#x, want Sigma1", proto.Opcode)
 	}
 	return initiatedHandshake{ctx: ctx, cancel: cancel, sigma1: hdr, exchange: proto, done: done}
@@ -91,7 +91,7 @@ func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 		// another initiator.
 		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		other := message.ProtocolHeader{
-			Opcode: mrp.SCOpcodeStatusReport, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, NeedsAck: true,
+			Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, NeedsAck: true,
 		}
 		if err := r.b.dispatch(ctx, responderDatagram(500, datatype.NodeID(sigma1Hdr.SourceNodeID^1), other, failure), r.peer.LocalAddr()); err != nil {
 			t.Fatalf("dispatch(StatusReport of another initiator): %v", err)
@@ -99,7 +99,7 @@ func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 		// The peer the handshake addressed answers with a Sigma2 that does
 		// not decode: the handshake ends on it, with its own error.
 		sigma2 := message.ProtocolHeader{
-			Opcode: mrp.SCOpcodeSigma2, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+			Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
 		}
 		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(sigma1Hdr.SourceNodeID), sigma2, []byte{0xFF}), r.peer.LocalAddr()); err != nil {
@@ -150,7 +150,7 @@ func TestCASEInitiatorRefusesAFailureStatusReport(t *testing.T) {
 				r := newUnsecuredRig(t)
 				h := startInitiatedHandshake(t, r)
 				proto := message.ProtocolHeader{
-					Opcode: mrp.SCOpcodeStatusReport, ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+					Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 					NeedsAck: true, HasAck: true, AckCounter: h.sigma1.MessageCounter,
 				}
 				if err := r.b.dispatch(h.ctx, responderDatagram(77, datatype.NodeID(h.sigma1.SourceNodeID), proto, report), r.peer.LocalAddr()); err != nil {

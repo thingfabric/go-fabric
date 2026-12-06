@@ -242,7 +242,7 @@ func TestCASEResponderKeepsTheResolutionOfItsAcceptedSigma1(t *testing.T) {
 		t.Fatal("no ephemeral key in the Sigma1")
 	}
 	bad[at+3] = 0x05
-	if reply, err := adapter.ProcessSigma1(bad); err != nil || reply.Opcode != mrp.SCOpcode(mrp.SCOpcodeStatusReport) {
+	if reply, err := adapter.ProcessSigma1(bad); err != nil || reply.Opcode != mrp.SCOpcodeStatusReport {
 		t.Fatalf("the spoiled Sigma1: opcode %#x, err %v; want a StatusReport", reply.Opcode, err)
 	}
 

@@ -36,7 +36,7 @@ type recordingPaseHandler struct {
 	pake1Calls    atomic.Int32
 	pake3Calls    atomic.Int32
 	pake1Resp     []byte
-	pake1RespCode uint8
+	pake1RespCode mrp.SCOpcode
 	pake1Err      error
 }
 
@@ -47,7 +47,7 @@ func (h *recordingPaseHandler) ProcessPBKDFParamRequest(_ []byte) (mrp.Handshake
 
 func (h *recordingPaseHandler) ProcessPake1(_ []byte) (mrp.HandshakeReply, error) {
 	h.pake1Calls.Add(1)
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(h.pake1RespCode), Payload: h.pake1Resp}, h.pake1Err
+	return mrp.HandshakeReply{Opcode: h.pake1RespCode, Payload: h.pake1Resp}, h.pake1Err
 }
 
 func (h *recordingPaseHandler) ProcessPake3(_ []byte) (mrp.HandshakeReply, error) {
@@ -62,16 +62,16 @@ type recordingCaseHandler struct {
 	sigma3Calls          atomic.Int32
 	sigma2ResumeCalls    atomic.Int32
 	sigma1Resp           []byte
-	sigma1RespCode       uint8
+	sigma1RespCode       mrp.SCOpcode
 	sigma1Err            error
 	sigma2ResumeResp     []byte
-	sigma2ResumeRespCode uint8
+	sigma2ResumeRespCode mrp.SCOpcode
 	sigma2ResumeErr      error
 }
 
 func (h *recordingCaseHandler) ProcessSigma1(_ []byte) (mrp.HandshakeReply, error) {
 	h.sigma1Calls.Add(1)
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(h.sigma1RespCode), Payload: h.sigma1Resp}, h.sigma1Err
+	return mrp.HandshakeReply{Opcode: h.sigma1RespCode, Payload: h.sigma1Resp}, h.sigma1Err
 }
 
 func (h *recordingCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, error) {
@@ -81,7 +81,7 @@ func (h *recordingCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, erro
 
 func (h *recordingCaseHandler) ProcessSigma2Resume(_ []byte) (mrp.HandshakeReply, error) {
 	h.sigma2ResumeCalls.Add(1)
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(h.sigma2ResumeRespCode), Payload: h.sigma2ResumeResp}, h.sigma2ResumeErr
+	return mrp.HandshakeReply{Opcode: h.sigma2ResumeRespCode, Payload: h.sigma2ResumeResp}, h.sigma2ResumeErr
 }
 
 // recordingAckHandler implements AckHandler and records every Discharge call,
@@ -104,10 +104,10 @@ func (h *recordingAckHandler) Discharge(sessionID datatype.SessionID, exchangeID
 
 // scProto builds a ProtocolHeader for the SecureChannel protocol with the
 // given opcode, exchangeID, and ack settings.
-func scProto(opcode uint8, exchangeID datatype.ExchangeID, hasAck bool, ackCounter datatype.MessageCounter) message.ProtocolHeader {
+func scProto(opcode mrp.SCOpcode, exchangeID datatype.ExchangeID, hasAck bool, ackCounter datatype.MessageCounter) message.ProtocolHeader {
 	return message.ProtocolHeader{
 		ProtocolID: mrp.SecureChannelProtocolID,
-		Opcode:     opcode,
+		Opcode:     uint8(opcode),
 		ExchangeID: exchangeID,
 		HasAck:     hasAck,
 		AckCounter: ackCounter,
@@ -639,7 +639,7 @@ func TestDispatchSC_PerExchangeProviderRouting(t *testing.T) {
 		})
 
 		for _, exID := range []uint16{10, 20} {
-			for _, op := range []uint8{mrp.SCOpcodePBKDFParamRequest, mrp.SCOpcodePake1, mrp.SCOpcodePake3} {
+			for _, op := range []mrp.SCOpcode{mrp.SCOpcodePBKDFParamRequest, mrp.SCOpcodePake1, mrp.SCOpcodePake3} {
 				proto := scProto(op, datatype.ExchangeID(exID), false, 0)
 				// The recording handler returns nil errors; the return
 				// value is ignored intentionally.
@@ -671,7 +671,7 @@ func TestPaseHandlerProvider_ProviderInvokedPerOpcode(t *testing.T) {
 		})
 
 		const exID uint16 = 5
-		opcodes := []uint8{
+		opcodes := []mrp.SCOpcode{
 			mrp.SCOpcodePBKDFParamRequest,
 			mrp.SCOpcodePake1,
 			mrp.SCOpcodePake3,
@@ -783,13 +783,13 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 type errorCaseHandler struct {
 	err      error
 	calls    atomic.Int32
-	respCode uint8
+	respCode mrp.SCOpcode
 	resp     []byte
 }
 
 func (h *errorCaseHandler) ProcessSigma1(_ []byte) (mrp.HandshakeReply, error) {
 	h.calls.Add(1)
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(h.respCode), Payload: h.resp}, h.err
+	return mrp.HandshakeReply{Opcode: h.respCode, Payload: h.resp}, h.err
 }
 
 func (h *errorCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, error) {
@@ -1039,11 +1039,11 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 		h.bridge.attachSharedCaseHandler(a)
 		conn, replies := h.dial()
 		hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x0402, ProtocolID: mrp.SecureChannelProtocolID}
+		proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x0402, ProtocolID: mrp.SecureChannelProtocolID}
 		if err := conn.Send(append(append(headerBytes(hdr), headerBytes(proto)...), sigma1...)); err != nil {
 			t.Fatal(err)
 		}
-		if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); got != mrp.SCOpcodeSigma2Resume {
+		if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); mrp.SCOpcode(got) != mrp.SCOpcodeSigma2Resume {
 			t.Fatalf("Sigma1 answered with opcode %#x, want Sigma2_Resume", got)
 		}
 		if raw, ok := h.bridge.sessionPeerAddrs.Load(datatype.SessionID(other)); ok {

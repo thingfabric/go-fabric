@@ -103,7 +103,7 @@ var ErrNoUnsecuredRoute = errors.New("bridge: no listener for an unsecured send"
 // one-shot form of the CASE initiator's unsecured send
 // (sendInitiatedUnsecured). Mirrors matter.js IcdManagementServer.ts:366-391
 // (sendUnsecured: an unsecured session, suppressAck, disableMrpLogic).
-func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode uint8, payload []byte) error {
+func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode mrp.SCOpcode, payload []byte) error {
 	b.mu.RLock()
 	listener := b.listener
 	b.mu.RUnlock()
@@ -116,7 +116,7 @@ func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode uint8, payload []byte) 
 	}
 	proto := message.ProtocolHeader{
 		Initiator:  true,
-		Opcode:     opcode,
+		Opcode:     uint8(opcode),
 		ExchangeID: b.nextOutboundExchangeID(),
 		ProtocolID: mrp.SecureChannelProtocolID,
 	}

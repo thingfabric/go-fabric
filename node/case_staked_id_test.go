@@ -88,7 +88,7 @@ func TestAFailedCASEHandshakeReleasesOnlyItsOwnStake(t *testing.T) {
 		if !ok {
 			t.Fatal("no adapter")
 		}
-		if reply, err := h.ProcessSigma1(sigma1); err != nil || reply.Opcode != mrp.SCOpcode(mrp.SCOpcodeSigma2) {
+		if reply, err := h.ProcessSigma1(sigma1); err != nil || reply.Opcode != mrp.SCOpcodeSigma2 {
 			t.Fatalf("Sigma1 answered with opcode %#x, %v; want Sigma2", reply.Opcode, err)
 		}
 		return uint16(bridgeseam.CaseResponder(h).SessionID())

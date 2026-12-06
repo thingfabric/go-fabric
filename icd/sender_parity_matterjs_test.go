@@ -32,13 +32,13 @@ func TestIcdCheckInSender(t *testing.T) {
 	t.Run("sends a decodable 0x50 to the resolved address", func(t *testing.T) {
 		t.Parallel()
 		type sent struct {
-			opcode  uint8
+			opcode  mrp.SCOpcode
 			payload []byte
 		}
 		var got []sent
 		s := icd.NewSender(icd.SenderContext{
 			ResolveAddress: resolved,
-			SendUnsecured: func(_ context.Context, _ *net.UDPAddr, opcode uint8, payload []byte) (bool, error) {
+			SendUnsecured: func(_ context.Context, _ *net.UDPAddr, opcode mrp.SCOpcode, payload []byte) (bool, error) {
 				got = append(got, sent{opcode, payload})
 				return true, nil
 			},
@@ -60,7 +60,7 @@ func TestIcdCheckInSender(t *testing.T) {
 		sends := 0
 		s := icd.NewSender(icd.SenderContext{
 			ResolveAddress: func(context.Context, datatype.FabricIndex, datatype.NodeID) (*net.UDPAddr, error) { return nil, nil },
-			SendUnsecured: func(context.Context, *net.UDPAddr, uint8, []byte) (bool, error) {
+			SendUnsecured: func(context.Context, *net.UDPAddr, mrp.SCOpcode, []byte) (bool, error) {
 				sends++
 				return true, nil
 			},
@@ -74,7 +74,7 @@ func TestIcdCheckInSender(t *testing.T) {
 		t.Parallel()
 		s := icd.NewSender(icd.SenderContext{
 			ResolveAddress: resolved,
-			SendUnsecured:  func(context.Context, *net.UDPAddr, uint8, []byte) (bool, error) { return false, nil },
+			SendUnsecured:  func(context.Context, *net.UDPAddr, mrp.SCOpcode, []byte) (bool, error) { return false, nil },
 		})
 		ok, err := s.Send(ctx, icd.CheckInRequest{FabricIndex: 1, PeerNodeID: 1, Key: senderKey, Counter: 1, ActiveModeThreshold: 4000})
 		if ok || err != nil {
@@ -85,7 +85,7 @@ func TestIcdCheckInSender(t *testing.T) {
 		t.Parallel()
 		s := icd.NewSender(icd.SenderContext{
 			ResolveAddress: resolved,
-			SendUnsecured: func(context.Context, *net.UDPAddr, uint8, []byte) (bool, error) {
+			SendUnsecured: func(context.Context, *net.UDPAddr, mrp.SCOpcode, []byte) (bool, error) {
 				return false, errors.New("transport blew up")
 			},
 		})

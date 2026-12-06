@@ -41,7 +41,7 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 	refusedRequest := buildTestPBKDFParamRequestPasscodeID(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize), 1)
 
 	type step struct {
-		opcode  uint8
+		opcode  mrp.SCOpcode
 		payload []byte
 	}
 	for _, tc := range []struct {

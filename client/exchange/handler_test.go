@@ -82,7 +82,7 @@ func TestHandlerTakesPeerOpenedIMExchange(t *testing.T) {
 		close(release)
 		for range 2 {
 			ack := p.decode(t, conn.next(t).bytes)
-			if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.Initiator || !ack.proto.HasAck {
+			if mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode || ack.proto.Initiator || !ack.proto.HasAck {
 				t.Fatalf("ack %+v", ack.proto)
 			}
 		}
@@ -96,7 +96,7 @@ func TestHandlerTakesPeerOpenedIMExchange(t *testing.T) {
 		// Removing the handler: the next message is acknowledged and dropped.
 		m.SetProtocolHandler(im.InteractionModelProtocolID, nil)
 		p.send(t, s.ID(), peerOpens(0x6003, im.InteractionModelProtocolID, im.OpcodeReportData, true), nil)
-		if ack := p.decode(t, conn.next(t).bytes); ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.ExchangeID != 0x6003 {
+		if ack := p.decode(t, conn.next(t).bytes); mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode || ack.proto.ExchangeID != 0x6003 {
 			t.Fatalf("ack %+v", ack.proto)
 		}
 		select {
@@ -118,13 +118,13 @@ func TestHandlerNotForUnsecuredOrSecureChannel(t *testing.T) {
 		h, calls := recordingHandler(nil)
 		m.SetProtocolHandler(im.InteractionModelProtocolID, h)
 		m.SetProtocolHandler(mrp.SecureChannelProtocolID, h)
-		p.send(t, s.ID(), peerOpens(0x6004, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, true), nil)
-		if ack := p.decode(t, conn.next(t).bytes); ack.proto.Opcode != mrp.StandaloneAckOpcode {
+		p.send(t, s.ID(), peerOpens(0x6004, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), true), nil)
+		if ack := p.decode(t, conn.next(t).bytes); mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode {
 			t.Fatalf("ack %+v", ack.proto)
 		}
 		unsecuredRequest(m, 0x7777, 1, 0x6005, im.InteractionModelProtocolID, im.OpcodeReportData, nil)
 		ack := decodeUnsecured(t, conn.next(t).bytes)
-		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.hdr.DestNodeID != 0x7777 {
+		if mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode || ack.hdr.DestNodeID != 0x7777 {
 			t.Fatalf("unsecured ack %+v / %+v", ack.hdr, ack.proto)
 		}
 		select {
@@ -184,35 +184,35 @@ func TestSigma1ReachesHandlerOnInboundSession(t *testing.T) {
 			got <- handled{x: x, first: first}
 			<-done
 		})
-		unsecuredRequest(m, 0x8888, 10, 0x6100, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, []byte{0x15, 0x18})
+		unsecuredRequest(m, 0x8888, 10, 0x6100, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), []byte{0x15, 0x18})
 		h := waitHandled(t, got)
 		s := h.x.Session()
-		if s.IsSecure() || !s.IsInbound() || s.NodeID() != 0 || h.first.Opcode != mrp.SCOpcodeSigma1 {
+		if s.IsSecure() || !s.IsInbound() || s.NodeID() != 0 || mrp.SCOpcode(h.first.Opcode) != mrp.SCOpcodeSigma1 {
 			t.Fatalf("session secure %v inbound %v node %X, first %+v", s.IsSecure(), s.IsInbound(), s.NodeID(), h.first)
 		}
 		// A retransmission of Sigma1 is a duplicate: acknowledged on the
 		// exchange, not a second handler call.
-		unsecuredRequest(m, 0x8888, 10, 0x6100, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, []byte{0x15, 0x18})
+		unsecuredRequest(m, 0x8888, 10, 0x6100, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), []byte{0x15, 0x18})
 		dup := decodeUnsecured(t, conn.next(t).bytes)
-		if dup.proto.Opcode != mrp.StandaloneAckOpcode || dup.hdr.DestSize != message.DestNodeID || dup.hdr.DestNodeID != 0x8888 || dup.hdr.HasSourceNodeID {
+		if mrp.SCOpcode(dup.proto.Opcode) != mrp.StandaloneAckOpcode || dup.hdr.DestSize != message.DestNodeID || dup.hdr.DestNodeID != 0x8888 || dup.hdr.HasSourceNodeID {
 			t.Fatalf("duplicate ack %+v / %+v", dup.hdr, dup.proto)
 		}
 		// The handler answers; the reply names the peer as destination and
 		// carries the owed ack.
-		sendDone := sendAsync(h.x, mrp.SCOpcodeSigma2, []byte{1}, SendOptions{})
+		sendDone := sendAsync(h.x, uint8(mrp.SCOpcodeSigma2), []byte{1}, SendOptions{})
 		reply := decodeUnsecured(t, conn.nextOn(t, h.x).bytes)
-		if reply.proto.Opcode != mrp.SCOpcodeSigma2 || reply.proto.Initiator || reply.hdr.DestNodeID != 0x8888 || !reply.proto.HasAck || reply.proto.AckCounter != 10 {
+		if mrp.SCOpcode(reply.proto.Opcode) != mrp.SCOpcodeSigma2 || reply.proto.Initiator || reply.hdr.DestNodeID != 0x8888 || !reply.proto.HasAck || reply.proto.AckCounter != 10 {
 			t.Fatalf("reply %+v / %+v", reply.hdr, reply.proto)
 		}
 		// The peer's Sigma3 acknowledges it and reaches Next.
 		hdr := message.Header{MessageCounter: 11, HasSourceNodeID: true, SourceNodeID: 0x8888}
-		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma3, ExchangeID: 0x6100, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: reply.hdr.MessageCounter}
+		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma3), ExchangeID: 0x6100, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: reply.hdr.MessageCounter}
 		m.HandleMessage(append(headerBytes(hdr), headerBytes(proto)...), peerAddr)
 		if err := waitErr(t, sendDone); err != nil {
 			t.Fatalf("Send: %v", err)
 		}
 		msg, err := h.x.Next(context.Background(), ReceiveOptions{Timeout: time.Second})
-		if err != nil || msg.Opcode != mrp.SCOpcodeSigma3 {
+		if err != nil || mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodeSigma3 {
 			t.Fatalf("Next = %+v, %v", msg, err)
 		}
 		close(done)
@@ -231,13 +231,13 @@ func TestSigma1WithoutHandlerIsAcknowledged(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		m, conn, _ := newTestManager(t, Config{})
-		unsecuredRequest(m, 0x9999, 1, 0x6200, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, nil)
+		unsecuredRequest(m, 0x9999, 1, 0x6200, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), nil)
 		ack := decodeUnsecured(t, conn.next(t).bytes)
-		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.AckCounter != 1 || ack.hdr.DestNodeID != 0x9999 {
+		if mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode || ack.proto.AckCounter != 1 || ack.hdr.DestNodeID != 0x9999 {
 			t.Fatalf("ack %+v / %+v", ack.hdr, ack.proto)
 		}
 		hdr := message.Header{MessageCounter: 2}
-		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x6201}
+		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x6201}
 		m.HandleMessage(append(headerBytes(hdr), headerBytes(proto)...), peerAddr)
 		conn.none(t)
 		waitNoInbound(t, m)
@@ -251,9 +251,9 @@ func TestPBKDFParamRequestIsRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		m, conn, _ := newTestManager(t, Config{})
-		unsecuredRequest(m, 0xAAAA, 5, 0x6300, mrp.SecureChannelProtocolID, mrp.SCOpcodePBKDFParamRequest, []byte{0x15, 0x18})
+		unsecuredRequest(m, 0xAAAA, 5, 0x6300, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), []byte{0x15, 0x18})
 		d := decodeUnsecured(t, conn.next(t).bytes)
-		if d.proto.Opcode != mrp.SCOpcodeStatusReport || d.hdr.DestNodeID != 0xAAAA || !d.proto.HasAck || d.proto.AckCounter != 5 || !d.proto.NeedsAck {
+		if mrp.SCOpcode(d.proto.Opcode) != mrp.SCOpcodeStatusReport || d.hdr.DestNodeID != 0xAAAA || !d.proto.HasAck || d.proto.AckCounter != 5 || !d.proto.NeedsAck {
 			t.Fatalf("refusal %+v / %+v", d.hdr, d.proto)
 		}
 		r, ok := mrp.DecodeStatusReport(d.payload)
@@ -261,7 +261,7 @@ func TestPBKDFParamRequestIsRefused(t *testing.T) {
 			t.Fatalf("status %+v", r)
 		}
 		hdr := message.Header{MessageCounter: 6, HasSourceNodeID: true, SourceNodeID: 0xAAAA}
-		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.StandaloneAckOpcode, ExchangeID: 0x6300, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: d.hdr.MessageCounter}
+		proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: 0x6300, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: d.hdr.MessageCounter}
 		m.HandleMessage(append(headerBytes(hdr), headerBytes(proto)...), peerAddr)
 		synctest.Wait()
 		if countInbound(m) != 0 {

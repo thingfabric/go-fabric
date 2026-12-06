@@ -127,7 +127,7 @@ func (e *mxEnv) peerLost() bool {
 func (e *mxEnv) counts(t *testing.T) (payload, acks int) {
 	t.Helper()
 	for _, b := range e.conn.datagrams() {
-		if d := e.peer.decode(t, b); d.proto.ProtocolID == mrp.SecureChannelProtocolID && d.proto.Opcode == mrp.StandaloneAckOpcode {
+		if d := e.peer.decode(t, b); d.proto.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(d.proto.Opcode) == mrp.StandaloneAckOpcode {
 			acks++
 		} else {
 			payload++
@@ -493,14 +493,14 @@ func TestMessageExchangeCrossProtocolStatusReport(t *testing.T) {
 		e := mxNew(t, false, nil)
 		x := e.exchange(t, bdxProtocolID)
 		report := []byte{0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x1f, 0x00} // MessageExchangeTest.ts:619
-		msg := inbound(x, 1, mrp.SecureChannelProtocolID, mrp.SCOpcodeStatusReport)
+		msg := inbound(x, 1, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport))
 		msg.Payload = report
 		x.onMessageReceived(msg, false)
 		got, err := x.Next(context.Background(), ReceiveOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.ProtocolID != mrp.SecureChannelProtocolID || got.Opcode != mrp.SCOpcodeStatusReport || !bytes.Equal(got.Payload, report) {
+		if got.ProtocolID != mrp.SecureChannelProtocolID || mrp.SCOpcode(got.Opcode) != mrp.SCOpcodeStatusReport || !bytes.Equal(got.Payload, report) {
 			t.Errorf("delivered %+v", got)
 		}
 	})
@@ -523,7 +523,7 @@ func TestMessageExchangeCrossProtocolStatusReport(t *testing.T) {
 		payload      []byte
 		wantProtocol uint16
 	}{
-		{"stamps the SecureChannel protocol id on outgoing StatusReports from a non-SecureChannel exchange", mrp.SCOpcodeStatusReport, []byte{0, 0, 2, 0, 0, 0, 0, 0}, mrp.SecureChannelProtocolID},
+		{"stamps the SecureChannel protocol id on outgoing StatusReports from a non-SecureChannel exchange", uint8(mrp.SCOpcodeStatusReport), []byte{0, 0, 2, 0, 0, 0, 0, 0}, mrp.SecureChannelProtocolID},
 		{"keeps the exchange's protocol id on non-StatusReport outgoing messages", 0x10, []byte{0}, bdxProtocolID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

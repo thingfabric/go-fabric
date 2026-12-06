@@ -147,11 +147,11 @@ func newCASEOverConn(t *testing.T, clk *clocktest.Fake) *caseOverConn {
 }
 
 // send dispatches one handshake message of the initiator over the connection.
-func (c *caseOverConn) send(t *testing.T, opcode uint8, payload []byte) {
+func (c *caseOverConn) send(t *testing.T, opcode mrp.SCOpcode, payload []byte) {
 	t.Helper()
 	c.counter++
 	hdr := &message.Header{MessageCounter: c.counter, HasSourceNodeID: true, SourceNodeID: completedCaseInitiator}
-	proto := message.ProtocolHeader{Initiator: true, Opcode: opcode, ExchangeID: datatype.ExchangeID(completedCaseExchange), ProtocolID: mrp.SecureChannelProtocolID}
+	proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(opcode), ExchangeID: datatype.ExchangeID(completedCaseExchange), ProtocolID: mrp.SecureChannelProtocolID}
 	if err := c.r.b.dispatchSecureChannel(c.route, hdr, proto, payload); err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestCASECompletedRecordEndsWithItsSuccessReport(t *testing.T) {
 			c := newCASEOverConn(t, newFakeClock())
 			c.send(t, mrp.SCOpcodeSigma1, c.sigma1)
 			op, sigma2 := c.last(t)
-			if op != mrp.SCOpcodeSigma2 {
+			if mrp.SCOpcode(op) != mrp.SCOpcodeSigma2 {
 				t.Fatalf("opcode %#x answered the Sigma1, want Sigma2", op)
 			}
 			sigma3, err := c.initiator.ProcessSigma2Bytes(sigma2)
@@ -255,7 +255,7 @@ func TestCASECompletedRecordEndsWithItsSuccessReport(t *testing.T) {
 			}
 			c.expectHeld(t, "after the Sigma2")
 			c.send(t, mrp.SCOpcodeSigma3, sigma3)
-			if op, _ := c.last(t); op != mrp.SCOpcodeStatusReport {
+			if op, _ := c.last(t); mrp.SCOpcode(op) != mrp.SCOpcodeStatusReport {
 				t.Fatalf("opcode %#x answered the Sigma3, want the success report", op)
 			}
 			c.expectEnded(t, 0, "once the success report was written")
@@ -978,7 +978,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 				t.Fatal(err)
 			}
 			op, reply, err := replyParts(processSigma1With(a, s1, &sigma1Step{handler: a}))
-			if err != nil || sigma1Began(mrp.HandshakeReply{Opcode: mrp.SCOpcode(op), Payload: reply}, err) {
+			if err != nil || sigma1Began(mrp.HandshakeReply{Opcode: op, Payload: reply}, err) {
 				t.Fatalf("Sigma1 ended during its step: opcode %#x, err %v; want a refusal", op, err)
 			}
 			a.mu.RLock()
@@ -1056,7 +1056,7 @@ func TestCASEEndedAdapterBeginsAndEstablishesNothing(t *testing.T) {
 			t.Fatalf("Sigma3 on the ended adapter: opcode %#x, %d bytes, outcome %d, err %v; want nothing, sigma3OfEnded", op, len(reply), step.outcome, err)
 		}
 		op, reply, err = replyParts(processSigma1With(a, c.sigma1, &sigma1Step{handler: a}))
-		if err != nil || sigma1Began(mrp.HandshakeReply{Opcode: mrp.SCOpcode(op), Payload: reply}, err) {
+		if err != nil || sigma1Began(mrp.HandshakeReply{Opcode: op, Payload: reply}, err) {
 			t.Fatalf("Sigma1 on the ended adapter: opcode %#x, err %v; want a refusal", op, err)
 		}
 		if c.sessions.Load() != 0 || c.released.Load() != 1 {

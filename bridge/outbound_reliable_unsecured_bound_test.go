@@ -52,9 +52,9 @@ func newUnsecuredRig(t *testing.T) *unsecuredRig {
 }
 
 // request is the header pair of a handshake message on exchangeID.
-func (r *unsecuredRig) request(opcode uint8, exchangeID datatype.ExchangeID) (*message.Header, message.ProtocolHeader) {
+func (r *unsecuredRig) request(opcode mrp.SCOpcode, exchangeID datatype.ExchangeID) (*message.Header, message.ProtocolHeader) {
 	return &message.Header{MessageCounter: datatype.MessageCounter(uint32(exchangeID) + 1), HasSourceNodeID: true, SourceNodeID: 0x5A5A},
-		message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: opcode, ExchangeID: exchangeID, ProtocolID: mrp.SecureChannelProtocolID}
+		message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: uint8(opcode), ExchangeID: exchangeID, ProtocolID: mrp.SecureChannelProtocolID}
 }
 
 func (r *unsecuredRig) pending() int { return r.b.outboundReliable.Pending() }
@@ -88,7 +88,7 @@ func (r *unsecuredRig) nextMessage(t *testing.T, what string) (message.Header, m
 		if err != nil {
 			t.Fatalf("%s: protocol header: %v", what, err)
 		}
-		if proto.Opcode != mrp.StandaloneAckOpcode {
+		if mrp.SCOpcode(proto.Opcode) != mrp.StandaloneAckOpcode {
 			return hdr, proto
 		}
 	}
@@ -96,12 +96,12 @@ func (r *unsecuredRig) nextMessage(t *testing.T, what string) (message.Header, m
 
 // tracked returns the opcodes of the unsecured session's entries of
 // exchangeID that wait for an acknowledgement.
-func (r *unsecuredRig) tracked(t *testing.T, exchangeID datatype.ExchangeID) []uint8 {
+func (r *unsecuredRig) tracked(t *testing.T, exchangeID datatype.ExchangeID) []mrp.SCOpcode {
 	t.Helper()
 	tr := r.b.outboundReliable
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
-	var opcodes []uint8
+	var opcodes []mrp.SCOpcode
 	for key, e := range tr.pending {
 		if key.sessionID != 0 || e.exchangeID != exchangeID {
 			continue
@@ -114,7 +114,7 @@ func (r *unsecuredRig) tracked(t *testing.T, exchangeID datatype.ExchangeID) []u
 		if err != nil {
 			t.Fatalf("tracked datagram: %v", err)
 		}
-		opcodes = append(opcodes, proto.Opcode)
+		opcodes = append(opcodes, mrp.SCOpcode(proto.Opcode))
 	}
 	return opcodes
 }
@@ -125,7 +125,7 @@ func (r *unsecuredRig) tracked(t *testing.T, exchangeID datatype.ExchangeID) []u
 func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype.ExchangeID) {
 	t.Helper()
 	var onWire message.ProtocolHeader
-	for onWire.Opcode != mrp.SCOpcodeStatusReport {
+	for mrp.SCOpcode(onWire.Opcode) != mrp.SCOpcodeStatusReport {
 		onWire = r.next(t, "the StatusReport")
 	}
 	if !onWire.NeedsAck {
@@ -172,7 +172,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			hdr, proto := r.request(mrp.SCOpcodePBKDFParamRequest, 0x5001)
-			if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pbkdf_param_req", reply(mrp.SCOpcodePBKDFParamResponse), parkedPeer); err != nil {
+			if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pbkdf_param_req", reply(uint8(mrp.SCOpcodePBKDFParamResponse)), parkedPeer); err != nil {
 				t.Fatalf("handlePase: %v", err)
 			}
 			if got := r.pending(); got != 1 {
@@ -194,7 +194,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5002)
-			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", reply(mrp.SCOpcodeSigma2), parkedPeer); err != nil {
+			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", reply(uint8(mrp.SCOpcodeSigma2)), parkedPeer); err != nil {
 				t.Fatalf("handleCase: %v", err)
 			}
 			hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5002)
@@ -250,7 +250,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5003)
-			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", reply(mrp.SCOpcodeSigma2), parkedPeer); err != nil {
+			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", reply(uint8(mrp.SCOpcodeSigma2)), parkedPeer); err != nil {
 				t.Fatalf("handleCase: %v", err)
 			}
 			// What a per-exchange provider's reaper calls for a responder
@@ -282,7 +282,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 					t.Fatal("the first PBKDFParamRequest did not get the slot")
 				}
 				hdr, proto := r.request(mrp.SCOpcodePBKDFParamRequest, 0x5004)
-				if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pbkdf_param_req", reply(mrp.SCOpcodePBKDFParamResponse), parkedPeer); err != nil {
+				if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pbkdf_param_req", reply(uint8(mrp.SCOpcodePBKDFParamResponse)), parkedPeer); err != nil {
 					t.Fatalf("handlePase: %v", err)
 				}
 				r.b.mu.Lock()
@@ -326,7 +326,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			hdr, proto := r.request(mrp.SCOpcodePake1, 0x5006)
-			if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pake1", reply(mrp.SCOpcodePake2), parkedPeer); err != nil {
+			if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pake1", reply(uint8(mrp.SCOpcodePake2)), parkedPeer); err != nil {
 				t.Fatalf("handlePase: %v", err)
 			}
 			hdr, proto = r.request(mrp.SCOpcodePake3, 0x5006)
@@ -370,11 +370,11 @@ func TestUnsecuredRetransmitEntryKeepsItsSchedule(t *testing.T) {
 type sigma2ThenSuccessHandler struct{ noopCaseHandler }
 
 func (sigma2ThenSuccessHandler) ProcessSigma1([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: []byte{0x15, 0x18}}, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{0x15, 0x18}}, nil
 }
 
 func (sigma2ThenSuccessHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
 // sigma2ThenRefusalHandler answers Sigma3 with the failure StatusReport as
@@ -382,7 +382,7 @@ func (sigma2ThenSuccessHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error
 type sigma2ThenRefusalHandler struct{ sigma2ThenSuccessHandler }
 
 func (sigma2ThenRefusalHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)}, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)}, nil
 }
 
 // TestUnsecuredRetransmitTableEvictsItsOldestEntry is the table's rule
@@ -408,7 +408,7 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 		// A secure session's message, tracked before everything else.
 		r.b.outboundReliable.Track(1, 5, 0x6000, []byte{1}, r.peer.LocalAddr(), time.Now())
 		sigma2 := func([]byte) (mrp.HandshakeReply, error) {
-			return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: []byte{0x15, 0x18}}, nil
+			return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{0x15, 0x18}}, nil
 		}
 		for i := range unsecuredEntryLimit {
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x6000+uint16(i)))
@@ -425,7 +425,7 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", sigma2, parkedPeer); err != nil {
 			t.Fatalf("the reply past the bound: %v", err)
 		}
-		if got := r.next(t, "the reply past the bound"); got.Opcode != mrp.SCOpcodeSigma2 || got.ExchangeID != 0x6100 || !got.NeedsAck {
+		if got := r.next(t, "the reply past the bound"); mrp.SCOpcode(got.Opcode) != mrp.SCOpcodeSigma2 || got.ExchangeID != 0x6100 || !got.NeedsAck {
 			t.Errorf("past the bound the peer got opcode %#x on exchange %#x, needs ack %v — want the Sigma2 of exchange 0x6100 with the R flag", got.Opcode, got.ExchangeID, got.NeedsAck)
 		}
 		// … and tracked, in the place of the entry tracked first.
@@ -485,7 +485,7 @@ func TestInitiatedHandshakeIsTrackedAtAFullTable(t *testing.T) {
 		if err := r.b.sendInitiatedUnsecured(peerAddr, 0x0042, 0xE0E0, mrp.SCOpcodeSigma1, []byte{0x15, 0x18}, nil); err != nil {
 			t.Fatalf("sendInitiatedUnsecured: %v", err)
 		}
-		if got := r.next(t, "the Sigma1 this node sends"); got.Opcode != mrp.SCOpcodeSigma1 || !got.NeedsAck {
+		if got := r.next(t, "the Sigma1 this node sends"); mrp.SCOpcode(got.Opcode) != mrp.SCOpcodeSigma1 || !got.NeedsAck {
 			t.Fatalf("the peer got opcode %#x, needs ack %v — want Sigma1 with the R flag", got.Opcode, got.NeedsAck)
 		}
 		if got := r.tracked(t, 0x0042); len(got) != 1 || got[0] != mrp.SCOpcodeSigma1 {
@@ -532,13 +532,13 @@ func TestInitiatedHandshakeKeepsItsFailureReportTracked(t *testing.T) {
 			done <- err
 		}()
 		sigma1Hdr, sigma1 := r.nextMessage(t, "the Sigma1 this node sends")
-		if sigma1.Opcode != mrp.SCOpcodeSigma1 {
+		if mrp.SCOpcode(sigma1.Opcode) != mrp.SCOpcodeSigma1 {
 			t.Fatalf("the peer got opcode %#x, want Sigma1", sigma1.Opcode)
 		}
 		// The peer answers with a Sigma2 that is none.
 		hdr := message.Header{MessageCounter: 77, DestSize: message.DestNodeID, DestNodeID: sigma1Hdr.SourceNodeID}
 		proto := message.ProtocolHeader{
-			Opcode: mrp.SCOpcodeSigma2, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+			Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
 		}
 		datagram := append(headerBytes(hdr), headerBytes(proto)...)

@@ -60,7 +60,7 @@ func TestCASEResponderWhoseStakeWasTakenOverOpensNoSession(t *testing.T) {
 	}
 	reply, err := adapter.ProcessSigma1(sigma1)
 	sigma2 := reply.Payload
-	if err != nil || reply.Opcode != mrp.SCOpcode(mrp.SCOpcodeSigma2) {
+	if err != nil || reply.Opcode != mrp.SCOpcodeSigma2 {
 		t.Fatalf("Sigma1 answered with opcode %#x, %v; want Sigma2", reply.Opcode, err)
 	}
 	staked := bridgeseam.CaseResponder(adapter).SessionID()

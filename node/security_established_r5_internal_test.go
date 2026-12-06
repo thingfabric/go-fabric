@@ -81,7 +81,7 @@ func TestCASEResponderInstallsTheSigma3SessionDespiteAResumeMeanwhile(t *testing
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
 	_, pickup := a.ProcessSigma3(s3)
-	if resumeOp != mrp.SCOpcodeSigma2Resume {
+	if mrp.SCOpcode(resumeOp) != mrp.SCOpcodeSigma2Resume {
 		t.Fatalf("the interleaved resume answered %#x; the test checks nothing", resumeOp)
 	}
 	res, ok := initiator.Result()

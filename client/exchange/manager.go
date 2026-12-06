@@ -717,7 +717,7 @@ func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 				ProtocolID: mrp.SecureChannelProtocolID,
 				Protocol:   uint16(mrp.SecureChannelStatusCloseSession),
 			}
-			if err := x.Send(ctx, mrp.SCOpcodeStatusReport, report.Encode(), SendOptions{SuppressAck: true}); err != nil {
+			if err := x.Send(ctx, uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{SuppressAck: true}); err != nil {
 				m.log.Debug("matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.Any("err", err))
 			}
 			x.Close()
@@ -1311,7 +1311,7 @@ func (m *Manager) handlerFor(s *Session, msg *Message) ProtocolHandler {
 		if s.secure != nil || !s.inbound {
 			return nil
 		}
-		switch msg.Opcode {
+		switch mrp.SCOpcode(msg.Opcode) {
 		case mrp.SCOpcodeSigma1:
 			return m.handler(mrp.SecureChannelProtocolID)
 		case mrp.SCOpcodePBKDFParamRequest:
@@ -1323,6 +1323,7 @@ func (m *Manager) handlerFor(s *Session, msg *Message) ProtocolHandler {
 			if set {
 				return m.receiveCheckIn
 			}
+		default:
 		}
 		return nil
 	}
@@ -1405,7 +1406,7 @@ func busyWait(running *Exchange) uint16 {
 	wait := busyDefaultWait
 	if running != nil {
 		running.mu.Lock()
-		if running.sentOpcode == mrp.SCOpcodeSigma2 && running.waitTimeout > 0 {
+		if mrp.SCOpcode(running.sentOpcode) == mrp.SCOpcodeSigma2 && running.waitTimeout > 0 {
 			wait = running.waitTimeout
 		}
 		running.mu.Unlock()
@@ -1463,7 +1464,7 @@ func (m *Manager) sendBusy(x *Exchange, _ *Message) {
 	var data [2]byte
 	binary.LittleEndian.PutUint16(data[:], wait)
 	report := mrp.StatusReport{General: mrp.GeneralStatusBusy, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusBusy), Data: data[:]}
-	if err := x.Send(context.Background(), mrp.SCOpcodeStatusReport, report.Encode(), SendOptions{}); err != nil {
+	if err := x.Send(context.Background(), uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{}); err != nil {
 		m.log.Debug("matter.controller.busy_answer_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))
 	}
 }
@@ -1475,7 +1476,7 @@ func (m *Manager) sendBusy(x *Exchange, _ *Message) {
 // exchange closes.
 func (m *Manager) refusePASE(x *Exchange, _ *Message) {
 	report := mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusInvalidParam)}
-	if err := x.Send(context.Background(), mrp.SCOpcodeStatusReport, report.Encode(), SendOptions{}); err != nil {
+	if err := x.Send(context.Background(), uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{}); err != nil {
 		m.log.Debug("matter.controller.pase_refusal_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))
 	}
 }
@@ -1485,7 +1486,7 @@ func (m *Manager) refusePASE(x *Exchange, _ *Message) {
 func (m *Manager) sendAck(s *Session, msg *Message, dest uint64) {
 	proto := message.ProtocolHeader{
 		Initiator:  !msg.Initiator,
-		Opcode:     mrp.StandaloneAckOpcode,
+		Opcode:     uint8(mrp.StandaloneAckOpcode),
 		ExchangeID: msg.ExchangeID,
 		ProtocolID: mrp.SecureChannelProtocolID,
 		HasAck:     true,
@@ -1696,7 +1697,7 @@ func (m *Manager) accept(s *Session, msg *Message) *Exchange { return m.acceptAs
 // the bound does not count).
 func (m *Manager) acceptAs(s *Session, msg *Message, countHandshake bool) *Exchange {
 	x := newExchange(m, s, msg.ExchangeID, msg.ProtocolID, false, Options{})
-	handshake := countHandshake && s.inbound && s.secure == nil && msg.ProtocolID == mrp.SecureChannelProtocolID && msg.Opcode == mrp.SCOpcodeSigma1
+	handshake := countHandshake && s.inbound && s.secure == nil && msg.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(msg.Opcode) == mrp.SCOpcodeSigma1
 	m.mu.Lock()
 	m.exchanges[exchangeKey{s, x.index}] = x
 	m.mu.Unlock()
@@ -1728,7 +1729,7 @@ func (m *Manager) acceptAs(s *Session, msg *Message, countHandshake bool) *Excha
 // the exchange, so an ack the message asked for goes out.
 func (m *Manager) handleSecureChannel(x *Exchange, msg *Message) {
 	switch {
-	case msg.Opcode == mrp.SCOpcodeStatusReport:
+	case msg.isStatusReport():
 		r, ok := mrp.DecodeStatusReport(msg.Payload)
 		if !ok || r.General != mrp.GeneralStatusSuccess || mrp.SecureChannelStatusCode(r.Protocol) != mrp.SecureChannelStatusCloseSession {
 			m.log.Debug("matter.controller.secure_channel.ignored_status",

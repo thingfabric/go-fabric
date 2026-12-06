@@ -47,7 +47,7 @@ func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	}
 	reply1, taken1, err := a.processSigma1(s1)
 	op, s2 := uint8(reply1.Opcode), reply1.Payload
-	if err != nil || op != mrp.SCOpcodeSigma2 {
+	if err != nil || mrp.SCOpcode(op) != mrp.SCOpcodeSigma2 {
 		t.Fatalf("Sigma1: opcode %#x, err %v; want a Sigma2", op, err)
 	}
 	if taken1.peer == nil || *taken1.peer != stated {

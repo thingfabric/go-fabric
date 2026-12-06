@@ -83,7 +83,7 @@ func pbkdfParamRequestAnswered(t *testing.T, addr string) bool {
 	_, _ = rand.Read(ids[:])
 	hdr := message.Header{MessageCounter: datatype.MessageCounter(binary.BigEndian.Uint32(ids[:4])), HasSourceNodeID: true, SourceNodeID: binary.BigEndian.Uint64(ids[4:]) | 1}
 	proto := message.ProtocolHeader{
-		Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodePBKDFParamRequest,
+		Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodePBKDFParamRequest),
 		ExchangeID: 0x7777, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	datagram := append(headerBytes(hdr), headerBytes(proto)...)
@@ -110,7 +110,7 @@ func pbkdfParamRequestAnswered(t *testing.T, addr string) bool {
 		if err != nil {
 			continue
 		}
-		if p.Opcode == mrp.SCOpcodePBKDFParamResponse {
+		if mrp.SCOpcode(p.Opcode) == mrp.SCOpcodePBKDFParamResponse {
 			return true
 		}
 	}

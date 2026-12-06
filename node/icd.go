@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // ICDOperatingMode is an ICD's operating mode: a Short Idle Time or a Long
@@ -223,7 +224,7 @@ func (n *Node) wireICD() {
 			}
 			return br.ResolveOperationalAddress(ctx, f.identity.CompressedFabricID, peerNodeID)
 		},
-		SendUnsecured: func(_ context.Context, addr *net.UDPAddr, opcode uint8, payload []byte) (bool, error) {
+		SendUnsecured: func(_ context.Context, addr *net.UDPAddr, opcode mrp.SCOpcode, payload []byte) (bool, error) {
 			if err := br.SendUnsecured(addr, opcode, payload); err != nil {
 				return false, err
 			}

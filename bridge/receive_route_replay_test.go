@@ -137,7 +137,7 @@ func receivesAckFor(t *testing.T, h *secureHarness, conn deadlineConn, counter d
 		if err != nil {
 			continue
 		}
-		if proto.Opcode == mrp.StandaloneAckOpcode && proto.HasAck && proto.AckCounter == counter {
+		if mrp.SCOpcode(proto.Opcode) == mrp.StandaloneAckOpcode && proto.HasAck && proto.AckCounter == counter {
 			return true
 		}
 	}

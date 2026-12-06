@@ -96,7 +96,7 @@ func (h *harness) sigma1(t *testing.T, addr string) unsecured {
 	for {
 		d := h.udp.nextTo(t, addr)
 		u := decodeUnsecured(t, d.bytes)
-		if u.proto.Opcode != mrp.SCOpcodeSigma1 {
+		if mrp.SCOpcode(u.proto.Opcode) != mrp.SCOpcodeSigma1 {
 			continue
 		}
 		h.mu.Lock()
@@ -125,7 +125,7 @@ func (h *harness) noSigma1(t *testing.T, addr string) {
 			h.mu.Lock()
 			seen := h.seen[uint32(u.hdr.MessageCounter)]
 			h.mu.Unlock()
-			if d.to.String() == addr && u.proto.Opcode == mrp.SCOpcodeSigma1 && !seen {
+			if d.to.String() == addr && mrp.SCOpcode(u.proto.Opcode) == mrp.SCOpcodeSigma1 && !seen {
 				t.Fatalf("unexpected Sigma1 to %s", addr)
 			}
 		default:
@@ -135,13 +135,13 @@ func (h *harness) noSigma1(t *testing.T, addr string) {
 }
 
 // reply answers a Sigma1 on its exchange, acknowledging it.
-func (h *harness) reply(to unsecured, from string, opcode uint8, payload []byte) {
+func (h *harness) reply(to unsecured, from string, opcode mrp.SCOpcode, payload []byte) {
 	h.mu.Lock()
 	h.counter++
 	c := h.counter
 	h.mu.Unlock()
 	hdr := message.Header{MessageCounter: c, DestSize: message.DestNodeID, DestNodeID: to.hdr.SourceNodeID}
-	proto := message.ProtocolHeader{Opcode: opcode, ExchangeID: to.proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: to.hdr.MessageCounter}
+	proto := message.ProtocolHeader{Opcode: uint8(opcode), ExchangeID: to.proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: to.hdr.MessageCounter}
 	b := append(headerBytes(hdr), headerBytes(proto)...)
 	h.mgr.HandleDatagram(append(b, payload...), udpAddr(from))
 }

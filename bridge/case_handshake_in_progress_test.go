@@ -35,7 +35,7 @@ func TestMessagesUnderAHandshakeInProgressChangeNothing(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name    string
-		opcode  uint8
+		opcode  mrp.SCOpcode
 		foreign bool
 	}{
 		{"a Sigma1 that does not decode, through a provider", mrp.SCOpcodeSigma1, false},
@@ -88,7 +88,7 @@ func TestMessagesUnderAHandshakeInProgressChangeNothing(t *testing.T) {
 // read A3).
 func TestAcknowledgingMessagesUnderAHandshakeInProgressChangeNothing(t *testing.T) {
 	t.Parallel()
-	for _, opcode := range []uint8{mrp.SCOpcodeSigma1, mrp.SCOpcodeSigma2Resume} {
+	for _, opcode := range []mrp.SCOpcode{mrp.SCOpcodeSigma1, mrp.SCOpcodeSigma2Resume} {
 		for _, afterAck := range []bool{false, true} {
 			name := fmt.Sprintf("provider opcode=%#x after-standalone-ack=%t", opcode, afterAck)
 			t.Run(name, func(t *testing.T) {

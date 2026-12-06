@@ -75,7 +75,7 @@ func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 		if !ok {
 			t.Fatal("the StatusResponse ending the report exchange was not acknowledged")
 		}
-		if ack.ProtocolID != mrp.SecureChannelProtocolID || ack.Opcode != mrp.StandaloneAckOpcode || !ack.HasAck || ack.ExchangeID != proto.ExchangeID {
+		if ack.ProtocolID != mrp.SecureChannelProtocolID || mrp.SCOpcode(ack.Opcode) != mrp.StandaloneAckOpcode || !ack.HasAck || ack.ExchangeID != proto.ExchangeID {
 			t.Fatalf("got %+v, want a standalone ack on exchange %d", ack, proto.ExchangeID)
 		}
 	})

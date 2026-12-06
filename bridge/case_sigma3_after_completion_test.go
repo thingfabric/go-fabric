@@ -425,7 +425,7 @@ func TestSigma3AfterCompletionKeepsTheSuccessReportPending(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
-		opcode uint8
+		opcode mrp.SCOpcode
 	}{
 		{"a Sigma3 through a provider", mrp.SCOpcodeSigma3},
 		{"a Sigma2_Resume through a provider", mrp.SCOpcodeSigma2Resume},
@@ -623,7 +623,7 @@ func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 			for i, step := range []struct {
 				opcode  uint8
 				payload []byte
-			}{{mrp.SCOpcodeSigma1, c.sigma1}, {mrp.SCOpcodeSigma3, c.sigma3}} {
+			}{{uint8(mrp.SCOpcodeSigma1), c.sigma1}, {uint8(mrp.SCOpcodeSigma3), c.sigma3}} {
 				hdr := &message.Header{MessageCounter: datatype.MessageCounter(0x7000 + i), HasSourceNodeID: true, SourceNodeID: completedCaseInitiator}
 				proto := message.ProtocolHeader{Initiator: true, Opcode: step.opcode, ExchangeID: datatype.ExchangeID(completedCaseExchange), ProtocolID: mrp.SecureChannelProtocolID}
 				if err := c.r.b.dispatchSecureChannel(route, hdr, proto, step.payload); err != nil {

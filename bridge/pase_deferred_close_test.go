@@ -107,7 +107,7 @@ func (r *deferredRevokeRig) ackResponse(t *testing.T) {
 	t.Helper()
 	d := r.fromPeer(t, message.ProtocolHeader{
 		Initiator: true, HasAck: true, AckCounter: datatype.MessageCounter(r.responseCount),
-		Opcode: mrp.StandaloneAckOpcode, ExchangeID: datatype.ExchangeID(r.responseExch), ProtocolID: mrp.SecureChannelProtocolID,
+		Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: datatype.ExchangeID(r.responseExch), ProtocolID: mrp.SecureChannelProtocolID,
 	}, nil)
 	if err := r.dev.br.dispatch(context.Background(), d, r.peerAddr); err != nil {
 		t.Fatalf("dispatch ack: %v", err)
@@ -306,7 +306,7 @@ func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 			t.Logf("dispatch duplicate: %v", err)
 		}
 		got := r.peer.read(t)
-		if len(got) != 1 || got[0].proto.Opcode != mrp.StandaloneAckOpcode || got[0].proto.ExchangeID != 0x0101 {
+		if len(got) != 1 || mrp.SCOpcode(got[0].proto.Opcode) != mrp.StandaloneAckOpcode || got[0].proto.ExchangeID != 0x0101 {
 			t.Fatalf("the duplicate got %+v, want one standalone ack on exchange 0x0101", got)
 		}
 		r.ackResponse(t)

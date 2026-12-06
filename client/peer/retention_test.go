@@ -656,7 +656,7 @@ func TestIssue507_NewAddressBesideTheAnchor(t *testing.T) {
 		seen := map[string]bool{}
 		for !seen[addr9] || !seen[addr1] {
 			d := h.udp.next(t)
-			if decodeUnsecured(t, d.bytes).proto.Opcode == mrp.SCOpcodeSigma1 {
+			if mrp.SCOpcode(decodeUnsecured(t, d.bytes).proto.Opcode) == mrp.SCOpcodeSigma1 {
 				seen[d.to.String()] = true
 			}
 		}

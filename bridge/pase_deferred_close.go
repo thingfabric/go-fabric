@@ -368,7 +368,7 @@ func (b *Bridge) refuseOnClosingPASE(hdr *message.Header, proto message.Protocol
 	if !proto.Initiator || !b.paseCloseDeferred(hdr.SessionID) {
 		return false
 	}
-	if proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode {
+	if isStandaloneAck(proto) {
 		return false
 	}
 	if b.peerExchangeHeld(hdr.SessionID, proto.ExchangeID) {

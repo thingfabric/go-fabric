@@ -17,10 +17,10 @@ import (
 
 // sendAtCounter is pipelinePeer.send with an explicit message counter, so a
 // retransmission carries the counter of the message it repeats.
-func sendAtCounter(p *pipelinePeer, counter datatype.MessageCounter, opcode uint8, exchangeID datatype.ExchangeID, payload []byte, ack *datatype.MessageCounter) error {
+func sendAtCounter(p *pipelinePeer, counter datatype.MessageCounter, opcode mrp.SCOpcode, exchangeID datatype.ExchangeID, payload []byte, ack *datatype.MessageCounter) error {
 	hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: uint64(p.nodeID)}
 	proto := message.ProtocolHeader{
-		Initiator: true, NeedsAck: true, Opcode: opcode,
+		Initiator: true, NeedsAck: true, Opcode: uint8(opcode),
 		ExchangeID: exchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	if ack != nil {

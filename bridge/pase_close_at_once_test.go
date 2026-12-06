@@ -298,7 +298,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		got = append(got, readPeerDatagrams(t, peerConn, b.LocalAddr(), 300*time.Millisecond, peers)...)
 		for _, d := range got {
 			if d.sessionID == datatype.SessionID(pasePeerSession) && d.proto.ProtocolID == mrp.SecureChannelProtocolID &&
-				d.proto.Opcode == mrp.SCOpcodeStatusReport {
+				mrp.SCOpcode(d.proto.Opcode) == mrp.SCOpcodeStatusReport {
 				t.Errorf("(c) a CloseSession went out on the PASE session cleared by CommissioningComplete")
 			}
 		}

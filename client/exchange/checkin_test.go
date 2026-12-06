@@ -25,7 +25,7 @@ func TestCheckInReachesTheReceiver(t *testing.T) {
 		m, conn, _ := newTestManager(t, Config{})
 		checkIn := func(counter datatype.MessageCounter) {
 			hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: 0xBBBB}
-			proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodeIcdCheckIn, ExchangeID: datatype.ExchangeID(0x5000 + uint16(counter)), ProtocolID: mrp.SecureChannelProtocolID}
+			proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodeIcdCheckIn), ExchangeID: datatype.ExchangeID(0x5000 + uint16(counter)), ProtocolID: mrp.SecureChannelProtocolID}
 			m.HandleMessage(append(append(headerBytes(hdr), headerBytes(proto)...), 0x01, 0x02, 0x03), peerAddr)
 		}
 

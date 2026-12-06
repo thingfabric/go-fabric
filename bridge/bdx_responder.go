@@ -202,7 +202,7 @@ func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, p
 	if hdr.SessionID == 0 || !proto.Initiator {
 		return false
 	}
-	if proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode {
+	if isStandaloneAck(proto) {
 		return false
 	}
 	key := secureExchangeKey{sessionID: hdr.SessionID, exchangeID: proto.ExchangeID}

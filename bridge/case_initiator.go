@@ -308,7 +308,7 @@ func (b *Bridge) livePeerLink(fabricIndex datatype.FabricIndex, peerNodeID datat
 // initiatedMessage is one Secure-Channel message the peer sent on an
 // exchange this node opened.
 type initiatedMessage struct {
-	opcode  uint8
+	opcode  mrp.SCOpcode
 	counter datatype.MessageCounter
 	payload []byte
 }
@@ -331,7 +331,8 @@ type initiatedExchange struct {
 // packages/protocol/src/protocol/ExchangeManager.ts:306-312 at db021da0) and
 // the exchange inside it (:398-401), as the responder side does here.
 func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
-	if proto.Initiator || hdr.SessionID != 0 || proto.Opcode == mrp.StandaloneAckOpcode {
+	op := mrp.SCOpcode(proto.Opcode)
+	if proto.Initiator || hdr.SessionID != 0 || op == mrp.StandaloneAckOpcode {
 		return false
 	}
 	raw, ok := b.resumption.initiated.Load(handshakeKeyOf(hdr, proto.ExchangeID))
@@ -343,7 +344,7 @@ func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto messag
 		return false
 	}
 	select {
-	case ex.ch <- initiatedMessage{opcode: proto.Opcode, counter: hdr.MessageCounter, payload: append([]byte(nil), payload...)}:
+	case ex.ch <- initiatedMessage{opcode: op, counter: hdr.MessageCounter, payload: append([]byte(nil), payload...)}:
 	default: // a retransmitted duplicate while the handshake is busy; MRP re-sends it
 	}
 	return true
@@ -429,6 +430,9 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeStatusReport, ok, &reply.counter); err != nil {
 			b.logger.Debug("matter.case.initiator.resume_success_send", slog.Any("err", err))
 		}
+	default:
+		// A Success StatusReport ended the wait; the result check below
+		// decides.
 	}
 
 	result, ok := init.Initiator.Result()
@@ -455,7 +459,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 // awaitInitiated waits for the next message on the exchange. A
 // StatusReport always ends the wait; with opcodes given, any other opcode
 // is skipped as a stray retransmission.
-func awaitInitiated(ctx context.Context, ex *initiatedExchange, opcodes ...uint8) (initiatedMessage, error) {
+func awaitInitiated(ctx context.Context, ex *initiatedExchange, opcodes ...mrp.SCOpcode) (initiatedMessage, error) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -519,7 +523,7 @@ func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID datatype.ExchangeID
 // entry and never leaves a new message untracked ([unsecuredEntryLimit]).
 // ackCounter, when non-nil, piggybacks the acknowledgement of the peer's
 // last message and discharges the pump's standalone-ack obligation for it.
-func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, opcode uint8, payload []byte, ackCounter *datatype.MessageCounter) error {
+func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, opcode mrp.SCOpcode, payload []byte, ackCounter *datatype.MessageCounter) error {
 	b.mu.RLock()
 	listener := b.listener
 	tracker := b.outboundReliable
@@ -529,7 +533,7 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.E
 	}
 	proto := message.ProtocolHeader{
 		Initiator:  true,
-		Opcode:     opcode,
+		Opcode:     uint8(opcode),
 		ExchangeID: exchangeID,
 		ProtocolID: mrp.SecureChannelProtocolID,
 		NeedsAck:   tracker != nil,
@@ -581,7 +585,7 @@ func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID datatype.Exchang
 	}
 	proto := message.ProtocolHeader{
 		Initiator:  true,
-		Opcode:     mrp.StandaloneAckOpcode,
+		Opcode:     uint8(mrp.StandaloneAckOpcode),
 		ExchangeID: exchangeID,
 		ProtocolID: mrp.SecureChannelProtocolID,
 		HasAck:     true,

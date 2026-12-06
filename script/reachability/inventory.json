@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11125,
+  "entry_points": 11124,
   "initializers": 382,
   "entry_packages": [
     ".",
@@ -305,8 +305,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28556,
-    "reachable": 22103,
+    "total_exported": 28550,
+    "reachable": 22097,
     "whitelisted": 6433,
     "unreachable": 20
   },
@@ -488,7 +488,7 @@
       "package": "node",
       "identifier": "ICD.OnModeChangeAsync",
       "file": "node/icd.go",
-      "line": 320,
+      "line": 321,
       "kind": "method"
     },
     {
@@ -6602,7 +6602,7 @@
       "identifier": "TestPipelinePeerSkipsAStrayDatagram",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/unsecured_flood_pipeline_test.go",
-      "line": 394
+      "line": 395
     },
     {
       "package": "bridge",
@@ -8268,7 +8268,7 @@
       "identifier": "TestSigma1FloodDoesNotStopLegitimateHandshakes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/unsecured_flood_pipeline_test.go",
-      "line": 158
+      "line": 159
     },
     {
       "package": "bridge",
@@ -8415,7 +8415,7 @@
       "identifier": "TestSigma3WithoutABegunRecordAsksNoProvider",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_noop_test.go",
-      "line": 176
+      "line": 177
     },
     {
       "package": "bridge",
@@ -8947,63 +8947,63 @@
       "identifier": "TestSubscriptionResumption_DisabledRecordsNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 944
+      "line": 945
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_FabricRemovalForgetsRows",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 973
+      "line": 974
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_InvalidSubscriptionDropsTheRecord",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 824
+      "line": 825
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_PeerReplacingSubscriptionForgetsIt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 993
+      "line": 994
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_PeerThatSubscribesIsSkipped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 898
+      "line": 899
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_RestartEndToEnd",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 729
+      "line": 730
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_RestartEndToEndWithMRP",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 739
+      "line": 740
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_SilentPeerStopsThatPeersLoop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 1022
+      "line": 1023
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_UnreachablePeerIsDropped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 860
+      "line": 861
     },
     {
       "package": "bridge",
@@ -26363,7 +26363,7 @@
       "identifier": "TestCommissionTellsTheRaceItsDeviceAnswered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/race_answer_test.go",
-      "line": 114
+      "line": 115
     },
     {
       "package": "controller/commissioner",

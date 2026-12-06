@@ -660,7 +660,7 @@ func (b *Bridge) deliverInitiatedSecure(hdr *message.Header, proto message.Proto
 	if hdr.SessionID == 0 || proto.Initiator {
 		return false
 	}
-	if proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode {
+	if isStandaloneAck(proto) {
 		return false
 	}
 	raw, ok := b.resumption.initiated.Load(secureExchangeKey{sessionID: hdr.SessionID, exchangeID: proto.ExchangeID})

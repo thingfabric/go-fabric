@@ -78,7 +78,7 @@ func TestSecureChannelMessengerStatusReportsThatMustNotBeReliable(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ph.Opcode != mrp.SCOpcodeStatusReport || ph.NeedsAck {
+		if mrp.SCOpcode(ph.Opcode) != mrp.SCOpcodeStatusReport || ph.NeedsAck {
 			t.Fatalf("opcode %#x NeedsAck=%v, want a StatusReport with the R flag clear", ph.Opcode, ph.NeedsAck)
 		}
 	})

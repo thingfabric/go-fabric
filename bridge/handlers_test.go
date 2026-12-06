@@ -152,7 +152,7 @@ func TestCaseAdapter_Sigma2ResumeNotImplemented(t *testing.T) {
 // sides use passcode 20202021 + the canonical salt and bind their
 // SPAKE2+ context to the negotiated PBKDFParam wire bytes per
 // Matter §4.13.4.
-func paseRoundTrip(t *testing.T, a *PaseAdapter) (opcode uint8, body []byte, err error) {
+func paseRoundTrip(t *testing.T, a *PaseAdapter) (opcode mrp.SCOpcode, body []byte, err error) {
 	t.Helper()
 	pake3 := paseHandshakeToPake3(t, a)
 	return replyParts(a.ProcessPake3(pake3))

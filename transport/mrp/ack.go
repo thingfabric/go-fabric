@@ -24,36 +24,36 @@ const (
 
 	// SCOpcodeMsgCounterSyncReq / Rsp — counter-sync (group-only;
 	// not used for unicast).
-	SCOpcodeMsgCounterSyncReq uint8 = 0x00
-	SCOpcodeMsgCounterSyncRsp uint8 = 0x01
+	SCOpcodeMsgCounterSyncReq SCOpcode = 0x00
+	SCOpcodeMsgCounterSyncRsp SCOpcode = 0x01
 
 	// StandaloneAckOpcode is the Secure Channel opcode that carries
 	// nothing but an acknowledgement.
-	StandaloneAckOpcode uint8 = 0x10
+	StandaloneAckOpcode SCOpcode = 0x10
 
 	// PBKDF param + PASE Spake2+ exchange opcodes (Spec §4.13).
-	SCOpcodePBKDFParamRequest  uint8 = 0x20
-	SCOpcodePBKDFParamResponse uint8 = 0x21
-	SCOpcodePake1              uint8 = 0x22
-	SCOpcodePake2              uint8 = 0x23
-	SCOpcodePake3              uint8 = 0x24
-	SCOpcodePakeFinished       uint8 = 0x25
+	SCOpcodePBKDFParamRequest  SCOpcode = 0x20
+	SCOpcodePBKDFParamResponse SCOpcode = 0x21
+	SCOpcodePake1              SCOpcode = 0x22
+	SCOpcodePake2              SCOpcode = 0x23
+	SCOpcodePake3              SCOpcode = 0x24
+	SCOpcodePakeFinished       SCOpcode = 0x25
 
 	// CASE Sigma exchange opcodes (Spec §4.14).
-	SCOpcodeSigma1       uint8 = 0x30
-	SCOpcodeSigma2       uint8 = 0x31
-	SCOpcodeSigma3       uint8 = 0x32
-	SCOpcodeSigma2Resume uint8 = 0x33
+	SCOpcodeSigma1       SCOpcode = 0x30
+	SCOpcodeSigma2       SCOpcode = 0x31
+	SCOpcodeSigma3       SCOpcode = 0x32
+	SCOpcodeSigma2Resume SCOpcode = 0x33
 
 	// StatusReport carries protocol-level errors / warnings outside
 	// the IM status surface (Spec §4.10.4).
-	SCOpcodeStatusReport uint8 = 0x40
+	SCOpcodeStatusReport SCOpcode = 0x40
 
 	// SCOpcodeIcdCheckIn is the ICD Check-In message an intermittently
 	// connected device sends unsecured and unreliably to a registered
 	// client (Spec §4.22.3; matter.js SecureMessageType.IcdCheckInMessage,
 	// IcdCheckInSender.ts:64).
-	SCOpcodeIcdCheckIn uint8 = 0x50
+	SCOpcodeIcdCheckIn SCOpcode = 0x50
 
 	// DefaultStandaloneAckDelay is the typical piggyback grace window
 	// before a sender must emit a standalone ACK. Matter §4.12.7 leaves

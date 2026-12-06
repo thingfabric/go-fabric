@@ -61,7 +61,7 @@ func (p *pipelinePeer) none(d time.Duration, what string) {
 			continue
 		}
 		proto, _, err := message.UnmarshalProtocolHeader(buf[hl:n])
-		if err != nil || proto.Opcode == mrp.StandaloneAckOpcode {
+		if err != nil || mrp.SCOpcode(proto.Opcode) == mrp.StandaloneAckOpcode {
 			continue
 		}
 		p.t.Fatalf("%s: the bridge answered with opcode %#x", what, proto.Opcode)
@@ -204,7 +204,7 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		b.holdHandshake(route, key, true)
 		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		hdr := &message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0x2222}
-		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodeStatusReport, ExchangeID: key.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID}
+		proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: key.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID}
 		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
 		b.routeBindMu.Lock()
 		_, held := r.handshakes[key.ExchangeID]
@@ -212,7 +212,7 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		if !held {
 			t.Fatal("a failure report of another initiator released the hold")
 		}
-		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeStatusReport), Payload: failure}, nil)
+		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
 		b.routeBindMu.Lock()
 		_, held = r.handshakes[key.ExchangeID]
 		b.routeBindMu.Unlock()

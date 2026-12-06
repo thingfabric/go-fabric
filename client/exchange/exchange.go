@@ -41,11 +41,11 @@ type Message struct {
 }
 
 func (m *Message) isStandaloneAck() bool {
-	return m.ProtocolID == mrp.SecureChannelProtocolID && m.Opcode == mrp.StandaloneAckOpcode
+	return m.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(m.Opcode) == mrp.StandaloneAckOpcode
 }
 
 func (m *Message) isStatusReport() bool {
-	return m.ProtocolID == mrp.SecureChannelProtocolID && m.Opcode == mrp.SCOpcodeStatusReport
+	return m.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(m.Opcode) == mrp.SCOpcodeStatusReport
 }
 
 // Options configures [Manager.Initiate] — matter.js
@@ -552,6 +552,12 @@ func (x *Exchange) reportsPeerLoss(suppressed bool) bool {
 	return !x.suppressPeerLoss && !x.session.suppressPeerLoss && !suppressed && x.receivedCount == 0
 }
 
+// transmitAckLocked sends a standalone ack of counter, its result
+// discarded as at every standalone ack of the exchange.
+func (x *Exchange) transmitAckLocked(counter *datatype.MessageCounter) {
+	_, _ = x.transmitLocked(uint8(mrp.StandaloneAckOpcode), nil, counter)
+}
+
 // transmitLocked frames and sends one message. ackFor is the counter a
 // standalone ack acknowledges, nil for any other message. It returns the
 // pending entry of a reliable message.
@@ -565,7 +571,7 @@ func (x *Exchange) transmitLocked(opcode uint8, payload []byte, ackFor *datatype
 	}
 	requiresAck := !x.sendOpts.SuppressAck && !isAck && usesMRP
 	protocol := x.protocol
-	if isAck || opcode == mrp.SCOpcodeStatusReport {
+	if isAck || mrp.SCOpcode(opcode) == mrp.SCOpcodeStatusReport {
 		protocol = mrp.SecureChannelProtocolID
 	}
 	if x.sentToAck != nil && !isAck {
@@ -973,7 +979,7 @@ func (x *Exchange) onMessageReceived(msg *Message, duplicate bool) {
 		if old := x.receivedToAck; old != nil {
 			x.stopAckTimerLocked()
 			x.receivedToAck = nil
-			_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &old.Counter)
+			x.transmitAckLocked(&old.Counter)
 		}
 		x.receivedToAck = msg
 		x.ackTimer = x.m.clock.AfterFunc(StandaloneAckTimeout, func() { x.ackTimeout(msg) })
@@ -1036,7 +1042,7 @@ func (x *Exchange) onDuplicateLocked(msg *Message) {
 			}
 			x.mu.Lock()
 		}
-		_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &msg.Counter)
+		x.transmitAckLocked(&msg.Counter)
 	}
 	x.mu.Unlock()
 }
@@ -1051,7 +1057,7 @@ func (x *Exchange) ackTimeout(msg *Message) {
 	}
 	x.receivedToAck = nil
 	x.ackTimer = nil
-	_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &msg.Counter)
+	x.transmitAckLocked(&msg.Counter)
 }
 
 // sendStandaloneAckFor acknowledges msg when it asks for it
@@ -1062,7 +1068,7 @@ func (x *Exchange) sendStandaloneAckFor(msg *Message) {
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &msg.Counter)
+	x.transmitAckLocked(&msg.Counter)
 }
 
 // Next waits for the peer's next message on the exchange — matter.js
@@ -1148,7 +1154,7 @@ func (x *Exchange) Close() {
 	if old := x.receivedToAck; old != nil {
 		x.stopAckTimerLocked()
 		x.receivedToAck = nil
-		_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &old.Counter)
+		x.transmitAckLocked(&old.Counter)
 	}
 	if x.sentToAck == nil {
 		x.mu.Unlock()
@@ -1193,7 +1199,7 @@ func (x *Exchange) abort(cause error) {
 	if old := x.receivedToAck; old != nil && x.used {
 		x.stopAckTimerLocked()
 		x.receivedToAck = nil
-		_, _ = x.transmitLocked(mrp.StandaloneAckOpcode, nil, &old.Counter)
+		x.transmitAckLocked(&old.Counter)
 	}
 	x.mu.Unlock()
 	x.finalClose(cause)

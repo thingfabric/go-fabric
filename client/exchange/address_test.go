@@ -125,7 +125,7 @@ func TestNewExchangeMovesSessionToSource(t *testing.T) {
 		t.Fatal("observer not told of the move")
 	}
 	d := conn.next(t)
-	if ack := p.decode(t, d.bytes); ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.ExchangeID != 0x6101 {
+	if ack := p.decode(t, d.bytes); mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode || ack.proto.ExchangeID != 0x6101 {
 		t.Fatalf("ack %+v", ack.proto)
 	}
 	if d.to != other {

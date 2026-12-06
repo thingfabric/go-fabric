@@ -61,10 +61,10 @@ func TestExchangeIDsAreConsecutiveAndIndexedApart(t *testing.T) {
 		// The peer opens its own exchange with x1's id: not ours.
 		p.counter++
 		hdr := message.Header{MessageCounter: p.counter, HasSourceNodeID: true, SourceNodeID: 0x5555}
-		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeStatusReport, ExchangeID: x1.ID(), ProtocolID: 0}
+		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: x1.ID(), ProtocolID: 0}
 		m.HandleMessage(append(headerBytes(hdr), headerBytes(proto)...), peerAddr)
 		ack := decodeUnsecured(t, conn.next(t).bytes)
-		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.Initiator || !ack.proto.HasAck || ack.proto.AckCounter != p.counter ||
+		if mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode || ack.proto.Initiator || !ack.proto.HasAck || ack.proto.AckCounter != p.counter ||
 			ack.hdr.DestSize != message.DestNodeID || ack.hdr.DestNodeID != 0x5555 {
 			t.Fatalf("unsolicited ack = %+v / %+v", ack.hdr, ack.proto)
 		}
@@ -115,7 +115,7 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 		m, conn, clock := newTestManager(t, Config{})
 		s, p := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
-		done := sendAsync(x, mrp.SCOpcodePBKDFParamRequest, []byte{1, 2}, SendOptions{})
+		done := sendAsync(x, uint8(mrp.SCOpcodePBKDFParamRequest), []byte{1, 2}, SendOptions{})
 		first := decodeUnsecured(t, conn.nextOn(t, x).bytes)
 		if !first.proto.Initiator || !first.proto.NeedsAck || first.proto.HasAck || first.proto.ExchangeID != x.ID() ||
 			!first.hdr.HasSourceNodeID || datatype.NodeID(first.hdr.SourceNodeID) != s.NodeID() || first.hdr.SessionID != 0 {
@@ -125,7 +125,7 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 			t.Fatal("HasUnackedMessage false while waiting for the ack")
 		}
 		// The response acknowledges and itself asks for an ack.
-		c := p.reply(x.ID(), 0, mrp.SCOpcodePBKDFParamResponse, true, counterPtr(first.hdr.MessageCounter), []byte{3})
+		c := p.reply(x.ID(), 0, uint8(mrp.SCOpcodePBKDFParamResponse), true, counterPtr(first.hdr.MessageCounter), []byte{3})
 		if err := waitErr(t, done); err != nil {
 			t.Fatalf("Send: %v", err)
 		}
@@ -133,12 +133,12 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 			t.Fatal("HasUnackedMessage true after the ack")
 		}
 		msg, err := x.Next(context.Background(), ReceiveOptions{})
-		if err != nil || msg.Opcode != mrp.SCOpcodePBKDFParamResponse || string(msg.Payload) != "\x03" {
+		if err != nil || mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse || string(msg.Payload) != "\x03" {
 			t.Fatalf("Next = %+v, %v", msg, err)
 		}
 		clock.Advance(100 * time.Millisecond)
 		conn.none(t)
-		done = sendAsync(x, mrp.SCOpcodePake1, nil, SendOptions{})
+		done = sendAsync(x, uint8(mrp.SCOpcodePake1), nil, SendOptions{})
 		second := decodeUnsecured(t, conn.nextOn(t, x).bytes)
 		if !second.proto.HasAck || second.proto.AckCounter != datatype.MessageCounter(c) {
 			t.Fatalf("second message does not piggyback the ack of %d: %+v", c, second.proto)
@@ -146,7 +146,7 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 		// The owed ack's timer was stopped: no standalone ack follows.
 		clock.Advance(StandaloneAckTimeout)
 		conn.none(t)
-		p.reply(x.ID(), 0, mrp.StandaloneAckOpcode, false, counterPtr(second.hdr.MessageCounter), nil)
+		p.reply(x.ID(), 0, uint8(mrp.StandaloneAckOpcode), false, counterPtr(second.hdr.MessageCounter), nil)
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
@@ -165,7 +165,7 @@ func TestSecondSendWhileUnackedIsFlowError(t *testing.T) {
 		if err := x.Send(context.Background(), 0x22, nil, SendOptions{}); !errors.Is(err, ErrFlow) {
 			t.Fatalf("second Send = %v, want ErrFlow", err)
 		}
-		p.reply(x.ID(), 0, mrp.StandaloneAckOpcode, false, counterPtr(first.hdr.MessageCounter), nil)
+		p.reply(x.ID(), 0, uint8(mrp.StandaloneAckOpcode), false, counterPtr(first.hdr.MessageCounter), nil)
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
@@ -191,12 +191,12 @@ func TestDuplicateIsAckedAtOnceAndNotDelivered(t *testing.T) {
 		conn.none(t)
 		p.replyWith(datatype.MessageCounter(c), x.ID(), 0, 0x21, true, counterPtr(first.hdr.MessageCounter), []byte{9})
 		dup := decodeUnsecured(t, conn.next(t).bytes)
-		if dup.proto.Opcode != mrp.StandaloneAckOpcode || dup.proto.AckCounter != datatype.MessageCounter(c) || dup.proto.NeedsAck || !dup.proto.Initiator {
+		if mrp.SCOpcode(dup.proto.Opcode) != mrp.StandaloneAckOpcode || dup.proto.AckCounter != datatype.MessageCounter(c) || dup.proto.NeedsAck || !dup.proto.Initiator {
 			t.Fatalf("duplicate ack %+v", dup.proto)
 		}
 		clock.Advance(time.Millisecond)
 		timed := decodeUnsecured(t, conn.next(t).bytes)
-		if timed.proto.Opcode != mrp.StandaloneAckOpcode || timed.proto.AckCounter != datatype.MessageCounter(c) {
+		if mrp.SCOpcode(timed.proto.Opcode) != mrp.StandaloneAckOpcode || timed.proto.AckCounter != datatype.MessageCounter(c) {
 			t.Fatalf("timed ack %+v", timed.proto)
 		}
 		if _, err := x.Next(context.Background(), ReceiveOptions{}); err != nil {
@@ -227,7 +227,7 @@ func TestSecondReliableMessageAcksTheFirstAtOnce(t *testing.T) {
 		}
 		p.reply(x.ID(), im.InteractionModelProtocolID, im.OpcodeReportData, true, nil, nil)
 		ack := decodeUnsecured(t, conn.next(t).bytes)
-		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.AckCounter != datatype.MessageCounter(c1) || ack.proto.ProtocolID != mrp.SecureChannelProtocolID {
+		if mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode || ack.proto.AckCounter != datatype.MessageCounter(c1) || ack.proto.ProtocolID != mrp.SecureChannelProtocolID {
 			t.Fatalf("ack %+v", ack.proto)
 		}
 		// A message of a foreign protocol is dropped.
@@ -248,7 +248,7 @@ func TestStatusReportTravelsOnSecureChannel(t *testing.T) {
 		m, conn, _ := newTestManager(t, Config{})
 		s, _ := newUnsecured(t, m)
 		x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
-		if err := x.Send(context.Background(), mrp.SCOpcodeStatusReport, nil, SendOptions{SuppressAck: true}); err != nil {
+		if err := x.Send(context.Background(), uint8(mrp.SCOpcodeStatusReport), nil, SendOptions{SuppressAck: true}); err != nil {
 			t.Fatal(err)
 		}
 		d := decodeUnsecured(t, conn.next(t).bytes)
@@ -473,7 +473,7 @@ func TestCloseBehaviour(t *testing.T) {
 		}
 		x.Close()
 		ack := decodeUnsecured(t, conn.next(t).bytes)
-		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.AckCounter != datatype.MessageCounter(c) {
+		if mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode || ack.proto.AckCounter != datatype.MessageCounter(c) {
 			t.Fatalf("Close did not ack: %+v", ack.proto)
 		}
 		<-x.Done()
@@ -490,7 +490,7 @@ func TestCloseBehaviour(t *testing.T) {
 		// The close timer is the maximum of the remaining transmissions; a
 		// message after Close is acked and closes the exchange, a late
 		// standalone ack closes it.
-		p.reply(y.ID(), 0, mrp.StandaloneAckOpcode, false, counterPtr(pending.hdr.MessageCounter), nil)
+		p.reply(y.ID(), 0, uint8(mrp.StandaloneAckOpcode), false, counterPtr(pending.hdr.MessageCounter), nil)
 		<-y.Done()
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
@@ -627,7 +627,7 @@ func TestSecureSessionRoundTrip(t *testing.T) {
 		}
 		m.HandleMessage(raw, peerAddr) // the duplicate
 		ack := p.decode(t, conn.next(t).bytes)
-		if ack.proto.Opcode != mrp.StandaloneAckOpcode {
+		if mrp.SCOpcode(ack.proto.Opcode) != mrp.StandaloneAckOpcode {
 			t.Fatalf("duplicate ack %+v", ack.proto)
 		}
 		if msg, err := x.Next(context.Background(), ReceiveOptions{}); err != nil || string(msg.Payload) != "\x08" {
@@ -709,7 +709,7 @@ func TestCloseSessionSendsCloseSession(t *testing.T) {
 		m.CloseSession(context.Background(), s)
 		out := p.decode(t, conn.next(t).bytes)
 		r, ok := mrp.DecodeStatusReport(out.payload)
-		if !ok || out.proto.Opcode != mrp.SCOpcodeStatusReport || out.proto.NeedsAck || r.General != 0 || r.Protocol != 3 || r.ProtocolID != 0 {
+		if !ok || mrp.SCOpcode(out.proto.Opcode) != mrp.SCOpcodeStatusReport || out.proto.NeedsAck || r.General != 0 || r.Protocol != 3 || r.ProtocolID != 0 {
 			t.Fatalf("CloseSession %+v %+v", out.proto, r)
 		}
 		if _, err := x.Next(context.Background(), ReceiveOptions{}); !errors.Is(err, ErrSessionClosed) {

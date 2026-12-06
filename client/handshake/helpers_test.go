@@ -118,10 +118,10 @@ func (r *recorder) unsecuredStatusReports() []mrp.StatusReport {
 }
 
 // opcodesSent lists the opcodes of the unsecured messages sent.
-func (r *recorder) opcodesSent() []uint8 {
+func (r *recorder) opcodesSent() []mrp.SCOpcode {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var out []uint8
+	var out []mrp.SCOpcode
 	for _, d := range r.sent {
 		if opcode, _, ok := unsecuredMessage(d); ok {
 			out = append(out, opcode)
@@ -131,7 +131,7 @@ func (r *recorder) opcodesSent() []uint8 {
 }
 
 // unsecuredMessage splits an unsecured datagram into opcode and payload.
-func unsecuredMessage(d []byte) (opcode uint8, payload []byte, ok bool) {
+func unsecuredMessage(d []byte) (opcode mrp.SCOpcode, payload []byte, ok bool) {
 	hdr, hl, err := message.UnmarshalHeader(d)
 	if err != nil || hdr.SessionID != 0 {
 		return 0, nil, false
@@ -140,7 +140,7 @@ func unsecuredMessage(d []byte) (opcode uint8, payload []byte, ok bool) {
 	if err != nil {
 		return 0, nil, false
 	}
-	return proto.Opcode, d[hl+pl:], true
+	return mrp.SCOpcode(proto.Opcode), d[hl+pl:], true
 }
 
 // newManager opens a controller socket on loopback and its manager.

@@ -208,7 +208,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 	if err != nil {
 		return nil, ResumptionRecord{}, false, err
 	}
-	if err := c.x.Send(ctx, mrp.SCOpcodeSigma1, sigma1, exchange.SendOptions{
+	if err := send(ctx, c.x, mrp.SCOpcodeSigma1, sigma1, exchange.SendOptions{
 		ExpectedProcessingTime:    c.ept(),
 		MaxRetransmissions:        c.opts.MaxInitialRetransmissions,
 		MaxRetransmissionTime:     c.opts.MaxInitialRetransmissionTime,
@@ -225,7 +225,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 	if err := checkStatus(msg); err != nil {
 		return nil, ResumptionRecord{}, false, err
 	}
-	switch msg.Opcode {
+	switch op := mrp.SCOpcode(msg.Opcode); op {
 	case mrp.SCOpcodeSigma2Resume:
 		s, rec, err := c.resume(ctx, init, record, sessionID, msg.Payload)
 		return s, rec, true, err
@@ -234,7 +234,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 		return s, rec, false, err
 	default:
 		// CaseMessenger.ts:46-59 (readSigma2).
-		return nil, ResumptionRecord{}, false, fmt.Errorf("%w: message type 0x%02X while expecting Sigma2 or Sigma2Resume", ErrUnexpectedData, msg.Opcode)
+		return nil, ResumptionRecord{}, false, fmt.Errorf("%w: message type 0x%02X while expecting Sigma2 or Sigma2Resume", ErrUnexpectedData, op)
 	}
 }
 
@@ -345,7 +345,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	if !ok {
 		return nil, ResumptionRecord{}, errors.New("handshake: establishing session of a foreign type")
 	}
-	if err := c.x.Send(ctx, mrp.SCOpcodeSigma3, sigma3, exchange.SendOptions{ExpectedProcessingTime: c.ept()}); err != nil {
+	if err := send(ctx, c.x, mrp.SCOpcodeSigma3, sigma3, exchange.SendOptions{ExpectedProcessingTime: c.ept()}); err != nil {
 		s.Close()
 		return nil, ResumptionRecord{}, err
 	}

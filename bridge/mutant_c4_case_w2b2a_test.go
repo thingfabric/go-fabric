@@ -101,11 +101,11 @@ func TestSigma3EstablisherIsNilForAStepThatEstablishedNothingW2B2a(t *testing.T)
 type resumingHandlerW2B2a struct{ session uint16 }
 
 func (h resumingHandlerW2B2a) ProcessSigma1([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2Resume), Payload: []byte{0x15, 0x18}}, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: []byte{0x15, 0x18}}, nil
 }
 
 func (h resumingHandlerW2B2a) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2Resume), Payload: []byte{0x15, 0x18}}, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: []byte{0x15, 0x18}}, nil
 }
 
 func (h resumingHandlerW2B2a) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {

@@ -360,7 +360,7 @@ func TestDispatch_VendorQualifiedProtocolCollisionRejected(t *testing.T) {
 			HasVendorID: true,
 			VendorID:    0xFFF1,
 			ProtocolID:  mrp.SecureChannelProtocolID, // 0x0000 — collides with SecureChannel
-			Opcode:      mrp.SCOpcodePake1,
+			Opcode:      uint8(mrp.SCOpcodePake1),
 			ExchangeID:  1,
 		})
 		payload := []byte{0x01}

@@ -37,7 +37,7 @@ func TestAckOfAnUnsecuredMessageGoesToItsInitiator(t *testing.T) {
 				// A reliable message the node answers with nothing but an ack:
 				// an unhandled Secure-Channel opcode stands in for any
 				// reliable message whose reply is not piggybacked in time.
-				const opcode = uint8(0x7E)
+				const opcode = mrp.SCOpcode(0x7E)
 				_ = commissioner.send(opcode, datatype.ExchangeID(exchange), nil, nil)
 				counter := commissioner.counter
 				if other {
@@ -77,7 +77,7 @@ func ackArrives(t *testing.T, conn deadlineConn, counter datatype.MessageCounter
 		if err != nil {
 			continue
 		}
-		if proto.Opcode == mrp.StandaloneAckOpcode && proto.HasAck && proto.AckCounter == counter {
+		if mrp.SCOpcode(proto.Opcode) == mrp.StandaloneAckOpcode && proto.HasAck && proto.AckCounter == counter {
 			return true
 		}
 	}

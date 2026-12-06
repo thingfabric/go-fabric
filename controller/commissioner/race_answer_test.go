@@ -54,7 +54,7 @@ func (p *paseAnswerer) receive(b []byte) {
 	if err != nil {
 		return
 	}
-	switch proto.Opcode {
+	switch mrp.SCOpcode(proto.Opcode) {
 	case mrp.SCOpcodePBKDFParamRequest:
 		req, err := spake2.DecodePBKDFParamRequest(b[hl+pl:])
 		if err != nil {
@@ -65,7 +65,7 @@ func (p *paseAnswerer) receive(b []byte) {
 			ResponderSessionID: 0x4242, Parameters: &spake2.PBKDFParameters{Iterations: 1000, Salt: bytes.Repeat([]byte{0x33}, 16)},
 		}
 		rh := message.Header{MessageCounter: 7, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
-		rp := message.ProtocolHeader{HasAck: true, AckCounter: hdr.MessageCounter, Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
+		rp := message.ProtocolHeader{HasAck: true, AckCounter: hdr.MessageCounter, Opcode: uint8(mrp.SCOpcodePBKDFParamResponse), ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
 		out := append(append(headerBytes(rh), headerBytes(rp)...), resp.Marshal()...)
 		go p.mgr.HandleMessage(out, p.Route())
 	case mrp.SCOpcodePake1:
@@ -73,6 +73,7 @@ func (p *paseAnswerer) receive(b []byte) {
 		case p.pake1 <- struct{}{}:
 		default:
 		}
+	default:
 	}
 }
 

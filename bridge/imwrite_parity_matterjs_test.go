@@ -70,7 +70,7 @@ func (p *imPeer) next(wait time.Duration) (message.ProtocolHeader, []byte, bool)
 		if err != nil {
 			p.t.Fatalf("UnmarshalProtocolHeader: %v", err)
 		}
-		if proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode {
+		if proto.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(proto.Opcode) == mrp.StandaloneAckOpcode {
 			continue
 		}
 		return proto, got[hdrLen+protoLen:], true
@@ -259,7 +259,7 @@ func (p *imPeer) received(wait time.Duration) (acks int, others []uint8) {
 		if err != nil {
 			p.t.Fatalf("UnmarshalProtocolHeader: %v", err)
 		}
-		if proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode {
+		if proto.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(proto.Opcode) == mrp.StandaloneAckOpcode {
 			acks++
 			continue
 		}

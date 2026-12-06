@@ -236,7 +236,7 @@ func (c *CASEServer) forget(random [sigma.RandomSize]byte) {
 // starts the handshake again. A Sigma2 that left and was not
 // acknowledged keeps the Sigma1 remembered, as a copy of it would.
 func (c *CASEServer) sendAnswer(ctx context.Context, x *exchange.Exchange, random [sigma.RandomSize]byte, reply mrp.HandshakeReply) error {
-	err := x.Send(ctx, uint8(reply.Opcode), reply.Payload, exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime})
+	err := send(ctx, x, reply.Opcode, reply.Payload, exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime})
 	if errors.Is(err, exchange.ErrNetwork) {
 		c.forget(random)
 	}
@@ -322,7 +322,7 @@ func causedByPeerStatusOrUnresponsive(err error) bool {
 // crypto processing time (SecureChannelMessenger.ts:160-172).
 func (c *CASEServer) sendStatus(ctx context.Context, x *exchange.Exchange, general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode) error {
 	report := mrp.StatusReport{General: general, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code)}
-	return x.Send(ctx, mrp.SCOpcodeStatusReport, report.Encode(), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime})
+	return send(ctx, x, mrp.SCOpcodeStatusReport, report.Encode(), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime})
 }
 
 // responderFabrics adapts a FabricResolver to sigma's resolvers and
@@ -490,7 +490,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, responder
 	if err != nil {
 		return err
 	}
-	if err := c.sendAnswer(ctx, x, sigma1.InitiatorRandom, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2Resume), Payload: sigma.MarshalSigma2Resume(*result.Sigma2Resume)}); err != nil {
+	if err := c.sendAnswer(ctx, x, sigma1.InitiatorRandom, mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: sigma.MarshalSigma2Resume(*result.Sigma2Resume)}); err != nil {
 		s.Close()
 		return err
 	}
@@ -526,7 +526,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, responder
 // (:344, :367-376) and not closed again: it is closing already.
 func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *sigma.Responder, fabrics *responderFabrics, sigma1 sigma.Sigma1, result sigma.Sigma1ProcessResult) error {
 	fabric := fabrics.chosen
-	if err := c.sendAnswer(ctx, x, sigma1.InitiatorRandom, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: result.Sigma2.Marshal()}); err != nil {
+	if err := c.sendAnswer(ctx, x, sigma1.InitiatorRandom, mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: result.Sigma2.Marshal()}); err != nil {
 		return err
 	}
 	msg, err := nextMessage(ctx, x, mrp.SCOpcodeSigma3, ExpectedCryptoProcessingTime)
@@ -562,7 +562,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 	}
 	established := false
 	report := mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusSuccess)}
-	if err := exchangeseam.SendNotifyingTransmission(ctx, x, mrp.SCOpcodeStatusReport, report.Encode(),
+	if err := exchangeseam.SendNotifyingTransmission(ctx, x, uint8(mrp.SCOpcodeStatusReport), report.Encode(),
 		exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime},
 		func() {
 			established = exchangeseam.CompleteSecureSessionEstablishment(s, func() { c.handOver(s, fabric) })

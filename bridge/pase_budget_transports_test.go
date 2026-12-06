@@ -44,7 +44,7 @@ func (h failingPaseHandler) ProcessPake3([]byte) (mrp.HandshakeReply, error) {
 // on exchange xid; its body does not matter to a handler that refuses it.
 func pbkdfParamRequest(src uint64, xid datatype.ExchangeID) []byte {
 	hdr := message.Header{MessageCounter: datatype.MessageCounter(xid), HasSourceNodeID: true, SourceNodeID: src}
-	proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
+	proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodePBKDFParamRequest), ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
 	return append(headerBytes(hdr), headerBytes(proto)...)
 }
 
@@ -96,7 +96,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	}
 	buf := make([]byte, 1500)
 	n := readFromPeer(t, udp, bridgeAddr, buf, "no reply over UDP")
-	if proto := unsecuredOpcode(t, buf[:n]); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x101 {
+	if proto := unsecuredOpcode(t, buf[:n]); mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x101 {
 		t.Fatalf("UDP reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x101", proto.Opcode, proto.ExchangeID)
 	}
 	// The StatusReport goes out before the failure is counted and the
@@ -110,7 +110,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	if err := tcpConn.Send(pbkdfParamRequest(0xA002, 0x102)); err != nil {
 		t.Fatal(err)
 	}
-	if proto := unsecuredOpcode(t, recvWall(t, tcpReplies, "no reply over TCP")); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x102 {
+	if proto := unsecuredOpcode(t, recvWall(t, tcpReplies, "no reply over TCP")); mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x102 {
 		t.Fatalf("TCP reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x102", proto.Opcode, proto.ExchangeID)
 	}
 	paseFailureSettled(t, b, 2, "after TCP")
@@ -119,7 +119,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	if err := central.s.Send(pbkdfParamRequest(0xA003, 0x103)); err != nil {
 		t.Fatal(err)
 	}
-	if proto := unsecuredOpcode(t, recvWall(t, central.replies, "no reply over BLE")); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x103 {
+	if proto := unsecuredOpcode(t, recvWall(t, central.replies, "no reply over BLE")); mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x103 {
 		t.Fatalf("BLE reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x103", proto.Opcode, proto.ExchangeID)
 	}
 	paseFailureSettled(t, b, 3, "after BLE")

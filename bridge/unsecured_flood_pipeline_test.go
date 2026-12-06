@@ -56,11 +56,11 @@ func newPipelinePeer(t *testing.T, b *Bridge, n *memnet.Network, nodeID datatype
 
 // send delivers one handshake message through the receive pipeline; ack,
 // when set, piggybacks the acknowledgement of the bridge's last message.
-func (p *pipelinePeer) send(opcode uint8, exchangeID datatype.ExchangeID, payload []byte, ack *datatype.MessageCounter) error {
+func (p *pipelinePeer) send(opcode mrp.SCOpcode, exchangeID datatype.ExchangeID, payload []byte, ack *datatype.MessageCounter) error {
 	p.counter++
 	hdr := message.Header{MessageCounter: p.counter, HasSourceNodeID: true, SourceNodeID: uint64(p.nodeID)}
 	proto := message.ProtocolHeader{
-		Initiator: true, NeedsAck: opcode != mrp.StandaloneAckOpcode, Opcode: opcode,
+		Initiator: true, NeedsAck: opcode != mrp.StandaloneAckOpcode, Opcode: uint8(opcode),
 		ExchangeID: exchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	if ack != nil {
@@ -74,7 +74,7 @@ func (p *pipelinePeer) send(opcode uint8, exchangeID datatype.ExchangeID, payloa
 // recv reads the bridge's next message with opcode want and returns its
 // payload, its message counter and whether it asks for an acknowledgement.
 // Standalone acknowledgements on the way are skipped.
-func (p *pipelinePeer) recv(want uint8, what string) (payload []byte, counter datatype.MessageCounter, needsAck bool) {
+func (p *pipelinePeer) recv(want mrp.SCOpcode, what string) (payload []byte, counter datatype.MessageCounter, needsAck bool) {
 	p.t.Helper()
 	buf := make([]byte, 1500)
 	for {
@@ -94,11 +94,12 @@ func (p *pipelinePeer) recv(want uint8, what string) (payload []byte, counter da
 		if err != nil {
 			p.t.Fatalf("%s: protocol header: %v", what, err)
 		}
-		if proto.Opcode == mrp.StandaloneAckOpcode {
+		op := mrp.SCOpcode(proto.Opcode)
+		if op == mrp.StandaloneAckOpcode {
 			continue
 		}
-		if proto.Opcode != want {
-			p.t.Fatalf("%s: opcode %#x reached the peer, want %#x", what, proto.Opcode, want)
+		if op != want {
+			p.t.Fatalf("%s: opcode %#x reached the peer, want %#x", what, op, want)
 		}
 		return append([]byte(nil), buf[hl+protocolHeaderSize(proto):n]...), hdr.MessageCounter, proto.NeedsAck
 	}
@@ -215,7 +216,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 			sent++
 			hdr := message.Header{MessageCounter: datatype.MessageCounter(sent), HasSourceNodeID: true, SourceNodeID: 0xF100_0000 + uint64(sent)}
 			proto := message.ProtocolHeader{
-				Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1,
+				Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma1),
 				ExchangeID: datatype.ExchangeID(0x8000 + sent), ProtocolID: mrp.SecureChannelProtocolID,
 			}
 			datagram := append(headerBytes(hdr), headerBytes(proto)...)
@@ -244,7 +245,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 				t.Fatal(err)
 			}
 			r, ok := mrp.DecodeStatusReport(buf[hl+protocolHeaderSize(proto) : n])
-			if proto.Opcode != mrp.SCOpcodeStatusReport || !proto.NeedsAck || !ok || r.Protocol != uint16(mrp.SecureChannelStatusNoSharedTrustRoots) {
+			if mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodeStatusReport || !proto.NeedsAck || !ok || r.Protocol != uint16(mrp.SecureChannelStatusNoSharedTrustRoots) {
 				t.Fatalf("the flood's Sigma1 earned opcode %#x, needs ack %v, protocol code %d — want a reliable StatusReport(NoSharedTrustRoots): the test floods with something else than it says", proto.Opcode, proto.NeedsAck, r.Protocol)
 			}
 			_ = flooder.SetReadDeadline(time.Time{})

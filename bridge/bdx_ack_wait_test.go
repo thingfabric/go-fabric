@@ -168,7 +168,7 @@ func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 		// message: the acknowledgement is dispatched at once, not after the
 		// session's turn on the ReceiveInit ran out ([responderTurnBound]).
 		ackedAt := time.Now()
-		peer.sendSecureAck(message.ProtocolHeader{Initiator: false, ExchangeID: x, ProtocolID: mrp.SecureChannelProtocolID}, accept.counter, mrp.StandaloneAckOpcode, nil)
+		peer.sendSecureAck(message.ProtocolHeader{Initiator: false, ExchangeID: x, ProtocolID: mrp.SecureChannelProtocolID}, accept.counter, uint8(mrp.StandaloneAckOpcode), nil)
 		var block0 bdxSeen
 		for {
 			m, ok := nextBDX(ctx, got)

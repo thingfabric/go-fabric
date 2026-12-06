@@ -104,7 +104,7 @@ func (r *rig507) collect() {
 		select {
 		case d := <-r.udp.ch:
 			u := decodeUnsecured(r.t, d.bytes)
-			if u.proto.Opcode != mrp.SCOpcodeSigma1 {
+			if mrp.SCOpcode(u.proto.Opcode) != mrp.SCOpcodeSigma1 {
 				continue
 			}
 			c := u.hdr.MessageCounter

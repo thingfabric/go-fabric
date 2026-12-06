@@ -339,7 +339,7 @@ func TestTCPInboundCloseSessionClosesConn(t *testing.T) {
 	}
 	waitReply(t, "TCP", replies)
 	proto := message.ProtocolHeader{
-		Initiator: true, Opcode: mrp.SCOpcodeStatusReport,
+		Initiator: true, Opcode: uint8(mrp.SCOpcodeStatusReport),
 		ExchangeID: 0x304, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	plain := append(headerBytes(proto), secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)...)

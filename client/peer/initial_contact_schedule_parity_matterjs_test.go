@@ -89,7 +89,7 @@ func (r *scheduleRig) sendSigma1(t *testing.T, s *initialContactSchedule, isDela
 	}
 	send.x = x
 	go func() {
-		send.outcome <- x.Send(context.Background(), mrp.SCOpcodeSigma1, []byte{1}, exchange.SendOptions{
+		send.outcome <- x.Send(context.Background(), uint8(mrp.SCOpcodeSigma1), []byte{1}, exchange.SendOptions{
 			ExpectedProcessingTime:    handshake.ExpectedCryptoProcessingTime,
 			MaxRetransmissions:        a.maxTransmissions,
 			MaxRetransmissionTime:     a.maxRetransmissionTime,

@@ -112,7 +112,7 @@ func TestInitiatedHandshakeIgnoresPeerInitiatedCollision(t *testing.T) {
 		}{{"initiator direction", 0, true}, {"secure session", 0x0101, false}} {
 			hdr := &message.Header{SessionID: c.sessionID, MessageCounter: 77, DestSize: message.DestNodeID, DestNodeID: h.sigma1.SourceNodeID}
 			proto := message.ProtocolHeader{
-				Opcode: mrp.SCOpcodeSigma2, ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+				Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 				Initiator: c.initiator,
 			}
 			if r.b.deliverInitiatedSecureChannel(hdr, proto, []byte{0xFF}) {

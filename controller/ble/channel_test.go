@@ -47,7 +47,7 @@ func echo(t *testing.T, got chan<- message.ProtocolHeader) *bletest.Peripheral {
 				got <- proto
 				counter++
 				rh := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
-				rp := message.ProtocolHeader{NeedsAck: true, Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
+				rp := message.ProtocolHeader{NeedsAck: true, Opcode: uint8(mrp.SCOpcodePBKDFParamResponse), ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
 				out := append(headerBytes(rh), headerBytes(rp)...)
 				_ = conn.Send(append(out, msg[hl+pl:]...))
 			}, nil
@@ -78,7 +78,7 @@ func TestDialRunsExchangesWithoutMRP(t *testing.T) {
 	}
 	payload := make([]byte, 300) // several BTP segments
 	payload[299] = 0x5a
-	if err := x.Send(ctx, mrp.SCOpcodePBKDFParamRequest, payload, exchange.SendOptions{}); err != nil {
+	if err := x.Send(ctx, uint8(mrp.SCOpcodePBKDFParamRequest), payload, exchange.SendOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if proto := <-got; proto.NeedsAck || proto.HasAck {
@@ -88,7 +88,7 @@ func TestDialRunsExchangesWithoutMRP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if msg.Opcode != mrp.SCOpcodePBKDFParamResponse || len(msg.Payload) != 300 || msg.Payload[299] != 0x5a || msg.RequiresAck {
+	if mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse || len(msg.Payload) != 300 || msg.Payload[299] != 0x5a || msg.RequiresAck {
 		t.Fatalf("response %+v", msg)
 	}
 	if err := ch.Close(); err != nil {
@@ -352,7 +352,7 @@ func sized(t *testing.T, total int) *bletest.Peripheral {
 					return
 				}
 				rh := message.Header{MessageCounter: 9, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
-				rp := message.ProtocolHeader{Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
+				rp := message.ProtocolHeader{Opcode: uint8(mrp.SCOpcodePBKDFParamResponse), ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
 				out := append(headerBytes(rh), headerBytes(rp)...)
 				// Past Conn.Send's 1232-byte cap: the session takes up to
 				// the 16-bit declared length, as a hostile peer sends.
@@ -392,13 +392,13 @@ func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 			cancel()
 			t.Fatal(err)
 		}
-		if err := x.Send(ctx, mrp.SCOpcodePBKDFParamRequest, []byte{1}, exchange.SendOptions{}); err != nil {
+		if err := x.Send(ctx, uint8(mrp.SCOpcodePBKDFParamRequest), []byte{1}, exchange.SendOptions{}); err != nil {
 			cancel()
 			t.Fatal(err)
 		}
 		if tc.delivered {
 			msg, err := x.Next(ctx, exchange.ReceiveOptions{})
-			if err != nil || msg.Opcode != mrp.SCOpcodePBKDFParamResponse {
+			if err != nil || mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse {
 				t.Fatalf("%d bytes: response %+v, %v", tc.total, msg, err)
 			}
 			_ = ch.Close()

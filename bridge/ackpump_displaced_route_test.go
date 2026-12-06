@@ -30,7 +30,7 @@ func readStandaloneAck(t *testing.T, read func([]byte) (int, error)) (uint32, bo
 	if err != nil {
 		t.Fatalf("UnmarshalProtocolHeader: %v", err)
 	}
-	if proto.Opcode != mrp.StandaloneAckOpcode || !proto.HasAck {
+	if mrp.SCOpcode(proto.Opcode) != mrp.StandaloneAckOpcode || !proto.HasAck {
 		t.Fatalf("datagram is opcode %#x, ack %v, want a standalone ack", proto.Opcode, proto.HasAck)
 	}
 	return uint32(proto.AckCounter), true

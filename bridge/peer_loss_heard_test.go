@@ -85,7 +85,7 @@ func (r *heardRig) lastSentCounter(t *testing.T) uint32 {
 func (r *heardRig) standaloneAck(t *testing.T, counter datatype.MessageCounter) {
 	t.Helper()
 	proto := message.ProtocolHeader{
-		HasAck: true, AckCounter: counter, Opcode: mrp.StandaloneAckOpcode,
+		HasAck: true, AckCounter: counter, Opcode: uint8(mrp.StandaloneAckOpcode),
 		ExchangeID: r.ex.exchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	hdr := message.Header{SessionID: r.sid}

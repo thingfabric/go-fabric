@@ -84,7 +84,7 @@ type resumeReplayRig struct {
 	hdr     message.Header
 	n       int
 	mu      *sync.Mutex
-	answers map[uint16][]uint8
+	answers map[uint16][]mrp.SCOpcode
 }
 
 func newResumeReplayRig(t *testing.T) *resumeReplayRig {
@@ -145,7 +145,7 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 	var (
 		mu       sync.Mutex
 		captured []byte
-		answers  = map[uint16][]uint8{} // exchange id → opcodes b sent to other
+		answers  = map[uint16][]mrp.SCOpcode{} // exchange id → opcodes b sent to other
 	)
 	bAddr := b.Addr().String()
 	site.Net().Filter(func(d Datagram) bool {
@@ -153,7 +153,7 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 		if err != nil || h.SessionID != 0 || len(d.Payload) < n+4 {
 			return true
 		}
-		op := d.Payload[n+1]
+		op := mrp.SCOpcode(d.Payload[n+1])
 		mu.Lock()
 		defer mu.Unlock()
 		if d.To.String() == bAddr && op == mrp.SCOpcodeSigma1 && d.From.String() != other.String() {
@@ -218,9 +218,9 @@ func (r *resumeReplayRig) send(datagram []byte) { r.site.net.send(r.other, r.b.A
 // answer is the first opcode other than an acknowledgement b answered on
 // exchange, waited for under the site's quiet protocol ([Site.Eventually],
 // bounded by [Options].Wait).
-func (r *resumeReplayRig) answer(exchange datatype.ExchangeID) uint8 {
+func (r *resumeReplayRig) answer(exchange datatype.ExchangeID) mrp.SCOpcode {
 	r.t.Helper()
-	var answered uint8
+	var answered mrp.SCOpcode
 	err := r.site.Eventually(context.Background(), fmt.Sprintf("an answer on exchange %#x", exchange), func() bool {
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -239,7 +239,7 @@ func (r *resumeReplayRig) answer(exchange datatype.ExchangeID) uint8 {
 }
 
 // await fails unless b answered exchange with want.
-func (r *resumeReplayRig) await(exchange datatype.ExchangeID, want uint8) {
+func (r *resumeReplayRig) await(exchange datatype.ExchangeID, want mrp.SCOpcode) {
 	r.t.Helper()
 	if op := r.answer(exchange); op != want {
 		r.t.Fatalf("exchange %#x answered with opcode %#x, want %#x", exchange, op, want)

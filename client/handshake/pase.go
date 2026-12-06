@@ -112,7 +112,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 	}
 	local := mgr.LocalParameters()
 	req := encodePBKDFParamRequest(random[:], sessionID, &local)
-	if err := x.Send(ctx, mrp.SCOpcodePBKDFParamRequest, req, exchange.SendOptions{ExpectedProcessingTime: DefaultNormalProcessingTime}); err != nil {
+	if err := send(ctx, x, mrp.SCOpcodePBKDFParamRequest, req, exchange.SendOptions{ExpectedProcessingTime: DefaultNormalProcessingTime}); err != nil {
 		return nil, err
 	}
 	msg, err := nextMessage(ctx, x, mrp.SCOpcodePBKDFParamResponse, DefaultNormalProcessingTime)
@@ -151,7 +151,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 	if err != nil {
 		return nil, fmt.Errorf("handshake: Pake1: %w", err)
 	}
-	if err := x.Send(ctx, mrp.SCOpcodePake1, spake2.EncodePake1(pA), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime}); err != nil {
+	if err := send(ctx, x, mrp.SCOpcodePake1, spake2.EncodePake1(pA), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime}); err != nil {
 		return nil, err
 	}
 	msg, err = nextMessage(ctx, x, mrp.SCOpcodePake2, ExpectedCryptoProcessingTime)
@@ -173,7 +173,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 	// From here on the device has committed its PASE state: ctx no longer
 	// cancels (PaseClient.ts:192-197).
 	committed := context.WithoutCancel(ctx)
-	if err := x.Send(committed, mrp.SCOpcodePake3, spake2.EncodePake3(cA), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime}); err != nil {
+	if err := send(committed, x, mrp.SCOpcodePake3, spake2.EncodePake3(cA), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime}); err != nil {
 		return nil, err
 	}
 	if _, err := nextMessage(committed, x, mrp.SCOpcodeStatusReport, ExpectedCryptoProcessingTime); err != nil {

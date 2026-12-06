@@ -83,7 +83,7 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 		body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusSuccess)
 		hdr := &message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xA}
 
-		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x5200, Initiator: true}
+		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x5200, Initiator: true}
 		tracker.Owe(1, 0, proto.ExchangeID, false, time.Now())
 		if err := b.sendHandshakeFailureReport(&connRoute{conn: &fakeConn{}}, hdr, proto, body, nil); err != nil {
 			t.Fatalf("sendHandshakeFailureReport: %v", err)

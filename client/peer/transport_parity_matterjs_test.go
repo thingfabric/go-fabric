@@ -203,13 +203,13 @@ func (c *harnessTCP) Send(b []byte) error {
 }
 
 // replyOn is reply for a Sigma1 that came over ch.
-func (h *harness) replyOn(ch exchange.Channel, to unsecured, opcode uint8, payload []byte) {
+func (h *harness) replyOn(ch exchange.Channel, to unsecured, opcode mrp.SCOpcode, payload []byte) {
 	h.mu.Lock()
 	h.counter++
 	c := h.counter
 	h.mu.Unlock()
 	hdr := message.Header{MessageCounter: c, DestSize: message.DestNodeID, DestNodeID: to.hdr.SourceNodeID}
-	proto := message.ProtocolHeader{Opcode: opcode, ExchangeID: to.proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: to.hdr.MessageCounter}
+	proto := message.ProtocolHeader{Opcode: uint8(opcode), ExchangeID: to.proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: to.hdr.MessageCounter}
 	b := append(headerBytes(hdr), headerBytes(proto)...)
 	h.mgr.HandleChannelMessage(ch, append(b, payload...))
 }

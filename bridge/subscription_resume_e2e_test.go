@@ -365,7 +365,7 @@ func (c *fakeController) sendSecureAck(inReplyTo message.ProtocolHeader, ackCoun
 	_, _ = c.conn.WriteToUDP(append(headerBytes(hdr), enc.Ciphertext...), c.bridgeAddr())
 }
 
-func (c *fakeController) sendUnsecured(to *message.Header, inReplyTo message.ProtocolHeader, opcode uint8, payload []byte) {
+func (c *fakeController) sendUnsecured(to *message.Header, inReplyTo message.ProtocolHeader, opcode mrp.SCOpcode, payload []byte) {
 	c.mu.Lock()
 	c.counter++
 	counter := c.counter
@@ -379,7 +379,7 @@ func (c *fakeController) sendUnsecured(to *message.Header, inReplyTo message.Pro
 		Initiator:  false,
 		HasAck:     true,
 		AckCounter: to.MessageCounter,
-		Opcode:     opcode,
+		Opcode:     uint8(opcode),
 		ExchangeID: inReplyTo.ExchangeID,
 		ProtocolID: mrp.SecureChannelProtocolID,
 	}
@@ -394,7 +394,7 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 		return
 	}
 	payload := body[protoLen:]
-	switch proto.Opcode {
+	switch mrp.SCOpcode(proto.Opcode) {
 	case mrp.StandaloneAckOpcode:
 		if proto.HasAck {
 			c.acked <- uint32(proto.AckCounter)
@@ -441,6 +441,7 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 		c.statusSent = uint32(c.counter + 1)
 		c.mu.Unlock()
 		c.sendUnsecured(hdr, proto, mrp.SCOpcodeStatusReport, ok)
+	default:
 	}
 }
 

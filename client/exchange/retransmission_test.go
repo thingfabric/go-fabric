@@ -64,7 +64,7 @@ func TestRetransmissionCountAndRestartSaving(t *testing.T) {
 
 // ackFor is the peer's standalone ack of our message counter on exchange xid.
 func ackFor(xid datatype.ExchangeID, counter datatype.MessageCounter) message.ProtocolHeader {
-	return message.ProtocolHeader{HasAck: true, AckCounter: counter, Opcode: mrp.StandaloneAckOpcode, ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
+	return message.ProtocolHeader{HasAck: true, AckCounter: counter, Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
 }
 
 // TestCancelledSendEndsRetransmission (W4-ctlnet-03): a Send whose ctx

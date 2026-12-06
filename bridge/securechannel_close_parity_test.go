@@ -247,7 +247,7 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 		if rxProto.ProtocolID != mrp.SecureChannelProtocolID {
 			t.Errorf("ProtocolID = %#x, want SecureChannel (0x0000)", rxProto.ProtocolID)
 		}
-		if rxProto.Opcode != mrp.SCOpcodeStatusReport {
+		if mrp.SCOpcode(rxProto.Opcode) != mrp.SCOpcodeStatusReport {
 			t.Errorf("Opcode = %#x, want StatusReport (0x40)", rxProto.Opcode)
 		}
 		if !rxProto.Initiator {
@@ -392,7 +392,7 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UnmarshalProtocolHeader: %v", err)
 		}
-		if rxProto.Opcode != mrp.SCOpcodeStatusReport || rxProto.ProtocolID != mrp.SecureChannelProtocolID {
+		if mrp.SCOpcode(rxProto.Opcode) != mrp.SCOpcodeStatusReport || rxProto.ProtocolID != mrp.SecureChannelProtocolID {
 			t.Fatalf("farewell = protocol %#x opcode %#x, want SC StatusReport", rxProto.ProtocolID, rxProto.Opcode)
 		}
 		body := plain[protoLen:]

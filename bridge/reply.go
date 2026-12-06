@@ -220,12 +220,12 @@ func (b *Bridge) sendHandshakeReplyReliable(
 	src net.Addr,
 	requestHdr *message.Header,
 	requestProto message.ProtocolHeader,
-	responseOpcode uint8,
+	responseOpcode mrp.SCOpcode,
 	responsePayload []byte,
 	peer *handshakePeerTiming,
 	installed datatype.SessionID,
 ) error {
-	return b.sendReplyTimed(src, requestHdr, requestProto, responseOpcode, responsePayload, true, peer, installed)
+	return b.sendReplyTimed(src, requestHdr, requestProto, uint8(responseOpcode), responsePayload, true, peer, installed)
 }
 
 // sendReplyTimed is [Bridge.sendReplyOpts] with the handshake peer timing

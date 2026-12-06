@@ -63,9 +63,10 @@ const (
 	SecureChannelStatusGeneralError SecureChannelStatusCode = 0xffff
 )
 
-// SCOpcode is a Secure Channel message type. The SCOpcode… constants of
-// this package keep their uint8 type while their users move; a value
-// converts as SCOpcode(SCOpcodeSigma2).
+// SCOpcode is a Secure Channel message type, the type of the SCOpcode…
+// constants and [StandaloneAckOpcode]. The protocol header carries the
+// opcode of every protocol as a byte: a dispatcher converts once where it
+// reads or writes that byte.
 type SCOpcode uint8
 
 // HandshakeReply is the message a Secure Channel handshake step answers

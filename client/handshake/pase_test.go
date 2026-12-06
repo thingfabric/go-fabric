@@ -39,8 +39,8 @@ func TestPASEEstablishesSession(t *testing.T) {
 	if r := s.ReportedParameters(); r == nil || r.MaxPathsPerInvoke == 0 || s.Parameters().SessionIdleInterval == 0 {
 		t.Fatalf("reported parameters %+v, parameters %+v", r, s.Parameters())
 	}
-	want := []uint8{mrp.SCOpcodePBKDFParamRequest, mrp.SCOpcodePake1, mrp.SCOpcodePake3}
-	var got []uint8
+	want := []mrp.SCOpcode{mrp.SCOpcodePBKDFParamRequest, mrp.SCOpcodePake1, mrp.SCOpcodePake3}
+	var got []mrp.SCOpcode
 	for _, op := range rec.opcodesSent() {
 		if op != mrp.StandaloneAckOpcode {
 			got = append(got, op)

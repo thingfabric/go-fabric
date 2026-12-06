@@ -103,9 +103,9 @@ func TestReceiveNotifierSeesEveryMessage(t *testing.T) {
 	done := sendAsync(x, im.OpcodeReadRequest, nil, SendOptions{})
 	first := p.decode(t, conn.nextOn(t, x).bytes)
 
-	ack := message.ProtocolHeader{HasAck: true, AckCounter: first.hdr.MessageCounter, Opcode: mrp.StandaloneAckOpcode, ExchangeID: x.ID(), ProtocolID: mrp.SecureChannelProtocolID}
+	ack := message.ProtocolHeader{HasAck: true, AckCounter: first.hdr.MessageCounter, Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: x.ID(), ProtocolID: mrp.SecureChannelProtocolID}
 	p.send(t, s.ID(), ack, nil)
-	if got := rec.receivedSnapshot(); len(got) != 1 || got[0].opcode != mrp.StandaloneAckOpcode || got[0].duplicate {
+	if got := rec.receivedSnapshot(); len(got) != 1 || mrp.SCOpcode(got[0].opcode) != mrp.StandaloneAckOpcode || got[0].duplicate {
 		t.Fatalf("after the standalone ack: %+v", got)
 	}
 	if err := waitErr(t, done); err != nil {
@@ -209,7 +209,7 @@ func TestQueueNotifierSeesOnlyQueuedMessages(t *testing.T) {
 		t.Fatalf("queue notifier saw %v, want the BlockAckEof once", got)
 	}
 	m.HandleMessage(b, peerAddr) // a duplicate: acknowledged, not queued
-	ack := message.ProtocolHeader{HasAck: true, AckCounter: eof.hdr.MessageCounter, Opcode: mrp.StandaloneAckOpcode, ExchangeID: x.ID(), ProtocolID: mrp.SecureChannelProtocolID}
+	ack := message.ProtocolHeader{HasAck: true, AckCounter: eof.hdr.MessageCounter, Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: x.ID(), ProtocolID: mrp.SecureChannelProtocolID}
 	p.send(t, s.ID(), ack, nil)
 	if after := queuedSnapshot(); !slices.Equal(after, got) {
 		t.Fatalf("queue notifier saw %v after a duplicate and a standalone ack, want %v", after, got)

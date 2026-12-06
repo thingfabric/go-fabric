@@ -125,7 +125,7 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 
 		hdr2, proto2 := r.request(mrp.SCOpcodeSigma1, 0x7002)
 		step2 := &sigma1Step{handler: a}
-		var op2 uint8
+		var op2 mrp.SCOpcode
 		var out2 []byte
 		var err2 error
 		calls := 0
@@ -144,11 +144,11 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 			// The second resume's goroutine settles before this one does.
 			if err := r.b.handleCase(r.peer.LocalAddr(), hdr2, proto2, nil, "sigma1",
 				func([]byte) (mrp.HandshakeReply, error) {
-					return mrp.HandshakeReply{Opcode: mrp.SCOpcode(op2), Payload: out2}, err2
+					return mrp.HandshakeReply{Opcode: op2, Payload: out2}, err2
 				}, step2); err != nil {
 				t.Errorf("handleCase (second): %v", err)
 			}
-			return mrp.HandshakeReply{Opcode: mrp.SCOpcode(op), Payload: out}, err
+			return mrp.HandshakeReply{Opcode: op, Payload: out}, err
 		}
 		if err := r.b.handleCase(r.peer.LocalAddr(), hdr1, proto1, first, "sigma1", process1, step1); err != nil {
 			t.Fatalf("handleCase (first): %v", err)
