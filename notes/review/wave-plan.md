@@ -105,3 +105,18 @@ bleiben; der Owner hat das Vorziehen gewählt (kehrt seine Entscheidung vom 2026
 und Formnotiz `notes/review/fact-ota-705-709.md` → Owner-Wizard für offene Formen → Opus-Implementierung →
 Review (Opus + Fable) → `make ci` + `ci-net` → PR → Release + Nested → go-fabric-server-Lift. Der Wellen-Branch
 rebased danach auf `main`.
+
+## PR A Teil 2 — Stand nach Welle 1 (2026-12-06)
+
+B0, B1, B2, B3 und die Integration (mrp-Altnamen gelöscht, `SCOpcode*` getypt) liegen auf `typed-ids-and-seams`
+(HEAD 677a501da nach Merge B2). Owner (Wizard): **ein** route-basierter Eingang im exchange-Manager
+(`HandleDatagram` fällt); `(*discovery.Names).ResolveOperational` implementiert den bridge-Port, node hängt den
+Host-`Names` bzw. einen eigenen langlebigen an. Koordinator (konventionell, nicht als Frage): `StandaloneAckOpcode`
+bleibt getypt (openccu-loom migriert drei Teststellen), `SendUnsecured` in `bridge`/`icd` nimmt `mrp.SCOpcode`.
+Offen für Fable: INVALID_ACTION vs. INVALID_COMMAND bei falschem TLV-Typ (LevelControl/OnOff/DoorLock),
+`SCOpcodePakeFinished` 0x25, CloseSession-Prüfung von Vendor-/Protokoll-ID. O6-Reste aus B2 (modebase-Tag-
+Konstanten, opstate `LabelMaxBytes`, `cluster/spec/modeselect/values.go`, modebase Cmd-/Cluster-Zweitnamen) → B4.
+
+OTA-Strang: Owner (Wizard) — `CheckOptions` bekommt einen vergleichbaren `ModeSet` statt `[]Mode`; ein gescheiterter
+Consent-Save bleibt dirty und wird beim nächsten Unlock nachgeholt. Fable: M1 bestätigt (auch Widerruf), M2 → low,
+Tombstones vor `consentsLoaded`.
