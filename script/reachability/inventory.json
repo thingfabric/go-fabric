@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11116,
+  "entry_points": 11118,
   "initializers": 381,
   "entry_packages": [
     ".",
@@ -305,9 +305,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27633,
+    "total_exported": 27634,
     "reachable": 21461,
-    "whitelisted": 6152,
+    "whitelisted": 6153,
     "unreachable": 20
   },
   "by_package": [
@@ -397,7 +397,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3396,
+      "line": 3403,
       "kind": "method"
     },
     {
@@ -757,7 +757,7 @@
       "identifier": "SessionIntervals",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "bridge/bridge.go",
-      "line": 418
+      "line": 425
     },
     {
       "package": "bridge",
@@ -981,7 +981,7 @@
       "identifier": "TestAdoptFabricRefusesAFabricTheNodeDoesNotHold",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/commissioning_session_scope_test.go",
-      "line": 96
+      "line": 157
     },
     {
       "package": "bridge",
@@ -2591,14 +2591,14 @@
       "identifier": "TestCommandFieldsReaderCopiesThePIN",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fields_definition_decoders_test.go",
-      "line": 391
+      "line": 393
     },
     {
       "package": "bridge",
       "identifier": "TestCommandFieldsReaderFieldCases",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fields_definition_decoders_test.go",
-      "line": 150
+      "line": 152
     },
     {
       "package": "bridge",
@@ -2798,10 +2798,17 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestCommissioningSessionForAWildcardAddNOCOnTheRoot",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/commissioning_session_scope_test.go",
+      "line": 80
+    },
+    {
+      "package": "bridge",
       "identifier": "TestCommissioningSessionOnlyForTheRootsOperationalCredentials",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/commissioning_session_scope_test.go",
-      "line": 38
+      "line": 39
     },
     {
       "package": "bridge",
@@ -27098,21 +27105,21 @@
       "identifier": "SemanticTag",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "device/options.go",
-      "line": 77
+      "line": 83
     },
     {
       "package": "device",
       "identifier": "SourceKey",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "device/options.go",
-      "line": 80
+      "line": 86
     },
     {
       "package": "device",
       "identifier": "StringKey",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "device/options.go",
-      "line": 84
+      "line": 90
     },
     {
       "package": "device",
