@@ -176,3 +176,27 @@ hält; medium: KeySetWrite Slot 0 am MAX-Sentinel antwortet SUCCESS mit leerem S
 **Owner 2026-12-06 (wie empfohlen):** R7 KeySetWrite Slot 0 @ MAX → FAILURE, nichts gespeichert (matter.js `FabricGroups.ts:144-146`);
 R8 Wildcard-AddNOC: Session stempeln, wenn der aufgelöste Pfad EP0/0x3E ist (`OperationalCredentialsServer.ts:281-284`);
 R9 Tempo: B ∥ C in Worktrees (disjunkte Pfade), Fable nur Referenz-/Sicherheitspfade, E nach Release v0.36.0.
+
+## Übergabe nach der Review-Phase PR A (2026-12-06)
+
+**Stand:** PR A offen: #715 (`typed-ids-and-seams`, HEAD 6535a7960 + diese Notiz). `make ci`/`ci-net`/`race` grün auf
+6535a7960, `mkdocs build --strict` grün, chiptool.yml Run 47674067012 (3b0be6667) grün inkl. TC-DD-3.5 und Familien
+ACL,ACE,OPCREDS,GRPKEY,CGEN,G,S,CADMIN. Kein chip-tool-Lauf nach 3b0be6667: die zwei späteren Commits (KeySetWrite-Budget
+vor Sentinel, Wildcard-Expansion bei EP1 ohne Aggregator) ändern die Komposition nicht (`make surface` unverändert).
+Owner-Entscheidungen R1–R9 oben; R6 = Issue #713 (vor dem Release). Worktree `../go-fabric-r3` entfernt.
+
+**Nächste Schritte:**
+1. CI von #715 grün → Owner merged (nicht taggen; v0.36.0 erst nach A–D).
+2. PR B und PR C parallel in Worktrees (R9): zuerst Pfad-Überschneidung prüfen (Tabelle oben: B = E11, E21, E10, E7,
+   E13, E3 + vier Seam-Gruppen; C = E1, E2, E9, E12, E16, E19, E20, E5), Fable-Planungsbrief je PR, Fable nur für
+   Referenz-/Sicherheitspfade (Establishing-Seam in B ist Sicherheitspfad). Dann D; E nach v0.36.0.
+3. #713 als eigener kleiner PR vor dem Release.
+4. Konsumenten-Migration openccu-loom in der Welle: `notes/review/r3-second-names-map.md`, wire 85 Stellen, alarm 66,
+   StandaloneAckOpcode 3, `mattercore.DeviceTypeStruct` → `descriptor.DeviceTypeStruct`
+   (`internal/north/matteradapter/topology_golden_test.go:397/399`).
+5. go-fabric-server-Lift auf v0.35.0 als Host-Issue (Owner fragen).
+
+**Lehren:** Eine Fable-Notiz, die eine Funktion nur bis zur Mitte liest, erzeugt einen falschen Mirror (KeySetWrite
+:353 statt :384) — Fable-Briefs verlangen „bis zum Speichern/zur Antwort lesen". citecheck-Drift entsteht auch durch
+einen Bezeichner neben einem neuen Zitat; nach jedem Kommentar mit Zitat `make cite-report` vor dem Guard-Lauf.
+Agenten senden ihren Bericht bei Hintergrundarbeit mehrfach — nach Erhalt per SendMessage beenden.
