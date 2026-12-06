@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	onoff "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
@@ -298,7 +298,7 @@ func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 	t.Parallel()
 	mgr, _ := groups.NewManager(oneFabricGroupStore{}, nil)
-	light, err := onoffsrv.New(onoffsrv.Config{Features: onoff.FeatureLighting})
+	light, err := onoffsrv.New(onoffsrv.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}

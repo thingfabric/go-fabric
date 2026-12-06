@@ -197,7 +197,7 @@ import (
 // E8 (PR A part 2, B2) removes cluster/wire/modebase.go's
 // mode-base.element.ts:44-56 and cluster/thermo/thermostat_server.go's
 // thermostat-cluster.element.ts:322-323 drift rows: 402.
-const citecheckDriftRatchet = 402
+const citecheckDriftRatchet = 400
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
