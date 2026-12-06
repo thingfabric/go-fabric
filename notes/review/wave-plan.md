@@ -120,3 +120,30 @@ Konstanten, opstate `LabelMaxBytes`, `cluster/spec/modeselect/values.go`, modeba
 OTA-Strang: Owner (Wizard) — `CheckOptions` bekommt einen vergleichbaren `ModeSet` statt `[]Mode`; ein gescheiterter
 Consent-Save bleibt dirty und wird beim nächsten Unlock nachgeholt. Fable: M1 bestätigt (auch Widerruf), M2 → low,
 Tombstones vor `consentsLoaded`.
+
+## Übergabe nach PR A Teil 2 — Umsetzung fertig (2026-12-06)
+
+**Stand:** v0.35.0 (OTA #705–#709) samt Nested released (v0.35.0 an 8467c002f, Nested an c4e9eedc9). Welle → **v0.36.0**.
+Branch `typed-ids-and-seams`, HEAD 63d600d59, nicht gepusht; `main` hereingemergt (d502292f1); `make ci`, `ci-net`,
+`race` grün auf 63d600d59; `make surface` unverändert. B0–B5, Integration, Folgearbeiten (ein Route-Eingang,
+`Names` als Resolver-Port, bekannte Adressen sofort), B4-Nachtrag (Zweitnamen weg, Admin-Entry in
+`AttachRootClusters`) und zwei Flake-Fixes sind drin. Notizen: `plan-pr-a2.md`, `fact-pr-a2-followup.md`,
+`fact-resolver.md`, `read-core-readers-inventory.md`, `read-wire-inventory.md`, `read-consumers-pr-a2.md`.
+
+**Nächste Phase (Review, frische Sitzung):**
+1. Fable-Read der Sicherheitspfade (`plan-pr-a2.md` §3: B0 secure/-Durchzug + Header-Encoder, B1 PASE/CASE,
+   B3 Route-Bindung, B4 Sicherheitscluster + #131-Capabilities + AdminEntry-Ports, Resolver) und der B5-Texte
+   (ADR 0034, ADR-0013-Amendment, by_design: `BD-Matter-Datatype-TransportIDsTyped` + Registerzeile,
+   `TLVPermissive`-Schluss, `LevelControl-LenientDecoders`, `Commissioning-HandDecoders`, `PeerPath-TwoStacksOnePath`).
+   Dazu klären: Zitat `:59-62` in plan §1.4 (SessionManager.ts oder SessionIntervals.ts?); AddScene doppelter
+   Wert-Tag — was antwortet matter.js (heute INVALID_COMMAND, ohne Test).
+2. Opus-Review des Gesamt-PR (`main..typed-ids-and-seams`), fester Report; high/medium → Fable bestätigt.
+3. chip-tool-Familien (Auflage O6): ACL, ACE, OPCREDS, GRPKEY, CGEN, G, S, CADMIN über `chiptool.yml`
+   (Branch pushen, workflow_dispatch) — nur Linux/CI.
+4. Fixes, Guards, `mkdocs build --strict` (Pages-Pipeline), PR A öffnen (Wellen-PR, Ziel v0.36.0 nach A–D).
+5. Konsumenten-Migration openccu-loom in derselben Welle (wire 85 Stellen, alarm 66, onoff-Zweitnamen 20 Dateien,
+   StandaloneAckOpcode 3, modeselect-Grenzen 1); go-fabric-server-Lift auf v0.35.0 als Host-Issue (Owner fragen).
+
+**Lehren:** Tag erst nach grünem CI-Lauf auf dem Merge-Commit (release-provenance). Agenten nie `git add -A`
+(fremde Notizen landeten in Commits). Neue/umgestellte Tests bewegen reachability/citecheck — vor dem Push regenerieren.
+Ein Baum = ein Agent; Guard-Läufe eines Agenten und Edits eines anderen nicht überlappen lassen.
