@@ -60,3 +60,20 @@ nie eine Lücke in einem Release — v0.34.0 hatte nur `uint8`-Felder).
 - Gap für `notes/parity/matter_behaviour_findings.md`: matter.js stempelt FabricIndex nach Feld-ID
   254 in jeder Tiefe und durch Nullable (`AttributeWriteResponse.ts:477-484`, `TlvObject.ts:299-319`,
   `TlvArray.ts:85-96`, `TlvNullable.ts:111-116`); go-fabric nach Feldname auf oberster Ebene.
+
+## Übergabe nach PR A Teil 1 (2026-12-06)
+
+Teil 1 fertig, HEAD `7d198fdf4`, Guards grün laut Implementierer (`make ci`, `ci-net`, race), Baum
+sauber, nicht gepusht. Commits: 84596d872 552a2f1e6 0a5c79982 c92a11d2e (Umsetzung) und
+7b49ebe18 45f935976 3181490a7 593c29520 4d2b16702 02f6118ae 7d198fdf4 (Review + A5/A6 + Ratschen).
+Reviews: Opus (0 high/0 medium, L1–L4 behoben, L5 Grenze der apidiff-Klasse akzeptiert),
+Fable (E6-Texte übernommen, Stempel ok). Neu: `rewindOrPanic` (`im/read.go:549`) — Panic nur bei
+Vertragsbruch eines Writers (Encoder-Reset).
+
+**Teil 2 (nächste Sitzung):** E8 (generiertes Vokabular einzige Quelle, `cluster/wire` schrumpft,
+`ResponsePayload`; ADR 0013), E18 (typisierter StatusReport in `transport/mrp`, `HandshakeReply`,
+Commissioning-Ereignisse auf Contract-Ebene, Träger je Session statt `*net.UDPAddr` #159, Resolver
+#172, `SessionIntervals` #173, prüfender Header-Encoder #174; ADR 0032) und A7 (Session-/Exchange-IDs
+typisiert, über matter.js hinaus, mit E18 zusammen). Erst ein Fable-Planungsbrief (Schnitt in
+Agenten-Briefe, Sicherheitspfade `secure/`, Referenzzeilen), dann Opus-Implementierung. Danach
+PR A öffnen (Wellen-PR, nach `make ci` + `make ci-net`).
