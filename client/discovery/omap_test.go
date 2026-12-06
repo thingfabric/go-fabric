@@ -42,9 +42,11 @@ func TestOmap_Order(t *testing.T) {
 // key whatever the map's size. The time of the larger map is compared with
 // the smaller one's, the best of several runs, so a busy machine moves
 // both; a cost a key that grows with the size multiplies the ratio by the
-// size factor.
+// size factor. The test runs alone (no t.Parallel) and the smaller map is
+// large enough (4096 keys) that its time is not lost in timer and scheduler
+// noise: at 1024 keys a coverage run on a shared CI runner measured 47µs and
+// tipped the ratio over the bound without any change to omap.
 func TestOmap_N3Disc2(t *testing.T) {
-	t.Parallel()
 	run := func(n int) time.Duration {
 		best := time.Duration(1 << 62)
 		for range 5 {
@@ -63,7 +65,7 @@ func TestOmap_N3Disc2(t *testing.T) {
 		}
 		return best
 	}
-	const small, factor = 1 << 10, 16
+	const small, factor = 1 << 12, 16
 	ds, dl := run(small), run(small*factor)
 	if ds <= 0 {
 		ds = time.Nanosecond

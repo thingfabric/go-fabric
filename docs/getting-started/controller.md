@@ -935,12 +935,25 @@ announced provider is that identity; `Controller.BDX()` is its transfer
 responder. The update needs the node's default subscription: the manager
 judges a node on current data only.
 
+The consents are kept in the controller's database (`Config.DB`, settings
+key `controller.ota.consents`, unsealed — a consent names no secret), so a
+restart in the middle of an update does not revoke them; matter.js keeps
+them in memory only. Each change of the consents is saved once it took
+effect, a failed update with its time, so its 24-hour retention runs on
+across the restart. The controller that comes back restores them as the
+manager judges them at run time: a consent of a node the registry no
+longer holds, or for a version the node already runs, is dropped, and an
+applicable node's update is queued again. A restored consent is reported
+as `UpdateConsentChanged`. `Controller.Erase` removes them with the rest
+of the database. A node commissioned again is a new peer and gets no
+consent of the old one.
+
 `Manager.Observe(fn)` reports the manager's state as it moves, as a
 `softwareupdate.UpdateEvent` with the peer, the target and, where it
 applies, an error. `UpdateAvailable`, `UpdateApplying`, `UpdateDone` and
 `UpdateFailed` are matter.js's `updateAvailable`, `updateApplying`,
 `updateDone` and `updateFailed`. `UpdateConsentChanged` (a consent added,
-removed or expired, or dropped with its node), `UpdateCheckFinished` (a check's end, with the nodes it
+restored at the start, removed or expired, or dropped with its node), `UpdateCheckFinished` (a check's end, with the nodes it
 found an update for), `UpdateQueued` (an update entered the queue) and
 `UpdateTransferStarted` (the node began downloading it, once per update,
 not again for a retry) are this module's own. One update reports queued,
@@ -958,21 +971,33 @@ hours and is not announced again; `QueuedUpdates` does not list it, and
 `UpdateFailed` is reported once per consent. After the 24 hours, or when
 the node is deleted, the update ends without an event. `AddUpdateConsent`
 and `ForceUpdate` answer `ErrNoNode` (an `ErrNotApplicable`) for an
-address no node has. With `AllowTestImages` off the update check reports
-and QueryImage offers stored production images only.
+address no node has. The update check reports and QueryImage offers the
+same stored images: production ones always, test-net ones with
+`AllowTestImages`, the host's own local ones with `AllowLocalImages`. The
+two switches are independent — `AllowTestImages` alone no longer offers a
+local image; matter.js's `allowTestOtaImages` is both of them on.
 
 *Source: `controller/softwareupdate/manager.go` (`updatePhase`, `unlock`, `runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
 
 ```go
 images := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
 c, err := controller.New(ctx, controller.Config{ /* … */
-	OTA: &controller.OTAConfig{Images: images, AllowTestImages: true},
+	OTA: &controller.OTAConfig{Images: images, AllowLocalImages: true},
 })
 _, _ = images.Store(ctx, image, softwareupdate.ModeLocal, nil)
 _, err = c.SoftwareUpdates().AddUpdateConsent(ctx, peer, softwareupdate.Target{
 	VendorID: 0xFFF1, ProductID: 0x8000, TargetSoftwareVersion: 2,
 })
 ```
+
+`Images.Store` takes the image as a byte slice. `Images.StoreFrom(ctx, r,
+mode, info)` takes it from a reader — an upload's body, a staging file —
+and, on a `softwareupdate.BlobStreamer` backend, writes it into a new file
+as it reads it, checks it on the way, and commits only an image that
+passes: a refused one leaves no file and a stored image of the same name
+as it was. Its records and errors are `Store`'s for the same bytes; it does
+not bound the size, so the caller limits the reader. Without a
+`BlobStreamer` it reads the image whole and calls `Store`.
 
 A store without a ledger offers stored images only. `ImagesConfig.Ledger`
 (a `dcl.OTAVersions` with a `dcl.Client` for the production ledger, the

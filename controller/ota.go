@@ -36,15 +36,27 @@ import (
 // into its fabric; a database of that time is migrated on its next start
 // (retireOwnNode), with or without OTAConfig. The provider is one implementation, the device-side
 // one.
+//
+// The manager's consents are kept in [Config].DB under the settings key
+// "controller.ota.consents" and restored when the controller comes back
+// on it ([softwareupdate.ConsentStore], ahead of matter.js, which keeps
+// them in memory: BD-Matter-OTAManager-ConsentsPersist); [Controller.Erase]
+// removes them.
 type OTAConfig struct {
 	// Images is the image store and the ledger lookups; nil is an
-	// in-memory store without ledgers, which offers local images only.
+	// in-memory store without ledgers, which finds only the images the
+	// host stores in it — a local one is offered only with
+	// AllowLocalImages, a test-net one only with AllowTestImages.
 	Images *softwareupdate.Images
-	// AllowTestImages, UpdateCheckInterval, AnnounceAsDefaultProvider,
-	// AnnouncementInterval, MaxBDXBlockSize, BDXAdditionalMrpDelay and
-	// ApplyDelay are the manager's ([softwareupdate.Config]).
+	// AllowTestImages, AllowLocalImages, UpdateCheck,
+	// AnnounceAsDefaultProvider, AnnouncementInterval, MaxBDXBlockSize,
+	// BDXAdditionalMrpDelay and ApplyDelay are the manager's
+	// ([softwareupdate.Config]). AllowTestImages offers test-net images,
+	// AllowLocalImages the images the host stored with
+	// [softwareupdate.ModeLocal]; neither implies the other.
 	AllowTestImages           bool
-	UpdateCheckInterval       time.Duration
+	AllowLocalImages          bool
+	UpdateCheck               softwareupdate.CheckPolicy
 	AnnounceAsDefaultProvider bool
 	AnnouncementInterval      time.Duration
 	MaxBDXBlockSize           uint16
@@ -99,14 +111,15 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 			}
 			return 0, false
 		},
-		AllowTestImages: o.AllowTestImages, UpdateCheckInterval: o.UpdateCheckInterval,
+		AllowTestImages: o.AllowTestImages, AllowLocalImages: o.AllowLocalImages, UpdateCheck: o.UpdateCheck,
 		AnnounceAsDefaultProvider: o.AnnounceAsDefaultProvider, AnnouncementInterval: o.AnnouncementInterval,
 		MaxBDXBlockSize: o.MaxBDXBlockSize, BDXAdditionalMrpDelay: o.BDXAdditionalMrpDelay, ApplyDelay: o.ApplyDelay,
 		DelegateConsentToRequestor: o.DelegateConsentToRequestor,
 		RequestConsent:             o.RequestConsent, OnUpdateAvailable: o.OnUpdateAvailable, OnUpdateApplying: o.OnUpdateApplying,
 		OnUpdateDone: o.OnUpdateDone, OnUpdateFailed: o.OnUpdateFailed, OnStatus: c.traceOTAStatus(o.OnStatus),
 		ScriptQueryImage: o.ScriptQueryImage, ScriptApplyUpdate: o.ScriptApplyUpdate, OnProviderExchange: o.OnProviderExchange,
-		Clock: c.clock, Logger: c.log,
+		Consents: otaConsents{st: c.st},
+		Clock:    c.clock, Logger: c.log,
 	})
 	if err != nil {
 		return err

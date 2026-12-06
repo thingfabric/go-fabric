@@ -330,6 +330,7 @@ and `sqlstore.Apply`:
 | `matter_settings` `controller.ca` | the CA: root certificate, root key, certificate counter (JSON, matter.js field names) |
 | `matter_settings` `controller.ca.fabric` | our fabric: fabric id, root node id, IPK, index, label, our key and NOC |
 | `matter_settings` `controller.dcl.trust` | the DCL trust store (reference controller, with `--dcl`) |
+| `matter_settings` `controller.ota.consents` | the OTA update manager's consents, with `Config.OTA`: peer, target, transfer options, the time a failed update failed (JSON; no key while there is none) |
 | `matter_client_values` | each paired node's attribute values, as TLV |
 | `matter_client_versions` | each stored cluster's DataVersion |
 | `matter_client_values`, cluster `0xFFFFFFFD` | each node's ICD Check-In registration: key, pending key, counter state, monitored subject, client type |

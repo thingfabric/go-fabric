@@ -36,7 +36,7 @@ var selfHooks struct {
 func (s *stack) otaConfig() *controller.OTAConfig {
 	s.images = softwareupdate.NewImages(softwareupdate.ImagesConfig{Logger: s.e.log})
 	return &controller.OTAConfig{
-		Images: s.images, AllowTestImages: true,
+		Images: s.images, AllowLocalImages: true,
 		OnStatus: func(p softwareupdate.Peer, st softwareupdate.Status, v uint32) {
 			s.statusMu.Lock()
 			f := s.onStatus
