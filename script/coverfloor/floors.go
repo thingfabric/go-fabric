@@ -97,7 +97,7 @@ var floors = []packageFloor{
 		why: "Go 1.27.2 counts statements per cover block differently: against 1.27.1 the profile has the same blocks and the same covered/uncovered set, only fewer statements per block, so the percentage fell without any test or code change (94.2 % to 93.8 %)",
 	},
 	{pkg: "thingfabric.dev/go-fabric/cluster/valve", min: 98},
-	{pkg: "thingfabric.dev/go-fabric/cluster/wire", min: 100}, // wave v0.35.0: the AdministratorCommissioning server left for cluster/core
+	{pkg: "thingfabric.dev/go-fabric/cluster/wire", min: 100}, // wave v0.36.0: the AdministratorCommissioning server left for cluster/core
 	{pkg: "thingfabric.dev/go-fabric/conformance", min: 93},
 	{
 		pkg: "thingfabric.dev/go-fabric/controller",
@@ -122,7 +122,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/controller/client/sqlstore", min: 89},
 	{pkg: "thingfabric.dev/go-fabric/controller/commissioner", min: 88},
 	{pkg: "thingfabric.dev/go-fabric/controller/dcl", min: 92},
-	{pkg: "thingfabric.dev/go-fabric/datatype", min: 100}, // wave v0.35.0 (A1): 100.0 when the identifier types arrived
+	{pkg: "thingfabric.dev/go-fabric/datatype", min: 100}, // wave v0.36.0 (A1): 100.0 when the identifier types arrived
 	{pkg: "thingfabric.dev/go-fabric/dcl", min: 90},       // review II run 3 (R3-api-3780): 90.8 when the ledger client moved here from controller/dcl
 	{
 		pkg: "thingfabric.dev/go-fabric/controller/softwareupdate",

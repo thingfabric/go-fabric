@@ -227,10 +227,9 @@ const (
 // Cluster ID, revision, attribute and command ids: the generated
 // definition's (cluster/spec/generalcommissioning, ADR 0013, from matter.js
 // general-commissioning.element.ts). The lists, the read, write and invoke
-// privileges and the statuses of a refused write come from it as well. The
-// requests keep the bridge's hand-written decoders into the request
-// structs below (notes/parity/by_design.md
-// BD-Matter-Commissioning-HandDecoders); the fail-safe is this server's.
+// privileges and the statuses of a refused write come from it as well, and
+// the requests decode through it into the generated request structs (O6);
+// the fail-safe is this server's.
 const (
 	gencommClusterID       = gencommdef.ClusterID
 	gencommClusterRevision = gencommdef.Revision

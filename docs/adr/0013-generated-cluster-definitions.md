@@ -15,7 +15,8 @@
   `cluster/core`; and `WebRtcTransportRequestorServer.ts`'s session logic
   is ported in `cluster/camera` (`requestor.go` cites it, with a parity
   test), and that sentence's matter.js half holds at `db021da0` as it
-  did at `862ad75f`.
+  did at `862ad75f`. Since the amendment of 2026-12-06 the migration list
+  states the end state of wave v0.36.0, row by row.
 - **Date**: 2026-10-06
 - **Related**:
   [`../matterjs-comparison.md`](../matterjs-comparison.md) §6 ("Cluster
@@ -154,7 +155,8 @@ without their types and access.
   ClosureControl), whose servers answer such a write themselves — a
   generated gate would also skip their read-only attributes on a wildcard
   write, which today reach the server.
-- The migrated servers keep their hand-written wire types where the bridge
+- *(Withdrawn by the amendment of 2026-12-06: the servers speak only their
+  generated types.)* The migrated servers keep their hand-written wire types where the bridge
   and their tests already speak them (`cluster/wire.ChangeToModeRequest` /
   `Response`, `ModeOptionStruct`); a generated equivalent exists and round-
   trips the same matter.js fixtures, and moving the bridge onto it is a
@@ -296,6 +298,58 @@ Not covered: a cluster without a definition — Schedules (0x0024) and a
 host's vendor cluster — is checked by its server alone, and the response
 side is not part of the check.
 
+## Amendment of 2026-12-06 — the generated vocabulary is the one source
+
+Wave v0.36.0 (review finding E8; issues #88, #96, #100, #121, #123, #136,
+#176; owner decisions O4, O5, O6 of `notes/review/plan-pr-a2.md`): **a
+cluster's identifiers, enums, request, response, attribute and event types
+exist once, in its generated package, and every server takes and answers
+those.**
+
+- **"What stays as it was", paragraph 2, is withdrawn.** The servers of
+  `cluster/levelcontrol`, `cover`, `light`, `fan`, `closure`, `thermo`,
+  `valve`, `modeselect`, `modebase` and `opstate` take only the generated
+  request, by value or by pointer (`specserver.RequestOf`), and answer with
+  the generated response; the ModeBase derivations and OperationalState
+  answer, serve and emit their own generated types. `cluster/wire` keeps
+  `appcodec.go`, the codec glue between the Interaction Model and the
+  servers; its vocabulary, raw decoders and helpers are removed
+  (`notes/review/read-wire-inventory.md`), the GenericSwitch ports move to
+  `cluster/switch`, and the AdministratorCommissioning server moves to
+  `cluster/core` (O5). A second name of a generated identifier in a server
+  package (`cluster/pump`, `alarm`, `fan`, `onoff`, `modebase`,
+  `modeselect`) is removed where the generated one exists (#100, O6), and
+  an exported limit is read from the definition (#176).
+- **Requests of the `cluster/core` servers (O6).** The requests of
+  GeneralCommissioning, OperationalCredentials, AdministratorCommissioning,
+  AccessControl, Groups, GroupKeyManagement, Groupcast and ScenesManagement
+  decode through their definitions into the generated structs, which each
+  server converts into the struct its logic reads; every status is
+  unchanged (`notes/review/read-core-readers-inventory.md`). This narrows
+  the Requests bullet of the amendment of 2026-11-14: the one request still
+  read by hand is ScenesManagement's AddScene, held to its definition first
+  (`BD-Matter-Commissioning-HandDecoders`, which names why). The bridge's
+  `handWrittenServers` list is gone; `script/clustergen`'s `definitionOnly`
+  still names AccessControl, OperationalCredentials and GroupKeyManagement,
+  whose packages carry the definition and the typed state but no generated
+  server, because their servers are hand-written — the amendment of
+  2026-10-25's "never decode into the generated structs" no longer holds
+  for their requests.
+- **Responses.** Every `cluster/core` command response implements
+  `spec.ResponsePayload` (#121): it encodes itself and names its response
+  command, and the bridge's per-type encode switch is gone.
+  ProductAppearance is the generated struct (#123), KeySetWrite takes only
+  the generated request (#136).
+- **Decision 168 (O4).** E8 reverses owner decision 168 for the raw
+  decoders only: `cluster/wire`'s `DecodeMoveToLevel`, `DecodeStep` and
+  their siblings are removed, and LevelControl's leniency — an absent
+  TransitionTime or Rate is null, absent options are 0 — stays in the one
+  path (`bridge/fields_definition.go` `requestFallbacks`,
+  `BD-Matter-LevelControl-LenientDecoders`). A command field of the wrong
+  TLV type answers the definition's INVALID_COMMAND.
+
+The migration list below states the end state of this wave.
+
 ## Migration list
 
 Every cluster server in the module, whether it is a candidate for its
@@ -304,26 +358,26 @@ generated definition, and what blocks it.
 | Server | Package | Candidate | Note |
 | --- | --- | --- | --- |
 | PumpConfigurationAndControl | `cluster/pump` | **migrated** | host projection of state and limits stays |
-| LaundryWasherMode, RvcRunMode, RvcCleanMode, DishwasherMode | `cluster/modebase` | **migrated** | the SupportedModes rules stay; the wire types stay `cluster/wire`'s |
+| LaundryWasherMode, RvcRunMode, RvcCleanMode, DishwasherMode | `cluster/modebase` | **migrated** | the SupportedModes rules stay; ChangeToMode takes and answers each derivation's generated request and response, and a feature is the generated bit (`modebase.Feature(rvcrunmode.FeatureDirectModeChange)`) since wave v0.36.0 |
 | HepaFilterMonitoring, ActivatedCarbonFilterMonitoring | `cluster/filter` | **generated from the start** | — |
 | SmokeCoAlarm | `cluster/alarm` | **migrated** | ids, enums (aliased), lists, event priorities, write check and privileges from the definition; ExpressedState derivation, the SelfTestRequest gate and the event diffing stay |
-| FanControl | `cluster/fan` | **migrated** | lists, enums and bitmaps (aliased), the FanModeSequence / Auto pairing and every write check but FanMode's from the definition (it refuses the deprecated On / Smart the server maps as connectedhomeip does); Step decodes through the definition since brief BX1 (the server converts it to the `cluster/wire.FanStepRequest` a `Stepper` host receives); the coupling rules stay |
-| OperationalState, RvcOperationalState | `cluster/opstate` | **migrated** | ids, revisions, the state and error enums per derivation, lists, event priorities and write statuses from the two definitions; the reactors, command checks and `cluster/wire` payloads stay |
+| FanControl | `cluster/fan` | **migrated** | lists, enums and bitmaps (aliased), the FanModeSequence / Auto pairing and every write check but FanMode's from the definition (it refuses the deprecated On / Smart the server maps as connectedhomeip does); Step decodes through the definition since brief BX1 and reaches a `Stepper` host as the generated `StepRequest` since wave v0.36.0; the coupling rules stay |
+| OperationalState, RvcOperationalState | `cluster/opstate` | **migrated** | ids, revisions, the state and error enums per derivation, lists, event priorities and write statuses from the two definitions; the reactors and command checks stay; the command response, the state and error structs and the events are the generated types since wave v0.36.0 |
 | ModeSelect | `cluster/modeselect` | **migrated** | `ModeOptionStruct`, `SemanticTagStruct` and `ChangeToModeRequest` are aliases of the generated structs; ChangeToMode decodes through the definition; the SupportedModes rule stays |
 | ValveConfigurationAndControl | `cluster/valve` | **migrated** | Open decodes through the definition and is carried over to the host's `OpenRequest` (absence and null kept apart) |
-| ClosureControl | `cluster/closure` | **migrated** | the FeatureMap is derived from what the server serves (owner decision, 2026-10): Positioning always, plus Ventilation, Pedestrian, Protection and ManuallyOperable as the host selects them — each adds only a position, a MainState value or an event the server handles; any other `Config.FeatureMap` fails construction (`New` → `ErrFeatureMap`, `NewControlServer` panics). Lists, event priorities, write statuses and the TargetPositionEnum conformance from the definition; MoveTo decodes through it and is carried over to `cluster/wire.MoveToRequest`; three event payloads are aliases. AttributeList leaves FeatureMap and ClusterRevision to the dispatcher, which adds every global and answers a write to one with UNSUPPORTED_WRITE before the server (AttributeWriteResponse.ts), so `TestClosureControlNoAttributeIsWritable` held unchanged; the MoveTo / Stop rules, state and events stay |
+| ClosureControl | `cluster/closure` | **migrated** | the FeatureMap is derived from what the server serves (owner decision, 2026-10): Positioning always, plus Ventilation, Pedestrian, Protection and ManuallyOperable as the host selects them — each adds only a position, a MainState value or an event the server handles; any other `Config.FeatureMap` fails construction (`New` → `ErrFeatureMap`, `NewControlServer` panics). Lists, event priorities, write statuses and the TargetPositionEnum conformance from the definition; MoveTo decodes through it and the server takes the generated `MoveToRequest` (wave v0.36.0); three event payloads are aliases. AttributeList leaves FeatureMap and ClusterRevision to the dispatcher, which adds every global and answers a write to one with UNSUPPORTED_WRITE before the server (AttributeWriteResponse.ts), so `TestClosureControlNoAttributeIsWritable` held unchanged; the MoveTo / Stop rules, state and events stay |
 | WindowCovering | `cluster/cover` | **migrated** | the FeatureMap is a selection the server serves: Lift with or without PositionAwareLift, Tilt likewise (`ServedFeatureMap` is the default Lift + PositionAwareLift; Lift alone since v0.12.1, brief CJ 1.22, `by_design` `BD-Matter-WindowCovering-LiftAlone`); a selection the server does not serve fails construction. Lists (CurrentPositionLiftPercentage and SafetyStatus declared), the Mode check and the write statuses from the definition — a read-only write is UNSUPPORTED_WRITE where it was a plain error; GoToLiftPercentage decodes through it; the lift arithmetic and the travel stay |
-| DoorLock | `cluster/lock` | **migrated** | the server serves Unbolting only — no credential, user or schedule element, so there is nothing host-backed to move; ids, the enums it reports, lists, the LockOperation priority, the OperatingMode check and the privileges from the definition, the three requests decode through it. `LockOperationEvent` (pointer fields the bridge encodes) and `cluster/wire/doorlock.go` stay: no host interface names the request, and the generated codecs would replace them only once credential or schedule commands are served |
-| Thermostat | `cluster/thermo` | **migrated** | lists (the setpoint limits per HEAT / COOL and LocalTemperatureCalibration without LTNE declared), the write statuses and type checks, the SystemMode / ControlSequenceOfOperation enum conformance (which carries #assertSystemModeChanging for the sequences the server derives), MinSetpointDeadBand's bound and the privileges from the definition; SetpointRaiseLower decodes through it (`cluster/wire.SetpointRaiseLowerRequest` still accepted). A selection without HEAT or COOL, or with a feature the server does not serve, fails construction. The setpoint, limit and deadband rules and SetpointRaiseLower's arithmetic stay; the generated package carries AtomicRequest / AtomicResponse, anonymous entry struct included |
+| DoorLock | `cluster/lock` | **migrated** | the server serves Unbolting only — no credential, user or schedule element, so there is nothing host-backed to move; ids, the enums it reports, lists, the LockOperation priority, the OperatingMode check and the privileges from the definition, the three requests decode through it. `LockOperationEvent` (pointer fields the bridge encodes) stays; `cluster/wire/doorlock.go` is removed in wave v0.36.0, the requests are the generated ones |
+| Thermostat | `cluster/thermo` | **migrated** | lists (the setpoint limits per HEAT / COOL and LocalTemperatureCalibration without LTNE declared), the write statuses and type checks, the SystemMode / ControlSequenceOfOperation enum conformance (which carries #assertSystemModeChanging for the sequences the server derives), MinSetpointDeadBand's bound and the privileges from the definition; SetpointRaiseLower decodes through it, and the server takes only the generated request since wave v0.36.0. A selection without HEAT or COOL, or with a feature the server does not serve, fails construction. The setpoint, limit and deadband rules and SetpointRaiseLower's arithmetic stay; the generated package carries AtomicRequest / AtomicResponse, anonymous entry struct included |
 | Temperature, Humidity, Illuminance, Pressure, Flow, BooleanState, OccupancySensing, AirQuality, CO₂, PM2.5, PM10, PowerSource, PowerTopology, ElectricalPower / EnergyMeasurement | `cluster/measurement` | **migrated** | ids, revisions, FeatureMaps, the attribute and event lists, the enum values reported and the write statuses from fifteen definitions, each server's fixed selection bound once (`definitions.go`); `EnergyMeasurementStruct` and `BooleanStateChangeEvent` are aliases of the generated types, the Accuracy values encode through the generated `MeasurementAccuracyStruct` codec (`AccuracyStruct` keeps its public shape and is converted). Two wire defects the codecs exposed were fixed: ElectricalEnergyMeasurement.Accuracy is one struct, not a list, and MeasurementType named RmsVoltage / RmsCurrent for ActivePower / ElectricalEnergy. The projection of a host reading onto Matter units stays |
 | OnOff | `cluster/onoff` | **migrated** | identity only (the server is the host's — the reference daemon's): ids, revision and the two Lighting lists from the definition; linking it makes the bridge decode OnOff requests into the generated structs |
 | ColorControl | `cluster/light` | **migrated** | the lists, write checks and the decoding of every request (the four moves that kept hand-written decoders until brief BX1 included); the transition, colour-mode and scene rules stay |
-| LevelControl | `cluster/levelcontrol` | **migrated** | lists, Options bits, write checks and privileges from the definition; every request decodes through the definition, an omitted TransitionTime, Rate or Options taking its fallback, because Google Home omits TransitionTime (`BD-Matter-LevelControl-LenientDecoders`, brief BX1); the scene and transition rules stay |
-| GenericSwitch | `cluster/wire` | **migrated** | ids, revision, the two selections it serves (MS + MSR, + MSL), lists and write statuses from the definition; the press payloads are aliases of the generated events |
-| AdministratorCommissioning | `cluster/wire` | **migrated** | ids, revision, FeatureMap, lists, privileges and write statuses from the definition; OpenCommissioningWindow keeps its hand-written decoder into `OpenWindowParams`, the struct the `WindowController` port takes, with matter.js's relaxed PAKE constraints (`BD-Matter-AdminCommissioning-OpenWindowParams`); the window gates stay |
-| Groups, ScenesManagement stubs | `cluster/wire` | ids only | deprecated stubs (the servers are `cluster/core`'s): ids, revisions and the GroupNames bit from the definitions; their lists stay the stubs' |
-| Schedules | `cluster/wire` | **no** | 0x0024 is not in the matter.js model; there is no definition to generate |
-| Identify, Descriptor, BasicInformation, BridgedDeviceBasicInformation, GeneralDiagnostics, GeneralCommissioning, NetworkCommissioning, TimeSynchronization, DiagnosticLogs, Binding, IcdManagement, OtaSoftwareUpdateRequestor, Groups, ScenesManagement | `cluster/core` | **migrated** | ids, revisions, FeatureMaps, the attribute / command / event lists (BasicInformation's and BridgedDeviceBasicInformation's per the optional values the host set), event priorities, read / write / invoke privileges and the statuses of a refused write from the definitions (`definitions.go`). Revision-gated elements ("Rev >= v3") are declared, as the runtime leaves revision conditions to the server. Identify, GeneralDiagnostics, TimeSynchronization, DiagnosticLogs, OtaSoftwareUpdateRequestor and IcdManagement requests decode through the definitions; GeneralCommissioning, Groups and ScenesManagement keep their hand-written readers (`BD-Matter-Commissioning-HandDecoders`). The event payloads and the CapabilityMinima, ProductAppearance, NetworkInterface, TimeSnapshotResponse and RetrieveLogsResponse values encode through the generated codecs (RetrieveLogsResponse had no encoder and went out as an empty structure); DeviceTypeList and BasicCommissioningInfo keep their fixed-width encoders (`BD-Matter-FixedWidthStructs`). Descriptor and Groups still list the globals in AttributeList themselves. OtaSoftwareUpdateRequestor lists and emits its three events since #49 (ADR 0019) |
-| AccessControl, OperationalCredentials, GroupKeyManagement, Groupcast | `cluster/core` | **skipped** (round 3) | not a list-and-codec move: their requests decode through hand-written readers whose statuses the ACL, ACE, OPCREDS, GRPKEY and GC families pin, their lists carry fabric-sensitive structures with their own encoders, and the NOC, ACL and key-set validation runs in that path. A lists-only move leaves the bulk in place and touches security-critical code; each wants its own round with its families |
+| LevelControl | `cluster/levelcontrol` | **migrated** | lists, Options bits, write checks and privileges from the definition; every request decodes through the definition, an omitted TransitionTime, Rate or Options taking its fallback (`BD-Matter-LevelControl-LenientDecoders`, brief BX1; no capture of a controller that omits it is on record); the server takes only the generated request, and the raw decoders are removed (wave v0.36.0, O4); the scene and transition rules stay |
+| GenericSwitch | `cluster/switch` (was `cluster/wire`) | **migrated** | ids, revision, the two selections it serves (MS + MSR, + MSL), lists and write statuses from the definition; the press payloads are aliases of the generated events |
+| AdministratorCommissioning | `cluster/core` (was `cluster/wire`, O5) | **migrated** | ids, revision, FeatureMap, lists, privileges and write statuses from the definition; OpenCommissioningWindow decodes through it, with matter.js's relaxed PAKE constraints, and the server converts the generated request into `OpenWindowParams`, the struct the `WindowController` port takes (`BD-Matter-AdminCommissioning-OpenWindowParams`); the window gates stay |
+| Groups, ScenesManagement stubs | — | **removed** | the stubs are gone (`wire.Groups` first, ScenesManagement's later); the servers are `cluster/core`'s |
+| Schedules | — | **removed** | 0x0024 is not in the matter.js model; the stub left with the deprecated surface, the Thermostat server serves schedules |
+| Identify, Descriptor, BasicInformation, BridgedDeviceBasicInformation, GeneralDiagnostics, GeneralCommissioning, NetworkCommissioning, TimeSynchronization, DiagnosticLogs, Binding, IcdManagement, OtaSoftwareUpdateRequestor, Groups, ScenesManagement | `cluster/core` | **migrated** | ids, revisions, FeatureMaps, the attribute / command / event lists (BasicInformation's and BridgedDeviceBasicInformation's per the optional values the host set), event priorities, read / write / invoke privileges and the statuses of a refused write from the definitions (`definitions.go`). Revision-gated elements ("Rev >= v3") are declared, as the runtime leaves revision conditions to the server. Identify, GeneralDiagnostics, TimeSynchronization, DiagnosticLogs, OtaSoftwareUpdateRequestor and IcdManagement requests decode through the definitions; since wave v0.36.0 (O6) so do GeneralCommissioning's, Groups' and ScenesManagement's but AddScene, which keeps its hand-written reader (`BD-Matter-Commissioning-HandDecoders`). The event payloads and the CapabilityMinima, ProductAppearance, NetworkInterface, TimeSnapshotResponse and RetrieveLogsResponse values encode through the generated codecs (RetrieveLogsResponse had no encoder and went out as an empty structure); DeviceTypeList and BasicCommissioningInfo keep their fixed-width encoders (`BD-Matter-FixedWidthStructs`). Descriptor and Groups still list the globals in AttributeList themselves. OtaSoftwareUpdateRequestor lists and emits its three events since #49 (ADR 0019) |
+| AccessControl, OperationalCredentials, GroupKeyManagement, Groupcast | `cluster/core` | **requests migrated** (wave v0.36.0, O6) | the requests decode through the definitions into the generated structs and the servers convert them, every status unchanged (the ACL, ACE, OPCREDS, GRPKEY and GC families pin them); the servers stay hand-written (`definitionOnly`): their lists carry fabric-sensitive structures with their own encoders, and the NOC, ACL and key-set validation stays in them |
 | LocalizationConfiguration, TimeFormatLocalization, UnitLocalization | — | — | no server in this module |
 | AccessRestriction | `cluster/core` | no | constant and integration point only |

@@ -42,6 +42,31 @@ still held there. Each row names the facade route, or the section of
 | `cluster/core` | `SoftwareVersionFromString` (`daemon_matter.go:527`) | `node.SoftwareVersionFromString` |
 | `cluster/core` | `RegulatoryIndoorOutdoor` (`daemon_matter.go:506`) | `node.RegulatoryIndoorOutdoor` for `Commissioning.LocationCapability` |
 
+## Changed after v0.35.0: typed identifiers, one transport seam, the generated vocabulary
+
+The wave released as v0.36.0 breaks signatures across the module; the
+`[Unreleased]` section of the [CHANGELOG](../../CHANGELOG.md) names every
+break with its migration, and
+[ADR 0034](../adr/0034-one-transport-seam.md) and the amendment of
+2026-12-06 to [ADR 0013](../adr/0013-generated-cluster-definitions.md)
+give the reasons. The routes a host meets most:
+
+| Before | Now |
+| --- | --- |
+| a cluster, attribute, command or event id, an endpoint number, fabric index, node id, device type id, vendor id, group id, fabric id, event number or data version as a bare integer | its `datatype` type (`datatype.ClusterID`, `datatype.EndpointNumber`, …); a constant fits as it is, a variable converts once where it enters |
+| a session id, exchange id or message counter as `uint16` / `uint32` | `datatype.SessionID`, `datatype.ExchangeID`, `datatype.MessageCounter` |
+| `im.AttributeValueWriter` / `im.EventDataWriter` without a result | they return `error`; `im.ErrUnencodableValue` for a value with no encoding |
+| `exchange.StatusReport`, `bdx.StatusReport`, `mrp.EncodeStatusReport` | `mrp.StatusReport{…}.Encode()`, `mrp.DecodeStatusReport` |
+| a `bridge.PaseHandler` / `CaseHandler` method returning `(uint8, []byte, error)` | `(mrp.HandshakeReply, error)` |
+| `node.SessionIntervals`, `controller.SessionIntervals` with their own checks | aliases of `sessionparams.Intervals`; `Validate` names the reason |
+| `mdns.OperationalResolver` on a bare bridge | `br.AttachOperationalResolver(names)` with a `*discovery.Names`; a node attaches its own |
+| `exchange.Session.Addr`, `SetAddr`, `exchange.TransportTCP`, `Manager.HandleDatagram`, an `AddressOverride` `*net.UDPAddr` | `Session.Route`, `SetRoute`, `route.TransportTCP`, `Manager.HandleMessage(buf, route)`, `route.FromUDPAddr(addr)` |
+| `message.Header.Marshal()` | `MarshalPacket()` (`ProtocolHeader.MarshalPayload()`), with its error |
+| a `cluster/wire` identifier or request type, a second name in `cluster/pump`, `alarm`, `fan`, `onoff`, `modebase` | the identifier of `cluster/spec/<cluster>`; a server takes the generated request (`lvldef.MoveToLevelRequest{…}`), not a tag map |
+| `wire.NewAdministratorCommissioning`, `wire.WindowController`, `wire.OpenWindowParams` … | the same names in `cluster/core` |
+| `core.ArmFailSafeRequest`, `core.AddNOCRequest`, `core.KeySetWriteRequest` and the other `cluster/core` request structs | the generated requests (`gencommdef.ArmFailSafeRequest`, `opcredsdef.AddNocRequest`, `gkmdef.KeySetWriteRequest`, …) |
+| `bridge.Bridge.FailSafeExpired`, a host GeneralCommissioning server the bridge asserted on | the server implements `contract.FailSafeServer`; `AttachRootClusters` refuses one that does not |
+
 ## Moved after v0.33.0: the server runtime to `cluster/specserver`
 
 `cluster/spec` is the model vocabulary alone; the server runtime — what a

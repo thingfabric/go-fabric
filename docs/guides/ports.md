@@ -190,7 +190,7 @@ the next `Reassemble`.
 
 | Port | What a skip costs |
 | --- | --- |
-| `AttachCaseInitiatorProvider`, `AttachOperationalResolver` (+ `ReestablishFormerSubscriptions`) | former subscriptions are dropped at restart (silent) |
+| `AttachCaseInitiatorProvider`, `AttachOperationalResolver` (a `*discovery.Names`; `node` attaches its own) (+ `ReestablishFormerSubscriptions`) | former subscriptions are dropped at restart (silent) |
 | `AttachBDXResponder` | BDX exchanges are dropped; an OTA download fails (fails closed) |
 | `AttachDiagnosticEvents` | `Bridge.DiagnosticEvents` stays empty |
 | `AttachMetrics` | silent: the named counters and gauges are recorded nowhere |

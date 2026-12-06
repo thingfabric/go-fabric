@@ -243,6 +243,7 @@ unit removes the line with the row.
 | BD-Matter-ScannerFollowsTXT | `CommissionableMdnsScanner.ts:344-346` at `db91886c`: `#onDiscovered` returns for a cached instance, so the device is built only at first sight; `refreshDiscoveredHost` (`:525-531`) restamps only the addresses and the hostname (presence: the early return) | `packages/protocol/src/mdns/CommissionableMdnsScanner.ts` | `"        if (this.#cache.has(lower)) {\n            return;\n        }"` | this module's own (go-fabric#669); connectedhomeip's controller behaviour not read (unverified) | no |
 | BD-Matter-EndpointNumber-Retained | `ServerEndpointStores.ts:26` at `db91886c`: the holders of the stored numbers are a private map, no listing on the node or endpoint API (presence; the storage layer's public `visit`, `ServerEndpointStore.ts:59-64`, walks the loaded stores but says nothing about which are installed); `:225-230`: `eraseStoreForEndpoint(endpoint: Endpoint)` erases only through an endpoint with an owner (presence) | `packages/node/src/storage/server/ServerEndpointStores.ts`<br>`packages/node/src/storage/server/ServerEndpointStores.ts` | `"#holders = new Map<number, ServerEndpointStore>();"`<br>`"async eraseStoreForEndpoint(endpoint: Endpoint) {"` | this module's own rule (issue 668); no behavioural authority in connectedhomeip was read (unverified whether one exists) | no |
 | BD-Matter-OTAManager-ConsentsPersist | `SoftwareUpdateManager.ts:1558` at `db91886c`: the doc of `addUpdateConsent` states that the consents are kept in memory only (`:1557-1558`; the store itself, `Internal.consents`, `:2211-2218`, "The content is not persisted.") (presence) | `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts` | `"The consents are not persisted."` | this module's own rule (owner decision 1, 2026-12-06, go-fabric#705); whether connectedhomeip has a counterpart was not read (unverified) | no |
+| BD-Matter-Datatype-TransportIDsTyped | `MessageCodec.ts:39`, `:44`, `:58`, `:63`, `Session.ts:269-270`, `MessageExchange.ts:294` at `db91886c`: the session id, the message counter, the exchange id and the acknowledged counter of the header are plain numbers, and so are a session's id and peer session id and an exchange's id (presence) | `packages/protocol/src/codec/MessageCodec.ts`<br>`packages/protocol/src/session/Session.ts`<br>`packages/protocol/src/protocol/MessageExchange.ts` | `"sessionId: number"`<br>`"abstract peerSessionId: number"`<br>`"readonly #exchangeId: number"` | this module's own rule (owner decisions A7, O1, O2, 2026-12-06; ADR 0034); connectedhomeip was not read for it (unverified) | no |
 
 ---
 
@@ -591,10 +592,17 @@ core (HKDF salts/info/nonces, Sigma TLV tags, status codes, control octets)
 IS byte-verbatim with connectedhomeip HEAD.
 
 The leniency is the absent field only. A present field of the wrong type
-or above its width is refused — INVALID_ACTION and CONSTRAINT_ERROR, as
-matter.js's `TlvNumber.validate` refuses it (`TlvNumber.ts:145-156`,
-`ValidationError.ts:35-38`) — rather than masked into a different, valid
-value (W3-clucore-08).
+is refused with INVALID_COMMAND and one above its width or range with
+CONSTRAINT_ERROR, as matter.js: a TLV element of another type fails the
+decode with an `UnexpectedDataError` (`packages/types/src/tlv/TlvNumber.ts:124-131`
+at `db91886c`), which the invoke answers INVALID_COMMAND
+(`packages/protocol/src/action/server/CommandInvokeResponse.ts:554-563`),
+and a value outside the bounds fails `validate` with a
+`ValidationOutOfBoundsError` (`TlvNumber.ts:151-156`), CONSTRAINT_ERROR
+(`ValidationError.ts:16-29`). No field error on an invoke is answered
+INVALID_ACTION: the invoke rewrites a `ValidationError` of that code to
+INVALID_COMMAND (`CommandInvokeResponse.ts:529-535`). Neither is masked
+into a different, valid value (W3-clucore-08).
 ### BD-Matter-TLVSchemaLayer — the generated codecs are the TLV schema layer; tlv/ has no TlvObject
 
 matter.js's TLV package is a schema layer: `TlvObject` / `TlvTaggedList`
@@ -679,7 +687,7 @@ is code this module does not control — so one bad host value costs its
 own path, not a wildcard Read or a subscription. Why an event payload is
 refused at emit while an attribute value answers a status is the time of
 encoding, not a missing answer path (decision 701's reasoning, corrected
-in wave v0.35.0, E6): an event read has its EventStatusIB, and a payload
+in wave v0.36.0, E6): an event read has its EventStatusIB, and a payload
 that fails at report time answers `Failure` there
 (`internal/reportchunk/reportchunk.go:633-643`); an event is encoded when
 it is emitted, where no requester exists, so it is dropped and logged
@@ -690,7 +698,7 @@ value is encoded when it is read, so its reader gets the status.
 
 A value the attribute writer has no encoding for — a host's struct or list
 without `EncodeTLV`, a non-empty `[]any` — is `im.ErrUnencodableValue`
-(wave v0.35.0, E6): its path answers an AttributeStatusIB `Failure` on a
+(wave v0.36.0, E6): its path answers an AttributeStatusIB `Failure` on a
 Read, a priming or an ongoing report (`internal/reportchunk/reportchunk.go:615-625`;
 on the direct `im.ReportData.MarshalTLV` path the encoder is rewound to the
 attribute and the status written in its place), an event payload of such a
@@ -726,6 +734,10 @@ and the one this module answers for every failing encoder —
 `InvalidDataType` is matter.js's answer to a refused input, not a read
 status. Reasoning: a null in the value's place misstates the value to
 the controller, where a status says it could not be read.
+
+### BD-Matter-Datatype-TransportIDsTyped — the session id, the exchange id and the message counter are types of their own
+
+matter.js brands none of the transport identifiers: the header's `sessionId`, `messageId`, `exchangeId` and `ackedMessageId` are plain numbers (`packages/protocol/src/codec/MessageCodec.ts:39`, `:44`, `:58`, `:63` at `db91886c`), as are a session's `id` and `peerSessionId` (`packages/protocol/src/session/Session.ts:269-270`), an exchange's id (`packages/protocol/src/protocol/MessageExchange.ts:294`) and a message counter (`packages/protocol/src/protocol/MessageCounter.ts:46`); outside `datatype/` its packages brand only `Type.ts:68`, `Timestamp.ts:17` and `Duration.ts:22`. Here `datatype.SessionID`, `datatype.ExchangeID` (`uint16`) and `datatype.MessageCounter` (`uint32`) carry them from the message header up (`datatype/transport.go`), at the widths matter.js reads and writes (`MessageCodec.ts:226`/`:509`, `:467`/`:536`, `:276`/`:511`, the acknowledged counter `:470`/`:541`), with the one constant matter.js names, `datatype.UnsecuredSessionID` (`UNICAST_UNSECURE_SESSION_ID = 0x0000`, `:33`). One `SessionID` names the local id and the peer's, kept apart by field name (owner decision O2: the wire has one field); `tlv` and the conversions at the wire stay raw, and a cluster's WebRTC session id is no transport id. Reason: owner decision A7 (2026-12-06, [ADR 0034](../../docs/adr/0034-one-transport-seam.md)) — the module's signatures carry several of these side by side, where a swapped argument compiles. Who sees it: a host that names one of these ids converts once; nothing on the wire changes. Pinned by `datatype:TestDatatypeWidthParityMatterJS`. Register row above; the row closes when matter.js brands them.
 
 ### BD-Matter-SetupCodecShape — the setup-code codecs always validate, take no flow and encode no TLV data
 
@@ -3950,13 +3962,16 @@ names one of these IDs is stale.
 
 The bridge decodes every LevelControl request through the generated
 definition (`cluster/spec/levelcontrol`, ADR 0013; since brief BX1 the
-definition decodes first, gate 1 G1-2), but a mandatory field that is
-absent from the payload decodes as its fallback instead of failing:
-TransitionTime (MoveToLevel, Step and their WithOnOff forms) and Rate
-(Move, MoveWithOnOff) as null, OptionsMask and OptionsOverride (all eight)
-as 0 (`bridge/fields_definition.go` `requestFallbacks`). The raw decoders
-`cluster/wire` `DecodeMoveToLevel` / `DecodeStep` read an absent
-TransitionTime as null the same (owner decision 168). matter.js refuses the
+definition decodes first, gate 1 G1-2), and since wave v0.36.0 (E8) the
+LevelControl server takes only the generated request. A mandatory field
+that is absent from the payload decodes as its fallback instead of
+failing: TransitionTime (MoveToLevel, Step and their WithOnOff forms) and
+Rate (Move, MoveWithOnOff) as null, OptionsMask and OptionsOverride (all
+eight) as 0 (`bridge/fields_definition.go` `requestFallbacks`). The raw
+decoders `cluster/wire` `DecodeMoveToLevel` / `DecodeStep`, which read an
+absent TransitionTime as null the same (owner decision 168), are removed
+in wave v0.36.0; the leniency stays in the one path (owner decision O4,
+2026-12-06: E8 reverses decision 168 for the raw decoders only). matter.js refuses the
 shape: decode leaves the member unset (`packages/types/src/tlv/TlvObject.ts:205-251`
 at `db021da0`), then `requestTlv.validate`
 (`packages/protocol/src/action/server/CommandInvokeResponse.ts:486`) throws
@@ -3976,20 +3991,24 @@ that the absent field is null is inferred. This module follows chip here. No
 capture of a controller that omits the field is on record (the Google Home
 claim came with the extraction commit `f2f65e6a`). `levelcontrol.Server`
 reads the fallbacks as a null TransitionTime and zero options. A missing
-Level, MoveMode, StepMode or StepSize still answers INVALID_COMMAND. Pinned
-by `TestDecodeMoveToLevelOmitsTransitionTime`,
-`TestDecodeStepOmitsTransitionTime` and the lenient column of
-`TestRawDecodersRefuseWhatTheGeneratedOnesRefuse` (cluster/wire),
+Level, MoveMode, StepMode or StepSize still answers INVALID_COMMAND, and a
+present field of the wrong TLV type answers INVALID_COMMAND too, where the
+removed raw decoders answered INVALID_ACTION — as matter.js answers a
+command field that fails its decode
+(`packages/protocol/src/action/server/CommandInvokeResponse.ts:554-563` at
+`db91886c`; BD-Matter-TLVPermissive). Pinned by
+`bridge:TestCommandFieldsReaderFieldCases` (the cases the raw decoders were
+held to, moved onto the path that replaced them),
 `TestDecodeMoveToLevelRequest_AbsentTransitionTime`,
 `TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime` and
-`TestCommandFieldsReader_LevelControlStepAbsentTransitionTime` (bridge).
-Retire when a decision to follow matter.js's refusal is taken. Review II,
-R2-P6-wire-1209, owner decision 168.
+`TestCommandFieldsReader_LevelControlStepAbsentTransitionTime`. Retire when
+a decision to follow matter.js's refusal is taken. Review II,
+R2-P6-wire-1209, owner decisions 168 and O4.
 ### BD-Matter-AdminCommissioning-OpenWindowParams — the WindowController port takes OpenWindowParams
 
 `cluster/core.AdministratorCommissioning` is built on its generated
 definition (`cluster/spec/administratorcommissioning`, ADR 0013). Until wave
-v0.35.0 the bridge decoded OpenCommissioningWindow with a hand-written
+v0.36.0 the bridge decoded OpenCommissioningWindow with a hand-written
 decoder into `cluster/core.OpenWindowParams`; since then (O6) the request
 decodes through the definition like every other, and the server converts the
 generated `OpenCommissioningWindowRequest` into `OpenWindowParams`
@@ -4010,38 +4029,39 @@ and discriminator checks stay with the server. What is left of this entry
 is the first reason, the port's `OpenWindowParams`. Retire when the
 `WindowController` port takes the generated request.
 
-### BD-Matter-Commissioning-HandDecoders — the commissioning and group requests keep their hand-written decoders
+### BD-Matter-Commissioning-HandDecoders — ScenesManagement's AddScene keeps its hand-written decoder
 
-GeneralCommissioning, the core Groups and ScenesManagement servers are
-built on their generated definitions (ids, revisions, FeatureMap, lists,
-privileges, write statuses — ADR 0013), but their requests still decode
-through the bridge's hand-written readers into the `cluster/core` request
-structs (`ArmFailSafeRequest`, `SetRegulatoryConfigRequest`,
-`AddGroupRequest` …, `AddSceneRequest` with its `SceneRef` and extension
-field sets), which run ahead of the generated decoders in
-`bridge/fields_reader.go`. Those structs are what the fail-safe, the group
-table and the scene table are written against; re-pointing the servers at
-the generated structs is a rewrite of the commissioning and scene logic,
-not a codec swap, and the CGEN, G and S families hold the readers' statuses
-as they are. Every request they define is still decoded by a hand-written
-reader, but since 2026-11-14 (review II, owner decision 64, R2-P4-coresec-04,
--07) each is first held to its definition's request check (`heldByDefinition`,
-`bridge/fields_reader.go:103-155` at `1a0d8ba9`), so the statuses are those of matter.js's
-request schema — a field outside its constraint is CONSTRAINT_ERROR, a missing
-mandatory field INVALID_COMMAND, before the server runs
+Since wave v0.36.0 (owner decision O6) the requests of the `cluster/core`
+servers — GeneralCommissioning, OperationalCredentials,
+AdministratorCommissioning, AccessControl, Groups, GroupKeyManagement,
+Groupcast and ScenesManagement — decode through their generated
+definitions into the generated request structs, which each server converts
+into the struct its logic reads; the bridge's hand-written readers and its
+`handWrittenServers` list are gone, and every status a request answers is
+unchanged (`notes/review/read-core-readers-inventory.md`: 35 of the 36
+commands map without a status change, KeySetWrite was already generated).
+One reader stays, AddScene's (`bridge/fields_reader.go` `handReader`,
+`bridge/fields_reader_scenes.go`): the generated decoder of
+`AttributeValuePairStruct` keeps the last of two equal value tags
+(`cluster/spec/codec.go` `DecodeFields`), where the hand reader counts both
+and the server refuses a pair that does not carry exactly one value with
+INVALID_COMMAND (`cluster/core/scenes_attributes.go`, `pair.Fields != 1`).
+Through the definition such a malformed pair would be accepted with its
+last value; what matter.js answers to it was not read (unverified). AddScene
+is first held to its definition's request check (`heldByDefinition`), so
+its statuses are those of matter.js's request schema — a field outside its
+constraint is CONSTRAINT_ERROR, a missing mandatory field INVALID_COMMAND,
+before the server runs
 (`packages/protocol/src/action/server/CommandInvokeResponse.ts:484-487` at
-`db021da0`) — with the servers' relaxations of `script/clustergen/relaxed.go`
-(OperationalCredentials' nonces, OpenCommissioningWindow's PAKE fields and
-Discriminator, Groups' AddGroup fields, ScenesManagement's SceneId,
-TransitionTime and SceneName; `:65-98`). One hand reader departs:
-SetRegulatoryConfig's hands the server an empty CountryCode whatever was
-sent, kept after an Apple Home pairing regression
-(`decodeSetRegulatoryConfigRequest`, `bridge/fields_reader.go:357-391` at `1a0d8ba9`), so the server sees none although the
-definition has checked the one on the wire. Pinned by
-`bridge:TestHandDecodedRequestsAreHeldByTheirDefinition`. Retire per server
-when its logic is moved onto the generated request structs.
-
-Review II, phase 6a (R2-P6-wire-0440, R2-P6-test-0811): each hand-read request is held to its definition's request check (`cmd.DecodeRequest`) and the hand reader then reads that checked tree, restricted to the command's defined top-level fields (`bridge/fields_reader.go` `heldByDefinition`, `definedFields`) — a member the definition does not know is skipped whole, as matter.js skips an unknown field (`packages/types/src/tlv/TlvObject.ts:215-217` at `db91886c`), so the request checked is the request executed. A known command without a decoder is INVALID_COMMAND, and a command the definition does not know never reaches a hand reader. KeySetWrite no longer has a hand reader (it decodes into the generated request). The readers' own type, width, length and mandatory checks were unreachable behind the check and are deleted; a TLV list where the definition expects an array is now INVALID_COMMAND for every request decoded through a definition, as matter.js refuses any type but Array (`packages/types/src/tlv/TlvArray.ts:73-74`).
+`db021da0`) — with ScenesManagement's relaxations of
+`script/clustergen/relaxed.go` (SceneId, TransitionTime, SceneName), and a
+member the definition does not know is skipped whole (`definedFields`), as
+matter.js skips an unknown field
+(`packages/types/src/tlv/TlvObject.ts:215-217` at `db91886c`). Pinned by
+`bridge:TestScenesHandFormCarriesTheRequestW2B2a` and
+`TestCoreRequestsDecodeByDefinition`. Retire when the duplicated value tag
+is decided: the generated decoder refuses the pair, or the server follows
+it.
 
 ### BD-Matter-FixedWidthStructs — DeviceTypeList and BasicCommissioningInfo keep their fixed-width encoders
 
@@ -9602,7 +9622,7 @@ At the third failed update in a row the module ends the subscription whatever th
 
 ### BD-Matter-PeerPath-TwoStacksOnePath — the device side's peer path composes two stacks, the bridge's and the client stack's
 
-matter.js holds a peer's sessions in one set over one exchange layer: the peer's session set holds every fabric session whoever opened it (`packages/protocol/src/peer/PeerSet.ts:104`, `:108-110`, `:116-125` at `db021da0`), and `Peer.connect` first reuses the newest live session of the required transport (`packages/protocol/src/peer/Peer.ts:369-376`, `:440-448`, `:449-460`), newest meaning the highest `activeTimestamp` among the sessions neither closing nor peer-lost (`:582-602`). This module keeps two stacks, the bridge's (its server socket, `secure/operational`) and `client/` (its own socket, `exchange.Manager`), and a session lives in exactly one. `node` composes them into one unexported peer path (`node/peer_path.go`): the requirement comes from the command (Large Message → TCP), the live session of either stack that meets it and on which the peer sent last is reused, and a new session is established on the client stack, built on demand when `Config.Client` is nil (ADR 0032, Shape 1). By design (owner decision 115): the Large Message gate needs the path now, and one session layer for both roles is ADR 0032's direction, decided after review II under its own ADR. What the cut leaves is recorded in [`matter_behaviour_findings.md`](./matter_behaviour_findings.md): a session the client stack opened is served with the bridge's gates but not the rest of the bridge's server. Who sees it: a peer, only through what the cut leaves; the path itself reuses a live session of either stack and opens TCP for a Large Message command. Pinned by `node:TestPeerPathEstablishesTCPBesideAUDPSession`, `bridge:TestLivePeerSessionNewestByPeerActivity` and `client/handshake:TestStoreResumptionOneRecordForBothRoles`.
+matter.js holds a peer's sessions in one set over one exchange layer: the peer's session set holds every fabric session whoever opened it (`packages/protocol/src/peer/PeerSet.ts:104`, `:108-110`, `:116-125` at `db021da0`), and `Peer.connect` first reuses the newest live session of the required transport (`packages/protocol/src/peer/Peer.ts:369-376`, `:440-448`, `:449-460`), newest meaning the highest `activeTimestamp` among the sessions neither closing nor peer-lost (`:582-602`). This module keeps two stacks, the bridge's (its server socket, `secure/operational`) and `client/` (its own socket, `exchange.Manager`), and a session lives in exactly one. `node` composes them into one unexported peer path (`node/peer_path.go`): the requirement comes from the command (Large Message → TCP), the live session of either stack that meets it and on which the peer sent last is reused, and a new session is established on the client stack, built on demand when `Config.Client` is nil (ADR 0032, Shape 1). By design (owner decision 115): the Large Message gate needs the path now, and one session layer for both roles is ADR 0032's direction, decided after review II under its own ADR. What the cut leaves is recorded in [`matter_behaviour_findings.md`](./matter_behaviour_findings.md): a session the client stack opened is served with the bridge's gates but not the rest of the bridge's server. Who sees it: a peer, only through what the cut leaves; the path itself reuses a live session of either stack and opens TCP for a Large Message command. Pinned by `node:TestPeerPathEstablishesTCPBesideAUDPSession`, `bridge:TestLivePeerSessionNewestByPeerActivity` and `client/handshake:TestStoreResumptionOneRecordForBothRoles`. Since wave v0.36.0 ([ADR 0034](../../docs/adr/0034-one-transport-seam.md)) the two stacks share the transport seam — one StatusReport codec (`mrp.StatusReport`), one handshake reply, one session-intervals type (`sessionparams.Intervals`), one operational resolver (`client/discovery`, behind the bridge's `OperationalResolver` port) and the typed transport ids — while a client session carries a `route.Route` and the bridge's sessions still their `connRoute`; the two session-id spaces and the ADR 0008 initiator remain until the one session layer.
 
 ### BD-Matter-Controller-DclDownloadDestination — a URL a ledger names is fetched from public addresses only, an OTA record's over https only
 

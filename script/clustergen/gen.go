@@ -529,7 +529,7 @@ func (g *generator) resolveInteger(v *value, t typeInfo) (typeInfo, error) {
 }
 
 // identifierTypes maps the Matter identifier type names of the snapshot to
-// the package datatype type of the same identifier (wave v0.35.0, A1): a
+// the package datatype type of the same identifier (wave v0.36.0, A1): a
 // field of one of them is that Go type, so an endpoint number cannot stand
 // where a node id belongs. The global FabricIndex field (0xFE) names its
 // type "FabricIndex", every other fabric index "fabric-idx".

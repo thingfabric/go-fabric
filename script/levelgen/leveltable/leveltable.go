@@ -431,7 +431,7 @@ func mark(m map[uint32]set, ids []uint32, bit set) {
 }
 
 // writeSetMap renders one id-keyed level map; keyType is the Go type of its
-// keys in package schema (a datatype identifier, wave v0.35.0).
+// keys in package schema (a datatype identifier, wave v0.36.0).
 func writeSetMap[K ~uint8 | ~uint32](b *bytes.Buffer, field, keyType string, m map[K]set, idFmt string) {
 	if len(m) == 0 {
 		return

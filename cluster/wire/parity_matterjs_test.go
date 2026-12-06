@@ -64,7 +64,7 @@ func TestParityMatterJS_WireClusterRevisions(t *testing.T) {
 		name         string
 		codeRevision uint16
 	}{
-		{uint32(admdef.ClusterID), "AdministratorCommissioning", admdef.Revision}, // the server is cluster/core's since wave v0.35.0
+		{uint32(admdef.ClusterID), "AdministratorCommissioning", admdef.Revision}, // the server is cluster/core's since wave v0.36.0
 		// ScenesManagement (0x0062) is mandatory on every OnOff device
 		// type; its server is cluster/core's, over the generated
 		// definition, whose revision is pinned here so a matter.js HEAD

@@ -14,7 +14,7 @@ import (
 )
 
 // datatypeImport is the package of the Matter identifier types the
-// generated code names (ClusterID, AttributeID, ..., wave v0.35.0).
+// generated code names (ClusterID, AttributeID, ..., wave v0.36.0).
 const datatypeImport = "thingfabric.dev/go-fabric/datatype"
 
 // formatGo gofmts generated source and, when the source names the datatype
