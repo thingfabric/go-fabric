@@ -11,7 +11,6 @@ package bridge
 
 import (
 	"bytes"
-	"encoding/binary"
 	"errors"
 	"testing"
 	"time"
@@ -22,13 +21,14 @@ import (
 )
 
 // statusReportCodes splits a Secure-Channel StatusReport body into its
-// general and protocol codes ([mrp.EncodeStatusReport] layout).
-func statusReportCodes(t *testing.T, body []byte) (general, protocol uint16) {
+// general and protocol codes ([mrp.StatusReport] layout).
+func statusReportCodes(t *testing.T, body []byte) (general mrp.GeneralStatusCode, protocol mrp.SecureChannelStatusCode) {
 	t.Helper()
-	if len(body) < 8 {
+	r, ok := mrp.DecodeStatusReport(body)
+	if !ok {
 		t.Fatalf("StatusReport body too short: %d bytes", len(body))
 	}
-	return binary.LittleEndian.Uint16(body[0:2]), binary.LittleEndian.Uint16(body[6:8])
+	return r.General, mrp.SecureChannelStatusCode(r.Protocol)
 }
 
 // missingFabricResolver reports every Sigma1 destination as unknown.
@@ -62,11 +62,11 @@ func TestCaseAdapter_UnknownFabricSigma1_AnswersNoSharedTrustRoots(t *testing.T)
 		t.Fatalf("opcode = %#x, want StatusReport %#x (a Sigma2 must not be produced for an unknown fabric)", op, mrp.SCOpcodeStatusReport)
 	}
 	general, protocol := statusReportCodes(t, payload)
-	if general != mrp.SCStatusGeneralFailure {
-		t.Errorf("general code = %#x, want FAILURE %#x", general, mrp.SCStatusGeneralFailure)
+	if general != mrp.GeneralStatusFailure {
+		t.Errorf("general code = %#x, want FAILURE %#x", general, mrp.GeneralStatusFailure)
 	}
-	if protocol != mrp.SCStatusProtocolNoSharedTrustRoots {
-		t.Errorf("protocol code = %#x, want NoSharedTrustRoots %#x", protocol, mrp.SCStatusProtocolNoSharedTrustRoots)
+	if protocol != mrp.SecureChannelStatusNoSharedTrustRoots {
+		t.Errorf("protocol code = %#x, want NoSharedTrustRoots %#x", protocol, mrp.SecureChannelStatusNoSharedTrustRoots)
 	}
 	if fired {
 		t.Error("onEstablished fired for a rejected Sigma1")
@@ -96,10 +96,10 @@ func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 	cases := []struct {
 		name string
 		err  error
-		want uint16
+		want mrp.SecureChannelStatusCode
 	}{
-		{"no shared trust roots", sigma.ErrNoSharedTrustRoots, mrp.SCStatusProtocolNoSharedTrustRoots},
-		{"other failure", errors.New("sigma: signature verify failed"), mrp.SCStatusProtocolInvalidParameter},
+		{"no shared trust roots", sigma.ErrNoSharedTrustRoots, mrp.SecureChannelStatusNoSharedTrustRoots},
+		{"other failure", errors.New("sigma: signature verify failed"), mrp.SecureChannelStatusInvalidParam},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,7 +118,7 @@ func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 					t.Fatalf("reading StatusReport from bridge: %v", err)
 				}
 				general, protocol := decodeStatusReportCodes(t, buf[:n])
-				if general != mrp.SCStatusGeneralFailure {
+				if general != mrp.GeneralStatusFailure {
 					t.Errorf("general code = %#x, want FAILURE", general)
 				}
 				if protocol != tc.want {
@@ -189,8 +189,8 @@ func TestCaseAdapter_Sigma1ReplayDoesNotReopenTheEstablishedGate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ProcessSigma3 retransmit: %v", err)
 	}
-	if general, _, _, ok := decodeStatusReport(report); op3 != mrp.SCOpcodeStatusReport || !ok || general != mrp.SCStatusGeneralFailure {
-		t.Errorf("the finished handshake's Sigma3 after the fresh Sigma2 answered opcode %#x general %d, want a failure StatusReport", op3, general)
+	if r, ok := mrp.DecodeStatusReport(report); op3 != mrp.SCOpcodeStatusReport || !ok || r.General != mrp.GeneralStatusFailure {
+		t.Errorf("the finished handshake's Sigma3 after the fresh Sigma2 answered opcode %#x general %d, want a failure StatusReport", op3, r.General)
 	}
 	if calls != 1 {
 		t.Errorf("onEstablished calls = %d after a Sigma1 + Sigma3 retransmit, want 1 (a replayed Sigma1 restarts no handshake)", calls)

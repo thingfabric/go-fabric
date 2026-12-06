@@ -124,7 +124,7 @@ func completeCASEOn(t *testing.T, clk *clocktest.Fake) *completedCase {
 	if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 		t.Fatal(err)
 	}
-	c.report = c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
+	c.report = c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the report on Sigma3")
 	return c
 }
 
@@ -308,7 +308,7 @@ func TestCASEUnfinishedRecordEndsAtItsDeadline(t *testing.T) {
 			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, nil); err != nil {
 				t.Fatal(err)
 			}
-			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the Sigma3 inside the wait")
+			c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the Sigma3 inside the wait")
 			if c.sessions.Load() != 1 {
 				t.Fatalf("%d sessions installed, want 1", c.sessions.Load())
 			}
@@ -425,7 +425,7 @@ func TestCASESigma2GiveUpWaitsTheFinalWait(t *testing.T) {
 			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
-			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the Sigma3 inside the final wait")
+			c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the Sigma3 inside the final wait")
 			if c.sessions.Load() != 1 {
 				t.Fatalf("%d sessions installed, want 1", c.sessions.Load())
 			}
@@ -536,15 +536,13 @@ func TestCASEResumedRecordEndsWithItsWait(t *testing.T) {
 	t.Parallel()
 	established := []completion{{sessionID: 0x2001, completed: true}}
 	failed := []completion{{sessionID: 0x2001, completed: false}}
-	report := func(general, protocol uint16) []byte {
-		return mrp.EncodeStatusReport(general, uint32(mrp.SecureChannelProtocolID), protocol, nil)
-	}
+	report := secureChannelReport
 	t.Run("the peer's Success", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			rr := newResumeRecordRig(t, true)
 			rr.expectStands(t, "while the session waits")
-			if err := rr.p.send(mrp.SCOpcodeStatusReport, resumeKey.ExchangeID, report(mrp.SCStatusGeneralSuccess, mrp.SCStatusProtocolSessionEstablishmentSuccess), &rr.counter); err != nil {
+			if err := rr.p.send(mrp.SCOpcodeStatusReport, resumeKey.ExchangeID, report(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess), &rr.counter); err != nil {
 				t.Fatal(err)
 			}
 			rr.expectEnded(t, established, "at the Success")
@@ -556,7 +554,7 @@ func TestCASEResumedRecordEndsWithItsWait(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			rr := newResumeRecordRig(t, true)
-			if err := rr.p.send(mrp.SCOpcodeStatusReport, resumeKey.ExchangeID, report(mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolInvalidParameter), &rr.counter); err != nil {
+			if err := rr.p.send(mrp.SCOpcodeStatusReport, resumeKey.ExchangeID, report(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam), &rr.counter); err != nil {
 				t.Fatal(err)
 			}
 			rr.expectEnded(t, failed, "at the failure report")
@@ -1026,7 +1024,7 @@ func TestCASEHandshakeLifetimeBoundsTheLongestPath(t *testing.T) {
 		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
-		c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the Sigma3 at the wait's last instant")
+		c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the Sigma3 at the wait's last instant")
 		dropRepliesSilently(c.r.b, caseKey)
 		stepTo(clk, began.Add(life-2*time.Millisecond))
 		c.expectHeld(t, "before the lifetime")

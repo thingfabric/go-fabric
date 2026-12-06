@@ -41,7 +41,7 @@ func TestPASEAbortReportIsAcknowledged(t *testing.T) {
 		}
 		_, counter, _ := commissioner.recv(mrp.SCOpcodePBKDFParamResponse, "PBKDFParamResponse")
 
-		abort := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+		abort := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		if err := commissioner.send(mrp.SCOpcodeStatusReport, datatype.ExchangeID(paseExchange), abort, &counter); err != nil {
 			t.Fatal(err)
 		}
@@ -96,7 +96,7 @@ func TestSecureStatusReportDoesNotAbortPASE(t *testing.T) {
 			defer b.mu.Unlock()
 			return !b.paseInFlightSince.IsZero() && b.paseInFlight == key
 		}
-		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.SCOpcodeStatusReport, ExchangeID: key.ExchangeID}
 		secure := &message.Header{SessionID: 0x0901, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: uint64(key.InitiatorNodeID)}
 		if b.abortPaseOnStatusReport(loopbackSrc(), secure, proto, failure) {

@@ -77,7 +77,7 @@ func TestHandshakeErrorEndsItsRecord(t *testing.T) {
 		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err == nil {
 			t.Fatal("the Sigma3 whose session pickup failed was handled without an error")
 		}
-		failure := c.expectReport(t, c.controller, mrp.SCStatusGeneralFailure, "the Sigma3 the handler failed")
+		failure := c.expectReport(t, c.controller, mrp.GeneralStatusFailure, "the Sigma3 the handler failed")
 		if c.recordHeld() {
 			t.Fatal("the record outlived the Sigma3 the handler failed")
 		}

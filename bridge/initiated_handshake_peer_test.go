@@ -89,7 +89,7 @@ func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 
 		// A failure StatusReport on the handshake's exchange id, addressed to
 		// another initiator.
-		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		other := message.ProtocolHeader{
 			Opcode: mrp.SCOpcodeStatusReport, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, NeedsAck: true,
 		}
@@ -128,23 +128,22 @@ func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 // that gets such a report in place of its Sigma2 ends with ErrCaseRejected.
 func TestCASEInitiatorRefusesAFailureStatusReport(t *testing.T) {
 	t.Parallel()
-	if err := statusReportSuccess(mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)); err != nil {
+	if err := statusReportSuccess(secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)); err != nil {
 		t.Fatalf("the success report: %v", err)
 	}
 	for _, c := range []struct {
-		name     string
-		general  uint16
-		protocol uint32
-		code     uint16
+		name   string
+		report mrp.StatusReport
 	}{
-		{"general failure, code 0", mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess},
-		{"another protocol, code 0", mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID) + 1, mrp.SCStatusProtocolSessionEstablishmentSuccess},
-		{"general success, a failure code", mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter},
+		{"general failure, code 0", mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusSuccess)}},
+		{"another protocol, code 0", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID + 1, Protocol: uint16(mrp.SecureChannelStatusSuccess)}},
+		{"another vendor, code 0", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, VendorID: 0xFFF1, Protocol: uint16(mrp.SecureChannelStatusSuccess)}},
+		{"general success, a failure code", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusInvalidParam)}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				report := mrp.EncodeStatusReport(c.general, c.protocol, c.code, nil)
+				report := c.report.Encode()
 				if err := statusReportSuccess(report); !errors.Is(err, ErrCaseRejected) {
 					t.Fatalf("statusReportSuccess: %v, want ErrCaseRejected", err)
 				}

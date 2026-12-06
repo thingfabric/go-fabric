@@ -436,7 +436,7 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 			return
 		}
 		c.setSession(sess, datatype.SessionID(resumeCtrlSIDRun2), resp.PeerSessionID())
-		ok := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+		ok := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 		c.mu.Lock()
 		c.statusSent = uint32(c.counter + 1)
 		c.mu.Unlock()

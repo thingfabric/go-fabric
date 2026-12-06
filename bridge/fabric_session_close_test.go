@@ -213,7 +213,7 @@ func TestSettleHandshake_BindsUDPSessionAtEstablishment(t *testing.T) {
 		nw := newTestNet()
 		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
 		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 47000}
-		ok := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil)
+		ok := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 		dev.br.settleHandshake(src, onExchange(0x51), establishedReporter(0x0D01), mrp.SCOpcodeStatusReport, ok, nil)
 		if got := dev.br.resolveSessionPeerAddr(0x0D01); got == nil || got.String() != src.String() {
 			t.Fatalf("peer address of the established UDP session = %v, want %v", got, src)

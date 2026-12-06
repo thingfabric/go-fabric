@@ -550,12 +550,7 @@ func (a *PaseAdapter) ProcessPake3(payload []byte) (opcode uint8, respPayload []
 	// handshake with a StatusReport(SUCCESS, SESSION_ESTABLISHMENT_SUCCESS).
 	// chip-tool retransmits Pake3 until it sees this; a bare MRP
 	// StandaloneAck is not enough.
-	body := mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolSessionEstablishmentSuccess,
-		nil,
-	)
+	body := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 	return mrp.SCOpcodeStatusReport, body, nil
 }
 
@@ -953,12 +948,7 @@ func (a *CaseAdapter) endedDuringStepLocked(id datatype.SessionID) bool {
 // nothing here and is refused as a Sigma1 the responder refuses; the
 // initiator's next Sigma1 meets a fresh adapter.
 func endedRefusal() []byte {
-	return mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralFailure,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolInvalidParameter,
-		nil,
-	)
+	return secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 }
 
 // handshakeEnded reports whether the router ended the adapter's handshake
@@ -1183,12 +1173,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 		// everything else is InvalidParameter — matter.js CaseServer.ts:
 		// 88-95 (FabricNotFoundError → NoSharedTrustRoots, else
 		// InvalidParam).
-		body := mrp.EncodeStatusReport(
-			mrp.SCStatusGeneralFailure,
-			uint32(mrp.SecureChannelProtocolID),
-			caseFailureProtocolCode(err),
-			nil,
-		)
+		body := secureChannelReport(mrp.GeneralStatusFailure, caseFailureProtocolCode(err))
 		// A refused Sigma1 changes nothing of the responder
 		// ([sigma.Responder.ProcessSigma1WithResume] commits only a
 		// Sigma1 it accepts), so it ends no handshake of this adapter:
@@ -1357,11 +1342,11 @@ func (a *CaseAdapter) pendingOnFabric(fabricIndex datatype.FabricIndex) bool {
 // Secure-Channel protocol code the StatusReport carries: a Sigma1 that
 // addresses no fabric this node holds is NoSharedTrustRoots, any other
 // failure InvalidParameter. Mirrors matter.js CaseServer.ts:88-95.
-func caseFailureProtocolCode(err error) uint16 {
+func caseFailureProtocolCode(err error) mrp.SecureChannelStatusCode {
 	if errors.Is(err, sigma.ErrNoSharedTrustRoots) {
-		return mrp.SCStatusProtocolNoSharedTrustRoots
+		return mrp.SecureChannelStatusNoSharedTrustRoots
 	}
-	return mrp.SCStatusProtocolInvalidParameter
+	return mrp.SecureChannelStatusInvalidParam
 }
 
 // ProcessSigma3 hands the wire payload to [sigma.Responder.ProcessSigma3].
@@ -1519,23 +1504,13 @@ func (a *CaseAdapter) sigma3PickupFailed() {
 // Apple Home keeps retransmitting Sigma1 and never sends a single packet
 // on the freshly-allocated session.
 func caseEstablishedReport() []byte {
-	return mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolSessionEstablishmentSuccess,
-		nil,
-	)
+	return secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 }
 
 // caseSigma3Refusal is the StatusReport(FAILURE, InvalidParameter) that
 // refuses a Sigma3.
 func caseSigma3Refusal() []byte {
-	return mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralFailure,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolInvalidParameter,
-		nil,
-	)
+	return secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 }
 
 // ProcessSigma2Resume handles an inbound Sigma2_Resume (opcode 0x33)

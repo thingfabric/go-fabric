@@ -34,8 +34,7 @@ func (h *handshakeCaseHandler) ProcessSigma3([]byte) (opcode uint8, payload []by
 	h.mu.Lock()
 	h.established = true
 	h.mu.Unlock()
-	return mrp.SCOpcodeStatusReport, mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil), nil
+	return mrp.SCOpcodeStatusReport, secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess), nil
 }
 
 func (h *handshakeCaseHandler) ProcessSigma2Resume([]byte) (opcode uint8, payload []byte, err error) {
@@ -160,7 +159,7 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 			defer b.routeBindMu.Unlock()
 			return r.liveHandshakesLocked(time.Now())
 		}
-		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 
 		b.holdHandshake(route, onExchange(1), false)
 		b.holdHandshake(route, onExchange(1), false) // a retransmitted Sigma1 counts once
@@ -273,7 +272,7 @@ func TestSuccessStatusReportKeepsTheHandshakeHold(t *testing.T) {
 		key := HandshakeKey{InitiatorNodeID: 0x5A5B, ExchangeID: 4}
 		b.holdHandshake(route, key, false)
 		hdr := &message.Header{SessionID: 0, MessageCounter: 9, HasSourceNodeID: true, SourceNodeID: uint64(key.InitiatorNodeID)}
-		success := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+		success := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 		if err := b.dispatchSecureChannel(route, hdr, scProto(mrp.SCOpcodeStatusReport, key.ExchangeID, false, 0), success); err != nil {
 			t.Fatal(err)
 		}

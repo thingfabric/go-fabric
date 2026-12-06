@@ -102,8 +102,8 @@ func TestUnsecuredWindowLivesWithItsHandshake(t *testing.T) {
 			t.Fatalf("Pake3: %v", err)
 		}
 		status, _, _ := commissioner.recv(mrp.SCOpcodeStatusReport, "StatusReport")
-		if general, _, code, _ := decodeStatusReport(status); general != 0 || code != 0 {
-			t.Fatalf("Pake3 answered general=%d code=%d, want success", general, code)
+		if r, _ := mrp.DecodeStatusReport(status); r.General != mrp.GeneralStatusSuccess || r.Protocol != uint16(mrp.SecureChannelStatusSuccess) {
+			t.Fatalf("Pake3 answered general=%d code=%d, want success", r.General, r.Protocol)
 		}
 
 		// The success report is lost: the commissioner retransmits Pake3.

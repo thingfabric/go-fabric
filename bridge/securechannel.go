@@ -6,7 +6,6 @@ package bridge
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -324,12 +323,7 @@ func (b *Bridge) refusePaseWindowClosed(src net.Addr, requestHdr *message.Header
 	b.logger.Info("matter.rx.sc.pase_window_closed",
 		slog.String("src", srcString(src)),
 		slog.Int("exchange_id", int(proto.ExchangeID)))
-	body := mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralFailure,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolInvalidParameter,
-		nil,
-	)
+	body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 	if err := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
 		b.logger.Debug("matter.rx.sc.pase_window_closed.status_report_send_failed", slog.Any("err", err))
 	}
@@ -524,7 +518,7 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 		if requestHdr.SessionID == 0 {
 			// The peer ended a handshake on this exchange with a failure:
 			// it no longer holds a connection open.
-			if general, _, _, ok := decodeStatusReport(payload); ok && general != mrp.SCStatusGeneralSuccess {
+			if r, ok := mrp.DecodeStatusReport(payload); ok && r.General != mrp.GeneralStatusSuccess {
 				b.releaseHandshake(src, handshakeKeyOf(requestHdr, proto.ExchangeID))
 			}
 			// The initiator's answer to a Sigma2_Resume ends the wait of
@@ -994,7 +988,7 @@ func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, pr
 		slog.Int("exchange_id", int(key.ExchangeID)))
 	// Unreported while the pairing's last reply waits for its
 	// acknowledgement ([Bridge.sendHandshakeFailureReport]).
-	body := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+	body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 	if err := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
 		b.logger.Debug("matter.rx.sc.pase_request_repeated.status_report_send_failed", slog.Any("err", err))
 	}
@@ -1132,8 +1126,8 @@ func failureReport(respOpcode uint8, respPayload []byte) bool {
 	if respOpcode != mrp.SCOpcodeStatusReport {
 		return false
 	}
-	general, _, _, ok := decodeStatusReport(respPayload)
-	return ok && general != mrp.SCStatusGeneralSuccess
+	r, ok := mrp.DecodeStatusReport(respPayload)
+	return ok && r.General != mrp.GeneralStatusSuccess
 }
 
 // releasePaseInFlight clears the single-active-PASE claim held by the
@@ -1381,12 +1375,7 @@ func (b *Bridge) handlePase(
 			// PASE failure. Mirrors matter.js
 			// packages/protocol/src/session/pase/PaseServer.ts:207-212
 			// (cancelPairing → sendError(InvalidParam)).
-			body := mrp.EncodeStatusReport(
-				mrp.SCStatusGeneralFailure,
-				uint32(mrp.SecureChannelProtocolID),
-				mrp.SCStatusProtocolInvalidParameter,
-				nil,
-			)
+			body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 			if replyUnacked {
 				b.endHandshakeUnreported(handshakeKeyOf(requestHdr, proto.ExchangeID), stage)
 			} else if sendErr := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(handler, rxAt)); sendErr != nil {
@@ -1497,12 +1486,7 @@ func (b *Bridge) handleCase(
 			// NoSharedTrustRoots, every other failure (decode error,
 			// bad ephemeral key, signature verify) InvalidParameter —
 			// matter.js CaseServer.ts:88-95.
-			body := mrp.EncodeStatusReport(
-				mrp.SCStatusGeneralFailure,
-				uint32(mrp.SecureChannelProtocolID),
-				caseFailureProtocolCode(err),
-				nil,
-			)
+			body := secureChannelReport(mrp.GeneralStatusFailure, caseFailureProtocolCode(err))
 			// The handshake is over. While the Sigma2 still waits for its
 			// acknowledgement no report is sent and the Sigma2 goes on
 			// being retransmitted (owner decision 173); otherwise the
@@ -1655,12 +1639,12 @@ func (b *Bridge) settleAwaitedResume(key HandshakeKey, payload []byte) {
 	if !ok {
 		return
 	}
-	general, _, protocolCode, decoded := decodeStatusReport(payload)
-	success := decoded && general == mrp.SCStatusGeneralSuccess && protocolCode == mrp.SCStatusProtocolSessionEstablishmentSuccess
+	r, decoded := mrp.DecodeStatusReport(payload)
+	success := decoded && r.General == mrp.GeneralStatusSuccess && r.Protocol == uint16(mrp.SecureChannelStatusSuccess)
 	if !a.completeEstablishment(id, success) {
 		b.logger.Debug("matter.rx.sc.resume_not_established",
 			slog.Int("session_id", int(id)),
-			slog.Int("general_code", int(general)))
+			slog.Int("general_code", int(r.General)))
 	}
 	// The wait was what held the resumption's record.
 	b.endSigma1RecordIfOver(key)
@@ -2214,8 +2198,8 @@ func sigma1Began(respOpcode uint8, respPayload []byte, err error) bool {
 		return errors.Is(err, sigma.ErrSessionState)
 	}
 	if respOpcode == mrp.SCOpcodeStatusReport {
-		general, _, _, ok := decodeStatusReport(respPayload)
-		return ok && general == mrp.SCStatusGeneralSuccess
+		r, ok := mrp.DecodeStatusReport(respPayload)
+		return ok && r.General == mrp.GeneralStatusSuccess
 	}
 	return true
 }
@@ -2745,12 +2729,6 @@ func (b *Bridge) ForgetSigma1Replied(key HandshakeKey) {
 // Graceful secure-session teardown (Secure-Channel CloseSession).
 // ---------------------------------------------------------------------------
 
-// scStatusProtocolCloseSession is the Secure-Channel StatusReport
-// protocol code announcing that the sender will close the current
-// session. Verbatim from matter.js packages/types/src/protocol/
-// definitions/secure-channel.ts:76 (`CloseSession = 0x0003`).
-const scStatusProtocolCloseSession uint16 = 0x0003
-
 // stopSessionCloseBudget caps the total time [Bridge.Stop] spends on
 // graceful secure-session teardown. Each per-session notification is a
 // single best-effort UDP datagram, so the budget is generous — it
@@ -2856,8 +2834,8 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 	if requestHdr.SessionID != 0 {
 		return false
 	}
-	generalCode, _, protocolCode, ok := decodeStatusReport(payload)
-	if !ok || generalCode == mrp.SCStatusGeneralSuccess {
+	r, ok := mrp.DecodeStatusReport(payload)
+	if !ok || r.General == mrp.GeneralStatusSuccess {
 		return false
 	}
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
@@ -2870,8 +2848,8 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 	b.logger.Info("matter.rx.sc.pase_aborted_by_peer",
 		slog.String("src", srcString(src)),
 		slog.Int("exchange_id", int(proto.ExchangeID)),
-		slog.Int("general_code", int(generalCode)),
-		slog.Int("protocol_code", int(protocolCode)))
+		slog.Int("general_code", int(r.General)),
+		slog.Int("protocol_code", int(r.Protocol)))
 	b.recordFailedAttempt(attemptPASEPairing)
 	b.releasePaseInFlight(key)
 	b.abandonHandshakeReplies(key)
@@ -2880,20 +2858,21 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 	return true
 }
 
-// decodeStatusReport splits a Secure-Channel StatusReport body into
-// its fixed fields per Matter §4.10.1.1: LE uint16 generalCode ||
-// uint32 protocolID || uint16 protocolCode (|| optional protocolData,
-// ignored here). Mirrors matter.js SecureChannelStatusMessageSchema
-// decode (packages/protocol/src/securechannel/
-// SecureChannelStatusMessageSchema.ts). ok=false on a truncated body.
-func decodeStatusReport(payload []byte) (generalCode uint16, protocolID uint32, protocolCode uint16, ok bool) {
-	if len(payload) < 8 {
-		return 0, 0, 0, false
-	}
-	return binary.LittleEndian.Uint16(payload[0:2]),
-		binary.LittleEndian.Uint32(payload[2:6]),
-		binary.LittleEndian.Uint16(payload[6:8]),
-		true
+// secureChannelReport is the body of a Secure Channel StatusReport with
+// the general code general and the protocol code code, without protocol
+// data — matter.js's SecureChannelStatusMessageSchema, an instance of the
+// one ProtocolStatusMessage schema
+// (packages/protocol/src/securechannel/SecureChannelStatusMessageSchema.ts:10-14),
+// encoded by [mrp.StatusReport.Encode].
+func secureChannelReport(general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode) []byte {
+	return mrp.StatusReport{General: general, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code)}.Encode()
+}
+
+// onSecureChannel reports whether r is a Secure Channel report of the
+// standard vendor: protocol id 0 with vendor id 0, the whole 32-bit
+// vendor-qualified protocol id the bridge has always compared.
+func onSecureChannel(r mrp.StatusReport) bool {
+	return r.ProtocolID == mrp.SecureChannelProtocolID && r.VendorID == 0
 }
 
 // handleSecureChannelStatusReport services an inbound Secure-Channel
@@ -2907,11 +2886,11 @@ func decodeStatusReport(payload []byte) (generalCode uint16, protocolID uint32, 
 // and calls session.handlePeerClose (SecureChannelProtocol.ts:81-82
 // "Closed by peer").
 func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *message.Header, payload []byte) error {
-	generalCode, protocolID, protocolCode, ok := decodeStatusReport(payload)
+	r, ok := mrp.DecodeStatusReport(payload)
 	isClose := ok &&
-		generalCode == mrp.SCStatusGeneralSuccess &&
-		protocolID == uint32(mrp.SecureChannelProtocolID) &&
-		protocolCode == scStatusProtocolCloseSession
+		r.General == mrp.GeneralStatusSuccess &&
+		onSecureChannel(r) &&
+		r.Protocol == uint16(mrp.SecureChannelStatusCloseSession)
 	if !isClose || requestHdr.SessionID == 0 {
 		// matter.js ignores unexpected initial StatusReports with a
 		// debug log (SecureChannelProtocol.ts:71-77); an unsecured
@@ -3061,12 +3040,7 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 		ProtocolID: mrp.SecureChannelProtocolID,
 		NeedsAck:   false,
 	}
-	body, err := payloadBytes(proto, mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		scStatusProtocolCloseSession,
-		nil,
-	))
+	body, err := payloadBytes(proto, secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession))
 	if err != nil {
 		b.logger.Debug("matter.tx.sc.close_session.encode",
 			slog.Int("session_id", int(sessionID)),

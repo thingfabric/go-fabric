@@ -861,7 +861,7 @@ func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 	})
 
 	t.Run("invalid_point_uses_invalid_parameter_code", func(t *testing.T) {
-		// ErrInvalidPoint maps to SCStatusProtocolInvalidParameter.
+		// ErrInvalidPoint maps to SecureChannelStatusInvalidParam.
 		// The UDP send will fail silently; we only verify the error
 		// is propagated and the handler was invoked.
 		t.Parallel()
@@ -950,16 +950,15 @@ func TestHandlePase_MissingHandler_NoStatusReport(t *testing.T) {
 func TestCloseSessionNeedsGeneralSuccess(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name     string
-		general  uint16
-		protocol uint32
-		code     uint16
-		closes   bool
+		name   string
+		report mrp.StatusReport
+		closes bool
 	}{
-		{"CloseSession", mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), scStatusProtocolCloseSession, true},
-		{"general failure", mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), scStatusProtocolCloseSession, false},
-		{"another protocol", mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID) + 1, scStatusProtocolCloseSession, false},
-		{"another code", mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, false},
+		{"CloseSession", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, true},
+		{"general failure", mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, false},
+		{"another protocol", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID + 1, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, false},
+		{"another vendor", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, VendorID: 0xFFF1, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, false},
+		{"another code", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusSuccess)}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -967,7 +966,7 @@ func TestCloseSessionNeedsGeneralSuccess(t *testing.T) {
 				b := newStartedBridge(t)
 				reg := &fakeSessionRegistry{}
 				b.AttachSessionRegistry(reg)
-				report := mrp.EncodeStatusReport(c.general, c.protocol, c.code, nil)
+				report := c.report.Encode()
 				if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 1}, scProto(mrp.SCOpcodeStatusReport, 5, false, 0), report); err != nil {
 					t.Fatal(err)
 				}

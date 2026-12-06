@@ -449,7 +449,7 @@ func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, h any, respOpco
 	case respOpcode == mrp.SCOpcodeSigma2Resume:
 		b.bindEstablishedSession(src, h)
 	case respOpcode == mrp.SCOpcodeStatusReport:
-		if general, _, _, ok := decodeStatusReport(respPayload); ok && general == mrp.SCStatusGeneralSuccess {
+		if r, ok := mrp.DecodeStatusReport(respPayload); ok && r.General == mrp.GeneralStatusSuccess {
 			b.bindEstablishedSession(src, h)
 		}
 	default:
@@ -465,8 +465,8 @@ func establishedBy(respOpcode uint8, respPayload []byte) bool {
 	case mrp.SCOpcodeSigma2Resume:
 		return true
 	case mrp.SCOpcodeStatusReport:
-		general, _, _, ok := decodeStatusReport(respPayload)
-		return ok && general == mrp.SCStatusGeneralSuccess
+		r, ok := mrp.DecodeStatusReport(respPayload)
+		return ok && r.General == mrp.GeneralStatusSuccess
 	}
 	return false
 }

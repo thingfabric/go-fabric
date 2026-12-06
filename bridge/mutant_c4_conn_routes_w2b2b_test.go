@@ -128,8 +128,8 @@ func TestRetransmittedFirstMessageKeepsTheHoldW2B2b(t *testing.T) {
 func TestSettleHandshakeBindsOnlyAnEstablishedSessionW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
-	success := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil)
-	failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), 0, nil)
+	success := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
+	failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusSuccess)
 	key := HandshakeKey{ExchangeID: 4, InitiatorNodeID: 0xA}
 
 	b.settleHandshake(&connRoute{conn: &fakeConn{}}, key, sessionReporterW2B2b{sid: 21, ok: true}, mrp.SCOpcodeStatusReport, failure, nil)

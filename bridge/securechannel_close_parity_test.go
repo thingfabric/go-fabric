@@ -101,12 +101,7 @@ func (f *fakeSessionRegistry) closedSessions() []datatype.SessionID {
 // emits for sendCloseSession: GeneralCode=Success (0x0000), ProtocolID=
 // SecureChannel (0x00000000), ProtocolCode=CloseSession (0x0003).
 func closeSessionStatusReportBody() []byte {
-	return mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		scStatusProtocolCloseSession,
-		nil,
-	)
+	return secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)
 }
 
 // TestAttachSessionRegistry_SelfWiresManagerHooks verifies the attach
@@ -154,12 +149,7 @@ func TestInboundCloseSessionStatusReport_ClosesSession(t *testing.T) {
 		}
 
 		// A failure StatusReport must NOT close anything.
-		failure := mrp.EncodeStatusReport(
-			mrp.SCStatusGeneralFailure,
-			uint32(mrp.SecureChannelProtocolID),
-			mrp.SCStatusProtocolInvalidParameter,
-			nil,
-		)
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 2}, proto, failure); err != nil {
 			t.Fatalf("dispatchSecureChannel(failure report): %v", err)
 		}
@@ -270,13 +260,13 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 		if len(body) != 8 {
 			t.Fatalf("StatusReport body length = %d, want 8", len(body))
 		}
-		if general := binary.LittleEndian.Uint16(body[0:2]); general != mrp.SCStatusGeneralSuccess {
+		if general := mrp.GeneralStatusCode(binary.LittleEndian.Uint16(body[0:2])); general != mrp.GeneralStatusSuccess {
 			t.Errorf("GeneralCode = %#x, want Success (0x0000)", general)
 		}
 		if protocolID := binary.LittleEndian.Uint32(body[2:6]); protocolID != uint32(mrp.SecureChannelProtocolID) {
 			t.Errorf("ProtocolID field = %#x, want 0x00000000", protocolID)
 		}
-		if code := binary.LittleEndian.Uint16(body[6:8]); code != scStatusProtocolCloseSession {
+		if code := mrp.SecureChannelStatusCode(binary.LittleEndian.Uint16(body[6:8])); code != mrp.SecureChannelStatusCloseSession {
 			t.Errorf("ProtocolCode = %#x, want CloseSession (0x0003)", code)
 		}
 	})
@@ -406,7 +396,7 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 			t.Fatalf("farewell = protocol %#x opcode %#x, want SC StatusReport", rxProto.ProtocolID, rxProto.Opcode)
 		}
 		body := plain[protoLen:]
-		if len(body) < 8 || binary.LittleEndian.Uint16(body[6:8]) != scStatusProtocolCloseSession {
+		if len(body) < 8 || mrp.SecureChannelStatusCode(binary.LittleEndian.Uint16(body[6:8])) != mrp.SecureChannelStatusCloseSession {
 			t.Fatalf("StatusReport body = %x, want ProtocolCode CloseSession (0x0003)", body)
 		}
 	})
@@ -574,12 +564,7 @@ func TestDiagnosticEventsRecordSessionAndDiscoveryKinds(t *testing.T) {
 		// A peer closing its secure session records KindSession.
 		reg := &fakeSessionRegistry{}
 		b.AttachSessionRegistry(reg)
-		closeBody := mrp.EncodeStatusReport(
-			mrp.SCStatusGeneralSuccess,
-			uint32(mrp.SecureChannelProtocolID),
-			scStatusProtocolCloseSession,
-			nil,
-		)
+		closeBody := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)
 		hdr := scHdr()
 		hdr.SessionID = 42
 		if err := b.dispatchSecureChannel(loopbackSrc(), hdr, scProto(mrp.SCOpcodeStatusReport, 3, false, 0), closeBody); err != nil {

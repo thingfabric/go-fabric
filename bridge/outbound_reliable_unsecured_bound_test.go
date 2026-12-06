@@ -370,7 +370,7 @@ func (sigma2ThenSuccessHandler) ProcessSigma1([]byte) (opcode uint8, payload []b
 }
 
 func (sigma2ThenSuccessHandler) ProcessSigma3([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeStatusReport, mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil), nil
+	return mrp.SCOpcodeStatusReport, secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess), nil
 }
 
 // sigma2ThenRefusalHandler answers Sigma3 with the failure StatusReport as
@@ -378,7 +378,7 @@ func (sigma2ThenSuccessHandler) ProcessSigma3([]byte) (opcode uint8, payload []b
 type sigma2ThenRefusalHandler struct{ sigma2ThenSuccessHandler }
 
 func (sigma2ThenRefusalHandler) ProcessSigma3([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeStatusReport, mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil), nil
+	return mrp.SCOpcodeStatusReport, secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam), nil
 }
 
 // TestUnsecuredRetransmitTableEvictsItsOldestEntry is the table's rule

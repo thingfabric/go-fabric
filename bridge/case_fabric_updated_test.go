@@ -49,7 +49,7 @@ func TestFabricUpdateAbortsPendingHandshake(t *testing.T) {
 			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
-			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
+			c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the report on Sigma3")
 			if n := c.sessions.Load(); n != 1 {
 				t.Fatalf("the handshake on another fabric installed %d sessions, want 1", n)
 			}
