@@ -2132,7 +2132,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 97,
+    "line": 98,
     "citation": "NetworkClient.ts:385-391",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "isNewlyCommissioned",
@@ -2141,7 +2141,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 114,
+    "line": 115,
     "citation": "NetworkClient.ts:268-273",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "fabricLabelReconciled",
@@ -2150,7 +2150,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 464,
+    "line": 466,
     "citation": "NetworkClient.ts:60-102",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",

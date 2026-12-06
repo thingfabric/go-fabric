@@ -6,6 +6,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -166,7 +167,11 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 	}
 	before := n.settings.defaultSubscription
 	n.settings.defaultSubscription = o.clone()
-	n.saveSettingsLocked()
+	if err := n.saveSettingsLocked(); err != nil {
+		n.settings.defaultSubscription = before
+		n.mu.Unlock()
+		return err
+	}
 	started := n.started && !n.closing
 	n.mu.Unlock()
 	// notReplaced puts the previous request back: the one whose filter the
@@ -175,10 +180,10 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 	notReplaced := func(err error) error {
 		n.mu.Lock()
 		n.settings.defaultSubscription = before
-		n.saveSettingsLocked()
+		perr := n.saveSettingsLocked()
 		n.mu.Unlock()
 		n.recompute()
-		return err
+		return errors.Join(err, perr)
 	}
 	if started {
 		off := false
@@ -718,7 +723,7 @@ func (n *Node) deliverEvent(e *EventData) {
 	n.mu.Lock()
 	if e.Number > n.settings.maxEventNumber {
 		n.settings.maxEventNumber = e.Number
-		n.saveSettingsLocked()
+		n.warnUnsaved(n.saveSettingsLocked())
 	}
 	n.mu.Unlock()
 }

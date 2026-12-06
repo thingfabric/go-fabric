@@ -363,7 +363,7 @@ func (r *Registry) build(id string, p *peer.Peer) (*Node, error) {
 	if n.Record().DiscoveredAt.IsZero() {
 		// CommissioningClient.initialize (CommissioningClient.ts:125-127).
 		now := r.clock.Now()
-		n.updateRecord(func(rec *Record) { rec.DiscoveredAt = now })
+		n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.DiscoveredAt = now }))
 	}
 	if p != nil {
 		r.bindPeer(n, p)
@@ -461,7 +461,7 @@ func (r *Registry) bindPeer(n *Node, p *peer.Peer) {
 	p.SetMedium(func() peer.Medium { return n.Properties().Medium() })
 	follow := func() {
 		d := p.Descriptor()
-		n.updateRecord(func(rec *Record) { rec.applyPeer(d) })
+		n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.applyPeer(d) }))
 	}
 	stop := p.Observe(peer.Observer{
 		SessionAdded: func(*exchange.Session) { follow() },
@@ -764,7 +764,9 @@ func (r *Registry) fabricByIndex(index datatype.FabricIndex) *commissioner.Fabri
 // a new node takes id when given (:477-483, :960; reserved, so no
 // allocation hands it out again) and an allocated one otherwise, joins
 // the registry and takes the address, bound to its peer but neither
-// started nor auto-subscribed (:487-495).
+// started nor auto-subscribed (:487-495). A record that could not be saved
+// returns the node with [ErrNotPersisted]; it is in the registry all the
+// same.
 func (r *Registry) ForAddress(addr PeerAddress, id string) (*Node, error) {
 	if r.fabricByIndex(addr.FabricIndex) == nil {
 		return nil, ErrForeignFabric
@@ -805,13 +807,13 @@ func (r *Registry) ForAddress(addr PeerAddress, id string) (*Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	n.updateRecord(func(rec *Record) {
+	perr := n.updateRecord(func(rec *Record) {
 		a := addr
 		rec.PeerAddress = &a
 	})
 	r.bindPeer(n, p)
 	r.add(n)
-	return n, nil
+	return n, perr
 }
 
 // hooksFor are a node's hooks: the host's, wrapped by the registry's

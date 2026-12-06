@@ -772,8 +772,9 @@ func (n *Node) commissionedAddress() (PeerAddress, bool) {
 
 // updateRecord changes the record under the lock and saves it; the
 // address-change lines of CommissioningClient.#operationalAddressesChanged
-// (CommissioningClient.ts:600-635) are logged at Info.
-func (n *Node) updateRecord(f func(r *Record)) {
+// (CommissioningClient.ts:600-635) are logged at Info. A failed save is
+// returned as [ErrNotPersisted]; the change stays in effect.
+func (n *Node) updateRecord(f func(r *Record)) error {
 	n.mu.Lock()
 	before := n.record.Addresses
 	f(&n.record)
@@ -782,7 +783,7 @@ func (n *Node) updateRecord(f func(r *Record)) {
 	if n.record.PeerAddress != nil {
 		addr = peerAddressString(*n.record.PeerAddress)
 	}
-	n.saveRecordLocked()
+	err := n.saveRecordLocked()
 	n.mu.Unlock()
 	switch {
 	case after == nil && before != nil:
@@ -793,20 +794,30 @@ func (n *Node) updateRecord(f func(r *Record)) {
 		n.log.Info("matter.controller.client.operational_address_changed", slog.String("peer", addr),
 			slog.String("from", addressList(before)), slog.String("to", addressList(after)))
 	}
+	return err
 }
 
-// saveRecordLocked persists the record; a store error is logged. The
-// caller holds n.mu (or owns n exclusively).
-func (n *Node) saveRecordLocked() {
+// saveRecordLocked persists the record; a store error is returned as
+// [ErrNotPersisted]. The caller holds n.mu (or owns n exclusively).
+func (n *Node) saveRecordLocked() error {
 	if n.erased {
-		return
+		return nil
 	}
 	values, err := n.record.encode()
 	if err == nil {
 		err = n.store.Save(n.cfg.ID, 0, recordCluster, values, nil)
 	}
 	if err != nil {
-		n.log.Warn("matter.controller.client.store_write_failed", slog.String("what", "record"), slog.Any("err", err))
+		return fmt.Errorf("%w: record of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
+	}
+	return nil
+}
+
+// warnUnsaved logs a failed save of a change no caller waits for: a
+// reaction to the peer, a report or a load.
+func (n *Node) warnUnsaved(err error) {
+	if err != nil {
+		n.log.Warn("matter.controller.client.store_write_failed", slog.Any("err", err))
 	}
 }
 

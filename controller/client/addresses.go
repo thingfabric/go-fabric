@@ -136,7 +136,7 @@ func (r *Registry) cull(ctx context.Context) error {
 			}
 		}
 		if len(kept) != len(addresses) {
-			n.updateRecord(func(rec *Record) { rec.Addresses = kept })
+			n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.Addresses = kept }))
 		}
 	}
 	return nil
@@ -161,12 +161,13 @@ func (r *Registry) cull(ctx context.Context) error {
 // Peers.forDescriptor a descriptor of the known address only
 // (packages/matter.js/src/MatterController.ts:545-549 at db021da0) and
 // RemoteDescriptor.is matches nothing on an absent identifier
-// (RemoteDescriptor.ts:37-50).
+// (RemoteDescriptor.ts:37-50). A record that could not be saved returns
+// the node with [ErrNotPersisted]; it is in the registry all the same.
 func (r *Registry) ForDevice(ctx context.Context, d Device, id string) (*Node, error) {
 	for {
 		n, op, err := r.findOrCreate(d, id)
 		if op == nil {
-			return n, err
+			return n, err // a node with ErrNotPersisted is returned too
 		}
 		select {
 		case <-op.done:
@@ -190,8 +191,8 @@ func (r *Registry) findOrCreate(d Device, id string) (*Node, *fabricOp, error) {
 			return nil, op, nil
 		}
 		now := r.clock.Now()
-		n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) })
-		return n, nil, nil
+		perr := n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) })
+		return n, nil, perr
 	}
 	r.mu.Lock()
 	if r.closed {
@@ -218,9 +219,9 @@ func (r *Registry) findOrCreate(d Device, id string) (*Node, *fabricOp, error) {
 		return nil, nil, err
 	}
 	now := r.clock.Now()
-	n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) })
+	perr := n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) })
 	r.add(n)
-	return n, nil, nil
+	return n, nil, perr
 }
 
 // find is Factory.find with RemoteDescriptor.is: the first node (not

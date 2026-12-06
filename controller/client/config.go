@@ -227,4 +227,8 @@ var (
 	// and its Start; the registry keeps it so its id stays visible
 	// (Peers.ts:144-161 at db021da0).
 	ErrLoadFailed = errors.New("client: node is unavailable because it failed to load")
+	// ErrNotPersisted: a change of the node's record or settings took
+	// effect, but saving it failed; the error wraps the store's. The node
+	// works on with the change, and a restart loads what was saved before.
+	ErrNotPersisted = errors.New("client: node state was changed but not saved")
 )

@@ -5,6 +5,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -212,7 +213,7 @@ func newNode(cfg Config) (*Node, error) {
 		n.settings.defaultSubscription, changed = cfg.DefaultSubscription.clone(), true
 	}
 	if changed {
-		n.saveSettingsLocked()
+		n.warnUnsaved(n.saveSettingsLocked())
 	}
 	n.s.recordedFabricFiltered = n.settings.cacheFabricFiltered
 	n.deliver(n.s.takeEmissions(), false)
@@ -445,19 +446,20 @@ func (n *Node) Endpoint(number datatype.EndpointNumber) *Endpoint {
 	return nil
 }
 
-// saveSettingsLocked persists the settings; a store error is logged. The
-// caller holds n.mu (or owns n exclusively).
-func (n *Node) saveSettingsLocked() {
+// saveSettingsLocked persists the settings; a store error is returned as
+// [ErrNotPersisted]. The caller holds n.mu (or owns n exclusively).
+func (n *Node) saveSettingsLocked() error {
 	if n.erased {
-		return
+		return nil
 	}
 	values, err := n.settings.encode()
 	if err == nil {
 		err = n.store.Save(n.cfg.ID, 0, settingsCluster, values, nil)
 	}
 	if err != nil {
-		n.log.Warn("matter.controller.client.store_write_failed", slog.String("what", "settings"), slog.Any("err", err))
+		return fmt.Errorf("%w: settings of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
 	}
+	return nil
 }
 
 // Start brings the node online — ClientNode start through
@@ -689,7 +691,8 @@ func (n *Node) icdModeLocked() int64 {
 // when newly commissioned) or closes it; a stopped one follows the choice
 // at its next start — matter.js NetworkClient's autoSubscribe state, whose
 // change runs #syncAutoSubscribe (NetworkClient.ts:46, :114-116, :131-238
-// at db021da0). An unchanged choice is nothing.
+// at db021da0). An unchanged choice is nothing. A choice that could not be
+// saved takes effect all the same and returns [ErrNotPersisted].
 func (n *Node) SetAutoSubscribe(ctx context.Context, on bool) error {
 	n.mu.Lock()
 	if n.settings.autoSubscribe == on {
@@ -697,15 +700,15 @@ func (n *Node) SetAutoSubscribe(ctx context.Context, on bool) error {
 		return nil
 	}
 	n.settings.autoSubscribe = on
-	n.saveSettingsLocked()
+	perr := n.saveSettingsLocked()
 	started := n.started && !n.closing
 	n.mu.Unlock()
 	if !started {
-		return nil
+		return perr
 	}
 	err := n.syncAutoSubscribe(ctx)
 	n.recompute()
-	return err
+	return errors.Join(err, perr)
 }
 
 // AutoSubscribe reports whether the node keeps the default subscription
@@ -727,7 +730,8 @@ func (n *Node) AutoSubscribe() bool {
 // disabled (review II, R2-C2-conc-2353). An [Node.Enable] in that window
 // finds the node not yet disabled and returns without starting it
 // (:295-302), so the node ends disabled. A Stop that fails returns its
-// error and leaves the node enabled as before.
+// error and leaves the node enabled as before. A mark that could not be
+// saved leaves the node disabled and returns [ErrNotPersisted].
 func (n *Node) Disable(ctx context.Context) error {
 	n.mu.Lock()
 	if n.settings.disabled {
@@ -753,14 +757,16 @@ func (n *Node) Disable(ctx context.Context) error {
 	n.mu.Lock()
 	n.disabling--
 	n.settings.disabled = true
-	n.saveSettingsLocked()
+	perr := n.saveSettingsLocked()
 	n.mu.Unlock()
 	n.recompute()
-	return nil
+	return perr
 }
 
 // Enable lifts Disable and starts the node — ClientNode.enable
-// (ClientNode.ts:295-302 at db91886c).
+// (ClientNode.ts:295-302 at db91886c). A lift that could not be saved
+// starts the node all the same and returns [ErrNotPersisted] with the
+// start's error.
 func (n *Node) Enable(ctx context.Context) error {
 	n.mu.Lock()
 	if !n.settings.disabled {
@@ -768,9 +774,9 @@ func (n *Node) Enable(ctx context.Context) error {
 		return nil
 	}
 	n.settings.disabled = false
-	n.saveSettingsLocked()
+	perr := n.saveSettingsLocked()
 	n.mu.Unlock()
-	return n.Start(ctx)
+	return errors.Join(n.Start(ctx), perr)
 }
 
 // LoadError is why a stored node failed to load ([ErrLoadFailed] with the

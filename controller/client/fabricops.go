@@ -266,8 +266,11 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 	// commissionedAt (packages/node/src/behavior/system/commissioning/
 	// CommissioningClient.ts:324-326 at db021da0) before PeerSet.for
 	// (:330) (review II, R2-P6-err-2318).
+	// A save that fails does not stop the flow: the device is ours, the
+	// node is bound and started, and [ErrNotPersisted] is returned at the
+	// end so the caller knows a restart would lose the node.
 	now := r.clock.Now()
-	n.updateRecord(func(rec *Record) {
+	perr := n.updateRecord(func(rec *Record) {
 		a := res.Address
 		rec.PeerAddress = &a
 		rec.CommissionedAt = now
@@ -278,18 +281,18 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 	if p == nil {
 		//nolint:contextcheck // the peer's service resolves under the DNS-SD cache's context
 		if p, err = r.cfg.Peers.AddKnownPeer(peer.Descriptor{Address: res.Address}); err != nil {
-			return err
+			return errors.Join(err, perr)
 		}
 	}
 	d := p.Descriptor()
-	n.updateRecord(func(rec *Record) { rec.applyPeer(d) })
+	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.applyPeer(d) }))
 	r.bindPeer(n, p)
 	n.mu.Lock()
 	n.settings.defaultSubscription = o.DefaultSubscription.clone()
 	n.settings.autoSubscribe = o.AutoSubscribe == nil || *o.AutoSubscribe
 	n.cfg.NoInitialRead = o.NoInitialRead
 	n.newlyCommissioned = true
-	n.saveSettingsLocked()
+	perr = errors.Join(perr, n.saveSettingsLocked())
 	n.mu.Unlock()
 	if o.OnboardingCode != "" {
 		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode)
@@ -301,10 +304,10 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 	commissioner.ReportSubscribe(o.Progress, commissioner.StepStarted, nil)
 	if err := n.Start(ctx); err != nil {
 		commissioner.ReportSubscribe(o.Progress, commissioner.StepFailed, err)
-		return err
+		return errors.Join(err, perr)
 	}
 	commissioner.ReportSubscribe(o.Progress, commissioner.StepSucceeded, nil)
-	return nil
+	return perr
 }
 
 // Decommission removes the node from its fabric and deletes it — matter.js
@@ -383,22 +386,21 @@ func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o 
 		if err != nil {
 			var ue *commissioner.CertificateUpdateError
 			if errors.As(err, &ue) && ue.FabricIndexOnPeer != 0 {
-				r.storeReportedFabricIndex(n, ue.FabricIndexOnPeer)
+				n.warnUnsaved(r.storeReportedFabricIndex(n, ue.FabricIndexOnPeer))
 			}
 			return err
 		}
-		r.storeReportedFabricIndex(n, res.FabricIndexOnPeer)
-		return nil
+		return r.storeReportedFabricIndex(n, res.FabricIndexOnPeer)
 	})
 }
 
 // storeReportedFabricIndex makes fabricIndex the node's FabricIndexOnPeer,
-// with a warning when another one was stored; a save failure is logged by
-// the record's save. Mirrors matter.js CommissioningClient
+// with a warning when another one was stored; a save failure is returned
+// as [ErrNotPersisted]. Mirrors matter.js CommissioningClient
 // .#storeReportedFabricIndex (CommissioningClient.ts:557-571 at b25ed960).
-func (r *Registry) storeReportedFabricIndex(n *Node, fabricIndex datatype.FabricIndex) {
+func (r *Registry) storeReportedFabricIndex(n *Node, fabricIndex datatype.FabricIndex) error {
 	var known datatype.FabricIndex
-	n.updateRecord(func(rec *Record) {
+	perr := n.updateRecord(func(rec *Record) {
 		known = rec.FabricIndexOnPeer
 		rec.FabricIndexOnPeer = fabricIndex
 	})
@@ -406,6 +408,7 @@ func (r *Registry) storeReportedFabricIndex(n *Node, fabricIndex datatype.Fabric
 		r.log.Warn("matter.controller.client.registry.fabric_index_replaced", slog.String("node", n.ID()),
 			slog.Int("reported", int(fabricIndex)), slog.Int("stored", int(known)))
 	}
+	return perr
 }
 
 // leaveLatch is the decommission's watch for the peer's leave event
@@ -522,14 +525,16 @@ func (r *Registry) decommission(ctx context.Context, n *Node) (PeerAddress, erro
 	if p := n.peer(); p != nil {
 		p.Disconnect(ctx, ErrPeerLeft)
 	}
-	n.updateRecord(func(rec *Record) {
+	// The record is erased by the delete that follows; a failed save of
+	// the cleared address is only logged.
+	n.warnUnsaved(n.updateRecord(func(rec *Record) {
 		rec.PeerAddress = nil
 		rec.CommissionedAt = time.Time{}
 		rec.FabricIndexOnPeer = 0
 		rec.AttestedVendorID, rec.AttestedProductID = nil, nil
 		rec.ReportedSessionParameters = nil
 		rec.TCPUnsupported = false
-	})
+	}))
 	r.log.Info("matter.controller.client.registry.decommissioned", slog.String("node", n.ID()), slog.String("formerly", former))
 	// The cleared peer address is lifecycle.decommissioned
 	// (CommissioningClient.ts:637-646).
