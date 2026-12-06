@@ -14,19 +14,16 @@
 // consumer sees; the seam is module-internal, so it cannot become a
 // consumer-visible surface.
 //
-// The second set — [Begin], [SetAttributesIn], [MarkChangedIn] and
-// [MarkQuietChangedIn] — lets a server built on a Server collect one host
-// set in a call-scoped internal/changetx collector (F-db91886c-10): the
-// set's stores are told, and the Server's data version advanced, once,
-// when the set closes the collector. A collector on the public Server
-// would be a production affordance every consumer sees; the seam keeps it
-// module-internal.
+// A host set of several stores, told once, is public: the Server's Begin
+// and its Tx. The stored step is not: under a Tx, a store made while a
+// controller write's commit is open joins that commit, which tells it
+// from the write's goroutine before the caller's own copy followed
+// (cluster/specserver tx_stored_order_test.go).
 package specseam
 
 import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // SetAttributesStored is server's (a *specserver.Server, threaded through
@@ -40,24 +37,3 @@ import (
 // *specserver.Server is an error. Set by cluster/specserver's init; nil
 // until that package is linked.
 var SetAttributesStored func(server any, origin contract.Origin, values map[datatype.AttributeID]any, stored func()) error
-
-// Begin is a collector (changetx.Begin) for one host set of server (a
-// *specserver.Server): it tells server's listeners when closed. A server
-// that is not a *specserver.Server is a collector that tells nobody. Set
-// by cluster/specserver's init; nil until that package is linked.
-var Begin func(server any) *changetx.Tx
-
-// SetAttributesIn is server's SetAttributesFrom(origin, values) as a part
-// of the host set tx collects: stored now, told and advanced when tx
-// closes. A nil tx, or one that collects for another server, is no host
-// set: the Set is told at once. Set by cluster/specserver's init.
-var SetAttributesIn func(server any, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any) error
-
-// MarkChangedIn is server's MarkChanged(attrIDs...) as a part of the host
-// set tx collects, as [SetAttributesIn]. Set by cluster/specserver's init.
-var MarkChangedIn func(server any, tx *changetx.Tx, attrIDs ...datatype.AttributeID) error
-
-// MarkQuietChangedIn is server's MarkQuietChanged(attrID) as a part of the
-// host set tx collects, as [SetAttributesIn]. Set by cluster/specserver's
-// init.
-var MarkQuietChangedIn func(server any, tx *changetx.Tx, attrID datatype.AttributeID) error

@@ -59,9 +59,8 @@ func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 }
 
 // markChanged is [Server.MarkChanged] inside tx, when it collects for this
-// server (internal/changetx): the change is told, and the version
-// advanced, when the host set closes tx. Reached from outside the package
-// through internal/specseam.MarkChangedIn.
+// server (a [Tx]'s): the change is told, and the version advanced, when
+// the host set commits ([Tx.MarkChanged]).
 func (s *Server) markChanged(tx *changetx.Tx, attrIDs ...datatype.AttributeID) error {
 	if len(attrIDs) == 0 {
 		return fmt.Errorf("%w: %s cannot report a change without naming an attribute", ErrNotReportable, s.def.Name)

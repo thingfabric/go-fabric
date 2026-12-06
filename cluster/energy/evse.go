@@ -11,9 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
-	"thingfabric.dev/go-fabric/internal/specseam"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -319,12 +317,12 @@ func (s *EvseServer) setLocked(attrID datatype.AttributeID, v any) error {
 }
 
 // setLockedFrom is setLocked with the change's origin, as a part of the
-// host set tx collects (internal/changetx; nil outside one).
-func (s *EvseServer) setLockedFrom(tx *changetx.Tx, origin contract.Origin, attrID datatype.AttributeID, v any) error {
+// host set tx collects (nil outside one).
+func (s *EvseServer) setLockedFrom(tx *specserver.Tx, origin contract.Origin, attrID datatype.AttributeID, v any) error {
 	if !s.Serves(attrID) {
 		return nil
 	}
-	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{attrID: v}); err != nil {
+	if err := setIn(s.srv, tx, origin, attrs(map[datatype.AttributeID]any{attrID: v})); err != nil {
 		return fmt.Errorf("energy: EnergyEvse: %w", err)
 	}
 	return nil
@@ -888,9 +886,9 @@ func (s *EvseServer) faultClearedLocked() error {
 // computeChargeLimitLocked is ComputeMaxChargeCurrentLimit (:1227-1247):
 // the least of the hardware, circuit, cable, command and user limits;
 // MaximumChargeCurrent changes, and is reported from origin, only when it
-// moved; tx is the host set the change is a part of (internal/changetx),
+// moved; tx is the host set the change is a part of,
 // nil outside one.
-func (s *EvseServer) computeChargeLimitLocked(tx *changetx.Tx, origin contract.Origin) {
+func (s *EvseServer) computeChargeLimitLocked(tx *specserver.Tx, origin contract.Origin) {
 	old := s.actualCharge
 	s.actualCharge = min(s.maxHwCharge, s.CircuitCapacity(), s.cableLimit, s.chargeFromCommand, s.userMaxCharge)
 	if old != s.actualCharge {

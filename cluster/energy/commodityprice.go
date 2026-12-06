@@ -29,8 +29,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/changetx"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // CommodityPrice (0x0095). One chip source carries its rules, cited below
@@ -177,8 +175,8 @@ func (s *CommodityPriceServer) SetTariffUnit(unit cp.TariffUnitEnum) error {
 }
 
 // setTariffUnit is [CommodityPriceServer.SetTariffUnit] as a part of the
-// host set tx collects (internal/changetx); nil outside one.
-func (s *CommodityPriceServer) setTariffUnit(tx *changetx.Tx, unit cp.TariffUnitEnum) error {
+// host set tx collects; nil outside one.
+func (s *CommodityPriceServer) setTariffUnit(tx *specserver.Tx, unit cp.TariffUnitEnum) error {
 	if unit > cp.TariffUnitKVAh {
 		return statusError{im.StatusConstraintError, "energy: CommodityPrice: TariffUnit outside the enum"}
 	}
@@ -192,8 +190,8 @@ func (s *CommodityPriceServer) SetCurrency(c *cp.Currency) error {
 }
 
 // setCurrency is [CommodityPriceServer.SetCurrency] as a part of the host
-// set tx collects (internal/changetx); nil outside one.
-func (s *CommodityPriceServer) setCurrency(tx *changetx.Tx, c *cp.Currency) error {
+// set tx collects; nil outside one.
+func (s *CommodityPriceServer) setCurrency(tx *specserver.Tx, c *cp.Currency) error {
 	if c == nil {
 		return s.set(tx, cp.AttrCurrency, nil)
 	}
@@ -212,8 +210,8 @@ func (s *CommodityPriceServer) SetCurrentPrice(p *cp.CommodityPriceStruct) error
 }
 
 // setCurrentPrice is [CommodityPriceServer.SetCurrentPrice] as a part of
-// the host set tx collects (internal/changetx); nil outside one.
-func (s *CommodityPriceServer) setCurrentPrice(tx *changetx.Tx, p *cp.CommodityPriceStruct) error {
+// the host set tx collects; nil outside one.
+func (s *CommodityPriceServer) setCurrentPrice(tx *specserver.Tx, p *cp.CommodityPriceStruct) error {
 	if p != nil {
 		if err := validatePrice(*p); err != nil {
 			return err
@@ -254,8 +252,8 @@ func (s *CommodityPriceServer) SetForecast(forecast []cp.CommodityPriceStruct) e
 }
 
 // setForecast is [CommodityPriceServer.SetForecast] as a part of the host
-// set tx collects (internal/changetx); nil outside one.
-func (s *CommodityPriceServer) setForecast(tx *changetx.Tx, forecast []cp.CommodityPriceStruct) error {
+// set tx collects; nil outside one.
+func (s *CommodityPriceServer) setForecast(tx *specserver.Tx, forecast []cp.CommodityPriceStruct) error {
 	if !s.HasFeature("FORE") {
 		return errors.New("energy: CommodityPrice: PriceForecast needs the Forecasting feature")
 	}
@@ -402,7 +400,7 @@ func (s *CommodityPriceServer) MatterInvoke(ctx context.Context, cmdID datatype.
 }
 
 // set stores v for attrID as the host's, as a part of the host set tx
-// collects (internal/changetx); nil outside one.
-func (s *CommodityPriceServer) set(tx *changetx.Tx, attrID datatype.AttributeID, v any) error {
-	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{attrID: v})
+// collects; nil outside one.
+func (s *CommodityPriceServer) set(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
+	return setIn(s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
 }

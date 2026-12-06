@@ -15,8 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/changetx"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // ElectricalGridConditions (0x00A0). Its chip rules are in
@@ -88,8 +86,8 @@ func (s *GridConditionsServer) SetLocalGenerationAvailable(available *bool) erro
 
 // setLocalGenerationAvailable is
 // [GridConditionsServer.SetLocalGenerationAvailable] as a part of the host
-// set tx collects (internal/changetx); nil outside one.
-func (s *GridConditionsServer) setLocalGenerationAvailable(tx *changetx.Tx, available *bool) error {
+// set tx collects; nil outside one.
+func (s *GridConditionsServer) setLocalGenerationAvailable(tx *specserver.Tx, available *bool) error {
 	if available == nil {
 		return s.set(tx, egc.AttrLocalGenerationAvailable, nil)
 	}
@@ -118,8 +116,8 @@ func (s *GridConditionsServer) SetCurrentConditions(c *egc.ElectricalGridConditi
 }
 
 // setCurrentConditions is [GridConditionsServer.SetCurrentConditions] as a
-// part of the host set tx collects (internal/changetx); nil outside one.
-func (s *GridConditionsServer) setCurrentConditions(tx *changetx.Tx, c *egc.ElectricalGridConditionsStruct) error {
+// part of the host set tx collects; nil outside one.
+func (s *GridConditionsServer) setCurrentConditions(tx *specserver.Tx, c *egc.ElectricalGridConditionsStruct) error {
 	event := egc.CurrentConditionsChangedEvent{CurrentConditions: spec.NullOf[egc.ElectricalGridConditionsStruct]()}
 	var stored any
 	if c != nil {
@@ -155,8 +153,8 @@ func (s *GridConditionsServer) SetForecastConditions(forecast []egc.ElectricalGr
 }
 
 // setForecastConditions is [GridConditionsServer.SetForecastConditions] as
-// a part of the host set tx collects (internal/changetx); nil outside one.
-func (s *GridConditionsServer) setForecastConditions(tx *changetx.Tx, forecast []egc.ElectricalGridConditionsStruct) error {
+// a part of the host set tx collects; nil outside one.
+func (s *GridConditionsServer) setForecastConditions(tx *specserver.Tx, forecast []egc.ElectricalGridConditionsStruct) error {
 	if !s.HasFeature("FORE") {
 		return errors.New("energy: ElectricalGridConditions: ForecastConditions needs the Forecasting feature")
 	}
@@ -213,7 +211,7 @@ func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID datatype.
 }
 
 // set stores v for attrID as the host's, as a part of the host set tx
-// collects (internal/changetx); nil outside one.
-func (s *GridConditionsServer) set(tx *changetx.Tx, attrID datatype.AttributeID, v any) error {
-	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{attrID: v})
+// collects; nil outside one.
+func (s *GridConditionsServer) set(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
+	return setIn(s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
 }

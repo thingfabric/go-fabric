@@ -20,7 +20,10 @@
 // server holds a window open.
 //
 // The package is module-internal: the collector is the servers' own
-// mechanism, not a surface a host could open or hold.
+// mechanism. A server built on cluster/specserver's generic runtime
+// reaches it through the public specserver.Tx, which binds a collector to
+// its server; the module's hand-written servers with their own listener
+// sets use it directly.
 package changetx
 
 import (

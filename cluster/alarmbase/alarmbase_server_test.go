@@ -6,6 +6,7 @@ package alarmbase_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 
@@ -390,5 +391,32 @@ func TestDelegateStatusPassesThrough(t *testing.T) {
 	}
 	if srv.Mask() != inflow|drain || srv.State() != inflow|drain {
 		t.Errorf("a refused command changed mask 0x%X state 0x%X", srv.Mask(), srv.State())
+	}
+}
+
+// TestTemperatureThresholdsAllInOneSet: every threshold set in one
+// SetThresholds is stored — each reaches its own field of the patch the
+// set stores — and is one change.
+func TestTemperatureThresholdsAllInOneSet(t *testing.T) {
+	t.Parallel()
+	f := uint32(tma.FeatureOverTemperature | tma.FeatureUnderTemperature | tma.FeatureMajorThreshold | tma.FeatureMinorThreshold)
+	srv, err := alarmbase.NewTemperatureAlarm(alarmbase.Config{Features: f, Thresholds: allThresholds})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var changes int
+	defer srv.OnAttributeChange(func(contract.Change) { changes++ })()
+	next := map[datatype.AttributeID]int16{}
+	for id, v := range allThresholds {
+		next[id] = v + 10
+	}
+	if err := srv.SetThresholds(next); err != nil {
+		t.Fatal(err)
+	}
+	if got := srv.Thresholds(); !maps.Equal(got, next) {
+		t.Errorf("thresholds %v, want %v", got, next)
+	}
+	if changes != 1 {
+		t.Errorf("%d changes, want 1", changes)
 	}
 }

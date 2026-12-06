@@ -14,9 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
-	"thingfabric.dev/go-fabric/internal/specseam"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -551,9 +549,9 @@ func (c *AmbientContext) mutate(fn func(st *acState, events *[]event) error) err
 }
 
 // mutateIn is [AmbientContext.mutate] as a part of the host set tx
-// collects (internal/changetx): the stores are told when the set closes
+// collects: the stores are told when the set closes
 // tx.
-func (c *AmbientContext) mutateIn(tx *changetx.Tx, fn func(st *acState, events *[]event) error) error {
+func (c *AmbientContext) mutateIn(tx *specserver.Tx, fn func(st *acState, events *[]event) error) error {
 	c.mu.Lock()
 	before := c.st
 	next := c.st.clone()
@@ -576,9 +574,9 @@ func (c *AmbientContext) mutateIn(tx *changetx.Tx, fn func(st *acState, events *
 	stored := c.storedValues(next)
 	c.mu.Unlock()
 
-	_ = specseam.SetAttributesIn(c.srv, tx, contract.OriginHostSet, stored) // equal values report nothing
+	_ = setIn(c.srv, tx, contract.OriginHostSet, attrs(stored)) // equal values report nothing
 	if len(marked) > 0 {
-		_ = specseam.MarkChangedIn(c.srv, tx, marked...)
+		_ = markIn(c.srv, tx, marked...)
 	}
 	for _, e := range events {
 		if c.Emits(e.id) {
@@ -788,8 +786,8 @@ func (c *AmbientContext) SetAttributes(values map[datatype.AttributeID]any) erro
 	}
 	// One set, one commit: the stores collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := specseam.Begin(c.srv)
-	defer tx.Close()
+	tx := c.srv.Begin()
+	defer tx.Commit()
 	return c.mutateIn(tx, func(st *acState, _ *[]event) error {
 		for _, id := range []datatype.AttributeID{
 			def.AttrHoldTimeLimits, def.AttrHoldTime, def.AttrAmbientContextTypeSupported,

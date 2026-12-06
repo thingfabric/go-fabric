@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -76,8 +75,8 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	// checked above under the queue, cannot be refused after them.
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := specseam.Begin(s.srv)
-	defer tx.Close()
+	tx := s.srv.Begin()
+	defer tx.Commit()
 	if len(thresholds) > 0 {
 		if err := s.setThresholds(tx, thresholds); err != nil {
 			return err
