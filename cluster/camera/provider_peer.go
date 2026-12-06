@@ -29,10 +29,6 @@ import (
 // SendICECandidatesCommand (:1221) and SendEndCommand (:1301), each an
 // InvokeCommandRequest at requestArgs.originatingEndpointId.
 
-// ProviderICECandidate is one ICE candidate the camera gathered, in the
-// provider's generated type (the requestor's is [ICECandidate]).
-type ProviderICECandidate = wpdef.ICECandidateStruct
-
 // PeerConnector reaches the requestor of a session over a secure session
 // (chip FindOrEstablishSession, webrtc-provider-manager.cpp:860, :887,
 // :914, :941). The node attaches its peer path to every [Provider] it
@@ -119,7 +115,7 @@ func (p *Provider) Answer(ctx context.Context, sessionID uint16, sdp string) err
 // :1221-1298); an empty list is [ErrNoICECandidates] and is not sent. An
 // empty SDPMid goes as null (chip :1261-1268: SetNonNull for a mid, SetNull
 // without one) — the requestor's schema admits no empty one.
-func (p *Provider) IceCandidates(ctx context.Context, sessionID uint16, candidates []ProviderICECandidate) error {
+func (p *Provider) IceCandidates(ctx context.Context, sessionID uint16, candidates []wpdef.ICECandidateStruct) error {
 	if len(candidates) == 0 {
 		return ErrNoICECandidates
 	}
@@ -202,10 +198,10 @@ func (p *Provider) signal(ctx context.Context, sessionID uint16, commandID datat
 // signalTarget returns the attached connector and the CurrentSessions
 // entry of the id, both read under one lock: [ErrNoPeerConnector]
 // without a connector, [ErrUnknownSession] without the entry.
-func (p *Provider) signalTarget(sessionID uint16) (PeerConnector, ProviderSession, error) {
+func (p *Provider) signalTarget(sessionID uint16) (PeerConnector, wpdef.WebRTCSessionStruct, error) {
 	peers, session, found := p.target(sessionID)
 	if peers == nil || !found {
-		return nil, ProviderSession{}, targetErr(peers, sessionID)
+		return nil, wpdef.WebRTCSessionStruct{}, targetErr(peers, sessionID)
 	}
 	return peers, session, nil
 }
@@ -221,7 +217,7 @@ func targetErr(peers PeerConnector, sessionID uint16) error {
 
 // target is the attached connector, nil without one, and the session of
 // the id with whether CurrentSessions holds it, both read under one lock.
-func (p *Provider) target(sessionID uint16) (PeerConnector, ProviderSession, bool) {
+func (p *Provider) target(sessionID uint16) (PeerConnector, wpdef.WebRTCSessionStruct, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, s := range p.sessions {
@@ -229,7 +225,7 @@ func (p *Provider) target(sessionID uint16) (PeerConnector, ProviderSession, boo
 			return p.peers, s, true
 		}
 	}
-	return p.peers, ProviderSession{}, false
+	return p.peers, wpdef.WebRTCSessionStruct{}, false
 }
 
 // send reaches the session's requestor through peers and invokes the
@@ -238,7 +234,7 @@ func (p *Provider) target(sessionID uint16) (PeerConnector, ProviderSession, boo
 // never returns is told apart from one that failed: the line before a
 // step says it began, the line after says how it ended (issue #596 B).
 // The lines go to [ProviderConfig.Logger], slog.Default when nil.
-func (p *Provider) send(ctx context.Context, peers PeerConnector, session ProviderSession, commandID datatype.CommandID, fields spec.Encodable) error {
+func (p *Provider) send(ctx context.Context, peers PeerConnector, session wpdef.WebRTCSessionStruct, commandID datatype.CommandID, fields spec.Encodable) error {
 	log := p.logger()
 	attrs := []any{
 		slog.Int("webrtc_session_id", int(session.Id)), slog.Int("fabric_index", int(session.FabricIndex)),

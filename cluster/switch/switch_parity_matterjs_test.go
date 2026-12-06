@@ -102,7 +102,7 @@ func cur(o, n uint8) string { return fmt.Sprintf("currentPosition$Changed %d->%d
 func raw(o, n uint8) string { return fmt.Sprintf("rawPosition$Changed %d->%d", o, n) }
 
 // newDevice is MockEndpoint.createWith(SwitchServer.with(features...)).
-func newDevice(t *testing.T, features Feature) *device {
+func newDevice(t *testing.T, features swdef.Feature) *device {
 	t.Helper()
 	clk := clocktest.New(time.Unix(0, 0))
 	s, err := New(Config{Features: features, Clock: clk, Endpoint: 1})
@@ -294,37 +294,37 @@ func (s *Server) setMultiPressMax(n uint8) {
 // The devices of SwitchServerTest.ts:38-92.
 func createLatchingSwitch(t *testing.T) *device {
 	t.Helper()
-	return newDevice(t, FeatureLS)
+	return newDevice(t, swdef.FeatureLatchingSwitch)
 }
 
 func createMsSwitch(t *testing.T) *device {
 	t.Helper()
-	return newDevice(t, FeatureMS)
+	return newDevice(t, swdef.FeatureMomentarySwitch)
 }
 
 func createMsMsrSwitch(t *testing.T) *device {
 	t.Helper()
-	return newDevice(t, FeatureMS|FeatureMSR)
+	return newDevice(t, swdef.FeatureMomentarySwitch|swdef.FeatureMomentarySwitchRelease)
 }
 
 func createMsMsrMslSwitch(t *testing.T) *device {
 	t.Helper()
-	return newDevice(t, FeatureMS|FeatureMSR|FeatureMSL)
+	return newDevice(t, swdef.FeatureMomentarySwitch|swdef.FeatureMomentarySwitchRelease|swdef.FeatureMomentarySwitchLongPress)
 }
 
 func createMsMsrMslMsmSwitch(t *testing.T) *device {
 	t.Helper()
-	return newDevice(t, FeatureMS|FeatureMSR|FeatureMSL|FeatureMSM)
+	return newDevice(t, swdef.FeatureMomentarySwitch|swdef.FeatureMomentarySwitchRelease|swdef.FeatureMomentarySwitchLongPress|swdef.FeatureMomentarySwitchMultiPress)
 }
 
 func createMsMsrMsmSwitch(t *testing.T) *device {
 	t.Helper()
-	return newDevice(t, FeatureMS|FeatureMSR|FeatureMSM)
+	return newDevice(t, swdef.FeatureMomentarySwitch|swdef.FeatureMomentarySwitchRelease|swdef.FeatureMomentarySwitchMultiPress)
 }
 
 func createMsAsMslMsmSwitch(t *testing.T) *device {
 	t.Helper()
-	return newDevice(t, FeatureMS|FeatureAS|FeatureMSL|FeatureMSM)
+	return newDevice(t, swdef.FeatureMomentarySwitch|swdef.FeatureActionSwitch|swdef.FeatureMomentarySwitchLongPress|swdef.FeatureMomentarySwitchMultiPress)
 }
 
 // The beforeEach of each describe.

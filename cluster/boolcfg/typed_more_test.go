@@ -27,7 +27,7 @@ func TestTypedSetRules(t *testing.T) {
 	if err := s.Set(def.Patch{CurrentSensitivityLevel: pv(uint8(3))}); !errors.Is(err, boolcfg.ErrInvalidConfig) {
 		t.Errorf("CurrentSensitivityLevel 3 of 3: %v", err)
 	}
-	if err := s.Set(def.Patch{DefaultSensitivityLevel: pv(uint8(1)), AlarmsSupported: pv(boolcfg.AlarmVisual | boolcfg.AlarmAudible)}); err != nil {
+	if err := s.Set(def.Patch{DefaultSensitivityLevel: pv(uint8(1)), AlarmsSupported: pv(def.AlarmModeVisual | def.AlarmModeAudible)}); err != nil {
 		t.Errorf("the fixed attributes' own values: %v", err)
 	}
 	if err := s.Set(def.Patch{DefaultSensitivityLevel: pv(uint8(2))}); !errors.Is(err, specserver.ErrNotHeld) {
@@ -35,16 +35,16 @@ func TestTypedSetRules(t *testing.T) {
 	}
 
 	em.take()
-	if err := s.Set(def.Patch{AlarmsActive: pv(boolcfg.AlarmVisual), AlarmsSuppressed: pv(boolcfg.AlarmVisual)}); err != nil {
+	if err := s.Set(def.Patch{AlarmsActive: pv(def.AlarmModeVisual), AlarmsSuppressed: pv(def.AlarmModeVisual)}); err != nil {
 		t.Fatal(err)
 	}
-	if st := s.Get(); st.AlarmsActive != boolcfg.AlarmVisual || st.AlarmsSuppressed != boolcfg.AlarmVisual {
+	if st := s.Get(); st.AlarmsActive != def.AlarmModeVisual || st.AlarmsSuppressed != def.AlarmModeVisual {
 		t.Errorf("state %+v", st)
 	}
 	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventAlarmsStateChanged {
 		t.Errorf("events %+v", evs)
 	}
-	if err := s.Set(def.Patch{AlarmsActive: pv(boolcfg.AlarmAudible)}); !errors.Is(err, boolcfg.ErrInvalidConfig) {
+	if err := s.Set(def.Patch{AlarmsActive: pv(def.AlarmModeAudible)}); !errors.Is(err, boolcfg.ErrInvalidConfig) {
 		t.Errorf("AlarmsSuppressed outside AlarmsActive: %v", err)
 	}
 	if err := s.Set(def.Patch{SensorFault: pv(def.SensorFaultBitmap(1))}); err != nil {
@@ -55,9 +55,9 @@ func TestTypedSetRules(t *testing.T) {
 	}
 
 	narrow := full(nil)
-	narrow.AlarmsSupported, narrow.AlarmsEnabled = boolcfg.AlarmVisual, boolcfg.AlarmVisual
+	narrow.AlarmsSupported, narrow.AlarmsEnabled = def.AlarmModeVisual, def.AlarmModeVisual
 	srv2, _ := newServer(t, narrow)
-	if err := def.Wrap(srv2).Set(def.Patch{AlarmsEnabled: pv(boolcfg.AlarmAudible)}); !errors.Is(err, boolcfg.ErrInvalidConfig) {
+	if err := def.Wrap(srv2).Set(def.Patch{AlarmsEnabled: pv(def.AlarmModeAudible)}); !errors.Is(err, boolcfg.ErrInvalidConfig) {
 		t.Errorf("AlarmsEnabled outside AlarmsSupported: %v", err)
 	}
 }

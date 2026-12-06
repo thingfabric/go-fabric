@@ -78,7 +78,7 @@ func TestThreadDirectoryStoreRefusals(t *testing.T) {
 	if _, st := invoke(s, tdir.CmdRemoveNetwork, tdir.RemoveNetworkRequest{ExtendedPanId: exPanID1}); st != im.StatusFailure {
 		t.Errorf("failing removal: %v, want FAILURE", st)
 	}
-	if v, _ := s.MatterRead(tdir.AttrThreadNetworks); len(v.(spec.List[netinfra.ThreadNetwork])) != 1 {
+	if v, _ := s.MatterRead(tdir.AttrThreadNetworks); len(v.(spec.List[tdir.ThreadNetworkStruct])) != 1 {
 		t.Errorf("ThreadNetworks %v after the failures, want the one network", v)
 	}
 	store.save = netinfra.ErrStoreFull
@@ -132,7 +132,7 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 	}
 	cur, _ := s.MatterRead(tdir.AttrThreadNetworks)
 	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworks: cur}))
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworks: spec.List[netinfra.ThreadNetwork]{}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworks: spec.List[tdir.ThreadNetworkStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("ThreadNetworks: %v, want ErrNotHeld", err)
 	}
 	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{}))

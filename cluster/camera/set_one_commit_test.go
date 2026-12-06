@@ -6,7 +6,6 @@ package camera_test
 import (
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/camera"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
@@ -46,7 +45,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Run("Requestor", func(t *testing.T) {
 		t.Parallel()
 		paritytest.SetIsOneCommit(t, "*camera.Requestor", newRequestor(t, nil), map[datatype.AttributeID]any{
-			wrdef.AttrCurrentSessions: []camera.WebRTCSession{makeSession()},
+			wrdef.AttrCurrentSessions: []wrdef.WebRTCSessionStruct{makeSession()},
 		})
 	})
 	t.Run("Zones", func(t *testing.T) {

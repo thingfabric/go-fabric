@@ -30,7 +30,7 @@ func TestTypedLaundrySetRefusals(t *testing.T) {
 		t.Errorf("NumberOfRinses without RINSE: %v", err)
 	}
 
-	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []appliance.DrynessLevel{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
+	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestTypedWasherConfiguredLists(t *testing.T) {
 	t.Parallel()
 	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
 		Features:   uint32(lwc.FeatureSpin | lwc.FeatureRinse),
-		SpinSpeeds: []string{"400", "800"}, SupportedRinses: []appliance.NumberOfRinses{lwc.NumberOfRinsesNormal},
+		SpinSpeeds: []string{"400", "800"}, SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal},
 		NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
 	if err != nil {

@@ -97,7 +97,7 @@ func (s *Server) handOffExecutes(withOnOff bool, mask, override uint8) bool {
 // reaches the port as such a MoveToLevel, its TransitionTime in whole
 // tenths.
 func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
-	v, ok := values[AttrCurrentLevel]
+	v, ok := values[lvldef.AttrCurrentLevel]
 	if !ok || s.src == nil || v < uint64(s.minLevel()) || v > uint64(lvldef.LevelMax) {
 		return
 	}

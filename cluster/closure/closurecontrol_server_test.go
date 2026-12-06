@@ -25,7 +25,7 @@ type recordingHandlers struct {
 
 func (h *recordingHandlers) config() closure.Config { return closure.Config{Mover: h} }
 
-// MoveTo implements [closure.Mover].
+// MoveTo implements [closuredef.Mover].
 func (h *recordingHandlers) MoveTo(_ context.Context, target closuredef.TargetPositionEnum) error {
 	if h.moveErr != nil {
 		return h.moveErr
@@ -34,7 +34,7 @@ func (h *recordingHandlers) MoveTo(_ context.Context, target closuredef.TargetPo
 	return nil
 }
 
-// Stop implements [closure.Mover].
+// Stop implements [closuredef.Mover].
 func (h *recordingHandlers) Stop(context.Context) error {
 	if h.stopErr != nil {
 		return h.stopErr

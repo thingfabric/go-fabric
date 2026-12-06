@@ -94,12 +94,12 @@ func (s *CommodityPriceServer) SetAttributes(values map[datatype.AttributeID]any
 		switch id {
 		case cp.AttrTariffUnit:
 			n, _ := v.(uint8)
-			if PriceTariffUnit(n) > cp.TariffUnitKVAh {
+			if cp.TariffUnitEnum(n) > cp.TariffUnitKVAh {
 				return statusError{im.StatusConstraintError, "energy: CommodityPrice: TariffUnit outside the enum"}
 			}
-			apply = append(apply, func(tx *changetx.Tx) error { return s.setTariffUnit(tx, PriceTariffUnit(n)) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setTariffUnit(tx, cp.TariffUnitEnum(n)) })
 		case cp.AttrCurrency:
-			c, ok := structOf[PriceCurrency](v)
+			c, ok := structOf[cp.Currency](v)
 			if !ok {
 				return fmt.Errorf("%w: CommodityPrice Currency %T", specserver.ErrInvalidValue, v)
 			}
@@ -108,7 +108,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[datatype.AttributeID]any
 			}
 			apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrency(tx, c) })
 		case cp.AttrCurrentPrice:
-			p, ok := structOf[CommodityPrice](v)
+			p, ok := structOf[cp.CommodityPriceStruct](v)
 			if !ok {
 				return fmt.Errorf("%w: CommodityPrice CurrentPrice %T", specserver.ErrInvalidValue, v)
 			}
@@ -119,7 +119,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[datatype.AttributeID]any
 			}
 			apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrentPrice(tx, p) })
 		case cp.AttrPriceForecast:
-			f, ok := listOf[CommodityPrice](v)
+			f, ok := listOf[cp.CommodityPriceStruct](v)
 			if !ok {
 				return fmt.Errorf("%w: CommodityPrice PriceForecast %T", specserver.ErrInvalidValue, v)
 			}
@@ -170,7 +170,7 @@ func (s *GridConditionsServer) SetAttributes(values map[datatype.AttributeID]any
 			}
 			apply = append(apply, func(tx *changetx.Tx) error { return s.setLocalGenerationAvailable(tx, available) })
 		case egc.AttrCurrentConditions:
-			c, ok := structOf[GridConditions](v)
+			c, ok := structOf[egc.ElectricalGridConditionsStruct](v)
 			if !ok {
 				return fmt.Errorf("%w: ElectricalGridConditions CurrentConditions %T", specserver.ErrInvalidValue, v)
 			}
@@ -181,7 +181,7 @@ func (s *GridConditionsServer) SetAttributes(values map[datatype.AttributeID]any
 			}
 			apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrentConditions(tx, c) })
 		case egc.AttrForecastConditions:
-			f, ok := listOf[GridConditions](v)
+			f, ok := listOf[egc.ElectricalGridConditionsStruct](v)
 			if !ok {
 				return fmt.Errorf("%w: ElectricalGridConditions ForecastConditions %T", specserver.ErrInvalidValue, v)
 			}

@@ -354,7 +354,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 		})
 
 		t.Run("publishes correct feature map", func(t *testing.T) {
-			srv, err := onoff.New(onoff.Config{Features: onoff.Feature(uint32(onoffdef.FeatureLighting))})
+			srv, err := onoff.New(onoff.Config{Features: onoffdef.Feature(uint32(onoffdef.FeatureLighting))})
 			if err != nil {
 				t.Fatal(err)
 			}

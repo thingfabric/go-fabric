@@ -36,20 +36,20 @@ func TestSetAttributesAppliesEveryHeldAttribute(t *testing.T) {
 	srv := newServer(t, vacuum(&device{}))
 	seen := notifications(srv)
 	err := srv.SetAttributes(map[datatype.AttributeID]any{
-		sa.AttrSupportedMaps:    spec.List[servicearea.Map]{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}},
-		sa.AttrSupportedAreas:   []servicearea.Area{area(7, ptr[uint32](0), "Kitchen"), area(10, ptr[uint32](1), "Bedroom")},
+		sa.AttrSupportedMaps:    spec.List[sa.MapStruct]{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}},
+		sa.AttrSupportedAreas:   []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen"), area(10, ptr[uint32](1), "Bedroom")},
 		sa.AttrSelectedAreas:    []uint32{7, 10},
 		sa.AttrCurrentArea:      uint32(10),
 		sa.AttrEstimatedEndTime: uint32(900),
-		sa.AttrProgress:         []servicearea.Progress{{AreaId: 7}, {AreaId: 10}},
+		sa.AttrProgress:         []sa.ProgressStruct{{AreaId: 7}, {AreaId: 10}},
 	})
 	if err != nil {
 		t.Fatalf("SetAttributes: %v", err)
 	}
-	if got := read[spec.List[servicearea.Area]](t, srv, sa.AttrSupportedAreas); len(got) != 2 || got[1].AreaId != 10 {
+	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 2 || got[1].AreaId != 10 {
 		t.Errorf("SupportedAreas %+v", got)
 	}
-	if got := read[spec.List[servicearea.Map]](t, srv, sa.AttrSupportedMaps); len(got) != 2 {
+	if got := read[spec.List[sa.MapStruct]](t, srv, sa.AttrSupportedMaps); len(got) != 2 {
 		t.Errorf("SupportedMaps %+v", got)
 	}
 	if got := read[[]uint32](t, srv, sa.AttrSelectedAreas); !slices.Equal(got, []uint32{7, 10}) {
@@ -61,7 +61,7 @@ func TestSetAttributesAppliesEveryHeldAttribute(t *testing.T) {
 	if got := read[uint32](t, srv, sa.AttrEstimatedEndTime); got != 900 {
 		t.Errorf("EstimatedEndTime %v", got)
 	}
-	if got := read[spec.List[servicearea.Progress]](t, srv, sa.AttrProgress); len(got) != 2 {
+	if got := read[spec.List[sa.ProgressStruct]](t, srv, sa.AttrProgress); len(got) != 2 {
 		t.Errorf("Progress %+v", got)
 	}
 	for _, id := range []datatype.AttributeID{sa.AttrSupportedMaps, sa.AttrSupportedAreas, sa.AttrSelectedAreas, sa.AttrCurrentArea, sa.AttrProgress} {
@@ -71,7 +71,7 @@ func TestSetAttributesAppliesEveryHeldAttribute(t *testing.T) {
 	}
 
 	// An empty list is accepted, and an empty map changes nothing.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{sa.AttrSelectedAreas: []uint32{}, sa.AttrProgress: []servicearea.Progress{}}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{sa.AttrSelectedAreas: []uint32{}, sa.AttrProgress: []sa.ProgressStruct{}}); err != nil {
 		t.Fatalf("SetAttributes(empty lists): %v", err)
 	}
 	if got := read[[]uint32](t, srv, sa.AttrSelectedAreas); len(got) != 0 {
@@ -131,7 +131,7 @@ func TestSetAttributesRefusalsChangeNothing(t *testing.T) {
 
 	srv := newServer(t, vacuum(&device{}))
 	before := srv.MatterDataVersion()
-	areasBefore := read[spec.List[servicearea.Area]](t, srv, sa.AttrSupportedAreas)
+	areasBefore := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas)
 
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{0xFFF0: uint32(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("unknown attribute: %v, want ErrNotServed", err)
@@ -141,17 +141,17 @@ func TestSetAttributesRefusalsChangeNothing(t *testing.T) {
 	}
 	// The maps and areas are stored before the selection is refused.
 	err := srv.SetAttributes(map[datatype.AttributeID]any{
-		sa.AttrSupportedMaps:  []servicearea.Map{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}},
-		sa.AttrSupportedAreas: []servicearea.Area{area(7, ptr[uint32](0), "Kitchen"), area(10, ptr[uint32](1), "Bedroom")},
+		sa.AttrSupportedMaps:  []sa.MapStruct{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}},
+		sa.AttrSupportedAreas: []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen"), area(10, ptr[uint32](1), "Bedroom")},
 		sa.AttrSelectedAreas:  []uint32{99},
 	})
 	if !errors.Is(err, servicearea.ErrInvalidState) {
 		t.Errorf("an unsupported selection: %v, want ErrInvalidState", err)
 	}
-	if got := read[spec.List[servicearea.Area]](t, srv, sa.AttrSupportedAreas); len(got) != len(areasBefore) || got[0].AreaId != areasBefore[0].AreaId {
+	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != len(areasBefore) || got[0].AreaId != areasBefore[0].AreaId {
 		t.Errorf("SupportedAreas %+v, want the state before the refusal", got)
 	}
-	if got := read[spec.List[servicearea.Map]](t, srv, sa.AttrSupportedMaps); len(got) != 1 {
+	if got := read[spec.List[sa.MapStruct]](t, srv, sa.AttrSupportedMaps); len(got) != 1 {
 		t.Errorf("SupportedMaps %+v, want the state before the refusal", got)
 	}
 	if srv.MatterDataVersion() != before {
@@ -160,10 +160,10 @@ func TestSetAttributesRefusalsChangeNothing(t *testing.T) {
 
 	// Each attribute's own rule.
 	for name, values := range map[string]map[datatype.AttributeID]any{
-		"duplicate map":     {sa.AttrSupportedMaps: []servicearea.Map{{MapId: 0, Name: "A"}, {MapId: 0, Name: "B"}}},
+		"duplicate map":     {sa.AttrSupportedMaps: []sa.MapStruct{{MapId: 0, Name: "A"}, {MapId: 0, Name: "B"}}},
 		"unsupported area":  {sa.AttrCurrentArea: uint32(99)},
-		"progress dup":      {sa.AttrProgress: []servicearea.Progress{{AreaId: 7}, {AreaId: 7}}},
-		"areas without map": {sa.AttrSupportedAreas: []servicearea.Area{area(7, nil, "Kitchen")}},
+		"progress dup":      {sa.AttrProgress: []sa.ProgressStruct{{AreaId: 7}, {AreaId: 7}}},
+		"areas without map": {sa.AttrSupportedAreas: []sa.AreaStruct{area(7, nil, "Kitchen")}},
 	} {
 		if err := srv.SetAttributes(values); !errors.Is(err, servicearea.ErrInvalidState) {
 			t.Errorf("%s: %v, want ErrInvalidState", name, err)
@@ -179,9 +179,9 @@ func TestSetAttributesNeedsTheOptionalAttribute(t *testing.T) {
 	cfg := vacuum(&device{})
 	cfg.Features = 0
 	cfg.SupportedMaps = nil
-	cfg.SupportedAreas = []servicearea.Area{area(7, nil, "Kitchen")}
+	cfg.SupportedAreas = []sa.AreaStruct{area(7, nil, "Kitchen")}
 	srv := newServer(t, cfg)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{sa.AttrProgress: []servicearea.Progress{{AreaId: 7}}}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{sa.AttrProgress: []sa.ProgressStruct{{AreaId: 7}}}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("Progress without PROG: %v, want ErrNotServed", err)
 	}
 }

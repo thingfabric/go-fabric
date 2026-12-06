@@ -20,34 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// ClusterIDEnergyPreference is the EnergyPreference cluster id.
-const ClusterIDEnergyPreference = ep.ClusterID
-
-// The EnergyPreference datatypes, the generated ones.
-type (
-	// PreferenceFeature is an EnergyPreference FeatureMap bit.
-	PreferenceFeature = ep.Feature
-	// Balance is one BalanceStruct entry of EnergyBalances or
-	// LowPowerModeSensitivities.
-	Balance = ep.BalanceStruct
-	// Priority is the EnergyPriorityEnum.
-	Priority = ep.EnergyPriorityEnum
-)
-
-// EnergyPreference features (BALA, LPMS; at least one).
-const (
-	PreferenceFeatureEnergyBalance           = ep.FeatureEnergyBalance
-	PreferenceFeatureLowPowerModeSensitivity = ep.FeatureLowPowerModeSensitivity
-)
-
-// Energy priorities.
-const (
-	PriorityComfort          = ep.EnergyPriorityComfort
-	PrioritySpeed            = ep.EnergyPrioritySpeed
-	PriorityEfficiency       = ep.EnergyPriorityEfficiency
-	PriorityWaterConsumption = ep.EnergyPriorityWaterConsumption
-)
-
 // PreferenceChanger is told when a controller selects another entry —
 // attrID is CurrentEnergyBalance or CurrentLowPowerModeSensitivity, index
 // the entry of the matching list — so the device can act on it and
@@ -60,13 +32,13 @@ type PreferenceChanger interface {
 
 // PreferenceConfig carries the construction parameters.
 type PreferenceConfig struct {
-	Features PreferenceFeature
+	Features ep.Feature
 	// EnergyBalances (BALA) is fixed: 2 to 10 entries.
-	EnergyBalances []Balance
+	EnergyBalances []ep.BalanceStruct
 	// EnergyPriorities (BALA) is fixed: exactly 2 entries.
-	EnergyPriorities []Priority
+	EnergyPriorities []ep.EnergyPriorityEnum
 	// LowPowerModeSensitivities (LPMS) is fixed: 2 to 10 entries.
-	LowPowerModeSensitivities []Balance
+	LowPowerModeSensitivities []ep.BalanceStruct
 	// CurrentEnergyBalance (BALA) is an index into EnergyBalances.
 	CurrentEnergyBalance uint8
 	// CurrentLowPowerModeSensitivity (LPMS) is an index into
@@ -118,12 +90,12 @@ func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 	}
 	initial := map[datatype.AttributeID]any{}
 	if inst.Serves(ep.AttrEnergyBalances) {
-		initial[ep.AttrEnergyBalances] = spec.List[Balance](deepcopy.Each(cfg.EnergyBalances))
+		initial[ep.AttrEnergyBalances] = spec.List[ep.BalanceStruct](deepcopy.Each(cfg.EnergyBalances))
 		initial[ep.AttrEnergyPriorities] = priorityList(slices.Clone(cfg.EnergyPriorities))
 		initial[ep.AttrCurrentEnergyBalance] = cfg.CurrentEnergyBalance
 	}
 	if inst.Serves(ep.AttrLowPowerModeSensitivities) {
-		initial[ep.AttrLowPowerModeSensitivities] = spec.List[Balance](deepcopy.Each(cfg.LowPowerModeSensitivities))
+		initial[ep.AttrLowPowerModeSensitivities] = spec.List[ep.BalanceStruct](deepcopy.Each(cfg.LowPowerModeSensitivities))
 		initial[ep.AttrCurrentLowPowerModeSensitivity] = cfg.CurrentLowPowerModeSensitivity
 	}
 	for _, id := range []datatype.AttributeID{ep.AttrCurrentEnergyBalance, ep.AttrCurrentLowPowerModeSensitivity} {
@@ -231,7 +203,7 @@ func (s *PreferenceServer) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 
 // priorityList is EnergyPriorities' value: a list of enum8, which the
 // generator gives no list type of its own.
-type priorityList []Priority
+type priorityList []ep.EnergyPriorityEnum
 
 // EncodeTLV implements [spec.Encodable].
 func (l priorityList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {

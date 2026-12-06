@@ -40,7 +40,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	light, err = onoff.New(onoff.Config{Features: onoff.FeatureLT, Scenes: sm, TimeSource: clocktest.New(time.Unix(0, 0))})
+	light, err = onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Scenes: sm, TimeSource: clocktest.New(time.Unix(0, 0))})
 	if err != nil {
 		t.Fatal(err)
 	}

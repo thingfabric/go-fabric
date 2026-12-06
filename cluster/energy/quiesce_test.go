@@ -27,7 +27,7 @@ func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 	clk := clocktest.New(time.Unix(1700000000, 0))
 	host := &demHost{}
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
-		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: energy.EsaStateOnline,
+		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: host, Clock: clk,
 	})
 	if err != nil {
@@ -60,7 +60,7 @@ func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 		t.Fatalf("%d timers armed after MatterQuiesce", n)
 	}
 	clk.Advance(5 * time.Second)
-	if ids := ev.ids(); len(ids) != 0 || srv.EsaState() != energy.EsaStatePaused {
+	if ids := ev.ids(); len(ids) != 0 || srv.EsaState() != dem.ESAStatePaused {
 		t.Fatalf("while quiesced: events %v, ESAState %d", ids, srv.EsaState())
 	}
 
@@ -71,7 +71,7 @@ func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 		t.Fatalf("expired before the time left: events %v", ids)
 	}
 	clk.Advance(time.Second)
-	if ids := ev.ids(); len(ids) != 2 || srv.EsaState() != energy.EsaStateOnline {
+	if ids := ev.ids(); len(ids) != 2 || srv.EsaState() != dem.ESAStateOnline {
 		t.Fatalf("after the remount: events %v, ESAState %d", ids, srv.EsaState())
 	}
 }
@@ -93,7 +93,7 @@ func TestTariffRemountResumesTheTimeSync(t *testing.T) {
 	delayed := sample2()
 	start := uint32(1748736000-946684800) + 45
 	delayed.StartDate = &start
-	delayed.CalendarPeriods = []energy.TariffCalendarPeriod{{StartDate: spec.ValueOf(start), DayPatternIds: []uint32{0}}}
+	delayed.CalendarPeriods = []ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(start), DayPatternIds: []uint32{0}}}
 	if err := srv.UpdateTariff(delayed); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestDEMCommandAfterQuiesceArmsNoTimer(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1700000000, 0))
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
-		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: energy.EsaStateOnline,
+		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: &demHost{}, Clock: clk,
 	})
 	if err != nil {
@@ -157,7 +157,7 @@ func TestDEMCommandAfterQuiesceArmsNoTimer(t *testing.T) {
 		t.Fatalf("%d timers armed after the remount, want 2", n)
 	}
 	clk.Advance(15 * time.Second)
-	if ids := ev.ids(); len(ids) != 2 || srv.EsaState() != energy.EsaStateOnline {
+	if ids := ev.ids(); len(ids) != 2 || srv.EsaState() != dem.ESAStateOnline {
 		t.Fatalf("after the time left: events %v, ESAState %d", ids, srv.EsaState())
 	}
 }

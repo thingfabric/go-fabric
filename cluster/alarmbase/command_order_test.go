@@ -57,7 +57,7 @@ func TestModifyEnabledAlarmsStoresInTheOrderTheDelegateHeard(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s, d := newGated(t)
 		invoke := func(mask uint32, done chan<- error) {
-			_, err := s.MatterInvoke(context.Background(), alarmbase.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: dwa.AlarmBitmap(mask)})
+			_, err := s.MatterInvoke(context.Background(), dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: dwa.AlarmBitmap(mask)})
 			done <- err
 		}
 		doneA, doneB := make(chan error, 1), make(chan error, 1)
@@ -87,14 +87,14 @@ func TestWaitingAlarmCommandEndsWithItsContext(t *testing.T) {
 		s, d := newGated(t)
 		doneA := make(chan error, 1)
 		go func() {
-			_, err := s.MatterInvoke(context.Background(), alarmbase.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: 0x1})
+			_, err := s.MatterInvoke(context.Background(), dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: 0x1})
 			doneA <- err
 		}()
 		<-d.entered
 		ctx, cancel := context.WithCancel(context.Background())
 		doneB := make(chan error, 1)
 		go func() {
-			_, err := s.MatterInvoke(ctx, alarmbase.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: 0x2})
+			_, err := s.MatterInvoke(ctx, dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: 0x2})
 			doneB <- err
 		}()
 		synctest.Wait()

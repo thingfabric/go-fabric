@@ -21,7 +21,7 @@ import (
 // consents.
 type echoSink struct {
 	mode     func(mode uint8)
-	setpoint func(attrID datatype.AttributeID, value int16, companions []thermo.SetpointChange)
+	setpoint func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange)
 }
 
 func (e *echoSink) SetSystemMode(_ context.Context, mode uint8) error {
@@ -31,7 +31,7 @@ func (e *echoSink) SetSystemMode(_ context.Context, mode uint8) error {
 	return nil
 }
 
-func (e *echoSink) SetSetpoint(_ context.Context, attrID datatype.AttributeID, value int16, companions []thermo.SetpointChange) error {
+func (e *echoSink) SetSetpoint(_ context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) error {
 	if e.setpoint != nil {
 		e.setpoint(attrID, value, companions)
 	}
@@ -77,7 +77,7 @@ func TestSinkSynchronousSetpointEcho(t *testing.T) {
 	t.Parallel()
 	sink := &echoSink{}
 	srv := newSinkHeatCool(sink)
-	sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []thermo.SetpointChange) {
+	sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
 		echoSetpoint(srv, attrID, value)
 		for _, c := range companions {
 			echoSetpoint(srv, c.AttrID, c.Value)
@@ -121,7 +121,7 @@ func TestSinkSynchronousRaiseLowerEcho(t *testing.T) {
 	t.Parallel()
 	sink := &echoSink{}
 	srv := newSinkHeatCool(sink)
-	sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []thermo.SetpointChange) {
+	sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
 		echoSetpoint(srv, attrID, value)
 		for _, c := range companions {
 			echoSetpoint(srv, c.AttrID, c.Value)
@@ -173,8 +173,8 @@ func TestSinkCompanionsRecomputedOnTheReReadState(t *testing.T) {
 
 			sink := &echoSink{}
 			srv := newSinkHeatCool(sink)
-			var saw []thermo.SetpointChange
-			sink.setpoint = func(_ datatype.AttributeID, _ int16, companions []thermo.SetpointChange) {
+			var saw []tdef.SetpointChange
+			sink.setpoint = func(_ datatype.AttributeID, _ int16, companions []tdef.SetpointChange) {
 				saw = companions
 				srv.SetOccupiedCoolingSetpoint(tc.hostCool)
 			}
@@ -185,7 +185,7 @@ func TestSinkCompanionsRecomputedOnTheReReadState(t *testing.T) {
 					t.Errorf("write: %v", err)
 				}
 			})
-			if want := []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedCoolingSetpoint, Value: 2700}}; len(saw) != 1 || saw[0] != want[0] {
+			if want := []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedCoolingSetpoint, Value: 2700}}; len(saw) != 1 || saw[0] != want[0] {
 				t.Errorf("Sink saw companions %v, want %v", saw, want)
 			}
 			if got := readSetpoint(t, srv, tdef.AttrOccupiedHeatingSetpoint, "heat"); got != 2500 {
@@ -235,7 +235,7 @@ func TestSinkHearsTheValueTheServerStores(t *testing.T) {
 	if c.attrID != tdef.AttrOccupiedCoolingSetpoint || c.value != stored || stored != 2100 {
 		t.Errorf("Sink told 0x%04X=%d, stored %d, want both 2100", c.attrID, c.value, stored)
 	}
-	want := []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 1900}}
+	want := []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 1900}}
 	if len(c.companions) != 1 || c.companions[0] != want[0] {
 		t.Errorf("companions %v, want %v", c.companions, want)
 	}

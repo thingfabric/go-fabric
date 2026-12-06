@@ -42,8 +42,8 @@
 //
 // The server holds the colour state itself and pushes every value it
 // applies — at once, or step by step — to the host's optional sinks: the
-// colour temperature to a [ColorTemperatureWriter], the whole colour, in
-// whichever mode, to a [ColorWriter]. The reference daemon
+// colour temperature to a [ccdef.ColorTemperatureWriter], the whole colour, in
+// whichever mode, to a [ccdef.ColorWriter]. The reference daemon
 // (examples/reference-bridge) mounts it in front of chip-tool; a host whose
 // lamp ramps natively and reports its own colour mounts its own
 // [contract.ClusterServer] instead.
@@ -73,30 +73,12 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// ColorFeature is a ColorControl FeatureMap bit (color-control.element.ts).
-type ColorFeature = ccdef.Feature
-
-// FeatureMap bits. HS is mandatory with EHUE, EHUE with CL (their
-// conformance "EHUE, O" and "CL, O").
-const (
-	ColorFeatureHueSaturation    = ccdef.FeatureHueSaturation    // HS
-	ColorFeatureEnhancedHue      = ccdef.FeatureEnhancedHue      // EHUE
-	ColorFeatureColorLoop        = ccdef.FeatureColorLoop        // CL
-	ColorFeatureXY               = ccdef.FeatureXy               // XY
-	ColorFeatureColorTemperature = ccdef.FeatureColorTemperature // CT
-)
-
-// ColorMode is the EnhancedColorModeEnum: the colour mode the light is in.
-// ColorMode (0x0008) reads the same value, with the enhanced hue mode read
-// as hue and saturation.
-type ColorMode = ccdef.EnhancedColorModeEnum
-
 // EnhancedColorModeEnum values (color-control.element.ts).
 const (
-	ColorModeHueSaturation         ColorMode = 0
-	ColorModeXY                    ColorMode = 1
-	ColorModeColorTemperature      ColorMode = 2
-	ColorModeEnhancedHueSaturation ColorMode = 3
+	ColorModeHueSaturation         ccdef.EnhancedColorModeEnum = 0
+	ColorModeXY                    ccdef.EnhancedColorModeEnum = 1
+	ColorModeColorTemperature      ccdef.EnhancedColorModeEnum = 2
+	ColorModeEnhancedHueSaturation ccdef.EnhancedColorModeEnum = 3
 )
 
 // ColorControlServerConfig holds the static configuration injected at
@@ -105,7 +87,7 @@ const (
 type ColorControlServerConfig struct {
 	// Features is the FeatureMap. Zero is CT only, which is what every
 	// configuration written before the other features meant.
-	Features ColorFeature
+	Features ccdef.Feature
 	// MinMireds is the physical lower bound of the CT range expressed in
 	// mireds. Corresponds to ColorTempPhysicalMinMireds (0x400B). Higher
 	// Kelvin → lower mired value, so MinMireds < MaxMireds.
@@ -131,7 +113,7 @@ type ColorControlServerConfig struct {
 	// saturation. matter.js leaves ColorMode without a default for the
 	// application to set (ColorControlOverrides.ts); its default
 	// EnhancedColorMode is XY.
-	InitialColorMode *ColorMode
+	InitialColorMode *ccdef.EnhancedColorModeEnum
 	// InitialX and InitialY are the starting CurrentX / CurrentY; both
 	// zero is matter.js's default, 24939 / 24701 (ColorControlServer.ts
 	// State, "the default values specified prior to Matter 1.4.2").
@@ -180,7 +162,7 @@ type ColorControlServerConfig struct {
 	// mode to it (matter.js ColorControlServer.ts:376-393
 	// initializeColorTemperature). It is state only, as matter.js writes
 	// the state there and runs no logic method or transition (:386-390):
-	// no [ColorTemperatureWriter] is driven with it, and the host applies
+	// no [ccdef.ColorTemperatureWriter] is driven with it, and the host applies
 	// the colour temperature [ColorControlServer.Color] reads after
 	// construction to its device.
 	StartUpColorTemperatureMireds *uint16
@@ -274,50 +256,11 @@ func DefaultColorControlServerConfig() ColorControlServerConfig {
 	}
 }
 
-// ColorTemperatureWriter is the optional sink a [ColorControlServer]
-// drives with every colour temperature it applies: the target of a command
-// that applies at once, each step of a transition, or the value a colour
-// mode switch converts to — not the value it is constructed with
-// ([ColorControlServerConfig.InitialMireds],
-// [ColorControlServerConfig.StartUpColorTemperatureMireds]), which the
-// host applies itself. Implementations translate the cropped mired
-// value into the device's native unit — a device that takes Kelvin gets
-// 1_000_000 / mireds — and push it to the device. A
-// write error fails the command, or ends the transition, and leaves the
-// in-process ColorTemperatureMireds attribute unchanged, so the reported
-// state never claims a value the device did not accept.
-//
-// The implementation owns the southbound urgency of the write it
-// performs: the cluster contract carries no priority, so a host whose
-// command queue ranks by urgency names the value it wants inside
-// SetColorTemperatureMireds.
-type ColorTemperatureWriter = ccdef.ColorTemperatureWriter
-
-// Color is the colour state of a [ColorControlServer], in the attributes'
-// Matter units. Mode says which fields describe the colour the light
-// shows: X / Y in the XY mode, Hue / Saturation in the hue and saturation
-// mode, EnhancedHue / Saturation in the enhanced one, the colour
-// temperature in the CT mode. The other fields keep the last value of
-// their mode. [HSVToXY], [XYToHSV], [MiredsToXY] and the rest convert
-// between them as the server does when it switches mode.
-type Color = ccdef.Color
-
-// ColorWriter is the optional sink a [ColorControlServer] drives with the
-// whole colour whenever it changes: a command that applies at once, each
-// step of a transition and the colour loop — not a colour mode switch,
-// which converts the attributes while the device keeps its colour. It is
-// how a host whose device takes x/y or hue and saturation receives them; a
-// [ColorTemperatureWriter], when one is wired as well, still receives
-// every colour temperature. Errors behave as for the
-// ColorTemperatureWriter: the change is refused and the attributes keep
-// their value.
-type ColorWriter = ccdef.ColorWriter
-
 // colorState is the server's colour state (matter.js ColorControlServer
 // State, the attributes the commands change).
 type colorState struct {
-	mode         ColorMode // ColorMode: 0..2
-	enhancedMode ColorMode // EnhancedColorMode: 0..3
+	mode         ccdef.EnhancedColorModeEnum // ColorMode: 0..2
+	enhancedMode ccdef.EnhancedColorModeEnum // EnhancedColorMode: 0..3
 	hue          uint8
 	saturation   uint8
 	enhancedHue  uint16
@@ -331,8 +274,8 @@ type colorState struct {
 	loopStored    uint16
 }
 
-func (st colorState) color() Color {
-	return Color{
+func (st colorState) color() ccdef.Color {
+	return ccdef.Color{
 		Mode: st.enhancedMode, X: st.x, Y: st.y, Hue: st.hue, EnhancedHue: st.enhancedHue,
 		Saturation: st.saturation, ColorTemperatureMireds: st.mireds,
 	}
@@ -381,8 +324,8 @@ type ColorControlServer struct {
 	// subscription reports reach the server from different goroutines.
 	mu          sync.Mutex
 	st          colorState
-	writer      ColorTemperatureWriter
-	colorWriter ColorWriter
+	writer      ccdef.ColorTemperatureWriter
+	colorWriter ccdef.ColorWriter
 	// startUpMireds is StartUpColorTemperatureMireds (0x4010); nil is
 	// null, "keep the previous colour temperature at start-up" (the
 	// attribute's quality X, matter.js ColorControlServer.ts:382
@@ -446,7 +389,7 @@ func NewColorControlServer(cfg ColorControlServerConfig) *ColorControlServer {
 // [ErrColorFeatures].
 func NewColorControl(cfg ColorControlServerConfig) (*ColorControlServer, error) {
 	if cfg.Features == 0 {
-		cfg.Features = ColorFeatureColorTemperature
+		cfg.Features = ccdef.FeatureColorTemperature
 	}
 	points, err := colorPoints(cfg)
 	if err != nil {
@@ -500,7 +443,7 @@ func NewColorControl(cfg ColorControlServerConfig) (*ColorControlServer, error) 
 		m := *cfg.StartUpColorTemperatureMireds
 		s.startUpMireds = &m
 	}
-	if s.has(ColorFeatureColorTemperature) {
+	if s.has(ccdef.FeatureColorTemperature) {
 		s.initializeColorTemperature()
 	}
 
@@ -568,7 +511,7 @@ func (s *ColorControlServer) initializeColorTemperature() {
 const bootReasonSoftwareUpdateCompleted = uint8(gddef.BootReasonSoftwareUpdateCompleted)
 
 // initialMode resolves cfg.InitialColorMode against the features.
-func (s *ColorControlServer) initialMode() (ColorMode, error) {
+func (s *ColorControlServer) initialMode() (ccdef.EnhancedColorModeEnum, error) {
 	if m := s.cfg.InitialColorMode; m != nil {
 		if !s.supportsColorMode(*m) {
 			return 0, fmt.Errorf("%w: initial colour mode %d needs a feature the server does not have", ErrColorFeatures, *m)
@@ -576,9 +519,9 @@ func (s *ColorControlServer) initialMode() (ColorMode, error) {
 		return *m, nil
 	}
 	switch {
-	case s.has(ColorFeatureXY):
+	case s.has(ccdef.FeatureXy):
 		return ColorModeXY, nil
-	case s.has(ColorFeatureColorTemperature):
+	case s.has(ccdef.FeatureColorTemperature):
 		return ColorModeColorTemperature, nil
 	default:
 		return ColorModeHueSaturation, nil
@@ -588,7 +531,7 @@ func (s *ColorControlServer) initialMode() (ColorMode, error) {
 // colorModeOf is the ColorMode an EnhancedColorMode reads as: the enhanced
 // hue mode is hue and saturation, every other mode itself (matter.js
 // setEnhancedColorMode).
-func colorModeOf(m ColorMode) ColorMode {
+func colorModeOf(m ccdef.EnhancedColorModeEnum) ccdef.EnhancedColorModeEnum {
 	if m == ColorModeEnhancedHueSaturation {
 		return ColorModeHueSaturation
 	}
@@ -596,39 +539,39 @@ func colorModeOf(m ColorMode) ColorMode {
 }
 
 // has reports whether the server has feature f.
-func (s *ColorControlServer) has(f ColorFeature) bool { return s.cfg.Features&f != 0 }
+func (s *ColorControlServer) has(f ccdef.Feature) bool { return s.cfg.Features&f != 0 }
 
 // supportsColorMode is matter.js #supportsColorMode.
-func (s *ColorControlServer) supportsColorMode(m ColorMode) bool {
+func (s *ColorControlServer) supportsColorMode(m ccdef.EnhancedColorModeEnum) bool {
 	switch m {
 	case ColorModeEnhancedHueSaturation:
-		return s.has(ColorFeatureEnhancedHue)
+		return s.has(ccdef.FeatureEnhancedHue)
 	case ColorModeHueSaturation:
-		return s.has(ColorFeatureHueSaturation)
+		return s.has(ccdef.FeatureHueSaturation)
 	case ColorModeXY:
-		return s.has(ColorFeatureXY)
+		return s.has(ccdef.FeatureXy)
 	case ColorModeColorTemperature:
-		return s.has(ColorFeatureColorTemperature)
+		return s.has(ccdef.FeatureColorTemperature)
 	}
 	return false
 }
 
 // SetWriter wires the optional colour temperature sink. Pass nil to detach.
-func (s *ColorControlServer) SetWriter(w ColorTemperatureWriter) {
+func (s *ColorControlServer) SetWriter(w ccdef.ColorTemperatureWriter) {
 	s.mu.Lock()
 	s.writer = w
 	s.mu.Unlock()
 }
 
 // SetColorWriter wires the optional colour sink. Pass nil to detach.
-func (s *ColorControlServer) SetColorWriter(w ColorWriter) {
+func (s *ColorControlServer) SetColorWriter(w ccdef.ColorWriter) {
 	s.mu.Lock()
 	s.colorWriter = w
 	s.mu.Unlock()
 }
 
 // Color returns the current colour state.
-func (s *ColorControlServer) Color() Color {
+func (s *ColorControlServer) Color() ccdef.Color {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.st.color()
@@ -645,7 +588,7 @@ func (s *ColorControlServer) MatterRead(attrID datatype.AttributeID) (any, bool)
 	case cluster.AttrGlobalFeatureMap:
 		return uint32(s.cfg.Features), true
 	case cluster.AttrGlobalClusterRevision:
-		return ColorControlClusterRevision, true
+		return ccdef.Revision, true
 	}
 	if !s.inst.Serves(attrID) {
 		return nil, false
@@ -857,10 +800,6 @@ func (s *ColorControlServer) MatterAcceptedCommands() []datatype.CommandID {
 // MatterGeneratedCommands returns nil; ColorControl commands carry no
 // response payload.
 func (s *ColorControlServer) MatterGeneratedCommands() []datatype.CommandID { return nil }
-
-// ColorControlClusterRevision is the cluster revision for ColorControl
-// pinned to matter.js HEAD (the generated definition's).
-const ColorControlClusterRevision = ccdef.Revision
 
 // logger is the ColorControlServer's logger; a value built without its constructor
 // logs through slog.Default().

@@ -41,12 +41,12 @@ func read(t *testing.T, srv interface {
 // The PriceUpdate trigger's price (connectedhomeip examples/
 // energy-gateway-app/commodity-price/src/CommodityPriceEventTriggers.cpp:
 // 34-76): 15.916 p/kWh, level 3, "Medium", ExVAT and VAT components.
-func triggerPrice(start uint32) energy.CommodityPrice {
+func triggerPrice(start uint32) cp.CommodityPriceStruct {
 	amount := int64(15916)
-	return energy.CommodityPrice{
+	return cp.CommodityPriceStruct{
 		PeriodStart: start, PeriodEnd: spec.ValueOf(start + 30*60),
 		Price: &amount, PriceLevel: ptrTo(int16(3)), Description: ptrTo("Medium"),
-		Components: &[]energy.CommodityPriceComponent{
+		Components: &[]cp.CommodityPriceComponentStruct{
 			{Price: amount * 95 / 100, Source: cp.TariffPriceTypeStandard, Description: ptrTo("ExVAT")},
 			{Price: amount * 5 / 100, Source: cp.TariffPriceTypeStandard, Description: ptrTo("VAT")},
 		},
@@ -56,7 +56,7 @@ func triggerPrice(start uint32) energy.CommodityPrice {
 func TestCommodityPrice(t *testing.T) {
 	t.Parallel()
 	srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{
-		Features: energy.CommodityPriceFeatureForecasting, DetailedPrice: true, DetailedForecast: true,
+		Features: cp.FeatureForecasting, DetailedPrice: true, DetailedForecast: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -71,10 +71,10 @@ func TestCommodityPrice(t *testing.T) {
 	if v := read(t, srv, cp.AttrCurrentPrice); v != nil {
 		t.Errorf("CurrentPrice %v", v)
 	}
-	if err := srv.SetCurrency(&energy.PriceCurrency{Currency: 826, DecimalPoints: 5}); err != nil {
+	if err := srv.SetCurrency(&cp.Currency{Currency: 826, DecimalPoints: 5}); err != nil {
 		t.Fatal(err)
 	}
-	wantStatus(t, srv.SetCurrency(&energy.PriceCurrency{Currency: 1000}), im.StatusConstraintError)
+	wantStatus(t, srv.SetCurrency(&cp.Currency{Currency: 1000}), im.StatusConstraintError)
 	if err := srv.SetCurrency(nil); err != nil || read(t, srv, cp.AttrCurrency) != nil {
 		t.Errorf("SetCurrency(nil): %v", err)
 	}
@@ -89,7 +89,7 @@ func TestCommodityPrice(t *testing.T) {
 	if err := srv.SetCurrentPrice(&price); err != nil {
 		t.Fatal(err)
 	}
-	stored := read(t, srv, cp.AttrCurrentPrice).(energy.CommodityPrice)
+	stored := read(t, srv, cp.AttrCurrentPrice).(cp.CommodityPriceStruct)
 	if stored.Description != nil || stored.Components != nil || *stored.Price != 15916 {
 		t.Errorf("CurrentPrice attribute %+v", stored)
 	}
@@ -114,15 +114,15 @@ func TestCommodityPrice(t *testing.T) {
 	}
 
 	// ValidatePrice (CommodityPriceCluster.cpp:91-112).
-	for name, mutate := range map[string]func(*energy.CommodityPrice){
-		"end before start": func(p *energy.CommodityPrice) { p.PeriodEnd = spec.ValueOf(uint32(10)) },
-		"no price":         func(p *energy.CommodityPrice) { p.Price, p.PriceLevel = nil, nil },
-		"description":      func(p *energy.CommodityPrice) { p.Description = ptrTo(strings.Repeat("x", 33)) },
-		"components": func(p *energy.CommodityPrice) {
-			p.Components = ptrTo(make([]energy.CommodityPriceComponent, 11))
+	for name, mutate := range map[string]func(*cp.CommodityPriceStruct){
+		"end before start": func(p *cp.CommodityPriceStruct) { p.PeriodEnd = spec.ValueOf(uint32(10)) },
+		"no price":         func(p *cp.CommodityPriceStruct) { p.Price, p.PriceLevel = nil, nil },
+		"description":      func(p *cp.CommodityPriceStruct) { p.Description = ptrTo(strings.Repeat("x", 33)) },
+		"components": func(p *cp.CommodityPriceStruct) {
+			p.Components = ptrTo(make([]cp.CommodityPriceComponentStruct, 11))
 		},
-		"component description": func(p *energy.CommodityPrice) {
-			p.Components = &[]energy.CommodityPriceComponent{{Description: ptrTo(strings.Repeat("x", 33))}}
+		"component description": func(p *cp.CommodityPriceStruct) {
+			p.Components = &[]cp.CommodityPriceComponentStruct{{Description: ptrTo(strings.Repeat("x", 33))}}
 		},
 	} {
 		bad := triggerPrice(1000)
@@ -140,11 +140,11 @@ func TestCommodityPrice(t *testing.T) {
 	}
 
 	// PriceForecast and GetDetailedForecastRequest.
-	forecast := []energy.CommodityPrice{triggerPrice(0), triggerPrice(1800)}
+	forecast := []cp.CommodityPriceStruct{triggerPrice(0), triggerPrice(1800)}
 	if err := srv.SetForecast(forecast); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, srv, cp.AttrPriceForecast).(spec.List[energy.CommodityPrice]); len(got) != 2 || got[1].Components != nil {
+	if got := read(t, srv, cp.AttrPriceForecast).(spec.List[cp.CommodityPriceStruct]); len(got) != 2 || got[1].Components != nil {
 		t.Errorf("PriceForecast %+v", got)
 	}
 	resp, err = srv.MatterInvoke(context.Background(), cp.CmdGetDetailedForecastRequest,
@@ -159,8 +159,8 @@ func TestCommodityPrice(t *testing.T) {
 	wantStatus(t, err, im.StatusInvalidCommand)
 	_, err = srv.MatterInvoke(context.Background(), cp.CmdGetDetailedForecastRequest, "junk")
 	wantStatus(t, err, im.StatusInvalidCommand)
-	wantStatus(t, srv.SetForecast(make([]energy.CommodityPrice, 57)), im.StatusConstraintError)
-	if err := srv.SetForecast([]energy.CommodityPrice{{}}); specserver.StatusOf(err) != im.StatusConstraintError {
+	wantStatus(t, srv.SetForecast(make([]cp.CommodityPriceStruct, 57)), im.StatusConstraintError)
+	if err := srv.SetForecast([]cp.CommodityPriceStruct{{}}); specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Errorf("a forecast entry without price: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
 
@@ -183,7 +183,7 @@ func TestCommodityPrice(t *testing.T) {
 
 func TestElectricalGridConditions(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Features: energy.GridConditionsFeatureForecasting})
+	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Features: egc.FeatureForecasting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestElectricalGridConditions(t *testing.T) {
 	}
 	// The CurrentConditionsUpdate trigger's conditions
 	// (ElectricalGridConditionsEventTriggers.cpp:31-60).
-	cond := energy.GridConditions{
+	cond := egc.ElectricalGridConditionsStruct{
 		PeriodStart: 100, PeriodEnd: spec.ValueOf(uint32(1900)),
 		GridCarbonIntensity: 230, GridCarbonLevel: egc.ThreeLevelMedium, LocalCarbonLevel: egc.ThreeLevelLow,
 	}
@@ -211,7 +211,7 @@ func TestElectricalGridConditions(t *testing.T) {
 	if got := ev.take(); len(got) != 1 || got[0].id != egc.EventCurrentConditionsChanged {
 		t.Errorf("events %+v", got)
 	}
-	for name, bad := range map[string]energy.GridConditions{
+	for name, bad := range map[string]egc.ElectricalGridConditionsStruct{
 		"grid level":  {GridCarbonLevel: 3},
 		"local level": {LocalCarbonLevel: 3},
 		"period":      {PeriodStart: 10, PeriodEnd: spec.ValueOf(uint32(5))},
@@ -225,10 +225,10 @@ func TestElectricalGridConditions(t *testing.T) {
 	if e := ev.take(); len(e) != 1 || !e[0].data.(egc.CurrentConditionsChangedEvent).CurrentConditions.Null {
 		t.Errorf("null conditions event %+v", e)
 	}
-	if err := srv.SetForecastConditions([]energy.GridConditions{cond}); err != nil {
+	if err := srv.SetForecastConditions([]egc.ElectricalGridConditionsStruct{cond}); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, srv, egc.AttrForecastConditions).(spec.List[energy.GridConditions]); len(got) != 1 {
+	if got := read(t, srv, egc.AttrForecastConditions).(spec.List[egc.ElectricalGridConditionsStruct]); len(got) != 1 {
 		t.Errorf("ForecastConditions %v", got)
 	}
 	plain, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{})
@@ -255,7 +255,7 @@ func TestCommodityMetering(t *testing.T) {
 			t.Errorf("0x%04X starts %v", id, v)
 		}
 	}
-	quantities := []energy.MeteredQuantity{{TariffComponentIds: []uint32{1011, 1012}, Quantity: 2}}
+	quantities := []commtr.MeteredQuantityStruct{{TariffComponentIds: []uint32{1011, 1012}, Quantity: 2}}
 	if err := srv.SetMeteredQuantity(quantities); !errors.Is(err, energy.ErrMeteringNoMaximum) {
 		t.Errorf("without maximum: %v", err)
 	}
@@ -269,7 +269,7 @@ func TestCommodityMetering(t *testing.T) {
 		t.Errorf("too long: %v", err)
 	}
 	long := make([]uint32, 130)
-	if err := srv.SetMeteredQuantity([]energy.MeteredQuantity{{TariffComponentIds: long, Quantity: 1}}); err != nil {
+	if err := srv.SetMeteredQuantity([]commtr.MeteredQuantityStruct{{TariffComponentIds: long, Quantity: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := srv.MeteredQuantity(); len(got) != 1 || len(got[0].TariffComponentIds) != 128 {
@@ -282,7 +282,7 @@ func TestCommodityMetering(t *testing.T) {
 	if err := srv.SetMeteredQuantity(quantities); err != nil || srv.MatterDataVersion() != version {
 		t.Errorf("an equal list changed the data version: %v", err)
 	}
-	if err := srv.SetMeteredQuantity([]energy.MeteredQuantity{}); err != nil || len(srv.MeteredQuantity()) != 0 || srv.MeteredQuantity() == nil {
+	if err := srv.SetMeteredQuantity([]commtr.MeteredQuantityStruct{}); err != nil || len(srv.MeteredQuantity()) != 0 || srv.MeteredQuantity() == nil {
 		t.Errorf("empty list: %v %v", err, srv.MeteredQuantity())
 	}
 	if err := srv.SetMeteredQuantity(nil); err != nil || srv.MeteredQuantity() != nil {
@@ -309,14 +309,14 @@ func TestCommodityMetering(t *testing.T) {
 	}
 }
 
-const allTariffFeatures = energy.TariffFeaturePricing | energy.TariffFeatureFriendlyCredit | energy.TariffFeatureAuxiliaryLoad |
-	energy.TariffFeaturePeakPeriod | energy.TariffFeaturePowerThreshold | energy.TariffFeatureRandomization
+const allTariffFeatures = ct.FeaturePricing | ct.FeatureFriendlyCredit | ct.FeatureAuxiliaryLoad |
+	ct.FeaturePeakPeriod | ct.FeaturePowerThreshold | ct.FeatureRandomization
 
 // tariffComponent is a TariffComponentStruct as the energy-gateway app's
 // samples write one (examples/energy-gateway-app/commodity-tariff/include/
 // CommodityTariffSamples.h:279-329).
-func tariffComponent(id uint32, price int64, level int16, threshold spec.Nullable[int64], label string) energy.TariffComponent {
-	return energy.TariffComponent{
+func tariffComponent(id uint32, price int64, level int16, threshold spec.Nullable[int64], label string) ct.TariffComponentStruct {
+	return ct.TariffComponentStruct{
 		TariffComponentId: id,
 		Price:             ptrTo(spec.ValueOf(ct.TariffPriceStruct{PriceType: ct.TariffPriceTypeStandard, Price: &price, PriceLevel: &level})),
 		FriendlyCredit:    ptrTo(false),
@@ -335,35 +335,35 @@ func tariffComponent(id uint32, price int64, level int16, threshold spec.Nullabl
 // :396-414): seven 4-hour day entries on every day, three components with
 // thresholds under BlockMode Combined, three periods.
 func sample2() energy.Tariff {
-	entry := func(id uint32, start, duration uint16) energy.TariffDayEntry {
-		return energy.TariffDayEntry{DayEntryId: id, StartTime: start, Duration: &duration, RandomizationOffset: ptrTo(int16(0)), RandomizationType: ptrTo(ct.DayEntryRandomizationTypeNone)}
+	entry := func(id uint32, start, duration uint16) ct.DayEntryStruct {
+		return ct.DayEntryStruct{DayEntryId: id, StartTime: start, Duration: &duration, RandomizationOffset: ptrTo(int16(0)), RandomizationType: ptrTo(ct.DayEntryRandomizationTypeNone)}
 	}
-	period := func(label string, entries []uint32, components ...uint32) energy.TariffPeriod {
-		return energy.TariffPeriod{Label: spec.ValueOf(label), DayEntryIds: entries, TariffComponentIds: components}
+	period := func(label string, entries []uint32, components ...uint32) ct.TariffPeriodStruct {
+		return ct.TariffPeriodStruct{Label: spec.ValueOf(label), DayEntryIds: entries, TariffComponentIds: components}
 	}
 	c3 := tariffComponent(30, 50, 0, spec.ValueOf(int64(320)), "Tariff Component 3")
 	c3.FriendlyCredit, c3.Predicted = ptrTo(true), ptrTo(true)
 	return energy.Tariff{
 		TariffUnit: ptrTo(ct.TariffUnitKWh), StartDate: ptrTo(uint32(0)),
 		DefaultRandomizationOffset: ptrTo(int16(0)), DefaultRandomizationType: ptrTo(ct.DayEntryRandomizationTypeNone),
-		TariffInfo: &energy.TariffInformation{
+		TariffInfo: &ct.TariffInformationStruct{
 			TariffLabel: spec.ValueOf("Full Tariff Two"), ProviderName: spec.ValueOf("Example Provider"),
 			Currency: ptrTo(spec.ValueOf(ct.Currency{Currency: 200, DecimalPoints: 1})), BlockMode: spec.ValueOf(ct.BlockModeCombined),
 		},
-		DayEntries: []energy.TariffDayEntry{
+		DayEntries: []ct.DayEntryStruct{
 			entry(10, 0, 240), entry(11, 240, 240), entry(12, 480, 240), entry(13, 720, 240),
 			entry(14, 960, 240), entry(15, 1200, 240), entry(16, 1440, 60),
 		},
-		DayPatterns: []energy.TariffDayPattern{{DayPatternId: 0, DaysOfWeek: 0x7F, DayEntryIds: []uint32{10, 11, 12, 13, 14, 15, 16}}},
-		TariffComponents: []energy.TariffComponent{
+		DayPatterns: []ct.DayPatternStruct{{DayPatternId: 0, DaysOfWeek: 0x7F, DayEntryIds: []uint32{10, 11, 12, 13, 14, 15, 16}}},
+		TariffComponents: []ct.TariffComponentStruct{
 			tariffComponent(10, 15, 1, spec.ValueOf(int64(120)), "Tariff Component 1"),
 			tariffComponent(20, 20, 0, spec.ValueOf(int64(240)), "Tariff Component 2"),
 			c3,
 		},
-		TariffPeriods: []energy.TariffPeriod{
+		TariffPeriods: []ct.TariffPeriodStruct{
 			period("Period 1", []uint32{10, 13, 16}, 10), period("Period 2", []uint32{11, 14}, 20), period("Period 3", []uint32{12, 15}, 30),
 		},
-		CalendarPeriods: []energy.TariffCalendarPeriod{{StartDate: spec.ValueOf(uint32(0)), DayPatternIds: []uint32{0}}},
+		CalendarPeriods: []ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(uint32(0)), DayPatternIds: []uint32{0}}},
 	}
 }
 
@@ -392,24 +392,24 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 		t.Fatal(err)
 	}
 	dayStart := uint32(1748736000 - 946684800)
-	day := read(t, srv, ct.AttrCurrentDay).(energy.TariffDay)
+	day := read(t, srv, ct.AttrCurrentDay).(ct.DayStruct)
 	if day.Date != dayStart || day.DayType != ct.DayTypeStandard || len(day.DayEntryIds) != 7 {
 		t.Errorf("CurrentDay %+v", day)
 	}
-	if next := read(t, srv, ct.AttrNextDay).(energy.TariffDay); next.Date != dayStart+86400 {
+	if next := read(t, srv, ct.AttrNextDay).(ct.DayStruct); next.Date != dayStart+86400 {
 		t.Errorf("NextDay %+v", next)
 	}
-	if e := read(t, srv, ct.AttrCurrentDayEntry).(energy.TariffDayEntry); e.DayEntryId != 10 {
+	if e := read(t, srv, ct.AttrCurrentDayEntry).(ct.DayEntryStruct); e.DayEntryId != 10 {
 		t.Errorf("CurrentDayEntry %+v", e)
 	}
 	nextDate := read(t, srv, ct.AttrNextDayEntryDate)
 	if read(t, srv, ct.AttrCurrentDayEntryDate) != dayStart || nextDate != dayStart+240*60 {
 		t.Errorf("entry dates %v %v", read(t, srv, ct.AttrCurrentDayEntryDate), nextDate)
 	}
-	if c := read(t, srv, ct.AttrCurrentTariffComponents).(spec.List[energy.TariffComponent]); len(c) != 1 || c[0].TariffComponentId != 10 {
+	if c := read(t, srv, ct.AttrCurrentTariffComponents).(spec.List[ct.TariffComponentStruct]); len(c) != 1 || c[0].TariffComponentId != 10 {
 		t.Errorf("CurrentTariffComponents %+v", c)
 	}
-	if c := read(t, srv, ct.AttrNextTariffComponents).(spec.List[energy.TariffComponent]); len(c) != 1 || c[0].TariffComponentId != 20 {
+	if c := read(t, srv, ct.AttrNextTariffComponents).(spec.List[ct.TariffComponentStruct]); len(c) != 1 || c[0].TariffComponentId != 20 {
 		t.Errorf("NextTariffComponents %+v", c)
 	}
 
@@ -516,7 +516,7 @@ func TestCommodityTariffDelayed(t *testing.T) {
 	}
 	// The first calendar period starts with the tariff, so the current
 	// day is found only on the day it starts (FindDay, Server.cpp:704-709).
-	if day, ok := read(t, srv, ct.AttrCurrentDay).(energy.TariffDay); !ok || day.DayType != ct.DayTypeStandard {
+	if day, ok := read(t, srv, ct.AttrCurrentDay).(ct.DayStruct); !ok || day.DayType != ct.DayTypeStandard {
 		t.Errorf("CurrentDay %v", read(t, srv, ct.AttrCurrentDay))
 	}
 	// A clear drops a pending update.
@@ -541,7 +541,7 @@ func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 		mutate func(*energy.Tariff)
 		want   error
 	}{
-		{"empty list", func(x *energy.Tariff) { x.DayEntries = []energy.TariffDayEntry{} }, energy.ErrTariffListLength},
+		{"empty list", func(x *energy.Tariff) { x.DayEntries = []ct.DayEntryStruct{} }, energy.ErrTariffListLength},
 		{"TariffUnit", func(x *energy.Tariff) { x.TariffUnit = ptrTo(ct.TariffUnitEnum(2)) }, energy.ErrTariffInvalid},
 		{"StartDate in the past", func(x *energy.Tariff) { x.StartDate = ptrTo(uint32(5)) }, energy.ErrTariffInvalid},
 		{"randomization type", func(x *energy.Tariff) { x.DefaultRandomizationType = ptrTo(ct.DayEntryRandomizationTypeEnum(5)) }, energy.ErrTariffInvalid},
@@ -555,11 +555,11 @@ func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 		{"randomization missing", func(x *energy.Tariff) { x.DayEntries[0].RandomizationType = nil }, energy.ErrTariffInvalid},
 		{"randomization enum", func(x *energy.Tariff) { x.DayEntries[0].RandomizationType = ptrTo(ct.DayEntryRandomizationTypeEnum(9)) }, energy.ErrTariffInvalid},
 		{"duplicate pattern", func(x *energy.Tariff) {
-			x.DayPatterns = append(x.DayPatterns, energy.TariffDayPattern{DayPatternId: 0, DayEntryIds: []uint32{99}})
+			x.DayPatterns = append(x.DayPatterns, ct.DayPatternStruct{DayPatternId: 0, DayEntryIds: []uint32{99}})
 		}, energy.ErrTariffDuplicateID},
 		{"pattern entries", func(x *energy.Tariff) { x.DayPatterns[0].DayEntryIds = nil }, energy.ErrTariffInvalid},
 		{"entry in two patterns", func(x *energy.Tariff) {
-			x.DayPatterns = append(x.DayPatterns, energy.TariffDayPattern{DayPatternId: 1, DayEntryIds: []uint32{10}})
+			x.DayPatterns = append(x.DayPatterns, ct.DayPatternStruct{DayPatternId: 1, DayEntryIds: []uint32{10}})
 		}, energy.ErrTariffDuplicateID},
 		{"partial week", func(x *energy.Tariff) { x.DayPatterns[0].DaysOfWeek = 0x0F }, energy.ErrTariffInvalid},
 		{"component id 0", func(x *energy.Tariff) { x.TariffComponents[0].TariffComponentId = 0 }, energy.ErrTariffInvalid},
@@ -578,24 +578,24 @@ func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 		{"entry in two periods", func(x *energy.Tariff) { x.TariffPeriods[1].DayEntryIds = []uint32{10} }, energy.ErrTariffDuplicateID},
 		{"component twice in a period", func(x *energy.Tariff) { x.TariffPeriods[0].TariffComponentIds = []uint32{10, 10} }, energy.ErrTariffDuplicateID},
 		{"day date", func(x *energy.Tariff) {
-			x.IndividualDays = []energy.TariffDay{{Date: 0, DayEntryIds: []uint32{10}}}
+			x.IndividualDays = []ct.DayStruct{{Date: 0, DayEntryIds: []uint32{10}}}
 		}, energy.ErrTariffInvalid},
 		{"day type", func(x *energy.Tariff) {
-			x.IndividualDays = []energy.TariffDay{{Date: 5, DayType: 4, DayEntryIds: []uint32{10}}}
+			x.IndividualDays = []ct.DayStruct{{Date: 5, DayType: 4, DayEntryIds: []uint32{10}}}
 		}, energy.ErrTariffInvalid},
-		{"day entries", func(x *energy.Tariff) { x.IndividualDays = []energy.TariffDay{{Date: 5}} }, energy.ErrTariffInvalid},
+		{"day entries", func(x *energy.Tariff) { x.IndividualDays = []ct.DayStruct{{Date: 5}} }, energy.ErrTariffInvalid},
 		{"day entry also in a pattern", func(x *energy.Tariff) {
-			x.IndividualDays = []energy.TariffDay{{Date: 5, DayEntryIds: []uint32{10}}}
+			x.IndividualDays = []ct.DayStruct{{Date: 5, DayEntryIds: []uint32{10}}}
 		}, energy.ErrTariffDuplicateID},
 		{"calendar without StartDate", func(x *energy.Tariff) { x.StartDate = nil }, energy.ErrTariffInvalid},
 		{"calendar patterns", func(x *energy.Tariff) { x.CalendarPeriods[0].DayPatternIds = nil }, energy.ErrTariffInvalid},
 		{"calendar pattern twice", func(x *energy.Tariff) {
-			x.CalendarPeriods = append(x.CalendarPeriods, energy.TariffCalendarPeriod{StartDate: spec.ValueOf(uint32(9)), DayPatternIds: []uint32{0}})
+			x.CalendarPeriods = append(x.CalendarPeriods, ct.CalendarPeriodStruct{StartDate: spec.ValueOf(uint32(9)), DayPatternIds: []uint32{0}})
 		}, energy.ErrTariffDuplicateID},
 		{"first calendar start", func(x *energy.Tariff) { x.CalendarPeriods[0].StartDate = spec.ValueOf(uint32(7)) }, energy.ErrTariffInvalid},
 		{"later calendar without start", func(x *energy.Tariff) {
-			x.DayPatterns = append(x.DayPatterns, energy.TariffDayPattern{DayPatternId: 1, DaysOfWeek: 0x7F, DayEntryIds: []uint32{99}})
-			x.CalendarPeriods = append(x.CalendarPeriods, energy.TariffCalendarPeriod{StartDate: spec.NullOf[uint32](), DayPatternIds: []uint32{1}})
+			x.DayPatterns = append(x.DayPatterns, ct.DayPatternStruct{DayPatternId: 1, DaysOfWeek: 0x7F, DayEntryIds: []uint32{99}})
+			x.CalendarPeriods = append(x.CalendarPeriods, ct.CalendarPeriodStruct{StartDate: spec.NullOf[uint32](), DayPatternIds: []uint32{1}})
 		}, energy.ErrTariffInvalid},
 		{"missing TariffPeriods", func(x *energy.Tariff) { x.TariffPeriods = nil }, energy.ErrTariffMissing},
 		{"unknown period entry", func(x *energy.Tariff) { x.TariffPeriods[0].DayEntryIds = []uint32{77} }, energy.ErrTariffUnknownID},
@@ -621,7 +621,7 @@ func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 		}
 	}
 	// Without PRICE a Currency is refused; without the feature fields are.
-	plain, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: energy.TariffFeatureFriendlyCredit})
+	plain, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: ct.FeatureFriendlyCredit})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -633,7 +633,7 @@ func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 	if err := plain.UpdateTariff(tariff); !errors.Is(err, energy.ErrTariffInvalid) {
 		t.Errorf("Price without PRICE: %v", err)
 	}
-	for _, f := range []energy.TariffFeature{energy.TariffFeaturePricing | energy.TariffFeatureFriendlyCredit, energy.TariffFeaturePricing | energy.TariffFeatureAuxiliaryLoad} {
+	for _, f := range []ct.Feature{ct.FeaturePricing | ct.FeatureFriendlyCredit, ct.FeaturePricing | ct.FeatureAuxiliaryLoad} {
 		srv, _ := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: f})
 		if err := srv.UpdateTariff(sample2()); !errors.Is(err, energy.ErrTariffInvalid) {
 			t.Errorf("features 0x%X: %v", f, err)

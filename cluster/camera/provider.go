@@ -25,21 +25,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
-// ProviderClusterID is the WebRtcTransportProvider cluster id.
-const ProviderClusterID = wpdef.ClusterID
-
-// Generated types the provider speaks.
-type (
-	// ProviderSession is an entry of the provider's CurrentSessions.
-	ProviderSession = wpdef.WebRTCSessionStruct
-	// ICEServer is an ICE server of an offer.
-	ICEServer = wpdef.ICEServerStruct
-	// ProviderPort is the camera's WebRTC stack.
-	ProviderPort = wpdef.ProviderPort
-	// OfferArgs is an offer the provider validated.
-	OfferArgs = wpdef.OfferArgs
-)
-
 // MaxSessionID is the highest WebRTC session id (chip
 // WebRTCTransportProviderCluster.cpp:42).
 const MaxSessionID uint16 = 65534
@@ -60,7 +45,7 @@ var ErrNegativeEvictIdle = errors.New("camera: WebRtcTransportProvider EvictIdle
 // ProviderConfig carries the construction parameters of a [Provider].
 type ProviderConfig struct {
 	// Port is the camera's WebRTC stack; required.
-	Port ProviderPort
+	Port wpdef.ProviderPort
 	// Streams is the camera's CameraAvStreamManagement server; nil is a
 	// camera without streams, whose every offer fails the stream checks.
 	Streams StreamSource
@@ -160,7 +145,7 @@ type ProviderConfig struct {
 // the generated server — the five commands with chip's validation and
 // statuses, the session table with the provider's own session ids, the
 // requestor's node and fabric matched on every signal — while the
-// [ProviderPort] runs the WebRTC stack. The streams are checked against
+// [wpdef.ProviderPort] runs the WebRTC stack. The streams are checked against
 // the camera's [StreamSource]. Mirrors WebRTCTransportProviderCluster.cpp
 // at 6170af84 (matter.js's server is the generated behaviour). The
 // camera's own signals to the requestor — [Provider.Offer], [Provider.Answer],
@@ -171,7 +156,7 @@ type Provider struct {
 	specserver.SelfHeld
 
 	srv  *specserver.Server
-	port ProviderPort
+	port wpdef.ProviderPort
 	cfg  ProviderConfig
 	view streamView
 	// clock times the Debug lines of the signals to the requestor (send)
@@ -190,7 +175,7 @@ type Provider struct {
 	// below.
 	pub      sync.Mutex
 	mu       sync.Mutex
-	sessions []ProviderSession
+	sessions []wpdef.WebRTCSessionStruct
 	nextID   uint16
 	// activity is each entry's last accepted signalling, kept only while
 	// eviction is on ([ProviderConfig.EvictIdle], provider_cap.go).
@@ -201,7 +186,7 @@ type Provider struct {
 	spent map[datatype.FabricIndex]time.Time
 	// beforeEvictForTests, nil in production, runs between the admission
 	// and the eviction's removal, so a test can race the removal.
-	beforeEvictForTests func(victim ProviderSession)
+	beforeEvictForTests func(victim wpdef.WebRTCSessionStruct)
 	// peers reaches a session's requestor for the camera's signals
 	// ([Provider.AttachPeerConnector]); nil until the node attaches one.
 	peers PeerConnector
@@ -256,7 +241,7 @@ func NewProvider(cfg ProviderConfig) (*Provider, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{wpdef.AttrCurrentSessions: spec.List[ProviderSession]{}}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{wpdef.AttrCurrentSessions: spec.List[wpdef.WebRTCSessionStruct]{}}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return p, nil
@@ -264,7 +249,7 @@ func NewProvider(cfg ProviderConfig) (*Provider, error) {
 
 // Sessions returns CurrentSessions, in the order the sessions were added:
 // a deep copy, which the caller may change.
-func (p *Provider) Sessions() []ProviderSession {
+func (p *Provider) Sessions() []wpdef.WebRTCSessionStruct {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return deepcopy.Each(p.sessions)
@@ -273,14 +258,14 @@ func (p *Provider) Sessions() []ProviderSession {
 // UpsertSession implements [wpdef.Host]. Mirrors chip UpsertSession
 // (:308-330): the session of the id is replaced in place, else appended.
 // A table the schema refuses is not stored; the error says why.
-func (p *Provider) UpsertSession(session ProviderSession) error {
+func (p *Provider) UpsertSession(session wpdef.WebRTCSessionStruct) error {
 	return p.upsertSession(contract.OriginHostSet, session)
 }
 
-func (p *Provider) upsertSession(origin contract.Origin, session ProviderSession) error {
+func (p *Provider) upsertSession(origin contract.Origin, session wpdef.WebRTCSessionStruct) error {
 	session = session.Clone()
-	return p.change(origin, func(next []ProviderSession) ([]ProviderSession, bool) {
-		if i := slices.IndexFunc(next, func(s ProviderSession) bool { return s.Id == session.Id }); i >= 0 {
+	return p.change(origin, func(next []wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool) {
+		if i := slices.IndexFunc(next, func(s wpdef.WebRTCSessionStruct) bool { return s.Id == session.Id }); i >= 0 {
 			next[i] = session
 		} else {
 			next = append(next, session)
@@ -303,8 +288,8 @@ func (p *Provider) removeSession(origin contract.Origin, sessionID uint16) error
 // removeSessionReport is removeSession reporting whether this call
 // removed the session — false when the table no longer held it.
 func (p *Provider) removeSessionReport(origin contract.Origin, sessionID uint16) (removed bool, err error) {
-	err = p.change(origin, func(next []ProviderSession) ([]ProviderSession, bool) {
-		kept := slices.DeleteFunc(next, func(s ProviderSession) bool { return s.Id == sessionID })
+	err = p.change(origin, func(next []wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool) {
+		kept := slices.DeleteFunc(next, func(s wpdef.WebRTCSessionStruct) bool { return s.Id == sessionID })
 		removed = len(kept) != len(next)
 		return kept, removed
 	})
@@ -328,7 +313,7 @@ func (p *Provider) removeSessionReport(origin contract.Origin, sessionID uint16)
 // assignment :1488) before postCommit emits the change events (:1520),
 // and a refused commit's values never become canonical (rollback,
 // :1539-1540).
-func (p *Provider) change(origin contract.Origin, edit func([]ProviderSession) ([]ProviderSession, bool)) error {
+func (p *Provider) change(origin contract.Origin, edit func([]wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool)) error {
 	p.pub.Lock()
 	defer p.pub.Unlock()
 	next, changed := edit(p.Sessions())
@@ -336,7 +321,7 @@ func (p *Provider) change(origin contract.Origin, edit func([]ProviderSession) (
 		return nil
 	}
 	if next == nil {
-		next = []ProviderSession{}
+		next = []wpdef.WebRTCSessionStruct{}
 	}
 	if p.refuseForTests != nil {
 		if err := p.refuseForTests(); err != nil {
@@ -353,7 +338,7 @@ func (p *Provider) change(origin contract.Origin, edit func([]ProviderSession) (
 		p.stampLocked(now)
 		p.mu.Unlock()
 	}
-	if err := specseam.SetAttributesStored(p.srv, origin, map[datatype.AttributeID]any{wpdef.AttrCurrentSessions: spec.List[ProviderSession](next)}, keep); err != nil {
+	if err := specseam.SetAttributesStored(p.srv, origin, map[datatype.AttributeID]any{wpdef.AttrCurrentSessions: spec.List[wpdef.WebRTCSessionStruct](next)}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil
@@ -371,7 +356,7 @@ func (p *Provider) generateSessionID() (uint16, error) {
 		if p.nextID > MaxSessionID {
 			p.nextID = 0
 		}
-		if !slices.ContainsFunc(p.sessions, func(s ProviderSession) bool { return s.Id == id }) {
+		if !slices.ContainsFunc(p.sessions, func(s wpdef.WebRTCSessionStruct) bool { return s.Id == id }) {
 			return id, nil
 		}
 	}
@@ -390,7 +375,7 @@ func peerOf(ctx context.Context) (node datatype.NodeID, fabric datatype.FabricIn
 
 // matchingSession is chip's CheckForMatchingSession (:350-369): the
 // session of the id, if the invoker is its peer on its fabric.
-func (p *Provider) matchingSession(ctx context.Context, id uint16) (ProviderSession, bool) {
+func (p *Provider) matchingSession(ctx context.Context, id uint16) (wpdef.WebRTCSessionStruct, bool) {
 	node, fabric := peerOf(ctx)
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -399,14 +384,14 @@ func (p *Provider) matchingSession(ctx context.Context, id uint16) (ProviderSess
 			return s, s.PeerNodeId == node && s.FabricIndex == fabric
 		}
 	}
-	return ProviderSession{}, false
+	return wpdef.WebRTCSessionStruct{}, false
 }
 
 // checkICEServers is chip's ICEServersFollowsSpecConstraints (:133-209):
 // at most 10 servers of at most 10 URLs of at most 2000 characters, a
 // username of at most 508 and a credential of at most 512 bytes, a CAID
 // up to 65534 — CONSTRAINT_ERROR otherwise.
-func checkICEServers(servers *[]ICEServer) error {
+func checkICEServers(servers *[]wpdef.ICEServerStruct) error {
 	if servers == nil {
 		return nil
 	}
@@ -437,7 +422,7 @@ func checkICEServers(servers *[]ICEServer) error {
 // checkTurnsOrStuns is chip's CheckTurnsOrStunsRequiresUTCTime
 // (:447-495) with HasTurnsOrStunsScheme (:107-115): a turns: or stuns: URL
 // needs a known UTCTime (INVALID_IN_STATE).
-func (p *Provider) checkTurnsOrStuns(servers *[]ICEServer) error {
+func (p *Provider) checkTurnsOrStuns(servers *[]wpdef.ICEServerStruct) error {
 	if servers == nil || p.cfg.UTCTimeKnown == nil || p.cfg.UTCTimeKnown() {
 		return nil
 	}
@@ -510,7 +495,7 @@ type offerRequest struct {
 	usage                      uint8
 	videoID, audioID           *spec.Nullable[uint16]
 	videoStreams, audioStreams *[]uint16
-	iceServers                 *[]ICEServer
+	iceServers                 *[]wpdef.ICEServerStruct
 	policy                     *string
 }
 
@@ -614,7 +599,7 @@ func (p *Provider) solicitOffer(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	args := OfferArgs{
+	args := wpdef.OfferArgs{
 		SessionID: id, StreamUsage: req.StreamUsage, VideoStreams: videos, AudioStreams: audios,
 		IceServers: req.IceServers, IceTransportPolicy: req.IceTransportPolicy, MetadataEnabled: req.MetadataEnabled,
 		PeerNodeID: node, FabricIndex: fabric, OriginatingEndpointID: req.OriginatingEndpointId,
@@ -672,7 +657,7 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 	if err := checkConstraints(r); err != nil { // :855-901
 		return nil, err
 	}
-	var existing ProviderSession
+	var existing wpdef.WebRTCSessionStruct
 	if !req.WebRtcSessionId.Null {
 		var ok bool
 		if existing, ok = p.matchingSession(ctx, req.WebRtcSessionId.Value); !ok { // :916-923
@@ -686,7 +671,7 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 	}
 	node, fabric := peerOf(ctx)
 	newSession, crossed := req.WebRtcSessionId.Null, false
-	args := OfferArgs{
+	args := wpdef.OfferArgs{
 		StreamUsage: usage, IceServers: req.IceServers, IceTransportPolicy: req.IceTransportPolicy,
 		MetadataEnabled: req.MetadataEnabled, PeerNodeID: node, FabricIndex: fabric, Sdp: req.Sdp,
 	}
@@ -872,7 +857,7 @@ func (p *Provider) MatterReadFiltered(ctx context.Context, attrID datatype.Attri
 	if attrID != wpdef.AttrCurrentSessions || !remote {
 		return p.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}
-	out := spec.List[ProviderSession]{}
+	out := spec.List[wpdef.WebRTCSessionStruct]{}
 	for _, s := range p.Sessions() {
 		if fabric != 0 && s.FabricIndex == fabric {
 			out = append(out, s)

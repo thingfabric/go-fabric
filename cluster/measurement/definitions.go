@@ -135,17 +135,3 @@ func (l AccuracyList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	}
 	out.EncodeTLV(enc, tag)
 }
-
-// EnergyMeasurementStruct is the wire payload of the
-// ElectricalEnergyMeasurement Cumulative/PeriodicEnergy* attributes, the
-// generated struct (electrical-energy-measurement.element.ts). The server
-// fills only the mandatory Energy (tag 0, int64 mWh, "0 to 2^62"): the
-// timestamp and systime fields (tags 1-4) describe the recording period of
-// PERIODIC measurements and are omitted for cumulative readings, as are
-// the apparent and reactive energies (APPE / REAE stay clear).
-type EnergyMeasurementStruct = eemdef.EnergyMeasurementStruct
-
-// BooleanStateChangeEvent is the payload of BooleanState.StateChange
-// (event 0x00, priority Info, field 0 StateValue), the generated payload
-// of boolean-state.element.ts.
-type BooleanStateChangeEvent = booldef.StateChangeEvent

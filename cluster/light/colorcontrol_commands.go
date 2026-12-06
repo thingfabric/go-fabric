@@ -763,7 +763,7 @@ func (s *ColorControlServer) stopMoveStep(_ context.Context, fields any) error {
 	}
 	// Without the ColorLoop feature the attribute reads undefined in
 	// matter.js, so only an explicitly active loop is carved out.
-	looping := s.has(ColorFeatureColorLoop) && s.state().loopActive == colorLoopActiveActive
+	looping := s.has(ccdef.FeatureColorLoop) && s.state().loopActive == colorLoopActiveActive
 	if !looping {
 		s.engine.Stop(propEnhancedHue)
 	}

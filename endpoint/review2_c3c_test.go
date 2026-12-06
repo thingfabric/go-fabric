@@ -7,7 +7,6 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/measurement"
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -32,7 +31,7 @@ func (*soilSource) MatterSoilMoistureLimits() soildef.MeasurementAccuracyStruct 
 func soilReading(t *testing.T, ep *Endpoint) any {
 	t.Helper()
 	for _, s := range ClusterServers(ep) {
-		if s.MatterClusterID() == measurement.ClusterSoilMeasurement {
+		if s.MatterClusterID() == soildef.ClusterID {
 			v, _ := s.MatterRead(soildef.AttrSoilMoistureMeasuredValue)
 			return v
 		}

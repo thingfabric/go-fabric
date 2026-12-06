@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	colorcontrol "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
@@ -130,11 +132,11 @@ func lightingOnOff() contract.ClusterServer {
 func TestLightServersMeetTheLightDeviceTypes(t *testing.T) {
 	t.Parallel()
 	const (
-		ct  = lightcluster.ColorFeatureColorTemperature
-		xy  = lightcluster.ColorFeatureXY
-		all = ct | xy | lightcluster.ColorFeatureHueSaturation | lightcluster.ColorFeatureEnhancedHue | lightcluster.ColorFeatureColorLoop
+		ct  = colorcontrol.FeatureColorTemperature
+		xy  = colorcontrol.FeatureXy
+		all = ct | xy | colorcontrol.FeatureHueSaturation | colorcontrol.FeatureEnhancedHue | colorcontrol.FeatureColorLoop
 	)
-	servers := func(features lightcluster.ColorFeature) []contract.ClusterServer {
+	servers := func(features colorcontrol.Feature) []contract.ClusterServer {
 		return []contract.ClusterServer{
 			lightingOnOff(),
 			levelcontrol.NewServer(levelcontrol.Config{Lighting: true}),
@@ -146,7 +148,7 @@ func TestLightServersMeetTheLightDeviceTypes(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		dt       datatype.DeviceTypeID
-		features lightcluster.ColorFeature
+		features colorcontrol.Feature
 		want     []string
 	}{
 		{"ColorTemperatureLight", 0x010C, 0, nil},

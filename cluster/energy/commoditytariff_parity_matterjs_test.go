@@ -29,24 +29,24 @@ import (
 // smallestTariff is the least tariff the Pricing server accepts around
 // entries: one component with a price, one period over every entry, one
 // individual day.
-func smallestTariff(entries ...energy.TariffDayEntry) energy.Tariff {
+func smallestTariff(entries ...ct.DayEntryStruct) energy.Tariff {
 	ids := make([]uint32, 0, len(entries))
 	for _, e := range entries {
 		ids = append(ids, e.DayEntryId)
 	}
 	price := int64(10)
 	return energy.Tariff{
-		TariffInfo: &energy.TariffInformation{
+		TariffInfo: &ct.TariffInformationStruct{
 			TariffLabel: spec.ValueOf("Tariff"), ProviderName: spec.ValueOf("Provider"),
 			Currency: ptrTo(spec.NullOf[ct.Currency]()), BlockMode: spec.ValueOf(ct.BlockModeNoBlock),
 		},
 		DayEntries: entries,
-		TariffComponents: []energy.TariffComponent{{
+		TariffComponents: []ct.TariffComponentStruct{{
 			TariffComponentId: 1, Threshold: spec.NullOf[int64](),
 			Price: ptrTo(spec.ValueOf(ct.TariffPriceStruct{PriceType: ct.TariffPriceTypeStandard, Price: &price})),
 		}},
-		TariffPeriods:  []energy.TariffPeriod{{Label: spec.ValueOf("Period"), DayEntryIds: ids, TariffComponentIds: []uint32{1}}},
-		IndividualDays: []energy.TariffDay{{Date: 1, DayType: ct.DayTypeStandard, DayEntryIds: ids}},
+		TariffPeriods:  []ct.TariffPeriodStruct{{Label: spec.ValueOf("Period"), DayEntryIds: ids, TariffComponentIds: []uint32{1}}},
+		IndividualDays: []ct.DayStruct{{Date: 1, DayType: ct.DayTypeStandard, DayEntryIds: ids}},
 	}
 }
 
@@ -58,14 +58,14 @@ func TestCommodityTariffServerParityMatterJS(t *testing.T) {
 	// :36-48.
 	t.Run("stores a day entry that omits the randomization fields", func(t *testing.T) {
 		t.Parallel()
-		srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: energy.TariffFeaturePricing})
+		srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: ct.FeaturePricing})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.UpdateTariff(smallestTariff(energy.TariffDayEntry{DayEntryId: 1, StartTime: 0})); err != nil {
+		if err := srv.UpdateTariff(smallestTariff(ct.DayEntryStruct{DayEntryId: 1, StartTime: 0})); err != nil {
 			t.Fatalf("the update: %v", err)
 		}
-		entries, ok := read(t, srv, ct.AttrDayEntries).(spec.List[energy.TariffDayEntry])
+		entries, ok := read(t, srv, ct.AttrDayEntries).(spec.List[ct.DayEntryStruct])
 		if !ok || len(entries) != 1 {
 			t.Fatalf("DayEntries %#v", read(t, srv, ct.AttrDayEntries))
 		}

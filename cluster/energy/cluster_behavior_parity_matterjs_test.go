@@ -32,7 +32,7 @@ func TestParityMatterJS_ClusterBehaviorNullableStructDefault(t *testing.T) {
 		t.Errorf("CurrentPrice() = %+v, want nil", got)
 	}
 	management, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
-		Features: energy.DemFeaturePowerForecastReporting, Manager: energy.NopDemManager{},
+		Features: dem.FeaturePowerForecastReporting, Manager: energy.NopDemManager{},
 	})
 	if err != nil {
 		t.Fatal(err)

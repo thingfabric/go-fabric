@@ -81,13 +81,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
-// Cluster ids.
-const (
-	ClusterIDOperationalState           = opdef.ClusterID
-	ClusterIDRvcOperationalState        = rvcdef.ClusterID
-	ClusterIDOvenCavityOperationalState = ovendef.ClusterID
-)
-
 // Device types built on these clusters (laundry-washer.element.ts,
 // robotic-vacuum-cleaner.element.ts, dishwasher.element.ts,
 // laundry-dryer.element.ts, microwave-oven.element.ts,
@@ -108,32 +101,6 @@ const (
 // OvenCavityPhases are the PhaseList entries OvenCavityOperationalState
 // allows (OvenCavityOperationalStateServer.ts:36 allowedPhases).
 var OvenCavityPhases = []string{"pre-heating", "pre-heated", "cooling down"}
-
-// Attribute ids (operational-state.element.ts:23-44).
-const (
-	AttrPhaseList            = opdef.AttrPhaseList            // M, list[string max 64] max 32, X
-	AttrCurrentPhase         = opdef.AttrCurrentPhase         // M, uint8, X
-	AttrCountdownTime        = opdef.AttrCountdownTime        // O, elapsed-s max 259200, X Q
-	AttrOperationalStateList = opdef.AttrOperationalStateList // M, list[OperationalStateStruct]
-	AttrOperationalState     = opdef.AttrOperationalState     // M, OperationalStateEnum
-	AttrOperationalError     = opdef.AttrOperationalError     // M, ErrorStateStruct
-)
-
-// Command ids.
-const (
-	CmdPause                      = opdef.CmdPause
-	CmdStop                       = opdef.CmdStop
-	CmdStart                      = opdef.CmdStart
-	CmdResume                     = opdef.CmdResume
-	CmdOperationalCommandResponse = opdef.CmdOperationalCommandResponse
-	CmdGoHome                     = rvcdef.CmdGoHome
-)
-
-// Event ids (operational-state.element.ts:45-55).
-const (
-	EventOperationalError    = opdef.EventOperationalError    // M, critical
-	EventOperationCompletion = opdef.EventOperationCompletion // O, info
-)
 
 // Limits from the element's constraints. They stay as named constants
 // beside the definition: the server checks against them on every set, and
@@ -643,10 +610,10 @@ func newServer(v variant, cfg Config) (*Server, error) {
 	}
 	opts := specserver.Selection{}
 	if cfg.OperationCompletion || required {
-		opts.Events = []datatype.EventID{EventOperationCompletion}
+		opts.Events = []datatype.EventID{opdef.EventOperationCompletion}
 	}
 	if cfg.CountdownTime {
-		opts.Attributes = []datatype.AttributeID{AttrCountdownTime}
+		opts.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime}
 	}
 	for _, c := range commandIDs {
 		if cfg.Commands&c.cmd != 0 {
@@ -662,7 +629,7 @@ func newServer(v variant, cfg Config) (*Server, error) {
 		states: slices.Clone(cfg.States), countOn: cfg.CountdownTime,
 		state: cfg.State, phases: slices.Clone(cfg.Phases), currentPhase: syncedPhase(cfg.Phases, cfg.CurrentPhase),
 	}
-	s.quiet = &cluster.Quieter{Report: func() { s.reported(AttrCountdownTime) }, Clock: cfg.Clock}
+	s.quiet = &cluster.Quieter{Report: func() { s.reported(opdef.AttrCountdownTime) }, Clock: cfg.Clock}
 	return s, nil
 }
 
@@ -838,14 +805,14 @@ func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.Matte
 // ServerBehaviorBacking keeps a quieter attribute out of bulk change
 // reporting. OperationalStateList is fixed at construction.
 func (*Server) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{AttrPhaseList, AttrCurrentPhase, AttrOperationalState, AttrOperationalError}
+	return []datatype.AttributeID{opdef.AttrPhaseList, opdef.AttrCurrentPhase, opdef.AttrOperationalState, opdef.AttrOperationalError}
 }
 
 // commandIDs pairs each Command with its id.
 var commandIDs = []struct {
 	cmd Command
 	id  datatype.CommandID
-}{{CommandPause, CmdPause}, {CommandStop, CmdStop}, {CommandStart, CmdStart}, {CommandResume, CmdResume}, {CommandGoHome, CmdGoHome}}
+}{{CommandPause, opdef.CmdPause}, {CommandStop, opdef.CmdStop}, {CommandStart, opdef.CmdStart}, {CommandResume, opdef.CmdResume}, {CommandGoHome, rvcdef.CmdGoHome}}
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
 func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
@@ -866,23 +833,23 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
-	if attrID == AttrOperationalStateList {
+	if attrID == opdef.AttrOperationalStateList {
 		return s.v.gen.stateList(s.states), true
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch attrID {
-	case AttrPhaseList:
+	case opdef.AttrPhaseList:
 		if s.phases == nil {
 			return nil, true
 		}
 		return slices.Clone(s.phases), true
-	case AttrCurrentPhase:
+	case opdef.AttrCurrentPhase:
 		if s.currentPhase == nil {
 			return nil, true
 		}
 		return *s.currentPhase, true
-	case AttrCountdownTime:
+	case opdef.AttrCountdownTime:
 		if !s.countOn {
 			return nil, false
 		}
@@ -890,9 +857,9 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 			return nil, true
 		}
 		return *s.countdown, true
-	case AttrOperationalState:
+	case opdef.AttrOperationalState:
 		return uint8(s.state), true
-	case AttrOperationalError:
+	case opdef.AttrOperationalError:
 		return s.v.gen.errorState(s.opError), true
 	}
 	return nil, false
@@ -961,15 +928,15 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 
 func commandFor(id datatype.CommandID) (Command, bool) {
 	switch id {
-	case CmdPause:
+	case opdef.CmdPause:
 		return CommandPause, true
-	case CmdStop:
+	case opdef.CmdStop:
 		return CommandStop, true
-	case CmdStart:
+	case opdef.CmdStart:
 		return CommandStart, true
-	case CmdResume:
+	case opdef.CmdResume:
 		return CommandResume, true
-	case CmdGoHome:
+	case rvcdef.CmdGoHome:
 		return CommandGoHome, true
 	}
 	return 0, false
@@ -1005,10 +972,10 @@ func (s *Server) setOperationalState(tx *changetx.Tx, st State) error {
 		s.mu.Unlock()
 		return nil
 	}
-	changed := []datatype.AttributeID{AttrOperationalState}
+	changed := []datatype.AttributeID{opdef.AttrOperationalState}
 	if s.state == StateError && s.opError.ID != ErrorNoError && st != StateError {
 		s.opError = ErrorState{}
-		changed = append(changed, AttrOperationalError)
+		changed = append(changed, opdef.AttrOperationalError)
 	}
 	s.state = st
 	s.mu.Unlock()
@@ -1037,17 +1004,17 @@ func (s *Server) setOperationalError(tx *changetx.Tx, e ErrorState) error {
 		return nil
 	}
 	s.opError = e
-	changed := []datatype.AttributeID{AttrOperationalError}
+	changed := []datatype.AttributeID{opdef.AttrOperationalError}
 	if e.ID != ErrorNoError && s.state != StateError {
 		s.state = StateError
-		changed = append(changed, AttrOperationalState)
+		changed = append(changed, opdef.AttrOperationalState)
 	}
 	emitter, endpoint := s.emitter, s.endpoint
 	s.mu.Unlock()
 	s.changed(tx, changed...)
 	if e.ID != ErrorNoError && emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), EventOperationalError,
-			s.v.gen.errorEvent(e), s.inst.EventPriority(EventOperationalError))
+		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), opdef.EventOperationalError,
+			s.v.gen.errorEvent(e), s.inst.EventPriority(opdef.EventOperationalError))
 	}
 	return nil
 }
@@ -1072,10 +1039,10 @@ func (s *Server) setPhaseList(tx *changetx.Tx, phases []string, current *uint8) 
 	s.mu.Lock()
 	var changed []datatype.AttributeID
 	if (s.phases == nil) != (phases == nil) || !slices.Equal(s.phases, phases) {
-		changed = append(changed, AttrPhaseList)
+		changed = append(changed, opdef.AttrPhaseList)
 	}
 	if !equalPhase(s.currentPhase, cur) {
-		changed = append(changed, AttrCurrentPhase)
+		changed = append(changed, opdef.AttrCurrentPhase)
 	}
 	s.phases, s.currentPhase = phases, cur
 	s.mu.Unlock()
@@ -1106,7 +1073,7 @@ func (s *Server) setCurrentPhase(tx *changetx.Tx, current *uint8) error {
 	}
 	s.currentPhase = syncedPhase(s.phases, current)
 	s.mu.Unlock()
-	s.changed(tx, AttrCurrentPhase)
+	s.changed(tx, opdef.AttrCurrentPhase)
 	return nil
 }
 
@@ -1149,7 +1116,7 @@ func (s *Server) setCountdownTime(tx *changetx.Tx, seconds *uint32) error {
 	s.mu.Unlock()
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
-	tx.ChangedFrom(s.origin(), AttrCountdownTime)
+	tx.ChangedFrom(s.origin(), opdef.AttrCountdownTime)
 	tx.After(func() { s.quiet.Changed(old == nil, seconds == nil) })
 	return nil
 }
@@ -1157,7 +1124,7 @@ func (s *Server) setCountdownTime(tx *changetx.Tx, seconds *uint32) error {
 // EmitOperationCompletion raises the OperationCompletion event (info). Its
 // Code must be one of the cluster's error states (NoError for success).
 func (s *Server) EmitOperationCompletion(ev OperationCompletion) error {
-	if !s.inst.Emits(EventOperationCompletion) {
+	if !s.inst.Emits(opdef.EventOperationCompletion) {
 		return ErrEventNotDeclared
 	}
 	if !s.v.validError(ev.Code) {
@@ -1167,7 +1134,7 @@ func (s *Server) EmitOperationCompletion(ev OperationCompletion) error {
 	emitter, endpoint := s.emitter, s.endpoint
 	s.mu.Unlock()
 	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), EventOperationCompletion, s.v.gen.completion(ev), s.inst.EventPriority(EventOperationCompletion))
+		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), opdef.EventOperationCompletion, s.v.gen.completion(ev), s.inst.EventPriority(opdef.EventOperationCompletion))
 	}
 	return nil
 }

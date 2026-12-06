@@ -76,9 +76,9 @@ func idOf(t *testing.T, kind string, entries []matterFieldEntry, name string) ui
 func TestParityMatterJS_ClosureControlClusterRevision(t *testing.T) {
 	t.Parallel()
 	js := closureSchema(t)
-	if closure.ClusterRevision != js.Revision {
+	if closuredef.Revision != js.Revision {
 		t.Errorf("ClusterRevision = %d, want %d (matter.js HEAD for %s 0x%04X)",
-			closure.ClusterRevision, js.Revision, js.Name, js.ID)
+			closuredef.Revision, js.Revision, js.Name, js.ID)
 	}
 }
 

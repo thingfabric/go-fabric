@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"math"
 
+	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -65,13 +67,13 @@ func NewFlowServer(src contract.FloatMeasurementSource) *FlowServer {
 
 // FlowRevision returns the FlowMeasurement cluster revision from the
 // generated matter.js schema snapshot.
-func FlowRevision() uint16 { return schema.ClusterRevisions[ClusterFlowMeasurement] }
+func FlowRevision() uint16 { return schema.ClusterRevisions[flowdef.ClusterID] }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *FlowServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the FlowMeasurement cluster ID (0x0404).
-func (*FlowServer) MatterClusterID() datatype.ClusterID { return ClusterFlowMeasurement }
+func (*FlowServer) MatterClusterID() datatype.ClusterID { return flowdef.ClusterID }
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *FlowServer) MatterRead(attrID datatype.AttributeID) (any, bool) {

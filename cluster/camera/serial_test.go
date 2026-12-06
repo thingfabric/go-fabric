@@ -60,7 +60,7 @@ func TestProviderChangesDoNotLoseEachOther(t *testing.T) {
 	t.Parallel()
 	p, _ := newProvider(t, nil)
 	video := []uint16{1}
-	if err := p.UpsertSession(camera.ProviderSession{Id: 1, FabricIndex: 1, PeerNodeId: 1, VideoStreams: &video}); err != nil {
+	if err := p.UpsertSession(wpdef.WebRTCSessionStruct{Id: 1, FabricIndex: 1, PeerNodeId: 1, VideoStreams: &video}); err != nil {
 		t.Fatal(err)
 	}
 	entered, release := blockFirstChange(p)
@@ -69,7 +69,7 @@ func TestProviderChangesDoNotLoseEachOther(t *testing.T) {
 	<-entered
 	stored := make(chan error, 1)
 	go func() { // fabric 2's SolicitOffer, while the removal is on its way
-		stored <- p.UpsertSession(camera.ProviderSession{Id: 2, FabricIndex: 2, PeerNodeId: 2, VideoStreams: &video})
+		stored <- p.UpsertSession(wpdef.WebRTCSessionStruct{Id: 2, FabricIndex: 2, PeerNodeId: 2, VideoStreams: &video})
 	}()
 	settle(stored)
 	close(release)
@@ -81,7 +81,7 @@ func TestProviderChangesDoNotLoseEachOther(t *testing.T) {
 		t.Errorf("Sessions() = %+v, want session 2 only", s)
 	}
 	attr, _ := p.MatterRead(wpdef.AttrCurrentSessions)
-	if l, ok := attr.(spec.List[camera.ProviderSession]); !ok || len(l) != 1 || l[0].Id != 2 {
+	if l, ok := attr.(spec.List[wpdef.WebRTCSessionStruct]); !ok || len(l) != 1 || l[0].Id != 2 {
 		t.Errorf("CurrentSessions = %#v, want session 2 only", attr)
 	}
 }
@@ -93,7 +93,7 @@ type gatedPush struct {
 	entered, gate chan struct{}
 }
 
-func (g gatedPush) AllocatePushTransport(ctx context.Context, id uint16, fabric datatype.FabricIndex, o padef.TransportOptionsStruct, c camera.TLSCredentials) error {
+func (g gatedPush) AllocatePushTransport(ctx context.Context, id uint16, fabric datatype.FabricIndex, o padef.TransportOptionsStruct, c padef.TLSCredentials) error {
 	select {
 	case g.entered <- struct{}{}:
 	default:
@@ -133,7 +133,7 @@ type gatedZones struct {
 	entered, gate chan struct{}
 }
 
-func (g gatedZones) CreateTwoDCartesianZone(ctx context.Context, id uint16, zone camera.TwoDZone) error {
+func (g gatedZones) CreateTwoDCartesianZone(ctx context.Context, id uint16, zone zmdef.TwoDCartesianZoneStruct) error {
 	select {
 	case g.entered <- struct{}{}:
 	default:
@@ -150,10 +150,10 @@ func (g gatedZones) CreateTwoDCartesianZone(ctx context.Context, id uint16, zone
 func TestZonesCreateRunsOneAtATime(t *testing.T) {
 	t.Parallel()
 	g := gatedZones{mockZones: &mockZones{}, entered: make(chan struct{}, 1), gate: make(chan struct{})}
-	held := make([]camera.Zone, 0, zoneMaxUserDefined-1)
+	held := make([]zmdef.ZoneInformationStruct, 0, zoneMaxUserDefined-1)
 	for i := range uint16(zoneMaxUserDefined - 1) {
-		zone := camera.TwoDZone{Name: "held", Use: zmdef.ZoneUseMotion, Vertices: triangle(100 * (i + 1))}
-		held = append(held, camera.Zone{ZoneId: i + 1, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceUser, TwoDCartesianZone: &zone})
+		zone := zmdef.TwoDCartesianZoneStruct{Name: "held", Use: zmdef.ZoneUseMotion, Vertices: triangle(100 * (i + 1))}
+		held = append(held, zmdef.ZoneInformationStruct{ZoneId: i + 1, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceUser, TwoDCartesianZone: &zone})
 	}
 	z, _ := newChipZones(t, twoDUser, func(c *camera.ZonesConfig) { c.Port, c.Zones = g, held })
 	first, second := make(chan im.StatusCode, 1), make(chan im.StatusCode, 1)

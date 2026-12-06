@@ -151,7 +151,7 @@ func newPGNodeLoggedA9(t *testing.T, logger *slog.Logger) *pgNode {
 		t.Fatalf("the camera's WebRtcTransportProvider is %T", cam.Server(wpdef.ClusterID))
 	}
 	video := []uint16{1}
-	for _, s := range []camera.ProviderSession{
+	for _, s := range []wpdef.WebRTCSessionStruct{
 		{Id: 1, PeerNodeId: datatype.NodeID(pgPeerA), FabricIndex: datatype.FabricIndex(pgFabric), StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &video},
 		{Id: 2, PeerNodeId: datatype.NodeID(pgPeerB), FabricIndex: datatype.FabricIndex(pgFabric), StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &video},
 		{Id: 3, PeerNodeId: datatype.NodeID(pgPeerA), FabricIndex: datatype.FabricIndex(pgFabric), StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &video},

@@ -48,7 +48,7 @@ func TestRefusedStartStoresNoCredentialKey(t *testing.T) {
 }
 
 // keyWriteFailingStoreA4 refuses every write of the credential key.
-type keyWriteFailingStoreA4 struct{ lock.AuthStore }
+type keyWriteFailingStoreA4 struct{ lockdef.AuthStore }
 
 var errKeyWriteA4 = errors.New("key write refused")
 

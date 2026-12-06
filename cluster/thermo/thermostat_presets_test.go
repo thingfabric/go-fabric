@@ -67,8 +67,8 @@ func mustNew(t *testing.T, cfg thermo.ThermostatConfig) *thermo.ThermostatServer
 	return srv
 }
 
-func setpointPreset(handle byte, heat, cool int16) thermo.Preset {
-	return newPreset(withHandle([]byte{handle}), func(p *thermo.Preset) { p.HeatingSetpoint, p.CoolingSetpoint = &heat, &cool })
+func setpointPreset(handle byte, heat, cool int16) tdef.PresetStruct {
+	return newPreset(withHandle([]byte{handle}), func(p *tdef.PresetStruct) { p.HeatingSetpoint, p.CoolingSetpoint = &heat, &cool })
 }
 
 func activate(t *testing.T, srv *thermo.ThermostatServer, handle []byte) error {
@@ -83,7 +83,7 @@ func activate(t *testing.T, srv *thermo.ThermostatServer, handle []byte) error {
 
 func TestSetActivePresetRequest(t *testing.T) {
 	t.Parallel()
-	srv := mustNew(t, thermostatConfig(5, []thermo.Preset{setpointPreset(1, 2200, 2700)}))
+	srv := mustNew(t, thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2200, 2700)}))
 	wantStatusCode(t, activate(t, srv, []byte{2}), im.StatusInvalidCommand, "Requested PresetHandle not found")
 
 	if err := activate(t, srv, []byte{1}); err != nil {
@@ -133,7 +133,7 @@ func TestSetActivePresetRequest(t *testing.T) {
 func TestOccupancySetpointsInEffect(t *testing.T) {
 	t.Parallel()
 	unoccupied := false
-	cfg := thermostatConfig(5, []thermo.Preset{setpointPreset(1, 1800, 2900)})
+	cfg := thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 1800, 2900)})
 	cfg.Features |= thermo.ThermostatFeatureOCC
 	cfg.Occupied = &unoccupied
 	srv := mustNew(t, cfg)
@@ -189,7 +189,7 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 func TestAtomicRequestRefusals(t *testing.T) {
 	t.Parallel()
 	ps := &memoryPresetStore{}
-	cfg := thermostatConfig(5, []thermo.Preset{})
+	cfg := thermostatConfig(5, []tdef.PresetStruct{})
 	cfg.PresetStore = ps
 	srv := mustNew(t, cfg)
 	atomic := func(ctx context.Context, rt uint8, attrs []datatype.AttributeID, timeout *uint16) (tdef.AtomicResponse, error) {
@@ -231,16 +231,16 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	wantStatusCode(t, err, im.StatusInvalidInState, "do not match")
 
 	// The holding peer reads what it staged, another the stored value.
-	if err := srv.MatterWrite(peer, presetsAttribute, spec.List[thermo.Preset]{newPreset()}); err != nil {
+	if err := srv.MatterWrite(peer, presetsAttribute, spec.List[tdef.PresetStruct]{newPreset()}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterReadFiltered(peer, presetsAttribute); len(v.(spec.List[thermo.Preset])) != 1 {
+	if v, _ := srv.MatterReadFiltered(peer, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 1 {
 		t.Errorf("the holding peer reads %v, want its staged preset", v)
 	}
-	if v, _ := srv.MatterReadFiltered(other, presetsAttribute); len(v.(spec.List[thermo.Preset])) != 0 {
+	if v, _ := srv.MatterReadFiltered(other, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 0 {
 		t.Errorf("another peer reads %v, want the stored presets", v)
 	}
-	if err := srv.MatterWrite(other, presetsAttribute, spec.List[thermo.Preset]{}); err == nil {
+	if err := srv.MatterWrite(other, presetsAttribute, spec.List[tdef.PresetStruct]{}); err == nil {
 		t.Error("another peer's write accepted")
 	}
 
@@ -274,7 +274,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 func TestPresetStoreRestoresPresetsAndActiveHandle(t *testing.T) {
 	t.Parallel()
 	ps := &memoryPresetStore{}
-	cfg := thermostatConfig(5, []thermo.Preset{newPreset()})
+	cfg := thermostatConfig(5, []tdef.PresetStruct{newPreset()})
 	cfg.PresetStore = ps
 	first := mustNew(t, cfg)
 	handle := first.Presets()[0].PresetHandle.Value
@@ -283,7 +283,7 @@ func TestPresetStoreRestoresPresetsAndActiveHandle(t *testing.T) {
 	}
 
 	// A second start on the store ignores the configured presets.
-	cfg.Presets = []thermo.Preset{newPreset(), newPreset(withName("x"))}
+	cfg.Presets = []tdef.PresetStruct{newPreset(), newPreset(withName("x"))}
 	second := mustNew(t, cfg)
 	if got := second.Presets(); len(got) != 1 || !bytes.Equal(got[0].PresetHandle.Value, handle) {
 		t.Errorf("restored presets %+v, want the stored one", got)
@@ -303,17 +303,17 @@ func TestPresetConfigurationRefused(t *testing.T) {
 	for name, edit := range map[string]func(*thermo.ThermostatConfig){
 		"no presets":      func(c *thermo.ThermostatConfig) { c.NumberOfPresets = 0 },
 		"no preset types": func(c *thermo.ThermostatConfig) { c.PresetTypes = nil },
-		"an unnamed type": func(c *thermo.ThermostatConfig) { c.Presets = []thermo.Preset{newPreset(withName("Home"))} },
+		"an unnamed type": func(c *thermo.ThermostatConfig) { c.Presets = []tdef.PresetStruct{newPreset(withName("Home"))} },
 		"a missing type": func(c *thermo.ThermostatConfig) {
-			c.Presets = []thermo.Preset{newPreset(func(p *thermo.Preset) { p.PresetScenario = tdef.PresetScenarioVacation })}
+			c.Presets = []tdef.PresetStruct{newPreset(func(p *tdef.PresetStruct) { p.PresetScenario = tdef.PresetScenarioVacation })}
 		},
 		"too many presets": func(c *thermo.ThermostatConfig) {
 			c.NumberOfPresets = 1
-			c.Presets = []thermo.Preset{newPreset(), newPreset()}
+			c.Presets = []tdef.PresetStruct{newPreset(), newPreset()}
 		},
 		"setpoint too high": func(c *thermo.ThermostatConfig) {
 			h := int16(3500)
-			c.Presets = []thermo.Preset{newPreset(func(p *thermo.Preset) { p.HeatingSetpoint = &h })}
+			c.Presets = []tdef.PresetStruct{newPreset(func(p *tdef.PresetStruct) { p.HeatingSetpoint = &h })}
 		},
 	} {
 		cfg := thermostatConfig(5, nil)
@@ -339,7 +339,7 @@ func TestPresetConfigurationRefused(t *testing.T) {
 // #noteReconciledSetpoints recorded, :1447-1482); #4993 changed it.
 func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 	t.Parallel()
-	srv := mustNew(t, thermostatConfig(5, []thermo.Preset{setpointPreset(1, 2200, 2700)}))
+	srv := mustNew(t, thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2200, 2700)}))
 	if err := activate(t, srv, []byte{1}); err != nil {
 		t.Fatal(err)
 	}

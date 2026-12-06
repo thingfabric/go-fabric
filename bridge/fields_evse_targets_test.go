@@ -35,11 +35,11 @@ func TestSetTargetsEleventhTargetIsServerJudged(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			targets := make([]energy.ChargingTarget, 0, c.targets)
+			targets := make([]evse.ChargingTargetStruct, 0, c.targets)
 			for i := range c.targets {
-				targets = append(targets, energy.ChargingTarget{TargetTimeMinutesPastMidnight: uint16(60 + 120*i), AddedEnergy: &added})
+				targets = append(targets, evse.ChargingTargetStruct{TargetTimeMinutesPastMidnight: uint16(60 + 120*i), AddedEnergy: &added})
 			}
-			req := evse.SetTargetsRequest{ChargingTargetSchedules: []energy.ChargingTargetSchedule{{DayOfWeekForSequence: 0x40, ChargingTargets: slices.Clip(targets)}}}
+			req := evse.SetTargetsRequest{ChargingTargetSchedules: []evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 0x40, ChargingTargets: slices.Clip(targets)}}}
 			enc := tlv.NewEncoder()
 			req.EncodeTLV(enc, tlv.AnonymousTag())
 			raw, err := enc.Bytes()
@@ -55,7 +55,7 @@ func TestSetTargetsEleventhTargetIsServerJudged(t *testing.T) {
 			if !ok || err != nil {
 				t.Fatalf("decodeByDefinition: ok %t, %v; want the request decoded for the server", ok, err)
 			}
-			srv, err := energy.NewEnergyEvse(energy.EvseConfig{Features: energy.EvseFeatureChargingPreferences})
+			srv, err := energy.NewEnergyEvse(energy.EvseConfig{Features: evse.FeatureChargingPreferences})
 			if err != nil {
 				t.Fatal(err)
 			}

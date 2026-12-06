@@ -340,7 +340,7 @@
   },
   {
     "file": "bridge/subscribe.go",
-    "line": 70,
+    "line": 72,
     "citation": "MRP.ts:100-108",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "at": "db021da0",
@@ -350,7 +350,7 @@
   },
   {
     "file": "bridge/subscribe.go",
-    "line": 2412,
+    "line": 2414,
     "citation": "packages/node/src/behavior/state/managed/Datasource.ts:776-796",
     "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
     "identifier": "onChange",
@@ -1169,7 +1169,7 @@
   },
   {
     "file": "cluster/camera/requestor.go",
-    "line": 419,
+    "line": 401,
     "citation": "packages/node/src/behavior/state/managed/values/ListManager.ts:461-478",
     "resolved": "packages/node/src/behavior/state/managed/values/ListManager.ts",
     "identifier": "createProxy",
@@ -1418,7 +1418,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 292,
+    "line": 288,
     "citation": "window-covering-cluster.element.ts:130-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "OperationalStatus",
@@ -1427,7 +1427,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 932,
+    "line": 928,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "db91886c",
@@ -1465,7 +1465,7 @@
   },
   {
     "file": "cluster/light/colorcontrol_set.go",
-    "line": 34,
+    "line": 36,
     "citation": "packages/node/src/behavior/Transitions.ts:455-534",
     "resolved": "packages/node/src/behavior/Transitions.ts",
     "identifier": "RemainingTime",
@@ -1584,21 +1584,12 @@
   },
   {
     "file": "cluster/measurement/measurement.go",
-    "line": 1953,
+    "line": 1913,
     "citation": "packages/model/src/standard/elements/power-source-cluster.element.ts:135",
     "resolved": "packages/model/src/standard/elements/power-source-cluster.element.ts",
     "at": "db021da0",
     "identifier": "PowerSource",
     "nearest": 19,
-    "occurrences": 3
-  },
-  {
-    "file": "cluster/media/playback.go",
-    "line": 43,
-    "citation": "media-playback.element.ts:96-98",
-    "resolved": "packages/model/src/standard/elements/media-playback.element.ts",
-    "identifier": "MediaPlayback",
-    "nearest": 20,
     "occurrences": 3
   },
   {
@@ -1658,7 +1649,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 51,
+    "line": 45,
     "citation": "ThermostatServer.ts:1526",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "randomBytes",
@@ -1667,16 +1658,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 55,
-    "citation": "ThermostatServer.ts:64-74",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "ActivePresetHandle",
-    "nearest": 201,
-    "occurrences": 13
-  },
-  {
-    "file": "cluster/thermo/presets.go",
-    "line": 224,
+    "line": 201,
     "citation": "ThermostatServer.ts:1919-1932",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1686,7 +1668,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 277,
+    "line": 254,
     "citation": "ThermostatServer.ts:1516-1537",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#validatePresetCommit",
@@ -1695,7 +1677,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 391,
+    "line": 368,
     "citation": "ThermostatServer.ts:1508-1510",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#handlePersistedPresetsChanged",
@@ -1704,7 +1686,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 398,
+    "line": 375,
     "citation": "ThermostatServer.ts:1289-1291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "AtomicChanging",
@@ -1713,7 +1695,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 409,
+    "line": 386,
     "citation": "ThermostatServer.ts:1687-1690",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "hasLocalActor",
@@ -1794,7 +1776,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 288,
+    "line": 281,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:594-603",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",
@@ -1804,7 +1786,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 340,
+    "line": 333,
     "citation": "ThermostatServer.ts:448-449",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1814,7 +1796,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1274,
+    "line": 1261,
     "citation": "ThermostatServer.ts:1104",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1824,7 +1806,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1558,
+    "line": 1545,
     "citation": "thermostat-cluster.element.ts:510-514",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1833,7 +1815,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1700,
+    "line": 1687,
     "citation": "ThermostatServer.ts:219-220",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",

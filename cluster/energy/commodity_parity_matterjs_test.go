@@ -26,7 +26,7 @@ import (
 // CommodityMeteringServer.ts:14, CommodityTariffServer.ts:17).
 func TestParityMatterJS_CommodityServers(t *testing.T) {
 	t.Parallel()
-	for features := range energy.CommodityPriceFeature(1 << 1) {
+	for features := range cp.Feature(1 << 1) {
 		for _, optional := range []bool{false, true} {
 			srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Features: features, DetailedPrice: optional, DetailedForecast: optional})
 			if err != nil {
@@ -39,7 +39,7 @@ func TestParityMatterJS_CommodityServers(t *testing.T) {
 			}
 		}
 	}
-	for features := range energy.GridConditionsFeature(1 << 1) {
+	for features := range egc.Feature(1 << 1) {
 		srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Features: features})
 		if err != nil {
 			t.Fatalf("ElectricalGridConditions 0x%X: %v", features, err)
@@ -52,7 +52,7 @@ func TestParityMatterJS_CommodityServers(t *testing.T) {
 	}
 	spectest.CheckServer(t, meter, commtr.Definition, 0)
 	built := 0
-	for features := range energy.TariffFeature(1 << 6) {
+	for features := range ct.Feature(1 << 6) {
 		srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: features})
 		if ferr := spec.CheckFeatures(ct.Definition, uint32(features)); ferr != nil {
 			if err == nil {
@@ -75,11 +75,11 @@ func TestParityMatterJS_CommodityServers(t *testing.T) {
 		deviceType datatype.DeviceTypeID
 		cluster    datatype.ClusterID
 	}{
-		{0x0513, energy.ClusterIDCommodityPrice},
-		{0x0513, energy.ClusterIDElectricalGridConditions},
-		{0x0513, energy.ClusterIDCommodityTariff},
-		{0x0514, energy.ClusterIDCommodityMetering},
-		{0x0514, energy.ClusterIDCommodityPrice},
+		{0x0513, cp.ClusterID},
+		{0x0513, egc.ClusterID},
+		{0x0513, ct.ClusterID},
+		{0x0514, commtr.ClusterID},
+		{0x0514, cp.ClusterID},
 	} {
 		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.deviceType, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer cluster 0x%04X", c.deviceType, c.cluster)

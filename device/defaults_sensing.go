@@ -36,7 +36,7 @@ func init() {
 // AmbientContextTypeSupported start from Initial.
 func newAmbientContextServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := sensing.AmbientContextConfig{
-		Features:         sensing.AmbientContextFeature(b.opts.Features),
+		Features:         acsdef.Feature(b.opts.Features),
 		ServeObjectCount: slices.Contains(b.opts.Attributes, acsdef.AttrObjectCount),
 		Clock:            b.clock,
 	}
@@ -60,7 +60,7 @@ func newAmbientContextServer(b defaultBuild) (contract.ClusterServer, error) {
 // lists the cluster (OccupancySensor).
 func newOccupancyServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := sensing.OccupancyConfig{
-		Features:   sensing.OccupancyFeature(b.opts.Features),
+		Features:   occdef.Feature(b.opts.Features),
 		Attributes: slices.Clone(b.opts.Attributes), Events: slices.Clone(b.opts.Events),
 		Clock: b.clock,
 	}

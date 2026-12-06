@@ -44,7 +44,7 @@ func TestPushOptionRules(t *testing.T) {
 	str := func(n int) string { return strings.Repeat("s", n) }
 	cases := []struct {
 		name     string
-		features camera.PushFeature
+		features padef.Feature
 		edit     func(*padef.TransportOptionsStruct)
 		want     im.StatusCode
 	}{

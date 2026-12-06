@@ -48,7 +48,7 @@ func TestTemperatureControlCommandsStoreInTheOrderTheSetterHeard(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := &gatedSetter{entered: make(chan struct{}), release: make(chan struct{})}
 		srv := newTC(t, thermo.TemperatureControlConfig{
-			Features: thermo.TemperatureControlFeatureNumber | thermo.TemperatureControlFeatureStep,
+			Features: tc.FeatureTemperatureNumber | tc.FeatureTemperatureStep,
 			Setter:   g, MinTemperature: -2000, MaxTemperature: 500, Step: 100, TemperatureSetpoint: -1800,
 		})
 		invoke := func(target int16, done chan<- error) {
@@ -83,7 +83,7 @@ func TestTemperatureControlWaitingCommandEndsWithItsContext(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := &gatedSetter{entered: make(chan struct{}), release: make(chan struct{})}
 		srv := newTC(t, thermo.TemperatureControlConfig{
-			Features: thermo.TemperatureControlFeatureNumber,
+			Features: tc.FeatureTemperatureNumber,
 			Setter:   g, MinTemperature: -2000, MaxTemperature: 500, TemperatureSetpoint: -1800,
 		})
 		doneA := make(chan error, 1)

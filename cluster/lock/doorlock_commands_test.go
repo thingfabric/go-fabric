@@ -22,7 +22,7 @@ import (
 func newLocal(t *testing.T, edit func(*lock.DoorLockConfig)) (*lock.DoorLockServer, *fakeEventEmitter) {
 	t.Helper()
 	cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
-	cfg.Features |= lock.FeatureDPS
+	cfg.Features |= lockdef.FeatureDoorPositionSensor
 	if edit != nil {
 		edit(&cfg)
 	}
@@ -155,7 +155,7 @@ func TestUserCommandStatuses(t *testing.T) {
 func TestCredentialCommandStatuses(t *testing.T) {
 	t.Parallel()
 	srv, _ := newLocal(t, func(c *lock.DoorLockConfig) {
-		c.Features |= lock.FeatureRID
+		c.Features |= lockdef.FeatureRfidCredential
 		c.NumberOfRfidUsersSupported, c.MinRfidCodeLength, c.MaxRfidCodeLength = 4, 2, 8
 	})
 	ctx := withPairFabric()

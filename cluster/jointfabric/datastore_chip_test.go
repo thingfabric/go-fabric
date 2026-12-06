@@ -29,15 +29,15 @@ import (
 // trackingSync is TrackingDelegate (:45-198).
 type trackingSync struct {
 	mu                    sync.Mutex
-	endpointsToFetch      []EndpointEntry
+	endpointsToFetch      []dsdef.DatastoreEndpointEntryStruct
 	fetchedGroupKeySetIDs []uint16
 	epochKey0, epochKey1  []byte
 
 	fetchEndpointListCalls, fetchGroupKeySetListCalls, fetchGroupKeySetCalls, fetchACLListCalls int
 
-	lastEndpointGroup *EndpointGroupIDEntry
-	lastNodeKeySet    *NodeKeySetEntry
-	lastACL           *ACLEntry
+	lastEndpointGroup *dsdef.DatastoreEndpointGroupIDEntryStruct
+	lastNodeKeySet    *dsdef.DatastoreNodeKeySetEntryStruct
+	lastACL           *dsdef.DatastoreACLEntryStruct
 	// lastBindingWrite is the last SyncEndpointBindings call.
 	lastBindingWrite *bindingWrite
 
@@ -78,14 +78,14 @@ func (s *trackingSync) reset() {
 	s.lastEndpointGroup, s.lastNodeKeySet, s.lastBindingWrite, s.lastACL = nil, nil, nil, nil
 }
 
-func (s *trackingSync) SyncEndpointGroupID(_ context.Context, _ datatype.NodeID, e EndpointGroupIDEntry) error {
+func (s *trackingSync) SyncEndpointGroupID(_ context.Context, _ datatype.NodeID, e dsdef.DatastoreEndpointGroupIDEntryStruct) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.lastEndpointGroup = &e
 	return nil
 }
 
-func (s *trackingSync) SyncNodeKeySet(_ context.Context, _ datatype.NodeID, e NodeKeySetEntry) error {
+func (s *trackingSync) SyncNodeKeySet(_ context.Context, _ datatype.NodeID, e dsdef.DatastoreNodeKeySetEntryStruct) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.lastNodeKeySet = &e
@@ -96,10 +96,10 @@ func (s *trackingSync) SyncNodeKeySet(_ context.Context, _ datatype.NodeID, e No
 type bindingWrite struct {
 	nodeID   datatype.NodeID
 	endpoint datatype.EndpointNumber
-	entries  []EndpointBindingEntry
+	entries  []dsdef.DatastoreEndpointBindingEntryStruct
 }
 
-func (s *trackingSync) SyncEndpointBindings(_ context.Context, nodeID datatype.NodeID, ep datatype.EndpointNumber, entries []EndpointBindingEntry) error {
+func (s *trackingSync) SyncEndpointBindings(_ context.Context, nodeID datatype.NodeID, ep datatype.EndpointNumber, entries []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	s.wait(&s.deferBinding)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -107,11 +107,11 @@ func (s *trackingSync) SyncEndpointBindings(_ context.Context, nodeID datatype.N
 	return nil
 }
 
-func (*trackingSync) SyncBindings(context.Context, datatype.NodeID, []EndpointBindingEntry) error {
+func (*trackingSync) SyncBindings(context.Context, datatype.NodeID, []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	return nil
 }
 
-func (s *trackingSync) SyncACL(_ context.Context, _ datatype.NodeID, e ACLEntry) error {
+func (s *trackingSync) SyncACL(_ context.Context, _ datatype.NodeID, e dsdef.DatastoreACLEntryStruct) error {
 	s.wait(&s.deferACL)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -119,22 +119,26 @@ func (s *trackingSync) SyncACL(_ context.Context, _ datatype.NodeID, e ACLEntry)
 	return nil
 }
 
-func (*trackingSync) SyncACLs(context.Context, datatype.NodeID, []ACLEntry) error { return nil }
+func (*trackingSync) SyncACLs(context.Context, datatype.NodeID, []dsdef.DatastoreACLEntryStruct) error {
+	return nil
+}
 
-func (*trackingSync) SyncGroupKeySet(context.Context, datatype.NodeID, GroupKeySet) error { return nil }
+func (*trackingSync) SyncGroupKeySet(context.Context, datatype.NodeID, dsdef.DatastoreGroupKeySetStruct) error {
+	return nil
+}
 
-func (*trackingSync) FetchEndpointBindingList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]EndpointBindingEntry, error) {
+func (*trackingSync) FetchEndpointBindingList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]dsdef.DatastoreEndpointBindingEntryStruct, error) {
 	return nil, nil
 }
 
-func (s *trackingSync) FetchEndpointList(context.Context, datatype.NodeID) ([]EndpointEntry, error) {
+func (s *trackingSync) FetchEndpointList(context.Context, datatype.NodeID) ([]dsdef.DatastoreEndpointEntryStruct, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.fetchEndpointListCalls++
 	return s.endpointsToFetch, nil
 }
 
-func (*trackingSync) FetchEndpointGroupList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]GroupEntry, error) {
+func (*trackingSync) FetchEndpointGroupList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]dsdef.DatastoreGroupInformationEntryStruct, error) {
 	return nil, nil
 }
 
@@ -145,11 +149,11 @@ func (s *trackingSync) FetchGroupKeySetList(context.Context, datatype.NodeID) ([
 	return s.fetchedGroupKeySetIDs, nil
 }
 
-func (s *trackingSync) FetchGroupKeySet(_ context.Context, _ datatype.NodeID, id uint16) (GroupKeySet, error) {
+func (s *trackingSync) FetchGroupKeySet(_ context.Context, _ datatype.NodeID, id uint16) (dsdef.DatastoreGroupKeySetStruct, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.fetchGroupKeySetCalls++
-	return GroupKeySet{
+	return dsdef.DatastoreGroupKeySetStruct{
 		GroupKeySetId: id,
 		EpochKey0:     spec.Nullable[[]byte]{Value: s.epochKey0},
 		EpochKey1:     spec.Nullable[[]byte]{Value: s.epochKey1},
@@ -157,14 +161,14 @@ func (s *trackingSync) FetchGroupKeySet(_ context.Context, _ datatype.NodeID, id
 	}, nil
 }
 
-func (s *trackingSync) FetchACLList(context.Context, datatype.NodeID) ([]ACLEntry, error) {
+func (s *trackingSync) FetchACLList(context.Context, datatype.NodeID) ([]dsdef.DatastoreACLEntryStruct, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.fetchACLListCalls++
 	return nil, nil
 }
 
-func newStore(t *testing.T, port DatastoreSync) *Datastore {
+func newStore(t *testing.T, port dsdef.DatastoreSync) *Datastore {
 	t.Helper()
 	d, err := NewDatastore(t.Context(), DatastoreConfig{Sync: port})
 	if err != nil {
@@ -244,7 +248,7 @@ func TestUpdateNodeChangesFriendlyNameAndNotifiesListener(t *testing.T) {
 func TestAddGroupKeySetEntryOwnsSpanData(t *testing.T) {
 	d := newStore(t, nil)
 	k0, k1 := []byte{0x01, 0x02, 0x03}, []byte{0x11, 0x12}
-	mustOK(t, d.AddGroupKeySetEntry(t.Context(), GroupKeySet{GroupKeySetId: 11, EpochKey0: spec.Nullable[[]byte]{Value: k0}, EpochKey1: spec.Nullable[[]byte]{Value: k1}, EpochKey2: spec.Nullable[[]byte]{Null: true}}))
+	mustOK(t, d.AddGroupKeySetEntry(t.Context(), dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 11, EpochKey0: spec.Nullable[[]byte]{Value: k0}, EpochKey1: spec.Nullable[[]byte]{Value: k1}, EpochKey2: spec.Nullable[[]byte]{Null: true}}))
 	k0[0], k1[1] = 0xEE, 0xFF
 	list := d.GroupKeySetList()
 	if len(list) != 1 {
@@ -259,7 +263,7 @@ func TestAddGroupKeySetEntryOwnsSpanData(t *testing.T) {
 func TestAddAndUpdateAdminOwnsFriendlyNameAndIcac(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	icac := []byte{0x01, 0x02, 0x03}
-	mustOK(t, d.AddAdmin(t.Context(), AdminEntry{NodeId: 100, VendorId: 55, FriendlyName: "admin-one", Icac: icac}))
+	mustOK(t, d.AddAdmin(t.Context(), dsdef.DatastoreAdministratorInformationEntryStruct{NodeId: 100, VendorId: 55, FriendlyName: "admin-one", Icac: icac}))
 	icac[0] = 0xAA
 	if a := d.AdminList(); len(a) != 1 || a[0].FriendlyName != "admin-one" || string(a[0].Icac) != "\x01\x02\x03" {
 		t.Fatalf("AdminList = %+v", a)
@@ -275,7 +279,7 @@ func TestAddAndUpdateAdminOwnsFriendlyNameAndIcac(t *testing.T) {
 // TestAddGroupAndUpdateEndpointOwnBufferBackedFriendlyNames is :325-357.
 func TestAddGroupAndUpdateEndpointOwnBufferBackedFriendlyNames(t *testing.T) {
 	d := newStore(t, newTrackingSync())
-	mustOK(t, d.AddGroup(t.Context(), AddGroupRequest{GroupId: 10, FriendlyName: "living-room", GroupKeySetId: spec.Nullable[uint16]{Value: 99}, GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView}))
+	mustOK(t, d.AddGroup(t.Context(), dsdef.AddGroupRequest{GroupId: 10, FriendlyName: "living-room", GroupKeySetId: spec.Nullable[uint16]{Value: 99}, GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView}))
 	if g := d.GroupList(); len(g) != 1 || g[0].FriendlyName != "living-room" {
 		t.Fatalf("GroupList = %+v", g)
 	}
@@ -293,7 +297,7 @@ func nullU16() spec.Nullable[uint16] { return spec.Nullable[uint16]{Null: true} 
 
 // updateGroupWithNull is :370-443: a field AddGroup stored null takes the
 // UpdateGroup's value.
-func updateGroupWithNull(t *testing.T, add AddGroupRequest, upd UpdateGroupRequest, check func(GroupEntry) bool) {
+func updateGroupWithNull(t *testing.T, add dsdef.AddGroupRequest, upd dsdef.UpdateGroupRequest, check func(dsdef.DatastoreGroupInformationEntryStruct) bool) {
 	t.Helper()
 	d := newStore(t, newTrackingSync())
 	mustOK(t, d.AddGroup(t.Context(), add))
@@ -307,25 +311,31 @@ func updateGroupWithNull(t *testing.T, add AddGroupRequest, upd UpdateGroupReque
 // TestUpdateGroupWithNullStoredGroupKeySetIDSucceeds is :370-393.
 func TestUpdateGroupWithNullStoredGroupKeySetIDSucceeds(t *testing.T) {
 	updateGroupWithNull(t,
-		AddGroupRequest{GroupId: 10, FriendlyName: "group-a", GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView},
-		UpdateGroupRequest{GroupKeySetId: spec.Nullable[uint16]{Value: 5}, GroupCat: nullU16(), GroupCatVersion: nullU16()},
-		func(g GroupEntry) bool { return !g.GroupKeySetId.Null && g.GroupKeySetId.Value == 5 })
+		dsdef.AddGroupRequest{GroupId: 10, FriendlyName: "group-a", GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView},
+		dsdef.UpdateGroupRequest{GroupKeySetId: spec.Nullable[uint16]{Value: 5}, GroupCat: nullU16(), GroupCatVersion: nullU16()},
+		func(g dsdef.DatastoreGroupInformationEntryStruct) bool {
+			return !g.GroupKeySetId.Null && g.GroupKeySetId.Value == 5
+		})
 }
 
 // TestUpdateGroupWithNullStoredGroupCATSucceeds is :395-418.
 func TestUpdateGroupWithNullStoredGroupCATSucceeds(t *testing.T) {
 	updateGroupWithNull(t,
-		AddGroupRequest{GroupId: 11, FriendlyName: "group-b", GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView},
-		UpdateGroupRequest{GroupKeySetId: nullU16(), GroupCat: spec.Nullable[uint16]{Value: 0x1234}, GroupCatVersion: nullU16()},
-		func(g GroupEntry) bool { return !g.GroupCat.Null && g.GroupCat.Value == 0x1234 })
+		dsdef.AddGroupRequest{GroupId: 11, FriendlyName: "group-b", GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView},
+		dsdef.UpdateGroupRequest{GroupKeySetId: nullU16(), GroupCat: spec.Nullable[uint16]{Value: 0x1234}, GroupCatVersion: nullU16()},
+		func(g dsdef.DatastoreGroupInformationEntryStruct) bool {
+			return !g.GroupCat.Null && g.GroupCat.Value == 0x1234
+		})
 }
 
 // TestUpdateGroupWithNullStoredGroupCATVersionSucceeds is :420-443.
 func TestUpdateGroupWithNullStoredGroupCATVersionSucceeds(t *testing.T) {
 	updateGroupWithNull(t,
-		AddGroupRequest{GroupId: 12, FriendlyName: "group-c", GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView},
-		UpdateGroupRequest{GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: spec.Nullable[uint16]{Value: 7}},
-		func(g GroupEntry) bool { return !g.GroupCatVersion.Null && g.GroupCatVersion.Value == 7 })
+		dsdef.AddGroupRequest{GroupId: 12, FriendlyName: "group-c", GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView},
+		dsdef.UpdateGroupRequest{GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: spec.Nullable[uint16]{Value: 7}},
+		func(g dsdef.DatastoreGroupInformationEntryStruct) bool {
+			return !g.GroupCatVersion.Null && g.GroupCatVersion.Value == 7
+		})
 }
 
 // TestRefreshNodeFetchesGroupKeySetsAndCommitsNode is :445-476, with the
@@ -357,7 +367,7 @@ func groupOnEndpoint(t *testing.T) (*Datastore, *trackingSync) {
 	d := newStore(t, s)
 	mustOK(t, d.AddPendingNode(t.Context(), 123, "controller-a"))
 	d.addEndpointEntry(t.Context(), 1, 123, "endpoint-a")
-	mustOK(t, d.AddGroup(t.Context(), AddGroupRequest{GroupId: 10, FriendlyName: "group-a", GroupKeySetId: spec.Nullable[uint16]{Value: 55}, GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView}))
+	mustOK(t, d.AddGroup(t.Context(), dsdef.AddGroupRequest{GroupId: 10, FriendlyName: "group-a", GroupKeySetId: spec.Nullable[uint16]{Value: 55}, GroupCat: nullU16(), GroupCatVersion: nullU16(), GroupPermission: dsdef.DatastoreAccessControlEntryPrivilegeView}))
 	mustOK(t, d.AddGroupIDToEndpointForNode(t.Context(), 123, 1, 10))
 	return d, s
 }
@@ -421,7 +431,7 @@ func nodeWithEndpoint(t *testing.T, s *trackingSync) *Datastore {
 func TestAddBindingAssignsListIdAndStoresCommittedEntry(t *testing.T) {
 	s := newTrackingSync()
 	d := nodeWithEndpoint(t, s)
-	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Node: ptr[datatype.NodeID](0x1111), Endpoint: ptr[datatype.EndpointNumber](2)}))
+	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, dsdef.DatastoreBindingTargetStruct{Node: ptr[datatype.NodeID](0x1111), Endpoint: ptr[datatype.EndpointNumber](2)}))
 	if w := s.lastBindingWrite; w == nil || w.nodeID != 123 || w.endpoint != 1 || len(w.entries) != 1 || w.entries[0].StatusEntry.State != statePending {
 		t.Fatalf("binding not pushed as the endpoint's list: %+v", w)
 	}
@@ -435,7 +445,7 @@ func TestAddBindingAssignsListIdAndStoresCommittedEntry(t *testing.T) {
 func TestRemoveBindingSyncsDeletePendingPayload(t *testing.T) {
 	s := newTrackingSync()
 	d := nodeWithEndpoint(t, s)
-	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Group: ptr[datatype.GroupID](10)}))
+	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](10)}))
 	listID := d.EndpointBindingList()[0].ListId
 	s.reset()
 	mustOK(t, d.RemoveBindingFromEndpointForNode(t.Context(), listID, 123, 1))
@@ -450,7 +460,7 @@ func TestRemoveBindingSyncsDeletePendingPayload(t *testing.T) {
 	}
 }
 
-var viewCASE = AccessControlEntry{Privilege: dsdef.DatastoreAccessControlEntryPrivilegeView, AuthMode: dsdef.DatastoreAccessControlEntryAuthModeCase, Subjects: spec.Nullable[[]uint64]{Null: true}, Targets: spec.Nullable[[]AccessControlTarget]{Null: true}}
+var viewCASE = dsdef.DatastoreAccessControlEntryStruct{Privilege: dsdef.DatastoreAccessControlEntryPrivilegeView, AuthMode: dsdef.DatastoreAccessControlEntryAuthModeCase, Subjects: spec.Nullable[[]uint64]{Null: true}, Targets: spec.Nullable[[]dsdef.DatastoreAccessControlTargetStruct]{Null: true}}
 
 // TestAddAclDeduplicatesAndRemoveAclSyncsDeletePayload is :637-666.
 func TestAddAclDeduplicatesAndRemoveAclSyncsDeletePayload(t *testing.T) {
@@ -498,7 +508,7 @@ func deferred(t *testing.T, s *trackingSync, binding bool, op func() error) (rel
 // its push waits for the held one, as the pushes to one endpoint run one
 // after the other (Datastore.pushBinding). It returns once every add
 // changed the tables; wait reports each add's result after the release.
-func addBindingsBeside(t *testing.T, d *Datastore, targets []BindingTarget) (wait func()) {
+func addBindingsBeside(t *testing.T, d *Datastore, targets []dsdef.DatastoreBindingTargetStruct) (wait func()) {
 	t.Helper()
 	errs := make(chan error, len(targets))
 	for _, b := range targets {
@@ -520,12 +530,12 @@ func TestRemoveBindingIteratorUseAfterFree(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newTrackingSync()
 		d := nodeWithEndpoint(t, s)
-		mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Node: ptr[datatype.NodeID](0x1000), Endpoint: ptr[datatype.EndpointNumber](2)}))
+		mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, dsdef.DatastoreBindingTargetStruct{Node: ptr[datatype.NodeID](0x1000), Endpoint: ptr[datatype.EndpointNumber](2)}))
 		listID0 := d.EndpointBindingList()[0].ListId
 		release := deferred(t, s, true, func() error { return d.RemoveBindingFromEndpointForNode(context.Background(), listID0, 123, 1) })
-		var targets []BindingTarget
+		var targets []dsdef.DatastoreBindingTargetStruct
 		for i := uint64(1); i <= 12; i++ {
-			targets = append(targets, BindingTarget{Node: new(datatype.NodeID(0x2000 + i)), Endpoint: ptr[datatype.EndpointNumber](2)})
+			targets = append(targets, dsdef.DatastoreBindingTargetStruct{Node: new(datatype.NodeID(0x2000 + i)), Endpoint: ptr[datatype.EndpointNumber](2)})
 		}
 		wait := addBindingsBeside(t, d, targets)
 		if n := len(d.EndpointBindingList()); n != 13 {
@@ -568,12 +578,12 @@ func TestAddBindingBackReferenceMarksWrongEntry(t *testing.T) {
 		s := newTrackingSync()
 		d := nodeWithEndpoint(t, s)
 		release := deferred(t, s, true, func() error {
-			return d.AddBindingToEndpointForNode(context.Background(), 123, 1, BindingTarget{Node: ptr[datatype.NodeID](0x1000), Endpoint: ptr[datatype.EndpointNumber](2)})
+			return d.AddBindingToEndpointForNode(context.Background(), 123, 1, dsdef.DatastoreBindingTargetStruct{Node: ptr[datatype.NodeID](0x1000), Endpoint: ptr[datatype.EndpointNumber](2)})
 		})
 		listID1 := d.EndpointBindingList()[0].ListId
-		var targets []BindingTarget
+		var targets []dsdef.DatastoreBindingTargetStruct
 		for i := uint64(2); i <= 13; i++ {
-			targets = append(targets, BindingTarget{Node: new(datatype.NodeID(0x2000 + i)), Endpoint: ptr[datatype.EndpointNumber](2)})
+			targets = append(targets, dsdef.DatastoreBindingTargetStruct{Node: new(datatype.NodeID(0x2000 + i)), Endpoint: ptr[datatype.EndpointNumber](2)})
 		}
 		wait := addBindingsBeside(t, d, targets)
 		release()
@@ -599,11 +609,11 @@ func TestOnFabricRemovedWipesDatastoreOnlyForAnchorFabric(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 1))
 	mustOK(t, d.SetAnchorNodeID(ctx, 0xABCD))
-	mustOK(t, d.AddGroupKeySetEntry(ctx, GroupKeySet{GroupKeySetId: 11, EpochKey0: spec.Nullable[[]byte]{Value: []byte{1, 2, 3}}, EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochKey2: spec.Nullable[[]byte]{Null: true}}))
-	mustOK(t, d.AddAdmin(ctx, AdminEntry{NodeId: 100, VendorId: 7, FriendlyName: "admin", Icac: []byte{0x0A, 0x0B}}))
+	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 11, EpochKey0: spec.Nullable[[]byte]{Value: []byte{1, 2, 3}}, EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochKey2: spec.Nullable[[]byte]{Null: true}}))
+	mustOK(t, d.AddAdmin(ctx, dsdef.DatastoreAdministratorInformationEntryStruct{NodeId: 100, VendorId: 7, FriendlyName: "admin", Icac: []byte{0x0A, 0x0B}}))
 	mustOK(t, d.AddPendingNode(ctx, 123, "controller"))
 	d.addEndpointEntry(ctx, 1, 123, "endpoint")
-	mustOK(t, d.AddBindingToEndpointForNode(ctx, 123, 1, BindingTarget{Group: ptr[datatype.GroupID](10)}))
+	mustOK(t, d.AddBindingToEndpointForNode(ctx, 123, 1, dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](10)}))
 	mustOK(t, d.AddACLToNode(ctx, 123, viewCASE))
 	counts := func() [6]int {
 		return [6]int{len(d.GroupKeySetList()), len(d.AdminList()), len(d.NodeList()), len(d.NodeACLList()), len(d.EndpointBindingList()), len(d.NodeEndpointList())}
@@ -621,15 +631,15 @@ func TestOnFabricRemovedWipesDatastoreOnlyForAnchorFabric(t *testing.T) {
 // fakeEntry is the minimal entry of :947-968.
 type fakeEntry struct {
 	key    int
-	status StatusEntry
+	status dsdef.DatastoreStatusEntryStruct
 }
 
-func fakeStatus(e *fakeEntry) *StatusEntry { return &e.status }
+func fakeStatus(e *fakeEntry) *dsdef.DatastoreStatusEntryStruct { return &e.status }
 
 func pending(keys ...int) []fakeEntry {
 	out := make([]fakeEntry, len(keys))
 	for i, k := range keys {
-		out[i] = fakeEntry{key: k, status: StatusEntry{State: statePending}}
+		out[i] = fakeEntry{key: k, status: dsdef.DatastoreStatusEntryStruct{State: statePending}}
 	}
 	return out
 }
@@ -639,14 +649,14 @@ func matchKey(k int) func(fakeEntry) bool { return func(e fakeEntry) bool { retu
 // TestMarkEntryCommittedIfFound is the five MarkEntryCommittedIfFoundTest
 // cases (:970-1020).
 func TestMarkEntryCommittedIfFound(t *testing.T) {
-	states := func(es []fakeEntry) []State {
-		out := make([]State, len(es))
+	states := func(es []fakeEntry) []dsdef.DatastoreStateEnum {
+		out := make([]dsdef.DatastoreStateEnum, len(es))
 		for i, e := range es {
 			out[i] = e.status.State
 		}
 		return out
 	}
-	eq := func(a, b []State) bool {
+	eq := func(a, b []dsdef.DatastoreStateEnum) bool {
 		if len(a) != len(b) {
 			return false
 		}
@@ -660,20 +670,20 @@ func TestMarkEntryCommittedIfFound(t *testing.T) {
 	t.Run("MarksMatchingEntryCommitted", func(t *testing.T) { // :970-977
 		es := pending(1)
 		markCommitted(es, fakeStatus, matchKey(1))
-		if !eq(states(es), []State{stateCommitted}) {
+		if !eq(states(es), []dsdef.DatastoreStateEnum{stateCommitted}) {
 			t.Fatal(states(es))
 		}
 	})
 	t.Run("LeavesNonMatchingEntriesUntouched", func(t *testing.T) { // :979-988
 		es := pending(1, 2, 3)
 		markCommitted(es, fakeStatus, matchKey(2))
-		if !eq(states(es), []State{statePending, stateCommitted, statePending}) {
+		if !eq(states(es), []dsdef.DatastoreStateEnum{statePending, stateCommitted, statePending}) {
 			t.Fatal(states(es))
 		}
 	})
 	t.Run("NoMatchIsNoOp", func(t *testing.T) { // :990-998
 		es := pending(1, 2)
-		if markCommitted(es, fakeStatus, matchKey(99)) || !eq(states(es), []State{statePending, statePending}) {
+		if markCommitted(es, fakeStatus, matchKey(99)) || !eq(states(es), []dsdef.DatastoreStateEnum{statePending, statePending}) {
 			t.Fatal(states(es))
 		}
 	})
@@ -685,7 +695,7 @@ func TestMarkEntryCommittedIfFound(t *testing.T) {
 	t.Run("MarksOnlyFirstMatch", func(t *testing.T) { // :1010-1020
 		es := pending(7, 7)
 		markCommitted(es, fakeStatus, matchKey(7))
-		if !eq(states(es), []State{stateCommitted, statePending}) {
+		if !eq(states(es), []dsdef.DatastoreStateEnum{stateCommitted, statePending}) {
 			t.Fatal(states(es))
 		}
 	})

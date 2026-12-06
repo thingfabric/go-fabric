@@ -49,9 +49,9 @@ func TestLevelWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 		attr          datatype.AttributeID
 		held, written any
 	}{
-		{"Options", levelcontrol.AttrOptions, uint64(0), uint64(1)},
-		{"OnLevel", levelcontrol.AttrOnLevel, uint64(100), uint64(120)},
-		{"OnLevel null", levelcontrol.AttrOnLevel, uint64(100), nil},
+		{"Options", lvldef.AttrOptions, uint64(0), uint64(1)},
+		{"OnLevel", lvldef.AttrOnLevel, uint64(100), uint64(120)},
+		{"OnLevel null", lvldef.AttrOnLevel, uint64(100), nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

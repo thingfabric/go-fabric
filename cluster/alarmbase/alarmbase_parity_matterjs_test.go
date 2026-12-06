@@ -98,12 +98,12 @@ func TestParityMatterJS_AlarmBaseDisallowed(t *testing.T) {
 // derivations' own; and the device types that offer each cluster.
 func TestParityMatterJS_AlarmBaseSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, id := range []uint32{uint32(alarmbase.ClusterIDDishwasherAlarm), uint32(alarmbase.ClusterIDRefrigeratorAlarm), uint32(alarmbase.ClusterIDTemperatureAlarm)} {
+	for _, id := range []uint32{uint32(dwa.ClusterID), uint32(rfa.ClusterID), uint32(tma.ClusterID)} {
 		js := paritytest.ClusterSnapshot(t, datatype.ClusterID(id))
 		if js.Base != "AlarmBase" {
 			t.Errorf("0x%04X derives from %q", id, js.Base)
 		}
-		for name, want := range map[string]uint32{"Mask": uint32(alarmbase.AttrMask), "Latch": uint32(alarmbase.AttrLatch), "State": uint32(alarmbase.AttrState), "Supported": uint32(alarmbase.AttrSupported)} {
+		for name, want := range map[string]uint32{"Mask": uint32(dwa.AttrMask), "Latch": uint32(dwa.AttrLatch), "State": uint32(dwa.AttrState), "Supported": uint32(dwa.AttrSupported)} {
 			if a := js.Attribute(t, name); datatype.AttributeID(a.ID) != datatype.AttributeID(want) {
 				t.Errorf("0x%04X %s id %d", id, name, a.ID)
 			}
@@ -111,13 +111,13 @@ func TestParityMatterJS_AlarmBaseSnapshot(t *testing.T) {
 		if a := js.Attribute(t, "Latch"); a.Conformance != "RESET" || a.Quality != "F" {
 			t.Errorf("0x%04X Latch %+v", id, a)
 		}
-		if c := js.Command(t, "Reset"); datatype.CommandID(c.ID) != alarmbase.CmdReset || c.Conformance != "RESET" || c.Response != "status" {
+		if c := js.Command(t, "Reset"); datatype.CommandID(c.ID) != dwa.CmdReset || c.Conformance != "RESET" || c.Response != "status" {
 			t.Errorf("0x%04X Reset %+v", id, c)
 		}
-		if c := js.Command(t, "ModifyEnabledAlarms"); datatype.CommandID(c.ID) != alarmbase.CmdModifyEnabledAlarms {
+		if c := js.Command(t, "ModifyEnabledAlarms"); datatype.CommandID(c.ID) != dwa.CmdModifyEnabledAlarms {
 			t.Errorf("0x%04X ModifyEnabledAlarms %+v", id, c)
 		}
-		if e := js.Event(t, "Notify"); datatype.EventID(e.ID) != alarmbase.EventNotify || e.Priority != "info" || e.Conformance != "M" {
+		if e := js.Event(t, "Notify"); datatype.EventID(e.ID) != dwa.EventNotify || e.Priority != "info" || e.Conformance != "M" {
 			t.Errorf("0x%04X Notify %+v", id, e)
 		}
 	}
@@ -125,9 +125,9 @@ func TestParityMatterJS_AlarmBaseSnapshot(t *testing.T) {
 		dt      datatype.DeviceTypeID
 		cluster datatype.ClusterID
 	}{
-		{0x0075, alarmbase.ClusterIDDishwasherAlarm},   // Dishwasher
-		{0x0070, alarmbase.ClusterIDRefrigeratorAlarm}, // Refrigerator
-		{0x0071, alarmbase.ClusterIDTemperatureAlarm},  // TemperatureControlledCabinet
+		{0x0075, dwa.ClusterID}, // Dishwasher
+		{0x0070, rfa.ClusterID}, // Refrigerator
+		{0x0071, tma.ClusterID}, // TemperatureControlledCabinet
 	} {
 		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer 0x%04X", c.dt, c.cluster)

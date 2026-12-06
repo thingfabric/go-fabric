@@ -59,18 +59,18 @@ type racePort struct {
 	refused []uint16
 }
 
-func (p *racePort) Offer(context.Context, clustercamera.WebRTCSession, wrdef.OfferRequest) {}
+func (p *racePort) Offer(context.Context, wrdef.WebRTCSessionStruct, wrdef.OfferRequest) {}
 
-func (p *racePort) Answer(_ context.Context, s clustercamera.WebRTCSession, sdp string) {
+func (p *racePort) Answer(_ context.Context, s wrdef.WebRTCSessionStruct, sdp string) {
 	p.svc.onSignal(Signal{Kind: SignalAnswer, Session: s, SDP: sdp})
 }
 
-func (p *racePort) IceCandidates(context.Context, clustercamera.WebRTCSession, []clustercamera.ICECandidate) {
+func (p *racePort) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
 }
 
-func (p *racePort) End(context.Context, clustercamera.WebRTCSession, uint8) {}
+func (p *racePort) End(context.Context, wrdef.WebRTCSessionStruct, uint8) {}
 
-func (p *racePort) Refused(_ context.Context, _ clustercamera.Signal, id uint16, _ datatype.FabricIndex, _ datatype.NodeID) {
+func (p *racePort) Refused(_ context.Context, _ wrdef.Signal, id uint16, _ datatype.FabricIndex, _ datatype.NodeID) {
 	p.mu.Lock()
 	p.refused = append(p.refused, id)
 	p.mu.Unlock()
@@ -310,7 +310,7 @@ func TestCameraRefusalReachesTheObserver(t *testing.T) {
 	s.sessions[sessionKey{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 9}] = sess
 	var observed []Signal
 	s.cfg.Observer.Signal = func(sig Signal) { observed = append(observed, sig) }
-	refused := Signal{Kind: SignalRefused, Refused: clustercamera.Signal("answer"), Session: wrdef.WebRTCSessionStruct{Id: 9, PeerNodeId: datatype.NodeID(psCamera), FabricIndex: datatype.FabricIndex(psFabric)}}
+	refused := Signal{Kind: SignalRefused, Refused: wrdef.Signal("answer"), Session: wrdef.WebRTCSessionStruct{Id: 9, PeerNodeId: datatype.NodeID(psCamera), FabricIndex: datatype.FabricIndex(psFabric)}}
 	s.onSignal(refused)
 	if len(observed) != 1 || observed[0].Kind != SignalRefused || observed[0].Refused != "answer" || observed[0].Session.Id != 9 {
 		t.Fatalf("observed %+v", observed)

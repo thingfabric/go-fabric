@@ -9,8 +9,9 @@ import (
 	"testing"
 	"time"
 
+	electricalpowermeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
@@ -84,7 +85,7 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 		}, nil)
 		attachSpied(r.b, r.mgr)
 		r.path = im.ConcreteAttributePath{
-			Endpoint: r.ep().ID, Cluster: measurement.ClusterElectricalPower, Attribute: epmActivePower,
+			Endpoint: r.ep().ID, Cluster: electricalpowermeasurement.ClusterID, Attribute: epmActivePower,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		}
 		sub, err := r.mgr.Subscribe(subscription.SubscribeArgs{

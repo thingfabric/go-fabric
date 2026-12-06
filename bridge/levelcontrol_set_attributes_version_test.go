@@ -57,7 +57,7 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 						HasEndpoint: true, HasCluster: true, HasAttribute: true,
 					}
 				}
-				current, onLevel := path(levelcontrol.AttrCurrentLevel), path(levelcontrol.AttrOnLevel)
+				current, onLevel := path(lvldef.AttrCurrentLevel), path(lvldef.AttrOnLevel)
 				if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 					PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 					AttributePaths: []im.ConcreteAttributePath{current, onLevel},
@@ -77,7 +77,7 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				set(map[datatype.AttributeID]any{levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60)})
+				set(map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(30), lvldef.AttrOnLevel: uint8(60)})
 				step("one SetAttributes of CurrentLevel and OnLevel", 1)
 				clk.Advance(cluster.QuietMinimumInterval)
 				step("the throttle's report after it", 1)
@@ -94,11 +94,11 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 					t.Errorf("the subscriber was reported %v, want CurrentLevel and OnLevel", reported)
 				}
 
-				set(map[datatype.AttributeID]any{levelcontrol.AttrOnLevel: uint8(70)})
-				set(map[datatype.AttributeID]any{levelcontrol.AttrCurrentLevel: uint8(40)})
+				set(map[datatype.AttributeID]any{lvldef.AttrOnLevel: uint8(70)})
+				set(map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(40)})
 				step("two separate sets", 3)
 				clk.Advance(cluster.QuietMinimumInterval)
-				set(map[datatype.AttributeID]any{levelcontrol.AttrCurrentLevel: uint8(40), levelcontrol.AttrOnLevel: uint8(70)})
+				set(map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(40), lvldef.AttrOnLevel: uint8(70)})
 				step("a set that changes nothing", 3)
 			})
 		})

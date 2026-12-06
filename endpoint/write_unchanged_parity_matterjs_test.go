@@ -32,7 +32,7 @@ import (
 // successful write, as before.
 func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 	t.Parallel()
-	light, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+	light, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
 	if err != nil {
 		t.Fatal(err)
 	}

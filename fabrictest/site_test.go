@@ -33,7 +33,7 @@ type plug struct{ srv *onoff.Server }
 
 func newPlug(t *testing.T) *plug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}

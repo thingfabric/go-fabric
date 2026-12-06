@@ -25,14 +25,25 @@ import (
 	"testing"
 	"time"
 
+	airquality "thingfabric.dev/go-fabric/cluster/spec/airquality"
+	booleanstate "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+	carbondioxideconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
+	carbonmonoxideconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/carbonmonoxideconcentrationmeasurement"
+	formaldehydeconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/formaldehydeconcentrationmeasurement"
+	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	modeselectdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	nitrogendioxideconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/nitrogendioxideconcentrationmeasurement"
+	ozoneconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/ozoneconcentrationmeasurement"
+	pm10concentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/pm10concentrationmeasurement"
+	pm1concentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/pm1concentrationmeasurement"
+	pm25concentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/pm25concentrationmeasurement"
+	radonconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/radonconcentrationmeasurement"
+	totalvolatileorganiccompoundsconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
+	valveconfigurationandcontrol "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+
 	matterbridge "thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/measurement"
-	"thingfabric.dev/go-fabric/cluster/modeselect"
 	bcdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
-	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -66,17 +77,17 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 		{
 			name:          "valve reports the head it moved by itself",
 			deviceAddress: "demo-valve-1",
-			clusterID:     valve.ClusterID,
-			attributeID:   valve.AttrCurrentState,
-			before:        uint8(valve.StateClosed),
-			after:         uint8(valve.StateOpen),
-			change:        func(*testing.T) { f.valve.reportFromDevice(valve.StateOpen) },
+			clusterID:     valveconfigurationandcontrol.ClusterID,
+			attributeID:   valveconfigurationandcontrol.AttrCurrentState,
+			before:        uint8(valveconfigurationandcontrol.ValveStateClosed),
+			after:         uint8(valveconfigurationandcontrol.ValveStateOpen),
+			change:        func(*testing.T) { f.valve.reportFromDevice(valveconfigurationandcontrol.ValveStateOpen) },
 		},
 		{
 			name:          "selector reports the knob a person turned",
 			deviceAddress: "demo-selector-1",
-			clusterID:     modeselect.ClusterID,
-			attributeID:   modeselect.AttrCurrentMode,
+			clusterID:     modeselectdef.ClusterID,
+			attributeID:   modeselectdef.AttrCurrentMode,
 			before:        brewNormal,
 			after:         brewStrong,
 			change: func(t *testing.T) {
@@ -89,8 +100,8 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 		{
 			name:          "speaker reports its own front-panel dial",
 			deviceAddress: "demo-speaker-1",
-			clusterID:     levelcontrol.ClusterID,
-			attributeID:   levelcontrol.AttrCurrentLevel,
+			clusterID:     levelcontroldef.ClusterID,
+			attributeID:   levelcontroldef.AttrCurrentLevel,
 			before:        uint8(120),
 			after:         uint8(200),
 			change:        func(*testing.T) { f.speaker.reportFromDevice(200) },
@@ -98,7 +109,7 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 		{
 			name:          "contact sensor reports the window it saw open",
 			deviceAddress: "demo-contact-1",
-			clusterID:     measurement.ClusterBooleanState,
+			clusterID:     booleanstate.ClusterID,
 			attributeID:   0x0000, // StateValue
 			before:        true,
 			after:         false,
@@ -119,13 +130,13 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 		{
 			name:          "contact sensor raises its visual alarm",
 			deviceAddress: "demo-contact-1",
-			clusterID:     boolcfg.ClusterID,
+			clusterID:     bcdef.ClusterID,
 			attributeID:   0x0003, // AlarmsActive
 			before:        uint8(0),
-			after:         uint8(boolcfg.AlarmVisual),
+			after:         uint8(bcdef.AlarmModeVisual),
 			change: func(t *testing.T) {
 				t.Helper()
-				visual := boolcfg.AlarmVisual
+				visual := bcdef.AlarmModeVisual
 				if err := f.contact.config.Set(bcdef.Patch{AlarmsActive: &visual}); err != nil {
 					t.Fatalf("SetAlarmsActive: %v", err)
 				}
@@ -366,12 +377,12 @@ func TestAirQualitySensorMountsEveryConcentrationCluster(t *testing.T) {
 	_, br := startFleetBridge(t)
 	ep := mountedEndpoint(t, br, "demo-airquality-1")
 	want := []uint32{
-		uint32(measurement.ClusterAirQuality),
-		uint32(measurement.ClusterCO2Concentration), uint32(measurement.ClusterCOConcentration),
-		uint32(measurement.ClusterNO2Concentration), uint32(measurement.ClusterOzoneConcentration),
-		uint32(measurement.ClusterPM25Concentration), uint32(measurement.ClusterFormaldehydeConcentration),
-		uint32(measurement.ClusterPM1Concentration), uint32(measurement.ClusterPM10Concentration),
-		uint32(measurement.ClusterTVOCConcentration), uint32(measurement.ClusterRadonConcentration),
+		uint32(airquality.ClusterID),
+		uint32(carbondioxideconcentrationmeasurement.ClusterID), uint32(carbonmonoxideconcentrationmeasurement.ClusterID),
+		uint32(nitrogendioxideconcentrationmeasurement.ClusterID), uint32(ozoneconcentrationmeasurement.ClusterID),
+		uint32(pm25concentrationmeasurement.ClusterID), uint32(formaldehydeconcentrationmeasurement.ClusterID),
+		uint32(pm1concentrationmeasurement.ClusterID), uint32(pm10concentrationmeasurement.ClusterID),
+		uint32(totalvolatileorganiccompoundsconcentrationmeasurement.ClusterID), uint32(radonconcentrationmeasurement.ClusterID),
 	}
 	seen := map[uint32]int{}
 	for _, srv := range endpoint.ClusterServers(ep) {

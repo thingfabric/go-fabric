@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	_ "modernc.org/sqlite"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -335,7 +337,7 @@ func (l lamp) MatterClusterServers() []contract.ClusterServer {
 
 func lampSource(t *testing.T) lamp {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
 	if err != nil {
 		t.Fatalf("onoff.New: %v", err)
 	}

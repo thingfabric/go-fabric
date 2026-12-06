@@ -60,14 +60,14 @@ type colorNode struct {
 func setupColorNode(t *testing.T) *colorNode {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	onOff, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[datatype.AttributeID]any{onoffdef.AttrOnOff: true}, Bridged: true, TimeSource: site.Clock()})
+	onOff, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Initial: map[datatype.AttributeID]any{onoffdef.AttrOnOff: true}, Bridged: true, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	hs := light.ColorModeHueSaturation
 	srv, err := light.NewColorControl(light.ColorControlServerConfig{
-		Features: light.ColorFeatureHueSaturation | light.ColorFeatureEnhancedHue | light.ColorFeatureColorLoop |
-			light.ColorFeatureXY | light.ColorFeatureColorTemperature,
+		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
+			ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 370, CoupleColorTempToLevelMinMireds: 153,
 		InitialColorMode: &hs, ManageTransitions: true, OnOff: onOff, Clock: site.Clock(),
 	})

@@ -22,7 +22,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 )
 
@@ -32,7 +31,7 @@ import (
 func transitioningLight(t *testing.T) *nodeLight {
 	t.Helper()
 	l := newNodeLight(t, nodeLightOptions{level: 1, on: true})
-	l.invoke(t, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 254, TransitionTime: nullable(u16(150))})
+	l.invoke(t, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 254, TransitionTime: nullable(u16(150))})
 	return l
 }
 

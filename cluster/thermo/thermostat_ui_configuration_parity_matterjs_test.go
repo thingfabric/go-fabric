@@ -32,7 +32,7 @@ const (
 )
 
 // keypadLockoutOf reads KeypadLockout.
-func keypadLockoutOf(t *testing.T, srv *thermo.ThermostatUIServer) thermo.KeypadLockout {
+func keypadLockoutOf(t *testing.T, srv *thermo.ThermostatUIServer) tsuic.KeypadLockoutEnum {
 	t.Helper()
 	v, ok := srv.MatterRead(tsuic.AttrKeypadLockout)
 	if !ok {
@@ -42,12 +42,12 @@ func keypadLockoutOf(t *testing.T, srv *thermo.ThermostatUIServer) thermo.Keypad
 	if !ok {
 		t.Fatalf("KeypadLockout reads %T", v)
 	}
-	return thermo.KeypadLockout(k)
+	return tsuic.KeypadLockoutEnum(k)
 }
 
 // uiSensor is ThermostatUserInterfaceConfgurationServerTest.ts:17-22: a
 // temperature sensor with the server, KeypadLockout as configured.
-func uiSensor(t *testing.T, keypadLockout *thermo.KeypadLockout) *thermo.ThermostatUIServer {
+func uiSensor(t *testing.T, keypadLockout *tsuic.KeypadLockoutEnum) *thermo.ThermostatUIServer {
 	t.Helper()
 	srv, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{KeypadLockout: keypadLockout})
 	if err != nil {

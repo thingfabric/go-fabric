@@ -46,11 +46,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
-// ClusterRevision is the ClosureControl cluster revision of the generated
-// definition. Pinned against matter.js HEAD by
-// TestParityMatterJS_ClosureControlClusterRevision.
-const ClusterRevision = closuredef.Revision
-
 // PositioningVentilationFeatureMap is the feature set a garage drive with
 // a ventilation stop advertises: Positioning plus Ventilation.
 //
@@ -90,16 +85,16 @@ var capabilityFeatures = []struct {
 	bit   closuredef.Feature
 	name  string
 	iface string
-	has   func(Mover) bool
+	has   func(closuredef.Mover) bool
 }{
-	{closuredef.FeatureMotionLatching, "MotionLatching", "closurecontrol.Latcher", func(m Mover) bool { _, ok := m.(closuredef.Latcher); return ok }},
-	{closuredef.FeatureSpeed, "Speed", "closurecontrol.SpeedMover", func(m Mover) bool { _, ok := m.(closuredef.SpeedMover); return ok }},
-	{closuredef.FeatureCalibration, "Calibration", "closurecontrol.Calibrator", func(m Mover) bool { _, ok := m.(closuredef.Calibrator); return ok }},
+	{closuredef.FeatureMotionLatching, "MotionLatching", "closurecontrol.Latcher", func(m closuredef.Mover) bool { _, ok := m.(closuredef.Latcher); return ok }},
+	{closuredef.FeatureSpeed, "Speed", "closurecontrol.SpeedMover", func(m closuredef.Mover) bool { _, ok := m.(closuredef.SpeedMover); return ok }},
+	{closuredef.FeatureCalibration, "Calibration", "closurecontrol.Calibrator", func(m closuredef.Mover) bool { _, ok := m.(closuredef.Calibrator); return ok }},
 }
 
 // servable is the feature set the server serves on m: [servedFeatures]
 // and each capability feature whose interface m implements.
-func servable(m Mover) uint32 {
+func servable(m closuredef.Mover) uint32 {
 	fm := servedFeatures
 	for _, c := range capabilityFeatures {
 		if m != nil && c.has(m) {
@@ -111,20 +106,6 @@ func servable(m Mover) uint32 {
 
 // ErrFeatureMap reports a Config.FeatureMap the server does not serve.
 var ErrFeatureMap = errors.New("closure: FeatureMap names features this server does not serve")
-
-// Mover is the drive (closurecontroldef.Mover): MoveTo applies a target
-// position the server checked, Stop halts motion.
-//
-// Either returns an error to refuse; the server maps that onto a Failure
-// status and leaves its target state untouched, so a controller that
-// could not reach the device does not see a target the device never
-// accepted.
-//
-// The mover owns the southbound urgency of the writes it performs: the
-// cluster contract carries no priority, so a host whose command queue
-// ranks by urgency names the value it wants there, where the device
-// vocabulary is already in scope.
-type Mover = closuredef.Mover
 
 // Config carries the handlers and initial state for a
 // [ControlServer].
@@ -141,7 +122,7 @@ type Config struct {
 	// interfaces the latch, the speed and Calibrate. Nil makes the
 	// commands report Failure rather than accepting a command that
 	// reaches nothing.
-	Mover Mover
+	Mover closuredef.Mover
 }
 
 // ControlServer implements
@@ -177,7 +158,7 @@ type ControlServer struct {
 	mu sync.RWMutex
 
 	inst  *specserver.Elements
-	mover Mover
+	mover closuredef.Mover
 
 	// latchModes is LatchControlModes (LT, fixed), read from the
 	// mover's [closuredef.Latcher] at construction.
@@ -818,7 +799,7 @@ func (s *ControlServer) setCurrent(tx *changetx.Tx, r currentReport) {
 	if s.secureState != nil && (prevSecure == nil || *prevSecure != *s.secureState) {
 		events = append(events, pendingEvent{
 			closuredef.EventSecureStateChanged,
-			SecureStateChangedEvent{SecureValue: *s.secureState},
+			closuredef.SecureStateChangedEvent{SecureValue: *s.secureState},
 			s.inst.EventPriority(closuredef.EventSecureStateChanged),
 		})
 	}
@@ -971,7 +952,7 @@ func (s *ControlServer) setMainState(tx *changetx.Tx, state closuredef.MainState
 		changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrMainState)
 	}
 	if prev == closuredef.MainStateMoving && state == closuredef.MainStateStopped && s.inst.Emits(closuredef.EventMovementCompleted) {
-		s.emit([]pendingEvent{{closuredef.EventMovementCompleted, MovementCompletedEvent{}, s.inst.EventPriority(closuredef.EventMovementCompleted)}})
+		s.emit([]pendingEvent{{closuredef.EventMovementCompleted, closuredef.MovementCompletedEvent{}, s.inst.EventPriority(closuredef.EventMovementCompleted)}})
 	}
 }
 

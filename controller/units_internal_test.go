@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/camera"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -87,12 +86,12 @@ func TestCameraPortFansOut(t *testing.T) {
 	got := make(chan CameraSignal, 8)
 	s := &served{listeners: map[uint64]func(CameraSignal){1: func(sig CameraSignal) { got <- sig }}}
 	p := cameraPort{s: s}
-	session := camera.WebRTCSession{Id: 7}
+	session := wrdef.WebRTCSessionStruct{Id: 7}
 	p.Offer(ctx, session, wrdef.OfferRequest{Sdp: "offer"})
 	p.Answer(ctx, session, "answer")
-	p.IceCandidates(ctx, session, []camera.ICECandidate{{Candidate: "c"}})
+	p.IceCandidates(ctx, session, []wrdef.ICECandidateStruct{{Candidate: "c"}})
 	p.End(ctx, session, 3)
-	p.Refused(ctx, camera.Signal("answer"), 7, 2, 0x55)
+	p.Refused(ctx, wrdef.Signal("answer"), 7, 2, 0x55)
 	want := []CameraSignalKind{CameraSignalOffer, CameraSignalAnswer, CameraSignalICECandidates, CameraSignalEnd, CameraSignalRefused}
 	for _, kind := range want {
 		sig := <-got
@@ -117,7 +116,7 @@ func TestCameraPortFansOut(t *testing.T) {
 				t.Fatalf("reason %d", sig.Reason)
 			}
 		case CameraSignalRefused:
-			if sig.Refused != camera.Signal("answer") || sig.Session.PeerNodeId != 0x55 || sig.Session.FabricIndex != 2 {
+			if sig.Refused != wrdef.Signal("answer") || sig.Session.PeerNodeId != 0x55 || sig.Session.FabricIndex != 2 {
 				t.Fatalf("refusal %+v", sig)
 			}
 		}
@@ -130,7 +129,7 @@ func TestCameraPortRefusalLevels(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
 	p := cameraPort{s: &served{listeners: map[uint64]func(CameraSignal){}}, log: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))}
-	want := map[camera.Signal]string{wrdef.SignalOffer: "WARN", wrdef.SignalAnswer: "WARN", wrdef.SignalIceCandidates: "INFO", wrdef.SignalEnd: "INFO"}
+	want := map[wrdef.Signal]string{wrdef.SignalOffer: "WARN", wrdef.SignalAnswer: "WARN", wrdef.SignalIceCandidates: "INFO", wrdef.SignalEnd: "INFO"}
 	for signal, level := range want {
 		buf.Reset()
 		p.Refused(context.Background(), signal, 7, 1, 0x55)

@@ -40,18 +40,6 @@ func (e OperationalErrorEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
-// MovementCompletedEvent is the field-less MovementCompleted payload,
-// generated from the definition.
-type MovementCompletedEvent = closuredef.MovementCompletedEvent
-
-// EngageStateChangedEvent is the EngageStateChanged payload, generated from
-// the definition.
-type EngageStateChangedEvent = closuredef.EngageStateChangedEvent
-
-// SecureStateChangedEvent is the SecureStateChanged payload, generated from
-// the definition.
-type SecureStateChangedEvent = closuredef.SecureStateChangedEvent
-
 // MatterEvents implements [contract.ClusterEventLister]: the events the
 // advertised feature set carries — OperationalError and SecureStateChanged
 // (M), MovementCompleted (!IS), EngageStateChanged (MO).
@@ -172,6 +160,6 @@ func (s *ControlServer) setEngaged(tx *changetx.Tx, engaged bool) {
 	s.mu.Unlock()
 	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrMainState)
 	if was != engaged {
-		s.emit([]pendingEvent{{closuredef.EventEngageStateChanged, EngageStateChangedEvent{EngageValue: engaged}, s.inst.EventPriority(closuredef.EventEngageStateChanged)}})
+		s.emit([]pendingEvent{{closuredef.EventEngageStateChanged, closuredef.EngageStateChangedEvent{EngageValue: engaged}, s.inst.EventPriority(closuredef.EventEngageStateChanged)}})
 	}
 }

@@ -35,13 +35,13 @@ func TestReadHoldsHostValuesToTheAttribute(t *testing.T) {
 			t.Errorf("attribute 0x%X reads %v before any defined state, want %v", id, v, want)
 		}
 	}
-	h.currentState, h.targetState = valve.StateOpen, valve.StateTransitioning
+	h.currentState, h.targetState = valvedef.ValveStateOpen, valvedef.ValveStateTransitioning
 	_, _ = read(uint32(valvedef.AttrCurrentState)), read(uint32(valvedef.AttrTargetState))
 	h.currentState, h.targetState = 5, 7
-	if v := read(uint32(valvedef.AttrCurrentState)); v != uint8(valve.StateOpen) {
-		t.Errorf("CurrentState reads %v after an undefined state, want the last defined %d", v, valve.StateOpen)
+	if v := read(uint32(valvedef.AttrCurrentState)); v != uint8(valvedef.ValveStateOpen) {
+		t.Errorf("CurrentState reads %v after an undefined state, want the last defined %d", v, valvedef.ValveStateOpen)
 	}
-	if v := read(uint32(valvedef.AttrTargetState)); v != uint8(valve.StateTransitioning) {
-		t.Errorf("TargetState reads %v after an undefined state, want the last defined %d", v, valve.StateTransitioning)
+	if v := read(uint32(valvedef.AttrTargetState)); v != uint8(valvedef.ValveStateTransitioning) {
+		t.Errorf("TargetState reads %v after an undefined state, want the last defined %d", v, valvedef.ValveStateTransitioning)
 	}
 }

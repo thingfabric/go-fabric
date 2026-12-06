@@ -129,8 +129,8 @@ func sameIDs(a, b []uint16) bool {
 	return true
 }
 
-func hostSession(id uint16, fabric datatype.FabricIndex) camera.ProviderSession {
-	return camera.ProviderSession{Id: id, PeerNodeId: 0x99, FabricIndex: fabric, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}}
+func hostSession(id uint16, fabric datatype.FabricIndex) wpdef.WebRTCSessionStruct {
+	return wpdef.WebRTCSessionStruct{Id: id, PeerNodeId: 0x99, FabricIndex: fabric, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}}
 }
 
 // TestProviderMaxSessionsProvideOffer (red test 1): n new sessions

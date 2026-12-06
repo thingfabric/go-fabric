@@ -494,7 +494,7 @@ func liveNodeAt(t *testing.T, path string, controllerAddr func() *net.UDPAddr) (
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}

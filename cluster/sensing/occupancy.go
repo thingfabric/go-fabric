@@ -24,17 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
-// OccupancyClusterID is the OccupancySensing cluster id.
-const OccupancyClusterID = occdef.ClusterID
-
-// Generated types the OccupancySensing server speaks.
-type (
-	// OccupancyFeature is a FeatureMap bit.
-	OccupancyFeature = occdef.Feature
-	// OccupancyHoldTimeLimits bounds HoldTime.
-	OccupancyHoldTimeLimits = occdef.HoldTimeLimitsStruct
-)
-
 // OccupancyConfig carries the construction parameters of an [Occupancy].
 // HoldTime and HoldTimeLimits are the values the host persisted or fixed
 // (the declaration's Initial).
@@ -42,7 +31,7 @@ type OccupancyConfig struct {
 	// Features is the FeatureMap: at least one detector type (OTHER, PIR,
 	// US, PHY, AIR, RAD, RFS, VIS: "O.a+"), and OccupancyEvent (OCCEVENT)
 	// for the OccupancyChanged event.
-	Features OccupancyFeature
+	Features occdef.Feature
 	// Attributes are the optional attributes served: HoldTime — which
 	// brings HoldTimeLimits and the hold timer — and the deprecated delay
 	// attributes the definition gates on it.
@@ -51,7 +40,7 @@ type OccupancyConfig struct {
 	Events []datatype.EventID
 	// HoldTimeLimits is fixed; nil is chip's empty limits, sanitised as
 	// chip's SetHoldTimeLimits does to {1, 10, 1}.
-	HoldTimeLimits *OccupancyHoldTimeLimits
+	HoldTimeLimits *occdef.HoldTimeLimitsStruct
 	// HoldTime is the value the host persisted; nil starts at
 	// HoldTimeLimits.HoldTimeDefault. A value outside the limits refuses
 	// construction with CONSTRAINT_ERROR, as matter.js validates the
@@ -181,7 +170,7 @@ var holdTimeAliases = []datatype.AttributeID{
 // type PirAndUltrasonic, Pir, else PhysicalContact. ok is false when none
 // of the three is selected; typed is false when the bitmap leaves the type
 // unset (Ultrasonic alone), as there.
-func OccupancySensorTypeFor(features OccupancyFeature) (kind occdef.OccupancySensorTypeEnum, bitmap occdef.OccupancySensorTypeBitmap, typed, ok bool) {
+func OccupancySensorTypeFor(features occdef.Feature) (kind occdef.OccupancySensorTypeEnum, bitmap occdef.OccupancySensorTypeBitmap, typed, ok bool) {
 	if features&occdef.FeaturePassiveInfrared != 0 {
 		bitmap |= occdef.OccupancySensorTypeBitmapPir
 	}
@@ -236,7 +225,7 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 		occdef.AttrOccupancySensorTypeBitmap: bitmap,
 	}
 	if o.hold {
-		var limits OccupancyHoldTimeLimits
+		var limits occdef.HoldTimeLimitsStruct
 		if cfg.HoldTimeLimits != nil {
 			limits = *cfg.HoldTimeLimits
 		}
@@ -269,14 +258,14 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 // sanitizeOccupancyLimits is chip's SetHoldTimeLimits sanitising
 // (OccupancySensingCluster.cpp:333-351): min at least 1, max at least
 // max(10, min), default clamped into them.
-func sanitizeOccupancyLimits(l OccupancyHoldTimeLimits) [3]uint16 {
+func sanitizeOccupancyLimits(l occdef.HoldTimeLimitsStruct) [3]uint16 {
 	lo := max(1, l.HoldTimeMin)
 	hi := max(10, lo, l.HoldTimeMax)
 	return [3]uint16{lo, hi, min(max(l.HoldTimeDefault, lo), hi)}
 }
 
-func (o *Occupancy) limitsValue() OccupancyHoldTimeLimits {
-	return OccupancyHoldTimeLimits{HoldTimeMin: o.limits[0], HoldTimeMax: o.limits[1], HoldTimeDefault: o.limits[2]}
+func (o *Occupancy) limitsValue() occdef.HoldTimeLimitsStruct {
+	return occdef.HoldTimeLimitsStruct{HoldTimeMin: o.limits[0], HoldTimeMax: o.limits[1], HoldTimeDefault: o.limits[2]}
 }
 
 // emitOccupancyChanged is #emitOccupancyChanged

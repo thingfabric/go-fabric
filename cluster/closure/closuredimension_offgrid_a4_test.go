@@ -8,7 +8,6 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/closure"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -25,7 +24,7 @@ func TestStepFromAnOffGridCurrentPositionAnswersFailureAfterTheHandler(t *testin
 	t.Parallel()
 	p := &panel{}
 	cfg := chipPanel(p) // Resolution 100, StepValue 1000
-	cfg.CurrentState = &closure.DimensionState{Position: pos(1234), Latch: latch(false)}
+	cfg.CurrentState = &cd.DimensionStateStruct{Position: pos(1234), Latch: latch(false)}
 	srv := newDimension(t, cfg)
 	before := srv.TargetState()
 	_, err := srv.MatterInvoke(context.Background(), cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionIncrease, NumberOfSteps: 1})

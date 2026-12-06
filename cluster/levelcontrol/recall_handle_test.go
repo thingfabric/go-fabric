@@ -10,7 +10,6 @@ import (
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -38,7 +37,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	}
 	lc.SetScenes(scenes)
 	calls := 0
-	if err := lc.Handle(levelcontrol.CmdMoveToLevel, func(context.Context, any) (any, error) { calls++; return nil, nil }); err != nil {
+	if err := lc.Handle(lvldef.CmdMoveToLevel, func(context.Context, any) (any, error) { calls++; return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
@@ -52,8 +51,8 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	}
 	add := run(0x00, scenesdef.AddSceneRequest{
 		GroupId: 0, SceneId: 1, TransitionTime: 0, SceneName: "Dim",
-		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: levelcontrol.ClusterID, AttributeValueList: []scenesdef.AttributeValuePairStruct{
-			{AttributeId: levelcontrol.AttrCurrentLevel, ValueUnsigned8: new(uint8(200))},
+		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: lvldef.ClusterID, AttributeValueList: []scenesdef.AttributeValuePairStruct{
+			{AttributeId: lvldef.AttrCurrentLevel, ValueUnsigned8: new(uint8(200))},
 		}}},
 	}).(core.SceneStatusResponse)
 	if add.Status != im.StatusSuccess {
@@ -75,7 +74,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	if !valid() {
 		t.Error("the recalled scene is not the valid current scene")
 	}
-	if _, err := lc.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 50, TransitionTime: nullable(u16(0))}); err != nil {
+	if _, err := lc.MatterInvoke(context.Background(), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 50, TransitionTime: nullable(u16(0))}); err != nil {
 		t.Fatal(err)
 	}
 	if calls != 1 || !valid() {

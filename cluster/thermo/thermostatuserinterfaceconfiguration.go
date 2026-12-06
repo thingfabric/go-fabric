@@ -38,37 +38,15 @@ import (
 //     read once, at construction, as matter.js reads it once at initialize.
 //   - KeypadLockout is NoLockout unless the state holds one (:30-32): the
 //     configured value ([ThermostatUIConfig.KeypadLockout]), or — with a
-//     [SettingStore] — the one written before a restart, which persists
+//     [tsuic.SettingStore] — the one written before a restart, which persists
 //     as matter.js persists the attribute (quality N,
 //     thermostat-user-interface-configuration.element.ts).
-
-// ClusterIDThermostatUserInterfaceConfiguration is the cluster id, from the
-// generated definition.
-const ClusterIDThermostatUserInterfaceConfiguration = tsuic.ClusterID
-
-// The ThermostatUserInterfaceConfiguration enums, from the generated
-// definition.
-type (
-	// TemperatureDisplayMode is the TemperatureDisplayModeEnum.
-	TemperatureDisplayMode = tsuic.TemperatureDisplayModeEnum
-	// KeypadLockout is the KeypadLockoutEnum.
-	KeypadLockout = tsuic.KeypadLockoutEnum
-	// ScheduleProgrammingVisibility is the
-	// ScheduleProgrammingVisibilityEnum.
-	ScheduleProgrammingVisibility = tsuic.ScheduleProgrammingVisibilityEnum
-)
-
-// TemperatureDisplayMode values.
-const (
-	TemperatureDisplayCelsius    = tsuic.TemperatureDisplayModeCelsius
-	TemperatureDisplayFahrenheit = tsuic.TemperatureDisplayModeFahrenheit
-)
 
 // ThermostatUIConfig carries the construction parameters.
 type ThermostatUIConfig struct {
 	// TemperatureDisplayMode is the initial display unit; nil takes it
 	// from UnitLocalization, else Celsius, matter.js's fallback.
-	TemperatureDisplayMode *TemperatureDisplayMode
+	TemperatureDisplayMode *tsuic.TemperatureDisplayModeEnum
 	// UnitLocalization, optional, is the UnitLocalization (0x002D) server
 	// of the same endpoint (core.NewUnitLocalization). When
 	// TemperatureDisplayMode is nil and its TemperatureUnit reads
@@ -78,14 +56,14 @@ type ThermostatUIConfig struct {
 	UnitLocalization *specserver.Server
 	// ScheduleProgrammingVisibility, when set, serves the optional
 	// attribute with this initial value; nil leaves it out.
-	ScheduleProgrammingVisibility *ScheduleProgrammingVisibility
+	ScheduleProgrammingVisibility *tsuic.ScheduleProgrammingVisibilityEnum
 	// KeypadLockout is the initial KeypadLockout; nil is NoLockout.
-	KeypadLockout *KeypadLockout
+	KeypadLockout *tsuic.KeypadLockoutEnum
 	// Settings, optional, persists KeypadLockout: a value stored there
 	// replaces KeypadLockout at construction, and every change — a
 	// controller's write or the device's own ([ThermostatUIServer.Set]) —
 	// is saved; nil keeps it in memory. Every store.Port is one.
-	Settings SettingStore
+	Settings tsuic.SettingStore
 	// SettingKey is the key KeypadLockout persists under in Settings;
 	// empty is [DefaultKeypadLockoutSetting]. An endpoint of its own needs
 	// a key of its own.
@@ -95,10 +73,6 @@ type ThermostatUIConfig struct {
 	// setting); an error refuses the write.
 	Sink specserver.Sink
 }
-
-// SettingStore is the settings table KeypadLockout persists in:
-// store.Store's GetSetting / SetSetting.
-type SettingStore = tsuic.SettingStore
 
 // DefaultKeypadLockoutSetting is the settings key KeypadLockout persists
 // under when [ThermostatUIConfig.SettingKey] is empty.
@@ -122,7 +96,7 @@ type ThermostatUIServer struct {
 type keypadSaves struct {
 	mu       chan struct{}
 	saved    string
-	settings SettingStore
+	settings tsuic.SettingStore
 	key      string
 }
 
@@ -166,14 +140,14 @@ func (p persistingSink) MatterWriteAttribute(ctx context.Context, attrID datatyp
 // else from UnitLocalization, else Celsius; KeypadLockout as stored in
 // Settings, else as configured, else NoLockout.
 func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*ThermostatUIServer, error) {
-	display := TemperatureDisplayCelsius
+	display := tsuic.TemperatureDisplayModeCelsius
 	switch {
 	case cfg.TemperatureDisplayMode != nil:
 		display = *cfg.TemperatureDisplayMode
 	case cfg.UnitLocalization != nil:
 		// matter.js ThermostatUserInterfaceConfigurationServer.ts:20-24.
 		if v, ok := cfg.UnitLocalization.MatterRead(unitdef.AttrTemperatureUnit); ok && v == any(uint8(unitdef.TempUnitFahrenheit)) {
-			display = TemperatureDisplayFahrenheit
+			display = tsuic.TemperatureDisplayModeFahrenheit
 		}
 	}
 	key := cfg.SettingKey
@@ -194,7 +168,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 			if perr != nil {
 				return nil, fmt.Errorf("thermostatuserinterfaceconfiguration: stored KeypadLockout %q: %w", v, perr)
 			}
-			keypad = KeypadLockout(n)
+			keypad = tsuic.KeypadLockoutEnum(n)
 		}
 	}
 	initial := map[datatype.AttributeID]any{

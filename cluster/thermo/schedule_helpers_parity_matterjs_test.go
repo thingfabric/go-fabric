@@ -32,8 +32,8 @@ const schedulesAttribute = tdef.AttrSchedules
 // newScheduleTransition is schedule-helpers.ts:30-49: Monday at 06:00,
 // heating 20.00 °C and cooling 26.00 °C — no setpoints when edit gives the
 // transition a preset handle (the defaults apply only off the preset path).
-func newScheduleTransition(edit ...func(*thermo.ScheduleTransition)) thermo.ScheduleTransition {
-	tr := thermo.ScheduleTransition{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: 360}
+func newScheduleTransition(edit ...func(*tdef.ScheduleTransitionStruct)) tdef.ScheduleTransitionStruct {
+	tr := tdef.ScheduleTransitionStruct{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: 360}
 	for _, e := range edit {
 		e(&tr)
 	}
@@ -41,7 +41,7 @@ func newScheduleTransition(edit ...func(*thermo.ScheduleTransition)) thermo.Sche
 		return tr
 	}
 	heat, cool := int16(2000), int16(2600)
-	out := thermo.ScheduleTransition{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: 360, HeatingSetpoint: &heat, CoolingSetpoint: &cool}
+	out := tdef.ScheduleTransitionStruct{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: 360, HeatingSetpoint: &heat, CoolingSetpoint: &cool}
 	for _, e := range edit {
 		e(&out)
 	}
@@ -50,11 +50,11 @@ func newScheduleTransition(edit ...func(*thermo.ScheduleTransition)) thermo.Sche
 
 // newSchedule is schedule-helpers.ts:55-63: a new Auto schedule — no
 // handle, one transition, not built in.
-func newSchedule(edit ...func(*thermo.Schedule)) thermo.Schedule {
-	sc := thermo.Schedule{
+func newSchedule(edit ...func(*tdef.ScheduleStruct)) tdef.ScheduleStruct {
+	sc := tdef.ScheduleStruct{
 		ScheduleHandle: spec.NullOf[[]byte](),
 		SystemMode:     tdef.SystemModeAuto,
-		Transitions:    []thermo.ScheduleTransition{newScheduleTransition()},
+		Transitions:    []tdef.ScheduleTransitionStruct{newScheduleTransition()},
 		BuiltIn:        spec.ValueOf(false),
 	}
 	for _, e := range edit {
@@ -65,56 +65,56 @@ func newSchedule(edit ...func(*thermo.Schedule)) thermo.Schedule {
 
 // The transition and schedule edits the cases use.
 
-func trDay(d tdef.ScheduleDayOfWeekBitmap) func(*thermo.ScheduleTransition) {
-	return func(tr *thermo.ScheduleTransition) { tr.DayOfWeek = d }
+func trDay(d tdef.ScheduleDayOfWeekBitmap) func(*tdef.ScheduleTransitionStruct) {
+	return func(tr *tdef.ScheduleTransitionStruct) { tr.DayOfWeek = d }
 }
 
-func trTime(minute uint16) func(*thermo.ScheduleTransition) {
-	return func(tr *thermo.ScheduleTransition) { tr.TransitionTime = minute }
+func trTime(minute uint16) func(*tdef.ScheduleTransitionStruct) {
+	return func(tr *tdef.ScheduleTransitionStruct) { tr.TransitionTime = minute }
 }
 
-func trMode(m tdef.SystemModeEnum) func(*thermo.ScheduleTransition) {
-	return func(tr *thermo.ScheduleTransition) { tr.SystemMode = &m }
+func trMode(m tdef.SystemModeEnum) func(*tdef.ScheduleTransitionStruct) {
+	return func(tr *tdef.ScheduleTransitionStruct) { tr.SystemMode = &m }
 }
 
-func trPreset(h []byte) func(*thermo.ScheduleTransition) {
-	return func(tr *thermo.ScheduleTransition) { tr.PresetHandle = &h }
+func trPreset(h []byte) func(*tdef.ScheduleTransitionStruct) {
+	return func(tr *tdef.ScheduleTransitionStruct) { tr.PresetHandle = &h }
 }
 
-func trHeat(v int16) func(*thermo.ScheduleTransition) {
-	return func(tr *thermo.ScheduleTransition) { tr.HeatingSetpoint = &v }
+func trHeat(v int16) func(*tdef.ScheduleTransitionStruct) {
+	return func(tr *tdef.ScheduleTransitionStruct) { tr.HeatingSetpoint = &v }
 }
 
-func trCool(v int16) func(*thermo.ScheduleTransition) {
-	return func(tr *thermo.ScheduleTransition) { tr.CoolingSetpoint = &v }
+func trCool(v int16) func(*tdef.ScheduleTransitionStruct) {
+	return func(tr *tdef.ScheduleTransitionStruct) { tr.CoolingSetpoint = &v }
 }
 
 // trNoHeat and trNoCool are `heatingSetpoint: undefined` / `coolingSetpoint: undefined`.
-func trNoHeat(tr *thermo.ScheduleTransition) { tr.HeatingSetpoint = nil }
-func trNoCool(tr *thermo.ScheduleTransition) { tr.CoolingSetpoint = nil }
+func trNoHeat(tr *tdef.ScheduleTransitionStruct) { tr.HeatingSetpoint = nil }
+func trNoCool(tr *tdef.ScheduleTransitionStruct) { tr.CoolingSetpoint = nil }
 
-func scHandle(h []byte) func(*thermo.Schedule) {
-	return func(sc *thermo.Schedule) { sc.ScheduleHandle = spec.ValueOf(h) }
+func scHandle(h []byte) func(*tdef.ScheduleStruct) {
+	return func(sc *tdef.ScheduleStruct) { sc.ScheduleHandle = spec.ValueOf(h) }
 }
 
-func scBuiltIn(b bool) func(*thermo.Schedule) {
-	return func(sc *thermo.Schedule) { sc.BuiltIn = spec.ValueOf(b) }
+func scBuiltIn(b bool) func(*tdef.ScheduleStruct) {
+	return func(sc *tdef.ScheduleStruct) { sc.BuiltIn = spec.ValueOf(b) }
 }
 
-func scMode(m tdef.SystemModeEnum) func(*thermo.Schedule) {
-	return func(sc *thermo.Schedule) { sc.SystemMode = m }
+func scMode(m tdef.SystemModeEnum) func(*tdef.ScheduleStruct) {
+	return func(sc *tdef.ScheduleStruct) { sc.SystemMode = m }
 }
 
-func scName(n string) func(*thermo.Schedule) {
-	return func(sc *thermo.Schedule) { sc.Name = &n }
+func scName(n string) func(*tdef.ScheduleStruct) {
+	return func(sc *tdef.ScheduleStruct) { sc.Name = &n }
 }
 
-func scPreset(h []byte) func(*thermo.Schedule) {
-	return func(sc *thermo.Schedule) { sc.PresetHandle = &h }
+func scPreset(h []byte) func(*tdef.ScheduleStruct) {
+	return func(sc *tdef.ScheduleStruct) { sc.PresetHandle = &h }
 }
 
-func scTransitions(trs ...thermo.ScheduleTransition) func(*thermo.Schedule) {
-	return func(sc *thermo.Schedule) { sc.Transitions = trs }
+func scTransitions(trs ...tdef.ScheduleTransitionStruct) func(*tdef.ScheduleStruct) {
+	return func(sc *tdef.ScheduleStruct) { sc.Transitions = trs }
 }
 
 // schedulesConfig is schedule-helpers.ts:65-98 thermostatConfig on
@@ -124,13 +124,13 @@ func scTransitions(trs ...thermo.ScheduleTransition) func(*thermo.Schedule) {
 // stored) with numberOfSchedules schedules of one Auto type supporting
 // presets and setpoints (no names, no Off), ten transitions per schedule,
 // no per-day limit, no active schedule, and schedules configured.
-func schedulesConfig(numberOfSchedules uint8, schedules []thermo.Schedule) thermo.ThermostatConfig {
-	cfg := thermostatConfig(5, []thermo.Preset{})
+func schedulesConfig(numberOfSchedules uint8, schedules []tdef.ScheduleStruct) thermo.ThermostatConfig {
+	cfg := thermostatConfig(5, []tdef.PresetStruct{})
 	cfg.Features |= thermo.ThermostatFeatureMSCH
 	cfg.NumberOfSchedules = numberOfSchedules
 	cfg.NumberOfScheduleTransitions = 10
 	cfg.NumberOfScheduleTransitionPerDay = nil
-	cfg.ScheduleTypes = []thermo.ScheduleType{{
+	cfg.ScheduleTypes = []tdef.ScheduleTypeStruct{{
 		SystemMode: tdef.SystemModeAuto, NumberOfSchedules: numberOfSchedules,
 		ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsPresets | tdef.ScheduleTypeFeaturesSupportsSetpoints,
 	}}
@@ -139,21 +139,21 @@ func schedulesConfig(numberOfSchedules uint8, schedules []thermo.Schedule) therm
 }
 
 // withScheduleTypes replaces the schedule types.
-func withScheduleTypes(cfg thermo.ThermostatConfig, types ...thermo.ScheduleType) thermo.ThermostatConfig {
+func withScheduleTypes(cfg thermo.ThermostatConfig, types ...tdef.ScheduleTypeStruct) thermo.ThermostatConfig {
 	cfg.ScheduleTypes = types
 	return cfg
 }
 
 // autoType is the Auto schedule type of n schedules with feats.
-func autoType(n uint8, feats tdef.ScheduleTypeFeaturesBitmap) thermo.ScheduleType {
-	return thermo.ScheduleType{SystemMode: tdef.SystemModeAuto, NumberOfSchedules: n, ScheduleTypeFeatures: feats}
+func autoType(n uint8, feats tdef.ScheduleTypeFeaturesBitmap) tdef.ScheduleTypeStruct {
+	return tdef.ScheduleTypeStruct{SystemMode: tdef.SystemModeAuto, NumberOfSchedules: n, ScheduleTypeFeatures: feats}
 }
 
 // heatingOnlySchedulesConfig is schedule-helpers.ts:116-137: Heating,
 // Presets and MatterScheduleConfiguration without Cooling and AutoMode,
 // HeatingOnly (derived from the features), one Heat schedule type
 // supporting setpoints, and presets as well when presets is given.
-func heatingOnlySchedulesConfig(presets []thermo.Preset) thermo.ThermostatConfig {
+func heatingOnlySchedulesConfig(presets []tdef.PresetStruct) thermo.ThermostatConfig {
 	cfg := schedulesConfig(5, nil)
 	cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureMSCH
 	cfg.MinSetpointDeadBand = nil
@@ -162,7 +162,7 @@ func heatingOnlySchedulesConfig(presets []thermo.Preset) thermo.ThermostatConfig
 		cfg.Presets = presets
 		feats |= tdef.ScheduleTypeFeaturesSupportsPresets
 	}
-	cfg.ScheduleTypes = []thermo.ScheduleType{{SystemMode: tdef.SystemModeHeat, NumberOfSchedules: 5, ScheduleTypeFeatures: feats}}
+	cfg.ScheduleTypes = []tdef.ScheduleTypeStruct{{SystemMode: tdef.SystemModeHeat, NumberOfSchedules: 5, ScheduleTypeFeatures: feats}}
 	return cfg
 }
 
@@ -187,7 +187,7 @@ func schedulesThermostatPair(t *testing.T, cfg thermo.ThermostatConfig) *thermos
 // writeSchedulesUnchecked is SchedulesAtomicWriteTest.ts:67-81: the
 // controller's whole-list write of Schedules from q — REPLACE-ALL and one
 // append per schedule — and the status of each write request.
-func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pair, schedules []thermo.Schedule) []im.StatusCode {
+func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pair, schedules []tdef.ScheduleStruct) []im.StatusCode {
 	t.Helper()
 	ctx := parityCtx(t)
 	ia, err := fabrictestseam.Connect(ctx, q)
@@ -197,7 +197,7 @@ func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pai
 	var statuses interaction.WriteStatuses
 	err = p.site.Run(ctx, func(ctx context.Context) error {
 		var werr error
-		statuses, werr = ia.Write(ctx, []interaction.WriteRequest{{Path: p.attrPath(schedulesAttribute), Value: spec.List[thermo.Schedule](schedules)}}, interaction.WriteOptions{})
+		statuses, werr = ia.Write(ctx, []interaction.WriteRequest{{Path: p.attrPath(schedulesAttribute), Value: spec.List[tdef.ScheduleStruct](schedules)}}, interaction.WriteOptions{})
 		return werr
 	})
 	if err != nil {
@@ -211,7 +211,7 @@ func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pai
 }
 
 // readSchedules reads Schedules as q (cachedSchedules, read fresh).
-func (p *thermostatPair) readSchedules(t *testing.T, q *fabrictest.Pair) []thermo.Schedule {
+func (p *thermostatPair) readSchedules(t *testing.T, q *fabrictest.Pair) []tdef.ScheduleStruct {
 	t.Helper()
 	d, err := fabrictest.Read(parityCtx(t), q, p.attrPath(schedulesAttribute))
 	if err != nil {
@@ -221,7 +221,7 @@ func (p *thermostatPair) readSchedules(t *testing.T, q *fabrictest.Pair) []therm
 	if err != nil {
 		t.Fatal(err)
 	}
-	return []thermo.Schedule(v.(spec.List[thermo.Schedule]))
+	return []tdef.ScheduleStruct(v.(spec.List[tdef.ScheduleStruct]))
 }
 
 // atomic invokes AtomicRequest of attrs from q and decodes the answer;
@@ -243,10 +243,10 @@ func (p *thermostatPair) atomic(t *testing.T, q *fabrictest.Pair, requestType ui
 // value it received, in order.
 type scheduleReports struct {
 	mu      sync.Mutex
-	reports [][]thermo.Schedule
+	reports [][]tdef.ScheduleStruct
 }
 
-func (r *scheduleReports) last() ([]thermo.Schedule, bool) {
+func (r *scheduleReports) last() ([]tdef.ScheduleStruct, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if len(r.reports) == 0 {
@@ -271,7 +271,7 @@ func (p *thermostatPair) subscribeSchedules(ctx context.Context, t *testing.T) *
 				}
 				if v, err := tdef.Definition.Attribute(schedulesAttribute).Decode(rep.Attributes[i].Value); err == nil {
 					r.mu.Lock()
-					r.reports = append(r.reports, []thermo.Schedule(v.(spec.List[thermo.Schedule])))
+					r.reports = append(r.reports, []tdef.ScheduleStruct(v.(spec.List[tdef.ScheduleStruct])))
 					r.mu.Unlock()
 				}
 			}
@@ -286,7 +286,7 @@ func (p *thermostatPair) subscribeSchedules(ctx context.Context, t *testing.T) *
 
 // writeSchedulesPaths writes schedules from the pair's controller and
 // returns the paths of the device's answer, one per write request.
-func (p *thermostatPair) writeSchedulesPaths(t *testing.T, schedules []thermo.Schedule) []im.ConcreteAttributePath {
+func (p *thermostatPair) writeSchedulesPaths(t *testing.T, schedules []tdef.ScheduleStruct) []im.ConcreteAttributePath {
 	t.Helper()
 	ctx := parityCtx(t)
 	ia, err := fabrictestseam.Connect(ctx, p.pair)
@@ -296,7 +296,7 @@ func (p *thermostatPair) writeSchedulesPaths(t *testing.T, schedules []thermo.Sc
 	var statuses interaction.WriteStatuses
 	err = p.site.Run(ctx, func(ctx context.Context) error {
 		var werr error
-		statuses, werr = ia.Write(ctx, []interaction.WriteRequest{{Path: p.attrPath(schedulesAttribute), Value: spec.List[thermo.Schedule](schedules)}}, interaction.WriteOptions{})
+		statuses, werr = ia.Write(ctx, []interaction.WriteRequest{{Path: p.attrPath(schedulesAttribute), Value: spec.List[tdef.ScheduleStruct](schedules)}}, interaction.WriteOptions{})
 		return werr
 	})
 	if err != nil {
@@ -316,10 +316,10 @@ func invokeAs(t *testing.T, p *thermostatPair, cmd datatype.CommandID, fields sp
 }
 
 // schedulesEqual reports whether a and b encode alike.
-func schedulesEqual(a, b []thermo.Schedule) bool {
-	enc := func(l []thermo.Schedule) []byte {
+func schedulesEqual(a, b []tdef.ScheduleStruct) bool {
+	enc := func(l []tdef.ScheduleStruct) []byte {
 		e := tlv.NewEncoder()
-		spec.List[thermo.Schedule](l).EncodeTLV(e, tlv.AnonymousTag())
+		spec.List[tdef.ScheduleStruct](l).EncodeTLV(e, tlv.AnonymousTag())
 		out, _ := e.Bytes()
 		return out
 	}

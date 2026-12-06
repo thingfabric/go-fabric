@@ -51,29 +51,29 @@ func TestParityMatterJS_SchedulesConfigurationTest(t *testing.T) {
 	t.Run("refuses to start with a configured schedule the write rules refuse", func(t *testing.T) {
 		t.Parallel()
 		invalid := newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))
-		if got := startupRefusal(t, schedulesConfig(5, []thermo.Schedule{invalid})); !strings.Contains(got, "must be omitted when it equals the schedule's SystemMode") {
+		if got := startupRefusal(t, schedulesConfig(5, []tdef.ScheduleStruct{invalid})); !strings.Contains(got, "must be omitted when it equals the schedule's SystemMode") {
 			t.Errorf("refusal %q, want the transition SystemMode rule", got)
 		}
 	})
 
 	t.Run("refuses to start with a configured transition closer than the configured deadband", func(t *testing.T) {
 		t.Parallel()
-		cfg := schedulesConfig(5, []thermo.Schedule{newSchedule(scTransitions(newScheduleTransition(trHeat(2000), trCool(2200))))})
+		cfg := schedulesConfig(5, []tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trHeat(2000), trCool(2200))))})
 		if got := startupRefusal(t, cfg); !strings.Contains(got, "deadband") {
 			t.Errorf("refusal %q, want the deadband rule", got)
 		}
 	})
 
 	t.Run("refuses to start with ScheduleTypes that", func(t *testing.T) {
-		auto := func(feats tdef.ScheduleTypeFeaturesBitmap) thermo.ScheduleType { return autoType(5, feats) }
+		auto := func(feats tdef.ScheduleTypeFeaturesBitmap) tdef.ScheduleTypeStruct { return autoType(5, feats) }
 		for _, c := range []struct {
 			name   string
-			types  []thermo.ScheduleType
+			types  []tdef.ScheduleTypeStruct
 			reason string
 		}{
-			{"name a systemMode twice", []thermo.ScheduleType{auto(tdef.ScheduleTypeFeaturesSupportsSetpoints), auto(tdef.ScheduleTypeFeaturesSupportsPresets)}, "more than once"},
-			{"name a systemMode other than Auto, Heat or Cool", []thermo.ScheduleType{{SystemMode: tdef.SystemModeOff, NumberOfSchedules: 5, ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsSetpoints}}, "may only name Auto, Heat or Cool"},
-			{"support neither presets nor setpoints", []thermo.ScheduleType{auto(tdef.ScheduleTypeFeaturesSupportsNames)}, "supports neither presets nor setpoints"},
+			{"name a systemMode twice", []tdef.ScheduleTypeStruct{auto(tdef.ScheduleTypeFeaturesSupportsSetpoints), auto(tdef.ScheduleTypeFeaturesSupportsPresets)}, "more than once"},
+			{"name a systemMode other than Auto, Heat or Cool", []tdef.ScheduleTypeStruct{{SystemMode: tdef.SystemModeOff, NumberOfSchedules: 5, ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsSetpoints}}, "may only name Auto, Heat or Cool"},
+			{"support neither presets nor setpoints", []tdef.ScheduleTypeStruct{auto(tdef.ScheduleTypeFeaturesSupportsNames)}, "supports neither presets nor setpoints"},
 		} {
 			t.Run(c.name, func(t *testing.T) {
 				t.Parallel()
@@ -86,7 +86,7 @@ func TestParityMatterJS_SchedulesConfigurationTest(t *testing.T) {
 
 	t.Run("starts with configured schedules the write rules accept", func(t *testing.T) {
 		t.Parallel()
-		if got := startupRefusal(t, schedulesConfig(5, []thermo.Schedule{newSchedule()})); got != "" {
+		if got := startupRefusal(t, schedulesConfig(5, []tdef.ScheduleStruct{newSchedule()})); got != "" {
 			t.Errorf("refused: %s", got)
 		}
 	})
@@ -98,8 +98,8 @@ func TestParityMatterJS_SchedulesConfigurationTest(t *testing.T) {
 		// (BD-Thermostat-HostSchedules); the port refuses a content rule
 		// instead — a transition SystemMode equal to the schedule's.
 		srv := newSchedulesServer(t, schedulesConfig(5, nil))
-		wantStatusCode(t, srv.SetSchedules([]thermo.Schedule{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}), im.StatusConstraintError, "")
-		if err := srv.SetSchedules([]thermo.Schedule{newSchedule()}); err != nil {
+		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}), im.StatusConstraintError, "")
+		if err := srv.SetSchedules([]tdef.ScheduleStruct{newSchedule()}); err != nil {
 			t.Fatal(err)
 		}
 		if got := srv.Schedules(); len(got) != 1 || len(got[0].ScheduleHandle.Value) != 16 {
@@ -116,7 +116,7 @@ func TestParityMatterJS_SchedulesConfigurationTest_Remote(t *testing.T) {
 		p := schedulesThermostatPair(t, schedulesConfig(5, nil))
 		// Schedules carries quality T, so a client may only write it inside
 		// an atomic write.
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule()}), im.StatusInvalidInState, im.StatusInvalidInState)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), im.StatusInvalidInState, im.StatusInvalidInState)
 		if got := p.srv.Schedules(); len(got) != 0 {
 			t.Fatalf("schedules %+v, want none", got)
 		}
@@ -125,7 +125,7 @@ func TestParityMatterJS_SchedulesConfigurationTest_Remote(t *testing.T) {
 		// above is the atomicity rule rather than the endpoint failing to
 		// serve the attribute at all.
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule()}), im.StatusSuccess, im.StatusSuccess)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), im.StatusSuccess, im.StatusSuccess)
 		p.atomic(t, p.pair, commitWrite, schedulesAttribute)
 		if got := p.srv.Schedules(); len(got) != 1 || len(got[0].ScheduleHandle.Value) != 16 {
 			t.Errorf("schedules %+v, want one with a 16-byte handle", got)

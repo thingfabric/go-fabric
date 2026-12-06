@@ -17,6 +17,9 @@ import (
 	"testing"
 	"time"
 
+	operationalstate "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	rvcoperationalstate "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
+
 	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 
@@ -56,7 +59,7 @@ func (h *appHarness) operationalResponse(t *testing.T, ep datatype.EndpointNumbe
 	if isStatus {
 		t.Fatalf("command 0x%02X answered status %v, want OperationalCommandResponse", cmd, status)
 	}
-	if id != opstate.CmdOperationalCommandResponse {
+	if id != operationalstate.CmdOperationalCommandResponse {
 		t.Fatalf("command 0x%02X answered command 0x%02X, want OperationalCommandResponse (0x04)", cmd, id)
 	}
 	return fields.mustChild(t, 0).mustChild(t, 0).El.Uint
@@ -85,47 +88,47 @@ func TestOperationalStateOverTheWire(t *testing.T) {
 		dev.srv = srv
 		h := newAppHarness(t, appDevice{deviceType: opstate.DeviceTypeLaundryWasher, servers: []contract.ClusterServer{srv}})
 		ep := h.endpoints[uint16(opstate.DeviceTypeLaundryWasher)]
-		const cl = opstate.ClusterIDOperationalState
+		const cl = operationalstate.ClusterID
 
 		// The structured attributes as a controller decodes them.
-		list, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, opstate.AttrOperationalStateList)
+		list, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, operationalstate.AttrOperationalStateList)
 		if len(list.Children) != 5 || list.Children[4].mustChild(t, 1).El.String != "Pre-soak" {
 			t.Errorf("OperationalStateList = %+v", list)
 		}
 		if _, ok := list.Children[0].child(1); ok {
 			t.Error("a standard state carries a label")
 		}
-		phases, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, opstate.AttrPhaseList)
+		phases, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, operationalstate.AttrPhaseList)
 		if len(phases.Children) != 3 || phases.Children[1].El.String != "wash" {
 			t.Errorf("PhaseList = %+v", phases)
 		}
-		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, opstate.AttrCountdownTime); !v.El.IsNull {
+		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, operationalstate.AttrCountdownTime); !v.El.IsNull {
 			t.Errorf("CountdownTime = %+v, want null", v.El)
 		}
-		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, opstate.AttrOperationalError); v.El.Type != tlv.TypeStructure || v.mustChild(t, 0).El.Uint != 0 {
+		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, operationalstate.AttrOperationalError); v.El.Type != tlv.TypeStructure || v.mustChild(t, 0).El.Uint != 0 {
 			t.Errorf("OperationalError = %+v, want {0: NoError}", v)
 		}
 
 		// Pause while Stopped: CommandInvalidInState, nothing moves.
-		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, opstate.CmdPause); got != uint64(opstate.ErrorCommandInvalidInState) {
+		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, operationalstate.CmdPause); got != uint64(opstate.ErrorCommandInvalidInState) {
 			t.Errorf("Pause while Stopped = 0x%02X", got)
 		}
 		// Start → Running (the device moves the state), then Pause → Paused.
-		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, opstate.CmdStart); got != 0 {
+		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, operationalstate.CmdStart); got != 0 {
 			t.Fatalf("Start = 0x%02X", got)
 		}
-		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, opstate.CmdPause); got != 0 {
+		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, operationalstate.CmdPause); got != 0 {
 			t.Fatalf("Pause = 0x%02X", got)
 		}
-		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, opstate.AttrOperationalState); v.El.Uint != uint64(opstate.StatePaused) {
+		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, operationalstate.AttrOperationalState); v.El.Uint != uint64(opstate.StatePaused) {
 			t.Errorf("OperationalState after Pause = %d", v.El.Uint)
 		}
 		// GoHome is not an OperationalState command.
-		if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), cl, opstate.CmdGoHome, nil)); !isStatus || status != im.StatusUnsupportedCommand {
+		if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), cl, rvcoperationalstate.CmdGoHome, nil)); !isStatus || status != im.StatusUnsupportedCommand {
 			t.Errorf("GoHome = %v (status %v)", status, isStatus)
 		}
 		// Writes are refused before the server: the attributes are "R V".
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), cl, opstate.AttrOperationalState, func(enc *tlv.Encoder, tag tlv.Tag) {
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), cl, operationalstate.AttrOperationalState, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 1)
 		}); st != uint64(im.StatusUnsupportedWrite) {
 			t.Errorf("OperationalState write status 0x%02X", st)
@@ -138,15 +141,15 @@ func TestOperationalStateOverTheWire(t *testing.T) {
 		if err := srv.EmitOperationCompletion(opstate.OperationCompletion{Code: opstate.ErrorUnableToCompleteOperation}); err != nil {
 			t.Fatal(err)
 		}
-		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, opstate.AttrOperationalState); v.El.Uint != uint64(opstate.StateError) {
+		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, operationalstate.AttrOperationalState); v.El.Uint != uint64(opstate.StateError) {
 			t.Errorf("OperationalState after an error = %d", v.El.Uint)
 		}
 		var gotError, gotCompletion bool
 		for _, ev := range h.readEvents(datatype.EndpointNumber(ep), cl) {
 			switch datatype.EventID(ev.id) {
-			case opstate.EventOperationalError:
+			case operationalstate.EventOperationalError:
 				gotError = ev.data.mustChild(t, 0).mustChild(t, 2).El.String == "drain blocked"
-			case opstate.EventOperationCompletion:
+			case operationalstate.EventOperationCompletion:
 				gotCompletion = ev.data.mustChild(t, 0).El.Uint == uint64(opstate.ErrorUnableToCompleteOperation)
 			}
 		}
@@ -180,24 +183,24 @@ func TestRvcOperationalStateOverTheWire(t *testing.T) {
 		dev.srv = srv
 		h := newAppHarness(t, appDevice{deviceType: opstate.DeviceTypeRoboticVacuumCleaner, servers: []contract.ClusterServer{srv, newRunMode(t, &modeDevice{})}})
 		ep := h.endpoints[uint16(opstate.DeviceTypeRoboticVacuumCleaner)]
-		const cl = opstate.ClusterIDRvcOperationalState
+		const cl = rvcoperationalstate.ClusterID
 
-		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, opstate.CmdGoHome); got != uint64(opstate.ErrorCommandInvalidInState) {
+		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, rvcoperationalstate.CmdGoHome); got != uint64(opstate.ErrorCommandInvalidInState) {
 			t.Errorf("GoHome while Docked = 0x%02X", got)
 		}
-		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, opstate.CmdPause); got != uint64(opstate.ErrorCommandInvalidInState) {
+		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, operationalstate.CmdPause); got != uint64(opstate.ErrorCommandInvalidInState) {
 			t.Errorf("Pause while Docked = 0x%02X", got)
 		}
 		if err := srv.SetOperationalState(opstate.StateRunning); err != nil {
 			t.Fatal(err)
 		}
-		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, opstate.CmdGoHome); got != 0 {
+		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, rvcoperationalstate.CmdGoHome); got != 0 {
 			t.Errorf("GoHome while Running = 0x%02X", got)
 		}
-		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, opstate.CmdResume); got != uint64(opstate.ErrorCommandInvalidInState) {
+		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, operationalstate.CmdResume); got != uint64(opstate.ErrorCommandInvalidInState) {
 			t.Errorf("Resume while SeekingCharger = 0x%02X", got)
 		}
-		for _, cmd := range []datatype.CommandID{opstate.CmdStart, opstate.CmdStop} {
+		for _, cmd := range []datatype.CommandID{operationalstate.CmdStart, operationalstate.CmdStop} {
 			if _, _, status, isStatus := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), cl, cmd, nil)); !isStatus || status != im.StatusUnsupportedCommand {
 				t.Errorf("RVC command 0x%02X = %v", cmd, status)
 			}
@@ -206,7 +209,7 @@ func TestRvcOperationalStateOverTheWire(t *testing.T) {
 		if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorStuck, Details: "left wheel"}); err != nil {
 			t.Fatal(err)
 		}
-		v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, opstate.AttrOperationalError)
+		v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, operationalstate.AttrOperationalError)
 		if v.mustChild(t, 0).El.Uint != uint64(opstate.ErrorStuck) || v.mustChild(t, 2).El.String != "left wheel" {
 			t.Errorf("OperationalError = %+v", v)
 		}
@@ -389,7 +392,7 @@ func TestOperationalStateChangesReachASubscriber(t *testing.T) {
 		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
-			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: datatype.EndpointNumber(ep), Cluster: opstate.ClusterIDOperationalState}},
+			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: datatype.EndpointNumber(ep), Cluster: operationalstate.ClusterID}},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -412,7 +415,7 @@ func TestOperationalStateChangesReachASubscriber(t *testing.T) {
 		if err := srv.SetOperationalState(opstate.StateRunning); err != nil {
 			t.Fatal(err)
 		}
-		if got := dirty(); !slices.Equal(got, []datatype.AttributeID{opstate.AttrOperationalState}) {
+		if got := dirty(); !slices.Equal(got, []datatype.AttributeID{operationalstate.AttrOperationalState}) {
 			t.Errorf("after a state change: dirty %v", got)
 		}
 		ten, nine := uint32(10), uint32(9)
@@ -422,7 +425,7 @@ func TestOperationalStateChangesReachASubscriber(t *testing.T) {
 		if err := srv.SetCountdownTime(&nine); err != nil {
 			t.Fatal(err)
 		}
-		if got := dirty(); !slices.Equal(got, []datatype.AttributeID{opstate.AttrCountdownTime}) {
+		if got := dirty(); !slices.Equal(got, []datatype.AttributeID{operationalstate.AttrCountdownTime}) {
 			t.Errorf("after null → 10 → 9 within a second: dirty %v, want CountdownTime once", got)
 		}
 	})

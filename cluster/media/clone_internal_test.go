@@ -8,6 +8,15 @@ import (
 	"errors"
 	"testing"
 
+	launcherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
+	outputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"
+	ccdef "thingfabric.dev/go-fabric/cluster/spec/contentcontrol"
+	launchdef "thingfabric.dev/go-fabric/cluster/spec/contentlauncher"
+	inputdef "thingfabric.dev/go-fabric/cluster/spec/mediainput"
+	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
+	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
+	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+
 	channeldef "thingfabric.dev/go-fabric/cluster/spec/channel"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
@@ -20,18 +29,18 @@ var errTunerRefused = errors.New("tuner refused")
 // place, through its pointers and lists, and then refuses the command.
 type cloneChannels struct{}
 
-func (cloneChannels) ChangeChannel(context.Context, *ChannelState, channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
+func (cloneChannels) ChangeChannel(context.Context, *channeldef.State, channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
 	return channeldef.ChangeChannelResponse{}, nil
 }
 
-func (cloneChannels) ChangeChannelByNumber(_ context.Context, st *ChannelState, req channeldef.ChangeChannelByNumberRequest) error {
+func (cloneChannels) ChangeChannelByNumber(_ context.Context, st *channeldef.State, req channeldef.ChangeChannelByNumberRequest) error {
 	st.CurrentChannel.MajorNumber = req.MajorNumber
 	st.ChannelList[0].MajorNumber = req.MajorNumber
 	*st.ChannelList[0].Name = "refused"
 	return errTunerRefused
 }
 
-func (cloneChannels) SkipChannel(context.Context, *ChannelState, channeldef.SkipChannelRequest) error {
+func (cloneChannels) SkipChannel(context.Context, *channeldef.State, channeldef.SkipChannelRequest) error {
 	return nil
 }
 
@@ -46,7 +55,7 @@ func TestRefusedCommandLeavesTheCommittedState(t *testing.T) {
 		Port:       cloneChannels{},
 		Features:   channeldef.FeatureChannelList,
 		Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
-		Initial: ChannelState{
+		Initial: channeldef.State{
 			ChannelList:    []channeldef.ChannelInfoStruct{{MajorNumber: 1, Name: &name}},
 			CurrentChannel: &channeldef.ChannelInfoStruct{MajorNumber: 1},
 		},
@@ -87,35 +96,35 @@ func TestRefusedCommandLeavesTheCommittedState(t *testing.T) {
 // each server's clone to a deep copy: the class guard of R2-P6-err-1460
 // (decision 142). A new stateful media server adds its state here.
 type (
-	appLauncherClone     AppLauncherState
-	outputClone          OutputState
+	appLauncherClone     launcherdef.State
+	outputClone          outputdef.State
 	appBasicClone        AppBasicState
-	contentControlClone  ContentControlState
-	channelClone         ChannelState
-	contentLauncherClone ContentLauncherState
-	inputClone           InputState
-	playbackClone        PlaybackState
-	targetClone          TargetState
-	wakeOnLanClone       WakeOnLanState
+	contentControlClone  ccdef.State
+	channelClone         channeldef.State
+	contentLauncherClone launchdef.State
+	inputClone           inputdef.State
+	playbackClone        mpdef.State
+	targetClone          targetdef.State
+	wakeOnLanClone       woldef.State
 )
 
 func (s appLauncherClone) Clone() appLauncherClone {
-	return appLauncherClone(AppLauncherState(s).Clone())
+	return appLauncherClone(launcherdef.State(s).Clone())
 }
-func (s outputClone) Clone() outputClone     { return outputClone(OutputState(s).Clone()) }
+func (s outputClone) Clone() outputClone     { return outputClone(outputdef.State(s).Clone()) }
 func (s appBasicClone) Clone() appBasicClone { return appBasicClone(AppBasicState(s).clone()) }
 func (s contentControlClone) Clone() contentControlClone {
-	return contentControlClone(ContentControlState(s).Clone())
+	return contentControlClone(ccdef.State(s).Clone())
 }
-func (s channelClone) Clone() channelClone { return channelClone(ChannelState(s).Clone()) }
+func (s channelClone) Clone() channelClone { return channelClone(channeldef.State(s).Clone()) }
 func (s contentLauncherClone) Clone() contentLauncherClone {
-	return contentLauncherClone(ContentLauncherState(s).Clone())
+	return contentLauncherClone(launchdef.State(s).Clone())
 }
-func (s inputClone) Clone() inputClone       { return inputClone(InputState(s).Clone()) }
-func (s playbackClone) Clone() playbackClone { return playbackClone(PlaybackState(s).Clone()) }
-func (s targetClone) Clone() targetClone     { return targetClone(TargetState(s).Clone()) }
+func (s inputClone) Clone() inputClone       { return inputClone(inputdef.State(s).Clone()) }
+func (s playbackClone) Clone() playbackClone { return playbackClone(mpdef.State(s).Clone()) }
+func (s targetClone) Clone() targetClone     { return targetClone(targetdef.State(s).Clone()) }
 func (s wakeOnLanClone) Clone() wakeOnLanClone {
-	return wakeOnLanClone(WakeOnLanState(s).Clone())
+	return wakeOnLanClone(woldef.State(s).Clone())
 }
 
 func TestMediaStateClonesAreDeep(t *testing.T) {

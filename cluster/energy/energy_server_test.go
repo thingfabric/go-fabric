@@ -22,11 +22,11 @@ import (
 type booster struct {
 	mu              sync.Mutex
 	boosts, cancels int
-	last            energy.BoostInfo
+	last            whm.WaterHeaterBoostInfoStruct
 	err             error
 }
 
-func (b *booster) Boost(_ context.Context, info energy.BoostInfo) error {
+func (b *booster) Boost(_ context.Context, info whm.WaterHeaterBoostInfoStruct) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.boosts++
@@ -69,11 +69,11 @@ func (e *emitter) take() []event {
 	return out
 }
 
-func newWaterHeater(t *testing.T, features energy.WaterHeaterFeature, host *booster) *energy.WaterHeaterManagementServer {
+func newWaterHeater(t *testing.T, features whm.Feature, host *booster) *energy.WaterHeaterManagementServer {
 	t.Helper()
 	srv, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{
 		Features:    features,
-		HeaterTypes: energy.HeatSourceImmersionElement1 | energy.HeatSourceImmersionElement2,
+		HeaterTypes: whm.WaterHeaterHeatSourceImmersionElement1 | whm.WaterHeaterHeatSourceImmersionElement2,
 		Initial:     energy.WaterHeaterState{TankVolume: 100, TankPercentage: 40},
 		Booster:     host,
 	})
@@ -83,15 +83,15 @@ func newWaterHeater(t *testing.T, features energy.WaterHeaterFeature, host *boos
 	return srv
 }
 
-func preferenceConfig(features energy.PreferenceFeature) energy.PreferenceConfig {
+func preferenceConfig(features ep.Feature) energy.PreferenceConfig {
 	label := func(s string) *string { return &s }
 	return energy.PreferenceConfig{
 		Features: features,
-		EnergyBalances: []energy.Balance{
+		EnergyBalances: []ep.BalanceStruct{
 			{Step: 0, Label: label("Efficient")}, {Step: 50}, {Step: 100, Label: label("Comfort")},
 		},
-		EnergyPriorities: []energy.Priority{energy.PriorityEfficiency, energy.PriorityComfort},
-		LowPowerModeSensitivities: []energy.Balance{
+		EnergyPriorities: []ep.EnergyPriorityEnum{ep.EnergyPriorityEfficiency, ep.EnergyPriorityComfort},
+		LowPowerModeSensitivities: []ep.BalanceStruct{
 			{Step: 0, Label: label("1 Minute")}, {Step: 100, Label: label("Never")},
 		},
 	}
@@ -105,7 +105,7 @@ func preferenceConfig(features energy.PreferenceFeature) energy.PreferenceConfig
 func TestBoostLifecycle(t *testing.T) {
 	t.Parallel()
 	host := &booster{}
-	srv := newWaterHeater(t, energy.WaterHeaterFeatureTankPercent, host)
+	srv := newWaterHeater(t, whm.FeatureTankPercent, host)
 	em := &emitter{}
 	srv.SetMatterEventEmitter(em)
 	srv.SetEndpoint(7)
@@ -114,11 +114,11 @@ func TestBoostLifecycle(t *testing.T) {
 	ctx := context.Background()
 
 	yes := true
-	info := energy.BoostInfo{Duration: 600, OneShot: &yes}
+	info := whm.WaterHeaterBoostInfoStruct{Duration: 600, OneShot: &yes}
 	if _, err := srv.MatterInvoke(ctx, whm.CmdBoost, whm.BoostRequest{BoostInfo: info}); err != nil {
 		t.Fatal(err)
 	}
-	if srv.BoostState() != energy.BoostStateActive || host.boosts != 1 || host.last.Duration != 600 {
+	if srv.BoostState() != whm.BoostStateActive || host.boosts != 1 || host.last.Duration != 600 {
 		t.Fatalf("after Boost: state %d, host %+v", srv.BoostState(), host)
 	}
 	evs := em.take()
@@ -134,7 +134,7 @@ func TestBoostLifecycle(t *testing.T) {
 	}
 
 	// A second boost while one runs: accepted, emitted again.
-	if _, err := srv.MatterInvoke(ctx, whm.CmdBoost, &whm.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 5}}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, whm.CmdBoost, &whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 5}}); err != nil {
 		t.Fatal(err)
 	}
 	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != whm.EventBoostStarted {
@@ -144,7 +144,7 @@ func TestBoostLifecycle(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, whm.CmdCancelBoost, whm.CancelBoostRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	if srv.BoostState() != energy.BoostStateInactive || host.cancels != 1 {
+	if srv.BoostState() != whm.BoostStateInactive || host.cancels != 1 {
 		t.Errorf("after CancelBoost: state %d, cancels %d", srv.BoostState(), host.cancels)
 	}
 	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != whm.EventBoostEnded {
@@ -160,14 +160,14 @@ func TestBoostLifecycle(t *testing.T) {
 	}
 
 	// EndBoost: the host's report that the boost ended on its own.
-	if _, err := srv.MatterInvoke(ctx, whm.CmdBoost, whm.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 5}}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 5}}); err != nil {
 		t.Fatal(err)
 	}
 	em.take()
 	if err := srv.EndBoost(); err != nil {
 		t.Fatal(err)
 	}
-	if srv.BoostState() != energy.BoostStateInactive {
+	if srv.BoostState() != whm.BoostStateInactive {
 		t.Error("EndBoost left the boost running")
 	}
 	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != whm.EventBoostEnded {
@@ -186,20 +186,20 @@ func TestBoostHostRefusal(t *testing.T) {
 	srv := newWaterHeater(t, 0, host)
 	em := &emitter{}
 	srv.SetMatterEventEmitter(em)
-	_, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 60}})
+	_, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 60}})
 	wantStatus(t, err, im.StatusInvalidInState)
-	if srv.BoostState() != energy.BoostStateInactive || len(em.take()) != 0 {
+	if srv.BoostState() != whm.BoostStateInactive || len(em.take()) != 0 {
 		t.Error("a refused Boost changed the state or emitted")
 	}
 
 	host.err = nil
-	if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 60}}); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 60}}); err != nil {
 		t.Fatal(err)
 	}
 	host.err = refusal{}
 	_, err = srv.MatterInvoke(context.Background(), whm.CmdCancelBoost, whm.CancelBoostRequest{})
 	wantStatus(t, err, im.StatusInvalidInState)
-	if srv.BoostState() != energy.BoostStateActive {
+	if srv.BoostState() != whm.BoostStateActive {
 		t.Error("a refused CancelBoost ended the boost")
 	}
 }
@@ -224,14 +224,14 @@ func (refusal) MatterStatusCode() im.StatusCode { return im.StatusInvalidInState
 // constraints hold.
 func TestWaterHeaterState(t *testing.T) {
 	t.Parallel()
-	srv := newWaterHeater(t, energy.WaterHeaterFeatureEnergyManagement|energy.WaterHeaterFeatureTankPercent, &booster{})
-	if v, _ := srv.MatterRead(whm.AttrHeaterTypes); v != uint8(energy.HeatSourceImmersionElement1|energy.HeatSourceImmersionElement2) {
+	srv := newWaterHeater(t, whm.FeatureEnergyManagement|whm.FeatureTankPercent, &booster{})
+	if v, _ := srv.MatterRead(whm.AttrHeaterTypes); v != uint8(whm.WaterHeaterHeatSourceImmersionElement1|whm.WaterHeaterHeatSourceImmersionElement2) {
 		t.Errorf("HeaterTypes = %v", v)
 	}
-	if v, _ := srv.MatterRead(whm.AttrBoostState); v != uint8(energy.BoostStateInactive) {
+	if v, _ := srv.MatterRead(whm.AttrBoostState); v != uint8(whm.BoostStateInactive) {
 		t.Errorf("BoostState = %v", v)
 	}
-	if err := srv.SetHeatDemand(energy.HeatSourceImmersionElement2); err != nil {
+	if err := srv.SetHeatDemand(whm.WaterHeaterHeatSourceImmersionElement2); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.SetTankPercentage(76); err != nil {
@@ -243,12 +243,12 @@ func TestWaterHeaterState(t *testing.T) {
 	if err := srv.SetEstimatedHeatRequired(4000); err != nil {
 		t.Fatal(err)
 	}
-	want := energy.WaterHeaterState{HeatDemand: energy.HeatSourceImmersionElement2, TankVolume: 150, EstimatedHeatRequired: 4000, TankPercentage: 76}
+	want := energy.WaterHeaterState{HeatDemand: whm.WaterHeaterHeatSourceImmersionElement2, TankVolume: 150, EstimatedHeatRequired: 4000, TankPercentage: 76}
 	if st := srv.State(); st != want {
 		t.Errorf("State %+v, want %+v", st, want)
 	}
 	for name, err := range map[string]error{
-		"demand outside types": srv.SetHeatDemand(energy.HeatSourceBoiler),
+		"demand outside types": srv.SetHeatDemand(whm.WaterHeaterHeatSourceBoiler),
 		"reserved bit":         srv.SetHeatDemand(1 << 6),
 		"percentage over 100":  srv.SetTankPercentage(101),
 		"negative energy":      srv.SetEstimatedHeatRequired(-1),
@@ -279,12 +279,12 @@ func TestWaterHeaterConfig(t *testing.T) {
 		t.Errorf("no booster: %v", err)
 	}
 	if _, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{
-		HeaterTypes: energy.HeatSourceHeatPump, Initial: energy.WaterHeaterState{HeatDemand: energy.HeatSourceBoiler}, Booster: &booster{},
+		HeaterTypes: whm.WaterHeaterHeatSourceHeatPump, Initial: energy.WaterHeaterState{HeatDemand: whm.WaterHeaterHeatSourceBoiler}, Booster: &booster{},
 	}); !errors.Is(err, energy.ErrInvalidValue) {
 		t.Errorf("demand outside types: %v", err)
 	}
 	if _, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{
-		Features: energy.WaterHeaterFeatureTankPercent, Initial: energy.WaterHeaterState{TankPercentage: 120}, Booster: &booster{},
+		Features: whm.FeatureTankPercent, Initial: energy.WaterHeaterState{TankPercentage: 120}, Booster: &booster{},
 	}); !errors.Is(err, energy.ErrInvalidValue) {
 		t.Errorf("percentage over 100: %v", err)
 	}
@@ -314,7 +314,7 @@ func (c *changer) ChangePreference(_ context.Context, attrID datatype.AttributeI
 // and construction holds the lists and indexes to the model.
 func TestEnergyPreference(t *testing.T) {
 	t.Parallel()
-	cfg := preferenceConfig(energy.PreferenceFeatureEnergyBalance)
+	cfg := preferenceConfig(ep.FeatureEnergyBalance)
 	host := &changer{}
 	cfg.Changer = host
 	cfg.CurrentEnergyBalance = 1
@@ -328,7 +328,7 @@ func TestEnergyPreference(t *testing.T) {
 	if _, ok := srv.CurrentLowPowerModeSensitivity(); ok {
 		t.Error("CurrentLowPowerModeSensitivity served without LPMS")
 	}
-	if v, ok := srv.MatterRead(ep.AttrEnergyBalances); !ok || len(v.(spec.List[energy.Balance])) != 3 {
+	if v, ok := srv.MatterRead(ep.AttrEnergyBalances); !ok || len(v.(spec.List[ep.BalanceStruct])) != 3 {
 		t.Errorf("EnergyBalances %v", v)
 	}
 	if v, _ := srv.MatterRead(ep.AttrEnergyPriorities); v == nil {
@@ -355,11 +355,11 @@ func TestEnergyPreference(t *testing.T) {
 		"sensitivity index": func(c *energy.PreferenceConfig) { c.CurrentLowPowerModeSensitivity = 2 },
 		"one balance":       func(c *energy.PreferenceConfig) { c.EnergyBalances = c.EnergyBalances[:1] },
 		"three priorities": func(c *energy.PreferenceConfig) {
-			c.EnergyPriorities = append(c.EnergyPriorities, energy.PrioritySpeed)
+			c.EnergyPriorities = append(c.EnergyPriorities, ep.EnergyPrioritySpeed)
 		},
 		"step over 100": func(c *energy.PreferenceConfig) { c.EnergyBalances[2].Step = 101 },
 	} {
-		c := preferenceConfig(energy.PreferenceFeatureEnergyBalance | energy.PreferenceFeatureLowPowerModeSensitivity)
+		c := preferenceConfig(ep.FeatureEnergyBalance | ep.FeatureLowPowerModeSensitivity)
 		mutate(&c)
 		if _, err := energy.NewEnergyPreference(c); err == nil {
 			t.Errorf("%s: accepted", name)

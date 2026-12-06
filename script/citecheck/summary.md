@@ -6,18 +6,18 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 11977 |
-| Go files citing | 1909 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3504 |
+| Citations | 11957 |
+| Go files citing | 1901 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3503 |
 | Resolved: unique suffix | 246 |
-| Resolved: unique basename | 8227 |
+| Resolved: unique basename | 8208 |
 | Checked at their own `at <sha>`, the pin | 2233 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3208 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 679 |
-| Drift-checked (the sentence names a name the file contains) | 5402 |
-| Hard-checked only | 6575 |
+| Drift-checked (the sentence names a name the file contains) | 5390 |
+| Hard-checked only | 6567 |
 | **Hard errors** | 0 |
-| **Drift** | 402 |
+| **Drift** | 400 |
 
 ## Off the pin, by commit
 
@@ -37,18 +37,18 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2789 |
+| A .ts file named without a line part | 2777 |
 | … whose sentence names another matter.js commit | 612 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 609 |
 | … checked at another matter.js commit | 319 |
 | … with a hard error at the commit it was checked at | 3 |
-| A bare line part after a .ts citation or after no file (not checked) | 3180 |
-| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1837 |
-| … naming a commit that is no matter.js commit | 884 |
-| … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 6 |
+| A bare line part after a .ts citation or after no file (not checked) | 3166 |
+| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1823 |
+| … naming a commit that is no matter.js commit | 882 |
+| … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 5 |
 
 | chip commit | chip citations |
 |---|---|
 | `443f6934` | 2 |
-| `645b267a` | 3 |
+| `645b267a` | 2 |
 | `6feac778f196483b6355d35fc529f183b293b71f` | 1 |

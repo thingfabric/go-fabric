@@ -151,7 +151,7 @@ func TestSinkEchoInTheTimedOffTick(t *testing.T) {
 	clock := newFakeClock()
 	var calls []bool
 	var srv *onoff.Server
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, TimeSource: clock, Sink: funcSink(func(_ context.Context, on bool) error {
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: clock, Sink: funcSink(func(_ context.Context, on bool) error {
 		calls = append(calls, on)
 		srv.Set(on)
 		return nil

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/thermo"
+	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 )
 
 // failOncePresetStore refuses the next save once armed, and keeps every
@@ -47,7 +47,7 @@ func (m *failOncePresetStore) SavePresets(_ context.Context, presets, active []b
 func TestClearedActivePresetReachesTheStoreAfterAFailedSave(t *testing.T) {
 	t.Parallel()
 	ps := &failOncePresetStore{}
-	cfg := thermostatConfig(5, []thermo.Preset{setpointPreset(1, 2000, 2600)})
+	cfg := thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2000, 2600)})
 	cfg.PresetStore = ps
 	srv := mustNew(t, cfg)
 	if err := activate(t, srv, []byte{1}); err != nil {

@@ -38,7 +38,7 @@
 // and a non-empty selection — Progress lists every selected area as
 // Pending. The device-side decision matter.js leaves to the
 // assertSelectServiceArea extension point (InvalidInMode, InvalidSet) is
-// the host's [Selector], asked after the default checks passed, as
+// the host's [sa.Selector], asked after the default checks passed, as
 // matter.js's own CHIP test device does (support/chip-testing/src/cluster/
 // TestServiceAreaServer.ts selectAreas).
 //
@@ -46,7 +46,7 @@
 // only its default validation (assertSkipServiceArea :238-255:
 // InvalidAreaList with nothing selected, InvalidSkippedArea for an area
 // not selected) and leaves the rest to the device, here the host's
-// [Skipper].
+// [sa.Skipper].
 //
 // EstimatedEndTime has quality Q; its reports follow the shouldEmit
 // matter.js installs (initialize :57-71): at once when it changes to or
@@ -75,90 +75,26 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// ClusterID is the ServiceArea cluster id, from the generated definition.
-const ClusterID = sa.ClusterID
-
 // DeviceTypeRoboticVacuumCleaner offers ServiceArea (optional) —
 // robotic-vacuum-cleaner.element.ts.
 const DeviceTypeRoboticVacuumCleaner datatype.DeviceTypeID = 0x0074
 
-// The ServiceArea datatypes, from the generated definition.
-type (
-	// Feature is a FeatureMap bit.
-	Feature = sa.Feature
-	// Area is one SupportedAreas entry.
-	Area = sa.AreaStruct
-	// AreaInfo is an area's description.
-	AreaInfo = sa.AreaInfoStruct
-	// LocationInfo is an AreaInfo's location description.
-	LocationInfo = sa.Locationdesc
-	// LandmarkInfo is an AreaInfo's landmark description.
-	LandmarkInfo = sa.LandmarkInfoStruct
-	// Map is one SupportedMaps entry.
-	Map = sa.MapStruct
-	// Progress is one Progress entry.
-	Progress = sa.ProgressStruct
-	// OperationalStatus is the OperationalStatusEnum of a Progress entry.
-	OperationalStatus = sa.OperationalStatusEnum
-	// SelectAreasStatus is the status a SelectAreasResponse carries.
-	SelectAreasStatus = sa.SelectAreasStatus
-	// SkipAreaStatus is the status a SkipAreaResponse carries.
-	SkipAreaStatus = sa.SkipAreaStatus
-)
-
-// Features (every one optional).
-const (
-	FeatureSelectWhileRunning = sa.FeatureSelectWhileRunning // SELRUN
-	FeatureProgressReporting  = sa.FeatureProgressReporting  // PROG
-	FeatureMaps               = sa.FeatureMaps               // MAPS
-)
-
-// Statuses.
-const (
-	SelectAreasSuccess         = sa.SelectAreasStatusSuccess
-	SelectAreasUnsupportedArea = sa.SelectAreasStatusUnsupportedArea
-	SelectAreasInvalidInMode   = sa.SelectAreasStatusInvalidInMode
-	SelectAreasInvalidSet      = sa.SelectAreasStatusInvalidSet
-
-	SkipAreaSuccess            = sa.SkipAreaStatusSuccess
-	SkipAreaInvalidAreaList    = sa.SkipAreaStatusInvalidAreaList
-	SkipAreaInvalidInMode      = sa.SkipAreaStatusInvalidInMode
-	SkipAreaInvalidSkippedArea = sa.SkipAreaStatusInvalidSkippedArea
-
-	StatusPending   = sa.OperationalStatusPending
-	StatusOperating = sa.OperationalStatusOperating
-	StatusSkipped   = sa.OperationalStatusSkipped
-	StatusCompleted = sa.OperationalStatusCompleted
-)
-
-// Selector is the device-side decision on a SelectAreas request whose
-// areas are all supported (matter.js's assertSelectServiceArea extension
-// point). areas is the request without duplicates. A non-Success status
-// is answered as is and changes nothing; an error answers FAILURE.
-type Selector = sa.Selector
-
-// Skipper carries out SkipArea for an area that is selected (matter.js's
-// assertSkipServiceArea passed). It moves the device on and updates the
-// Progress itself ([Server.SetProgress]); a non-Success status is
-// answered as is, an error answers FAILURE.
-type Skipper = sa.Skipper
-
 // Config carries the construction parameters.
 type Config struct {
 	// Features: any of SELRUN, PROG, MAPS.
-	Features Feature
+	Features sa.Feature
 	// Selector decides SelectAreas; required.
-	Selector Selector
+	Selector sa.Selector
 	// Skipper, optional, accepts SkipArea; it needs CurrentArea served or
 	// PROG ("[CurrentArea | Progress]").
-	Skipper Skipper
+	Skipper sa.Skipper
 
 	// SupportedAreas, SupportedMaps (MAPS), SelectedAreas and Progress
 	// (PROG) are the initial state.
-	SupportedAreas []Area
-	SupportedMaps  []Map
+	SupportedAreas []sa.AreaStruct
+	SupportedMaps  []sa.MapStruct
 	SelectedAreas  []uint32
-	Progress       []Progress
+	Progress       []sa.ProgressStruct
 
 	// CurrentArea serves the optional CurrentArea attribute; its initial
 	// value is InitialCurrentArea (nil: null).
@@ -211,18 +147,18 @@ type Server struct {
 	op chan struct{}
 
 	embedded cluster.DataVersionTracker
-	selector Selector
-	skipper  Skipper
+	selector sa.Selector
+	skipper  sa.Skipper
 	quiet    *cluster.Quieter
 
 	// mu guards areas, current, endTime, maps, progress and selected.
 	mu       sync.Mutex
-	areas    []Area
-	maps     []Map
+	areas    []sa.AreaStruct
+	maps     []sa.MapStruct
 	selected []uint32
 	current  *uint32
 	endTime  *uint32
-	progress []Progress
+	progress []sa.ProgressStruct
 }
 
 // Compile-time assertions.
@@ -257,7 +193,7 @@ func New(cfg Config) (*Server, error) {
 	}
 	if cfg.Skipper != nil {
 		// "[CurrentArea | Progress]".
-		if !cfg.CurrentArea && cfg.Features&FeatureProgressReporting == 0 {
+		if !cfg.CurrentArea && cfg.Features&sa.FeatureProgressReporting == 0 {
 			return nil, fmt.Errorf("%w: SkipArea needs CurrentArea or Progress", ErrConfig)
 		}
 		opts.Commands = []datatype.CommandID{sa.CmdSkipArea}
@@ -319,8 +255,8 @@ func (s *Server) checkValue(attrID datatype.AttributeID, v any) error {
 }
 
 // checkMaps is matter.js #assertSupportedMaps (:75-92).
-func (s *Server) checkMaps(maps []Map) error {
-	if err := s.checkValue(sa.AttrSupportedMaps, spec.List[Map](maps)); err != nil {
+func (s *Server) checkMaps(maps []sa.MapStruct) error {
+	if err := s.checkValue(sa.AttrSupportedMaps, spec.List[sa.MapStruct](maps)); err != nil {
 		return err
 	}
 	ids := map[uint32]bool{}
@@ -339,8 +275,8 @@ func (s *Server) checkMaps(maps []Map) error {
 
 // checkAreas is matter.js #assertSupportedAreas (:94-147), against the
 // maps the server holds.
-func (s *Server) checkAreas(areas []Area) error {
-	if err := s.checkValue(sa.AttrSupportedAreas, spec.List[Area](areas)); err != nil {
+func (s *Server) checkAreas(areas []sa.AreaStruct) error {
+	if err := s.checkValue(sa.AttrSupportedAreas, spec.List[sa.AreaStruct](areas)); err != nil {
 		return err
 	}
 	if len(areas) == 0 {
@@ -402,7 +338,7 @@ func (s *Server) checkAreas(areas []Area) error {
 
 // mapHeld reports whether id is a SupportedMaps entry.
 func (s *Server) mapHeld(id uint32) bool {
-	return slices.ContainsFunc(s.maps, func(m Map) bool { return m.MapId == id })
+	return slices.ContainsFunc(s.maps, func(m sa.MapStruct) bool { return m.MapId == id })
 }
 
 // sameMap is matter.js's `otherArea.mapId !== mapId` negated: null equals
@@ -416,7 +352,7 @@ func sameMap(a, b spec.Nullable[uint32]) bool {
 
 // sameAreaInfo is matter.js's isDeepEqual of two AreaInfo values: a null
 // field equals only a null field.
-func sameAreaInfo(a, b AreaInfo) bool {
+func sameAreaInfo(a, b sa.AreaInfoStruct) bool {
 	if a.LocationInfo.Null != b.LocationInfo.Null || a.LandmarkInfo.Null != b.LandmarkInfo.Null {
 		return false
 	}
@@ -444,7 +380,7 @@ func sameNullable[T comparable](a, b spec.Nullable[T]) bool {
 
 // supported reports whether id is a SupportedAreas entry.
 func (s *Server) supported(id uint32) bool {
-	return slices.ContainsFunc(s.areas, func(a Area) bool { return a.AreaId == id })
+	return slices.ContainsFunc(s.areas, func(a sa.AreaStruct) bool { return a.AreaId == id })
 }
 
 // checkSelected is matter.js #assertSelectedAreas (:149-160).
@@ -474,8 +410,8 @@ func (s *Server) checkCurrent(id *uint32) error {
 }
 
 // checkProgress is matter.js #assertProgress (:174-185).
-func (s *Server) checkProgress(progress []Progress) error {
-	if err := s.checkValue(sa.AttrProgress, spec.List[Progress](progress)); err != nil {
+func (s *Server) checkProgress(progress []sa.ProgressStruct) error {
+	if err := s.checkValue(sa.AttrProgress, spec.List[sa.ProgressStruct](progress)); err != nil {
 		return err
 	}
 	seen := map[uint32]bool{}
@@ -559,9 +495,9 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	defer s.mu.Unlock()
 	switch attrID {
 	case sa.AttrSupportedAreas:
-		return spec.List[Area](slices.Clone(s.areas)), true
+		return spec.List[sa.AreaStruct](slices.Clone(s.areas)), true
 	case sa.AttrSupportedMaps:
-		return spec.List[Map](slices.Clone(s.maps)), true
+		return spec.List[sa.MapStruct](slices.Clone(s.maps)), true
 	case sa.AttrSelectedAreas:
 		return append([]uint32{}, s.selected...), true
 	case sa.AttrCurrentArea:
@@ -570,7 +506,7 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 		return nullable(s.endTime), true
 	}
 	// Progress, the last attribute Serves admits.
-	return spec.List[Progress](deepcopy.Each(s.progress)), true
+	return spec.List[sa.ProgressStruct](deepcopy.Each(s.progress)), true
 }
 
 // nullable is a nullable uint32 in its read form: nil for null.
@@ -651,7 +587,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 		if !s.supported(id) {
 			s.mu.Unlock()
 			return sa.SelectAreasResponse{
-				Status:     SelectAreasUnsupportedArea,
+				Status:     sa.SelectAreasStatusUnsupportedArea,
 				StatusText: fmt.Sprintf("AreaID %d is not in the supported areas list", id),
 			}, nil
 		}
@@ -664,7 +600,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 	if err != nil {
 		return nil, fmt.Errorf("servicearea: SelectAreas: %w", err)
 	}
-	if status != SelectAreasSuccess {
+	if status != sa.SelectAreasStatusSuccess {
 		return sa.SelectAreasResponse{Status: status, StatusText: text}, nil
 	}
 	changed := []datatype.AttributeID{sa.AttrSelectedAreas}
@@ -676,23 +612,23 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 		if !s.supported(id) {
 			s.mu.Unlock()
 			return sa.SelectAreasResponse{
-				Status:     SelectAreasUnsupportedArea,
+				Status:     sa.SelectAreasStatusUnsupportedArea,
 				StatusText: fmt.Sprintf("AreaID %d left the supported areas list while the device took the selection", id),
 			}, nil
 		}
 	}
 	s.selected = validated
 	if s.Serves(sa.AttrProgress) && len(validated) > 0 {
-		progress := make([]Progress, 0, len(validated))
+		progress := make([]sa.ProgressStruct, 0, len(validated))
 		for _, id := range validated {
-			progress = append(progress, Progress{AreaId: id, Status: StatusPending})
+			progress = append(progress, sa.ProgressStruct{AreaId: id, Status: sa.OperationalStatusPending})
 		}
 		s.progress = progress
 		changed = append(changed, sa.AttrProgress)
 	}
 	s.mu.Unlock()
 	s.changed(nil, changed...)
-	return sa.SelectAreasResponse{Status: SelectAreasSuccess, StatusText: text}, nil
+	return sa.SelectAreasResponse{Status: sa.SelectAreasStatusSuccess, StatusText: text}, nil
 }
 
 // skipArea is matter.js's assertSkipServiceArea (:238-255), then the
@@ -703,10 +639,10 @@ func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 	s.mu.Unlock()
 	switch {
 	case none:
-		return sa.SkipAreaResponse{Status: SkipAreaInvalidAreaList}, nil
+		return sa.SkipAreaResponse{Status: sa.SkipAreaStatusInvalidAreaList}, nil
 	case !selected:
 		return sa.SkipAreaResponse{
-			Status:     SkipAreaInvalidSkippedArea,
+			Status:     sa.SkipAreaStatusInvalidSkippedArea,
 			StatusText: fmt.Sprintf("AreaID %d is not in the selected areas list", area),
 		}, nil
 	}
@@ -719,7 +655,7 @@ func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 
 // SetSupportedAreas records the device's area list; it is refused when it
 // breaks #assertSupportedAreas.
-func (s *Server) SetSupportedAreas(areas []Area) error {
+func (s *Server) SetSupportedAreas(areas []sa.AreaStruct) error {
 	s.mu.Lock()
 	if err := s.checkAreas(areas); err != nil {
 		s.mu.Unlock()
@@ -743,7 +679,7 @@ func (s *Server) SetSupportedAreas(areas []Area) error {
 // whole-list setter): every area keeps naming a SupportedMaps entry
 // (R2-P6-fsm-1593). The removed areas are lost without an error; a host
 // that moves to other maps sets the maps, then the areas.
-func (s *Server) SetSupportedMaps(maps []Map) error {
+func (s *Server) SetSupportedMaps(maps []sa.MapStruct) error {
 	if !s.Serves(sa.AttrSupportedMaps) {
 		return fmt.Errorf("%w: SupportedMaps needs MAPS", ErrConfig)
 	}
@@ -754,7 +690,7 @@ func (s *Server) SetSupportedMaps(maps []Map) error {
 	}
 	var gone []uint32
 	for _, a := range s.areas {
-		if len(maps) == 0 && len(s.maps) > 0 || !a.MapId.Null && !slices.ContainsFunc(maps, func(m Map) bool { return m.MapId == a.MapId.Value }) {
+		if len(maps) == 0 && len(s.maps) > 0 || !a.MapId.Null && !slices.ContainsFunc(maps, func(m sa.MapStruct) bool { return m.MapId == a.MapId.Value }) {
 			gone = append(gone, a.AreaId)
 		}
 	}
@@ -838,7 +774,7 @@ func (s *Server) setEstimatedEndTime(tx *changetx.Tx, t *uint32) error {
 
 // SetProgress records the device's progress (PROG); it is refused when it
 // breaks #assertProgress.
-func (s *Server) SetProgress(progress []Progress) error {
+func (s *Server) SetProgress(progress []sa.ProgressStruct) error {
 	if !s.Serves(sa.AttrProgress) {
 		return fmt.Errorf("%w: Progress needs PROG", ErrConfig)
 	}
@@ -875,10 +811,10 @@ func (s *Server) removeAreaLocked(areaID uint32) []datatype.AttributeID {
 		changed = append(changed, sa.AttrCurrentArea)
 	}
 	if s.Serves(sa.AttrProgress) {
-		s.progress = slices.DeleteFunc(slices.Clone(s.progress), func(p Progress) bool { return p.AreaId == areaID })
+		s.progress = slices.DeleteFunc(slices.Clone(s.progress), func(p sa.ProgressStruct) bool { return p.AreaId == areaID })
 		changed = append(changed, sa.AttrProgress)
 	}
-	s.areas = slices.DeleteFunc(slices.Clone(s.areas), func(a Area) bool { return a.AreaId == areaID })
+	s.areas = slices.DeleteFunc(slices.Clone(s.areas), func(a sa.AreaStruct) bool { return a.AreaId == areaID })
 	return changed
 }
 
@@ -900,7 +836,7 @@ func (s *Server) report(changed []datatype.AttributeID) {
 // db91886c).
 func (s *Server) RemoveSupportedMapsEntry(mapID uint32) {
 	s.mu.Lock()
-	idx := slices.IndexFunc(s.maps, func(m Map) bool { return m.MapId == mapID })
+	idx := slices.IndexFunc(s.maps, func(m sa.MapStruct) bool { return m.MapId == mapID })
 	if idx < 0 {
 		s.mu.Unlock()
 		return

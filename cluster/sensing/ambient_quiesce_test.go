@@ -21,7 +21,7 @@ func TestAmbientContextMatterQuiesce(t *testing.T) {
 	t.Parallel()
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{
-		Features: sensing.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), AmbientContextTypeSupported: []sensing.SemanticTag{haFall}, Clock: clk,
+		Features: def.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: clk,
 	})
 	var q contract.ClusterQuiescer = c
 	if err := c.AddDetection(detect(haFall)); err != nil {

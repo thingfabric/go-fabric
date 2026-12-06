@@ -17,7 +17,7 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := filter.NewHepaFilterMonitoring(filter.Config{
-		Features: filter.FeatureCondition | filter.FeatureWarning, DegradationDirection: hepa.DegradationDirectionDown,
+		Features: hepa.FeatureCondition | hepa.FeatureWarning, DegradationDirection: hepa.DegradationDirectionDown,
 	})
 	if err != nil {
 		t.Fatal(err)

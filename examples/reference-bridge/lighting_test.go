@@ -30,20 +30,20 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lvl, _ := d.Server(levelcontrol.ClusterID).(*levelcontrol.Server)
+		lvl, _ := d.Server(lvldef.ClusterID).(*levelcontrol.Server)
 		cc, _ := d.Server(0x0300).(*light.ColorControlServer)
 		if lvl == nil || cc == nil {
 			t.Fatal("the ceiling light mounts no LevelControl or ColorControl server")
 		}
 		ctx := context.Background()
 		tenths := uint16(20)
-		if _, err := lvl.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 227, TransitionTime: nullable(&tenths)}); err != nil {
+		if _, err := lvl.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 227, TransitionTime: nullable(&tenths)}); err != nil {
 			t.Fatal(err)
 		}
 		if !lamp.isOn() {
 			t.Fatal("MoveToLevelWithOnOff left the light off")
 		}
-		if v, _ := lvl.MatterRead(levelcontrol.AttrRemainingTime); v != uint16(20) {
+		if v, _ := lvl.MatterRead(lvldef.AttrRemainingTime); v != uint16(20) {
 			t.Errorf("RemainingTime = %v, want 20", v)
 		}
 		time.Sleep(time.Second)

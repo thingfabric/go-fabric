@@ -59,7 +59,7 @@ func snapshotCapabilities() []csdef.SnapshotCapabilitiesStruct {
 	}
 }
 
-var supportedStreamUsages = []camera.StreamUsage{csdef.StreamUsageLiveView, csdef.StreamUsageRecording}
+var supportedStreamUsages = []csdef.StreamUsageEnum{csdef.StreamUsageLiveView, csdef.StreamUsageRecording}
 
 // dummyJPEG is the start of the mock's image (:251-260).
 var dummyJPEG = []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0xFF, 0xD9}
@@ -71,13 +71,13 @@ type mockStreams struct {
 	mu                          sync.Mutex
 	videos, audios, snapshots   int
 	videoN, audioN, snapshotN   int
-	allocated                   []camera.StreamAllocationAction
+	allocated                   []csdef.StreamAllocationAction
 	captureErr                  error
 	image                       []byte
 	videoModified, snapModified int
 }
 
-func (m *mockStreams) VideoStreamAllocate(_ context.Context, args camera.VideoStream) (uint16, error) {
+func (m *mockStreams) VideoStreamAllocate(_ context.Context, args csdef.VideoStreamStruct) (uint16, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !slices.ContainsFunc(rateDistortionTradeOffPoints(), func(p csdef.RateDistortionTradeOffPointsStruct) bool { return p.Codec == args.VideoCodec }) {
@@ -91,7 +91,7 @@ func (m *mockStreams) VideoStreamAllocate(_ context.Context, args camera.VideoSt
 	return uint16(m.videoN), nil //nolint:gosec // a test's counter
 }
 
-func (m *mockStreams) VideoStreamAllocated(_ context.Context, _ camera.VideoStream, action camera.StreamAllocationAction) {
+func (m *mockStreams) VideoStreamAllocated(_ context.Context, _ csdef.VideoStreamStruct, action csdef.StreamAllocationAction) {
 	m.mu.Lock()
 	m.allocated = append(m.allocated, action)
 	m.mu.Unlock()
@@ -111,7 +111,7 @@ func (m *mockStreams) VideoStreamDeallocate(context.Context, uint16) error {
 	return nil
 }
 
-func (m *mockStreams) AudioStreamAllocate(_ context.Context, args camera.AudioStream) (uint16, error) {
+func (m *mockStreams) AudioStreamAllocate(_ context.Context, args csdef.AudioStreamStruct) (uint16, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.audios >= 1 {
@@ -134,7 +134,7 @@ func (m *mockStreams) AudioStreamDeallocate(context.Context, uint16) error {
 	return nil
 }
 
-func (m *mockStreams) SnapshotStreamAllocate(_ context.Context, args camera.SnapshotStream) (uint16, error) {
+func (m *mockStreams) SnapshotStreamAllocate(_ context.Context, args csdef.SnapshotStreamStruct) (uint16, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.snapshots >= 1 {
@@ -162,26 +162,26 @@ func (m *mockStreams) SnapshotStreamDeallocate(context.Context, uint16) error {
 	return nil
 }
 
-func (m *mockStreams) CaptureSnapshot(_ context.Context, _ *uint16, res camera.VideoResolution) (camera.SnapshotImage, error) {
+func (m *mockStreams) CaptureSnapshot(_ context.Context, _ *uint16, res csdef.VideoResolutionStruct) (csdef.CaptureSnapshotResponse, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.captureErr != nil {
-		return camera.SnapshotImage{}, m.captureErr
+		return csdef.CaptureSnapshotResponse{}, m.captureErr
 	}
 	data := dummyJPEG
 	if m.image != nil {
 		data = m.image
 	}
-	return camera.SnapshotImage{Data: slices.Clone(data), ImageCodec: csdef.ImageCodecJpeg, Resolution: res}, nil
+	return csdef.CaptureSnapshotResponse{Data: slices.Clone(data), ImageCodec: csdef.ImageCodecJpeg, Resolution: res}, nil
 }
 
 // chipAvStreamConfig is MakeInitArguments (:85-125) and
 // InitializeCameraAVSMDefaults (:291-314).
 func chipAvStreamConfig(m *mockStreams) camera.AvStreamConfig {
 	return camera.AvStreamConfig{
-		Features: camera.FeatureVideo | camera.FeatureAudio | camera.FeatureSnapshot | camera.FeatureSpeaker |
-			camera.FeatureImageControl | camera.FeaturePrivacy | camera.FeatureWatermark | camera.FeatureHighDynamicRange |
-			camera.FeatureNightVision,
+		Features: csdef.FeatureVideo | csdef.FeatureAudio | csdef.FeatureSnapshot | csdef.FeatureSpeaker |
+			csdef.FeatureImageControl | csdef.FeaturePrivacy | csdef.FeatureWatermark | csdef.FeatureHighDynamicRange |
+			csdef.FeatureNightVision,
 		Attributes: []datatype.AttributeID{
 			csdef.AttrHardPrivacyModeOn, csdef.AttrMicrophoneAgcEnabled, csdef.AttrImageRotation,
 			csdef.AttrImageFlipHorizontal, csdef.AttrImageFlipVertical, csdef.AttrStatusLightEnabled, csdef.AttrStatusLightBrightness,
@@ -441,31 +441,31 @@ func TestChipAvStreamAttributes(t *testing.T) { //nolint:funlen // one subtest p
 		}},
 		{"TestReadSupportedStreamUsages", ":577-589", func(t *testing.T, a *camera.AvStream) {
 			t.Helper()
-			if l := readStream[[]camera.StreamUsage](t, a, csdef.AttrSupportedStreamUsages); len(l) != 2 {
+			if l := readStream[[]csdef.StreamUsageEnum](t, a, csdef.AttrSupportedStreamUsages); len(l) != 2 {
 				t.Fatalf("SupportedStreamUsages %v", l)
 			}
 		}},
 		{"TestReadAllocatedVideoStreams", ":591-603", func(t *testing.T, a *camera.AvStream) {
 			t.Helper()
-			if l := readStream[[]camera.VideoStream](t, a, csdef.AttrAllocatedVideoStreams); len(l) != 0 {
+			if l := readStream[[]csdef.VideoStreamStruct](t, a, csdef.AttrAllocatedVideoStreams); len(l) != 0 {
 				t.Fatalf("AllocatedVideoStreams %v", l)
 			}
 		}},
 		{"TestReadAllocatedAudioStreams", ":605-617", func(t *testing.T, a *camera.AvStream) {
 			t.Helper()
-			if l := readStream[[]camera.AudioStream](t, a, csdef.AttrAllocatedAudioStreams); len(l) != 0 {
+			if l := readStream[[]csdef.AudioStreamStruct](t, a, csdef.AttrAllocatedAudioStreams); len(l) != 0 {
 				t.Fatalf("AllocatedAudioStreams %v", l)
 			}
 		}},
 		{"TestReadAllocatedSnapshotStreams", ":619-631", func(t *testing.T, a *camera.AvStream) {
 			t.Helper()
-			if l := readStream[[]camera.SnapshotStream](t, a, csdef.AttrAllocatedSnapshotStreams); len(l) != 0 {
+			if l := readStream[[]csdef.SnapshotStreamStruct](t, a, csdef.AttrAllocatedSnapshotStreams); len(l) != 0 {
 				t.Fatalf("AllocatedSnapshotStreams %v", l)
 			}
 		}},
 		{"TestReadStreamUsagePriorities", ":633-645", func(t *testing.T, a *camera.AvStream) {
 			t.Helper()
-			if l := readStream[[]camera.StreamUsage](t, a, csdef.AttrStreamUsagePriorities); len(l) != 2 {
+			if l := readStream[[]csdef.StreamUsageEnum](t, a, csdef.AttrStreamUsagePriorities); len(l) != 2 {
 				t.Fatalf("StreamUsagePriorities %v", l)
 			}
 		}},
@@ -727,7 +727,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		for _, wm := range []bool{true, false} {
 			_, st = invokeStream(a, csdef.CmdVideoStreamModify, csdef.VideoStreamModifyRequest{VideoStreamId: id, WatermarkEnabled: bptr(wm)})
 			wantCode(t, "modify", st, im.StatusSuccess)
-			l := readStream[[]camera.VideoStream](t, a, csdef.AttrAllocatedVideoStreams)
+			l := readStream[[]csdef.VideoStreamStruct](t, a, csdef.AttrAllocatedVideoStreams)
 			if len(l) != 1 || l[0].VideoStreamId != id || l[0].WatermarkEnabled == nil || *l[0].WatermarkEnabled != wm {
 				t.Fatalf("streams %+v", l)
 			}
@@ -787,7 +787,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		for _, wm := range []bool{true, false} {
 			_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: id, WatermarkEnabled: bptr(wm)})
 			wantCode(t, "modify", st, im.StatusSuccess)
-			l := readStream[[]camera.SnapshotStream](t, a, csdef.AttrAllocatedSnapshotStreams)
+			l := readStream[[]csdef.SnapshotStreamStruct](t, a, csdef.AttrAllocatedSnapshotStreams)
 			if len(l) != 1 || l[0].SnapshotStreamId != id || l[0].WatermarkEnabled == nil || *l[0].WatermarkEnabled != wm {
 				t.Fatalf("streams %+v", l)
 			}
@@ -797,12 +797,12 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 	})
 	t.Run("TestSetStreamPrioritiesCommand", func(t *testing.T) { // :1432-1523
 		a, _ := newChipAvStream(t)
-		set := func(p ...camera.StreamUsage) im.StatusCode {
+		set := func(p ...csdef.StreamUsageEnum) im.StatusCode {
 			_, st := invokeStream(a, csdef.CmdSetStreamPriorities, csdef.SetStreamPrioritiesRequest{StreamPriorities: p})
 			return st
 		}
 		wantCode(t, "Recording, LiveView", set(csdef.StreamUsageRecording, csdef.StreamUsageLiveView), im.StatusSuccess)
-		if l := readStream[[]camera.StreamUsage](t, a, csdef.AttrStreamUsagePriorities); !slices.Equal(l, []camera.StreamUsage{csdef.StreamUsageRecording, csdef.StreamUsageLiveView}) {
+		if l := readStream[[]csdef.StreamUsageEnum](t, a, csdef.AttrStreamUsagePriorities); !slices.Equal(l, []csdef.StreamUsageEnum{csdef.StreamUsageRecording, csdef.StreamUsageLiveView}) {
 			t.Fatalf("priorities %v", l)
 		}
 		wantCode(t, "unknown 0xFF", set(0xFF), im.StatusInvalidCommand)
@@ -835,7 +835,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		req := csdef.CaptureSnapshotRequest{SnapshotStreamId: spec.Nullable[uint16]{Value: id}, RequestedResolution: res(640, 480)}
 		resp, st = invokeStream(a, csdef.CmdCaptureSnapshot, req)
 		wantCode(t, "capture", st, im.StatusSuccess)
-		img, _ := resp.(camera.SnapshotImage)
+		img, _ := resp.(csdef.CaptureSnapshotResponse)
 		if img.ImageCodec != csdef.ImageCodecJpeg || img.Resolution != res(640, 480) || len(img.Data) < 2 || img.Data[0] != 0xFF || img.Data[1] != 0xD8 {
 			t.Fatalf("image %+v", img)
 		}
@@ -890,7 +890,7 @@ func TestChipAvStreamRefCounts(t *testing.T) { //nolint:funlen // one subtest pe
 			resp, _ := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
 			return resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
 		}, func(a *camera.AvStream) uint8 {
-			return readStream[[]camera.VideoStream](t, a, csdef.AttrAllocatedVideoStreams)[0].ReferenceCount
+			return readStream[[]csdef.VideoStreamStruct](t, a, csdef.AttrAllocatedVideoStreams)[0].ReferenceCount
 		}, (*camera.AvStream).UpdateVideoStreamRefCount, true)
 	})
 	t.Run("TestUpdateAudioStreamRefCount", func(t *testing.T) { // :1656-1701
@@ -898,7 +898,7 @@ func TestChipAvStreamRefCounts(t *testing.T) { //nolint:funlen // one subtest pe
 			resp, _ := invokeStream(a, csdef.CmdAudioStreamAllocate, audioAllocate())
 			return resp.(csdef.AudioStreamAllocateResponse).AudioStreamId
 		}, func(a *camera.AvStream) uint8 {
-			return readStream[[]camera.AudioStream](t, a, csdef.AttrAllocatedAudioStreams)[0].ReferenceCount
+			return readStream[[]csdef.AudioStreamStruct](t, a, csdef.AttrAllocatedAudioStreams)[0].ReferenceCount
 		}, (*camera.AvStream).UpdateAudioStreamRefCount, false)
 	})
 	t.Run("TestUpdateSnapshotStreamRefCount", func(t *testing.T) { // :1703-1746
@@ -906,18 +906,18 @@ func TestChipAvStreamRefCounts(t *testing.T) { //nolint:funlen // one subtest pe
 			resp, _ := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
 			return resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId
 		}, func(a *camera.AvStream) uint8 {
-			return readStream[[]camera.SnapshotStream](t, a, csdef.AttrAllocatedSnapshotStreams)[0].ReferenceCount
+			return readStream[[]csdef.SnapshotStreamStruct](t, a, csdef.AttrAllocatedSnapshotStreams)[0].ReferenceCount
 		}, (*camera.AvStream).UpdateSnapshotStreamRefCount, false)
 	})
 	t.Run("TestReferenceCountResetOnBoot", func(t *testing.T) { // :1748-1778
 		a, _ := newChipAvStream(t, func(cfg *camera.AvStreamConfig) {
-			cfg.AllocatedVideoStreams = []camera.VideoStream{{
+			cfg.AllocatedVideoStreams = []csdef.VideoStreamStruct{{
 				VideoStreamId: 1, StreamUsage: csdef.StreamUsageLiveView, VideoCodec: csdef.VideoCodecH264,
 				MinFrameRate: 30, MaxFrameRate: 120, MinResolution: res(640, 480), MaxResolution: res(1280, 720),
 				MinBitRate: 10000, MaxBitRate: 10000, KeyFrameInterval: 4, WatermarkEnabled: bptr(false), ReferenceCount: 5,
 			}}
 		})
-		l := readStream[[]camera.VideoStream](t, a, csdef.AttrAllocatedVideoStreams)
+		l := readStream[[]csdef.VideoStreamStruct](t, a, csdef.AttrAllocatedVideoStreams)
 		if len(l) != 1 || l[0].ReferenceCount != 0 {
 			t.Fatalf("streams %+v", l)
 		}

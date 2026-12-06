@@ -25,7 +25,7 @@ import (
 // stores from the arguments, and records the signals.
 type mockProvider struct {
 	mu       sync.Mutex
-	offers   []camera.OfferArgs
+	offers   []wpdef.OfferArgs
 	answers  []string
 	ice      int
 	ended    []uint16
@@ -33,8 +33,8 @@ type mockProvider struct {
 	err      error
 }
 
-func (m *mockProvider) session(args camera.OfferArgs) camera.ProviderSession {
-	s := camera.ProviderSession{
+func (m *mockProvider) session(args wpdef.OfferArgs) wpdef.WebRTCSessionStruct {
+	s := wpdef.WebRTCSessionStruct{
 		Id: args.SessionID, PeerNodeId: args.PeerNodeID, PeerEndpointId: args.OriginatingEndpointID,
 		StreamUsage: args.StreamUsage, FabricIndex: args.FabricIndex, VideoStreams: args.VideoStreams, AudioStreams: args.AudioStreams,
 	}
@@ -45,21 +45,21 @@ func (m *mockProvider) session(args camera.OfferArgs) camera.ProviderSession {
 	return s
 }
 
-func (m *mockProvider) SolicitOffer(_ context.Context, args camera.OfferArgs) (session camera.ProviderSession, deferred bool, err error) {
+func (m *mockProvider) SolicitOffer(_ context.Context, args wpdef.OfferArgs) (session wpdef.WebRTCSessionStruct, deferred bool, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
-		return camera.ProviderSession{}, false, m.err
+		return wpdef.WebRTCSessionStruct{}, false, m.err
 	}
 	m.offers = append(m.offers, args)
 	return m.session(args), m.deferred, nil
 }
 
-func (m *mockProvider) ProvideOffer(_ context.Context, args camera.OfferArgs) (camera.ProviderSession, error) {
+func (m *mockProvider) ProvideOffer(_ context.Context, args wpdef.OfferArgs) (wpdef.WebRTCSessionStruct, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
-		return camera.ProviderSession{}, m.err
+		return wpdef.WebRTCSessionStruct{}, m.err
 	}
 	m.offers = append(m.offers, args)
 	return m.session(args), nil
@@ -143,7 +143,7 @@ func TestProviderSessionManagement(t *testing.T) {
 func TestProviderReadCurrentSessions(t *testing.T) {
 	p, _ := newProvider(t, nil)
 	v, ok := p.MatterRead(wpdef.AttrCurrentSessions)
-	var got []camera.ProviderSession
+	var got []wpdef.WebRTCSessionStruct
 	if !ok || !spec.Assign(&got, v) || len(got) != 0 {
 		t.Fatalf("CurrentSessions %v %v", v, ok)
 	}

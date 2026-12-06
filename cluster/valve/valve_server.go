@@ -6,15 +6,15 @@
 // and TimeSync (TS) features where the host selects them.
 //
 // The server owns no valve state. Every attribute it answers is read
-// from a [StateSource] the host implements, and both commands are
+// from a [valvedef.StateSource] the host implements, and both commands are
 // forwarded to that same port; a server that flipped an internal field
 // and reported Success would tell a controller the valve moved without
 // anything having reached the device. The one value it derives is
 // AutoCloseTime (TS): the node's Matter time at an Open plus the opening's
 // duration, as connectedhomeip sets it.
 //
-// Level is served over the StateSource's optional [LevelSource] (and
-// [DefaultOpenLevelSource] for the optional DefaultOpenLevel): the server
+// Level is served over the StateSource's optional [valvedef.LevelSource] (and
+// [valvedef.DefaultOpenLevelSource] for the optional DefaultOpenLevel): the server
 // resolves an Open's level and checks it against LevelStep, as
 // connectedhomeip's cluster does. matter.js's server is the empty
 // subclass (ValveConfigurationAndControlServer.ts:14 at db91886c), so
@@ -47,47 +47,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// ClusterID is the ValveConfigurationAndControl cluster id.
-const ClusterID = valvedef.ClusterID
-
-// Attribute ids of the five conformance-M attributes. AutoCloseTime (0x2)
-// is "TS"-gated (valve-configuration-and-control.element.ts:35),
-// CurrentLevel (0x6), TargetLevel (0x7), DefaultOpenLevel (0x8) and
-// LevelStep (0xa) are LVL-gated (:39-40, :41-44, :46-49); the server
-// serves them with the features (valvedef.Attr…). ValveFault (0x9) is
-// optional (:45) and not served.
-const (
-	// AttrOpenDuration is the duration the valve stays open for the
-	// current opening, in seconds; null means "until closed by the user
-	// or some other automation" (element :27-30, resource :37-43).
-	AttrOpenDuration = valvedef.AttrOpenDuration
-	// AttrDefaultOpenDuration is the duration applied when an Open
-	// command carries no OpenDuration field (element :31-34,
-	// resource :46-52). It is the cluster's only writable attribute
-	// here: access "RW VO" (:32).
-	AttrDefaultOpenDuration = valvedef.AttrDefaultOpenDuration
-	// AttrRemainingDuration is the time left until the valve closes;
-	// null while OpenDuration is null or the valve is closed
-	// (element :36, resource :77-105).
-	AttrRemainingDuration = valvedef.AttrRemainingDuration
-	// AttrCurrentState is the valve's current [State]; null means the
-	// state is not known (element :37, resource :109-113).
-	AttrCurrentState = valvedef.AttrCurrentState
-	// AttrTargetState is the state the valve is moving towards; null
-	// means no target is set because the change is done or failed
-	// (element :38, resource :116-120).
-	AttrTargetState = valvedef.AttrTargetState
-)
-
-// Command ids. Both carry conformance "M" and response "status"
-// (element :60, :64), so neither produces a generated command.
-const (
-	// CmdOpen sets the valve to its open position (element :60).
-	CmdOpen = valvedef.CmdOpen
-	// CmdClose sets the valve to its closed position (element :64).
-	CmdClose = valvedef.CmdClose
-)
-
 // FeatureMap bits. TS carries conformance "desc" and constraint "0"; LVL
 // carries "O" and constraint "1" (element :24-25).
 const (
@@ -96,7 +55,7 @@ const (
 	// time ([Server.AttachMatterTime]).
 	FeatureTimeSync = uint32(valvedef.FeatureTimeSync)
 	// FeatureLevel is the LVL bit — the valve can be driven to a
-	// percentage of its range (resource :29-32); it needs a [LevelSource].
+	// percentage of its range (resource :29-32); it needs a [valvedef.LevelSource].
 	FeatureLevel = uint32(valvedef.FeatureLevel)
 )
 
@@ -113,77 +72,23 @@ const maxLevel uint8 = 100
 // (R2-P6-doc-1589).
 var ErrSelection = errors.New("valve: selection not served")
 
-// State is the ValveStateEnum (enum8) a controller reads from
-// CurrentState and TargetState.
-type State = valvedef.ValveStateEnum
-
-// ValveStateEnum values (element :76-81).
-const (
-	// StateClosed — valve is in closed position (resource :250).
-	StateClosed = valvedef.ValveStateClosed
-	// StateOpen — valve is in open position (resource :251).
-	StateOpen = valvedef.ValveStateOpen
-	// StateTransitioning — valve is moving between positions
-	// (resource :252-255).
-	StateTransitioning = valvedef.ValveStateTransitioning
-)
-
-// OpenRequest is the Open command's payload in the generated type
-// (element :59-63).
-//
-// Presence and null are distinct and both are carried: a nil
-// OpenDuration (the field absent) means "use DefaultOpenDuration" while a
-// present null (OpenDuration.Null) means "stay open until something
-// closes me" (resource :46-52 vs :213-218). Collapsing the two would
-// silently turn an indefinite opening into the default one. TargetLevel
-// needs the Level feature this server does not advertise, so the source
-// sees one only with the Level feature, resolved by the server.
-type OpenRequest = valvedef.OpenRequest
-
-// StateSource is the host port this server reads and drives. The host
-// implements it over whatever actually owns the valve; nothing in this
-// package caches or invents a value.
-//
-// Every reader returns (value, known). known=false becomes a TLV null,
-// which is what quality X asks for on all five attributes
-// (element :27-38) — the spec's own way of saying the value is not
-// known, as opposed to guessing Closed for a device that has not
-// reported.
-//
-// The command methods own the southbound urgency of the writes they
-// perform: the cluster contract carries no priority, so a host whose
-// command queue ranks by urgency names the value it wants inside its
-// own implementation, where the device vocabulary is in scope.
-//
-// It is the generated port (valveconfigurationandcontroldef.StateSource).
-type StateSource = valvedef.StateSource
-
-// LevelSource is the StateSource's optional interface for the Level
-// feature (valveconfigurationandcontroldef.LevelSource).
-type LevelSource = valvedef.LevelSource
-
-// DefaultOpenLevelSource is the StateSource's optional interface for the
-// DefaultOpenLevel attribute
-// (valveconfigurationandcontroldef.DefaultOpenLevelSource).
-type DefaultOpenLevelSource = valvedef.DefaultOpenLevelSource
-
 // Config carries the construction parameters for [Server].
 type Config struct {
 	// Source is the host port. A nil Source makes every attribute read
 	// null and every command fail — the server never pretends to have
 	// moved a valve it cannot reach.
-	Source StateSource
+	Source valvedef.StateSource
 	// Events are the optional events the server declares
 	// (ValveStateChanged, ValveFault), which the host emits through the
 	// typed server's Emit.
 	Events []datatype.EventID
 	// Features is the FeatureMap: zero, [FeatureLevel] (the Source
-	// implements [LevelSource]) and [FeatureTimeSync] (AutoCloseTime on the
+	// implements [valvedef.LevelSource]) and [FeatureTimeSync] (AutoCloseTime on the
 	// node's Matter time).
 	Features uint32
 	// Attributes are the optional attributes the server serves beyond the
 	// selection's mandatory ones: DefaultOpenLevel (the Source implements
-	// [DefaultOpenLevelSource]) and LevelStep, both "[LVL]".
+	// [valvedef.DefaultOpenLevelSource]) and LevelStep, both "[LVL]".
 	Attributes []datatype.AttributeID
 	// LevelStep is the LevelStep attribute (fixed, 1 to 50; the
 	// definition's default 1 when zero) where Attributes carries it: a
@@ -195,7 +100,7 @@ type Config struct {
 // ValveConfigurationAndControl (0x0081).
 type Server struct {
 	embedded cluster.DataVersionTracker
-	src      StateSource
+	src      valvedef.StateSource
 	inst     *specserver.Elements // the definition with the selection and Config.Events
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
@@ -205,10 +110,10 @@ type Server struct {
 	events specserver.Events
 	veto   specserver.WriteVeto
 
-	level     LevelSource            // nil without LVL
-	defaults  DefaultOpenLevelSource // nil without DefaultOpenLevel
-	levelStep uint8                  // zero without LevelStep
-	timeSync  bool                   // TS
+	level     valvedef.LevelSource            // nil without LVL
+	defaults  valvedef.DefaultOpenLevelSource // nil without DefaultOpenLevel
+	levelStep uint8                           // zero without LevelStep
+	timeSync  bool                            // TS
 	// matterTime is the Matter time TS reads ([Server.AttachMatterTime]);
 	// nil without one.
 	matterTime atomic.Pointer[clock.MatterTime]
@@ -239,8 +144,8 @@ var (
 
 // New constructs a [Server] over the host port in cfg. A selection the
 // server cannot serve is refused with [ErrSelection], naming the missing
-// interface: LVL without a [LevelSource], DefaultOpenLevel without a
-// [DefaultOpenLevelSource], a LevelStep outside 1 to 50, or a selection
+// interface: LVL without a [valvedef.LevelSource], DefaultOpenLevel without a
+// [valvedef.DefaultOpenLevelSource], a LevelStep outside 1 to 50, or a selection
 // the definition refuses — an event id outside it too, as pump refuses one
 // (R2-P6-api-1588). TS reads the node's Matter time, which the node
 // hands the server as it joins the topology ([Server.AttachMatterTime]).
@@ -250,7 +155,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("%w: FeatureMap 0x%X names an undefined feature", ErrSelection, cfg.Features)
 	}
 	if cfg.Features&FeatureLevel != 0 {
-		l, ok := cfg.Source.(LevelSource)
+		l, ok := cfg.Source.(valvedef.LevelSource)
 		if !ok {
 			return nil, fmt.Errorf("%w: Level needs a StateSource that implements valveconfigurationandcontrol.LevelSource", ErrSelection)
 		}
@@ -258,7 +163,7 @@ func New(cfg Config) (*Server, error) {
 	}
 	s.timeSync = cfg.Features&FeatureTimeSync != 0
 	if slices.Contains(cfg.Attributes, valvedef.AttrDefaultOpenLevel) {
-		d, ok := cfg.Source.(DefaultOpenLevelSource)
+		d, ok := cfg.Source.(valvedef.DefaultOpenLevelSource)
 		if !ok {
 			return nil, fmt.Errorf("%w: DefaultOpenLevel needs a StateSource that implements valveconfigurationandcontrol.DefaultOpenLevelSource", ErrSelection)
 		}
@@ -307,7 +212,7 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 func Revision() uint16 { return valvedef.Revision }
 
 // MatterClusterID returns 0x0081.
-func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
+func (*Server) MatterClusterID() datatype.ClusterID { return valvedef.ClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
@@ -374,20 +279,20 @@ func nullablePercent(percent uint8, known bool) (any, bool) {
 
 // readFromSource projects one host-reported value onto the wire types
 // the encoder expects: elapsed-s as uint32 (4-byte TLV uint) and
-// ValveStateEnum as uint8. Returning the named [State] type instead
+// ValveStateEnum as uint8. Returning the named [valvedef.ValveStateEnum] type instead
 // would fall through the encoder's type switch.
 func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case AttrOpenDuration:
+	case valvedef.AttrOpenDuration:
 		return nullableSeconds(s.src.OpenDuration())
-	case AttrDefaultOpenDuration:
+	case valvedef.AttrDefaultOpenDuration:
 		return nullableSeconds(s.src.DefaultOpenDuration())
-	case AttrRemainingDuration:
+	case valvedef.AttrRemainingDuration:
 		return nullableSeconds(s.src.RemainingDuration())
-	case AttrCurrentState:
+	case valvedef.AttrCurrentState:
 		state, known := s.src.CurrentState()
 		return s.admitState(attrID, &s.lastCurrentState, state, known)
-	case AttrTargetState:
+	case valvedef.AttrTargetState:
 		state, known := s.src.TargetState()
 		return s.admitState(attrID, &s.lastTargetState, state, known)
 	default:
@@ -412,7 +317,7 @@ func (*Server) logger() *slog.Logger { return slog.Default() }
 // ValveStateEnum: an undefined host value is logged and the last defined
 // one served instead, null before any (R2-C2-wire-1553). last holds that
 // value plus one.
-func (s *Server) admitState(attrID datatype.AttributeID, last *atomic.Uint32, state State, known bool) (any, bool) {
+func (s *Server) admitState(attrID datatype.AttributeID, last *atomic.Uint32, state valvedef.ValveStateEnum, known bool) (any, bool) {
 	if !known {
 		return nil, true
 	}
@@ -531,7 +436,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // when the host registered no handler.
 func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	switch cmdID {
-	case CmdOpen:
+	case valvedef.CmdOpen:
 		req, err := openRequestFrom(fields)
 		if err != nil {
 			return nil, err
@@ -573,7 +478,7 @@ func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields an
 // StateSource opens to. Mirrors connectedhomeip
 // src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp:312-341
 // at 6170af84.
-func (s *Server) resolveLevel(req *OpenRequest) error {
+func (s *Server) resolveLevel(req *valvedef.OpenRequest) error {
 	if s.level == nil {
 		if req.TargetLevel != nil {
 			return errTargetLevel
@@ -601,7 +506,7 @@ func (s *Server) resolveLevel(req *OpenRequest) error {
 // Mirrors connectedhomeip
 // src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp:391-413
 // at 6170af84 (SetAutoCloseTime), with the epoch-s the node's time carries.
-func (s *Server) autoCloseFor(req OpenRequest) *uint64 {
+func (s *Server) autoCloseFor(req valvedef.OpenRequest) *uint64 {
 	if !s.timeSync {
 		return nil
 	}
@@ -695,26 +600,26 @@ func (s *Server) setAutoClose(at *uint64) {
 	s.mu.Unlock()
 }
 
-// openRequestFrom reads the Open request: the generated [OpenRequest], by
+// openRequestFrom reads the Open request: the generated [valvedef.OpenRequest], by
 // value or by pointer ([specserver.RequestOf]) — what the bridge decodes
 // through the definition, with matter.js's field checks (OpenDuration "min
 // 1", TargetLevel "1 to 100"), and what an in-process caller builds. A
 // parameterless Open arrives as nil (or a nil pointer); any other payload
 // is INVALID_COMMAND.
-func openRequestFrom(fields any) (OpenRequest, error) {
-	if r, ok := specserver.RequestOf[OpenRequest](fields); ok {
+func openRequestFrom(fields any) (valvedef.OpenRequest, error) {
+	if r, ok := specserver.RequestOf[valvedef.OpenRequest](fields); ok {
 		return openRequestFromGenerated(r)
 	}
-	if p, isPtr := fields.(*OpenRequest); fields == nil || (isPtr && p == nil) {
-		return OpenRequest{}, nil
+	if p, isPtr := fields.(*valvedef.OpenRequest); fields == nil || (isPtr && p == nil) {
+		return valvedef.OpenRequest{}, nil
 	}
-	return OpenRequest{}, spec.Errorf(im.StatusInvalidCommand, "valve: Open expected valve.OpenRequest, got %T", fields)
+	return valvedef.OpenRequest{}, spec.Errorf(im.StatusInvalidCommand, "valve: Open expected valve.OpenRequest, got %T", fields)
 }
 
 // openRequestFromGenerated takes a decoded request as it is: an absent
 // OpenDuration stays apart from a null one, and TargetLevel is
 // [Server.resolveLevel]'s.
-func openRequestFromGenerated(r OpenRequest) (OpenRequest, error) { return r, nil }
+func openRequestFromGenerated(r valvedef.OpenRequest) (valvedef.OpenRequest, error) { return r, nil }
 
 // errTargetLevel refuses an Open that carries TargetLevel on a valve
 // without the Level feature: the field is conformance "[LVL]" (element
@@ -730,11 +635,11 @@ var errTargetLevel = constraintError{
 // change only through a write, which the dispatcher already reflects in
 // the endpoint's DataVersion; LevelStep is fixed.
 func (s *Server) MatterReportable() []datatype.AttributeID {
-	out := []datatype.AttributeID{AttrOpenDuration}
+	out := []datatype.AttributeID{valvedef.AttrOpenDuration}
 	if s.timeSync {
 		out = append(out, valvedef.AttrAutoCloseTime)
 	}
-	out = append(out, AttrRemainingDuration, AttrCurrentState, AttrTargetState)
+	out = append(out, valvedef.AttrRemainingDuration, valvedef.AttrCurrentState, valvedef.AttrTargetState)
 	if s.level != nil {
 		out = append(out, valvedef.AttrCurrentLevel, valvedef.AttrTargetLevel)
 	}

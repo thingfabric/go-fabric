@@ -161,12 +161,12 @@ func TestElectricalValuesDecodeThroughTheGeneratedCodecs(t *testing.T) {
 		t.Errorf("ElectricalEnergyMeasurement Accuracy decoded as %+v", got)
 	}
 	v, _ = NewElectricalEnergyServer(f).MatterRead(eemdef.AttrCumulativeEnergyImported)
-	e, isEnergy := v.(EnergyMeasurementStruct)
+	e, isEnergy := v.(eemdef.EnergyMeasurementStruct)
 	if !isEnergy {
 		t.Fatalf("CumulativeEnergyImported = %T", v)
 	}
-	spectest.RoundTrip(t, e, spec.DecodeStruct[EnergyMeasurementStruct])
-	spectest.RoundTripEvent(t, booldef.Definition, BooleanStateEventStateChange, BooleanStateChangeEvent{StateValue: true})
+	spectest.RoundTrip(t, e, spec.DecodeStruct[eemdef.EnergyMeasurementStruct])
+	spectest.RoundTripEvent(t, booldef.Definition, booldef.EventStateChange, booldef.StateChangeEvent{StateValue: true})
 }
 
 // unobservedFloat, unobservedBool and unobservedReadings are sources that

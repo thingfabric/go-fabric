@@ -20,21 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// CertificateManagementClusterID is the TlsCertificateManagement cluster id.
-const CertificateManagementClusterID = tcmdef.ClusterID
-
-// Generated types the certificate management speaks.
-type (
-	// RootCertificate is an entry of ProvisionedRootCertificates.
-	RootCertificate = tcmdef.TLSCertStruct
-	// ClientCertificate is an entry of ProvisionedClientCertificates.
-	ClientCertificate = tcmdef.TLSClientCertificateDetailStruct
-	// CertificatePort is the node's TLS key store.
-	CertificatePort = tcmdef.CertificatePort
-	// DependencyChecker answers whether a certificate is in use.
-	DependencyChecker = tcmdef.DependencyChecker
-)
-
 // The spec's bounds (connectedhomeip TLSCertificateManagementCluster.cpp
 // :43-47, CertificateTable.h:35-36).
 const (
@@ -64,21 +49,21 @@ type CertificateManagementConfig struct {
 	MaxRootCertificates   uint8
 	MaxClientCertificates uint8
 	// Port is the key store; required.
-	Port CertificatePort
+	Port tcmdef.CertificatePort
 	// Store persists the tables under Key (the device's StableKey); nil
 	// keeps them in memory.
 	Store Store
 	Key   string
 	// Checker refuses the removal of a certificate a TLS endpoint names;
 	// nil allows every removal ([CertificateManagement.SetDependencyChecker]).
-	Checker DependencyChecker
+	Checker tcmdef.DependencyChecker
 }
 
 // CertificateManagement implements [contract.ClusterServer] for
 // TlsCertificateManagement: connectedhomeip's server logic over the
 // generated server — the nine commands with chip's checks and statuses,
 // the per-fabric root and client certificate tables with node-wide ids,
-// the removal of a fabric's entries — while the [CertificatePort] holds
+// the removal of a fabric's entries — while the [tcmdef.CertificatePort] holds
 // the keys. Mirrors TLSCertificateManagementCluster.cpp at 6170af84
 // (matter.js's server is the generated behaviour).
 //
@@ -92,7 +77,7 @@ type CertificateManagement struct {
 	specserver.SelfHeld
 
 	srv   *specserver.Server
-	port  CertificatePort
+	port  tcmdef.CertificatePort
 	store Store
 	key   string
 	cfg   CertificateManagementConfig
@@ -106,7 +91,7 @@ type CertificateManagement struct {
 	rec     certificateRecord
 	roots   idAllocator
 	clients idAllocator
-	checker DependencyChecker
+	checker tcmdef.DependencyChecker
 	// pending holds the CCDIDs a fresh ClientCSR reserved while the port
 	// makes its key, with their fabric: they count against the fabric's
 	// capacity and are never handed out twice. A fabric's removal drops
@@ -197,30 +182,30 @@ func NewCertificateManagement(ctx context.Context, cfg CertificateManagementConf
 }
 
 // SetDependencyChecker implements [tcmdef.Host].
-func (c *CertificateManagement) SetDependencyChecker(checker DependencyChecker) {
+func (c *CertificateManagement) SetDependencyChecker(checker tcmdef.DependencyChecker) {
 	c.locked(func() { c.checker = checker })
 }
 
 // RootCertificate implements [tcmdef.Host]. A certificate whose removal
 // is deciding is not found.
-func (c *CertificateManagement) RootCertificate(fabricIndex datatype.FabricIndex, caid uint16) (RootCertificate, bool) {
+func (c *CertificateManagement) RootCertificate(fabricIndex datatype.FabricIndex, caid uint16) (tcmdef.TLSCertStruct, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if i := c.rootIndex(fabricIndex, caid); i >= 0 && c.removingRoots[certRef{fabricIndex, caid}] == 0 {
 		return rootStruct(c.rec.Roots[i]), true
 	}
-	return RootCertificate{}, false
+	return tcmdef.TLSCertStruct{}, false
 }
 
 // ClientCertificate implements [tcmdef.Host]. A certificate whose removal
 // is deciding is not found.
-func (c *CertificateManagement) ClientCertificate(fabricIndex datatype.FabricIndex, ccdid uint16) (ClientCertificate, bool) {
+func (c *CertificateManagement) ClientCertificate(fabricIndex datatype.FabricIndex, ccdid uint16) (tcmdef.TLSClientCertificateDetailStruct, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if i := c.clientIndex(fabricIndex, ccdid); i >= 0 && c.removingClients[certRef{fabricIndex, ccdid}] == 0 {
 		return clientStruct(c.rec.Clients[i]), true
 	}
-	return ClientCertificate{}, false
+	return tcmdef.TLSClientCertificateDetailStruct{}, false
 }
 
 func (c *CertificateManagement) rootIndex(fabric datatype.FabricIndex, caid uint16) int {
@@ -231,17 +216,17 @@ func (c *CertificateManagement) clientIndex(fabric datatype.FabricIndex, ccdid u
 	return slices.IndexFunc(c.rec.Clients, func(e clientEntry) bool { return e.Fabric == fabric && e.CCDID == ccdid })
 }
 
-func rootStruct(e rootEntry) RootCertificate {
+func rootStruct(e rootEntry) tcmdef.TLSCertStruct {
 	cert := bytes.Clone(e.Certificate)
-	return RootCertificate{Caid: e.CAID, Certificate: &cert, FabricIndex: e.Fabric}
+	return tcmdef.TLSCertStruct{Caid: e.CAID, Certificate: &cert, FabricIndex: e.Fabric}
 }
 
-func clientStruct(e clientEntry) ClientCertificate {
+func clientStruct(e clientEntry) tcmdef.TLSClientCertificateDetailStruct {
 	cert := spec.NullOf[[]byte]()
 	if e.Certificate != nil {
 		cert = spec.ValueOf(bytes.Clone(e.Certificate))
 	}
-	out := ClientCertificate{Ccdid: e.CCDID, ClientCertificate: &cert, FabricIndex: e.Fabric}
+	out := tcmdef.TLSClientCertificateDetailStruct{Ccdid: e.CCDID, ClientCertificate: &cert, FabricIndex: e.Fabric}
 	// The intermediates are always present, an empty list for none — a
 	// CSR-only entry's too: chip's example table encodes the field in
 	// both branches (tls-certificate-management-instance.cpp:107-124).
@@ -256,11 +241,11 @@ func clientStruct(e clientEntry) ClientCertificate {
 // listValues is the two lists at the current tables; the caller holds mu
 // or owns c alone.
 func (c *CertificateManagement) listValues() map[datatype.AttributeID]any {
-	roots := make(spec.List[RootCertificate], 0, len(c.rec.Roots))
+	roots := make(spec.List[tcmdef.TLSCertStruct], 0, len(c.rec.Roots))
 	for _, e := range c.rec.Roots {
 		roots = append(roots, rootStruct(e))
 	}
-	clients := make(spec.List[ClientCertificate], 0, len(c.rec.Clients))
+	clients := make(spec.List[tcmdef.TLSClientCertificateDetailStruct], 0, len(c.rec.Clients))
 	for _, e := range c.rec.Clients {
 		clients = append(clients, clientStruct(e))
 	}
@@ -408,7 +393,7 @@ func (c *CertificateManagement) findRoot(ctx context.Context, fields any) (any, 
 		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: CAID %d", req.Caid.Value)
 	}
 	fabric := accessingFabric(ctx)
-	var out []RootCertificate
+	var out []tcmdef.TLSCertStruct
 	c.locked(func() {
 		for _, e := range c.rec.Roots {
 			if e.Fabric == fabric && (req.Caid.Null || e.CAID == req.Caid.Value) {
@@ -460,7 +445,7 @@ func (c *CertificateManagement) removeRoot(ctx context.Context, fields any) (any
 	}
 	fabric := accessingFabric(ctx)
 	ref := certRef{fabric, req.Caid}
-	var checker DependencyChecker
+	var checker tcmdef.DependencyChecker
 	c.locked(func() {
 		checker = c.checker
 		c.removingRoots[ref]++
@@ -707,7 +692,7 @@ func (c *CertificateManagement) findClient(ctx context.Context, fields any) (any
 		return nil, spec.Errorf(im.StatusConstraintError, "TlsCertificateManagement: CCDID %d", req.Ccdid.Value)
 	}
 	fabric := accessingFabric(ctx)
-	var out []ClientCertificate
+	var out []tcmdef.TLSClientCertificateDetailStruct
 	c.locked(func() {
 		for _, e := range c.rec.Clients {
 			if e.Fabric == fabric && (req.Ccdid.Null || e.CCDID == req.Ccdid.Value) {
@@ -757,7 +742,7 @@ func (c *CertificateManagement) removeClient(ctx context.Context, fields any) (a
 	}
 	fabric := accessingFabric(ctx)
 	ref := certRef{fabric, req.Ccdid}
-	var checker DependencyChecker
+	var checker tcmdef.DependencyChecker
 	c.locked(func() {
 		checker = c.checker
 		c.removingClients[ref]++
@@ -897,7 +882,7 @@ func (c *CertificateManagement) MatterReadFiltered(ctx context.Context, attrID d
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if attrID == tcmdef.AttrProvisionedRootCertificates {
-		out := spec.List[RootCertificate]{}
+		out := spec.List[tcmdef.TLSCertStruct]{}
 		for _, e := range c.rec.Roots {
 			if fabric != 0 && e.Fabric == fabric {
 				out = append(out, rootStruct(e))
@@ -905,7 +890,7 @@ func (c *CertificateManagement) MatterReadFiltered(ctx context.Context, attrID d
 		}
 		return out, true
 	}
-	out := spec.List[ClientCertificate]{}
+	out := spec.List[tcmdef.TLSClientCertificateDetailStruct]{}
 	for _, e := range c.rec.Clients {
 		if fabric != 0 && e.Fabric == fabric {
 			out = append(out, clientStruct(e))

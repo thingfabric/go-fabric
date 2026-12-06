@@ -145,7 +145,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 func TestUnchangedWriteOverTheWireIsNotReported(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -251,7 +251,7 @@ func (s *siblingMovingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool)
 	case onoffdef.AttrOffWaitTime:
 		return s.offWaitTime, true
 	case 0xFFFC: // FeatureMap: Lighting
-		return uint32(onoff.FeatureLT), true
+		return uint32(onoffdef.FeatureLighting), true
 	case 0xFFFD:
 		return uint16(6), true
 	}

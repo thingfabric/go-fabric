@@ -66,7 +66,7 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	// (R2-P6-conc-1586).
 	s.mu.Lock()
 	level, enabled, active, suppressed := s.current, s.enabled, s.active, s.suppressed
-	var fault *SensorFault
+	var fault *def.SensorFaultBitmap
 	for _, id := range ids {
 		switch v := checked[id]; id {
 		case def.AttrCurrentSensitivityLevel:
@@ -76,14 +76,14 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 				return fmt.Errorf("%w: CurrentSensitivityLevel %d ≥ %d", ErrInvalidConfig, level, s.supported)
 			}
 		case def.AttrAlarmsEnabled:
-			enabled = AlarmMode(asUint8(v))
+			enabled = def.AlarmModeBitmap(asUint8(v))
 		case def.AttrAlarmsActive:
-			active = AlarmMode(asUint8(v))
+			active = def.AlarmModeBitmap(asUint8(v))
 		case def.AttrAlarmsSuppressed:
-			suppressed = AlarmMode(asUint8(v))
+			suppressed = def.AlarmModeBitmap(asUint8(v))
 		case def.AttrSensorFault:
 			n, _ := v.(uint16) // a map16 per CheckSet
-			f := SensorFault(n)
+			f := def.SensorFaultBitmap(n)
 			fault = &f
 		}
 	}
@@ -126,7 +126,7 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 // checkAlarms applies the AlarmsEnabled rule to the alarm values of a
 // SetAttributes and checks the three against each other; the caller holds
 // s.mu.
-func (s *Server) checkAlarms(checked map[datatype.AttributeID]any, enabled, active, suppressed *AlarmMode) error {
+func (s *Server) checkAlarms(checked map[datatype.AttributeID]any, enabled, active, suppressed *def.AlarmModeBitmap) error {
 	if _, set := checked[def.AttrAlarmsEnabled]; set {
 		if *enabled&^s.alarmsSup != 0 {
 			return fmt.Errorf("%w: AlarmsEnabled 0x%02X outside AlarmsSupported 0x%02X", ErrInvalidConfig, *enabled, s.alarmsSup)
@@ -159,7 +159,7 @@ func sameUint8(checked, stored any) bool {
 	switch v := stored.(type) {
 	case uint8:
 		return checked == v
-	case AlarmMode:
+	case def.AlarmModeBitmap:
 		return checked == uint8(v)
 	default:
 		return false

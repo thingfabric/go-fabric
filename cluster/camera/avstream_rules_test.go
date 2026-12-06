@@ -25,26 +25,26 @@ func TestAvStreamConfigRules(t *testing.T) {
 		edit func(*camera.AvStreamConfig)
 		want error
 	}{
-		{"none of VDO ADO SNP :85-90", func(c *camera.AvStreamConfig) { c.Features = camera.FeaturePrivacy }, camera.ErrAvStreamConfig},
-		{"WMARK without VDO or SNP :93-102", func(c *camera.AvStreamConfig) { c.Features = camera.FeatureAudio | camera.FeatureWatermark }, camera.ErrAvStreamConfig},
-		{"SPKR without ADO :104-111", func(c *camera.AvStreamConfig) { c.Features = camera.FeatureVideo | camera.FeatureSpeaker }, camera.ErrAvStreamConfig},
+		{"none of VDO ADO SNP :85-90", func(c *camera.AvStreamConfig) { c.Features = csdef.FeaturePrivacy }, camera.ErrAvStreamConfig},
+		{"WMARK without VDO or SNP :93-102", func(c *camera.AvStreamConfig) { c.Features = csdef.FeatureAudio | csdef.FeatureWatermark }, camera.ErrAvStreamConfig},
+		{"SPKR without ADO :104-111", func(c *camera.AvStreamConfig) { c.Features = csdef.FeatureVideo | csdef.FeatureSpeaker }, camera.ErrAvStreamConfig},
 		{"NightVisionIllum without NV :114-121", func(c *camera.AvStreamConfig) {
-			c.Features, c.Attributes = camera.FeatureVideo, []datatype.AttributeID{csdef.AttrNightVisionIllum}
+			c.Features, c.Attributes = csdef.FeatureVideo, []datatype.AttributeID{csdef.AttrNightVisionIllum}
 		}, camera.ErrAvStreamConfig},
 		{"MicrophoneAgcEnabled without ADO :123-129", func(c *camera.AvStreamConfig) {
-			c.Features, c.Attributes = camera.FeatureVideo, []datatype.AttributeID{csdef.AttrMicrophoneAgcEnabled}
+			c.Features, c.Attributes = csdef.FeatureVideo, []datatype.AttributeID{csdef.AttrMicrophoneAgcEnabled}
 		}, camera.ErrAvStreamConfig},
 		{"an image flip without ICTL :133-142", func(c *camera.AvStreamConfig) {
-			c.Features, c.Attributes = camera.FeatureVideo, []datatype.AttributeID{csdef.AttrImageFlipVertical}
+			c.Features, c.Attributes = csdef.FeatureVideo, []datatype.AttributeID{csdef.AttrImageFlipVertical}
 		}, camera.ErrAvStreamConfig},
 		{"ICTL without an image attribute :144-153", func(c *camera.AvStreamConfig) {
-			c.Features = camera.FeatureVideo | camera.FeatureImageControl
+			c.Features = csdef.FeatureVideo | csdef.FeatureImageControl
 		}, camera.ErrAvStreamConfig},
 		{"an attribute chip does not take", func(c *camera.AvStreamConfig) {
-			c.Features, c.Attributes = camera.FeatureVideo, []datatype.AttributeID{csdef.AttrImageRotationDiscreteAngles}
+			c.Features, c.Attributes = csdef.FeatureVideo, []datatype.AttributeID{csdef.AttrImageRotationDiscreteAngles}
 		}, camera.ErrAvStreamConfig},
-		{"VDO without its port", func(c *camera.AvStreamConfig) { c.Features, c.Video = camera.FeatureVideo, nil }, camera.ErrNoStreamPort},
-		{"SNP without the capture", func(c *camera.AvStreamConfig) { c.Features, c.Capture = camera.FeatureSnapshot, nil }, camera.ErrNoStreamPort},
+		{"VDO without its port", func(c *camera.AvStreamConfig) { c.Features, c.Video = csdef.FeatureVideo, nil }, camera.ErrNoStreamPort},
+		{"SNP without the capture", func(c *camera.AvStreamConfig) { c.Features, c.Capture = csdef.FeatureSnapshot, nil }, camera.ErrNoStreamPort},
 	}
 	for _, c := range cases {
 		cfg := base
@@ -55,8 +55,8 @@ func TestAvStreamConfigRules(t *testing.T) {
 	}
 	// A persisted stream the definition refuses fails the construction.
 	cfg := base
-	cfg.Features = camera.FeatureAudio
-	cfg.AllocatedAudioStreams = []camera.AudioStream{{AudioStreamId: 1, ChannelCount: 0, SampleRate: 1, BitRate: 1, BitDepth: 8}}
+	cfg.Features = csdef.FeatureAudio
+	cfg.AllocatedAudioStreams = []csdef.AudioStreamStruct{{AudioStreamId: 1, ChannelCount: 0, SampleRate: 1, BitRate: 1, BitDepth: 8}}
 	if _, err := camera.NewAvStream(cfg); !errors.Is(err, camera.ErrAvStreamConfig) {
 		t.Errorf("a stream of 0 channels: %v", err)
 	}
@@ -110,14 +110,14 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		wantCode(t, "allocate", st, im.StatusSuccess)
 		req := videoAllocate()
 		req.MinFrameRate, req.MaxFrameRate = 60, 90
-		got, ok := a.ReusableVideoStreamID(camera.VideoStream{
+		got, ok := a.ReusableVideoStreamID(csdef.VideoStreamStruct{
 			VideoCodec: req.VideoCodec, MinFrameRate: 60, MaxFrameRate: 90, MinResolution: req.MinResolution,
 			MaxResolution: req.MaxResolution, MinBitRate: req.MinBitRate, MaxBitRate: req.MaxBitRate, KeyFrameInterval: req.KeyFrameInterval,
 		})
 		if !ok || got != 1 {
 			t.Fatalf("reusable %d %v", got, ok)
 		}
-		if _, ok := a.ReusableVideoStreamID(camera.VideoStream{VideoCodec: csdef.VideoCodecHevc}); ok {
+		if _, ok := a.ReusableVideoStreamID(csdef.VideoStreamStruct{VideoCodec: csdef.VideoCodecHevc}); ok {
 			t.Fatal("an HEVC stream is reusable")
 		}
 		m.videoN = 0 // the port hands out id 1 again: a reuse
@@ -129,7 +129,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		m.videoN = 0
 		_, st = invokeStream(a, csdef.CmdVideoStreamAllocate, req)
 		wantCode(t, "reuse unchanged", st, im.StatusSuccess)
-		want := []camera.StreamAllocationAction{camera.StreamNewAllocation, camera.StreamModification, camera.StreamReuse}
+		want := []csdef.StreamAllocationAction{csdef.StreamNewAllocation, csdef.StreamModification, csdef.StreamReuse}
 		if len(m.allocated) != 3 || m.allocated[0] != want[0] || m.allocated[1] != want[1] || m.allocated[2] != want[2] {
 			t.Fatalf("actions %v", m.allocated)
 		}
@@ -139,10 +139,10 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		m.snapshots = -5
 		_, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
 		wantCode(t, "allocate", st, im.StatusSuccess)
-		if id, ok := a.ReusableSnapshotStreamID(camera.SnapshotStream{ImageCodec: csdef.ImageCodecJpeg, Quality: 80, FrameRate: 30, MinResolution: res(640, 480), MaxResolution: res(1280, 720)}); !ok || id != 1 {
+		if id, ok := a.ReusableSnapshotStreamID(csdef.SnapshotStreamStruct{ImageCodec: csdef.ImageCodecJpeg, Quality: 80, FrameRate: 30, MinResolution: res(640, 480), MaxResolution: res(1280, 720)}); !ok || id != 1 {
 			t.Fatalf("reusable %d %v", id, ok)
 		}
-		if _, ok := a.ReusableSnapshotStreamID(camera.SnapshotStream{ImageCodec: csdef.ImageCodecJpeg, Quality: 50}); ok {
+		if _, ok := a.ReusableSnapshotStreamID(csdef.SnapshotStreamStruct{ImageCodec: csdef.ImageCodecJpeg, Quality: 50}); ok {
 			t.Fatal("another quality is reusable")
 		}
 		req := snapshotAllocate()
@@ -168,8 +168,8 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 	})
 	t.Run("a stream in use or Internal is not deallocated (CameraAVStreamManagementCluster.h:793-821)", func(t *testing.T) {
 		a, _ := newChipAvStream(t, func(cfg *camera.AvStreamConfig) {
-			cfg.AllocatedAudioStreams = []camera.AudioStream{{AudioStreamId: 7, StreamUsage: csdef.StreamUsageInternal, ChannelCount: 1, SampleRate: 1, BitRate: 1, BitDepth: 8}}
-			cfg.AllocatedVideoStreams = []camera.VideoStream{{
+			cfg.AllocatedAudioStreams = []csdef.AudioStreamStruct{{AudioStreamId: 7, StreamUsage: csdef.StreamUsageInternal, ChannelCount: 1, SampleRate: 1, BitRate: 1, BitDepth: 8}}
+			cfg.AllocatedVideoStreams = []csdef.VideoStreamStruct{{
 				VideoStreamId: 8, StreamUsage: csdef.StreamUsageInternal, MinFrameRate: 1, MaxFrameRate: 1,
 				MinResolution: res(1, 1), MaxResolution: res(1, 1), MinBitRate: 1, MaxBitRate: 1, WatermarkEnabled: bptr(false),
 			}}
@@ -224,7 +224,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 
 func TestAvStreamHostRules(t *testing.T) {
 	a, _ := newChipAvStream(t)
-	if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrAllocatedVideoStreams: spec.List[camera.VideoStream]{}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrAllocatedVideoStreams: spec.List[csdef.VideoStreamStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("streams set by the host: %v", err)
 	}
 	// The aspect ratio (:1150-1167): 1280x960 is 4:3 on a 16:9 sensor.
@@ -239,7 +239,7 @@ func TestAvStreamHostRules(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("4:3 sensor: %v", err)
 	}
-	if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrStreamUsagePriorities: []camera.StreamUsage{csdef.StreamUsageRecording}}); err != nil {
+	if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrStreamUsagePriorities: []csdef.StreamUsageEnum{csdef.StreamUsageRecording}}); err != nil {
 		t.Fatal(err)
 	}
 	if p := a.StreamUsagePriorities(); len(p) != 1 || p[0] != csdef.StreamUsageRecording {

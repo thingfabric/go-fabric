@@ -133,13 +133,13 @@ func TestCameraProviderSignalsReachTheRequestor(t *testing.T) {
 	}
 
 	// The session, registered on both sides by the hosts.
-	if err := prov.UpsertSession(camera.ProviderSession{
+	if err := prov.UpsertSession(wpdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: ctlFabric.NodeID, PeerEndpointId: ctlEp, FabricIndex: camFabric.FabricIndex, StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := req.UpsertSession(camera.WebRTCSession{
+	if err := req.UpsertSession(wrdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: camFabric.NodeID, PeerEndpointId: camEp, FabricIndex: ctlFabric.FabricIndex, StreamUsage: wrdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {
@@ -153,7 +153,7 @@ func TestCameraProviderSignalsReachTheRequestor(t *testing.T) {
 		}
 	}
 	run("Answer", func(ctx context.Context) error { return prov.Answer(ctx, 1, "v=0 answer") })
-	candidates := []camera.ProviderICECandidate{{Candidate: "candidate:1 1 udp 1 192.0.2.1 5000 typ host"}}
+	candidates := []wpdef.ICECandidateStruct{{Candidate: "candidate:1 1 udp 1 192.0.2.1 5000 typ host"}}
 	run("IceCandidates", func(ctx context.Context) error { return prov.IceCandidates(ctx, 1, candidates) })
 	run("End", func(ctx context.Context) error { return prov.End(ctx, 1, 6) })
 
@@ -215,14 +215,14 @@ func TestCameraProviderLargeSignalOverTCP(t *testing.T) {
 	camEp, _ := pair.Device.EndpointOf("cam:1")
 	camFabric, ctlFabric := oneFabric(t, pair.Device), oneFabric(t, ctlDev)
 	prov := cam.Server(wpdef.ClusterID).(*camera.Provider)
-	if err := prov.UpsertSession(camera.ProviderSession{
+	if err := prov.UpsertSession(wpdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: ctlFabric.NodeID, PeerEndpointId: ctlEp, FabricIndex: camFabric.FabricIndex, StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {
 		t.Fatal(err)
 	}
 	req := ctl.Server(wrdef.ClusterID).(*camera.Requestor)
-	if err := req.UpsertSession(camera.WebRTCSession{
+	if err := req.UpsertSession(wrdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: camFabric.NodeID, PeerEndpointId: camEp, FabricIndex: ctlFabric.FabricIndex, StreamUsage: wrdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {

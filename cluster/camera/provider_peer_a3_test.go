@@ -67,7 +67,7 @@ func TestProviderEndRemovesBeforeTheSendA3(t *testing.T) {
 			p, _ := newProvider(t, nil)
 			peers := newBlockingPeersA3(tc.blockConnect, tc.err)
 			p.AttachPeerConnector(peers)
-			if err := p.UpsertSession(camera.ProviderSession{
+			if err := p.UpsertSession(wpdef.WebRTCSessionStruct{
 				Id: 5, PeerNodeId: datatype.NodeID(sigPeerNode), PeerEndpointId: sigPeerEndpoint, FabricIndex: datatype.FabricIndex(sigPeerFabric), StreamUsage: wpdef.StreamUsageLiveView,
 				VideoStreams: &[]uint16{1},
 			}); err != nil {
@@ -104,7 +104,7 @@ func TestProviderSignalLogsThroughTheConfigLoggerA3(t *testing.T) {
 	})
 	peers := &fakePeers{invokeErr: statusErr{im.StatusNotFound}}
 	p.AttachPeerConnector(peers)
-	if err := p.UpsertSession(camera.ProviderSession{
+	if err := p.UpsertSession(wpdef.WebRTCSessionStruct{
 		Id: 5, PeerNodeId: datatype.NodeID(sigPeerNode), PeerEndpointId: sigPeerEndpoint, FabricIndex: datatype.FabricIndex(sigPeerFabric), StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1},
 	}); err != nil {

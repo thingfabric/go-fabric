@@ -6,6 +6,8 @@ package levelcontrol_test
 import (
 	"testing"
 
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 )
 
@@ -43,7 +45,7 @@ func TestParityMatterJS_StartUpCurrentLevel(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		if v, _ := srv.MatterRead(levelcontrol.AttrCurrentLevel); v != c.want {
+		if v, _ := srv.MatterRead(lvldef.AttrCurrentLevel); v != c.want {
 			t.Errorf("%s: CurrentLevel %v, want %v", c.name, v, c.want)
 		}
 		if c.features&levelcontrol.FeatureLighting != 0 {
@@ -51,7 +53,7 @@ func TestParityMatterJS_StartUpCurrentLevel(t *testing.T) {
 			if c.startUp != nil {
 				want = *c.startUp
 			}
-			if v, _ := srv.MatterRead(levelcontrol.AttrStartUpCurrentLevel); v != want {
+			if v, _ := srv.MatterRead(lvldef.AttrStartUpCurrentLevel); v != want {
 				t.Errorf("%s: StartUpCurrentLevel %v, want %v", c.name, v, want)
 			}
 		}

@@ -58,15 +58,15 @@ func verifyChannelList(t *testing.T, v any, n int) {
 // channelPort answers no command; the list is all the tests read.
 type channelPort struct{}
 
-func (channelPort) ChangeChannel(context.Context, *media.ChannelState, channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
+func (channelPort) ChangeChannel(context.Context, *channeldef.State, channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
 	return channeldef.ChangeChannelResponse{}, nil
 }
 
-func (channelPort) ChangeChannelByNumber(context.Context, *media.ChannelState, channeldef.ChangeChannelByNumberRequest) error {
+func (channelPort) ChangeChannelByNumber(context.Context, *channeldef.State, channeldef.ChangeChannelByNumberRequest) error {
 	return nil
 }
 
-func (channelPort) SkipChannel(context.Context, *media.ChannelState, channeldef.SkipChannelRequest) error {
+func (channelPort) SkipChannel(context.Context, *channeldef.State, channeldef.SkipChannelRequest) error {
 	return nil
 }
 
@@ -75,7 +75,7 @@ func (channelPort) SkipChannel(context.Context, *media.ChannelState, channeldef.
 func channelPair(t *testing.T, o client.CommissionOptions) (*fabrictest.Site, *client.Node, datatype.EndpointNumber) {
 	t.Helper()
 	site := quietSite(t)
-	ch, err := media.NewChannels(media.ChannelsConfig{Port: channelPort{}, Features: channeldef.FeatureChannelList, Initial: media.ChannelState{ChannelList: generateChannels(channelCount)}})
+	ch, err := media.NewChannels(media.ChannelsConfig{Port: channelPort{}, Features: channeldef.FeatureChannelList, Initial: channeldef.State{ChannelList: generateChannels(channelCount)}})
 	if err != nil {
 		t.Fatal(err)
 	}

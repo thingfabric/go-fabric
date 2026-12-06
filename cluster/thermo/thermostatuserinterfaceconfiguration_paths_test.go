@@ -22,24 +22,24 @@ import (
 // keypadStorePaths is every way a host or a controller stores
 // KeypadLockout on a ThermostatUIServer, by the specserver.Server method name it
 // goes through.
-var keypadStorePaths = map[string]func(srv *thermo.ThermostatUIServer, v thermo.KeypadLockout) error{
-	"Set": func(srv *thermo.ThermostatUIServer, v thermo.KeypadLockout) error {
+var keypadStorePaths = map[string]func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error{
+	"Set": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		return srv.Set(tsuic.AttrKeypadLockout, v)
 	},
-	"SetAttributes": func(srv *thermo.ThermostatUIServer, v thermo.KeypadLockout) error {
+	"SetAttributes": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		return srv.SetAttributes(map[datatype.AttributeID]any{tsuic.AttrKeypadLockout: v})
 	},
-	"SetAttributesFrom": func(srv *thermo.ThermostatUIServer, v thermo.KeypadLockout) error {
+	"SetAttributesFrom": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		return srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tsuic.AttrKeypadLockout: v})
 	},
-	"MatterWrite": func(srv *thermo.ThermostatUIServer, v thermo.KeypadLockout) error {
+	"MatterWrite": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		return srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint64(v))
 	},
-	"MatterWriteChanged": func(srv *thermo.ThermostatUIServer, v thermo.KeypadLockout) error {
+	"MatterWriteChanged": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		_, err := srv.MatterWriteChanged(context.Background(), tsuic.AttrKeypadLockout, uint64(v))
 		return err
 	},
-	"MatterWriteCommit": func(srv *thermo.ThermostatUIServer, v thermo.KeypadLockout) error {
+	"MatterWriteCommit": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		_, err := srv.MatterWriteCommit(context.Background(), tsuic.AttrKeypadLockout, uint64(v))
 		return err
 	},

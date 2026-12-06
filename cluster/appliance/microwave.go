@@ -38,9 +38,6 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// ClusterIDMicrowaveOvenControl is the MicrowaveOvenControl cluster id.
-const ClusterIDMicrowaveOvenControl = mwo.ClusterID
-
 // MicrowaveOvenControl features.
 const (
 	MicrowaveFeaturePowerAsNumber     = uint32(mwo.FeaturePowerAsNumber)     // PWRNUM
@@ -60,20 +57,13 @@ const (
 	operationalStateErr uint8  = 3 // OperationalStateEnum Error
 )
 
-// Oven is the host port of a MicrowaveOvenControl server: chip's
-// IntegrationDelegate and AppDelegate together
-// (microwave-oven-control-server/IntegrationDelegate.h, AppDelegate.h).
-// The first four answer from the endpoint's OperationalState and
-// MicrowaveOvenMode servers; the last two carry out a command.
-type Oven = mwo.Oven
-
 // MicrowaveConfig carries the construction parameters.
 type MicrowaveConfig struct {
 	// Features: MicrowaveFeaturePowerAsNumber (optionally with
 	// MicrowaveFeaturePowerNumberLimits) or MicrowaveFeaturePowerInWatts.
 	Features uint32
 	// Oven is the host port; required.
-	Oven Oven
+	Oven mwo.Oven
 	// AddMoreTime accepts the optional AddMoreTime command.
 	AddMoreTime bool
 
@@ -107,7 +97,7 @@ type MicrowaveServer struct {
 	specserver.SelfHeld
 
 	srv  *specserver.Server
-	oven Oven
+	oven mwo.Oven
 	// op serialises a command's checks and its CookTime update.
 	op sync.Mutex
 }

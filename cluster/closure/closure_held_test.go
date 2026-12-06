@@ -8,7 +8,6 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/datatype"
@@ -22,10 +21,10 @@ func TestClosureControlEventsAndHandlerAfterTheHooks(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := newEmittingServer(t, uint32(closuredef.FeaturePositioning))
 	srv.SetEndpoint(3)
-	if err := srv.EmitEvent(closuredef.EventSecureStateChanged, closure.SecureStateChangedEvent{SecureValue: true}); err != nil {
+	if err := srv.EmitEvent(closuredef.EventSecureStateChanged, closuredef.SecureStateChangedEvent{SecureValue: true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.EmitEvent(closuredef.EventSecureStateChanged, closure.SecureStateChangedEvent{SecureValue: false}); err != nil {
+	if err := srv.EmitEvent(closuredef.EventSecureStateChanged, closuredef.SecureStateChangedEvent{SecureValue: false}); err != nil {
 		t.Fatal(err)
 	}
 	if got := rec.ids(); len(got) != 2 || got[0] != closuredef.EventSecureStateChanged || rec.events[0].endpoint != 3 {
@@ -50,9 +49,9 @@ func TestSetTargetRoundedAboveTheTopAnswersFailureAfterTheHandler(t *testing.T) 
 	p := &panel{}
 	cfg := chipPanel(p)
 	cfg.Resolution, cfg.StepValue = 1500, 1500
-	cfg.Features &^= closure.DimensionFeatureLimitation
-	cfg.LimitRange = closure.LimitRange{}
-	cfg.CurrentState = &closure.DimensionState{Position: pos(9000), Latch: latch(false)}
+	cfg.Features &^= cd.FeatureLimitation
+	cfg.LimitRange = cd.RangePercent100thsStruct{}
+	cfg.CurrentState = &cd.DimensionStateStruct{Position: pos(9000), Latch: latch(false)}
 	srv := newDimension(t, cfg)
 	before := srv.TargetState()
 	_, err := srv.MatterInvoke(context.Background(), cd.CmdSetTarget, cd.SetTargetRequest{Position: ptrTo(uint16(10000))})

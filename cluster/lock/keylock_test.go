@@ -5,11 +5,13 @@ package lock
 
 import (
 	"testing"
+
+	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 )
 
 // incomparableAuth is an AuthStore whose value cannot be a map key.
 type incomparableAuth struct {
-	AuthStore
+	lockdef.AuthStore
 	_ []byte
 }
 
@@ -17,7 +19,7 @@ type incomparableAuth struct {
 // no server holds or waits for it, and a store whose value is not
 // comparable takes the shared slot instead of panicking as a map key.
 func TestKeyCreationSlotsAreReleased(t *testing.T) {
-	for _, auth := range []AuthStore{incomparableAuth{}, &incomparableAuth{}} {
+	for _, auth := range []lockdef.AuthStore{incomparableAuth{}, &incomparableAuth{}} {
 		unlock := lockKeyCreation(auth)
 		unlock()
 		keyCreation.mu.Lock()

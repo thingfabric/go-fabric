@@ -18,9 +18,9 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := boolcfg.New(boolcfg.Config{
-		Features: boolcfg.FeatureSensitivityLevel | boolcfg.FeatureVisual | boolcfg.FeatureFaultEvents,
+		Features: def.FeatureSensitivityLevel | def.FeatureVisual | def.FeatureFaultEvents,
 		Optional: boolcfg.OptionalSensorFault | boolcfg.OptionalAlarmsEnabled, SupportedSensitivityLevels: 3,
-		AlarmsSupported: boolcfg.AlarmVisual, AlarmsEnabled: boolcfg.AlarmVisual,
+		AlarmsSupported: def.AlarmModeVisual, AlarmsEnabled: def.AlarmModeVisual,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +32,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	}
 	paritytest.SetIsOneCommit(t, "*boolcfg.Server", srv, map[datatype.AttributeID]any{
 		def.AttrCurrentSensitivityLevel: next,
-		def.AttrAlarmsActive:            uint8(boolcfg.AlarmVisual),
-		def.AttrSensorFault:             uint16(boolcfg.SensorFaultGeneral),
+		def.AttrAlarmsActive:            uint8(def.AlarmModeVisual),
+		def.AttrSensorFault:             uint16(def.SensorFaultGeneralFault),
 	})
 }

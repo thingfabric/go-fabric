@@ -216,7 +216,7 @@ func TestAddICAC(t *testing.T) {
 	other := newJFFabric(t, 3)
 	for name, c := range map[string]struct {
 		icac []byte
-		want ICACStatus
+		want jfadef.ICACResponseStatusEnum
 	}{
 		"another root":  {other.icac, jfadef.ICACResponseStatusInvalidIcac},
 		"not decodable": {[]byte("icac"), jfadef.ICACResponseStatusInvalidIcac},

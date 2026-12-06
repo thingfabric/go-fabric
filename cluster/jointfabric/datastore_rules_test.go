@@ -39,8 +39,8 @@ func invoke(t *testing.T, d *Datastore, cmd datatype.CommandID, fields any) im.S
 	return statusOf(err)
 }
 
-func keySet(id uint16) GroupKeySet {
-	return GroupKeySet{GroupKeySetId: id, EpochKey0: spec.Nullable[[]byte]{Value: make([]byte, 16)}, EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochKey2: spec.Nullable[[]byte]{Null: true}}
+func keySet(id uint16) dsdef.DatastoreGroupKeySetStruct {
+	return dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: id, EpochKey0: spec.Nullable[[]byte]{Value: make([]byte, 16)}, EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochKey2: spec.Nullable[[]byte]{Null: true}}
 }
 
 // TestKeySetCommandStatuses is TC_JFDS_2_2: AddKeySet twice, UpdateKeySet
@@ -58,7 +58,7 @@ func TestKeySetCommandStatuses(t *testing.T) {
 		{"add", dsdef.CmdAddKeySet, dsdef.AddKeySetRequest{GroupKeySet: keySet(0x0a)}, im.StatusSuccess},
 		{"add twice", dsdef.CmdAddKeySet, dsdef.AddKeySetRequest{GroupKeySet: keySet(0x0a)}, im.StatusConstraintError},
 		{"update", dsdef.CmdUpdateKeySet, dsdef.UpdateKeySetRequest{GroupKeySet: keySet(0x0a)}, im.StatusSuccess},
-		{"update bad policy", dsdef.CmdUpdateKeySet, dsdef.UpdateKeySetRequest{GroupKeySet: GroupKeySet{GroupKeySetId: 0x0a, GroupKeySecurityPolicy: 7}}, im.StatusConstraintError},
+		{"update bad policy", dsdef.CmdUpdateKeySet, dsdef.UpdateKeySetRequest{GroupKeySet: dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 0x0a, GroupKeySecurityPolicy: 7}}, im.StatusConstraintError},
 		{"update unknown", dsdef.CmdUpdateKeySet, dsdef.UpdateKeySetRequest{GroupKeySet: keySet(0x0FFF)}, im.StatusNotFound},
 		{"remove unknown", dsdef.CmdRemoveKeySet, dsdef.RemoveKeySetRequest{GroupKeySetId: 0x0FFF}, im.StatusNotFound},
 		{"remove", dsdef.CmdRemoveKeySet, dsdef.RemoveKeySetRequest{GroupKeySetId: 0x0a}, im.StatusSuccess},
@@ -180,16 +180,16 @@ func TestDatastoreCapacities(t *testing.T) {
 		t.Errorf("node %d: %v", MaxNodes+1, err)
 	}
 	for i := range MaxAdminNodes {
-		mustOK(t, d.AddAdmin(ctx, AdminEntry{NodeId: datatype.NodeID(i + 1)}))
+		mustOK(t, d.AddAdmin(ctx, dsdef.DatastoreAdministratorInformationEntryStruct{NodeId: datatype.NodeID(i + 1)}))
 	}
-	if err := d.AddAdmin(ctx, AdminEntry{NodeId: 0xFFFF}); !errors.Is(err, ErrNoMemory) {
+	if err := d.AddAdmin(ctx, dsdef.DatastoreAdministratorInformationEntryStruct{NodeId: 0xFFFF}); !errors.Is(err, ErrNoMemory) {
 		t.Errorf("admin %d: %v", MaxAdminNodes+1, err)
 	}
 	d.addEndpointEntry(ctx, 1, 1, "e")
 	for i := range MaxGroups {
-		mustOK(t, d.AddBindingToEndpointForNode(ctx, 1, 1, BindingTarget{Group: new(datatype.GroupID(i + 1))}))
+		mustOK(t, d.AddBindingToEndpointForNode(ctx, 1, 1, dsdef.DatastoreBindingTargetStruct{Group: new(datatype.GroupID(i + 1))}))
 	}
-	if err := d.AddBindingToEndpointForNode(ctx, 1, 1, BindingTarget{Group: ptr[datatype.GroupID](0xFF)}); !errors.Is(err, ErrNoMemory) {
+	if err := d.AddBindingToEndpointForNode(ctx, 1, 1, dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](0xFF)}); !errors.Is(err, ErrNoMemory) {
 		t.Errorf("binding %d: %v", MaxGroups+1, err)
 	}
 	if err := d.SetFriendlyName(ctx, string(make([]byte, MaxFriendlyNameSize))); !errors.Is(err, ErrInvalidArgument) { // :342-345
@@ -233,40 +233,40 @@ func TestUpdateGroupPushesACLsOfTheGroup(t *testing.T) {
 // groups and bindings, its ACL entries; a fetch can fail.
 type refreshSync struct {
 	trackingSync
-	groups      map[uint16][]GroupEntry
-	bindings    map[uint16][]EndpointBindingEntry
-	acls        []ACLEntry
+	groups      map[uint16][]dsdef.DatastoreGroupInformationEntryStruct
+	bindings    map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct
+	acls        []dsdef.DatastoreACLEntryStruct
 	failACL     bool
 	failBinding bool
-	syncedBind  []EndpointBindingEntry
+	syncedBind  []dsdef.DatastoreEndpointBindingEntryStruct
 	markFailed  bool
-	syncedACLs  []ACLEntry
+	syncedACLs  []dsdef.DatastoreACLEntryStruct
 	mu2         sync.Mutex
 }
 
-func (r *refreshSync) FetchEndpointGroupList(_ context.Context, _ datatype.NodeID, ep datatype.EndpointNumber) ([]GroupEntry, error) {
+func (r *refreshSync) FetchEndpointGroupList(_ context.Context, _ datatype.NodeID, ep datatype.EndpointNumber) ([]dsdef.DatastoreGroupInformationEntryStruct, error) {
 	return r.groups[uint16(ep)], nil
 }
 
-func (r *refreshSync) FetchEndpointBindingList(_ context.Context, _ datatype.NodeID, ep datatype.EndpointNumber) ([]EndpointBindingEntry, error) {
+func (r *refreshSync) FetchEndpointBindingList(_ context.Context, _ datatype.NodeID, ep datatype.EndpointNumber) ([]dsdef.DatastoreEndpointBindingEntryStruct, error) {
 	return r.bindings[uint16(ep)], nil
 }
 
-func (r *refreshSync) SyncEndpointBindings(context.Context, datatype.NodeID, datatype.EndpointNumber, []EndpointBindingEntry) error {
+func (r *refreshSync) SyncEndpointBindings(context.Context, datatype.NodeID, datatype.EndpointNumber, []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	if r.failBinding {
 		return errors.New("refresh: node unreachable")
 	}
 	return nil
 }
 
-func (r *refreshSync) FetchACLList(context.Context, datatype.NodeID) ([]ACLEntry, error) {
+func (r *refreshSync) FetchACLList(context.Context, datatype.NodeID) ([]dsdef.DatastoreACLEntryStruct, error) {
 	if r.failACL {
 		return nil, errors.New("refresh: no ACL")
 	}
 	return r.acls, nil
 }
 
-func (r *refreshSync) SyncBindings(_ context.Context, _ datatype.NodeID, entries []EndpointBindingEntry) error {
+func (r *refreshSync) SyncBindings(_ context.Context, _ datatype.NodeID, entries []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	r.mu2.Lock()
 	defer r.mu2.Unlock()
 	if r.markFailed && len(entries) > 0 {
@@ -276,7 +276,7 @@ func (r *refreshSync) SyncBindings(_ context.Context, _ datatype.NodeID, entries
 	return nil
 }
 
-func (r *refreshSync) SyncACLs(_ context.Context, _ datatype.NodeID, entries []ACLEntry) error {
+func (r *refreshSync) SyncACLs(_ context.Context, _ datatype.NodeID, entries []dsdef.DatastoreACLEntryStruct) error {
 	r.mu2.Lock()
 	defer r.mu2.Unlock()
 	r.syncedACLs = slices.Clone(entries)
@@ -290,10 +290,10 @@ func (r *refreshSync) SyncACLs(_ context.Context, _ datatype.NodeID, entries []A
 func TestRefreshMerges(t *testing.T) {
 	ctx := t.Context()
 	r := &refreshSync{trackingSync: *newTrackingSync()}
-	r.endpointsToFetch = []EndpointEntry{{EndpointId: 1}, {EndpointId: 2}}
-	r.groups = map[uint16][]GroupEntry{1: {{GroupId: 7}}}
-	r.bindings = map[uint16][]EndpointBindingEntry{1: {{EndpointId: 1, Binding: BindingTarget{Group: ptr[datatype.GroupID](7)}}}, 0: {{EndpointId: 0, Binding: BindingTarget{Group: ptr[datatype.GroupID](9)}}}}
-	r.acls = []ACLEntry{{ListId: 40, AclEntry: viewCASE}}
+	r.endpointsToFetch = []dsdef.DatastoreEndpointEntryStruct{{EndpointId: 1}, {EndpointId: 2}}
+	r.groups = map[uint16][]dsdef.DatastoreGroupInformationEntryStruct{1: {{GroupId: 7}}}
+	r.bindings = map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct{1: {{EndpointId: 1, Binding: dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](7)}}}, 0: {{EndpointId: 0, Binding: dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](9)}}}}
+	r.acls = []dsdef.DatastoreACLEntryStruct{{ListId: 40, AclEntry: viewCASE}}
 	d := newStore(t, r)
 	mustOK(t, d.AddPendingNode(ctx, 5, "n"))
 	d.addEndpointEntry(ctx, 3, 5, "gone")
@@ -358,16 +358,16 @@ func TestRefreshKeepsCommitFailedFromThePort(t *testing.T) {
 	d := newStore(t, r)
 	mustOK(t, d.AddPendingNode(ctx, 5, "n"))
 	d.addEndpointEntry(ctx, 1, 5, "e")
-	r.endpointsToFetch = []EndpointEntry{{EndpointId: 1}}
-	r.bindings = map[uint16][]EndpointBindingEntry{1: {{EndpointId: 1, Binding: BindingTarget{Group: ptr[datatype.GroupID](7)}}}}
-	if err := d.AddBindingToEndpointForNode(ctx, 5, 1, BindingTarget{Group: ptr[datatype.GroupID](8)}); !errors.Is(err, ErrSync) {
+	r.endpointsToFetch = []dsdef.DatastoreEndpointEntryStruct{{EndpointId: 1}}
+	r.bindings = map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct{1: {{EndpointId: 1, Binding: dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](7)}}}}
+	if err := d.AddBindingToEndpointForNode(ctx, 5, 1, dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](8)}); !errors.Is(err, ErrSync) {
 		t.Fatalf("AddBindingToEndpointForNode = %v, want ErrSync", err)
 	}
 	if b := d.EndpointBindingList(); len(b) != 1 || b[0].StatusEntry.State != statePending {
 		t.Fatalf("EndpointBindingList = %+v", b)
 	}
 	mustOK(t, d.RefreshNode(ctx, 5))
-	states := map[uint16]State{}
+	states := map[uint16]dsdef.DatastoreStateEnum{}
 	for _, e := range d.EndpointBindingList() {
 		states[uint16(*e.Binding.Group)] = e.StatusEntry.State
 		if *e.Binding.Group == 8 && e.StatusEntry.FailureCode != dsdef.StatusFailure {
@@ -457,10 +457,10 @@ func TestDatastoreAttributes(t *testing.T) {
 			t.Errorf("attribute %#x not served", id)
 		}
 	}
-	if v, _ := d.MatterRead(dsdef.AttrNodeList); len(v.(spec.List[NodeEntry])) != 1 {
+	if v, _ := d.MatterRead(dsdef.AttrNodeList); len(v.(spec.List[dsdef.DatastoreNodeInformationEntryStruct])) != 1 {
 		t.Fatalf("NodeList = %v", v)
 	}
-	if v, _ := d.MatterRead(dsdef.AttrStatus); v.(StatusEntry).UpdateTimestamp != 99 {
+	if v, _ := d.MatterRead(dsdef.AttrStatus); v.(dsdef.DatastoreStatusEntryStruct).UpdateTimestamp != 99 {
 		t.Fatalf("Status = %v", v)
 	}
 }

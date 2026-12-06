@@ -96,7 +96,7 @@ func (p *Provider) touch(id uint16) {
 // entry (702). An entry is taken only when its signalling is EvictIdle old
 // and when its going makes room — a table over the bound through the
 // host's rows is refused (706). Ties go to the entry first in the table.
-func (p *Provider) admission(fabric datatype.FabricIndex) (refuse bool, victim *ProviderSession, crossed bool) {
+func (p *Provider) admission(fabric datatype.FabricIndex) (refuse bool, victim *wpdef.WebRTCSessionStruct, crossed bool) {
 	total, perFabric := p.cfg.MaxSessions, p.cfg.MaxSessionsPerFabric
 	if total == 0 && perFabric == 0 {
 		return false, nil, false
@@ -114,7 +114,7 @@ func (p *Provider) admission(fabric datatype.FabricIndex) (refuse bool, victim *
 	if p.activity == nil {
 		return true, nil, false
 	}
-	room := func(v ProviderSession) bool {
+	room := func(v wpdef.WebRTCSessionStruct) bool {
 		if total > 0 && len(p.sessions)-1 >= total {
 			return false
 		}
@@ -127,7 +127,7 @@ func (p *Provider) admission(fabric datatype.FabricIndex) (refuse bool, victim *
 	now := p.clock.Now()
 	if atTotal && p.cfg.EvictAcrossFabrics && !p.spentLocked(fabric, now) {
 		if share := p.share(held, fabric); held[fabric] < share {
-			borrowed := func(s ProviderSession) bool {
+			borrowed := func(s wpdef.WebRTCSessionStruct) bool {
 				return s.FabricIndex != fabric && held[s.FabricIndex] > share
 			}
 			if v, ok := p.idlestLocked(now, borrowed); ok && room(v) {
@@ -135,7 +135,7 @@ func (p *Provider) admission(fabric datatype.FabricIndex) (refuse bool, victim *
 			}
 		}
 	}
-	own := func(s ProviderSession) bool { return s.FabricIndex == fabric }
+	own := func(s wpdef.WebRTCSessionStruct) bool { return s.FabricIndex == fabric }
 	if v, ok := p.idlestLocked(now, own); ok && room(v) {
 		return false, &v, false
 	}
@@ -194,9 +194,9 @@ func (p *Provider) share(held map[datatype.FabricIndex]int, fabric datatype.Fabr
 // idlestLocked is the entry of which the oldest activity among those
 // match admits, first in the table on a tie, when that activity is at
 // least EvictIdle old. The caller holds mu.
-func (p *Provider) idlestLocked(now time.Time, match func(ProviderSession) bool) (ProviderSession, bool) {
+func (p *Provider) idlestLocked(now time.Time, match func(wpdef.WebRTCSessionStruct) bool) (wpdef.WebRTCSessionStruct, bool) {
 	var (
-		victim ProviderSession
+		victim wpdef.WebRTCSessionStruct
 		oldest time.Time
 		found  bool
 	)
@@ -208,7 +208,7 @@ func (p *Provider) idlestLocked(now time.Time, match func(ProviderSession) bool)
 		victim, oldest, found = s, at, true
 	}
 	if !found || now.Sub(oldest) < p.cfg.EvictIdle {
-		return ProviderSession{}, false
+		return wpdef.WebRTCSessionStruct{}, false
 	}
 	return victim, true
 }
@@ -245,7 +245,7 @@ func (p *Provider) admitNew(ctx context.Context, fabric datatype.FabricIndex) (r
 // fabric's share of the queue full, the eviction stands without an End
 // (decision 707). Never under mu or pub
 // across a call out.
-func (p *Provider) evict(ctx context.Context, victim ProviderSession) (removed bool, err error) {
+func (p *Provider) evict(ctx context.Context, victim wpdef.WebRTCSessionStruct) (removed bool, err error) {
 	removed, err = p.removeSessionReport(contract.OriginCommand, victim.Id)
 	if err != nil {
 		return false, spec.Errorf(im.StatusFailure, "%v", err)

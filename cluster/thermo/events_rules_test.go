@@ -152,7 +152,7 @@ func TestEventsOfCommandsAndHostSets(t *testing.T) {
 // the cleared handle emits ActivePresetChange (events.go).
 func TestDirectSetpointWriteClearsThePresetWithAnEvent(t *testing.T) {
 	t.Parallel()
-	cfg := thermostatConfig(5, []thermo.Preset{newPreset(withHandle([]byte{0x01}))})
+	cfg := thermostatConfig(5, []tdef.PresetStruct{newPreset(withHandle([]byte{0x01}))})
 	cfg.Features |= thermo.ThermostatFeatureTEVT
 	srv := mustNew(t, cfg)
 	rec := &payloadRecorder{}
@@ -204,7 +204,7 @@ func TestStartupEventsWaitForTheEndpoint(t *testing.T) {
 	wantIDs(t, rec.take())
 
 	presetHandle := []byte{0x01}
-	pcfg := thermostatConfig(5, []thermo.Preset{newPreset(withHandle(presetHandle))})
+	pcfg := thermostatConfig(5, []tdef.PresetStruct{newPreset(withHandle(presetHandle))})
 	pcfg.Features |= thermo.ThermostatFeatureTEVT
 	pcfg.ActivePresetHandle = presetHandle
 	pcfg.InitialHeatingSetpoint = 3100
@@ -228,7 +228,7 @@ func TestStartupEventsWaitForTheEndpoint(t *testing.T) {
 func TestActiveScheduleChangeFromEverySource(t *testing.T) {
 	t.Parallel()
 	c := onlineEvents(t, fullConfig())
-	if err := c.srv.SetSchedules([]thermo.Schedule{newSchedule(), newSchedule()}); err != nil {
+	if err := c.srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule()}); err != nil {
 		t.Fatal(err)
 	}
 	list := c.srv.Schedules()
@@ -247,7 +247,7 @@ func TestActiveScheduleChangeFromEverySource(t *testing.T) {
 	if got[0].endpoint != 1 {
 		t.Errorf("event on endpoint %d, want the stamped 1", got[0].endpoint)
 	}
-	if err := c.srv.SetSchedules([]thermo.Schedule{list[1]}); err != nil {
+	if err := c.srv.SetSchedules([]tdef.ScheduleStruct{list[1]}); err != nil {
 		t.Fatal(err)
 	}
 	got = c.rec.take()

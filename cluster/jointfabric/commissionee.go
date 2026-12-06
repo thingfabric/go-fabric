@@ -9,6 +9,8 @@ import (
 	"errors"
 	"slices"
 
+	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
+
 	"thingfabric.dev/go-fabric/client/jcm"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
@@ -33,8 +35,8 @@ type commissionee struct {
 	accessingFabric datatype.FabricIndex
 	// peer is the commissioner the reach reads (the invoking session);
 	// reach is the administrator's at the announcement.
-	peer    CommissionerPeer
-	reach   CommissionerReach
+	peer    jfadef.Peer
+	reach   jfadef.CommissionerReach
 	info    jcm.Info
 	machine *jcm.Machine
 	result  jcm.Result
@@ -48,7 +50,7 @@ type commissionee struct {
 
 // newCommissionee is the JCMCommissionee constructor (JCMCommissionee.h:54-66).
 func (a *Administrator) newCommissionee(accessingFabric datatype.FabricIndex, endpointID datatype.EndpointNumber) *commissionee {
-	c := &commissionee{a: a, accessingFabric: accessingFabric, info: jcm.NewInfo(), peer: CommissionerPeer{FabricIndex: accessingFabric}, reach: a.reachPort()}
+	c := &commissionee{a: a, accessingFabric: accessingFabric, info: jcm.NewInfo(), peer: jfadef.Peer{FabricIndex: accessingFabric}, reach: a.reachPort()}
 	c.info.AdminEndpointID = endpointID
 	return c
 }
@@ -285,8 +287,8 @@ func (c *commissionee) validateAdministratorIDsMatch(accessingFabricID datatype.
 // peerSigner is the reach's SignVIDVerification bound to the peer, the
 // jcm.Signer VerifyVendorID sends the request through.
 type peerSigner struct {
-	reach CommissionerReach
-	peer  CommissionerPeer
+	reach jfadef.CommissionerReach
+	peer  jfadef.Peer
 }
 
 func (s peerSigner) SignVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, clientChallenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {

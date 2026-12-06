@@ -44,7 +44,7 @@ func TestCommitWriteStoresTheValuesStagedWhenItBegan(t *testing.T) {
 	s := presetsAndSchedulesServer(t, func(cfg *ThermostatConfig) {
 		sc := scheduleWithHandle1(360)
 		sc.BuiltIn = spec.ValueOf(true)
-		cfg.Schedules = []Schedule{sc}
+		cfg.Schedules = []tdef.ScheduleStruct{sc}
 		cfg.PresetStore = store
 	})
 	both := []datatype.AttributeID{tdef.AttrPresets, tdef.AttrSchedules}
@@ -56,7 +56,7 @@ func TestCommitWriteStoresTheValuesStagedWhenItBegan(t *testing.T) {
 	<-store.entered
 	// The same peer, while the commit saves the Presets: a list that
 	// drops the built-in schedule.
-	_ = s.MatterWrite(peerContext(), tdef.AttrSchedules, []Schedule{scheduleAt(480)})
+	_ = s.MatterWrite(peerContext(), tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(480)})
 	close(store.release)
 	resp := <-done
 	if resp.StatusCode != tdef.StatusSuccess {

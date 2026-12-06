@@ -30,31 +30,31 @@ import (
 // The rest of the media ports on mediaPort (media_test.go): each command
 // succeeds and changes nothing.
 
-func (mediaPort) ChangeChannel(context.Context, *media.ChannelState, channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
+func (mediaPort) ChangeChannel(context.Context, *channeldef.State, channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
 	return channeldef.ChangeChannelResponse{}, nil
 }
 
-func (mediaPort) ChangeChannelByNumber(context.Context, *media.ChannelState, channeldef.ChangeChannelByNumberRequest) error {
+func (mediaPort) ChangeChannelByNumber(context.Context, *channeldef.State, channeldef.ChangeChannelByNumberRequest) error {
 	return nil
 }
 
-func (mediaPort) SkipChannel(context.Context, *media.ChannelState, channeldef.SkipChannelRequest) error {
+func (mediaPort) SkipChannel(context.Context, *channeldef.State, channeldef.SkipChannelRequest) error {
 	return nil
 }
 
-func (mediaPort) NavigateTarget(context.Context, *media.TargetState, targetdef.NavigateTargetRequest) (targetdef.NavigateTargetResponse, error) {
+func (mediaPort) NavigateTarget(context.Context, *targetdef.State, targetdef.NavigateTargetRequest) (targetdef.NavigateTargetResponse, error) {
 	return targetdef.NavigateTargetResponse{}, nil
 }
 
 func (mediaPort) Sleep(context.Context) error { return nil }
 
 // Enable and Disable are the ContentControl port: Enable sets Enabled.
-func (mediaPort) Enable(_ context.Context, st *media.ContentControlState) error {
+func (mediaPort) Enable(_ context.Context, st *ccdef.State) error {
 	st.Enabled = true
 	return nil
 }
 
-func (mediaPort) Disable(_ context.Context, st *media.ContentControlState) error {
+func (mediaPort) Disable(_ context.Context, st *ccdef.State) error {
 	st.Enabled = false
 	return nil
 }
@@ -153,7 +153,7 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 // selectingInputs is a MediaInput port that selects a listed input.
 type selectingInputs struct{ mediaPort }
 
-func (selectingInputs) SelectInput(_ context.Context, st *media.InputState, req inputdef.SelectInputRequest) error {
+func (selectingInputs) SelectInput(_ context.Context, st *inputdef.State, req inputdef.SelectInputRequest) error {
 	for _, in := range st.InputList {
 		if in.Index == req.Index {
 			st.CurrentInput = req.Index

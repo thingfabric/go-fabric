@@ -23,7 +23,7 @@ type refusingPorts struct {
 	refusePresets   bool
 	refuseSchedules bool
 	savedPresets    [][]byte
-	committed       [][]Schedule
+	committed       [][]tdef.ScheduleStruct
 }
 
 func (p *refusingPorts) LoadPresets(context.Context) (presets, activeHandle []byte, ok bool, err error) {
@@ -42,7 +42,7 @@ func (p *refusingPorts) SavePresets(_ context.Context, presets, _ []byte) error 
 
 func (p *refusingPorts) SetActiveSchedule(context.Context, []byte) error { return nil }
 
-func (p *refusingPorts) CommitSchedules(_ context.Context, schedules []Schedule) error {
+func (p *refusingPorts) CommitSchedules(_ context.Context, schedules []tdef.ScheduleStruct) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.refuseSchedules {
@@ -77,7 +77,7 @@ func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 		both := []datatype.AttributeID{presetsAttr, schedulesAttr}
 		atomicAs(t, s, atomicBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
-		stage(t, s, schedulesAttr, []Schedule{scheduleAt(360)})
+		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
 		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusFailure,
 			status(presetsAttr, tdef.StatusFailure), status(schedulesAttr, tdef.StatusFailure))
 		if got := s.Presets(); len(got) != len(before) {
@@ -101,7 +101,7 @@ func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 		ports.mu.Unlock()
 		order := []datatype.AttributeID{schedulesAttr, presetsAttr}
 		atomicAs(t, s, atomicBeginWrite, order)
-		stage(t, s, schedulesAttr, []Schedule{scheduleAt(360)})
+		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
 		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, order), tdef.StatusFailure,
 			status(schedulesAttr, tdef.StatusResourceExhausted), status(presetsAttr, tdef.StatusResourceExhausted))

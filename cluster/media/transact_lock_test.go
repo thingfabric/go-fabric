@@ -19,7 +19,7 @@ type reportingTransport struct {
 	srv *media.PlaybackServer
 }
 
-func (r *reportingTransport) Play(ctx context.Context, st *media.PlaybackState) (mpdef.PlaybackResponse, error) {
+func (r *reportingTransport) Play(ctx context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
 	dev := r.srv.State()
 	dev.CurrentState = mpdef.PlaybackStateBuffering
 	if err := r.srv.SetState(dev); err != nil {

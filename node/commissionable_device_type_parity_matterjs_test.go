@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/device"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -38,7 +40,7 @@ type typedDevice struct {
 
 func newTypedDevice(t *testing.T, key string, deviceType datatype.DeviceTypeID) *typedDevice {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}

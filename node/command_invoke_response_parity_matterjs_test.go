@@ -301,7 +301,7 @@ func (f *failingOnOff) MatterInvoke(ctx context.Context, cmdID datatype.CommandI
 func failingLightSpec(key string, fail func() error) endpointSpec {
 	var held atomic.Pointer[onoff.Server]
 	return endpointSpec{key: key, onOff: &held, build: func(site *fabrictest.Site) (node.Endpoint, error) {
-		srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, TimeSource: site.Clock()})
+		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: site.Clock()})
 		if err != nil {
 			return nil, err
 		}

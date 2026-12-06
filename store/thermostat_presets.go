@@ -53,7 +53,7 @@ ON CONFLICT(endpoint_key) DO UPDATE SET
 }
 
 // ThermostatPresetStore is the store of one Thermostat endpoint's presets
-// — the thermo.PresetStore a host hands the Thermostat server
+// — the thermostatdef.PresetStore a host hands the Thermostat server
 // (thermo.ThermostatConfig.PresetStore).
 type ThermostatPresetStore struct {
 	s   ThermostatPresets

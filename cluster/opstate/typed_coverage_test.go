@@ -223,8 +223,8 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 		cmd   datatype.CommandID
 		want  string // the generated package's name
 	}{
-		{"rvc", opstate.NewRvcServer, opstate.CommandPause | opstate.CommandResume, opstate.CmdPause, "rvcoperationalstate."},
-		{"oven", opstate.NewOvenCavityServer, opstate.CommandStop | opstate.CommandStart, opstate.CmdStop, "ovencavityoperationalstate."},
+		{"rvc", opstate.NewRvcServer, opstate.CommandPause | opstate.CommandResume, opdef.CmdPause, "rvcoperationalstate."},
+		{"oven", opstate.NewOvenCavityServer, opstate.CommandStop | opstate.CommandStart, opdef.CmdStop, "ovencavityoperationalstate."},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -244,7 +244,7 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 					t.Errorf("%s is a %s, want a type of %s", what, got, c.want)
 				}
 			}
-			list, ok := srv.MatterRead(opstate.AttrOperationalStateList)
+			list, ok := srv.MatterRead(opdef.AttrOperationalStateList)
 			if !ok {
 				t.Fatal("OperationalStateList unreadable")
 			}

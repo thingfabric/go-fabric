@@ -180,7 +180,7 @@ func newServiceAreaServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("servicearea: %w", errNoPort))
 	}
 	cfg := servicearea.Config{
-		Features: servicearea.Feature(b.opts.Features), Selector: d.Selector, Skipper: d.Skipper,
+		Features: sadef.Feature(b.opts.Features), Selector: d.Selector, Skipper: d.Skipper,
 		CurrentArea:      slices.Contains(b.opts.Attributes, sadef.AttrCurrentArea),
 		EstimatedEndTime: slices.Contains(b.opts.Attributes, sadef.AttrEstimatedEndTime),
 		Clock:            b.clock,
@@ -218,7 +218,7 @@ func newClosureDimensionServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("closuredimension: %w", errNoPort))
 	}
 	cfg := closure.DimensionConfig{
-		Features: closure.DimensionFeature(b.opts.Features), Handler: d.DimensionHandler,
+		Features: cddef.Feature(b.opts.Features), Handler: d.DimensionHandler,
 		Clock: b.clock,
 	}
 	configFrom(&cfg, b.def, b.initial)
@@ -234,7 +234,7 @@ func newTemperatureControlServer(b defaultBuild) (contract.ClusterServer, error)
 		return nil, notServed(fmt.Errorf("temperaturecontrol: %w", errNoPort))
 	}
 	cfg := thermo.TemperatureControlConfig{
-		Features: thermo.TemperatureControlFeature(b.opts.Features), Setter: d.TemperatureSetter,
+		Features: tcdef.Feature(b.opts.Features), Setter: d.TemperatureSetter,
 	}
 	configFrom(&cfg, b.def, b.initial)
 	return thermo.NewTemperatureControl(cfg)
@@ -281,7 +281,7 @@ func newWaterHeaterServer(b defaultBuild) (contract.ClusterServer, error) {
 	if d.Booster == nil {
 		return nil, notServed(fmt.Errorf("waterheatermanagement: %w", errNoPort))
 	}
-	cfg := energy.WaterHeaterConfig{Features: energy.WaterHeaterFeature(b.opts.Features), Booster: d.Booster}
+	cfg := energy.WaterHeaterConfig{Features: whmgdef.Feature(b.opts.Features), Booster: d.Booster}
 	configFrom(&cfg, b.def, b.initial)
 	return energy.NewWaterHeaterManagement(cfg)
 }
@@ -295,7 +295,7 @@ func newDeviceEnergyManagementServer(b defaultBuild) (contract.ClusterServer, er
 		return nil, notServed(fmt.Errorf("deviceenergymanagement: %w", errNoPort))
 	}
 	cfg := energy.DeviceEnergyConfig{
-		Features: energy.DemFeature(b.opts.Features), Manager: d.DemManager, Clock: b.clock,
+		Features: demdef.Feature(b.opts.Features), Manager: d.DemManager, Clock: b.clock,
 	}
 	configFrom(&cfg, b.def, b.initial)
 	return energy.NewDeviceEnergyManagement(cfg)
@@ -340,7 +340,7 @@ func newCommodityTariffServer(b defaultBuild) (contract.ClusterServer, error) {
 		clk = sourceClock{Clock: b.clock, now: d.TimeSource.Now}
 	}
 	srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{
-		Features: energy.TariffFeature(b.opts.Features), Clock: clk, ClockDeclared: d.TimeSource != nil,
+		Features: ctdef.Feature(b.opts.Features), Clock: clk, ClockDeclared: d.TimeSource != nil,
 		SyncInterval: tariffSyncInterval,
 	})
 	if err != nil {
@@ -385,7 +385,7 @@ func newBooleanStateServer(b defaultBuild) (contract.ClusterServer, error) {
 // declaration's Initial; a selection whose lists it lacks keeps the
 // generated server.
 func newEnergyPreferenceServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := energy.PreferenceConfig{Features: energy.PreferenceFeature(b.opts.Features)}
+	cfg := energy.PreferenceConfig{Features: epdef.Feature(b.opts.Features)}
 	configFrom(&cfg, b.def, b.initial)
 	srv, err := energy.NewEnergyPreference(cfg)
 	if err != nil {

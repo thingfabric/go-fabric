@@ -21,7 +21,7 @@ func TestSwitchOrigins(t *testing.T) {
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 
-		s, err := New(Config{Features: FeatureLS})
+		s, err := New(Config{Features: swdef.FeatureLatchingSwitch})
 		if err != nil {
 			tb.Fatal(err)
 		}

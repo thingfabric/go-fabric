@@ -12,6 +12,8 @@ import (
 	"maps"
 	"slices"
 
+	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -25,7 +27,7 @@ import (
 // src/app/clusters/thread-network-diagnostics-server/
 // DirectThreadNetworkDiagnosticsProvider.cpp at 6170af84 (DTNDP below),
 // which reads an in-process OpenThread instance; here the instance is the
-// border router behind the [BorderRouter] port, its active dataset and its
+// border router behind the [tbrm.BorderRouter] port, its active dataset and its
 // own diagnostics record (ADR 0027 decision 3).
 
 // DiagnosticsFeatures are the features the server serves: the MLE and MAC
@@ -67,7 +69,7 @@ var macCountAttrs = []datatype.AttributeID{
 // construction parameters.
 type DiagnosticsConfig struct {
 	// BorderRouter is the border router the server reads; required.
-	BorderRouter BorderRouter
+	BorderRouter tbrm.BorderRouter
 	// Features is the FeatureMap selection, a subset of
 	// [DiagnosticsFeatures] ([ErrDiagnosticsFeature] otherwise).
 	Features tnd.Feature
@@ -79,7 +81,7 @@ type DiagnosticsConfig struct {
 // ThreadNetworkDiagnostics: the mandatory attributes (the provisional
 // ExtAddress and Rloc16 among them) and, with the features, the MLE counts
 // and the MAC counts the border router's record carries, read from the
-// [BorderRouter] at construction and at every [DiagnosticsServer.Refresh].
+// [tbrm.BorderRouter] at construction and at every [DiagnosticsServer.Refresh].
 // With the ErrorCounts feature it accepts ResetCounts, which reads
 // OverrunCount 0 again ([DiagnosticsServer] resetCounts); it emits no
 // event.
@@ -89,7 +91,7 @@ type DiagnosticsServer struct {
 	specserver.SelfHeld
 
 	srv      *specserver.Server
-	br       BorderRouter
+	br       tbrm.BorderRouter
 	features tnd.Feature
 	logger   *slog.Logger
 }

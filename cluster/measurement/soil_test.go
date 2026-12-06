@@ -141,7 +141,7 @@ func TestSoilMoistureMaterializes(t *testing.T) {
 		t.Fatal("no materialiser for MeasurementSoilMoisture")
 	}
 	got := m(&soilStub{limits: demoSoilLimits()}, contract.MeasurementContext{EndpointID: 3})
-	if len(got) != 1 || got[0].MatterClusterID() != ClusterSoilMeasurement {
+	if len(got) != 1 || got[0].MatterClusterID() != soildef.ClusterID {
 		t.Errorf("materialised %v", got)
 	}
 	if got := m(stubFloatSrc(1), contract.MeasurementContext{}); got != nil {

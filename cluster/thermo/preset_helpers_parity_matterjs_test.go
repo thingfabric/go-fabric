@@ -37,9 +37,9 @@ const presetsAttribute = tdef.AttrPresets
 // newPreset is preset-helpers.ts:24-33: a preset the device has not seen —
 // no handle, scenario Occupied, cooling 26.00 °C, heating 20.00 °C, not
 // built in — with the case's changes.
-func newPreset(edit ...func(*thermo.Preset)) thermo.Preset {
+func newPreset(edit ...func(*tdef.PresetStruct)) tdef.PresetStruct {
 	cool, heat := int16(2600), int16(2000)
-	p := thermo.Preset{
+	p := tdef.PresetStruct{
 		PresetHandle:    spec.NullOf[[]byte](),
 		PresetScenario:  tdef.PresetScenarioOccupied,
 		CoolingSetpoint: &cool,
@@ -53,13 +53,13 @@ func newPreset(edit ...func(*thermo.Preset)) thermo.Preset {
 }
 
 // withHandle sets a preset's handle.
-func withHandle(h []byte) func(*thermo.Preset) {
-	return func(p *thermo.Preset) { p.PresetHandle = spec.ValueOf(h) }
+func withHandle(h []byte) func(*tdef.PresetStruct) {
+	return func(p *tdef.PresetStruct) { p.PresetHandle = spec.ValueOf(h) }
 }
 
 // withName sets a preset's name.
-func withName(n string) func(*thermo.Preset) {
-	return func(p *thermo.Preset) { v := spec.ValueOf(n); p.Name = &v }
+func withName(n string) func(*tdef.PresetStruct) {
+	return func(p *tdef.PresetStruct) { v := spec.ValueOf(n); p.Name = &v }
 }
 
 // filled is new Uint8Array(n).fill(b).
@@ -79,7 +79,7 @@ func filled(n int, b byte) []byte {
 // Occupied, without SupportsNames, no active preset and presets. The
 // absolute limits are the defaults matter.js falls back on without them
 // (ThermostatServer.ts:810-822 #heatDefaults / #coolDefaults).
-func thermostatConfig(numberOfPresets uint8, presets []thermo.Preset) thermo.ThermostatConfig {
+func thermostatConfig(numberOfPresets uint8, presets []tdef.PresetStruct) thermo.ThermostatConfig {
 	deadband := int8(25)
 	cfg := thermo.ThermostatConfig{
 		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO | thermo.ThermostatFeaturePRES,
@@ -88,7 +88,7 @@ func thermostatConfig(numberOfPresets uint8, presets []thermo.Preset) thermo.The
 		InitialHeatingSetpoint: 2000, InitialCoolingSetpoint: 2600,
 		MinSetpointDeadBand: &deadband,
 		NumberOfPresets:     numberOfPresets,
-		PresetTypes:         []thermo.PresetType{{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: numberOfPresets}},
+		PresetTypes:         []tdef.PresetTypeStruct{{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: numberOfPresets}},
 		Presets:             presets,
 	}
 	return cfg
@@ -252,7 +252,7 @@ func wantStatus(t *testing.T, err error, status im.StatusCode) {
 // writePresets writes Presets from q: the controller's whole-list
 // assignment, REPLACE-ALL and one append per preset (interaction.Write
 // chunks lists by default).
-func (p *thermostatPair) writePresets(ctx context.Context, q *fabrictest.Pair, presets []thermo.Preset) (interaction.WriteStatuses, error) {
+func (p *thermostatPair) writePresets(ctx context.Context, q *fabrictest.Pair, presets []tdef.PresetStruct) (interaction.WriteStatuses, error) {
 	ia, err := fabrictestseam.Connect(ctx, q)
 	if err != nil {
 		return nil, err
@@ -260,24 +260,24 @@ func (p *thermostatPair) writePresets(ctx context.Context, q *fabrictest.Pair, p
 	var statuses interaction.WriteStatuses
 	err = p.site.Run(ctx, func(ctx context.Context) error {
 		var werr error
-		statuses, werr = ia.Write(ctx, []interaction.WriteRequest{{Path: p.attrPath(presetsAttribute), Value: spec.List[thermo.Preset](presets)}}, interaction.WriteOptions{})
+		statuses, werr = ia.Write(ctx, []interaction.WriteRequest{{Path: p.attrPath(presetsAttribute), Value: spec.List[tdef.PresetStruct](presets)}}, interaction.WriteOptions{})
 		return werr
 	})
 	return statuses, err
 }
 
 // decodePresets decodes a Presets value of a report.
-func decodePresets(t *testing.T, n spec.Node) []thermo.Preset {
+func decodePresets(t *testing.T, n spec.Node) []tdef.PresetStruct {
 	t.Helper()
 	v, err := tdef.Definition.Attribute(presetsAttribute).Decode(n)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return []thermo.Preset(v.(spec.List[thermo.Preset]))
+	return []tdef.PresetStruct(v.(spec.List[tdef.PresetStruct]))
 }
 
 // readPresets reads Presets from q.
-func (p *thermostatPair) readPresets(ctx context.Context, t *testing.T, q *fabrictest.Pair) []thermo.Preset {
+func (p *thermostatPair) readPresets(ctx context.Context, t *testing.T, q *fabrictest.Pair) []tdef.PresetStruct {
 	t.Helper()
 	d, err := fabrictest.Read(ctx, q, p.attrPath(presetsAttribute))
 	if err != nil {
@@ -291,10 +291,10 @@ func (p *thermostatPair) readPresets(ctx context.Context, t *testing.T, q *fabri
 // :84): every Presets value the controller received, in order.
 type presetReports struct {
 	mu      sync.Mutex
-	reports [][]thermo.Preset
+	reports [][]tdef.PresetStruct
 }
 
-func (r *presetReports) last() ([]thermo.Preset, bool) {
+func (r *presetReports) last() ([]tdef.PresetStruct, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if len(r.reports) == 0 {
@@ -322,7 +322,7 @@ func (p *thermostatPair) subscribePresets(ctx context.Context, t *testing.T) *pr
 					continue
 				}
 				r.mu.Lock()
-				r.reports = append(r.reports, []thermo.Preset(v.(spec.List[thermo.Preset])))
+				r.reports = append(r.reports, []tdef.PresetStruct(v.(spec.List[tdef.PresetStruct])))
 				r.mu.Unlock()
 			}
 			return nil

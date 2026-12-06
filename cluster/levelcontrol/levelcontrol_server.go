@@ -7,7 +7,7 @@
 // ModeSelect.
 //
 // The server owns no level. Every attribute it answers is read from a
-// [LevelSource] the host implements; a server that moved an internal
+// [lvldef.LevelSource] the host implements; a server that moved an internal
 // field and reported Success would tell a controller the device changed
 // without anything having reached it.
 //
@@ -91,7 +91,7 @@
 // mandatory-but-nullable field — its null fallback first
 // (bridge/fields_definition.go requestFallbacks, notes/parity/by_design.md
 // BD-Matter-LevelControl-LenientDecoders). The engine and a host's
-// [LevelSource] receive the same generated requests (port.go).
+// [lvldef.LevelSource] receive the same generated requests (port.go).
 package levelcontrol
 
 import (
@@ -109,56 +109,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-)
-
-// ClusterID is the LevelControl cluster id.
-const ClusterID = lvldef.ClusterID
-
-// Attribute ids of the served attributes; the package doc names the gated
-// and optional ones this server leaves out.
-const (
-	// AttrCurrentLevel is the level the device is at, access "R V",
-	// quality "X N S Q" — the X is why an unobserved level reads as TLV
-	// null rather than as 0, which is a real level
-	// (element :29-30).
-	AttrCurrentLevel = lvldef.AttrCurrentLevel
-	// AttrOptions is the OptionsBitmap that sets the default behaviour of
-	// the commands that consult it, access "RW VO" (element :65).
-	AttrOptions = lvldef.AttrOptions
-	// AttrMinLevel and AttrMaxLevel carry conformance "Rev >= v7, O"
-	// (element :34-41): mandatory at the revision this server advertises.
-	// matter.js sets both on every LevelControl (LevelControlServer.ts:
-	// 114-120 initialize: "Spec 1.5.1 made minLevel/maxLevel mandatory at
-	// rev 7"), to 0 (1 with LT) and 254. Found missing by the CHIP
-	// conformance checker (TC-IDM-10.2).
-	AttrMinLevel = lvldef.AttrMinLevel
-	AttrMaxLevel = lvldef.AttrMaxLevel
-	// AttrOnLevel is the level CurrentLevel is set to when an On/Off
-	// cluster on the same endpoint turns on, access "RW VO", quality "X"
-	// — null means "no effect" (element :49-50, resource :144-153).
-	AttrOnLevel = lvldef.AttrOnLevel
-	// AttrRemainingTime is the time left in the current transition, in
-	// tenths of a second, access "R V", quality "Q", conformance "LT"
-	// (element :33). Served with [Config.Lighting].
-	AttrRemainingTime = lvldef.AttrRemainingTime
-	// AttrStartUpCurrentLevel is the level the device takes at power-up,
-	// access "RW VM", quality "X N", conformance "LT" (element :68-71).
-	// Served with [Config.Lighting].
-	AttrStartUpCurrentLevel = lvldef.AttrStartUpCurrentLevel
-)
-
-// Command ids, from the generated definition. All eight are conformance "M" with response "status", so none of
-// them produces a generated command
-// (element :72, :80, :88, :97, :101, :105, :109, :113).
-const (
-	CmdMoveToLevel          = lvldef.CmdMoveToLevel
-	CmdMove                 = lvldef.CmdMove
-	CmdStep                 = lvldef.CmdStep
-	CmdStop                 = lvldef.CmdStop
-	CmdMoveToLevelWithOnOff = lvldef.CmdMoveToLevelWithOnOff
-	CmdMoveWithOnOff        = lvldef.CmdMoveWithOnOff
-	CmdStepWithOnOff        = lvldef.CmdStepWithOnOff
-	CmdStopWithOnOff        = lvldef.CmdStopWithOnOff
 )
 
 // FeatureMap bits, named so a later projection has the verified bit
@@ -207,19 +157,6 @@ const (
 // have.
 const optionsSupportedMask = OptionExecuteIfOff
 
-// LevelSource is the narrow host port this server reads and drives, in the
-// generated requests of cluster/spec/levelcontrol — what
-// levelcontroldef.Declare carries. The documentation of its methods
-// follows.
-//
-// A controller's Options or OnLevel write reaches SetOptions or
-// SetOnLevel only when the written value differs from the one Options or
-// OnLevel reads at that moment; a write of the held value reaches no
-// setter. A write that reaches a setter counts as a change — it is
-// reported, and its commit advances the DataVersion — whether or not the getter
-// shows it when the setter returns, so a host may apply it later.
-type LevelSource = lvldef.LevelSource
-
 // source is the LevelSource the server drives, in the generated requests,
 // a WithOnOff command in the plain request its payload shares. The
 // host implements it over whatever actually owns the level; nothing in
@@ -246,7 +183,7 @@ type LevelSource = lvldef.LevelSource
 // TransitionTime 0 and ExecuteIfOff forced, once per level it applies;
 // the other seven command methods are not called.
 //
-// A host's [LevelSource] reaches the server through portSource, the
+// A host's [lvldef.LevelSource] reaches the server through portSource, the
 // module's [NativeSource] directly.
 type source interface {
 	// CurrentLevel reports the level the device is at.
@@ -310,11 +247,11 @@ func EffectiveOptions(attribute, mask, override uint8) uint8 {
 
 // Config carries the construction parameters for [Server].
 type Config struct {
-	// Source is the level the server drives: a host's [LevelSource] or the
+	// Source is the level the server drives: a host's [lvldef.LevelSource] or the
 	// module's own ([NativeSource]). A nil Source makes every attribute
 	// read null and every command fail — the server never pretends to have
 	// moved a device it cannot reach.
-	Source LevelSource
+	Source lvldef.LevelSource
 	// Lighting advertises the LT feature: MinLevel 1, RemainingTime,
 	// StartUpCurrentLevel and the CoupleColorTempToLevel option
 	// (level-control.element.ts:25, :33, :68-71, :127-130). A light needs
@@ -353,7 +290,7 @@ type Server struct {
 	inst        *specserver.Elements
 
 	// held is the server's own state when [New] built it; nil over a
-	// host's [LevelSource].
+	// host's [lvldef.LevelSource].
 	held *heldLevel
 	// host, events and veto are the typed server's command handlers,
 	// event path and write veto (typed.go).
@@ -471,7 +408,7 @@ func newServer(src source, features uint32) *Server {
 	s := &Server{src: src, lighting: features&FeatureLighting != 0, featureBits: features}
 	s.inst, _ = specserver.NewElements(lvldef.Definition, specserver.Selection{
 		Features:   features,
-		Attributes: []datatype.AttributeID{AttrMinLevel, AttrMaxLevel},
+		Attributes: []datatype.AttributeID{lvldef.AttrMinLevel, lvldef.AttrMaxLevel},
 	})
 	return s
 }
@@ -605,7 +542,7 @@ func (s *Server) reconcileHost() {
 func Revision() uint16 { return lvldef.Revision }
 
 // MatterClusterID returns 0x0008.
-func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
+func (*Server) MatterClusterID() datatype.ClusterID { return lvldef.ClusterID }
 
 // MatterRead resolves the three conformance-M attributes plus the two
 // universal globals every cluster server answers itself.
@@ -617,21 +554,21 @@ func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
 // the host confirmed.
 func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
 	switch attrID {
-	case AttrCurrentLevel, AttrOptions, AttrOnLevel:
+	case lvldef.AttrCurrentLevel, lvldef.AttrOptions, lvldef.AttrOnLevel:
 		if s.src == nil {
 			return nil, true
 		}
 		return s.readFromSource(attrID)
-	case AttrMinLevel:
+	case lvldef.AttrMinLevel:
 		return s.minLevel(), true
-	case AttrMaxLevel:
+	case lvldef.AttrMaxLevel:
 		return lvldef.LevelMax, true
-	case AttrRemainingTime:
+	case lvldef.AttrRemainingTime:
 		if !s.lighting {
 			return nil, false
 		}
 		return s.remainingTime(), true
-	case AttrStartUpCurrentLevel:
+	case lvldef.AttrStartUpCurrentLevel:
 		if !s.lighting {
 			return nil, false
 		}
@@ -651,11 +588,11 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
 // map8 bitmap. Only reached with a non-nil port.
 func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case AttrCurrentLevel:
+	case lvldef.AttrCurrentLevel:
 		return nullableLevel(s.src.CurrentLevel())
-	case AttrOnLevel:
+	case lvldef.AttrOnLevel:
 		return nullableLevel(s.src.OnLevel())
-	case AttrOptions:
+	case lvldef.AttrOptions:
 		// Masked on the way out for the same reason a write is checked:
 		// a bit whose feature is not advertised must not be readable as
 		// though the cluster honoured it.
@@ -698,10 +635,10 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 	// server's own rules and its comparison with the held value, for a
 	// write that changes it only ([specserver.WriteVeto.Check]).
 	switch attrID {
-	case AttrOptions:
+	case lvldef.AttrOptions:
 		n, _ := v.(uint64)                   // a map8 per ValidateWrite
 		return s.writeOptions(ctx, uint8(n)) //nolint:gosec // a map8 per ValidateWrite
-	case AttrOnLevel:
+	case lvldef.AttrOnLevel:
 		return s.writeOnLevel(ctx, nullableUint8Of(v))
 	default: // AttrStartUpCurrentLevel, the last writable attribute
 		next := nullableUint8Of(v)
@@ -722,7 +659,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 		s.startUp = next
 		s.mu.Unlock()
 		if changed {
-			s.changes.NotifyFrom(contract.OriginControllerWrite, AttrStartUpCurrentLevel)
+			s.changes.NotifyFrom(contract.OriginControllerWrite, lvldef.AttrStartUpCurrentLevel)
 		}
 		return changed, nil
 	}
@@ -736,7 +673,7 @@ func equalLevel(a, b *uint8) bool {
 // peer resolves the MinLevel and MaxLevel bounds of OnLevel's
 // "minLevel to maxLevel".
 func (s *Server) peer(attrID datatype.AttributeID) (any, bool) {
-	if attrID == AttrMinLevel {
+	if attrID == lvldef.AttrMinLevel {
 		return s.minLevel(), true
 	}
 	return lvldef.LevelMax, true
@@ -783,13 +720,13 @@ func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool,
 	if s.src.Options() == options {
 		return false, nil
 	}
-	if err := s.veto.Check(ctx, AttrOptions, options); err != nil {
+	if err := s.veto.Check(ctx, lvldef.AttrOptions, options); err != nil {
 		return false, err
 	}
 	if err := s.src.SetOptions(ctx, options); err != nil {
 		return false, fmt.Errorf("levelcontrol: Options write: %w", err)
 	}
-	s.changes.NotifyFrom(contract.OriginControllerWrite, AttrOptions)
+	s.changes.NotifyFrom(contract.OriginControllerWrite, lvldef.AttrOptions)
 	return true, nil
 }
 
@@ -808,13 +745,13 @@ func (s *Server) writeOnLevel(ctx context.Context, level *uint8) (changed bool, 
 	if level != nil {
 		vetoed = *level
 	}
-	if err := s.veto.Check(ctx, AttrOnLevel, vetoed); err != nil {
+	if err := s.veto.Check(ctx, lvldef.AttrOnLevel, vetoed); err != nil {
 		return false, err
 	}
 	if err := s.src.SetOnLevel(ctx, level); err != nil {
 		return false, fmt.Errorf("levelcontrol: OnLevel write: %w", err)
 	}
-	s.changes.NotifyFrom(contract.OriginControllerWrite, AttrOnLevel)
+	s.changes.NotifyFrom(contract.OriginControllerWrite, lvldef.AttrOnLevel)
 	return true, nil
 }
 
@@ -842,13 +779,13 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 		return resp, err
 	}
 	switch cmdID {
-	case CmdMoveToLevel, CmdMoveToLevelWithOnOff:
+	case lvldef.CmdMoveToLevel, lvldef.CmdMoveToLevelWithOnOff:
 		return s.invokeMoveToLevel(ctx, cmdID, fields)
-	case CmdMove, CmdMoveWithOnOff:
+	case lvldef.CmdMove, lvldef.CmdMoveWithOnOff:
 		return s.invokeMove(ctx, cmdID, fields)
-	case CmdStep, CmdStepWithOnOff:
+	case lvldef.CmdStep, lvldef.CmdStepWithOnOff:
 		return s.invokeStep(ctx, cmdID, fields)
-	case CmdStop, CmdStopWithOnOff:
+	case lvldef.CmdStop, lvldef.CmdStopWithOnOff:
 		return s.invokeStop(ctx, cmdID, fields)
 	default:
 		return nil, im.UnsupportedCommandf("levelcontrol: unknown command 0x%02X", cmdID)
@@ -873,13 +810,13 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 	}
 	s.readStart()
 	if s.engine != nil {
-		return s.finish(name, s.runMoveToLevel(ctx, req, cmdID == CmdMoveToLevelWithOnOff))
+		return s.finish(name, s.runMoveToLevel(ctx, req, cmdID == lvldef.CmdMoveToLevelWithOnOff))
 	}
 	call := s.src.MoveToLevel
-	if cmdID == CmdMoveToLevelWithOnOff {
+	if cmdID == lvldef.CmdMoveToLevelWithOnOff {
 		call = s.src.MoveToLevelWithOnOff
 	}
-	executes := s.handOffExecutes(cmdID == CmdMoveToLevelWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
+	executes := s.handOffExecutes(cmdID == lvldef.CmdMoveToLevelWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
@@ -904,13 +841,13 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 	}
 	s.readStart()
 	if s.engine != nil {
-		return s.finish(name, s.runMove(ctx, req, cmdID == CmdMoveWithOnOff))
+		return s.finish(name, s.runMove(ctx, req, cmdID == lvldef.CmdMoveWithOnOff))
 	}
 	call := s.src.Move
-	if cmdID == CmdMoveWithOnOff {
+	if cmdID == lvldef.CmdMoveWithOnOff {
 		call = s.src.MoveWithOnOff
 	}
-	executes := s.handOffExecutes(cmdID == CmdMoveWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
+	executes := s.handOffExecutes(cmdID == lvldef.CmdMoveWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
@@ -930,13 +867,13 @@ func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, field
 	}
 	s.readStart()
 	if s.engine != nil {
-		return s.finish(name, s.runStep(ctx, req, cmdID == CmdStepWithOnOff))
+		return s.finish(name, s.runStep(ctx, req, cmdID == lvldef.CmdStepWithOnOff))
 	}
 	call := s.src.Step
-	if cmdID == CmdStepWithOnOff {
+	if cmdID == lvldef.CmdStepWithOnOff {
 		call = s.src.StepWithOnOff
 	}
-	executes := s.handOffExecutes(cmdID == CmdStepWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
+	executes := s.handOffExecutes(cmdID == lvldef.CmdStepWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
@@ -953,13 +890,13 @@ func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, field
 	}
 	s.readStart()
 	if s.engine != nil {
-		return s.finish(name, s.runStop(req, cmdID == CmdStopWithOnOff))
+		return s.finish(name, s.runStop(req, cmdID == lvldef.CmdStopWithOnOff))
 	}
 	call := s.src.Stop
-	if cmdID == CmdStopWithOnOff {
+	if cmdID == lvldef.CmdStopWithOnOff {
 		call = s.src.StopWithOnOff
 	}
-	executes := s.handOffExecutes(cmdID == CmdStopWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
+	executes := s.handOffExecutes(cmdID == lvldef.CmdStopWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
@@ -1015,21 +952,21 @@ func (s *Server) sourceLevel() (uint8, bool) {
 // ids this server dispatches reach it.
 func commandName(cmdID datatype.CommandID) string {
 	switch cmdID {
-	case CmdMoveToLevel:
+	case lvldef.CmdMoveToLevel:
 		return "MoveToLevel"
-	case CmdMove:
+	case lvldef.CmdMove:
 		return "Move"
-	case CmdStep:
+	case lvldef.CmdStep:
 		return "Step"
-	case CmdStop:
+	case lvldef.CmdStop:
 		return "Stop"
-	case CmdMoveToLevelWithOnOff:
+	case lvldef.CmdMoveToLevelWithOnOff:
 		return "MoveToLevelWithOnOff"
-	case CmdMoveWithOnOff:
+	case lvldef.CmdMoveWithOnOff:
 		return "MoveWithOnOff"
-	case CmdStepWithOnOff:
+	case lvldef.CmdStepWithOnOff:
 		return "StepWithOnOff"
-	case CmdStopWithOnOff:
+	case lvldef.CmdStopWithOnOff:
 		return "StopWithOnOff"
 	default:
 		return fmt.Sprintf("command 0x%02X", cmdID)
@@ -1065,7 +1002,7 @@ func checkStepMode(name string, mode lvldef.StepModeEnum) error {
 // builds. The WithOnOff request is carried over to the plain one the
 // engine drives: both share a payload (element :101).
 func moveToLevelRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.MoveToLevelRequest, error) {
-	if cmdID == CmdMoveToLevelWithOnOff {
+	if cmdID == lvldef.CmdMoveToLevelWithOnOff {
 		r, err := requestOf[lvldef.MoveToLevelWithOnOffRequest](name, fields)
 		return lvldef.MoveToLevelRequest(r), err
 	}
@@ -1075,7 +1012,7 @@ func moveToLevelRequestFrom(cmdID datatype.CommandID, name string, fields any) (
 // moveRequestFrom mirrors [moveToLevelRequestFrom] for Move /
 // MoveWithOnOff (element :105).
 func moveRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.MoveRequest, error) {
-	if cmdID == CmdMoveWithOnOff {
+	if cmdID == lvldef.CmdMoveWithOnOff {
 		r, err := requestOf[lvldef.MoveWithOnOffRequest](name, fields)
 		return lvldef.MoveRequest(r), err
 	}
@@ -1085,7 +1022,7 @@ func moveRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.
 // stepRequestFrom mirrors [moveToLevelRequestFrom] for Step /
 // StepWithOnOff (element :109).
 func stepRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.StepRequest, error) {
-	if cmdID == CmdStepWithOnOff {
+	if cmdID == lvldef.CmdStepWithOnOff {
 		r, err := requestOf[lvldef.StepWithOnOffRequest](name, fields)
 		return lvldef.StepRequest(r), err
 	}
@@ -1095,7 +1032,7 @@ func stepRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.
 // stopRequestFrom mirrors [moveToLevelRequestFrom] for Stop /
 // StopWithOnOff (element :113).
 func stopRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.StopRequest, error) {
-	if cmdID == CmdStopWithOnOff {
+	if cmdID == lvldef.CmdStopWithOnOff {
 		r, err := requestOf[lvldef.StopWithOnOffRequest](name, fields)
 		return lvldef.StopRequest(r), err
 	}
@@ -1143,7 +1080,7 @@ func (s *Server) MatterReportable() []datatype.AttributeID {
 	if s.engine != nil {
 		return []datatype.AttributeID{}
 	}
-	return []datatype.AttributeID{AttrCurrentLevel}
+	return []datatype.AttributeID{lvldef.AttrCurrentLevel}
 }
 
 // MatterAttributes implements [contract.ClusterAttributeLister], in id

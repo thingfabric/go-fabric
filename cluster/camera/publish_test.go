@@ -26,15 +26,15 @@ import (
 func TestAvSettingsPresetsHeldToMaxPresets(t *testing.T) {
 	t.Parallel()
 	a := newAvSettings(t, func(c *camera.AvSettingsConfig) { c.MaxPresets = 2 })
-	at := camera.MPTZ{Pan: ptr(int16(0)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}
-	three := []camera.MPTZPreset{{PresetId: 1, Name: "a", Settings: at}, {PresetId: 2, Name: "b", Settings: at}, {PresetId: 3, Name: "c", Settings: at}}
+	at := avdef.MPTZStruct{Pan: ptr(int16(0)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}
+	three := []avdef.MPTZPresetStruct{{PresetId: 1, Name: "a", Settings: at}, {PresetId: 2, Name: "b", Settings: at}, {PresetId: 3, Name: "c", Settings: at}}
 	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrMptzPresets: three}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("3 presets with MaxPresets 2: %v, want ErrInvalidValue", err)
 	}
 	if n := len(a.Presets()); n != 0 {
 		t.Errorf("Presets() holds %d after the refusal", n)
 	}
-	if l := readAv[spec.List[camera.MPTZPreset]](t, a, avdef.AttrMptzPresets); len(l) != 0 {
+	if l := readAv[spec.List[avdef.MPTZPresetStruct]](t, a, avdef.AttrMptzPresets); len(l) != 0 {
 		t.Errorf("MPTZPresets = %v after the refusal", l)
 	}
 	// Full is full: with MaxPresets presets held a save under a new id
@@ -57,7 +57,7 @@ func TestCameraTablesAreHandedOutAsDeepCopies(t *testing.T) {
 	t.Parallel()
 	p, _ := newProvider(t, nil)
 	video := []uint16{1}
-	if err := p.UpsertSession(camera.ProviderSession{Id: 1, FabricIndex: 1, VideoStreams: &video}); err != nil {
+	if err := p.UpsertSession(wpdef.WebRTCSessionStruct{Id: 1, FabricIndex: 1, VideoStreams: &video}); err != nil {
 		t.Fatal(err)
 	}
 	video[0] = 9 // the list handed in
@@ -75,7 +75,7 @@ func TestCameraTablesAreHandedOutAsDeepCopies(t *testing.T) {
 
 	a := newAvSettings(t)
 	pan := int16(5)
-	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrMptzPresets: []camera.MPTZPreset{{PresetId: 1, Name: "a", Settings: camera.MPTZ{Pan: &pan, Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}}); err != nil {
+	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrMptzPresets: []avdef.MPTZPresetStruct{{PresetId: 1, Name: "a", Settings: avdef.MPTZStruct{Pan: &pan, Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}}); err != nil {
 		t.Fatal(err)
 	}
 	pan = 6
@@ -99,7 +99,7 @@ func TestAvSettingsHostChangesAreAllOrNothing(t *testing.T) {
 	t.Parallel()
 	a := newAvSettings(t)
 	panMin := readAv[int16](t, a, avdef.AttrPanMin)
-	bad := []camera.MPTZPreset{{PresetId: 1, Name: "door", Settings: camera.MPTZ{Pan: ptr(int16(5))}}}
+	bad := []avdef.MPTZPresetStruct{{PresetId: 1, Name: "door", Settings: avdef.MPTZStruct{Pan: ptr(int16(5))}}}
 	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrPanMin: int16(-10), avdef.AttrMptzPresets: bad}); err == nil {
 		t.Fatal("a preset without Tilt stored under MTILT")
 	}
@@ -117,13 +117,13 @@ func TestAvSettingsHostChangesAreAllOrNothing(t *testing.T) {
 // streamlessProvider is a provider port whose session names no stream.
 type streamlessProvider struct{ *mockProvider }
 
-func (s streamlessProvider) SolicitOffer(ctx context.Context, args camera.OfferArgs) (session camera.ProviderSession, deferred bool, err error) {
+func (s streamlessProvider) SolicitOffer(ctx context.Context, args wpdef.OfferArgs) (session wpdef.WebRTCSessionStruct, deferred bool, err error) {
 	session, deferred, err = s.mockProvider.SolicitOffer(ctx, args)
 	session.VideoStreams, session.AudioStreams = nil, nil
 	return session, deferred, err
 }
 
-func (s streamlessProvider) ProvideOffer(ctx context.Context, args camera.OfferArgs) (camera.ProviderSession, error) {
+func (s streamlessProvider) ProvideOffer(ctx context.Context, args wpdef.OfferArgs) (wpdef.WebRTCSessionStruct, error) {
 	session, err := s.mockProvider.ProvideOffer(ctx, args)
 	session.VideoStreams, session.AudioStreams = nil, nil
 	return session, err
@@ -147,7 +147,7 @@ func TestProviderStoresNoStreamlessSession(t *testing.T) {
 	if n := len(p.Sessions()); n != 0 {
 		t.Errorf("%d sessions stored", n)
 	}
-	if l := readList[camera.ProviderSession](t, p, wpdef.AttrCurrentSessions); len(l) != 0 {
+	if l := readList[wpdef.WebRTCSessionStruct](t, p, wpdef.AttrCurrentSessions); len(l) != 0 {
 		t.Errorf("CurrentSessions = %+v", l)
 	}
 }

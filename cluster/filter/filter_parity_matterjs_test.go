@@ -30,7 +30,7 @@ func TestParityMatterJS_FilterServers(t *testing.T) {
 		{hepa.Definition, filter.NewHepaFilterMonitoring},
 		{carbon.Definition, filter.NewActivatedCarbonFilterMonitoring},
 	} {
-		for features := range filter.Feature(1 << 3) {
+		for features := range hepa.Feature(1 << 3) {
 			for optional := range filter.Optional(1 << 3) {
 				srv, err := d.new(filter.Config{Features: features, Optional: optional, Resetter: &host{}})
 				if err != nil {
@@ -50,7 +50,7 @@ func TestParityMatterJS_FilterServers(t *testing.T) {
 // types offer both clusters.
 func TestParityMatterJS_FilterSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, id := range []uint32{uint32(filter.ClusterIDHepaFilterMonitoring), uint32(filter.ClusterIDActivatedCarbonFilterMonitoring)} {
+	for _, id := range []uint32{uint32(hepa.ClusterID), uint32(carbon.ClusterID)} {
 		js := paritytest.ClusterSnapshot(t, datatype.ClusterID(id))
 		if js.Base != "ResourceMonitoring" {
 			t.Errorf("0x%04X derives from %q", id, js.Base)

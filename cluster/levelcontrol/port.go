@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// The host port speaks the generated requests ([LevelSource]); the
+// The host port speaks the generated requests ([lvldef.LevelSource]); the
 // server's engine drives the same requests through source, whose four
 // WithOnOff methods take the plain request their payload shares
 // (element :101-113). portSource carries a host's port over; the module's
@@ -20,7 +20,7 @@ import (
 // sourceOf returns the source the server drives for src: the module's own
 // source as it is, a host's port through portSource (keeping its change
 // notification), nil for nil.
-func sourceOf(src LevelSource) source {
+func sourceOf(src lvldef.LevelSource) source {
 	switch s := src.(type) {
 	case nil:
 		return nil
@@ -33,8 +33,8 @@ func sourceOf(src LevelSource) source {
 	}
 }
 
-// portSource is a host's [LevelSource] as the source the server drives.
-type portSource struct{ p LevelSource }
+// portSource is a host's [lvldef.LevelSource] as the source the server drives.
+type portSource struct{ p lvldef.LevelSource }
 
 // notifyingPortSource is a portSource whose port notifies its changes.
 type notifyingPortSource struct {
@@ -153,50 +153,50 @@ func (w nativeDriven) StopWithOnOff(ctx context.Context, req lvldef.StopRequest)
 	return w.stopWithOnOffDriven(ctx, req)
 }
 
-// Options implements [LevelSource]: the stored OptionsBitmap.
+// Options implements [lvldef.LevelSource]: the stored OptionsBitmap.
 func (n *NativeSource) Options() lvldef.OptionsBitmap { return lvldef.OptionsBitmap(n.optionsDriven()) }
 
-// SetOptions implements [LevelSource]: the server has checked the bitmap.
+// SetOptions implements [lvldef.LevelSource]: the server has checked the bitmap.
 func (n *NativeSource) SetOptions(ctx context.Context, options lvldef.OptionsBitmap) error {
 	return n.setOptionsDriven(ctx, uint8(options))
 }
 
-// MoveToLevel implements [LevelSource] (see moveToLevelDriven).
+// MoveToLevel implements [lvldef.LevelSource] (see moveToLevelDriven).
 func (n *NativeSource) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest) error {
 	return n.moveToLevelDriven(ctx, req)
 }
 
-// MoveToLevelWithOnOff implements [LevelSource].
+// MoveToLevelWithOnOff implements [lvldef.LevelSource].
 func (n *NativeSource) MoveToLevelWithOnOff(ctx context.Context, req lvldef.MoveToLevelWithOnOffRequest) error {
 	return n.moveToLevelWithOnOffDriven(ctx, lvldef.MoveToLevelRequest(req))
 }
 
-// Move implements [LevelSource].
+// Move implements [lvldef.LevelSource].
 func (n *NativeSource) Move(ctx context.Context, req lvldef.MoveRequest) error {
 	return n.moveDriven(ctx, req)
 }
 
-// MoveWithOnOff implements [LevelSource].
+// MoveWithOnOff implements [lvldef.LevelSource].
 func (n *NativeSource) MoveWithOnOff(ctx context.Context, req lvldef.MoveWithOnOffRequest) error {
 	return n.moveWithOnOffDriven(ctx, lvldef.MoveRequest(req))
 }
 
-// Step implements [LevelSource].
+// Step implements [lvldef.LevelSource].
 func (n *NativeSource) Step(ctx context.Context, req lvldef.StepRequest) error {
 	return n.stepDriven(ctx, req)
 }
 
-// StepWithOnOff implements [LevelSource].
+// StepWithOnOff implements [lvldef.LevelSource].
 func (n *NativeSource) StepWithOnOff(ctx context.Context, req lvldef.StepWithOnOffRequest) error {
 	return n.stepWithOnOffDriven(ctx, lvldef.StepRequest(req))
 }
 
-// Stop implements [LevelSource].
+// Stop implements [lvldef.LevelSource].
 func (n *NativeSource) Stop(ctx context.Context, req lvldef.StopRequest) error {
 	return n.stopDriven(ctx, req)
 }
 
-// StopWithOnOff implements [LevelSource].
+// StopWithOnOff implements [lvldef.LevelSource].
 func (n *NativeSource) StopWithOnOff(ctx context.Context, req lvldef.StopWithOnOffRequest) error {
 	return n.stopWithOnOffDriven(ctx, lvldef.StopRequest(req))
 }

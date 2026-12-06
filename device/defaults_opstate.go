@@ -72,8 +72,8 @@ func (h opHandler[E]) HandleOperationalCommand(ctx context.Context, cmd opstate.
 
 // opCommandIDs are the command ids of [opstate.Command]'s bits.
 var opCommandIDs = map[opstate.Command]datatype.CommandID{
-	opstate.CommandPause: opstate.CmdPause, opstate.CommandStop: opstate.CmdStop, opstate.CommandStart: opstate.CmdStart,
-	opstate.CommandResume: opstate.CmdResume, opstate.CommandGoHome: opstate.CmdGoHome,
+	opstate.CommandPause: opdef.CmdPause, opstate.CommandStop: opdef.CmdStop, opstate.CommandStart: opdef.CmdStart,
+	opstate.CommandResume: opdef.CmdResume, opstate.CommandGoHome: rvcopdef.CmdGoHome,
 }
 
 // opstateServer is the factory of a derivation's server.

@@ -16,63 +16,11 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// ClusterIDWaterHeaterManagement is the WaterHeaterManagement cluster id.
-const ClusterIDWaterHeaterManagement = whm.ClusterID
-
-// The WaterHeaterManagement datatypes, the generated ones.
-type (
-	// WaterHeaterFeature is a WaterHeaterManagement FeatureMap bit.
-	WaterHeaterFeature = whm.Feature
-	// HeatSource is the WaterHeaterHeatSourceBitmap (HeaterTypes,
-	// HeatDemand).
-	HeatSource = whm.WaterHeaterHeatSourceBitmap
-	// BoostState is the BoostStateEnum.
-	BoostState = whm.BoostStateEnum
-	// BoostInfo is the WaterHeaterBoostInfoStruct a Boost carries.
-	BoostInfo = whm.WaterHeaterBoostInfoStruct
-)
-
-// WaterHeaterManagement features (EM, TP; both optional).
-const (
-	WaterHeaterFeatureEnergyManagement = whm.FeatureEnergyManagement
-	WaterHeaterFeatureTankPercent      = whm.FeatureTankPercent
-)
-
-// Heat sources.
-const (
-	HeatSourceImmersionElement1 = whm.WaterHeaterHeatSourceImmersionElement1
-	HeatSourceImmersionElement2 = whm.WaterHeaterHeatSourceImmersionElement2
-	HeatSourceHeatPump          = whm.WaterHeaterHeatSourceHeatPump
-	HeatSourceBoiler            = whm.WaterHeaterHeatSourceBoiler
-	HeatSourceOther             = whm.WaterHeaterHeatSourceOther
-)
-
-// Boost states.
-const (
-	BoostStateInactive = whm.BoostStateInactive
-	BoostStateActive   = whm.BoostStateActive
-)
-
-// Booster is the host port for the two commands. Boost starts heating
-// towards the set point (or info.TemporarySetpoint) for info.Duration
-// seconds; CancelBoost returns to the previous mode. An error refuses the
-// command — one carrying an IM status ([im.StatusCodeError]) answers with
-// it — and leaves BoostState as it was.
-//
-// Ending a boost on its own — its duration elapsed, or a one-shot boost
-// reached its target — is the host's to report, with
-// [WaterHeaterManagementServer.EndBoost]: chip leaves both to the device
-// delegate (WaterHeaterManagementCluster.cpp:191, :201 call the delegate
-// only), whose timer the app runs (examples/water-heater-app/
-// water-heater-common/src/WaterHeaterDelegateImpl.cpp:181, :234-259,
-// :439-455).
-type Booster = whm.Booster
-
 // WaterHeaterState is the state the device reports.
 type WaterHeaterState struct {
 	// HeatDemand is the heat sources currently heating; a subset of
 	// HeaterTypes.
-	HeatDemand HeatSource
+	HeatDemand whm.WaterHeaterHeatSourceBitmap
 	// TankVolume is the tank's volume in litres (EM).
 	TankVolume uint16
 	// EstimatedHeatRequired is the energy to heat the tank to its target,
@@ -84,13 +32,13 @@ type WaterHeaterState struct {
 
 // WaterHeaterConfig carries the construction parameters.
 type WaterHeaterConfig struct {
-	Features WaterHeaterFeature
+	Features whm.Feature
 	// HeaterTypes is the heat sources the water heater has (quality "F").
-	HeaterTypes HeatSource
+	HeaterTypes whm.WaterHeaterHeatSourceBitmap
 	// Initial is the state the server starts with.
 	Initial WaterHeaterState
 	// Booster carries out Boost and CancelBoost; required.
-	Booster Booster
+	Booster whm.Booster
 }
 
 // Configuration and state errors.
@@ -110,7 +58,7 @@ type WaterHeaterManagementServer struct {
 	specserver.SelfHeld
 
 	srv     *specserver.Server
-	booster Booster
+	booster whm.Booster
 
 	// op serialises Boost and CancelBoost, their host calls included, so
 	// a cancel's end cannot overwrite a boost another session started
@@ -155,7 +103,7 @@ func NewWaterHeaterManagement(cfg WaterHeaterConfig) (*WaterHeaterManagementServ
 	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	values := s.stateValues(cfg.Initial)
 	values[whm.AttrHeaterTypes] = cfg.HeaterTypes
-	values[whm.AttrBoostState] = BoostStateInactive
+	values[whm.AttrBoostState] = whm.BoostStateInactive
 	if err := s.set(values); err != nil {
 		return nil, err
 	}
@@ -182,9 +130,9 @@ func (s *WaterHeaterManagementServer) set(values map[datatype.AttributeID]any) e
 	if d, ok := values[whm.AttrHeatDemand]; ok {
 		types := s.heaterTypes()
 		if t, set := values[whm.AttrHeaterTypes]; set {
-			types, _ = t.(HeatSource)
+			types, _ = t.(whm.WaterHeaterHeatSourceBitmap)
 		}
-		if demand, _ := d.(HeatSource); demand&^types != 0 {
+		if demand, _ := d.(whm.WaterHeaterHeatSourceBitmap); demand&^types != 0 {
 			return fmt.Errorf("%w: HeatDemand 0x%02X outside HeaterTypes 0x%02X", ErrInvalidValue, demand, types)
 		}
 	}
@@ -194,10 +142,10 @@ func (s *WaterHeaterManagementServer) set(values map[datatype.AttributeID]any) e
 	return nil
 }
 
-func (s *WaterHeaterManagementServer) heaterTypes() HeatSource {
+func (s *WaterHeaterManagementServer) heaterTypes() whm.WaterHeaterHeatSourceBitmap {
 	v, _ := s.srv.Value(whm.AttrHeaterTypes)
 	n, _ := v.(uint8)
-	return HeatSource(n)
+	return whm.WaterHeaterHeatSourceBitmap(n)
 }
 
 // State returns the reported state.
@@ -205,7 +153,7 @@ func (s *WaterHeaterManagementServer) State() WaterHeaterState {
 	var st WaterHeaterState
 	if v, ok := s.srv.Value(whm.AttrHeatDemand); ok {
 		n, _ := v.(uint8)
-		st.HeatDemand = HeatSource(n)
+		st.HeatDemand = whm.WaterHeaterHeatSourceBitmap(n)
 	}
 	if v, ok := s.srv.Value(whm.AttrTankVolume); ok {
 		st.TankVolume, _ = v.(uint16)
@@ -221,7 +169,7 @@ func (s *WaterHeaterManagementServer) State() WaterHeaterState {
 
 // SetHeatDemand records which heat sources are heating; a source outside
 // HeaterTypes is refused.
-func (s *WaterHeaterManagementServer) SetHeatDemand(demand HeatSource) error {
+func (s *WaterHeaterManagementServer) SetHeatDemand(demand whm.WaterHeaterHeatSourceBitmap) error {
 	return s.set(map[datatype.AttributeID]any{whm.AttrHeatDemand: demand})
 }
 
@@ -241,10 +189,10 @@ func (s *WaterHeaterManagementServer) SetEstimatedHeatRequired(mWh int64) error 
 }
 
 // BoostState returns the current BoostState.
-func (s *WaterHeaterManagementServer) BoostState() BoostState {
+func (s *WaterHeaterManagementServer) BoostState() whm.BoostStateEnum {
 	v, _ := s.srv.Value(whm.AttrBoostState)
 	n, _ := v.(uint8)
-	return BoostState(n)
+	return whm.BoostStateEnum(n)
 }
 
 // EndBoost records that the running boost ended on its own — its duration
@@ -260,14 +208,14 @@ func (s *WaterHeaterManagementServer) EndBoost() error { return s.endBoost(contr
 func (s *WaterHeaterManagementServer) endBoost(origin contract.Origin) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.BoostState() != BoostStateActive {
+	if s.BoostState() != whm.BoostStateActive {
 		return nil
 	}
-	return s.transitionLocked(origin, BoostStateInactive, whm.EventBoostEnded, whm.BoostEndedEvent{})
+	return s.transitionLocked(origin, whm.BoostStateInactive, whm.EventBoostEnded, whm.BoostEndedEvent{})
 }
 
 // transitionLocked stores state and emits the event that goes with it.
-func (s *WaterHeaterManagementServer) transitionLocked(origin contract.Origin, state BoostState, eventID datatype.EventID, data any) error {
+func (s *WaterHeaterManagementServer) transitionLocked(origin contract.Origin, state whm.BoostStateEnum, eventID datatype.EventID, data any) error {
 	if err := s.srv.SetAttributesFrom(origin, map[datatype.AttributeID]any{whm.AttrBoostState: state}); err != nil {
 		return fmt.Errorf("energy: BoostState: %w", err)
 	}
@@ -288,7 +236,7 @@ func (s *WaterHeaterManagementServer) transitionLocked(origin contract.Origin, s
 // BoostInfo — also when a boost was already running, which the new one
 // replaces (WaterHeaterDelegateImpl.cpp:175-193, :212-213).
 func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (any, error) {
-	var info BoostInfo
+	var info whm.WaterHeaterBoostInfoStruct
 	switch r := fields.(type) {
 	case whm.BoostRequest:
 		info = r.BoostInfo
@@ -310,12 +258,12 @@ func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (an
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return nil, s.transitionLocked(contract.OriginCommand, BoostStateActive, whm.EventBoostStarted, whm.BoostStartedEvent{BoostInfo: info})
+	return nil, s.transitionLocked(contract.OriginCommand, whm.BoostStateActive, whm.EventBoostStarted, whm.BoostStartedEvent{BoostInfo: info})
 }
 
 // checkBoost applies chip's HandleBoost field rules
 // (WaterHeaterManagementCluster.cpp:153-189).
-func (s *WaterHeaterManagementServer) checkBoost(info BoostInfo) error {
+func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoStruct) error {
 	invalid := func(msg string) error { return statusError{im.StatusInvalidCommand, "energy: Boost: " + msg} }
 	if !s.HasFeature("TP") {
 		if info.TargetPercentage != nil || info.TargetReheat != nil {
@@ -349,7 +297,7 @@ func (s *WaterHeaterManagementServer) checkBoost(info BoostInfo) error {
 func (s *WaterHeaterManagementServer) cancelBoost(ctx context.Context, _ any) (any, error) {
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
-	if s.BoostState() != BoostStateActive {
+	if s.BoostState() != whm.BoostStateActive {
 		return nil, nil
 	}
 	if err := s.booster.CancelBoost(ctx); err != nil {
@@ -420,7 +368,7 @@ func (s *WaterHeaterManagementServer) SetAttributes(values map[datatype.Attribut
 			if err != nil {
 				return err
 			}
-			if n, _ := c.(uint8); BoostState(n) != BoostStateInactive {
+			if n, _ := c.(uint8); whm.BoostStateEnum(n) != whm.BoostStateInactive {
 				return fmt.Errorf("%w: energy: a boost starts with the Boost command", specserver.ErrNotHeld)
 			}
 			end = true
@@ -433,7 +381,7 @@ func (s *WaterHeaterManagementServer) SetAttributes(values map[datatype.Attribut
 			}
 			if id == whm.AttrHeatDemand {
 				n, _ := c.(uint8)
-				c = HeatSource(n)
+				c = whm.WaterHeaterHeatSourceBitmap(n)
 			}
 			state[id] = c
 		}

@@ -7,9 +7,9 @@ Entry points: 11116 across 300 test packages, and 381 package initializers.
 
 | Metric | Count |
 |---|---|
-| Total exported | 28193 |
-| Reached by a test | 21759 |
-| Whitelisted | 6414 |
+| Total exported | 27648 |
+| Reached by a test | 21466 |
+| Whitelisted | 6162 |
 | **Unreached** | **20** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -37,10 +37,10 @@ Entry points: 11116 across 300 test packages, and 381 package initializers.
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 3396 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 258 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 770 |
-| cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1043 |
-| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 673 |
-| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 774 |
-| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 680 |
+| cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1055 |
+| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 629 |
+| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 730 |
+| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 636 |
 | cluster/measurement | HeldBooleanState.Set | cluster/measurement/booleanstate_held.go | 61 |
 | controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 406 |
 | controller/client | ICDClient.OnRegistered | controller/client/icd.go | 392 |

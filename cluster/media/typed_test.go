@@ -72,7 +72,7 @@ func refusedWrite(attrID datatype.AttributeID, value any) spectest.OriginCase {
 // SupportedStreamingProtocols, so the command's change can be audited.
 type protocols struct{ launcher }
 
-func (p *protocols) LaunchURL(ctx context.Context, st *media.ContentLauncherState, req launchdef.LaunchUrlRequest) (launchdef.LauncherResponse, error) {
+func (p *protocols) LaunchURL(ctx context.Context, st *launchdef.State, req launchdef.LaunchUrlRequest) (launchdef.LauncherResponse, error) {
 	st.SupportedStreamingProtocols = launchdef.SupportedProtocolsHls
 	return p.launcher.LaunchURL(ctx, st, req)
 }
@@ -116,7 +116,7 @@ func TestChangesOrigin(t *testing.T) {
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
 			return media.NewAppLauncher(media.AppLauncherConfig{
 				Port: &platform{app: newApp(t)}, Features: launcherdef.FeatureApplicationPlatform,
-				Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp}, Initial: media.AppLauncherState{CatalogList: []uint16{123}},
+				Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp}, Initial: launcherdef.State{CatalogList: []uint16{123}},
 			})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
@@ -140,7 +140,7 @@ func TestChangesOrigin(t *testing.T) {
 	t.Run("MediaInput", func(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
-			return media.NewInputs(media.InputsConfig{Port: &inputs{}, Initial: media.InputState{
+			return media.NewInputs(media.InputsConfig{Port: &inputs{}, Initial: inputdef.State{
 				InputList: []inputdef.InputInfoStruct{{Index: 1, Name: "HDMI"}, {Index: 2, Name: "HDMI"}}, CurrentInput: 1,
 			}})
 		}),
@@ -154,7 +154,7 @@ func TestChangesOrigin(t *testing.T) {
 	t.Run("AudioOutput", func(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
-			return media.NewOutputs(media.OutputsConfig{Port: &outputs{}, Initial: media.OutputState{OutputList: hdmiOutputs(), CurrentOutput: 1}})
+			return media.NewOutputs(media.OutputsConfig{Port: &outputs{}, Initial: outputdef.State{OutputList: hdmiOutputs(), CurrentOutput: 1}})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
 				return outputdef.Wrap(srv).Set(outputdef.Patch{CurrentOutput: &two})
@@ -169,7 +169,7 @@ func TestChangesOrigin(t *testing.T) {
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
 			return media.NewChannels(media.ChannelsConfig{
 				Port: &tuner{}, Features: channeldef.FeatureChannelList, Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
-				Initial: media.ChannelState{ChannelList: list, CurrentChannel: &list[0]},
+				Initial: channeldef.State{ChannelList: list, CurrentChannel: &list[0]},
 			})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
@@ -247,7 +247,7 @@ func newTargets(tb testing.TB) *media.TargetsServer {
 	tb.Helper()
 	srv, err := media.NewTargets(media.TargetsConfig{
 		Port: targets{}, Attributes: []datatype.AttributeID{targetdef.AttrCurrentTarget},
-		Initial: media.TargetState{
+		Initial: targetdef.State{
 			TargetList:    []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}, {Identifier: 2, Name: "settings"}},
 			CurrentTarget: 0xFF,
 		},

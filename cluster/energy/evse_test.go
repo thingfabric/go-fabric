@@ -46,7 +46,7 @@ func (h *evseHost) EvseChanged(c energy.EvseChange) {
 	h.mu.Unlock()
 }
 
-func newEvse(t *testing.T, features energy.EvseFeature) (*energy.EvseServer, *energyEvents, *evseHost) {
+func newEvse(t *testing.T, features evse.Feature) (*energy.EvseServer, *energyEvents, *evseHost) {
 	t.Helper()
 	host := &evseHost{}
 	srv, err := energy.NewEnergyEvse(energy.EvseConfig{
@@ -71,7 +71,7 @@ func basicFunctionality(t *testing.T, srv *energy.EvseServer) {
 	for _, err := range []error{
 		srv.SetMaxHardwareChargeCurrent(32000), srv.SetMaxHardwareDischargeCurrent(32000),
 		srv.SetCircuitCapacity(32000), srv.SetUserMaximumChargeCurrent(32000),
-		srv.SetHardwareState(energy.EvseNotPluggedIn),
+		srv.SetHardwareState(evse.StateNotPluggedIn),
 	} {
 		if err != nil {
 			t.Fatal(err)
@@ -85,7 +85,7 @@ func pluggedIn(t *testing.T, srv *energy.EvseServer) {
 	if err := srv.SetCableAssemblyLimit(63000); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetHardwareState(energy.EvsePluggedInNoDemand); err != nil {
+	if err := srv.SetHardwareState(evse.StatePluggedInNoDemand); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -103,7 +103,7 @@ func enableCharging(t *testing.T, srv *energy.EvseServer, until *uint32, lo, hi 
 	}
 }
 
-func wantEvse(t *testing.T, step string, srv *energy.EvseServer, st energy.EvseState, sup energy.SupplyState) {
+func wantEvse(t *testing.T, step string, srv *energy.EvseServer, st evse.StateEnum, sup evse.SupplyStateEnum) {
 	t.Helper()
 	if srv.State() != st || srv.SupplyState() != sup {
 		t.Errorf("step %s: State %d SupplyState %d, want %d %d", step, srv.State(), srv.SupplyState(), st, sup)
@@ -115,26 +115,26 @@ func wantEvse(t *testing.T, step string, srv *energy.EvseServer, st energy.EvseS
 func TestEvseChargingSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		srv, ev, host := newEvse(t, energy.EvseFeatureChargingPreferences)
+		srv, ev, host := newEvse(t, evse.FeatureChargingPreferences)
 		basicFunctionality(t, srv)
-		wantEvse(t, "3", srv, energy.EvseNotPluggedIn, energy.SupplyDisabled)
+		wantEvse(t, "3", srv, evse.StateNotPluggedIn, evse.SupplyStateDisabled)
 		pluggedIn(t, srv)
 		evs := ev.take()
 		if len(evs) != 1 || evs[0].id != evse.EventEvConnected || evs[0].data.(evse.EvConnectedEvent).SessionId != 0 {
 			t.Fatalf("step 4: events %+v, want EVConnected(0)", evs)
 		}
-		wantEvse(t, "4", srv, energy.EvsePluggedInNoDemand, energy.SupplyDisabled)
+		wantEvse(t, "4", srv, evse.StatePluggedInNoDemand, evse.SupplyStateDisabled)
 
 		until := evseNow() + 5
 		enableCharging(t, srv, &until, 6000, 60000)
-		if err := srv.SetHardwareState(energy.EvsePluggedInDemand); err != nil {
+		if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
 			t.Fatal(err)
 		}
 		evs = ev.take()
 		if len(evs) != 1 || evs[0].data.(evse.EnergyTransferStartedEvent).MaximumCurrent != 32000 {
 			t.Fatalf("step 6: events %+v, want EnergyTransferStarted(32000)", evs)
 		}
-		wantEvse(t, "6", srv, energy.EvsePluggedInCharging, energy.SupplyChargingEnabled)
+		wantEvse(t, "6", srv, evse.StatePluggedInCharging, evse.SupplyStateChargingEnabled)
 		if srv.MaximumChargeCurrent() != 32000 {
 			t.Errorf("step 6: MaximumChargeCurrent %d", srv.MaximumChargeCurrent())
 		}
@@ -145,7 +145,7 @@ func TestEvseChargingSession(t *testing.T) {
 		if len(evs) != 1 || evs[0].data.(evse.EnergyTransferStoppedEvent).Reason != evse.EnergyTransferStoppedReasonEvseStopped {
 			t.Fatalf("step 7: events %+v, want EnergyTransferStopped(EVSEStopped)", evs)
 		}
-		wantEvse(t, "7", srv, energy.EvsePluggedInDemand, energy.SupplyDisabled)
+		wantEvse(t, "7", srv, evse.StatePluggedInDemand, evse.SupplyStateDisabled)
 
 		enableCharging(t, srv, nil, 6000, 12000)
 		if evs = ev.take(); len(evs) != 1 || evs[0].data.(evse.EnergyTransferStartedEvent).MaximumCurrent != 12000 {
@@ -160,7 +160,7 @@ func TestEvseChargingSession(t *testing.T) {
 		host.mu.Lock()
 		host.meter = 5000
 		host.mu.Unlock()
-		if err := srv.SetHardwareState(energy.EvsePluggedInNoDemand); err != nil {
+		if err := srv.SetHardwareState(evse.StatePluggedInNoDemand); err != nil {
 			t.Fatal(err)
 		}
 		evs = ev.take()
@@ -168,22 +168,22 @@ func TestEvseChargingSession(t *testing.T) {
 			evs[0].data.(evse.EnergyTransferStoppedEvent).EnergyTransferred != 5000 {
 			t.Fatalf("step 10: events %+v, want EnergyTransferStopped(EVStopped, 5000)", evs)
 		}
-		wantEvse(t, "10", srv, energy.EvsePluggedInNoDemand, energy.SupplyChargingEnabled)
+		wantEvse(t, "10", srv, evse.StatePluggedInNoDemand, evse.SupplyStateChargingEnabled)
 
-		if err := srv.SetHardwareState(energy.EvseNotPluggedIn); err != nil {
+		if err := srv.SetHardwareState(evse.StateNotPluggedIn); err != nil {
 			t.Fatal(err)
 		}
 		evs = ev.take()
 		if len(evs) != 1 || evs[0].id != evse.EventEvNotDetected {
 			t.Fatalf("step 14: events %+v, want EVNotDetected", evs)
 		}
-		if nd := evs[0].data.(evse.EvNotDetectedEvent); nd.State != energy.EvsePluggedInNoDemand || nd.SessionDuration < 7 {
+		if nd := evs[0].data.(evse.EvNotDetectedEvent); nd.State != evse.StatePluggedInNoDemand || nd.SessionDuration < 7 {
 			t.Errorf("step 14: EVNotDetected %+v", nd)
 		}
-		wantEvse(t, "14", srv, energy.EvseNotPluggedIn, energy.SupplyChargingEnabled)
+		wantEvse(t, "14", srv, evse.StateNotPluggedIn, evse.SupplyStateChargingEnabled)
 
 		pluggedIn(t, srv)
-		if err := srv.SetHardwareState(energy.EvsePluggedInDemand); err != nil {
+		if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
 			t.Fatal(err)
 		}
 		if id := srv.SessionID(); id == nil || *id != 1 {
@@ -199,7 +199,7 @@ func TestEvseChargingSession(t *testing.T) {
 		if len(evs) != 1 || evs[0].data.(evse.EnergyTransferStoppedEvent).Reason != evse.EnergyTransferStoppedReasonEvseStopped {
 			t.Fatalf("step 16: events %+v", evs)
 		}
-		wantEvse(t, "16", srv, energy.EvsePluggedInDemand, energy.SupplyDisabled)
+		wantEvse(t, "16", srv, evse.StatePluggedInDemand, evse.SupplyStateDisabled)
 		host.mu.Lock()
 		defer host.mu.Unlock()
 		if !slices.Contains(host.changes, energy.EvseStateChanged) || !slices.Contains(host.changes, energy.EvseChargeCurrentChanged) {
@@ -213,7 +213,7 @@ func TestEvseChargingSession(t *testing.T) {
 // (EnergyEvseDelegateImpl.cpp:356-373, :692-724, :818-833, :1169-1214).
 func TestEvseFaultAndDiagnostics(t *testing.T) {
 	t.Parallel()
-	srv, ev, _ := newEvse(t, energy.EvseFeatureChargingPreferences)
+	srv, ev, _ := newEvse(t, evse.FeatureChargingPreferences)
 	basicFunctionality(t, srv)
 	pluggedIn(t, srv)
 	ev.take()
@@ -224,32 +224,32 @@ func TestEvseFaultAndDiagnostics(t *testing.T) {
 	if len(evs) != 1 {
 		t.Fatalf("events %+v", evs)
 	}
-	if f := evs[0].data.(evse.FaultEvent); f.State != energy.EvsePluggedInNoDemand || f.FaultStatePreviousState != energy.EvseFaultNone ||
+	if f := evs[0].data.(evse.FaultEvent); f.State != evse.StatePluggedInNoDemand || f.FaultStatePreviousState != evse.FaultStateNoError ||
 		f.FaultStateCurrentState != evse.FaultStateGroundFault || f.SessionId.Null {
 		t.Errorf("Fault %+v", f)
 	}
-	wantEvse(t, "fault", srv, energy.EvseFaulted, energy.SupplyDisabledError)
+	wantEvse(t, "fault", srv, evse.StateFault, evse.SupplyStateDisabledError)
 	demWantStatus(t, "same fault", srv.SetFault(evse.FaultStateGroundFault), im.StatusFailure)
 	demWantStatus(t, "charging while faulted", demInvoke(srv, evse.CmdEnableCharging, evse.EnableChargingRequest{ChargingEnabledUntil: spec.NullOf[uint32](), MaximumChargeCurrent: 6000}), im.StatusFailure)
 	if err := srv.SetFault(evse.FaultStateOverTemperature); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetFault(energy.EvseFaultNone); err != nil {
+	if err := srv.SetFault(evse.FaultStateNoError); err != nil {
 		t.Fatal(err)
 	}
-	wantEvse(t, "cleared", srv, energy.EvsePluggedInNoDemand, energy.SupplyDisabled)
+	wantEvse(t, "cleared", srv, evse.StatePluggedInNoDemand, evse.SupplyStateDisabled)
 
 	if err := demInvoke(srv, evse.CmdStartDiagnostics, evse.StartDiagnosticsRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	wantEvse(t, "diagnostics", srv, energy.EvsePluggedInNoDemand, energy.SupplyDisabledDiagnostics)
+	wantEvse(t, "diagnostics", srv, evse.StatePluggedInNoDemand, evse.SupplyStateDisabledDiagnostics)
 	demWantStatus(t, "diagnostics twice", demInvoke(srv, evse.CmdStartDiagnostics, nil), im.StatusFailure)
 	demWantStatus(t, "disable in diagnostics", demInvoke(srv, evse.CmdDisable, nil), im.StatusFailure)
 	if err := srv.DiagnosticsComplete(); err != nil {
 		t.Fatal(err)
 	}
 	demWantStatus(t, "complete twice", srv.DiagnosticsComplete(), im.StatusFailure)
-	wantEvse(t, "done", srv, energy.EvsePluggedInNoDemand, energy.SupplyDisabled)
+	wantEvse(t, "done", srv, evse.StatePluggedInNoDemand, evse.SupplyStateDisabled)
 }
 
 // TestEvseCommandChecks: the field checks of HandleEnableCharging /
@@ -258,7 +258,7 @@ func TestEvseFaultAndDiagnostics(t *testing.T) {
 // limits.
 func TestEvseCommandChecks(t *testing.T) {
 	t.Parallel()
-	srv, ev, _ := newEvse(t, energy.EvseFeatureChargingPreferences|energy.EvseFeatureV2X|energy.EvseFeatureRfid|energy.EvseFeaturePlugAndCharge|energy.EvseFeatureSoCReporting)
+	srv, ev, _ := newEvse(t, evse.FeatureChargingPreferences|evse.FeatureV2X|evse.FeatureRfid|evse.FeaturePlugAndCharge|evse.FeatureSoCReporting)
 	null := spec.NullOf[uint32]()
 	for name, req := range map[string]evse.EnableChargingRequest{
 		"min above max": {ChargingEnabledUntil: null, MinimumChargeCurrent: 7000, MaximumChargeCurrent: 6000},
@@ -277,25 +277,25 @@ func TestEvseCommandChecks(t *testing.T) {
 	} {
 		demWantStatus(t, name, err, im.StatusConstraintError)
 	}
-	demWantStatus(t, "hw state", srv.SetHardwareState(energy.EvsePluggedInCharging), im.StatusFailure)
+	demWantStatus(t, "hw state", srv.SetHardwareState(evse.StatePluggedInCharging), im.StatusFailure)
 
 	// V2X: discharging, then charging, is Enabled.
 	basicFunctionality(t, srv)
 	if err := demInvoke(srv, evse.CmdEnableDischarging, evse.EnableDischargingRequest{DischargingEnabledUntil: null, MaximumDischargeCurrent: 16000}); err != nil {
 		t.Fatal(err)
 	}
-	if srv.SupplyState() != energy.SupplyDischargingEnabled {
+	if srv.SupplyState() != evse.SupplyStateDischargingEnabled {
 		t.Errorf("SupplyState %d after EnableDischarging", srv.SupplyState())
 	}
 	enableCharging(t, srv, nil, 6000, 16000)
-	if srv.SupplyState() != energy.SupplyEnabled {
+	if srv.SupplyState() != evse.SupplyStateEnabled {
 		t.Errorf("SupplyState %d after both", srv.SupplyState())
 	}
 	pluggedIn(t, srv)
-	if err := srv.SetHardwareState(energy.EvsePluggedInDemand); err != nil {
+	if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
 		t.Fatal(err)
 	}
-	if srv.MaximumDischargeCurrent() != 16000 || srv.State() != energy.EvsePluggedInCharging {
+	if srv.MaximumDischargeCurrent() != 16000 || srv.State() != evse.StatePluggedInCharging {
 		t.Errorf("discharge limit %d state %d", srv.MaximumDischargeCurrent(), srv.State())
 	}
 
@@ -329,8 +329,8 @@ func TestEvseCommandChecks(t *testing.T) {
 	}
 }
 
-func target(minutes uint16, soc *uint8, added *int64) energy.ChargingTarget {
-	return energy.ChargingTarget{TargetTimeMinutesPastMidnight: minutes, TargetSoC: soc, AddedEnergy: added}
+func target(minutes uint16, soc *uint8, added *int64) evse.ChargingTargetStruct {
+	return evse.ChargingTargetStruct{TargetTimeMinutesPastMidnight: minutes, TargetSoC: soc, AddedEnergy: added}
 }
 
 // TestEvseTargets follows ValidateTargets (EnergyEvseCluster.cpp:509-572)
@@ -338,22 +338,22 @@ func target(minutes uint16, soc *uint8, added *int64) energy.ChargingTarget {
 // TC_EEVSE_2_3.py's steps 13, 14 and 18.
 func TestEvseTargets(t *testing.T) {
 	t.Parallel()
-	srv, _, host := newEvse(t, energy.EvseFeatureChargingPreferences)
+	srv, _, host := newEvse(t, evse.FeatureChargingPreferences)
 	hundred, fifty, energyMWh, neg := uint8(100), uint8(50), int64(25000000), int64(-1)
-	set := func(s ...energy.ChargingTargetSchedule) error {
+	set := func(s ...evse.ChargingTargetScheduleStruct) error {
 		return demInvoke(srv, evse.CmdSetTargets, evse.SetTargetsRequest{ChargingTargetSchedules: s})
 	}
 	for name, c := range map[string]struct {
-		s      []energy.ChargingTargetSchedule
+		s      []evse.ChargingTargetScheduleStruct
 		status im.StatusCode
 	}{
-		"no days":   {[]energy.ChargingTargetSchedule{{ChargingTargets: []energy.ChargingTarget{target(60, nil, &energyMWh)}}}, im.StatusConstraintError},
-		"same day":  {[]energy.ChargingTargetSchedule{{DayOfWeekForSequence: 1, ChargingTargets: []energy.ChargingTarget{target(60, &hundred, &energyMWh)}}, {DayOfWeekForSequence: 1, ChargingTargets: []energy.ChargingTarget{target(60, &hundred, &energyMWh)}}}, im.StatusConstraintError},
-		"minutes":   {[]energy.ChargingTargetSchedule{{DayOfWeekForSequence: 1, ChargingTargets: []energy.ChargingTarget{target(1440, nil, &energyMWh)}}}, im.StatusConstraintError},
-		"soc":       {[]energy.ChargingTargetSchedule{{DayOfWeekForSequence: 1, ChargingTargets: []energy.ChargingTarget{target(60, &fifty, nil)}}}, im.StatusConstraintError},
-		"neither":   {[]energy.ChargingTargetSchedule{{DayOfWeekForSequence: 1, ChargingTargets: []energy.ChargingTarget{target(60, nil, nil)}}}, im.StatusFailure},
-		"negative":  {[]energy.ChargingTargetSchedule{{DayOfWeekForSequence: 1, ChargingTargets: []energy.ChargingTarget{target(60, nil, &neg)}}}, im.StatusConstraintError},
-		"too many":  {[]energy.ChargingTargetSchedule{{DayOfWeekForSequence: 0x40, ChargingTargets: slices.Repeat([]energy.ChargingTarget{target(60, nil, &energyMWh)}, 11)}}, im.StatusResourceExhausted},
+		"no days":   {[]evse.ChargingTargetScheduleStruct{{ChargingTargets: []evse.ChargingTargetStruct{target(60, nil, &energyMWh)}}}, im.StatusConstraintError},
+		"same day":  {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, &hundred, &energyMWh)}}, {DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, &hundred, &energyMWh)}}}, im.StatusConstraintError},
+		"minutes":   {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(1440, nil, &energyMWh)}}}, im.StatusConstraintError},
+		"soc":       {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, &fifty, nil)}}}, im.StatusConstraintError},
+		"neither":   {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, nil, nil)}}}, im.StatusFailure},
+		"negative":  {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, nil, &neg)}}}, im.StatusConstraintError},
+		"too many":  {[]evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 0x40, ChargingTargets: slices.Repeat([]evse.ChargingTargetStruct{target(60, nil, &energyMWh)}, 11)}}, im.StatusResourceExhausted},
 		"malformed": {nil, im.StatusSuccess},
 	} {
 		err := set(c.s...)
@@ -367,12 +367,12 @@ func TestEvseTargets(t *testing.T) {
 	}
 
 	// Step 13: Mon-Fri at 23:40; step 14: Sat and Sun take theirs.
-	if err := set(energy.ChargingTargetSchedule{DayOfWeekForSequence: 0x3E, ChargingTargets: []energy.ChargingTarget{target(1420, nil, &energyMWh)}}); err != nil {
+	if err := set(evse.ChargingTargetScheduleStruct{DayOfWeekForSequence: 0x3E, ChargingTargets: []evse.ChargingTargetStruct{target(1420, nil, &energyMWh)}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := set(
-		energy.ChargingTargetSchedule{DayOfWeekForSequence: 0x40, ChargingTargets: []energy.ChargingTarget{target(540, nil, &energyMWh)}},
-		energy.ChargingTargetSchedule{DayOfWeekForSequence: 0x01, ChargingTargets: []energy.ChargingTarget{target(540, nil, &energyMWh)}},
+		evse.ChargingTargetScheduleStruct{DayOfWeekForSequence: 0x40, ChargingTargets: []evse.ChargingTargetStruct{target(540, nil, &energyMWh)}},
+		evse.ChargingTargetScheduleStruct{DayOfWeekForSequence: 0x01, ChargingTargets: []evse.ChargingTargetStruct{target(540, nil, &energyMWh)}},
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -380,23 +380,23 @@ func TestEvseTargets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var days []energy.TargetDays
+	var days []evse.TargetDayOfWeekBitmap
 	for _, s := range got.(evse.GetTargetsResponse).ChargingTargetSchedules {
 		days = append(days, s.DayOfWeekForSequence)
 	}
-	if !slices.Equal(days, []energy.TargetDays{0x3E, 0x40, 0x01}) {
+	if !slices.Equal(days, []evse.TargetDayOfWeekBitmap{0x3E, 0x40, 0x01}) {
 		t.Errorf("schedules %v", days)
 	}
 	// Monday alone replaces Mon-Fri's targets? No: Mon-Fri is not inside
 	// Monday, so it loses Monday and Monday is appended.
-	if err := set(energy.ChargingTargetSchedule{DayOfWeekForSequence: 0x02, ChargingTargets: []energy.ChargingTarget{target(60, nil, &energyMWh)}}); err != nil {
+	if err := set(evse.ChargingTargetScheduleStruct{DayOfWeekForSequence: 0x02, ChargingTargets: []evse.ChargingTargetStruct{target(60, nil, &energyMWh)}}); err != nil {
 		t.Fatal(err)
 	}
 	days = days[:0]
 	for _, s := range srv.Targets() {
 		days = append(days, s.DayOfWeekForSequence)
 	}
-	if !slices.Equal(days, []energy.TargetDays{0x3C, 0x40, 0x01, 0x02}) {
+	if !slices.Equal(days, []evse.TargetDayOfWeekBitmap{0x3C, 0x40, 0x01, 0x02}) {
 		t.Errorf("after Monday: %v", days)
 	}
 	if err := demInvoke(srv, evse.CmdClearTargets, evse.ClearTargetsRequest{}); err != nil {
@@ -417,18 +417,18 @@ func TestEvseTargets(t *testing.T) {
 // 298-314).
 func TestEvseTargetsSevenDays(t *testing.T) {
 	t.Parallel()
-	srv, _, _ := newEvse(t, energy.EvseFeatureChargingPreferences)
+	srv, _, _ := newEvse(t, evse.FeatureChargingPreferences)
 	added := int64(1000)
 	for day := range 7 {
-		if err := demInvoke(srv, evse.CmdSetTargets, evse.SetTargetsRequest{ChargingTargetSchedules: []energy.ChargingTargetSchedule{
-			{DayOfWeekForSequence: energy.TargetDays(1 << day), ChargingTargets: []energy.ChargingTarget{target(60, nil, &added)}},
+		if err := demInvoke(srv, evse.CmdSetTargets, evse.SetTargetsRequest{ChargingTargetSchedules: []evse.ChargingTargetScheduleStruct{
+			{DayOfWeekForSequence: evse.TargetDayOfWeekBitmap(1 << day), ChargingTargets: []evse.ChargingTargetStruct{target(60, nil, &added)}},
 		}}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// Sunday and Monday each lie inside the new days: both take its targets.
-	if err := demInvoke(srv, evse.CmdSetTargets, evse.SetTargetsRequest{ChargingTargetSchedules: []energy.ChargingTargetSchedule{
-		{DayOfWeekForSequence: 0x03, ChargingTargets: []energy.ChargingTarget{target(120, nil, &added)}},
+	if err := demInvoke(srv, evse.CmdSetTargets, evse.SetTargetsRequest{ChargingTargetSchedules: []evse.ChargingTargetScheduleStruct{
+		{DayOfWeekForSequence: 0x03, ChargingTargets: []evse.ChargingTargetStruct{target(120, nil, &added)}},
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -444,7 +444,7 @@ func TestEvseTargetsSevenDays(t *testing.T) {
 // construction defaults (EnergyEvseCluster.h:198-224).
 func TestEvseScheduleAndConfig(t *testing.T) {
 	t.Parallel()
-	srv, _, _ := newEvse(t, energy.EvseFeatureChargingPreferences)
+	srv, _, _ := newEvse(t, evse.FeatureChargingPreferences)
 	if v, _ := srv.MatterRead(evse.AttrMinimumChargeCurrent); v != int64(6000) {
 		t.Errorf("MinimumChargeCurrent %v", v)
 	}
@@ -466,11 +466,11 @@ func TestEvseScheduleAndConfig(t *testing.T) {
 	}
 	basicFunctionality(t, srv)
 	pluggedIn(t, srv)
-	if srv.HardwareState() != energy.EvsePluggedInNoDemand || srv.CableAssemblyLimit() != 63000 || srv.MaxHardwareChargeCurrent() != 32000 ||
+	if srv.HardwareState() != evse.StatePluggedInNoDemand || srv.CableAssemblyLimit() != 63000 || srv.MaxHardwareChargeCurrent() != 32000 ||
 		srv.MaxHardwareDischargeCurrent() != 32000 || srv.UserMaximumChargeCurrent() != 32000 || srv.CircuitCapacity() != 32000 || !srv.IsPluggedIn() {
 		t.Error("readback")
 	}
-	if srv.FaultState() != energy.EvseFaultNone {
+	if srv.FaultState() != evse.FaultStateNoError {
 		t.Error("FaultState")
 	}
 }

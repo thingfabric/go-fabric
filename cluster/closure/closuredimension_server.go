@@ -77,44 +77,10 @@ import (
 // PS it requires exactly one of Translation, Rotation and Modulation
 // ("[PS].b"), where chip requires at most one.
 
-// ClusterIDClosureDimension is the ClosureDimension cluster id.
-const ClusterIDClosureDimension = cd.ClusterID
-
 // DeviceTypeClosurePanel is the ClosurePanel device type
 // (closure-panel-device.element.ts:13 at db91886c, id 0x231), which
 // mandates ClosureDimension.
 const DeviceTypeClosurePanel datatype.DeviceTypeID = 0x0231
-
-// The ClosureDimension datatypes, from the generated definition.
-type (
-	// DimensionFeature is a ClosureDimension FeatureMap bit.
-	DimensionFeature = cd.Feature
-	// DimensionState is the DimensionStateStruct of CurrentState and
-	// TargetState.
-	DimensionState = cd.DimensionStateStruct
-	// UnitRange is the UnitRangeStruct.
-	UnitRange = cd.UnitRangeStruct
-	// LimitRange is the RangePercent100thsStruct of LimitRange.
-	LimitRange = cd.RangePercent100thsStruct
-	// ThreeLevelAuto is the ThreeLevelAutoEnum of a Speed.
-	ThreeLevelAuto = cd.ThreeLevelAutoEnum
-	// StepDirection is the StepDirectionEnum.
-	StepDirection = cd.StepDirectionEnum
-	// LatchControlModes is the LatchControlModesBitmap.
-	LatchControlModes = cd.LatchControlModesBitmap
-)
-
-// ClosureDimension features.
-const (
-	DimensionFeaturePositioning    = cd.FeaturePositioning    // PS
-	DimensionFeatureMotionLatching = cd.FeatureMotionLatching // LT
-	DimensionFeatureUnit           = cd.FeatureUnit           // UT, with PS
-	DimensionFeatureLimitation     = cd.FeatureLimitation     // LM, with PS
-	DimensionFeatureSpeed          = cd.FeatureSpeed          // SP, with PS
-	DimensionFeatureTranslation    = cd.FeatureTranslation    // TR, with PS
-	DimensionFeatureRotation       = cd.FeatureRotation       // RO, with PS
-	DimensionFeatureModulation     = cd.FeatureModulation     // MD, with PS
-)
 
 // Percent100thsMax is 100.00 % (chip kPercents100thsMaxValue, :41).
 const Percent100thsMax uint16 = 10000
@@ -124,34 +90,17 @@ const Percent100thsMax uint16 = 10000
 // kPositionQuietReportingInterval, :42).
 const positionQuietInterval = 5 * time.Second
 
-// DimensionHandler carries out the commands on the device. It is called
-// after the server's checks and before TargetState changes; an error
-// answers FAILURE and leaves TargetState as it was. Its success does not
-// make the command succeed: a target TargetState refuses after it — a
-// SetTarget Position rounded above 100.00 %, a Step target off the
-// Resolution grid — answers FAILURE with TargetState unchanged though the
-// device acted, as connectedhomeip's server does
-// (ClosureDimensionCluster.cpp:496-505, :555, :557, :607-659 at 6170af84;
-// R2-P6-fsm-1581, -1582). A Resolution that divides 10000 and a StepValue
-// on its grid avoid both while the reported CurrentState Position stays
-// on the grid: the server takes an off-grid current Position, as chip's
-// SetCurrentState does not check Resolution (ClosureDimensionCluster.cpp
-// :223-324; SetTargetState does, :346-350), and a Step from it lands off
-// the grid unless the clamp to 0, 100.00 % or LimitRange puts it on a
-// bound that is on the grid.
-type DimensionHandler = cd.DimensionHandler
-
 // DimensionConfig carries the construction parameters.
 type DimensionConfig struct {
 	// Features is the FeatureMap: PS, LT or both, the rest with PS.
-	Features DimensionFeature
+	Features cd.Feature
 	// Handler carries out SetTarget and Step; required.
-	Handler DimensionHandler
+	Handler cd.DimensionHandler
 
 	// Resolution and StepValue (PS, fixed) are in 0.01 %, 1 to 10000. A
 	// Resolution that does not divide 10000, or a StepValue that is not a
 	// multiple of it, is admitted, and a command can then move the device
-	// and answer FAILURE ([DimensionHandler]); so can a Step from a
+	// and answer FAILURE ([cd.DimensionHandler]); so can a Step from a
 	// CurrentState Position off the Resolution grid, which the server
 	// takes, whatever the Resolution and StepValue, unless the clamp to 0,
 	// 100.00 % or LimitRange puts the target on a bound that is on the
@@ -159,9 +108,9 @@ type DimensionConfig struct {
 	Resolution, StepValue uint16
 	// Unit (UT, fixed) and UnitRange (UT, nullable: nil is null).
 	Unit      cd.ClosureUnitEnum
-	UnitRange *UnitRange
+	UnitRange *cd.UnitRangeStruct
 	// LimitRange (LM).
-	LimitRange LimitRange
+	LimitRange cd.RangePercent100thsStruct
 	// TranslationDirection (TR), RotationAxis and Overflow (RO),
 	// ModulationType (MD), all fixed.
 	TranslationDirection cd.TranslationDirectionEnum
@@ -170,10 +119,10 @@ type DimensionConfig struct {
 	ModulationType       cd.ModulationTypeEnum
 	// LatchControlModes (LT, fixed) says which latch changes a controller
 	// may request.
-	LatchControlModes LatchControlModes
+	LatchControlModes cd.LatchControlModesBitmap
 
 	// CurrentState and TargetState are the initial states; nil is null.
-	CurrentState, TargetState *DimensionState
+	CurrentState, TargetState *cd.DimensionStateStruct
 
 	// Clock is the server's time source. Nil is [clock.System].
 	Clock clock.Clock
@@ -213,10 +162,10 @@ type DimensionServer struct {
 
 	// mu guards current, lastPosDirt, limit, target and unitRange.
 	mu          sync.Mutex
-	current     *DimensionState
-	target      *DimensionState
-	unitRange   *UnitRange
-	limit       LimitRange
+	current     *cd.DimensionStateStruct
+	target      *cd.DimensionStateStruct
+	unitRange   *cd.UnitRangeStruct
+	limit       cd.RangePercent100thsStruct
 	lastPosDirt time.Time // the last reported Position change
 }
 
@@ -274,7 +223,7 @@ func NewDimension(cfg DimensionConfig) (*DimensionServer, error) {
 	return s, nil
 }
 
-func (s *DimensionServer) has(f DimensionFeature) bool { return s.FeatureMap()&uint32(f) != 0 }
+func (s *DimensionServer) has(f cd.Feature) bool { return s.FeatureMap()&uint32(f) != 0 }
 
 func clone[T any](p *T) *T {
 	if p == nil {
@@ -287,7 +236,7 @@ func clone[T any](p *T) *T {
 // cloneState is a deep copy of a DimensionState, nil for nil: the
 // generated Clone, so a state handed in or out shares no field with the
 // one the server holds (decision 142).
-func cloneState(p *DimensionState) *DimensionState {
+func cloneState(p *cd.DimensionStateStruct) *cd.DimensionStateStruct {
 	if p == nil {
 		return nil
 	}
@@ -311,7 +260,7 @@ func (s *DimensionServer) checkFixed() error {
 		}
 	}
 	enums := []struct {
-		feature DimensionFeature
+		feature cd.Feature
 		def     *spec.Enum
 		v       uint8
 	}{
@@ -333,7 +282,7 @@ func (s *DimensionServer) checkFixed() error {
 }
 
 // checkUnitRange is chip's SetUnitRange (:380-427).
-func (s *DimensionServer) checkUnitRange(r *UnitRange) error {
+func (s *DimensionServer) checkUnitRange(r *cd.UnitRangeStruct) error {
 	if r == nil {
 		return nil
 	}
@@ -354,7 +303,7 @@ func (s *DimensionServer) checkUnitRange(r *UnitRange) error {
 }
 
 // checkLimitRange is chip's SetLimitRange (:429-455).
-func (s *DimensionServer) checkLimitRange(r LimitRange) error {
+func (s *DimensionServer) checkLimitRange(r cd.RangePercent100thsStruct) error {
 	switch {
 	case r.Min > r.Max || r.Max > Percent100thsMax:
 		return dimInvalid("LimitRange %d..%d", r.Min, r.Max)
@@ -368,7 +317,7 @@ func (s *DimensionServer) checkLimitRange(r LimitRange) error {
 // SetTargetState (:332-373): each field needs its feature, a Position is
 // at most 100.00 % (and for a target on the Resolution grid), a Speed is
 // a known value.
-func (s *DimensionServer) checkState(st DimensionState, target bool) error {
+func (s *DimensionServer) checkState(st cd.DimensionStateStruct, target bool) error {
 	if st.Position != nil {
 		if !s.has(cd.FeaturePositioning) {
 			return dimInvalid("Position without Positioning")
@@ -500,7 +449,7 @@ func (s *DimensionServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 }
 
 // stateValue is a nullable DimensionState in its read form: nil for null.
-func stateValue(p *DimensionState) any {
+func stateValue(p *cd.DimensionStateStruct) any {
 	if p == nil {
 		return nil
 	}
@@ -577,7 +526,7 @@ func (s *DimensionServer) setTarget(ctx context.Context, req cd.SetTargetRequest
 
 	// The fields the command sets; they are merged into the target as it
 	// is after the handler ran (mergeTarget).
-	var target DimensionState
+	var target cd.DimensionStateStruct
 	position := clone(req.Position)
 	if position != nil && s.has(cd.FeaturePositioning) {
 		if *position > Percent100thsMax {
@@ -634,12 +583,12 @@ func (s *DimensionServer) setTarget(ctx context.Context, req cd.SetTargetRequest
 // command did not set, survives (R2-P6-conc-1585). The merged state is
 // checked as SetTargetState checks one; a target that moved again between
 // the read and the store is merged again.
-func (s *DimensionServer) mergeTarget(set DimensionState) error {
+func (s *DimensionServer) mergeTarget(set cd.DimensionStateStruct) error {
 	for {
 		s.mu.Lock()
 		before := cloneState(s.target)
 		s.mu.Unlock()
-		next := DimensionState{}
+		next := cd.DimensionStateStruct{}
 		if before != nil {
 			next = *before
 		}
@@ -682,7 +631,7 @@ func handlerRefusal(cmd string, err error) error {
 }
 
 // latched reports whether st's Latch is a non-null true.
-func latched(st *DimensionState) bool {
+func latched(st *cd.DimensionStateStruct) bool {
 	return st.Latch != nil && !st.Latch.Null && st.Latch.Value
 }
 
@@ -699,7 +648,7 @@ func (s *DimensionServer) step(ctx context.Context, req cd.StepRequest) error {
 	limit := s.limit
 	s.mu.Unlock()
 
-	var target DimensionState // the fields Step sets (mergeTarget)
+	var target cd.DimensionStateStruct // the fields Step sets (mergeTarget)
 
 	if req.Speed != nil && s.has(cd.FeatureSpeed) {
 		if !s.EnumSupported(cd.ThreeLevelAutoEnumDef, uint64(*req.Speed)) {
@@ -739,14 +688,14 @@ func (s *DimensionServer) step(ctx context.Context, req cd.StepRequest) error {
 }
 
 // CurrentState returns the current state; nil is null.
-func (s *DimensionServer) CurrentState() *DimensionState {
+func (s *DimensionServer) CurrentState() *cd.DimensionStateStruct {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return cloneState(s.current)
 }
 
 // TargetState returns the target state; nil is null.
-func (s *DimensionServer) TargetState() *DimensionState {
+func (s *DimensionServer) TargetState() *cd.DimensionStateStruct {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return cloneState(s.target)
@@ -765,13 +714,13 @@ func (s *DimensionServer) TargetState() *DimensionState {
 // which increases the data version for every notification type
 // (AttributeChangeListener.h:42-48: kQuiet is visible on a read, not
 // reported).
-func (s *DimensionServer) SetCurrentState(st *DimensionState) error {
+func (s *DimensionServer) SetCurrentState(st *cd.DimensionStateStruct) error {
 	return s.setCurrentState(nil, st)
 }
 
 // setCurrentState is [DimensionServer.SetCurrentState] as a part of the
 // host set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setCurrentState(tx *changetx.Tx, st *DimensionState) error {
+func (s *DimensionServer) setCurrentState(tx *changetx.Tx, st *cd.DimensionStateStruct) error {
 	if st != nil {
 		if err := s.checkState(*st, false); err != nil {
 			return err
@@ -817,13 +766,13 @@ func (s *DimensionServer) setCurrentState(tx *changetx.Tx, st *DimensionState) e
 // SetTargetState records a target the device took on its own; nil is
 // null. It is refused as chip's SetTargetState refuses a value
 // (:332-373).
-func (s *DimensionServer) SetTargetState(st *DimensionState) error {
+func (s *DimensionServer) SetTargetState(st *cd.DimensionStateStruct) error {
 	return s.setTargetState(nil, st)
 }
 
 // setTargetState is [DimensionServer.SetTargetState] as a part of the host
 // set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setTargetState(tx *changetx.Tx, st *DimensionState) error {
+func (s *DimensionServer) setTargetState(tx *changetx.Tx, st *cd.DimensionStateStruct) error {
 	if st != nil {
 		if err := s.checkState(*st, true); err != nil {
 			return err
@@ -841,13 +790,13 @@ func (s *DimensionServer) setTargetState(tx *changetx.Tx, st *DimensionState) er
 }
 
 // SetUnitRange changes UnitRange (UT); nil is null.
-func (s *DimensionServer) SetUnitRange(r *UnitRange) error {
+func (s *DimensionServer) SetUnitRange(r *cd.UnitRangeStruct) error {
 	return s.setUnitRange(nil, r)
 }
 
 // setUnitRange is [DimensionServer.SetUnitRange] as a part of the host set
 // tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setUnitRange(tx *changetx.Tx, r *UnitRange) error {
+func (s *DimensionServer) setUnitRange(tx *changetx.Tx, r *cd.UnitRangeStruct) error {
 	if !s.has(cd.FeatureUnit) {
 		return dimInvalid("UnitRange without Unit")
 	}
@@ -865,13 +814,13 @@ func (s *DimensionServer) setUnitRange(tx *changetx.Tx, r *UnitRange) error {
 }
 
 // SetLimitRange changes LimitRange (LM).
-func (s *DimensionServer) SetLimitRange(r LimitRange) error {
+func (s *DimensionServer) SetLimitRange(r cd.RangePercent100thsStruct) error {
 	return s.setLimitRange(nil, r)
 }
 
 // setLimitRange is [DimensionServer.SetLimitRange] as a part of the host
 // set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setLimitRange(tx *changetx.Tx, r LimitRange) error {
+func (s *DimensionServer) setLimitRange(tx *changetx.Tx, r cd.RangePercent100thsStruct) error {
 	if !s.has(cd.FeatureLimitation) {
 		return dimInvalid("LimitRange without Limitation")
 	}
@@ -907,7 +856,7 @@ func equalNullable[T comparable](a, b *spec.Nullable[T]) bool {
 	return a.Value == b.Value
 }
 
-func equalState(a, b *DimensionState) bool {
+func equalState(a, b *cd.DimensionStateStruct) bool {
 	if a == nil || b == nil {
 		return a == b
 	}

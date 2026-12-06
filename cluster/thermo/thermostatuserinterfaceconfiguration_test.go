@@ -62,7 +62,7 @@ func TestParityMatterJS_ThermostatUIServer(t *testing.T) {
 		t.Error("ScheduleProgrammingVisibility not served when configured")
 	}
 
-	js := paritytest.ClusterSnapshot(t, thermo.ClusterIDThermostatUserInterfaceConfiguration)
+	js := paritytest.ClusterSnapshot(t, tsuic.ClusterID)
 	if len(js.Features) != 0 {
 		t.Errorf("features %+v", js.Features)
 	}
@@ -76,7 +76,7 @@ func TestParityMatterJS_ThermostatUIServer(t *testing.T) {
 		}
 	}
 	const thermostat = 0x0301
-	if allowed, known := schema.DeviceTypeAllowsServerCluster(thermostat, thermo.ClusterIDThermostatUserInterfaceConfiguration); !allowed || !known {
+	if allowed, known := schema.DeviceTypeAllowsServerCluster(thermostat, tsuic.ClusterID); !allowed || !known {
 		t.Error("Thermostat does not offer ThermostatUserInterfaceConfiguration")
 	}
 }
@@ -87,7 +87,7 @@ func TestParityMatterJS_ThermostatUIServer(t *testing.T) {
 func TestThermostatUIInitialValues(t *testing.T) {
 	t.Parallel()
 	srv := newTSUIC(t, thermo.ThermostatUIConfig{})
-	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(thermo.TemperatureDisplayCelsius) {
+	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
 		t.Errorf("TemperatureDisplayMode = %v, want Celsius", v)
 	}
 	if v, _ := srv.MatterRead(tsuic.AttrKeypadLockout); v != uint8(tsuic.KeypadLockoutNoLockout) {
@@ -96,9 +96,9 @@ func TestThermostatUIInitialValues(t *testing.T) {
 	if _, ok := srv.MatterRead(tsuic.AttrScheduleProgrammingVisibility); ok {
 		t.Error("ScheduleProgrammingVisibility read without being served")
 	}
-	f := thermo.TemperatureDisplayFahrenheit
+	f := tsuic.TemperatureDisplayModeFahrenheit
 	srv = newTSUIC(t, thermo.ThermostatUIConfig{TemperatureDisplayMode: &f})
-	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(thermo.TemperatureDisplayFahrenheit) {
+	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeFahrenheit) {
 		t.Errorf("TemperatureDisplayMode = %v, want Fahrenheit", v)
 	}
 }
@@ -122,17 +122,17 @@ func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 		}
 		return srv
 	}
-	celsius := thermo.TemperatureDisplayCelsius
+	celsius := tsuic.TemperatureDisplayModeCelsius
 	cases := []struct {
 		name string
 		cfg  thermo.ThermostatUIConfig
-		want thermo.TemperatureDisplayMode
+		want tsuic.TemperatureDisplayModeEnum
 	}{
-		{"no UnitLocalization", thermo.ThermostatUIConfig{}, thermo.TemperatureDisplayCelsius},
-		{"UnitLocalization Fahrenheit", thermo.ThermostatUIConfig{UnitLocalization: unit(unitdef.TempUnitFahrenheit)}, thermo.TemperatureDisplayFahrenheit},
-		{"UnitLocalization Celsius", thermo.ThermostatUIConfig{UnitLocalization: unit(unitdef.TempUnitCelsius)}, thermo.TemperatureDisplayCelsius},
-		{"UnitLocalization Kelvin", thermo.ThermostatUIConfig{UnitLocalization: unit(unitdef.TempUnitKelvin)}, thermo.TemperatureDisplayCelsius},
-		{"configured mode wins", thermo.ThermostatUIConfig{TemperatureDisplayMode: &celsius, UnitLocalization: unit(unitdef.TempUnitFahrenheit)}, thermo.TemperatureDisplayCelsius},
+		{"no UnitLocalization", thermo.ThermostatUIConfig{}, tsuic.TemperatureDisplayModeCelsius},
+		{"UnitLocalization Fahrenheit", thermo.ThermostatUIConfig{UnitLocalization: unit(unitdef.TempUnitFahrenheit)}, tsuic.TemperatureDisplayModeFahrenheit},
+		{"UnitLocalization Celsius", thermo.ThermostatUIConfig{UnitLocalization: unit(unitdef.TempUnitCelsius)}, tsuic.TemperatureDisplayModeCelsius},
+		{"UnitLocalization Kelvin", thermo.ThermostatUIConfig{UnitLocalization: unit(unitdef.TempUnitKelvin)}, tsuic.TemperatureDisplayModeCelsius},
+		{"configured mode wins", thermo.ThermostatUIConfig{TemperatureDisplayMode: &celsius, UnitLocalization: unit(unitdef.TempUnitFahrenheit)}, tsuic.TemperatureDisplayModeCelsius},
 	}
 	for _, tc := range cases {
 		srv := newTSUIC(t, tc.cfg)
@@ -148,7 +148,7 @@ func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 	if err := ul.Set(unitdef.AttrTemperatureUnit, unitdef.TempUnitFahrenheit); err != nil {
 		t.Fatalf("Set TemperatureUnit: %v", err)
 	}
-	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(thermo.TemperatureDisplayCelsius) {
+	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
 		t.Errorf("TemperatureDisplayMode followed a later unit change: %v", v)
 	}
 }
@@ -178,7 +178,7 @@ func TestThermostatUIWrites(t *testing.T) {
 	if err := srv.MatterWrite(ctx, tsuic.AttrTemperatureDisplayMode, uint64(1)); err == nil {
 		t.Error("a sink error did not refuse the write")
 	}
-	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(thermo.TemperatureDisplayCelsius) {
+	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
 		t.Errorf("TemperatureDisplayMode = %v after a refused write", v)
 	}
 }
@@ -187,7 +187,7 @@ func TestThermostatUIWrites(t *testing.T) {
 // values to the model.
 func TestThermostatUIRefusesAnUndefinedInitialValue(t *testing.T) {
 	t.Parallel()
-	bad := thermo.TemperatureDisplayMode(7)
+	bad := tsuic.TemperatureDisplayModeEnum(7)
 	if _, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{TemperatureDisplayMode: &bad}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("TemperatureDisplayMode 7: %v, want ErrInvalidValue", err)
 	}

@@ -29,7 +29,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
-	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -55,7 +54,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		// As in the Presets port: the device's answer carries the paths of
 		// the write, the REPLACE-ALL without a list index, then the append.
 		p := commissioned(t)
-		ia := p.writeSchedulesPaths(t, []thermo.Schedule{newSchedule()})
+		ia := p.writeSchedulesPaths(t, []tdef.ScheduleStruct{newSchedule()})
 		if len(ia) != 2 || ia[0].HasListIndex || ia[0].ListAppend || !ia[1].ListAppend {
 			t.Errorf("write paths %+v, want REPLACE-ALL then one append", ia)
 		}
@@ -68,7 +67,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		clientReports := p.subscribeSchedules(ctx, t)
 
 		begin(t, p)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule()}), im.StatusSuccess, im.StatusSuccess)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), im.StatusSuccess, im.StatusSuccess)
 
 		// The write is staged only; the device's stored value stays empty
 		// until commit.
@@ -100,7 +99,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 
 	t.Run("declines a write outside an atomic write", func(t *testing.T) {
 		p := commissioned(t)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule()}), im.StatusInvalidInState, im.StatusInvalidInState)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), im.StatusInvalidInState, im.StatusInvalidInState)
 		noneStored(t, p)
 		if got := p.readSchedules(t, p.pair); len(got) != 0 {
 			t.Errorf("read schedules %+v, want none", got)
@@ -110,31 +109,31 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 	t.Run("declines a schedule carrying a handle the device does not know", func(t *testing.T) {
 		p := commissioned(t)
 		begin(t, p)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule(scHandle([]byte{1, 2, 3, 4}))}), im.StatusSuccess, im.StatusNotFound)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scHandle([]byte{1, 2, 3, 4}))}), im.StatusSuccess, im.StatusNotFound)
 		noneStored(t, p)
 	})
 
 	t.Run("declines a schedule for an unsupported systemMode", func(t *testing.T) {
 		p := commissioned(t)
 		begin(t, p)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule(scMode(tdef.SystemModeCool))}), im.StatusSuccess, im.StatusConstraintError)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scMode(tdef.SystemModeCool))}), im.StatusSuccess, im.StatusConstraintError)
 	})
 
 	t.Run("declines a schedule with more transitions than NumberOfScheduleTransitions", func(t *testing.T) {
 		p := commissioned(t)
 		begin(t, p)
-		trs := make([]thermo.ScheduleTransition, 0, 11)
+		trs := make([]tdef.ScheduleTransitionStruct, 0, 11)
 		for i := range 11 {
 			trs = append(trs, newScheduleTransition(trTime(uint16(i*10)))) //nolint:gosec // i < 11
 		}
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule(scTransitions(trs...))}), im.StatusSuccess, im.StatusResourceExhausted)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scTransitions(trs...))}), im.StatusSuccess, im.StatusResourceExhausted)
 		noneStored(t, p)
 	})
 
 	t.Run("declines a transition systemMode equal to the schedule's systemMode", func(t *testing.T) {
 		p := commissioned(t)
 		begin(t, p)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}),
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}),
 			im.StatusSuccess, im.StatusConstraintError)
 	})
 
@@ -143,26 +142,26 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			autoType(5, tdef.ScheduleTypeFeaturesSupportsPresets|tdef.ScheduleTypeFeaturesSupportsSetpoints|tdef.ScheduleTypeFeaturesSupportsNames)))
 		begin(t, p)
 		long := string(bytes.Repeat([]byte("x"), 65))
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule(scName(long))}), im.StatusSuccess, im.StatusConstraintError)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scName(long))}), im.StatusSuccess, im.StatusConstraintError)
 	})
 
 	t.Run("declines a schedule without transitions through the schema constraint", func(t *testing.T) {
 		p := commissioned(t)
 		begin(t, p)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule(scTransitions())}), im.StatusSuccess, im.StatusConstraintError)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scTransitions())}), im.StatusSuccess, im.StatusConstraintError)
 	})
 
 	t.Run("declines a transitionTime past the end of the day through the schema constraint", func(t *testing.T) {
 		p := commissioned(t)
 		begin(t, p)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule(scTransitions(newScheduleTransition(trTime(1440))))}),
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trTime(1440))))}),
 			im.StatusSuccess, im.StatusConstraintError)
 	})
 
 	t.Run("discards a staged write on RollbackWrite", func(t *testing.T) {
 		p := commissioned(t)
 		begin(t, p)
-		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule()}), im.StatusSuccess, im.StatusSuccess)
+		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), im.StatusSuccess, im.StatusSuccess)
 		wantAtomic(t, p.atomic(t, p.pair, rollbackWrite, schedulesAttribute), tdef.StatusSuccess, schedulesOK, nil)
 		noneStored(t, p)
 	})
@@ -171,7 +170,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		builtIn, active := []byte{1}, []byte{2}
 		thermostatWithActiveSchedule := func(t *testing.T) *thermostatPair {
 			t.Helper()
-			p := schedulesThermostatPair(t, schedulesConfig(5, []thermo.Schedule{
+			p := schedulesThermostatPair(t, schedulesConfig(5, []tdef.ScheduleStruct{
 				newSchedule(scHandle(builtIn), scBuiltIn(true)),
 				newSchedule(scHandle(active)),
 			}))
@@ -204,7 +203,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			p := thermostatWithActiveSchedule(t)
 			stored := p.srv.Schedules()
 			p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-			p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule(scHandle(builtIn), scBuiltIn(true))})
+			p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scHandle(builtIn), scBuiltIn(true))})
 			wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusFailure, failedWith(tdef.StatusInvalidInState), nil)
 			if got := p.srv.Schedules(); !schedulesEqual(got, stored) {
 				t.Errorf("stored schedules %+v, want %+v", got, stored)
@@ -215,7 +214,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			p := thermostatWithActiveSchedule(t)
 			stored := p.srv.Schedules()
 			p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-			p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule(scHandle(active))})
+			p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scHandle(active))})
 			wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusFailure, failedWith(tdef.StatusConstraintError), nil)
 			if got := p.srv.Schedules(); !schedulesEqual(got, stored) {
 				t.Errorf("stored schedules %+v, want %+v", got, stored)
@@ -227,19 +226,19 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		presetHandle := []byte{0xaa}
 		// A transition that takes its setpoints from a preset carries no
 		// setpoint field the thermostat could refuse.
-		presetTransition := func(mode *tdef.SystemModeEnum) thermo.ScheduleTransition {
+		presetTransition := func(mode *tdef.SystemModeEnum) tdef.ScheduleTransitionStruct {
 			h := presetHandle
-			return thermo.ScheduleTransition{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: 360, PresetHandle: &h, SystemMode: mode}
+			return tdef.ScheduleTransitionStruct{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: 360, PresetHandle: &h, SystemMode: mode}
 		}
-		write := func(t *testing.T, tr thermo.ScheduleTransition) ([]im.StatusCode, []thermo.Schedule) {
+		write := func(t *testing.T, tr tdef.ScheduleTransitionStruct) ([]im.StatusCode, []tdef.ScheduleStruct) {
 			t.Helper()
 			heat := int16(2000)
-			p := schedulesThermostatPair(t, heatingOnlySchedulesConfig([]thermo.Preset{{
+			p := schedulesThermostatPair(t, heatingOnlySchedulesConfig([]tdef.PresetStruct{{
 				PresetHandle: spec.ValueOf(presetHandle), PresetScenario: tdef.PresetScenarioOccupied,
 				HeatingSetpoint: &heat, BuiltIn: spec.ValueOf(false),
 			}}))
 			p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-			statuses := p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{newSchedule(scMode(tdef.SystemModeHeat), scTransitions(tr))})
+			statuses := p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scMode(tdef.SystemModeHeat), scTransitions(tr))})
 			return statuses, p.srv.Schedules()
 		}
 
@@ -266,23 +265,23 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 	t.Run("with Presets in the same atomic write", func(t *testing.T) {
 		presetHandle, scheduleHandle := []byte{0xaa}, []byte{0x01}
 		both := []datatype.AttributeID{presetsAttribute, schedulesAttribute}
-		usingPreset := func() thermo.Schedule {
+		usingPreset := func() tdef.ScheduleStruct {
 			return newSchedule(scHandle(scheduleHandle), scTransitions(newScheduleTransition(trPreset(presetHandle))))
 		}
-		usingSetpoints := func() thermo.Schedule {
+		usingSetpoints := func() tdef.ScheduleStruct {
 			return newSchedule(scHandle(scheduleHandle), scTransitions(newScheduleTransition()))
 		}
 		// presetSchedulingEndpoint: the one schedule switches to the one preset.
 		presetScheduling := func(t *testing.T) *thermostatPair {
 			t.Helper()
-			cfg := schedulesConfig(5, []thermo.Schedule{usingPreset()})
-			cfg.Presets = []thermo.Preset{newPreset(withHandle(presetHandle))}
+			cfg := schedulesConfig(5, []tdef.ScheduleStruct{usingPreset()})
+			cfg.Presets = []tdef.PresetStruct{newPreset(withHandle(presetHandle))}
 			return schedulesThermostatPair(t, cfg)
 		}
 		entry := func(attr datatype.AttributeID, status tdef.Status) tdef.AtomicResponseAttributeStatusEntry {
 			return tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: status}
 		}
-		writePresets := func(t *testing.T, p *thermostatPair, ps []thermo.Preset) []im.StatusCode {
+		writePresets := func(t *testing.T, p *thermostatPair, ps []tdef.PresetStruct) []im.StatusCode {
 			t.Helper()
 			statuses, err := p.writePresets(parityCtx(t), p.pair, ps)
 			if err != nil {
@@ -298,8 +297,8 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		t.Run("removes a preset together with the schedule transition that referenced it", func(t *testing.T) {
 			p := presetScheduling(t)
 			p.atomic(t, p.pair, beginWrite, both...)
-			writePresets(t, p, []thermo.Preset{})
-			p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{usingSetpoints()})
+			writePresets(t, p, []tdef.PresetStruct{})
+			p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{usingSetpoints()})
 			wantAtomic(t, p.atomic(t, p.pair, commitWrite, both...), tdef.StatusSuccess,
 				[]tdef.AtomicResponseAttributeStatusEntry{entry(presetsAttribute, tdef.StatusSuccess), entry(schedulesAttribute, tdef.StatusSuccess)}, nil)
 			if got := p.srv.Presets(); len(got) != 0 {
@@ -313,8 +312,8 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		t.Run("refuses the whole atomic write when Presets staged after Schedules removes a referenced preset", func(t *testing.T) {
 			p := presetScheduling(t)
 			p.atomic(t, p.pair, beginWrite, both...)
-			statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{usingPreset()}), im.StatusSuccess, im.StatusSuccess)
-			statusesAre(t, writePresets(t, p, []thermo.Preset{}), im.StatusSuccess)
+			statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{usingPreset()}), im.StatusSuccess, im.StatusSuccess)
+			statusesAre(t, writePresets(t, p, []tdef.PresetStruct{}), im.StatusSuccess)
 			wantAtomic(t, p.atomic(t, p.pair, commitWrite, both...), tdef.StatusFailure,
 				[]tdef.AtomicResponseAttributeStatusEntry{entry(presetsAttribute, tdef.StatusInvalidInState), entry(schedulesAttribute, tdef.StatusConstraintError)}, nil)
 			if got := p.srv.Presets(); len(got) != 1 {
@@ -328,10 +327,10 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		t.Run("declines a schedule that references a preset the same atomic write removes", func(t *testing.T) {
 			p := presetScheduling(t)
 			p.atomic(t, p.pair, beginWrite, both...)
-			writePresets(t, p, []thermo.Preset{})
+			writePresets(t, p, []tdef.PresetStruct{})
 			// The schedule is unchanged, but its preset no longer exists once
 			// the pending Presets apply.
-			statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{usingPreset()}), im.StatusSuccess, im.StatusConstraintError)
+			statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{usingPreset()}), im.StatusSuccess, im.StatusConstraintError)
 			p.atomic(t, p.pair, rollbackWrite, both...)
 			if got := p.srv.Presets(); len(got) != 1 {
 				t.Errorf("presets %+v, want the stored one", got)
@@ -341,8 +340,8 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		t.Run("declines a schedule whose own presetHandle names a preset the same atomic write removes", func(t *testing.T) {
 			p := presetScheduling(t)
 			p.atomic(t, p.pair, beginWrite, both...)
-			writePresets(t, p, []thermo.Preset{})
-			statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []thermo.Schedule{
+			writePresets(t, p, []tdef.PresetStruct{})
+			statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{
 				newSchedule(scHandle(scheduleHandle), scPreset(presetHandle), scTransitions(newScheduleTransition())),
 			}), im.StatusSuccess, im.StatusConstraintError)
 			p.atomic(t, p.pair, rollbackWrite, both...)

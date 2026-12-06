@@ -64,7 +64,7 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 		// application-launcher.element.ts:18-20
 		{"application-launcher", 0x050C, 2, launcherdef.Definition, must(media.NewAppLauncher(media.AppLauncherConfig{
 			Port: &platform{app: app}, Features: 1, Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp},
-			Initial: media.AppLauncherState{CatalogList: []uint16{}},
+			Initial: launcherdef.State{CatalogList: []uint16{}},
 		})), 1},
 		// application-basic.element.ts:17-19
 		{"application-basic", 0x050D, 1, basicdef.Definition, app, 0},
@@ -72,7 +72,7 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 		{"account-login", 0x050E, 2, logindef.Definition, must(media.NewAccountLogin(media.AccountLoginConfig{Port: &login{}})), 0},
 		// audio-output.element.ts:18-20
 		{"audio-output", 0x050B, 1, outputdef.Definition, must(media.NewOutputs(media.OutputsConfig{
-			Port: &outputs{}, Features: 1, Initial: media.OutputState{OutputList: hdmiOutputs()},
+			Port: &outputs{}, Features: 1, Initial: outputdef.State{OutputList: hdmiOutputs()},
 		})), 1},
 		// channel.element.ts:18-20
 		{"channel", 0x0504, 2, channeldef.Definition, must(media.NewChannels(media.ChannelsConfig{
@@ -80,11 +80,11 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 		})), 0xF},
 		// target-navigator.element.ts:19-21
 		{"target-navigator", 0x0505, 2, targetdef.Definition, must(media.NewTargets(media.TargetsConfig{
-			Port: targets{}, Initial: media.TargetState{TargetList: []targetdef.TargetInfoStruct{}},
+			Port: targets{}, Initial: targetdef.State{TargetList: []targetdef.TargetInfoStruct{}},
 		})), 0},
 		// media-input.element.ts:18-20
 		{"media-input", 0x0507, 1, inputdef.Definition, must(media.NewInputs(media.InputsConfig{
-			Port: &inputs{}, Features: 1, Initial: media.InputState{InputList: []inputdef.InputInfoStruct{}},
+			Port: &inputs{}, Features: 1, Initial: inputdef.State{InputList: []inputdef.InputInfoStruct{}},
 		})), 1},
 		// low-power.element.ts:16-19
 		{"low-power", 0x0508, 1, lowpowerdef.Definition, must(media.NewLowPower(media.LowPowerConfig{Port: &sleeper{}})), 0},
@@ -93,7 +93,7 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 		// content-control.element.ts:19-21
 		{"content-control", 0x050F, 1, ccdef.Definition, must(media.NewContentControl(media.ContentControlConfig{
 			Port: &parental{}, Features: allContentControl,
-			Initial: media.ContentControlState{
+			Initial: ccdef.State{
 				OnDemandRatings: []ccdef.RatingNameStruct{}, ScheduledContentRatings: []ccdef.RatingNameStruct{},
 				BlockChannelList: []ccdef.BlockChannelStruct{}, BlockApplicationList: []ccdef.AppInfoStruct{},
 				BlockContentTimeWindow: []ccdef.TimeWindowStruct{},

@@ -30,7 +30,6 @@ import (
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
 	eemdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
-	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 	illdef "thingfabric.dev/go-fabric/cluster/spec/illuminancemeasurement"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	pm10def "thingfabric.dev/go-fabric/cluster/spec/pm10concentrationmeasurement"
@@ -45,26 +44,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-)
-
-// Cluster IDs handled by this package. Each one is its generated
-// definition's (cluster/spec/<name>, ADR 0013); servers expose them via
-// [contract.ClusterServer.MatterClusterID].
-const (
-	ClusterTemperatureMeasurement = tmpdef.ClusterID
-	ClusterHumidityMeasurement    = rhdef.ClusterID
-	ClusterIlluminanceMeasurement = illdef.ClusterID
-	ClusterPressureMeasurement    = prsdef.ClusterID
-	ClusterFlowMeasurement        = flowdef.ClusterID
-	ClusterBooleanState           = booldef.ClusterID
-	ClusterOccupancySensing       = occdef.ClusterID
-	ClusterAirQuality             = aqdef.ClusterID   // mandatory on AirQualitySensor (0x002C)
-	ClusterCO2Concentration       = co2def.ClusterID  // ADR 0012 §"Tier P2"
-	ClusterPM25Concentration      = pm25def.ClusterID // ADR 0012 §"Tier P2"
-	ClusterPM10Concentration      = pm10def.ClusterID // ADR 0012 §"Tier P2"
-	ClusterPowerSource            = psdef.ClusterID
-	ClusterElectricalPower        = epmdef.ClusterID // ADR 0012 §"Tier P2"
-	ClusterElectricalEnergy       = eemdef.ClusterID // ADR 0012 §"Tier P2"
 )
 
 // Common attribute IDs. The single-value measurement clusters
@@ -308,7 +287,7 @@ func (s *TemperatureServer) MatterDataVersion() datatype.DataVersion {
 
 // MatterClusterID returns the Matter Temperature Measurement cluster ID (0x0402).
 func (s *TemperatureServer) MatterClusterID() datatype.ClusterID {
-	return ClusterTemperatureMeasurement
+	return tmpdef.ClusterID
 }
 
 // MatterRead resolves an attribute by ID against the underlying source.
@@ -404,7 +383,7 @@ func NewHumidityServer(src contract.FloatMeasurementSource) *HumidityServer {
 func (s *HumidityServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the Matter Relative Humidity Measurement cluster ID (0x0405).
-func (s *HumidityServer) MatterClusterID() datatype.ClusterID { return ClusterHumidityMeasurement }
+func (s *HumidityServer) MatterClusterID() datatype.ClusterID { return rhdef.ClusterID }
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *HumidityServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
@@ -498,7 +477,7 @@ func (s *IlluminanceServer) MatterDataVersion() datatype.DataVersion { return s.
 
 // MatterClusterID returns the Matter Illuminance Measurement cluster ID (0x0400).
 func (s *IlluminanceServer) MatterClusterID() datatype.ClusterID {
-	return ClusterIlluminanceMeasurement
+	return illdef.ClusterID
 }
 
 // MatterRead resolves an attribute by ID against the underlying source.
@@ -600,7 +579,7 @@ func NewPressureServer(src contract.FloatMeasurementSource) *PressureServer {
 func (s *PressureServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the Matter Pressure Measurement cluster ID (0x0403).
-func (s *PressureServer) MatterClusterID() datatype.ClusterID { return ClusterPressureMeasurement }
+func (s *PressureServer) MatterClusterID() datatype.ClusterID { return prsdef.ClusterID }
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *PressureServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
@@ -717,7 +696,7 @@ func NewBooleanStateServer(src contract.BoolMeasurementSource) *BooleanStateServ
 func (s *BooleanStateServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the Matter Boolean State cluster ID (0x0045).
-func (s *BooleanStateServer) MatterClusterID() datatype.ClusterID { return ClusterBooleanState }
+func (s *BooleanStateServer) MatterClusterID() datatype.ClusterID { return booldef.ClusterID }
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *BooleanStateServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
@@ -777,10 +756,6 @@ func (s *BooleanStateServer) MatterReportable() []datatype.AttributeID {
 func (s *BooleanStateServer) MatterAttributes() []datatype.AttributeID {
 	return booleanStateInst.MatterAttributes()
 }
-
-// BooleanStateEventStateChange is the StateChange event (0x00) the bridge
-// emits on every StateValue change.
-const BooleanStateEventStateChange = booldef.EventStateChange
 
 // Compile-time assertion: BooleanStateServer lists its events.
 var _ contract.ClusterEventLister = (*BooleanStateServer)(nil)
@@ -884,7 +859,7 @@ func (s *OccupancySensingServer) inst() *specserver.Elements {
 func (s *OccupancySensingServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the Matter Occupancy Sensing cluster ID (0x0406).
-func (s *OccupancySensingServer) MatterClusterID() datatype.ClusterID { return ClusterOccupancySensing }
+func (s *OccupancySensingServer) MatterClusterID() datatype.ClusterID { return occdef.ClusterID }
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *OccupancySensingServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
@@ -902,10 +877,10 @@ func (s *OccupancySensingServer) MatterRead(attrID datatype.AttributeID) (any, b
 	case attrOccupancySensorType:
 		// A type the features leave unset reads as the enum's
 		// SelectDefaultValue, Pir (0), as the kit's server does.
-		kind, _, _, _ := sensing.OccupancySensorTypeFor(sensing.OccupancyFeature(s.features()))
+		kind, _, _, _ := sensing.OccupancySensorTypeFor(occdef.Feature(s.features()))
 		return uint8(kind), true
 	case attrOccupancySensorBmp:
-		_, bitmap, _, _ := sensing.OccupancySensorTypeFor(sensing.OccupancyFeature(s.features()))
+		_, bitmap, _, _ := sensing.OccupancySensorTypeFor(occdef.Feature(s.features()))
 		return uint8(bitmap), true
 	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
 		return s.inst().ReadGlobal(attrID)
@@ -960,13 +935,6 @@ func (s *OccupancySensingServer) MatterAttributes() []datatype.AttributeID {
 // occupancy-sensing.element.ts:97), which the bridge emits on every change
 // of the reading.
 func (s *OccupancySensingServer) MatterEvents() []datatype.EventID { return s.inst().MatterEvents() }
-
-// OccupancyEventChanged is the OccupancyChanged event (0x00).
-const OccupancyEventChanged = occdef.EventOccupancyChanged
-
-// OccupancyChangedEvent is OccupancyChanged's payload: the new Occupancy
-// bitmap.
-type OccupancyChangedEvent = occdef.OccupancyChangedEvent
 
 // --- Materializer ------------------------------------------------------
 
@@ -1070,7 +1038,7 @@ type ElectricalReadingsSource interface {
 func (s *ElectricalPowerServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the Matter Electrical Power Measurement cluster ID (0x0090).
-func (s *ElectricalPowerServer) MatterClusterID() datatype.ClusterID { return ClusterElectricalPower }
+func (s *ElectricalPowerServer) MatterClusterID() datatype.ClusterID { return epmdef.ClusterID }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by
 // forwarding the wrapped source's notifier. On a metering switch the POWER
@@ -1276,7 +1244,7 @@ func NewElectricalEnergyServer(src contract.FloatMeasurementSource) *ElectricalE
 func (s *ElectricalEnergyServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the Matter Electrical Energy Measurement cluster ID (0x0091).
-func (s *ElectricalEnergyServer) MatterClusterID() datatype.ClusterID { return ClusterElectricalEnergy }
+func (s *ElectricalEnergyServer) MatterClusterID() datatype.ClusterID { return eemdef.ClusterID }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by
 // forwarding the wrapped source's notifier, so an ENERGY_COUNTER push on the
@@ -1323,7 +1291,7 @@ func (s *ElectricalEnergyServer) MatterRead(attrID datatype.AttributeID) (any, b
 		// energy-mWh scalar — chip-tool's typed StructDecodeIterator
 		// rejects a plain int64 here with "Wrong TLV type" (the report
 		// path's generic logger masked that for a while).
-		return EnergyMeasurementStruct{Energy: whToMilliWattHours(v)}, true
+		return eemdef.EnergyMeasurementStruct{Energy: whToMilliWattHours(v)}, true
 	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
 		return electricalEnergyInst.ReadGlobal(attrID)
 	}
@@ -1369,14 +1337,6 @@ func (s *ElectricalEnergyServer) MatterAttributes() []datatype.AttributeID {
 func (s *ElectricalEnergyServer) MatterEvents() []datatype.EventID {
 	return electricalEnergyInst.MatterEvents()
 }
-
-// ElectricalEnergyEventCumulativeMeasured is the CumulativeEnergyMeasured
-// event (0x00).
-const ElectricalEnergyEventCumulativeMeasured = eemdef.EventCumulativeEnergyMeasured
-
-// CumulativeEnergyMeasuredEvent is CumulativeEnergyMeasured's payload: the
-// cumulative energy imported (the server binds no ExportedEnergy).
-type CumulativeEnergyMeasuredEvent = eemdef.CumulativeEnergyMeasuredEvent
 
 // maxEnergyMilliWattHours is the Energy field's upper bound, "0 to 2^62"
 // (cluster/spec/electricalenergymeasurement EnergyMeasurementStruct).
@@ -1453,7 +1413,7 @@ func NewAirQualityServer(class contract.MeasurementClass, src contract.FloatMeas
 func (s *AirQualityServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the Matter Air Quality cluster ID (0x005B).
-func (s *AirQualityServer) MatterClusterID() datatype.ClusterID { return ClusterAirQuality }
+func (s *AirQualityServer) MatterClusterID() datatype.ClusterID { return aqdef.ClusterID }
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *AirQualityServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
@@ -1811,7 +1771,7 @@ func (s *PowerSourceServer) SetEndpoint(endpoint datatype.EndpointNumber) { s.en
 func (s *PowerSourceServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the Matter Power Source cluster ID (0x002F).
-func (s *PowerSourceServer) MatterClusterID() datatype.ClusterID { return ClusterPowerSource }
+func (s *PowerSourceServer) MatterClusterID() datatype.ClusterID { return psdef.ClusterID }
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *PowerSourceServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
@@ -1977,9 +1937,6 @@ func percentToHalfPercent(pct float64) uint8 {
 	return uint8(half)
 }
 
-// ClusterPowerTopology is the Matter PowerTopology cluster ID (0x009C).
-const ClusterPowerTopology = ptdef.ClusterID
-
 // powerTopologyFeatureNode is the NODE (NodeTopology) feature, bit 0: the
 // cluster describes the power of the whole node — the endpoint's readings
 // cover everything it reports, with no sub-endpoint breakdown.
@@ -2013,7 +1970,7 @@ func NewPowerTopologyServer() *PowerTopologyServer { return &PowerTopologyServer
 func (s *PowerTopologyServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the Matter PowerTopology cluster ID (0x009C).
-func (s *PowerTopologyServer) MatterClusterID() datatype.ClusterID { return ClusterPowerTopology }
+func (s *PowerTopologyServer) MatterClusterID() datatype.ClusterID { return ptdef.ClusterID }
 
 // MatterRead answers the cluster's globals; under NODE it has no other
 // conformant attributes.

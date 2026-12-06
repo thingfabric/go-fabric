@@ -7,13 +7,13 @@
 // attributes per Matter Application Cluster Specification §4.3, and the
 // selectable Occupancy (the unoccupied setpoints, occupancy from the host)
 // and Presets (presets, the active preset and the atomic writes a
-// controller changes them with, persisted through a [PresetStore])
+// controller changes them with, persisted through a [tdef.PresetStore])
 // features, as matter.js's ThermostatServer serves them, and on request
 // the optional TemperatureSetpointHold (with TemperatureSetpointHoldDuration)
 // and ThermostatRunningState. MatterScheduleConfiguration (the device's
 // week programs, the active one, SetActiveScheduleRequest and the atomic
 // write of Schedules) follows matter.js, which serves it released since
-// #5044 (no forward gate at db91886c), with a [SchedulePort]
+// #5044 (no forward gate at db91886c), with a [tdef.SchedulePort]
 // (schedules.go); and ThermostatSuggestions (the presets a
 // controller suggests for a span of time, the one the thermostat follows)
 // after connectedhomeip's ThermostatSuggestions, on the node's Matter time
@@ -67,13 +67,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
-)
-
-// Thermostat cluster ID and revision of the generated definition
-// (thermostat-cluster.element.ts).
-const (
-	ThermostatClusterID       = tdef.ClusterID
-	ThermostatClusterRevision = tdef.Revision
 )
 
 // Feature bits (thermostat-cluster.element.ts).
@@ -199,16 +192,16 @@ type ThermostatConfig struct {
 	// holds, the preset types it supports, the presets it ships with and
 	// the active preset's handle (nil for none). The configured presets are
 	// the stored ones on the first start — a preset without a handle gets
-	// one, a null BuiltIn is false — and a [PresetStore] that holds presets
+	// one, a null BuiltIn is false — and a [tdef.PresetStore] that holds presets
 	// replaces them (ThermostatServer.ts:294-305, the normalisation
 	// #normalizePresets :2001-2025, at b25ed960).
 	NumberOfPresets    uint8
-	PresetTypes        []PresetType
-	Presets            []Preset
+	PresetTypes        []tdef.PresetTypeStruct
+	Presets            []tdef.PresetStruct
 	ActivePresetHandle []byte
 	// PresetStore persists the presets and the active handle; nil keeps
 	// them in memory.
-	PresetStore PresetStore
+	PresetStore tdef.PresetStore
 	// TemperatureSetpointHold serves the optional TemperatureSetpointHold
 	// attribute (TemperatureSetpointHoldEnum: 0 SetpointHoldOff — follow the
 	// schedule, 1 SetpointHoldOn — hold the setpoint) starting at the value
@@ -240,15 +233,15 @@ type ThermostatConfig struct {
 	// no schedule is cleared with a warning). The
 	// device's later changes come back through [ThermostatServer.SetSchedules]
 	// and [ThermostatServer.SetActiveScheduleHandle].
-	ScheduleTypes                    []ScheduleType
+	ScheduleTypes                    []tdef.ScheduleTypeStruct
 	NumberOfSchedules                uint8
 	NumberOfScheduleTransitions      uint8
 	NumberOfScheduleTransitionPerDay *uint8
-	Schedules                        []Schedule
+	Schedules                        []tdef.ScheduleStruct
 	ActiveScheduleHandle             []byte
 	// SchedulePort switches the device's active schedule and stores the
 	// schedules a controller wrote, with MSCH; nil keeps them in memory.
-	SchedulePort SchedulePort
+	SchedulePort tdef.SchedulePort
 	// MaxThermostatSuggestions is how many thermostat suggestions the
 	// thermostat holds with ThermostatSuggestions (TSUGGEST, which needs
 	// PRES): at least 5, 0 for 5 — raised, with a notice, to cover the
@@ -346,19 +339,13 @@ type Sink interface {
 	// notes no change for an equal value on commit, :1476-1481, and fires
 	// $Changing only for fields that changed, :1203-1213 with
 	// #computePreCommitChange :1405-1408, at db021da0).
-	SetSetpoint(ctx context.Context, attrID datatype.AttributeID, value int16, companions []SetpointChange) error
+	SetSetpoint(ctx context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) error
 	// SetTemperatureSetpointHold is a TemperatureSetpointHold write the
 	// definition admitted (0 SetpointHoldOff, 1 SetpointHoldOn), on a
 	// server that serves the hold. A value equal to the stored one is no
 	// change and does not call it.
 	SetTemperatureSetpointHold(ctx context.Context, hold uint8) error
 }
-
-// SetpointChange is one attribute a setpoint change would move besides
-// the one asked for: its id and the new value — the generated
-// thermostat package's type, so a Sink declared there
-// (thermostatdef.Declare) is this Sink.
-type SetpointChange = tdef.SetpointChange
 
 // DefaultThermostatConfig returns a heating+cooling thermostat config with
 // sensible European defaults.
@@ -440,11 +427,11 @@ type ThermostatServer struct {
 
 	// PRES-gated state: matter.js persistedPresets, presetTypes,
 	// numberOfPresets and activePresetHandle.
-	presets            []Preset
-	presetTypes        []PresetType
+	presets            []tdef.PresetStruct
+	presetTypes        []tdef.PresetTypeStruct
 	numberOfPresets    uint8
 	activePresetHandle []byte
-	presetStore        PresetStore
+	presetStore        tdef.PresetStore
 
 	systemMode uint8 // SystemModeEnum value
 
@@ -471,13 +458,13 @@ type ThermostatServer struct {
 
 	// MSCH-gated state (schedules.go): the configuration, the stored
 	// schedules, the active handle and the port.
-	scheduleTypes               []ScheduleType
+	scheduleTypes               []tdef.ScheduleTypeStruct
 	numberOfSchedules           uint8
 	numberOfScheduleTransitions uint8
 	transitionsPerDay           *uint8
-	schedules                   []Schedule
+	schedules                   []tdef.ScheduleStruct
 	activeScheduleHandle        []byte
-	schedulePort                SchedulePort
+	schedulePort                tdef.SchedulePort
 
 	// suggest is the TSUGGEST state (suggestions.go).
 	suggest suggestions
@@ -518,7 +505,7 @@ func resolveFeatures(features uint32) (uint32, error) {
 // ThermostatSuggestions without Presets is refused with [ErrFeatures]; a
 // MaxThermostatSuggestions below 5 too; a negative
 // MinSetpointDeadBand with [ErrSetpoints], a preset configuration the
-// write rules refuse — or a [PresetStore] or [SuggestionStore] that fails
+// write rules refuse — or a [tdef.PresetStore] or [SuggestionStore] that fails
 // to load — with [ErrPresets], a schedule configuration with
 // [ErrSchedules].
 //
@@ -759,7 +746,7 @@ func servedOptional(features uint32) []datatype.AttributeID {
 }
 
 // MatterClusterID returns 0x0201.
-func (s *ThermostatServer) MatterClusterID() datatype.ClusterID { return ThermostatClusterID }
+func (s *ThermostatServer) MatterClusterID() datatype.ClusterID { return tdef.ClusterID }
 
 // SetLocalTemperature updates the LocalTemperature attribute (quality X —
 // nullable). Pass nil to set null (sensor unavailable). With LTNE the
@@ -1032,7 +1019,7 @@ func (s *ThermostatServer) readLocked(attrID datatype.AttributeID) (any, bool) {
 	case thermoAttrUnoccupiedCoolingSetpoint:
 		return s.unoccCool, true
 	case tdef.AttrPresetTypes:
-		return spec.List[PresetType](slices.Clone(s.presetTypes)), true
+		return spec.List[tdef.PresetTypeStruct](slices.Clone(s.presetTypes)), true
 	case tdef.AttrNumberOfPresets:
 		return s.numberOfPresets, true
 	case tdef.AttrActivePresetHandle:
@@ -1041,7 +1028,7 @@ func (s *ThermostatServer) readLocked(attrID datatype.AttributeID) (any, bool) {
 		}
 		return bytes.Clone(s.activePresetHandle), true
 	case tdef.AttrPresets:
-		return spec.List[Preset](deepcopy.Each(s.presets)), true
+		return spec.List[tdef.PresetStruct](deepcopy.Each(s.presets)), true
 	case tdef.AttrThermostatRunningMode:
 		return s.runningMode, true
 	case thermoAttrControlSequenceOfOperation:
@@ -1072,7 +1059,7 @@ func (s *ThermostatServer) readOptionalLocked(attrID datatype.AttributeID) (any,
 	case thermoAttrThermostatRunningState:
 		return s.runningState, true
 	case tdef.AttrScheduleTypes:
-		return spec.List[ScheduleType](slices.Clone(s.scheduleTypes)), true
+		return spec.List[tdef.ScheduleTypeStruct](slices.Clone(s.scheduleTypes)), true
 	case tdef.AttrNumberOfSchedules:
 		return s.numberOfSchedules, true
 	case tdef.AttrNumberOfScheduleTransitions:
@@ -1088,7 +1075,7 @@ func (s *ThermostatServer) readOptionalLocked(attrID datatype.AttributeID) (any,
 		}
 		return bytes.Clone(s.activeScheduleHandle), true
 	case tdef.AttrSchedules:
-		return spec.List[Schedule](deepcopy.Each(s.schedules)), true
+		return spec.List[tdef.ScheduleStruct](deepcopy.Each(s.schedules)), true
 	}
 	return s.readSuggestionLocked(attrID)
 }
@@ -1105,10 +1092,10 @@ func (s *ThermostatServer) MatterReadFiltered(ctx context.Context, attrID dataty
 	}
 	if v, ok := s.pendingAtomicValue(ctx, attrID); ok {
 		switch staged := v.(type) {
-		case []Preset:
-			return spec.List[Preset](deepcopy.Each(staged)), true
-		case []Schedule:
-			return spec.List[Schedule](deepcopy.Each(staged)), true
+		case []tdef.PresetStruct:
+			return spec.List[tdef.PresetStruct](deepcopy.Each(staged)), true
+		case []tdef.ScheduleStruct:
+			return spec.List[tdef.ScheduleStruct](deepcopy.Each(staged)), true
 		}
 	}
 	return s.MatterRead(attrID)
@@ -1470,8 +1457,8 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 }
 
 // withoutChange drops attrID's entry from changes.
-func withoutChange(changes []SetpointChange, attrID datatype.AttributeID) []SetpointChange {
-	var out []SetpointChange
+func withoutChange(changes []tdef.SetpointChange, attrID datatype.AttributeID) []tdef.SetpointChange {
+	var out []tdef.SetpointChange
 	for _, c := range changes {
 		if c.AttrID != attrID {
 			out = append(out, c)
@@ -1486,7 +1473,7 @@ func withoutChange(changes []SetpointChange, attrID datatype.AttributeID) []Setp
 // whose stored value differs from the one the Sink's call assumed (st). A
 // host that echoed a companion makes no difference; one that stored
 // another value does.
-func companionsMoved(attrID datatype.AttributeID, st, next setpointState, saw, recomputed []SetpointChange) []SetpointChange {
+func companionsMoved(attrID datatype.AttributeID, st, next setpointState, saw, recomputed []tdef.SetpointChange) []tdef.SetpointChange {
 	named := map[datatype.AttributeID]bool{attrID: true}
 	for _, c := range saw {
 		named[c.AttrID] = true
@@ -1494,7 +1481,7 @@ func companionsMoved(attrID datatype.AttributeID, st, next setpointState, saw, r
 	for _, c := range recomputed {
 		named[c.AttrID] = true
 	}
-	var out []SetpointChange
+	var out []tdef.SetpointChange
 	for _, c := range setpointDiff(st, next) {
 		if named[c.AttrID] {
 			out = append(out, c)
@@ -1709,12 +1696,12 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 // then. The command runs no reconcile, before the Sink or after it. The
 // caller holds s.op.
 func (s *ThermostatServer) applyRaiseLower(ctx context.Context, unoccupied bool, prevHeat, prevCool, heat, cool int16) error {
-	moves := make([]SetpointChange, 0, 2)
+	moves := make([]tdef.SetpointChange, 0, 2)
 	if cool != prevCool {
-		moves = append(moves, SetpointChange{AttrID: setpointAttr(false, unoccupied), Value: cool})
+		moves = append(moves, tdef.SetpointChange{AttrID: setpointAttr(false, unoccupied), Value: cool})
 	}
 	if heat != prevHeat {
-		moves = append(moves, SetpointChange{AttrID: setpointAttr(true, unoccupied), Value: heat})
+		moves = append(moves, tdef.SetpointChange{AttrID: setpointAttr(true, unoccupied), Value: heat})
 	}
 	if len(moves) == 0 {
 		return nil
@@ -1776,7 +1763,7 @@ func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, cur, next 
 	if len(moves) == 0 {
 		return nil
 	}
-	slices.SortStableFunc(moves, func(a, b SetpointChange) int {
+	slices.SortStableFunc(moves, func(a, b tdef.SetpointChange) int {
 		return setpointOrder(a.AttrID) - setpointOrder(b.AttrID)
 	})
 	if s.sink != nil {

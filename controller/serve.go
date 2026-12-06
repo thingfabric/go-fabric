@@ -86,17 +86,17 @@ const (
 // WebRtcTransportRequestor, with the session it names.
 type CameraSignal struct {
 	Kind    CameraSignalKind
-	Session camera.WebRTCSession
+	Session wrdef.WebRTCSessionStruct
 	// SDP is the offer's or answer's SDP.
 	SDP string
 	// Offer carries the Offer command's remaining fields.
 	Offer wrdef.OfferRequest
 	// Candidates are the ICECandidates command's candidates.
-	Candidates []camera.ICECandidate
+	Candidates []wrdef.ICECandidateStruct
 	// Reason is the End command's reason.
 	Reason uint8
 	// Refused is the command of a CameraSignalRefused.
-	Refused camera.Signal
+	Refused wrdef.Signal
 }
 
 // served is the controller's own endpoint tree and what it hangs on it.
@@ -264,19 +264,19 @@ type cameraPort struct {
 	ring *diagevent.Ring
 }
 
-func (p cameraPort) Offer(_ context.Context, session camera.WebRTCSession, req wrdef.OfferRequest) {
+func (p cameraPort) Offer(_ context.Context, session wrdef.WebRTCSessionStruct, req wrdef.OfferRequest) {
 	p.s.emit(CameraSignal{Kind: CameraSignalOffer, Session: session, SDP: req.Sdp, Offer: req})
 }
 
-func (p cameraPort) Answer(_ context.Context, session camera.WebRTCSession, sdp string) {
+func (p cameraPort) Answer(_ context.Context, session wrdef.WebRTCSessionStruct, sdp string) {
 	p.s.emit(CameraSignal{Kind: CameraSignalAnswer, Session: session, SDP: sdp})
 }
 
-func (p cameraPort) IceCandidates(_ context.Context, session camera.WebRTCSession, candidates []camera.ICECandidate) {
+func (p cameraPort) IceCandidates(_ context.Context, session wrdef.WebRTCSessionStruct, candidates []wrdef.ICECandidateStruct) {
 	p.s.emit(CameraSignal{Kind: CameraSignalICECandidates, Session: session, Candidates: candidates})
 }
 
-func (p cameraPort) End(_ context.Context, session camera.WebRTCSession, reason uint8) {
+func (p cameraPort) End(_ context.Context, session wrdef.WebRTCSessionStruct, reason uint8) {
 	p.s.emit(CameraSignal{Kind: CameraSignalEnd, Session: session, Reason: reason})
 }
 
@@ -289,7 +289,7 @@ func (p cameraPort) End(_ context.Context, session camera.WebRTCSession, reason 
 // Answer is a failed establishment and logs a warning; a refused
 // ICECandidates or End is routine after this side ended the session and
 // logs at info.
-func (p cameraPort) Refused(ctx context.Context, signal camera.Signal, id uint16, fabricIndex datatype.FabricIndex, node datatype.NodeID) {
+func (p cameraPort) Refused(ctx context.Context, signal wrdef.Signal, id uint16, fabricIndex datatype.FabricIndex, node datatype.NodeID) {
 	if p.log != nil {
 		level := slog.LevelInfo
 		if signal == wrdef.SignalOffer || signal == wrdef.SignalAnswer {
@@ -306,10 +306,10 @@ func (p cameraPort) Refused(ctx context.Context, signal camera.Signal, id uint16
 		Message: fmt.Sprintf("The controller refused node %s's WebRTC %s for session %d: no such session.", nodeHex(node), signal, id),
 		Detail:  map[string]string{"node_id": nodeHex(node), "fabric_index": strconv.Itoa(int(fabricIndex)), "webrtc_session_id": strconv.Itoa(int(id)), "kind": string(signal)},
 	})
-	p.s.emit(CameraSignal{Kind: CameraSignalRefused, Session: camera.WebRTCSession{Id: id, PeerNodeId: node, FabricIndex: fabricIndex}, Refused: signal})
+	p.s.emit(CameraSignal{Kind: CameraSignalRefused, Session: wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: node, FabricIndex: fabricIndex}, Refused: signal})
 }
 
-var _ camera.RequestorRefusals = cameraPort{}
+var _ wrdef.RequestorRefusals = cameraPort{}
 
 func (s *served) emit(sig CameraSignal) {
 	s.mu.Lock()

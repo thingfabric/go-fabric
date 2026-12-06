@@ -82,7 +82,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 	if cp.prov, ok = cam.Server(wpdef.ClusterID).(*camera.Provider); !ok {
 		t.Fatalf("the camera's WebRtcTransportProvider is %T", cam.Server(wpdef.ClusterID))
 	}
-	if err := cp.prov.UpsertSession(camera.ProviderSession{
+	if err := cp.prov.UpsertSession(wpdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: cp.ctlFabric.NodeID, PeerEndpointId: ctlEp, FabricIndex: cp.camFabric.FabricIndex, StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {
@@ -93,7 +93,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 		t.Fatalf("the controller's WebRtcTransportRequestor is %T", ctl.Server(wrdef.ClusterID))
 	}
 	camEp, _ := pair.Device.EndpointOf("cam:1")
-	if err := req.UpsertSession(camera.WebRTCSession{
+	if err := req.UpsertSession(wrdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: cp.camFabric.NodeID, PeerEndpointId: camEp, FabricIndex: cp.ctlFabric.FabricIndex, StreamUsage: wrdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {
@@ -189,7 +189,7 @@ func TestPeerPathWithoutTCPRefusesTheSignal(t *testing.T) {
 func TestPeerPathConcurrentSignalsShareOneHandshake(t *testing.T) {
 	ctx := parityCtx(t)
 	cp := newCameraPeers(ctx, t, bothTCPRoles, bothTCPRoles)
-	candidates := []camera.ProviderICECandidate{{Candidate: "candidate:1 1 udp 1 192.0.2.1 5000 typ host"}}
+	candidates := []wpdef.ICECandidateStruct{{Candidate: "candidate:1 1 udp 1 192.0.2.1 5000 typ host"}}
 	err := cp.site.Run(ctx, func(ctx context.Context) error {
 		var wg sync.WaitGroup
 		errs := make([]error, 2)

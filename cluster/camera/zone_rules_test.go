@@ -42,23 +42,23 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 		z, m := newChipZones(t, twoDUser)
 		for _, c := range []struct {
 			what string
-			zone camera.TwoDZone
+			zone zmdef.TwoDCartesianZoneStruct
 			want im.StatusCode
 		}{
-			{"name of 33", camera.TwoDZone{Name: strings.Repeat("x", 33), Vertices: triangle(0)}, im.StatusConstraintError},
-			{"unknown use", camera.TwoDZone{Use: 9, Vertices: triangle(0)}, im.StatusConstraintError},
-			{"two vertices", camera.TwoDZone{Vertices: triangle(0)[:2]}, im.StatusConstraintError},
-			{"colour of 6", camera.TwoDZone{Vertices: triangle(0), Color: color("#FFFFF")}, im.StatusConstraintError},
-			{"Focus without FOCUSZONES", camera.TwoDZone{Use: zmdef.ZoneUseFocus, Vertices: triangle(0)}, im.StatusConstraintError},
-			{"a vertex beyond the max", camera.TwoDZone{Vertices: []camera.Vertex{{X: 0, Y: 0}, {X: 641, Y: 0}, {X: 0, Y: 10}}}, im.StatusDynamicConstraintError},
-			{"collinear", camera.TwoDZone{Vertices: []camera.Vertex{{X: 0, Y: 0}, {X: 1, Y: 1}, {X: 2, Y: 2}}}, im.StatusDynamicConstraintError},
+			{"name of 33", zmdef.TwoDCartesianZoneStruct{Name: strings.Repeat("x", 33), Vertices: triangle(0)}, im.StatusConstraintError},
+			{"unknown use", zmdef.TwoDCartesianZoneStruct{Use: 9, Vertices: triangle(0)}, im.StatusConstraintError},
+			{"two vertices", zmdef.TwoDCartesianZoneStruct{Vertices: triangle(0)[:2]}, im.StatusConstraintError},
+			{"colour of 6", zmdef.TwoDCartesianZoneStruct{Vertices: triangle(0), Color: color("#FFFFF")}, im.StatusConstraintError},
+			{"Focus without FOCUSZONES", zmdef.TwoDCartesianZoneStruct{Use: zmdef.ZoneUseFocus, Vertices: triangle(0)}, im.StatusConstraintError},
+			{"a vertex beyond the max", zmdef.TwoDCartesianZoneStruct{Vertices: []zmdef.TwoDCartesianVertexStruct{{X: 0, Y: 0}, {X: 641, Y: 0}, {X: 0, Y: 10}}}, im.StatusDynamicConstraintError},
+			{"collinear", zmdef.TwoDCartesianZoneStruct{Vertices: []zmdef.TwoDCartesianVertexStruct{{X: 0, Y: 0}, {X: 1, Y: 1}, {X: 2, Y: 2}}}, im.StatusDynamicConstraintError},
 		} {
 			_, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: c.zone})
 			wantCode(t, c.what, st, c.want)
 		}
-		_, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: camera.TwoDZone{Vertices: triangle(0), Color: color("#FF00FF")}})
+		_, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: zmdef.TwoDCartesianZoneStruct{Vertices: triangle(0), Color: color("#FF00FF")}})
 		wantCode(t, "create", st, im.StatusSuccess)
-		_, st = invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: camera.TwoDZone{Name: "again", Vertices: triangle(0)}})
+		_, st = invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: zmdef.TwoDCartesianZoneStruct{Name: "again", Vertices: triangle(0)}})
 		wantCode(t, "duplicate", st, im.StatusAlreadyExists)
 		m.createErr = spec.Errorf(im.StatusResourceExhausted, "full")
 		_, st = invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("port", triangle(50)))
@@ -78,18 +78,18 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 		wantCode(t, "after a removal", st, im.StatusSuccess)
 	})
 	t.Run("update and remove of a zone :523-610", func(t *testing.T) {
-		mfg := camera.Zone{
+		mfg := zmdef.ZoneInformationStruct{
 			ZoneId: 9, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceMfg,
-			TwoDCartesianZone: &camera.TwoDZone{Name: "door", Use: zmdef.ZoneUseMotion, Vertices: triangle(200)},
+			TwoDCartesianZone: &zmdef.TwoDCartesianZoneStruct{Name: "door", Use: zmdef.ZoneUseMotion, Vertices: triangle(200)},
 		}
-		z, _ := newChipZones(t, twoDUser, func(cfg *camera.ZonesConfig) { cfg.Zones = []camera.Zone{mfg} })
-		update := func(id uint16, zone camera.TwoDZone) im.StatusCode {
+		z, _ := newChipZones(t, twoDUser, func(cfg *camera.ZonesConfig) { cfg.Zones = []zmdef.ZoneInformationStruct{mfg} })
+		update := func(id uint16, zone zmdef.TwoDCartesianZoneStruct) im.StatusCode {
 			_, st := invokeZones(z, zmdef.CmdUpdateTwoDCartesianZone, zmdef.UpdateTwoDCartesianZoneRequest{ZoneId: id, Zone: zone})
 			return st
 		}
-		wantCode(t, "update unknown", update(1, camera.TwoDZone{Vertices: triangle(0)}), im.StatusNotFound)
-		wantCode(t, "update Mfg", update(9, camera.TwoDZone{Vertices: triangle(0)}), im.StatusConstraintError)
-		wantCode(t, "update invalid", update(9, camera.TwoDZone{Vertices: triangle(0)[:1]}), im.StatusConstraintError)
+		wantCode(t, "update unknown", update(1, zmdef.TwoDCartesianZoneStruct{Vertices: triangle(0)}), im.StatusNotFound)
+		wantCode(t, "update Mfg", update(9, zmdef.TwoDCartesianZoneStruct{Vertices: triangle(0)}), im.StatusConstraintError)
+		wantCode(t, "update invalid", update(9, zmdef.TwoDCartesianZoneStruct{Vertices: triangle(0)[:1]}), im.StatusConstraintError)
 		// The server continues after the manufacturer's zone 9
 		// (ZoneManagementServer.ts:243-250 at db91886c).
 		resp, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("a", triangle(0)))
@@ -97,47 +97,47 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 		if r, _ := resp.(zmdef.CreateTwoDCartesianZoneResponse); r.ZoneId != 10 {
 			t.Fatalf("zone ID %d, want 10", r.ZoneId)
 		}
-		wantCode(t, "update onto Mfg's", update(10, camera.TwoDZone{Use: zmdef.ZoneUseMotion, Vertices: triangle(200)}), im.StatusAlreadyExists)
-		wantCode(t, "update onto itself", update(10, camera.TwoDZone{Name: "b", Use: zmdef.ZoneUseMotion, Vertices: triangle(0)}), im.StatusSuccess)
-		wantCode(t, "update beyond the max", update(10, camera.TwoDZone{Vertices: []camera.Vertex{{X: 0, Y: 481}, {X: 1, Y: 0}, {X: 0, Y: 1}}}), im.StatusDynamicConstraintError)
-		wantCode(t, "update hourglass", update(10, camera.TwoDZone{Vertices: []camera.Vertex{{X: 10, Y: 10}, {X: 20, Y: 20}, {X: 20, Y: 10}, {X: 10, Y: 20}}}), im.StatusDynamicConstraintError)
+		wantCode(t, "update onto Mfg's", update(10, zmdef.TwoDCartesianZoneStruct{Use: zmdef.ZoneUseMotion, Vertices: triangle(200)}), im.StatusAlreadyExists)
+		wantCode(t, "update onto itself", update(10, zmdef.TwoDCartesianZoneStruct{Name: "b", Use: zmdef.ZoneUseMotion, Vertices: triangle(0)}), im.StatusSuccess)
+		wantCode(t, "update beyond the max", update(10, zmdef.TwoDCartesianZoneStruct{Vertices: []zmdef.TwoDCartesianVertexStruct{{X: 0, Y: 481}, {X: 1, Y: 0}, {X: 0, Y: 1}}}), im.StatusDynamicConstraintError)
+		wantCode(t, "update hourglass", update(10, zmdef.TwoDCartesianZoneStruct{Vertices: []zmdef.TwoDCartesianVertexStruct{{X: 10, Y: 10}, {X: 20, Y: 20}, {X: 20, Y: 10}, {X: 10, Y: 20}}}), im.StatusDynamicConstraintError)
 		remove := func(id uint16) im.StatusCode {
 			_, st := invokeZones(z, zmdef.CmdRemoveZone, zmdef.RemoveZoneRequest{ZoneId: id})
 			return st
 		}
 		wantCode(t, "remove unknown", remove(5), im.StatusNotFound)
 		wantCode(t, "remove Mfg", remove(9), im.StatusConstraintError)
-		_, st = invokeZones(z, zmdef.CmdCreateOrUpdateTrigger, zmdef.CreateOrUpdateTriggerRequest{Trigger: camera.ZoneTrigger{ZoneId: 10, InitialDuration: 5, MaxDuration: 5}})
+		_, st = invokeZones(z, zmdef.CmdCreateOrUpdateTrigger, zmdef.CreateOrUpdateTriggerRequest{Trigger: zmdef.ZoneTriggerControlStruct{ZoneId: 10, InitialDuration: 5, MaxDuration: 5}})
 		wantCode(t, "trigger", st, im.StatusSuccess)
 		wantCode(t, "remove with a trigger", remove(10), im.StatusInvalidInState)
 	})
 	t.Run("the trigger's checks :612-659", func(t *testing.T) {
-		privacy := camera.Zone{
+		privacy := zmdef.ZoneInformationStruct{
 			ZoneId: 3, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceMfg,
-			TwoDCartesianZone: &camera.TwoDZone{Use: zmdef.ZoneUsePrivacy, Vertices: triangle(0)},
+			TwoDCartesianZone: &zmdef.TwoDCartesianZoneStruct{Use: zmdef.ZoneUsePrivacy, Vertices: triangle(0)},
 		}
-		motion := camera.Zone{
+		motion := zmdef.ZoneInformationStruct{
 			ZoneId: 4, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceMfg,
-			TwoDCartesianZone: &camera.TwoDZone{Use: zmdef.ZoneUseMotion, Vertices: triangle(50)},
+			TwoDCartesianZone: &zmdef.TwoDCartesianZoneStruct{Use: zmdef.ZoneUseMotion, Vertices: triangle(50)},
 		}
-		z, m := newChipZones(t, camera.FeatureTwoDimensionalCartesianZone|camera.FeaturePerZoneSensitivity, func(cfg *camera.ZonesConfig) {
-			cfg.Zones = []camera.Zone{privacy, motion}
+		z, m := newChipZones(t, zmdef.FeatureTwoDimensionalCartesianZone|zmdef.FeaturePerZoneSensitivity, func(cfg *camera.ZonesConfig) {
+			cfg.Zones = []zmdef.ZoneInformationStruct{privacy, motion}
 		})
 		two := uint8(2)
-		set := func(tr camera.ZoneTrigger) im.StatusCode {
+		set := func(tr zmdef.ZoneTriggerControlStruct) im.StatusCode {
 			_, st := invokeZones(z, zmdef.CmdCreateOrUpdateTrigger, zmdef.CreateOrUpdateTriggerRequest{Trigger: tr})
 			return st
 		}
-		wantCode(t, "initial 0", set(camera.ZoneTrigger{ZoneId: 4, Sensitivity: &two}), im.StatusConstraintError)
-		wantCode(t, "augmentation above initial", set(camera.ZoneTrigger{ZoneId: 4, InitialDuration: 5, AugmentationDuration: 6, MaxDuration: 9, Sensitivity: &two}), im.StatusConstraintError)
-		wantCode(t, "max below initial", set(camera.ZoneTrigger{ZoneId: 4, InitialDuration: 5, MaxDuration: 4, Sensitivity: &two}), im.StatusConstraintError)
-		wantCode(t, "no sensitivity with PERZONESENS", set(camera.ZoneTrigger{ZoneId: 4, InitialDuration: 5, MaxDuration: 5}), im.StatusInvalidCommand)
+		wantCode(t, "initial 0", set(zmdef.ZoneTriggerControlStruct{ZoneId: 4, Sensitivity: &two}), im.StatusConstraintError)
+		wantCode(t, "augmentation above initial", set(zmdef.ZoneTriggerControlStruct{ZoneId: 4, InitialDuration: 5, AugmentationDuration: 6, MaxDuration: 9, Sensitivity: &two}), im.StatusConstraintError)
+		wantCode(t, "max below initial", set(zmdef.ZoneTriggerControlStruct{ZoneId: 4, InitialDuration: 5, MaxDuration: 4, Sensitivity: &two}), im.StatusConstraintError)
+		wantCode(t, "no sensitivity with PERZONESENS", set(zmdef.ZoneTriggerControlStruct{ZoneId: 4, InitialDuration: 5, MaxDuration: 5}), im.StatusInvalidCommand)
 		five := uint8(5)
-		wantCode(t, "sensitivity 5 of 4", set(camera.ZoneTrigger{ZoneId: 4, InitialDuration: 5, MaxDuration: 5, Sensitivity: &five}), im.StatusConstraintError)
-		wantCode(t, "unknown zone", set(camera.ZoneTrigger{ZoneId: 8, InitialDuration: 5, MaxDuration: 5, Sensitivity: &two}), im.StatusNotFound)
-		wantCode(t, "privacy zone", set(camera.ZoneTrigger{ZoneId: 3, InitialDuration: 5, MaxDuration: 5, Sensitivity: &two}), im.StatusConstraintError)
-		wantCode(t, "create", set(camera.ZoneTrigger{ZoneId: 4, InitialDuration: 5, MaxDuration: 5, Sensitivity: &two}), im.StatusSuccess)
-		wantCode(t, "update", set(camera.ZoneTrigger{ZoneId: 4, InitialDuration: 6, MaxDuration: 9, Sensitivity: &two}), im.StatusSuccess)
+		wantCode(t, "sensitivity 5 of 4", set(zmdef.ZoneTriggerControlStruct{ZoneId: 4, InitialDuration: 5, MaxDuration: 5, Sensitivity: &five}), im.StatusConstraintError)
+		wantCode(t, "unknown zone", set(zmdef.ZoneTriggerControlStruct{ZoneId: 8, InitialDuration: 5, MaxDuration: 5, Sensitivity: &two}), im.StatusNotFound)
+		wantCode(t, "privacy zone", set(zmdef.ZoneTriggerControlStruct{ZoneId: 3, InitialDuration: 5, MaxDuration: 5, Sensitivity: &two}), im.StatusConstraintError)
+		wantCode(t, "create", set(zmdef.ZoneTriggerControlStruct{ZoneId: 4, InitialDuration: 5, MaxDuration: 5, Sensitivity: &two}), im.StatusSuccess)
+		wantCode(t, "update", set(zmdef.ZoneTriggerControlStruct{ZoneId: 4, InitialDuration: 6, MaxDuration: 9, Sensitivity: &two}), im.StatusSuccess)
 		if tr, ok := z.TriggerFor(4); !ok || tr.MaxDuration != 9 || len(m.triggers) != 1 || m.triggers[0].MaxDuration != 9 {
 			t.Fatalf("trigger %+v, port %+v", tr, m.triggers)
 		}
@@ -149,7 +149,7 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 			t.Fatal("trigger kept")
 		}
 		m.createTriggerEr = errors.New("storage full")
-		wantCode(t, "the port's refusal", set(camera.ZoneTrigger{ZoneId: 4, InitialDuration: 5, MaxDuration: 5, Sensitivity: &two}), im.StatusFailure)
+		wantCode(t, "the port's refusal", set(zmdef.ZoneTriggerControlStruct{ZoneId: 4, InitialDuration: 5, MaxDuration: 5, Sensitivity: &two}), im.StatusFailure)
 	})
 	t.Run("Sensitivity :207-284", func(t *testing.T) {
 		z, _ := newChipZones(t, 0)
@@ -165,7 +165,7 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 		if err := z.SetAttributes(map[datatype.AttributeID]any{zmdef.AttrMaxZones: uint8(2)}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("MaxZones set: %v", err)
 		}
-		pz, _ := newChipZones(t, camera.FeatureTwoDimensionalCartesianZone|camera.FeaturePerZoneSensitivity)
+		pz, _ := newChipZones(t, zmdef.FeatureTwoDimensionalCartesianZone|zmdef.FeaturePerZoneSensitivity)
 		if err := pz.SetSensitivity(2); !errors.Is(err, specserver.ErrNotServed) {
 			t.Fatalf("Sensitivity without its attribute: %v, want %v", err, specserver.ErrNotServed)
 		}

@@ -20,13 +20,13 @@ import (
 func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	t.Parallel()
 	s, err := boolcfg.New(boolcfg.Config{
-		Features: boolcfg.FeatureVisual | boolcfg.FeatureAudible, Optional: boolcfg.OptionalAlarmsEnabled,
-		AlarmsSupported: boolcfg.AlarmVisual | boolcfg.AlarmAudible, AlarmsEnabled: boolcfg.AlarmVisual | boolcfg.AlarmAudible,
+		Features: def.FeatureVisual | def.FeatureAudible, Optional: boolcfg.OptionalAlarmsEnabled,
+		AlarmsSupported: def.AlarmModeVisual | def.AlarmModeAudible, AlarmsEnabled: def.AlarmModeVisual | def.AlarmModeAudible,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetAlarmsActive(boolcfg.AlarmVisual | boolcfg.AlarmAudible); err != nil {
+	if err := s.SetAlarmsActive(def.AlarmModeVisual | def.AlarmModeAudible); err != nil {
 		t.Fatal(err)
 	}
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -37,7 +37,7 @@ func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	go func() {
 		// Disabling Audible clears it from AlarmsActive: Visual stored.
 		_, err := s.MatterInvoke(context.Background(), def.CmdEnableDisableAlarm,
-			def.EnableDisableAlarmRequest{AlarmsToEnableDisable: boolcfg.AlarmVisual})
+			def.EnableDisableAlarmRequest{AlarmsToEnableDisable: def.AlarmModeVisual})
 		done <- err
 	}()
 	<-entered

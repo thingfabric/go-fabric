@@ -19,6 +19,6 @@
 //
 // The host supplies the network's state: the Wi-Fi credentials through
 // [WiFiManagementServer.SetNetworkCredentials], the Thread datasets
-// through a [ThreadNetworkStore] it persists them in (an in-memory one by
+// through a [tdir.ThreadNetworkStore] it persists them in (an in-memory one by
 // default). Neither server holds a radio.
 package netinfra

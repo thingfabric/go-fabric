@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
+
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
@@ -36,9 +38,9 @@ func TestEnergyStateIsHandedOutAsDeepCopies(t *testing.T) {
 		t.Error("the DEM forecast changed through the forecast SetForecast took")
 	}
 
-	e, _, _ := newEvse(t, energy.EvseFeatureChargingPreferences|energy.EvseFeatureSoCReporting)
+	e, _, _ := newEvse(t, evse.FeatureChargingPreferences|evse.FeatureSoCReporting)
 	fifty := uint8(50)
-	if err := demInvoke(e, evse.CmdSetTargets, evse.SetTargetsRequest{ChargingTargetSchedules: []energy.ChargingTargetSchedule{{DayOfWeekForSequence: 1, ChargingTargets: []energy.ChargingTarget{target(60, &fifty, nil)}}}}); err != nil {
+	if err := demInvoke(e, evse.CmdSetTargets, evse.SetTargetsRequest{ChargingTargetSchedules: []evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{target(60, &fifty, nil)}}}}); err != nil {
 		t.Fatal(err)
 	}
 	*e.Targets()[0].ChargingTargets[0].TargetSoC = 99
@@ -51,7 +53,7 @@ func TestEnergyStateIsHandedOutAsDeepCopies(t *testing.T) {
 		t.Fatal(err)
 	}
 	price, desc := int64(10), "base"
-	if err := p.SetCurrentPrice(&energy.CommodityPrice{PeriodStart: 1, PeriodEnd: spec.NullOf[uint32](), Price: &price, Description: &desc}); err != nil {
+	if err := p.SetCurrentPrice(&cp.CommodityPriceStruct{PeriodStart: 1, PeriodEnd: spec.NullOf[uint32](), Price: &price, Description: &desc}); err != nil {
 		t.Fatal(err)
 	}
 	desc = "handed in"

@@ -22,11 +22,11 @@ import (
 // colorSink records every colour the server pushes.
 type colorSink struct {
 	mu     sync.Mutex
-	colors []light.Color
+	colors []ccdef.Color
 	err    error
 }
 
-func (c *colorSink) SetColor(_ context.Context, col light.Color) error {
+func (c *colorSink) SetColor(_ context.Context, col ccdef.Color) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.err != nil {
@@ -36,11 +36,11 @@ func (c *colorSink) SetColor(_ context.Context, col light.Color) error {
 	return nil
 }
 
-func (c *colorSink) last() light.Color {
+func (c *colorSink) last() ccdef.Color {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.colors) == 0 {
-		return light.Color{}
+		return ccdef.Color{}
 	}
 	return c.colors[len(c.colors)-1]
 }
@@ -99,10 +99,10 @@ func (r *reportLog) values(attr datatype.AttributeID) []uint64 {
 // colorLight is matter.js ColorControlServerTest's colorLightState: every
 // feature, CT 153..370, in the hue and saturation mode, ExecuteIfOff set,
 // transitions managed.
-func colorLight(t *testing.T, features light.ColorFeature, managed bool) *light.ColorControlServer {
+func colorLight(t *testing.T, features ccdef.Feature, managed bool) *light.ColorControlServer {
 	t.Helper()
 	mode := light.ColorModeHueSaturation
-	if features&light.ColorFeatureHueSaturation == 0 {
+	if features&ccdef.FeatureHueSaturation == 0 {
 		mode = light.ColorModeXY
 	}
 	srv, err := light.NewColorControl(light.ColorControlServerConfig{
@@ -185,7 +185,7 @@ func TestHueTransitionsDownwardsWithQuietReports(t *testing.T) {
 func TestRemainingTimeOnStops(t *testing.T) {
 	cases := []struct {
 		name     string
-		features light.ColorFeature
+		features ccdef.Feature
 		run      func(t *testing.T, srv *light.ColorControlServer)
 		want     []uint64
 	}{
@@ -205,7 +205,7 @@ func TestRemainingTimeOnStops(t *testing.T) {
 			invoke(t, srv, ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 32768, ColorY: 19660, TransitionTime: 100})
 			invoke(t, srv, ccdef.CmdMoveColor, ccdef.MoveColorRequest{})
 		}, []uint64{100, 0}},
-		{"StopMoveStep without the ColorLoop feature", allColorFeatures &^ light.ColorFeatureColorLoop, func(t *testing.T, srv *light.ColorControlServer) {
+		{"StopMoveStep without the ColorLoop feature", allColorFeatures &^ ccdef.FeatureColorLoop, func(t *testing.T, srv *light.ColorControlServer) {
 			t.Helper()
 			invoke(t, srv, ccdef.CmdMoveToColorTemperature, ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 370, TransitionTime: 100})
 			invoke(t, srv, ccdef.CmdStopMoveStep, ccdef.StopMoveStepRequest{})
@@ -280,7 +280,7 @@ func TestStopMoveStepLeavesTheColorLoop(t *testing.T) {
 // end.
 func TestRemainingTimeOfAHueTransition(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		srv := colorLight(t, light.ColorFeatureHueSaturation|light.ColorFeatureXY|light.ColorFeatureColorTemperature, true)
+		srv := colorLight(t, ccdef.FeatureHueSaturation|ccdef.FeatureXy|ccdef.FeatureColorTemperature, true)
 		invoke(t, srv, ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Hue: 200, Direction: ccdef.DirectionUp, TransitionTime: 150})
 		time.Sleep(time.Second)
 		if read(t, srv, ccdef.AttrRemainingTime) == 0 {
@@ -302,7 +302,7 @@ func TestRemainingTimeOfAHueTransition(t *testing.T) {
 // XY mode.
 func TestXYCommands(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		srv := colorLight(t, light.ColorFeatureXY|light.ColorFeatureColorTemperature, true)
+		srv := colorLight(t, ccdef.FeatureXy|ccdef.FeatureColorTemperature, true)
 		sink := &colorSink{}
 		srv.SetColorWriter(sink)
 		invoke(t, srv, ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 40000, ColorY: 20000, TransitionTime: 100})

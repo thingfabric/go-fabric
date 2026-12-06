@@ -36,7 +36,7 @@ func (c *raceClock) AfterFunc(d time.Duration, f func()) clock.Timer {
 // hold value stops its timer and changes nothing.
 func TestTickHoldsAt0xFFFF(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: FeatureLT, TimeSource: clocktest.New(time.Unix(0, 0)), Initial: map[datatype.AttributeID]any{
+	s, err := New(Config{Features: onoffdef.FeatureLighting, TimeSource: clocktest.New(time.Unix(0, 0)), Initial: map[datatype.AttributeID]any{
 		onoffdef.AttrOnOff: true, onoffdef.AttrOnTime: uint16(hold), onoffdef.AttrOffWaitTime: uint16(hold),
 	}})
 	if err != nil {
@@ -62,7 +62,7 @@ func TestTickHoldsAt0xFFFF(t *testing.T) {
 func TestStaleTickDoesNothing(t *testing.T) {
 	t.Parallel()
 	rc := newRaceClock()
-	s, err := New(Config{Features: FeatureLT, TimeSource: rc})
+	s, err := New(Config{Features: onoffdef.FeatureLighting, TimeSource: rc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func timedOffReq(onTime uint16) any {
 func TestDelayedSceneApplyStaleRun(t *testing.T) {
 	t.Parallel()
 	rc := newRaceClock()
-	s, err := New(Config{Features: FeatureLT, TimeSource: rc})
+	s, err := New(Config{Features: onoffdef.FeatureLighting, TimeSource: rc})
 	if err != nil {
 		t.Fatal(err)
 	}

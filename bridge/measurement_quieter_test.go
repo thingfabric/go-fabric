@@ -10,9 +10,10 @@ import (
 	"testing"
 	"time"
 
+	electricalpowermeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -57,7 +58,7 @@ func newQuietMeterRig(t *testing.T, attr datatype.AttributeID) *quietMeterRig {
 	}, nil)
 	attachSpied(r.b, r.mgr)
 	r.path = im.ConcreteAttributePath{
-		Endpoint: r.ep().ID, Cluster: measurement.ClusterElectricalPower, Attribute: attr,
+		Endpoint: r.ep().ID, Cluster: electricalpowermeasurement.ClusterID, Attribute: attr,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}
 	sub, err := r.mgr.Subscribe(subscription.SubscribeArgs{
@@ -74,7 +75,7 @@ func newQuietMeterRig(t *testing.T, attr datatype.AttributeID) *quietMeterRig {
 func (r *quietMeterRig) ep() *endpoint.Endpoint { return r.b.Topology().Bridged()[0] }
 
 func (r *quietMeterRig) version() datatype.DataVersion {
-	return r.ep().ClusterDataVersion(measurement.ClusterElectricalPower)
+	return r.ep().ClusterDataVersion(electricalpowermeasurement.ClusterID)
 }
 
 // reportsPath ticks the manager at the clock's now and reports whether a
@@ -315,7 +316,7 @@ func TestProjectedElectricalReadingsAreReported(t *testing.T) {
 		r := newQuietMeterRig(t, epmVoltage)
 		for _, attr := range []uint32{0x0004, 0x0005, 0x000E} { // Voltage, ActiveCurrent, Frequency
 			if !slices.Contains(endpoint.ReportablePaths(r.ep()), im.ConcreteAttributePath{
-				Endpoint: r.ep().ID, Cluster: measurement.ClusterElectricalPower, Attribute: datatype.AttributeID(attr),
+				Endpoint: r.ep().ID, Cluster: electricalpowermeasurement.ClusterID, Attribute: datatype.AttributeID(attr),
 				HasEndpoint: true, HasCluster: true, HasAttribute: true,
 			}) {
 				t.Errorf("attribute 0x%04X of ElectricalPowerMeasurement is not change-reported", attr)

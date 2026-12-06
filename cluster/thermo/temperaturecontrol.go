@@ -50,37 +50,13 @@ import (
 //   - MaxTemperature need not lie on a Step from MinTemperature: the
 //     constructor checks Step only against 1..Max-Min (:48-51).
 
-// ClusterIDTemperatureControl is the TemperatureControl cluster id, from the
-// generated definition.
-const ClusterIDTemperatureControl = tc.ClusterID
-
-// TemperatureControlFeature is a TemperatureControl FeatureMap bit.
-type TemperatureControlFeature = tc.Feature
-
-// TemperatureControl features.
-const (
-	TemperatureControlFeatureNumber = tc.FeatureTemperatureNumber // TN
-	TemperatureControlFeatureLevel  = tc.FeatureTemperatureLevel  // TL
-	TemperatureControlFeatureStep   = tc.FeatureTemperatureStep   // STEP, with TN
-)
-
-// TemperatureSetter is the host port for SetTemperature. Exactly one of
-// target (TN, in 0.01 °C) and level (TL, an index into
-// SupportedTemperatureLevels) is set, already checked against the
-// cluster's rules. A nil error makes the value the new
-// TemperatureSetpoint or SelectedTemperatureLevel. An error wrapping
-// [ErrTemperatureRefused] — the device cannot accept the change now —
-// answers INVALID_IN_STATE; any other error answers FAILURE. Either way
-// nothing changes.
-type TemperatureSetter = tc.TemperatureSetter
-
 // TemperatureControlConfig carries the construction parameters.
 type TemperatureControlConfig struct {
 	// Features: TemperatureControlFeatureNumber or
 	// TemperatureControlFeatureLevel, exactly one; Step only with Number.
-	Features TemperatureControlFeature
+	Features tc.Feature
 	// Setter carries out SetTemperature; required.
-	Setter TemperatureSetter
+	Setter tc.TemperatureSetter
 
 	// MinTemperature and MaxTemperature (TN, fixed) bound the setpoint;
 	// MinTemperature is at most MaxTemperature - 1.
@@ -104,7 +80,7 @@ var (
 	ErrTemperatureControlValue = errors.New("thermo: value outside the cluster's model")
 )
 
-// ErrTemperatureRefused is what a [TemperatureSetter] returns (or wraps)
+// ErrTemperatureRefused is what a [tc.TemperatureSetter] returns (or wraps)
 // when the device cannot accept a temperature change at the time — "due
 // to the design of a device it cannot accept a change in its temperature
 // setting after it has begun operation". The server answers

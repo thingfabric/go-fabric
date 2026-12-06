@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/contract"
@@ -33,7 +35,7 @@ func TestEvseMatterQuiesceStopsTheEnabledTimer(t *testing.T) {
 			clk := clocktest.New(time.Unix(1700000000, 0))
 			host := &evseHost{}
 			srv, err := energy.NewEnergyEvse(energy.EvseConfig{
-				Features: energy.EvseFeatureChargingPreferences, UserMaximumChargeCurrent: true,
+				Features: evse.FeatureChargingPreferences, UserMaximumChargeCurrent: true,
 				RandomizationDelayWindow: true, ApproximateEvEfficiency: true, StartDiagnostics: true,
 				Host: host, Clock: clk,
 			})
@@ -52,7 +54,7 @@ func TestEvseMatterQuiesceStopsTheEnabledTimer(t *testing.T) {
 				srv.AttachMatterTime(func() (uint32, bool) { return 0, false })
 			}
 			enableCharging(t, srv, &until, 6000, 60000)
-			wantEvse(t, "enabled", srv, energy.EvsePluggedInNoDemand, energy.SupplyChargingEnabled)
+			wantEvse(t, "enabled", srv, evse.StatePluggedInNoDemand, evse.SupplyStateChargingEnabled)
 			if n := clk.Pending(); n != 1 {
 				t.Fatalf("%d timers armed, want the enabled-until timer", n)
 			}
@@ -74,7 +76,7 @@ func TestEvseMatterQuiesceStopsTheEnabledTimer(t *testing.T) {
 				srv.AttachMatterTime(func() (uint32, bool) { return demEpoch(clk.Now()), true })
 			}
 			clk.Advance(5 * time.Minute)
-			wantEvse(t, "after MatterQuiesce", srv, energy.EvsePluggedInNoDemand, energy.SupplyChargingEnabled)
+			wantEvse(t, "after MatterQuiesce", srv, evse.StatePluggedInNoDemand, evse.SupplyStateChargingEnabled)
 			if evs := ev.take(); len(evs) != 0 {
 				t.Errorf("events %+v after MatterQuiesce", evs)
 			}
@@ -108,7 +110,7 @@ func TestEvseReAddedAfterMatterQuiesceEnforcesTheDeadline(t *testing.T) {
 			clk := clocktest.New(time.Unix(1700000000, 0))
 			host := &evseHost{}
 			srv, err := energy.NewEnergyEvse(energy.EvseConfig{
-				Features: energy.EvseFeatureChargingPreferences, UserMaximumChargeCurrent: true,
+				Features: evse.FeatureChargingPreferences, UserMaximumChargeCurrent: true,
 				RandomizationDelayWindow: true, ApproximateEvEfficiency: true, StartDiagnostics: true,
 				Host: host, Clock: clk,
 			})
@@ -127,13 +129,13 @@ func TestEvseReAddedAfterMatterQuiesceEnforcesTheDeadline(t *testing.T) {
 
 			srv.MatterQuiesce()
 			clk.Advance(tc.out)
-			if got := srv.SupplyState(); got != energy.SupplyChargingEnabled {
+			if got := srv.SupplyState(); got != evse.SupplyStateChargingEnabled {
 				t.Fatalf("SupplyState %v while out of the topology; want it untouched", got)
 			}
 			srv.SetMatterEventEmitter(ev) // the later reassembly
 			srv.SetEndpoint(2)
 			clk.Advance(5 * time.Minute)
-			wantEvse(t, "past the deadline after the re-add", srv, energy.EvsePluggedInNoDemand, energy.SupplyDisabled)
+			wantEvse(t, "past the deadline after the re-add", srv, evse.StatePluggedInNoDemand, evse.SupplyStateDisabled)
 		})
 	}
 }

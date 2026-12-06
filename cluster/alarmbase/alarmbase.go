@@ -58,26 +58,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
-// Cluster ids.
-const (
-	ClusterIDDishwasherAlarm   = dwa.ClusterID
-	ClusterIDRefrigeratorAlarm = rfa.ClusterID
-	ClusterIDTemperatureAlarm  = tma.ClusterID
-)
-
 // FeatureReset is the Reset feature (RESET), bit 0 in every derivation.
 const FeatureReset = uint32(dwa.FeatureReset)
-
-// The AlarmBase element ids every derivation inherits unchanged.
-const (
-	AttrMask               = dwa.AttrMask
-	AttrLatch              = dwa.AttrLatch
-	AttrState              = dwa.AttrState
-	AttrSupported          = dwa.AttrSupported
-	CmdReset               = dwa.CmdReset
-	CmdModifyEnabledAlarms = dwa.CmdModifyEnabledAlarms
-	EventNotify            = dwa.EventNotify
-)
 
 // Delegate is the host port chip's AlarmBase::Delegate is
 // (alarm-base-server/Delegate.h): it is asked before a command changes
@@ -272,12 +254,12 @@ func NewTemperatureAlarm(cfg Config) (*Server, error) {
 func newServer(v variant, cfg Config) (*Server, error) {
 	opts := specserver.Selection{Features: cfg.Features}
 	if cfg.ModifyEnabledAlarms {
-		opts.Commands = []datatype.CommandID{CmdModifyEnabledAlarms}
+		opts.Commands = []datatype.CommandID{dwa.CmdModifyEnabledAlarms}
 	}
 	initial := map[datatype.AttributeID]any{
-		AttrSupported: cfg.Supported,
-		AttrMask:      uint32(0),
-		AttrState:     uint32(0),
+		dwa.AttrSupported: cfg.Supported,
+		dwa.AttrMask:      uint32(0),
+		dwa.AttrState:     uint32(0),
 	}
 	if v.def.ID == tma.ClusterID {
 		inst, err := specserver.NewElements(v.def, opts)
@@ -296,12 +278,12 @@ func newServer(v variant, cfg Config) (*Server, error) {
 		}
 	}
 	if cfg.Features&FeatureReset != 0 {
-		initial[AttrLatch] = cfg.Latch
+		initial[dwa.AttrLatch] = cfg.Latch
 	}
 	s := &Server{v: v, supported: cfg.Supported, latch: cfg.Latch, delegate: cfg.Delegate, cmd: make(chan struct{}, 1)}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
-		CmdReset:               s.handleReset,
-		CmdModifyEnabledAlarms: s.handleModifyEnabledAlarms,
+		dwa.CmdReset:               s.handleReset,
+		dwa.CmdModifyEnabledAlarms: s.handleModifyEnabledAlarms,
 	}
 	srv, err := specserver.New(v.def, opts, specserver.Config{Handlers: handlers})
 	if err != nil {
@@ -374,10 +356,10 @@ func (s *Server) Supported() uint32 { return s.supported }
 func (s *Server) Latch() uint32 { return s.latch }
 
 // Mask returns the current Mask.
-func (s *Server) Mask() uint32 { return s.bitmap(AttrMask) }
+func (s *Server) Mask() uint32 { return s.bitmap(dwa.AttrMask) }
 
 // State returns the current State.
-func (s *Server) State() uint32 { return s.bitmap(AttrState) }
+func (s *Server) State() uint32 { return s.bitmap(dwa.AttrState) }
 
 func (s *Server) bitmap(attrID datatype.AttributeID) uint32 {
 	v, _ := s.srv.Value(attrID)
@@ -404,7 +386,7 @@ func (s *Server) setMask(tx *changetx.Tx, origin contract.Origin, mask uint32) e
 		// looks at State (AlarmBaseCluster.cpp:37).
 		return nil
 	}
-	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{AttrMask: mask}); err != nil {
+	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{dwa.AttrMask: mask}); err != nil {
 		return fmt.Errorf("alarmbase: %w", err)
 	}
 	if state := s.State(); state&^mask != 0 {
@@ -456,14 +438,14 @@ func (s *Server) setState(tx *changetx.Tx, origin contract.Origin, state uint32,
 		// (AlarmBaseCluster.cpp:73).
 		return nil
 	}
-	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{AttrState: state}); err != nil {
+	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{dwa.AttrState: state}); err != nil {
 		return fmt.Errorf("alarmbase: %w", err)
 	}
 	// Notify: became active, became inactive, the new State, the Mask
 	// (AlarmBaseCluster.cpp:75-80).
 	// A server not in the topology (specserver.ErrNotMounted) has no event log
 	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(EventNotify, s.v.notify(state&^current, current&^state, state, mask)); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := s.srv.EmitEvent(dwa.EventNotify, s.v.notify(state&^current, current&^state, state, mask)); !errors.Is(err, specserver.ErrNotMounted) {
 		return err
 	}
 	return nil

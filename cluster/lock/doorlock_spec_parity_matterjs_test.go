@@ -20,7 +20,7 @@ import (
 // it serves, Unbolting.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: doorlockcluster.FeatureUBOLT, Source: &stubSource{}})
+	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: &stubSource{}})
 	spectest.CheckServer(t, srv, lockdef.Definition, uint32(lockdef.FeatureUnbolting))
 }
 
@@ -32,7 +32,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 func TestRequestsTakeTheGeneratedStructs(t *testing.T) {
 	t.Parallel()
 	src := &stubSource{}
-	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: doorlockcluster.FeatureUBOLT, Source: src})
+	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: src})
 	// No PINCode: the lock holds no PIN credential, and a PIN it carried
 	// would be refused as a wrong code (TestLockCommandPinIsCheckedWithoutCOTA).
 	for cmd, req := range map[datatype.CommandID]any{

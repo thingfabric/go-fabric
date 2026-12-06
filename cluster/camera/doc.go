@@ -12,7 +12,7 @@
 //     WebRtcTransportRequestorServer.ts at db91886c): the session table, the
 //     peer's identity checks on Offer, Answer, IceCandidates and End, the
 //     hold of a provider's signals that arrive before their session is
-//     registered, and the signalling handed to the host's [RequestorPort].
+//     registered, and the signalling handed to the host's [wrdef.RequestorPort].
 //   - [Chime] serves Chime (0x0556) and [AvSettings] serves
 //     CameraAvSettingsUserLevelManagement (0x0552). matter.js serves both
 //     with the generated behaviour only (ChimeServer.ts,
@@ -30,7 +30,7 @@
 //   - [Zones] serves ZoneManagement (0x0550) after matter.js
 //     (packages/node/src/behaviors/zone-management/ZoneManagementServer.ts
 //     and TwoDCartesianGeometry.ts at db91886c): the zones and triggers
-//     behind the [ZonePort], the zone IDs the server assigns
+//     behind the [zmdef.ZonePort], the zone IDs the server assigns
 //     ([ZonesConfig].LastZoneID or the port's [LastZoneIDSource]), the
 //     polygon rules ([ZoneSelfIntersecting]); the configuration limits and
 //     the Sensitivity write are the model's constraints, checked as
@@ -42,8 +42,8 @@
 //     PushAVStreamTransportLogic.cpp at 6170af84): the WebRTC sessions and
 //     the push connections, each request checked against the camera's
 //     [StreamSource] and, for a push transport, its [ZoneSource] and the
-//     node's TLS servers (cluster/tls, node.Config.TLS) before the host's [ProviderPort] or
-//     [PushTransportPort] runs it. The camera's own signals to the
+//     node's TLS servers (cluster/tls, node.Config.TLS) before the host's [wpdef.ProviderPort] or
+//     [padef.PushTransportPort] runs it. The camera's own signals to the
 //     requestor — [Provider.Offer], [Provider.Answer], [Provider.IceCandidates],
 //     [Provider.End] — follow the camera app's provider manager
 //     (examples/camera-app/linux/src/clusters/webrtc-provider/

@@ -70,7 +70,7 @@ var initializeDefaults = map[datatype.ClusterID]func(features uint32, initial ma
 		if features == 0 || (hasType && hasBmp && bmp != occdef.OccupancySensorTypeBitmap(0)) {
 			return
 		}
-		kind, b, typed, ok := sensing.OccupancySensorTypeFor(sensing.OccupancyFeature(features))
+		kind, b, typed, ok := sensing.OccupancySensorTypeFor(occdef.Feature(features))
 		if !ok {
 			return
 		}

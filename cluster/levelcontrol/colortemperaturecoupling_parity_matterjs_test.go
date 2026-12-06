@@ -67,7 +67,7 @@ func coupledColorLight(t *testing.T, options uint8) *nodeLight {
 	t.Helper()
 	ct := light.ColorModeColorTemperature
 	return newNodeLight(t, nodeLightOptions{level: 254, on: true, options: options, color: &light.ColorControlServerConfig{
-		Features:  light.ColorFeatureColorTemperature,
+		Features:  ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 370, InitialMireds: miredsUncoupled,
 		CoupleColorTempToLevelMinMireds: miredsAtMaxLevel,
 		InitialColorMode:                &ct,
@@ -107,27 +107,27 @@ func (l *nodeLight) wantLevel(t *testing.T, want uint8) {
 func TestParityMatterJS_ColorTemperatureCouplingTest(t *testing.T) {
 	t.Run("couples a WithOnOff level change when the Options attribute asks for it", func(t *testing.T) {
 		l := coupledColorLight(t, coupleOption)
-		l.invoke(t, levelcontrol.CmdMoveToLevelWithOnOff, request(1, nil))
+		l.invoke(t, lvldef.CmdMoveToLevelWithOnOff, request(1, nil))
 		l.wantMireds(t, miredsAtMinLevel)
 	})
 
 	t.Run("scales the color temperature between the coupling minimum and the physical maximum", func(t *testing.T) {
 		l := coupledColorLight(t, coupleOption)
-		l.invoke(t, levelcontrol.CmdMoveToLevelWithOnOff, request(128, nil))
+		l.invoke(t, lvldef.CmdMoveToLevelWithOnOff, request(128, nil))
 		// 370 - floor((370 - 200) * 128 / 254).
 		l.wantMireds(t, 285)
 	})
 
 	t.Run("couples a WithOnOff step when the Options attribute asks for it", func(t *testing.T) {
 		l := coupledColorLight(t, coupleOption)
-		l.invoke(t, levelcontrol.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeDown, StepSize: 126, TransitionTime: spec.NullOf[uint16]()})
+		l.invoke(t, lvldef.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeDown, StepSize: 126, TransitionTime: spec.NullOf[uint16]()})
 		l.wantLevel(t, 128)
 		l.wantMireds(t, 285)
 	})
 
 	t.Run("couples a WithOnOff move when the Options attribute asks for it", func(t *testing.T) {
 		l := coupledColorLight(t, coupleOption)
-		l.invoke(t, levelcontrol.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(254))})
+		l.invoke(t, lvldef.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(254))})
 		l.advance(1, time.Second) // the managed move at 254 per second
 		l.wantLevel(t, 1)
 		l.wantMireds(t, miredsAtMinLevel)
@@ -135,7 +135,7 @@ func TestParityMatterJS_ColorTemperatureCouplingTest(t *testing.T) {
 
 	t.Run("couples every step of a managed transition", func(t *testing.T) {
 		l := coupledColorLight(t, coupleOption)
-		l.invoke(t, levelcontrol.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(100))})
+		l.invoke(t, lvldef.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(100))})
 		l.advance(1, time.Second)
 		if mid := l.mireds(t); mid <= miredsAtMaxLevel || mid >= miredsAtMinLevel {
 			t.Errorf("mid-transition ColorTemperatureMireds %d, want between %d and %d", mid, miredsAtMaxLevel, miredsAtMinLevel)
@@ -162,25 +162,25 @@ func TestParityMatterJS_ColorTemperatureCouplingTest(t *testing.T) {
 
 	t.Run("couples a level change when the Options attribute asks for it", func(t *testing.T) {
 		l := coupledColorLight(t, coupleOption)
-		l.invoke(t, levelcontrol.CmdMoveToLevel, request(1, nil))
+		l.invoke(t, lvldef.CmdMoveToLevel, request(1, nil))
 		l.wantMireds(t, miredsAtMinLevel)
 	})
 
 	t.Run("leaves the color temperature alone where the Options attribute does not ask", func(t *testing.T) {
 		l := coupledColorLight(t, 0)
-		l.invoke(t, levelcontrol.CmdMoveToLevelWithOnOff, request(1, nil))
+		l.invoke(t, lvldef.CmdMoveToLevelWithOnOff, request(1, nil))
 		l.wantMireds(t, miredsUncoupled)
 	})
 
 	t.Run("honors an override that sets the coupling for one command", func(t *testing.T) {
 		l := coupledColorLight(t, 0)
-		l.invoke(t, levelcontrol.CmdMoveToLevelWithOnOff, request(1, ptrBool(true)))
+		l.invoke(t, lvldef.CmdMoveToLevelWithOnOff, request(1, ptrBool(true)))
 		l.wantMireds(t, miredsAtMinLevel)
 	})
 
 	t.Run("honors an override that clears the coupling for one command", func(t *testing.T) {
 		l := coupledColorLight(t, coupleOption)
-		l.invoke(t, levelcontrol.CmdMoveToLevelWithOnOff, request(1, ptrBool(false)))
+		l.invoke(t, lvldef.CmdMoveToLevelWithOnOff, request(1, ptrBool(false)))
 		l.wantMireds(t, miredsUncoupled)
 	})
 }
@@ -191,7 +191,7 @@ func (l *nodeLight) invokeAll(t *testing.T, reqs ...lvldef.MoveToLevelRequest) {
 	t.Helper()
 	if err := l.dev.Act(func(*node.Node) error {
 		for _, r := range reqs {
-			if _, err := l.srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevelWithOnOff, forCommand(levelcontrol.CmdMoveToLevelWithOnOff, r)); err != nil {
+			if _, err := l.srv.MatterInvoke(context.Background(), lvldef.CmdMoveToLevelWithOnOff, forCommand(lvldef.CmdMoveToLevelWithOnOff, r)); err != nil {
 				return err
 			}
 		}
@@ -239,7 +239,7 @@ func testWaitsForColorTemperature(t *testing.T) {
 	<-w.entered // the holder holds the colour temperature
 	coupled := make(chan error, 1)
 	go func() {
-		_, err := l.srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest(request(1, nil)))
+		_, err := l.srv.MatterInvoke(context.Background(), lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest(request(1, nil)))
 		coupled <- err
 	}()
 	l.site.Fake().Yield()

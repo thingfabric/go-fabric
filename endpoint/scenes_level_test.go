@@ -41,7 +41,7 @@ func (p levelOnOff) SetOnOff(_ context.Context, on bool) error {
 func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	t.Parallel()
 	mgr, _ := groups.NewManager(oneFabricGroupStore{}, nil)
-	light, err := onoffsrv.New(onoffsrv.Config{Features: onoffsrv.FeatureLT})
+	light, err := onoffsrv.New(onoffsrv.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
