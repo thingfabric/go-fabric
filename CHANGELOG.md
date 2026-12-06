@@ -23,6 +23,7 @@ pseudo-version of `main`.
 - `bridge.CommissioningWindow.Snapshot` with `bridge.WindowState`: the window read under one lock — open, the node's own, its generation, the AdministratorCommissioning view and the timing — so the parts describe one window (issue #657). `node`'s `WindowSnapshot` reads it (wave v0.36.0, B0).
 - `operational.Manager.CloseEntry`: closes an installed session only while it still holds its session id and reports whether it did; an id another session or stake holds by then is left alone, where `Close(id)` would end that other session (wave v0.36.0, B0).
 - `exchange.SendOptions.OnTransmitted`: runs once when the first transmission of the message went out, before the wait for its acknowledgement, never for a retransmission. The func field makes `exchange.SendOptions` not comparable with `==` (wave v0.36.0, B0).
+- `specserver.Server.Begin` with `specserver.Tx` (`SetAttributes(origin, patch)`, `MarkChanged`, `MarkQuietChanged`, `Commit`): one host set on a server built on the generic runtime — the changes made through the Tx are stored at once and told at `Commit`, with one data-version advance before any listener is told, whichever package the server lives in. The module's own servers committed a host set once through a module-internal seam until now; a server outside the module could not. `SetAttributes` takes a generated `Patch` (wave v0.36.0, B4).
 
 ### Changed
 

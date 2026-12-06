@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // TestSetAttributesIsOneCommit: the generic server stores a host set in
@@ -31,14 +30,13 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	}
 }
 
-// TestCollectorIsOneCommit: a host set's stores collected in one
-// call-scoped collector — two Sets and a MarkChanged — advance the
-// server's own data version once, when the set closes the collector and
-// before any listener is told, and reach the change listeners as one
-// change of every attribute, ascending. A collector that collected no
-// change advances and tells nothing; a Set handed no collector, or one
-// that collects for another server, is told at once.
-func TestCollectorIsOneCommit(t *testing.T) {
+// TestTxIsOneCommit: a host set's stores made through one Tx — two Sets
+// and a MarkChanged — advance the server's own data version once, when the
+// set commits and before any listener is told, and reach the change
+// listeners as one change of every attribute, ascending. A Tx that
+// changed nothing advances and tells nothing; a Set outside a Tx, or
+// through a Tx of another server, is told at once.
+func TestTxIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
 	other := hepaServer(t, specserver.Config{})
@@ -61,8 +59,8 @@ func TestCollectorIsOneCommit(t *testing.T) {
 		return out, at
 	}
 	v0 := srv.MatterDataVersion()
-	tx := specseam.Begin(srv)
-	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(20)}); err != nil {
+	tx := srv.Begin()
+	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(20))}); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() != v0 {
@@ -71,17 +69,18 @@ func TestCollectorIsOneCommit(t *testing.T) {
 	if got, _ := told(); len(got) != 0 {
 		t.Errorf("a Set collected in the host set was told before the close: %v", got)
 	}
-	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrLastChangedTime: uint32(5)}); err != nil {
+	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{LastChangedTime: new(uint32(5))}); err != nil {
 		t.Fatal(err)
 	}
-	if err := specseam.MarkChangedIn(srv, tx, hepa.AttrChangeIndication); err != nil {
+	if err := tx.MarkChanged(hepa.AttrChangeIndication); err != nil {
 		t.Fatal(err)
 	}
-	// A collector for another server collects nothing here.
-	if err := specseam.SetAttributesIn(other, tx, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(21)}); err != nil {
+	// A Tx of another server collects nothing here.
+	otherTx := other.Begin()
+	if err := otherTx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(21))}); err != nil {
 		t.Fatal(err)
 	}
-	tx.Close()
+	tx.Commit()
 	if got := srv.MatterDataVersion() - v0; got != 1 {
 		t.Errorf("the host set advanced the data version %d times, want 1", got)
 	}
@@ -93,34 +92,36 @@ func TestCollectorIsOneCommit(t *testing.T) {
 	if len(at) == 1 && at[0] != v0+1 {
 		t.Errorf("the listener saw data version %d, want the advanced %d: the advance comes before the listeners", at[0], v0+1)
 	}
-	tx = specseam.Begin(srv)
-	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(20)}); err != nil {
+	otherTx.Commit()
+	if got, _ := told(); len(got) != 0 {
+		t.Errorf("another server's Tx told this server's listeners %v", got)
+	}
+	tx = srv.Begin()
+	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(20))}); err != nil {
 		t.Fatal(err)
 	}
-	tx.Close()
+	tx.Commit()
 	if got, _ := told(); srv.MatterDataVersion()-v0 != 1 || len(got) != 0 {
 		t.Errorf("a host set that changed nothing advanced the version to +%d or was told %v", srv.MatterDataVersion()-v0, got)
 	}
-	if err := specseam.SetAttributesIn(srv, nil, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(30)}); err != nil {
+	if err := srv.Set(hepa.AttrCondition, uint8(30)); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := told(); srv.MatterDataVersion()-v0 != 2 || len(got) != 1 {
-		t.Errorf("a Set with no collector: version +%d, told %v; want +2 and told at once", srv.MatterDataVersion()-v0, got)
+		t.Errorf("a Set outside a Tx: version +%d, told %v; want +2 and told at once", srv.MatterDataVersion()-v0, got)
 	}
-	if err := specseam.SetAttributesIn(struct{}{}, nil, contract.OriginHostSet, nil); err == nil {
-		t.Error("SetAttributesIn on a non-Server succeeded")
+	// After the commit a Tx tells at once; a second Commit does nothing.
+	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(31))}); err != nil {
+		t.Fatal(err)
 	}
-	if err := specseam.MarkChangedIn(struct{}{}, nil, hepa.AttrCondition); err == nil {
-		t.Error("MarkChangedIn on a non-Server succeeded")
+	tx.Commit()
+	if got, _ := told(); srv.MatterDataVersion()-v0 != 3 || len(got) != 1 {
+		t.Errorf("a Set through a committed Tx: version +%d, told %v; want +3 and told at once", srv.MatterDataVersion()-v0, got)
 	}
-	if err := specseam.MarkQuietChangedIn(struct{}{}, nil, hepa.AttrCondition); err == nil {
-		t.Error("MarkQuietChangedIn on a non-Server succeeded")
-	}
-	specseam.Begin(struct{}{}).Close()
 }
 
 // TestConcurrentSetIsNotHeld: a Set another goroutine makes while a host
-// set's collector is open — a device-side change, a command's, a timer's
+// set's Tx is open — a device-side change, a command's, a timer's
 // — is not held for the host set: it advances the version and is told at
 // once, and the host set's own change is told on its own at the close.
 // The interleaving is fixed by the test (no clock, no sleep): the other
@@ -145,8 +146,8 @@ func TestConcurrentSetIsNotHeld(t *testing.T) {
 		return out
 	}
 	v0 := srv.MatterDataVersion()
-	tx := specseam.Begin(srv)
-	if err := specseam.SetAttributesIn(srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(20)}); err != nil {
+	tx := srv.Begin()
+	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(20))}); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error)
@@ -161,7 +162,7 @@ func TestConcurrentSetIsNotHeld(t *testing.T) {
 	if d := srv.MatterDataVersion() - v0; d != 1 {
 		t.Errorf("the concurrent Set advanced the version %d times while the host set was open, want 1", d)
 	}
-	tx.Close()
+	tx.Commit()
 	got = told()
 	if len(got) != 1 || !slices.Equal(got[0].Attributes, []datatype.AttributeID{hepa.AttrCondition}) {
 		t.Errorf("the host set told %v at its close, want Condition alone", got)
