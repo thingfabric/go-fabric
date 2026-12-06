@@ -443,7 +443,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 	// MessageChannel.networkAddressChanged, which the socket swap of
 	// ExchangeManager.ts:484-486 at db021da0 emits (W4-ctlnet-02;
 	// R2-P6-doc-2906).
-	s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
+	stopFollow := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
 	// Only a known medium pads the session's exchanges: the unknown
 	// fallback would inflate every exchange of a peer never characterised
 	// (Peer.ts:182-186).
@@ -474,6 +474,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 		}
 	}
 	p.goWork(func() {
+		defer stopFollow()
 		select {
 		case <-s.Closing():
 			p.removeSession(s)

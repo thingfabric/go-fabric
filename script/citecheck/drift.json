@@ -631,7 +631,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 294,
+    "line": 296,
     "citation": "NodeSession.ts:408-413",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "peerAddress",
@@ -640,7 +640,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 428,
+    "line": 434,
     "citation": "NodeSession.ts:320-322",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "isPeerLost",
@@ -649,7 +649,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 466,
+    "line": 472,
     "citation": "NodeSession.ts:311-314",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerLoss",
@@ -658,7 +658,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 474,
+    "line": 480,
     "citation": "NodeSession.ts:354-362",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "deferredClose",
