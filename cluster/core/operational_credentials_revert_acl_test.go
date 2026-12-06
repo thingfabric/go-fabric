@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -90,7 +91,7 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	rootRaw := buildCoreSignedCert(t, rootPriv, true, rootPriv)
 
 	if _, err := oc.MatterInvoke(ctx, 0x0B,
-		core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw}); err != nil {
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 
@@ -103,11 +104,11 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	for i := range ipk {
 		ipk[i] = 0xAA
 	}
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue:         nocRaw,
-		IPKValue:         ipk,
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+		NocValue:         nocRaw,
+		IpkValue:         ipk,
 		CaseAdminSubject: 0x0001_0203_0405_0607,
-		AdminVendorID:    0x1234,
+		AdminVendorId:    0x1234,
 	})
 	if err != nil {
 		t.Fatalf("AddNOC: unexpected IM error: %v", err)

@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -24,7 +26,7 @@ func TestGencomm_FailSafeOfARemovedFabricExpires(t *testing.T) {
 		expired = append(expired, uint8(fabricIndex))
 	})
 	ctx := context.Background()
-	if resp, err := gc.MatterInvoke(im.WithFabricFilter(ctx, true, 2), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 900, Breadcrumb: 7}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp, err := gc.MatterInvoke(im.WithFabricFilter(ctx, true, 2), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900, Breadcrumb: 7}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe by fabric 2: %+v, %v", resp, err)
 	}
 
@@ -43,7 +45,7 @@ func TestGencomm_FailSafeOfARemovedFabricExpires(t *testing.T) {
 	if v, _ := gc.MatterRead(0x0000); v.(uint64) != 0 {
 		t.Errorf("Breadcrumb %v after the expiry, want 0", v)
 	}
-	if resp, err := gc.MatterInvoke(im.WithFabricFilter(ctx, true, 1), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	if resp, err := gc.MatterInvoke(im.WithFabricFilter(ctx, true, 1), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe by fabric 1 after fabric 2's removal: %+v, %v", resp, err)
 	}
 }

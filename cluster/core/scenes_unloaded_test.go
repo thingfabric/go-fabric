@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -107,7 +109,7 @@ func TestScenesStoreGlobalSceneLoadsFirst(t *testing.T) {
 	if n := globalScenes(store.table(t), 1); n != 1 {
 		t.Fatalf("global scenes of fabric 1 after StoreGlobalScene on an unloaded table: %d, want 1", n)
 	}
-	m := invoke(t, s, 0x06, core.SceneGroupRequest{GroupID: 0}).(core.GetSceneMembershipResponse)
+	m := invoke(t, s, 0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0}).(core.GetSceneMembershipResponse)
 	if !slices.Equal(m.SceneList, []uint8{0}) {
 		t.Errorf("GetSceneMembership(0) %v, want [0]", m.SceneList)
 	}

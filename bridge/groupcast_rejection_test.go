@@ -10,7 +10,8 @@ import (
 	"slices"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -88,12 +89,12 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 			func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 		keyY := bytes.Repeat([]byte{0x9E}, 16)
 		keyZ := bytes.Repeat([]byte{0xAF}, 16)
-		for _, req := range []mattercore.JoinGroupRequest{
-			{GroupID: 0x0505, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetID: 0x0052, Key: keyY, McastAddrPolicy: u8ptr(groups.PolicyIanaAddr)},
-			{GroupID: 0x0101, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetID: 0x0051, Key: bytes.Repeat([]byte{0x8D}, 16), McastAddrPolicy: u8ptr(groups.PolicyPerGroup)},
+		for _, req := range []groupcastdef.JoinGroupRequest{
+			{GroupId: 0x0505, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetId: 0x0052, Key: new(keyY), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(*u8ptr(groups.PolicyIanaAddr)))},
+			{GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetId: 0x0051, Key: new(bytes.Repeat([]byte{0x8D}, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(*u8ptr(groups.PolicyPerGroup)))},
 		} {
 			if _, err := gh.groupcast.MatterInvoke(admin2, 0x00, req); err != nil {
-				t.Fatalf("fabric 2 JoinGroup 0x%04X: %v", req.GroupID, err)
+				t.Fatalf("fabric 2 JoinGroup 0x%04X: %v", req.GroupId, err)
 			}
 		}
 		if err := gh.store.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: fabric2, GroupKeySetID: 0x0053, EpochKey0: keyZ, EpochStart0: 1}); err != nil {

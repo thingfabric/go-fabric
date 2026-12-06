@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 )
 
 // addNOCLabel commissions one fabric through cfg and returns the Label
@@ -29,13 +30,13 @@ func addNOCLabel(t *testing.T, cfg core.OpcredsConfig) string {
 		t.Fatal(err)
 	}
 	rootRaw := buildCoreSignedCert(t, rootPriv, true, rootPriv)
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw}); err != nil {
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 	pendingPub := issueCSRPendingPubKey(ctx, t, oc, false)
 	nocRaw := buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID)
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue: nocRaw, IPKValue: make([]byte, 16), CaseAdminSubject: uint64(testDefaultNodeID), AdminVendorID: 0xFFF1,
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+		NocValue: nocRaw, IpkValue: make([]byte, 16), CaseAdminSubject: uint64(testDefaultNodeID), AdminVendorId: 0xFFF1,
 	})
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)

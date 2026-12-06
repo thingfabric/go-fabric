@@ -295,7 +295,7 @@ const citecheckDriftRatchet = 402
 // cite-report. 3216 after E8 (B2) and the follow-up that cites
 // client/discovery's Service.Resolve at the pin (measured by make
 // cite-report).
-const citecheckOffPinRatchet = 3216
+const citecheckOffPinRatchet = 3215
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

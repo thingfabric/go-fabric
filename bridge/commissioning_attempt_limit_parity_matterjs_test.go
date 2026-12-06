@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -79,7 +80,7 @@ func caseCtx() context.Context { return im.WithFabricFilter(context.Background()
 // arm invokes ArmFailSafe(expiry) on ctx and returns its error code.
 func (r *attemptRig) arm(ctx context.Context, t *testing.T, expiry uint16) uint8 {
 	t.Helper()
-	resp, err := r.gc.MatterInvoke(ctx, gencommCmdArmFailSafeID, core.ArmFailSafeRequest{ExpiryLengthSeconds: expiry})
+	resp, err := r.gc.MatterInvoke(ctx, gencommCmdArmFailSafeID, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: expiry})
 	if err != nil {
 		t.Fatalf("ArmFailSafe(%d): %v", expiry, err)
 	}

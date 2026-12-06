@@ -3984,15 +3984,17 @@ by `TestDecodeMoveToLevelOmitsTransitionTime`,
 `TestCommandFieldsReader_LevelControlStepAbsentTransitionTime` (bridge).
 Retire when a decision to follow matter.js's refusal is taken. Review II,
 R2-P6-wire-1209, owner decision 168.
-### BD-Matter-AdminCommissioning-OpenWindowParams — OpenCommissioningWindow keeps its hand-written decoder
+### BD-Matter-AdminCommissioning-OpenWindowParams — the WindowController port takes OpenWindowParams
 
 `cluster/wire.AdministratorCommissioning` is built on its generated
-definition (`cluster/spec/administratorcommissioning`, ADR 0013), but the
-bridge decodes OpenCommissioningWindow with its own
-`decodeOpenCommissioningWindowRequest` (`bridge/fields_reader_admincomm.go`)
-into `cluster/wire.OpenWindowParams`, ahead of the definition. Two reasons:
-the `WindowController` port a host implements takes `OpenWindowParams`, and
-matter.js extends the request schema before it validates — its
+definition (`cluster/spec/administratorcommissioning`, ADR 0013). Until wave
+v0.35.0 the bridge decoded OpenCommissioningWindow with a hand-written
+decoder into `cluster/wire.OpenWindowParams`; since then (O6) the request
+decodes through the definition like every other, and the server converts the
+generated `OpenCommissioningWindowRequest` into `OpenWindowParams`
+(`openWindowParams`, `cluster/wire/admincommissioning.go`). The decoder had
+two reasons: the `WindowController` port a host implements takes
+`OpenWindowParams`, and matter.js extends the request schema before it validates — its
 `AdministratorCommissioningServer.ts:38-43` (at db021da0) relaxes the
 PakePasscodeVerifier, Iterations, Salt and Discriminator constraints to
 "none" so the behavior answers PakeParameterError (cluster status 0x03) for
@@ -4001,14 +4003,11 @@ the PAKE parameters and INVALID_COMMAND for a discriminator above 0xFFF
 2026-11-14 (review II, owner decision 64) the generated definition carries
 that extension: the four fields are entries of the relaxation table
 (`script/clustergen/relaxed.go:71-79`), written into the definition as
-`spec.Field.Relaxed`, and the request is held to the definition's request
-check before the hand-written decoder reads it (`heldByDefinition`,
-`bridge/fields_reader.go:88-101`) — a missing mandatory field is
-INVALID_COMMAND — and the PAKE and discriminator checks stay with the
-server. The server also
-accepts the generated `OpenCommissioningWindowRequest` in process. What is
-left of this entry is the first reason, the port's `OpenWindowParams`. Retire
-when the `WindowController` port takes the generated request.
+`spec.Field.Relaxed`, and the definition's decode holds the request to
+its check — a missing mandatory field is INVALID_COMMAND — while the PAKE
+and discriminator checks stay with the server. What is left of this entry
+is the first reason, the port's `OpenWindowParams`. Retire when the
+`WindowController` port takes the generated request.
 
 ### BD-Matter-Commissioning-HandDecoders — the commissioning and group requests keep their hand-written decoders
 

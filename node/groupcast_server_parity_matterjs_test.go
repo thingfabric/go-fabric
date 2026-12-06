@@ -82,11 +82,11 @@ func fabricOf(t *testing.T, p *fabrictest.Pair) datatype.FabricIndex {
 
 // ianaJoin is the file's usual JoinGroup: one endpoint, key set 1, the
 // key when it creates the set, the IanaAddr policy.
-func ianaJoin(groupID datatype.GroupID, endpoints []datatype.EndpointNumber, withKey bool) core.JoinGroupRequest {
+func ianaJoin(groupID datatype.GroupID, endpoints []datatype.EndpointNumber, withKey bool) groupcast.JoinGroupRequest {
 	policy := groups.PolicyIanaAddr
-	req := core.JoinGroupRequest{GroupID: groupID, Endpoints: endpoints, KeySetID: 1, McastAddrPolicy: &policy}
+	req := groupcast.JoinGroupRequest{GroupId: groupID, Endpoints: endpoints, KeySetId: 1, McastAddrPolicy: new(groupcast.MulticastAddrPolicyEnum(policy))}
 	if withKey {
-		req.Key = gcTestKey
+		req.Key = new(gcTestKey)
 	}
 	return req
 }
@@ -103,16 +103,16 @@ func (g *gcNode) invoke(fabric datatype.FabricIndex, cmd datatype.CommandID, fie
 	return resp, err
 }
 
-func (g *gcNode) join(t *testing.T, fabric datatype.FabricIndex, req core.JoinGroupRequest) {
+func (g *gcNode) join(t *testing.T, fabric datatype.FabricIndex, req groupcast.JoinGroupRequest) {
 	t.Helper()
 	if _, err := g.invoke(fabric, 0x00, req); err != nil {
-		t.Fatalf("JoinGroup %d on fabric %d: %v", req.GroupID, fabric, err)
+		t.Fatalf("JoinGroup %d on fabric %d: %v", req.GroupId, fabric, err)
 	}
 }
 
 func (g *gcNode) leave(t *testing.T, fabric datatype.FabricIndex, groupID datatype.GroupID) {
 	t.Helper()
-	if _, err := g.invoke(fabric, 0x01, core.LeaveGroupRequest{GroupID: groupID}); err != nil {
+	if _, err := g.invoke(fabric, 0x01, groupcast.LeaveGroupRequest{GroupId: groupID}); err != nil {
 		t.Fatalf("LeaveGroup %d on fabric %d: %v", groupID, fabric, err)
 	}
 }
@@ -484,7 +484,7 @@ func TestGroupcastFabricRemovalParityMatterJS(t *testing.T) {
 		g := newGCNode(t, site, fabrictest.Topology{})
 		secondFabric(t, g.site, g.pair)
 		req := ianaJoin(0x0108, []datatype.EndpointNumber{1}, true)
-		req.UseAuxiliaryACL = &[]bool{true}[0]
+		req.UseAuxiliaryAcl = &[]bool{true}[0]
 		g.join(t, g.fabric, req)
 		if _, ok := g.member(t, 0x0108); !ok {
 			t.Fatal("the group is no member")
@@ -521,7 +521,7 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 	t.Run("Membership survives reload via derived sources", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
 		req := ianaJoin(0x0102, []datatype.EndpointNumber{1}, true)
-		req.KeySetID, req.UseAuxiliaryACL = 3, &[]bool{true}[0]
+		req.KeySetId, req.UseAuxiliaryAcl = 3, &[]bool{true}[0]
 		g.join(t, g.fabric, req)
 		before := g.membership(t)
 		if err := g.dev.Restart(parityCtx(t)); err != nil {
@@ -554,9 +554,9 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 	t.Run("networking and auxiliary ACLs reconstruct identically after reload", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
 		perGroup := groups.PolicyPerGroup
-		g.join(t, g.fabric, core.JoinGroupRequest{
-			GroupID: 0x0203, Endpoints: []datatype.EndpointNumber{1, 2}, KeySetID: 1, Key: gcTestKey,
-			UseAuxiliaryACL: &[]bool{true}[0], McastAddrPolicy: &perGroup,
+		g.join(t, g.fabric, groupcast.JoinGroupRequest{
+			GroupId: 0x0203, Endpoints: []datatype.EndpointNumber{1, 2}, KeySetId: 1, Key: new(gcTestKey),
+			UseAuxiliaryAcl: &[]bool{true}[0], McastAddrPolicy: new(groupcast.MulticastAddrPolicyEnum(perGroup)),
 		})
 		g.join(t, g.fabric, ianaJoin(0x0205, []datatype.EndpointNumber{1}, false))
 		g.join(t, g.fabric, ianaJoin(0x0204, []datatype.EndpointNumber{1}, false))

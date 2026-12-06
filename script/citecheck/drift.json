@@ -157,7 +157,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1678,
+    "line": 1679,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "db91886c",
@@ -167,7 +167,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1944,
+    "line": 1945,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -177,7 +177,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1951,
+    "line": 1952,
     "citation": "NodeSession.ts:379-382",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -186,7 +186,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1990,
+    "line": 1991,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -196,7 +196,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2909,
+    "line": 2910,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "db91886c",
@@ -1196,7 +1196,7 @@
   },
   {
     "file": "cluster/core/basic_information_test.go",
-    "line": 652,
+    "line": 686,
     "citation": "packages/model/src/standard/elements/basic-information.element.ts:165-169",
     "resolved": "packages/model/src/standard/elements/basic-information.element.ts",
     "identifier": "CapabilityMinima",
@@ -1242,7 +1242,7 @@
   },
   {
     "file": "cluster/core/group_key_management_failure_test.go",
-    "line": 130,
+    "line": 138,
     "citation": "packages/model/src/standard/elements/group-key-management.element.ts:58",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "identifier": "GroupKeyMap",
@@ -1251,7 +1251,7 @@
   },
   {
     "file": "cluster/core/group_key_management_test.go",
-    "line": 351,
+    "line": 346,
     "citation": "packages/types/src/tlv/TlvObject.ts:309-313",
     "resolved": "packages/types/src/tlv/TlvObject.ts",
     "at": "db021da0",
@@ -1261,7 +1261,7 @@
   },
   {
     "file": "cluster/core/group_key_management_test.go",
-    "line": 938,
+    "line": 927,
     "citation": "group-key-management.element.ts:109",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "at": "db021da0",
@@ -1271,7 +1271,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 196,
+    "line": 199,
     "citation": "GroupcastServer.ts:933",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "maxMcastAddrCount",
@@ -1280,7 +1280,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 588,
+    "line": 591,
     "citation": "GroupcastServer.ts:268-277",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "GroupKeyMap",
@@ -1289,7 +1289,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 711,
+    "line": 714,
     "citation": "GroupcastServer.ts:269",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "retainedSenderOnly",
@@ -1298,7 +1298,7 @@
   },
   {
     "file": "cluster/core/groupcast_parity_matterjs_test.go",
-    "line": 264,
+    "line": 267,
     "citation": "GroupcastServer.ts:206-209",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "groupProperties",
@@ -1325,7 +1325,7 @@
   },
   {
     "file": "cluster/core/operational_credentials_nocvalidation_test.go",
-    "line": 156,
+    "line": 157,
     "citation": "Fabric.ts:614-616",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "at": "db021da0",

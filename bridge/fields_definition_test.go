@@ -7,12 +7,12 @@ import (
 	"reflect"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
@@ -98,7 +98,7 @@ func TestCommandFieldsReader_DefinitionFirst(t *testing.T) {
 	opener, _ := dec.Next()
 	got, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: 0x0030, Command: 0x00}, dec, opener)
 	_, got = specserver.SplitHandForm(got) // the server's form
-	if _, ok := got.(mattercore.ArmFailSafeRequest); err != nil || !ok {
+	if _, ok := got.(gencommdef.ArmFailSafeRequest); err != nil || !ok {
 		t.Errorf("ArmFailSafe: %T, %v; want the cluster/core request of the hand-written reader", got, err)
 	}
 }

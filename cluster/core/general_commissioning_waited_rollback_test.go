@@ -10,6 +10,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -30,7 +32,7 @@ import (
 func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *testing.T) {
 	t.Parallel()
 	wireArm := func(ctx context.Context, r failSafeRig) error {
-		_, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+		_, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		return err
 	}
 	for _, c := range []struct {
@@ -124,7 +126,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing
 			t.Fatal("CommissioningComplete failed")
 		}
 		defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
-		if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+		if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 			t.Fatalf("ArmFailSafe over PASE: %+v, %v", resp, err)
 		}
 		hold.Store(true)
@@ -136,7 +138,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing
 		armed := make(chan struct{})
 		go func() {
 			defer close(armed)
-			resp, armErr = r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+			resp, armErr = r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		}()
 		synctest.Wait()
 		close(release)

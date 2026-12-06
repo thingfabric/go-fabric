@@ -121,19 +121,19 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		// generated form the definition decoded from the same bytes.
 		{
 			"GeneralCommissioning SetRegulatoryConfig, hand-read", hand(uint32(gencommdef.ClusterID)), gencommdef.CmdSetRegulatoryConfig,
-			specserver.HandForm{Generated: gencommdef.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}, Hand: mattercore.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}},
+			specserver.HandForm{Generated: gencommdef.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}, Hand: handRegulatory{NewRegulatoryConfig: 9}},
 			true, im.StatusSuccess,
 		},
 		{
 			"OperationalCredentials CertificateChainRequest, hand-read", hand(uint32(opcredsdef.ClusterID)), opcredsdef.CmdCertificateChainRequest,
-			specserver.HandForm{Generated: opcredsdef.CertificateChainRequestRequest{CertificateType: 9}, Hand: mattercore.CertificateChainRequest{CertificateType: 9}},
+			specserver.HandForm{Generated: opcredsdef.CertificateChainRequestRequest{CertificateType: 9}, Hand: handChain{CertificateType: 9}},
 			true, im.StatusInvalidCommand,
 		},
 		// A hand form alone is not judged, whatever its Go field names: the
 		// gate reads the definition's own form or a declared one only.
 		{
 			"GeneralCommissioning SetRegulatoryConfig, a bare hand form", hand(uint32(gencommdef.ClusterID)), gencommdef.CmdSetRegulatoryConfig,
-			mattercore.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9},
+			handRegulatory{NewRegulatoryConfig: 9},
 			false, im.StatusSuccess,
 		},
 	} {
@@ -168,3 +168,11 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		})
 	}
 }
+
+// handRegulatory and handChain stand for a server's own request form, the
+// one a hand-read request reaches the server in ([specserver.HandForm]):
+// the gate never reads it, whatever its field names.
+type (
+	handRegulatory struct{ NewRegulatoryConfig uint8 }
+	handChain      struct{ CertificateType uint8 }
+)

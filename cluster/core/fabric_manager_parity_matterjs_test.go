@@ -27,6 +27,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -108,7 +109,7 @@ func (r *fabricManagerReplaceable) operationalKey(t *testing.T) []byte {
 func (r *fabricManagerReplaceable) replace(t *testing.T, signer *ecdsa.PrivateKey, nodeID datatype.NodeID) core.NOCResponse {
 	t.Helper()
 	noc := mintUpdateNOC(r.fabCtx, t, r.oc, signer, testDefaultFabricID, nodeID)
-	resp, err := r.oc.MatterInvoke(r.fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: noc})
+	resp, err := r.oc.MatterInvoke(r.fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: noc})
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}

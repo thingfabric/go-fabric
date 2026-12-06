@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -71,7 +72,7 @@ func testRefusedAddNOCKeepsCommitted(t *testing.T, inner restartStore, crashAfte
 	}
 	// A new fail-safe; a second AddNOC for the same fabric under the same root.
 	oc.ClearPendingState()
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw}); err != nil {
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 	pub := issueCSRPendingPubKey(ctx, t, oc, false)
@@ -82,7 +83,7 @@ func testRefusedAddNOCKeepsCommitted(t *testing.T, inner restartStore, crashAfte
 	}
 	cs.mu.Unlock()
 	st.fail.Store(true)
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{NOCValue: noc, IPKValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorID: 0x1234})
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{NocValue: noc, IpkValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorId: 0x1234})
 	st.fail.Store(false)
 	if nr, _ := resp.(core.NOCResponse); err == nil && nr.StatusCode == core.NOCStatusOK {
 		t.Fatalf("AddNOC of a committed fabric's pair answered OK")
@@ -152,7 +153,7 @@ func TestOpcreds_RestartAfterFailedUpdateNOCAndAddNOC_RevertsBoth(t *testing.T) 
 			fabCtx := im.WithFabricFilter(ctx, true, idx)
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
 			st.fail.Store(true)
-			resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
+			resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 			st.fail.Store(false)
 			if nr, _ := resp.(core.NOCResponse); err != nil || nr.StatusCode != core.NOCStatusInvalidNOC {
 				t.Fatalf("UpdateNOC with a failing node id write: %+v, %v; want InvalidNOC", resp, err)

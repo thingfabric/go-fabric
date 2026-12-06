@@ -44,6 +44,8 @@ import (
 	"testing"
 	"time"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -399,9 +401,9 @@ func newGroupDevice(t *testing.T) *groupDevice {
 	g.fabric, g.nodeID = fabrics[0].FabricIndex, fabrics[0].NodeID
 	policy := groups.PolicyIanaAddr
 	if err := dev.Act(func(n *node.Node) error {
-		_, err := n.Root().Groupcast.MatterInvoke(adminContext(g.fabric), 0x00, core.JoinGroupRequest{
-			GroupID: updateNOCGroup, Endpoints: []datatype.EndpointNumber{ep}, KeySetID: 1, Key: make([]byte, 16),
-			UseAuxiliaryACL: &[]bool{true}[0], McastAddrPolicy: &policy,
+		_, err := n.Root().Groupcast.MatterInvoke(adminContext(g.fabric), 0x00, groupcastdef.JoinGroupRequest{
+			GroupId: updateNOCGroup, Endpoints: []datatype.EndpointNumber{ep}, KeySetId: 1, Key: new(make([]byte, 16)),
+			UseAuxiliaryAcl: &[]bool{true}[0], McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy)),
 		})
 		return err
 	}); err != nil {

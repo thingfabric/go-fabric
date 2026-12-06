@@ -10,7 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/groups"
@@ -47,8 +48,8 @@ func TestDeviceMulticastGroups(t *testing.T) {
 	if err := p.Device.Act(func(n *node.Node) error {
 		admin := im.WithAuthority(im.WithSubject(im.WithFabricFilter(context.Background(), true, fabric), 112233, nil),
 			func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
-		_, err := n.Root().Groupcast.MatterInvoke(admin, 0x00, core.JoinGroupRequest{
-			GroupID: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetID: 1, Key: make([]byte, 16), McastAddrPolicy: &policy,
+		_, err := n.Root().Groupcast.MatterInvoke(admin, 0x00, groupcastdef.JoinGroupRequest{
+			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy)),
 		})
 		return err
 	}); err != nil {
@@ -96,8 +97,8 @@ func TestDeviceGroupSend(t *testing.T) {
 	if err := p.Device.Act(func(n *node.Node) error {
 		admin := im.WithAuthority(im.WithSubject(im.WithFabricFilter(context.Background(), true, fabric), 112233, nil),
 			func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
-		_, err := n.Root().Groupcast.MatterInvoke(admin, 0x00, core.JoinGroupRequest{
-			GroupID: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetID: 1, Key: make([]byte, 16), McastAddrPolicy: &policy,
+		_, err := n.Root().Groupcast.MatterInvoke(admin, 0x00, groupcastdef.JoinGroupRequest{
+			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy)),
 		})
 		return err
 	}); err != nil {

@@ -149,7 +149,7 @@ func setTerms(ctx context.Context, t *testing.T, gc *core.GeneralCommissioning, 
 
 func armFailSafe(ctx context.Context, t *testing.T, gc *core.GeneralCommissioning, seconds uint16) {
 	t.Helper()
-	resp, err := gc.MatterInvoke(ctx, gencommdef.CmdArmFailSafe, core.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+	resp, err := gc.MatterInvoke(ctx, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}
@@ -375,7 +375,7 @@ func TestGencommTerms_FailSafeExpiryRevertsTentativeAcceptance(t *testing.T) {
 	}{
 		{"expire", func(ctx context.Context, gc *core.GeneralCommissioning) { gc.ExpireFailSafe(ctx) }},
 		{"disarm", func(ctx context.Context, gc *core.GeneralCommissioning) {
-			_, _ = gc.MatterInvoke(ctx, gencommdef.CmdArmFailSafe, core.ArmFailSafeRequest{ExpiryLengthSeconds: 0})
+			_, _ = gc.MatterInvoke(ctx, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0})
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

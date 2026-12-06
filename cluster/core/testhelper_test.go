@@ -17,12 +17,12 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/secure/mattercert"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
-
-	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
 // ---- In-memory StoreFacade (opcreds + group key) ----
@@ -826,7 +826,7 @@ func extractPendingCSRPubKey(t *testing.T, nocsrElements []byte) (raw []byte, pu
 // issueCSRPendingPubKey invokes CSRRequest (opcode 0x04) against oc and
 // returns the raw 65-byte EC-P256 public key from the returned
 // CSRResponse — the key a real commissioner would sign the follow-up
-// NOC over. forUpdate mirrors [core.CSRRequest.IsForUpdateNOC]; callers
+// NOC over. forUpdate mirrors [opcredsdef.CsrRequestRequest.IsForUpdateNOC]; callers
 // issuing an UpdateNOC-bound CSR pass a ctx that already carries the
 // CASE fabric filter (see [im.WithFabricFilter]).
 // sessionChallengeCtx names a session attestation challenge on ctx unless
@@ -844,9 +844,9 @@ func sessionChallengeCtx(ctx context.Context) context.Context {
 func issueCSRPendingPubKey(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, forUpdate bool) []byte {
 	t.Helper()
 
-	resp, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04, core.CSRRequest{
-		CSRNonce:       make([]byte, 32),
-		IsForUpdateNOC: forUpdate,
+	resp, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04, opcredsdef.CsrRequestRequest{
+		CsrNonce:       make([]byte, 32),
+		IsForUpdateNoc: new(forUpdate),
 	})
 	if err != nil {
 		t.Fatalf("CSRRequest(IsForUpdateNOC=%v): %v", forUpdate, err)
@@ -876,8 +876,8 @@ func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.Operationa
 	}
 	rootRaw = buildCoreSignedCert(t, rootPriv, true, rootPriv)
 
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{
-		RootCACertificate: rootRaw,
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
+		RootCaCertificate: rootRaw,
 	}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
@@ -885,11 +885,11 @@ func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.Operationa
 	pendingPub := issueCSRPendingPubKey(ctx, t, oc, false)
 	nocRaw := buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID)
 
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue:         nocRaw,
-		IPKValue:         make([]byte, 16),
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+		NocValue:         nocRaw,
+		IpkValue:         make([]byte, 16),
 		CaseAdminSubject: 0xABCD,
-		AdminVendorID:    0x1234,
+		AdminVendorId:    0x1234,
 	})
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)

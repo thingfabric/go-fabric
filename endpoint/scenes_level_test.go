@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	onoffsrv "thingfabric.dev/go-fabric/cluster/onoff"
@@ -99,7 +101,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	}); r.(mattercore.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("AddScene: %+v", r)
 	}
-	if _, err := scenes.MatterInvoke(ctx, 0x05, mattercore.RecallSceneRequest{SceneID: 1}); err != nil {
+	if _, err := scenes.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if got := currentLevel(); got != uint8(100) {

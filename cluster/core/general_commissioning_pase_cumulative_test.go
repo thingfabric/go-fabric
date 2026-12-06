@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
@@ -56,7 +58,7 @@ func TestGencomm_PASEAutoArmStartsTheCumulativeLimit(t *testing.T) {
 		ctx := im.WithAuthModePASE(context.Background())
 		_ = gc.ArmOnPaseSession(ctx, 0)
 		clk.StepWall(50 * time.Second)
-		resp, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 900})
+		resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900})
 		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 			t.Fatalf("ArmFailSafe(900): %+v, %v", resp, err)
 		}

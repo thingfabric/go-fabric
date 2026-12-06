@@ -22,7 +22,7 @@ func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
 	ctx := im.WithFabricFilter(context.Background(), false, 1)
 	v0 := gc.MatterDataVersion()
-	resp, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 4})
+	resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,11 +32,11 @@ func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 	if v := gc.MatterDataVersion(); v != v0 {
 		t.Errorf("DataVersion %d -> %d on a disarm of a fail-safe that was not armed", v0, v)
 	}
-	if _, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 4}); err != nil {
+	if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 4}); err != nil {
 		t.Fatal(err)
 	}
 	armed := gc.MatterDataVersion()
-	if _, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 0}); err != nil {
+	if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0}); err != nil {
 		t.Fatal(err)
 	}
 	if v := gc.MatterDataVersion(); v == armed {
@@ -50,7 +50,7 @@ func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
 	ctx := im.WithFabricFilter(context.Background(), false, 1)
-	if _, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
+	if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
 		t.Fatal(err)
 	}
 	if err := gc.ArmFailSafeFor(context.Background(), 60, 2); err == nil {

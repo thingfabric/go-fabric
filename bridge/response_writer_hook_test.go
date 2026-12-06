@@ -120,7 +120,7 @@ func dropFirstMandatory(resp *spec.Command) im.CommandFieldsWriter {
 func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 	t.Parallel()
 	for _, c := range handResponses {
-		def, _ := handReader(im.ConcreteCommandPath{Cluster: c.cluster})
+		def := spec.Lookup(c.cluster)
 		req := def.CommandByName(c.request)
 		if req == nil || req.Direction != spec.Request {
 			t.Fatalf("%s has no request %s", def.Name, c.request)

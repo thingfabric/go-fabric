@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -52,7 +54,7 @@ func newFailsafeTimerFixture(t *testing.T, maxSeconds, cumulativeSeconds uint16)
 // starts has armed its timer, so a following Advance reaches it.
 func (f *failsafeTimerFixture) arm(ctx context.Context, t *testing.T, seconds uint16, watchers int) {
 	t.Helper()
-	resp, err := f.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+	resp, err := f.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 	if err != nil {
 		t.Fatalf("ArmFailSafe(%d): %v", seconds, err)
 	}
@@ -98,7 +100,7 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 		f.arm(ctx, t, 3, 1)
 		f.clk.Advance(1500 * time.Millisecond)
 		f.wantNotExpired(t)
-		resp, err := f.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 0})
+		resp, err := f.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0})
 		if err != nil {
 			t.Fatalf("ArmFailSafe(0): %v", err)
 		}

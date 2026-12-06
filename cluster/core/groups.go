@@ -49,20 +49,9 @@ const (
 	groupsCapacityBase = 0xFE
 )
 
-// AddGroupRequest is Groups AddGroup (Matter §1.3.7.1).
-type AddGroupRequest struct {
-	GroupID   datatype.GroupID
-	GroupName string
-}
-
 // AddGroupResponse is Groups AddGroupResponse (Matter §1.3.7.7).
 type AddGroupResponse struct {
 	Status  im.StatusCode
-	GroupID datatype.GroupID
-}
-
-// ViewGroupRequest is Groups ViewGroup (Matter §1.3.7.2).
-type ViewGroupRequest struct {
 	GroupID datatype.GroupID
 }
 
@@ -73,11 +62,6 @@ type ViewGroupResponse struct {
 	GroupName string
 }
 
-// GetGroupMembershipRequest is Groups GetGroupMembership (Matter §1.3.7.3).
-type GetGroupMembershipRequest struct {
-	GroupList []datatype.GroupID
-}
-
 // GetGroupMembershipResponse is Groups GetGroupMembershipResponse (Matter
 // §1.3.7.9). Capacity is nullable on the wire; this server always reports
 // a value, as matter.js does.
@@ -86,22 +70,10 @@ type GetGroupMembershipResponse struct {
 	GroupList []datatype.GroupID
 }
 
-// RemoveGroupRequest is Groups RemoveGroup (Matter §1.3.7.4).
-type RemoveGroupRequest struct {
-	GroupID datatype.GroupID
-}
-
 // RemoveGroupResponse is Groups RemoveGroupResponse (Matter §1.3.7.10).
 type RemoveGroupResponse struct {
 	Status  im.StatusCode
 	GroupID datatype.GroupID
-}
-
-// AddGroupIfIdentifyingRequest is Groups AddGroupIfIdentifying (Matter
-// §1.3.7.6).
-type AddGroupIfIdentifyingRequest struct {
-	GroupID   datatype.GroupID
-	GroupName string
 }
 
 // groupsStatusError carries the status a Groups command answers with when
@@ -243,37 +215,37 @@ func (s *Groups) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	}
 	switch cmdID {
 	case groupsCmdAddGroup:
-		req, ok := fields.(AddGroupRequest)
+		req, ok := specserver.RequestOf[groupsdef.AddGroupRequest](fields)
 		if !ok {
 			return nil, groupsStatusError{im.StatusInvalidCommand, fmt.Sprintf("AddGroupRequest expected, got %T", fields)}
 		}
-		return s.addGroup(ctx, fabric, req.GroupID, req.GroupName)
+		return s.addGroup(ctx, fabric, req.GroupId, req.GroupName)
 	case groupsCmdViewGroup:
-		req, ok := fields.(ViewGroupRequest)
+		req, ok := specserver.RequestOf[groupsdef.ViewGroupRequest](fields)
 		if !ok {
 			return nil, groupsStatusError{im.StatusInvalidCommand, fmt.Sprintf("ViewGroupRequest expected, got %T", fields)}
 		}
-		return s.viewGroup(ctx, fabric, req.GroupID)
+		return s.viewGroup(ctx, fabric, req.GroupId)
 	case groupsCmdGetGroupMembership:
-		req, ok := fields.(GetGroupMembershipRequest)
+		req, ok := specserver.RequestOf[groupsdef.GetGroupMembershipRequest](fields)
 		if !ok {
 			return nil, groupsStatusError{im.StatusInvalidCommand, fmt.Sprintf("GetGroupMembershipRequest expected, got %T", fields)}
 		}
 		return s.getGroupMembership(ctx, fabric, req.GroupList)
 	case groupsCmdRemoveGroup:
-		req, ok := fields.(RemoveGroupRequest)
+		req, ok := specserver.RequestOf[groupsdef.RemoveGroupRequest](fields)
 		if !ok {
 			return nil, groupsStatusError{im.StatusInvalidCommand, fmt.Sprintf("RemoveGroupRequest expected, got %T", fields)}
 		}
-		return s.removeGroup(ctx, fabric, req.GroupID)
+		return s.removeGroup(ctx, fabric, req.GroupId)
 	case groupsCmdRemoveAllGroups:
 		return s.removeAllGroups(ctx, fabric)
 	case groupsCmdAddGroupIfIdentifying:
-		req, ok := fields.(AddGroupIfIdentifyingRequest)
+		req, ok := specserver.RequestOf[groupsdef.AddGroupIfIdentifyingRequest](fields)
 		if !ok {
 			return nil, groupsStatusError{im.StatusInvalidCommand, fmt.Sprintf("AddGroupIfIdentifyingRequest expected, got %T", fields)}
 		}
-		return s.addGroupIfIdentifying(ctx, fabric, req.GroupID, req.GroupName)
+		return s.addGroupIfIdentifying(ctx, fabric, req.GroupId, req.GroupName)
 	}
 	return nil, im.UnsupportedCommandf("core: Groups command 0x%02X not supported", cmdID)
 }

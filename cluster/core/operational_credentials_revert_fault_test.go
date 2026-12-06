@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -108,13 +109,10 @@ func updateInFailSafe(ctx context.Context, t *testing.T, oc *core.OperationalCre
 	before := readCredentials(ctx, t, st, idx)
 	fabCtx := im.WithFabricFilter(ctx, true, idx)
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
-	if resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 		t.Fatalf("UpdateNOC: %+v, %v", resp, err)
 	}
-	if _, err := oc.MatterInvoke(fabCtx, 0x0C, core.SetVidVerificationStatementRequest{
-		HasVendorID: true, VendorID: 0x1235,
-		HasVidVerificationStatement: true, VidVerificationStatement: bytes.Repeat([]byte{7}, 85),
-	}); err != nil {
+	if _, err := oc.MatterInvoke(fabCtx, 0x0C, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(0x1235)), VidVerificationStatement: new(bytes.Repeat([]byte{7}, 85))}); err != nil {
 		t.Fatalf("SetVIDVerificationStatement: %v", err)
 	}
 	if readCredentials(ctx, t, st, idx).equal(before) {

@@ -10,6 +10,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -72,7 +74,7 @@ func newFailSafeRig(t *testing.T, st core.StoreFacade, settings mstore.Settings,
 // AddNOC sequence; it returns the new fabric's index.
 func (r failSafeRig) armAndAddNOC(ctx context.Context, t *testing.T) datatype.FabricIndex {
 	t.Helper()
-	resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+	resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}

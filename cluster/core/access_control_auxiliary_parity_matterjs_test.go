@@ -51,6 +51,8 @@ import (
 	"sync"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -264,8 +266,8 @@ func auxFabric(t *testing.T, p *fabrictest.Pair) datatype.FabricIndex {
 func joinAuxiliary(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) {
 	t.Helper()
 	err := p.Device.Act(func(n *node.Node) error {
-		_, err := n.Root().Groupcast.MatterInvoke(as(fabric, 5), 0x00, core.JoinGroupRequest{
-			GroupID: auxGroup, Endpoints: []datatype.EndpointNumber{1}, KeySetID: 1, Key: testKey, UseAuxiliaryACL: boolp(true),
+		_, err := n.Root().Groupcast.MatterInvoke(as(fabric, 5), 0x00, groupcastdef.JoinGroupRequest{
+			GroupId: auxGroup, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(testKey), UseAuxiliaryAcl: boolp(true),
 		})
 		return err
 	})

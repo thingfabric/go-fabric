@@ -120,7 +120,7 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 			// server answers the length.
 			name: "CSRRequest with a nonce of 31 bytes", cluster: 0x003E, cmd: 0x04,
 			body:          func(e *tlv.Encoder) { e.PutOctets(tlv.ContextTag(0), make([]byte, 31)) },
-			wantDecodedAs: "core.CSRRequest",
+			wantDecodedAs: "operationalcredentials.CsrRequestRequest",
 		},
 		{
 			// GroupName relaxed (GroupsServer.ts:20-50).
@@ -129,7 +129,7 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 				e.PutUint(tlv.ContextTag(0), 1)
 				e.PutUTF8(tlv.ContextTag(1), strings.Repeat("g", 17))
 			},
-			wantDecodedAs: "core.AddGroupRequest",
+			wantDecodedAs: "groups.AddGroupRequest",
 		},
 	}
 	for _, tc := range cases {

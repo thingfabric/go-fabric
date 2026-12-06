@@ -183,7 +183,7 @@ func TestGKM_KeySetWriteAndRead_RoundTrip(t *testing.T) {
 		t.Fatalf("KeySetWrite: %v", err)
 	}
 
-	resp, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x01 /*KeySetRead*/, core.KeySetReadRequest{GroupKeySetID: 42})
+	resp, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x01 /*KeySetRead*/, gkmdef.KeySetReadRequest{GroupKeySetId: 42})
 	if err != nil {
 		t.Fatalf("KeySetRead: %v", err)
 	}
@@ -210,7 +210,7 @@ func TestGKM_KeySetWriteAndRead_RoundTrip(t *testing.T) {
 func TestGKM_KeySetRead_Miss(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01, core.KeySetReadRequest{GroupKeySetID: 9999})
+	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 9999})
 	// matter.js GroupKeyManagementServer.ts:388-398 (db91886c): NotFound
 	// (review II, W6-test-17).
 	if got := statusOf(err); got != im.StatusNotFound {
@@ -227,13 +227,13 @@ func TestGKM_KeySetRemove(t *testing.T) {
 	_, _ = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStartTime0: 1}))
 
 	// Remove.
-	_, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x03, core.KeySetRemoveRequest{GroupKeySetID: 7})
+	_, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7})
 	if err != nil {
 		t.Fatalf("KeySetRemove: %v", err)
 	}
 
 	// Read after remove must miss.
-	_, err = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x01, core.KeySetReadRequest{GroupKeySetID: 7})
+	_, err = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
 	if got := statusOf(err); got != im.StatusNotFound {
 		t.Fatalf("KeySetRead after remove: %v (status 0x%02X), want NOT_FOUND", err, got)
 	}
@@ -248,7 +248,7 @@ func TestGKM_KeySetRead_NotFoundStatusCode(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 
-	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01 /*KeySetRead*/, core.KeySetReadRequest{GroupKeySetID: 9999})
+	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01 /*KeySetRead*/, gkmdef.KeySetReadRequest{GroupKeySetId: 9999})
 	if err == nil {
 		t.Fatal("KeySetRead of never-written id: expected error, got nil")
 	}
@@ -271,7 +271,7 @@ func TestGKM_KeySetRemove_NotFoundStatusCode(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 
-	_, err := gkm.MatterInvoke(fabricCtx(1), 0x03 /*KeySetRemove*/, core.KeySetRemoveRequest{GroupKeySetID: 55})
+	_, err := gkm.MatterInvoke(fabricCtx(1), 0x03 /*KeySetRemove*/, gkmdef.KeySetRemoveRequest{GroupKeySetId: 55})
 	if err == nil {
 		t.Fatal("KeySetRemove of never-written id: expected error, got nil")
 	}

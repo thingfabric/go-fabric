@@ -8,6 +8,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	colordef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -130,15 +133,15 @@ func TestScenesCaptureAndRecallLevelAndColor(t *testing.T) {
 	color := &sceneColor{mode: 2, mired: 300}
 	s, _ := scenesWith(t, &sceneOnOff{on: true}, level, color)
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	if r, _ := s.MatterInvoke(ctx, 0x04, core.SceneRef{SceneID: 1}); r.(core.SceneStatusResponse).Status != im.StatusSuccess {
+	if r, _ := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("StoreScene: %+v", r)
 	}
-	view, _ := s.MatterInvoke(ctx, 0x01, core.SceneRef{SceneID: 1})
+	view, _ := s.MatterInvoke(ctx, 0x01, scenesdef.ViewSceneRequest{SceneId: 1})
 	if sets := view.(core.ViewSceneResponse).ExtensionFieldSets; len(sets) != 3 {
 		t.Fatalf("stored %d extension sets, want OnOff, LevelControl and ColorControl", len(sets))
 	}
 	tt := uint32(1500)
-	if _, err := s.MatterInvoke(ctx, 0x05, core.RecallSceneRequest{SceneID: 1, TransitionTime: &tt}); err != nil {
+	if _, err := s.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 1, TransitionTime: new(spec.ValueOf(tt))}); err != nil {
 		t.Fatalf("RecallScene: %v", err)
 	}
 	if len(level.applied) != 1 || level.applied[0][lvldef.AttrCurrentLevel] != 77 || level.ms[0] != 1500 {
@@ -152,8 +155,8 @@ func TestScenesCaptureAndRecallLevelAndColor(t *testing.T) {
 	// null CurrentLevel is captured as null and not recalled.
 	color.mode, color.cmds = 0, nil
 	level.level, level.applied, level.ms = nil, nil, nil
-	s.MatterInvoke(ctx, 0x04, core.SceneRef{SceneID: 2})
-	if _, err := s.MatterInvoke(ctx, 0x05, core.RecallSceneRequest{SceneID: 2}); err != nil {
+	s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 2})
+	if _, err := s.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if len(color.cmds) != 1 || datatype.CommandID(color.cmds[0]) != colordef.CmdMoveToHueAndSaturation {
@@ -206,11 +209,11 @@ func TestScenesRecallDrivesAForeignLevelControlThroughMoveToLevel(t *testing.T) 
 	}
 	s, _ := scenesWith(t, level)
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	if r, _ := s.MatterInvoke(ctx, 0x04, core.SceneRef{SceneID: 1}); r.(core.SceneStatusResponse).Status != im.StatusSuccess {
+	if r, _ := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("StoreScene: %+v", r)
 	}
 	tt := uint32(1500)
-	if _, err := s.MatterInvoke(ctx, 0x05, core.RecallSceneRequest{SceneID: 1, TransitionTime: &tt}); err != nil {
+	if _, err := s.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 1, TransitionTime: new(spec.ValueOf(tt))}); err != nil {
 		t.Fatalf("RecallScene: %v", err)
 	}
 	if len(level.cmds) != 1 || datatype.CommandID(level.cmds[0]) != lvldef.CmdMoveToLevel {
@@ -238,44 +241,44 @@ func TestScenesRemoveAndCopy(t *testing.T) {
 		return r
 	}
 	for _, id := range []uint8{1, 2, 3} {
-		call(0x04, core.SceneRef{GroupID: 0x0101, SceneID: id})
+		call(0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: id})
 	}
 	// Copy all of 0x0101 to 0x0202, then one scene to a new id.
-	if r := call(0x40, core.CopySceneRequest{CopyAllScenes: true, GroupFrom: 0x0101, GroupTo: 0x0202}).(core.CopySceneResponse); r.Status != im.StatusSuccess {
+	if r := call(0x40, scenesdef.CopySceneRequest{Mode: scenesdef.CopyModeCopyAllScenes, GroupIdentifierFrom: 0x0101, GroupIdentifierTo: 0x0202}).(core.CopySceneResponse); r.Status != im.StatusSuccess {
 		t.Fatalf("CopyScene all: %+v", r)
 	}
-	if r := call(0x40, core.CopySceneRequest{GroupFrom: 0x0101, SceneFrom: 9, GroupTo: 0x0202, SceneTo: 7}).(core.CopySceneResponse); r.Status != im.StatusNotFound {
+	if r := call(0x40, scenesdef.CopySceneRequest{GroupIdentifierFrom: 0x0101, SceneIdentifierFrom: 9, GroupIdentifierTo: 0x0202, SceneIdentifierTo: 7}).(core.CopySceneResponse); r.Status != im.StatusNotFound {
 		t.Fatalf("CopyScene of a missing scene: %+v, want NOT_FOUND", r)
 	}
-	if r := call(0x40, core.CopySceneRequest{GroupFrom: 0x0999}).(core.CopySceneResponse); r.Status != im.StatusInvalidCommand {
+	if r := call(0x40, scenesdef.CopySceneRequest{GroupIdentifierFrom: 0x0999}).(core.CopySceneResponse); r.Status != im.StatusInvalidCommand {
 		t.Fatalf("CopyScene from an unknown group: %+v, want INVALID_COMMAND", r)
 	}
-	m := call(0x06, core.SceneGroupRequest{GroupID: 0x0202}).(core.GetSceneMembershipResponse)
+	m := call(0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0x0202}).(core.GetSceneMembershipResponse)
 	if len(m.SceneList) != 3 {
 		t.Fatalf("membership of 0x0202 after the copy: %v", m.SceneList)
 	}
-	if r := call(0x02, core.SceneRef{GroupID: 0x0101, SceneID: 3}).(core.SceneStatusResponse); r.Status != im.StatusSuccess {
+	if r := call(0x02, scenesdef.RemoveSceneRequest{GroupId: 0x0101, SceneId: 3}).(core.SceneStatusResponse); r.Status != im.StatusSuccess {
 		t.Fatalf("RemoveScene: %+v", r)
 	}
-	if r := call(0x02, core.SceneRef{GroupID: 0x0101, SceneID: 3}).(core.SceneStatusResponse); r.Status != im.StatusNotFound {
+	if r := call(0x02, scenesdef.RemoveSceneRequest{GroupId: 0x0101, SceneId: 3}).(core.SceneStatusResponse); r.Status != im.StatusNotFound {
 		t.Fatalf("RemoveScene twice: %+v, want NOT_FOUND", r)
 	}
-	if r := call(0x02, core.SceneRef{GroupID: 0x0101, SceneID: 255}).(core.SceneStatusResponse); r.Status != im.StatusConstraintError {
+	if r := call(0x02, scenesdef.RemoveSceneRequest{GroupId: 0x0101, SceneId: 255}).(core.SceneStatusResponse); r.Status != im.StatusConstraintError {
 		t.Fatalf("RemoveScene 255: %+v", r)
 	}
-	if r := call(0x03, core.SceneGroupRequest{GroupID: 0x0101}).(core.RemoveAllScenesResponse); r.Status != im.StatusSuccess {
+	if r := call(0x03, scenesdef.RemoveAllScenesRequest{GroupId: 0x0101}).(core.RemoveAllScenesResponse); r.Status != im.StatusSuccess {
 		t.Fatalf("RemoveAllScenes: %+v", r)
 	}
-	if r := call(0x03, core.SceneGroupRequest{GroupID: 0x0999}).(core.RemoveAllScenesResponse); r.Status != im.StatusInvalidCommand {
+	if r := call(0x03, scenesdef.RemoveAllScenesRequest{GroupId: 0x0999}).(core.RemoveAllScenesResponse); r.Status != im.StatusInvalidCommand {
 		t.Fatalf("RemoveAllScenes of an unknown group: %+v", r)
 	}
-	if m := call(0x06, core.SceneGroupRequest{GroupID: 0x0999}).(core.GetSceneMembershipResponse); m.Status != im.StatusInvalidCommand {
+	if m := call(0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0x0999}).(core.GetSceneMembershipResponse); m.Status != im.StatusInvalidCommand {
 		t.Fatalf("membership of an unknown group: %+v", m)
 	}
 
 	// The current scene loses its validity on a state-changing command,
 	// and a fabric's removal takes its scenes and info along.
-	call(0x05, core.RecallSceneRequest{GroupID: 0x0202, SceneID: 1})
+	call(0x05, scenesdef.RecallSceneRequest{GroupId: 0x0202, SceneId: 1})
 	info := func() []core.SceneInfoStruct {
 		v, _ := s.MatterReadFiltered(ctx, 0x0002)
 		return v.([]core.SceneInfoStruct)
@@ -299,7 +302,7 @@ func TestScenesRemoveAndCopy(t *testing.T) {
 func TestScenesCommandGates(t *testing.T) {
 	t.Parallel()
 	s, _ := scenesWith(t)
-	if _, err := s.MatterInvoke(context.Background(), 0x01, core.SceneRef{}); scenesStatus(t, err) != im.StatusUnsupportedAccess {
+	if _, err := s.MatterInvoke(context.Background(), 0x01, scenesdef.ViewSceneRequest{}); scenesStatus(t, err) != im.StatusUnsupportedAccess {
 		t.Errorf("without a fabric: %v", err)
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
@@ -311,10 +314,10 @@ func TestScenesCommandGates(t *testing.T) {
 	if _, err := s.MatterInvoke(ctx, 0x41, nil); err == nil {
 		t.Error("an unknown command was accepted")
 	}
-	if _, err := s.MatterInvoke(ctx, 0x05, core.RecallSceneRequest{SceneID: 3}); scenesStatus(t, err) != im.StatusNotFound {
+	if _, err := s.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 3}); scenesStatus(t, err) != im.StatusNotFound {
 		t.Errorf("RecallScene of a missing scene: %v", err)
 	}
-	if _, err := s.MatterInvoke(ctx, 0x05, core.RecallSceneRequest{GroupID: 7}); scenesStatus(t, err) != im.StatusInvalidCommand {
+	if _, err := s.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{GroupId: 7}); scenesStatus(t, err) != im.StatusInvalidCommand {
 		t.Errorf("RecallScene in an unknown group: %v", err)
 	}
 	if err := s.MatterWrite(ctx, 0x0001, uint16(1)); err == nil {
@@ -354,9 +357,9 @@ func TestScenesRecallThroughTheServersApplier(t *testing.T) {
 	color := &sceneApplier{sceneColor: sceneColor{mode: 2, mired: 300}}
 	s, _ := scenesWith(t, color)
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	s.MatterInvoke(ctx, 0x04, core.SceneRef{SceneID: 1})
+	s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1})
 	tt := uint32(1500)
-	if _, err := s.MatterInvoke(ctx, 0x05, core.RecallSceneRequest{SceneID: 1, TransitionTime: &tt}); err != nil {
+	if _, err := s.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 1, TransitionTime: new(spec.ValueOf(tt))}); err != nil {
 		t.Fatal(err)
 	}
 	if len(color.cmds) != 0 {
@@ -380,7 +383,7 @@ func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 	s, _ := scenesWith(t, light)
 	unicast := im.WithFabricFilter(context.Background(), true, 1)
 	group := im.WithGroupSubject(unicast, im.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{1}})
-	if r, err := s.MatterInvoke(unicast, 0x04, core.SceneRef{SceneID: 1}); err != nil || r.(core.SceneStatusResponse).Status != im.StatusSuccess {
+	if r, err := s.MatterInvoke(unicast, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); err != nil || r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("StoreScene on group 0 over unicast: %+v, %v", r, err)
 	}
 	light.on = false
@@ -390,14 +393,14 @@ func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 		fields any
 	}{
 		{"AddScene", 0x00, core.AddSceneRequest{SceneID: 2}},
-		{"ViewScene", 0x01, core.SceneRef{SceneID: 1}},
-		{"RemoveScene", 0x02, core.SceneRef{SceneID: 1}},
-		{"RemoveAllScenes", 0x03, core.SceneGroupRequest{}},
-		{"StoreScene", 0x04, core.SceneRef{SceneID: 3}},
-		{"RecallScene", 0x05, core.RecallSceneRequest{SceneID: 1}},
-		{"GetSceneMembership", 0x06, core.SceneGroupRequest{}},
-		{"CopyScene from group 0", 0x40, core.CopySceneRequest{GroupFrom: 0, SceneFrom: 1, GroupTo: 0x0101, SceneTo: 1}},
-		{"CopyScene to group 0", 0x40, core.CopySceneRequest{GroupFrom: 0x0101, SceneFrom: 1, GroupTo: 0, SceneTo: 4}},
+		{"ViewScene", 0x01, scenesdef.ViewSceneRequest{SceneId: 1}},
+		{"RemoveScene", 0x02, scenesdef.RemoveSceneRequest{SceneId: 1}},
+		{"RemoveAllScenes", 0x03, scenesdef.RemoveAllScenesRequest{}},
+		{"StoreScene", 0x04, scenesdef.StoreSceneRequest{SceneId: 3}},
+		{"RecallScene", 0x05, scenesdef.RecallSceneRequest{SceneId: 1}},
+		{"GetSceneMembership", 0x06, scenesdef.GetSceneMembershipRequest{}},
+		{"CopyScene from group 0", 0x40, scenesdef.CopySceneRequest{GroupIdentifierFrom: 0, SceneIdentifierFrom: 1, GroupIdentifierTo: 0x0101, SceneIdentifierTo: 1}},
+		{"CopyScene to group 0", 0x40, scenesdef.CopySceneRequest{GroupIdentifierFrom: 0x0101, SceneIdentifierFrom: 1, GroupIdentifierTo: 0, SceneIdentifierTo: 4}},
 	} {
 		_, err := s.MatterInvoke(group, c.cmd, c.fields)
 		if err == nil {
@@ -411,11 +414,11 @@ func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 	if light.on {
 		t.Error("a refused RecallScene applied the scene")
 	}
-	r, _ := s.MatterInvoke(unicast, 0x06, core.SceneGroupRequest{})
+	r, _ := s.MatterInvoke(unicast, 0x06, scenesdef.GetSceneMembershipRequest{})
 	if m := r.(core.GetSceneMembershipResponse); len(m.SceneList) != 1 || m.SceneList[0] != 1 {
 		t.Errorf("group 0 holds scenes %v after the refused commands, want [1]", m.SceneList)
 	}
-	if r, err := s.MatterInvoke(group, 0x04, core.SceneRef{GroupID: 0x0101, SceneID: 5}); err != nil || r.(core.SceneStatusResponse).Status != im.StatusSuccess {
+	if r, err := s.MatterInvoke(group, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 5}); err != nil || r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Errorf("StoreScene on a known group in a group message: %+v, %v", r, err)
 	}
 }

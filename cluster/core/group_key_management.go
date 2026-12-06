@@ -1203,19 +1203,9 @@ func nullableBytes(v spec.Nullable[[]byte]) []byte {
 	return v.Value
 }
 
-// KeySetReadRequest mirrors Matter §11.2.10.6.2.
-type KeySetReadRequest struct {
-	GroupKeySetID uint16
-}
-
 // KeySetReadResponse mirrors Matter §11.2.10.6.3.
 type KeySetReadResponse struct {
 	GroupKeySet GroupKeySetStruct
-}
-
-// KeySetRemoveRequest mirrors Matter §11.2.10.6.4.
-type KeySetRemoveRequest struct {
-	GroupKeySetID uint16
 }
 
 // KeySetReadAllIndicesResponse mirrors Matter §11.2.10.6.5.
@@ -1432,13 +1422,13 @@ func (g *GroupKeyManagement) enforceKeySetBudget(ctx context.Context, fabric dat
 }
 
 func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric datatype.FabricIndex, fields any) (any, error) {
-	req, ok := fields.(KeySetReadRequest)
+	req, ok := specserver.RequestOf[gkmdef.KeySetReadRequest](fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: KeySetReadRequest expected, got %T", errGroupKeyMgmtInvalidArg, fields)
 	}
-	rec, err := g.store.GetGroupKeySet(ctx, fabric, req.GroupKeySetID)
+	rec, err := g.store.GetGroupKeySet(ctx, fabric, req.GroupKeySetId)
 	if errors.Is(err, store.ErrGroupKeySetNotFound) {
-		return nil, groupKeyNotFoundErr{req.GroupKeySetID}
+		return nil, groupKeyNotFoundErr{req.GroupKeySetId}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("core: KeySetRead: %w", err)
@@ -1462,7 +1452,7 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 }
 
 func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric datatype.FabricIndex, fields any) (any, error) {
-	req, ok := fields.(KeySetRemoveRequest)
+	req, ok := specserver.RequestOf[gkmdef.KeySetRemoveRequest](fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: KeySetRemoveRequest expected, got %T", errGroupKeyMgmtInvalidArg, fields)
 	}
@@ -1472,19 +1462,19 @@ func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric data
 	// spec forbids deleting it via KeySetRemove. matter.js throws a
 	// StatusResponseError with InvalidCommand; we surface the same
 	// status as a typed spec.Errorf.
-	if req.GroupKeySetID == 0 {
+	if req.GroupKeySetId == 0 {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "core: KeySetRemove: invalid command argument: GroupKeySet 0 (IPK) cannot be removed")
 	}
 	// Removing a non-existent key set must return NotFound, not silent
 	// success. matter.js GroupKeyManagementServer.ts throws Status.NotFound
 	// (the bridge's store RemoveGroupKeySet is idempotent, so an existence
 	// check is needed to surface the correct status).
-	if _, err := g.store.GetGroupKeySet(ctx, fabric, req.GroupKeySetID); errors.Is(err, store.ErrGroupKeySetNotFound) {
-		return nil, groupKeyNotFoundErr{req.GroupKeySetID}
+	if _, err := g.store.GetGroupKeySet(ctx, fabric, req.GroupKeySetId); errors.Is(err, store.ErrGroupKeySetNotFound) {
+		return nil, groupKeyNotFoundErr{req.GroupKeySetId}
 	} else if err != nil {
 		return nil, fmt.Errorf("core: KeySetRemove: %w", err)
 	}
-	if err := g.store.RemoveGroupKeySet(ctx, fabric, req.GroupKeySetID); err != nil {
+	if err := g.store.RemoveGroupKeySet(ctx, fabric, req.GroupKeySetId); err != nil {
 		return nil, fmt.Errorf("core: KeySetRemove: %w", err)
 	}
 	// Bump DataVersion after a successful KeySetRemove. The store has

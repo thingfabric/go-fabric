@@ -857,7 +857,7 @@ func (o *OperationalCredentials) clearPendingState() {
 // + matter.js OperationalCredentialsServer.ts requires the
 // FailSafeContext to surface a fresh state for every new commissioning
 // attempt, so Apple's multi-admin "SystemCommissioner" flow (a second
-// CSRRequest + AddTrustedRootCertificate + AddNOC sequence on the same
+// csrRequest is the server's reading of + AddTrustedRootCertificate + AddNOC sequence on the same
 // CASE session after the iPhone fabric has been installed) does not
 // trip on stale `pendingFabric` / `pendingTrustRoot` state carried from
 // the previous arm.
@@ -1590,10 +1590,14 @@ func (o *OperationalCredentials) MatterWrite(_ context.Context, attrID datatype.
 	return spec.Errorf(im.StatusUnsupportedWrite, "core: OperationalCredentials is read-only via attributes (got 0x%04X)", attrID)
 }
 
-// Request / response payload structs.
+// Request / response payload structs. The requests arrive as the
+// generated operationalcredentials requests (the server's one request
+// form, O6); each handler reads one through its converter
+// (opcreds_requests.go) into the struct below, the shape the hand reader
+// produced before.
 
-// AttestationRequest fields (Matter §11.18.7.1).
-type AttestationRequest struct {
+// attestationRequest is the server's reading of AttestationRequest (Matter §11.18.7.1).
+type attestationRequest struct {
 	AttestationNonce []byte // 32 bytes
 }
 
@@ -1603,8 +1607,8 @@ type AttestationResponse struct {
 	AttestationSignature []byte // 64-byte ECDSA r||s over (elements || attestation_challenge)
 }
 
-// CertificateChainRequest (Matter §11.18.7.3).
-type CertificateChainRequest struct {
+// certificateChainRequest is the server's reading of CertificateChainRequest (Matter §11.18.7.3).
+type certificateChainRequest struct {
 	CertificateType uint8 // 1=DAC, 2=PAI
 }
 
@@ -1613,8 +1617,8 @@ type CertificateChainResponse struct {
 	Certificate []byte
 }
 
-// CSRRequest (Matter §11.18.7.5).
-type CSRRequest struct {
+// csrRequest is the server's reading of CSRRequest (Matter §11.18.7.5).
+type csrRequest struct {
 	CSRNonce       []byte // 32 bytes
 	IsForUpdateNOC bool
 }
@@ -1625,8 +1629,8 @@ type CSRResponse struct {
 	AttestationSignature []byte
 }
 
-// AddNOCRequest (Matter §11.18.7.7).
-type AddNOCRequest struct {
+// addNOCRequest is the server's reading of AddNOC (Matter §11.18.7.7).
+type addNOCRequest struct {
 	NOCValue         []byte
 	ICACValue        []byte
 	IPKValue         []byte // 16 bytes
@@ -1634,8 +1638,8 @@ type AddNOCRequest struct {
 	AdminVendorID    datatype.VendorID
 }
 
-// UpdateNOCRequest (Matter §11.18.7.8).
-type UpdateNOCRequest struct {
+// updateNOCRequest is the server's reading of UpdateNOC (Matter §11.18.7.8).
+type updateNOCRequest struct {
 	NOCValue  []byte
 	ICACValue []byte
 }
@@ -1647,26 +1651,26 @@ type NOCResponse struct {
 	DebugText   string
 }
 
-// UpdateFabricLabelRequest (Matter §11.18.7.10).
-type UpdateFabricLabelRequest struct {
+// updateFabricLabelRequest is the server's reading of UpdateFabricLabel (Matter §11.18.7.10).
+type updateFabricLabelRequest struct {
 	Label string
 }
 
-// RemoveFabricRequest (Matter §11.18.7.11).
-type RemoveFabricRequest struct {
+// removeFabricRequest is the server's reading of RemoveFabric (Matter §11.18.7.11).
+type removeFabricRequest struct {
 	FabricIndex datatype.FabricIndex
 }
 
-// AddTrustedRootCertificateRequest (Matter §11.18.7.12).
-type AddTrustedRootCertificateRequest struct {
+// addTrustedRootCertificateRequest is the server's reading of AddTrustedRootCertificate (Matter §11.18.7.12).
+type addTrustedRootCertificateRequest struct {
 	RootCACertificate []byte
 }
 
-// SetVidVerificationStatementRequest (Matter §11.18.7.13, command 0x0C).
+// setVidVerificationStatementRequest is the server's reading of SetVIDVerificationStatement (Matter §11.18.7.13, command 0x0C).
 // The controller may supply a VendorId, a VidVerificationStatement (max 85
 // bytes), or a Vvsc (VID Verification Signed Credential, max 400 bytes).
 // All three fields are optional per the "O.a+" conformance rule.
-type SetVidVerificationStatementRequest struct {
+type setVidVerificationStatementRequest struct {
 	VendorID                 datatype.VendorID
 	VidVerificationStatement []byte // max 85 bytes
 	Vvsc                     []byte // max 400 bytes
@@ -1678,8 +1682,8 @@ type SetVidVerificationStatementRequest struct {
 	HasVvsc                     bool
 }
 
-// SignVidVerificationRequest (Matter §11.18.7.14, command 0x0D).
-type SignVidVerificationRequest struct {
+// signVidVerificationRequest is the server's reading of SignVIDVerificationRequest (Matter §11.18.7.14, command 0x0D).
+type signVidVerificationRequest struct {
 	FabricIndex     datatype.FabricIndex
 	ClientChallenge []byte // 32 bytes
 }
@@ -1830,7 +1834,7 @@ func (o *OperationalCredentials) MatterGeneratedCommands() []datatype.CommandID 
 }
 
 func (o *OperationalCredentials) handleAttestationRequest(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(AttestationRequest)
+	req, ok := attestationRequestFrom(fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: AttestationRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
@@ -1972,7 +1976,7 @@ func (o *OperationalCredentials) resolveAttestation(ctx context.Context) error {
 }
 
 func (o *OperationalCredentials) handleCertificateChainRequest(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(CertificateChainRequest)
+	req, ok := certificateChainRequestFrom(fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: CertificateChainRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
@@ -1994,7 +1998,7 @@ func (o *OperationalCredentials) handleCertificateChainRequest(ctx context.Conte
 }
 
 func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(CSRRequest)
+	req, ok := csrRequestFrom(fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: CSRRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
@@ -2204,7 +2208,7 @@ func hkdfSHA256(ikm, salt, info []byte, length int) ([]byte, error) {
 }
 
 func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (any, error) { //nolint:funlen,gocyclo // single-purpose NOC install handler with many validation/crypto branches
-	req, ok := fields.(AddNOCRequest)
+	req, ok := addNOCRequestFrom(fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: AddNOCRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
@@ -2674,7 +2678,7 @@ func validateUpdateNOCCert(fab store.FabricRecord, priv *ecdsa.PrivateKey, nocVa
 }
 
 func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any) (any, error) { //nolint:funlen // matter.js updateNoc's validation sequence, step by step
-	req, ok := fields.(UpdateNOCRequest)
+	req, ok := updateNOCRequestFrom(fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: UpdateNOCRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
@@ -2840,7 +2844,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 }
 
 func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(UpdateFabricLabelRequest)
+	req, ok := updateFabricLabelRequestFrom(fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: UpdateFabricLabelRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
@@ -2951,7 +2955,7 @@ func opcredsFabricReadFailure(cmd string, idx datatype.FabricIndex, err, notFoun
 }
 
 func (o *OperationalCredentials) handleRemoveFabric(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(RemoveFabricRequest)
+	req, ok := removeFabricRequestFrom(fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: RemoveFabricRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
@@ -3064,7 +3068,7 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 }
 
 func (o *OperationalCredentials) handleAddTrustedRootCertificate(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(AddTrustedRootCertificateRequest)
+	req, ok := addTrustedRootCertificateRequestFrom(fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: AddTrustedRootCertificateRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}

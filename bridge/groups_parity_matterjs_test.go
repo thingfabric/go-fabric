@@ -21,6 +21,8 @@ import (
 	"slices"
 	"testing"
 
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
@@ -223,23 +225,23 @@ func checkGroupsFixture(t *testing.T, f groupWireFixture) {
 	status := im.StatusCode(fx.Status)
 	switch f.Command {
 	case "AddGroup":
-		if got := decoded(0x00); got != (mattercore.AddGroupRequest{GroupID: fx.GroupID, GroupName: fx.GroupName}) {
+		if got := decoded(0x00); got != (groupsdef.AddGroupRequest{GroupId: fx.GroupID, GroupName: fx.GroupName}) {
 			t.Fatalf("decoded %+v", got)
 		}
 	case "AddGroupIfIdentifying":
-		if got := decoded(0x05); got != (mattercore.AddGroupIfIdentifyingRequest{GroupID: fx.GroupID, GroupName: fx.GroupName}) {
+		if got := decoded(0x05); got != (groupsdef.AddGroupIfIdentifyingRequest{GroupId: fx.GroupID, GroupName: fx.GroupName}) {
 			t.Fatalf("decoded %+v", got)
 		}
 	case "ViewGroup":
-		if got := decoded(0x01); got != (mattercore.ViewGroupRequest{GroupID: fx.GroupID}) {
+		if got := decoded(0x01); got != (groupsdef.ViewGroupRequest{GroupId: fx.GroupID}) {
 			t.Fatalf("decoded %+v", got)
 		}
 	case "RemoveGroup":
-		if got := decoded(0x03); got != (mattercore.RemoveGroupRequest{GroupID: fx.GroupID}) {
+		if got := decoded(0x03); got != (groupsdef.RemoveGroupRequest{GroupId: fx.GroupID}) {
 			t.Fatalf("decoded %+v", got)
 		}
 	case "GetGroupMembership":
-		got, ok := decoded(0x02).(mattercore.GetGroupMembershipRequest)
+		got, ok := decoded(0x02).(groupsdef.GetGroupMembershipRequest)
 		if !ok || !slices.Equal(got.GroupList, fx.GroupList) || got.GroupList == nil {
 			t.Fatalf("decoded %+v", got)
 		}

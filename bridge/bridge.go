@@ -274,6 +274,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
@@ -2267,7 +2268,7 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) {
 			}
 			for _, attr := range []uint32{0x0000, 0x0001, 0x0002} {
 				mgr.OnAttributeChanged(im.ConcreteAttributePath{
-					Endpoint: 0, Cluster: administratorCommissioningClusterID, Attribute: datatype.AttributeID(attr),
+					Endpoint: 0, Cluster: admincommdef.ClusterID, Attribute: datatype.AttributeID(attr),
 					HasEndpoint: true, HasCluster: true, HasAttribute: true,
 				})
 			}

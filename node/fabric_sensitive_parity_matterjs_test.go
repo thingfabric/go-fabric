@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -279,8 +281,8 @@ var populate = map[string]func(ep datatype.EndpointNumber, srv contract.ClusterS
 // set of its own and an auxiliary ACL, once.
 func joinGroupcast(ep datatype.EndpointNumber, srv contract.ClusterServer) error {
 	use := true
-	_, err := srv.MatterInvoke(commandAs(1, ep, core.GroupcastClusterID, 0x00), 0x00, core.JoinGroupRequest{
-		GroupID: 0x0101, Endpoints: []datatype.EndpointNumber{1}, KeySetID: 0x0101, Key: make([]byte, 16), UseAuxiliaryACL: &use,
+	_, err := srv.MatterInvoke(commandAs(1, ep, core.GroupcastClusterID, 0x00), 0x00, groupcastdef.JoinGroupRequest{
+		GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 0x0101, Key: new(make([]byte, 16)), UseAuxiliaryAcl: &use,
 	})
 	return err
 }

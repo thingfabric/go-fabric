@@ -42,7 +42,7 @@ const (
 // VVSC only on a fabric without ICAC (InvalidCommand), a statement of 0
 // (clears) or 85 bytes (ConstraintError otherwise), an empty VVSC clears.
 func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(SetVidVerificationStatementRequest)
+	req, ok := setVidVerificationStatementRequestFrom(fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: SetVidVerificationStatementRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
@@ -85,7 +85,7 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 // an UpdateNOC that replaces the ICAC does not land between the check and
 // the write. matter.js runs the handler on one thread
 // (OperationalCredentialsServer.ts:505-524 at db91886c).
-func (o *OperationalCredentials) storeVIDData(ctx context.Context, fabricIndex datatype.FabricIndex, req *SetVidVerificationStatementRequest) error {
+func (o *OperationalCredentials) storeVIDData(ctx context.Context, fabricIndex datatype.FabricIndex, req *setVidVerificationStatementRequest) error {
 	o.nocMu.Lock()
 	defer o.nocMu.Unlock()
 	if req.HasVvsc {
@@ -139,7 +139,7 @@ func (o *OperationalCredentials) storeVIDData(ctx context.Context, fabricIndex d
 // the fabric must exist (ConstraintError); the response signs
 // VendorIdVerification.dataToSign with the fabric's operational key.
 func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(SignVidVerificationRequest)
+	req, ok := signVidVerificationRequestFrom(fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: SignVidVerificationRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}

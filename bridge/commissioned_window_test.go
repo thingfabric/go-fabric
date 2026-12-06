@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -50,7 +52,7 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			// CASE session CommissioningComplete arrives. An arm over CASE
 			// while the window is open is BusyWithOtherAdmin (#4602).
 			pase := im.WithAuthModePASE(im.WithFabricFilter(ctx, false, 0))
-			if r, err := gc.MatterInvoke(pase, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || r.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+			if r, err := gc.MatterInvoke(pase, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || r.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("ArmFailSafe over PASE: %v %+v", err, r)
 			}
 			gc.SetCurrentFabric(1)
@@ -84,7 +86,7 @@ func TestWindowTransitionsReachSubscribers(t *testing.T) {
 			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{
 				HasEndpoint: true, HasCluster: true, HasAttribute: true,
-				Endpoint: 0, Cluster: administratorCommissioningClusterID, Attribute: 0x0000,
+				Endpoint: 0, Cluster: admincommdef.ClusterID, Attribute: 0x0000,
 			}},
 		}); err != nil {
 			t.Fatal(err)

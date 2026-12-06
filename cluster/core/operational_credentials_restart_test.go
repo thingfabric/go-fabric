@@ -17,13 +17,14 @@ import (
 	"sync"
 	"testing"
 
+	_ "modernc.org/sqlite"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
-
-	_ "modernc.org/sqlite"
 )
 
 // restartStore is what the restart tests read and write: the cluster's
@@ -244,22 +245,22 @@ func commissionTestFabricTolerant(ctx context.Context, t *testing.T, oc *core.Op
 
 // prepareAddNOC runs AddTrustedRootCertificate and CSRRequest on oc and
 // returns the AddNOC request for a NOC minted over the pending key.
-func prepareAddNOC(ctx context.Context, t *testing.T, oc *core.OperationalCredentials) core.AddNOCRequest {
+func prepareAddNOC(ctx context.Context, t *testing.T, oc *core.OperationalCredentials) opcredsdef.AddNocRequest {
 	t.Helper()
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	rootRaw := buildCoreSignedCert(t, rootPriv, true, rootPriv)
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw}); err != nil {
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 	pendingPub := issueCSRPendingPubKey(ctx, t, oc, false)
-	return core.AddNOCRequest{
-		NOCValue:         buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
-		IPKValue:         make([]byte, 16),
+	return opcredsdef.AddNocRequest{
+		NocValue:         buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
+		IpkValue:         make([]byte, 16),
 		CaseAdminSubject: 0xABCD,
-		AdminVendorID:    0x1234,
+		AdminVendorId:    0x1234,
 	}
 }
 
@@ -331,7 +332,7 @@ func testRestartRevertsUpdateNOC(t *testing.T, open func(*testing.T) restartStor
 			cs.crashAfter = start + crashAfter
 		}
 		cs.mu.Unlock()
-		_, _ = oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
+		_, _ = oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 		cs.mu.Lock()
 		writes = cs.writes - start
 		cs.mu.Unlock()
@@ -516,7 +517,7 @@ func TestOpcreds_LegacyMarkerRolledBackAtStart(t *testing.T) {
 			}
 			fabCtx := im.WithFabricFilter(ctx, true, fab.FabricIndex)
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
-			if resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 				t.Fatalf("UpdateNOC: %+v, %v", resp, err)
 			}
 			commitForTest(t, oc) // the upgrade marked the row committed

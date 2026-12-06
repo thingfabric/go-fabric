@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -64,7 +66,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	if light.OnOff() {
 		t.Fatal("OffWithEffect left the light on")
 	}
-	view, err := sm.MatterInvoke(ctx, 0x01, core.SceneRef{GroupID: 0, SceneID: 0})
+	view, err := sm.MatterInvoke(ctx, 0x01, scenesdef.ViewSceneRequest{GroupId: 0, SceneId: 0})
 	if err != nil {
 		t.Fatal(err)
 	}

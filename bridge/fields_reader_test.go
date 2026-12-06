@@ -12,6 +12,11 @@ import (
 	"errors"
 	"testing"
 
+	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -20,7 +25,6 @@ import (
 	// Linked so the LevelControl Step case runs against the registry the
 	// reference daemon has.
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -75,210 +79,6 @@ func TestDrainContainer_Nested(t *testing.T) {
 	})
 	if err := drainContainer(dec); err != nil {
 		t.Fatalf("drainContainer nested: %v", err)
-	}
-}
-
-// ─── decodeArmFailSafeRequest ─────────────────────────────────────────────────
-
-func TestDecodeArmFailSafeRequest(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.ContextTag(0), 60)   // ExpiryLengthSeconds
-		enc.PutUint(tlv.ContextTag(1), 1234) // Breadcrumb
-	})
-	got, err := decodeArmFailSafeRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeArmFailSafeRequest: %v", err)
-	}
-	if got.ExpiryLengthSeconds != 60 {
-		t.Errorf("ExpiryLengthSeconds: want 60, got %d", got.ExpiryLengthSeconds)
-	}
-	if got.Breadcrumb != 1234 {
-		t.Errorf("Breadcrumb: want 1234, got %d", got.Breadcrumb)
-	}
-}
-
-// ─── decodeSetRegulatoryConfigRequest ────────────────────────────────────────
-
-func TestDecodeSetRegulatoryConfigRequest(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.ContextTag(0), 2)    // NewRegulatoryConfig: 2
-		enc.PutUTF8(tlv.ContextTag(1), "DE") // CountryCode
-		enc.PutUint(tlv.ContextTag(2), 9999) // Breadcrumb
-	})
-	got, err := decodeSetRegulatoryConfigRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeSetRegulatoryConfigRequest: %v", err)
-	}
-	if got.NewRegulatoryConfig != 2 {
-		t.Errorf("NewRegulatoryConfig: want 2, got %d", got.NewRegulatoryConfig)
-	}
-	if got.Breadcrumb != 9999 {
-		t.Errorf("Breadcrumb: want 9999, got %d", got.Breadcrumb)
-	}
-}
-
-// ─── CommissioningComplete ──────────────────────────────────────────────────
-
-func TestDecodeCommissioningCompleteRequest(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(_ *tlv.Encoder) {}) // empty struct
-	v, ok, err := generalCommissioningFieldsReader(cmdPath(0x0030, 0x04), dec)
-	if err != nil || !ok {
-		t.Fatalf("CommissioningComplete: %v %v", ok, err)
-	}
-	if v != nil {
-		t.Errorf("expected nil fields, got %v", v)
-	}
-}
-
-// ─── decodeAttestationRequest ────────────────────────────────────────────────
-
-func TestDecodeAttestationRequest(t *testing.T) {
-	t.Parallel()
-	nonce := []byte{0xDE, 0xAD, 0xBE, 0xEF}
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutOctets(tlv.ContextTag(0), nonce)
-	})
-	got, err := decodeAttestationRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeAttestationRequest: %v", err)
-	}
-	if len(got.AttestationNonce) != 4 || got.AttestationNonce[0] != 0xDE {
-		t.Errorf("AttestationNonce: want %v, got %v", nonce, got.AttestationNonce)
-	}
-}
-
-// ─── decodeCertificateChainRequest ──────────────────────────────────────────
-
-func TestDecodeCertificateChainRequest(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.ContextTag(0), 1) // CertificateType: 1
-	})
-	got, err := decodeCertificateChainRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeCertificateChainRequest: %v", err)
-	}
-	if got.CertificateType != 1 {
-		t.Errorf("CertificateType: want 1, got %d", got.CertificateType)
-	}
-}
-
-// ─── decodeCSRRequest ────────────────────────────────────────────────────────
-
-func TestDecodeCSRRequest(t *testing.T) {
-	t.Parallel()
-	csrNonce := []byte{0xAA, 0xBB, 0xCC}
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutOctets(tlv.ContextTag(0), csrNonce)
-		enc.PutBool(tlv.ContextTag(1), true) // IsForUpdateNOC
-	})
-	got, err := decodeCSRRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeCSRRequest: %v", err)
-	}
-	if len(got.CSRNonce) != 3 || got.CSRNonce[0] != 0xAA {
-		t.Errorf("CSRNonce: want %v, got %v", csrNonce, got.CSRNonce)
-	}
-	if !got.IsForUpdateNOC {
-		t.Error("IsForUpdateNOC: want true, got false")
-	}
-}
-
-// ─── decodeAddNOCRequest ─────────────────────────────────────────────────────
-
-func TestDecodeAddNOCRequest(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutOctets(tlv.ContextTag(0), []byte{0x01}) // NOCValue
-		enc.PutOctets(tlv.ContextTag(1), []byte{0x02}) // ICACValue
-		enc.PutOctets(tlv.ContextTag(2), []byte{0x03}) // IPKValue
-		enc.PutUint(tlv.ContextTag(3), 555)            // CaseAdminSubject
-		enc.PutUint(tlv.ContextTag(4), 0xFFF1)         // AdminVendorID
-	})
-	got, err := decodeAddNOCRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeAddNOCRequest: %v", err)
-	}
-	if len(got.NOCValue) != 1 || got.NOCValue[0] != 0x01 {
-		t.Errorf("NOCValue unexpected: %v", got.NOCValue)
-	}
-	if got.CaseAdminSubject != 555 {
-		t.Errorf("CaseAdminSubject: want 555, got %d", got.CaseAdminSubject)
-	}
-	if got.AdminVendorID != 0xFFF1 {
-		t.Errorf("AdminVendorID: want 0xFFF1, got 0x%04X", got.AdminVendorID)
-	}
-}
-
-// ─── decodeUpdateNOCRequest ──────────────────────────────────────────────────
-
-func TestDecodeUpdateNOCRequest(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutOctets(tlv.ContextTag(0), []byte{0x0A}) // NOCValue
-		enc.PutOctets(tlv.ContextTag(1), []byte{0x0B}) // ICACValue
-	})
-	got, err := decodeUpdateNOCRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeUpdateNOCRequest: %v", err)
-	}
-	if len(got.NOCValue) != 1 || got.NOCValue[0] != 0x0A {
-		t.Errorf("NOCValue: got %v", got.NOCValue)
-	}
-	if len(got.ICACValue) != 1 || got.ICACValue[0] != 0x0B {
-		t.Errorf("ICACValue: got %v", got.ICACValue)
-	}
-}
-
-// ─── decodeUpdateFabricLabelRequest ──────────────────────────────────────────
-
-func TestDecodeUpdateFabricLabelRequest(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUTF8(tlv.ContextTag(0), "Mein Zuhause")
-	})
-	got, err := decodeUpdateFabricLabelRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeUpdateFabricLabelRequest: %v", err)
-	}
-	if got.Label != "Mein Zuhause" {
-		t.Errorf("Label: want %q, got %q", "Mein Zuhause", got.Label)
-	}
-}
-
-// ─── decodeRemoveFabricRequest ───────────────────────────────────────────────
-
-func TestDecodeRemoveFabricRequest(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.ContextTag(0), 3) // FabricIndex
-	})
-	got, err := decodeRemoveFabricRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeRemoveFabricRequest: %v", err)
-	}
-	if got.FabricIndex != 3 {
-		t.Errorf("FabricIndex: want 3, got %d", got.FabricIndex)
-	}
-}
-
-// ─── decodeAddTrustedRootCertificateRequest ───────────────────────────────────
-
-func TestDecodeAddTrustedRootCertificateRequest(t *testing.T) {
-	t.Parallel()
-	cert := []byte{0xDE, 0xCA, 0xFB, 0xAD}
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutOctets(tlv.ContextTag(0), cert)
-	})
-	got, err := decodeAddTrustedRootCertificateRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeAddTrustedRootCertificateRequest: %v", err)
-	}
-	if len(got.RootCACertificate) != 4 || got.RootCACertificate[0] != 0xDE {
-		t.Errorf("RootCACertificate: got %v", got.RootCACertificate)
 	}
 }
 
@@ -431,7 +231,7 @@ func TestCommandFieldsReader_ArmFailSafe(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commandFieldsReader ArmFailSafe: %v", err)
 	}
-	req, ok := v.(mattercore.ArmFailSafeRequest)
+	req, ok := v.(gencommdef.ArmFailSafeRequest)
 	if !ok {
 		t.Fatalf("expected ArmFailSafeRequest, got %T", v)
 	}
@@ -455,7 +255,7 @@ func TestCommandFieldsReader_RemoveFabric(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commandFieldsReader RemoveFabric: %v", err)
 	}
-	req, ok := v.(mattercore.RemoveFabricRequest)
+	req, ok := v.(opcredsdef.RemoveFabricRequest)
 	if !ok {
 		t.Fatalf("expected RemoveFabricRequest, got %T", v)
 	}
@@ -479,7 +279,7 @@ func TestCommandFieldsReader_UpdateFabricLabel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commandFieldsReader UpdateFabricLabel: %v", err)
 	}
-	req, ok := v.(mattercore.UpdateFabricLabelRequest)
+	req, ok := v.(opcredsdef.UpdateFabricLabelRequest)
 	if !ok {
 		t.Fatalf("expected UpdateFabricLabelRequest, got %T", v)
 	}
@@ -617,12 +417,12 @@ func TestCommandFieldsReader_AddNOC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commandFieldsReader AddNOC: %v", err)
 	}
-	req, ok := v.(mattercore.AddNOCRequest)
+	req, ok := v.(opcredsdef.AddNocRequest)
 	if !ok {
 		t.Fatalf("expected AddNOCRequest, got %T", v)
 	}
-	if req.AdminVendorID != 0xFFF1 {
-		t.Errorf("AdminVendorID: want 0xFFF1, got 0x%04X", req.AdminVendorID)
+	if req.AdminVendorId != 0xFFF1 {
+		t.Errorf("AdminVendorID: want 0xFFF1, got 0x%04X", req.AdminVendorId)
 	}
 }
 
@@ -641,7 +441,7 @@ func TestCommandFieldsReader_UpdateNOC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commandFieldsReader UpdateNOC: %v", err)
 	}
-	if _, ok := v.(mattercore.UpdateNOCRequest); !ok {
+	if _, ok := v.(opcredsdef.UpdateNocRequest); !ok {
 		t.Fatalf("expected UpdateNOCRequest, got %T", v)
 	}
 }
@@ -661,7 +461,7 @@ func TestCommandFieldsReader_AddTrustedRootCertificate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commandFieldsReader AddTrustedRootCertificate: %v", err)
 	}
-	if _, ok := v.(mattercore.AddTrustedRootCertificateRequest); !ok {
+	if _, ok := v.(opcredsdef.AddTrustedRootCertificateRequest); !ok {
 		t.Fatalf("expected AddTrustedRootCertificateRequest, got %T", v)
 	}
 }
@@ -682,7 +482,7 @@ func TestCommandFieldsReader_CSR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commandFieldsReader CSR: %v", err)
 	}
-	if _, ok := v.(mattercore.CSRRequest); !ok {
+	if _, ok := v.(opcredsdef.CsrRequestRequest); !ok {
 		t.Fatalf("expected CSRRequest, got %T", v)
 	}
 }
@@ -702,7 +502,7 @@ func TestCommandFieldsReader_Attestation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commandFieldsReader Attestation: %v", err)
 	}
-	if _, ok := v.(mattercore.AttestationRequest); !ok {
+	if _, ok := v.(opcredsdef.AttestationRequestRequest); !ok {
 		t.Fatalf("expected AttestationRequest, got %T", v)
 	}
 }
@@ -722,7 +522,7 @@ func TestCommandFieldsReader_CertificateChain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commandFieldsReader CertificateChain: %v", err)
 	}
-	if _, ok := v.(mattercore.CertificateChainRequest); !ok {
+	if _, ok := v.(opcredsdef.CertificateChainRequestRequest); !ok {
 		t.Fatalf("expected CertificateChainRequest, got %T", v)
 	}
 }
@@ -744,43 +544,8 @@ func TestCommandFieldsReader_SetRegulatoryConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commandFieldsReader SetRegulatoryConfig: %v", err)
 	}
-	if _, ok := v.(mattercore.SetRegulatoryConfigRequest); !ok {
+	if _, ok := v.(gencommdef.SetRegulatoryConfigRequest); !ok {
 		t.Fatalf("expected SetRegulatoryConfigRequest, got %T", v)
-	}
-}
-
-// TestDecodeSetRegulatoryConfigRequest_NonContextTagSkipped verifies that a
-// non-context-tag element inside SetRegulatoryConfig request is silently skipped.
-func TestDecodeSetRegulatoryConfigRequest_NonContextTagSkipped(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.AnonymousTag(), 0xFF) // non-context tag → continue
-		enc.PutUint(tlv.ContextTag(0), 1)     // NewRegulatoryConfig
-	})
-	got, err := decodeSetRegulatoryConfigRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeSetRegulatoryConfigRequest: %v", err)
-	}
-	if got.NewRegulatoryConfig != 1 {
-		t.Errorf("NewRegulatoryConfig: want 1, got %d", got.NewRegulatoryConfig)
-	}
-}
-
-// TestDecodeAddNOCRequest_NonContextTagSkipped verifies that a non-context-tag
-// element inside an AddNOC request is silently skipped.
-func TestDecodeAddNOCRequest_NonContextTagSkipped(t *testing.T) {
-	t.Parallel()
-	noc := []byte{0x01}
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.AnonymousTag(), 0xFF) // non-context tag → continue
-		enc.PutOctets(tlv.ContextTag(0), noc)
-	})
-	got, err := decodeAddNOCRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeAddNOCRequest: %v", err)
-	}
-	if len(got.NOCValue) != 1 || got.NOCValue[0] != 0x01 {
-		t.Errorf("NOCValue: want [0x01], got %v", got.NOCValue)
 	}
 }
 
@@ -788,130 +553,6 @@ func TestDecodeAddNOCRequest_NonContextTagSkipped(t *testing.T) {
 // Each decode* function has an `if el.Tag.Kind != TagKindContext { continue }`
 // guard. The tests below pass an anonymous-tag element first so that guard is
 // exercised, then the end-container so the function returns cleanly.
-
-func TestDecodeArmFailSafeRequest_NonContextTagSkipped(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.AnonymousTag(), 0xFF) // non-context tag → continue
-		enc.PutUint(tlv.ContextTag(0), 30)    // ExpiryLengthSeconds
-	})
-	got, err := decodeArmFailSafeRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeArmFailSafeRequest: %v", err)
-	}
-	if got.ExpiryLengthSeconds != 30 {
-		t.Errorf("ExpiryLengthSeconds: want 30, got %d", got.ExpiryLengthSeconds)
-	}
-}
-
-func TestDecodeAttestationRequest_NonContextTagSkipped(t *testing.T) {
-	t.Parallel()
-	nonce := []byte{0xAA, 0xBB}
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.AnonymousTag(), 0xFF) // non-context tag → continue
-		enc.PutOctets(tlv.ContextTag(0), nonce)
-	})
-	got, err := decodeAttestationRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeAttestationRequest: %v", err)
-	}
-	if len(got.AttestationNonce) != 2 || got.AttestationNonce[0] != 0xAA {
-		t.Errorf("AttestationNonce: want %v, got %v", nonce, got.AttestationNonce)
-	}
-}
-
-func TestDecodeCertificateChainRequest_NonContextTagSkipped(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.AnonymousTag(), 0xFF) // non-context tag → continue
-		enc.PutUint(tlv.ContextTag(0), 2)     // CertificateType
-	})
-	got, err := decodeCertificateChainRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeCertificateChainRequest: %v", err)
-	}
-	if got.CertificateType != 2 {
-		t.Errorf("CertificateType: want 2, got %d", got.CertificateType)
-	}
-}
-
-func TestDecodeCSRRequest_NonContextTagSkipped(t *testing.T) {
-	t.Parallel()
-	nonce := []byte{0xCC, 0xDD}
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.AnonymousTag(), 0xFF) // non-context tag → continue
-		enc.PutOctets(tlv.ContextTag(0), nonce)
-	})
-	got, err := decodeCSRRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeCSRRequest: %v", err)
-	}
-	if len(got.CSRNonce) != 2 || got.CSRNonce[0] != 0xCC {
-		t.Errorf("CSRNonce: want %v, got %v", nonce, got.CSRNonce)
-	}
-}
-
-func TestDecodeUpdateNOCRequest_NonContextTagSkipped(t *testing.T) {
-	t.Parallel()
-	noc := []byte{0x01, 0x02}
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.AnonymousTag(), 0xFF) // non-context tag → continue
-		enc.PutOctets(tlv.ContextTag(0), noc)
-	})
-	got, err := decodeUpdateNOCRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeUpdateNOCRequest: %v", err)
-	}
-	if len(got.NOCValue) != 2 || got.NOCValue[0] != 0x01 {
-		t.Errorf("NOCValue: want %v, got %v", noc, got.NOCValue)
-	}
-}
-
-func TestDecodeUpdateFabricLabelRequest_NonContextTagSkipped(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.AnonymousTag(), 0xFF) // non-context tag → continue
-		enc.PutUTF8(tlv.ContextTag(0), "MyFabric")
-	})
-	got, err := decodeUpdateFabricLabelRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeUpdateFabricLabelRequest: %v", err)
-	}
-	if got.Label != "MyFabric" {
-		t.Errorf("Label: want MyFabric, got %q", got.Label)
-	}
-}
-
-func TestDecodeRemoveFabricRequest_NonContextTagSkipped(t *testing.T) {
-	t.Parallel()
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.AnonymousTag(), 0xFF) // non-context tag → continue
-		enc.PutUint(tlv.ContextTag(0), 3)     // FabricIndex
-	})
-	got, err := decodeRemoveFabricRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeRemoveFabricRequest: %v", err)
-	}
-	if got.FabricIndex != 3 {
-		t.Errorf("FabricIndex: want 3, got %d", got.FabricIndex)
-	}
-}
-
-func TestDecodeAddTrustedRootCertificateRequest_NonContextTagSkipped(t *testing.T) {
-	t.Parallel()
-	cert := []byte{0xEE, 0xFF}
-	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.AnonymousTag(), 0xFF) // non-context tag → continue
-		enc.PutOctets(tlv.ContextTag(0), cert)
-	})
-	got, err := decodeAddTrustedRootCertificateRequest(dec)
-	if err != nil {
-		t.Fatalf("decodeAddTrustedRootCertificateRequest: %v", err)
-	}
-	if len(got.RootCACertificate) != 2 || got.RootCACertificate[0] != 0xEE {
-		t.Errorf("RootCACertificate: want %v, got %v", cert, got.RootCACertificate)
-	}
-}
 
 // ─── MoveToLevel through the generated definition ─────────────────────────────
 
@@ -1180,86 +821,6 @@ func TestDecodeGenericTagMap_DecNextError(t *testing.T) {
 	}
 }
 
-func TestDecodeArmFailSafeRequest_DecNextError(t *testing.T) {
-	t.Parallel()
-	_, err := decodeArmFailSafeRequest(truncatedContextTagDec())
-	if err == nil {
-		t.Error("decodeArmFailSafeRequest truncated: want error, got nil")
-	}
-}
-
-func TestDecodeSetRegulatoryConfigRequest_DecNextError(t *testing.T) {
-	t.Parallel()
-	_, err := decodeSetRegulatoryConfigRequest(truncatedContextTagDec())
-	if err == nil {
-		t.Error("decodeSetRegulatoryConfigRequest truncated: want error, got nil")
-	}
-}
-
-func TestDecodeAttestationRequest_DecNextError(t *testing.T) {
-	t.Parallel()
-	_, err := decodeAttestationRequest(truncatedContextTagDec())
-	if err == nil {
-		t.Error("decodeAttestationRequest truncated: want error, got nil")
-	}
-}
-
-func TestDecodeCertificateChainRequest_DecNextError(t *testing.T) {
-	t.Parallel()
-	_, err := decodeCertificateChainRequest(truncatedContextTagDec())
-	if err == nil {
-		t.Error("decodeCertificateChainRequest truncated: want error, got nil")
-	}
-}
-
-func TestDecodeCSRRequest_DecNextError(t *testing.T) {
-	t.Parallel()
-	_, err := decodeCSRRequest(truncatedContextTagDec())
-	if err == nil {
-		t.Error("decodeCSRRequest truncated: want error, got nil")
-	}
-}
-
-func TestDecodeAddNOCRequest_DecNextError(t *testing.T) {
-	t.Parallel()
-	_, err := decodeAddNOCRequest(truncatedContextTagDec())
-	if err == nil {
-		t.Error("decodeAddNOCRequest truncated: want error, got nil")
-	}
-}
-
-func TestDecodeUpdateNOCRequest_DecNextError(t *testing.T) {
-	t.Parallel()
-	_, err := decodeUpdateNOCRequest(truncatedContextTagDec())
-	if err == nil {
-		t.Error("decodeUpdateNOCRequest truncated: want error, got nil")
-	}
-}
-
-func TestDecodeUpdateFabricLabelRequest_DecNextError(t *testing.T) {
-	t.Parallel()
-	_, err := decodeUpdateFabricLabelRequest(truncatedContextTagDec())
-	if err == nil {
-		t.Error("decodeUpdateFabricLabelRequest truncated: want error, got nil")
-	}
-}
-
-func TestDecodeRemoveFabricRequest_DecNextError(t *testing.T) {
-	t.Parallel()
-	_, err := decodeRemoveFabricRequest(truncatedContextTagDec())
-	if err == nil {
-		t.Error("decodeRemoveFabricRequest truncated: want error, got nil")
-	}
-}
-
-func TestDecodeAddTrustedRootCertificateRequest_DecNextError(t *testing.T) {
-	t.Parallel()
-	_, err := decodeAddTrustedRootCertificateRequest(truncatedContextTagDec())
-	if err == nil {
-		t.Error("decodeAddTrustedRootCertificateRequest truncated: want error, got nil")
-	}
-}
-
 // TestDrainContainer_DecNextError verifies that drainContainer propagates a
 // decoder error encountered mid-drain.
 func TestDrainContainer_DecNextError(t *testing.T) {
@@ -1332,12 +893,12 @@ func TestCommandFieldsReader_OpenCommissioningWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commandFieldsReader OpenCommissioningWindow: %v", err)
 	}
-	p, ok := v.(wire.OpenWindowParams)
+	p, ok := v.(admincommdef.OpenCommissioningWindowRequest)
 	if !ok {
-		t.Fatalf("expected wire.OpenWindowParams, got %T", v)
+		t.Fatalf("expected the generated OpenCommissioningWindowRequest, got %T", v)
 	}
-	if p.CommissioningTimeoutSeconds != 600 || p.Discriminator != 3840 || p.Iterations != 10000 ||
-		!bytes.Equal(p.PAKEPasscodeVerifier, verifier) || !bytes.Equal(p.Salt, salt) {
+	if p.CommissioningTimeout != 600 || p.Discriminator != 3840 || p.Iterations != 10000 ||
+		!bytes.Equal(p.PakePasscodeVerifier, verifier) || !bytes.Equal(p.Salt, salt) {
 		t.Errorf("decoded %+v", p)
 	}
 
@@ -1360,7 +921,7 @@ func TestCommandFieldsReader_OpenCommissioningWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a 13-bit discriminator: %v, want it decoded for the handler", err)
 	}
-	if p, ok := v.(wire.OpenWindowParams); !ok || p.Discriminator != 4096 {
+	if p, ok := v.(admincommdef.OpenCommissioningWindowRequest); !ok || p.Discriminator != 4096 {
 		t.Errorf("a 13-bit discriminator decoded as %+v", v)
 	}
 }

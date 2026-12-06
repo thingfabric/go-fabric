@@ -17,23 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// handReadForms are the 33 (cluster, command) requests a bridge hand reader
-// decodes into a cluster/core form, as the P2-H post-read measured them
-// (fable-post-H-C2.md A3: 10 judged by name coincidence, 23 not).
-var handReadForms = []string{
-	"GeneralCommissioning.ArmFailSafe", "GeneralCommissioning.SetRegulatoryConfig",
-	"OperationalCredentials.AttestationRequest", "OperationalCredentials.CertificateChainRequest",
-	"OperationalCredentials.CsrRequest", "OperationalCredentials.AddNoc", "OperationalCredentials.UpdateNoc",
-	"OperationalCredentials.UpdateFabricLabel", "OperationalCredentials.RemoveFabric",
-	"OperationalCredentials.AddTrustedRootCertificate", "OperationalCredentials.SetVidVerificationStatement",
-	"OperationalCredentials.SignVidVerificationRequest",
-	"AdministratorCommissioning.OpenCommissioningWindow",
-	"Groups.AddGroup", "Groups.ViewGroup", "Groups.GetGroupMembership", "Groups.RemoveGroup", "Groups.AddGroupIfIdentifying",
-	"GroupKeyManagement.KeySetRead", "GroupKeyManagement.KeySetRemove",
-	"Groupcast.JoinGroup", "Groupcast.LeaveGroup", "Groupcast.UpdateGroupKey", "Groupcast.ConfigureAuxiliaryAcl", "Groupcast.GroupcastTesting",
-	"ScenesManagement.AddScene", "ScenesManagement.ViewScene", "ScenesManagement.RemoveScene", "ScenesManagement.RemoveAllScenes",
-	"ScenesManagement.StoreScene", "ScenesManagement.RecallScene", "ScenesManagement.GetSceneMembership", "ScenesManagement.CopyScene",
-}
+// handReadForms are the requests a bridge hand reader still decodes into a
+// cluster/core form: AddScene alone since O6 moved the other 32 of the
+// P2-H post-read's 33 (fable-post-H-C2.md A3) onto their definitions
+// (notes/review/read-core-readers-inventory.md).
+var handReadForms = []string{"ScenesManagement.AddScene"}
 
 // TestEveryHandReadRequestIsJudgedInItsGeneratedForm (A3 of the P2-H
 // post-read, decision 339): every request a hand reader decodes reaches
@@ -46,9 +34,9 @@ func TestEveryHandReadRequestIsJudgedInItsGeneratedForm(t *testing.T) {
 	t.Parallel()
 	var got []string
 	for _, cluster := range []uint32{0x0030, 0x003E, 0x003C, 0x0004, 0x003F, 0x0065, 0x0062} {
-		def, _ := handReader(im.ConcreteCommandPath{Cluster: datatype.ClusterID(cluster)})
+		def := spec.Lookup(datatype.ClusterID(cluster))
 		if def == nil {
-			t.Fatalf("cluster 0x%04X has no hand reader", cluster)
+			t.Fatalf("cluster 0x%04X has no definition", cluster)
 		}
 		for ci := range def.Commands {
 			cmd := &def.Commands[ci]

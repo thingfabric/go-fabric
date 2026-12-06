@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/datatype"
@@ -130,30 +132,30 @@ func checkGroupcastCommandFixture(t *testing.T, f groupcastWireFixture) {
 	}
 	switch f.Element {
 	case "JoinGroup":
-		got := decoded(0x00).(mattercore.JoinGroupRequest)
-		if got.GroupID != fx.GroupID || !slices.Equal(got.Endpoints, fx.Endpoints) || got.KeySetID != fx.KeySetID ||
-			!slices.Equal(got.Key, hexBytes(t, fx.Key)) || (got.Key == nil) != (fx.Key == "") ||
-			!eqPtr(got.UseAuxiliaryACL, fx.UseAuxiliaryACL) || !eqPtr(got.ReplaceEndpoints, fx.ReplaceEndpoints) || !eqPtr(got.McastAddrPolicy, fx.McastAddrPolicy) {
+		got := decoded(0x00).(groupcastdef.JoinGroupRequest)
+		if got.GroupId != fx.GroupID || !slices.Equal(got.Endpoints, fx.Endpoints) || got.KeySetId != fx.KeySetID ||
+			!slices.Equal(derefBytes(got.Key), hexBytes(t, fx.Key)) || (got.Key == nil) != (fx.Key == "") ||
+			!eqPtr(got.UseAuxiliaryAcl, fx.UseAuxiliaryACL) || !eqPtr(got.ReplaceEndpoints, fx.ReplaceEndpoints) || !eqPolicy(got.McastAddrPolicy, fx.McastAddrPolicy) {
 			t.Fatalf("decoded %+v, want %+v", got, fx)
 		}
 	case "LeaveGroup":
-		got := decoded(0x01).(mattercore.LeaveGroupRequest)
-		if got.GroupID != fx.GroupID || got.HasEndpoints != (fx.Endpoints != nil) || !slices.Equal(got.Endpoints, fx.Endpoints) {
+		got := decoded(0x01).(groupcastdef.LeaveGroupRequest)
+		if got.GroupId != fx.GroupID || (got.Endpoints != nil) != (fx.Endpoints != nil) || (got.Endpoints != nil && !slices.Equal(*got.Endpoints, fx.Endpoints)) {
 			t.Fatalf("decoded %+v, want %+v", got, fx)
 		}
 	case "UpdateGroupKey":
-		got := decoded(0x03).(mattercore.UpdateGroupKeyRequest)
-		if got.GroupID != fx.GroupID || got.KeySetID != fx.KeySetID || !slices.Equal(got.Key, hexBytes(t, fx.Key)) {
+		got := decoded(0x03).(groupcastdef.UpdateGroupKeyRequest)
+		if got.GroupId != fx.GroupID || got.KeySetId != fx.KeySetID || !slices.Equal(derefBytes(got.Key), hexBytes(t, fx.Key)) {
 			t.Fatalf("decoded %+v, want %+v", got, fx)
 		}
 	case "ConfigureAuxiliaryAcl":
-		got := decoded(0x04).(mattercore.ConfigureAuxiliaryACLRequest)
-		if got.GroupID != fx.GroupID || got.UseAuxiliaryACL != *fx.UseAuxiliaryACL {
+		got := decoded(0x04).(groupcastdef.ConfigureAuxiliaryAclRequest)
+		if got.GroupId != fx.GroupID || got.UseAuxiliaryAcl != *fx.UseAuxiliaryACL {
 			t.Fatalf("decoded %+v, want %+v", got, fx)
 		}
 	case "GroupcastTesting":
-		got := decoded(0x05).(mattercore.GroupcastTestingRequest)
-		if got.TestOperation != fx.TestOperation || !eqPtr(got.DurationSeconds, fx.DurationSeconds) {
+		got := decoded(0x05).(groupcastdef.GroupcastTestingRequest)
+		if uint8(got.TestOperation) != fx.TestOperation || !eqPtr(got.DurationSeconds, fx.DurationSeconds) {
 			t.Fatalf("decoded %+v, want %+v", got, fx)
 		}
 	case "LeaveGroupResponse":
@@ -380,4 +382,20 @@ func checkGroupcastEventFixture(t *testing.T, f groupcastWireFixture) {
 	default:
 		t.Fatalf("unknown event %s", f.Element)
 	}
+}
+
+// derefBytes is *p, nil for nil.
+func derefBytes(p *[]byte) []byte {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+// eqPolicy compares a decoded McastAddrPolicy with the fixture's.
+func eqPolicy(got *groupcastdef.MulticastAddrPolicyEnum, want *uint8) bool {
+	if got == nil || want == nil {
+		return got == nil && want == nil
+	}
+	return uint8(*got) == *want
 }

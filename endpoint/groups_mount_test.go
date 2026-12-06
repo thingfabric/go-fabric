@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	onoffsrv "thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
@@ -316,7 +318,7 @@ func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 		t.Fatal("the OnOff server has no scenes port after the mount")
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	if _, err := scenes.MatterInvoke(ctx, 0x04, mattercore.SceneRef{GroupID: 0, SceneID: 1}); err != nil {
+	if _, err := scenes.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}
 	valid := func() bool {
@@ -371,7 +373,7 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 			t.Fatal("no stack ScenesManagement server")
 		}
 		ctx := im.WithFabricFilter(context.Background(), true, 1)
-		if _, err := scenes.MatterInvoke(ctx, 0x04, mattercore.SceneRef{GroupID: 0, SceneID: 1}); err != nil {
+		if _, err := scenes.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 			t.Fatal(err)
 		}
 		valid := func() bool {

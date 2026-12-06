@@ -8,7 +8,8 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -27,7 +28,7 @@ func TestClosedGeneralCommissioningArmsNothing(t *testing.T) {
 	for name, c := range map[string]context.Context{"CASE": im.WithFabricFilter(ctx, false, 2), "PASE": ctx} {
 		// FAILURE: the error names no other status (this module's rule
 		// for a stopping node; no reference read for it).
-		if _, err := gc.MatterInvoke(c, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err == nil || errors.As(err, new(im.StatusCodeError)) {
+		if _, err := gc.MatterInvoke(c, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err == nil || errors.As(err, new(im.StatusCodeError)) {
 			t.Errorf("ArmFailSafe over %s on a closed server: %v, want FAILURE", name, err)
 		}
 	}
@@ -40,7 +41,7 @@ func TestClosedGeneralCommissioningArmsNothing(t *testing.T) {
 	if gc.FailSafeArmed() {
 		t.Error("a closed server's fail-safe is armed")
 	}
-	if _, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{}); err != nil {
+	if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{}); err != nil {
 		t.Errorf("a disarm on a closed server: %v", err)
 	}
 }

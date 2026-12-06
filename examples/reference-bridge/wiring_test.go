@@ -24,6 +24,7 @@ import (
 	"time"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/ca"
@@ -76,7 +77,7 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	// CSRRequest signs over the invoking session's attestation challenge,
 	// which the bridge stamps on a real invoke.
 	csrCtx := mattercore.WithInvokeAttestationChallenge(im.WithFabricFilter(ctx, false, fabric), make([]byte, 16))
-	if _, err := root.OperationalCredentials.MatterInvoke(csrCtx, 0x04, mattercore.CSRRequest{CSRNonce: make([]byte, 32)}); err != nil {
+	if _, err := root.OperationalCredentials.MatterInvoke(csrCtx, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 
@@ -103,11 +104,11 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ca.New: %v", err)
 	}
-	if _, err := root.OperationalCredentials.MatterInvoke(ctx, 0x0B, mattercore.AddTrustedRootCertificateRequest{RootCACertificate: authority.RootCert()}); err != nil {
+	if _, err := root.OperationalCredentials.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: authority.RootCert()}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 
-	raw, err = root.OperationalCredentials.MatterInvoke(ctx, 0x06, mattercore.AddNOCRequest{NOCValue: []byte{0x15}, IPKValue: make([]byte, 16), AdminVendorID: 0xFFF1})
+	raw, err = root.OperationalCredentials.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{NocValue: []byte{0x15}, IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1})
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}

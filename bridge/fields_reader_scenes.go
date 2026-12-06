@@ -47,64 +47,41 @@ func readScenesTree(dec *tlv.Decoder) ([]scenesNode, error) {
 	}
 }
 
-// field returns the member with context tag t.
-func field(nodes []scenesNode, t uint64) (scenesNode, bool) {
+// field returns the member with context tag t, the zero node when absent.
+func field(nodes []scenesNode, t uint64) scenesNode {
 	for _, n := range nodes {
 		if n.el.Tag.Kind == tlv.TagKindContext && uint64(n.el.Tag.Number) == t {
-			return n, true
+			return n
 		}
 	}
-	return scenesNode{}, false
+	return scenesNode{}
 }
 
 // sceneUint is the unsigned field t of nodes. The request passed its
 // definition's check (heldByDefinition): a mandatory field is present and
 // every field has its type and width (R2-P6-test-0811).
 func sceneUint(nodes []scenesNode, t uint64) uint64 {
-	n, _ := field(nodes, t)
-	return n.el.Uint
+	return field(nodes, t).el.Uint
 }
 
-// scenesFieldsReader decodes the ScenesManagement requests; ok is false for
-// a command it does not know.
+// scenesFieldsReader decodes ScenesManagement's AddScene, the one request
+// still read by hand ([handReader]); ok is false for any other command.
 func scenesFieldsReader(path im.ConcreteCommandPath, dec *tlv.Decoder) (fields any, ok bool, err error) {
-	if path.Cluster != mattercore.ScenesManagementClusterID {
+	if path.Cluster != mattercore.ScenesManagementClusterID || path.Command != 0x00 {
 		return nil, false, nil
 	}
 	nodes, err := readScenesTree(dec)
 	if err != nil {
 		return nil, true, err
 	}
+	nameNode := field(nodes, 3)
+	setsNode := field(nodes, 4)
 	//nolint:gosec // the definition held every width
-	ref := mattercore.SceneRef{GroupID: datatype.GroupID(sceneUint(nodes, 0)), SceneID: uint8(sceneUint(nodes, 1))}
-	switch path.Command {
-	case 0x00: // AddScene
-		nameNode, _ := field(nodes, 3)
-		setsNode, _ := field(nodes, 4)
-		return mattercore.AddSceneRequest{
-			GroupID: ref.GroupID, SceneID: ref.SceneID, TransitionTime: uint32(sceneUint(nodes, 2)), //nolint:gosec // the definition held the width
-			SceneName: nameNode.el.String, ExtensionFieldSets: decodeExtensionFieldSets(setsNode),
-		}, true, nil
-	case 0x01, 0x02, 0x04: // ViewScene, RemoveScene, StoreScene
-		return ref, true, nil
-	case 0x03, 0x06: // RemoveAllScenes, GetSceneMembership
-		return mattercore.SceneGroupRequest{GroupID: ref.GroupID}, true, nil
-	case 0x05: // RecallScene
-		req := mattercore.RecallSceneRequest{GroupID: ref.GroupID, SceneID: ref.SceneID}
-		if n, has := field(nodes, 2); has && !n.el.IsNull {
-			v := uint32(min(n.el.Uint, 0xFFFFFFFF)) //nolint:gosec // clamped
-			req.TransitionTime = &v
-		}
-		return req, true, nil
-	case 0x40: // CopyScene
-		//nolint:gosec // the definition held every width
-		return mattercore.CopySceneRequest{
-			CopyAllScenes: sceneUint(nodes, 0)&1 != 0,
-			GroupFrom:     datatype.GroupID(sceneUint(nodes, 1)), SceneFrom: uint8(sceneUint(nodes, 2)),
-			GroupTo: datatype.GroupID(sceneUint(nodes, 3)), SceneTo: uint8(sceneUint(nodes, 4)),
-		}, true, nil
-	}
-	return nil, false, nil
+	return mattercore.AddSceneRequest{
+		GroupID: datatype.GroupID(sceneUint(nodes, 0)), SceneID: uint8(sceneUint(nodes, 1)),
+		TransitionTime: uint32(sceneUint(nodes, 2)),
+		SceneName:      nameNode.el.String, ExtensionFieldSets: decodeExtensionFieldSets(setsNode),
+	}, true, nil
 }
 
 // decodeExtensionFieldSets reads list<ExtensionFieldSetStruct>; the
@@ -112,12 +89,12 @@ func scenesFieldsReader(path im.ConcreteCommandPath, dec *tlv.Decoder) (fields a
 func decodeExtensionFieldSets(n scenesNode) []mattercore.ExtensionFieldSet {
 	var out []mattercore.ExtensionFieldSet //nolint:prealloc // nil for an empty list, as before
 	for _, s := range n.children {
-		cid, _ := field(s.children, 0)
-		list, _ := field(s.children, 1)
+		cid := field(s.children, 0)
+		list := field(s.children, 1)
 		set := mattercore.ExtensionFieldSet{ClusterID: datatype.ClusterID(cid.el.Uint)} //nolint:gosec // cluster ids are 32-bit
 		for _, p := range list.children {
 			pair := mattercore.AttributeValuePair{}
-			a, _ := field(p.children, 0)
+			a := field(p.children, 0)
 			pair.AttributeID = datatype.AttributeID(a.el.Uint) //nolint:gosec // attribute ids are 32-bit
 			for _, v := range p.children {
 				if v.el.Tag.Kind != tlv.TagKindContext || v.el.Tag.Number < 1 || v.el.Tag.Number > 8 {

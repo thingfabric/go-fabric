@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -39,12 +40,12 @@ func TestFailedAddNOCAcksOnlyItsOwnOwedEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{RootCACertificate: buildCoreSignedCert(t, rootPriv, true, rootPriv)}); err != nil {
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: buildCoreSignedCert(t, rootPriv, true, rootPriv)}); err != nil {
 		t.Fatal(err)
 	}
 	nocRaw := buildCoreSignedCertForPubKey(t, issueCSRPendingPubKey(ctx, t, oc, false), false, rootPriv, testDefaultFabricID, testDefaultNodeID)
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue: nocRaw, IPKValue: make([]byte, 16), CaseAdminSubject: 0x0001_0203_0405_0607, AdminVendorID: 0x1234,
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+		NocValue: nocRaw, IpkValue: make([]byte, 16), CaseAdminSubject: 0x0001_0203_0405_0607, AdminVendorId: 0x1234,
 	})
 	if err != nil {
 		t.Fatal(err)

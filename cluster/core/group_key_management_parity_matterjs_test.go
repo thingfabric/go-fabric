@@ -13,6 +13,8 @@ import (
 	"slices"
 	"testing"
 
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -54,7 +56,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 		if err := write(gkm, 7, 1); err != nil {
 			t.Fatal(err)
 		}
-		resp, err := gkm.MatterInvoke(ctx, 0x01, core.KeySetReadRequest{GroupKeySetID: 7})
+		resp, err := gkm.MatterInvoke(ctx, 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -259,7 +259,7 @@ func TestGKMFailedReloadAfterARemovalFailsClosed(t *testing.T) {
 		t.Fatalf("group 5 before the removal: usable key %v, %v", ok, err)
 	}
 	mgrStore.fail.Store(true)
-	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x03, core.KeySetRemoveRequest{GroupKeySetID: 7}); err != nil {
+	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7}); err != nil {
 		t.Fatalf("KeySetRemove the store took: %v, want success", err)
 	}
 	if ok, _ := mgr.HasUsableKey(ctx, 1, 5); ok {

@@ -13,8 +13,6 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -40,28 +38,10 @@ func structDecoderW2B2b(t *testing.T, fill func(enc *tlv.Encoder)) *tlv.Decoder 
 	return dec
 }
 
-// TestSingleUint16RequestReadsOnlyContextTagZeroW2B2b: a further field
-// after GroupKeySetID, an unknown one a newer peer may send, does not
-// replace it. Kills fields_reader_groupkeys.go:40 (&& → ||).
-func TestSingleUint16RequestReadsOnlyContextTagZeroW2B2b(t *testing.T) {
-	t.Parallel()
-	dec := structDecoderW2B2b(t, func(enc *tlv.Encoder) {
-		enc.PutUint16(tlv.ContextTag(0), 5)
-		enc.PutUint16(tlv.ContextTag(1), 9)
-	})
-	v, err := decodeSingleUint16Request(dec, "KeySetRead")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if v != 5 {
-		t.Fatalf("decoded %d, want field 0's 5", v)
-	}
-}
-
 // TestScenesRequestsKeepTheirFieldsW2B2b: a member container does not end
-// the read of the fields after it, and a RecallScene TransitionTime is
-// carried when it is a value. Kills fields_reader_scenes.go:41 (!= → ==)
-// and :93 (drop !).
+// the read of the fields after it. Kills fields_reader_scenes.go:41
+// (!= → ==); RecallScene decodes through its definition now
+// (TestCoreRequestsDecodeByDefinition).
 func TestScenesRequestsKeepTheirFieldsW2B2b(t *testing.T) {
 	t.Parallel()
 	dec := structDecoderW2B2b(t, func(enc *tlv.Encoder) {
@@ -81,24 +61,6 @@ func TestScenesRequestsKeepTheirFieldsW2B2b(t *testing.T) {
 	}
 	if len(nodes[0].children) != 1 {
 		t.Fatalf("the list holds %d members, want 1", len(nodes[0].children))
-	}
-
-	recall := structDecoderW2B2b(t, func(enc *tlv.Encoder) {
-		enc.PutUint16(tlv.ContextTag(0), 1)    // GroupID
-		enc.PutUint(tlv.ContextTag(1), 2)      // SceneID
-		enc.PutUint32(tlv.ContextTag(2), 1500) // TransitionTime
-	})
-	path := im.ConcreteCommandPath{Endpoint: 1, Cluster: mattercore.ScenesManagementClusterID, Command: 0x05}
-	fields, ok, err := scenesFieldsReader(path, recall)
-	if err != nil || !ok {
-		t.Fatalf("RecallScene: ok=%v err=%v", ok, err)
-	}
-	req, isRecall := fields.(mattercore.RecallSceneRequest)
-	if !isRecall {
-		t.Fatalf("decoded %T, want RecallSceneRequest", fields)
-	}
-	if req.TransitionTime == nil || *req.TransitionTime != 1500 {
-		t.Fatalf("TransitionTime = %v, want 1500", req.TransitionTime)
 	}
 }
 

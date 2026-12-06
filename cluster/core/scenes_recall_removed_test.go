@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -42,7 +44,7 @@ func TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid(t *testing.T) 
 	}{
 		"RecallScene": {0x0101, 1, func(t *testing.T, s *core.ScenesManagement) {
 			t.Helper()
-			invoke(t, s, 0x05, core.RecallSceneRequest{GroupID: 0x0101, SceneID: 1})
+			invoke(t, s, 0x05, scenesdef.RecallSceneRequest{GroupId: 0x0101, SceneId: 1})
 		}},
 		"RecallGlobalScene": {0, 0, func(_ *testing.T, s *core.ScenesManagement) { s.RecallGlobalScene(fabric1, 1) }},
 	} {
@@ -69,7 +71,7 @@ func TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid(t *testing.T) 
 				t.Fatalf("AddScene: %v", add.Status)
 			}
 			light.during = func() {
-				if r := invoke(t, s, 0x02, core.SceneRef{GroupID: tc.group, SceneID: tc.scene}).(core.SceneStatusResponse); r.Status != im.StatusSuccess {
+				if r := invoke(t, s, 0x02, scenesdef.RemoveSceneRequest{GroupId: tc.group, SceneId: tc.scene}).(core.SceneStatusResponse); r.Status != im.StatusSuccess {
 					t.Errorf("RemoveScene during the apply: %v", r.Status)
 				}
 			}

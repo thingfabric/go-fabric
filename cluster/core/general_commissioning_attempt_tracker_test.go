@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -57,7 +59,7 @@ func newTrackedGC(t *testing.T) (*core.GeneralCommissioning, *trackerLog) {
 
 func armOver(ctx context.Context, t *testing.T, gc *core.GeneralCommissioning, expiry uint16) {
 	t.Helper()
-	resp, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: expiry})
+	resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: expiry})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +126,7 @@ func TestGeneralCommissioning_FailSafeAttemptTracker(t *testing.T) {
 		t.Parallel()
 		gc, log := newTrackedGC(t)
 		gc.SetIsCommissioningWindowOpen(func() bool { return true })
-		resp, err := gc.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+		resp, err := gc.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		if err != nil {
 			t.Fatal(err)
 		}

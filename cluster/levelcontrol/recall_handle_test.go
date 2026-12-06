@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -63,7 +65,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 		si, _ := info.([]core.SceneInfoStruct)
 		return len(si) == 1 && si[0].CurrentScene == 1 && si[0].SceneValid
 	}
-	run(0x05, core.RecallSceneRequest{GroupID: 0, SceneID: 1})
+	run(0x05, scenesdef.RecallSceneRequest{GroupId: 0, SceneId: 1})
 	if calls != 0 {
 		t.Errorf("the recall called the host's MoveToLevel handler %d times", calls)
 	}

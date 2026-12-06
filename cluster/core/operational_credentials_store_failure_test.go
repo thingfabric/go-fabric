@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -79,7 +80,7 @@ func TestUpdateFabricLabelStoreFailureIsFailure(t *testing.T) {
 	}
 	for name, flag := range map[string]*atomic.Bool{"ListFabrics": &st.failList, "UpdateFabricLabel": &st.failLabel} {
 		flag.Store(true)
-		resp, err := oc.MatterInvoke(fabricCtx(1), 0x09, core.UpdateFabricLabelRequest{Label: "kitchen"})
+		resp, err := oc.MatterInvoke(fabricCtx(1), 0x09, opcredsdef.UpdateFabricLabelRequest{Label: "kitchen"})
 		flag.Store(false)
 		if got := specserver.StatusOf(err); got != im.StatusFailure {
 			t.Errorf("UpdateFabricLabel with %s failing = %#v, %v (status %v), want FAILURE", name, resp, err, got)
@@ -89,7 +90,7 @@ func TestUpdateFabricLabelStoreFailureIsFailure(t *testing.T) {
 		}
 	}
 	// The store working again: the label is written.
-	resp, err := oc.MatterInvoke(fabricCtx(1), 0x09, core.UpdateFabricLabelRequest{Label: "kitchen"})
+	resp, err := oc.MatterInvoke(fabricCtx(1), 0x09, opcredsdef.UpdateFabricLabelRequest{Label: "kitchen"})
 	if nr, ok := resp.(core.NOCResponse); err != nil || !ok || nr.StatusCode != core.NOCStatusOK {
 		t.Fatalf("UpdateFabricLabel = %#v, %v, want OK", resp, err)
 	}
@@ -121,7 +122,7 @@ func TestUpdateNOCStoreFailureIsFailure(t *testing.T) {
 				flag = &st.failGetIdentity
 			}
 			flag.Store(true)
-			resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
+			resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 			flag.Store(false)
 			if got := specserver.StatusOf(err); got != im.StatusFailure {
 				t.Errorf("UpdateNOC with %s failing = %#v, %v (status %v), want FAILURE", which, resp, err, got)
@@ -152,12 +153,12 @@ func TestSignVIDVerificationRequestStoreFailureIsFailure(t *testing.T) {
 	sctx := core.WithInvokeAttestationChallenge(im.WithFabricFilter(ctx, true, fabricIndex), make([]byte, 16))
 	challenge := make([]byte, 32)
 	st.failGetFabric.Store(true)
-	resp, err := oc.MatterInvoke(sctx, 0x0D, core.SignVidVerificationRequest{FabricIndex: fabricIndex, ClientChallenge: challenge})
+	resp, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: challenge})
 	st.failGetFabric.Store(false)
 	if got := specserver.StatusOf(err); got != im.StatusFailure {
 		t.Errorf("SignVIDVerificationRequest with GetFabric failing = %#v, %v (status %v), want FAILURE", resp, err, got)
 	}
-	resp, err = oc.MatterInvoke(sctx, 0x0D, core.SignVidVerificationRequest{FabricIndex: fabricIndex + 1, ClientChallenge: challenge})
+	resp, err = oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex + 1, ClientChallenge: challenge})
 	if got := specserver.StatusOf(err); got != im.StatusConstraintError {
 		t.Errorf("SignVIDVerificationRequest of an unknown fabric = %#v, %v (status %v), want CONSTRAINT_ERROR", resp, err, got)
 	}

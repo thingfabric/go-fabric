@@ -234,7 +234,7 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 	t.Run("KeySetRead get fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failGet: true})
-		_, err := gkm.MatterInvoke(ctx, 0x01, core.KeySetReadRequest{GroupKeySetID: 7})
+		_, err := gkm.MatterInvoke(ctx, 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
 		if !errors.Is(err, errStoreDown) {
 			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
 		}
@@ -249,7 +249,7 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 	t.Run("KeySetRemove existence check fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failGet: true})
-		if _, err := gkm.MatterInvoke(ctx, 0x03, core.KeySetRemoveRequest{GroupKeySetID: 7}); !errors.Is(err, errStoreDown) {
+		if _, err := gkm.MatterInvoke(ctx, 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7}); !errors.Is(err, errStoreDown) {
 			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
 		}
 	})
@@ -259,7 +259,7 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 			failRemoveSet: true,
 			sets:          []mstore.GroupKeySet{{FabricIndex: 1, GroupKeySetID: 7}},
 		})
-		if _, err := gkm.MatterInvoke(ctx, 0x03, core.KeySetRemoveRequest{GroupKeySetID: 7}); !errors.Is(err, errStoreDown) {
+		if _, err := gkm.MatterInvoke(ctx, 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7}); !errors.Is(err, errStoreDown) {
 			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
 		}
 	})
@@ -439,7 +439,7 @@ func TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime(t *testing.T) {
 	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, req); err != nil {
 		t.Fatalf("KeySetWrite with two disabled slots: %v", err)
 	}
-	raw, err := gkm.MatterInvoke(fabricCtx(1), 0x01, core.KeySetReadRequest{GroupKeySetID: 7})
+	raw, err := gkm.MatterInvoke(fabricCtx(1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
 	if err != nil {
 		t.Fatalf("KeySetRead: %v", err)
 	}

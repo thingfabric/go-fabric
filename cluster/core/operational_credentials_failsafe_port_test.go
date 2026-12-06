@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -31,10 +32,10 @@ func TestOpCredsWithoutFailSafePortFailsClosed(t *testing.T) {
 		command datatype.CommandID
 		fields  any
 	}{
-		{"CSRRequest", 0x04, core.CSRRequest{CSRNonce: make([]byte, 32)}},
-		{"AddNOC", 0x06, core.AddNOCRequest{IPKValue: make([]byte, 16), AdminVendorID: 0xFFF1}},
-		{"UpdateNOC", 0x07, core.UpdateNOCRequest{}},
-		{"AddTrustedRootCertificate", 0x0B, core.AddTrustedRootCertificateRequest{}},
+		{"CSRRequest", 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}},
+		{"AddNOC", 0x06, opcredsdef.AddNocRequest{IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1}},
+		{"UpdateNOC", 0x07, opcredsdef.UpdateNocRequest{}},
+		{"AddTrustedRootCertificate", 0x0B, opcredsdef.AddTrustedRootCertificateRequest{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -71,11 +72,11 @@ func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 		fields     any
 		pendingCSR bool
 	}{
-		{"CSRRequest", 0x04, core.CSRRequest{CSRNonce: make([]byte, 32)}, false},
-		{"AddNOC", 0x06, core.AddNOCRequest{IPKValue: make([]byte, 16), AdminVendorID: 0xFFF1}, false},
-		{"UpdateNOC", 0x07, core.UpdateNOCRequest{}, false},
-		{"UpdateNOC with a CSR key left from a closed window", 0x07, core.UpdateNOCRequest{}, true},
-		{"AddTrustedRootCertificate", 0x0B, core.AddTrustedRootCertificateRequest{}, false},
+		{"CSRRequest", 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}, false},
+		{"AddNOC", 0x06, opcredsdef.AddNocRequest{IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1}, false},
+		{"UpdateNOC", 0x07, opcredsdef.UpdateNocRequest{}, false},
+		{"UpdateNOC with a CSR key left from a closed window", 0x07, opcredsdef.UpdateNocRequest{}, true},
+		{"AddTrustedRootCertificate", 0x0B, opcredsdef.AddTrustedRootCertificateRequest{}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

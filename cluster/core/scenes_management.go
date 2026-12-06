@@ -938,23 +938,23 @@ type (
 		SceneName          string
 		ExtensionFieldSets []ExtensionFieldSet
 	}
-	// SceneRef is ViewScene / RemoveScene / StoreScene (group, scene).
-	SceneRef struct {
+	// sceneRef is ViewScene / RemoveScene / StoreScene (group, scene).
+	sceneRef struct {
 		GroupID datatype.GroupID
 		SceneID uint8
 	}
-	// RecallSceneRequest is RecallScene (0x05); TransitionTime nil is null.
-	RecallSceneRequest struct {
+	// recallSceneRequest is RecallScene (0x05); TransitionTime nil is null.
+	recallSceneRequest struct {
 		GroupID        datatype.GroupID
 		SceneID        uint8
 		TransitionTime *uint32
 	}
-	// SceneGroupRequest is RemoveAllScenes / GetSceneMembership (group).
-	SceneGroupRequest struct {
+	// sceneGroupRequest is RemoveAllScenes / GetSceneMembership (group).
+	sceneGroupRequest struct {
 		GroupID datatype.GroupID
 	}
-	// CopySceneRequest is CopyScene (0x40).
-	CopySceneRequest struct {
+	// copySceneRequest is CopyScene (0x40).
+	copySceneRequest struct {
 		CopyAllScenes bool
 		GroupFrom     datatype.GroupID
 		SceneFrom     uint8
@@ -1015,6 +1015,7 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	if fabric == 0 {
 		return nil, scenesStatusError{im.StatusUnsupportedAccess, "command requires an accessing fabric"}
 	}
+	fields = scenesRequest(cmdID, fields)
 	if err := groupZeroInGroupMessage(ctx, fields); err != nil {
 		return nil, err
 	}
@@ -1037,43 +1038,43 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 		}
 		return s.addScene(ctx, fabric, req), nil
 	case scenesCmdViewScene:
-		req, ok := fields.(SceneRef)
+		req, ok := fields.(sceneRef)
 		if !ok {
 			return bad()
 		}
 		return s.viewScene(ctx, fabric, req), nil
 	case scenesCmdRemoveScene:
-		req, ok := fields.(SceneRef)
+		req, ok := fields.(sceneRef)
 		if !ok {
 			return bad()
 		}
 		return s.removeScene(ctx, fabric, req), nil
 	case scenesCmdRemoveAllScenes:
-		req, ok := fields.(SceneGroupRequest)
+		req, ok := fields.(sceneGroupRequest)
 		if !ok {
 			return bad()
 		}
 		return s.removeAllScenes(ctx, fabric, req.GroupID), nil
 	case scenesCmdStoreScene:
-		req, ok := fields.(SceneRef)
+		req, ok := fields.(sceneRef)
 		if !ok {
 			return bad()
 		}
 		return s.storeScene(ctx, fabric, req), nil
 	case scenesCmdRecallScene:
-		req, ok := fields.(RecallSceneRequest)
+		req, ok := fields.(recallSceneRequest)
 		if !ok {
 			return bad()
 		}
 		return nil, s.recallScene(ctx, fabric, req)
 	case scenesCmdGetSceneMembership:
-		req, ok := fields.(SceneGroupRequest)
+		req, ok := fields.(sceneGroupRequest)
 		if !ok {
 			return bad()
 		}
 		return s.getSceneMembership(ctx, fabric, req.GroupID), nil
 	case scenesCmdCopyScene:
-		req, ok := fields.(CopySceneRequest)
+		req, ok := fields.(copySceneRequest)
 		if !ok {
 			return bad()
 		}
@@ -1102,13 +1103,13 @@ func groupZeroInGroupMessage(ctx context.Context, fields any) error {
 	switch req := fields.(type) {
 	case AddSceneRequest:
 		groupIDs = []datatype.GroupID{req.GroupID}
-	case SceneRef:
+	case sceneRef:
 		groupIDs = []datatype.GroupID{req.GroupID}
-	case RecallSceneRequest:
+	case recallSceneRequest:
 		groupIDs = []datatype.GroupID{req.GroupID}
-	case SceneGroupRequest:
+	case sceneGroupRequest:
 		groupIDs = []datatype.GroupID{req.GroupID}
-	case CopySceneRequest:
+	case copySceneRequest:
 		groupIDs = []datatype.GroupID{req.GroupFrom, req.GroupTo}
 	}
 	for _, id := range groupIDs {
@@ -1160,7 +1161,7 @@ func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricI
 	return resp
 }
 
-func (s *ScenesManagement) viewScene(ctx context.Context, fabric datatype.FabricIndex, req SceneRef) ViewSceneResponse {
+func (s *ScenesManagement) viewScene(ctx context.Context, fabric datatype.FabricIndex, req sceneRef) ViewSceneResponse {
 	resp := ViewSceneResponse{GroupID: req.GroupID, SceneID: req.SceneID}
 	if req.SceneID > scenesMaxSceneID {
 		resp.Status = im.StatusConstraintError
@@ -1184,7 +1185,7 @@ func (s *ScenesManagement) viewScene(ctx context.Context, fabric datatype.Fabric
 	return resp
 }
 
-func (s *ScenesManagement) removeScene(ctx context.Context, fabric datatype.FabricIndex, req SceneRef) SceneStatusResponse {
+func (s *ScenesManagement) removeScene(ctx context.Context, fabric datatype.FabricIndex, req sceneRef) SceneStatusResponse {
 	resp := SceneStatusResponse{Command: scenesCmdRemoveScene, GroupID: req.GroupID, SceneID: req.SceneID}
 	if req.SceneID > scenesMaxSceneID {
 		resp.Status = im.StatusConstraintError
@@ -1222,7 +1223,7 @@ func (s *ScenesManagement) removeAllScenes(ctx context.Context, fabric datatype.
 	return RemoveAllScenesResponse{Status: s.cfg.State.removeScenesForGroup(ctx, true, fabric, groupID), GroupID: groupID}
 }
 
-func (s *ScenesManagement) storeScene(ctx context.Context, fabric datatype.FabricIndex, req SceneRef) SceneStatusResponse {
+func (s *ScenesManagement) storeScene(ctx context.Context, fabric datatype.FabricIndex, req sceneRef) SceneStatusResponse {
 	resp := SceneStatusResponse{Command: scenesCmdStoreScene, GroupID: req.GroupID, SceneID: req.SceneID}
 	if req.SceneID > scenesMaxSceneID {
 		resp.Status = im.StatusConstraintError
@@ -1251,7 +1252,7 @@ func (s *ScenesManagement) storeScene(ctx context.Context, fabric datatype.Fabri
 	return resp
 }
 
-func (s *ScenesManagement) recallScene(ctx context.Context, fabric datatype.FabricIndex, req RecallSceneRequest) error {
+func (s *ScenesManagement) recallScene(ctx context.Context, fabric datatype.FabricIndex, req recallSceneRequest) error {
 	if req.SceneID > scenesMaxSceneID || (req.TransitionTime != nil && *req.TransitionTime > scenesMaxTransition) {
 		return scenesStatusError{im.StatusConstraintError, "RecallScene out of range"}
 	}
@@ -1295,7 +1296,7 @@ func (s *ScenesManagement) getSceneMembership(ctx context.Context, fabric dataty
 	return GetSceneMembershipResponse{Status: im.StatusSuccess, Capacity: &capacity, GroupID: groupID, SceneList: list, HasList: true}
 }
 
-func (s *ScenesManagement) copyScene(ctx context.Context, fabric datatype.FabricIndex, req CopySceneRequest) CopySceneResponse {
+func (s *ScenesManagement) copyScene(ctx context.Context, fabric datatype.FabricIndex, req copySceneRequest) CopySceneResponse {
 	resp := CopySceneResponse{GroupFrom: req.GroupFrom, SceneFrom: req.SceneFrom}
 	if !s.groupValid(ctx, fabric, req.GroupFrom) || !s.groupValid(ctx, fabric, req.GroupTo) {
 		resp.Status = im.StatusInvalidCommand
@@ -1334,4 +1335,57 @@ func (s *ScenesManagement) copyScene(ctx context.Context, fabric datatype.Fabric
 	e.GroupID, e.SceneID = req.GroupTo, req.SceneTo
 	resp.Status = st.addOrReplace(ctx, e, st.indexOf(fabric, req.GroupTo, req.SceneTo))
 	return resp
+}
+
+// scenesRequest is fields in the form the handlers read: the generated
+// scenesmanagement request of cmdID, by value or by pointer
+// (specserver.RequestOf), read into the server's struct field for field as
+// the bridge's hand reader did (O6, notes/review/read-core-readers-inventory.md).
+// AddScene keeps its hand-read AddSceneRequest: the generated pair struct
+// cannot tell a value tag sent twice, which the server refuses. Any other
+// payload is returned as it is, and the handler refuses it INVALID_COMMAND.
+func scenesRequest(cmdID datatype.CommandID, fields any) any {
+	ref := func(g datatype.GroupID, id uint8, ok bool) any {
+		if !ok {
+			return fields
+		}
+		return sceneRef{GroupID: g, SceneID: id}
+	}
+	switch cmdID {
+	case scenesCmdViewScene:
+		r, ok := specserver.RequestOf[scenesdef.ViewSceneRequest](fields)
+		return ref(r.GroupId, r.SceneId, ok)
+	case scenesCmdRemoveScene:
+		r, ok := specserver.RequestOf[scenesdef.RemoveSceneRequest](fields)
+		return ref(r.GroupId, r.SceneId, ok)
+	case scenesCmdStoreScene:
+		r, ok := specserver.RequestOf[scenesdef.StoreSceneRequest](fields)
+		return ref(r.GroupId, r.SceneId, ok)
+	case scenesCmdRemoveAllScenes:
+		if r, ok := specserver.RequestOf[scenesdef.RemoveAllScenesRequest](fields); ok {
+			return sceneGroupRequest{GroupID: r.GroupId}
+		}
+	case scenesCmdGetSceneMembership:
+		if r, ok := specserver.RequestOf[scenesdef.GetSceneMembershipRequest](fields); ok {
+			return sceneGroupRequest{GroupID: r.GroupId}
+		}
+	case scenesCmdRecallScene:
+		if r, ok := specserver.RequestOf[scenesdef.RecallSceneRequest](fields); ok {
+			out := recallSceneRequest{GroupID: r.GroupId, SceneID: r.SceneId}
+			if r.TransitionTime != nil && !r.TransitionTime.Null {
+				v := r.TransitionTime.Value
+				out.TransitionTime = &v
+			}
+			return out
+		}
+	case scenesCmdCopyScene:
+		if r, ok := specserver.RequestOf[scenesdef.CopySceneRequest](fields); ok {
+			return copySceneRequest{
+				CopyAllScenes: r.Mode&1 != 0,
+				GroupFrom:     r.GroupIdentifierFrom, SceneFrom: r.SceneIdentifierFrom,
+				GroupTo: r.GroupIdentifierTo, SceneTo: r.SceneIdentifierTo,
+			}
+		}
+	}
+	return fields
 }

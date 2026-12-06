@@ -672,23 +672,10 @@ func (g *GeneralCommissioning) OnAttributeChange(cb func(change contract.Change)
 	return g.changes.OnAttributeChange(cb)
 }
 
-// ArmFailSafeRequest mirrors Matter §11.10.6.2.
-type ArmFailSafeRequest struct {
-	ExpiryLengthSeconds uint16
-	Breadcrumb          uint64
-}
-
 // ArmFailSafeResponse mirrors Matter §11.10.6.3.
 type ArmFailSafeResponse struct {
 	ErrorCode uint8
 	DebugText string
-}
-
-// SetRegulatoryConfigRequest mirrors Matter §11.10.6.4.
-type SetRegulatoryConfigRequest struct {
-	NewRegulatoryConfig uint8
-	CountryCode         string
-	Breadcrumb          uint64
 }
 
 // SetRegulatoryConfigResponse mirrors Matter §11.10.6.5.
@@ -780,7 +767,7 @@ func (g *GeneralCommissioning) MatterGeneratedCommands() []datatype.CommandID {
 }
 
 func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(ArmFailSafeRequest)
+	req, ok := specserver.RequestOf[gencommdef.ArmFailSafeRequest](fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: ArmFailSafeRequest expected, got %T", errGencommInvalidArg, fields)
 	}
@@ -1136,10 +1123,18 @@ func (g *GeneralCommissioning) expireLocked(fabricIndex datatype.FabricIndex) fu
 }
 
 func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error) {
-	req, ok := fields.(SetRegulatoryConfigRequest)
+	in, ok := specserver.RequestOf[gencommdef.SetRegulatoryConfigRequest](fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: SetRegulatoryConfigRequest expected, got %T", errGencommInvalidArg, fields)
 	}
+	// The server reads the location as the uint8 its attributes hold. The
+	// definition held CountryCode to its length before the server runs; the
+	// server checks it again and does not store it.
+	req := struct {
+		NewRegulatoryConfig uint8
+		CountryCode         string
+		Breadcrumb          uint64
+	}{uint8(in.NewRegulatoryConfig), in.CountryCode, in.Breadcrumb}
 	if req.NewRegulatoryConfig > RegulatoryIndoorOutdoor {
 		return SetRegulatoryConfigResponse{
 			ErrorCode: CommissioningErrorValueOutsideRange,

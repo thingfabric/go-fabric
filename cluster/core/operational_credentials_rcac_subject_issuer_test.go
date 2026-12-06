@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -88,7 +89,7 @@ func TestPin_ValidateRCAC_SubjectVsIssuer(t *testing.T) {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
 	if _, ierr := ocOK.MatterInvoke(ctx, 0x0B,
-		core.AddTrustedRootCertificateRequest{RootCACertificate: selfSigned}); ierr != nil {
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: selfSigned}); ierr != nil {
 		t.Fatalf("AddTrustedRootCertificate(self-signed): unexpected error: %v", ierr)
 	}
 
@@ -100,7 +101,7 @@ func TestPin_ValidateRCAC_SubjectVsIssuer(t *testing.T) {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
 	_, ierr := ocBad.MatterInvoke(ctx, 0x0B,
-		core.AddTrustedRootCertificateRequest{RootCACertificate: subjectMismatch})
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: subjectMismatch})
 	if specserver.StatusOf(ierr) != im.StatusInvalidCommand {
 		t.Fatalf("AddTrustedRootCertificate(subject-mismatch): status %v (%v), want %v", specserver.StatusOf(ierr), ierr, im.StatusInvalidCommand)
 	}

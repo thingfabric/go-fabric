@@ -8,6 +8,8 @@ import (
 	"context"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -109,7 +111,7 @@ func TestParityMatterJS_FabricSceneInfoOfAnotherFabricWithoutSensitiveFields(t *
 		GroupID: 0x0101, SceneID: 7, SceneName: "Evening",
 		ExtensionFieldSets: []core.ExtensionFieldSet{{ClusterID: 0x0006, AttributeValueList: []core.AttributeValuePair{{AttributeID: 0, Tag: 1, Unsigned: 1, Fields: 1}}}},
 	})
-	invoke(t, s, 0x05, core.RecallSceneRequest{GroupID: 0x0101, SceneID: 7})
+	invoke(t, s, 0x05, scenesdef.RecallSceneRequest{GroupId: 0x0101, SceneId: 7})
 	local, _ := s.MatterRead(0x0002)
 	whole := local.([]core.SceneInfoStruct)
 	if len(whole) != 2 || whole[0].FabricIndex != 1 || whole[0].CurrentScene != 7 || whole[0].CurrentGroup != 0x0101 || !whole[0].SceneValid {

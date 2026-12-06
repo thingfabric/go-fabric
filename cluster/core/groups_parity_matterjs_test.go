@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -96,7 +98,7 @@ func (f *groupsFixture) invoke(t *testing.T, srv *core.Groups, cmd datatype.Comm
 
 func (f *groupsFixture) addGroup(t *testing.T, srv *core.Groups, gid uint16, name string) im.StatusCode {
 	t.Helper()
-	resp, status := f.invoke(t, srv, 0x00, core.AddGroupRequest{GroupID: datatype.GroupID(gid), GroupName: name})
+	resp, status := f.invoke(t, srv, 0x00, groupsdef.AddGroupRequest{GroupId: datatype.GroupID(gid), GroupName: name})
 	if status != im.StatusSuccess {
 		t.Fatalf("AddGroup(%d) failed: %v", gid, status)
 	}
@@ -169,15 +171,15 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := newGroupsFixture(t, 0)
 		f.addGroup(t, f.ep3, 1, "Kitchen")
-		resp, _ := f.invoke(t, f.ep3, 0x01, core.ViewGroupRequest{GroupID: 1})
+		resp, _ := f.invoke(t, f.ep3, 0x01, groupsdef.ViewGroupRequest{GroupId: 1})
 		if r := resp.(core.ViewGroupResponse); r.Status != im.StatusSuccess || r.GroupName != "Kitchen" {
 			t.Errorf("ViewGroup = %+v", r)
 		}
-		resp, _ = f.invoke(t, f.ep4, 0x01, core.ViewGroupRequest{GroupID: 1})
+		resp, _ = f.invoke(t, f.ep4, 0x01, groupsdef.ViewGroupRequest{GroupId: 1})
 		if r := resp.(core.ViewGroupResponse); r.Status != im.StatusNotFound || r.GroupName != "" {
 			t.Errorf("ViewGroup on a non-member endpoint = %+v, want NotFound", r)
 		}
-		resp, _ = f.invoke(t, f.ep3, 0x01, core.ViewGroupRequest{GroupID: 0})
+		resp, _ = f.invoke(t, f.ep3, 0x01, groupsdef.ViewGroupRequest{GroupId: 0})
 		if r := resp.(core.ViewGroupResponse); r.Status != im.StatusConstraintError {
 			t.Errorf("ViewGroup(0) = %+v, want ConstraintError", r)
 		}
@@ -189,16 +191,16 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		f.addGroup(t, f.ep3, 2, "")
 		f.addGroup(t, f.ep3, 1, "")
 		f.addGroup(t, f.ep4, 3, "")
-		resp, _ := f.invoke(t, f.ep3, 0x02, core.GetGroupMembershipRequest{})
+		resp, _ := f.invoke(t, f.ep3, 0x02, groupsdef.GetGroupMembershipRequest{})
 		r := resp.(core.GetGroupMembershipResponse)
 		if r.Capacity != 0xFE-2 || !slices.Equal(r.GroupList, []datatype.GroupID{1, 2}) {
 			t.Errorf("all groups = %+v, want capacity 0xFC and [1 2]", r)
 		}
-		resp, _ = f.invoke(t, f.ep3, 0x02, core.GetGroupMembershipRequest{GroupList: []datatype.GroupID{3, 2, 9}})
+		resp, _ = f.invoke(t, f.ep3, 0x02, groupsdef.GetGroupMembershipRequest{GroupList: []datatype.GroupID{3, 2, 9}})
 		if r := resp.(core.GetGroupMembershipResponse); !slices.Equal(r.GroupList, []datatype.GroupID{2}) || r.Capacity != 0xFC {
 			t.Errorf("filtered = %+v, want [2]", r)
 		}
-		if _, status := f.invoke(t, f.ep3, 0x02, core.GetGroupMembershipRequest{GroupList: []datatype.GroupID{0}}); status != im.StatusConstraintError {
+		if _, status := f.invoke(t, f.ep3, 0x02, groupsdef.GetGroupMembershipRequest{GroupList: []datatype.GroupID{0}}); status != im.StatusConstraintError {
 			t.Errorf("GroupList entry 0: %v, want ConstraintError (all[min 1])", status)
 		}
 	})
@@ -209,15 +211,15 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		f.addGroup(t, f.ep3, 1, "")
 		f.addGroup(t, f.ep3, 2, "")
 		f.addGroup(t, f.ep4, 2, "")
-		resp, _ := f.invoke(t, f.ep3, 0x03, core.RemoveGroupRequest{GroupID: 1})
+		resp, _ := f.invoke(t, f.ep3, 0x03, groupsdef.RemoveGroupRequest{GroupId: 1})
 		if r := resp.(core.RemoveGroupResponse); r.Status != im.StatusSuccess || r.GroupID != 1 {
 			t.Errorf("RemoveGroup = %+v", r)
 		}
-		resp, _ = f.invoke(t, f.ep3, 0x03, core.RemoveGroupRequest{GroupID: 1})
+		resp, _ = f.invoke(t, f.ep3, 0x03, groupsdef.RemoveGroupRequest{GroupId: 1})
 		if r := resp.(core.RemoveGroupResponse); r.Status != im.StatusNotFound {
 			t.Errorf("RemoveGroup again = %+v, want NotFound", r)
 		}
-		resp, _ = f.invoke(t, f.ep3, 0x03, core.RemoveGroupRequest{GroupID: 0})
+		resp, _ = f.invoke(t, f.ep3, 0x03, groupsdef.RemoveGroupRequest{GroupId: 0})
 		if r := resp.(core.RemoveGroupResponse); r.Status != im.StatusConstraintError {
 			t.Errorf("RemoveGroup(0) = %+v, want ConstraintError", r)
 		}
@@ -234,20 +236,20 @@ func TestGroupsParityMatterJS(t *testing.T) {
 	t.Run("addGroupIfIdentifying", func(t *testing.T) {
 		t.Parallel()
 		f := newGroupsFixture(t, 0)
-		if _, status := f.invoke(t, f.ep3, 0x05, core.AddGroupIfIdentifyingRequest{GroupID: 1}); status != im.StatusSuccess {
+		if _, status := f.invoke(t, f.ep3, 0x05, groupsdef.AddGroupIfIdentifyingRequest{GroupId: 1}); status != im.StatusSuccess {
 			t.Fatalf("not identifying: %v, want Success", status)
 		}
 		if table, _ := f.mgr.GroupTable(f.ctx, 1); len(table) != 0 {
 			t.Fatalf("a group was added while not identifying: %+v", table)
 		}
 		f.identify = 10
-		if _, status := f.invoke(t, f.ep3, 0x05, core.AddGroupIfIdentifyingRequest{GroupID: 1, GroupName: "id"}); status != im.StatusSuccess {
+		if _, status := f.invoke(t, f.ep3, 0x05, groupsdef.AddGroupIfIdentifyingRequest{GroupId: 1, GroupName: "id"}); status != im.StatusSuccess {
 			t.Fatalf("identifying: %v", status)
 		}
 		if table, _ := f.mgr.GroupTable(f.ctx, 1); len(table) != 1 || table[0].GroupName != "id" {
 			t.Fatalf("group not added while identifying: %+v", table)
 		}
-		if _, status := f.invoke(t, f.ep3, 0x05, core.AddGroupIfIdentifyingRequest{GroupID: 0x0700}); status != im.StatusUnsupportedAccess {
+		if _, status := f.invoke(t, f.ep3, 0x05, groupsdef.AddGroupIfIdentifyingRequest{GroupId: 0x0700}); status != im.StatusUnsupportedAccess {
 			t.Errorf("identifying, unmapped group: %v, want the AddGroup status UnsupportedAccess", status)
 		}
 	})
@@ -277,7 +279,7 @@ func TestGroupsParityMatterJS(t *testing.T) {
 func TestGroupsCommandsNeedAFabric(t *testing.T) {
 	t.Parallel()
 	f := newGroupsFixture(t, 0)
-	_, err := f.ep3.MatterInvoke(context.Background(), 0x00, core.AddGroupRequest{GroupID: 1})
+	_, err := f.ep3.MatterInvoke(context.Background(), 0x00, groupsdef.AddGroupRequest{GroupId: 1})
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAccess {
 		t.Fatalf("command without a fabric: %v, want UnsupportedAccess", err)

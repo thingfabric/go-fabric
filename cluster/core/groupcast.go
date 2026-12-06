@@ -12,6 +12,9 @@ import (
 	"sync"
 	"time"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+	"thingfabric.dev/go-fabric/cluster/specserver"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -78,9 +81,9 @@ const (
 	groupcastTestingMaxSeconds     uint16 = 1200
 )
 
-// JoinGroupRequest is Groupcast JoinGroup (core§11.27.7.1). A nil pointer
+// joinGroupRequest is the server's reading of Groupcast JoinGroup (core§11.27.7.1). A nil pointer
 // or Key is a field the request left out.
-type JoinGroupRequest struct {
+type joinGroupRequest struct {
 	GroupID          datatype.GroupID
 	Endpoints        []datatype.EndpointNumber
 	KeySetID         uint16
@@ -90,9 +93,9 @@ type JoinGroupRequest struct {
 	McastAddrPolicy  *uint8
 }
 
-// LeaveGroupRequest is Groupcast LeaveGroup (core§11.27.7.2). HasEndpoints
+// leaveGroupRequest is the server's reading of Groupcast LeaveGroup (core§11.27.7.2). HasEndpoints
 // tells an Endpoints list the request carried from one it left out.
-type LeaveGroupRequest struct {
+type leaveGroupRequest struct {
 	GroupID      datatype.GroupID
 	Endpoints    []datatype.EndpointNumber
 	HasEndpoints bool
@@ -104,22 +107,22 @@ type LeaveGroupResponse struct {
 	Endpoints []datatype.EndpointNumber
 }
 
-// UpdateGroupKeyRequest is Groupcast UpdateGroupKey (core§11.27.7.4).
-type UpdateGroupKeyRequest struct {
+// updateGroupKeyRequest is the server's reading of Groupcast UpdateGroupKey (core§11.27.7.4).
+type updateGroupKeyRequest struct {
 	GroupID  datatype.GroupID
 	KeySetID uint16
 	Key      []byte
 }
 
-// ConfigureAuxiliaryACLRequest is Groupcast ConfigureAuxiliaryAcl
+// configureAuxiliaryACLRequest is the server's reading of Groupcast ConfigureAuxiliaryAcl
 // (core§11.27.7.5).
-type ConfigureAuxiliaryACLRequest struct {
+type configureAuxiliaryACLRequest struct {
 	GroupID         datatype.GroupID
 	UseAuxiliaryACL bool
 }
 
-// GroupcastTestingRequest is Groupcast GroupcastTesting (core§11.27.7.6).
-type GroupcastTestingRequest struct {
+// groupcastTestingRequest is the server's reading of Groupcast GroupcastTesting (core§11.27.7.6).
+type groupcastTestingRequest struct {
 	TestOperation   uint8
 	DurationSeconds *uint16
 }
@@ -499,31 +502,31 @@ func (g *Groupcast) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, 
 	defer g.acl.endAuxiliaryBatch(ctx)
 	switch cmdID {
 	case groupcastCmdJoinGroup:
-		req, ok := fields.(JoinGroupRequest)
+		req, ok := joinGroupRequestFrom(fields)
 		if !ok {
 			return nil, groupcastErr(im.StatusInvalidCommand, "JoinGroupRequest expected, got %T", fields)
 		}
 		return nil, g.joinGroup(ctx, fabric, req)
 	case groupcastCmdLeaveGroup:
-		req, ok := fields.(LeaveGroupRequest)
+		req, ok := leaveGroupRequestFrom(fields)
 		if !ok {
 			return nil, groupcastErr(im.StatusInvalidCommand, "LeaveGroupRequest expected, got %T", fields)
 		}
 		return g.leaveGroup(ctx, fabric, req)
 	case groupcastCmdUpdateGroupKey:
-		req, ok := fields.(UpdateGroupKeyRequest)
+		req, ok := updateGroupKeyRequestFrom(fields)
 		if !ok {
 			return nil, groupcastErr(im.StatusInvalidCommand, "UpdateGroupKeyRequest expected, got %T", fields)
 		}
 		return nil, g.updateGroupKey(ctx, fabric, req)
 	case groupcastCmdConfigureAuxiliaryACL:
-		req, ok := fields.(ConfigureAuxiliaryACLRequest)
+		req, ok := configureAuxiliaryACLRequestFrom(fields)
 		if !ok {
 			return nil, groupcastErr(im.StatusInvalidCommand, "ConfigureAuxiliaryAclRequest expected, got %T", fields)
 		}
 		return nil, g.configureAuxiliaryACL(ctx, fabric, req)
 	case groupcastCmdGroupcastTesting:
-		req, ok := fields.(GroupcastTestingRequest)
+		req, ok := groupcastTestingRequestFrom(fields)
 		if !ok {
 			return nil, groupcastErr(im.StatusInvalidCommand, "GroupcastTestingRequest expected, got %T", fields)
 		}
@@ -562,7 +565,7 @@ func memberOf(ms []groups.GroupcastMembership, fabric datatype.FabricIndex, grou
 // lands, so a refused join leaves nothing behind but — as in matter.js,
 // whose key store a failed transaction does not roll back — a key set it
 // already created.
-func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, req JoinGroupRequest) error {
+func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, req joinGroupRequest) error {
 	if err := g.validateJoin(ctx, req); err != nil {
 		return err
 	}
@@ -632,7 +635,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 // for a key or UseAuxiliaryAcl and the endpoint ids. An empty endpoint
 // list is legal: with the Sender feature it joins the group sender-only
 // (GroupcastServer.ts:206-209 refuses it only without Sender).
-func (g *Groupcast) validateJoin(ctx context.Context, req JoinGroupRequest) error {
+func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) error {
 	if req.GroupID < 1 || req.KeySetID < 1 || (req.Key != nil && len(req.Key) != groupcastKeyLength) {
 		return groupcastErr(im.StatusConstraintError, "JoinGroup: GroupId and KeySetId must be at least 1, Key 16 bytes")
 	}
@@ -661,7 +664,7 @@ func (g *Groupcast) validateJoin(ctx context.Context, req JoinGroupRequest) erro
 // joinTarget is the endpoint set a JoinGroup leaves the group with: the
 // request's endpoints with ReplaceEndpoints, else the current ones merged
 // with them. Mirrors GroupcastServer.ts:268.
-func joinTarget(req JoinGroupRequest, current []datatype.EndpointNumber) []datatype.EndpointNumber {
+func joinTarget(req joinGroupRequest, current []datatype.EndpointNumber) []datatype.EndpointNumber {
 	if req.ReplaceEndpoints != nil && *req.ReplaceEndpoints {
 		return req.Endpoints
 	}
@@ -710,7 +713,7 @@ func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIn
 // empty list does empty it, and keeps it sender-only: matter.js marks it
 // retainedSenderOnly (GroupcastServer.ts:269, :290-292) so the
 // groupTable$Changed prune spares its properties.
-func (g *Groupcast) mirrorEndpoints(ctx context.Context, fabric datatype.FabricIndex, req JoinGroupRequest, current []datatype.EndpointNumber, name string) error {
+func (g *Groupcast) mirrorEndpoints(ctx context.Context, fabric datatype.FabricIndex, req joinGroupRequest, current []datatype.EndpointNumber, name string) error {
 	for _, ep := range req.Endpoints {
 		if err := g.groups.AddEndpointForGroup(ctx, fabric, req.GroupID, ep, name); err != nil {
 			return g.groupStateErr("JoinGroup", err)
@@ -769,7 +772,7 @@ func (g *Groupcast) applyKeySet(ctx context.Context, fabric datatype.FabricIndex
 // GroupID 0 applies the request — its Endpoints included — to every group
 // of the fabric (NotFound when it has none); the response names the
 // removed endpoints of a single group and none for the wildcard.
-func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex, req LeaveGroupRequest) (any, error) {
+func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex, req leaveGroupRequest) (any, error) {
 	if req.HasEndpoints && (len(req.Endpoints) == 0 || len(req.Endpoints) > groupcastLeaveMaxEndpoints) {
 		return nil, groupcastErr(im.StatusConstraintError, "LeaveGroup: Endpoints must list 1 to %d endpoints", groupcastLeaveMaxEndpoints)
 	}
@@ -820,7 +823,7 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex,
 // sender-only when none remains and one was removed; :354-358 its
 // properties written first, with the entry's policy, so a group the Groups
 // cluster created stays a member; :359-366 the removals.
-func (g *Groupcast) leave(ctx context.Context, fabric datatype.FabricIndex, entry groups.GroupcastMembership, req LeaveGroupRequest) ([]datatype.EndpointNumber, error) {
+func (g *Groupcast) leave(ctx context.Context, fabric datatype.FabricIndex, entry groups.GroupcastMembership, req leaveGroupRequest) ([]datatype.EndpointNumber, error) {
 	var (
 		removed         []datatype.EndpointNumber
 		entryRemoved    bool
@@ -867,7 +870,7 @@ func (g *Groupcast) leave(ctx context.Context, fabric datatype.FabricIndex, entr
 }
 
 // updateGroupKey mirrors matter.js GroupcastServer.updateGroupKey.
-func (g *Groupcast) updateGroupKey(ctx context.Context, fabric datatype.FabricIndex, req UpdateGroupKeyRequest) error {
+func (g *Groupcast) updateGroupKey(ctx context.Context, fabric datatype.FabricIndex, req updateGroupKeyRequest) error {
 	if req.GroupID < 1 || req.KeySetID < 1 || (req.Key != nil && len(req.Key) != groupcastKeyLength) {
 		return groupcastErr(im.StatusConstraintError, "UpdateGroupKey: GroupId and KeySetId must be at least 1, Key 16 bytes")
 	}
@@ -891,7 +894,7 @@ func (g *Groupcast) updateGroupKey(ctx context.Context, fabric datatype.FabricIn
 
 // configureAuxiliaryACL mirrors matter.js GroupcastServer
 // .configureAuxiliaryAcl.
-func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.FabricIndex, req ConfigureAuxiliaryACLRequest) error {
+func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.FabricIndex, req configureAuxiliaryACLRequest) error {
 	ms, err := g.groups.GroupcastMemberships(ctx)
 	if err != nil {
 		return fmt.Errorf("core: Groupcast.ConfigureAuxiliaryAcl: %w", err)
@@ -916,7 +919,7 @@ func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.F
 // command replaces or clears it, and removing the fabric under test does
 // not end the test before its timer, as matter.js (:404-430, :522-525)
 // (review II, R2-P6-fsm-1018).
-func (g *Groupcast) groupcastTesting(fabric datatype.FabricIndex, req GroupcastTestingRequest) error {
+func (g *Groupcast) groupcastTesting(fabric datatype.FabricIndex, req groupcastTestingRequest) error {
 	switch req.TestOperation {
 	case groupcastTestingDisable, groupcastTestingEnableListener, groupcastTestingEnableSender:
 	default:
@@ -1086,4 +1089,62 @@ func (g *Groupcast) Close() {
 	if unlisten != nil {
 		unlisten()
 	}
+}
+
+// The Groupcast server takes its requests as the generated groupcast types,
+// by value or by pointer (specserver.RequestOf), and nothing else (O6,
+// notes/review/read-core-readers-inventory.md). Each converter below reads
+// one into the struct the handler is written against, field for field as
+// the bridge's hand reader did: an optional field left out is nil, a
+// present Key a non-nil copy, a present endpoint list a non-nil one.
+
+func endpointsOf(in []datatype.EndpointNumber) []datatype.EndpointNumber {
+	return append([]datatype.EndpointNumber{}, in...)
+}
+
+func joinGroupRequestFrom(fields any) (joinGroupRequest, bool) {
+	r, ok := specserver.RequestOf[groupcastdef.JoinGroupRequest](fields)
+	out := joinGroupRequest{
+		GroupID:          r.GroupId,
+		Endpoints:        endpointsOf(r.Endpoints),
+		KeySetID:         r.KeySetId,
+		UseAuxiliaryACL:  r.UseAuxiliaryAcl,
+		ReplaceEndpoints: r.ReplaceEndpoints,
+	}
+	if r.Key != nil {
+		out.Key = append([]byte{}, *r.Key...)
+	}
+	if r.McastAddrPolicy != nil {
+		policy := uint8(*r.McastAddrPolicy)
+		out.McastAddrPolicy = &policy
+	}
+	return out, ok
+}
+
+func leaveGroupRequestFrom(fields any) (leaveGroupRequest, bool) {
+	r, ok := specserver.RequestOf[groupcastdef.LeaveGroupRequest](fields)
+	out := leaveGroupRequest{GroupID: r.GroupId}
+	if r.Endpoints != nil {
+		out.Endpoints, out.HasEndpoints = endpointsOf(*r.Endpoints), true
+	}
+	return out, ok
+}
+
+func updateGroupKeyRequestFrom(fields any) (updateGroupKeyRequest, bool) {
+	r, ok := specserver.RequestOf[groupcastdef.UpdateGroupKeyRequest](fields)
+	out := updateGroupKeyRequest{GroupID: r.GroupId, KeySetID: r.KeySetId}
+	if r.Key != nil {
+		out.Key = append([]byte{}, *r.Key...)
+	}
+	return out, ok
+}
+
+func configureAuxiliaryACLRequestFrom(fields any) (configureAuxiliaryACLRequest, bool) {
+	r, ok := specserver.RequestOf[groupcastdef.ConfigureAuxiliaryAclRequest](fields)
+	return configureAuxiliaryACLRequest{GroupID: r.GroupId, UseAuxiliaryACL: r.UseAuxiliaryAcl}, ok
+}
+
+func groupcastTestingRequestFrom(fields any) (groupcastTestingRequest, bool) {
+	r, ok := specserver.RequestOf[groupcastdef.GroupcastTestingRequest](fields)
+	return groupcastTestingRequest{TestOperation: uint8(r.TestOperation), DurationSeconds: r.DurationSeconds}, ok
 }

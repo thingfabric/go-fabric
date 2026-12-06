@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -65,8 +67,8 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 		}
-		f.join(as(datatype.FabricIndex(fabric), 5), t, core.JoinGroupRequest{
-			GroupID: datatype.GroupID(fabric), Endpoints: []datatype.EndpointNumber{3}, KeySetID: uint16(fabric), Key: testKey, UseAuxiliaryACL: boolp(true),
+		f.join(as(datatype.FabricIndex(fabric), 5), t, groupcastdef.JoinGroupRequest{
+			GroupId: datatype.GroupID(fabric), Endpoints: []datatype.EndpointNumber{3}, KeySetId: uint16(fabric), Key: new(testKey), UseAuxiliaryAcl: boolp(true),
 		})
 		if err := f.fs.UpsertIdentity(ctx, mstore.IdentityRecord{
 			FabricIndex: datatype.FabricIndex(fabric), NOC: []byte{0x15, fabric, 0x18}, ICAC: []byte{0x15, 0x18},

@@ -60,7 +60,7 @@ func TestResponseCheckReachesEveryServer(t *testing.T) {
 			d := gateDispatcher(t, store.PrivilegeAdminister, srv)
 			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: c.cmd}
 			// A request the gate passes on to the server.
-			req := specserver.HandForm{Generated: opcredsdef.CertificateChainRequestRequest{CertificateType: 1}, Hand: mattercore.CertificateChainRequest{CertificateType: 1}}
+			req := opcredsdef.CertificateChainRequestRequest{CertificateType: 1}
 			if res := d.Invoke(caseCtx(false), path, req); res.Status != c.status {
 				t.Errorf("Invoke: %v, want %v", res.Status, c.status)
 			}

@@ -10,6 +10,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -43,7 +45,7 @@ func TestGencomm_ReArmKeepsOneExpiryWatcher(t *testing.T) {
 
 		arm := func(seconds uint16) {
 			t.Helper()
-			resp, err := gc.MatterInvoke(context.Background(), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+			resp, err := gc.MatterInvoke(context.Background(), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 			if err != nil {
 				t.Fatalf("ArmFailSafe: %v", err)
 			}
