@@ -31,8 +31,12 @@ type StoredConsent struct {
 // consent the manager holds after each change of them, never with the
 // manager's lock held and one call at a time; it replaces what was
 // stored. A failed Load leaves the manager with the consents in memory
-// and saves nothing, so the stored ones are not overwritten; a failed
-// Save is logged, and the change stays in force in memory.
+// and saves nothing, so the stored ones are not overwritten. A failed
+// Save is logged, the change stays in force in memory, and the consents
+// count as unsaved again unless a newer save is already under way: the
+// next change of the manager's state saves them. The retry comes only
+// with such activity — a store that keeps failing costs one attempt and
+// one warning per operation — and after [Manager.Close] there is none.
 type ConsentStore interface {
 	Load(ctx context.Context) ([]StoredConsent, error)
 	Save(ctx context.Context, consents []StoredConsent) error
@@ -149,7 +153,9 @@ func (m *Manager) takeConsentSaveLocked() func() {
 }
 
 // saveConsents saves the snapshot seq, unless a newer one was saved
-// already. Called without m.mu.
+// already. A failed save marks the consents unsaved again while seq is the
+// newest snapshot taken — a newer one carries the change and is saved on
+// its own — so the next unlock takes another. Called without m.mu.
 func (m *Manager) saveConsents(seq uint64, snap []StoredConsent) {
 	defer m.saves.Done()
 	m.saveMu.Lock()
@@ -160,5 +166,10 @@ func (m *Manager) saveConsents(seq uint64, snap []StoredConsent) {
 	m.savedSeq = seq
 	if err := m.cfg.Consents.Save(m.saveCtx, snap); err != nil {
 		m.log.Warn("ota.manager.consents_save_failed", slog.Int("count", len(snap)), slog.Any("err", err))
+		m.mu.Lock()
+		if seq == m.consentSeq {
+			m.consentsDirty = true
+		}
+		m.mu.Unlock()
 	}
 }

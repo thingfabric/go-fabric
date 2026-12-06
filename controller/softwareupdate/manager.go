@@ -502,7 +502,8 @@ type Manager struct {
 	consentSeq                    uint64
 	// saveMu serialises the saves; savedSeq is the newest snapshot a save
 	// was attempted for, so an older one never overwrites it. saves are
-	// the saves under way, which Close waits for.
+	// the saves under way, which Close waits for. saveMu is taken before
+	// m.mu, never with m.mu held.
 	saveMu   sync.Mutex
 	savedSeq uint64
 	saves    sync.WaitGroup

@@ -18,14 +18,16 @@ import (
 )
 
 // memConsents is a ConsentStore in memory. Each Save records whether the
-// manager's lock was free while it ran.
+// manager's lock was free while it ran; while failSaves is positive, a
+// Save fails, counts down and stores nothing.
 type memConsents struct {
-	mu       sync.Mutex
-	stored   []StoredConsent
-	saves    int
-	loadErr  error
-	m        *Manager
-	underMgr bool
+	mu        sync.Mutex
+	stored    []StoredConsent
+	saves     int
+	failSaves int
+	loadErr   error
+	m         *Manager
+	underMgr  bool
 }
 
 func (s *memConsents) Load(context.Context) ([]StoredConsent, error) {
@@ -48,10 +50,23 @@ func (s *memConsents) Save(_ context.Context, c []StoredConsent) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.stored = slices.Clone(c)
 	s.saves++
+	if s.failSaves > 0 {
+		s.failSaves--
+		return errSaveFailed
+	}
+	s.stored = slices.Clone(c)
 	s.underMgr = s.underMgr || held
 	return nil
+}
+
+var errSaveFailed = errors.New("save failed")
+
+// failNext makes the next n saves fail.
+func (s *memConsents) failNext(n int) {
+	s.mu.Lock()
+	s.failSaves = n
+	s.mu.Unlock()
 }
 
 func (s *memConsents) snapshot() (stored []StoredConsent, saves int) {
@@ -354,4 +369,66 @@ func TestConsentsGivenBeforeStartWin(t *testing.T) {
 	if stored, _ := r.store.snapshot(); len(stored) != 1 || stored[0].Target.TargetSoftwareVersion != 2 {
 		t.Fatalf("stored %+v after Start, want the consent to 2", stored)
 	}
+}
+
+// otherPeer is a peer the rig has no node for; NodeDeleted of it is an
+// operation that changes no consent.
+var otherPeer = Peer{FabricIndex: 1, NodeID: 0x99}
+
+// TestConsentsSaveFailureRetriedByTheNextOperation (#705): a failed save
+// leaves the consents unsaved, and the next operation of the manager saves
+// them — a given consent as a revoked one, which a restart then does not
+// bring back.
+func TestConsentsSaveFailureRetriedByTheNextOperation(t *testing.T) {
+	t.Parallel()
+	t.Run("given", func(t *testing.T) {
+		t.Parallel()
+		r := newPersistRig()
+		m := r.start(t)
+		r.store.failNext(1)
+		addConsent(t, m, 2)
+		if stored, n := r.store.snapshot(); n != 1 || len(stored) != 0 {
+			t.Fatalf("after the failed save: %d saves, stored %+v; want 1, none stored", n, stored)
+		}
+		m.NodeDeleted(otherPeer)
+		if stored, n := r.store.snapshot(); n != 2 || len(stored) != 1 || stored[0].Target.TargetSoftwareVersion != 2 {
+			t.Fatalf("after the next operation: %d saves, stored %+v; want 2, the consent to 2", n, stored)
+		}
+		m.NodeDeleted(otherPeer)
+		if _, n := r.store.snapshot(); n != 2 {
+			t.Fatalf("%d saves after an operation with nothing unsaved, want 2", n)
+		}
+	})
+	t.Run("revoked", func(t *testing.T) {
+		t.Parallel()
+		r := newPersistRig()
+		m1 := r.start(t)
+		addConsent(t, m1, 2)
+		r.store.failNext(1)
+		m1.RemoveConsent(testPeer, 0)
+		if stored, _ := r.store.snapshot(); len(stored) != 1 {
+			t.Fatalf("stored %+v after the failed save, want the consent still stored", stored)
+		}
+		m1.NodeDeleted(otherPeer)
+		if stored, _ := r.store.snapshot(); len(stored) != 0 {
+			t.Fatalf("stored %+v after the next operation, want none", stored)
+		}
+		m1.Close()
+		if r.start(t).HasConsent(testPeer, 0) {
+			t.Fatal("the revoked consent came back after a restart")
+		}
+	})
+	t.Run("no retry after Close", func(t *testing.T) {
+		t.Parallel()
+		r := newPersistRig()
+		m := r.start(t)
+		r.store.failNext(1)
+		addConsent(t, m, 2)
+		m.Close()
+		m.NodeDeleted(otherPeer)
+		m.RemoveConsent(testPeer, 0)
+		if stored, n := r.store.snapshot(); n != 1 || len(stored) != 0 {
+			t.Fatalf("after Close: %d saves, stored %+v; want only the failed one", n, stored)
+		}
+	})
 }
