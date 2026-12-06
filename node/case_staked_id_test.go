@@ -40,7 +40,7 @@ func TestCASEHandshakesThatDoNotFinishLeaveNoSessionIDReserved(t *testing.T) {
 		if h := provider.Resolve(key); h == nil {
 			t.Fatalf("handshake %d: no handler", i)
 		} else {
-			_, _, _ = h.ProcessSigma1([]byte{0x15, 0x18})
+			_, _ = h.ProcessSigma1([]byte{0x15, 0x18})
 		}
 		// An adapter built and never used is dropped by its provider.
 		provider.Resolve(bridge.HandshakeKey{InitiatorNodeID: 0xC0DE, ExchangeID: datatype.ExchangeID(i + 1)})
@@ -88,8 +88,8 @@ func TestAFailedCASEHandshakeReleasesOnlyItsOwnStake(t *testing.T) {
 		if !ok {
 			t.Fatal("no adapter")
 		}
-		if op, _, err := h.ProcessSigma1(sigma1); err != nil || op != mrp.SCOpcodeSigma2 {
-			t.Fatalf("Sigma1 answered with opcode %#x, %v; want Sigma2", op, err)
+		if reply, err := h.ProcessSigma1(sigma1); err != nil || reply.Opcode != mrp.SCOpcode(mrp.SCOpcodeSigma2) {
+			t.Fatalf("Sigma1 answered with opcode %#x, %v; want Sigma2", reply.Opcode, err)
 		}
 		return uint16(bridgeseam.CaseResponder(h).SessionID())
 	}

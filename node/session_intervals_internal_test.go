@@ -62,7 +62,8 @@ func TestResponderSessionParamsCarryIntervals(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, respBytes, err := pa.ProcessPBKDFParamRequest(pbkdfParamRequest())
+			respBytesReply, err := pa.ProcessPBKDFParamRequest(pbkdfParamRequest())
+			respBytes := respBytesReply.Payload
 			if err != nil {
 				t.Fatal(err)
 			}

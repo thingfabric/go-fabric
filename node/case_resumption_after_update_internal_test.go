@@ -75,7 +75,8 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, sigma2, err := adapter.ProcessSigma1(sigma1)
+		sigma2Reply, err := adapter.ProcessSigma1(sigma1)
+		sigma2 := sigma2Reply.Payload
 		if err != nil {
 			t.Fatalf("ProcessSigma1: %v", err)
 		}
@@ -83,7 +84,7 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ProcessSigma2: %v", err)
 		}
-		_, _, _ = adapter.ProcessSigma3(sigma3)
+		_, _ = adapter.ProcessSigma3(sigma3)
 		if snap := bridgeseam.CaseResponder(adapter); snap != nil {
 			est.complete(snap.SessionID(), true)
 		}

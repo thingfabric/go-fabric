@@ -63,7 +63,8 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := pbkdfParamRequest()
-	_, resp, err := pa.ProcessPBKDFParamRequest(req)
+	respReply, err := pa.ProcessPBKDFParamRequest(req)
+	resp := respReply.Payload
 	if err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
 	}
@@ -79,7 +80,8 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, pake2, err := pa.ProcessPake1(spake2.EncodePake1(pA))
+	pake2Reply, err := pa.ProcessPake1(spake2.EncodePake1(pA))
+	pake2 := pake2Reply.Payload
 	if err != nil {
 		t.Fatalf("ProcessPake1: %v", err)
 	}
@@ -91,7 +93,7 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, pake3Err := pa.ProcessPake3(spake2.EncodePake3(cA))
+	_, pake3Err := pa.ProcessPake3(spake2.EncodePake3(cA))
 
 	for _, s := range sessions.Sessions() {
 		if s.IsPASE {
