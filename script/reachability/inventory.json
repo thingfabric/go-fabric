@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11108,
+  "entry_points": 11117,
   "initializers": 378,
   "entry_packages": [
     ".",
@@ -302,9 +302,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28492,
-    "reachable": 22036,
-    "whitelisted": 6436,
+    "total_exported": 28506,
+    "reachable": 22041,
+    "whitelisted": 6445,
     "unreachable": 20
   },
   "by_package": [
@@ -27774,7 +27774,7 @@
       "identifier": "QueryImageRequest",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/softwareupdate/manager.go",
-      "line": 987
+      "line": 993
     },
     {
       "package": "controller/softwareupdate",
@@ -27809,70 +27809,105 @@
       "identifier": "TestCheckPolicyOnRequestOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/check_policy_test.go",
-      "line": 95
+      "line": 101
+    },
+    {
+      "package": "controller/softwareupdate",
+      "identifier": "TestConsentsCloseWaitsForASave",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/softwareupdate/consents_test.go",
+      "line": 561
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "TestConsentsExpiredRetentionNotRestored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/consents_test.go",
-      "line": 206
+      "line": 236
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "TestConsentsFailedKeepsItsRetention",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/consents_test.go",
-      "line": 172
+      "line": 202
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "TestConsentsGivenBeforeStartWin",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/consents_test.go",
-      "line": 341
+      "line": 371
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "TestConsentsLoadFailureSavesNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/consents_test.go",
-      "line": 324
+      "line": 354
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "TestConsentsNodeRemovedDropsTheStoredConsent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/consents_test.go",
-      "line": 243
+      "line": 273
+    },
+    {
+      "package": "controller/softwareupdate",
+      "identifier": "TestConsentsNotSavedAfterClose",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/softwareupdate/consents_test.go",
+      "line": 545
+    },
+    {
+      "package": "controller/softwareupdate",
+      "identifier": "TestConsentsOlderSnapshotNeverOverwritesANewer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/softwareupdate/consents_test.go",
+      "line": 522
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "TestConsentsReachedVersionNotRestored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/consents_test.go",
-      "line": 279
+      "line": 309
+    },
+    {
+      "package": "controller/softwareupdate",
+      "identifier": "TestConsentsRemovedBeforeStartNotRestored",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/softwareupdate/consents_test.go",
+      "line": 482
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "TestConsentsRemovedNotRestored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/consents_test.go",
-      "line": 225
+      "line": 255
+    },
+    {
+      "package": "controller/softwareupdate",
+      "identifier": "TestConsentsSaveFailureRetriedByTheNextOperation",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/softwareupdate/consents_test.go",
+      "line": 433
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "TestConsentsSavedOncePerChangeOffTheLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/consents_test.go",
-      "line": 296
+      "line": 326
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "TestConsentsSurviveARestart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/consents_test.go",
-      "line": 147
+      "line": 177
     },
     {
       "package": "controller/softwareupdate",
@@ -27894,6 +27929,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/images_stream_test.go",
       "line": 272
+    },
+    {
+      "package": "controller/softwareupdate",
+      "identifier": "TestImagesCheckForUpdateStoredModes",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/softwareupdate/modeset_test.go",
+      "line": 39
     },
     {
       "package": "controller/softwareupdate",
@@ -27992,6 +28034,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/images_store_from_test.go",
       "line": 53
+    },
+    {
+      "package": "controller/softwareupdate",
+      "identifier": "TestImagesStoreFromCancelledMidStream",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/softwareupdate/images_store_from_test.go",
+      "line": 274
+    },
+    {
+      "package": "controller/softwareupdate",
+      "identifier": "TestImagesStoreFromInfoCheckedBeforeWriting",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/softwareupdate/images_store_from_test.go",
+      "line": 314
     },
     {
       "package": "controller/softwareupdate",
@@ -28384,6 +28440,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/images_stream_test.go",
       "line": 261
+    },
+    {
+      "package": "controller/softwareupdate",
+      "identifier": "TestModeSet",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/softwareupdate/modeset_test.go",
+      "line": 14
     },
     {
       "package": "controller/softwareupdate",
