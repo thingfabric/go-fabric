@@ -215,21 +215,3 @@ func decodeGroupcastTestingRequest(dec *tlv.Decoder) (mattercore.GroupcastTestin
 	}
 	return req, err
 }
-
-// encodeGroupcastResponse writes LeaveGroupResponse (core§11.27.7.3):
-// [0] GroupId, [1] Endpoints. Returns false for any other value.
-func encodeGroupcastResponse(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
-	x, ok := v.(mattercore.LeaveGroupResponse)
-	if !ok {
-		return false
-	}
-	enc.StartStruct(tag)
-	enc.PutUint(tlv.ContextTag(0), uint64(x.GroupID))
-	enc.StartArray(tlv.ContextTag(1))
-	for _, ep := range x.Endpoints {
-		enc.PutUint(tlv.AnonymousTag(), uint64(ep))
-	}
-	_ = enc.EndContainer()
-	_ = enc.EndContainer()
-	return true
-}

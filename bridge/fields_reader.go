@@ -683,32 +683,9 @@ func rewriteInvokeResponseCommand(ent *im.InvokeResponseEntry) {
 	if ent.IsStatus || ent.Response == nil {
 		return
 	}
-	switch x := ent.Response.(type) {
-	case mattercore.ArmFailSafeResponse:
-		ent.Path.Command = 0x01
-	case mattercore.SetRegulatoryConfigResponse:
-		ent.Path.Command = 0x03
-	case mattercore.CommissioningCompleteResponse:
-		ent.Path.Command = 0x05
-	case mattercore.AttestationResponse:
-		ent.Path.Command = 0x01
-	case mattercore.CertificateChainResponse:
-		ent.Path.Command = 0x03
-	case mattercore.CSRResponse:
-		ent.Path.Command = 0x05
-	case mattercore.NOCResponse:
-		ent.Path.Command = 0x08
-	case mattercore.SignVidVerificationResponse:
-		ent.Path.Command = 0x0E
-	case mattercore.KeySetReadResponse:
-		ent.Path.Command = 0x02
-	case mattercore.KeySetReadAllIndicesResponse:
-		ent.Path.Command = 0x05
-	case mattercore.LeaveGroupResponse:
-		ent.Path.Command = 0x02
-	case spec.ResponsePayload:
-		// A response payload of a generated cluster definition names its
-		// own response command.
+	if x, ok := ent.Response.(spec.ResponsePayload); ok {
+		// A response payload — generated, or a cluster/core server's
+		// (#121) — names its own response command.
 		_, ent.Path.Command = x.ResponseCommand()
 	}
 	// Unknown response types (status-only commands wrapped) leave

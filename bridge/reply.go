@@ -1249,7 +1249,8 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		if encodeApplicationValue(enc, tag, v.Value) {
 			return nil
 		}
-		if _, isSceneInfo := v.Value.([]mattercore.SceneInfoStruct); isSceneInfo && encodeScenesResponse(enc, tag, v.Value) {
+		if list, isSceneInfo := v.Value.([]mattercore.SceneInfoStruct); isSceneInfo {
+			encodeSceneInfoList(enc, tag, list)
 			return nil
 		}
 		// Cluster server returned a Go value the writer does not
@@ -1272,92 +1273,20 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 }
 
 // defaultCommandFieldsWriter is the wire writer the bridge plugs
-// into [im.InvokeResponse.MarshalTLV]. Type-switches on the
-// cluster-native response struct returned by [contract.ClusterServer.MatterInvoke]
-// and emits the matching TLV. Commands without response fields (the
-// status-only OnOff / LevelControl / etc. clusters) hit the
-// `default` arm and emit an empty Structure — chip-tool's
-// IM decoder accepts that for status-only command IDs.
-//
-// Add a case here whenever a new cluster command starts producing a
-// rich response struct.
-func defaultCommandFieldsWriter(enc *tlv.Encoder, tag tlv.Tag, v any) { //nolint:funlen // a dispatch table: one case per response type
+// into [im.InvokeResponse.MarshalTLV]. A response value returned by
+// [contract.ClusterServer.MatterInvoke] encodes itself ([spec.Encodable]:
+// every generated response payload and every cluster/core response, #121).
+// Commands without response fields (the status-only OnOff / LevelControl /
+// etc. clusters) emit an empty Structure — chip-tool's IM decoder accepts
+// that for status-only command IDs.
+func defaultCommandFieldsWriter(enc *tlv.Encoder, tag tlv.Tag, v any) {
 	switch x := v.(type) {
 	case rawEncodedValue:
 		// A response resolved once ([reportchunk.ResolveInvoke]), written
 		// back verbatim.
 		_ = enc.PutRawElement(tag, x)
-	case mattercore.ArmFailSafeResponse:
-		// Matter §11.10.6.3 — [0] enum8 ErrorCode, [1] string DebugText.
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.ErrorCode))
-		enc.PutUTF8(tlv.ContextTag(1), x.DebugText)
-		_ = enc.EndContainer()
-	case mattercore.SetRegulatoryConfigResponse:
-		// Matter §11.10.6.5 — same shape as ArmFailSafeResponse.
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.ErrorCode))
-		enc.PutUTF8(tlv.ContextTag(1), x.DebugText)
-		_ = enc.EndContainer()
-	case mattercore.CommissioningCompleteResponse:
-		// Matter §11.10.6.7 — same shape.
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.ErrorCode))
-		enc.PutUTF8(tlv.ContextTag(1), x.DebugText)
-		_ = enc.EndContainer()
-	case mattercore.AttestationResponse:
-		// Matter §11.18.7.2 — [0] AttestationElements, [1] AttestationSignature.
-		enc.StartStruct(tag)
-		enc.PutOctets(tlv.ContextTag(0), x.AttestationElements)
-		enc.PutOctets(tlv.ContextTag(1), x.AttestationSignature)
-		_ = enc.EndContainer()
-	case mattercore.CertificateChainResponse:
-		// Matter §11.18.7.4 — [0] Certificate.
-		enc.StartStruct(tag)
-		enc.PutOctets(tlv.ContextTag(0), x.Certificate)
-		_ = enc.EndContainer()
-	case mattercore.CSRResponse:
-		// Matter §11.18.7.6 — [0] NOCSRElements, [1] AttestationSignature.
-		enc.StartStruct(tag)
-		enc.PutOctets(tlv.ContextTag(0), x.NOCSRElements)
-		enc.PutOctets(tlv.ContextTag(1), x.AttestationSignature)
-		_ = enc.EndContainer()
-	case mattercore.NOCResponse:
-		// Matter §11.18.7.9 — [0] StatusCode, [1] FabricIndex (optional),
-		// [2] DebugText (optional).
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.StatusCode))
-		if x.FabricIndex != 0 {
-			enc.PutUint(tlv.ContextTag(1), uint64(x.FabricIndex))
-		}
-		if x.DebugText != "" {
-			enc.PutUTF8(tlv.ContextTag(2), x.DebugText)
-		}
-		_ = enc.EndContainer()
-	case mattercore.SignVidVerificationResponse:
-		// SignVIDVerificationResponse (operational-credentials.element.ts
-		// 0x0E): [0] FabricIndex, [1] FabricBindingVersion, [2] Signature.
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.FabricIndex))
-		enc.PutUint(tlv.ContextTag(1), uint64(x.FabricBindingVersion))
-		enc.PutOctets(tlv.ContextTag(2), x.Signature)
-		_ = enc.EndContainer()
-	case mattercore.KeySetReadResponse:
-		// Matter §11.2.7.3 — [0] GroupKeySetStruct GroupKeySet.
-		enc.StartStruct(tag)
-		encodeGroupKeySetStruct(enc, tlv.ContextTag(0), x.GroupKeySet)
-		_ = enc.EndContainer()
-	case mattercore.KeySetReadAllIndicesResponse:
-		// Matter §11.2.7.6 — [0] list<uint16> GroupKeySetIDs.
-		enc.StartStruct(tag)
-		enc.StartArray(tlv.ContextTag(0))
-		for _, id := range x.GroupKeySetIDs {
-			enc.PutUint(tlv.AnonymousTag(), uint64(id))
-		}
-		_ = enc.EndContainer()
-		_ = enc.EndContainer()
 	default:
-		if encodeGroupsResponse(enc, tag, v) || encodeGroupcastResponse(enc, tag, v) || encodeScenesResponse(enc, tag, v) || encodeApplicationResponse(enc, tag, v) {
+		if encodeApplicationResponse(enc, tag, v) {
 			return
 		}
 		// Status-only command — emit empty struct as the TLV

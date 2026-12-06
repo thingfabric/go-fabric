@@ -89,33 +89,3 @@ func decodeKeySetWriteByDefinition(dec *tlv.Decoder) (any, error) {
 	}
 	return cmd.DecodeRequest(n)
 }
-
-// encodeGroupKeySetStruct writes a GroupKeySetStruct as KeySetReadResponse
-// carries it (Matter §11.2.7.3): the epoch keys are always null — they
-// never leave the node — an unused slot's start time is null, and
-// GroupKeyMulticastPolicy (field 8) is reported while the model defines
-// it. Mirrors matter.js GroupKeyManagementServer.ts:keySetRead and the
-// field order of group-key-management.element.ts GroupKeySetStruct.
-func encodeGroupKeySetStruct(enc *tlv.Encoder, tag tlv.Tag, gks mattercore.GroupKeySetStruct) {
-	enc.StartStruct(tag)
-	enc.PutUint(tlv.ContextTag(0), uint64(gks.GroupKeySetID))
-	enc.PutUint(tlv.ContextTag(1), uint64(gks.GroupKeySecurityPolicy))
-	enc.PutNull(tlv.ContextTag(2))
-	enc.PutUint(tlv.ContextTag(3), gks.EpochStartTime0)
-	enc.PutNull(tlv.ContextTag(4))
-	putNullableEpoch(enc, tlv.ContextTag(5), gks.EpochStartTime1)
-	enc.PutNull(tlv.ContextTag(6))
-	putNullableEpoch(enc, tlv.ContextTag(7), gks.EpochStartTime2)
-	enc.PutUint(tlv.ContextTag(8), uint64(gks.GroupKeyMulticastPolicy))
-	_ = enc.EndContainer()
-}
-
-// putNullableEpoch writes an epoch-us start time, or null for the zero
-// value that stands for an unused slot.
-func putNullableEpoch(enc *tlv.Encoder, tag tlv.Tag, v uint64) {
-	if v == 0 {
-		enc.PutNull(tag)
-		return
-	}
-	enc.PutUint(tag, v)
-}

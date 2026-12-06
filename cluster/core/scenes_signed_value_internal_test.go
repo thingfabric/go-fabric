@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package bridge
+package core
 
 import (
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -18,12 +17,12 @@ func TestSceneExtensionValueKeepsItsSign(t *testing.T) {
 	t.Parallel()
 	for tag := uint8(1); tag <= 8; tag++ {
 		v := int64(-5)
-		pair := mattercore.AttributeValuePair{AttributeID: 0, Tag: tag, Unsigned: uint64(v), Fields: 1} //nolint:gosec // the raw bits
+		pair := AttributeValuePair{AttributeID: 0, Tag: tag, Unsigned: uint64(v), Fields: 1} //nolint:gosec // the raw bits
 		if tag%2 == 1 {
 			pair.Unsigned = 5
 		}
 		enc := tlv.NewEncoder()
-		encodeExtensionFieldSetsTLV(enc, []mattercore.ExtensionFieldSet{{ClusterID: 6, AttributeValueList: []mattercore.AttributeValuePair{pair}}})
+		encodeExtensionFieldSets(enc, []ExtensionFieldSet{{ClusterID: 6, AttributeValueList: []AttributeValuePair{pair}}})
 		b, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)

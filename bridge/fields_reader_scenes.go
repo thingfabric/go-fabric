@@ -137,98 +137,21 @@ func decodeExtensionFieldSets(n scenesNode) []mattercore.ExtensionFieldSet {
 	return out
 }
 
-// encodeScenesResponse writes the ScenesManagement responses
-// (scenes-management.element.ts field order). Returns false for a value
-// that is no ScenesManagement response.
-func encodeScenesResponse(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
-	switch x := v.(type) {
-	case mattercore.SceneStatusResponse:
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.Status))
-		enc.PutUint(tlv.ContextTag(1), uint64(x.GroupID))
-		enc.PutUint(tlv.ContextTag(2), uint64(x.SceneID))
-		_ = enc.EndContainer()
-	case mattercore.ViewSceneResponse:
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.Status))
-		enc.PutUint(tlv.ContextTag(1), uint64(x.GroupID))
-		enc.PutUint(tlv.ContextTag(2), uint64(x.SceneID))
-		if x.Status == im.StatusSuccess {
-			enc.PutUint(tlv.ContextTag(3), uint64(x.TransitionTime))
-			enc.PutUTF8(tlv.ContextTag(4), x.SceneName)
-			enc.StartArray(tlv.ContextTag(5))
-			encodeExtensionFieldSetsTLV(enc, x.ExtensionFieldSets)
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
-	case mattercore.RemoveAllScenesResponse:
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.Status))
-		enc.PutUint(tlv.ContextTag(1), uint64(x.GroupID))
-		_ = enc.EndContainer()
-	case mattercore.GetSceneMembershipResponse:
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.Status))
-		if x.Capacity == nil {
-			enc.PutNull(tlv.ContextTag(1))
-		} else {
-			enc.PutUint(tlv.ContextTag(1), uint64(*x.Capacity))
-		}
-		enc.PutUint(tlv.ContextTag(2), uint64(x.GroupID))
-		if x.HasList {
-			enc.StartArray(tlv.ContextTag(3))
-			for _, id := range x.SceneList {
-				enc.PutUint(tlv.AnonymousTag(), uint64(id))
-			}
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
-	case mattercore.CopySceneResponse:
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.Status))
-		enc.PutUint(tlv.ContextTag(1), uint64(x.GroupFrom))
-		enc.PutUint(tlv.ContextTag(2), uint64(x.SceneFrom))
-		_ = enc.EndContainer()
-	case []mattercore.SceneInfoStruct:
-		enc.StartArray(tag)
-		for _, s := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutUint(tlv.ContextTag(0), uint64(s.SceneCount))
-			// The dispatcher scopes the fabric-sensitive fields
-			// (im.MaskFabricScoped).
-			enc.PutUint(tlv.ContextTag(1), uint64(s.CurrentScene))
-			enc.PutUint(tlv.ContextTag(2), uint64(s.CurrentGroup))
-			enc.PutBool(tlv.ContextTag(3), s.SceneValid)
-			enc.PutUint(tlv.ContextTag(4), uint64(s.RemainingCapacity))
-			enc.PutUint(tlv.ContextTag(0xFE), uint64(s.FabricIndex))
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
-	default:
-		return false
-	}
-	return true
-}
-
-func encodeExtensionFieldSetsTLV(enc *tlv.Encoder, sets []mattercore.ExtensionFieldSet) {
-	for _, s := range sets {
+// encodeSceneInfoList writes the FabricSceneInfo attribute
+// (scenes-management.element.ts SceneInfoStruct field order).
+func encodeSceneInfoList(enc *tlv.Encoder, tag tlv.Tag, list []mattercore.SceneInfoStruct) {
+	enc.StartArray(tag)
+	for _, s := range list {
 		enc.StartStruct(tlv.AnonymousTag())
-		enc.PutUint(tlv.ContextTag(0), uint64(s.ClusterID))
-		enc.StartArray(tlv.ContextTag(1))
-		for _, p := range s.AttributeValueList {
-			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutUint(tlv.ContextTag(0), uint64(p.AttributeID))
-			// The signed variants (tags 2, 4, 6, 8) carry the value's raw
-			// bits in Unsigned, as the decoder keeps them; they go out as
-			// a signed integer (R2-P6-wire-0449).
-			if p.Tag >= 2 && p.Tag%2 == 0 {
-				enc.PutInt(tlv.ContextTag(p.Tag), int64(p.Unsigned)) //nolint:gosec // the raw bits
-			} else {
-				enc.PutUint(tlv.ContextTag(p.Tag), p.Unsigned)
-			}
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
+		enc.PutUint(tlv.ContextTag(0), uint64(s.SceneCount))
+		// The dispatcher scopes the fabric-sensitive fields
+		// (im.MaskFabricScoped).
+		enc.PutUint(tlv.ContextTag(1), uint64(s.CurrentScene))
+		enc.PutUint(tlv.ContextTag(2), uint64(s.CurrentGroup))
+		enc.PutBool(tlv.ContextTag(3), s.SceneValid)
+		enc.PutUint(tlv.ContextTag(4), uint64(s.RemainingCapacity))
+		enc.PutUint(tlv.ContextTag(0xFE), uint64(s.FabricIndex))
 		_ = enc.EndContainer()
 	}
+	_ = enc.EndContainer()
 }
