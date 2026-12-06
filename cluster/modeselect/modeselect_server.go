@@ -85,12 +85,12 @@ func must[T any](v T, err error) T {
 	return v
 }
 
-// DescriptionMaxBytes is the Description constraint "max 64"
-// (matter.js mode-select-cluster.element.ts:25-28). The bound is applied
-// at encode time rather than trusted from the host, because a host
-// string longer than the constraint is a wire violation a controller
-// sees before anyone reads the host's code.
-const DescriptionMaxBytes = 64
+// descriptionMaxBytes is the bound of the Description constraint, read
+// from the generated definition (#176). The bound is applied at encode
+// time rather than trusted from the host, because a host string longer
+// than the constraint is a wire violation a controller sees before anyone
+// reads the host's code.
+var descriptionMaxBytes = int(msdef.Definition.Attribute(msdef.AttrDescription).Constraint.Max.Int)
 
 // SemanticTagStruct is one semantic tag on a mode: a value within a
 // namespace, either a standard namespace or the vendor's own (MfgCode, a
@@ -270,7 +270,7 @@ func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
 	case AttrDescription:
 		// BoundedString so the encoder applies the spec's "max 64" at
 		// encode time instead of trusting the host's string length.
-		return tlv.BoundedString{Value: s.src.ModeDescription(), MaxBytes: DescriptionMaxBytes}, true
+		return tlv.BoundedString{Value: s.src.ModeDescription(), MaxBytes: descriptionMaxBytes}, true
 	case AttrStandardNamespace:
 		// Quality "X F", default null (element :29-32). The datatype
 		// `namespace` is enum8 (matter.js namespace.element.ts:13).

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -83,7 +84,7 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 		{
 			name:   "Description carries the spec's max-64 bound",
 			attrID: modeselect.AttrDescription,
-			want:   tlv.BoundedString{Value: "Milk", MaxBytes: modeselect.DescriptionMaxBytes},
+			want:   tlv.BoundedString{Value: "Milk", MaxBytes: int(msdef.Definition.Attribute(msdef.AttrDescription).Constraint.Max.Int)},
 		},
 		{
 			name:   "StandardNamespace is the port's enum8",

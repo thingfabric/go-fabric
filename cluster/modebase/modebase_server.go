@@ -221,15 +221,6 @@ const (
 	DemTagGridOptimization   = uint16(deviceenergymanagementmode.ModeTagGridOptimization)
 )
 
-// Limits from the schema.
-const (
-	SupportedModesMin = 2 // SupportedModes "2 to 255"
-	SupportedModesMax = 255
-	LabelMaxBytes     = 64 // ModeOptionStruct Label, StatusText "max 64"
-	ModeTagsMin       = 1  // ModeTags "1 to 8"; MicrowaveOvenMode's is "max 8" (0 to 8)
-	ModeTagsMax       = 8
-)
-
 // ModeTag is one tag of a mode. MfgCode, when set, makes it a
 // manufacturer-specific tag in that vendor's namespace.
 type ModeTag struct {
@@ -612,6 +603,7 @@ type Server struct {
 	cluster.AttributeChanges
 	specserver.SelfHeld
 	k       kind
+	bounds  bounds
 	inst    *specserver.Elements
 	srv     *specserver.Server
 	changer ModeChanger
@@ -690,8 +682,8 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	if cfg.Changer == nil && accepts {
 		return nil, ErrNoChanger
 	}
-	tagMin, tagMax := modeTagBounds(k.def)
-	if err := checkModes(cfg.SupportedModes, tagMin, tagMax); err != nil {
+	b := boundsOf(k.def)
+	if err := checkModes(cfg.SupportedModes, b); err != nil {
 		return nil, err
 	}
 	if err := k.check(cfg.SupportedModes); err != nil {
@@ -701,7 +693,7 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	for i, m := range cfg.SupportedModes {
 		modes[i] = ModeOption{Label: m.Label, Mode: m.Mode, Tags: slices.Clone(m.Tags)}
 	}
-	s := &Server{k: k, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
+	s := &Server{k: k, bounds: b, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
 	sc := specserver.Config{Source: modeSource{s}}
 	if accepts {
 		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{CmdChangeToMode: s.changeToMode}
@@ -719,16 +711,42 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	return s, nil
 }
 
-// modeTagBounds reads the ModeOptionStruct ModeTags constraint from the
-// derivation's generated definition: "1 to 8" in every derivation but
-// MicrowaveOvenMode, whose "max 8" has no lower bound. matter.js's
-// ModeUtils.assertSupportedModes
+// bounds are the derivation's schema limits, each read from its generated
+// definition: the SupportedModes count, a ModeOptionStruct's Label and
+// ModeTags, and the ChangeToModeResponse StatusText. The ModeTags bound is
+// "1 to 8" in every derivation but MicrowaveOvenMode, whose "max 8" has
+// no lower bound. matter.js's ModeUtils.assertSupportedModes
 // (packages/node/src/behaviors/mode-base/ModeUtils.ts:16-29) checks only
-// duplicate labels and modes, so the tag count is the schema's alone.
-func modeTagBounds(def *spec.Cluster) (lo, hi int) {
-	fields := def.Attribute(AttrSupportedModes).Type.Entry.Type.Struct.Fields
-	i := slices.IndexFunc(fields, func(f spec.Field) bool { return f.Name == "ModeTags" })
-	c := fields[i].Constraint
+// duplicate labels and modes, so the counts and lengths are the schema's
+// alone.
+type bounds struct {
+	modesMin, modesMax int
+	labelMax           int
+	tagMin, tagMax     int
+	statusTextMax      int
+}
+
+// boundsOf reads [bounds] from def.
+func boundsOf(def *spec.Cluster) bounds {
+	var b bounds
+	modes := def.Attribute(AttrSupportedModes)
+	b.modesMin, b.modesMax = constraintBounds(modes.Constraint)
+	option := modes.Type.Entry.Type.Struct.Fields
+	_, b.labelMax = constraintBounds(fieldNamed(option, "Label").Constraint)
+	b.tagMin, b.tagMax = constraintBounds(fieldNamed(option, "ModeTags").Constraint)
+	if response := def.Command(CmdChangeToModeResponse, spec.Response); response != nil {
+		_, b.statusTextMax = constraintBounds(fieldNamed(response.Fields, "StatusText").Constraint)
+	}
+	return b
+}
+
+// fieldNamed is the field of fields called name.
+func fieldNamed(fields []spec.Field, name string) spec.Field {
+	return fields[slices.IndexFunc(fields, func(f spec.Field) bool { return f.Name == name })]
+}
+
+// constraintBounds is c's range; an absent lower bound is 0.
+func constraintBounds(c spec.Constraint) (lo, hi int) {
 	if c.Min != nil {
 		lo = int(c.Min.Int)
 	}
@@ -736,10 +754,9 @@ func modeTagBounds(def *spec.Cluster) (lo, hi int) {
 }
 
 // checkModes validates SupportedModes against ModeUtils.assertSupportedModes,
-// the schema constraints (ModeTags within tagMin..tagMax) and the ModeBase
-// specification text.
-func checkModes(modes []ModeOption, tagMin, tagMax int) error {
-	if len(modes) < SupportedModesMin || len(modes) > SupportedModesMax {
+// the schema constraints ([bounds]) and the ModeBase specification text.
+func checkModes(modes []ModeOption, b bounds) error {
+	if len(modes) < b.modesMin || len(modes) > b.modesMax {
 		return fmt.Errorf("%w: %d", ErrModeCount, len(modes))
 	}
 	labels := map[string]bool{}
@@ -753,10 +770,10 @@ func checkModes(modes []ModeOption, tagMin, tagMax int) error {
 			return fmt.Errorf("%w: %d", ErrDuplicateMode, m.Mode)
 		}
 		labels[m.Label], values[m.Mode] = true, true
-		if len(m.Label) > LabelMaxBytes || !utf8.ValidString(m.Label) {
+		if len(m.Label) > b.labelMax || !utf8.ValidString(m.Label) {
 			return fmt.Errorf("%w: mode %d", ErrLabel, m.Mode)
 		}
-		if len(m.Tags) < tagMin || len(m.Tags) > tagMax {
+		if len(m.Tags) < b.tagMin || len(m.Tags) > b.tagMax {
 			return fmt.Errorf("%w: mode %d has %d", ErrTagCount, m.Mode, len(m.Tags))
 		}
 		// "Each mode tag in this field shall be distinct from other mode
@@ -907,7 +924,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	if status == StatusSuccess {
 		s.setCurrent(contract.OriginCommand, newMode)
 	}
-	return s.k.response(status, truncate(text, LabelMaxBytes)), nil
+	return s.k.response(status, truncate(text, s.bounds.statusTextMax)), nil
 }
 
 // runModeLocked is RvcRunMode's DIRECTMODECH rule, the one this server can

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
@@ -30,18 +31,21 @@ func requestOf[T any](fields any, name string) (T, error) {
 	return zero, colorControlInvalidCommandErr(fmt.Sprintf("light: %s carried %T", name, fields))
 }
 
-// The field constraints of color-control.element.ts.
-const (
-	maxHueField        = 254   // Hue, "max 254"
-	maxSaturationField = 254   // Saturation, "max 254"
-	maxTransitionTime  = 65534 // TransitionTime (uint16), "max 65534"
-	maxColorXY         = 65279 // ColorX / ColorY, "max 65279"
-	maxMiredsField     = 65279 // ColorTemperatureMireds and the Move / Step bounds, "max 65279"
-)
+// fieldMax is the bound of the constraint of field in the request of the
+// command called cmd, read from the generated definition (#176). It
+// panics when the definition carries no such bound: every call names a
+// bounded field ([TestFieldBoundsComeFromTheDefinition]).
+func fieldMax(cmd, field string) int64 {
+	fields := ccdef.Definition.CommandByName(cmd).Fields
+	return fields[slices.IndexFunc(fields, func(f spec.Field) bool { return f.Name == field })].Constraint.Max.Int
+}
+
+// maxTransitionTime is the uint16 TransitionTime's bound, "max 65534".
+var maxTransitionTime = fieldMax("MoveToHue", "TransitionTime")
 
 // checkMax refuses a field above its constraint.
-func checkMax(cmd, field string, v, limit uint64) error {
-	if v > limit {
+func checkMax(cmd, field string, v uint16) error {
+	if limit := fieldMax(cmd, field); int64(v) > limit {
 		return colorControlConstraintErr(fmt.Sprintf("light: %s %s %d exceeds %d", cmd, field, v, limit))
 	}
 	return nil
@@ -82,9 +86,9 @@ func moveToHueFields(fields any) (ccdef.MoveToHueRequest, error) {
 		return r, err
 	}
 	return r, firstErr(
-		checkMax("MoveToHue", "Hue", uint64(r.Hue), maxHueField),
+		checkMax("MoveToHue", "Hue", uint16(r.Hue)),
 		checkDirection("MoveToHue", r.Direction),
-		checkMax("MoveToHue", "TransitionTime", uint64(r.TransitionTime), maxTransitionTime),
+		checkMax("MoveToHue", "TransitionTime", r.TransitionTime),
 	)
 }
 
@@ -110,8 +114,8 @@ func moveToSaturationFields(fields any) (ccdef.MoveToSaturationRequest, error) {
 		return r, err
 	}
 	return r, firstErr(
-		checkMax("MoveToSaturation", "Saturation", uint64(r.Saturation), maxSaturationField),
-		checkMax("MoveToSaturation", "TransitionTime", uint64(r.TransitionTime), maxTransitionTime),
+		checkMax("MoveToSaturation", "Saturation", uint16(r.Saturation)),
+		checkMax("MoveToSaturation", "TransitionTime", r.TransitionTime),
 	)
 }
 
@@ -137,9 +141,9 @@ func moveToHueAndSaturationFields(fields any) (ccdef.MoveToHueAndSaturationReque
 		return r, err
 	}
 	return r, firstErr(
-		checkMax("MoveToHueAndSaturation", "Hue", uint64(r.Hue), maxHueField),
-		checkMax("MoveToHueAndSaturation", "Saturation", uint64(r.Saturation), maxSaturationField),
-		checkMax("MoveToHueAndSaturation", "TransitionTime", uint64(r.TransitionTime), maxTransitionTime),
+		checkMax("MoveToHueAndSaturation", "Hue", uint16(r.Hue)),
+		checkMax("MoveToHueAndSaturation", "Saturation", uint16(r.Saturation)),
+		checkMax("MoveToHueAndSaturation", "TransitionTime", r.TransitionTime),
 	)
 }
 
@@ -149,9 +153,9 @@ func moveToColorFields(fields any) (ccdef.MoveToColorRequest, error) {
 		return r, err
 	}
 	return r, firstErr(
-		checkMax("MoveToColor", "ColorX", uint64(r.ColorX), maxColorXY),
-		checkMax("MoveToColor", "ColorY", uint64(r.ColorY), maxColorXY),
-		checkMax("MoveToColor", "TransitionTime", uint64(r.TransitionTime), maxTransitionTime),
+		checkMax("MoveToColor", "ColorX", r.ColorX),
+		checkMax("MoveToColor", "ColorY", r.ColorY),
+		checkMax("MoveToColor", "TransitionTime", r.TransitionTime),
 	)
 }
 
@@ -164,7 +168,7 @@ func stepColorFields(fields any) (ccdef.StepColorRequest, error) {
 	if err != nil {
 		return r, err
 	}
-	return r, checkMax("StepColor", "TransitionTime", uint64(r.TransitionTime), maxTransitionTime)
+	return r, checkMax("StepColor", "TransitionTime", r.TransitionTime)
 }
 
 func moveToColorTemperatureFields(fields any) (ccdef.MoveToColorTemperatureRequest, error) {
@@ -173,8 +177,8 @@ func moveToColorTemperatureFields(fields any) (ccdef.MoveToColorTemperatureReque
 		return r, err
 	}
 	return r, firstErr(
-		checkMax("MoveToColorTemperature", "ColorTemperatureMireds", uint64(r.ColorTemperatureMireds), maxMiredsField),
-		checkMax("MoveToColorTemperature", "TransitionTime", uint64(r.TransitionTime), maxTransitionTime),
+		checkMax("MoveToColorTemperature", "ColorTemperatureMireds", r.ColorTemperatureMireds),
+		checkMax("MoveToColorTemperature", "TransitionTime", r.TransitionTime),
 	)
 }
 
@@ -185,8 +189,8 @@ func moveColorTemperatureFields(fields any) (ccdef.MoveColorTemperatureRequest, 
 	}
 	return r, firstErr(
 		checkMoveMode("MoveColorTemperature", r.MoveMode),
-		checkMax("MoveColorTemperature", "ColorTemperatureMinimumMireds", uint64(r.ColorTemperatureMinimumMireds), maxMiredsField),
-		checkMax("MoveColorTemperature", "ColorTemperatureMaximumMireds", uint64(r.ColorTemperatureMaximumMireds), maxMiredsField),
+		checkMax("MoveColorTemperature", "ColorTemperatureMinimumMireds", r.ColorTemperatureMinimumMireds),
+		checkMax("MoveColorTemperature", "ColorTemperatureMaximumMireds", r.ColorTemperatureMaximumMireds),
 	)
 }
 
@@ -197,9 +201,9 @@ func stepColorTemperatureFields(fields any) (ccdef.StepColorTemperatureRequest, 
 	}
 	return r, firstErr(
 		checkStepMode("StepColorTemperature", r.StepMode),
-		checkMax("StepColorTemperature", "TransitionTime", uint64(r.TransitionTime), maxTransitionTime),
-		checkMax("StepColorTemperature", "ColorTemperatureMinimumMireds", uint64(r.ColorTemperatureMinimumMireds), maxMiredsField),
-		checkMax("StepColorTemperature", "ColorTemperatureMaximumMireds", uint64(r.ColorTemperatureMaximumMireds), maxMiredsField),
+		checkMax("StepColorTemperature", "TransitionTime", r.TransitionTime),
+		checkMax("StepColorTemperature", "ColorTemperatureMinimumMireds", r.ColorTemperatureMinimumMireds),
+		checkMax("StepColorTemperature", "ColorTemperatureMaximumMireds", r.ColorTemperatureMaximumMireds),
 	)
 }
 
@@ -210,7 +214,7 @@ func enhancedMoveToHueFields(fields any) (ccdef.EnhancedMoveToHueRequest, error)
 	}
 	return r, firstErr(
 		checkDirection("EnhancedMoveToHue", r.Direction),
-		checkMax("EnhancedMoveToHue", "TransitionTime", uint64(r.TransitionTime), maxTransitionTime),
+		checkMax("EnhancedMoveToHue", "TransitionTime", r.TransitionTime),
 	)
 }
 
@@ -229,7 +233,7 @@ func enhancedStepHueFields(fields any) (ccdef.EnhancedStepHueRequest, error) {
 	}
 	return r, firstErr(
 		checkStepMode("EnhancedStepHue", r.StepMode),
-		checkMax("EnhancedStepHue", "TransitionTime", uint64(r.TransitionTime), maxTransitionTime),
+		checkMax("EnhancedStepHue", "TransitionTime", r.TransitionTime),
 	)
 }
 
@@ -239,8 +243,8 @@ func enhancedMoveToHueAndSaturationFields(fields any) (ccdef.EnhancedMoveToHueAn
 		return r, err
 	}
 	return r, firstErr(
-		checkMax("EnhancedMoveToHueAndSaturation", "Saturation", uint64(r.Saturation), maxSaturationField),
-		checkMax("EnhancedMoveToHueAndSaturation", "TransitionTime", uint64(r.TransitionTime), maxTransitionTime),
+		checkMax("EnhancedMoveToHueAndSaturation", "Saturation", uint16(r.Saturation)),
+		checkMax("EnhancedMoveToHueAndSaturation", "TransitionTime", r.TransitionTime),
 	)
 }
 

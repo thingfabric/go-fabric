@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/tlv"
 )
 
 // TestServerMatchesTheGeneratedDefinition holds the server against
@@ -32,8 +33,10 @@ func TestBoundsMatchTheDefinition(t *testing.T) {
 		}
 		return a.Constraint.Max.Int
 	}
-	if got := maxOf("Description"); got != modeselect.DescriptionMaxBytes {
-		t.Errorf("Description max %d, DescriptionMaxBytes %d", got, modeselect.DescriptionMaxBytes)
+	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
+	v, _ := srv.MatterRead(modeselect.AttrDescription)
+	if got, ok := v.(tlv.BoundedString); !ok || int64(got.MaxBytes) != maxOf("Description") {
+		t.Errorf("Description = %#v, want the bound %d", v, maxOf("Description"))
 	}
 }
 

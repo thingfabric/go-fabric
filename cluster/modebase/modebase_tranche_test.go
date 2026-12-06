@@ -195,3 +195,18 @@ func TestMicrowaveOvenModeAcceptsNoCommand(t *testing.T) {
 		t.Errorf("SetCurrentMode: %v", err)
 	}
 }
+
+// TestMicrowaveOvenModeAcceptsAModeWithoutTags: MicrowaveOvenMode's
+// ModeTags constraint has no lower bound, where every other derivation's
+// has one; the bound is read from each derivation's generated definition
+// (#176), so a mode without tags is accepted here and refused by
+// OvenMode.
+func TestMicrowaveOvenModeAcceptsAModeWithoutTags(t *testing.T) {
+	t.Parallel()
+	if _, err := modebase.NewMicrowaveOvenMode(modebase.Config{SupportedModes: append(microwaveModes[:2:2], mode("Plain", 2))}); err != nil {
+		t.Fatalf("MicrowaveOvenMode with a mode without tags: %v", err)
+	}
+	if _, err := modebase.NewOvenMode(modebase.Config{Changer: &changer{}, SupportedModes: append(ovenModes[:2:2], mode("Plain", 2))}); !errors.Is(err, modebase.ErrTagCount) {
+		t.Errorf("OvenMode with a mode without tags: %v, want ErrTagCount", err)
+	}
+}
