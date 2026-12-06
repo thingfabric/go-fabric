@@ -32,7 +32,7 @@ func TestAttestationConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	keyDER, err := x509.MarshalPKCS8PrivateKey(chain.DACKey)
+	keyDER, err := x509.MarshalPKCS8PrivateKey(chain.DACSigner)
 	if err != nil {
 		t.Fatal(err)
 	}

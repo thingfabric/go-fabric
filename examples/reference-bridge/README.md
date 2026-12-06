@@ -352,7 +352,7 @@ It is also why nothing built on it may ship. `0xFFF1` is reserved for test
 and development; a device advertising it is not a product identity, cannot be
 certified, and must not be sold or described as Matter-compliant. A real
 product replaces the vendor/product pair *and* all four attestation inputs
-(`DAC`, `DACPrivateKey`, `PAI`, `CertificationDeclaration`) with material
+(`DAC`, `DACSigner`, `PAI`, `CertificationDeclaration`) with material
 issued under its own CSA membership. See the repository README's
 "Not certified" section.
 

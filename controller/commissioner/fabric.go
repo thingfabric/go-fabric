@@ -103,6 +103,10 @@ type Fabric struct {
 	CA *ca.CA
 
 	keyRef string // set: Identity.Signer is FabricConfig.OperationalSigner
+	// key is the operational key this package generated or loaded, nil
+	// when FabricConfig.OperationalSigner keeps it; Identity.Signer is
+	// key then, and fabricRecord persists it from here.
+	key *ecdsa.PrivateKey
 	// labelMu guards Label against SetLabel; setLabelMu serialises
 	// SetLabel across its save, so CurrentLabel never waits for the store
 	// (review II, R2-P6-conc-1858). store is FabricConfig.Store, where
@@ -494,14 +498,14 @@ func fabricRecord(f *Fabric, c *ca.CA) ca.FabricRecord {
 		FabricID: f.FabricID, RootNodeID: f.RootNodeID, RootVendorID: f.RootVendorID,
 		IPK: f.IPK, FabricIndex: f.FabricIndex, Label: f.Label, RootPublicKey: c.RootPublicKey(),
 	}
-	if id := f.Identity; id != nil && id.PrivateKey == nil && id.Signer != nil {
+	if id := f.Identity; id != nil && f.key == nil && id.Signer != nil {
 		pub, _ := ca.P256PublicKey(id.Signer) // checked when the fabric was built
 		r.KeyPair, r.NOC, r.KeyRef = &ca.KeyPair{PublicKey: pub}, id.NOC, f.keyRef
 		return r
 	}
-	if id := f.Identity; id != nil && id.PrivateKey != nil {
-		pub, _ := id.PrivateKey.PublicKey.Bytes() // a P-256 key this package generated or parsed
-		priv, _ := id.PrivateKey.Bytes()
+	if id := f.Identity; id != nil && f.key != nil {
+		pub, _ := f.key.PublicKey.Bytes() // a P-256 key this package generated or parsed
+		priv, _ := f.key.Bytes()
 		r.KeyPair, r.NOC = &ca.KeyPair{PublicKey: pub, PrivateKey: priv}, id.NOC
 	}
 	return r
@@ -522,15 +526,17 @@ func buildFabric(c *ca.CA, cfg FabricConfig, ipk []byte, key *ecdsa.PrivateKey, 
 		return nil, err
 	}
 	id := &sigma.Identity{
-		NOC: noc, ICAC: c.ICACCert(), PrivateKey: key,
+		NOC: noc, ICAC: c.ICACCert(),
 		NodeID: cfg.RootNodeID, FabricID: cfg.FabricID, CompressedFabricID: cfid,
 		IPK: opIPK, FabricIndex: cfg.FabricIndex,
 	}
 	var keyRef string
-	if key == nil {
-		if cfg.OperationalSigner == nil {
-			return nil, errors.New("commissioner: no operational key")
-		}
+	switch {
+	case key != nil:
+		id.Signer = key
+	case cfg.OperationalSigner == nil:
+		return nil, errors.New("commissioner: no operational key")
+	default:
 		id.Signer, keyRef = cfg.OperationalSigner, ca.KeyRefOf(cfg.OperationalSigner)
 	}
 	return &Fabric{
@@ -540,6 +546,7 @@ func buildFabric(c *ca.CA, cfg FabricConfig, ipk []byte, key *ecdsa.PrivateKey, 
 			Verifier:      c.Verifier(),
 		},
 		keyRef:       keyRef,
+		key:          key,
 		FabricID:     cfg.FabricID,
 		RootNodeID:   cfg.RootNodeID,
 		RootVendorID: cfg.VendorID,

@@ -154,7 +154,7 @@ func TestStoredNOCWithNonCanonicalSerialIsReplaced(t *testing.T) {
 		}
 		pub, _ := s.key.PublicKey.Bytes()
 		assertCanonicalNOC(t, authority, mem, f, legacy, pub)
-		if f.Identity.Signer != s || f.Identity.PrivateKey != nil {
+		if f.Identity.Signer != s || f.key != nil {
 			t.Fatal("the identity is not the signer's")
 		}
 		if rec, _, _ := mem.LoadFabric(); rec.KeyRef != "kms:op" || len(rec.KeyPair.PrivateKey) != 0 {

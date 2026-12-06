@@ -1325,7 +1325,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 344,
+    "line": 345,
     "citation": "Fabric.ts:548",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "identifier": "UpdateNOC",
@@ -1334,7 +1334,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 502,
+    "line": 503,
     "citation": "OperationalCredentialsServer.ts:247-252",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "identifier": "addNoc",
@@ -3187,7 +3187,7 @@
   },
   {
     "file": "secure/attestation/builder.go",
-    "line": 129,
+    "line": 134,
     "citation": "DeviceAttestationValidator.ts:328-334",
     "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
     "identifier": "VendorIdMismatch",
@@ -3539,7 +3539,7 @@
   },
   {
     "file": "secure/sigma/sigma.go",
-    "line": 256,
+    "line": 257,
     "citation": "MRP.ts:129",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "identifier": "retransmissionIntervalOf",

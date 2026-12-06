@@ -67,12 +67,12 @@ func newTestIdentity(t *testing.T, nodeID datatype.NodeID, fabricID datatype.Fab
 		t.Fatalf("PublicKey.Bytes: %v", err)
 	}
 	id := &Identity{
-		NOC:        noc,
-		ICAC:       nil,
-		PrivateKey: priv,
-		NodeID:     nodeID,
-		FabricID:   fabricID,
-		IPK:        ipk,
+		NOC:      noc,
+		ICAC:     nil,
+		Signer:   priv,
+		NodeID:   nodeID,
+		FabricID: fabricID,
+		IPK:      ipk,
 	}
 	testSubjects.Store(string(noc), testSubject{nodeID: nodeID, fabricID: fabricID})
 	return id

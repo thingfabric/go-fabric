@@ -74,8 +74,8 @@ func runCaseWithRealCerts(t *testing.T, responderFabricID, peerFabricID datatype
 	if _, err := rand.Read(ipk[:]); err != nil {
 		t.Fatalf("ipk: %v", err)
 	}
-	respID := &sigma.Identity{NOC: respNOC, PrivateKey: respPriv, NodeID: 0xB21D6E, FabricID: responderFabricID, IPK: ipk}
-	peerID := &sigma.Identity{NOC: peerNOC, PrivateKey: peerPriv, NodeID: 0xC0FFEE, FabricID: peerFabricID, IPK: ipk}
+	respID := &sigma.Identity{NOC: respNOC, Signer: respPriv, NodeID: 0xB21D6E, FabricID: responderFabricID, IPK: ipk}
+	peerID := &sigma.Identity{NOC: peerNOC, Signer: peerPriv, NodeID: 0xC0FFEE, FabricID: peerFabricID, IPK: ipk}
 
 	initiator := sigma.NewInitiator(peerID, verifier, 0x1001, [32]byte{0x07})
 	responder := sigma.NewResponder(respID, verifier, 0x2001)

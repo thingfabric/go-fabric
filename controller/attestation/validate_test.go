@@ -47,7 +47,7 @@ func TestReferenceNodeChain(t *testing.T) {
 	el := elements(t, cd, nonce)
 	res, err := attestation.Validate(context.Background(),
 		attestation.Context{Challenge: challenge, Store: attestation.TestStore()},
-		attestation.Data{DAC: chain.DAC, PAI: chain.PAI, Elements: el, Signature: sign(t, chain.DACKey, el, challenge), Nonce: nonce, VendorID: new(datatype.VendorID(0xFFF1)), ProductID: new(uint16(0x8000))},
+		attestation.Data{DAC: chain.DAC, PAI: chain.PAI, Elements: el, Signature: sign(t, chain.DACSigner.(*ecdsa.PrivateKey), el, challenge), Nonce: nonce, VendorID: new(datatype.VendorID(0xFFF1)), ProductID: new(uint16(0x8000))},
 	)
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
@@ -55,7 +55,7 @@ func TestReferenceNodeChain(t *testing.T) {
 	if got, want := checks(res.Findings), []string{"info:CertificationTypeTest"}; !slices.Equal(got, want) {
 		t.Fatalf("findings %v, want %v", got, want)
 	}
-	if !res.DACPublicKey.Equal(&chain.DACKey.PublicKey) {
+	if !res.DACPublicKey.Equal(chain.DACSigner.Public()) {
 		t.Fatal("DAC public key differs")
 	}
 }

@@ -100,7 +100,7 @@ func TestOpcredsAttestationMaterialEdges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	full := core.OpcredsAttestation{DACPrivateKey: dacKey, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}
+	full := core.OpcredsAttestation{DACSigner: dacKey, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}
 	ctx := sessionChallengeCtx(context.Background())
 	attest := opcredsdef.AttestationRequestRequest{AttestationNonce: make([]byte, 32)}
 	with := func(m core.OpcredsAttestation, perr error) *core.OperationalCredentials {
@@ -123,9 +123,9 @@ func TestOpcredsAttestationMaterialEdges(t *testing.T) {
 	}
 	for name, m := range map[string]core.OpcredsAttestation{
 		"no DAC key": {DAC: full.DAC, PAI: full.PAI, CertificationDeclaration: full.CertificationDeclaration},
-		"no DAC":     {DACPrivateKey: dacKey, PAI: full.PAI, CertificationDeclaration: full.CertificationDeclaration},
-		"no PAI":     {DACPrivateKey: dacKey, DAC: full.DAC, CertificationDeclaration: full.CertificationDeclaration},
-		"no CD":      {DACPrivateKey: dacKey, DAC: full.DAC, PAI: full.PAI},
+		"no DAC":     {DACSigner: dacKey, PAI: full.PAI, CertificationDeclaration: full.CertificationDeclaration},
+		"no PAI":     {DACSigner: dacKey, DAC: full.DAC, CertificationDeclaration: full.CertificationDeclaration},
+		"no CD":      {DACSigner: dacKey, DAC: full.DAC, PAI: full.PAI},
 	} {
 		// resolveAttestation's plain error: the IM layer's FAILURE.
 		if _, err := with(m, nil).MatterInvoke(ctx, 0x00, attest); specserver.StatusOf(err) != im.StatusFailure {

@@ -42,7 +42,7 @@ func newOpcredsWithDAC(t *testing.T) (*core.OperationalCredentials, *ecdsa.Priva
 	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
-		DACPrivateKey:    dacKey,
+		DACSigner:        dacKey,
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
@@ -212,7 +212,7 @@ func TestAttestationProvider_IncompleteMaterialIsRetried(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	full := core.OpcredsAttestation{DACPrivateKey: dacKey, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}
+	full := core.OpcredsAttestation{DACSigner: dacKey, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}
 	calls := 0
 	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
 		FailSafe: armedFailSafe(0), SupportedFabrics: 5,
@@ -255,7 +255,7 @@ func TestCSRRequest_AttestationProviderRunsOutsideTheNOCLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	full := core.OpcredsAttestation{DACPrivateKey: dacKey, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}
+	full := core.OpcredsAttestation{DACSigner: dacKey, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}
 	entered, release := make(chan struct{}), make(chan struct{})
 	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
 		FailSafe: armedFailSafe(0), SupportedFabrics: 5,

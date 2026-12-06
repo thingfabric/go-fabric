@@ -1058,7 +1058,7 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// responderEph, initiatorEph). The initiator's Sigma3 signature
 	// later flips the eph order to (initiatorEph, responderEph) —
 	// asymmetry intentional, locks each party's signature to its role.
-	mySig, err := signTranscript(identity.signingKey(), identity.NOC, identity.ICAC, ephPubBytes, initEphBytes)
+	mySig, err := signTranscript(identity.Signer, identity.NOC, identity.ICAC, ephPubBytes, initEphBytes)
 	if err != nil {
 		return Sigma2{}, err
 	}

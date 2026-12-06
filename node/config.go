@@ -832,8 +832,8 @@ type Attestation struct {
 	// working — attestation is checked only while a controller
 	// commissions. It needs Files.
 	BlockCommissioningOnError bool
-	// Chain is the DAC, its key and the PAI; nil is the CSA test chain. A
-	// host with a chain of its own (an HSM-held key, say) sets it here.
+	// Chain is the DAC, its signer and the PAI; nil is the CSA test chain.
+	// A host with a chain of its own (an HSM-held key, say) sets it here.
 	// Its DAC and PAI must name the ProductDescription's vendor and
 	// product, as a chain Files loads must: another product's fails New
 	// with attestation.ErrProductMismatch.

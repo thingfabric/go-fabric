@@ -30,7 +30,7 @@ func TestInitiatorRejectsSigma2WithForeignTranscriptSignature(t *testing.T) {
 			t.Fatal(err)
 		}
 		forged := *id
-		forged.PrivateKey = k // the NOC still names id's key
+		forged.Signer = k // the NOC still names id's key
 		return &forged
 	}
 

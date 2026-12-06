@@ -310,7 +310,7 @@ func TestCASEServerBadSigma3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id.PrivateKey = key
+	id.Signer = key
 	bad.Identity = &id
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

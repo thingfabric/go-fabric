@@ -117,11 +117,12 @@ type Identity struct {
 	// ICAC is the optional Intermediate CA certificate. Empty means
 	// the NOC is signed directly by the fabric root.
 	ICAC []byte
-	// PrivateKey is the P-256 private key matching the NOC public key.
-	PrivateKey *ecdsa.PrivateKey
-	// Signer, when set, signs the Sigma2 / Sigma3 transcript in place of
-	// PrivateKey: a P-256 crypto.Signer whose private key lives outside
-	// the process (a key file, an HSM, a KMS). PrivateKey may then be nil.
+	// Signer signs the Sigma2 / Sigma3 transcript with the operational
+	// key matching the NOC public key: a crypto.Signer whose Public is a
+	// P-256 *ecdsa.PublicKey. An *ecdsa.PrivateKey is one; a signer whose
+	// private key lives outside the process (a key file, an HSM, a KMS)
+	// is another. The handshake never reads a private scalar from it: it
+	// calls Sign and checks what comes back.
 	Signer crypto.Signer
 	// NodeID is the 64-bit operational node identifier.
 	NodeID datatype.NodeID
@@ -851,14 +852,16 @@ func signedDataBytes(noc, icac, selfEph, peerEph []byte) []byte {
 	return enc.bytes()
 }
 
-// signingKey is the key the identity signs with: Signer when set, else
-// PrivateKey; nil when it has neither.
-func (id *Identity) signingKey() crypto.Signer {
-	if id.Signer != nil {
-		return id.Signer
+// checkSigner refuses a missing signer and one whose Public is not a
+// P-256 ECDSA key — the only operational key Matter has (§3.5.1,
+// ECDSA with P-256 and SHA-256).
+func checkSigner(key crypto.Signer) error {
+	if key == nil {
+		return errors.New("sigma: no operational signing key")
 	}
-	if id.PrivateKey != nil {
-		return id.PrivateKey
+	pub, ok := key.Public().(*ecdsa.PublicKey)
+	if !ok || pub == nil || pub.Curve != elliptic.P256() {
+		return errors.New("sigma: the operational signer's public key is not a P-256 ECDSA key")
 	}
 	return nil
 }
@@ -868,10 +871,13 @@ func (id *Identity) signingKey() crypto.Signer {
 // key.Sign (for an *ecdsa.PrivateKey that is ecdsa.SignASN1, which
 // ecdsa.Sign wraps); output is the 64-byte concatenation of 32-byte BE
 // r || 32-byte BE s expected by chip-tool / matter.js for downstream
-// parsing.
+// parsing. The signer is checked first ([checkSigner]), and what it
+// returns is parsed as an ASN.1 ECDSA signature with both components in
+// (0, 2^256) before it is packed: a signer outside the process is not
+// trusted to produce the shape the wire needs.
 func signTranscript(key crypto.Signer, noc, icac, selfEph, peerEph []byte) ([]byte, error) {
-	if key == nil {
-		return nil, errors.New("sigma: no operational signing key")
+	if err := checkSigner(key); err != nil {
+		return nil, err
 	}
 	digest := sha256.Sum256(signedDataBytes(noc, icac, selfEph, peerEph))
 	der, err := key.Sign(rand.Reader, digest[:], crypto.SHA256)

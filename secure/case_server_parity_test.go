@@ -73,7 +73,7 @@ func newCaseIdentity(t *testing.T, nodeID datatype.NodeID, fabricID datatype.Fab
 		t.Fatalf("newCaseIdentity: PublicKey.Bytes: %v", err)
 	}
 	caseTestSubjects.Store(string(noc), [2]uint64{uint64(nodeID), uint64(fabricID)})
-	return &sigma.Identity{NOC: noc, PrivateKey: priv, NodeID: nodeID, FabricID: fabricID, IPK: ipk}
+	return &sigma.Identity{NOC: noc, Signer: priv, NodeID: nodeID, FabricID: fabricID, IPK: ipk}
 }
 
 func randomIPK(t *testing.T) [16]byte {

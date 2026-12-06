@@ -511,7 +511,7 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 		identity: &sigma.Identity{
 			NOC:                identity.NOC,
 			ICAC:               identity.ICAC,
-			PrivateKey:         priv,
+			Signer:             priv,
 			NodeID:             fabric.NodeID,
 			FabricID:           fabric.FabricID,
 			CompressedFabricID: fabric.CompressedID,
@@ -1199,7 +1199,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 		if genErr != nil {
 			return nil, fmt.Errorf("ephemeral CASE key: %w", genErr)
 		}
-		identity = &sigma.Identity{PrivateKey: ephemeral}
+		identity = &sigma.Identity{Signer: ephemeral}
 		verifier = rejectingVerifier{}
 	}
 

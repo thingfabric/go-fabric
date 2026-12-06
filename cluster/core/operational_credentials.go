@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto"
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -17,7 +18,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/big"
 	"reflect"
 	"slices"
 	"sync"
@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -67,7 +68,7 @@ type OperationalCredentials struct {
 	pendingCSRNonce     []byte               // for binding AttestationRequest → CSRResponse
 	pendingPrivKey      *ecdsa.PrivateKey    // the fail-safe context's operational key pair, drawn by its first CSRRequest
 	currentFabric       datatype.FabricIndex // FabricIndex of the fabric the current request runs against
-	devAttestKey        *ecdsa.PrivateKey    // DAC private key (loaded from config)
+	devAttestKey        crypto.Signer        // DAC signer (from config or the attestation provider)
 	dacBytes            []byte               // Device Attestation Certificate (X.509 DER)
 	paiBytes            []byte               // Product Attestation Intermediate (X.509 DER)
 	cdBytes             []byte               // Certification Declaration (CMS-signed)
@@ -524,9 +525,13 @@ type OpcredsConfig struct {
 	// admits. Mirrors matter.js's default 254 when unset; legal
 	// range per Matter §11.18.4.4 is 1..254.
 	SupportedFabrics uint8
-	// DACPrivateKey is the bridge's Device Attestation Certificate
-	// private key, used to sign the AttestationResponse signature.
-	DACPrivateKey *ecdsa.PrivateKey
+	// DACSigner signs with the bridge's Device Attestation Certificate
+	// key: the AttestationResponse and the CSRResponse signatures. Its
+	// Public must be a P-256 ECDSA key ([attestation.CheckSigner],
+	// checked by [NewOperationalCredentials]); an *ecdsa.PrivateKey is
+	// one, a signer over a key file, an HSM or a secure element another.
+	// The server calls only Public and Sign.
+	DACSigner crypto.Signer
 	// DAC is the Device Attestation Certificate (X.509 DER bytes per
 	// Matter §6.2; opaque to this cluster — passed through to
 	// CertificateChainResponse).
@@ -538,7 +543,7 @@ type OpcredsConfig struct {
 	CertificationDeclaration []byte
 	// AttestationProvider, when set, supplies the attestation material on
 	// its first use — the first AttestationRequest, CertificateChainRequest
-	// or CSRRequest — in place of DACPrivateKey, DAC, PAI and
+	// or CSRRequest — in place of DACSigner, DAC, PAI and
 	// CertificationDeclaration, which it excludes. A failed call — or one
 	// that returns no DAC key, DAC, PAI or Certification Declaration —
 	// answers that request with an error and is retried on the next. Mirrors
@@ -670,12 +675,17 @@ func NewOperationalCredentials(s StoreFacade, cfg OpcredsConfig) (*OperationalCr
 		// `TableFull` and abort.
 		cfg.SupportedFabrics = 254
 	}
+	if cfg.DACSigner != nil {
+		if err := attestation.CheckSigner(cfg.DACSigner); err != nil {
+			return nil, fmt.Errorf("core: OperationalCredentials DACSigner: %w", err)
+		}
+	}
 	o := &OperationalCredentials{
 		log:                    cmp.Or(cfg.Logger, slog.Default()),
 		store:                  s,
 		supportedFabrics:       cfg.SupportedFabrics,
 		initialFabricLabel:     cfg.InitialFabricLabel,
-		devAttestKey:           cfg.DACPrivateKey,
+		devAttestKey:           cfg.DACSigner,
 		dacBytes:               append([]byte(nil), cfg.DAC...),
 		paiBytes:               append([]byte(nil), cfg.PAI...),
 		cdBytes:                append([]byte(nil), cfg.CertificationDeclaration...),
@@ -1900,43 +1910,29 @@ func encodeAttestationElements(cd, nonce []byte) []byte {
 }
 
 // signAttestationPayload computes ECDSA-SHA256(elements || challenge)
-// and returns the raw r || s 64-byte signature shape Matter §3.5.5
-// requires. dac may be nil — callers handle the missing-key case as
-// "test-only daemon, attestation will not validate".
-func signAttestationPayload(dac *ecdsa.PrivateKey, elements, challenge []byte) ([]byte, error) {
+// through the DAC signer and returns the raw r || s 64-byte signature
+// shape Matter §3.5.5 requires; [attestation.Sign] checks the signer's
+// curve and parses and range-checks what it returns. dac may be nil —
+// callers handle the missing-key case as "test-only daemon, attestation
+// will not validate".
+func signAttestationPayload(dac crypto.Signer, elements, challenge []byte) ([]byte, error) {
 	if dac == nil {
 		// No key wired — return a 64-byte zero-stub so the response
 		// is wire-shaped. chip-tool with --bypass-attestation-verifier
 		// accepts it; production deployments must wire a real DAC key.
 		return make([]byte, 64), nil
 	}
-	h := sha256.New()
-	h.Write(elements)
-	h.Write(challenge)
-	digest := h.Sum(nil)
-	r, s, err := ecdsa.Sign(rand.Reader, dac, digest)
-	if err != nil {
-		return nil, err
-	}
-	return rawSignature(r, s), nil
-}
-
-// rawSignature serialises (r, s) into the 64-byte raw form Matter
-// uses on the wire (32 bytes r || 32 bytes s, big-endian, zero-padded).
-func rawSignature(r, s *big.Int) []byte {
-	out := make([]byte, 64)
-	rb := r.Bytes()
-	sb := s.Bytes()
-	copy(out[32-len(rb):32], rb)
-	copy(out[64-len(sb):64], sb)
-	return out
+	msg := make([]byte, 0, len(elements)+len(challenge))
+	msg = append(append(msg, elements...), challenge...)
+	return attestation.Sign(dac, msg)
 }
 
 // OpcredsAttestation is the device attestation material
-// [OpcredsConfig.AttestationProvider] supplies: the DAC's private key, the
-// DAC and PAI (X.509 DER) and the CMS-signed Certification Declaration.
+// [OpcredsConfig.AttestationProvider] supplies: the DAC's signer (as
+// [OpcredsConfig.DACSigner]), the DAC and PAI (X.509 DER) and the
+// CMS-signed Certification Declaration.
 type OpcredsAttestation struct {
-	DACPrivateKey            *ecdsa.PrivateKey
+	DACSigner                crypto.Signer
 	DAC                      []byte
 	PAI                      []byte
 	CertificationDeclaration []byte
@@ -1963,11 +1959,14 @@ func (o *OperationalCredentials) resolveAttestation(ctx context.Context) error {
 	// Incomplete material is a provider that is not ready: kept, it would
 	// be answered with the zero signature stub for the node's lifetime. It
 	// fails the request and is asked for again (review II, R2-P1-core-12).
-	if m.DACPrivateKey == nil || len(m.DAC) == 0 || len(m.PAI) == 0 || len(m.CertificationDeclaration) == 0 {
-		return errors.New("core: attestation material: the provider returned no DAC key, DAC, PAI or Certification Declaration")
+	if m.DACSigner == nil || len(m.DAC) == 0 || len(m.PAI) == 0 || len(m.CertificationDeclaration) == 0 {
+		return errors.New("core: attestation material: the provider returned no DAC signer, DAC, PAI or Certification Declaration")
+	}
+	if err := attestation.CheckSigner(m.DACSigner); err != nil {
+		return fmt.Errorf("core: attestation material: DAC signer: %w", err)
 	}
 	o.mu.Lock()
-	o.devAttestKey = m.DACPrivateKey
+	o.devAttestKey = m.DACSigner
 	o.dacBytes = append([]byte(nil), m.DAC...)
 	o.paiBytes = append([]byte(nil), m.PAI...)
 	o.cdBytes = append([]byte(nil), m.CertificationDeclaration...)

@@ -57,7 +57,7 @@ func rawKeyIdentity(t *testing.T, v rawKeyVerifier, nodeID datatype.NodeID, fabr
 	v.mu.Lock()
 	v.subjects[string(noc)] = [2]uint64{uint64(nodeID), uint64(fabricID)}
 	v.mu.Unlock()
-	return &sigma.Identity{NOC: noc, PrivateKey: priv, NodeID: nodeID, FabricID: fabricID, FabricIndex: fabricIndex, IPK: ipk}
+	return &sigma.Identity{NOC: noc, Signer: priv, NodeID: nodeID, FabricID: fabricID, FabricIndex: fabricIndex, IPK: ipk}
 }
 
 // caseFabricFixture is fabric 1 loaded into a caseIdentities table, with

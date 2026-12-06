@@ -35,7 +35,7 @@ func faCA(t *testing.T) *ca.CA {
 
 func faPublicKey(t *testing.T, f *Fabric) []byte {
 	t.Helper()
-	b, err := f.Identity.PrivateKey.PublicKey.Bytes()
+	b, err := f.key.PublicKey.Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}

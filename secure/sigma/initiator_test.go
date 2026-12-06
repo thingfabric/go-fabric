@@ -9,8 +9,10 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"encoding/asn1"
 	"errors"
 	"io"
+	"math/big"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -427,8 +429,9 @@ func TestUnmarshalSigma2_RejectsMissingFields(t *testing.T) {
 	}
 }
 
-// countingSigner is a crypto.Signer outside the identity's PrivateKey —
-// what a key file, HSM or KMS signer is to the handshake.
+// countingSigner is a crypto.Signer that keeps its key to itself — what a
+// key file, HSM or KMS signer is to the handshake: nothing outside it
+// can read the private scalar, only Public and Sign.
 type countingSigner struct {
 	key   *ecdsa.PrivateKey
 	signs int
@@ -441,14 +444,16 @@ func (s *countingSigner) Sign(r io.Reader, digest []byte, opts crypto.SignerOpts
 	return s.key.Sign(r, digest, opts)
 }
 
-// TestPeerInitiator_SignsThroughSigner: an identity with a Signer and no
-// PrivateKey completes the handshake; Sigma3 is signed by the Signer once,
-// and the responder verifies it against the NOC.
-func TestPeerInitiator_SignsThroughSigner(t *testing.T) {
+// TestHandshake_SignsThroughOpaqueSigners: both identities sign through
+// a signer without a readable scalar; Sigma2 is signed by the responder's
+// signer once and Sigma3 by the initiator's once, and each side verifies
+// the other's against the NOC (E13).
+func TestHandshake_SignsThroughOpaqueSigners(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)
-	signer := &countingSigner{key: f.device.PrivateKey}
-	f.device.Signer, f.device.PrivateKey = signer, nil
+	devSigner := &countingSigner{key: f.device.Signer.(*ecdsa.PrivateKey)}
+	ctlSigner := &countingSigner{key: f.controller.Signer.(*ecdsa.PrivateKey)}
+	f.device.Signer, f.controller.Signer = devSigner, ctlSigner
 	initiator := f.initiator(t, 0x1111, nil)
 	responder := f.responder(0x2222)
 	s1, err := initiator.GenerateSigma1()
@@ -461,15 +466,66 @@ func TestPeerInitiator_SignsThroughSigner(t *testing.T) {
 	}
 	s3, err := initiator.ProcessSigma2Bytes(sigma2.Marshal())
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("initiator rejected the signer's Sigma2: %v", err)
 	}
 	if err := responder.ProcessSigma3(s3); err != nil {
 		t.Fatalf("responder rejected the signer's Sigma3: %v", err)
 	}
-	if signer.signs != 1 {
-		t.Fatalf("signer used %d times, want 1", signer.signs)
+	if devSigner.signs != 1 || ctlSigner.signs != 1 {
+		t.Fatalf("signers used %d (initiator) and %d (responder) times, want 1 each", devSigner.signs, ctlSigner.signs)
 	}
 	if _, err := NewPeerInitiator(InitiatorConfig{Identity: &Identity{NOC: f.device.NOC}, Verifier: f.verifier, RootPublicKey: f.root}); err == nil {
-		t.Fatal("an identity without PrivateKey and Signer was accepted")
+		t.Fatal("an identity without a Signer was accepted")
+	}
+}
+
+// shapeSigner returns a fixed signature and names a fixed public key, to
+// drive signTranscript's checks on what a signer hands back.
+type shapeSigner struct {
+	pub crypto.PublicKey
+	sig []byte
+}
+
+func (s shapeSigner) Public() crypto.PublicKey { return s.pub }
+
+func (s shapeSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) { return s.sig, nil }
+
+// TestSignTranscript_ChecksSignerAndSignature: a signer whose key is not
+// P-256 is refused before it signs, and a signature that is not ASN.1 or
+// whose components fall outside (0, 2^256) is refused instead of being
+// packed into a Sigma2 / Sigma3 the peer would reject (E13).
+func TestSignTranscript_ChecksSignerAndSignature(t *testing.T) {
+	t.Parallel()
+	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := signTranscript(p384, nil, nil, nil, nil); err == nil {
+		t.Error("a P-384 signer was accepted")
+	}
+	if _, err := NewPeerInitiator(InitiatorConfig{Identity: &Identity{Signer: p384}, Verifier: nocVerifier{}, RootPublicKey: []byte{4}}); err == nil {
+		t.Error("NewPeerInitiator accepted a P-384 signer")
+	}
+	p256, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der := func(r, s *big.Int) []byte {
+		b, err := asn1.Marshal(struct{ R, S *big.Int }{r, s})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	for name, sig := range map[string][]byte{
+		"not ASN.1":       {0x01, 0x02},
+		"trailing bytes":  append(der(big.NewInt(1), big.NewInt(1)), 0),
+		"r zero":          der(big.NewInt(0), big.NewInt(1)),
+		"s negative":      der(big.NewInt(1), big.NewInt(-1)),
+		"r over 256 bits": der(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(1)),
+	} {
+		if _, err := signTranscript(shapeSigner{pub: &p256.PublicKey, sig: sig}, nil, nil, nil, nil); err == nil {
+			t.Errorf("%s: signature accepted", name)
+		}
 	}
 }

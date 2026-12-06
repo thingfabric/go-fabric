@@ -65,11 +65,11 @@ func newCaseTestIdentity(t *testing.T, nodeID datatype.NodeID, fabricID datatype
 	noc := elliptic.Marshal(elliptic.P256(), priv.X, priv.Y) //nolint:staticcheck // SA1019: test fixture
 	caseTestSubjects.Store(string(noc), [2]uint64{uint64(nodeID), uint64(fabricID)})
 	return &sigma.Identity{
-		NOC:        noc,
-		PrivateKey: priv,
-		NodeID:     nodeID,
-		FabricID:   fabricID,
-		IPK:        ipk,
+		NOC:      noc,
+		Signer:   priv,
+		NodeID:   nodeID,
+		FabricID: fabricID,
+		IPK:      ipk,
 	}
 }
 

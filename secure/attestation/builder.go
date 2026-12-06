@@ -4,6 +4,7 @@
 package attestation
 
 import (
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -88,13 +89,17 @@ func computeSKID(pub *ecdsa.PublicKey) []byte {
 }
 
 // Chain bundles the materials the OperationalCredentials
-// cluster surfaces during PASE: the DAC private key (signs
-// AttestationResponse) plus the DAC and PAI certificates the cluster
-// emits via CertificateChainResponse.
+// cluster surfaces during PASE: the DAC signer (signs the
+// AttestationResponse and the CSRResponse) plus the DAC and PAI
+// certificates the cluster emits via CertificateChainResponse.
 type Chain struct {
-	DACKey *ecdsa.PrivateKey
-	DAC    []byte
-	PAI    []byte
+	// DACSigner signs with the DAC's private key: a crypto.Signer whose
+	// Public is the DAC's P-256 public key ([CheckSigner]). An
+	// *ecdsa.PrivateKey is one; a signer over a key file, an HSM or a
+	// secure element is another — the cluster calls only Public and Sign.
+	DACSigner crypto.Signer
+	DAC       []byte
+	PAI       []byte
 }
 
 // BuildTestChain returns a fresh DAC + PAI rooted at the embedded
@@ -202,8 +207,8 @@ func BuildTestChainAt(vid datatype.VendorID, pid uint16, now time.Time) (*Chain,
 		return nil, fmt.Errorf("dac sign: %w", err)
 	}
 	return &Chain{
-		DACKey: dacKey,
-		DAC:    dacDER,
-		PAI:    paiDER,
+		DACSigner: dacKey,
+		DAC:       dacDER,
+		PAI:       paiDER,
 	}, nil
 }

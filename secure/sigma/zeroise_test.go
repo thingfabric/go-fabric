@@ -215,7 +215,7 @@ func (failingSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) 
 // the ECDH — here the signer's — leaves no shared secret behind.
 func TestResponderOverwritesSharedSecretWhenSigma1StepFails(t *testing.T) {
 	f := newPeerFixture(t)
-	f.controller.Signer = failingSigner{pub: &f.controller.PrivateKey.PublicKey}
+	f.controller.Signer = failingSigner{pub: f.controller.Signer.Public()}
 	responder := f.responder(0x2222)
 	s1, err := f.initiator(t, 0x1111, nil).GenerateSigma1()
 	if err != nil {

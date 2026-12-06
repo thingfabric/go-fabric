@@ -228,7 +228,7 @@ func testFabric(t *testing.T) handshake.Fabric {
 		t.Fatal(err)
 	}
 	id := &sigma.Identity{
-		NOC: noc, ICAC: authority.ICACCert(), PrivateKey: key,
+		NOC: noc, ICAC: authority.ICACCert(), Signer: key,
 		NodeID: nodeID, FabricID: fabricID, CompressedFabricID: cfid, IPK: ipk, FabricIndex: 1,
 	}
 	return handshake.Fabric{Identity: id, RootPublicKey: root, Verifier: authority.Verifier()}

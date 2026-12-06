@@ -6,6 +6,7 @@ package node
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
 	"crypto/x509"
 	"errors"
 	"os"
@@ -27,7 +28,7 @@ func writeChainFiles(t *testing.T) (files AttestationFiles, chain *attestation.C
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := x509.MarshalPKCS8PrivateKey(chain.DACKey)
+	key, err := x509.MarshalPKCS8PrivateKey(chain.DACSigner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestAttestationFilesLoad(t *testing.T) {
 	}
 	a := c.Attestation
 	if a.Chain == nil || !bytes.Equal(a.Chain.DAC, chain.DAC) || !bytes.Equal(a.Chain.PAI, chain.PAI) ||
-		!a.Chain.DACKey.Equal(chain.DACKey) || !bytes.Equal(a.CertificationDeclaration, cd) {
+		!a.Chain.DACSigner.Public().(*ecdsa.PublicKey).Equal(chain.DACSigner.Public()) || !bytes.Equal(a.CertificationDeclaration, cd) {
 		t.Fatal("Attestation.Files did not load the chain and the CD")
 	}
 

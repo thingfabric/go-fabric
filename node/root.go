@@ -435,7 +435,7 @@ func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 	if err != nil {
 		return err
 	}
-	opcredsCfg.DACPrivateKey, opcredsCfg.DAC, opcredsCfg.PAI = m.DACPrivateKey, m.DAC, m.PAI
+	opcredsCfg.DACSigner, opcredsCfg.DAC, opcredsCfg.PAI = m.DACSigner, m.DAC, m.PAI
 	opcredsCfg.CertificationDeclaration = m.CertificationDeclaration
 	return nil
 }
@@ -472,7 +472,7 @@ func attestationMaterialOf(cfg *Config, chain *attestation.Chain, cd []byte) (ma
 			return mattercore.OpcredsAttestation{}, fmt.Errorf("certification declaration: %w", err)
 		}
 	}
-	return mattercore.OpcredsAttestation{DACPrivateKey: chain.DACKey, DAC: chain.DAC, PAI: chain.PAI, CertificationDeclaration: cd}, nil
+	return mattercore.OpcredsAttestation{DACSigner: chain.DACSigner, DAC: chain.DAC, PAI: chain.PAI, CertificationDeclaration: cd}, nil
 }
 
 // buildRootOptional constructs the root's optional label, localization
