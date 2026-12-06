@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Message Flags bit layout (Core Spec §4.4.1.1).
@@ -63,10 +65,10 @@ const (
 // DestNodeID add another 0–10 bytes depending on Flags.
 type Header struct {
 	// SessionID identifies the secure session — 0 for unsecured.
-	SessionID uint16
+	SessionID datatype.SessionID
 
 	// MessageCounter is the per-session monotonic counter.
-	MessageCounter uint32
+	MessageCounter datatype.MessageCounter
 
 	// HasSourceNodeID flips the Flags S bit when set.
 	HasSourceNodeID bool
@@ -199,10 +201,10 @@ func (h Header) Marshal() []byte {
 	}
 	flags |= byte(h.DestSize) & msgFlagDSizMask
 	buf = append(buf, flags)
-	buf = binary.LittleEndian.AppendUint16(buf, h.SessionID)
+	buf = binary.LittleEndian.AppendUint16(buf, uint16(h.SessionID))
 
 	buf = append(buf, h.SecurityFlags())
-	buf = binary.LittleEndian.AppendUint32(buf, h.MessageCounter)
+	buf = binary.LittleEndian.AppendUint32(buf, uint32(h.MessageCounter))
 
 	if h.HasSourceNodeID {
 		buf = binary.LittleEndian.AppendUint64(buf, h.SourceNodeID)
@@ -365,8 +367,8 @@ func UnmarshalHeader(buf []byte) (Header, int, error) {
 		return Header{}, 0, fmt.Errorf("%w: flags=0x%02X", ErrUnsupportedVersion, flags)
 	}
 	h := Header{
-		SessionID:       binary.LittleEndian.Uint16(buf[1:]),
-		MessageCounter:  binary.LittleEndian.Uint32(buf[4:]),
+		SessionID:       datatype.SessionID(binary.LittleEndian.Uint16(buf[1:])),
+		MessageCounter:  datatype.MessageCounter(binary.LittleEndian.Uint32(buf[4:])),
 		HasSourceNodeID: flags&msgFlagSourcePres != 0,
 		DestSize:        DestSize(flags & msgFlagDSizMask),
 	}
@@ -387,7 +389,7 @@ func UnmarshalHeader(buf []byte) (Header, int, error) {
 	if h.SessionType == SessionUnsecured && h.DestSize == DestGroup {
 		return Header{}, 0, ErrUnicastGroupDestination
 	}
-	if h.SessionType == SessionUnsecured && h.SessionID == 0 && h.HasSourceNodeID == (h.DestSize == DestNodeID) {
+	if h.SessionType == SessionUnsecured && h.SessionID == datatype.UnsecuredSessionID && h.HasSourceNodeID == (h.DestSize == DestNodeID) {
 		return Header{}, 0, ErrUnsecuredNodeIDs
 	}
 	if h.SessionType == SessionGroup {
@@ -466,10 +468,10 @@ type ProtocolHeader struct {
 	HasSecuredExt bool
 	HasVendorID   bool
 	Opcode        uint8
-	ExchangeID    uint16
+	ExchangeID    datatype.ExchangeID
 	ProtocolID    uint16
 	VendorID      uint16
-	AckCounter    uint32 // valid when HasAck
+	AckCounter    datatype.MessageCounter // valid when HasAck
 
 	// SecuredExtension carries the Secured Extensions block (Core Spec
 	// §4.4.2.1) when HasSecuredExt is set. Reserved in Matter 1.x; it sits
@@ -505,13 +507,13 @@ func (h ProtocolHeader) Marshal() []byte {
 		flags |= exchFlagVendor
 	}
 	buf = append(buf, flags, h.Opcode)
-	buf = binary.LittleEndian.AppendUint16(buf, h.ExchangeID)
+	buf = binary.LittleEndian.AppendUint16(buf, uint16(h.ExchangeID))
 	if h.HasVendorID {
 		buf = binary.LittleEndian.AppendUint16(buf, h.VendorID)
 	}
 	buf = binary.LittleEndian.AppendUint16(buf, h.ProtocolID)
 	if h.HasAck {
-		buf = binary.LittleEndian.AppendUint32(buf, h.AckCounter)
+		buf = binary.LittleEndian.AppendUint32(buf, uint32(h.AckCounter))
 	}
 	if h.HasSecuredExt {
 		buf = appendExtension(buf, h.SecuredExtension)
@@ -539,7 +541,7 @@ func UnmarshalProtocolHeader(buf []byte) (ProtocolHeader, int, error) {
 		HasSecuredExt: flags&exchFlagSecuredExt != 0,
 		HasVendorID:   flags&exchFlagVendor != 0,
 		Opcode:        buf[1],
-		ExchangeID:    binary.LittleEndian.Uint16(buf[2:]),
+		ExchangeID:    datatype.ExchangeID(binary.LittleEndian.Uint16(buf[2:])),
 	}
 	pos := base
 	if h.HasVendorID {
@@ -558,7 +560,7 @@ func UnmarshalProtocolHeader(buf []byte) (ProtocolHeader, int, error) {
 		if len(buf) < pos+4 {
 			return ProtocolHeader{}, 0, fmt.Errorf("%w: ack counter", ErrTruncated)
 		}
-		h.AckCounter = binary.LittleEndian.Uint32(buf[pos:])
+		h.AckCounter = datatype.MessageCounter(binary.LittleEndian.Uint32(buf[pos:]))
 		pos += 4
 	}
 	if h.HasSecuredExt {

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // FuzzUnmarshalHeader drives [UnmarshalHeader] with arbitrary bytes.
@@ -140,7 +142,7 @@ func FuzzMarshalPacket(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, session uint16, counter uint32, hasSource bool, source uint64, dsiz uint8, destNode uint64, destGroup uint16, sessionType uint8, privacy, ext bool) {
 		h := Header{
-			SessionID: session, MessageCounter: counter, HasSourceNodeID: hasSource,
+			SessionID: datatype.SessionID(session), MessageCounter: datatype.MessageCounter(counter), HasSourceNodeID: hasSource,
 			DestSize: DestSize(dsiz % 4), SessionType: SessionType(sessionType % 2), Privacy: privacy, HasExtension: ext,
 		}
 		if hasSource {

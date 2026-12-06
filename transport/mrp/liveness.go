@@ -6,6 +6,8 @@ package mrp
 import (
 	"math"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // LivenessKick is the state of an exchange that received a duplicate of a
@@ -27,9 +29,9 @@ type LivenessKick struct {
 	// PendingAcks reports that the pending message carries an
 	// acknowledgement, of the message counter PendingAckCounter.
 	PendingAcks       bool
-	PendingAckCounter uint32
+	PendingAckCounter datatype.MessageCounter
 	// DuplicateCounter is the duplicate's message counter.
-	DuplicateCounter uint32
+	DuplicateCounter datatype.MessageCounter
 	// NextBudgetSpent is the exchange's verdict that the transmission
 	// after those already sent may not go out — matter.js
 	// #isTransmissionBudgetSpent(retransmissions + 1).

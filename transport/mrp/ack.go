@@ -6,6 +6,8 @@ package mrp
 import (
 	"sync"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Secure Channel protocol constants per Matter Core Spec §4.10
@@ -78,15 +80,15 @@ const (
 // the caller's job.
 type AckObligation struct {
 	// AckCounter is the message counter we must acknowledge.
-	AckCounter uint32
+	AckCounter datatype.MessageCounter
 	// SessionID is the session the original Reliable message arrived
 	// on. Exchange IDs are only unique per session (peers pick them
 	// independently), so the obligation carries both halves of the key.
-	SessionID uint16
+	SessionID datatype.SessionID
 	// ExchangeID is the exchange the original Reliable message
 	// belonged to. The standalone ACK rides the same exchange so the
 	// peer's MRP layer correlates it with the in-flight message.
-	ExchangeID uint16
+	ExchangeID datatype.ExchangeID
 	// Initiator is true when the local side opened the exchange, so it
 	// is the inverse of the flag on the message that created the
 	// obligation. The emitted standalone ACK carries it verbatim: the
@@ -115,8 +117,8 @@ type AckObligation struct {
 // collide in a single obligation slot — one peer's reliable message
 // then never gets its StandaloneAck and retransmits to its cap.
 type ExchangeKey struct {
-	SessionID  uint16
-	ExchangeID uint16
+	SessionID  datatype.SessionID
+	ExchangeID datatype.ExchangeID
 	// Initiator is true when the LOCAL side opened the exchange. It
 	// matches [AckObligation.Initiator], which the pump stamps onto the
 	// standalone ACK it emits.
@@ -166,7 +168,7 @@ func NewAckTracker(delay time.Duration) *AckTracker {
 // ReliableMessageContext.cpp:158-171 ("forcing tx of solitary ack") and
 // matter.js MessageExchange.ts:555-559 at db021da0, which send the
 // pending ack standalone before taking the new one.
-func (t *AckTracker) Owe(ackCounter uint32, sessionID, exchangeID uint16, initiator bool, now time.Time) {
+func (t *AckTracker) Owe(ackCounter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, now time.Time) {
 	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -193,7 +195,7 @@ func (t *AckTracker) Owe(ackCounter uint32, sessionID, exchangeID uint16, initia
 // Called by the dispatcher when an outbound message piggybacks the ACK
 // or when the exchange is torn down. initiator is the LOCAL side's role
 // on the exchange — the same value [AckTracker.Owe] was given.
-func (t *AckTracker) Discharge(sessionID, exchangeID uint16, initiator bool) bool {
+func (t *AckTracker) Discharge(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) bool {
 	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -220,7 +222,7 @@ func (t *AckTracker) Discharge(sessionID, exchangeID uint16, initiator bool) boo
 // chip-tool's ReliableMessaging drops the reply with
 // `Dropping message without piggyback ack when we are waiting for
 // an ack` and the subscription times out.
-func (t *AckTracker) LookupAndDischarge(sessionID, exchangeID uint16, initiator bool) (uint32, bool) {
+func (t *AckTracker) LookupAndDischarge(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) (datatype.MessageCounter, bool) {
 	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -240,7 +242,7 @@ func (t *AckTracker) LookupAndDischarge(sessionID, exchangeID uint16, initiator 
 // further retransmits. Mirrors matter.js MessageExchange.ts:428-433
 // (duplicate + requiresAck → sendStandaloneAckForMessage immediately).
 // Returns whether an obligation existed.
-func (t *AckTracker) ExpediteDue(sessionID, exchangeID uint16, initiator bool) bool {
+func (t *AckTracker) ExpediteDue(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) bool {
 	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -256,7 +258,7 @@ func (t *AckTracker) ExpediteDue(sessionID, exchangeID uint16, initiator bool) b
 // Owes reports whether an obligation is pending for the (session,
 // exchange, role) triple — a displaced one handed out by [AckTracker.Due]
 // leaves the newer one it gave way to pending.
-func (t *AckTracker) Owes(sessionID, exchangeID uint16, initiator bool) bool {
+func (t *AckTracker) Owes(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	_, ok := t.pending[ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}]

@@ -3,7 +3,11 @@
 
 package mrp
 
-import "sync"
+import (
+	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // windowSize is the Matter-mandated count of recently-received
 // counters tracked for duplicate detection. Per Core Spec §4.5.4.1 a
@@ -82,8 +86,8 @@ func NewWindow() *Window { return &Window{rollover: true, initialBitmap: 0} }
 // the up to 32 counters below it stay acceptable once and a message
 // overtaken at the start of the session is still delivered. Counter 0 —
 // the anchor — is a duplicate.
-func NewWindowNoRolloverAt(counter uint32) *Window {
-	return &Window{rollover: false, initialBitmap: ^uint32(0), max: counter, bitmap: ^uint32(0), primed: true}
+func NewWindowNoRolloverAt(counter datatype.MessageCounter) *Window {
+	return &Window{rollover: false, initialBitmap: ^uint32(0), max: uint32(counter), bitmap: ^uint32(0), primed: true}
 }
 
 // NewWindowEncryptedRollover returns a fresh window for group messages:
@@ -146,7 +150,8 @@ func (w *Window) diff(c uint32) int64 {
 // (returns true) or a duplicate / out-of-window (returns false — the
 // caller drops the message). Mirrors matter.js
 // MessageReceptionState.updateMessageCounter.
-func (w *Window) Accept(c uint32) bool {
+func (w *Window) Accept(counter datatype.MessageCounter) bool {
+	c := uint32(counter)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 

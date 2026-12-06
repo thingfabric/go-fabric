@@ -8,6 +8,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"sync/atomic"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ErrCounterExhausted is returned by [Counter.NextNoRollover] when the
@@ -47,9 +49,9 @@ func NewCounter() (*Counter, error) {
 
 // NewCounterFromSeed returns a counter primed with `seed`. Used in
 // tests so the counter trajectory is deterministic.
-func NewCounterFromSeed(seed uint32) *Counter {
+func NewCounterFromSeed(seed datatype.MessageCounter) *Counter {
 	c := &Counter{}
-	c.v.Store(seed)
+	c.v.Store(uint32(seed))
 	return c
 }
 
@@ -58,10 +60,10 @@ func NewCounterFromSeed(seed uint32) *Counter {
 // (session-0) counter may use this — matter.js allows rollover solely
 // for the global unencrypted counter; secure sessions use
 // [Counter.NextNoRollover].
-func (c *Counter) Next() uint32 {
+func (c *Counter) Next() datatype.MessageCounter {
 	// atomic.Add returns the *new* value, so subtract 1 to retrieve
 	// the value that should appear on the wire.
-	return c.v.Add(1) - 1
+	return datatype.MessageCounter(c.v.Add(1) - 1)
 }
 
 // NextNoRollover returns the current value and advances by 1, refusing
@@ -71,17 +73,17 @@ func (c *Counter) Next() uint32 {
 // key (Matter §4.6.6 forbids rollover for encrypted sessions).
 // Mirrors matter.js NodeSession.ts:115 (secure-session counter closes
 // the session instead of rolling over) + MessageCounter.ts:64-67.
-func (c *Counter) NextNoRollover() (uint32, error) {
+func (c *Counter) NextNoRollover() (datatype.MessageCounter, error) {
 	for {
 		cur := c.v.Load()
 		if cur == 0xFFFFFFFF {
 			return 0, ErrCounterExhausted
 		}
 		if c.v.CompareAndSwap(cur, cur+1) {
-			return cur, nil
+			return datatype.MessageCounter(cur), nil
 		}
 	}
 }
 
 // Peek returns the next-issued value without advancing.
-func (c *Counter) Peek() uint32 { return c.v.Load() }
+func (c *Counter) Peek() datatype.MessageCounter { return datatype.MessageCounter(c.v.Load()) }
