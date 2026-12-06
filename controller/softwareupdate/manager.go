@@ -211,13 +211,30 @@ type Config struct {
 	// none.
 	SessionID func(p Peer) (uint16, bool)
 
-	// AllowTestImages also offers test-net and local images
-	// (State.allowTestOtaImages, SoftwareUpdateManager.ts:2144 at db91886c,
-	// default false).
+	// AllowTestImages asks the test-net ledger beside the production one
+	// and offers stored test-net images, in the check and at QueryImage
+	// (State.allowTestOtaImages, SoftwareUpdateManager.ts:2143-2144 at
+	// db91886c, default false). It does not offer stored local images:
+	// AllowLocalImages does. matter.js gates both behind
+	// allowTestOtaImages ("Stored test-net and local images are only
+	// offered while it is true", SoftwareUpdateManager.ts:224-226 at
+	// db91886c); both switches on are matter.js's true
+	// (BD-Matter-OTAManager-LocalImagesOwnGate).
 	AllowTestImages bool
-	// UpdateCheckInterval is the period of the update check
-	// (State.updateCheckInterval, default 24 h); 0 is the default.
-	UpdateCheckInterval time.Duration
+	// AllowLocalImages offers the stored local images — those the host
+	// stored itself ([Images.Store], [Images.StoreFrom] with [ModeLocal]) —
+	// in the check and at QueryImage, independent of AllowTestImages;
+	// default false. The obsolete-image cleanup leaves local images stored
+	// either way.
+	AllowLocalImages bool
+	// UpdateCheck says when the manager checks for updates on its own: the
+	// zero value every 24 hours (State.updateCheckInterval,
+	// SoftwareUpdateManager.ts:2146-2147 at db91886c), [CheckEvery] another
+	// period, [CheckOnRequestOnly] never — then nothing purges the stored
+	// images no node needs and nothing drops what a node that left without
+	// NodeDeleted left behind until the host calls
+	// [Manager.CheckForUpdates].
+	UpdateCheck CheckPolicy
 	// DelegateConsentToRequestor offers a node whose QueryImage says it can
 	// obtain the user's consent itself (RequestorCanConsent) the newest
 	// applicable stored image without a consent given to the manager, with
@@ -274,6 +291,15 @@ type Config struct {
 	ScriptQueryImage   func(p Peer, req QueryImageRequest) (QueryImageScript, bool)
 	ScriptApplyUpdate  func(p Peer, req provdef.ApplyUpdateRequestRequest) (ApplyUpdateScript, bool)
 	OnProviderExchange func(x ProviderExchange)
+
+	// Consents keeps the consents across a restart: [Manager.Start] loads
+	// them, and every change of the consents — one given, replaced or
+	// removed, a failure that starts the 24-hour retention, its expiry, an
+	// update done, a node deleted or gone — saves them all once the change
+	// released the manager's lock. nil keeps them in memory only, as
+	// matter.js does (BD-Matter-OTAManager-ConsentsPersist). The controller
+	// sets it to its own database.
+	Consents ConsentStore
 
 	// Clock runs the timers; nil is the system clock.
 	Clock clock.Clock
@@ -468,8 +494,29 @@ type Manager struct {
 	suppress bool
 	// consents are internal.consents, one per peer.
 	consents map[Peer]*consent
-	queue    []*queueEntry
-	known    map[Peer]SoftwareUpdateInfo
+	// consentsDirty marks a change of the consents that is not saved yet;
+	// consentsLoaded is set once Start loaded the stored ones — nothing is
+	// saved before, so a consent given before Start does not overwrite
+	// them. consentSeq numbers the snapshots unlock takes for a save.
+	consentsDirty, consentsLoaded bool
+	consentSeq                    uint64
+	// removedBeforeStart are the consents RemoveConsent and NodeDeleted
+	// removed before Start restored the stored ones, by peer: the versions
+	// removed, 0 for all. Start does not restore them and drops the set.
+	removedBeforeStart map[Peer][]uint32
+	// saveMu serialises the saves; savedSeq is the newest snapshot a save
+	// was attempted for, so an older one never overwrites it. saves are
+	// the saves under way, which Close waits for. saveMu is taken before
+	// m.mu, never with m.mu held.
+	saveMu   sync.Mutex
+	savedSeq uint64
+	saves    sync.WaitGroup
+	// saveCtx is the saves' context: life's values, not cancelled by
+	// Close, which waits for the saves instead, so a change that took
+	// effect before Close is saved.
+	saveCtx context.Context
+	queue   []*queueEntry
+	known   map[Peer]SoftwareUpdateInfo
 	// startUpSuppress is internal.pendingStartUpSuppress
 	// (SoftwareUpdateManager.ts:2266 at db91886c).
 	startUpSuppress map[Peer]uint16
@@ -581,6 +628,9 @@ func New(cfg Config) (*Manager, error) {
 	if cfg.Registry == nil || cfg.Images == nil {
 		return nil, errors.New("softwareupdate: a Manager needs Registry and Images")
 	}
+	if err := cfg.UpdateCheck.validate(); err != nil {
+		return nil, err
+	}
 	m := &Manager{
 		cfg: cfg, clock: clock.Or(cfg.Clock), rand: cfg.Rand, log: cfg.Logger,
 		suppress: true, known: map[Peer]SoftwareUpdateInfo{}, startUpSuppress: map[Peer]uint16{},
@@ -589,14 +639,12 @@ func New(cfg Config) (*Manager, error) {
 		attempts: mattercore.NewOTAUpdateAttempts(cfg.Clock),
 	}
 	m.life, m.stopLife = context.WithCancel(context.Background())
+	m.saveCtx = context.WithoutCancel(m.life)
 	if m.rand == nil {
 		m.rand = rand.Float64
 	}
 	if m.log == nil {
 		m.log = slog.Default()
-	}
-	if m.cfg.UpdateCheckInterval == 0 {
-		m.cfg.UpdateCheckInterval = 24 * time.Hour
 	}
 	if m.cfg.AnnouncementInterval == 0 {
 		m.cfg.AnnouncementInterval = 24 * time.Hour
@@ -607,12 +655,15 @@ func New(cfg Config) (*Manager, error) {
 // Start brings the manager online — #nodeOnline
 // (SoftwareUpdateManager.ts:264-294 at db91886c): the
 // announcements start per [Config].AnnounceAsDefaultProvider and the first
-// update check is scheduled 5 to 10 minutes later, then every
-// UpdateCheckInterval.
+// update check is scheduled 5 to 10 minutes later, then periodically, as
+// [Config].UpdateCheck says; under [CheckOnRequestOnly] no check is
+// scheduled. With [Config].Consents the stored consents are restored
+// first ([ConsentStore]).
 func (m *Manager) Start() {
+	restored, loaded := m.loadConsents()
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if m.closed {
+		m.mu.Unlock()
 		return
 	}
 	m.suppress = false
@@ -620,12 +671,22 @@ func (m *Manager) Start() {
 	if m.cfg.AnnounceAsDefaultProvider {
 		m.announcements.setInterval(m.cfg.AnnouncementInterval)
 	}
-	delay := 5*time.Minute + time.Duration(math.Floor(m.rand()*300))*time.Second
-	m.log.Info("ota.manager.first_check", slog.Duration("in", delay))
 	if m.checkTimer != nil {
 		m.checkTimer.Stop()
+		m.checkTimer = nil
 	}
-	m.checkTimer = m.clock.AfterFunc(delay, func() { m.goWork(m.initializeUpdateCheck) })
+	if _, periodic := m.cfg.UpdateCheck.interval(); !periodic {
+		m.log.Info("ota.manager.check_on_request_only")
+	} else {
+		delay := 5*time.Minute + time.Duration(math.Floor(m.rand()*300))*time.Second
+		m.log.Info("ota.manager.first_check", slog.Duration("in", delay))
+		m.checkTimer = m.clock.AfterFunc(delay, func() { m.goWork(m.initializeUpdateCheck) })
+	}
+	if loaded {
+		m.restoreConsentsLocked(restored)
+	}
+	m.removedBeforeStart = nil
+	m.unlock()
 }
 
 // initializeUpdateCheck is #initializeUpdateCheck
@@ -651,10 +712,11 @@ func (m *Manager) runCheck() error {
 func (m *Manager) scheduleCheck() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.closed {
+	every, periodic := m.cfg.UpdateCheck.interval()
+	if m.closed || !periodic {
 		return
 	}
-	m.checkTimer = m.clock.AfterFunc(m.cfg.UpdateCheckInterval, func() {
+	m.checkTimer = m.clock.AfterFunc(every, func() {
 		m.goWork(func() {
 			if err := m.runCheck(); err != nil {
 				m.log.Info("ota.manager.check_failed_products", slog.Any("err", err))
@@ -701,6 +763,7 @@ func (m *Manager) Close() {
 		a.close()
 	}
 	m.work.Wait()
+	m.saves.Wait()
 	m.obs.close()
 }
 
@@ -1099,6 +1162,7 @@ func (m *Manager) failUpdateLocked(e *queueEntry) {
 		}
 		if c.TargetSoftwareVersion == failed.TargetSoftwareVersion && c.failedAt.IsZero() {
 			c.failedAt = m.clock.Now()
+			m.consentsDirty = true
 			m.scheduleExpiryLocked()
 		}
 		m.retargetLocked(e)
@@ -1156,6 +1220,7 @@ func (m *Manager) expireFailedUpdates(gen uint64) {
 		}
 		m.log.Info("ota.manager.failed_update_expired", slog.String("node", peerString(p)))
 		delete(m.consents, p)
+		m.consentsDirty = true
 		m.postConsentChangedLocked(p, c.Target, false)
 		if e := m.entryOfLocked(p); e != nil {
 			m.dequeueLocked(e, 0, nil)
@@ -1179,6 +1244,7 @@ func (m *Manager) completeUpdateLocked(e *queueEntry, completed uint32) {
 	m.dequeueLocked(e, UpdateDone, nil)
 	if c := m.consents[p]; c != nil && c.TargetSoftwareVersion <= completed {
 		delete(m.consents, p)
+		m.consentsDirty = true
 		m.scheduleExpiryLocked()
 	}
 	for _, a := range m.attempts.Of(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}) {
@@ -1359,7 +1425,11 @@ func (m *Manager) unlock() {
 	}
 	events = append(events, m.post...)
 	m.post = nil
+	save := m.takeConsentSaveLocked()
 	m.mu.Unlock()
+	if save != nil {
+		save()
+	}
 	for _, fn := range events {
 		fn()
 	}
@@ -1639,8 +1709,8 @@ func (m *Manager) noteAttestedIdentity(p Peer, rec client.Record, vid, pid uint1
 
 // UpdateExistsFor is the stored update the querying node gets: the
 // node's details must match the query; the candidates are the applicable
-// stored images over its version (prod ones, the others only with
-// AllowTestImages), newest first; the one whose version is the consent's
+// stored images over its version (prod ones, test ones only with
+// AllowTestImages, local ones only with AllowLocalImages), newest first; the one whose version is the consent's
 // comes first — also for 24 hours after its update failed — else the
 // newest, flagged consent-required, when the consent may be delegated to
 // the node ([Config].DelegateConsentToRequestor, mayDelegateConsentTo);
@@ -1709,20 +1779,35 @@ func (m *Manager) mayDelegateConsentTo(p Peer, req provdef.QueryImageRequest) bo
 }
 
 // storedCandidates are UpdateExistsFor's candidates: the stored images
-// of vid/pid applicable over version, test and local ones only with
-// AllowTestImages, as [Images.applicable] selects them for the update
-// check — the same set in the same order.
+// of vid/pid applicable over version in the modes storedModes allows, as
+// [Images.applicable] selects them for the update check — the same set in
+// the same order.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:685-690 at db91886c
 // (updateExistsFor's findApplicable call; #includeNonProductionImages at
 // SoftwareUpdateManager.ts:653-655 at db91886c).
 func (m *Manager) storedCandidates(ctx context.Context, vid, pid uint16, version uint32) []StoredImage {
-	return m.cfg.Images.applicable(ctx, vid, pid, version, m.cfg.AllowTestImages)
+	return m.cfg.Images.applicable(ctx, vid, pid, version, m.storedModes())
+}
+
+// storedModes are the modes of the stored images the manager offers, in
+// the check and at QueryImage: prod always, test with AllowTestImages,
+// local with AllowLocalImages.
+func (m *Manager) storedModes() ModeSet {
+	var modes []Mode
+	if m.cfg.AllowTestImages {
+		modes = append(modes, ModeTest)
+	}
+	if m.cfg.AllowLocalImages {
+		modes = append(modes, ModeLocal)
+	}
+	return StoredModes(modes...)
 }
 
 // CheckForUpdates checks every node for updates, stored images included,
 // and purges the stored images no node needs — checkForUpdates
-// (SoftwareUpdateManager.ts:722-725 at db91886c).
+// (SoftwareUpdateManager.ts:722-725 at db91886c). It runs under every
+// [CheckPolicy], [CheckOnRequestOnly] included: the host asked.
 // A product whose check failed is logged and passed over, the others are
 // still checked and the purge still runs; the error joins the failures of
 // those products (errors.Join), as [Manager.QueryUpdates] returns them,
@@ -1906,6 +1991,7 @@ func (m *Manager) forgetGone() {
 	for p, c := range m.consents {
 		if gone(p) {
 			delete(m.consents, p)
+			m.consentsDirty = true
 			m.postConsentChangedLocked(p, c.Target, false)
 		}
 	}
@@ -1929,7 +2015,7 @@ func (m *Manager) suppressed() bool {
 // manager holds a consent for exactly that version is queued, every other
 // one reported as needing consent.
 func (m *Manager) checkProductForUpdates(ctx context.Context, vid, pid uint16, version uint32, targets []prepared, includeStored bool) ([]Peer, error) {
-	opts := CheckOptions{IncludeStored: includeStored}
+	opts := CheckOptions{IncludeStored: includeStored, StoredModes: m.storedModes()}
 	if !m.cfg.AllowTestImages {
 		yes := true
 		opts.IsProduction = &yes
@@ -2316,7 +2402,9 @@ func (m *Manager) TransferOptionsFor(p Peer) TransferOptions {
 //
 // The update is announced with the next queue slot. A consent given while
 // the node follows an update to another version takes effect when that
-// update ends. The consents are not persisted.
+// update ends. With [Config].Consents the consents are kept across a
+// restart (BD-Matter-OTAManager-ConsentsPersist); matter.js keeps them in
+// memory only (SoftwareUpdateManager.ts:1557-1558 at db91886c).
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1538-1567 at db91886c
 // (addUpdateConsent).
@@ -2351,6 +2439,7 @@ func (m *Manager) storeConsentLocked(p Peer, t Target, endpoint uint16, applicab
 		return nil
 	}
 	m.consents[p] = &consent{Target: t, peer: p}
+	m.consentsDirty = true
 	m.touchLocked(p)
 	m.postConsentChangedLocked(p, t, true)
 	m.scheduleExpiryLocked()
@@ -2399,9 +2488,11 @@ func (m *Manager) HasConsent(p Peer, version uint32) bool {
 func (m *Manager) RemoveConsent(p Peer, version uint32) {
 	removesAll := version == 0
 	m.mu.Lock()
+	m.rememberRemovedLocked(p, version)
 	c := m.consents[p]
 	if c != nil && (removesAll || c.TargetSoftwareVersion == version) {
 		delete(m.consents, p)
+		m.consentsDirty = true
 		m.scheduleExpiryLocked()
 		m.postConsentChangedLocked(p, c.Target, false)
 	} else {
@@ -2454,22 +2545,25 @@ func (m *Manager) RemoveConsent(p Peer, version uint32) {
 // scope (a transfer that runs is closed). Its queued update leaves the
 // queue without an event when the queue runs, as no node has the address
 // any more, and the queue runs on for the other nodes. A node the manager
-// never saw is no error. Nothing happens while updates are suppressed —
-// before [Manager.Start] and after [Manager.Close]; the next full check
-// drops the same for a node whose deletion was not reported (review II,
-// R2-P6-bound-1914).
+// never saw is no error. While updates are suppressed nothing happens
+// but this: before [Manager.Start] the peer is marked, so Start does not
+// restore a stored consent of it ([Config].Consents); after
+// [Manager.Close] nothing at all. The next full check drops the same for
+// a node whose deletion was not reported (review II, R2-P6-bound-1914).
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:312-342 at db91886c
 // (#forgetPeer).
 func (m *Manager) NodeDeleted(p Peer) {
 	m.mu.Lock()
 	if m.suppress {
+		m.rememberRemovedLocked(p, 0)
 		m.mu.Unlock()
 		return
 	}
 	m.log.Info("ota.manager.node_deleted", slog.String("node", peerString(p)))
 	if c := m.consents[p]; c != nil {
 		delete(m.consents, p)
+		m.consentsDirty = true
 		m.postConsentChangedLocked(p, c.Target, false)
 	}
 	delete(m.startUpSuppress, p)
