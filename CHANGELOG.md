@@ -12,6 +12,7 @@ pseudo-version of `main`.
 
 ### Changed
 
+- **Breaking:** `controller/softwareupdate`: `Config.UpdateCheck CheckPolicy` replaces `Config.UpdateCheckInterval`, and `controller.OTAConfig.UpdateCheck` replaces `OTAConfig.UpdateCheckInterval` (issue 706). `CheckPolicy` is sealed: its zero value checks every 24 hours, as before; `softwareupdate.CheckEvery(d)` sets another period (`New` refuses a period that is not positive, where a negative interval used to reach the timer); `softwareupdate.CheckOnRequestOnly()` schedules no check, the first included — the manager then checks only when the host calls `CheckForUpdates` (which still purges the stored images no node needs) or `QueryUpdates`, as matterjs-server's `checkOnRequestOnly` for a `--disable-auto-subscription` server (by_design `BD-Matter-OTAManager-CheckOnRequestOnly`). Migration: `UpdateCheckInterval: d` becomes `UpdateCheck: softwareupdate.CheckEvery(d)`; `UpdateCheckInterval: 0` becomes nothing.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.34.0` (was `v0.30.0`), which removes identifiers `v0.30.0` still carried, and are tagged `ble/bluez/v0.34.0`, `ble/esphome/v0.34.0` and `wifi/wpasupplicant/v0.34.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.34.0`. Their own code changed since `v0.30.0` only in one `ble/bluez` comment (#688); `make apidiff` reports no incompatible change in them against their `v0.30.0` tags. The root `go.mod` and `go.sum` did not change between `v0.30.0` and `v0.34.0`.
 
 ## [0.34.0] — 2026-12-05

@@ -39,11 +39,11 @@ type OTAConfig struct {
 	// Images is the image store and the ledger lookups; nil is an
 	// in-memory store without ledgers, which offers local images only.
 	Images *softwareupdate.Images
-	// AllowTestImages, UpdateCheckInterval, AnnounceAsDefaultProvider,
+	// AllowTestImages, UpdateCheck, AnnounceAsDefaultProvider,
 	// AnnouncementInterval, MaxBDXBlockSize, BDXAdditionalMrpDelay and
 	// ApplyDelay are the manager's ([softwareupdate.Config]).
 	AllowTestImages           bool
-	UpdateCheckInterval       time.Duration
+	UpdateCheck               softwareupdate.CheckPolicy
 	AnnounceAsDefaultProvider bool
 	AnnouncementInterval      time.Duration
 	MaxBDXBlockSize           uint16
@@ -98,7 +98,7 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 			}
 			return 0, false
 		},
-		AllowTestImages: o.AllowTestImages, UpdateCheckInterval: o.UpdateCheckInterval,
+		AllowTestImages: o.AllowTestImages, UpdateCheck: o.UpdateCheck,
 		AnnounceAsDefaultProvider: o.AnnounceAsDefaultProvider, AnnouncementInterval: o.AnnouncementInterval,
 		MaxBDXBlockSize: o.MaxBDXBlockSize, BDXAdditionalMrpDelay: o.BDXAdditionalMrpDelay, ApplyDelay: o.ApplyDelay,
 		DelegateConsentToRequestor: o.DelegateConsentToRequestor,

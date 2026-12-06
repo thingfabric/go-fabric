@@ -215,9 +215,14 @@ type Config struct {
 	// (State.allowTestOtaImages, SoftwareUpdateManager.ts:2144 at db91886c,
 	// default false).
 	AllowTestImages bool
-	// UpdateCheckInterval is the period of the update check
-	// (State.updateCheckInterval, default 24 h); 0 is the default.
-	UpdateCheckInterval time.Duration
+	// UpdateCheck says when the manager checks for updates on its own: the
+	// zero value every 24 hours (State.updateCheckInterval,
+	// SoftwareUpdateManager.ts:2146-2147 at db91886c), [CheckEvery] another
+	// period, [CheckOnRequestOnly] never — then nothing purges the stored
+	// images no node needs and nothing drops what a node that left without
+	// NodeDeleted left behind until the host calls
+	// [Manager.CheckForUpdates].
+	UpdateCheck CheckPolicy
 	// DelegateConsentToRequestor offers a node whose QueryImage says it can
 	// obtain the user's consent itself (RequestorCanConsent) the newest
 	// applicable stored image without a consent given to the manager, with
@@ -581,6 +586,9 @@ func New(cfg Config) (*Manager, error) {
 	if cfg.Registry == nil || cfg.Images == nil {
 		return nil, errors.New("softwareupdate: a Manager needs Registry and Images")
 	}
+	if err := cfg.UpdateCheck.validate(); err != nil {
+		return nil, err
+	}
 	m := &Manager{
 		cfg: cfg, clock: clock.Or(cfg.Clock), rand: cfg.Rand, log: cfg.Logger,
 		suppress: true, known: map[Peer]SoftwareUpdateInfo{}, startUpSuppress: map[Peer]uint16{},
@@ -595,9 +603,6 @@ func New(cfg Config) (*Manager, error) {
 	if m.log == nil {
 		m.log = slog.Default()
 	}
-	if m.cfg.UpdateCheckInterval == 0 {
-		m.cfg.UpdateCheckInterval = 24 * time.Hour
-	}
 	if m.cfg.AnnouncementInterval == 0 {
 		m.cfg.AnnouncementInterval = 24 * time.Hour
 	}
@@ -607,8 +612,9 @@ func New(cfg Config) (*Manager, error) {
 // Start brings the manager online — #nodeOnline
 // (SoftwareUpdateManager.ts:264-294 at db91886c): the
 // announcements start per [Config].AnnounceAsDefaultProvider and the first
-// update check is scheduled 5 to 10 minutes later, then every
-// UpdateCheckInterval.
+// update check is scheduled 5 to 10 minutes later, then periodically, as
+// [Config].UpdateCheck says; under [CheckOnRequestOnly] no check is
+// scheduled.
 func (m *Manager) Start() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -620,12 +626,17 @@ func (m *Manager) Start() {
 	if m.cfg.AnnounceAsDefaultProvider {
 		m.announcements.setInterval(m.cfg.AnnouncementInterval)
 	}
-	delay := 5*time.Minute + time.Duration(math.Floor(m.rand()*300))*time.Second
-	m.log.Info("ota.manager.first_check", slog.Duration("in", delay))
 	if m.checkTimer != nil {
 		m.checkTimer.Stop()
+		m.checkTimer = nil
 	}
-	m.checkTimer = m.clock.AfterFunc(delay, func() { m.goWork(m.initializeUpdateCheck) })
+	if _, periodic := m.cfg.UpdateCheck.interval(); !periodic {
+		m.log.Info("ota.manager.check_on_request_only")
+	} else {
+		delay := 5*time.Minute + time.Duration(math.Floor(m.rand()*300))*time.Second
+		m.log.Info("ota.manager.first_check", slog.Duration("in", delay))
+		m.checkTimer = m.clock.AfterFunc(delay, func() { m.goWork(m.initializeUpdateCheck) })
+	}
 }
 
 // initializeUpdateCheck is #initializeUpdateCheck
@@ -651,10 +662,11 @@ func (m *Manager) runCheck() error {
 func (m *Manager) scheduleCheck() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.closed {
+	every, periodic := m.cfg.UpdateCheck.interval()
+	if m.closed || !periodic {
 		return
 	}
-	m.checkTimer = m.clock.AfterFunc(m.cfg.UpdateCheckInterval, func() {
+	m.checkTimer = m.clock.AfterFunc(every, func() {
 		m.goWork(func() {
 			if err := m.runCheck(); err != nil {
 				m.log.Info("ota.manager.check_failed_products", slog.Any("err", err))
@@ -1722,7 +1734,8 @@ func (m *Manager) storedCandidates(ctx context.Context, vid, pid uint16, version
 
 // CheckForUpdates checks every node for updates, stored images included,
 // and purges the stored images no node needs — checkForUpdates
-// (SoftwareUpdateManager.ts:722-725 at db91886c).
+// (SoftwareUpdateManager.ts:722-725 at db91886c). It runs under every
+// [CheckPolicy], [CheckOnRequestOnly] included: the host asked.
 // A product whose check failed is logged and passed over, the others are
 // still checked and the purge still runs; the error joins the failures of
 // those products (errors.Join), as [Manager.QueryUpdates] returns them,
