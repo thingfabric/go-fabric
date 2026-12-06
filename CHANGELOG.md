@@ -18,6 +18,7 @@ pseudo-version of `main`.
 - `mrp.StatusReport` with `Encode` and `mrp.DecodeStatusReport`: the body of a StatusReport of any protocol in one shape — general code, protocol id, vendor id, protocol code, protocol data — as matter.js's `ProtocolStatusMessage`; the typed codes `mrp.GeneralStatusCode` (all 18) and `mrp.SecureChannelStatusCode` (all 6), the typed opcode `mrp.SCOpcode` and `mrp.HandshakeReply`, whose zero value is no reply (wave v0.36.0, E18 #132).
 - `sessionparams.Intervals` with `Validate`, `Resolved` and `Apply`: the session intervals of either role in one type, as matter.js's `SessionIntervals`, with the defaults (`DefaultIdleInterval`, `DefaultActiveInterval`, `DefaultActiveThreshold`), `MaxActiveThreshold` and two errors that keep matter.js's one bound (`ErrActiveThresholdTooLarge`) apart from this module's own (`ErrIntervalNotRepresentable`) (wave v0.36.0, E18 #173). `node.SessionIntervals`, `controller.SessionIntervals` and `bridge.SessionIntervals` are aliases of it (below).
 - `im.ErrUnencodableValue`: the error an `im.AttributeValueWriter` returns for a value it has no encoding for.
+- `node.OTAConfig.CanConsent`: the node declares that it can ask its user for consent — the requestor sends RequestorCanConsent and asks `OTAApplier.RequestUserConsent` for an update that needs consent; false, the default, ignores such an update, as matter.js's `canConsent` (wave v0.36.0, E19). `node.ErrOTAApplierRequired`: the `node.New` failure, inside `node.ErrInvalidConfig`, of an `OTAConfig` without its `Applier`.
 
 ### Changed
 
@@ -145,6 +146,8 @@ pseudo-version of `main`.
 
 ### Removed
 
+- **Breaking:** `node.OTAConfig.Applier` is mandatory (wave v0.36.0, E19): an `OTAConfig` without it fails `node.New` with `node.ErrOTAApplierRequired`. The module's own applier — which validated the image, kept it under `Dir/applied` and declined consent — is removed; matter.js has no installing default either. The TESTING-ONLY harness mode is gone with it (`internal/nodeseam.UseOTAHarness`): what it set is ordinary configuration, `OTAConfig.CanConsent` and `OTAConfig.AnnouncedUpdateQueryDelay`, and the reference daemon's `--ota-harness` sets both itself and keeps its applier, so its behaviour is unchanged.
+  - Migration: set `OTAConfig.Applier` — your product's, or a copy of the reference daemon's (`examples/reference-bridge/ota.go`), which behaves as the removed one did.
 - **Breaking:** `surface.RetiredExtensions` and `surface.ExtensionRetired` are removed, and with them the retired register ID `BD-chip-Thermostat-Schedules` (wave v0.36.0, E5). `node.AheadRows` lists the open rows only; a host that validates its configuration against it refuses the ID as unknown, and the reference daemon's `--extensions BD-chip-Thermostat-Schedules` stops with the unknown-extension error. `surface.Policies.Extensions` treats the ID like any ID the module does not declare: it selects nothing, and it now counts in `Policies.Digest` and appears in `Report.Extensions`.
   - Migration: drop the ID from `Policies.Extensions` — it has selected nothing since v0.29.0; MSCH composes by its feature bit.
 - **Breaking:** `mrp.SCOpcodePakeFinished` (0x25) is removed without a replacement: neither matter.js's `SecureMessageType` nor connectedhomeip's Secure Channel `MsgType` defines opcode 0x25, and nothing in the module sent or received it.

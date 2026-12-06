@@ -215,8 +215,8 @@ func (l *statusLog) states() []mattercore.OTAUpdateStatus {
 // controller (AnnounceOTAProvider, reason UpdateAvailable) reaches it over
 // CASE as the initiator, QueryImage gets the image's BDX URI, the image
 // comes down as a receiver-driven transfer from the provider's BDX
-// responder, ApplyUpdateRequest answers Proceed and — the requestor in
-// harness mode applies in place — NotifyUpdateApplied reaches the
+// responder, ApplyUpdateRequest answers Proceed and — the requestor's
+// test applier applies in place — NotifyUpdateApplied reaches the
 // provider. The provider's log is the update's life (QueryImage →
 // Querying, the transfer → Downloading, WaitForApply, ApplyUpdateRequest →
 // Applying, NotifyUpdateApplied → Done); the requestor's StateTransition
@@ -246,12 +246,13 @@ func TestLiveOTAProvider(t *testing.T) {
 		}
 	})
 	provider.OnOTAProviderStatus(statuses.add)
+	// The test applier applies in place and reports the update as after a
+	// restart (ota_applier_test.go).
+	applier := newInPlaceOTAApplier()
 	requestor := liveNode(t, "requestor", func(c *node.Config) {
-		// Harness mode applies in place and reports the update as after a
-		// restart (node/ota.go otaApplier).
-		c.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota")}
-		nodeseam.UseOTAHarness(c)
+		c.OTA = applier.otaConfig(filepath.Join(t.TempDir(), "ota"))
 	})
+	applier.bind(t, requestor)
 
 	f := newLiveFabric(t)
 	f.commission(ctx, t, provider, 0x4321, "provider")

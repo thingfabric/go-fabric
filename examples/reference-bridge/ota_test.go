@@ -204,9 +204,9 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	provider := &harnessProvider{t: t, image: testOtaImage(t, testVendorID, testProductID, 2)}
-	// The requestor as the node builds it around the daemon's applier in
-	// harness mode (node/ota.go buildOtaRequestor), with the test's
-	// provider as its connector.
+	// The requestor as the node builds it around the daemon's applier
+	// under --ota-harness (main.go otaConfig), with the test's provider as
+	// its connector.
 	dir := t.TempDir()
 	var r *mattercore.OTASoftwareUpdateRequestor
 	applier := &otaApplier{
@@ -277,22 +277,28 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	}
 }
 
-// TestApplyOTAHarnessFailsWhenTheSeamRefuses holds R2-P6-doc-2605:
-// --ota-harness on a configuration the seam refuses (no OTA requestor) is
-// an error, not harness mode silently off; the daemon's own configuration
-// takes it; without the flag nothing is asked of the seam.
-func TestApplyOTAHarnessFailsWhenTheSeamRefuses(t *testing.T) {
+// TestOTAHarnessConfig: --ota-harness is ordinary node configuration —
+// the daemon's applier, CanConsent and the 250 ms wait after an
+// announcement; without the flag the requestor keeps matter.js's defaults
+// (no consent, the random wait), and the applier is the daemon's either way.
+func TestOTAHarnessConfig(t *testing.T) {
+	build := func(a *otaApplier) *node.OTAConfig {
+		cfg := nodeConfig(flags{dbPath: filepath.Join(t.TempDir(), "d.db"), salt: "go-fabric-ref-salt", iterations: 1000},
+			20202021, 3840, node.TCPConfig{}, a, nil, slog.New(slog.DiscardHandler))
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("the daemon's configuration: %v", err)
+		}
+		return cfg.OTA
+	}
 	harness := &otaApplier{harness: true, dir: t.TempDir()}
-	if err := applyOTAHarness(&node.Config{}, harness); err == nil {
-		t.Error("a configuration without OTA took the harness")
+	o := build(harness)
+	if o.Applier != harness || !o.CanConsent || o.AnnouncedUpdateQueryDelay == nil || *o.AnnouncedUpdateQueryDelay != 250*time.Millisecond {
+		t.Errorf("--ota-harness: %+v", o)
 	}
-	if err := applyOTAHarness(&node.Config{}, &otaApplier{}); err != nil {
-		t.Errorf("no --ota-harness: %v", err)
-	}
-	cfg := nodeConfig(flags{dbPath: filepath.Join(t.TempDir(), "d.db"), salt: "go-fabric-ref-salt", iterations: 1000},
-		20202021, 3840, node.TCPConfig{}, harness, nil, slog.New(slog.DiscardHandler))
-	if err := applyOTAHarness(&cfg, harness); err != nil {
-		t.Errorf("the daemon's configuration: %v", err)
+	plain := &otaApplier{dir: t.TempDir()}
+	o = build(plain)
+	if o.Applier != plain || o.CanConsent || o.AnnouncedUpdateQueryDelay != nil {
+		t.Errorf("no --ota-harness: %+v", o)
 	}
 }
 

@@ -1694,9 +1694,6 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	if gd := n.root.GeneralDiagnostics; gd != nil {
 		gd.Stop()
 	}
-	if n.root.otaApplier != nil {
-		n.root.otaApplier.close()
-	}
 	if n.started.Load() {
 		if err := storeOperationalTime(ctx, n.st, n.root.GeneralDiagnostics); err != nil {
 			n.logger.Warn("gendiag.operational_hours.persist", slog.Any("err", err))

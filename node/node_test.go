@@ -505,7 +505,8 @@ func TestConfigValidate(t *testing.T) {
 		{"salt short", func(c *node.Config) { c.Commissioning.Salt = []byte("short") }},
 		{"vendor", func(c *node.Config) { c.ProductDescription.VendorID = 0 }},
 		{"store", func(c *node.Config) { c.Store = node.Store{} }},
-		{"ota dir", func(c *node.Config) { c.OTA = &node.OTAConfig{} }},
+		{"ota dir", func(c *node.Config) { c.OTA = &node.OTAConfig{Applier: newInPlaceOTAApplier()} }},
+		{"ota applier", func(c *node.Config) { c.OTA = &node.OTAConfig{Dir: "x"} }},
 	}
 	for _, c := range cases {
 		cfg := minimalConfig(db)
@@ -547,7 +548,7 @@ func TestEmptyNodeLabelIsTheProductName(t *testing.T) {
 func TestOTARequestorMounted(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota")}
+	cfg.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), Applier: newInPlaceOTAApplier()}
 	n := newNode(t, cfg)
 	if n.Root().OTARequestor == nil {
 		t.Fatal("no OTA requestor")
@@ -653,7 +654,7 @@ func TestBootReason(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(t.TempDir(), "node.db")
 			cfg := minimalConfig(openDB(t, path))
-			cfg.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota")}
+			cfg.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), Applier: newInPlaceOTAApplier()}
 			cfg.BootReason = mattercore.BootReasonPowerOnReboot
 			n := newNode(t, cfg)
 			state := fmt.Sprintf(`{"activeOtaProviders":[],"updateInProgressDetails":{"newSoftwareVersion":%d}}`, tc.recorded)

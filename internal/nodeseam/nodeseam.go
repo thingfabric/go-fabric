@@ -3,9 +3,8 @@
 
 // Package nodeseam carries the one-way seams to a node's configuration
 // that are not public API: fabrictest puts a node's client stack onto its
-// in-memory network and its peer path, and the reference daemon and the
-// module's tests set the TESTING ONLY knobs — the OTA requestor's harness
-// mode and the SpecificationVersion a node reports (phase 32).
+// in-memory network and its peer path, and the module's tests set the
+// TESTING ONLY SpecificationVersion a node reports (phase 32).
 //
 // Direction of the edge: package node installs [UseClientListener] from
 // its init; fabrictest reads it. node.Client names a bind address and a
@@ -35,13 +34,6 @@ var UseClientListener func(cfg any, open func() (*udp.Listener, error)) bool
 // nil. Called after node.New, before the stack is built at its first use.
 // Reports false when n is not a *node.Node.
 var UsePeerClient func(n any, names *discovery.Names, listen string, open func() (*udp.Listener, error)) bool
-
-// UseOTAHarness puts the OTA requestor of cfg (a *node.Config whose OTA is
-// set) into harness mode: an image is applied in place and its version
-// reported as running without a restart, with the user consent the
-// harness gives. TESTING ONLY. Reports false when cfg is not a
-// *node.Config or has no OTA.
-var UseOTAHarness func(cfg any) bool
 
 // UseSpecificationVersion makes the node built from cfg (a *node.Config)
 // report version as its BasicInformation SpecificationVersion instead of

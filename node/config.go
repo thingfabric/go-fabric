@@ -844,18 +844,27 @@ type Attestation struct {
 type OTAConfig struct {
 	// Dir receives the downloads; mandatory.
 	Dir string
-	// harness applies an image in place, reporting its version as running
-	// without a restart. TESTING ONLY, set through
-	// internal/nodeseam.UseOTAHarness — see the daemon's otaApplier.
-	harness bool
-	// Applier carries out an update; nil is the daemon's applier, which
+	// Applier carries out an update and asks the user's consent; mandatory
+	// ([ErrOTAApplierRequired]): only the product knows how to install an
+	// image and restart into it. matter.js has no installing default
+	// either — its applyUpdate and requestUserConsent throw until a product
+	// overrides them (OtaSoftwareUpdateRequestorServer.ts:1293-1295,
+	// :1297-1304). The reference daemon's (examples/reference-bridge/ota.go)
 	// validates the image and keeps it under Dir/applied.
 	Applier OTAApplier
+	// CanConsent declares that the node can ask its user for consent
+	// (Applier.RequestUserConsent): the requestor then sends
+	// RequestorCanConsent in its QueryImage, and an update that needs
+	// consent is asked for. False, the default, ignores such an update and
+	// marks the provider as having none. Mirrors matter.js's canConsent,
+	// false by default (OtaSoftwareUpdateRequestorServer.ts:1376-1381;
+	// :739-742 ignores the update, :855 sends requestorCanConsent only
+	// with it).
+	CanConsent bool
 	// AnnouncedUpdateQueryDelay, when set, replaces the random 1-600 s wait
 	// between an UpdateAvailable or Urgent announcement and the query it
 	// schedules — matter.js's announcedUpdateQueryDelay
-	// (OtaSoftwareUpdateRequestorServer.ts:410, :1323). Harness mode (a test's)
-	// without it waits 250 ms, as the matter.js cert requestor does.
+	// (OtaSoftwareUpdateRequestorServer.ts:410, :1323).
 	AnnouncedUpdateQueryDelay *time.Duration
 	// TransferProtocols are the download protocols the requestor announces
 	// (mattercore.OTARequestorConfig.TransferProtocols); empty is BDX
@@ -875,6 +884,12 @@ type OTAConfig struct {
 
 // ErrInvalidConfig wraps every [Config.Validate] failure.
 var ErrInvalidConfig = errors.New("node: invalid configuration")
+
+// ErrOTAApplierRequired is the [Config.Validate] failure, wrapped in
+// [ErrInvalidConfig], of an [OTAConfig] without its Applier: [New] fails
+// rather than mount a requestor that could download an image and never
+// install it.
+var ErrOTAApplierRequired = errors.New("node: OTA.Applier must be set")
 
 // setupPasscodeMax is the Matter §5.1.1.6 upper bound the daemon checks
 // (main.go:121-125 at b4ea1f96^).
@@ -1073,6 +1088,9 @@ func (c *Config) optionalErrors() []error {
 	}
 	if c.OTA != nil && c.OTA.Dir == "" {
 		errs = append(errs, errors.New("node: OTA.Dir must be set"))
+	}
+	if c.OTA != nil && c.OTA.Applier == nil {
+		errs = append(errs, ErrOTAApplierRequired)
 	}
 	if c.ICD != nil {
 		if err := c.ICD.validate(); err != nil {

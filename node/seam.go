@@ -31,16 +31,6 @@ func init() {
 		node.peerClient.mu.Unlock()
 		return true
 	}
-	nodeseam.UseOTAHarness = func(cfg any) bool {
-		c, ok := cfg.(*Config)
-		if !ok || c == nil || c.OTA == nil {
-			return false
-		}
-		ota := *c.OTA
-		ota.harness = true
-		c.OTA = &ota
-		return true
-	}
 	nodeseam.UseSpecificationVersion = func(cfg any, version uint32) bool {
 		c, ok := cfg.(*Config)
 		if !ok || c == nil {

@@ -2643,6 +2643,15 @@
     "occurrences": 4
   },
   {
+    "file": "examples/reference-bridge/main.go",
+    "line": 583,
+    "citation": "OtaRequestorTestInstance.ts:65",
+    "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
+    "identifier": "CanConsent",
+    "nearest": 338,
+    "occurrences": 0
+  },
+  {
     "file": "examples/reference-bridge/ota.go",
     "line": 63,
     "citation": "OtaRequestorTestInstance.ts:166-168",
@@ -3074,7 +3083,7 @@
   },
   {
     "file": "node/node.go",
-    "line": 1885,
+    "line": 1882,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
@@ -3084,23 +3093,13 @@
   },
   {
     "file": "node/node_test.go",
-    "line": 825,
+    "line": 826,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
     "identifier": "WiFi",
     "nearest": 487,
     "occurrences": 1
-  },
-  {
-    "file": "node/ota.go",
-    "line": 97,
-    "citation": "OtaRequestorTestInstance.ts:166-168",
-    "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
-    "at": "db91886c",
-    "identifier": "CanConsent",
-    "nearest": 338,
-    "occurrences": 0
   },
   {
     "file": "node/ota_parity_matterjs_test.go",
@@ -3113,7 +3112,7 @@
   },
   {
     "file": "node/ota_parity_matterjs_test.go",
-    "line": 616,
+    "line": 644,
     "citation": "OtaTest.ts:583-598",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "BusyOtaProviderServer",

@@ -23,7 +23,6 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/internal/nodeseam"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -62,16 +61,38 @@ func newOTARigWith(t *testing.T, edit func(*controller.OTAConfig), devOTA *node.
 }
 
 // newOTARigHarness is newOTARigWith with the requestor in harness mode
-// (internal/nodeseam.UseOTAHarness) when harness is set.
+// when harness is set: devOTA without an Applier gets the rig's
+// (ota_applier_test.go) — in harness mode one that consents and applies
+// in place, with CanConsent declared and, unless devOTA sets one, the
+// 250 ms wait after an announcement the reference daemon's --ota-harness
+// sets; otherwise one that declines consent and keeps the version.
 func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *node.OTAConfig, harness bool) *otaRig {
 	t.Helper()
 	r := &otaRig{site: fabrictest.NewSite(t, fabrictest.Options{}), images: softwareupdate.NewImages(softwareupdate.ImagesConfig{})}
+	var dev atomic.Pointer[fabrictest.Device]
+	if devOTA != nil {
+		o := *devOTA
+		if o.Applier == nil {
+			o.Applier = newRigOTAApplier(t, harness, func() *node.Node {
+				if d := dev.Load(); d != nil {
+					return d.Node()
+				}
+				return nil
+			})
+		}
+		if harness {
+			o.CanConsent = true
+			if o.AnnouncedUpdateQueryDelay == nil {
+				quick := 250 * time.Millisecond
+				o.AnnouncedUpdateQueryDelay = &quick
+			}
+		}
+		devOTA = &o
+	}
 	r.dev = r.site.AddDevice(fabrictest.Topology{Configure: func(cfg *node.Config) {
 		cfg.OTA = devOTA
-		if harness {
-			nodeseam.UseOTAHarness(cfg)
-		}
 	}})
+	dev.Store(r.dev)
 	ota := &controller.OTAConfig{
 		Images: r.images, AllowTestImages: true,
 		OnStatus: func(_ softwareupdate.Peer, s softwareupdate.Status, _ uint32) {
