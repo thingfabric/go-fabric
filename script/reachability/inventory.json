@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11110,
+  "entry_points": 11116,
   "initializers": 381,
   "entry_packages": [
     ".",
@@ -304,9 +304,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28510,
-    "reachable": 22061,
-    "whitelisted": 6429,
+    "total_exported": 28515,
+    "reachable": 22062,
+    "whitelisted": 6433,
     "unreachable": 20
   },
   "by_package": [
@@ -5622,6 +5622,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/appliance_parity_matterjs_test.go",
       "line": 183
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestNamedScalarIsItsValue",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/unencodable_value_test.go",
+      "line": 58
     },
     {
       "package": "bridge",
@@ -15624,7 +15631,7 @@
       "identifier": "AdministratorPort",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/administrator.go",
-      "line": 32
+      "line": 33
     },
     {
       "package": "cluster/jointfabric",
@@ -15638,14 +15645,14 @@
       "identifier": "CommissionerPeer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/administrator.go",
-      "line": 36
+      "line": 37
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "CommissionerReach",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/administrator.go",
-      "line": 34
+      "line": 35
     },
     {
       "package": "cluster/jointfabric",
@@ -15701,14 +15708,14 @@
       "identifier": "ICACCSRStatus",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/administrator.go",
-      "line": 39
+      "line": 40
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "ICACStatus",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/administrator.go",
-      "line": 41
+      "line": 42
     },
     {
       "package": "cluster/jointfabric",
@@ -15856,6 +15863,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/review2_p6_test.go",
       "line": 220
+    },
+    {
+      "package": "cluster/jointfabric",
+      "identifier": "TestAdministratorFabricIndexReadsAnyStoredForm",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/jointfabric/admin_fabric_index_test.go",
+      "line": 17
     },
     {
       "package": "cluster/jointfabric",
@@ -30835,7 +30849,7 @@
       "identifier": "TestFabricScopedWriteWithoutAnAccessingFabricIsRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/written_fabric_test.go",
-      "line": 111
+      "line": 130
     },
     {
       "package": "endpoint",
@@ -31535,7 +31549,7 @@
       "identifier": "TestStampAccessingFabricOnAGeneratedList",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/written_fabric_test.go",
-      "line": 82
+      "line": 101
     },
     {
       "package": "endpoint",
@@ -31934,7 +31948,7 @@
       "identifier": "TestWrittenFabricScopedListCarriesTheAccessingFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/written_fabric_test.go",
-      "line": 34
+      "line": 39
     },
     {
       "package": "endpoint",
@@ -35746,6 +35760,13 @@
     },
     {
       "package": "im",
+      "identifier": "TestRewindAfterAWriterResetPanics",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "im/unencodable_value_test.go",
+      "line": 171
+    },
+    {
+      "package": "im",
       "identifier": "TestSingleWriteIsBusyOnAHoldTakenSinceBusyBefore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/review2_c3_test.go",
@@ -35855,6 +35876,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/unencodable_value_test.go",
       "line": 80
+    },
+    {
+      "package": "im",
+      "identifier": "TestUnencodableValueRewindTable",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "im/unencodable_value_test.go",
+      "line": 108
     },
     {
       "package": "im",

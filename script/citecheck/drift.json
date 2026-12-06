@@ -331,7 +331,7 @@
   },
   {
     "file": "bridge/reply.go",
-    "line": 88,
+    "line": 89,
     "citation": "packages/protocol/src/session/NodeSession.ts:398-412",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "#scheduleRolloverClose",
@@ -2907,7 +2907,7 @@
   },
   {
     "file": "im/read.go",
-    "line": 579,
+    "line": 591,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "identifier": "addConcrete",
