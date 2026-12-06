@@ -16,30 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// HandForm carries a request a hand-written reader decoded into its
-// server's own form together with the definition's generated form of the
-// same payload: Generated is what the definition's decoder made of the
-// bytes ([spec.Command.DecodeRequest]), Hand what the server is written
-// against. The endpoint dispatcher judges Generated ([CheckRequest],
-// [CheckResponse]) and hands Hand to the server, so a hand-read request
-// is held to its definition by construction — from the bytes the decoder
-// read, with no mapping between two Go types to drift — and the server
-// never sees the carrier.
-type HandForm struct {
-	Generated any
-	Hand      any
-}
-
-// SplitHandForm returns the form the definition judges and the form the
-// server takes: Generated and Hand of a [HandForm], fields twice for any
-// other payload.
-func SplitHandForm(fields any) (judged, served any) {
-	if hf, ok := fields.(HandForm); ok {
-		return hf.Generated, hf.Hand
-	}
-	return fields, fields
-}
-
 // CheckResponse holds the response a server answered the request command
 // cmdID with to the definition def under the feature selection features,
 // after the server ran — the response's twin of [CheckRequest], run by the

@@ -8,19 +8,17 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/specserver"
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestScenesHandFormCarriesTheRequestW2B2a (C4, fields_reader_scenes.go
-// readScenesTree and scenesFieldsReader): the hand form the server takes
-// for AddScene, the one request still read by hand, carries the request's
-// values — TestEveryHandReadRequestIsJudgedInItsGeneratedForm compares
-// only the generated form the gate judges, never the hand form. The other
-// seven decode through their definition (TestCoreRequestsDecodeByDefinition).
-func TestScenesHandFormCarriesTheRequestW2B2a(t *testing.T) {
+// TestScenesAddSceneCarriesTheRequestW2B2a (C4): AddScene, read by hand
+// until the review of PR A (R4), decodes through its definition into the
+// generated request with every value it carries, as the other seven
+// ScenesManagement requests do (TestCoreRequestsDecodeByDefinition).
+func TestScenesAddSceneCarriesTheRequestW2B2a(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
@@ -47,11 +45,11 @@ func TestScenesHandFormCarriesTheRequestW2B2a(t *testing.T) {
 				_ = enc.EndContainer()
 				_ = enc.EndContainer()
 			},
-			want: mattercore.AddSceneRequest{
-				GroupID: 0x0102, SceneID: 3, TransitionTime: 40, SceneName: "evening",
-				ExtensionFieldSets: []mattercore.ExtensionFieldSet{{
-					ClusterID:          0x0006,
-					AttributeValueList: []mattercore.AttributeValuePair{{AttributeID: 0, Tag: 1, Unsigned: 1, Fields: 1}},
+			want: scenesdef.AddSceneRequest{
+				GroupId: 0x0102, SceneId: 3, TransitionTime: 40, SceneName: "evening",
+				ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{
+					ClusterId:          0x0006,
+					AttributeValueList: []scenesdef.AttributeValuePairStruct{{AttributeId: 0, ValueUnsigned8: new(uint8(1))}},
 				}},
 			},
 		},
@@ -76,12 +74,8 @@ func TestScenesHandFormCarriesTheRequestW2B2a(t *testing.T) {
 			if err != nil {
 				t.Fatalf("refused: %v", err)
 			}
-			hf, ok := fields.(specserver.HandForm)
-			if !ok {
-				t.Fatalf("decoded to %T, want a specserver.HandForm", fields)
-			}
-			if !reflect.DeepEqual(hf.Hand, tc.want) {
-				t.Fatalf("hand form %#v, want %#v", hf.Hand, tc.want)
+			if !reflect.DeepEqual(fields, tc.want) {
+				t.Fatalf("decoded %#v, want %#v", fields, tc.want)
 			}
 		})
 	}

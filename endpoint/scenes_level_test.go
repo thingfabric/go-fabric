@@ -95,10 +95,10 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 
 	// A stored CurrentLevel 0, below the Lighting MinLevel 1, is not
 	// recalled; the recall makes the scene current.
-	if r, _ := scenes.MatterInvoke(ctx, 0x00, mattercore.AddSceneRequest{
-		SceneID: 1,
-		ExtensionFieldSets: []mattercore.ExtensionFieldSet{{ClusterID: 0x0008, AttributeValueList: []mattercore.AttributeValuePair{
-			{AttributeID: 0, Tag: 1, Unsigned: 0, Fields: 1},
+	if r, _ := scenes.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{
+		SceneId: 1,
+		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: 0x0008, AttributeValueList: []scenesdef.AttributeValuePairStruct{
+			{AttributeId: 0, ValueUnsigned8: new(uint8(0))},
 		}}},
 	}); r.(mattercore.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("AddScene: %+v", r)

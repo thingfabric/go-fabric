@@ -107,9 +107,9 @@ func (s sceneInfoWire) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func TestParityMatterJS_FabricSceneInfoOfAnotherFabricWithoutSensitiveFields(t *testing.T) {
 	t.Parallel()
 	s, _ := newScenes(t, &sceneOnOff{}, nil)
-	invoke(t, s, 0x00, core.AddSceneRequest{
-		GroupID: 0x0101, SceneID: 7, SceneName: "Evening",
-		ExtensionFieldSets: []core.ExtensionFieldSet{{ClusterID: 0x0006, AttributeValueList: []core.AttributeValuePair{{AttributeID: 0, Tag: 1, Unsigned: 1, Fields: 1}}}},
+	invoke(t, s, 0x00, scenesdef.AddSceneRequest{
+		GroupId: 0x0101, SceneId: 7, SceneName: "Evening",
+		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: 0x0006, AttributeValueList: []scenesdef.AttributeValuePairStruct{{AttributeId: 0, ValueUnsigned8: new(uint8(1))}}}},
 	})
 	invoke(t, s, 0x05, scenesdef.RecallSceneRequest{GroupId: 0x0101, SceneId: 7})
 	local, _ := s.MatterRead(0x0002)

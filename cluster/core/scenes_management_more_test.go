@@ -392,7 +392,7 @@ func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 		cmd    datatype.CommandID
 		fields any
 	}{
-		{"AddScene", 0x00, core.AddSceneRequest{SceneID: 2}},
+		{"AddScene", 0x00, scenesdef.AddSceneRequest{SceneId: 2}},
 		{"ViewScene", 0x01, scenesdef.ViewSceneRequest{SceneId: 1}},
 		{"RemoveScene", 0x02, scenesdef.RemoveSceneRequest{SceneId: 1}},
 		{"RemoveAllScenes", 0x03, scenesdef.RemoveAllScenesRequest{}},

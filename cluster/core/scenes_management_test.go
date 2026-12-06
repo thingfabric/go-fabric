@@ -74,10 +74,10 @@ func TestScenesAddAndRecallOnOff(t *testing.T) {
 	t.Parallel()
 	light := &sceneOnOff{}
 	s, _ := newScenes(t, light, nil)
-	add := invoke(t, s, 0x00, core.AddSceneRequest{
-		GroupID: 0x0101, SceneID: 1, TransitionTime: 0, SceneName: "Evening",
-		ExtensionFieldSets: []core.ExtensionFieldSet{{ClusterID: 0x0006, AttributeValueList: []core.AttributeValuePair{
-			{AttributeID: 0, Tag: 1, Unsigned: 1, Fields: 1},
+	add := invoke(t, s, 0x00, scenesdef.AddSceneRequest{
+		GroupId: 0x0101, SceneId: 1, TransitionTime: 0, SceneName: "Evening",
+		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: 0x0006, AttributeValueList: []scenesdef.AttributeValuePairStruct{
+			{AttributeId: 0, ValueUnsigned8: new(uint8(1))},
 		}}},
 	}).(core.SceneStatusResponse)
 	if add.Status != im.StatusSuccess {
@@ -111,18 +111,18 @@ func TestScenesCommandRules(t *testing.T) {
 	var saved []byte
 	s, st := newScenes(t, light, func(b []byte) { saved = b })
 
-	if r := invoke(t, s, 0x00, core.AddSceneRequest{GroupID: 7, SceneID: 1}).(core.SceneStatusResponse); r.Status != im.StatusInvalidCommand {
+	if r := invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 7, SceneId: 1}).(core.SceneStatusResponse); r.Status != im.StatusInvalidCommand {
 		t.Errorf("unknown group: %v, want INVALID_COMMAND", r.Status)
 	}
-	if r := invoke(t, s, 0x00, core.AddSceneRequest{SceneID: 255}).(core.SceneStatusResponse); r.Status != im.StatusConstraintError {
+	if r := invoke(t, s, 0x00, scenesdef.AddSceneRequest{SceneId: 255}).(core.SceneStatusResponse); r.Status != im.StatusConstraintError {
 		t.Errorf("SceneId 255: %v, want CONSTRAINT_ERROR", r.Status)
 	}
 	if r := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{SceneId: 9}).(core.ViewSceneResponse); r.Status != im.StatusNotFound {
 		t.Errorf("missing scene: %v, want NOT_FOUND", r.Status)
 	}
-	wrongWidth := core.AddSceneRequest{SceneID: 2, ExtensionFieldSets: []core.ExtensionFieldSet{{
-		ClusterID:          6,
-		AttributeValueList: []core.AttributeValuePair{{AttributeID: 0, Tag: 3, Unsigned: 1, Fields: 1}},
+	wrongWidth := scenesdef.AddSceneRequest{SceneId: 2, ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{
+		ClusterId:          6,
+		AttributeValueList: []scenesdef.AttributeValuePairStruct{{AttributeId: 0, ValueUnsigned16: new(uint16(1))}},
 	}}}
 	if r := invoke(t, s, 0x00, wrongWidth).(core.SceneStatusResponse); r.Status != im.StatusInvalidCommand {
 		t.Errorf("ValueUnsigned16 for a bool: %v, want INVALID_COMMAND", r.Status)
@@ -167,9 +167,9 @@ func TestScenesOutOfRangeValues(t *testing.T) {
 	t.Parallel()
 	light := &sceneOnOff{on: true}
 	s, _ := newScenes(t, light, nil)
-	invoke(t, s, 0x00, core.AddSceneRequest{SceneID: 5, ExtensionFieldSets: []core.ExtensionFieldSet{{
-		ClusterID:          6,
-		AttributeValueList: []core.AttributeValuePair{{AttributeID: 0, Tag: 1, Unsigned: 7, Fields: 1}},
+	invoke(t, s, 0x00, scenesdef.AddSceneRequest{SceneId: 5, ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{
+		ClusterId:          6,
+		AttributeValueList: []scenesdef.AttributeValuePairStruct{{AttributeId: 0, ValueUnsigned8: new(uint8(7))}},
 	}}})
 	view := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{SceneId: 5}).(core.ViewSceneResponse)
 	if got := view.ExtensionFieldSets[0].AttributeValueList[0].Unsigned; got != 0 {
@@ -223,7 +223,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 	defer unsub()
 	add := func(fabric datatype.FabricIndex, scene uint8) im.StatusCode {
 		ctx := im.WithFabricFilter(context.Background(), true, fabric)
-		resp, err := srv.MatterInvoke(ctx, 0x00, core.AddSceneRequest{SceneID: scene})
+		resp, err := srv.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{SceneId: scene})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -930,8 +930,9 @@ type (
 		ClusterID          datatype.ClusterID
 		AttributeValueList []AttributeValuePair
 	}
-	// AddSceneRequest is AddScene (0x00).
-	AddSceneRequest struct {
+	// addSceneRequest is AddScene (0x00), read from the generated
+	// scenesmanagement.AddSceneRequest ([scenesRequest]).
+	addSceneRequest struct {
 		GroupID            datatype.GroupID
 		SceneID            uint8
 		TransitionTime     uint32
@@ -1032,7 +1033,7 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	}
 	switch cmdID {
 	case scenesCmdAddScene:
-		req, ok := fields.(AddSceneRequest)
+		req, ok := fields.(addSceneRequest)
 		if !ok {
 			return bad()
 		}
@@ -1101,7 +1102,7 @@ func groupZeroInGroupMessage(ctx context.Context, fields any) error {
 	}
 	var groupIDs []datatype.GroupID
 	switch req := fields.(type) {
-	case AddSceneRequest:
+	case addSceneRequest:
 		groupIDs = []datatype.GroupID{req.GroupID}
 	case sceneRef:
 		groupIDs = []datatype.GroupID{req.GroupID}
@@ -1128,7 +1129,7 @@ func (s *ScenesManagement) groupValid(ctx context.Context, fabric datatype.Fabri
 	return s.cfg.GroupKnown != nil && s.cfg.GroupKnown(ctx, fabric, groupID)
 }
 
-func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricIndex, req AddSceneRequest) SceneStatusResponse {
+func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricIndex, req addSceneRequest) SceneStatusResponse {
 	resp := SceneStatusResponse{Command: scenesCmdAddScene, GroupID: req.GroupID, SceneID: req.SceneID}
 	// A SceneName over 16 bytes in UTF-8 is refused with the SceneID and
 	// TransitionTime bounds. Mirrors matter.js
@@ -1341,9 +1342,11 @@ func (s *ScenesManagement) copyScene(ctx context.Context, fabric datatype.Fabric
 // scenesmanagement request of cmdID, by value or by pointer
 // (specserver.RequestOf), read into the server's struct field for field as
 // the bridge's hand reader did (O6, notes/review/read-core-readers-inventory.md).
-// AddScene keeps its hand-read AddSceneRequest: the generated pair struct
-// cannot tell a value tag sent twice, which the server refuses. Any other
-// payload is returned as it is, and the handler refuses it INVALID_COMMAND.
+// AddScene reads through its definition too (review of PR A, R4): a value
+// tag a pair carries twice decodes to its last value, one value, as
+// matter.js and connectedhomeip accept it (notes/parity/by_design.md,
+// BD-Matter-Commissioning-HandDecoders, closed). Any other payload is
+// returned as it is, and the handler refuses it INVALID_COMMAND.
 func scenesRequest(cmdID datatype.CommandID, fields any) any {
 	ref := func(g datatype.GroupID, id uint8, ok bool) any {
 		if !ok {
@@ -1352,6 +1355,13 @@ func scenesRequest(cmdID datatype.CommandID, fields any) any {
 		return sceneRef{GroupID: g, SceneID: id}
 	}
 	switch cmdID {
+	case scenesCmdAddScene:
+		if r, ok := specserver.RequestOf[scenesdef.AddSceneRequest](fields); ok {
+			return addSceneRequest{
+				GroupID: r.GroupId, SceneID: r.SceneId, TransitionTime: r.TransitionTime,
+				SceneName: r.SceneName, ExtensionFieldSets: extensionFieldSetsOf(r.ExtensionFieldSetStructs),
+			}
+		}
 	case scenesCmdViewScene:
 		r, ok := specserver.RequestOf[scenesdef.ViewSceneRequest](fields)
 		return ref(r.GroupId, r.SceneId, ok)
@@ -1388,4 +1398,55 @@ func scenesRequest(cmdID datatype.CommandID, fields any) any {
 		}
 	}
 	return fields
+}
+
+// extensionFieldSetsOf is AddScene's ExtensionFieldSetStructs in the form
+// the server reads: each pair with the tag of its value field, the count
+// of value fields present (the server takes exactly one, [ScenesManagement]
+// decodeExtensionFieldSets) and the value — an unsigned one as it is, a
+// signed one sign-extended, its raw bits as Unsigned, as the bridge's hand
+// reader read it. Nil for an empty list.
+func extensionFieldSetsOf(sets []scenesdef.ExtensionFieldSetStruct) []ExtensionFieldSet {
+	var out []ExtensionFieldSet //nolint:prealloc // nil for an empty list, as the hand reader read it
+	for _, set := range sets {
+		es := ExtensionFieldSet{ClusterID: set.ClusterId}
+		for _, p := range set.AttributeValueList {
+			pair := AttributeValuePair{AttributeID: p.AttributeId}
+			unsigned := func(tag uint8, v uint64) {
+				pair.Fields++
+				pair.Tag, pair.Unsigned, pair.Signed = tag, v, 0
+			}
+			signed := func(tag uint8, v int64) {
+				pair.Fields++
+				pair.Tag, pair.Unsigned, pair.Signed = tag, uint64(v), v //nolint:gosec // the raw bits
+			}
+			if p.ValueUnsigned8 != nil {
+				unsigned(1, uint64(*p.ValueUnsigned8))
+			}
+			if p.ValueSigned8 != nil {
+				signed(2, int64(*p.ValueSigned8))
+			}
+			if p.ValueUnsigned16 != nil {
+				unsigned(3, uint64(*p.ValueUnsigned16))
+			}
+			if p.ValueSigned16 != nil {
+				signed(4, int64(*p.ValueSigned16))
+			}
+			if p.ValueUnsigned32 != nil {
+				unsigned(5, uint64(*p.ValueUnsigned32))
+			}
+			if p.ValueSigned32 != nil {
+				signed(6, int64(*p.ValueSigned32))
+			}
+			if p.ValueUnsigned64 != nil {
+				unsigned(7, *p.ValueUnsigned64)
+			}
+			if p.ValueSigned64 != nil {
+				signed(8, *p.ValueSigned64)
+			}
+			es.AttributeValueList = append(es.AttributeValueList, pair)
+		}
+		out = append(out, es)
+	}
+	return out
 }

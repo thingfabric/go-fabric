@@ -61,10 +61,10 @@ func TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			add := invoke(t, s, 0x00, core.AddSceneRequest{
-				GroupID: tc.group, SceneID: tc.scene, SceneName: "Evening",
-				ExtensionFieldSets: []core.ExtensionFieldSet{{ClusterID: 0x0006, AttributeValueList: []core.AttributeValuePair{
-					{AttributeID: 0, Tag: 1, Unsigned: 1, Fields: 1},
+			add := invoke(t, s, 0x00, scenesdef.AddSceneRequest{
+				GroupId: tc.group, SceneId: tc.scene, SceneName: "Evening",
+				ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: 0x0006, AttributeValueList: []scenesdef.AttributeValuePairStruct{
+					{AttributeId: 0, ValueUnsigned8: new(uint8(1))},
 				}}},
 			}).(core.SceneStatusResponse)
 			if add.Status != im.StatusSuccess {

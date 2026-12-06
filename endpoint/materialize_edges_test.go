@@ -198,7 +198,7 @@ func TestScenesOfAGroupNeedTheGroupKeyMapping(t *testing.T) {
 		group datatype.GroupID
 		want  im.StatusCode
 	}{{0x0005, im.StatusSuccess}, {0x0006, im.StatusInvalidCommand}} {
-		r, err := scenes.MatterInvoke(ctx, 0x00, mattercore.AddSceneRequest{GroupID: tc.group, SceneID: 1})
+		r, err := scenes.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{GroupId: tc.group, SceneId: 1})
 		if err != nil {
 			t.Fatalf("AddScene for group %#x: %v", tc.group, err)
 		}

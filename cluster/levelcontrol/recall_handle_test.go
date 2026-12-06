@@ -50,10 +50,10 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 		}
 		return resp
 	}
-	add := run(0x00, core.AddSceneRequest{
-		GroupID: 0, SceneID: 1, TransitionTime: 0, SceneName: "Dim",
-		ExtensionFieldSets: []core.ExtensionFieldSet{{ClusterID: levelcontrol.ClusterID, AttributeValueList: []core.AttributeValuePair{
-			{AttributeID: levelcontrol.AttrCurrentLevel, Tag: 1, Unsigned: 200, Fields: 1},
+	add := run(0x00, scenesdef.AddSceneRequest{
+		GroupId: 0, SceneId: 1, TransitionTime: 0, SceneName: "Dim",
+		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: levelcontrol.ClusterID, AttributeValueList: []scenesdef.AttributeValuePairStruct{
+			{AttributeId: levelcontrol.AttrCurrentLevel, ValueUnsigned8: new(uint8(200))},
 		}}},
 	}).(core.SceneStatusResponse)
 	if add.Status != im.StatusSuccess {

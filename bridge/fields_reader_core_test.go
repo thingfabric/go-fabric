@@ -17,7 +17,6 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
-	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -103,9 +102,6 @@ func TestCoreRequestsDecodeByDefinition(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			got := readCoreFields(t, c.cluster, c.cmd, c.req)
-			if _, isHand := got.(specserver.HandForm); isHand {
-				t.Fatalf("got a HandForm %+v, want the generated request", got)
-			}
 			if !reflect.DeepEqual(got, c.req) {
 				t.Errorf("got %#v, want %#v", got, c.req)
 			}

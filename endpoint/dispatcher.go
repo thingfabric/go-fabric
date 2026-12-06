@@ -1351,22 +1351,18 @@ func persistedWrite(ctx context.Context, srv contract.ClusterServer, path im.Con
 // two checks, as matter.js's invokeCommand runs a command between its
 // request and its response validation: the request held first
 // ([requestHeld]), then the server, then its response ([responseHeld]).
-// A request a hand-written reader decoded arrives as a [specserver.HandForm]:
-// the definition judges its generated form, the server takes its own.
-//
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:641-797
 // at b25ed960 (invokeCommand: the request gate :671-705, the behavior's
 // method, completeResponse :717-733).
 func invokeHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype.CommandID, fields any, write im.CommandFieldsWriter) (any, error) {
-	judged, served := specserver.SplitHandForm(fields)
-	if err := requestHeld(ctx, srv, cmdID, judged); err != nil {
+	if err := requestHeld(ctx, srv, cmdID, fields); err != nil {
 		return nil, err
 	}
-	resp, err := srv.MatterInvoke(ctx, cmdID, served)
+	resp, err := srv.MatterInvoke(ctx, cmdID, fields)
 	if err != nil {
 		return resp, err
 	}
-	if err := responseHeld(ctx, srv, cmdID, judged, resp, write); err != nil {
+	if err := responseHeld(ctx, srv, cmdID, fields, resp, write); err != nil {
 		return nil, err
 	}
 	return resp, nil

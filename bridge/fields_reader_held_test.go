@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -35,7 +34,6 @@ func readHeld(t *testing.T, cluster datatype.ClusterID, cmd datatype.CommandID, 
 		t.Fatal(err)
 	}
 	fields, rerr := commandFieldsReader(cmdPath(cluster, cmd), dec, open)
-	_, fields = specserver.SplitHandForm(fields) // the server's form
 	if rerr != nil {
 		var c im.FieldsContainerConsumed
 		if !errors.As(rerr, &c) || !c.FieldsContainerConsumed() {

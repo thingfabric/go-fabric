@@ -71,8 +71,7 @@ func (i *Elements) requestErrors(cmdID datatype.CommandID, fields any, peers Sib
 // value carrying every field the command states — an empty struct for a
 // nil payload; ok is false for a payload [Elements.CheckRequest] does not
 // judge: a nil pointer, and a payload in neither the definition's
-// generated form nor a declared one ([payloadValue]; a hand-read request
-// reaches the gate in its generated form, [HandForm]).
+// generated form nor a declared one ([payloadValue]).
 func (i *Elements) requestOf(cmdID datatype.CommandID, fields any) (*spec.Command, reflect.Value, bool) {
 	cmd := i.def.Command(cmdID, spec.Request)
 	if cmd == nil || len(cmd.Fields) == 0 {

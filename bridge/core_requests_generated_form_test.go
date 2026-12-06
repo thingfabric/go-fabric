@@ -6,33 +6,25 @@ package bridge
 import (
 	"fmt"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// handReadForms are the requests a bridge hand reader still decodes into a
-// cluster/core form: AddScene alone since O6 moved the other 32 of the
-// P2-H post-read's 33 (fable-post-H-C2.md A3) onto their definitions
-// (notes/review/read-core-readers-inventory.md).
-var handReadForms = []string{"ScenesManagement.AddScene"}
-
-// TestEveryHandReadRequestIsJudgedInItsGeneratedForm (A3 of the P2-H
-// post-read, decision 339): every request a hand reader decodes reaches
-// the dispatcher as a specserver.HandForm whose Generated is the definition's own
-// decoding of the same bytes — the type its decoder returns — so the model
-// gate judges it by construction, whatever the hand form's Go field names.
-// A payload is synthesised from each command's definition (every mandatory
-// field at a value its constraint admits).
-func TestEveryHandReadRequestIsJudgedInItsGeneratedForm(t *testing.T) {
+// TestEveryCoreRequestDecodesToItsGeneratedForm (A3 of the P2-H
+// post-read, decision 339; review of PR A, R4): every request of the
+// cluster/core servers' commissioning, security, group and scene clusters
+// reaches the dispatcher in its definition's own form — the type its
+// decoder returns — so the model gate judges it, whatever server takes it;
+// no request is read by hand any more (AddScene was the last). A payload
+// is synthesised from each command's definition (every mandatory field at
+// a value its constraint admits).
+func TestEveryCoreRequestDecodesToItsGeneratedForm(t *testing.T) {
 	t.Parallel()
-	var got []string
 	for _, cluster := range []uint32{0x0030, 0x003E, 0x003C, 0x0004, 0x003F, 0x0065, 0x0062} {
 		def := spec.Lookup(datatype.ClusterID(cluster))
 		if def == nil {
@@ -61,22 +53,11 @@ func TestEveryHandReadRequestIsJudgedInItsGeneratedForm(t *testing.T) {
 				t.Errorf("%s: the synthesised payload is refused: %v", name, err)
 				continue
 			}
-			hf, ok := fields.(specserver.HandForm)
-			if !ok {
-				continue // decoded by definition, or the generated form is the hand form
-			}
-			got = append(got, name)
 			want, _ := cmd.Decode(spec.Node{El: tlv.Element{Type: tlv.TypeStructure, IsContainer: true}})
-			if reflect.TypeOf(hf.Generated) != reflect.TypeOf(want) {
-				t.Errorf("%s: judged form %T, want the definition's %T", name, hf.Generated, want)
+			if reflect.TypeOf(fields) != reflect.TypeOf(want) {
+				t.Errorf("%s: decoded as %T, want the definition's %T", name, fields, want)
 			}
 		}
-	}
-	slices.Sort(got)
-	want := slices.Clone(handReadForms)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Errorf("hand-read forms carried for the gate:\n got  %v\n want %v", got, want)
 	}
 }
 

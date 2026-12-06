@@ -47,7 +47,7 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 			t.Fatalf("GetSceneMembership capacity %v, want 3", membership.Capacity)
 		}
 		add := func(sceneID uint8) im.StatusCode {
-			return invoke(t, srv, 0x00, core.AddSceneRequest{GroupID: 0, SceneID: sceneID}).(core.SceneStatusResponse).Status
+			return invoke(t, srv, 0x00, scenesdef.AddSceneRequest{GroupId: 0, SceneId: sceneID}).(core.SceneStatusResponse).Status
 		}
 		for _, id := range []uint8{1, 2, 3} {
 			if s := add(id); s != im.StatusSuccess {
@@ -63,7 +63,7 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		var stored []byte
 		s, _ := newScenes(t, &sceneOnOff{}, func(b []byte) { stored = b })
 		addScene := func(sceneID uint8, name string) im.StatusCode {
-			return invoke(t, s, 0x00, core.AddSceneRequest{GroupID: 0, SceneID: sceneID, SceneName: name}).(core.SceneStatusResponse).Status
+			return invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0, SceneId: sceneID, SceneName: name}).(core.SceneStatusResponse).Status
 		}
 		// 9 × "é" is 18 bytes in UTF-8 but only 9 UTF-16 code units.
 		if got := addScene(1, strings.Repeat("é", 9)); got != im.StatusConstraintError {

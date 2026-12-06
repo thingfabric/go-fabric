@@ -38,32 +38,6 @@ func structDecoderW2B2b(t *testing.T, fill func(enc *tlv.Encoder)) *tlv.Decoder 
 	return dec
 }
 
-// TestScenesRequestsKeepTheirFieldsW2B2b: a member container does not end
-// the read of the fields after it. Kills fields_reader_scenes.go:41
-// (!= → ==); RecallScene decodes through its definition now
-// (TestCoreRequestsDecodeByDefinition).
-func TestScenesRequestsKeepTheirFieldsW2B2b(t *testing.T) {
-	t.Parallel()
-	dec := structDecoderW2B2b(t, func(enc *tlv.Encoder) {
-		enc.StartList(tlv.ContextTag(0))
-		enc.PutUint16(tlv.ContextTag(0), 1)
-		if err := enc.EndContainer(); err != nil {
-			t.Fatal(err)
-		}
-		enc.PutUint16(tlv.ContextTag(1), 7)
-	})
-	nodes, err := readScenesTree(dec)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(nodes) != 2 {
-		t.Fatalf("read %d fields, want 2: the member list ended the read", len(nodes))
-	}
-	if len(nodes[0].children) != 1 {
-		t.Fatalf("the list holds %d members, want 1", len(nodes[0].children))
-	}
-}
-
 // TestAttributeFixedOfAnUnknownClusterW2B2b: a cluster with no definition
 // has no fixed attribute. Kills element_qualities.go:41 (guard off).
 func TestAttributeFixedOfAnUnknownClusterW2B2b(t *testing.T) {

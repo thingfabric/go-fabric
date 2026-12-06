@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -151,7 +150,7 @@ func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 					d.SetResponseWriter(write)
 				}
 				path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: req.ID}
-				return d.Invoke(context.Background(), path, specserver.HandForm{Generated: generated, Hand: nil}).Status
+				return d.Invoke(context.Background(), path, generated).Status
 			}
 			if st := invoke(defaultCommandFieldsWriter, true); st != im.StatusSuccess {
 				t.Errorf("complete, as the bridge writes it: %v, want Success", st)

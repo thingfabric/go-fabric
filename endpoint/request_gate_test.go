@@ -61,11 +61,9 @@ func (fanState) ApplyFanSettings(context.Context, fandef.Patch) error { return n
 // cluster/core servers — refuse a value an enum does not define with
 // CONSTRAINT_ERROR, and log a misfit that only gets a warning, before
 // their handler runs. judged states whether the gate judges the payload
-// (refuses it or logs a warning): a request a cluster/core hand-written
-// reader decoded arrives as a specserver.HandForm, whose generated form — the
-// definition's decoding of the same bytes — the gate judges; a bare hand
-// form is not judged, whatever its Go field names (A3 of the P2-H
-// post-read: no judgement by matching names).
+// (refuses it or logs a warning): a request in the definition's generated
+// form is judged; a server's own form is not judged, whatever its Go field
+// names (A3 of the P2-H post-read: no judgement by matching names).
 func TestRequestGateReachesEveryServer(t *testing.T) {
 	newOr := func(srv contract.ClusterServer, err error) contract.ClusterServer {
 		t.Helper()
@@ -117,22 +115,21 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		{"Identify TriggerEffect, undefined EffectIdentifier (relaxed)", identify, identifydef.CmdTriggerEffect, identifydef.TriggerEffectRequest{EffectIdentifier: 0x42}, false, im.StatusSuccess},
 		// A request without fields is judged as {}: IdentifyTime is missing.
 		{"Identify Identify, without fields", identify, identifydef.CmdIdentify, nil, true, im.StatusSuccess},
-		// A hand-read request arrives as a specserver.HandForm: the gate judges the
-		// generated form the definition decoded from the same bytes.
+		// The generated form is judged, whichever server takes it.
 		{
-			"GeneralCommissioning SetRegulatoryConfig, hand-read", hand(uint32(gencommdef.ClusterID)), gencommdef.CmdSetRegulatoryConfig,
-			specserver.HandForm{Generated: gencommdef.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}, Hand: handRegulatory{NewRegulatoryConfig: 9}},
+			"GeneralCommissioning SetRegulatoryConfig, generated form", hand(uint32(gencommdef.ClusterID)), gencommdef.CmdSetRegulatoryConfig,
+			gencommdef.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9},
 			true, im.StatusSuccess,
 		},
 		{
-			"OperationalCredentials CertificateChainRequest, hand-read", hand(uint32(opcredsdef.ClusterID)), opcredsdef.CmdCertificateChainRequest,
-			specserver.HandForm{Generated: opcredsdef.CertificateChainRequestRequest{CertificateType: 9}, Hand: handChain{CertificateType: 9}},
+			"OperationalCredentials CertificateChainRequest, generated form", hand(uint32(opcredsdef.ClusterID)), opcredsdef.CmdCertificateChainRequest,
+			opcredsdef.CertificateChainRequestRequest{CertificateType: 9},
 			true, im.StatusInvalidCommand,
 		},
-		// A hand form alone is not judged, whatever its Go field names: the
-		// gate reads the definition's own form or a declared one only.
+		// A server's own form is not judged, whatever its Go field names:
+		// the gate reads the definition's own form or a declared one only.
 		{
-			"GeneralCommissioning SetRegulatoryConfig, a bare hand form", hand(uint32(gencommdef.ClusterID)), gencommdef.CmdSetRegulatoryConfig,
+			"GeneralCommissioning SetRegulatoryConfig, a server's own form", hand(uint32(gencommdef.ClusterID)), gencommdef.CmdSetRegulatoryConfig,
 			handRegulatory{NewRegulatoryConfig: 9},
 			false, im.StatusSuccess,
 		},
@@ -144,8 +141,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 			defer slog.SetDefault(prev)
 
 			srv := c.srv()
-			judged, _ := specserver.SplitHandForm(c.fields)
-			err := requestHeld(context.Background(), srv, c.cmd, judged)
+			err := requestHeld(context.Background(), srv, c.cmd, c.fields)
 			if got := specserver.StatusOf(err); got != c.status {
 				t.Errorf("gate: %v (%v), want %v", got, err, c.status)
 			}
@@ -169,10 +165,6 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 	}
 }
 
-// handRegulatory and handChain stand for a server's own request form, the
-// one a hand-read request reaches the server in ([specserver.HandForm]):
-// the gate never reads it, whatever its field names.
-type (
-	handRegulatory struct{ NewRegulatoryConfig uint8 }
-	handChain      struct{ CertificateType uint8 }
-)
+// handRegulatory stands for a server's own request form: the gate never
+// reads it, whatever its field names.
+type handRegulatory struct{ NewRegulatoryConfig uint8 }
