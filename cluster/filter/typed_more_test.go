@@ -70,7 +70,7 @@ func TestTypedReplacementProductList(t *testing.T) {
 	}
 
 	carbonSrv, err := filter.NewActivatedCarbonFilterMonitoring(filter.Config{
-		Features:             filter.FeatureReplacementProductList,
+		Features:             hepa.FeatureReplacementProductList,
 		DegradationDirection: hepa.DegradationDirectionDown, ReplacementProducts: products,
 	})
 	if err != nil {

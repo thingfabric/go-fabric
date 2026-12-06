@@ -32,6 +32,8 @@ package measurement
 import (
 	"fmt"
 
+	switchcluster "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
+
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -201,23 +203,23 @@ func genericSwitchServers(src any, mc contract.MeasurementContext) []contract.Cl
 // switch.element.ts). Two positions at the least ("min 2"); the start
 // position is the source's live one, when it has one in range.
 func switchConfig(endpoint datatype.EndpointNumber, s switchserver.GenericSwitchSource) switchserver.Config {
-	features := switchserver.FeatureMS
+	features := switchcluster.FeatureMomentarySwitch
 	action := false
 	if a, ok := s.(switchserver.GenericSwitchActionSource); ok && a.MatterSwitchActionSwitch() {
 		action = true
-		features |= switchserver.FeatureAS
+		features |= switchcluster.FeatureActionSwitch
 	} else {
-		features |= switchserver.FeatureMSR
+		features |= switchcluster.FeatureMomentarySwitchRelease
 	}
 	if s.MatterSwitchSupportsLongPress() {
-		features |= switchserver.FeatureMSL
+		features |= switchcluster.FeatureMomentarySwitchLongPress
 	}
 	var multiPressMax uint8
 	if m, ok := s.(switchserver.GenericSwitchMultiPressSource); ok && m.MatterSwitchMultiPressMax() >= 2 {
 		multiPressMax = m.MatterSwitchMultiPressMax()
 	}
 	if multiPressMax >= 2 || action {
-		features |= switchserver.FeatureMSM
+		features |= switchcluster.FeatureMomentarySwitchMultiPress
 	}
 	n := max(s.MatterSwitchPositions(), 2)
 	cfg := switchserver.Config{Features: features, Endpoint: endpoint, NumberOfPositions: n, MultiPressMax: multiPressMax}

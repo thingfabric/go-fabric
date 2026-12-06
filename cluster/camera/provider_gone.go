@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"slices"
 
+	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -67,7 +69,7 @@ func (p *Provider) EndLostPeer(ctx context.Context, fabricIndex datatype.FabricI
 		// requestor — is neither ended again nor counted (P10-err-6603,
 		// P10S-err-7404).
 		p.mu.Lock()
-		held := slices.ContainsFunc(p.sessions, func(s ProviderSession) bool {
+		held := slices.ContainsFunc(p.sessions, func(s wpdef.WebRTCSessionStruct) bool {
 			return s.Id == id && s.FabricIndex == fabricIndex && s.PeerNodeId == peerNodeID
 		})
 		p.mu.Unlock()

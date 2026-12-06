@@ -18,6 +18,8 @@ import (
 	"slices"
 	"testing"
 
+	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -36,10 +38,10 @@ func TestRvcOperationalStateServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if slices.Contains(srv.MatterAcceptedCommands(), opstate.CmdPause) {
+		if slices.Contains(srv.MatterAcceptedCommands(), opdef.CmdPause) {
 			t.Errorf("AcceptedCommandList %v holds Pause the device does not implement", srv.MatterAcceptedCommands())
 		}
-		_, err = srv.MatterInvoke(context.Background(), opstate.CmdPause, nil)
+		_, err = srv.MatterInvoke(context.Background(), opdef.CmdPause, nil)
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
 			t.Fatalf("Pause: %v, want UNSUPPORTED_COMMAND", err)

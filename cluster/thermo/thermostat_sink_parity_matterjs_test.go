@@ -24,7 +24,7 @@ type sinkCall struct {
 	mode       uint8
 	attrID     datatype.AttributeID
 	value      int16
-	companions []thermo.SetpointChange
+	companions []tdef.SetpointChange
 	// hold is a SetTemperatureSetpointHold call with holdValue.
 	hold      bool
 	holdValue uint8
@@ -44,7 +44,7 @@ func (r *recordingThermoSink) SetSystemMode(_ context.Context, mode uint8) error
 	return r.err
 }
 
-func (r *recordingThermoSink) SetSetpoint(_ context.Context, attrID datatype.AttributeID, value int16, companions []thermo.SetpointChange) error {
+func (r *recordingThermoSink) SetSetpoint(_ context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, sinkCall{attrID: attrID, value: value, companions: companions})
@@ -144,7 +144,7 @@ func TestSinkSeesSystemModeAndTheCompanions(t *testing.T) {
 		{systemMode: true, mode: uint8(tdef.SystemModeCool)},
 		{
 			attrID: tdef.AttrOccupiedHeatingSetpoint, value: 2500,
-			companions: []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedCoolingSetpoint, Value: 2700}},
+			companions: []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedCoolingSetpoint, Value: 2700}},
 		},
 	}
 	if got := sink.recorded(); !reflect.DeepEqual(got, want) {
@@ -189,7 +189,7 @@ func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 	want := []sinkCall{
 		{
 			attrID: tdef.AttrOccupiedCoolingSetpoint, value: 2630,
-			companions: []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 2030}},
+			companions: []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 2030}},
 		},
 		{attrID: tdef.AttrOccupiedHeatingSetpoint, value: 2010},
 	}
@@ -335,11 +335,11 @@ func TestSetpointRaiseLowerKeepsTheDeadband(t *testing.T) {
 	want := []sinkCall{
 		{
 			attrID: tdef.AttrOccupiedCoolingSetpoint, value: 2700,
-			companions: []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 2500}},
+			companions: []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 2500}},
 		},
 		{
 			attrID: tdef.AttrOccupiedCoolingSetpoint, value: 2100,
-			companions: []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 1900}},
+			companions: []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 1900}},
 		},
 		{attrID: tdef.AttrOccupiedCoolingSetpoint, value: 2200},
 	}

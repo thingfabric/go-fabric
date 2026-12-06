@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
 	ecodef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
@@ -30,11 +29,11 @@ func TestSoilSensorEndpoint(t *testing.T) {
 	if ep.DeviceType != contract.MeasurementClassDeviceType(contract.MeasurementSoilMoisture) || ep.DeviceType != 0x0045 {
 		t.Fatalf("soil endpoint device type = 0x%04X, want SoilSensor 0x0045", ep.DeviceType)
 	}
-	limits, ok := readMounted(t, ep, measurement.ClusterSoilMeasurement, soildef.AttrSoilMoistureMeasurementLimits).(soildef.MeasurementAccuracyStruct)
+	limits, ok := readMounted(t, ep, soildef.ClusterID, soildef.AttrSoilMoistureMeasurementLimits).(soildef.MeasurementAccuracyStruct)
 	if !ok || limits.MinMeasuredValue != 0 || limits.MaxMeasuredValue != 100 || len(limits.AccuracyRanges) != 1 {
 		t.Fatalf("limits = %#v", limits)
 	}
-	if v := readMounted(t, ep, measurement.ClusterSoilMeasurement, soildef.AttrSoilMoistureMeasuredValue); v != uint8(0) {
+	if v := readMounted(t, ep, soildef.ClusterID, soildef.AttrSoilMoistureMeasuredValue); v != uint8(0) {
 		t.Errorf("initial SoilMoistureMeasuredValue = %v, want the minimum 0", v)
 	}
 
@@ -43,13 +42,13 @@ func TestSoilSensorEndpoint(t *testing.T) {
 	if err := f.setSimulatedSoilMoisture(ep.ID, &hundred); err != nil {
 		t.Fatal(err)
 	}
-	if v := readMounted(t, ep, measurement.ClusterSoilMeasurement, soildef.AttrSoilMoistureMeasuredValue); v != uint8(100) {
+	if v := readMounted(t, ep, soildef.ClusterID, soildef.AttrSoilMoistureMeasuredValue); v != uint8(100) {
 		t.Errorf("SoilMoistureMeasuredValue = %v, want 100", v)
 	}
 	if err := f.setSimulatedSoilMoisture(ep.ID, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v := readMounted(t, ep, measurement.ClusterSoilMeasurement, soildef.AttrSoilMoistureMeasuredValue); v != nil {
+	if v := readMounted(t, ep, soildef.ClusterID, soildef.AttrSoilMoistureMeasuredValue); v != nil {
 		t.Errorf("SoilMoistureMeasuredValue = %v, want null", v)
 	}
 	if err := f.setSimulatedSoilMoisture(ep.ID+1, &hundred); !errors.Is(err, errWrongSoilEndpoint) {

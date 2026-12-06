@@ -31,7 +31,7 @@ func statusOf(err error) im.StatusCode {
 // before anything is stored.
 func TestTypedCommodityPriceSetRules(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Features: energy.CommodityPriceFeatureForecasting})
+	srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Features: cp.FeatureForecasting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestTypedCommodityPriceSetRules(t *testing.T) {
 // refused.
 func TestTypedGridConditionsForecast(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Features: energy.GridConditionsFeatureForecasting})
+	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Features: egc.FeatureForecasting})
 	if err != nil {
 		t.Fatal(err)
 	}

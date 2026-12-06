@@ -6,8 +6,9 @@ package node
 import (
 	"context"
 
+	jointfabricadministrator "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
+
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/jointfabric"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -31,7 +32,7 @@ func RemoveFabricBindings(n *Node, fabricIndex datatype.FabricIndex) {
 // node holds to that peer once it returned, beside its own result.
 func CommissionerReachSign(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, signFabric uint8, clientChallenge []byte) (challenge []byte, sessions [][]byte, err error) {
 	r := commissionerReach{n: n}
-	_, challenge, err = r.SignVIDVerification(ctx, jointfabric.CommissionerPeer{FabricIndex: fabricIndex, NodeID: nodeID}, datatype.FabricIndex(signFabric), clientChallenge)
+	_, challenge, err = r.SignVIDVerification(ctx, jointfabricadministrator.Peer{FabricIndex: fabricIndex, NodeID: nodeID}, datatype.FabricIndex(signFabric), clientChallenge)
 	if pr, perr := n.connectedPeer(ctx, fabricIndex, nodeID); perr == nil {
 		for _, s := range pr.Sessions() {
 			sessions = append(sessions, s.AttestationChallenge())
@@ -50,7 +51,7 @@ func Reassemblies(a *Aggregator) int64 { return a.reassemblies.Load() }
 // the report each received, with each read's error.
 func CommissionerReachReports(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, adminEndpoint uint16) (reports []*interaction.Report, errs []error) {
 	r := commissionerReach{n: n, observe: func(rep *interaction.Report) { reports = append(reports, rep) }}
-	p := jointfabric.CommissionerPeer{FabricIndex: fabricIndex, NodeID: nodeID}
+	p := jointfabricadministrator.Peer{FabricIndex: fabricIndex, NodeID: nodeID}
 	_, _, err := r.ReadAdministratorFabricIndex(ctx, p, datatype.EndpointNumber(adminEndpoint))
 	errs = append(errs, err)
 	_, err = r.ReadFabrics(ctx, p)

@@ -249,7 +249,7 @@ func (l *lookupHook) RootCertificate(fabric datatype.FabricIndex, caid uint16) (
 // check: the window between RemoveRootCertificate's in-use check and its
 // delete.
 type checkerHook struct {
-	tls.DependencyChecker
+	tcmdef.DependencyChecker
 	after func()
 }
 

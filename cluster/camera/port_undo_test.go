@@ -39,7 +39,7 @@ func (u *undoStreams) undoneList() []string {
 	return slices.Clone(u.undone)
 }
 
-func (u *undoStreams) VideoStreamAllocate(ctx context.Context, args camera.VideoStream) (uint16, error) {
+func (u *undoStreams) VideoStreamAllocate(ctx context.Context, args csdef.VideoStreamStruct) (uint16, error) {
 	if u.reuse != 0 {
 		return u.reuse, nil
 	}

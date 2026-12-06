@@ -8,7 +8,6 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/camera"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
@@ -31,8 +30,8 @@ func TestProviderKeepUnderServerLockW2B6(t *testing.T) {
 	p.AttachPeerConnector(&fakePeers{})
 	unsub := p.OnAttributeChange(func(contract.Change) { _ = p.Sessions() })
 	defer unsub()
-	session := func(id uint16) camera.ProviderSession {
-		return camera.ProviderSession{
+	session := func(id uint16) wpdef.WebRTCSessionStruct {
+		return wpdef.WebRTCSessionStruct{
 			Id: id, PeerNodeId: datatype.NodeID(sigPeerNode), PeerEndpointId: sigPeerEndpoint, FabricIndex: datatype.FabricIndex(sigPeerFabric),
 			StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1},
 		}

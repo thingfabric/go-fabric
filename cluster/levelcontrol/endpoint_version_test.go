@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -44,7 +46,7 @@ func serve(t *testing.T, srv contract.ClusterServer) servedEndpoint {
 
 // version is the endpoint's DataVersion of LevelControl.
 func (e servedEndpoint) version() datatype.DataVersion {
-	return e.ep.ClusterDataVersion(levelcontrol.ClusterID)
+	return e.ep.ClusterDataVersion(lvldef.ClusterID)
 }
 
 // write writes v (nil for null) to attr through the dispatcher and returns
@@ -53,7 +55,7 @@ func (e servedEndpoint) version() datatype.DataVersion {
 func (e servedEndpoint) write(ctx context.Context, attr datatype.AttributeID, v any) (changed bool, err error) {
 	value := im.AttributeValue{Value: v, IsNull: v == nil}
 	res := e.d.Write(ctx, im.ConcreteAttributePath{
-		Endpoint: e.ep.ID, Cluster: levelcontrol.ClusterID, Attribute: attr,
+		Endpoint: e.ep.ID, Cluster: lvldef.ClusterID, Attribute: attr,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}, value)
 	if len(res) != 1 {
@@ -96,6 +98,6 @@ func (c *changeReports) count() int {
 
 // currentLevel is CurrentLevel as srv serves it.
 func currentLevel(srv *levelcontrol.Server) any {
-	v, _ := srv.MatterRead(levelcontrol.AttrCurrentLevel)
+	v, _ := srv.MatterRead(lvldef.AttrCurrentLevel)
 	return v
 }

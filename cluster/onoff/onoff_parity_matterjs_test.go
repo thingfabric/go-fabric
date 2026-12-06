@@ -27,9 +27,9 @@ import (
 // or DF breaks "[!(LT | DF)]" and is refused.
 func TestParityMatterJS_OnOffServers(t *testing.T) {
 	t.Parallel()
-	for features := range onoff.Feature(1 << 3) {
+	for features := range onoffdef.Feature(1 << 3) {
 		srv, err := onoff.New(onoff.Config{Features: features, TimeSource: newFakeClock()})
-		conflict := features&onoff.FeatureOFFONLY != 0 && features&(onoff.FeatureLT|onoff.FeatureDF) != 0
+		conflict := features&onoffdef.FeatureOffOnly != 0 && features&(onoffdef.FeatureLighting|onoffdef.FeatureDeadFrontBehavior) != 0
 		if conflict {
 			if !errors.Is(err, onoff.ErrInvalidConfig) {
 				t.Errorf("0b%03b: OFFONLY with LT / DF accepted (%v)", features, err)
@@ -82,7 +82,7 @@ func TestParityMatterJS_OnOffSnapshot(t *testing.T) {
 // #delayedOffTick (:312-324).
 func TestParityMatterJS_OnOffServerBehaviour(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, onoff.FeatureLT, nil)
+	f := newFixture(t, onoffdef.FeatureLighting, nil)
 	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 10, 20)) // :216-224
 	f.want(lt{OnOff: true, GSC: true, OnTime: 10, OffWaitTime: 20})
 
@@ -166,7 +166,7 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoffdef.AttrOnOff: tc.start.OnOff, onoffdef.AttrGlobalSceneControl: tc.start.GSC})
+			f := newFixture(t, onoffdef.FeatureLighting, map[datatype.AttributeID]any{onoffdef.AttrOnOff: tc.start.OnOff, onoffdef.AttrGlobalSceneControl: tc.start.GSC})
 			sc := &recScenes{}
 			f.srv.SetScenes(sc)
 			for _, s := range tc.steps {
@@ -183,7 +183,7 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 
 	t.Run("recall applies the scene inside the command", func(t *testing.T) {
 		t.Parallel()
-		f := newFixture(t, onoff.FeatureLT, nil)
+		f := newFixture(t, onoffdef.FeatureLighting, nil)
 		sc := &recScenes{}
 		sc.recall = func(ctx context.Context) {
 			// The stored scene is on: applied at once to the command's state.
@@ -199,7 +199,7 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 
 	t.Run("scene apply", func(t *testing.T) {
 		t.Parallel()
-		f := newFixture(t, onoff.FeatureLT, nil)
+		f := newFixture(t, onoffdef.FeatureLighting, nil)
 		sc := &recScenes{}
 		f.srv.SetScenes(sc)
 		ctx := context.Background()
@@ -234,7 +234,7 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 
 	t.Run("without a port", func(t *testing.T) {
 		t.Parallel()
-		f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true, onoffdef.AttrGlobalSceneControl: true})
+		f := newFixture(t, onoffdef.FeatureLighting, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true, onoffdef.AttrGlobalSceneControl: true})
 		if f.srv.MatterInvalidatesScenes() {
 			t.Fatal("a server without a scenes port claims the invalidation")
 		}

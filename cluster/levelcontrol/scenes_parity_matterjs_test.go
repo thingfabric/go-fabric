@@ -62,10 +62,10 @@ func TestCommandsInvalidateTheSceneAfterTheGate(t *testing.T) {
 		cmd    datatype.CommandID
 		fields any
 	}{
-		{levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(zero)}},
-		{levelcontrol.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.NullOf[uint8]()}},
-		{levelcontrol.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: nullable(zero)}},
-		{levelcontrol.CmdStop, lvldef.StopRequest{}},
+		{lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(zero)}},
+		{lvldef.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.NullOf[uint8]()}},
+		{lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: nullable(zero)}},
+		{lvldef.CmdStop, lvldef.StopRequest{}},
 	}
 	for _, c := range plain {
 		if err := invoke(t, srv, c.cmd, c.fields); err != nil {
@@ -82,10 +82,10 @@ func TestCommandsInvalidateTheSceneAfterTheGate(t *testing.T) {
 		cmd    datatype.CommandID
 		fields any
 	}{
-		{levelcontrol.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}},
-		{levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 150, TransitionTime: nullable(zero)}},
-		{levelcontrol.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: spec.NullOf[uint8]()}},
-		{levelcontrol.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: nullable(zero)}},
+		{lvldef.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}},
+		{lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 150, TransitionTime: nullable(zero)}},
+		{lvldef.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: spec.NullOf[uint8]()}},
+		{lvldef.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: nullable(zero)}},
 	}
 	for _, c := range withOnOff {
 		if err := invoke(t, srv, c.cmd, c.fields); err != nil {
@@ -111,7 +111,7 @@ func TestCommandsInvalidateTheSceneAfterTheGate(t *testing.T) {
 	d.mu.Lock()
 	d.known = false
 	d.mu.Unlock()
-	if err := invoke(t, srv, levelcontrol.CmdStep, plain[2].fields); err == nil {
+	if err := invoke(t, srv, lvldef.CmdStep, plain[2].fields); err == nil {
 		t.Fatal("Step at a null level succeeded")
 	}
 	if n := port.take(); n != 0 {
@@ -128,13 +128,13 @@ func TestHandOffCommandsInvalidateTheScene(t *testing.T) {
 	srv, _ := nativeServer(100, false, true, levelcontrol.NativeConfig{})
 	port := &scenesPort{}
 	srv.SetScenes(port)
-	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(u16(0))}); err != nil {
+	if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(u16(0))}); err != nil {
 		t.Fatal(err)
 	}
 	if n := port.take(); n != 0 {
 		t.Errorf("a gated MoveToLevel over a NativeSource invalidated the scene %d times", n)
 	}
-	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{
+	if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{
 		Level: 200, TransitionTime: nullable(u16(0)),
 		OptionsMask: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff), OptionsOverride: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff),
 	}); err != nil {
@@ -146,7 +146,7 @@ func TestHandOffCommandsInvalidateTheScene(t *testing.T) {
 
 	host := levelcontrol.NewServer(levelcontrol.Config{Source: newDevice(100, false), Lighting: true})
 	host.SetScenes(port)
-	if err := invoke(t, host, levelcontrol.CmdStop, lvldef.StopRequest{}); err != nil {
+	if err := invoke(t, host, lvldef.CmdStop, lvldef.StopRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	if n := port.take(); n != 1 {
@@ -164,7 +164,7 @@ func TestReplacedCommandIsTheWholeCommand(t *testing.T) {
 	srv.SetScenes(port)
 	refusal := errors.New("not now")
 	var refuse bool
-	if err := srv.Handle(levelcontrol.CmdMoveToLevel, func(context.Context, any) (any, error) {
+	if err := srv.Handle(lvldef.CmdMoveToLevel, func(context.Context, any) (any, error) {
 		if refuse {
 			return nil, refusal
 		}
@@ -172,7 +172,7 @@ func TestReplacedCommandIsTheWholeCommand(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 50, TransitionTime: nullable(u16(0))}); err != nil {
+	if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 50, TransitionTime: nullable(u16(0))}); err != nil {
 		t.Fatal(err)
 	}
 	if n := port.take(); n != 0 {
@@ -182,7 +182,7 @@ func TestReplacedCommandIsTheWholeCommand(t *testing.T) {
 		t.Errorf("the server moved the level of a replaced command to %d", l)
 	}
 	refuse = true
-	if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: nullable(u16(0))}); !errors.Is(err, refusal) {
+	if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: nullable(u16(0))}); !errors.Is(err, refusal) {
 		t.Fatalf("the handler's refusal: %v", err)
 	}
 	if n := port.take(); n != 0 {
@@ -214,14 +214,14 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	srv := engineServer(d, ct)
 	port := &scenesPort{}
 	srv.SetScenes(port)
-	if err := srv.MatterWrite(context.Background(), levelcontrol.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
+	if err := srv.MatterWrite(context.Background(), lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
 		t.Fatal(err)
 	}
 	for _, values := range []map[datatype.AttributeID]uint64{
 		{},
-		{levelcontrol.AttrCurrentLevel: 0},   // below MinLevel 1
-		{levelcontrol.AttrCurrentLevel: 255}, // above MaxLevel 254
-		{levelcontrol.AttrCurrentLevel: 100}, // the current level
+		{lvldef.AttrCurrentLevel: 0},   // below MinLevel 1
+		{lvldef.AttrCurrentLevel: 255}, // above MaxLevel 254
+		{lvldef.AttrCurrentLevel: 100}, // the current level
 	} {
 		srv.MatterApplySceneValues(context.Background(), values, 0)
 		if l := level(t, srv); l != 100 {
@@ -231,7 +231,7 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	if n := port.take(); n != 0 {
 		t.Errorf("an ignored recall invalidated the scene %d times", n)
 	}
-	srv.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{levelcontrol.AttrCurrentLevel: 200}, 0)
+	srv.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{lvldef.AttrCurrentLevel: 200}, 0)
 	if l := level(t, srv); l != 200 {
 		t.Errorf("recalling level 200 on a light that is off: level %d", l)
 	}
@@ -245,8 +245,8 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	// On the hand-off path the level reaches the port as a MoveToLevel
 	// with ExecuteIfOff, over the scene's transition in whole tenths.
 	native, dev := nativeServer(100, false, true, levelcontrol.NativeConfig{})
-	native.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{levelcontrol.AttrCurrentLevel: 0}, 1000)
+	native.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{lvldef.AttrCurrentLevel: 0}, 1000)
 	wantLog(t, dev)
-	native.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{levelcontrol.AttrCurrentLevel: 50}, 1550)
+	native.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{lvldef.AttrCurrentLevel: 50}, 1550)
 	wantLog(t, dev, "ramp 50 1.5s false")
 }

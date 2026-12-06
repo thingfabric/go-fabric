@@ -8,13 +8,18 @@ import (
 	"slices"
 	"testing"
 
+	dishwasheralarm "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
+	laundrydryercontrols "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
+	laundrywashercontrols "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
+	operationalstate "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	ovencavityoperationalstate "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
+	refrigeratoralarm "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
+
 	"thingfabric.dev/go-fabric/cluster/spec/microwaveovenmode"
 	"thingfabric.dev/go-fabric/cluster/spec/ovenmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 
 	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/cluster/alarmbase"
-	"thingfabric.dev/go-fabric/cluster/appliance"
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
@@ -53,14 +58,14 @@ func TestOvenHasItsHeatingCavityPart(t *testing.T) {
 		t.Errorf("cavity TemperatureControl FeatureMap = %v, want TN", fm)
 	}
 	readMounted(t, cavity, ovenmode.ClusterID, rvcrunmode.AttrCurrentMode)
-	if v := readMounted(t, cavity, opstate.ClusterIDOvenCavityOperationalState, opstate.AttrPhaseList); !slices.Equal(v.([]string), opstate.OvenCavityPhases) {
+	if v := readMounted(t, cavity, ovencavityoperationalstate.ClusterID, operationalstate.AttrPhaseList); !slices.Equal(v.([]string), opstate.OvenCavityPhases) {
 		t.Errorf("PhaseList %v", v)
 	}
-	ops := mountedServer(t, cavity, opstate.ClusterIDOvenCavityOperationalState)
-	if _, err := ops.MatterInvoke(context.Background(), opstate.CmdStart, nil); err != nil {
+	ops := mountedServer(t, cavity, ovencavityoperationalstate.ClusterID)
+	if _, err := ops.MatterInvoke(context.Background(), operationalstate.CmdStart, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := ops.MatterRead(opstate.AttrOperationalState); v != uint8(opstate.StateRunning) {
+	if v, _ := ops.MatterRead(operationalstate.AttrOperationalState); v != uint8(opstate.StateRunning) {
 		t.Errorf("after Start: %v", v)
 	}
 }
@@ -78,14 +83,14 @@ func TestMicrowaveCooks(t *testing.T) {
 		}
 	}
 	readMounted(t, mw, microwaveovenmode.ClusterID, rvcrunmode.AttrCurrentMode)
-	readMounted(t, mw, opstate.ClusterIDOperationalState, opstate.AttrCountdownTime)
-	control := mountedServer(t, mw, appliance.ClusterIDMicrowaveOvenControl)
+	readMounted(t, mw, operationalstate.ClusterID, operationalstate.AttrCountdownTime)
+	control := mountedServer(t, mw, mwo.ClusterID)
 	start, cook := true, uint32(90)
 	if _, err := control.MatterInvoke(context.Background(), mwo.CmdSetCookingParameters,
 		mwo.SetCookingParametersRequest{CookMode: new(microwaveDefrost), CookTime: &cook, StartAfterSetting: &start}); err != nil {
 		t.Fatal(err)
 	}
-	if v := readMounted(t, mw, opstate.ClusterIDOperationalState, opstate.AttrOperationalState); v != uint8(opstate.StateRunning) {
+	if v := readMounted(t, mw, operationalstate.ClusterID, operationalstate.AttrOperationalState); v != uint8(opstate.StateRunning) {
 		t.Errorf("OperationalState %v", v)
 	}
 	if v := readMounted(t, mw, microwaveovenmode.ClusterID, rvcrunmode.AttrCurrentMode); v != microwaveDefrost {
@@ -113,13 +118,13 @@ func TestKitchenAlarmsAndControls(t *testing.T) {
 	f, br := startFleetBridge(t)
 	topo := br.Topology()
 	dish := mountedEndpoint(t, br, "demo-dishwasher-1")
-	if v := readMounted(t, dish, alarmbase.ClusterIDDishwasherAlarm, alarmbase.AttrSupported); v != uint32(dishwasherAlarms) {
+	if v := readMounted(t, dish, dishwasheralarm.ClusterID, dishwasheralarm.AttrSupported); v != uint32(dishwasherAlarms) {
 		t.Errorf("DishwasherAlarm Supported %v", v)
 	}
 	washer := mountedEndpoint(t, br, "demo-washer-1")
-	readMounted(t, washer, appliance.ClusterIDLaundryWasherControls, 0x0000) // SpinSpeeds
+	readMounted(t, washer, laundrywashercontrols.ClusterID, 0x0000) // SpinSpeeds
 	dryer := mountedEndpoint(t, br, "demo-dryer-1")
-	readMounted(t, dryer, appliance.ClusterIDLaundryDryerControls, 0x0001) // SelectedDrynessLevel
+	readMounted(t, dryer, laundrydryercontrols.ClusterID, 0x0001) // SelectedDrynessLevel
 	fridge := mountedEndpoint(t, br, "demo-fridge-1")
 	for _, ep := range []*endpoint.Endpoint{dish, washer, dryer, fridge} {
 		for _, v := range endpoint.ValidateDeviceTypes(topo) {
@@ -132,13 +137,13 @@ func TestKitchenAlarmsAndControls(t *testing.T) {
 	if err := f.applyPipeCommand(pipeCommand{Name: "SetRefrigeratorDoorStatus", EndpointID: fridge.ID, DoorOpen: &one}); err != nil {
 		t.Fatal(err)
 	}
-	if v := readMounted(t, fridge, alarmbase.ClusterIDRefrigeratorAlarm, alarmbase.AttrState); v != uint32(fridgeDoorOpen) {
+	if v := readMounted(t, fridge, refrigeratoralarm.ClusterID, dishwasheralarm.AttrState); v != uint32(fridgeDoorOpen) {
 		t.Errorf("State after the door opened %v", v)
 	}
 	if err := f.applyPipeCommand(pipeCommand{Name: "SetRefrigeratorDoorStatus", EndpointID: fridge.ID, DoorOpen: &zero}); err != nil {
 		t.Fatal(err)
 	}
-	if st, mask := readMounted(t, fridge, alarmbase.ClusterIDRefrigeratorAlarm, alarmbase.AttrState), readMounted(t, fridge, alarmbase.ClusterIDRefrigeratorAlarm, alarmbase.AttrMask); st != uint32(0) || mask != uint32(0) {
+	if st, mask := readMounted(t, fridge, refrigeratoralarm.ClusterID, dishwasheralarm.AttrState), readMounted(t, fridge, refrigeratoralarm.ClusterID, dishwasheralarm.AttrMask); st != uint32(0) || mask != uint32(0) {
 		t.Errorf("after the door closed: State %v Mask %v", st, mask)
 	}
 	if err := f.applyPipeCommand(pipeCommand{Name: "SetRefrigeratorDoorStatus"}); err == nil {

@@ -134,8 +134,8 @@ func newFullColorServer(t *testing.T) *light.ColorControlServer {
 	t.Helper()
 	mode := light.ColorModeEnhancedHueSaturation
 	srv, err := light.NewColorControl(light.ColorControlServerConfig{
-		Features: light.ColorFeatureHueSaturation | light.ColorFeatureEnhancedHue | light.ColorFeatureColorLoop |
-			light.ColorFeatureXY | light.ColorFeatureColorTemperature,
+		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
+			ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 500, InitialMireds: 250, InitialColorMode: &mode,
 		InitialHue: 254, InitialEnhancedHue: 65535,
 	})

@@ -25,13 +25,13 @@ func TestCheckScheduleSizes(t *testing.T) {
 	null := spec.NullOf[[]byte]()
 	for _, c := range []struct {
 		name   string
-		sc     Schedule
+		sc     tdef.ScheduleStruct
 		reason string
 	}{
-		{"handle too long", Schedule{ScheduleHandle: spec.ValueOf(long)}, "handle longer"},
-		{"name too long", Schedule{ScheduleHandle: null, Name: ptr(strings.Repeat("n", 65))}, "name longer"},
-		{"preset handle too long", Schedule{ScheduleHandle: null, PresetHandle: &long}, "preset handle longer"},
-		{"transition preset handle too long", Schedule{ScheduleHandle: null, Transitions: []ScheduleTransition{{PresetHandle: &long}}}, "transition preset handle longer"},
+		{"handle too long", tdef.ScheduleStruct{ScheduleHandle: spec.ValueOf(long)}, "handle longer"},
+		{"name too long", tdef.ScheduleStruct{ScheduleHandle: null, Name: ptr(strings.Repeat("n", 65))}, "name longer"},
+		{"preset handle too long", tdef.ScheduleStruct{ScheduleHandle: null, PresetHandle: &long}, "preset handle longer"},
+		{"transition preset handle too long", tdef.ScheduleStruct{ScheduleHandle: null, Transitions: []tdef.ScheduleTransitionStruct{{PresetHandle: &long}}}, "transition preset handle longer"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			err := checkScheduleSizes(c.sc)
@@ -41,18 +41,18 @@ func TestCheckScheduleSizes(t *testing.T) {
 			}
 		})
 	}
-	if err := checkScheduleSizes(Schedule{ScheduleHandle: null}); err != nil {
+	if err := checkScheduleSizes(tdef.ScheduleStruct{ScheduleHandle: null}); err != nil {
 		t.Fatalf("checkScheduleSizes of a plain schedule: %v", err)
 	}
 }
 
 func TestScheduleHelpersInternal(t *testing.T) {
 	// deepcopy.Each copies every pointer field and nil stays nil.
-	if deepcopy.Each[Schedule](nil) != nil {
+	if deepcopy.Each[tdef.ScheduleStruct](nil) != nil {
 		t.Fatal("deepcopy.Each(nil) is not nil")
 	}
 	h := []byte{1}
-	in := []Schedule{{ScheduleHandle: spec.ValueOf([]byte{2}), Name: ptr("n"), PresetHandle: &h, Transitions: []ScheduleTransition{
+	in := []tdef.ScheduleStruct{{ScheduleHandle: spec.ValueOf([]byte{2}), Name: ptr("n"), PresetHandle: &h, Transitions: []tdef.ScheduleTransitionStruct{
 		{PresetHandle: &h, SystemMode: ptr(tdef.SystemModeHeat), CoolingSetpoint: ptr[int16](1), HeatingSetpoint: ptr[int16](2)},
 	}}}
 	out := deepcopy.Each(in)

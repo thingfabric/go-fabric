@@ -137,7 +137,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 
 	// The camera service (wave C) keeps the requestor's table; here the
 	// test registers the session the camera will answer on.
-	if err := c.CameraRequestor().UpsertSession(camera.WebRTCSession{
+	if err := c.CameraRequestor().UpsertSession(wrdef.WebRTCSessionStruct{
 		Id: session, PeerNodeId: cameraNodeID, PeerEndpointId: ep, StreamUsage: wrdef.StreamUsageEnum(usage), FabricIndex: c.Fabric().FabricIndex,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {

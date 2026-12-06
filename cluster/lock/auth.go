@@ -15,22 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// AuthStore persists a lock's users, credentials and schedules and the
-// node's credential key: the nonvolatile State of matter.js's
-// DoorLockServer (DoorLockServer.ts:1538-1574): the store.DoorLocks and
-// store.Settings areas, which every store.Port implements — store.Store on
-// matter_doorlock_users, matter_doorlock_credentials,
-// matter_doorlock_schedules and matter_settings, store/memstore in memory;
-// a host with its own store implements the four methods.
-//
-// The locks of one node pass the same AuthStore value, or start one after
-// another, for one credential key: the read-or-create of the key at a
-// start is serialised per AuthStore value (keylock.go), so two values —
-// one store wrapped differently for each lock — that start together may
-// each create a key, and the later one wins.
-type AuthStore = lockdef.AuthStore
-
-var _ AuthStore = (*store.Store)(nil)
+var _ lockdef.AuthStore = (*store.Store)(nil)
 
 // Cipher encrypts the credential data a lock stores: matter.js Cipher,
 // DoorLockServer.cipher (DoorLockServer.ts:245-250), which a deployment

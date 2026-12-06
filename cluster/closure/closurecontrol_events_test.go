@@ -114,10 +114,10 @@ func TestClosureControlEvents(t *testing.T) {
 	if got := rec.ids(); !slices.Equal(got, want) {
 		t.Fatalf("events %v, want SecureStateChanged(true), SecureStateChanged(false), MovementCompleted, OperationalError", got)
 	}
-	if v := rec.events[0].data.(closure.SecureStateChangedEvent); !v.SecureValue {
+	if v := rec.events[0].data.(closuredef.SecureStateChangedEvent); !v.SecureValue {
 		t.Errorf("first SecureStateChanged %+v, want true", v)
 	}
-	if v := rec.events[1].data.(closure.SecureStateChangedEvent); v.SecureValue {
+	if v := rec.events[1].data.(closuredef.SecureStateChangedEvent); v.SecureValue {
 		t.Errorf("second SecureStateChanged %+v, want false", v)
 	}
 	if e := rec.events[3]; e.priority != contract.EventPriorityCritical || e.endpoint != 7 {
@@ -244,9 +244,9 @@ func TestClosureControlEventPayloadBytes(t *testing.T) {
 		got, want []byte
 	}{
 		"OperationalError":   {enc(closure.OperationalErrorEvent{ErrorState: []closuredef.ClosureErrorEnum{1, 3}}), []byte{0x15, 0x36, 0x00, 0x04, 0x01, 0x04, 0x03, 0x18, 0x18}},
-		"MovementCompleted":  {enc(closure.MovementCompletedEvent{}), []byte{0x15, 0x18}},
-		"EngageStateChanged": {enc(closure.EngageStateChangedEvent{EngageValue: true}), []byte{0x15, 0x29, 0x00, 0x18}},
-		"SecureStateChanged": {enc(closure.SecureStateChangedEvent{SecureValue: false}), []byte{0x15, 0x28, 0x00, 0x18}},
+		"MovementCompleted":  {enc(closuredef.MovementCompletedEvent{}), []byte{0x15, 0x18}},
+		"EngageStateChanged": {enc(closuredef.EngageStateChangedEvent{EngageValue: true}), []byte{0x15, 0x29, 0x00, 0x18}},
+		"SecureStateChanged": {enc(closuredef.SecureStateChangedEvent{SecureValue: false}), []byte{0x15, 0x28, 0x00, 0x18}},
 	} {
 		if !slices.Equal(tc.got, tc.want) {
 			t.Errorf("%s = % X, want % X", name, tc.got, tc.want)

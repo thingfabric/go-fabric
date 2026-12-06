@@ -24,24 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// AdministratorClusterID is the JointFabricAdministrator cluster id.
-const AdministratorClusterID = jfadef.ClusterID
-
-// Generated types the administrator speaks.
-type (
-	// AdministratorPort holds the administrator key: its ICAC CSR.
-	AdministratorPort = jfadef.AdministratorPort
-	// CommissionerReach reads the announcing commissioner.
-	CommissionerReach = jfadef.CommissionerReach
-	// CommissionerPeer names the commissioner a CommissionerReach reaches.
-	CommissionerPeer = jfadef.Peer
-	// ICACCSRStatus is an ICACCSRRequest or
-	// OpenJointCommissioningWindow cluster status.
-	ICACCSRStatus = jfadef.ICACCSRResponseStatusCodeEnum
-	// ICACStatus is an AddICAC response status.
-	ICACStatus = jfadef.ICACResponseStatusEnum
-)
-
 // FabricTable is the node's fabrics and its operational identity on each:
 // what the administrator reads of the accessing fabric (connectedhomeip's
 // FabricTable). store.Port is one; the node attaches it
@@ -73,7 +55,7 @@ const (
 // status (AddClusterSpecificFailure,
 // joint-fabric-administrator-server.cpp:223-226, :346-349).
 type clusterStatus struct {
-	code ICACCSRStatus
+	code jfadef.ICACCSRResponseStatusCodeEnum
 	msg  string
 }
 
@@ -90,10 +72,10 @@ type AdministratorConfig struct {
 	// Port holds the administrator key; without one ICACCSRRequest
 	// answers FAILURE and AddICAC's public key check fails, as
 	// connectedhomeip without a delegate (:339-340, :421).
-	Port AdministratorPort
+	Port jfadef.AdministratorPort
 	// Reach reads the announcing commissioner; without one
 	// AnnounceJointFabricAdministrator fails.
-	Reach CommissionerReach
+	Reach jfadef.CommissionerReach
 	// TrustAnchors finds the globally trusted root of a vendor (the DCL's
 	// Operational Trust Anchors). nil fails the Vendor ID Verification
 	// closed: a joint commissioning answers VendorIDVerificationFailed.
@@ -124,8 +106,8 @@ type Administrator struct {
 	specserver.SelfHeld
 
 	srv          *specserver.Server
-	port         AdministratorPort
-	reach        CommissionerReach
+	port         jfadef.AdministratorPort
+	reach        jfadef.CommissionerReach
 	trustAnchors jcm.TrustAnchorLookup
 	datastore    *Datastore
 
@@ -266,7 +248,7 @@ func anchorFabric(ctx context.Context, fabrics FabricTable) (store.FabricRecord,
 // names none; the node calls it as the endpoint joins the topology, with
 // its client stack ([thingfabric.dev/go-fabric/node]). A configured
 // reach stays.
-func (a *Administrator) AttachCommissionerReach(r CommissionerReach) {
+func (a *Administrator) AttachCommissionerReach(r jfadef.CommissionerReach) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.reach == nil {
@@ -275,7 +257,7 @@ func (a *Administrator) AttachCommissionerReach(r CommissionerReach) {
 }
 
 // reachPort is the reach an announcement reads through.
-func (a *Administrator) reachPort() CommissionerReach {
+func (a *Administrator) reachPort() jfadef.CommissionerReach {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.reach
@@ -528,7 +510,7 @@ func (a *Administrator) announceJointFabricAdministrator(ctx context.Context, fi
 	// The invoking session names the commissioner (JCMCommissionee.cpp:
 	// 46-69 reads over it).
 	nodeID, _ := im.SubjectFromContext(ctx)
-	c.peer = CommissionerPeer{FabricIndex: fabricIndex, NodeID: nodeID}
+	c.peer = jfadef.Peer{FabricIndex: fabricIndex, NodeID: nodeID}
 	result := c.run(run)
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -617,7 +599,7 @@ func (a *Administrator) addICAC(ctx context.Context, fields any) (any, error) {
 	}
 	a.addICACInvoked = true // :373
 	a.mu.Unlock()
-	respond := func(s ICACStatus) (any, error) { return jfadef.IcacResponse{StatusCode: s}, nil }
+	respond := func(s jfadef.ICACResponseStatusEnum) (any, error) { return jfadef.IcacResponse{StatusCode: s}, nil }
 	var rcac []byte
 	if fabrics != nil {
 		if f, err := fabrics.GetFabric(ctx, fabricIndex); err == nil {

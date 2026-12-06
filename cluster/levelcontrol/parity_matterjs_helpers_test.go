@@ -87,7 +87,7 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 	}
 	d := newDevice(o.level, o.on)
 	d.onLevel, d.options = o.onLevel, o.options
-	onOffSrv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[datatype.AttributeID]any{onoffdef.AttrOnOff: o.on}, Bridged: true, TimeSource: site.Clock()})
+	onOffSrv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Initial: map[datatype.AttributeID]any{onoffdef.AttrOnOff: o.on}, Bridged: true, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,19 +150,19 @@ const colorTemperatureMireds uint32 = 0x0007
 // table written in the plain requests reaches either command.
 func forCommand(cmd datatype.CommandID, req any) any {
 	switch cmd {
-	case levelcontrol.CmdMoveToLevelWithOnOff:
+	case lvldef.CmdMoveToLevelWithOnOff:
 		if r, ok := req.(lvldef.MoveToLevelRequest); ok {
 			return lvldef.MoveToLevelWithOnOffRequest(r)
 		}
-	case levelcontrol.CmdMoveWithOnOff:
+	case lvldef.CmdMoveWithOnOff:
 		if r, ok := req.(lvldef.MoveRequest); ok {
 			return lvldef.MoveWithOnOffRequest(r)
 		}
-	case levelcontrol.CmdStepWithOnOff:
+	case lvldef.CmdStepWithOnOff:
 		if r, ok := req.(lvldef.StepRequest); ok {
 			return lvldef.StepWithOnOffRequest(r)
 		}
-	case levelcontrol.CmdStopWithOnOff:
+	case lvldef.CmdStopWithOnOff:
 		if r, ok := req.(lvldef.StopRequest); ok {
 			return lvldef.StopWithOnOffRequest(r)
 		}

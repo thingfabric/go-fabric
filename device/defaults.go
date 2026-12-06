@@ -259,7 +259,7 @@ func (emptyEcosystem) EcosystemLocations(context.Context) []ecodef.EcosystemLoca
 // declaration's Initial reaches the server through applyInitial.
 func newOnOffServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := onoff.Config{
-		Features:   onoff.Feature(b.opts.Features),
+		Features:   onoffdef.Feature(b.opts.Features),
 		Bridged:    true,
 		TimeSource: b.clock,
 	}
@@ -321,7 +321,7 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // StartUpColorTemperatureMireds (ColorControlServer.ts:378-381 at
 // db91886c, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := light.ColorControlServerConfig{Features: light.ColorFeature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
+	cfg := light.ColorControlServerConfig{Features: ccdef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
 	if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 		cfg.OnOff = onOffOf(srv)
 	}
@@ -373,7 +373,7 @@ func colorConfigFrom(cfg *light.ColorControlServerConfig, initial map[datatype.A
 		mode, ok = m, true
 	}
 	if ok {
-		m := light.ColorMode(mode)
+		m := ccdef.EnhancedColorModeEnum(mode)
 		cfg.InitialColorMode = &m
 	}
 }
@@ -539,7 +539,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 // matter.js's DoorLockServer, whose default handleLockOperation moves
 // nothing. An empty selection is none, as matter.js's.
 func newDoorLockServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := lock.DoorLockConfig{Features: lock.Feature(b.opts.Features), Clock: b.clock}
+	cfg := lock.DoorLockConfig{Features: doorlockdef.Feature(b.opts.Features), Clock: b.clock}
 	if d, ok := b.ports.(doorlockdef.Declare); ok {
 		if d.StateSource != nil {
 			cfg.Source = d.StateSource
@@ -563,7 +563,7 @@ func newDoorLockServer(b defaultBuild) (contract.ClusterServer, error) {
 // NumberOfPositions, MultiPressMax and the position it starts at come from
 // the declaration's Initial.
 func newSwitchServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := switchserver.Config{Features: switchserver.Feature(b.opts.Features), Clock: b.clock}
+	cfg := switchserver.Config{Features: switchdef.Feature(b.opts.Features), Clock: b.clock}
 	configFrom(&cfg, b.def, b.initial)
 	return switchserver.New(cfg)
 }

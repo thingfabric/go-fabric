@@ -14,6 +14,8 @@ import (
 	"errors"
 	"testing"
 
+	electricalenergymeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	mattermeasure "thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -383,7 +385,7 @@ func TestDefaultAttributeValueWriter_EnergyMeasurementStruct(t *testing.T) {
 	// with "Wrong TLV type". Matter §2.14.5.2; matter.js
 	// electrical-energy-measurement.element.ts:88-96.
 	b := verifyNonEmpty(t, "EnergyMeasurementStruct",
-		callAttributeWriter(im.AttributeValue{Value: mattermeasure.EnergyMeasurementStruct{Energy: 1500000}}))
+		callAttributeWriter(im.AttributeValue{Value: electricalenergymeasurement.EnergyMeasurementStruct{Energy: 1500000}}))
 	// TLV control byte 0x15 = structure, anonymous tag. A signed-int
 	// encoding (control 0x00-0x03) here would regress to the bare-int
 	// wire shape.

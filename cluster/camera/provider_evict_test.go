@@ -254,7 +254,7 @@ func TestProviderEvictSolicitOffer(t *testing.T) {
 type evictTrace struct {
 	responses []any
 	codes     []im.StatusCode
-	sessions  []camera.ProviderSession
+	sessions  []wpdef.WebRTCSessionStruct
 	offers    int
 	ended     []portEnd
 }
@@ -996,7 +996,7 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 	victim := r.open(a, t)
 	r.clk.Advance(evictIdle)
 	once := false
-	camera.SetEvictHook(r.p, func(v camera.ProviderSession) {
+	camera.SetEvictHook(r.p, func(v wpdef.WebRTCSessionStruct) {
 		if !once {
 			once = true
 			r.p.RemoveSession(v.Id)
@@ -1021,7 +1021,7 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 	q.open(a, t)
 	q.clk.Advance(evictIdle)
 	refill := uint16(200)
-	camera.SetEvictHook(q.p, func(v camera.ProviderSession) {
+	camera.SetEvictHook(q.p, func(v wpdef.WebRTCSessionStruct) {
 		q.p.RemoveSession(v.Id)
 		if err := q.p.UpsertSession(hostSession(refill, 1)); err != nil {
 			t.Error(err)

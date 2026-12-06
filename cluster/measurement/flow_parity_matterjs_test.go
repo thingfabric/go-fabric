@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -44,11 +46,11 @@ func loadFlowSnapshot(t *testing.T) flowSnapshot {
 		t.Fatalf("unmarshal schema snapshot: %v", err)
 	}
 	for _, c := range s.Clusters {
-		if datatype.ClusterID(c.ID) == ClusterFlowMeasurement {
+		if datatype.ClusterID(c.ID) == flowdef.ClusterID {
 			return c
 		}
 	}
-	t.Fatalf("matter.js schema has no FlowMeasurement (0x%04X)", ClusterFlowMeasurement)
+	t.Fatalf("matter.js schema has no FlowMeasurement (0x%04X)", flowdef.ClusterID)
 	return flowSnapshot{}
 }
 
@@ -154,10 +156,10 @@ func TestParityMatterJS_FlowSensorDeviceType(t *testing.T) {
 	if name, _ := schema.DeviceTypeName(dt); name != "FlowSensor" {
 		t.Errorf("MeasurementFlow device type 0x%04X is %q in matter.js, want FlowSensor", dt, name)
 	}
-	if contract.MeasurementClassClusterID(contract.MeasurementFlow) != ClusterFlowMeasurement {
+	if contract.MeasurementClassClusterID(contract.MeasurementFlow) != flowdef.ClusterID {
 		t.Error("MeasurementFlow does not project to FlowMeasurement")
 	}
-	if !schema.DeviceTypeRequiresServerCluster(dt, ClusterFlowMeasurement) {
+	if !schema.DeviceTypeRequiresServerCluster(dt, flowdef.ClusterID) {
 		t.Error("FlowSensor does not mandate FlowMeasurement in the snapshot")
 	}
 }

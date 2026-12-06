@@ -32,31 +32,6 @@ import (
 // programs, has no matter.js counterpart; it follows connectedhomeip's
 // ThermostatSchedules::Delegate.
 
-// Schedule is the ScheduleStruct of the generated definition.
-type Schedule = tdef.ScheduleStruct
-
-// ScheduleTransition is the ScheduleTransitionStruct of the generated
-// definition.
-type ScheduleTransition = tdef.ScheduleTransitionStruct
-
-// ScheduleType is the ScheduleTypeStruct of the generated definition.
-type ScheduleType = tdef.ScheduleTypeStruct
-
-// SchedulePort is the device's week program behind MSCH, in the spirit of
-// chip's ThermostatSchedules::Delegate (ThermostatClusterSchedules.h:40-153
-// at 645b267a): SetActiveSchedule is called after a SetActiveScheduleRequest
-// passed the server's checks and before the handle is stored;
-// CommitSchedules is called with the list an atomic write committed —
-// validated and with a handle issued to every new schedule — before it is
-// stored. An error refuses the change: the command or the commit answers
-// with the error's status when it carries one (an [im.StatusCodeError]),
-// FAILURE otherwise, and nothing is stored. Both run in the server's
-// command queue with no lock the inbound setters take: the port may
-// confirm through [ThermostatServer.SetSchedules] (the host's replace) and
-// [ThermostatServer.SetActiveScheduleHandle]. A nil port keeps the
-// schedules in memory.
-type SchedulePort = tdef.SchedulePort
-
 // ErrSchedules reports a ThermostatConfig whose schedule configuration the
 // server refuses: ScheduleTypes or a count outside its constraints, or
 // configured schedules the write rules refuse.
@@ -64,24 +39,24 @@ var ErrSchedules = errors.New("thermo: schedule configuration refused")
 
 // schedulesValue is a Schedules value as the server handles it: the
 // bridge decodes a write as spec.List, a host may pass a plain slice.
-func schedulesValue(v any) ([]Schedule, error) {
+func schedulesValue(v any) ([]tdef.ScheduleStruct, error) {
 	switch x := v.(type) {
-	case spec.List[Schedule]:
-		return []Schedule(x), nil
-	case []Schedule:
+	case spec.List[tdef.ScheduleStruct]:
+		return []tdef.ScheduleStruct(x), nil
+	case []tdef.ScheduleStruct:
 		return x, nil
 	}
 	return nil, spec.Errorf(im.StatusConstraintError, "thermo: Schedules value %T is not a list of ScheduleStruct", v)
 }
 
 // scheduleWithHandle is the schedule of list whose handle is h, if any.
-func scheduleWithHandle(list []Schedule, h []byte) (Schedule, bool) {
+func scheduleWithHandle(list []tdef.ScheduleStruct, h []byte) (tdef.ScheduleStruct, bool) {
 	for _, sc := range list {
 		if !sc.ScheduleHandle.Null && bytes.Equal(sc.ScheduleHandle.Value, h) {
 			return sc, true
 		}
 	}
-	return Schedule{}, false
+	return tdef.ScheduleStruct{}, false
 }
 
 // seedSchedules takes the MSCH configuration as matter.js's initialize
@@ -93,7 +68,7 @@ func scheduleWithHandle(list []Schedule, h []byte) (Schedule, bool) {
 // (one that names no schedule is cleared with a warning, :353-366), and
 // the port.
 func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
-	if _, err := s.inst.CheckValue(tdef.AttrScheduleTypes, spec.List[ScheduleType](cfg.ScheduleTypes), nil); err != nil {
+	if _, err := s.inst.CheckValue(tdef.AttrScheduleTypes, spec.List[tdef.ScheduleTypeStruct](cfg.ScheduleTypes), nil); err != nil {
 		return fmt.Errorf("%w: ScheduleTypes: %w", ErrSchedules, err)
 	}
 	if err := assertScheduleTypes(cfg.ScheduleTypes); err != nil {
@@ -115,7 +90,7 @@ func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 	s.schedulePort = cfg.SchedulePort
 	configured := cfg.Schedules
 	if configured == nil {
-		configured = []Schedule{}
+		configured = []tdef.ScheduleStruct{}
 	}
 	schedules, err := s.validateHostSchedules(configured, configured)
 	if err != nil {
@@ -143,7 +118,7 @@ func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 // assertScheduleTypes is matter.js #assertScheduleTypes
 // (ThermostatServer.ts:2666-2687 at b25ed960): every schedule type names
 // Auto, Heat or Cool, no mode twice, and supports presets or setpoints.
-func assertScheduleTypes(types []ScheduleType) error {
+func assertScheduleTypes(types []tdef.ScheduleTypeStruct) error {
 	seen := map[tdef.SystemModeEnum]bool{}
 	for _, t := range types {
 		switch t.SystemMode {
@@ -168,8 +143,8 @@ func assertScheduleTypes(types []ScheduleType) error {
 // schedule's own rules, as on the wire (MatterWriteChanged) — and to the
 // content rules against stored, with the stored presets, and returns them
 // normalised. The caller holds s.mu or owns s.
-func (s *ThermostatServer) validateHostSchedules(stored, list []Schedule) ([]Schedule, error) {
-	if _, err := s.inst.CheckValue(tdef.AttrSchedules, spec.List[Schedule](list), nil); err != nil {
+func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStruct) ([]tdef.ScheduleStruct, error) {
+	if _, err := s.inst.CheckValue(tdef.AttrSchedules, spec.List[tdef.ScheduleStruct](list), nil); err != nil {
 		return nil, spec.Errorf(im.StatusConstraintError, "thermo: Schedules: %w", err)
 	}
 	rules := s.scheduleRules(s.presets)
@@ -196,18 +171,18 @@ func (s *ThermostatServer) validateHostSchedules(stored, list []Schedule) ([]Sch
 // and reported through the change notifier, without the port. The error
 // is the refusal, with its IM status (UNSUPPORTED_ATTRIBUTE without MSCH);
 // schedules is not modified.
-func (s *ThermostatServer) SetSchedules(schedules []Schedule) error {
+func (s *ThermostatServer) SetSchedules(schedules []tdef.ScheduleStruct) error {
 	return s.setSchedules(context.Background(), nil, schedules)
 }
 
 // setSchedules is [ThermostatServer.SetSchedules] as a part of the host
 // set ctx carries (internal/changetx); none outside one.
-func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, schedules []Schedule) error {
+func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, schedules []tdef.ScheduleStruct) error {
 	if s.features&ThermostatFeatureMSCH == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: Schedules needs the MatterScheduleConfiguration feature")
 	}
 	if schedules == nil {
-		schedules = []Schedule{}
+		schedules = []tdef.ScheduleStruct{}
 	}
 	s.mu.Lock()
 	list, err := s.validateHostSchedules(s.schedules, schedules)
@@ -271,7 +246,7 @@ func (s *ThermostatServer) setActiveScheduleHandle(ctx context.Context, tx *chan
 }
 
 // Schedules returns a copy of the stored schedules.
-func (s *ThermostatServer) Schedules() []Schedule {
+func (s *ThermostatServer) Schedules() []tdef.ScheduleStruct {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return deepcopy.Each(s.schedules)
@@ -301,7 +276,7 @@ func scheduleRequest(fields any) (tdef.SetActiveScheduleRequestRequest, error) {
 // handleSetActiveScheduleRequest is matter.js handleSetActiveScheduleRequest
 // (ThermostatServer.ts:582-591 at b25ed960): a handle that names no stored
 // schedule is INVALID_COMMAND, else the handle is stored. Before it is
-// stored the [SchedulePort] switches the device (its refusal answers the
+// stored the [tdef.SchedulePort] switches the device (its refusal answers the
 // command and stores nothing; chip's delegate, matter.js has no port); the
 // handle is reported, and with the Events feature a changed handle emits
 // ActiveScheduleChange with the previous and the new handle (events.go).

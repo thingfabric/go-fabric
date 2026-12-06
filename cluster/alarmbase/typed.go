@@ -8,6 +8,8 @@ import (
 	"maps"
 	"slices"
 
+	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
+
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -48,18 +50,18 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 			return err
 		}
 		switch id {
-		case AttrSupported, AttrLatch:
+		case dwa.AttrSupported, dwa.AttrLatch:
 			fixed := s.supported
-			if id == AttrLatch {
+			if id == dwa.AttrLatch {
 				fixed = s.latch
 			}
 			if n, _ := v.(uint32); n != fixed {
 				return fmt.Errorf("%w: alarmbase: attribute 0x%04X is fixed at 0x%X", specserver.ErrNotHeld, id, fixed)
 			}
-		case AttrMask:
+		case dwa.AttrMask:
 			mask, _ = v.(uint32)
 			setMask = true
-		case AttrState:
+		case dwa.AttrState:
 			state, _ = v.(uint32)
 			setState = true
 		default: // a TemperatureAlarm threshold, the only other served attribute

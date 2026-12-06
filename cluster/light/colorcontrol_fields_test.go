@@ -209,7 +209,7 @@ func TestColorControlStopMoveStepWithoutFields(t *testing.T) {
 func TestColorControlRefusedModeSwitch(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		start    light.ColorMode
+		start    ccdef.EnhancedColorModeEnum
 		cmd      datatype.CommandID
 		req      any
 		switches bool

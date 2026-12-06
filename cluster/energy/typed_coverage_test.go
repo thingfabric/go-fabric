@@ -107,7 +107,7 @@ func TestTariffTimeSyncRunsOnTheClock(t *testing.T) {
 	delayed := sample2()
 	start := uint32(1748736000-946684800) + 45
 	delayed.StartDate = &start
-	delayed.CalendarPeriods = []energy.TariffCalendarPeriod{{StartDate: spec.ValueOf(start), DayPatternIds: []uint32{0}}}
+	delayed.CalendarPeriods = []ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(start), DayPatternIds: []uint32{0}}}
 	if err := srv.UpdateTariff(delayed); err != nil {
 		t.Fatal(err)
 	}
@@ -156,20 +156,20 @@ func TestDemSetAttributes(t *testing.T) {
 		t.Fatalf("empty call = %v", err)
 	}
 	err := srv.SetAttributes(map[datatype.AttributeID]any{
-		dem.AttrEsaState:                  uint8(energy.EsaStateOffline),
+		dem.AttrEsaState:                  uint8(dem.ESAStateOffline),
 		dem.AttrAbsMinPower:               int64(1000000),
 		dem.AttrAbsMaxPower:               int64(8000000),
 		dem.AttrPowerAdjustmentCapability: nil,
 		dem.AttrForecast:                  nil,
-		dem.AttrOptOutState:               uint8(energy.OptOutLocal),
+		dem.AttrOptOutState:               uint8(dem.OptOutStateLocalOptOut),
 	})
 	if err != nil {
 		t.Fatalf("SetAttributes = %v", err)
 	}
-	if got := srv.EsaState(); got != energy.EsaStateOffline {
+	if got := srv.EsaState(); got != dem.ESAStateOffline {
 		t.Errorf("EsaState = %v, want Offline", got)
 	}
-	if got := srv.OptOutState(); got != energy.OptOutLocal {
+	if got := srv.OptOutState(); got != dem.OptOutStateLocalOptOut {
 		t.Errorf("OptOutState = %v, want LocalOptOut", got)
 	}
 	if v := read(t, srv, dem.AttrAbsMaxPower); v != int64(8000000) {
@@ -245,20 +245,20 @@ func TestWaterHeaterSetAttributes(t *testing.T) {
 	t.Parallel()
 
 	host := &booster{}
-	srv := newWaterHeater(t, energy.WaterHeaterFeatureEnergyManagement|energy.WaterHeaterFeatureTankPercent, host)
+	srv := newWaterHeater(t, whm.FeatureEnergyManagement|whm.FeatureTankPercent, host)
 	em := &emitter{}
 	srv.SetMatterEventEmitter(em)
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
 
 	before := srv.MatterDataVersion()
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{
-		whm.AttrHeatDemand:     uint8(energy.HeatSourceImmersionElement1),
+		whm.AttrHeatDemand:     uint8(whm.WaterHeaterHeatSourceImmersionElement1),
 		whm.AttrTankPercentage: uint8(55),
 		whm.AttrTankVolume:     uint16(120),
 	}); err != nil {
 		t.Fatalf("SetAttributes = %v", err)
 	}
-	if st := srv.State(); st.HeatDemand != energy.HeatSourceImmersionElement1 || st.TankPercentage != 55 || st.TankVolume != 120 {
+	if st := srv.State(); st.HeatDemand != whm.WaterHeaterHeatSourceImmersionElement1 || st.TankPercentage != 55 || st.TankVolume != 120 {
 		t.Errorf("State = %+v", st)
 	}
 	if srv.MatterDataVersion() == before {
@@ -266,19 +266,19 @@ func TestWaterHeaterSetAttributes(t *testing.T) {
 	}
 
 	// A boost ends with Inactive; one that does not run is no error.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{whm.AttrBoostState: uint8(energy.BoostStateInactive)}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{whm.AttrBoostState: uint8(whm.BoostStateInactive)}); err != nil {
 		t.Errorf("Inactive without a boost = %v", err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 60}}); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 60}}); err != nil {
 		t.Fatal(err)
 	}
 	em.take()
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{
-		whm.AttrBoostState: uint8(energy.BoostStateInactive), whm.AttrTankPercentage: uint8(60),
+		whm.AttrBoostState: uint8(whm.BoostStateInactive), whm.AttrTankPercentage: uint8(60),
 	}); err != nil {
 		t.Fatalf("ending the boost = %v", err)
 	}
-	if srv.BoostState() != energy.BoostStateInactive {
+	if srv.BoostState() != whm.BoostStateInactive {
 		t.Errorf("BoostState = %v, want Inactive", srv.BoostState())
 	}
 	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != whm.EventBoostEnded {
@@ -290,11 +290,11 @@ func TestWaterHeaterSetAttributes(t *testing.T) {
 		values map[datatype.AttributeID]any
 		is     error
 	}{
-		{"BoostState Active", map[datatype.AttributeID]any{whm.AttrBoostState: uint8(energy.BoostStateActive)}, specserver.ErrNotHeld},
-		{"HeaterTypes", map[datatype.AttributeID]any{whm.AttrHeaterTypes: uint8(energy.HeatSourceBoiler)}, specserver.ErrNotHeld},
+		{"BoostState Active", map[datatype.AttributeID]any{whm.AttrBoostState: uint8(whm.BoostStateActive)}, specserver.ErrNotHeld},
+		{"HeaterTypes", map[datatype.AttributeID]any{whm.AttrHeaterTypes: uint8(whm.WaterHeaterHeatSourceBoiler)}, specserver.ErrNotHeld},
 		{"BoostState of the wrong type", map[datatype.AttributeID]any{whm.AttrBoostState: "off"}, specserver.ErrInvalidValue},
 		{"TankPercentage of the wrong type", map[datatype.AttributeID]any{whm.AttrTankPercentage: "full"}, specserver.ErrInvalidValue},
-		{"HeatDemand outside HeaterTypes", map[datatype.AttributeID]any{whm.AttrHeatDemand: uint8(energy.HeatSourceBoiler)}, energy.ErrInvalidValue},
+		{"HeatDemand outside HeaterTypes", map[datatype.AttributeID]any{whm.AttrHeatDemand: uint8(whm.WaterHeaterHeatSourceBoiler)}, energy.ErrInvalidValue},
 	}
 	for _, tt := range tests {
 		if err := srv.SetAttributes(tt.values); !errors.Is(err, tt.is) {
@@ -321,7 +321,7 @@ func TestWaterHeaterBoostErrorMessage(t *testing.T) {
 func TestPreferenceDataVersionAndPriorityEncoding(t *testing.T) {
 	t.Parallel()
 
-	cfg := preferenceConfig(energy.PreferenceFeatureEnergyBalance)
+	cfg := preferenceConfig(ep.FeatureEnergyBalance)
 	cfg.Changer = &changer{}
 	srv, err := energy.NewEnergyPreference(cfg)
 	if err != nil {
@@ -365,7 +365,7 @@ func TestPreferenceDataVersionAndPriorityEncoding(t *testing.T) {
 		}
 		got = append(got, el.Uint)
 	}
-	if len(got) != 2 || got[0] != uint64(energy.PriorityEfficiency) || got[1] != uint64(energy.PriorityComfort) {
+	if len(got) != 2 || got[0] != uint64(ep.EnergyPriorityEfficiency) || got[1] != uint64(ep.EnergyPriorityComfort) {
 		t.Errorf("priorities = %v, want [Efficiency Comfort]", got)
 	}
 }

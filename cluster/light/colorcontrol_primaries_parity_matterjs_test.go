@@ -24,7 +24,7 @@ import (
 func TestParityMatterJS_ColorControlPrimaries(t *testing.T) {
 	t.Parallel()
 	cfg := light.DefaultColorControlServerConfig()
-	cfg.Features = light.ColorFeatureXY | light.ColorFeatureHueSaturation | light.ColorFeatureEnhancedHue | light.ColorFeatureColorTemperature
+	cfg.Features = ccdef.FeatureXy | ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorTemperature
 	cfg.Primaries = []light.Chromaticity{{X: 100}}
 	srv, err := light.NewColorControl(cfg)
 	if err != nil {

@@ -21,7 +21,7 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := onoff.New(onoff.Config{
-		Features: onoff.FeatureLT, TimeSource: clocktest.New(time.Unix(0, 0)),
+		Features: onoffdef.FeatureLighting, TimeSource: clocktest.New(time.Unix(0, 0)),
 		Sink: funcSink(func(context.Context, bool) error { return nil }),
 	})
 	if err != nil {

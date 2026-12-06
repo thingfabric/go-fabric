@@ -32,8 +32,8 @@ import (
 )
 
 // occLimits is a HoldTimeLimits value.
-func occLimits(lo, hi, dflt uint16) *sensing.OccupancyHoldTimeLimits {
-	return &sensing.OccupancyHoldTimeLimits{HoldTimeMin: lo, HoldTimeMax: hi, HoldTimeDefault: dflt}
+func occLimits(lo, hi, dflt uint16) *occdef.HoldTimeLimitsStruct {
+	return &occdef.HoldTimeLimitsStruct{HoldTimeMin: lo, HoldTimeMax: hi, HoldTimeDefault: dflt}
 }
 
 // holdTimeAttrs serves HoldTime (and so HoldTimeLimits): chip's
@@ -171,7 +171,7 @@ func TestOccupancyAliasNotifications(t *testing.T) {
 // (:469-540): the limits are sanitised as chip's SetHoldTimeLimits does.
 func TestOccupancyHoldTimeLimitsConstraints(t *testing.T) {
 	for _, c := range []struct {
-		in, want *sensing.OccupancyHoldTimeLimits
+		in, want *occdef.HoldTimeLimitsStruct
 	}{
 		{occLimits(0, 20, 10), occLimits(1, 20, 10)},
 		{occLimits(15, 10, 15), occLimits(15, 15, 15)},
@@ -180,7 +180,7 @@ func TestOccupancyHoldTimeLimitsConstraints(t *testing.T) {
 	} {
 		o, _ := newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: c.in, Clock: newFake()})
 		v, _ := o.MatterRead(occdef.AttrHoldTimeLimits)
-		if got, ok := v.(sensing.OccupancyHoldTimeLimits); !ok || got != *c.want {
+		if got, ok := v.(occdef.HoldTimeLimitsStruct); !ok || got != *c.want {
 			t.Errorf("limits %+v read %+v, want %+v", *c.in, v, *c.want)
 		}
 	}
@@ -385,7 +385,7 @@ func TestOccupancyShutdownCancelsTimer(t *testing.T) {
 // db91886c); Ultrasonic alone leaves the type at its SelectDefaultValue.
 func TestOccupancySensorTypeFromFeatures(t *testing.T) {
 	for _, c := range []struct {
-		f      sensing.OccupancyFeature
+		f      occdef.Feature
 		kind   occdef.OccupancySensorTypeEnum
 		bitmap occdef.OccupancySensorTypeBitmap
 	}{

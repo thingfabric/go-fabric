@@ -25,14 +25,14 @@ import (
 func TestNewRefusesWhatTheModelRefuses(t *testing.T) {
 	t.Parallel()
 	for name, cfg := range map[string]Config{
-		"LS and MS":             {Features: FeatureLS | FeatureMS},
+		"LS and MS":             {Features: swdef.FeatureLatchingSwitch | swdef.FeatureMomentarySwitch},
 		"neither LS nor MS":     {},
-		"MSR with AS":           {Features: FeatureMS | FeatureMSR | FeatureAS | FeatureMSM},
-		"one position":          {Features: FeatureMS, NumberOfPositions: 1},
-		"MultiPressMax 1":       {Features: FeatureMS | FeatureMSR | FeatureMSM, MultiPressMax: 1},
-		"start out of range":    {Features: FeatureMS, CurrentPosition: 2},
-		"neutral out of range":  {Features: FeatureMS, MomentaryNeutralPosition: 2},
-		"AS without MSM (M/AS)": {Features: FeatureMS | FeatureAS},
+		"MSR with AS":           {Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureActionSwitch | swdef.FeatureMomentarySwitchMultiPress},
+		"one position":          {Features: swdef.FeatureMomentarySwitch, NumberOfPositions: 1},
+		"MultiPressMax 1":       {Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchMultiPress, MultiPressMax: 1},
+		"start out of range":    {Features: swdef.FeatureMomentarySwitch, CurrentPosition: 2},
+		"neutral out of range":  {Features: swdef.FeatureMomentarySwitch, MomentaryNeutralPosition: 2},
+		"AS without MSM (M/AS)": {Features: swdef.FeatureMomentarySwitch | swdef.FeatureActionSwitch},
 	} {
 		if _, err := New(cfg); !errors.Is(err, ErrConfig) {
 			t.Errorf("%s: err = %v, want ErrConfig", name, err)
@@ -44,7 +44,7 @@ func TestNewRefusesWhatTheModelRefuses(t *testing.T) {
 // :465-475) and the attributes they serve.
 func TestDefaultsAreMatterJSs(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: FeatureMS | FeatureMSR | FeatureMSL | FeatureMSM})
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,12 +74,12 @@ func TestDefaultsAreMatterJSs(t *testing.T) {
 // definition for each feature selection the daemon and the bridge build.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	for _, f := range []Feature{
-		FeatureLS,
-		FeatureMS | FeatureMSR,
-		FeatureMS | FeatureMSR | FeatureMSL,
-		FeatureMS | FeatureMSR | FeatureMSL | FeatureMSM,
-		FeatureMS | FeatureAS | FeatureMSL | FeatureMSM,
+	for _, f := range []swdef.Feature{
+		swdef.FeatureLatchingSwitch,
+		swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease,
+		swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress,
+		swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress,
+		swdef.FeatureMomentarySwitch | swdef.FeatureActionSwitch | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress,
 	} {
 		s, err := New(Config{Features: f})
 		if err != nil {
@@ -94,7 +94,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // (matter.js refuses a write to a read-only attribute before the state).
 func TestWireWriteIsRefused(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: FeatureMS})
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func (e *emitted) MatterEmitEvent(ep datatype.EndpointNumber, _ datatype.Cluster
 // to the pressed position and back to the neutral one.
 func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: FeatureMS | FeatureMSR, Endpoint: 4})
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease, Endpoint: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 // and a stopped timer that already began does nothing.
 func TestTimersRunOnTheSystemClock(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: FeatureMS | FeatureMSR | FeatureMSL, LongPressDelay: 5 * time.Millisecond})
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, LongPressDelay: 5 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func (f emitFunc) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterI
 func TestStaleTimerRunDoesNothing(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(0, 0))
-	s, err := New(Config{Features: FeatureMS | FeatureMSR | FeatureMSL, Clock: clk})
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}

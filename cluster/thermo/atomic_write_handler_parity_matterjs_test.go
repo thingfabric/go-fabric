@@ -50,7 +50,7 @@ const (
 // controller at privilege.
 func createNode(t *testing.T, privilege store.Privilege) *thermostatPair {
 	t.Helper()
-	p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig { return thermostatConfig(5, []thermo.Preset{}) })
+	p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig { return thermostatConfig(5, []tdef.PresetStruct{}) })
 	if err := p.pair.Grant(parityCtx(t), privilege); err != nil {
 		t.Fatal(err)
 	}
@@ -176,9 +176,9 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		// createPresetsAndSchedulesNode (:184-214): the presets thermostat
 		// with one Heat schedule type of two schedules with setpoints.
 		p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig {
-			cfg := thermostatConfig(5, []thermo.Preset{})
+			cfg := thermostatConfig(5, []tdef.PresetStruct{})
 			cfg.Features |= thermo.ThermostatFeatureMSCH
-			cfg.ScheduleTypes = []thermo.ScheduleType{{SystemMode: tdef.SystemModeHeat, NumberOfSchedules: 2, ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsSetpoints}}
+			cfg.ScheduleTypes = []tdef.ScheduleTypeStruct{{SystemMode: tdef.SystemModeHeat, NumberOfSchedules: 2, ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsSetpoints}}
 			cfg.NumberOfSchedules, cfg.NumberOfScheduleTransitions = 2, 2
 			return cfg
 		})
@@ -193,7 +193,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 			return r
 		}())
 		second := p.secondPeer(t)
-		statuses := p.writeSchedulesUnchecked(t, second, []thermo.Schedule{})
+		statuses := p.writeSchedulesUnchecked(t, second, []tdef.ScheduleStruct{})
 		if len(statuses) != 1 || statuses[0] != im.StatusInvalidInState {
 			t.Errorf("write statuses %v, want one INVALID_IN_STATE", statuses)
 		}
@@ -212,7 +212,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		decodeAtomicResponse(t, first)
 
 		second := p.secondPeer(t)
-		statuses, err := p.writePresets(ctx, second, []thermo.Preset{})
+		statuses, err := p.writePresets(ctx, second, []tdef.PresetStruct{})
 		if err != nil {
 			t.Fatal(err)
 		}

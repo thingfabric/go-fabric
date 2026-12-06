@@ -47,12 +47,12 @@ func (d *setterDelegate) AlarmsSuppressedChanged(context.Context, def.AlarmModeB
 func newSetterServer(t *testing.T, d *setterDelegate) *boolcfg.Server {
 	t.Helper()
 	srv, err := boolcfg.New(boolcfg.Config{
-		Features: boolcfg.FeatureVisual | boolcfg.FeatureAudible | boolcfg.FeatureAlarmSuppress |
-			boolcfg.FeatureSensitivityLevel,
+		Features: def.FeatureVisual | def.FeatureAudible | def.FeatureAlarmSuppress |
+			def.FeatureSensitivityLevel,
 		Optional:                   boolcfg.OptionalAlarmsEnabled | boolcfg.OptionalSensorFault,
 		SupportedSensitivityLevels: 3,
-		AlarmsSupported:            boolcfg.AlarmVisual | boolcfg.AlarmAudible,
-		AlarmsEnabled:              boolcfg.AlarmVisual | boolcfg.AlarmAudible,
+		AlarmsSupported:            def.AlarmModeVisual | def.AlarmModeAudible,
+		AlarmsEnabled:              def.AlarmModeVisual | def.AlarmModeAudible,
 		Delegate:                   d,
 	})
 	if err != nil {
@@ -70,9 +70,9 @@ func newSetterServer(t *testing.T, d *setterDelegate) *boolcfg.Server {
 func TestDelegateSetterListenerCommandCompletes(t *testing.T) {
 	t.Parallel()
 	setters := map[string]func(*boolcfg.Server) error{
-		"SetAlarmsActive": func(s *boolcfg.Server) error { return s.SetAlarmsActive(boolcfg.AlarmVisual) },
+		"SetAlarmsActive": func(s *boolcfg.Server) error { return s.SetAlarmsActive(def.AlarmModeVisual) },
 		"ClearAllAlarms":  func(s *boolcfg.Server) error { s.ClearAllAlarms(); return nil },
-		"SetSensorFault":  func(s *boolcfg.Server) error { s.SetSensorFault(boolcfg.SensorFaultGeneral); return nil },
+		"SetSensorFault":  func(s *boolcfg.Server) error { s.SetSensorFault(def.SensorFaultGeneralFault); return nil },
 		"SetCurrentSensitivityLevel": func(s *boolcfg.Server) error {
 			return s.SetCurrentSensitivityLevel(2)
 		},
@@ -84,7 +84,7 @@ func TestDelegateSetterListenerCommandCompletes(t *testing.T) {
 				d := &setterDelegate{}
 				srv := newSetterServer(t, d)
 				if name == "ClearAllAlarms" {
-					if err := srv.SetAlarmsActive(boolcfg.AlarmVisual); err != nil {
+					if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -99,11 +99,11 @@ func TestDelegateSetterListenerCommandCompletes(t *testing.T) {
 					ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
 					defer cancel()
 					_, inner = srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm,
-						def.EnableDisableAlarmRequest{AlarmsToEnableDisable: boolcfg.AlarmVisual | boolcfg.AlarmAudible})
+						def.EnableDisableAlarmRequest{AlarmsToEnableDisable: def.AlarmModeVisual | def.AlarmModeAudible})
 				})
 				start := time.Now()
 				_, err := srv.MatterInvoke(context.Background(), def.CmdEnableDisableAlarm,
-					def.EnableDisableAlarmRequest{AlarmsToEnableDisable: boolcfg.AlarmVisual})
+					def.EnableDisableAlarmRequest{AlarmsToEnableDisable: def.AlarmModeVisual})
 				if err != nil {
 					t.Fatalf("outer EnableDisableAlarm: %v", err)
 				}
@@ -116,7 +116,7 @@ func TestDelegateSetterListenerCommandCompletes(t *testing.T) {
 				if waited := time.Since(start); waited != 0 {
 					t.Errorf("outer EnableDisableAlarm returned after %v (fake clock), want at once", waited)
 				}
-				if got := srv.State().AlarmsEnabled; got != boolcfg.AlarmVisual|boolcfg.AlarmAudible {
+				if got := srv.State().AlarmsEnabled; got != def.AlarmModeVisual|def.AlarmModeAudible {
 					t.Errorf("AlarmsEnabled 0x%02X after the listener's EnableDisableAlarm(0x03)", got)
 				}
 			})
@@ -134,13 +134,13 @@ func TestSuppressAlarmOutsideSupportedAnswersWhileACommandRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := &setterDelegate{entered: make(chan struct{}), release: make(chan struct{})}
 		srv := newSetterServer(t, d)
-		if err := srv.SetAlarmsActive(boolcfg.AlarmVisual); err != nil {
+		if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil {
 			t.Fatal(err)
 		}
 		doneA := make(chan error, 1)
 		go func() {
 			_, err := srv.MatterInvoke(context.Background(), def.CmdSuppressAlarm,
-				def.SuppressAlarmRequest{AlarmsToSuppress: boolcfg.AlarmVisual})
+				def.SuppressAlarmRequest{AlarmsToSuppress: def.AlarmModeVisual})
 			doneA <- err
 		}()
 		<-d.entered

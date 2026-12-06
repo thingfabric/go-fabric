@@ -6,6 +6,11 @@ package energy
 import (
 	"testing"
 
+	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
+	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
+	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
+	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -20,15 +25,15 @@ import (
 func TestCommodityWireValue(t *testing.T) {
 	t.Parallel()
 	for name, v := range map[string]any{
-		"DayEntries":       []TariffDayEntry{{DayEntryId: 1}},
-		"DayPatterns":      []TariffDayPattern{{DayPatternId: 1}},
-		"TariffComponents": []TariffComponent{{TariffComponentId: 1}},
-		"TariffPeriods":    []TariffPeriod{{TariffComponentIds: []uint32{1}}},
-		"IndividualDays":   []TariffDay{{Date: 1}},
-		"CalendarPeriods":  []TariffCalendarPeriod{{DayPatternIds: []uint32{1}}},
-		"MeteredQuantity":  []MeteredQuantity{{Quantity: 1}},
-		"PriceForecast":    []CommodityPrice{{PeriodStart: 1}},
-		"ForecastConds":    []GridConditions{{PeriodStart: 1}},
+		"DayEntries":       []ct.DayEntryStruct{{DayEntryId: 1}},
+		"DayPatterns":      []ct.DayPatternStruct{{DayPatternId: 1}},
+		"TariffComponents": []ct.TariffComponentStruct{{TariffComponentId: 1}},
+		"TariffPeriods":    []ct.TariffPeriodStruct{{TariffComponentIds: []uint32{1}}},
+		"IndividualDays":   []ct.DayStruct{{Date: 1}},
+		"CalendarPeriods":  []ct.CalendarPeriodStruct{{DayPatternIds: []uint32{1}}},
+		"MeteredQuantity":  []commtr.MeteredQuantityStruct{{Quantity: 1}},
+		"PriceForecast":    []cp.CommodityPriceStruct{{PeriodStart: 1}},
+		"ForecastConds":    []egc.ElectricalGridConditionsStruct{{PeriodStart: 1}},
 	} {
 		got, ok := commodityWireValue(v).(spec.Encodable)
 		if !ok {
@@ -46,7 +51,7 @@ func TestCommodityWireValue(t *testing.T) {
 			t.Errorf("%s encodes as %v (%v), want an array", name, el.Type, err)
 		}
 	}
-	if v := commodityWireValue([]TariffComponent(nil)); v != nil {
+	if v := commodityWireValue([]ct.TariffComponentStruct(nil)); v != nil {
 		t.Errorf("a nil list reads as %#v, want null", v)
 	}
 	if v := commodityWireValue(uint32(7)); v != uint32(7) {

@@ -53,24 +53,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// ClusterID is the Switch cluster id (0x003B).
-const ClusterID = swdef.ClusterID
-
-// Feature is a Switch FeatureMap bit, the generated type.
-type Feature = swdef.Feature
-
-// FeatureMap bits as [Feature] values for [Config].Features. The
-// definition's conformance holds: exactly one of LS and MS; MSR only
-// without AS; MSL with MSR or AS; MSM with MSR, and mandatory with AS.
-const (
-	FeatureLS  = swdef.FeatureLatchingSwitch
-	FeatureMS  = swdef.FeatureMomentarySwitch
-	FeatureMSR = swdef.FeatureMomentarySwitchRelease
-	FeatureMSL = swdef.FeatureMomentarySwitchLongPress
-	FeatureMSM = swdef.FeatureMomentarySwitchMultiPress
-	FeatureAS  = swdef.FeatureActionSwitch
-)
-
 // The defaults of matter.js's added state (SwitchServer.ts:14-15,
 // :465-475).
 const (
@@ -98,7 +80,7 @@ var ErrPositionOutOfRange = errors.New("switch: position outside 0..NumberOfPosi
 type Config struct {
 	// Features is the FeatureMap selection; the definition's conformance
 	// is checked.
-	Features Feature
+	Features swdef.Feature
 	// Endpoint is the endpoint the events are addressed to; 0 leaves it to
 	// the bridge, which sets it at assembly ([Server.SetEndpoint]).
 	Endpoint datatype.EndpointNumber
@@ -277,7 +259,7 @@ func New(cfg Config) (*Server, error) {
 		swdef.AttrNumberOfPositions: n,
 		swdef.AttrCurrentPosition:   cfg.CurrentPosition,
 	}
-	msm := cfg.Features&FeatureMSM != 0
+	msm := cfg.Features&swdef.FeatureMomentarySwitchMultiPress != 0
 	mpm := cfg.MultiPressMax
 	if mpm == 0 {
 		mpm = DefaultMultiPressMax
@@ -297,11 +279,11 @@ func New(cfg Config) (*Server, error) {
 	s := &Server{
 		Server:                     srv,
 		clock:                      clock.Or(cfg.Clock),
-		ls:                         cfg.Features&FeatureLS != 0,
-		msr:                        cfg.Features&FeatureMSR != 0,
-		msl:                        cfg.Features&FeatureMSL != 0,
+		ls:                         cfg.Features&swdef.FeatureLatchingSwitch != 0,
+		msr:                        cfg.Features&swdef.FeatureMomentarySwitchRelease != 0,
+		msl:                        cfg.Features&swdef.FeatureMomentarySwitchLongPress != 0,
 		msm:                        msm,
-		as:                         cfg.Features&FeatureAS != 0,
+		as:                         cfg.Features&swdef.FeatureActionSwitch != 0,
 		endpoint:                   cfg.Endpoint,
 		numberOfPositions:          n,
 		multiPressMax:              mpm,

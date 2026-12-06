@@ -28,14 +28,14 @@ func TestNewServerCouplesToOnOffUnderTheFeatureOnly(t *testing.T) {
 		})
 		// A plain command executes although the OnOff port reads off:
 		// without OO there is no On/Off state to gate on.
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 120, TransitionTime: nullable(u16(0))}); err != nil {
+		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 120, TransitionTime: nullable(u16(0))}); err != nil {
 			t.Fatal(err)
 		}
 		if l := level(t, srv); l != 120 {
 			t.Errorf("MoveToLevel without OO, OnOff port off: level %d, want 120", l)
 		}
 		// A "with On/Off" command moves the level and switches nothing.
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: nullable(u16(0))}); err != nil {
+		if err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: nullable(u16(0))}); err != nil {
 			t.Fatal(err)
 		}
 		if l := level(t, srv); l != 200 {

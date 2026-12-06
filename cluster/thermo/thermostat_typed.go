@@ -73,7 +73,7 @@ var setpointKeys = map[datatype.AttributeID]struct {
 // Presets and ActivePresetHandle, which the host owns too, go through
 // [ThermostatServer.SetPresets] and [ThermostatServer.SetActivePresetHandle]
 // — validated against the preset rules and persisted through the
-// [PresetStore] under the command queue — and then Schedules and
+// [tdef.PresetStore] under the command queue — and then Schedules and
 // ActiveScheduleHandle through [ThermostatServer.SetSchedules] and
 // [ThermostatServer.SetActiveScheduleHandle], before the other attributes,
 // in that order. The limits and setpoints are judged on a candidate
@@ -339,31 +339,31 @@ func (s *ThermostatServer) setSuggestionReasonLocked(checked map[datatype.Attrib
 // presetValues are the Presets and ActivePresetHandle a
 // [ThermostatServer.SetAttributes] sets, each when given.
 type presetValues struct {
-	presets    []Preset
+	presets    []tdef.PresetStruct
 	hasPresets bool
 	handle     []byte
 	hasHandle  bool
 
 	// schedules and scheduleHandle are Schedules and ActiveScheduleHandle
 	// (MSCH), each when given.
-	schedules         []Schedule
+	schedules         []tdef.ScheduleStruct
 	hasSchedules      bool
 	scheduleHandle    []byte
 	hasScheduleHandle bool
 
 	// suggestions is ThermostatSuggestions (TSUGGEST), when given; it is
 	// set with the call's other attributes, not through a setter.
-	suggestions    []Suggestion
+	suggestions    []tdef.ThermostatSuggestionStruct
 	hasSuggestions bool
 }
 
 // suggestionsValue is a ThermostatSuggestions value as CheckSet returns it
 // (spec.List), or a host's plain slice.
-func suggestionsValue(v any) ([]Suggestion, error) {
+func suggestionsValue(v any) ([]tdef.ThermostatSuggestionStruct, error) {
 	switch x := v.(type) {
-	case spec.List[Suggestion]:
-		return []Suggestion(x), nil
-	case []Suggestion:
+	case spec.List[tdef.ThermostatSuggestionStruct]:
+		return []tdef.ThermostatSuggestionStruct(x), nil
+	case []tdef.ThermostatSuggestionStruct:
 		return x, nil
 	}
 	return nil, spec.Errorf(im.StatusConstraintError, "thermo: ThermostatSuggestions value %T is not a list of ThermostatSuggestionStruct", v)
@@ -376,7 +376,7 @@ func suggestionsValue(v any) ([]Suggestion, error) {
 // observers see only that value (ThermostatServer.ts:2296-2307 at
 // b25ed960); until it runs a read of an entry that left the list is null.
 // The caller holds s.mu and re-evaluates when it changed.
-func (s *ThermostatServer) setSuggestionsLocked(list []Suggestion, note func(id datatype.AttributeID, moved bool)) bool {
+func (s *ThermostatServer) setSuggestionsLocked(list []tdef.ThermostatSuggestionStruct, note func(id datatype.AttributeID, moved bool)) bool {
 	if bytes.Equal(encodeSuggestions(list), encodeSuggestions(s.suggest.list)) {
 		return false
 	}

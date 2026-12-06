@@ -160,13 +160,13 @@ func asBytes(v any) []byte { b, _ := v.([]byte); return b }
 func TestThreadNetworkDirectoryCluster_TestThreadNetworksList(t *testing.T) {
 	t.Parallel()
 	s, store := newDirectory(t, 0)
-	if v, _ := s.MatterRead(tdir.AttrThreadNetworks); len(v.(spec.List[netinfra.ThreadNetwork])) != 0 {
+	if v, _ := s.MatterRead(tdir.AttrThreadNetworks); len(v.(spec.List[tdir.ThreadNetworkStruct])) != 0 {
 		t.Errorf("initial ThreadNetworks %v, want empty", v)
 	}
 	storeDirectly(t, s, store, exPanID1, dataset1)
 	storeDirectly(t, s, store, exPanID2, dataset2)
 	v, _ := s.MatterRead(tdir.AttrThreadNetworks)
-	list := v.(spec.List[netinfra.ThreadNetwork])
+	list := v.(spec.List[tdir.ThreadNetworkStruct])
 	if len(list) != 2 {
 		t.Fatalf("ThreadNetworks %v, want two entries", list)
 	}
@@ -175,7 +175,7 @@ func TestThreadNetworkDirectoryCluster_TestThreadNetworksList(t *testing.T) {
 			t.Errorf("entry %+v", n)
 		}
 	}
-	want := netinfra.ThreadNetwork{ExtendedPanId: exPanID1, NetworkName: "OpenThread-5938", Channel: 15, ActiveTimestamp: 1}
+	want := tdir.ThreadNetworkStruct{ExtendedPanId: exPanID1, NetworkName: "OpenThread-5938", Channel: 15, ActiveTimestamp: 1}
 	if n := list[0]; !bytes.Equal(n.ExtendedPanId, want.ExtendedPanId) || n.NetworkName != want.NetworkName ||
 		n.Channel != want.Channel || n.ActiveTimestamp != want.ActiveTimestamp {
 		t.Errorf("first entry %+v, want %+v", n, want)

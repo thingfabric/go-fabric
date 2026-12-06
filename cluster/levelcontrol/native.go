@@ -35,7 +35,7 @@ type NativeConfig struct {
 	Clock clock.Clock
 }
 
-// NativeSource is the [LevelSource] [NewNativeSource] builds. It holds the
+// NativeSource is the [lvldef.LevelSource] [NewNativeSource] builds. It holds the
 // two writable attributes in memory and drives a [lvldef.NativeRamp].
 type NativeSource struct {
 	dev      lvldef.NativeRamp
@@ -75,11 +75,11 @@ type pendingOff struct {
 
 // Compile-time assertions.
 var (
-	_ LevelSource             = (*NativeSource)(nil)
+	_ lvldef.LevelSource      = (*NativeSource)(nil)
 	_ contract.ChangeNotifier = (*NativeSource)(nil)
 )
 
-// NewNativeSource returns the [LevelSource] of a device that ramps by
+// NewNativeSource returns the [lvldef.LevelSource] of a device that ramps by
 // itself ([lvldef.NativeRamp], with its optional [lvldef.NativeMover] and
 // [lvldef.NativeSwitcher]). It is the seam route; a device built by the
 // kit declares the ramp as levelcontroldef.Declare.Ramp instead, and the
@@ -143,7 +143,7 @@ func (n *NativeSource) quiesce() {
 	}
 }
 
-// CurrentLevel implements [LevelSource]: the device's level.
+// CurrentLevel implements [lvldef.LevelSource]: the device's level.
 func (n *NativeSource) CurrentLevel() (uint8, bool) { return n.dev.Level() }
 
 // optionsDriven is Options as the server drives it.
@@ -153,7 +153,7 @@ func (n *NativeSource) optionsDriven() uint8 {
 	return n.options
 }
 
-// OnLevel implements [LevelSource].
+// OnLevel implements [lvldef.LevelSource].
 func (n *NativeSource) OnLevel() (uint8, bool) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -180,7 +180,7 @@ func (n *NativeSource) setOptionsDriven(ctx context.Context, options uint8) erro
 	return nil
 }
 
-// SetOnLevel implements [LevelSource]; nil is null.
+// SetOnLevel implements [lvldef.LevelSource]; nil is null.
 func (n *NativeSource) SetOnLevel(ctx context.Context, level *uint8) error {
 	var v *uint8
 	if level != nil {

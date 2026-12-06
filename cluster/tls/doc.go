@@ -16,12 +16,12 @@
 // per-fabric capacities, the node-wide ids, the duplicate and dependency
 // checks, the fabric's entries leaving with the fabric — and persists them
 // through a [Store]. The key material is the host's: a
-// [CertificatePort] generates the client key pairs and their CSRs and
+// [tcmdef.CertificatePort] generates the client key pairs and their CSRs and
 // judges a certificate's validity. No TLS library enters the module; a
 // certificate's fingerprint is its SHA-256 (crypto/sha256), as chip's
 // example delegate computes it.
 //
 // A ClientManagement checks the certificates an endpoint names against the
-// node's CertificateManagement and is that server's [DependencyChecker]:
+// node's CertificateManagement and is that server's [tcmdef.DependencyChecker]:
 // a certificate a provisioned endpoint names is not removed.
 package tls

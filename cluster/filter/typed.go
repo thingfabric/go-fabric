@@ -55,19 +55,19 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 
 // productsOf is a ReplacementProductList as a host gives it — either
 // cluster's generated entries — or as the server stores it, converted
-// entry by entry to [ReplacementProduct].
-func productsOf(v any) ([]ReplacementProduct, bool) {
+// entry by entry to [hepa.ReplacementProductStruct].
+func productsOf(v any) ([]hepa.ReplacementProductStruct, bool) {
 	switch l := v.(type) {
-	case spec.List[ReplacementProduct]:
-		return []ReplacementProduct(l), true
-	case []ReplacementProduct:
+	case spec.List[hepa.ReplacementProductStruct]:
+		return []hepa.ReplacementProductStruct(l), true
+	case []hepa.ReplacementProductStruct:
 		return l, true
 	case spec.List[carbon.ReplacementProductStruct]:
 		return productsOf([]carbon.ReplacementProductStruct(l))
 	case []carbon.ReplacementProductStruct:
-		out := make([]ReplacementProduct, len(l))
+		out := make([]hepa.ReplacementProductStruct, len(l))
 		for i, e := range l {
-			out[i] = ReplacementProduct{ProductIdentifierType: hepa.ProductIdentifierTypeEnum(e.ProductIdentifierType), ProductIdentifierValue: e.ProductIdentifierValue}
+			out[i] = hepa.ReplacementProductStruct{ProductIdentifierType: hepa.ProductIdentifierTypeEnum(e.ProductIdentifierType), ProductIdentifierValue: e.ProductIdentifierValue}
 		}
 		return out, true
 	default:

@@ -18,10 +18,6 @@ import (
 
 // --- SoilMeasurement (0x0430) ------------------------------------------
 
-// ClusterSoilMeasurement is the SoilMeasurement cluster id, its generated
-// definition's.
-const ClusterSoilMeasurement = soildef.ClusterID
-
 // soilInst serves the definition's two mandatory attributes; the cluster
 // has no features, no optional attributes, commands or events.
 var soilInst = mustInstance(soildef.Definition, specserver.Selection{})
@@ -107,7 +103,7 @@ func (*SoilMeasurementServer) MatterKeepInstance() {}
 func (s *SoilMeasurementServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the SoilMeasurement cluster ID (0x0430).
-func (*SoilMeasurementServer) MatterClusterID() datatype.ClusterID { return ClusterSoilMeasurement }
+func (*SoilMeasurementServer) MatterClusterID() datatype.ClusterID { return soildef.ClusterID }
 
 // MatterRead resolves an attribute by ID (SoilMeasurementCluster.cpp
 // ReadAttribute :33-49).

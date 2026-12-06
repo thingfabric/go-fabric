@@ -40,7 +40,7 @@ func startMs(offset time.Duration) *int64 {
 	return &v
 }
 
-// memoryAuth is an [lock.AuthStore] in memory, matter.js's overridden auth
+// memoryAuth is an [lockdef.AuthStore] in memory, matter.js's overridden auth
 // store of an external backend (DoorLockServerTest.ts:1171-1179).
 type memoryAuth struct {
 	mu       sync.Mutex

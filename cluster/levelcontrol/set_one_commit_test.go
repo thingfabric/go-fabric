@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/datatype"
@@ -31,9 +33,9 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 				t.Fatal(err)
 			}
 			paritytest.SetIsOneCommit(t, "*levelcontrol.Server", srv, map[datatype.AttributeID]any{
-				levelcontrol.AttrCurrentLevel:        uint8(30),
-				levelcontrol.AttrOnLevel:             uint8(60),
-				levelcontrol.AttrStartUpCurrentLevel: uint8(7),
+				lvldef.AttrCurrentLevel:        uint8(30),
+				lvldef.AttrOnLevel:             uint8(60),
+				lvldef.AttrStartUpCurrentLevel: uint8(7),
 			})
 		})
 	}

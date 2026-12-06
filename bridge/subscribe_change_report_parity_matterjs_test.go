@@ -114,7 +114,7 @@ func (d *countingTopology) Read(ctx context.Context, p im.ConcreteAttributePath)
 func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
 		if err != nil {
 			t.Fatal(err)
 		}

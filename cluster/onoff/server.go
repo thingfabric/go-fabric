@@ -19,25 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// Feature is an OnOff FeatureMap bit, the generated type.
-type Feature = onoffdef.Feature
-
-// FeatureMap bits as [Feature] values for [Config].Features. LT and DF
-// carry "[!OFFONLY]", OFFONLY "[!(LT | DF)]"; a selection breaking either
-// is refused by [New].
-const (
-	FeatureLT      = onoffdef.FeatureLighting
-	FeatureDF      = onoffdef.FeatureDeadFrontBehavior
-	FeatureOFFONLY = onoffdef.FeatureOffOnly
-)
-
-// StartUpOnOff values (StartUpOnOffEnum).
-const (
-	StartUpOff    = onoffdef.StartUpOnOffOff
-	StartUpOn     = onoffdef.StartUpOnOffOn
-	StartUpToggle = onoffdef.StartUpOnOffToggle
-)
-
 // bootReasonSoftwareUpdateCompleted is GeneralDiagnostics
 // BootReasonEnum.SoftwareUpdateCompleted (generaldiagnostics definition,
 // value 5); matter.js does not apply StartUpOnOff after it
@@ -108,7 +89,7 @@ func (p portClock) AfterFunc(d time.Duration, f func()) func() bool {
 // Config carries the construction parameters.
 type Config struct {
 	// Features is the FeatureMap selection.
-	Features Feature
+	Features onoffdef.Feature
 	// Sink is the optional host port.
 	Sink Sink
 	// Initial holds the values the server starts with — the persisted
@@ -272,8 +253,8 @@ func (s *Server) applyStartUp() {
 		return
 	}
 	current := s.OnOff()
-	target := mode == uint8(StartUpOn)
-	if mode == uint8(StartUpToggle) {
+	target := mode == uint8(onoffdef.StartUpOnOffOn)
+	if mode == uint8(onoffdef.StartUpOnOffToggle) {
 		target = !current
 	}
 	if target != current {

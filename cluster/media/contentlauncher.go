@@ -12,14 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// ContentLauncherState is the ContentLauncher attribute state
-// (content-launcher.element.ts:31-42), the cluster's generated State,
-// served with UrlPlayback (UP): AcceptHeader, the content types the player
-// takes, defaults to the empty list (:34); SupportedStreamingProtocols to
-// none (:41).
-type ContentLauncherState = launchdef.State
-
-func contentLauncherValues(st ContentLauncherState) map[datatype.AttributeID]any {
+func contentLauncherValues(st launchdef.State) map[datatype.AttributeID]any {
 	header := st.AcceptHeader
 	if header == nil {
 		header = []string{} // the element's default, :34
@@ -30,28 +23,21 @@ func contentLauncherValues(st ContentLauncherState) map[datatype.AttributeID]any
 	}
 }
 
-// ContentLauncher is the ContentLauncher host port (the generated
-// [launchdef.ContentLauncher], the declaration's ContentLauncher):
-// LaunchContent (ContentSearch, CS, :44-54) and LaunchURL (UrlPlayback,
-// UP, :56-65), each answered by LauncherResponse (:67-71). A command whose
-// feature the selection leaves out is not accepted, implemented or not.
-type ContentLauncher = launchdef.ContentLauncher
-
 // ContentLauncherConfig carries the construction parameters of a
 // ContentLauncher server.
 type ContentLauncherConfig struct {
 	// Port carries out the commands; required.
-	Port ContentLauncher
+	Port launchdef.ContentLauncher
 	// Features is the FeatureMap (CS, UP, AS, TT, AT).
 	Features launchdef.Feature
 	// Initial is the state the server starts with.
-	Initial ContentLauncherState
+	Initial launchdef.State
 }
 
 // ContentLauncherServer is a ContentLauncher (0x050A) server.
 type ContentLauncherServer struct {
 	*specserver.Server
-	stateful[ContentLauncherState]
+	stateful[launchdef.State]
 }
 
 // NewContentLauncher builds a ContentLauncher server over cfg.Port.
@@ -62,10 +48,10 @@ func NewContentLauncher(cfg ContentLauncherConfig) (*ContentLauncherServer, erro
 	s := &ContentLauncherServer{}
 	h := handlers{}
 	port := cfg.Port
-	handleState(h, &s.stateful, launchdef.CmdLaunchContent, func(ctx context.Context, st *ContentLauncherState, req launchdef.LaunchContentRequest) (any, error) {
+	handleState(h, &s.stateful, launchdef.CmdLaunchContent, func(ctx context.Context, st *launchdef.State, req launchdef.LaunchContentRequest) (any, error) {
 		return port.LaunchContent(ctx, st, req)
 	})
-	handleState(h, &s.stateful, launchdef.CmdLaunchUrl, func(ctx context.Context, st *ContentLauncherState, req launchdef.LaunchUrlRequest) (any, error) {
+	handleState(h, &s.stateful, launchdef.CmdLaunchUrl, func(ctx context.Context, st *launchdef.State, req launchdef.LaunchUrlRequest) (any, error) {
 		return port.LaunchURL(ctx, st, req)
 	})
 	srv, err := newServer(launchdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
@@ -74,7 +60,7 @@ func NewContentLauncher(cfg ContentLauncherConfig) (*ContentLauncherServer, erro
 		return nil, fmt.Errorf("media: ContentLauncher: %w", err)
 	}
 	s.Server = srv
-	if err := s.init(srv, cfg.Initial, contentLauncherValues, ContentLauncherState.Clone, storeState[ContentLauncherState]); err != nil {
+	if err := s.init(srv, cfg.Initial, contentLauncherValues, launchdef.State.Clone, storeState[launchdef.State]); err != nil {
 		return nil, fmt.Errorf("media: ContentLauncher: %w", err)
 	}
 	return s, nil

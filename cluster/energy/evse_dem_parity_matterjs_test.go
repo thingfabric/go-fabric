@@ -24,7 +24,7 @@ import (
 func TestParityMatterJS_DeviceEnergyManagementServer(t *testing.T) {
 	t.Parallel()
 	built := 0
-	for features := range energy.DemFeature(1 << 7) {
+	for features := range dem.Feature(1 << 7) {
 		srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{Features: features, Manager: energy.NopDemManager{}})
 		if ferr := spec.CheckFeatures(dem.Definition, uint32(features)); ferr != nil {
 			if err == nil {
@@ -47,11 +47,11 @@ func TestParityMatterJS_DeviceEnergyManagementServer(t *testing.T) {
 // and without the optional attributes and StartDiagnostics.
 func TestParityMatterJS_EnergyEvseServer(t *testing.T) {
 	t.Parallel()
-	for features := range energy.EvseFeature(1 << 5) {
+	for features := range evse.Feature(1 << 5) {
 		for _, optional := range []bool{false, true} {
 			srv, err := energy.NewEnergyEvse(energy.EvseConfig{
 				Features: features, UserMaximumChargeCurrent: optional, RandomizationDelayWindow: optional,
-				ApproximateEvEfficiency: optional && features&energy.EvseFeatureChargingPreferences != 0, StartDiagnostics: optional,
+				ApproximateEvEfficiency: optional && features&evse.FeatureChargingPreferences != 0, StartDiagnostics: optional,
 			})
 			if ferr := spec.CheckFeatures(evse.Definition, uint32(features)); ferr != nil {
 				if err == nil {
@@ -74,7 +74,7 @@ func TestParityMatterJS_EnergyEvseServer(t *testing.T) {
 // part with PFR; DeviceEnergyManagement 0x050D offers DeviceEnergyManagement.
 func TestParityMatterJS_EvseDemSnapshot(t *testing.T) {
 	t.Parallel()
-	d := paritytest.ClusterSnapshot(t, energy.ClusterIDDeviceEnergyManagement)
+	d := paritytest.ClusterSnapshot(t, dem.ClusterID)
 	if d.Revision != dem.Revision {
 		t.Errorf("DeviceEnergyManagement revision %d, generated %d", d.Revision, dem.Revision)
 	}
@@ -92,7 +92,7 @@ func TestParityMatterJS_EvseDemSnapshot(t *testing.T) {
 			t.Errorf("%s %+v", name, e)
 		}
 	}
-	e := paritytest.ClusterSnapshot(t, energy.ClusterIDEnergyEvse)
+	e := paritytest.ClusterSnapshot(t, evse.ClusterID)
 	if e.Revision != evse.Revision {
 		t.Errorf("EnergyEvse revision %d, generated %d", e.Revision, evse.Revision)
 	}
@@ -107,25 +107,25 @@ func TestParityMatterJS_EvseDemSnapshot(t *testing.T) {
 	}
 	// The enum values chip's state machine names.
 	for name, v := range map[string]uint8{
-		"NotPluggedIn": uint8(energy.EvseNotPluggedIn), "PluggedInDemand": uint8(energy.EvsePluggedInDemand),
-		"PluggedInCharging": uint8(energy.EvsePluggedInCharging), "Fault": uint8(energy.EvseFaulted),
+		"NotPluggedIn": uint8(evse.StateNotPluggedIn), "PluggedInDemand": uint8(evse.StatePluggedInDemand),
+		"PluggedInCharging": uint8(evse.StatePluggedInCharging), "Fault": uint8(evse.StateFault),
 	} {
 		if !enumHas(evse.StateEnumDef, name, uint64(v)) {
 			t.Errorf("StateEnum %s is not %d", name, v)
 		}
 	}
 	for name, v := range map[string]uint8{
-		"Disabled": uint8(energy.SupplyDisabled), "ChargingEnabled": uint8(energy.SupplyChargingEnabled),
-		"DisabledError": uint8(energy.SupplyDisabledError), "DisabledDiagnostics": uint8(energy.SupplyDisabledDiagnostics),
-		"Enabled": uint8(energy.SupplyEnabled),
+		"Disabled": uint8(evse.SupplyStateDisabled), "ChargingEnabled": uint8(evse.SupplyStateChargingEnabled),
+		"DisabledError": uint8(evse.SupplyStateDisabledError), "DisabledDiagnostics": uint8(evse.SupplyStateDisabledDiagnostics),
+		"Enabled": uint8(evse.SupplyStateEnabled),
 	} {
 		if !enumHas(evse.SupplyStateEnumDef, name, uint64(v)) {
 			t.Errorf("SupplyStateEnum %s is not %d", name, v)
 		}
 	}
 	for name, v := range map[string]uint8{
-		"NoOptOut": uint8(energy.OptOutNone), "LocalOptOut": uint8(energy.OptOutLocal),
-		"GridOptOut": uint8(energy.OptOutGrid), "OptOut": uint8(energy.OptOutAll),
+		"NoOptOut": uint8(dem.OptOutStateNoOptOut), "LocalOptOut": uint8(dem.OptOutStateLocalOptOut),
+		"GridOptOut": uint8(dem.OptOutStateGridOptOut), "OptOut": uint8(dem.OptOutStateOptOut),
 	} {
 		if !enumHas(dem.OptOutStateEnumDef, name, uint64(v)) {
 			t.Errorf("OptOutStateEnum %s is not %d", name, v)
@@ -135,9 +135,9 @@ func TestParityMatterJS_EvseDemSnapshot(t *testing.T) {
 		deviceType datatype.DeviceTypeID
 		cluster    datatype.ClusterID
 	}{
-		{0x050C, energy.ClusterIDEnergyEvse},
+		{0x050C, evse.ClusterID},
 		{0x050C, 0x009D}, // EnergyEvseMode
-		{0x050D, energy.ClusterIDDeviceEnergyManagement},
+		{0x050D, dem.ClusterID},
 	} {
 		if !schema.DeviceTypeRequiresServerCluster(c.deviceType, c.cluster) {
 			t.Errorf("device type 0x%04X does not require 0x%04X", c.deviceType, c.cluster)

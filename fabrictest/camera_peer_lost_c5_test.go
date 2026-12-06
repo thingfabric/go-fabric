@@ -140,7 +140,7 @@ func TestCameraSignalToASilentRequestorEndsItsSessions(t *testing.T) {
 	if !ok {
 		t.Fatalf("the camera's WebRtcTransportProvider is %T", cam.Server(wpdef.ClusterID))
 	}
-	if err := prov.UpsertSession(camera.ProviderSession{
+	if err := prov.UpsertSession(wpdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: ctlFabric.NodeID, PeerEndpointId: ctlEp, FabricIndex: camFabric.FabricIndex, StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1},
 	}); err != nil {
@@ -150,7 +150,7 @@ func TestCameraSignalToASilentRequestorEndsItsSessions(t *testing.T) {
 	if !ok {
 		t.Fatalf("the controller's WebRtcTransportRequestor is %T", ctl.Server(wrdef.ClusterID))
 	}
-	if err := req.UpsertSession(camera.WebRTCSession{
+	if err := req.UpsertSession(wrdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: camFabric.NodeID, PeerEndpointId: camEp, FabricIndex: ctlFabric.FabricIndex, StreamUsage: wrdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1},
 	}); err != nil {

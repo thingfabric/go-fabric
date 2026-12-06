@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 
+	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
@@ -56,28 +58,28 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 			return err
 		}
 		switch id {
-		case AttrOperationalState:
+		case opdef.AttrOperationalState:
 			n, _ := uintOf(v)
 			st, setState = State(n), true //nolint:gosec // the definition checked the enum's width
-		case AttrOperationalError:
+		case opdef.AttrOperationalError:
 			e, ok := errorStateOf(v)
 			if !ok {
 				return fmt.Errorf("%w: opstate: OperationalError %T", specserver.ErrInvalidValue, v)
 			}
 			es, setErr = e, true
-		case AttrPhaseList:
+		case opdef.AttrPhaseList:
 			p, ok := stringsOf(v)
 			if !ok {
 				return fmt.Errorf("%w: opstate: PhaseList %T", specserver.ErrInvalidValue, v)
 			}
 			phases, setPhases = p, true
-		case AttrCurrentPhase:
+		case opdef.AttrCurrentPhase:
 			if n, ok := uintOf(v); ok {
 				c := uint8(n) //nolint:gosec // the definition checked uint8
 				cur = &c
 			}
 			setCur = true
-		case AttrCountdownTime:
+		case opdef.AttrCountdownTime:
 			if n, ok := uintOf(v); ok {
 				c := uint32(n) //nolint:gosec // the definition checked elapsed-s
 				count = &c
@@ -198,7 +200,7 @@ func (s *Server) emit(endpoint datatype.EndpointNumber, eventID datatype.EventID
 	if !s.inst.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", specserver.ErrNotEmitted, s.v.def.Name, eventID)
 	}
-	if eventID == EventOperationCompletion {
+	if eventID == opdef.EventOperationCompletion {
 		if code, ok := uintOf(fieldOf(data, "CompletionErrorCode")); ok && !s.v.validError(ErrorID(code)) { //nolint:gosec // the generated field is a uint8 enum
 			return fmt.Errorf("%w: 0x%02X", ErrUnknownError, code)
 		}

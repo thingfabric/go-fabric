@@ -23,7 +23,7 @@ func ptrOf[T any](v T) *T { return &v }
 func typedColorControl(t *testing.T) *ccdef.Server {
 	t.Helper()
 	srv, err := light.NewColorControl(light.ColorControlServerConfig{
-		Features:  light.ColorFeatureHueSaturation | light.ColorFeatureColorTemperature,
+		Features:  ccdef.FeatureHueSaturation | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 500, InitialMireds: 250,
 	})
 	if err != nil {

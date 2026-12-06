@@ -28,42 +28,12 @@ import (
 // ThreadBorderRouterManagementCluster.cpp at 6170af84, cited below by
 // line; the port after ThreadBorderRouterManagementDelegate.h there.
 
-// BorderRouter is the border router the servers manage and read
-// (= threadborderroutermanagementdef.BorderRouter, generated,
-// Declare.BorderRouter): connectedhomeip's
-// ThreadBorderRouterManagementDelegate (ThreadBorderRouterManagementDelegate.h:
-// 63-106) in Go, with as few methods as the rules need.
-//
-//   - BorderRouterName, BorderAgentID, ThreadVersion and InterfaceEnabled
-//     are GetBorderRouterName, GetBorderAgentId, GetThreadVersion and
-//     GetInterfaceEnabled (:69-82); an agent id that is not 16 bytes is
-//     refused (ThreadBorderRouterManagementCluster.cpp:51-54).
-//   - Dataset is GetDataset (:88): the active or the pending dataset, nil
-//     for CHIP_ERROR_NOT_FOUND (none configured).
-//   - SetActiveDataset is SetActiveDataset with its ActivateDatasetCallback
-//     (:36-46, :92-93): it returns once the border router is attached to
-//     the network (nil) or the activation failed, or when ctx ends — the
-//     server ends it when the fail-safe expires. CommitActiveDataset and
-//     RevertActiveDataset (:96, :104) run at CommissioningComplete and at
-//     the fail-safe's expiry; SetPendingDataset is SetPendingDataset
-//     (:106).
-//   - Diagnostics is what the ThreadNetworkDiagnostics server reads: chip
-//     reads its in-process OpenThread instance there
-//     (DirectThreadNetworkDiagnosticsProvider.cpp).
-//
-// chip's GetPanChangeSupported (:66) is the feature selection here (the
-// PanChange feature, [ManagementConfig].Features) and its Init (:63) the
-// server's construction. An error a method returns that carries an IM
-// status ([im.StatusCodeError]) answers a command with it, any other
-// FAILURE — chip's StatusIB(error).mStatus.
-type BorderRouter = tbrm.BorderRouter
-
 // BorderAgentIDLen is kBorderAgentIdLength
 // (ThreadBorderRouterManagementDelegate.h:31).
 const BorderAgentIDLen = 16
 
 var (
-	// ErrNoBorderRouter is a configuration without a [BorderRouter].
+	// ErrNoBorderRouter is a configuration without a [tbrm.BorderRouter].
 	ErrNoBorderRouter = errors.New("threadbr: no border router")
 	// ErrBorderAgentID is a border agent id that is not
 	// [BorderAgentIDLen] bytes: chip's CHIP_ERROR_READ_FAILED
@@ -75,7 +45,7 @@ var (
 // construction parameters.
 type ManagementConfig struct {
 	// BorderRouter is the border router the server manages; required.
-	BorderRouter BorderRouter
+	BorderRouter tbrm.BorderRouter
 	// Features is the FeatureMap selection: FeaturePanChange serves
 	// SetPendingDatasetRequest (chip reads GetPanChangeSupported,
 	// :122-125, :253-256).
@@ -106,7 +76,7 @@ type activation struct {
 
 // ManagementServer implements [contract.ClusterServer] for
 // ThreadBorderRouterManagement: the four commands with chip's checks and
-// status codes, the six attributes read from the [BorderRouter]. The
+// status codes, the six attributes read from the [tbrm.BorderRouter]. The
 // node wires the fail-safe ([ManagementServer.AttachFailSafe],
 // [ManagementServer.OnFailSafeExpired],
 // [ManagementServer.OnCommissioningComplete]), chip's
@@ -118,7 +88,7 @@ type ManagementServer struct {
 	specserver.SelfHeld
 
 	srv       *specserver.Server
-	br        BorderRouter
+	br        tbrm.BorderRouter
 	panChange bool
 	logger    *slog.Logger
 
@@ -190,7 +160,7 @@ func NewManagement(ctx context.Context, cfg ManagementConfig) (*ManagementServer
 // BorderRouter is the border router the server manages; the
 // ThreadNetworkDiagnostics and NetworkCommissioning servers of the same
 // border router read it too (ADR 0027 decision 3).
-func (s *ManagementServer) BorderRouter() BorderRouter { return s.br }
+func (s *ManagementServer) BorderRouter() tbrm.BorderRouter { return s.br }
 
 // AttachFailSafe wires the node's fail-safe: whether it is armed and for
 // which fabric (FailSafeContext::IsFailSafeArmed(accessingFabricIndex),

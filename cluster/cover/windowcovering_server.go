@@ -49,10 +49,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// ClusterRevision is the WindowCovering cluster revision of the generated
-// definition (window-covering-cluster.element.ts).
-const ClusterRevision = wcdef.Revision
-
 // ServedFeatureMap is the default FeatureMap the server serves: Lift and
 // PositionAwareLift (0x05). Its attributes are exactly those the
 // selection makes mandatory — TargetPositionLiftPercent100ths and

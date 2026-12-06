@@ -26,7 +26,7 @@ func TestSetIsOneCommit(t *testing.T) {
 	t.Parallel()
 	t.Run("CommodityPrice", func(t *testing.T) {
 		t.Parallel()
-		srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Features: energy.CommodityPriceFeatureForecasting})
+		srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Features: cp.FeatureForecasting})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -37,7 +37,7 @@ func TestSetIsOneCommit(t *testing.T) {
 	})
 	t.Run("ElectricalGridConditions", func(t *testing.T) {
 		t.Parallel()
-		srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Features: energy.GridConditionsFeatureForecasting})
+		srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Features: egc.FeatureForecasting})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,9 +68,9 @@ func TestSetIsOneCommit(t *testing.T) {
 		t.Parallel()
 		srv, _ := newDEM(t, demPFRSet, &demHost{})
 		paritytest.SetIsOneCommit(t, "*energy.DeviceEnergyManagementServer", srv, map[datatype.AttributeID]any{
-			dem.AttrEsaState:    uint8(energy.EsaStateOffline),
+			dem.AttrEsaState:    uint8(dem.ESAStateOffline),
 			dem.AttrAbsMaxPower: int64(8000000),
-			dem.AttrOptOutState: uint8(energy.OptOutLocal),
+			dem.AttrOptOutState: uint8(dem.OptOutStateLocalOptOut),
 		})
 	})
 	t.Run("EnergyEvse", func(t *testing.T) {
@@ -83,7 +83,7 @@ func TestSetIsOneCommit(t *testing.T) {
 	})
 	t.Run("EnergyPreference", func(t *testing.T) {
 		t.Parallel()
-		srv, err := energy.NewEnergyPreference(preferenceConfig(energy.PreferenceFeatureEnergyBalance | energy.PreferenceFeatureLowPowerModeSensitivity))
+		srv, err := energy.NewEnergyPreference(preferenceConfig(ep.FeatureEnergyBalance | ep.FeatureLowPowerModeSensitivity))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,9 +94,9 @@ func TestSetIsOneCommit(t *testing.T) {
 	})
 	t.Run("WaterHeaterManagement", func(t *testing.T) {
 		t.Parallel()
-		srv := newWaterHeater(t, energy.WaterHeaterFeatureEnergyManagement|energy.WaterHeaterFeatureTankPercent, &booster{})
+		srv := newWaterHeater(t, whm.FeatureEnergyManagement|whm.FeatureTankPercent, &booster{})
 		paritytest.SetIsOneCommit(t, "*energy.WaterHeaterManagementServer", srv, map[datatype.AttributeID]any{
-			whm.AttrHeatDemand:     uint8(energy.HeatSourceImmersionElement1),
+			whm.AttrHeatDemand:     uint8(whm.WaterHeaterHeatSourceImmersionElement1),
 			whm.AttrTankPercentage: uint8(55),
 			whm.AttrTankVolume:     uint16(120),
 		})

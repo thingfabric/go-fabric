@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 
+	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
+
 	"thingfabric.dev/go-fabric/client/jcm"
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -161,7 +163,7 @@ type fakeReach struct {
 	mu      sync.Mutex
 }
 
-func (r *fakeReach) ReadAdministratorFabricIndex(ctx context.Context, _ CommissionerPeer, _ datatype.EndpointNumber) (fabricIndex datatype.FabricIndex, null bool, err error) {
+func (r *fakeReach) ReadAdministratorFabricIndex(ctx context.Context, _ jfadef.Peer, _ datatype.EndpointNumber) (fabricIndex datatype.FabricIndex, null bool, err error) {
 	if r.block {
 		close(r.waiting)
 		<-ctx.Done()
@@ -170,24 +172,24 @@ func (r *fakeReach) ReadAdministratorFabricIndex(ctx context.Context, _ Commissi
 	return datatype.FabricIndex(r.adminIndex), r.null, r.readErr
 }
 
-func (r *fakeReach) ReadFabrics(context.Context, CommissionerPeer) ([]opcreds.FabricDescriptorStruct, error) {
+func (r *fakeReach) ReadFabrics(context.Context, jfadef.Peer) ([]opcreds.FabricDescriptorStruct, error) {
 	if r.fabricsErr != nil {
 		return nil, r.fabricsErr
 	}
 	return []opcreds.FabricDescriptorStruct{{RootPublicKey: r.f.rootPub, VendorId: r.f.vendorID, FabricId: r.f.fabricID, NodeId: r.f.nodeID, FabricIndex: datatype.FabricIndex(r.adminIndex)}}, nil
 }
 
-func (r *fakeReach) ReadTrustedRootCertificates(context.Context, CommissionerPeer) ([][]byte, error) {
+func (r *fakeReach) ReadTrustedRootCertificates(context.Context, jfadef.Peer) ([][]byte, error) {
 	return [][]byte{r.f.rcac}, nil
 }
 
-func (r *fakeReach) ReadNOCs(context.Context, CommissionerPeer) ([]opcreds.NOCStruct, error) {
+func (r *fakeReach) ReadNOCs(context.Context, jfadef.Peer) ([]opcreds.NOCStruct, error) {
 	n := opcreds.NOCStruct{Noc: r.f.noc, FabricIndex: datatype.FabricIndex(r.adminIndex)}
 	n.Icac.Value = r.f.icac
 	return []opcreds.NOCStruct{n}, nil
 }
 
-func (r *fakeReach) SignVIDVerification(_ context.Context, _ CommissionerPeer, fabricIndex datatype.FabricIndex, challenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
+func (r *fakeReach) SignVIDVerification(_ context.Context, _ jfadef.Peer, fabricIndex datatype.FabricIndex, challenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
 	r.mu.Lock()
 	r.signs++
 	r.mu.Unlock()

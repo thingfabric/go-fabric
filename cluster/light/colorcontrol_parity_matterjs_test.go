@@ -52,9 +52,9 @@ func TestParityMatterJS_ColorControlClusterRevision(t *testing.T) {
 	if !ok {
 		t.Fatalf("matter.js schema has no ColorControl cluster (0x%04X)", ccdef.ClusterID)
 	}
-	if light.ColorControlClusterRevision != rev {
+	if ccdef.Revision != rev {
 		t.Errorf("ColorControlClusterRevision = %d, want %d (matter.js HEAD)",
-			light.ColorControlClusterRevision, rev)
+			ccdef.Revision, rev)
 	}
 }
 

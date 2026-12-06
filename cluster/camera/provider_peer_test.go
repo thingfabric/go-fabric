@@ -90,7 +90,7 @@ func signalProvider(t *testing.T) (*camera.Provider, *fakePeers) {
 	p, _ := newProvider(t, nil)
 	peers := &fakePeers{}
 	p.AttachPeerConnector(peers)
-	if err := p.UpsertSession(camera.ProviderSession{
+	if err := p.UpsertSession(wpdef.WebRTCSessionStruct{
 		Id: 5, PeerNodeId: datatype.NodeID(sigPeerNode), PeerEndpointId: sigPeerEndpoint, FabricIndex: datatype.FabricIndex(sigPeerFabric), StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", R2-P6-par-1304)
 	}); err != nil {
@@ -125,7 +125,7 @@ func TestProviderSignalsUnknownSession(t *testing.T) {
 		"Offer":  func() error { return p.Offer(context.Background(), 6, "v=0") },
 		"Answer": func() error { return p.Answer(context.Background(), 6, "v=0") },
 		"IceCandidates": func() error {
-			return p.IceCandidates(context.Background(), 6, []camera.ProviderICECandidate{{Candidate: "c"}})
+			return p.IceCandidates(context.Background(), 6, []wpdef.ICECandidateStruct{{Candidate: "c"}})
 		},
 		"End": func() error { return p.End(context.Background(), 6, 0) },
 	} {
@@ -171,7 +171,7 @@ func TestProviderSignalsReachThePeer(t *testing.T) {
 		}
 	})
 	t.Run("IceCandidates", func(t *testing.T) {
-		in := []camera.ProviderICECandidate{
+		in := []wpdef.ICECandidateStruct{
 			{Candidate: "candidate:1", SdpMid: spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0)},
 			{Candidate: "candidate:2", SdpMid: spec.NullOf[string](), SdpmLineIndex: spec.NullOf[uint16]()},
 			// A candidate without a mid: chip :1261-1268 sends SDPMid null.

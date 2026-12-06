@@ -254,7 +254,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 
 		release()
 		wantStatus(t, settled(t, out), im.StatusNotFound)
-		if want := []refusal{{camera.Signal("offer"), 99, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
+		if want := []refusal{{wrdef.Signal("offer"), 99, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
 			t.Fatalf("refusals %+v, want %+v", f.rec.refused(), want)
 		}
 	})
@@ -293,7 +293,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 
 		f.clk.Advance(time.Second)
 		wantStatus(t, settled(t, out), im.StatusNotFound)
-		if want := []refusal{{camera.Signal("offer"), sessionID, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
+		if want := []refusal{{wrdef.Signal("offer"), sessionID, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
 			t.Fatalf("refusals %+v, want %+v", f.rec.refused(), want)
 		}
 	})
@@ -333,7 +333,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 		out := f.held(t, sessionID)
 		f.r.MatterQuiesce()
 		wantStatus(t, settled(t, out), im.StatusNotFound)
-		if want := []refusal{{camera.Signal("offer"), sessionID, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
+		if want := []refusal{{wrdef.Signal("offer"), sessionID, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
 			t.Fatalf("refusals %+v, want %+v", f.rec.refused(), want)
 		}
 	})
@@ -359,11 +359,13 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 // offerProbe is a RequestorPort that runs onOffer at the Offer.
 type offerProbe struct{ onOffer func() }
 
-func (p *offerProbe) Offer(context.Context, camera.WebRTCSession, wrdef.OfferRequest) { p.onOffer() }
-func (*offerProbe) Answer(context.Context, camera.WebRTCSession, string)              {}
-func (*offerProbe) IceCandidates(context.Context, camera.WebRTCSession, []camera.ICECandidate) {
+func (p *offerProbe) Offer(context.Context, wrdef.WebRTCSessionStruct, wrdef.OfferRequest) {
+	p.onOffer()
 }
-func (*offerProbe) End(context.Context, camera.WebRTCSession, uint8) {}
+func (*offerProbe) Answer(context.Context, wrdef.WebRTCSessionStruct, string) {}
+func (*offerProbe) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
+}
+func (*offerProbe) End(context.Context, wrdef.WebRTCSessionStruct, uint8) {}
 
 // blockNextChange makes the requestor's next change notification wait
 // until the returned release, so the change holds the requestor's table
@@ -399,7 +401,7 @@ func wait(t *testing.T, ch <-chan struct{}) {
 	receive(t, "the signal", ch)
 }
 
-func ids(sessions []camera.WebRTCSession) []uint16 {
+func ids(sessions []wrdef.WebRTCSessionStruct) []uint16 {
 	out := make([]uint16, 0, len(sessions))
 	for _, s := range sessions {
 		out = append(out, s.Id)
@@ -412,7 +414,7 @@ func ids(sessions []camera.WebRTCSession) []uint16 {
 // about the requestor's lock: Go's is the publication lock a change of
 // the table holds through its notification.
 func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:gocognit,funlen // one subtest per matter.js case
-	session := func(id uint16) camera.WebRTCSession {
+	session := func(id uint16) wrdef.WebRTCSessionStruct {
 		return makeSession(withID(id), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1))
 	}
 	t.Run("waits for another transaction that holds the requestor before an end removes the session", func(t *testing.T) { // :1211
@@ -469,7 +471,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		// One change registers 8 and removes 7, as the other transaction
 		// of :1258-1260 does.
 		go func() {
-			_ = r.SetAttributes(map[datatype.AttributeID]any{wrdef.AttrCurrentSessions: spec.List[camera.WebRTCSession]{session(8)}})
+			_ = r.SetAttributes(map[datatype.AttributeID]any{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
 		}()
 		wait(t, entered)
 		ended := goEnd(r, 7)
@@ -641,7 +643,7 @@ func TestParityMatterJS_RequestorHeldSignalsOverTheWire(t *testing.T) {
 
 		candidates := invoke(wrdef.CmdIceCandidates, wrdef.IceCandidatesRequest{
 			WebRtcSessionId: 5,
-			IceCandidates:   []camera.ICECandidate{{Candidate: "c", SdpMid: spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0)}},
+			IceCandidates:   []wrdef.ICECandidateStruct{{Candidate: "c", SdpMid: spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0)}},
 		})
 		if err := receive(t, "the candidates, not behind the held offer", candidates); err != nil {
 			t.Fatal(err)

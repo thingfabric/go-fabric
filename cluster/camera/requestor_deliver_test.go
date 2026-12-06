@@ -45,7 +45,7 @@ func (p *gatedPort) order() []string {
 	return slices.Clone(p.seq)
 }
 
-func (p *gatedPort) Offer(context.Context, camera.WebRTCSession, wrdef.OfferRequest) {
+func (p *gatedPort) Offer(context.Context, wrdef.WebRTCSessionStruct, wrdef.OfferRequest) {
 	close(p.entered)
 	<-p.gate
 	if p.inOffer != nil {
@@ -53,13 +53,13 @@ func (p *gatedPort) Offer(context.Context, camera.WebRTCSession, wrdef.OfferRequ
 	}
 	p.add("offer")
 }
-func (*gatedPort) Answer(context.Context, camera.WebRTCSession, string) {}
-func (*gatedPort) IceCandidates(context.Context, camera.WebRTCSession, []camera.ICECandidate) {
+func (*gatedPort) Answer(context.Context, wrdef.WebRTCSessionStruct, string) {}
+func (*gatedPort) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
 }
-func (p *gatedPort) End(context.Context, camera.WebRTCSession, uint8) { p.add("end") }
+func (p *gatedPort) End(context.Context, wrdef.WebRTCSessionStruct, uint8) { p.add("end") }
 
 func TestRequestorEndWaitsForSignalAtPort(t *testing.T) {
-	session := func(id uint16) camera.WebRTCSession {
+	session := func(id uint16) wrdef.WebRTCSessionStruct {
 		return makeSession(withID(id), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1))
 	}
 	t.Run("an end leaves the table unchanged while an offer for its session is at the port", func(t *testing.T) {

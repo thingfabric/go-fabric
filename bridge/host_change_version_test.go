@@ -105,7 +105,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 			epID := h.endpoints[0x010C]
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), ccdef.ClusterID)
 			set := func() {
-				srv.Set(light.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 300})
+				srv.Set(ccdef.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 300})
 				d.fire()
 			}
 			w.expect("the host's Set, then its notifier", set, ccdef.AttrColorTemperatureMireds, 1, 1)

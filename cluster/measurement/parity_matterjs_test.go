@@ -9,6 +9,20 @@ import (
 	"strings"
 	"testing"
 
+	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
+	codef "thingfabric.dev/go-fabric/cluster/spec/carbonmonoxideconcentrationmeasurement"
+	eemdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
+	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+	hchodef "thingfabric.dev/go-fabric/cluster/spec/formaldehydeconcentrationmeasurement"
+	no2def "thingfabric.dev/go-fabric/cluster/spec/nitrogendioxideconcentrationmeasurement"
+	o3def "thingfabric.dev/go-fabric/cluster/spec/ozoneconcentrationmeasurement"
+	pm10def "thingfabric.dev/go-fabric/cluster/spec/pm10concentrationmeasurement"
+	pm1def "thingfabric.dev/go-fabric/cluster/spec/pm1concentrationmeasurement"
+	pm25def "thingfabric.dev/go-fabric/cluster/spec/pm25concentrationmeasurement"
+	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
+	radondef "thingfabric.dev/go-fabric/cluster/spec/radonconcentrationmeasurement"
+	tvocdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -131,19 +145,19 @@ func (stubFloatSrc) MatterMeasurementClass() contract.MeasurementClass {
 //	packages/model/src/standard/elements/electrical-power-measurement.element.ts
 //	packages/model/src/standard/elements/concentration-measurement.element.ts
 var featureBitsByCluster = map[uint32]map[string]uint32{
-	uint32(ClusterPowerSource):               {"WIRED": 0, "BAT": 1, "RECHG": 2, "REPLC": 3},
-	uint32(ClusterElectricalEnergy):          {"IMPE": 0, "EXPE": 1, "CUME": 2, "PERE": 3, "APPE": 4, "REAE": 5},
-	uint32(ClusterElectricalPower):           {"DIRC": 0, "ALTC": 1, "POLY": 2, "HARM": 3, "PWRQ": 4},
-	uint32(ClusterCO2Concentration):          concentrationFeatureBits,
-	uint32(ClusterPM10Concentration):         concentrationFeatureBits,
-	uint32(ClusterRadonConcentration):        concentrationFeatureBits,
-	uint32(ClusterCOConcentration):           concentrationFeatureBits,
-	uint32(ClusterTVOCConcentration):         concentrationFeatureBits,
-	uint32(ClusterPM25Concentration):         concentrationFeatureBits,
-	uint32(ClusterOzoneConcentration):        concentrationFeatureBits,
-	uint32(ClusterNO2Concentration):          concentrationFeatureBits,
-	uint32(ClusterPM1Concentration):          concentrationFeatureBits,
-	uint32(ClusterFormaldehydeConcentration): concentrationFeatureBits,
+	uint32(psdef.ClusterID):    {"WIRED": 0, "BAT": 1, "RECHG": 2, "REPLC": 3},
+	uint32(eemdef.ClusterID):   {"IMPE": 0, "EXPE": 1, "CUME": 2, "PERE": 3, "APPE": 4, "REAE": 5},
+	uint32(epmdef.ClusterID):   {"DIRC": 0, "ALTC": 1, "POLY": 2, "HARM": 3, "PWRQ": 4},
+	uint32(co2def.ClusterID):   concentrationFeatureBits,
+	uint32(pm10def.ClusterID):  concentrationFeatureBits,
+	uint32(radondef.ClusterID): concentrationFeatureBits,
+	uint32(codef.ClusterID):    concentrationFeatureBits,
+	uint32(tvocdef.ClusterID):  concentrationFeatureBits,
+	uint32(pm25def.ClusterID):  concentrationFeatureBits,
+	uint32(o3def.ClusterID):    concentrationFeatureBits,
+	uint32(no2def.ClusterID):   concentrationFeatureBits,
+	uint32(pm1def.ClusterID):   concentrationFeatureBits,
+	uint32(hchodef.ClusterID):  concentrationFeatureBits,
 }
 
 // concentrationFeatureBits are the ten concentration clusters' shared

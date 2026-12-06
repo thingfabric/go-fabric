@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 
 	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	demdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
@@ -105,7 +104,7 @@ func TestEvseTriggerSession(t *testing.T) {
 		s := e.evse
 		fire(t, e, triggerEvseBasicFunctionality)
 		fire(t, e, triggerEvsePluggedIn|0x0000_0002_0000_0000) // an endpoint in the trigger is ignored
-		if s.State() != energy.EvsePluggedInNoDemand {
+		if s.State() != evsedef.StatePluggedInNoDemand {
 			t.Fatalf("State %d after plug-in", s.State())
 		}
 		req := evsedef.EnableChargingRequest{ChargingEnabledUntil: spec.NullOf[uint32](), MinimumChargeCurrent: 6000, MaximumChargeCurrent: 60000}
@@ -113,12 +112,12 @@ func TestEvseTriggerSession(t *testing.T) {
 			t.Fatal(err)
 		}
 		fire(t, e, triggerEvseChargeDemand)
-		if s.State() != energy.EvsePluggedInCharging || s.MaximumChargeCurrent() != 32000 {
+		if s.State() != evsedef.StatePluggedInCharging || s.MaximumChargeCurrent() != 32000 {
 			t.Errorf("charging: State %d, MaximumChargeCurrent %d", s.State(), s.MaximumChargeCurrent())
 		}
 		fire(t, e, triggerEvseChargeDemandClear)
 		fire(t, e, triggerEvsePluggedInClear)
-		if s.State() != energy.EvseNotPluggedIn {
+		if s.State() != evsedef.StateNotPluggedIn {
 			t.Errorf("State %d after unplug", s.State())
 		}
 		fire(t, e, triggerEvseBasicFunctionalityClear)
@@ -154,8 +153,8 @@ func TestEvseChargingSchedule(t *testing.T) {
 	fire(t, e, triggerEvseBasicFunctionality)
 	fire(t, e, triggerEvsePluggedIn)
 	hundred := uint8(100)
-	if _, err := s.MatterInvoke(context.Background(), evsedef.CmdSetTargets, evsedef.SetTargetsRequest{ChargingTargetSchedules: []energy.ChargingTargetSchedule{
-		{DayOfWeekForSequence: 0x7F, ChargingTargets: []energy.ChargingTarget{{TargetTimeMinutesPastMidnight: 1439, TargetSoC: &hundred}}},
+	if _, err := s.MatterInvoke(context.Background(), evsedef.CmdSetTargets, evsedef.SetTargetsRequest{ChargingTargetSchedules: []evsedef.ChargingTargetScheduleStruct{
+		{DayOfWeekForSequence: 0x7F, ChargingTargets: []evsedef.ChargingTargetStruct{{TargetTimeMinutesPastMidnight: 1439, TargetSoC: &hundred}}},
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -219,11 +218,11 @@ func TestDemTriggers(t *testing.T) {
 		t.Errorf("PowerAdjustRequest: %v", err)
 	}
 	fire(t, e, triggerDemUserOptOutLocalOptimization)
-	if st := d.Get().EsaState; st != energy.EsaStateOnline {
+	if st := d.Get().EsaState; st != demdef.ESAStateOnline {
 		t.Errorf("ESAState %d after the local opt-out", st)
 	}
 	fire(t, e, triggerDemUserOptOutGridOptimization)
-	if st := d.Get().OptOutState; st != energy.OptOutAll {
+	if st := d.Get().OptOutState; st != demdef.OptOutStateOptOut {
 		t.Errorf("OptOutState %d", st)
 	}
 	fire(t, e, triggerDemUserOptOutClearAll)
@@ -249,7 +248,7 @@ func TestDemTriggers(t *testing.T) {
 	f := d.Get().Forecast
 	power := int64(1000)
 	if err := invoke(demdef.CmdModifyForecastRequest, demdef.ModifyForecastRequestRequest{
-		ForecastId: f.ForecastId, SlotAdjustments: []energy.SlotAdjustment{{SlotIndex: 0, NominalPower: &power, Duration: 180}},
+		ForecastId: f.ForecastId, SlotAdjustments: []demdef.SlotAdjustmentStruct{{SlotIndex: 0, NominalPower: &power, Duration: 180}},
 		Cause: demdef.AdjustmentCauseGridOptimization,
 	}); err != nil {
 		t.Errorf("ModifyForecastRequest: %v", err)

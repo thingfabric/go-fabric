@@ -146,7 +146,7 @@ func (s *ColorControlServer) applyChanges(changes []transition.Change) error {
 }
 
 // update changes the colour state: it pushes the new colour temperature to
-// the [ColorTemperatureWriter] and the new colour to the [ColorWriter],
+// the [ccdef.ColorTemperatureWriter] and the new colour to the [ccdef.ColorWriter],
 // then makes the state the attributes' values and reports what changed —
 // the "Q" attributes by their quieter rules, the rest at once. A refused
 // value leaves every attribute where it was.
@@ -191,7 +191,7 @@ func (s *ColorControlServer) update(ctx context.Context, change func(st *colorSt
 }
 
 // write pushes what changed between prev and next to the writers.
-func (s *ColorControlServer) write(ctx context.Context, ct ColorTemperatureWriter, cw ColorWriter, prev, next colorState) error {
+func (s *ColorControlServer) write(ctx context.Context, ct ccdef.ColorTemperatureWriter, cw ccdef.ColorWriter, prev, next colorState) error {
 	if ct != nil && next.mireds != prev.mireds {
 		if err := ct.SetColorTemperatureMireds(ctx, next.mireds); err != nil {
 			return fmt.Errorf("light: ColorTemperatureMireds write-through: %w", err)
@@ -280,7 +280,7 @@ func (s *ColorControlServer) OnAttributeReport(cb func(change contract.Change)) 
 func (s *ColorControlServer) MatterSelfReportedAttributes() []datatype.AttributeID {
 	ids := append(slices.Clone(quietAttributes), ccdef.AttrRemainingTime)
 	modes := 0
-	for _, m := range []ColorMode{ColorModeHueSaturation, ColorModeXY, ColorModeColorTemperature, ColorModeEnhancedHueSaturation} {
+	for _, m := range []ccdef.EnhancedColorModeEnum{ColorModeHueSaturation, ColorModeXY, ColorModeColorTemperature, ColorModeEnhancedHueSaturation} {
 		if s.supportsColorMode(m) {
 			modes++
 		}

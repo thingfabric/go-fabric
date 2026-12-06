@@ -34,7 +34,7 @@ func TestBoundsMatchTheDefinition(t *testing.T) {
 		return a.Constraint.Max.Int
 	}
 	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
-	v, _ := srv.MatterRead(modeselect.AttrDescription)
+	v, _ := srv.MatterRead(msdef.AttrDescription)
 	if got, ok := v.(tlv.BoundedString); !ok || int64(got.MaxBytes) != maxOf("Description") {
 		t.Errorf("Description = %#v, want the bound %d", v, maxOf("Description"))
 	}
@@ -46,7 +46,7 @@ func TestChangeToModeTakesTheGeneratedRequest(t *testing.T) {
 	t.Parallel()
 	src := coffeeSource()
 	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	if _, err := srv.MatterInvoke(context.Background(), modeselect.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Fatalf("ChangeToMode: %v", err)
 	}
 	if len(src.changed) != 1 || src.changed[0] != 1 {

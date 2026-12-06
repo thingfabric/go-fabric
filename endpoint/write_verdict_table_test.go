@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 
+	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
@@ -146,7 +148,7 @@ func verdictCases() []verdictCase {
 		// CurrentSensitivityLevel write (R3-conc-3203): its own verdict.
 		{"boolcfg.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := boolcfg.New(boolcfg.Config{Features: boolcfg.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
+			s, err := boolcfg.New(boolcfg.Config{Features: boolcfgdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
 			return must(t, s, err)
 		}, boolcfgdef.AttrCurrentSensitivityLevel, uint8(2)},
 		{"cover.WindowCoveringServer", false, func(*testing.T) contract.ClusterServer {
@@ -159,7 +161,7 @@ func verdictCases() []verdictCase {
 			t.Helper()
 			s, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureOnOff})
 			return must(t, s, err)
-		}, levelcontrol.AttrOptions, uint8(1)},
+		}, levelcontroldef.AttrOptions, uint8(1)},
 		{"thermo.ThermostatServer", false, func(*testing.T) contract.ClusterServer {
 			return thermo.NewThermostatServer(thermo.ThermostatConfig{
 				Features: thermo.ThermostatFeatureHEAT, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000,
@@ -187,14 +189,14 @@ func verdictCases() []verdictCase {
 			t.Helper()
 			s, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
 				Features:        uint32(lwc.FeatureRinse),
-				SupportedRinses: []appliance.NumberOfRinses{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
+				SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
 				NumberOfRinses:  lwc.NumberOfRinsesNormal,
 			})
 			return must(t, s, err)
 		}, lwc.AttrNumberOfRinses, uint8(lwc.NumberOfRinsesExtra)},
 		{"appliance.DryerServer", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []appliance.DrynessLevel{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
+			s, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
 			return must(t, s, err)
 		}, ldc.AttrSelectedDrynessLevel, uint8(ldc.DrynessLevelExtra)},
 		{"netinfra.ThreadDirectoryServer", false, func(t *testing.T) contract.ClusterServer {
@@ -224,7 +226,7 @@ func verdictCases() []verdictCase {
 		}, smokedef.AttrSmokeSensitivityLevel, uint8(smokedef.SensitivityLow)},
 		{"onoff.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+			s, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
 			return must(t, s, err)
 		}, onoffdef.AttrOnTime, uint16(7)},
 		{"specserver.Server", false, func(t *testing.T) contract.ClusterServer {

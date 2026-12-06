@@ -27,7 +27,7 @@ import (
 // createFaceLock is createLock (DoorLockServerTest.ts:92-96) with FACE.
 func createFaceLock(t *testing.T) *lockFixture {
 	t.Helper()
-	return createLock(t, func(c *lock.DoorLockConfig) { c.Features |= lock.FeatureFACE })
+	return createLock(t, func(c *lock.DoorLockConfig) { c.Features |= lockdef.FeatureFaceCredentials })
 }
 
 // addFace is SetCredential Add of a face credential; the data is an opaque

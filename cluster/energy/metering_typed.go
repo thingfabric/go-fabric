@@ -51,7 +51,7 @@ func (s *CommodityMeteringServer) SetAttributes(values map[datatype.AttributeID]
 			if v == nil {
 				continue
 			}
-			quantities, ok := listOf[MeteredQuantity](v)
+			quantities, ok := listOf[commtr.MeteredQuantityStruct](v)
 			if !ok {
 				return fmt.Errorf("%w: CommodityMetering MeteredQuantity %T", specserver.ErrInvalidValue, v)
 			}
@@ -62,13 +62,13 @@ func (s *CommodityMeteringServer) SetAttributes(values map[datatype.AttributeID]
 			if len(quantities) > int(n) {
 				return ErrMeteringListLength
 			}
-			out := make([]MeteredQuantity, len(quantities))
+			out := make([]commtr.MeteredQuantityStruct, len(quantities))
 			for i, q := range quantities {
-				out[i] = MeteredQuantity{TariffComponentIds: append([]uint32{}, q.TariffComponentIds...), Quantity: q.Quantity}
+				out[i] = commtr.MeteredQuantityStruct{TariffComponentIds: append([]uint32{}, q.TariffComponentIds...), Quantity: q.Quantity}
 			}
 			checked[id] = out
 		case commtr.AttrTariffUnit:
-			if u, ok := v.(uint8); ok && MeteringTariffUnit(u) > commtr.TariffUnitKVAh {
+			if u, ok := v.(uint8); ok && commtr.TariffUnitEnum(u) > commtr.TariffUnitKVAh {
 				return statusError{im.StatusConstraintError, "energy: CommodityMetering: TariffUnit outside the enum"}
 			}
 		}

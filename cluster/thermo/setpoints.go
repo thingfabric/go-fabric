@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -201,11 +203,11 @@ func (s *ThermostatServer) commitSetpoints(st setpointState) []datatype.Attribut
 
 // setpointDiff lists what next changes against cur, in commitSetpoints'
 // order.
-func setpointDiff(cur, next setpointState) []SetpointChange {
-	var out []SetpointChange
+func setpointDiff(cur, next setpointState) []tdef.SetpointChange {
+	var out []tdef.SetpointChange
 	add := func(was, is int, id datatype.AttributeID) {
 		if was != is {
-			out = append(out, SetpointChange{AttrID: id, Value: int16(is)}) //nolint:gosec // reconciled values stay within the int16 absolute limits
+			out = append(out, tdef.SetpointChange{AttrID: id, Value: int16(is)}) //nolint:gosec // reconciled values stay within the int16 absolute limits
 		}
 	}
 	add(cur.minHeat, next.minHeat, thermoAttrMinHeatSetpointLimit)

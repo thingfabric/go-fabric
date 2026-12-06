@@ -223,14 +223,14 @@ func basicConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig
 func fullConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	return configBase(featAutoTEVT|thermo.ThermostatFeatureOCC|thermo.ThermostatFeaturePRES|thermo.ThermostatFeatureMSCH, func(cfg *thermo.ThermostatConfig) {
 		cfg.NumberOfPresets = 5
-		cfg.PresetTypes = []thermo.PresetType{
+		cfg.PresetTypes = []tdef.PresetTypeStruct{
 			{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 5},
 			{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 5},
 		}
-		cfg.Presets = []thermo.Preset{}
+		cfg.Presets = []tdef.PresetStruct{}
 		cfg.NumberOfSchedules, cfg.NumberOfScheduleTransitions = 5, 10
-		cfg.ScheduleTypes = []thermo.ScheduleType{autoType(5, tdef.ScheduleTypeFeaturesSupportsPresets|tdef.ScheduleTypeFeaturesSupportsSetpoints)}
-		cfg.Schedules = []thermo.Schedule{}
+		cfg.ScheduleTypes = []tdef.ScheduleTypeStruct{autoType(5, tdef.ScheduleTypeFeaturesSupportsPresets|tdef.ScheduleTypeFeaturesSupportsSetpoints)}
+		cfg.Schedules = []tdef.ScheduleStruct{}
 		for _, e := range edit {
 			e(cfg)
 		}
@@ -244,7 +244,7 @@ func (refusingSink) SetSystemMode(context.Context, uint8) error {
 	return errors.New("abandon the write")
 }
 
-func (refusingSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []thermo.SetpointChange) error {
+func (refusingSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []tdef.SetpointChange) error {
 	return errors.New("abandon the write")
 }
 
@@ -591,9 +591,9 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Helper()
 			heat, cool := int16(2100), int16(2500)
 			c := onlineEvents(t, fullConfig(func(cfg *thermo.ThermostatConfig) {
-				cfg.Presets = []thermo.Preset{
+				cfg.Presets = []tdef.PresetStruct{
 					newPreset(withHandle(filled(16, 1))),
-					newPreset(withHandle(filled(16, 2)), func(p *thermo.Preset) {
+					newPreset(withHandle(filled(16, 2)), func(p *tdef.PresetStruct) {
 						p.PresetScenario = tdef.PresetScenarioUnoccupied
 						p.HeatingSetpoint, p.CoolingSetpoint = &heat, &cool
 					}),
@@ -670,7 +670,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			stale := filled(16, 9)
 			c := onlineEvents(t, fullConfig(func(cfg *thermo.ThermostatConfig) {
-				cfg.Presets = []thermo.Preset{newPreset(withHandle(filled(16, 1)))}
+				cfg.Presets = []tdef.PresetStruct{newPreset(withHandle(filled(16, 1)))}
 				cfg.ActivePresetHandle = stale
 			}))
 			if h := c.srv.ActivePresetHandle(); h != nil {
@@ -704,7 +704,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 		t.Run("generates one event per change of the active schedule", func(t *testing.T) {
 			t.Parallel()
 			c := onlineEvents(t, fullConfig())
-			if err := c.srv.SetSchedules([]thermo.Schedule{newSchedule()}); err != nil {
+			if err := c.srv.SetSchedules([]tdef.ScheduleStruct{newSchedule()}); err != nil {
 				t.Fatal(err)
 			}
 			handle := c.srv.Schedules()[0].ScheduleHandle.Value

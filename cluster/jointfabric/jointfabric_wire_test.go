@@ -40,39 +40,43 @@ const (
 // nopSync answers every push and fetch empty.
 type nopSync struct{}
 
-func (nopSync) SyncEndpointGroupID(context.Context, datatype.NodeID, jointfabric.EndpointGroupIDEntry) error {
+func (nopSync) SyncEndpointGroupID(context.Context, datatype.NodeID, dsdef.DatastoreEndpointGroupIDEntryStruct) error {
 	return nil
 }
 
-func (nopSync) SyncNodeKeySet(context.Context, datatype.NodeID, jointfabric.NodeKeySetEntry) error {
+func (nopSync) SyncNodeKeySet(context.Context, datatype.NodeID, dsdef.DatastoreNodeKeySetEntryStruct) error {
 	return nil
 }
 
-func (nopSync) SyncBindings(context.Context, datatype.NodeID, []jointfabric.EndpointBindingEntry) error {
+func (nopSync) SyncBindings(context.Context, datatype.NodeID, []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	return nil
 }
 
-func (nopSync) SyncEndpointBindings(context.Context, datatype.NodeID, datatype.EndpointNumber, []jointfabric.EndpointBindingEntry) error {
+func (nopSync) SyncEndpointBindings(context.Context, datatype.NodeID, datatype.EndpointNumber, []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	return nil
 }
 
-func (nopSync) SyncACL(context.Context, datatype.NodeID, jointfabric.ACLEntry) error { return nil }
-
-func (nopSync) SyncACLs(context.Context, datatype.NodeID, []jointfabric.ACLEntry) error { return nil }
-
-func (nopSync) SyncGroupKeySet(context.Context, datatype.NodeID, jointfabric.GroupKeySet) error {
+func (nopSync) SyncACL(context.Context, datatype.NodeID, dsdef.DatastoreACLEntryStruct) error {
 	return nil
 }
 
-func (nopSync) FetchEndpointList(context.Context, datatype.NodeID) ([]jointfabric.EndpointEntry, error) {
+func (nopSync) SyncACLs(context.Context, datatype.NodeID, []dsdef.DatastoreACLEntryStruct) error {
+	return nil
+}
+
+func (nopSync) SyncGroupKeySet(context.Context, datatype.NodeID, dsdef.DatastoreGroupKeySetStruct) error {
+	return nil
+}
+
+func (nopSync) FetchEndpointList(context.Context, datatype.NodeID) ([]dsdef.DatastoreEndpointEntryStruct, error) {
 	return nil, nil
 }
 
-func (nopSync) FetchEndpointGroupList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]jointfabric.GroupEntry, error) {
+func (nopSync) FetchEndpointGroupList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]dsdef.DatastoreGroupInformationEntryStruct, error) {
 	return nil, nil
 }
 
-func (nopSync) FetchEndpointBindingList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]jointfabric.EndpointBindingEntry, error) {
+func (nopSync) FetchEndpointBindingList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]dsdef.DatastoreEndpointBindingEntryStruct, error) {
 	return nil, nil
 }
 
@@ -80,11 +84,11 @@ func (nopSync) FetchGroupKeySetList(context.Context, datatype.NodeID) ([]uint16,
 	return nil, nil
 }
 
-func (nopSync) FetchGroupKeySet(context.Context, datatype.NodeID, uint16) (jointfabric.GroupKeySet, error) {
-	return jointfabric.GroupKeySet{}, nil
+func (nopSync) FetchGroupKeySet(context.Context, datatype.NodeID, uint16) (dsdef.DatastoreGroupKeySetStruct, error) {
+	return dsdef.DatastoreGroupKeySetStruct{}, nil
 }
 
-func (nopSync) FetchACLList(context.Context, datatype.NodeID) ([]jointfabric.ACLEntry, error) {
+func (nopSync) FetchACLList(context.Context, datatype.NodeID) ([]dsdef.DatastoreACLEntryStruct, error) {
 	return nil, nil
 }
 

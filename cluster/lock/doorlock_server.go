@@ -23,11 +23,11 @@
 //     FACE, WDSCH, YDSCH, HDSCH) with every status matter.js answers, the
 //     LockUserChange events, auto-relock (AutoRelockTime, UnlockWithTimeout)
 //     and ExpiringUser timeouts on [clock.Clock].
-//   - The records persist through an [AuthStore] — every store.Port is one —
+//   - The records persist through an [lockdef.AuthStore] — every store.Port is one —
 //     with every credential encrypted under the node's credential key.
 //
 // The lock state comes from one of two places. A server with a
-// [StateSource] projects the host's lock (IsLocked, IsJammed) and moves it
+// [lockdef.StateSource] projects the host's lock (IsLocked, IsJammed) and moves it
 // through LockInvoke, as the module's server did before it grew users; a
 // server without one keeps LockState itself, as matter.js does, and moves
 // the lock through [DoorLockConfig].Hardware.
@@ -53,41 +53,9 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// ClusterID is the DoorLock cluster id (0x0101).
-const ClusterID = lockdef.ClusterID
-
-// Feature is a DoorLock FeatureMap bit, the generated type.
-type Feature = lockdef.Feature
-
-// FeatureMap bits as [Feature] values for [DoorLockConfig].Features. The
-// definition's conformance holds: USR needs PIN, RID, FGP or FACE. ALIRO
-// and ALBU are not served.
-//
-// FACE is served as matter.js's base server serves it: the feature is in
-// DoorLockBaseServerClass's with list (matter.js
-// packages/node/src/behaviors/door-lock/DoorLockServer.ts:86-98, :90), and
-// a face credential takes the credential paths every type without a length
-// or count attribute of its own takes — NumberOfTotalUsersSupported bounds
-// its index (:1415-1427), any data length is accepted (:1429-1445),
-// ClearCredential's wildcard clears it (:604-621). The model marks the
-// feature provisional (door-lock-cluster.element.ts:30, FACE "P, O").
-const (
-	FeaturePIN   = lockdef.FeaturePinCredential
-	FeatureRID   = lockdef.FeatureRfidCredential
-	FeatureFGP   = lockdef.FeatureFingerCredentials
-	FeatureFACE  = lockdef.FeatureFaceCredentials
-	FeatureWDSCH = lockdef.FeatureWeekDayAccessSchedules
-	FeatureDPS   = lockdef.FeatureDoorPositionSensor
-	FeatureCOTA  = lockdef.FeatureCredentialOverTheAirAccess
-	FeatureUSR   = lockdef.FeatureUser
-	FeatureYDSCH = lockdef.FeatureYearDayAccessSchedules
-	FeatureHDSCH = lockdef.FeatureHolidaySchedules
-	FeatureUBOLT = lockdef.FeatureUnbolting
-)
-
 // servedFeatures are the bits this server implements.
-const servedFeatures = FeaturePIN | FeatureRID | FeatureFGP | FeatureFACE | FeatureWDSCH | FeatureDPS |
-	FeatureCOTA | FeatureUSR | FeatureYDSCH | FeatureHDSCH | FeatureUBOLT
+const servedFeatures = lockdef.FeaturePinCredential | lockdef.FeatureRfidCredential | lockdef.FeatureFingerCredentials | lockdef.FeatureFaceCredentials | lockdef.FeatureWeekDayAccessSchedules | lockdef.FeatureDoorPositionSensor |
+	lockdef.FeatureCredentialOverTheAirAccess | lockdef.FeatureUser | lockdef.FeatureYearDayAccessSchedules | lockdef.FeatureHolidaySchedules | lockdef.FeatureUnbolting
 
 // defaultSupportedOperatingModes is matter.js's default
 // SupportedOperatingModes, { vacation, privacy, passage, alwaysSet: 2047 }
@@ -118,15 +86,6 @@ type LockOperationEvent struct {
 }
 
 var errUnknownCommand = errors.New("lock: unknown command")
-
-// StateSource is the host port DoorLockServer reads LockState from and
-// drives the lock through: the generated port (lockdef.StateSource), whose
-// doc states the contract — one declaration, as every other port of a kit
-// server is (R2-P6-api-2751, owner decision 224). A source that also
-// implements [LockOperationHandler] is called through HandleLockOperation
-// instead of LockInvoke, and a [LockOperationFailedError] names the
-// LockOperationError reason.
-type StateSource = lockdef.StateSource
 
 // Actuation is the movement a lock operation asks of the hardware:
 // matter.js DoorLockBaseServer.Actuation (DoorLockServer.ts:1525).
@@ -205,12 +164,12 @@ func (e *LockOperationFailedError) Error() string {
 type DoorLockConfig struct {
 	// Source provides live lock state and command dispatch. nil makes the
 	// server keep LockState itself and move the lock through Hardware.
-	Source StateSource
+	Source lockdef.StateSource
 
 	// Features is the FeatureMap selection; zero is none, matter.js's
 	// DoorLockServer without features. The server accepts
 	// UnlockWithTimeout whatever the selection, as matter.js's does.
-	Features Feature
+	Features lockdef.Feature
 	// Hardware moves the lock of a server without Source; nil does
 	// nothing (matter.js's default handleLockOperation).
 	Hardware LockOperationHandler
@@ -272,7 +231,7 @@ type DoorLockConfig struct {
 	Initial store.DoorLockAuth
 	// Auth persists the records; nil keeps them in memory. AuthKey names
 	// this lock's records in it.
-	Auth    AuthStore
+	Auth    lockdef.AuthStore
 	AuthKey string
 	// Cipher encrypts the stored credential data; nil is AES-128-GCM under
 	// the node's credential key ([store.SettingDoorLockCredentialKey], a
@@ -301,11 +260,11 @@ type DoorLockConfig struct {
 type DoorLockServer struct {
 	*specserver.Server
 
-	src      StateSource
+	src      lockdef.StateSource
 	hardware LockOperationHandler
 	clock    clock.Clock
 	loc      *time.Location
-	auth     AuthStore
+	auth     lockdef.AuthStore
 	authKey  string
 	cipher   Cipher
 
@@ -432,15 +391,15 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 		auth:         cfg.Auth,
 		authKey:      cfg.AuthKey,
 		cipher:       cfg.Cipher,
-		usr:          features&FeatureUSR != 0,
-		pin:          features&FeaturePIN != 0,
-		rid:          features&FeatureRID != 0,
-		fgp:          features&FeatureFGP != 0,
-		cota:         features&FeatureCOTA != 0,
-		wdsch:        features&FeatureWDSCH != 0,
-		ydsch:        features&FeatureYDSCH != 0,
-		hdsch:        features&FeatureHDSCH != 0,
-		dps:          features&FeatureDPS != 0,
+		usr:          features&lockdef.FeatureUser != 0,
+		pin:          features&lockdef.FeaturePinCredential != 0,
+		rid:          features&lockdef.FeatureRfidCredential != 0,
+		fgp:          features&lockdef.FeatureFingerCredentials != 0,
+		cota:         features&lockdef.FeatureCredentialOverTheAirAccess != 0,
+		wdsch:        features&lockdef.FeatureWeekDayAccessSchedules != 0,
+		ydsch:        features&lockdef.FeatureYearDayAccessSchedules != 0,
+		hdsch:        features&lockdef.FeatureHolidaySchedules != 0,
+		dps:          features&lockdef.FeatureDoorPositionSensor != 0,
 		expiryTimers: map[uint16]*serverTimer{},
 		base:         context.Background(),
 	}
@@ -653,9 +612,9 @@ func (s *DoorLockServer) storeCredentialKey(ctx context.Context, key []byte) err
 	return nil
 }
 
-// sourceAdapter answers LockState from a [StateSource]: NotFullyLocked
+// sourceAdapter answers LockState from a [lockdef.StateSource]: NotFullyLocked
 // while jammed, null while the state is unknown.
-type sourceAdapter struct{ src StateSource }
+type sourceAdapter struct{ src lockdef.StateSource }
 
 func (a sourceAdapter) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	if attrID != lockdef.AttrLockState {

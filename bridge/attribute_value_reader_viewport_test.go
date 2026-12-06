@@ -45,7 +45,7 @@ func TestAttributeValueReader_Viewport(t *testing.T) {
 	}
 	sensor := csdef.VideoSensorParamsStruct{SensorWidth: 1920, SensorHeight: 1080, MaxFps: 30}
 	srv, err := camera.NewAvStream(camera.AvStreamConfig{
-		Features: camera.FeatureVideo, Video: viewportPorts{},
+		Features: csdef.FeatureVideo, Video: viewportPorts{},
 		Initial: map[datatype.AttributeID]any{
 			csdef.AttrVideoSensorParams:     sensor,
 			csdef.AttrMinViewportResolution: csdef.VideoResolutionStruct{Width: 640, Height: 360},

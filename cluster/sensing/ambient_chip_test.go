@@ -37,38 +37,38 @@ import (
 )
 
 // allFeatures is kFeaturesAllForACSTest (:49-51) without SensorFusion.
-const allFeatures = sensing.FeatureHumanActivity | sensing.FeatureObjectCounting | sensing.FeatureObjectIdentification |
-	sensing.FeatureSoundIdentification | sensing.FeaturePredictedActivity
+const allFeatures = def.FeatureHumanActivity | def.FeatureObjectCounting | def.FeatureObjectIdentification |
+	def.FeatureSoundIdentification | def.FeaturePredictedActivity
 
 // tag is a standard semantic tag (no manufacturer code).
-func tag(ns sensing.Namespace, t uint8) sensing.SemanticTag {
-	return sensing.SemanticTag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: ns, Tag: t}
+func tag(ns def.Namespace, t uint8) def.Semtag {
+	return def.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: ns, Tag: t}
 }
 
 // The namespace tags the cases use (ambient-context-sensing-namespace.h).
 var (
-	haFall     = tag(sensing.NamespaceIdentifiedHumanActivity, 0x01)
-	haSleeping = tag(sensing.NamespaceIdentifiedHumanActivity, 0x02)
-	oiAdult    = tag(sensing.NamespaceIdentifiedObject, 0x01)
-	oiChild    = tag(sensing.NamespaceIdentifiedObject, 0x02)
-	audFall    = tag(sensing.NamespaceIdentifiedSound, 0x01)
-	audSnoring = tag(sensing.NamespaceIdentifiedSound, 0x02)
+	haFall     = tag(def.NamespaceIdentifiedHumanActivity, 0x01)
+	haSleeping = tag(def.NamespaceIdentifiedHumanActivity, 0x02)
+	oiAdult    = tag(def.NamespaceIdentifiedObject, 0x01)
+	oiChild    = tag(def.NamespaceIdentifiedObject, 0x02)
+	audFall    = tag(def.NamespaceIdentifiedSound, 0x01)
+	audSnoring = tag(def.NamespaceIdentifiedSound, 0x02)
 )
 
 // supportedArray is g_kACTSupportedArray (:52-77).
-func supportedArray() []sensing.SemanticTag {
-	return []sensing.SemanticTag{haFall, haSleeping, oiAdult, oiChild, audFall, audSnoring}
+func supportedArray() []def.Semtag {
+	return []def.Semtag{haFall, haSleeping, oiAdult, oiChild, audFall, audSnoring}
 }
 
 // detect is a detection of the given tags (g_kACTDetectArray, :98-111).
-func detect(tags ...sensing.SemanticTag) sensing.Detection {
-	return sensing.Detection{AmbientContextSensed: &tags}
+func detect(tags ...def.Semtag) def.AmbientContextTypeStruct {
+	return def.AmbientContextTypeStruct{AmbientContextSensed: &tags}
 }
 
 func ptr[T any](v T) *T { return &v }
 
-func limits(lo, hi, dflt uint16) *sensing.HoldTimeLimits {
-	return &sensing.HoldTimeLimits{HoldTimeMin: &lo, HoldTimeMax: &hi, HoldTimeDefault: &dflt}
+func limits(lo, hi, dflt uint16) *def.HoldTimeLimitsStruct {
+	return &def.HoldTimeLimitsStruct{HoldTimeMin: &lo, HoldTimeMax: &hi, HoldTimeDefault: &dflt}
 }
 
 func newFake() *clocktest.Fake { return clocktest.New(time.Unix(1_800_000_000, 0)) }
@@ -161,7 +161,7 @@ func TestAttributes(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("attributes %v, want %v", got, want)
 	}
-	if l := read[spec.List[sensing.SemanticTag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
+	if l := read[spec.List[def.Semtag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
 		t.Errorf("AmbientContextTypeSupported %v", l)
 	}
 	if _, ok := c.MatterRead(def.AttrObjectCount); ok { // :306-307 UnsupportedAttribute
@@ -173,7 +173,7 @@ func TestAttributes(t *testing.T) {
 	if got := read[uint16](t, c, uint32(def.AttrHoldTime)); got != sensing.DefaultHoldTimeDefault {
 		t.Errorf("HoldTime %d", got)
 	}
-	l := read[sensing.HoldTimeLimits](t, c, uint32(def.AttrHoldTimeLimits))
+	l := read[def.HoldTimeLimitsStruct](t, c, uint32(def.AttrHoldTimeLimits))
 	if *l.HoldTimeMin != sensing.DefaultHoldTimeMin || *l.HoldTimeMax != sensing.DefaultHoldTimeMax || *l.HoldTimeDefault != sensing.DefaultHoldTimeDefault {
 		t.Errorf("HoldTimeLimits %d %d %d", *l.HoldTimeMin, *l.HoldTimeMax, *l.HoldTimeDefault)
 	}
@@ -182,28 +182,28 @@ func TestAttributes(t *testing.T) {
 // TestAmbientContextTypeSupported ports :325-434.
 func TestAmbientContextTypeSupported(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{
-		Features: sensing.FeatureHumanActivity | sensing.FeatureObjectCounting | sensing.FeatureObjectIdentification | sensing.FeaturePredictedActivity,
+		Features: def.FeatureHumanActivity | def.FeatureObjectCounting | def.FeatureObjectIdentification | def.FeaturePredictedActivity,
 		Clock:    newFake(),
 	})
-	dup := []sensing.SemanticTag{haFall, haSleeping, oiAdult, oiChild, oiChild}
+	dup := []def.Semtag{haFall, haSleeping, oiAdult, oiChild, oiChild}
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &dup}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a duplicate: %v", err)
 	}
-	if l := read[spec.List[sensing.SemanticTag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
+	if l := read[spec.List[def.Semtag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
 		t.Errorf("stored after a refusal: %v", l)
 	}
-	unsupported := []sensing.SemanticTag{haFall, haSleeping, oiAdult, oiChild, audFall, audSnoring}
+	unsupported := []def.Semtag{haFall, haSleeping, oiAdult, oiChild, audFall, audSnoring}
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &unsupported}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a namespace without its feature: %v", err)
 	}
-	if l := read[spec.List[sensing.SemanticTag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
+	if l := read[spec.List[def.Semtag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
 		t.Errorf("stored after a refusal: %v", l)
 	}
-	ok := []sensing.SemanticTag{haFall, haSleeping, oiAdult, oiChild}
+	ok := []def.Semtag{haFall, haSleeping, oiAdult, oiChild}
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &ok}); err != nil {
 		t.Fatal(err)
 	}
-	if l := read[spec.List[sensing.SemanticTag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 4 {
+	if l := read[spec.List[def.Semtag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 4 {
 		t.Errorf("AmbientContextTypeSupported %v", l)
 	}
 	if err := c.AddDetection(detect(audFall)); !errors.Is(err, sensing.ErrNotSupported) { // :422-432
@@ -253,7 +253,7 @@ func TestHoldTimeAttribute(t *testing.T) {
 type persisted struct {
 	mu       sync.Mutex
 	holdTime *uint16
-	occ      *sensing.ObjectCountConfig
+	occ      *def.ObjectCountConfigStruct
 }
 
 func (p *persisted) watch(c *sensing.AmbientContext) {
@@ -307,7 +307,7 @@ func TestAmbientContextDetect(t *testing.T) {
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &sup}); err != nil {
 		t.Fatal(err)
 	}
-	if l := read[spec.List[sensing.SemanticTag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 6 {
+	if l := read[spec.List[def.Semtag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 6 {
 		t.Errorf("AmbientContextTypeSupported %v", l)
 	}
 	for _, id := range []datatype.AttributeID{def.AttrHumanActivityDetected, def.AttrObjectIdentified, def.AttrAudioContextDetected} {
@@ -321,7 +321,7 @@ func TestAmbientContextDetect(t *testing.T) {
 	if !read[bool](t, c, uint32(def.AttrHumanActivityDetected)) || clk.Pending() == 0 {
 		t.Error("not detected, or no timer armed")
 	}
-	list := read[spec.List[sensing.Detection]](t, c, uint32(def.AttrAmbientContextType))
+	list := read[spec.List[def.AmbientContextTypeStruct]](t, c, uint32(def.AttrAmbientContextType))
 	if len(list) != 1 || len(*list[0].AmbientContextSensed) != 1 {
 		t.Fatalf("AmbientContextType %v", list)
 	}
@@ -348,7 +348,7 @@ func TestSimultaneousDetectLimit(t *testing.T) {
 	if err := set(c, def.Patch{SimultaneousDetectionLimit: ptr(sensing.DefaultSimultaneousDetectionLimit + 1)}); err != nil {
 		t.Fatal(err)
 	}
-	for i, d := range []sensing.SemanticTag{haFall, oiAdult, oiChild} { // :673-677
+	for i, d := range []def.Semtag{haFall, oiAdult, oiChild} { // :673-677
 		if i > 0 {
 			clk.Advance(time.Second)
 		}
@@ -380,7 +380,7 @@ func TestObjectCount(t *testing.T) {
 		Features: allFeatures, ServeObjectCount: true, HoldTimeLimits: limits(10, 200, sensing.DefaultHoldTimeDefault),
 		HoldTime: ptr(sensing.DefaultHoldTimeDefault), Clock: clk,
 	})
-	cfg := sensing.ObjectCountConfig{CountingObject: ptr(oiAdult), ObjectCountThreshold: ptr[uint16](10)}
+	cfg := def.ObjectCountConfigStruct{CountingObject: ptr(oiAdult), ObjectCountThreshold: ptr[uint16](10)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != im.StatusConstraintError { // :727-728
 		t.Errorf("before the supported list: %v", err)
 	}
@@ -391,7 +391,7 @@ func TestObjectCount(t *testing.T) {
 	if err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
-	got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig))
+	got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig))
 	if got.CountingObject.NamespaceId != oiAdult.NamespaceId || got.CountingObject.Tag != oiAdult.Tag || *got.ObjectCountThreshold != 10 {
 		t.Errorf("ObjectCountConfig %+v", got)
 	}
@@ -435,17 +435,17 @@ func TestObjCntThresholdPersistence(t *testing.T) {
 		return c
 	}
 	c := build()
-	if got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig)); *got.ObjectCountThreshold != sensing.DefaultCountThreshold {
+	if got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig)); *got.ObjectCountThreshold != sensing.DefaultCountThreshold {
 		t.Errorf("threshold %d, want the default", *got.ObjectCountThreshold)
 	}
-	cfg := sensing.ObjectCountConfig{CountingObject: ptr(oiAdult), ObjectCountThreshold: ptr[uint16](10)}
+	cfg := def.ObjectCountConfigStruct{CountingObject: ptr(oiAdult), ObjectCountThreshold: ptr[uint16](10)}
 	if err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
-	if got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig)); *got.ObjectCountThreshold != 10 {
+	if got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig)); *got.ObjectCountThreshold != 10 {
 		t.Errorf("threshold %d", *got.ObjectCountThreshold)
 	}
-	if got := read[sensing.ObjectCountConfig](t, build(), uint32(def.AttrObjectCountConfig)); *got.ObjectCountThreshold != 10 {
+	if got := read[def.ObjectCountConfigStruct](t, build(), uint32(def.AttrObjectCountConfig)); *got.ObjectCountThreshold != 10 {
 		t.Errorf("threshold %d after the restart, want the persisted 10", *got.ObjectCountThreshold)
 	}
 }
@@ -455,20 +455,20 @@ func TestPredictActivity(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: clk})
 	now := uint32(clk.Now().Unix()) //nolint:gosec // a 2027 timestamp
-	tags := []sensing.SemanticTag{haFall, oiAdult, oiChild, audFall}
-	pa := []sensing.PredictedActivity{{
+	tags := []def.Semtag{haFall, oiAdult, oiChild, audFall}
+	pa := []def.PredictedActivityStruct{{
 		StartTimestamp: ptr(now + 10), EndTimestamp: ptr(now + 20), AmbientContextType: &tags,
 		CrowdDetected: ptr(false), CrowdCount: ptr[uint8](1), Confidence: ptr[uint8](100),
 	}}
 	if err := set(c, def.Patch{PredictedActivity: &pa}); err != nil {
 		t.Fatal(err)
 	}
-	list := read[spec.List[sensing.PredictedActivity]](t, c, uint32(def.AttrPredictedActivity))
+	list := read[spec.List[def.PredictedActivityStruct]](t, c, uint32(def.AttrPredictedActivity))
 	if len(list) != 1 {
 		t.Fatalf("PredictedActivity %v", list)
 	}
 	p := list[0]
-	if !slices.EqualFunc(*p.AmbientContextType, tags, func(a, b sensing.SemanticTag) bool { return a.NamespaceId == b.NamespaceId && a.Tag == b.Tag }) {
+	if !slices.EqualFunc(*p.AmbientContextType, tags, func(a, b def.Semtag) bool { return a.NamespaceId == b.NamespaceId && a.Tag == b.Tag }) {
 		t.Errorf("tags %v", *p.AmbientContextType)
 	}
 	if *p.StartTimestamp != now+10 || *p.EndTimestamp != now+20 || *p.CrowdDetected || *p.CrowdCount != 1 || *p.Confidence != 100 {
@@ -477,8 +477,8 @@ func TestPredictActivity(t *testing.T) {
 }
 
 // mfgTag is a manufacturer tag with an optional label.
-func mfgTag(vendor datatype.VendorID, label *string) *sensing.SemanticTag {
-	s := sensing.SemanticTag{MfgCode: spec.ValueOf(vendor), NamespaceId: sensing.NamespaceIdentifiedObject, Tag: oiAdult.Tag}
+func mfgTag(vendor datatype.VendorID, label *string) *def.Semtag {
+	s := def.Semtag{MfgCode: spec.ValueOf(vendor), NamespaceId: def.NamespaceIdentifiedObject, Tag: oiAdult.Tag}
 	if label != nil {
 		l := spec.ValueOf(*label)
 		s.Label = &l
@@ -498,11 +498,11 @@ const (
 func TestObjectCountConfigLabelOutlivesRequestBuffer(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	label := strings.Repeat("0123456789abcdef", 4)
-	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
+	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
 	if err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
-	got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig))
+	got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig))
 	if got.CountingObject.Label == nil || got.CountingObject.Label.Null || got.CountingObject.Label.Value != label {
 		t.Errorf("label %+v", got.CountingObject.Label)
 	}
@@ -512,7 +512,7 @@ func TestObjectCountConfigLabelOutlivesRequestBuffer(t *testing.T) {
 func TestObjectCountConfigRejectsOverlongLabel(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	label := strings.Repeat("a", 200)
-	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
+	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("a 200-character label: %v", err)
 	}
@@ -521,7 +521,7 @@ func TestObjectCountConfigRejectsOverlongLabel(t *testing.T) {
 // TestObjectCountConfigRequiresLabelWithMfgCode ports :1011-1029.
 func TestObjectCountConfigRequiresLabelWithMfgCode(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
-	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), nil), ObjectCountThreshold: ptr[uint16](5)}
+	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), nil), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("a MfgCode without a label: %v", err)
 	}
@@ -531,7 +531,7 @@ func TestObjectCountConfigRequiresLabelWithMfgCode(t *testing.T) {
 func TestObjectCountConfigMfgCodeOnlyChangeIsStored(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	label := "counted"
-	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
+	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); err != nil {
 		t.Fatal(err)
 	}
@@ -539,7 +539,7 @@ func TestObjectCountConfigMfgCodeOnlyChangeIsStored(t *testing.T) {
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); err != nil {
 		t.Fatal(err)
 	}
-	got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig))
+	got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig))
 	if got.CountingObject.MfgCode.Null || got.CountingObject.MfgCode.Value != datatype.VendorID(testVendor2) {
 		t.Errorf("MfgCode %+v", got.CountingObject.MfgCode)
 	}
@@ -549,7 +549,7 @@ func TestObjectCountConfigMfgCodeOnlyChangeIsStored(t *testing.T) {
 func TestObjectCountConfigLabelOnlyChangeIsStored(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	first, second := "first", "second"
-	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), &first), ObjectCountThreshold: ptr[uint16](5)}
+	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &first), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); err != nil {
 		t.Fatal(err)
 	}
@@ -557,7 +557,7 @@ func TestObjectCountConfigLabelOnlyChangeIsStored(t *testing.T) {
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); err != nil {
 		t.Fatal(err)
 	}
-	got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig))
+	got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig))
 	if got.CountingObject.Label == nil || got.CountingObject.Label.Value != second {
 		t.Errorf("label %+v", got.CountingObject.Label)
 	}

@@ -182,7 +182,7 @@ func newLockFixture(t *testing.T, cfg lock.DoorLockConfig) *lockFixture {
 func lockState() lock.DoorLockConfig {
 	locked := lockdef.LockStateLocked
 	return lock.DoorLockConfig{
-		Features:                            lock.FeatureUSR | lock.FeaturePIN,
+		Features:                            lockdef.FeatureUser | lockdef.FeaturePinCredential,
 		LockState:                           &locked,
 		LockType:                            lockdef.LockTypeDeadBolt,
 		OperatingMode:                       lockdef.OperatingModeNormal,
@@ -239,8 +239,8 @@ func scheduledUser(userType lockdef.UserTypeEnum, expiresAt *int64) store.DoorLo
 func scheduledLockState(users ...store.DoorLockUser) lock.DoorLockConfig {
 	locked := lockdef.LockStateLocked
 	return lock.DoorLockConfig{
-		Features: lock.FeaturePIN | lock.FeatureUSR | lock.FeatureCOTA | lock.FeatureUBOLT |
-			lock.FeatureWDSCH | lock.FeatureYDSCH | lock.FeatureHDSCH,
+		Features: lockdef.FeaturePinCredential | lockdef.FeatureUser | lockdef.FeatureCredentialOverTheAirAccess | lockdef.FeatureUnbolting |
+			lockdef.FeatureWeekDayAccessSchedules | lockdef.FeatureYearDayAccessSchedules | lockdef.FeatureHolidaySchedules,
 		LockState:                                &locked,
 		LockType:                                 lockdef.LockTypeOther,
 		OperatingMode:                            lockdef.OperatingModeNormal,

@@ -166,7 +166,7 @@ func TestParityMatterJS_OnOffServerTest(t *testing.T) {
 	t.Run("accepts extensions of off-only commands", func(t *testing.T) {
 		// A type-only test in matter.js; here the compile-time assertion
 		// above and an OffOnly server built with the extension.
-		if _, err := onoff.New(onoff.Config{Features: onoff.FeatureOFFONLY, Sink: myOnOffServer{}}); err != nil {
+		if _, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly, Sink: myOnOffServer{}}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -222,7 +222,7 @@ func testAsyncObservers(t *testing.T) {
 // endpoint advertises OnOffPlugInUnit — the device type is not what the
 // case checks.
 func testOffOnlyCommands(t *testing.T) {
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureOFFONLY})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly})
 	if err != nil {
 		t.Fatal(err)
 	}

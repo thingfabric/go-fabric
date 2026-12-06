@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -55,11 +57,11 @@ func TestACommandThatEndsKeepsAnotherCommandsOrigin(t *testing.T) {
 	})
 	paused := make(chan error, 1)
 	go func() {
-		_, err := srv.MatterInvoke(context.Background(), opstate.CmdPause, nil)
+		_, err := srv.MatterInvoke(context.Background(), opdef.CmdPause, nil)
 		paused <- err
 	}()
 	<-h.entered
-	if _, err := srv.MatterInvoke(context.Background(), opstate.CmdStop, nil); err != nil {
+	if _, err := srv.MatterInvoke(context.Background(), opdef.CmdStop, nil); err != nil {
 		t.Fatal(err)
 	}
 	close(h.release)

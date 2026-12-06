@@ -397,7 +397,7 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 		status := tdef.StatusSuccess
 		a := tdef.Definition.Attribute(attr)
 		switch {
-		case !im.AuthorityAt(ctx, path.Endpoint, ThermostatClusterID, s.inst.MinWritePrivilege(attr)).IsSuccess():
+		case !im.AuthorityAt(ctx, path.Endpoint, tdef.ClusterID, s.inst.MinWritePrivilege(attr)).IsSuccess():
 			status = tdef.StatusUnsupportedAccess
 		case a == nil || !a.Quality.Atomic:
 			status = tdef.StatusInvalidCommand
@@ -486,15 +486,15 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 	// The Schedules of the unit's transaction: the staged ones once they
 	// passed staging, the stored ones otherwise (persistedSchedules,
 	// ThermostatServer.ts:2051).
-	var unitSchedules []Schedule
+	var unitSchedules []tdef.ScheduleStruct
 	for i, attr := range req.AttributeRequests {
 		if attr != tdef.AttrSchedules || statuses[i].StatusCode != tdef.StatusSuccess {
 			continue
 		}
 		if v, staged := unit.staged(attr); staged {
-			unitSchedules, _ = v.([]Schedule)
+			unitSchedules, _ = v.([]tdef.ScheduleStruct)
 			if unitSchedules == nil {
-				unitSchedules = []Schedule{}
+				unitSchedules = []tdef.ScheduleStruct{}
 			}
 		}
 	}
@@ -555,7 +555,7 @@ func (s *ThermostatServer) commitAll(ctx context.Context, unit atomicStaged, att
 // and reported. A port that refuses the restore is logged; the stored
 // value is restored regardless, so the attribute reads what the
 // controller was told is still in force.
-func (s *ThermostatServer) revertAtomic(ctx context.Context, attr datatype.AttributeID, presets []Preset, schedules []Schedule) {
+func (s *ThermostatServer) revertAtomic(ctx context.Context, attr datatype.AttributeID, presets []tdef.PresetStruct, schedules []tdef.ScheduleStruct) {
 	var err error
 	switch attr {
 	case tdef.AttrPresets:
@@ -619,7 +619,7 @@ func (s *ThermostatServer) precommitAtomic(unit atomicStaged, attr datatype.Attr
 	defer s.mu.RUnlock()
 	switch attr {
 	case tdef.AttrPresets:
-		staged, _ := v.([]Preset) // writePresets stages a []Preset
+		staged, _ := v.([]tdef.PresetStruct) // writePresets stages a []Preset
 		next := deepcopy.Each(staged)
 		issued := map[string]bool{}
 		if err := s.presetRules().validatePresetWrite(next, s.presets, false, issued); err != nil {
@@ -627,13 +627,13 @@ func (s *ThermostatServer) precommitAtomic(unit atomicStaged, attr datatype.Attr
 		}
 		return normalizePresetCommit(next, s.presets, false, issued, s.activePresetHandle)
 	case tdef.AttrSchedules:
-		staged, _ := v.([]Schedule) // writeSchedules stages a []Schedule
-		if _, err := s.inst.CheckValue(tdef.AttrSchedules, spec.List[Schedule](staged), s.readLocked); err != nil {
+		staged, _ := v.([]tdef.ScheduleStruct) // writeSchedules stages a []Schedule
+		if _, err := s.inst.CheckValue(tdef.AttrSchedules, spec.List[tdef.ScheduleStruct](staged), s.readLocked); err != nil {
 			return spec.Errorf(im.StatusConstraintError, "thermo: staged Schedules: %v", err)
 		}
 		presets := s.presets
 		if pv, ok := unit.staged(tdef.AttrPresets); ok {
-			if pending, isList := pv.([]Preset); isList {
+			if pending, isList := pv.([]tdef.PresetStruct); isList {
 				presets = pending
 			}
 		}
@@ -652,7 +652,7 @@ func (s *ThermostatServer) precommitAtomic(unit atomicStaged, attr datatype.Attr
 // ones; Schedules refused when it drops a built-in or the active schedule
 // (schedules$AtomicChanged, :3009-3014, #validateScheduleCommit
 // :3056-3086).
-func (s *ThermostatServer) atomicChanged(attr datatype.AttributeID, v any, schedules []Schedule) error {
+func (s *ThermostatServer) atomicChanged(attr datatype.AttributeID, v any, schedules []tdef.ScheduleStruct) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	switch attr {
@@ -660,10 +660,10 @@ func (s *ThermostatServer) atomicChanged(attr datatype.AttributeID, v any, sched
 		if schedules == nil {
 			schedules = s.schedules
 		}
-		staged, _ := v.([]Preset)
+		staged, _ := v.([]tdef.PresetStruct)
 		return s.presetsInUseBySchedules(s.presets, staged, schedules)
 	case tdef.AttrSchedules:
-		staged, _ := v.([]Schedule)
+		staged, _ := v.([]tdef.ScheduleStruct)
 		return validateScheduleCommit(s.schedules, staged, s.activeScheduleHandle)
 	}
 	return nil
@@ -674,10 +674,10 @@ func (s *ThermostatServer) atomicChanged(attr datatype.AttributeID, v any, sched
 func (s *ThermostatServer) commitAtomic(ctx context.Context, attr datatype.AttributeID, v any) error {
 	switch attr {
 	case tdef.AttrPresets:
-		staged, _ := v.([]Preset)
+		staged, _ := v.([]tdef.PresetStruct)
 		return s.commitPresets(ctx, staged)
 	case tdef.AttrSchedules:
-		staged, _ := v.([]Schedule)
+		staged, _ := v.([]tdef.ScheduleStruct)
 		return s.commitSchedules(ctx, staged)
 	}
 	return nil

@@ -26,21 +26,21 @@ import (
 
 // modeListSource is a ModeSource serving a fixed mode list.
 type modeListSource struct {
-	modes []mattermodeselect.ModeOptionStruct
+	modes []msdef.ModeOptionStruct
 }
 
-func (modeListSource) ModeDescription() string                               { return "test" }
-func (modeListSource) ModeNamespace() (uint8, bool)                          { return 0, false }
-func (s modeListSource) SupportedModes() []mattermodeselect.ModeOptionStruct { return s.modes }
-func (modeListSource) CurrentMode() uint8                                    { return 0 }
-func (modeListSource) ChangeToMode(context.Context, uint8) error             { return nil }
+func (modeListSource) ModeDescription() string                    { return "test" }
+func (modeListSource) ModeNamespace() (uint8, bool)               { return 0, false }
+func (s modeListSource) SupportedModes() []msdef.ModeOptionStruct { return s.modes }
+func (modeListSource) CurrentMode() uint8                         { return 0 }
+func (modeListSource) ChangeToMode(context.Context, uint8) error  { return nil }
 
 // supportedModesValue is the SupportedModes value the ModeSelect server
 // reads for modes — what the bridge hands the writer.
-func supportedModesValue(t *testing.T, modes []mattermodeselect.ModeOptionStruct) im.AttributeValue {
+func supportedModesValue(t *testing.T, modes []msdef.ModeOptionStruct) im.AttributeValue {
 	t.Helper()
 	srv := mattermodeselect.NewServer(mattermodeselect.Config{Source: modeListSource{modes: modes}})
-	v, ok := srv.MatterRead(mattermodeselect.AttrSupportedModes)
+	v, ok := srv.MatterRead(msdef.AttrSupportedModes)
 	if !ok {
 		t.Fatal("SupportedModes not read")
 	}
@@ -184,12 +184,12 @@ func decodeSemanticTags(t *testing.T, d *tlv.Decoder) []decodedSemanticTag {
 func TestDefaultAttrWriter_ModeSelectSupportedModes(t *testing.T) {
 	t.Parallel()
 
-	modes := []mattermodeselect.ModeOptionStruct{
+	modes := []msdef.ModeOptionStruct{
 		{Label: "None", Mode: 0},
 		{
 			Label: "Some",
 			Mode:  1,
-			SemanticTags: []mattermodeselect.SemanticTagStruct{
+			SemanticTags: []msdef.SemanticTagStruct{
 				{MfgCode: 0x1234, Value: 9},
 				{MfgCode: 0x1234, Value: 300},
 			},
@@ -234,11 +234,11 @@ func TestDefaultAttrWriter_ModeSelectSupportedModes(t *testing.T) {
 func TestDefaultAttrWriter_ModeSelectListAsGiven(t *testing.T) {
 	t.Parallel()
 
-	modes := make([]mattermodeselect.ModeOptionStruct, msdef.Definition.Attribute(msdef.AttrSupportedModes).Constraint.Max.Int+1)
+	modes := make([]msdef.ModeOptionStruct, msdef.Definition.Attribute(msdef.AttrSupportedModes).Constraint.Max.Int+1)
 	for i := range modes {
-		modes[i] = mattermodeselect.ModeOptionStruct{Label: "m", Mode: uint8(i)} //nolint:gosec // index bounded by the 256-entry list
+		modes[i] = msdef.ModeOptionStruct{Label: "m", Mode: uint8(i)} //nolint:gosec // index bounded by the 256-entry list
 	}
-	modes[0].SemanticTags = make([]mattermodeselect.SemanticTagStruct, msdef.ModeOptionStructDef.Fields[2].Constraint.Max.Int+1)
+	modes[0].SemanticTags = make([]msdef.SemanticTagStruct, msdef.ModeOptionStructDef.Fields[2].Constraint.Max.Int+1)
 
 	got := decodeSupportedModes(t, supportedModesValue(t, modes))
 
@@ -256,7 +256,7 @@ func TestDefaultAttrWriter_ModeSelectListAsGiven(t *testing.T) {
 func TestDefaultAttrWriter_ModeSelectEmptyList(t *testing.T) {
 	t.Parallel()
 
-	got := decodeSupportedModes(t, supportedModesValue(t, []mattermodeselect.ModeOptionStruct{}))
+	got := decodeSupportedModes(t, supportedModesValue(t, []msdef.ModeOptionStruct{}))
 	if len(got) != 0 {
 		t.Errorf("decoded %d modes, want 0", len(got))
 	}

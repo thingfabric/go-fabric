@@ -28,17 +28,17 @@ import (
 // a configurable answer.
 type mockChime struct {
 	mu        sync.Mutex
-	sounds    []camera.ChimeSound
+	sounds    []chimedef.ChimeSoundStruct
 	played    []uint8
 	playErr   error
 	soundsErr error
 }
 
 func newMockChime() *mockChime {
-	return &mockChime{sounds: []camera.ChimeSound{{ChimeId: 1, Name: "Ding Dong"}, {ChimeId: 2, Name: "Ring Ring"}}}
+	return &mockChime{sounds: []chimedef.ChimeSoundStruct{{ChimeId: 1, Name: "Ding Dong"}, {ChimeId: 2, Name: "Ring Ring"}}}
 }
 
-func (m *mockChime) InstalledChimeSounds() ([]camera.ChimeSound, error) {
+func (m *mockChime) InstalledChimeSounds() ([]chimedef.ChimeSoundStruct, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.soundsErr != nil {
@@ -54,7 +54,7 @@ func (m *mockChime) PlayChimeSound(_ context.Context, id uint8) error {
 	return m.playErr
 }
 
-func newChime(t *testing.T, port camera.ChimePort, edit ...func(*camera.ChimeConfig)) *camera.Chime {
+func newChime(t *testing.T, port chimedef.ChimePort, edit ...func(*camera.ChimeConfig)) *camera.Chime {
 	t.Helper()
 	cfg := camera.ChimeConfig{Port: port}
 	for _, e := range edit {
@@ -177,15 +177,15 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 	t.Run("TestInstalledChimeSoundsLifecycle", func(t *testing.T) { // :183-213
 		m := newMockChime()
 		c := newChime(t, m)
-		got := readChime[spec.List[camera.ChimeSound]](t, c, chimedef.AttrInstalledChimeSounds)
-		if want := m.sounds; !slices.Equal([]camera.ChimeSound(got), want) {
+		got := readChime[spec.List[chimedef.ChimeSoundStruct]](t, c, chimedef.AttrInstalledChimeSounds)
+		if want := m.sounds; !slices.Equal([]chimedef.ChimeSoundStruct(got), want) {
 			t.Fatalf("InstalledChimeSounds %+v", got)
 		}
 		m.mu.Lock()
-		m.sounds = append(m.sounds, camera.ChimeSound{ChimeId: 3, Name: "New Sound"})
+		m.sounds = append(m.sounds, chimedef.ChimeSoundStruct{ChimeId: 3, Name: "New Sound"})
 		m.mu.Unlock()
-		got = readChime[spec.List[camera.ChimeSound]](t, c, chimedef.AttrInstalledChimeSounds)
-		if len(got) != 3 || got[2] != (camera.ChimeSound{ChimeId: 3, Name: "New Sound"}) {
+		got = readChime[spec.List[chimedef.ChimeSoundStruct]](t, c, chimedef.AttrInstalledChimeSounds)
+		if len(got) != 3 || got[2] != (chimedef.ChimeSoundStruct{ChimeId: 3, Name: "New Sound"}) {
 			t.Fatalf("InstalledChimeSounds %+v", got)
 		}
 	})

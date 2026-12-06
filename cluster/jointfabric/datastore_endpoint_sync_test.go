@@ -22,7 +22,7 @@ import (
 type endpointSync struct {
 	trackingSync
 	mu2       sync.Mutex
-	device    map[uint16][]EndpointBindingEntry
+	device    map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct
 	fetchErr  error
 	writes    []endpointWrite
 	writeErr  error
@@ -35,14 +35,14 @@ type endpointSync struct {
 type endpointWrite struct {
 	nodeID   datatype.NodeID
 	endpoint datatype.EndpointNumber
-	entries  []EndpointBindingEntry
+	entries  []dsdef.DatastoreEndpointBindingEntryStruct
 }
 
 func newEndpointSync() *endpointSync {
-	return &endpointSync{trackingSync: *newTrackingSync(), device: map[uint16][]EndpointBindingEntry{}}
+	return &endpointSync{trackingSync: *newTrackingSync(), device: map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct{}}
 }
 
-func (s *endpointSync) FetchEndpointBindingList(_ context.Context, _ datatype.NodeID, ep datatype.EndpointNumber) ([]EndpointBindingEntry, error) {
+func (s *endpointSync) FetchEndpointBindingList(_ context.Context, _ datatype.NodeID, ep datatype.EndpointNumber) ([]dsdef.DatastoreEndpointBindingEntryStruct, error) {
 	s.mu2.Lock()
 	defer s.mu2.Unlock()
 	s.fetchCall++
@@ -58,7 +58,7 @@ func (s *endpointSync) FetchEndpointBindingList(_ context.Context, _ datatype.No
 	return list, nil
 }
 
-func (s *endpointSync) SyncEndpointBindings(_ context.Context, nodeID datatype.NodeID, ep datatype.EndpointNumber, entries []EndpointBindingEntry) error {
+func (s *endpointSync) SyncEndpointBindings(_ context.Context, nodeID datatype.NodeID, ep datatype.EndpointNumber, entries []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	s.mu2.Lock()
 	defer s.mu2.Unlock()
 	if s.writeErr != nil {
@@ -93,10 +93,10 @@ func (s *endpointSync) lastWrite(t *testing.T) endpointWrite {
 // 6170af84); the entry commits.
 func TestEndpointBindingSyncAppendsToFetchedList(t *testing.T) {
 	s := newEndpointSync()
-	existing := BindingTarget{Node: ptr[datatype.NodeID](0x2222), Endpoint: ptr[datatype.EndpointNumber](3)}
-	s.device[1] = []EndpointBindingEntry{{EndpointId: 1, Binding: existing}}
+	existing := dsdef.DatastoreBindingTargetStruct{Node: ptr[datatype.NodeID](0x2222), Endpoint: ptr[datatype.EndpointNumber](3)}
+	s.device[1] = []dsdef.DatastoreEndpointBindingEntryStruct{{EndpointId: 1, Binding: existing}}
 	d := nodeWithEndpointSync(t, s)
-	added := BindingTarget{Node: ptr[datatype.NodeID](0x1111), Endpoint: ptr[datatype.EndpointNumber](2)}
+	added := dsdef.DatastoreBindingTargetStruct{Node: ptr[datatype.NodeID](0x1111), Endpoint: ptr[datatype.EndpointNumber](2)}
 	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, added))
 	w := s.lastWrite(t)
 	if w.nodeID != 123 || w.endpoint != 1 || len(w.entries) != 2 || !bindingMatches(w.entries[0].Binding, existing) || !bindingMatches(w.entries[1].Binding, added) {
@@ -119,13 +119,13 @@ func TestEndpointBindingSyncAppendsToFetchedList(t *testing.T) {
 func TestEndpointBindingSyncRemovesByTarget(t *testing.T) {
 	s := newEndpointSync()
 	d := nodeWithEndpointSync(t, s)
-	keep := BindingTarget{Group: ptr[datatype.GroupID](10)}
-	gone := BindingTarget{Node: ptr[datatype.NodeID](0x3333), Endpoint: ptr[datatype.EndpointNumber](1), Cluster: ptr[datatype.ClusterID](6)}
+	keep := dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](10)}
+	gone := dsdef.DatastoreBindingTargetStruct{Node: ptr[datatype.NodeID](0x3333), Endpoint: ptr[datatype.EndpointNumber](1), Cluster: ptr[datatype.ClusterID](6)}
 	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, keep))
 	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, gone))
 	// The node holds the binding twice, without list ids: both go.
 	s.mu2.Lock()
-	s.device[1] = []EndpointBindingEntry{{EndpointId: 1, Binding: keep}, {EndpointId: 1, Binding: gone}, {EndpointId: 1, Binding: gone}}
+	s.device[1] = []dsdef.DatastoreEndpointBindingEntryStruct{{EndpointId: 1, Binding: keep}, {EndpointId: 1, Binding: gone}, {EndpointId: 1, Binding: gone}}
 	s.mu2.Unlock()
 	var listID uint16
 	for _, e := range d.EndpointBindingList() {
@@ -160,7 +160,7 @@ func TestEndpointBindingSyncFetchFailureLeavesPending(t *testing.T) {
 	s := newEndpointSync()
 	s.fetchErr = errors.New("node unreachable")
 	d := nodeWithEndpointSync(t, s)
-	err := d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Group: ptr[datatype.GroupID](10)})
+	err := d.AddBindingToEndpointForNode(t.Context(), 123, 1, dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](10)})
 	if !errors.Is(err, ErrSync) || !errors.Is(err, s.fetchErr) {
 		t.Fatalf("AddBindingToEndpointForNode = %v", err)
 	}
@@ -192,7 +192,7 @@ func TestEndpointBindingSyncFetchFailureLeavesPending(t *testing.T) {
 func TestEndpointBindingSyncCommandPushesAfterAnswer(t *testing.T) {
 	s := newEndpointSync()
 	d := nodeWithEndpointSync(t, s)
-	req := dsdef.AddBindingToEndpointForNodeRequest{NodeId: 123, EndpointId: 1, Binding: BindingTarget{Group: ptr[datatype.GroupID](10)}}
+	req := dsdef.AddBindingToEndpointForNodeRequest{NodeId: 123, EndpointId: 1, Binding: dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](10)}}
 	if st := invoke(t, d, dsdef.CmdAddBindingToEndpointForNode, req); st != im.StatusSuccess {
 		t.Fatalf("AddBindingToEndpointForNode = %v", st)
 	}
@@ -211,10 +211,10 @@ func TestEndpointBindingSyncSerialisesPushesPerEndpoint(t *testing.T) {
 		s := newEndpointSync()
 		d := nodeWithEndpointSync(t, s)
 		s.release = make(chan struct{})
-		a := BindingTarget{Node: ptr[datatype.NodeID](0x1111), Endpoint: ptr[datatype.EndpointNumber](2)}
-		b := BindingTarget{Group: ptr[datatype.GroupID](10)}
+		a := dsdef.DatastoreBindingTargetStruct{Node: ptr[datatype.NodeID](0x1111), Endpoint: ptr[datatype.EndpointNumber](2)}
+		b := dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](10)}
 		errs := make(chan error, 2)
-		for _, target := range []BindingTarget{a, b} {
+		for _, target := range []dsdef.DatastoreBindingTargetStruct{a, b} {
 			go func() { errs <- d.AddBindingToEndpointForNode(t.Context(), 123, 1, target) }()
 		}
 		synctest.Wait()
@@ -229,8 +229,8 @@ func TestEndpointBindingSyncSerialisesPushesPerEndpoint(t *testing.T) {
 		mustOK(t, <-errs)
 		w := s.lastWrite(t)
 		if len(w.entries) != 2 ||
-			!slices.ContainsFunc(w.entries, func(e EndpointBindingEntry) bool { return bindingMatches(e.Binding, a) }) ||
-			!slices.ContainsFunc(w.entries, func(e EndpointBindingEntry) bool { return bindingMatches(e.Binding, b) }) {
+			!slices.ContainsFunc(w.entries, func(e dsdef.DatastoreEndpointBindingEntryStruct) bool { return bindingMatches(e.Binding, a) }) ||
+			!slices.ContainsFunc(w.entries, func(e dsdef.DatastoreEndpointBindingEntryStruct) bool { return bindingMatches(e.Binding, b) }) {
 			t.Fatalf("the node's list after two concurrent adds = %+v, want both", w.entries)
 		}
 		for _, e := range d.EndpointBindingList() {

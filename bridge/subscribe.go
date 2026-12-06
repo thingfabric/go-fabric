@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	booleanstate "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+
 	clusterpkg "thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -3491,7 +3493,7 @@ func newBooleanStateEvents(b *Bridge, ep *endpointpkg.Endpoint, pathSet []im.Con
 		}
 	}
 	for _, p := range pathSet {
-		if p.Cluster == measurement.ClusterBooleanState && p.Attribute == 0x0000 {
+		if p.Cluster == booleanstate.ClusterID && p.Attribute == 0x0000 {
 			e := &booleanStateEvents{b: b, ep: ep}
 			if v, ok := e.read(); ok {
 				e.last = &v
@@ -3511,7 +3513,7 @@ func (e *booleanStateEvents) read() (value, ok bool) {
 		if s, projected := srv.(*measurement.BooleanStateServer); projected {
 			return s.ObservedStateValue()
 		}
-		if srv.MatterClusterID() == measurement.ClusterBooleanState {
+		if srv.MatterClusterID() == booleanstate.ClusterID {
 			v, ok := srv.MatterRead(0x0000)
 			bv, isBool := v.(bool)
 			return bv, ok && isBool
@@ -3536,8 +3538,8 @@ func (e *booleanStateEvents) check() {
 	changed := e.last == nil || *e.last != v
 	e.last = &v
 	if changed {
-		e.b.MatterEmitEvent(e.ep.ID, measurement.ClusterBooleanState, 0x00,
-			measurement.BooleanStateChangeEvent{StateValue: v}, contract.EventPriorityInfo)
+		e.b.MatterEmitEvent(e.ep.ID, booleanstate.ClusterID, 0x00,
+			booleanstate.StateChangeEvent{StateValue: v}, contract.EventPriorityInfo)
 	}
 }
 
@@ -3564,11 +3566,11 @@ type occupancyEvents struct {
 // list OccupancyChanged.
 func newOccupancyEvents(b *Bridge, ep *endpointpkg.Endpoint, pathSet []im.ConcreteAttributePath) *occupancyEvents {
 	srv := projectedOccupancy(ep)
-	if srv == nil || !slices.Contains(srv.MatterEvents(), measurement.OccupancyEventChanged) {
+	if srv == nil || !slices.Contains(srv.MatterEvents(), occdef.EventOccupancyChanged) {
 		return nil
 	}
 	for _, p := range pathSet {
-		if p.Cluster == measurement.ClusterOccupancySensing && p.Attribute == 0x0000 {
+		if p.Cluster == occdef.ClusterID && p.Attribute == 0x0000 {
 			e := &occupancyEvents{b: b, ep: ep}
 			if v, ok := e.read(); ok {
 				e.last = &v
@@ -3615,8 +3617,8 @@ func (e *occupancyEvents) check() {
 	changed := e.last == nil || *e.last != v
 	e.last = &v
 	if changed {
-		e.b.MatterEmitEvent(e.ep.ID, measurement.ClusterOccupancySensing, measurement.OccupancyEventChanged,
-			measurement.OccupancyChangedEvent{Occupancy: occdef.OccupancyBitmap(v)}, contract.EventPriorityInfo)
+		e.b.MatterEmitEvent(e.ep.ID, occdef.ClusterID, occdef.EventOccupancyChanged,
+			occdef.OccupancyChangedEvent{Occupancy: occdef.OccupancyBitmap(v)}, contract.EventPriorityInfo)
 	}
 }
 
@@ -3648,7 +3650,7 @@ type electricalEnergyEvents struct {
 // the server, one change emits one event.
 func newElectricalEnergyEvents(b *Bridge, ep *endpointpkg.Endpoint, notifier contract.ChangeNotifier) *electricalEnergyEvents {
 	srv, ok := notifier.(*measurement.ElectricalEnergyServer)
-	if !ok || !slices.Contains(srv.MatterEvents(), measurement.ElectricalEnergyEventCumulativeMeasured) {
+	if !ok || !slices.Contains(srv.MatterEvents(), eemdef.EventCumulativeEnergyMeasured) {
 		return nil
 	}
 	e := &electricalEnergyEvents{b: b, ep: ep}
@@ -3667,7 +3669,7 @@ func (e *electricalEnergyEvents) read() (int64, bool) {
 			continue
 		}
 		v, _ := s.MatterRead(eemdef.AttrCumulativeEnergyImported)
-		m, isStruct := v.(measurement.EnergyMeasurementStruct)
+		m, isStruct := v.(eemdef.EnergyMeasurementStruct)
 		return m.Energy, isStruct
 	}
 	return 0, false
@@ -3689,8 +3691,8 @@ func (e *electricalEnergyEvents) check() {
 	changed := e.last == nil || *e.last != v
 	e.last = &v
 	if changed {
-		e.b.MatterEmitEvent(e.ep.ID, measurement.ClusterElectricalEnergy, measurement.ElectricalEnergyEventCumulativeMeasured,
-			measurement.CumulativeEnergyMeasuredEvent{EnergyImported: &measurement.EnergyMeasurementStruct{Energy: v}}, contract.EventPriorityInfo)
+		e.b.MatterEmitEvent(e.ep.ID, eemdef.ClusterID, eemdef.EventCumulativeEnergyMeasured,
+			eemdef.CumulativeEnergyMeasuredEvent{EnergyImported: &eemdef.EnergyMeasurementStruct{Energy: v}}, contract.EventPriorityInfo)
 	}
 }
 

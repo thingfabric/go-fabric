@@ -198,7 +198,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 
 		t.Run("clears the active preset when it adjusts a setpoint", func(t *testing.T) {
 			presetHandle := []byte{0x01}
-			cfg := thermostatConfig(5, []thermo.Preset{newPreset(withHandle(presetHandle))})
+			cfg := thermostatConfig(5, []tdef.PresetStruct{newPreset(withHandle(presetHandle))})
 			cfg.ActivePresetHandle = presetHandle
 			cfg.InitialHeatingSetpoint = 3100
 			n := createThermo(t, cfg)

@@ -36,12 +36,12 @@ var (
 // CurrentArea makes it null too.
 func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	var (
-		areas    []Area
-		mapList  []Map
+		areas    []sa.AreaStruct
+		mapList  []sa.MapStruct
 		selected []uint32
 		current  *uint32
 		end      *uint32
-		progress []Progress
+		progress []sa.ProgressStruct
 		set      = map[datatype.AttributeID]bool{}
 	)
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -52,9 +52,9 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 		ok := true
 		switch id {
 		case sa.AttrSupportedAreas:
-			areas, ok = listValue[Area](v)
+			areas, ok = listValue[sa.AreaStruct](v)
 		case sa.AttrSupportedMaps:
-			mapList, ok = listValue[Map](v)
+			mapList, ok = listValue[sa.MapStruct](v)
 		case sa.AttrSelectedAreas:
 			selected, ok = listValue[uint32](v)
 		case sa.AttrCurrentArea:
@@ -62,7 +62,7 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 		case sa.AttrEstimatedEndTime:
 			end = uint32Ptr(v)
 		case sa.AttrProgress:
-			progress, ok = listValue[Progress](v)
+			progress, ok = listValue[sa.ProgressStruct](v)
 		}
 		if !ok {
 			return fmt.Errorf("%w: servicearea: attribute 0x%04X %T", specserver.ErrInvalidValue, id, v)
@@ -88,7 +88,7 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 // setState checks and stores the list and CurrentArea values of a Set
 // under the lock, restoring the state when one is refused, and reports the
 // ones it stored.
-func (s *Server) setState(tx *changetx.Tx, set map[datatype.AttributeID]bool, areas []Area, mapList []Map, selected []uint32, current *uint32, progress []Progress) error {
+func (s *Server) setState(tx *changetx.Tx, set map[datatype.AttributeID]bool, areas []sa.AreaStruct, mapList []sa.MapStruct, selected []uint32, current *uint32, progress []sa.ProgressStruct) error {
 	s.mu.Lock()
 	oldAreas, oldMaps, oldSelected, oldCurrent, oldProgress := s.areas, s.maps, s.selected, s.current, s.progress
 	steps := []struct {

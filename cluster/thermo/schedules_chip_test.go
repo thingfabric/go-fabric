@@ -49,7 +49,7 @@ func mschConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig 
 	cfg := thermo.DefaultThermostatConfig()
 	cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureMSCH
 	perDay := uint8(2)
-	cfg.ScheduleTypes = []thermo.ScheduleType{{
+	cfg.ScheduleTypes = []tdef.ScheduleTypeStruct{{
 		SystemMode: tdef.SystemModeHeat, NumberOfSchedules: 2,
 		ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsNames | tdef.ScheduleTypeFeaturesSupportsSetpoints,
 	}}
@@ -62,23 +62,23 @@ func mschConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig 
 
 // heatTransition is chip's MakeScheduleTransition (:43-50): heating to
 // 20.00 °C at minute on day.
-func heatTransition(minute uint16, day tdef.ScheduleDayOfWeekBitmap) thermo.ScheduleTransition {
+func heatTransition(minute uint16, day tdef.ScheduleDayOfWeekBitmap) tdef.ScheduleTransitionStruct {
 	heat := int16(2000)
-	return thermo.ScheduleTransition{DayOfWeek: day, TransitionTime: minute, HeatingSetpoint: &heat}
+	return tdef.ScheduleTransitionStruct{DayOfWeek: day, TransitionTime: minute, HeatingSetpoint: &heat}
 }
 
 // builtInSchedule is chip's SeedBuiltInSchedule (ThermostatTestCommon.h:712-722)
 // with handle {b}, and one transition.
-func builtInSchedule(b byte) thermo.Schedule {
-	return thermo.Schedule{
+func builtInSchedule(b byte) tdef.ScheduleStruct {
+	return tdef.ScheduleStruct{
 		ScheduleHandle: spec.ValueOf([]byte{b}), SystemMode: tdef.SystemModeHeat,
-		Transitions: []thermo.ScheduleTransition{heatTransition(0, tdef.ScheduleDayOfWeekMonday)},
+		Transitions: []tdef.ScheduleTransitionStruct{heatTransition(0, tdef.ScheduleDayOfWeekMonday)},
 		BuiltIn:     spec.ValueOf(true),
 	}
 }
 
 // withSchedules seeds the configured schedules.
-func withSchedules(list ...thermo.Schedule) func(*thermo.ThermostatConfig) {
+func withSchedules(list ...tdef.ScheduleStruct) func(*thermo.ThermostatConfig) {
 	return func(cfg *thermo.ThermostatConfig) { cfg.Schedules = list }
 }
 
@@ -96,7 +96,7 @@ func newMSCH(t *testing.T, cfg thermo.ThermostatConfig) *thermo.ThermostatServer
 type recordingSchedulePort struct {
 	mu        sync.Mutex
 	active    [][]byte
-	commits   [][]thermo.Schedule
+	commits   [][]tdef.ScheduleStruct
 	setErr    error
 	commitErr error
 }
@@ -108,7 +108,7 @@ func (r *recordingSchedulePort) SetActiveSchedule(_ context.Context, handle []by
 	return r.setErr
 }
 
-func (r *recordingSchedulePort) CommitSchedules(_ context.Context, schedules []thermo.Schedule) error {
+func (r *recordingSchedulePort) CommitSchedules(_ context.Context, schedules []tdef.ScheduleStruct) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.commits = append(r.commits, schedules)
@@ -121,7 +121,7 @@ func (r *recordingSchedulePort) activeCalls() [][]byte {
 	return slices.Clone(r.active)
 }
 
-func (r *recordingSchedulePort) commitCalls() [][]thermo.Schedule {
+func (r *recordingSchedulePort) commitCalls() [][]tdef.ScheduleStruct {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.commits)
@@ -277,7 +277,7 @@ func TestChipReadScheduleTypesReturnsConfiguredTypes(t *testing.T) {
 	t.Parallel()
 	srv := newMSCH(t, mschConfig())
 	v, _ := srv.MatterRead(tdef.AttrScheduleTypes)
-	types, _ := v.(spec.List[thermo.ScheduleType])
+	types, _ := v.(spec.List[tdef.ScheduleTypeStruct])
 	if len(types) != 1 || types[0].SystemMode != tdef.SystemModeHeat {
 		t.Errorf("ScheduleTypes = %+v, want one Heat type", v)
 	}
@@ -285,11 +285,11 @@ func TestChipReadScheduleTypesReturnsConfiguredTypes(t *testing.T) {
 
 // chipSchedule is chip's MakeSchedule (:52-63) with a null handle and
 // BuiltIn: a new Heat schedule with one transition.
-func chipSchedule(transitions ...thermo.ScheduleTransition) thermo.Schedule {
+func chipSchedule(transitions ...tdef.ScheduleTransitionStruct) tdef.ScheduleStruct {
 	if len(transitions) == 0 {
-		transitions = []thermo.ScheduleTransition{heatTransition(0, tdef.ScheduleDayOfWeekMonday)}
+		transitions = []tdef.ScheduleTransitionStruct{heatTransition(0, tdef.ScheduleDayOfWeekMonday)}
 	}
-	return thermo.Schedule{
+	return tdef.ScheduleStruct{
 		ScheduleHandle: spec.NullOf[[]byte](), SystemMode: tdef.SystemModeHeat,
 		Transitions: transitions, BuiltIn: spec.NullOf[bool](),
 	}
@@ -303,7 +303,7 @@ func chipThermostat(t *testing.T, edit ...func(*thermo.ThermostatConfig)) *therm
 
 // chipWrite writes Schedules from q and returns the first status other
 // than SUCCESS, SUCCESS when every chunk succeeded.
-func (p *thermostatPair) chipWrite(t *testing.T, q *fabrictest.Pair, list []thermo.Schedule) im.StatusCode {
+func (p *thermostatPair) chipWrite(t *testing.T, q *fabrictest.Pair, list []tdef.ScheduleStruct) im.StatusCode {
 	t.Helper()
 	ctx := parityCtx(t)
 	ia, err := fabrictestseam.Connect(ctx, q)
@@ -313,7 +313,7 @@ func (p *thermostatPair) chipWrite(t *testing.T, q *fabrictest.Pair, list []ther
 	var statuses interaction.WriteStatuses
 	err = p.site.Run(ctx, func(ctx context.Context) error {
 		var werr error
-		statuses, werr = ia.Write(ctx, []interaction.WriteRequest{{Path: p.attrPath(tdef.AttrSchedules), Value: spec.List[thermo.Schedule](list)}}, interaction.WriteOptions{})
+		statuses, werr = ia.Write(ctx, []interaction.WriteRequest{{Path: p.attrPath(tdef.AttrSchedules), Value: spec.List[tdef.ScheduleStruct](list)}}, interaction.WriteOptions{})
 		return werr
 	})
 	if err != nil {
@@ -367,17 +367,17 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 
 	for _, c := range []struct {
 		name string
-		edit func(*thermo.Schedule)
+		edit func(*tdef.ScheduleStruct)
 	}{
-		{"AppendPendingScheduleRejectsOversizedHandle (:293)", func(s *thermo.Schedule) { s.ScheduleHandle = spec.ValueOf(make([]byte, 17)) }},
-		{"AppendPendingScheduleRejectsOversizedPresetHandle (:603)", func(s *thermo.Schedule) { h := make([]byte, 17); s.PresetHandle = &h }},
-		{"AppendPendingScheduleRejectsOversizedTransitionPresetHandle (:624)", func(s *thermo.Schedule) {
+		{"AppendPendingScheduleRejectsOversizedHandle (:293)", func(s *tdef.ScheduleStruct) { s.ScheduleHandle = spec.ValueOf(make([]byte, 17)) }},
+		{"AppendPendingScheduleRejectsOversizedPresetHandle (:603)", func(s *tdef.ScheduleStruct) { h := make([]byte, 17); s.PresetHandle = &h }},
+		{"AppendPendingScheduleRejectsOversizedTransitionPresetHandle (:624)", func(s *tdef.ScheduleStruct) {
 			h := make([]byte, 17)
 			s.Transitions[0].PresetHandle = &h
 		}},
-		{"AppendPendingScheduleRejectsInvalidSystemMode (:672)", func(s *thermo.Schedule) { s.SystemMode = 0xFF }},
-		{"AppendPendingScheduleRejectsMissingOrOutOfRangeSetpoint (:998) missing", func(s *thermo.Schedule) { s.Transitions[0].HeatingSetpoint = nil }},
-		{"AppendPendingScheduleRejectsMissingOrOutOfRangeSetpoint (:998) out of range", func(s *thermo.Schedule) {
+		{"AppendPendingScheduleRejectsInvalidSystemMode (:672)", func(s *tdef.ScheduleStruct) { s.SystemMode = 0xFF }},
+		{"AppendPendingScheduleRejectsMissingOrOutOfRangeSetpoint (:998) missing", func(s *tdef.ScheduleStruct) { s.Transitions[0].HeatingSetpoint = nil }},
+		{"AppendPendingScheduleRejectsMissingOrOutOfRangeSetpoint (:998) out of range", func(s *tdef.ScheduleStruct) {
 			v := int16(5000)
 			s.Transitions[0].HeatingSetpoint = &v
 		}},
@@ -387,7 +387,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 			p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 			sc := chipSchedule()
 			c.edit(&sc)
-			wantWrite(t, p.chipWrite(t, p.pair, []thermo.Schedule{sc}), im.StatusConstraintError)
+			wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{sc}), im.StatusConstraintError)
 		})
 	}
 
@@ -395,7 +395,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 		port := &recordingSchedulePort{}
 		p := chipThermostat(t, func(cfg *thermo.ThermostatConfig) { cfg.SchedulePort = port })
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		wantWrite(t, p.chipWrite(t, p.pair, []thermo.Schedule{chipSchedule()}), im.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), im.StatusSuccess)
 		wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusSuccess, tdef.StatusSuccess)
 		got := p.srv.Schedules()
 		if len(got) != 1 || len(got[0].ScheduleHandle.Value) != 16 {
@@ -410,7 +410,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 		port := &recordingSchedulePort{}
 		p := chipThermostat(t, withSchedules(builtInSchedule(0x01)), func(cfg *thermo.ThermostatConfig) { cfg.SchedulePort = port })
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		wantWrite(t, p.chipWrite(t, p.pair, []thermo.Schedule{builtInSchedule(0x01), chipSchedule()}), im.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{builtInSchedule(0x01), chipSchedule()}), im.StatusSuccess)
 		if r := p.atomic(t, p.pair, rollbackWrite, schedulesAttribute); r.StatusCode != tdef.StatusSuccess {
 			t.Fatalf("RollbackWrite answered %+v", r)
 		}
@@ -425,7 +425,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 	t.Run("ReadSchedulesDuringAtomicWriteReturnsPendingList (:533)", func(t *testing.T) {
 		p := chipThermostat(t)
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		wantWrite(t, p.chipWrite(t, p.pair, []thermo.Schedule{chipSchedule()}), im.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), im.StatusSuccess)
 		if pending := p.readSchedules(t, p.pair); len(pending) != 1 {
 			t.Errorf("pending %+v, want one schedule", pending)
 		}
@@ -440,14 +440,14 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 		p := chipThermostat(t)
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 		q := p.secondPeer(t)
-		wantWrite(t, p.chipWrite(t, q, []thermo.Schedule{chipSchedule()}), im.StatusInvalidInState)
+		wantWrite(t, p.chipWrite(t, q, []tdef.ScheduleStruct{chipSchedule()}), im.StatusInvalidInState)
 	})
 
 	t.Run("AppendItemListOperationAppendsSingleSchedule (:581)", func(t *testing.T) {
 		p := chipThermostat(t)
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		wantWrite(t, p.chipWrite(t, p.pair, []thermo.Schedule{}), im.StatusSuccess)
-		wantWrite(t, p.chipWrite(t, p.pair, []thermo.Schedule{chipSchedule(), chipSchedule()}), im.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{}), im.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule(), chipSchedule()}), im.StatusSuccess)
 		if pending := p.readSchedules(t, p.pair); len(pending) != 2 {
 			t.Errorf("pending %+v, want two schedules", pending)
 		}
@@ -458,7 +458,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 		p := chipThermostat(t, func(cfg *thermo.ThermostatConfig) { cfg.SchedulePort = port })
 		changes := recordThermostatChanges(p.srv)
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-		wantWrite(t, p.chipWrite(t, p.pair, []thermo.Schedule{chipSchedule()}), im.StatusSuccess)
+		wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), im.StatusSuccess)
 		wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusFailure, tdef.StatusFailure)
 		if got := p.srv.Schedules(); len(got) != 0 {
 			t.Errorf("schedules %+v after a refused commit", got)

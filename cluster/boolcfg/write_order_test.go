@@ -25,7 +25,7 @@ func TestWrittenSensitivityFollowsTheServersState(t *testing.T) {
 	for _, write := range []string{"MatterWrite", "MatterWriteChanged"} {
 		t.Run(write, func(t *testing.T) {
 			t.Parallel()
-			s, err := boolcfg.New(boolcfg.Config{Features: boolcfg.FeatureSensitivityLevel, SupportedSensitivityLevels: 4})
+			s, err := boolcfg.New(boolcfg.Config{Features: def.FeatureSensitivityLevel, SupportedSensitivityLevels: 4})
 			if err != nil {
 				t.Fatal(err)
 			}

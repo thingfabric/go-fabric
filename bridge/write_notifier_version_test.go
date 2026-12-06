@@ -365,7 +365,7 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 	t.Run("OnOff OnTime, the endpoint source notifies after the write", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+			srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
 			if err != nil {
 				t.Fatal(err)
 			}

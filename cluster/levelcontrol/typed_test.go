@@ -281,26 +281,26 @@ func TestSetAttributesReportsWhatChanged(t *testing.T) {
 				reports  int // change reports the set makes
 				reported []datatype.AttributeID
 			}{
-				{"CurrentLevel alone", map[datatype.AttributeID]any{levelcontrol.AttrCurrentLevel: uint8(20)}, 1, []datatype.AttributeID{levelcontrol.AttrCurrentLevel}},
-				{"OnLevel alone", map[datatype.AttributeID]any{levelcontrol.AttrOnLevel: uint8(50)}, 1, []datatype.AttributeID{levelcontrol.AttrOnLevel}},
+				{"CurrentLevel alone", map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(20)}, 1, []datatype.AttributeID{lvldef.AttrCurrentLevel}},
+				{"OnLevel alone", map[datatype.AttributeID]any{lvldef.AttrOnLevel: uint8(50)}, 1, []datatype.AttributeID{lvldef.AttrOnLevel}},
 				{
 					// One set, one commit (F-db91886c-10): one change,
 					// its attributes ascending.
 					"CurrentLevel and OnLevel",
-					map[datatype.AttributeID]any{levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60)},
+					map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(30), lvldef.AttrOnLevel: uint8(60)},
 					1,
-					[]datatype.AttributeID{levelcontrol.AttrCurrentLevel, levelcontrol.AttrOnLevel},
+					[]datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrOnLevel},
 				},
-				{"the same two again", map[datatype.AttributeID]any{levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60)}, 0, nil},
-				{"OnLevel unchanged", map[datatype.AttributeID]any{levelcontrol.AttrOnLevel: uint8(60)}, 0, nil},
-				{"CurrentLevel unchanged", map[datatype.AttributeID]any{levelcontrol.AttrCurrentLevel: uint8(30)}, 0, nil},
-				{"Options unchanged", map[datatype.AttributeID]any{levelcontrol.AttrOptions: uint8(0)}, 0, nil},
-				{"StartUpCurrentLevel unchanged", map[datatype.AttributeID]any{levelcontrol.AttrStartUpCurrentLevel: nil}, 0, nil},
+				{"the same two again", map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(30), lvldef.AttrOnLevel: uint8(60)}, 0, nil},
+				{"OnLevel unchanged", map[datatype.AttributeID]any{lvldef.AttrOnLevel: uint8(60)}, 0, nil},
+				{"CurrentLevel unchanged", map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(30)}, 0, nil},
+				{"Options unchanged", map[datatype.AttributeID]any{lvldef.AttrOptions: uint8(0)}, 0, nil},
+				{"StartUpCurrentLevel unchanged", map[datatype.AttributeID]any{lvldef.AttrStartUpCurrentLevel: nil}, 0, nil},
 				{
 					"OnLevel to null and StartUpCurrentLevel",
-					map[datatype.AttributeID]any{levelcontrol.AttrOnLevel: nil, levelcontrol.AttrStartUpCurrentLevel: uint8(7)},
+					map[datatype.AttributeID]any{lvldef.AttrOnLevel: nil, lvldef.AttrStartUpCurrentLevel: uint8(7)},
 					1,
-					[]datatype.AttributeID{levelcontrol.AttrOnLevel, levelcontrol.AttrStartUpCurrentLevel},
+					[]datatype.AttributeID{lvldef.AttrOnLevel, lvldef.AttrStartUpCurrentLevel},
 				},
 			} {
 				mu.Lock()

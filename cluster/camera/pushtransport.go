@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
@@ -20,29 +22,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
-)
-
-// PushTransportClusterID is the PushAvStreamTransport cluster id.
-const PushTransportClusterID = padef.ClusterID
-
-// Generated types the push transport speaks.
-type (
-	// PushFeature is a FeatureMap bit of PushAvStreamTransport.
-	PushFeature = padef.Feature
-	// TransportConfiguration is an entry of CurrentConnections.
-	TransportConfiguration = padef.TransportConfigurationStruct
-	// TransportOptions are a transport's options.
-	TransportOptions = padef.TransportOptionsStruct
-	// PushTransportPort is the camera's push uploader.
-	PushTransportPort = padef.PushTransportPort
-	// TLSCredentials are what a transport uploads with.
-	TLSCredentials = padef.TLSCredentials
-)
-
-// The features.
-const (
-	FeaturePushPerZoneSensitivity = padef.FeaturePerZoneSensitivity
-	FeaturePushMetadata           = padef.FeatureMetadata
 )
 
 // The spec's bounds (connectedhomeip push-av-stream-transport-server/
@@ -78,7 +57,7 @@ var ErrNoPushTransportPort = errors.New("camera: PushAvStreamTransport needs a P
 // ValidateMotionZoneListSize from the ZoneManagement server
 // (push-av-stream-manager.cpp:530-562).
 type ZoneSource interface {
-	ZoneList() []Zone
+	ZoneList() []zmdef.ZoneInformationStruct
 	MaxZones() uint8
 }
 
@@ -88,9 +67,9 @@ var _ ZoneSource = (*Zones)(nil)
 // [PushTransport].
 type PushTransportConfig struct {
 	// Features is the FeatureMap selection.
-	Features PushFeature
+	Features padef.Feature
 	// Port is the camera's push uploader; required.
-	Port PushTransportPort
+	Port padef.PushTransportPort
 	// Streams is the camera's CameraAvStreamManagement server and Zones
 	// its ZoneManagement server; nil is a camera without either.
 	Streams StreamSource
@@ -102,7 +81,7 @@ type PushTransportConfig struct {
 	TLSCertificates padef.TLSCertificates
 	// Connections are the transports the host persisted (chip's
 	// LoadCurrentConnections, :2067-2131).
-	Connections []TransportConfiguration
+	Connections []padef.TransportConfigurationStruct
 	// MaxPerFabric bounds a fabric's transports; 0 is chip's 4.
 	MaxPerFabric int
 	// Clock runs the expiry timers; nil is the system clock.
@@ -112,7 +91,7 @@ type PushTransportConfig struct {
 // PushTransport implements [contract.ClusterServer] for
 // PushAvStreamTransport: connectedhomeip's server logic over the generated
 // server — the transport options' validation, the TLS endpoint, the URL,
-// the streams and the motion zones checked before the [PushTransportPort]
+// the streams and the motion zones checked before the [padef.PushTransportPort]
 // allocates a transport, the per-fabric connection table with its expiry
 // timers, and the PushTransportBegin and PushTransportEnd events the host
 // reports. Mirrors PushAVStreamTransportLogic.cpp at 6170af84 (matter.js's
@@ -122,7 +101,7 @@ type PushTransport struct {
 	specserver.SelfHeld
 
 	srv   *specserver.Server
-	port  PushTransportPort
+	port  padef.PushTransportPort
 	cfg   PushTransportConfig
 	view  streamView
 	clock clock.Clock
@@ -135,7 +114,7 @@ type PushTransport struct {
 	pub      sync.Mutex
 	mu       sync.Mutex
 	endpoint datatype.EndpointNumber
-	conns    []TransportConfiguration
+	conns    []padef.TransportConfigurationStruct
 	timers   map[uint16]*expiry
 	// quiesced is set by MatterQuiesce, which stopped the expiries;
 	// SetEndpoint arms them again for the time left.
@@ -197,7 +176,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		padef.AttrSupportedFormats: spec.List[padef.SupportedFormatStruct]{{
 			ContainerFormat: padef.ContainerFormatCmaf, IngestMethod: padef.IngestMethodsCmafIngest, // :91-92
 		}},
-		padef.AttrCurrentConnections: spec.List[TransportConfiguration](nonNil(p.conns)),
+		padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(p.conns)),
 	}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
@@ -206,7 +185,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 
 // Connections returns CurrentConnections: a deep copy, which the caller
 // may change.
-func (p *PushTransport) Connections() []TransportConfiguration {
+func (p *PushTransport) Connections() []padef.TransportConfigurationStruct {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return deepcopy.Each(p.conns)
@@ -267,14 +246,14 @@ func (p *PushTransport) MatterQuiesce() {
 // is) and keeps it — both under pub; a
 // table the schema refuses is neither published nor kept (review II,
 // R2-P6-err-1611).
-func (p *PushTransport) change(edit func([]TransportConfiguration) ([]TransportConfiguration, bool)) error {
+func (p *PushTransport) change(edit func([]padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool)) error {
 	p.pub.Lock()
 	defer p.pub.Unlock()
 	next, changed := edit(p.Connections())
 	if !changed {
 		return nil
 	}
-	if err := p.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{padef.AttrCurrentConnections: spec.List[TransportConfiguration](nonNil(next))}); err != nil {
+	if err := p.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(next))}); err != nil {
 		return fmt.Errorf("camera: CurrentConnections: %w", err)
 	}
 	p.mu.Lock()
@@ -292,7 +271,7 @@ func commitError(err error) error {
 // FindStreamTransportConnectionWithinFabric, :232-246); the caller holds
 // mu.
 func (p *PushTransport) indexLocked(id uint16, fabric datatype.FabricIndex, anyFabric bool) int {
-	return slices.IndexFunc(p.conns, func(c TransportConfiguration) bool {
+	return slices.IndexFunc(p.conns, func(c padef.TransportConfigurationStruct) bool {
 		return c.ConnectionId == id && (anyFabric || c.FabricIndex == fabric)
 	})
 }
@@ -320,7 +299,7 @@ func pushf(status im.StatusCode, format string, args ...any) error {
 
 // validateOptions is chip's ValidateIncomingTransportOptions
 // (:387-664).
-func (p *PushTransport) validateOptions(o TransportOptions) error {
+func (p *PushTransport) validateOptions(o padef.TransportOptionsStruct) error {
 	if uint8(o.StreamUsage) > usageLiveView { // :391-392
 		return pushf(im.StatusConstraintError, "StreamUsage %d", o.StreamUsage)
 	}
@@ -450,7 +429,7 @@ func (p *PushTransport) validateContainer(c padef.ContainerOptionsStruct) error 
 // (push-av-stream-transport-storage.h:436-462, :501-511, :545-556 at
 // 6170af84: TransportOptionsStorage copies a list stream by stream and
 // clears one with no stream).
-func (p *PushTransport) validateStreams(o TransportOptions) (TransportOptions, error) {
+func (p *PushTransport) validateStreams(o padef.TransportOptionsStruct) (padef.TransportOptionsStruct, error) {
 	out := o
 	if out.VideoStreams != nil && len(*out.VideoStreams) == 0 {
 		out.VideoStreams = nil
@@ -493,7 +472,7 @@ func (p *PushTransport) validateStreams(o TransportOptions) (TransportOptions, e
 // validateStreamLists is the list part of ValidateStreamParameters
 // (:686-782): no duplicate names or ids, the lists' streams allocated, an
 // audio name no video stream's, one stream at least.
-func (p *PushTransport) validateStreamLists(o TransportOptions) error {
+func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) error {
 	videoNames := map[string]bool{}
 	count := 0
 	if o.VideoStreams != nil {
@@ -577,25 +556,25 @@ func pushRequest[T any](fields any, name string) (T, error) {
 // certificate, and — with the certificate server — its root and client
 // certificates; InvalidTLSEndpoint otherwise, and always without the
 // endpoint server (:966-972).
-func (p *PushTransport) credentials(fabric datatype.FabricIndex, endpointID uint16) (TLSCredentials, error) {
+func (p *PushTransport) credentials(fabric datatype.FabricIndex, endpointID uint16) (padef.TLSCredentials, error) {
 	p.mu.Lock()
 	endpoints, certificates := p.tlsEP, p.tlsCerts
 	p.mu.Unlock()
 	if endpoints == nil {
-		return TLSCredentials{}, pushErr(padef.StatusCodeInvalidTlsEndpoint, "no TLS client management")
+		return padef.TLSCredentials{}, pushErr(padef.StatusCodeInvalidTlsEndpoint, "no TLS client management")
 	}
 	ep, ok := endpoints.ProvisionedEndpoint(fabric, endpointID)
 	if !ok || ep.Ccdid.Null { // :924-933
-		return TLSCredentials{}, pushErr(padef.StatusCodeInvalidTlsEndpoint, "TLS endpoint %d is not provisioned with a client certificate", endpointID)
+		return padef.TLSCredentials{}, pushErr(padef.StatusCodeInvalidTlsEndpoint, "TLS endpoint %d is not provisioned with a client certificate", endpointID)
 	}
-	cred := TLSCredentials{Endpoint: ep}
+	cred := padef.TLSCredentials{Endpoint: ep}
 	if certificates == nil { // :951-954
 		return cred, nil
 	}
 	client, okc := certificates.ClientCertificate(fabric, ep.Ccdid.Value) // :944-945
 	root, okr := certificates.RootCertificate(fabric, ep.Caid)            // :946-947
 	if !okc || !okr {
-		return TLSCredentials{}, pushErr(padef.StatusCodeInvalidTlsEndpoint, "TLS endpoint %d's certificates are not provisioned", endpointID)
+		return padef.TLSCredentials{}, pushErr(padef.StatusCodeInvalidTlsEndpoint, "TLS endpoint %d's certificates are not provisioned", endpointID)
 	}
 	if root.Certificate != nil {
 		cred.RootCertificate = *root.Certificate
@@ -632,7 +611,7 @@ func (p *PushTransport) checkZones(t padef.TransportTriggerOptionsStruct) error 
 		}
 		seen[z.Zone.Value] = true
 	}
-	var known []Zone
+	var known []zmdef.ZoneInformationStruct
 	maxZones := 0
 	if p.cfg.Zones != nil {
 		known, maxZones = p.cfg.Zones.ZoneList(), int(p.cfg.Zones.MaxZones())
@@ -641,7 +620,7 @@ func (p *PushTransport) checkZones(t padef.TransportTriggerOptionsStruct) error 
 		return pushf(im.StatusDynamicConstraintError, "%d motion zones", len(zones))
 	}
 	for _, z := range zones {
-		if !z.Zone.Null && !slices.ContainsFunc(known, func(k Zone) bool { return k.ZoneId == z.Zone.Value }) { // :1082-1095
+		if !z.Zone.Null && !slices.ContainsFunc(known, func(k zmdef.ZoneInformationStruct) bool { return k.ZoneId == z.Zone.Value }) { // :1082-1095
 			return pushErr(padef.StatusCodeInvalidZone, "zone %d is not the camera's", z.Zone.Value)
 		}
 	}
@@ -652,7 +631,7 @@ func (p *PushTransport) checkZones(t padef.TransportTriggerOptionsStruct) error 
 // (push-av-stream-manager.cpp:397-434): the segment duration a multiple
 // of the deprecated video stream's key-frame interval (InvalidOptions,
 // Logic.cpp:1119-1132).
-func (p *PushTransport) segmentDuration(o TransportOptions) error {
+func (p *PushTransport) segmentDuration(o padef.TransportOptionsStruct) error {
 	if o.VideoStreamId == nil || o.VideoStreamId.Null {
 		return nil
 	}
@@ -741,7 +720,7 @@ func (p *PushTransport) allocate(ctx context.Context, fields any) (any, error) {
 		return nil, portError("AllocatePushTransport", err)
 	}
 	opts := stored
-	conn := TransportConfiguration{ConnectionId: id, TransportStatus: padef.TransportStatusInactive, TransportOptions: &opts, FabricIndex: fabric} // :1198-1200
+	conn := padef.TransportConfigurationStruct{ConnectionId: id, TransportStatus: padef.TransportStatusInactive, TransportOptions: &opts, FabricIndex: fabric} // :1198-1200
 	if err := p.commitAllocation(ctx, conn, o.ExpiryTime); err != nil {
 		return nil, err
 	}
@@ -753,8 +732,8 @@ func (p *PushTransport) allocate(ctx context.Context, fields any) (any, error) {
 // the port before the command answers FAILURE: the port allocated it, and
 // no controller could deallocate a connection the table does not hold
 // (R2-C2-err-1602). The port's error, if any, joins the FAILURE's message.
-func (p *PushTransport) commitAllocation(ctx context.Context, conn TransportConfiguration, expirySeconds *uint32) error {
-	if err := p.change(func(next []TransportConfiguration) ([]TransportConfiguration, bool) {
+func (p *PushTransport) commitAllocation(ctx context.Context, conn padef.TransportConfigurationStruct, expirySeconds *uint32) error {
+	if err := p.change(func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		return append(next, conn.Clone()), true
 	}); err != nil {
 		if derr := p.port.DeallocatePushTransport(ctx, conn.ConnectionId); derr != nil {
@@ -837,8 +816,8 @@ func (p *PushTransport) remove(id uint16) error {
 		delete(p.timers, id)
 	}
 	p.mu.Unlock()
-	return p.change(func(next []TransportConfiguration) ([]TransportConfiguration, bool) {
-		i := slices.IndexFunc(next, func(c TransportConfiguration) bool { return c.ConnectionId == id })
+	return p.change(func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
+		i := slices.IndexFunc(next, func(c padef.TransportConfigurationStruct) bool { return c.ConnectionId == id })
 		if i < 0 {
 			return next, false
 		}
@@ -900,8 +879,8 @@ func (p *PushTransport) modify(ctx context.Context, fields any) (any, error) {
 	if err := p.port.ModifyPushTransport(ctx, req.ConnectionId, stored); err != nil { // :1334
 		return nil, portError("ModifyPushTransport", err)
 	}
-	if err := p.change(func(next []TransportConfiguration) ([]TransportConfiguration, bool) {
-		i := slices.IndexFunc(next, func(c TransportConfiguration) bool { // :1337-1352
+	if err := p.change(func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
+		i := slices.IndexFunc(next, func(c padef.TransportConfigurationStruct) bool { // :1337-1352
 			return c.ConnectionId == req.ConnectionId && c.FabricIndex == fabric
 		})
 		if i < 0 {
@@ -946,7 +925,7 @@ func (p *PushTransport) setStatus(ctx context.Context, fields any) (any, error) 
 	if err := p.port.SetTransportStatus(ctx, slices.Clone(ids), req.TransportStatus); err != nil { // :1406
 		return nil, portError("SetTransportStatus", err)
 	}
-	if err := p.change(func(next []TransportConfiguration) ([]TransportConfiguration, bool) {
+	if err := p.change(func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		for i := range next { // :1410-1419
 			if slices.Contains(ids, next[i].ConnectionId) {
 				next[i].TransportStatus = req.TransportStatus
@@ -983,7 +962,7 @@ func (p *PushTransport) trigger(ctx context.Context, fields any) (any, error) {
 		}
 	}
 	p.mu.Lock()
-	var conn TransportConfiguration
+	var conn padef.TransportConfigurationStruct
 	i := p.indexLocked(req.ConnectionId, accessingFabricOf(ctx), false)
 	if i >= 0 {
 		conn = p.conns[i]
@@ -1025,7 +1004,7 @@ func (p *PushTransport) find(ctx context.Context, fields any) (any, error) {
 		return nil, err
 	}
 	fabric := accessingFabricOf(ctx)
-	var out []TransportConfiguration
+	var out []padef.TransportConfigurationStruct
 	for _, c := range p.Connections() {
 		if c.FabricIndex == fabric && (req.ConnectionId.Null || c.ConnectionId == req.ConnectionId.Value) {
 			out = append(out, c)
@@ -1070,7 +1049,7 @@ func (p *PushTransport) TransportStopped(connectionID uint16) error {
 func (p *PushTransport) eventFields(connectionID uint16) (padef.ContainerFormatEnum, *uint64, error) {
 	p.mu.Lock()
 	i := p.indexLocked(connectionID, 0, true)
-	var conn TransportConfiguration
+	var conn padef.TransportConfigurationStruct
 	if i >= 0 {
 		conn = p.conns[i]
 	}
@@ -1117,7 +1096,7 @@ func (p *PushTransport) MatterReadFiltered(ctx context.Context, attrID datatype.
 	if attrID != padef.AttrCurrentConnections || !remote {
 		return p.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}
-	out := spec.List[TransportConfiguration]{}
+	out := spec.List[padef.TransportConfigurationStruct]{}
 	for _, c := range p.Connections() {
 		if fabric != 0 && c.FabricIndex == fabric {
 			out = append(out, c)

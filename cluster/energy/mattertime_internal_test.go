@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 )
@@ -59,7 +61,7 @@ func TestNodeTime(t *testing.T) {
 func TestEnergyServersWithoutTheNodesTime(t *testing.T) {
 	t.Parallel()
 	null := func() (uint32, bool) { return 0, false }
-	tariff, err := NewCommodityTariff(CommodityTariffConfig{Features: TariffFeaturePricing})
+	tariff, err := NewCommodityTariff(CommodityTariffConfig{Features: ct.FeaturePricing})
 	if err != nil {
 		t.Fatal(err)
 	}

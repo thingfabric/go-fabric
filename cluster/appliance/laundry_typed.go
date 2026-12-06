@@ -56,7 +56,7 @@ func (s *WasherServer) SetAttributes(values map[datatype.AttributeID]any) error 
 			}
 		case lwc.AttrNumberOfRinses:
 			n, _ := v.(uint8)
-			if err := s.checkRinses(NumberOfRinses(n)); err != nil {
+			if err := s.checkRinses(lwc.NumberOfRinsesEnum(n)); err != nil {
 				return err
 			}
 		}
@@ -81,9 +81,9 @@ func (s *DryerServer) SetAttributes(values map[datatype.AttributeID]any) error {
 				return fmt.Errorf("%w: laundrydryercontrols: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 			}
 		case ldc.AttrSelectedDrynessLevel:
-			var level *DrynessLevel
+			var level *ldc.DrynessLevelEnum
 			if n, ok := v.(uint8); ok {
-				l := DrynessLevel(n)
+				l := ldc.DrynessLevelEnum(n)
 				level = &l
 			}
 			if err := s.checkLevel(level); err != nil {
@@ -103,13 +103,13 @@ func (s *WasherServer) isConfigured(id datatype.AttributeID, v any) bool {
 		got, ok := v.([]string)
 		return ok && slices.Equal(got, s.speeds)
 	}
-	got, ok := listOf[NumberOfRinses](v)
+	got, ok := listOf[lwc.NumberOfRinsesEnum](v)
 	return ok && slices.Equal(got, s.rinses)
 }
 
 // isConfigured is [WasherServer.isConfigured] for SupportedDrynessLevels.
 func (s *DryerServer) isConfigured(_ uint32, v any) bool {
-	got, ok := listOf[DrynessLevel](v)
+	got, ok := listOf[ldc.DrynessLevelEnum](v)
 	return ok && slices.Equal(got, s.levels)
 }
 

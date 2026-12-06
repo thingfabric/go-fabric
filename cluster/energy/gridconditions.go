@@ -23,26 +23,9 @@ import (
 // src/app/clusters/electrical-grid-conditions-server/
 // electrical-grid-conditions-server.cpp, cited below by line.
 
-// ClusterIDElectricalGridConditions is the ElectricalGridConditions
-// cluster id.
-const ClusterIDElectricalGridConditions = egc.ClusterID
-
-// The ElectricalGridConditions datatypes, the generated ones.
-type (
-	// GridConditionsFeature is an ElectricalGridConditions FeatureMap bit.
-	GridConditionsFeature = egc.Feature
-	// GridConditions is the ElectricalGridConditionsStruct.
-	GridConditions = egc.ElectricalGridConditionsStruct
-	// ThreeLevel is the ThreeLevelEnum.
-	ThreeLevel = egc.ThreeLevelEnum
-)
-
-// GridConditionsFeatureForecasting is the FORE feature.
-const GridConditionsFeatureForecasting = egc.FeatureForecasting
-
 // GridConditionsConfig carries the construction parameters.
 type GridConditionsConfig struct {
-	Features GridConditionsFeature
+	Features egc.Feature
 }
 
 // GridConditionsServer implements [contract.ClusterServer] for
@@ -86,7 +69,7 @@ func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServe
 		egc.AttrCurrentConditions:        nil,
 	}
 	if cfg.Features&egc.FeatureForecasting != 0 {
-		initial[egc.AttrForecastConditions] = []GridConditions{}
+		initial[egc.AttrForecastConditions] = []egc.ElectricalGridConditionsStruct{}
 	}
 	srv, err := specserver.New(egc.Definition,
 		specserver.Selection{Features: uint32(cfg.Features), Events: []datatype.EventID{egc.EventCurrentConditionsChanged}},
@@ -116,7 +99,7 @@ func (s *GridConditionsServer) setLocalGenerationAvailable(tx *changetx.Tx, avai
 // validGridConditions holds a conditions entry to chip's checks: both
 // carbon levels in the enum, PeriodStart not after a non-null PeriodEnd
 // (electrical-grid-conditions-server.cpp:119-136).
-func validGridConditions(c GridConditions) error {
+func validGridConditions(c egc.ElectricalGridConditionsStruct) error {
 	if c.GridCarbonLevel > egc.ThreeLevelHigh || c.LocalCarbonLevel > egc.ThreeLevelHigh {
 		return statusError{im.StatusConstraintError, "energy: ElectricalGridConditions: carbon level outside the enum"}
 	}
@@ -130,14 +113,14 @@ func validGridConditions(c GridConditions) error {
 // emits CurrentConditionsChanged carrying them
 // (electrical-grid-conditions-server.cpp:117-163). Conditions chip's
 // checks refuse leave the attribute as it was.
-func (s *GridConditionsServer) SetCurrentConditions(c *GridConditions) error {
+func (s *GridConditionsServer) SetCurrentConditions(c *egc.ElectricalGridConditionsStruct) error {
 	return s.setCurrentConditions(nil, c)
 }
 
 // setCurrentConditions is [GridConditionsServer.SetCurrentConditions] as a
 // part of the host set tx collects (internal/changetx); nil outside one.
-func (s *GridConditionsServer) setCurrentConditions(tx *changetx.Tx, c *GridConditions) error {
-	event := egc.CurrentConditionsChangedEvent{CurrentConditions: spec.NullOf[GridConditions]()}
+func (s *GridConditionsServer) setCurrentConditions(tx *changetx.Tx, c *egc.ElectricalGridConditionsStruct) error {
+	event := egc.CurrentConditionsChangedEvent{CurrentConditions: spec.NullOf[egc.ElectricalGridConditionsStruct]()}
 	var stored any
 	if c != nil {
 		if err := validGridConditions(*c); err != nil {
@@ -167,17 +150,17 @@ func (s *GridConditionsServer) setCurrentConditions(tx *changetx.Tx, c *GridCond
 // SetCurrentConditions' period rule: an entry whose PeriodEnd is not after
 // its PeriodStart, and entries out of order, are stored (review II,
 // R2-P6-wire-1613, kept as chip's).
-func (s *GridConditionsServer) SetForecastConditions(forecast []GridConditions) error {
+func (s *GridConditionsServer) SetForecastConditions(forecast []egc.ElectricalGridConditionsStruct) error {
 	return s.setForecastConditions(nil, forecast)
 }
 
 // setForecastConditions is [GridConditionsServer.SetForecastConditions] as
 // a part of the host set tx collects (internal/changetx); nil outside one.
-func (s *GridConditionsServer) setForecastConditions(tx *changetx.Tx, forecast []GridConditions) error {
+func (s *GridConditionsServer) setForecastConditions(tx *changetx.Tx, forecast []egc.ElectricalGridConditionsStruct) error {
 	if !s.HasFeature("FORE") {
 		return errors.New("energy: ElectricalGridConditions: ForecastConditions needs the Forecasting feature")
 	}
-	return s.set(tx, egc.AttrForecastConditions, append([]GridConditions{}, forecast...))
+	return s.set(tx, egc.AttrForecastConditions, append([]egc.ElectricalGridConditionsStruct{}, forecast...))
 }
 
 // --- plumbing -------------------------------------------------------------

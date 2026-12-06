@@ -27,7 +27,7 @@ func TestWaterHeaterManagementOrigins(t *testing.T) {
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 
-		return newWaterHeater(t, energy.WaterHeaterFeatureTankPercent, &booster{})
+		return newWaterHeater(t, whm.FeatureTankPercent, &booster{})
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
@@ -37,7 +37,7 @@ func TestWaterHeaterManagementOrigins(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			req := whm.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 600, OneShot: typedPtr(true)}}
+			req := whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 600, OneShot: typedPtr(true)}}
 			if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, req); err != nil {
 				tb.Fatal(err)
 			}
@@ -138,7 +138,7 @@ func TestEnergyPreferenceOrigins(t *testing.T) {
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 
-		srv, err := energy.NewEnergyPreference(preferenceConfig(energy.PreferenceFeatureEnergyBalance))
+		srv, err := energy.NewEnergyPreference(preferenceConfig(ep.FeatureEnergyBalance))
 		if err != nil {
 			tb.Fatal(err)
 		}
@@ -164,7 +164,7 @@ func TestEvseOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
-		srv, _, _ := newEvse(t, energy.EvseFeatureChargingPreferences)
+		srv, _, _ := newEvse(t, evse.FeatureChargingPreferences)
 		basicFunctionality(t, srv)
 		pluggedIn(t, srv)
 		enableCharging(t, srv, nil, 6000, 12000)

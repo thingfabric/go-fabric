@@ -48,7 +48,7 @@ func (p *p10Source) MatterClusterServers() []contract.ClusterServer { return p.s
 // newP10Plug is a plug under key; misplaced adds a RootNode singleton.
 func newP10Plug(t *testing.T, key string, misplaced bool) *p10Plug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}

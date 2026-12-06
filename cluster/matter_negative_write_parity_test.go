@@ -67,7 +67,7 @@ type statusCoder interface {
 // newSensitivityServer is a BooleanStateConfiguration with SENSLVL and
 // three sensitivity levels.
 func newSensitivityServer() *boolcfg.Server {
-	srv, err := boolcfg.New(boolcfg.Config{Features: boolcfg.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
+	srv, err := boolcfg.New(boolcfg.Config{Features: boolcfgdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
 	if err != nil {
 		panic(err)
 	}
@@ -101,7 +101,7 @@ func (refusingThermostatSink) SetSystemMode(context.Context, uint8) error {
 	return errors.New("device refused")
 }
 
-func (refusingThermostatSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []thermo.SetpointChange) error {
+func (refusingThermostatSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []tdef.SetpointChange) error {
 	return errors.New("device refused")
 }
 
@@ -576,7 +576,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newOpStateServer(false)
 			},
-			attrID:     opstate.AttrOperationalState,
+			attrID:     opdef.AttrOperationalState,
 			value:      uint64(opstate.StateStopped),
 			wantStatus: im.StatusUnsupportedWrite,
 		},
@@ -589,7 +589,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newOpStateServer(true)
 			},
-			attrID:     opstate.AttrOperationalError,
+			attrID:     opdef.AttrOperationalError,
 			value:      map[uint8]any{0: uint64(0)},
 			wantStatus: im.StatusUnsupportedWrite,
 		},
@@ -758,7 +758,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			} {
 				return newOpStateServer(true)
 			},
-			cmdID:      opstate.CmdStart,
+			cmdID:      opdef.CmdStart,
 			wantStatus: im.StatusUnsupportedCommand,
 		},
 		{
@@ -770,7 +770,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			} {
 				return newOpStateServer(false)
 			},
-			cmdID:      opstate.CmdStart,
+			cmdID:      opdef.CmdStart,
 			wantStatus: im.StatusUnsupportedCommand,
 		},
 		{
@@ -924,7 +924,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 
 	t.Run("RvcOperationalState/GoHome while Running answered NoError", func(t *testing.T) {
 		t.Parallel()
-		resp, err := newOpStateServer(true).MatterInvoke(context.Background(), opstate.CmdGoHome, nil)
+		resp, err := newOpStateServer(true).MatterInvoke(context.Background(), rvcopdef.CmdGoHome, nil)
 		if err != nil {
 			t.Fatalf("GoHome: %v", err)
 		}

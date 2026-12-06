@@ -23,14 +23,14 @@ func TestCommodityTariffDeclaredClock(t *testing.T) {
 	day := time.Date(2024, 12, 1, 0, 0, 0, 0, time.UTC)
 	dayS, _ := clock.MatterTimeOf(clocktest.New(day))()
 	tariff := smallestTariff(
-		energy.TariffDayEntry{DayEntryId: 1, StartTime: 0}, energy.TariffDayEntry{DayEntryId: 2, StartTime: 240},
-		energy.TariffDayEntry{DayEntryId: 3, StartTime: 0}, energy.TariffDayEntry{DayEntryId: 4, StartTime: 240})
+		ct.DayEntryStruct{DayEntryId: 1, StartTime: 0}, ct.DayEntryStruct{DayEntryId: 2, StartTime: 240},
+		ct.DayEntryStruct{DayEntryId: 3, StartTime: 0}, ct.DayEntryStruct{DayEntryId: 4, StartTime: 240})
 	tariff.TariffUnit, tariff.StartDate = ptrTo(ct.TariffUnitKWh), ptrTo(uint32(0))
-	tariff.TariffPeriods = []energy.TariffPeriod{
+	tariff.TariffPeriods = []ct.TariffPeriodStruct{
 		{Label: tariff.TariffPeriods[0].Label, DayEntryIds: []uint32{1, 2}, TariffComponentIds: []uint32{1}},
 		{Label: tariff.TariffPeriods[0].Label, DayEntryIds: []uint32{3, 4}, TariffComponentIds: []uint32{1}},
 	}
-	tariff.IndividualDays = []energy.TariffDay{
+	tariff.IndividualDays = []ct.DayStruct{
 		{Date: dayS - 86400, DayType: ct.DayTypeStandard, DayEntryIds: []uint32{1, 2}},
 		{Date: dayS, DayType: ct.DayTypeStandard, DayEntryIds: []uint32{3, 4}},
 	}
@@ -41,7 +41,7 @@ func TestCommodityTariffDeclaredClock(t *testing.T) {
 	for _, declared := range []bool{true, false} {
 		fake := clocktest.New(day.Add(time.Hour))
 		srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{
-			Features: energy.TariffFeaturePricing, Clock: fake, ClockDeclared: declared,
+			Features: ct.FeaturePricing, Clock: fake, ClockDeclared: declared,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -62,7 +62,7 @@ func TestCommodityTariffDeclaredClock(t *testing.T) {
 		if got := read(t, srv, ct.AttrCurrentDayEntryDate); got != wantDate {
 			t.Errorf("declared %v: after the advance CurrentDayEntryDate %v, want %d", declared, got, wantDate)
 		}
-		if got, ok := read(t, srv, ct.AttrCurrentDay).(energy.TariffDay); !ok || got.Date != map[bool]uint32{true: dayS, false: dayS - 86400}[declared] {
+		if got, ok := read(t, srv, ct.AttrCurrentDay).(ct.DayStruct); !ok || got.Date != map[bool]uint32{true: dayS, false: dayS - 86400}[declared] {
 			t.Errorf("declared %v: CurrentDay %v", declared, got)
 		}
 	}

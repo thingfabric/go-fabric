@@ -21,15 +21,15 @@ func TestSetIsOneCommit(t *testing.T) {
 	t.Parallel()
 	t.Run("Thermostat presets and a setpoint", func(t *testing.T) {
 		t.Parallel()
-		srv := mustNew(t, thermostatConfig(5, []thermo.Preset{setpointPreset(1, 2000, 2600)}))
+		srv := mustNew(t, thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2000, 2600)}))
 		paritytest.SetIsOneCommit(t, "*thermo.ThermostatServer", srv, map[datatype.AttributeID]any{
-			tdef.AttrPresets:                 []thermo.Preset{setpointPreset(1, 2100, 2600)},
+			tdef.AttrPresets:                 []tdef.PresetStruct{setpointPreset(1, 2100, 2600)},
 			tdef.AttrOccupiedHeatingSetpoint: int16(1900),
 		})
 	})
 	t.Run("Thermostat active preset and the system mode", func(t *testing.T) {
 		t.Parallel()
-		srv := mustNew(t, thermostatConfig(5, []thermo.Preset{setpointPreset(1, 2100, 2700)}))
+		srv := mustNew(t, thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2100, 2700)}))
 		paritytest.SetIsOneCommit(t, "*thermo.ThermostatServer", srv, map[datatype.AttributeID]any{
 			tdef.AttrActivePresetHandle: []byte{1},
 			tdef.AttrSystemMode:         uint8(tdef.SystemModeHeat),

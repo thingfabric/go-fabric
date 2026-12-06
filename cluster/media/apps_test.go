@@ -40,7 +40,7 @@ func (p *platform) status(s basicdef.ApplicationStatusEnum) {
 	_ = p.app.SetState(st)
 }
 
-func (p *platform) LaunchApp(_ context.Context, st *media.AppLauncherState, req launcherdef.LaunchAppRequest) (launcherdef.LauncherResponse, error) {
+func (p *platform) LaunchApp(_ context.Context, st *launcherdef.State, req launcherdef.LaunchAppRequest) (launcherdef.LauncherResponse, error) {
 	if !p.known(req.Application) {
 		return launcherdef.LauncherResponse{Status: launcherdef.StatusAppNotAvailable}, nil
 	}
@@ -49,7 +49,7 @@ func (p *platform) LaunchApp(_ context.Context, st *media.AppLauncherState, req 
 	return launcherdef.LauncherResponse{Status: launcherdef.StatusSuccess, Data: spectest.Ptr([]byte("data"))}, nil
 }
 
-func (p *platform) StopApp(_ context.Context, st *media.AppLauncherState, req launcherdef.StopAppRequest) (launcherdef.LauncherResponse, error) {
+func (p *platform) StopApp(_ context.Context, st *launcherdef.State, req launcherdef.StopAppRequest) (launcherdef.LauncherResponse, error) {
 	if !p.known(req.Application) {
 		return launcherdef.LauncherResponse{Status: launcherdef.StatusAppNotAvailable}, nil
 	}
@@ -58,7 +58,7 @@ func (p *platform) StopApp(_ context.Context, st *media.AppLauncherState, req la
 	return launcherdef.LauncherResponse{Status: launcherdef.StatusSuccess}, nil
 }
 
-func (p *platform) HideApp(_ context.Context, _ *media.AppLauncherState, req launcherdef.HideAppRequest) (launcherdef.LauncherResponse, error) {
+func (p *platform) HideApp(_ context.Context, _ *launcherdef.State, req launcherdef.HideAppRequest) (launcherdef.LauncherResponse, error) {
 	if !p.known(req.Application) {
 		return launcherdef.LauncherResponse{}, media.StatusError{Status: im.StatusInvalidCommand}
 	}
@@ -93,7 +93,7 @@ func TestApplicationLauncher(t *testing.T) {
 		Port:       &platform{app: app},
 		Features:   launcherdef.FeatureApplicationPlatform,
 		Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp},
-		Initial:    media.AppLauncherState{CatalogList: []uint16{123, 456}},
+		Initial:    launcherdef.State{CatalogList: []uint16{123, 456}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -182,7 +182,7 @@ func TestWakeOnLan(t *testing.T) {
 	lla := []byte{0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}
 	srv, err := media.NewWakeOnLan(media.WakeOnLanConfig{
 		Attributes: []datatype.AttributeID{woldef.AttrMacAddress, woldef.AttrLinkLocalAddress},
-		Initial:    media.WakeOnLanState{MacAddress: "02005E102001", LinkLocalAddress: lla},
+		Initial:    woldef.State{MacAddress: "02005E102001", LinkLocalAddress: lla},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -207,14 +207,14 @@ func TestWakeOnLan(t *testing.T) {
 
 type launcher struct{ urls []string }
 
-func (l *launcher) LaunchContent(_ context.Context, _ *media.ContentLauncherState, req launchdef.LaunchContentRequest) (launchdef.LauncherResponse, error) {
+func (l *launcher) LaunchContent(_ context.Context, _ *launchdef.State, req launchdef.LaunchContentRequest) (launchdef.LauncherResponse, error) {
 	if len(req.Search.ParameterList) == 0 {
 		return launchdef.LauncherResponse{}, media.StatusError{Status: im.StatusInvalidCommand}
 	}
 	return launchdef.LauncherResponse{Status: launchdef.StatusSuccess, Data: spectest.Ptr("exampleData")}, nil
 }
 
-func (l *launcher) LaunchURL(_ context.Context, _ *media.ContentLauncherState, req launchdef.LaunchUrlRequest) (launchdef.LauncherResponse, error) {
+func (l *launcher) LaunchURL(_ context.Context, _ *launchdef.State, req launchdef.LaunchUrlRequest) (launchdef.LauncherResponse, error) {
 	l.urls = append(l.urls, req.ContentUrl)
 	if req.ContentUrl == "https://badurl" {
 		return launchdef.LauncherResponse{Status: launchdef.StatusUrlNotAvailable}, nil
@@ -231,7 +231,7 @@ func TestContentLauncher(t *testing.T) {
 	features := launchdef.FeatureContentSearch | launchdef.FeatureUrlPlayback
 	srv, err := media.NewContentLauncher(media.ContentLauncherConfig{
 		Port: port, Features: features,
-		Initial: media.ContentLauncherState{SupportedStreamingProtocols: launchdef.SupportedProtocolsDash},
+		Initial: launchdef.State{SupportedStreamingProtocols: launchdef.SupportedProtocolsDash},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -278,17 +278,17 @@ func TestContentLauncher(t *testing.T) {
 // parental implements every ContentControl feature's commands.
 type parental struct{ pin string }
 
-func (p *parental) Enable(_ context.Context, st *media.ContentControlState) error {
+func (p *parental) Enable(_ context.Context, st *ccdef.State) error {
 	st.Enabled = true
 	return nil
 }
 
-func (p *parental) Disable(_ context.Context, st *media.ContentControlState) error {
+func (p *parental) Disable(_ context.Context, st *ccdef.State) error {
 	st.Enabled = false
 	return nil
 }
 
-func (p *parental) UpdatePin(_ context.Context, _ *media.ContentControlState, req ccdef.UpdatePinRequest) error {
+func (p *parental) UpdatePin(_ context.Context, _ *ccdef.State, req ccdef.UpdatePinRequest) error {
 	if req.OldPin != p.pin {
 		return media.StatusError{Status: im.StatusUnsupportedAccess}
 	}
@@ -296,78 +296,78 @@ func (p *parental) UpdatePin(_ context.Context, _ *media.ContentControlState, re
 	return nil
 }
 
-func (p *parental) ResetPin(context.Context, *media.ContentControlState) (ccdef.ResetPinResponse, error) {
+func (p *parental) ResetPin(context.Context, *ccdef.State) (ccdef.ResetPinResponse, error) {
 	p.pin = "000000"
 	return ccdef.ResetPinResponse{PinCode: p.pin}, nil
 }
 
-func (p *parental) AddBonusTime(_ context.Context, st *media.ContentControlState, req ccdef.AddBonusTimeRequest) error {
+func (p *parental) AddBonusTime(_ context.Context, st *ccdef.State, req ccdef.AddBonusTimeRequest) error {
 	st.RemainingScreenTime += req.BonusTime
 	return nil
 }
 
-func (p *parental) SetScreenDailyTime(_ context.Context, st *media.ContentControlState, req ccdef.SetScreenDailyTimeRequest) error {
+func (p *parental) SetScreenDailyTime(_ context.Context, st *ccdef.State, req ccdef.SetScreenDailyTimeRequest) error {
 	st.ScreenDailyTime = req.ScreenTime
 	return nil
 }
 
-func (p *parental) BlockUnratedContent(_ context.Context, st *media.ContentControlState) error {
+func (p *parental) BlockUnratedContent(_ context.Context, st *ccdef.State) error {
 	st.BlockUnrated = true
 	return nil
 }
 
-func (p *parental) UnblockUnratedContent(_ context.Context, st *media.ContentControlState) error {
+func (p *parental) UnblockUnratedContent(_ context.Context, st *ccdef.State) error {
 	st.BlockUnrated = false
 	return nil
 }
 
-func (p *parental) SetOnDemandRatingThreshold(_ context.Context, st *media.ContentControlState, req ccdef.SetOnDemandRatingThresholdRequest) error {
+func (p *parental) SetOnDemandRatingThreshold(_ context.Context, st *ccdef.State, req ccdef.SetOnDemandRatingThresholdRequest) error {
 	st.OnDemandRatingThreshold = req.Rating
 	return nil
 }
 
-func (p *parental) SetScheduledContentRatingThreshold(_ context.Context, st *media.ContentControlState, req ccdef.SetScheduledContentRatingThresholdRequest) error {
+func (p *parental) SetScheduledContentRatingThreshold(_ context.Context, st *ccdef.State, req ccdef.SetScheduledContentRatingThresholdRequest) error {
 	st.ScheduledContentRatingThreshold = req.Rating
 	return nil
 }
 
-func (p *parental) AddBlockChannels(_ context.Context, st *media.ContentControlState, req ccdef.AddBlockChannelsRequest) error {
+func (p *parental) AddBlockChannels(_ context.Context, st *ccdef.State, req ccdef.AddBlockChannelsRequest) error {
 	st.BlockChannelList = append(st.BlockChannelList, req.Channels...)
 	return nil
 }
 
-func (p *parental) RemoveBlockChannels(_ context.Context, st *media.ContentControlState, _ ccdef.RemoveBlockChannelsRequest) error {
+func (p *parental) RemoveBlockChannels(_ context.Context, st *ccdef.State, _ ccdef.RemoveBlockChannelsRequest) error {
 	st.BlockChannelList = st.BlockChannelList[:0]
 	return nil
 }
 
-func (p *parental) AddBlockApplications(_ context.Context, st *media.ContentControlState, req ccdef.AddBlockApplicationsRequest) error {
+func (p *parental) AddBlockApplications(_ context.Context, st *ccdef.State, req ccdef.AddBlockApplicationsRequest) error {
 	st.BlockApplicationList = append(st.BlockApplicationList, req.Applications...)
 	return nil
 }
 
-func (p *parental) RemoveBlockApplications(_ context.Context, st *media.ContentControlState, _ ccdef.RemoveBlockApplicationsRequest) error {
+func (p *parental) RemoveBlockApplications(_ context.Context, st *ccdef.State, _ ccdef.RemoveBlockApplicationsRequest) error {
 	st.BlockApplicationList = st.BlockApplicationList[:0]
 	return nil
 }
 
-func (p *parental) SetBlockContentTimeWindow(_ context.Context, st *media.ContentControlState, req ccdef.SetBlockContentTimeWindowRequest) error {
+func (p *parental) SetBlockContentTimeWindow(_ context.Context, st *ccdef.State, req ccdef.SetBlockContentTimeWindowRequest) error {
 	st.BlockContentTimeWindow = append(st.BlockContentTimeWindow, req.TimeWindow)
 	return nil
 }
 
-func (p *parental) RemoveBlockContentTimeWindow(_ context.Context, st *media.ContentControlState, _ ccdef.RemoveBlockContentTimeWindowRequest) error {
+func (p *parental) RemoveBlockContentTimeWindow(_ context.Context, st *ccdef.State, _ ccdef.RemoveBlockContentTimeWindowRequest) error {
 	st.BlockContentTimeWindow = st.BlockContentTimeWindow[:0]
 	return nil
 }
 
 type onOffParental struct{ inner parental }
 
-func (p *onOffParental) Enable(ctx context.Context, st *media.ContentControlState) error {
+func (p *onOffParental) Enable(ctx context.Context, st *ccdef.State) error {
 	return p.inner.Enable(ctx, st)
 }
 
-func (p *onOffParental) Disable(ctx context.Context, st *media.ContentControlState) error {
+func (p *onOffParental) Disable(ctx context.Context, st *ccdef.State) error {
 	return p.inner.Disable(ctx, st)
 }
 
@@ -382,7 +382,7 @@ func TestContentControl(t *testing.T) {
 	t.Parallel()
 	srv, err := media.NewContentControl(media.ContentControlConfig{
 		Port: &parental{pin: "123456"}, Features: allContentControl,
-		Initial: media.ContentControlState{
+		Initial: ccdef.State{
 			OnDemandRatings: []ccdef.RatingNameStruct{{RatingName: "G"}}, ScheduledContentRatings: []ccdef.RatingNameStruct{{RatingName: "TV-Y"}},
 			BlockChannelList: []ccdef.BlockChannelStruct{}, BlockApplicationList: []ccdef.AppInfoStruct{}, BlockContentTimeWindow: []ccdef.TimeWindowStruct{},
 		},

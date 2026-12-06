@@ -3,7 +3,16 @@
 
 package energy
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+
+	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
+	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
+
+	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
+
+	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
+)
 
 // commodityWireValue is what the four commodity servers' MatterRead hands
 // the bridge for a stored value: a list attribute of structs as its
@@ -21,23 +30,23 @@ import "thingfabric.dev/go-fabric/cluster/spec"
 // returned as it is.
 func commodityWireValue(v any) any {
 	switch l := v.(type) {
-	case []TariffDayEntry:
+	case []ct.DayEntryStruct:
 		return wireList(l)
-	case []TariffDayPattern:
+	case []ct.DayPatternStruct:
 		return wireList(l)
-	case []TariffComponent:
+	case []ct.TariffComponentStruct:
 		return wireList(l)
-	case []TariffPeriod:
+	case []ct.TariffPeriodStruct:
 		return wireList(l)
-	case []TariffDay:
+	case []ct.DayStruct:
 		return wireList(l)
-	case []TariffCalendarPeriod:
+	case []ct.CalendarPeriodStruct:
 		return wireList(l)
-	case []MeteredQuantity:
+	case []commtr.MeteredQuantityStruct:
 		return wireList(l)
-	case []CommodityPrice:
+	case []cp.CommodityPriceStruct:
 		return wireList(l)
-	case []GridConditions:
+	case []egc.ElectricalGridConditionsStruct:
 		return wireList(l)
 	}
 	return v

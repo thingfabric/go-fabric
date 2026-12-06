@@ -56,14 +56,14 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 		}
 	})
 	t.Run("a limit without its feature", func(t *testing.T) {
-		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) { cfg.Features = camera.FeatureDigitalPTZ })
+		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) { cfg.Features = avdef.FeatureDigitalPtz })
 		if err := a.SetTiltMax(10); !errors.Is(err, specserver.ErrNotServed) {
 			t.Fatalf("TiltMax without MTILT: %v", err)
 		}
 	})
 	t.Run("streams", func(t *testing.T) {
 		a := newAvSettings(t)
-		hd := camera.Viewport{X2: 1280, Y2: 720}
+		hd := avdef.ViewportStruct{X2: 1280, Y2: 720}
 		a.AddMoveCapableVideoStream(1, fullHD)
 		a.AddMoveCapableVideoStream(2, fullHD)
 		a.UpdateMoveCapableVideoStream(2, hd)
@@ -74,7 +74,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 		a.UpdateMoveCapableVideoStreams(hd)
 		a.RemoveMoveCapableVideoStream(1)
 		a.RemoveMoveCapableVideoStream(9)
-		if got := streamsOf(t, a); !slices.Equal(got, []camera.DPTZStream{{VideoStreamId: 2, Viewport: hd}}) {
+		if got := streamsOf(t, a); !slices.Equal(got, []avdef.DPTZStruct{{VideoStreamId: 2, Viewport: hd}}) {
 			t.Fatalf("DPTZStreams %+v", got)
 		}
 	})
@@ -85,9 +85,9 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 		defer unsubscribe()
 		w := avdef.Wrap(a)
 		zoomMax := uint8(50)
-		presets := []avdef.MPTZPresetStruct{{PresetId: 1, Name: "door", Settings: camera.MPTZ{Pan: ptr(int16(0)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}
+		presets := []avdef.MPTZPresetStruct{{PresetId: 1, Name: "door", Settings: avdef.MPTZStruct{Pan: ptr(int16(0)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}
 		streams := []avdef.DPTZStruct{{VideoStreamId: 4, Viewport: fullHD}}
-		pos := camera.MPTZ{Pan: ptr(int16(30)), Tilt: ptr(int16(-10)), Zoom: ptr(uint8(5))}
+		pos := avdef.MPTZStruct{Pan: ptr(int16(30)), Tilt: ptr(int16(-10)), Zoom: ptr(uint8(5))}
 		if err := w.Set(avdef.Patch{ZoomMax: &zoomMax, MptzPresets: &presets, DptzStreams: &streams, MptzPosition: &pos}); err != nil {
 			t.Fatal(err)
 		}
@@ -158,7 +158,7 @@ func TestRequestorHostAPI(t *testing.T) {
 		t.Fatalf("CurrentSessions %+v", got)
 	}
 	filtered, _ := r.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 2), wrdef.AttrCurrentSessions)
-	if l := filtered.(spec.List[camera.WebRTCSession]); len(l) != 1 || l[0].FabricIndex != 2 {
+	if l := filtered.(spec.List[wrdef.WebRTCSessionStruct]); len(l) != 1 || l[0].FabricIndex != 2 {
 		t.Fatalf("fabric 2 reads %+v", l)
 	}
 	if err := r.UpsertSession(makeSession(withFabric(0))); err == nil {

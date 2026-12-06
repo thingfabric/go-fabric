@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -86,7 +88,7 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 	if _, ok := srv.MatterRead(0x0004); ok {
 		t.Error("MatterRead(0x0004) ok = true for an attribute the cluster does not define")
 	}
-	if srv.MatterClusterID() != ClusterFlowMeasurement {
+	if srv.MatterClusterID() != flowdef.ClusterID {
 		t.Errorf("MatterClusterID = 0x%04X", srv.MatterClusterID())
 	}
 	if !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{attrMeasuredValue}) {

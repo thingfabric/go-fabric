@@ -56,7 +56,7 @@ func testStopsTimersWhenDestroyed(t *testing.T) {
 	l := newNodeLight(t, nodeLightOptions{level: 1, on: true, clock: clk})
 	// Partial steps so the transition does not complete: 50 steps leave a
 	// deferred CurrentLevel report queued.
-	l.invoke(t, levelcontrol.CmdMoveToLevel, changeLevelRequest)
+	l.invoke(t, lvldef.CmdMoveToLevel, changeLevelRequest)
 	for range 50 {
 		clk.Advance(99 * time.Millisecond)
 	}

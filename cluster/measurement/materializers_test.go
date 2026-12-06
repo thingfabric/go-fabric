@@ -7,6 +7,9 @@ import (
 	"context"
 	"testing"
 
+	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
+	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
+
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -145,7 +148,7 @@ func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
 func TestAirQualityServersOrder(t *testing.T) {
 	t.Parallel()
 	srvs := measurement.FromMeasurementClass(contract.MeasurementCO2, fakeFloat{class: contract.MeasurementCO2, val: 400, obs: true}, contract.MeasurementContext{})
-	if len(srvs) != 2 || srvs[0].MatterClusterID() != measurement.ClusterAirQuality || srvs[1].MatterClusterID() != measurement.ClusterCO2Concentration {
+	if len(srvs) != 2 || srvs[0].MatterClusterID() != aqdef.ClusterID || srvs[1].MatterClusterID() != co2def.ClusterID {
 		ids := make([]uint32, len(srvs))
 		for i, s := range srvs {
 			ids[i] = uint32(s.MatterClusterID())

@@ -82,7 +82,7 @@ func (d *Datastore) commandTable() map[datatype.CommandID]specserver.CommandHand
 			return d.RemoveGroup(ctx, r.GroupId)
 		}),
 		dsdef.CmdAddAdmin: handler("AddAdmin", func(ctx context.Context, r dsdef.AddAdminRequest) error { // :435-465
-			return d.AddAdmin(ctx, AdminEntry(r))
+			return d.AddAdmin(ctx, dsdef.DatastoreAdministratorInformationEntryStruct(r))
 		}),
 		dsdef.CmdUpdateAdmin: handler("UpdateAdmin", func(ctx context.Context, r dsdef.UpdateAdminRequest) error { // :467-489
 			return d.UpdateAdmin(ctx, r.NodeId, r.FriendlyName, r.Icac)

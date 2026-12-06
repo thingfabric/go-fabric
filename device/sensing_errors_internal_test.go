@@ -7,7 +7,6 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/sensing"
 	acsdef "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/datatype"
@@ -36,7 +35,7 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 	b := defaultBuild{
 		def: acsdef.Definition, initial: map[datatype.AttributeID]any{acsdef.AttrSimultaneousDetectionLimit: sdl},
 	}
-	b.opts.Features = uint32(sensing.FeatureHumanActivity)
+	b.opts.Features = uint32(acsdef.FeatureHumanActivity)
 	if _, err := newAmbientContextServer(b); err == nil || errors.Is(err, ErrSelectionNotServed) {
 		t.Errorf("AmbientContextSensing SimultaneousDetectionLimit 200: %v, want a configuration error", err)
 	}

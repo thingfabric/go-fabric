@@ -18,23 +18,11 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// Cluster ids.
-const (
-	ClusterIDLaundryWasherControls = lwc.ClusterID
-	ClusterIDLaundryDryerControls  = ldc.ClusterID
-)
-
 // LaundryWasherControls features.
 const (
 	WasherFeatureSpin  = uint32(lwc.FeatureSpin)  // SPIN
 	WasherFeatureRinse = uint32(lwc.FeatureRinse) // RINSE
 )
-
-// NumberOfRinses is the NumberOfRinsesEnum.
-type NumberOfRinses = lwc.NumberOfRinsesEnum
-
-// DrynessLevel is the DrynessLevelEnum.
-type DrynessLevel = ldc.DrynessLevelEnum
 
 // ErrLaundryValue reports a configured or device-set value outside the cluster's
 // model.
@@ -47,7 +35,7 @@ var ErrLaundryValue = errors.New("appliance: laundry value outside the cluster's
 // :108-110). spin is nil for null.
 type WasherListener interface {
 	SpinSpeedCurrentChanged(spin *uint8)
-	NumberOfRinsesChanged(rinses NumberOfRinses)
+	NumberOfRinsesChanged(rinses lwc.NumberOfRinsesEnum)
 }
 
 // WasherConfig carries the construction parameters.
@@ -62,10 +50,10 @@ type WasherConfig struct {
 	SpinSpeedCurrent *uint8
 	// SupportedRinses (RINSE) lists the rinse counts the device offers,
 	// at most 4.
-	SupportedRinses []NumberOfRinses
+	SupportedRinses []lwc.NumberOfRinsesEnum
 	// NumberOfRinses (RINSE) is the initial rinse count, one of
 	// SupportedRinses.
-	NumberOfRinses NumberOfRinses
+	NumberOfRinses lwc.NumberOfRinsesEnum
 	// Listener, optional, is told about a controller's changes.
 	Listener WasherListener
 }
@@ -80,7 +68,7 @@ type WasherServer struct {
 
 	srv      *specserver.Server
 	speeds   []string
-	rinses   []NumberOfRinses
+	rinses   []lwc.NumberOfRinsesEnum
 	listener WasherListener
 }
 
@@ -89,16 +77,16 @@ type WasherServer struct {
 // chip does (LaundryDryerControlsCluster.cpp:61-70); level is nil for
 // null.
 type DryerListener interface {
-	SelectedDrynessLevelChanged(level *DrynessLevel)
+	SelectedDrynessLevelChanged(level *ldc.DrynessLevelEnum)
 }
 
 // DryerConfig carries the construction parameters.
 type DryerConfig struct {
 	// SupportedDrynessLevels lists the levels the device offers, 1 to 4.
-	SupportedDrynessLevels []DrynessLevel
+	SupportedDrynessLevels []ldc.DrynessLevelEnum
 	// SelectedDrynessLevel is the initial level, one of
 	// SupportedDrynessLevels; nil is null.
-	SelectedDrynessLevel *DrynessLevel
+	SelectedDrynessLevel *ldc.DrynessLevelEnum
 	// Listener, optional, is told about a controller's changes.
 	Listener DryerListener
 }
@@ -111,7 +99,7 @@ type DryerServer struct {
 	specserver.SelfHeld
 
 	srv      *specserver.Server
-	levels   []DrynessLevel
+	levels   []ldc.DrynessLevelEnum
 	listener DryerListener
 }
 
@@ -142,7 +130,7 @@ func NewLaundryWasherControls(cfg WasherConfig) (*WasherServer, error) {
 		values[lwc.AttrSpinSpeedCurrent] = nullable(cfg.SpinSpeedCurrent)
 	}
 	if s.HasFeature("RINSE") {
-		values[lwc.AttrSupportedRinses] = uintList[NumberOfRinses](slices.Clone(s.rinses))
+		values[lwc.AttrSupportedRinses] = uintList[lwc.NumberOfRinsesEnum](slices.Clone(s.rinses))
 		values[lwc.AttrNumberOfRinses] = cfg.NumberOfRinses
 	}
 	if err := srv.SetAttributes(values); err != nil {
@@ -175,7 +163,7 @@ func (s *WasherServer) checkSpin(spin *uint8) error {
 // an undefined rinse count included: the definition relaxes the enum of a
 // written NumberOfRinses for it (owner decision 69, the relaxation table
 // of script/clustergen), so TC-WASHERCTRL-2.2 step 6 gets chip's answer.
-func (s *WasherServer) checkRinses(r NumberOfRinses) error {
+func (s *WasherServer) checkRinses(r lwc.NumberOfRinsesEnum) error {
 	if !slices.Contains(s.rinses, r) {
 		return spec.Errorf(im.StatusInvalidInState, "laundrywashercontrols: NumberOfRinses %d not supported", r)
 	}
@@ -196,7 +184,7 @@ func (w washerRules) MatterWriteAttribute(_ context.Context, attrID datatype.Att
 		return w.s.checkSpin(spin)
 	case lwc.AttrNumberOfRinses:
 		n, _ := value.(uint8)
-		return w.s.checkRinses(NumberOfRinses(n))
+		return w.s.checkRinses(lwc.NumberOfRinsesEnum(n))
 	}
 	return nil
 }
@@ -255,10 +243,10 @@ func (s *WasherServer) SpinSpeedCurrent() *uint8 {
 }
 
 // NumberOfRinses returns the current rinse count.
-func (s *WasherServer) NumberOfRinses() NumberOfRinses {
+func (s *WasherServer) NumberOfRinses() lwc.NumberOfRinsesEnum {
 	v, _ := s.srv.Value(lwc.AttrNumberOfRinses)
 	n, _ := v.(uint8)
-	return NumberOfRinses(n)
+	return lwc.NumberOfRinsesEnum(n)
 }
 
 // SetSpinSpeedCurrent records a spin speed the device took (SPIN), checked
@@ -275,7 +263,7 @@ func (s *WasherServer) SetSpinSpeedCurrent(spin *uint8) error {
 
 // SetNumberOfRinses records a rinse count the device took (RINSE), checked
 // as a controller's write is.
-func (s *WasherServer) SetNumberOfRinses(r NumberOfRinses) error {
+func (s *WasherServer) SetNumberOfRinses(r lwc.NumberOfRinsesEnum) error {
 	if !s.HasFeature("RINSE") {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "laundrywashercontrols: NumberOfRinses needs RINSE")
 	}
@@ -299,7 +287,7 @@ func NewLaundryDryerControls(cfg DryerConfig) (*DryerServer, error) {
 		level = *cfg.SelectedDrynessLevel
 	}
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{
-		ldc.AttrSupportedDrynessLevels: uintList[DrynessLevel](slices.Clone(s.levels)),
+		ldc.AttrSupportedDrynessLevels: uintList[ldc.DrynessLevelEnum](slices.Clone(s.levels)),
 		ldc.AttrSelectedDrynessLevel:   level,
 	}); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrLaundryValue, err)
@@ -313,7 +301,7 @@ func NewLaundryDryerControls(cfg DryerConfig) (*DryerServer, error) {
 // checkLevel is chip's SetSelectedDrynessLevel rule: null, or one of
 // SupportedDrynessLevels — CONSTRAINT_ERROR otherwise
 // (LaundryDryerControlsCluster.cpp:47-53).
-func (s *DryerServer) checkLevel(level *DrynessLevel) error {
+func (s *DryerServer) checkLevel(level *ldc.DrynessLevelEnum) error {
 	if level != nil && !slices.Contains(s.levels, *level) {
 		return spec.Errorf(im.StatusConstraintError, "laundrydryercontrols: SelectedDrynessLevel %d not supported", *level)
 	}
@@ -324,9 +312,9 @@ func (s *DryerServer) checkLevel(level *DrynessLevel) error {
 type dryerRules struct{ s *DryerServer }
 
 func (d dryerRules) MatterWriteAttribute(_ context.Context, _ datatype.AttributeID, value any) error {
-	var level *DrynessLevel
+	var level *ldc.DrynessLevelEnum
 	if n, ok := value.(uint8); ok {
-		l := DrynessLevel(n)
+		l := ldc.DrynessLevelEnum(n)
 		level = &l
 	}
 	return d.s.checkLevel(level)
@@ -370,10 +358,10 @@ func (s *DryerServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID
 }
 
 // SelectedDrynessLevel returns the selected level; nil for null.
-func (s *DryerServer) SelectedDrynessLevel() *DrynessLevel {
+func (s *DryerServer) SelectedDrynessLevel() *ldc.DrynessLevelEnum {
 	v, _ := s.srv.Value(ldc.AttrSelectedDrynessLevel)
 	if n, ok := v.(uint8); ok {
-		l := DrynessLevel(n)
+		l := ldc.DrynessLevelEnum(n)
 		return &l
 	}
 	return nil
@@ -381,7 +369,7 @@ func (s *DryerServer) SelectedDrynessLevel() *DrynessLevel {
 
 // SetSelectedDrynessLevel records a level the device took, checked as a
 // controller's write is.
-func (s *DryerServer) SetSelectedDrynessLevel(level *DrynessLevel) error {
+func (s *DryerServer) SetSelectedDrynessLevel(level *ldc.DrynessLevelEnum) error {
 	if err := s.checkLevel(level); err != nil {
 		return err
 	}

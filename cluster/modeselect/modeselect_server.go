@@ -7,7 +7,7 @@
 // on a continuous scale.
 //
 // The mode list is host-supplied: a host names its own modes through
-// [ModeSource], and this package owns only the Matter projection of
+// [msdef.ModeSource], and this package owns only the Matter projection of
 // them. Nothing here knows what a mode means to the device, which is why
 // ChangeToMode reaches the host rather than mutating state kept locally.
 //
@@ -31,30 +31,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
-
-// ClusterID is the ModeSelect cluster identifier.
-const ClusterID = msdef.ClusterID
-
-// Attribute IDs.
-//
-// Mirrors matter.js mode-select-cluster.element.ts:25-50. StartUpMode
-// (0x0004, conformance "O") and OnMode (0x0005, conformance "DEPONOFF")
-// are named for completeness; this server implements neither, which is
-// why it advertises an empty FeatureMap — see [featureMap].
-const (
-	AttrDescription       = msdef.AttrDescription
-	AttrStandardNamespace = msdef.AttrStandardNamespace
-	AttrSupportedModes    = msdef.AttrSupportedModes
-	AttrCurrentMode       = msdef.AttrCurrentMode
-	AttrStartUpMode       = msdef.AttrStartUpMode
-	AttrOnMode            = msdef.AttrOnMode
-)
-
-// CmdChangeToMode is the only command the cluster defines
-// (conformance M).
-//
-// Mirrors matter.js mode-select-cluster.element.ts:51-54.
-const CmdChangeToMode = msdef.CmdChangeToMode
 
 // featureMap is what this server advertises: nothing.
 //
@@ -92,54 +68,18 @@ func must[T any](v T, err error) T {
 // reads the host's code.
 var descriptionMaxBytes = int(msdef.Definition.Attribute(msdef.AttrDescription).Constraint.Max.Int)
 
-// SemanticTagStruct is one semantic tag on a mode: a value within a
-// namespace, either a standard namespace or the vendor's own (MfgCode, a
-// vendor-id). It is the generated struct of mode-select-cluster.element.ts.
-type SemanticTagStruct = msdef.SemanticTagStruct
-
-// ModeOptionStruct is one selectable mode: the label a user picks from,
-// the mode value ChangeToMode carries, and the semantic tags a client
-// can interpret without reading the label. It is the generated struct of
-// mode-select-cluster.element.ts. SemanticTags is conformance M, so an
-// option with no tags encodes as an empty list, never as an absent field —
-// the list being empty is what says "this mode is anonymous".
-type ModeOptionStruct = msdef.ModeOptionStruct
-
-// ChangeToModeRequest is the payload of ChangeToMode, the generated
-// request struct the bridge decodes it into.
-type ChangeToModeRequest = msdef.ChangeToModeRequest
-
-// ModeSource is the narrow host port this server projects.
-//
-// The host owns every value: the mode list, the current mode, and what
-// changing the mode does to the device. The server owns the Matter
-// shape of those values and the one rule the spec puts on them — a
-// ChangeToMode naming a mode outside SupportedModes is refused.
-//
-// CurrentMode has no "not observed yet" reading. The attribute is
-// conformance M and carries no X quality
-// (mode-select-cluster.element.ts:42), so there is no null to report;
-// the host names the value a controller should see before it has heard
-// from the device.
-//
-// ChangeToMode owns the southbound urgency of the write it performs:
-// the cluster contract carries no priority, so a host whose command
-// queue ranks by urgency names the value it wants inside ChangeToMode,
-// where the device vocabulary is already in scope.
-type ModeSource = msdef.ModeSource
-
 // Config carries the construction parameters for [Server].
 type Config struct {
 	// Source supplies the mode list and takes ChangeToMode. A nil
 	// Source makes every attribute read null and ChangeToMode fail —
 	// the server never invents a mode for a device it cannot reach.
-	Source ModeSource
+	Source msdef.ModeSource
 }
 
 // Server implements [contract.ClusterServer] for the Matter ModeSelect
 // cluster (0x0050).
 type Server struct {
-	src ModeSource
+	src msdef.ModeSource
 	// held is the generated store beside the server's own reads: it reads
 	// the ModeSource through [modeSource] and carries the typed server's
 	// command path ([specserver.InvokeHeld], decision 154).
@@ -160,7 +100,7 @@ func NewServer(cfg Config) *Server {
 	// The selection is the fixed one [instance] was built from.
 	srv := must(specserver.New(msdef.Definition, specserver.Selection{Features: featureMap}, specserver.Config{
 		Source:   modeSource{s},
-		Handlers: map[datatype.CommandID]specserver.CommandHandler{CmdChangeToMode: s.changeToMode},
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{msdef.CmdChangeToMode: s.changeToMode},
 	}))
 	s.held = specserver.NewSelfHeld(srv)
 	return s
@@ -173,7 +113,7 @@ type modeSource struct{ s *Server }
 // MatterAttribute implements [specserver.Source].
 func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case AttrDescription, AttrStandardNamespace, AttrSupportedModes, AttrCurrentMode:
+	case msdef.AttrDescription, msdef.AttrStandardNamespace, msdef.AttrSupportedModes, msdef.AttrCurrentMode:
 		return m.s.MatterRead(attrID)
 	}
 	return nil, false
@@ -240,7 +180,7 @@ func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 func Revision() uint16 { return msdef.Revision }
 
 // MatterClusterID returns 0x0050 (ModeSelect).
-func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
+func (*Server) MatterClusterID() datatype.ClusterID { return msdef.ClusterID }
 
 // MatterRead resolves the four conformance-M attributes plus the two
 // universal globals every cluster server answers itself.
@@ -253,7 +193,7 @@ func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
 // the device confirmed.
 func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
 	switch attrID {
-	case AttrDescription, AttrStandardNamespace, AttrSupportedModes, AttrCurrentMode:
+	case msdef.AttrDescription, msdef.AttrStandardNamespace, msdef.AttrSupportedModes, msdef.AttrCurrentMode:
 		if s.src == nil {
 			return nil, true
 		}
@@ -267,11 +207,11 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
 // the encoder expects. Only reached with a non-nil port.
 func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case AttrDescription:
+	case msdef.AttrDescription:
 		// BoundedString so the encoder applies the spec's "max 64" at
 		// encode time instead of trusting the host's string length.
 		return tlv.BoundedString{Value: s.src.ModeDescription(), MaxBytes: descriptionMaxBytes}, true
-	case AttrStandardNamespace:
+	case msdef.AttrStandardNamespace:
 		// Quality "X F", default null (element :29-32). The datatype
 		// `namespace` is enum8 (matter.js namespace.element.ts:13).
 		ns, present := s.src.ModeNamespace()
@@ -279,12 +219,12 @@ func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
 			return nil, true
 		}
 		return ns, true
-	case AttrSupportedModes:
+	case msdef.AttrSupportedModes:
 		// A spec.List encodes itself through the generated codec
 		// (msdef.ModeOptionStruct.EncodeTLV): smallest-width integers, as
 		// matter.js's TlvOfModel writes them.
-		return spec.List[ModeOptionStruct](copyModes(s.src.SupportedModes())), true
-	case AttrCurrentMode:
+		return spec.List[msdef.ModeOptionStruct](copyModes(s.src.SupportedModes())), true
+	case msdef.AttrCurrentMode:
 		return s.src.CurrentMode(), true
 	default:
 		return nil, false
@@ -294,11 +234,11 @@ func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
 // copyModes deep-copies the host's mode list, including each option's
 // semantic tags. The caller must not be able to mutate host state
 // through a value it read.
-func copyModes(in []ModeOptionStruct) []ModeOptionStruct {
-	out := make([]ModeOptionStruct, len(in))
+func copyModes(in []msdef.ModeOptionStruct) []msdef.ModeOptionStruct {
+	out := make([]msdef.ModeOptionStruct, len(in))
 	for i, opt := range in {
 		out[i] = opt
-		out[i].SemanticTags = append([]SemanticTagStruct(nil), opt.SemanticTags...)
+		out[i].SemanticTags = append([]msdef.SemanticTagStruct(nil), opt.SemanticTags...)
 	}
 	return out
 }
@@ -389,16 +329,16 @@ func (s *Server) isSupported(mode uint8) bool {
 }
 
 // changeToModeRequest reads the ChangeToMode request: the generated
-// [ChangeToModeRequest], by value or by pointer ([specserver.RequestOf]) —
+// [msdef.ChangeToModeRequest], by value or by pointer ([specserver.RequestOf]) —
 // what the bridge decodes through the definition (a missing NewMode is
 // INVALID_COMMAND there, as matter.js's request schema answers it) and
 // what an in-process caller builds. Any other payload, a nil pointer
 // included, is INVALID_COMMAND.
-func changeToModeRequest(fields any) (ChangeToModeRequest, error) {
-	if r, ok := specserver.RequestOf[ChangeToModeRequest](fields); ok {
+func changeToModeRequest(fields any) (msdef.ChangeToModeRequest, error) {
+	if r, ok := specserver.RequestOf[msdef.ChangeToModeRequest](fields); ok {
 		return r, nil
 	}
-	return ChangeToModeRequest{}, invalidCommandErr{
+	return msdef.ChangeToModeRequest{}, invalidCommandErr{
 		fmt.Sprintf("modeselect: ChangeToMode expected ChangeToModeRequest, got %T", fields),
 	}
 }
@@ -408,7 +348,7 @@ func changeToModeRequest(fields any) (ChangeToModeRequest, error) {
 // (fixed, element :25-40) and never report; CurrentMode carries quality
 // N (:42) and does.
 func (*Server) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{AttrCurrentMode}
+	return []datatype.AttributeID{msdef.AttrCurrentMode}
 }
 
 // MatterAttributes implements [contract.ClusterAttributeLister], in

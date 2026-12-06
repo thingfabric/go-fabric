@@ -55,8 +55,8 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // element's constraints.
 func TestLimitsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	phases := opdef.Definition.Attribute(opstate.AttrPhaseList).Constraint
-	countdown := opdef.Definition.Attribute(opstate.AttrCountdownTime).Constraint
+	phases := opdef.Definition.Attribute(opdef.AttrPhaseList).Constraint
+	countdown := opdef.Definition.Attribute(opdef.AttrCountdownTime).Constraint
 	label := opdef.ErrorStateStructDef.Fields[1].Constraint
 	for _, c := range []struct {
 		name string

@@ -49,7 +49,7 @@ type fixture struct {
 	sink  *recSink
 }
 
-func newFixture(t *testing.T, features onoff.Feature, initial map[datatype.AttributeID]any) *fixture {
+func newFixture(t *testing.T, features onoffdef.Feature, initial map[datatype.AttributeID]any) *fixture {
 	t.Helper()
 	f := &fixture{t: t, clock: newFakeClock(), sink: &recSink{}}
 	srv, err := onoff.New(onoff.Config{Features: features, Sink: f.sink, Initial: initial, TimeSource: f.clock})
@@ -134,31 +134,31 @@ func TestStartUpOnOff(t *testing.T) {
 	power := uint8(1)
 	cases := []struct {
 		name    string
-		feat    onoff.Feature
+		feat    onoffdef.Feature
 		initial bool
 		startUp any
 		boot    *uint8
 		bridged bool
 		want    bool
 	}{
-		{"null keeps off", onoff.FeatureLT, false, nil, nil, false, false},
-		{"null keeps on", onoff.FeatureLT, true, nil, nil, false, true},
-		{"On", onoff.FeatureLT, false, onoff.StartUpOn, nil, false, true},
-		{"Off", onoff.FeatureLT, true, onoff.StartUpOff, nil, false, false},
-		{"Toggle off→on", onoff.FeatureLT, false, onoff.StartUpToggle, nil, false, true},
-		{"Toggle on→off", onoff.FeatureLT, true, onoff.StartUpToggle, nil, false, false},
-		{"power-on reboot applies", onoff.FeatureLT, false, onoff.StartUpOn, &power, false, true},
-		{"software update skips", onoff.FeatureLT, false, onoff.StartUpOn, &sw, false, false},
+		{"null keeps off", onoffdef.FeatureLighting, false, nil, nil, false, false},
+		{"null keeps on", onoffdef.FeatureLighting, true, nil, nil, false, true},
+		{"On", onoffdef.FeatureLighting, false, onoffdef.StartUpOnOffOn, nil, false, true},
+		{"Off", onoffdef.FeatureLighting, true, onoffdef.StartUpOnOffOff, nil, false, false},
+		{"Toggle off→on", onoffdef.FeatureLighting, false, onoffdef.StartUpOnOffToggle, nil, false, true},
+		{"Toggle on→off", onoffdef.FeatureLighting, true, onoffdef.StartUpOnOffToggle, nil, false, false},
+		{"power-on reboot applies", onoffdef.FeatureLighting, false, onoffdef.StartUpOnOffOn, &power, false, true},
+		{"software update skips", onoffdef.FeatureLighting, false, onoffdef.StartUpOnOffOn, &sw, false, false},
 		{"no LT", 0, false, nil, nil, false, false},
 		// OnOffServer.ts:37: not under an Aggregator.
-		{"bridged skips On", onoff.FeatureLT, false, onoff.StartUpOn, nil, true, false},
-		{"bridged skips Toggle", onoff.FeatureLT, true, onoff.StartUpToggle, nil, true, true},
+		{"bridged skips On", onoffdef.FeatureLighting, false, onoffdef.StartUpOnOffOn, nil, true, false},
+		{"bridged skips Toggle", onoffdef.FeatureLighting, true, onoffdef.StartUpOnOffToggle, nil, true, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			initial := map[datatype.AttributeID]any{onoffdef.AttrOnOff: c.initial}
-			if c.feat&onoff.FeatureLT != 0 {
+			if c.feat&onoffdef.FeatureLighting != 0 {
 				initial[onoffdef.AttrStartUpOnOff] = c.startUp
 			}
 			cfg := onoff.Config{Features: c.feat, Initial: initial, TimeSource: newFakeClock(), Bridged: c.bridged}
@@ -241,7 +241,7 @@ func TestCommands(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{
+			f := newFixture(t, onoffdef.FeatureLighting, map[datatype.AttributeID]any{
 				onoffdef.AttrOnOff: c.start.OnOff, onoffdef.AttrGlobalSceneControl: c.start.GSC,
 				onoffdef.AttrOnTime: c.start.OnTime, onoffdef.AttrOffWaitTime: c.start.OffWaitTime,
 			})
@@ -262,7 +262,7 @@ func TestCommands(t *testing.T) {
 // off goes through the sink.
 func TestTimedOnCountdown(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, onoff.FeatureLT, nil)
+	f := newFixture(t, onoffdef.FeatureLighting, nil)
 	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 3, 20))
 	f.clock.Advance(100 * time.Millisecond)
 	f.want(lt{OnOff: true, GSC: true, OnTime: 2, OffWaitTime: 20})
@@ -280,7 +280,7 @@ func TestTimedOnCountdown(t *testing.T) {
 // timer stops at 0 (OnOffServer.ts:310-322).
 func TestDelayedOffCountdown(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true, onoffdef.AttrOffWaitTime: uint16(2)})
+	f := newFixture(t, onoffdef.FeatureLighting, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true, onoffdef.AttrOffWaitTime: uint16(2)})
 	f.mustInvoke(onoffdef.CmdOff, nil)
 	f.clock.Advance(100 * time.Millisecond)
 	f.want(lt{OffWaitTime: 1})
@@ -298,7 +298,7 @@ func TestHeldTimers(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	for _, v := range []uint64{0, 0xFFFF} {
-		f := newFixture(t, onoff.FeatureLT, nil)
+		f := newFixture(t, onoffdef.FeatureLighting, nil)
 		f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 0))
 		if err := f.srv.MatterWrite(ctx, onoffdef.AttrOnTime, v); err != nil {
 			t.Fatal(err)
@@ -307,7 +307,7 @@ func TestHeldTimers(t *testing.T) {
 			t.Errorf("OnTime %#x: timed-on timer still runs", v)
 		}
 
-		f = newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true, onoffdef.AttrOffWaitTime: uint16(30)})
+		f = newFixture(t, onoffdef.FeatureLighting, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true, onoffdef.AttrOffWaitTime: uint16(30)})
 		f.mustInvoke(onoffdef.CmdOff, nil)
 		if err := f.srv.MatterWrite(ctx, onoffdef.AttrOffWaitTime, v); err != nil {
 			t.Fatal(err)
@@ -317,7 +317,7 @@ func TestHeldTimers(t *testing.T) {
 		}
 	}
 
-	f := newFixture(t, onoff.FeatureLT, nil)
+	f := newFixture(t, onoffdef.FeatureLighting, nil)
 	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 0))
 	if err := f.srv.MatterWrite(ctx, onoffdef.AttrOnTime, uint64(5)); err != nil {
 		t.Fatal(err)
@@ -327,7 +327,7 @@ func TestHeldTimers(t *testing.T) {
 		t.Errorf("OnTime %d after a write of 5 and one tick, want 4", got)
 	}
 
-	idle := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true})
+	idle := newFixture(t, onoffdef.FeatureLighting, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true})
 	if err := idle.srv.MatterWrite(ctx, onoffdef.AttrOnTime, uint64(50)); err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +342,7 @@ func TestHeldTimers(t *testing.T) {
 // TestSinkRefusal: a refused change answers FAILURE and stores nothing.
 func TestSinkRefusal(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoffdef.AttrOffWaitTime: uint16(30)})
+	f := newFixture(t, onoffdef.FeatureLighting, map[datatype.AttributeID]any{onoffdef.AttrOffWaitTime: uint16(30)})
 	f.sink.refuse = true
 	err := f.invoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 0, 0))
 	if err != nil {
@@ -354,7 +354,7 @@ func TestSinkRefusal(t *testing.T) {
 	}
 	f.want(lt{OffWaitTime: 0})
 
-	g := newFixture(t, onoff.FeatureLT, nil)
+	g := newFixture(t, onoffdef.FeatureLighting, nil)
 	g.sink.refuse = true
 	if err := g.invoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 20)); statusOf(err) != im.StatusFailure {
 		t.Fatalf("refused OnWithTimedOff answered %v", err)
@@ -369,7 +369,7 @@ func TestSinkRefusal(t *testing.T) {
 // stops and the state stays.
 func TestSinkRefusesTimedOff(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, onoff.FeatureLT, nil)
+	f := newFixture(t, onoffdef.FeatureLighting, nil)
 	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 1, 0))
 	f.sink.refuse = true
 	f.clock.Advance(time.Second)
@@ -385,7 +385,7 @@ func TestSinkRefusesTimedOff(t *testing.T) {
 // without LT the three LT commands (OnOffServer.ts:26, conformance).
 func TestFeatureGatedCommands(t *testing.T) {
 	t.Parallel()
-	off := newFixture(t, onoff.FeatureOFFONLY, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true})
+	off := newFixture(t, onoffdef.FeatureOffOnly, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true})
 	for _, cmd := range []datatype.CommandID{onoffdef.CmdOn, onoffdef.CmdToggle, onoffdef.CmdOnWithTimedOff} {
 		if err := off.invoke(cmd, nil); statusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("OFFONLY command 0x%02X: %v", cmd, err)
@@ -409,7 +409,7 @@ func TestFeatureGatedCommands(t *testing.T) {
 	if _, ok := plain.srv.MatterRead(onoffdef.AttrGlobalSceneControl); ok {
 		t.Error("GlobalSceneControl served without LT")
 	}
-	if _, err := onoff.New(onoff.Config{Features: onoff.FeatureLT | onoff.FeatureOFFONLY}); !errors.Is(err, onoff.ErrInvalidConfig) {
+	if _, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting | onoffdef.FeatureOffOnly}); !errors.Is(err, onoff.ErrInvalidConfig) {
 		t.Errorf("LT | OFFONLY accepted: %v", err)
 	}
 }
@@ -418,7 +418,7 @@ func TestFeatureGatedCommands(t *testing.T) {
 // them again.
 func TestQuiesce(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, onoff.FeatureLT, nil)
+	f := newFixture(t, onoffdef.FeatureLighting, nil)
 	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 0))
 	v := f.srv.MatterDataVersion()
 	f.srv.MatterQuiesce()
@@ -438,7 +438,7 @@ func TestQuiesce(t *testing.T) {
 // without timer logic.
 func TestHostSet(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoffdef.AttrOffWaitTime: uint16(30)})
+	f := newFixture(t, onoffdef.FeatureLighting, map[datatype.AttributeID]any{onoffdef.AttrOffWaitTime: uint16(30)})
 	var changed []datatype.AttributeID
 	f.srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
 	f.srv.Set(true)
@@ -454,7 +454,7 @@ func TestHostSet(t *testing.T) {
 // TestInitialRejected: an initial value outside the model is refused.
 func TestInitialRejected(t *testing.T) {
 	t.Parallel()
-	if _, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[datatype.AttributeID]any{onoffdef.AttrStartUpOnOff: uint8(7)}}); !errors.Is(err, onoff.ErrInvalidConfig) {
+	if _, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Initial: map[datatype.AttributeID]any{onoffdef.AttrStartUpOnOff: uint8(7)}}); !errors.Is(err, onoff.ErrInvalidConfig) {
 		t.Errorf("StartUpOnOff 7 accepted: %v", err)
 	}
 	if _, err := onoff.New(onoff.Config{Initial: map[datatype.AttributeID]any{onoffdef.AttrOnTime: uint16(1)}}); !errors.Is(err, onoff.ErrInvalidConfig) {
@@ -465,7 +465,7 @@ func TestInitialRejected(t *testing.T) {
 // TestWallClock exercises the default clock: a one-tick countdown ends.
 func TestWallClock(t *testing.T) {
 	t.Parallel()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,7 +484,7 @@ func TestWallClock(t *testing.T) {
 // TestOnWithTimedOffPayload: a payload of another type is INVALID_COMMAND.
 func TestOnWithTimedOffPayload(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, onoff.FeatureLT, nil)
+	f := newFixture(t, onoffdef.FeatureLighting, nil)
 	if err := f.invoke(onoffdef.CmdOnWithTimedOff, nil); statusOf(err) != im.StatusInvalidCommand {
 		t.Errorf("nil payload: %v", err)
 	}

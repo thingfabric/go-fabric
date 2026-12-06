@@ -41,12 +41,12 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 			cfg := thermo.DefaultThermostatConfig()
 			cfg.Features = f
 			cfg.NumberOfPresets = 1
-			cfg.PresetTypes = []thermo.PresetType{{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 1}}
+			cfg.PresetTypes = []tdef.PresetTypeStruct{{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 1}}
 			mode := tdef.SystemModeHeat
 			if f&thermo.ThermostatFeatureHEAT == 0 {
 				mode = tdef.SystemModeCool
 			}
-			cfg.ScheduleTypes = []thermo.ScheduleType{{SystemMode: mode, NumberOfSchedules: 1, ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsSetpoints}}
+			cfg.ScheduleTypes = []tdef.ScheduleTypeStruct{{SystemMode: mode, NumberOfSchedules: 1, ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsSetpoints}}
 			cfg.NumberOfSchedules, cfg.NumberOfScheduleTransitions = 1, 1
 			srv, err := thermo.New(cfg)
 			if err != nil {

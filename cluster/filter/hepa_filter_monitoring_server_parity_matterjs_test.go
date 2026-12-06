@@ -23,9 +23,9 @@ import (
 
 func conditionConfig(condition uint8) filter.Config {
 	return filter.Config{
-		Features:             filter.FeatureCondition,
+		Features:             hepa.FeatureCondition,
 		DegradationDirection: hepa.DegradationDirectionDown,
-		Initial:              filter.State{Condition: condition, ChangeIndication: filter.ChangeIndicationOk},
+		Initial:              filter.State{Condition: condition, ChangeIndication: hepa.ChangeIndicationOk},
 	}
 }
 

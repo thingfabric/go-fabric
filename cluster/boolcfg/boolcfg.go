@@ -36,38 +36,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
-// ClusterID is the BooleanStateConfiguration cluster id.
-const ClusterID = def.ClusterID
-
-// Generated types the server speaks.
-type (
-	// Feature is a FeatureMap bit.
-	Feature = def.Feature
-	// AlarmMode is the AlarmModeBitmap.
-	AlarmMode = def.AlarmModeBitmap
-	// SensorFault is the SensorFaultBitmap.
-	SensorFault = def.SensorFaultBitmap
-)
-
-// Features (every one optional; SPRS needs VIS or AUD).
-const (
-	FeatureVisual           = def.FeatureVisual
-	FeatureAudible          = def.FeatureAudible
-	FeatureAlarmSuppress    = def.FeatureAlarmSuppress
-	FeatureSensitivityLevel = def.FeatureSensitivityLevel
-	FeatureFaultEvents      = def.FeatureFaultEvents
-)
-
-// Alarm modes and the sensor fault bit.
-const (
-	AlarmVisual        = def.AlarmModeVisual
-	AlarmAudible       = def.AlarmModeAudible
-	SensorFaultGeneral = def.SensorFaultGeneralFault
-)
-
 // allKnownAlarmModes is every AlarmModeBitmap member (chip
 // BooleanStateConfigurationCluster.cpp:39-40, kAllKnownAlarmModes).
-const allKnownAlarmModes = AlarmVisual | AlarmAudible
+const allKnownAlarmModes = def.AlarmModeVisual | def.AlarmModeAudible
 
 // Sensitivity-level bounds: chip clamps SupportedSensitivityLevels into
 // them (BooleanStateConfigurationCluster.h:33-34, .cpp:85-86); the
@@ -92,23 +63,9 @@ const (
 	OptionalSensorFault
 )
 
-// Delegate is the host port: told about every change a controller makes
-// before the server applies it. An error refuses the change, and the
-// command or write answers FAILURE — chip's delegate callbacks returning
-// false (BooleanStateConfigurationCluster.cpp:160, :194, :206, :329, :423).
-// The device-side setters ([Server.SetAlarmsActive] and the rest) are the
-// host's own changes and do not call it.
-//
-// EnableDisableAlarm and SuppressAlarm reach it one command at a time: a
-// second command waits until the first one's calls returned and its change
-// is stored, so the alarm attributes end at what the Delegate heard last.
-// The Delegate may call the device-side setters; they do not wait for the
-// command, and what they change is published once the command ends.
-type Delegate = def.Delegate
-
 // Config carries the construction parameters.
 type Config struct {
-	Features Feature
+	Features def.Feature
 	Optional Optional
 	// SupportedSensitivityLevels is fixed (SENSLVL); clamped into
 	// [MinSupportedSensitivityLevels, MaxSupportedSensitivityLevels] as
@@ -123,12 +80,12 @@ type Config struct {
 	CurrentSensitivityLevel *uint8
 	// AlarmsSupported is fixed (VIS | AUD): the alarm modes the device
 	// has.
-	AlarmsSupported AlarmMode
+	AlarmsSupported def.AlarmModeBitmap
 	// AlarmsEnabled is the set the host persisted; chip starts at 0 when
 	// nothing is stored (.cpp:104-107).
-	AlarmsEnabled AlarmMode
+	AlarmsEnabled def.AlarmModeBitmap
 	// Delegate is the optional host port.
-	Delegate Delegate
+	Delegate def.Delegate
 }
 
 // ErrInvalidConfig reports a configuration the cluster's model refuses.
@@ -148,9 +105,9 @@ type Server struct {
 	specserver.SelfHeld
 
 	srv       *specserver.Server
-	delegate  Delegate
+	delegate  def.Delegate
 	supported uint8 // SupportedSensitivityLevels after the clamp
-	alarmsSup AlarmMode
+	alarmsSup def.AlarmModeBitmap
 
 	// publishing, when set, runs as a publish of values begins: a test
 	// seam that holds one publish while another path stores and publishes.
@@ -182,10 +139,10 @@ type Server struct {
 	mu         sync.Mutex
 	endpoint   datatype.EndpointNumber
 	current    uint8
-	active     AlarmMode
-	suppressed AlarmMode
-	enabled    AlarmMode
-	fault      SensorFault
+	active     def.AlarmModeBitmap
+	suppressed def.AlarmModeBitmap
+	enabled    def.AlarmModeBitmap
+	fault      def.SensorFaultBitmap
 }
 
 // Compile-time assertions.
@@ -204,15 +161,15 @@ var (
 // New builds a BooleanStateConfiguration server.
 func New(cfg Config) (*Server, error) {
 	features := uint32(cfg.Features)
-	alarms := cfg.Features&(FeatureVisual|FeatureAudible) != 0
+	alarms := cfg.Features&(def.FeatureVisual|def.FeatureAudible) != 0
 	// SPRS needs VIS or AUD (conformance "[VIS | AUD]"; chip refuses the
 	// start-up otherwise, .cpp:109-114).
-	if cfg.Features&FeatureAlarmSuppress != 0 && !alarms {
+	if cfg.Features&def.FeatureAlarmSuppress != 0 && !alarms {
 		return nil, fmt.Errorf("%w: SPRS without VIS or AUD", ErrInvalidConfig)
 	}
 	var opts specserver.Selection
 	opts.Features = features
-	if cfg.Optional&OptionalDefaultSensitivityLevel != 0 && cfg.Features&FeatureSensitivityLevel != 0 {
+	if cfg.Optional&OptionalDefaultSensitivityLevel != 0 && cfg.Features&def.FeatureSensitivityLevel != 0 {
 		opts.Attributes = append(opts.Attributes, def.AttrDefaultSensitivityLevel)
 	}
 	if cfg.Optional&OptionalAlarmsEnabled != 0 && alarms {
@@ -235,12 +192,12 @@ func New(cfg Config) (*Server, error) {
 	// AlarmModeBitmap's Visual bit has conformance "VIS" and Audible "AUD"
 	// (the generated AlarmModeBitmapDef): a mode is supported only with
 	// its feature.
-	var featured AlarmMode
-	if cfg.Features&FeatureVisual != 0 {
-		featured |= AlarmVisual
+	var featured def.AlarmModeBitmap
+	if cfg.Features&def.FeatureVisual != 0 {
+		featured |= def.AlarmModeVisual
 	}
-	if cfg.Features&FeatureAudible != 0 {
-		featured |= AlarmAudible
+	if cfg.Features&def.FeatureAudible != 0 {
+		featured |= def.AlarmModeAudible
 	}
 	if cfg.AlarmsSupported&^featured != 0 || cfg.AlarmsEnabled&^cfg.AlarmsSupported != 0 {
 		return nil, fmt.Errorf("%w: AlarmsSupported 0x%02X / AlarmsEnabled 0x%02X", ErrInvalidConfig, cfg.AlarmsSupported, cfg.AlarmsEnabled)
@@ -259,11 +216,11 @@ func New(cfg Config) (*Server, error) {
 		def.AttrCurrentSensitivityLevel:    s.current,
 		def.AttrSupportedSensitivityLevels: s.supported,
 		def.AttrDefaultSensitivityLevel:    defaultLevel,
-		def.AttrAlarmsActive:               AlarmMode(0),
-		def.AttrAlarmsSuppressed:           AlarmMode(0),
+		def.AttrAlarmsActive:               def.AlarmModeBitmap(0),
+		def.AttrAlarmsSuppressed:           def.AlarmModeBitmap(0),
 		def.AttrAlarmsEnabled:              s.enabled,
 		def.AttrAlarmsSupported:            s.alarmsSup,
-		def.AttrSensorFault:                SensorFault(0),
+		def.AttrSensorFault:                def.SensorFaultBitmap(0),
 	})
 	if err := srv.SetAttributes(initial); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
@@ -394,10 +351,10 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 // State is a snapshot of the changing state.
 type State struct {
 	CurrentSensitivityLevel uint8
-	AlarmsActive            AlarmMode
-	AlarmsSuppressed        AlarmMode
-	AlarmsEnabled           AlarmMode
-	SensorFault             SensorFault
+	AlarmsActive            def.AlarmModeBitmap
+	AlarmsSuppressed        def.AlarmModeBitmap
+	AlarmsEnabled           def.AlarmModeBitmap
+	SensorFault             def.SensorFaultBitmap
 }
 
 // State returns the current state.
@@ -646,7 +603,7 @@ func (s *Server) notifyUnlock(notify func()) {
 // suppressLocked is SuppressAlarm's state check, Delegate call and store;
 // the caller holds cmd and has checked the modes against AlarmsSupported. It returns the stored AlarmsSuppressed, nil when the
 // command changes nothing.
-func (s *Server) suppressLocked(ctx context.Context, alarms AlarmMode) (*AlarmMode, error) {
+func (s *Server) suppressLocked(ctx context.Context, alarms def.AlarmModeBitmap) (*def.AlarmModeBitmap, error) {
 	s.mu.Lock()
 	active, suppressed := s.active, s.suppressed
 	s.mu.Unlock()
@@ -687,7 +644,7 @@ var (
 // SetAlarmsActive records the alarms the device raised; each must be
 // enabled (chip SetAlarmsActive, .cpp:339-357). A change emits
 // AlarmsStateChanged.
-func (s *Server) SetAlarmsActive(alarms AlarmMode) error {
+func (s *Server) SetAlarmsActive(alarms def.AlarmModeBitmap) error {
 	if !s.hasAlarms() { // .cpp:341
 		return ErrNoAlarms
 	}
@@ -728,7 +685,7 @@ func (s *Server) ClearAllAlarms() {
 	}
 	s.active, s.suppressed = 0, 0
 	s.notifyUnlock(func() {
-		s.publish(nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrAlarmsActive: AlarmMode(0), def.AttrAlarmsSuppressed: AlarmMode(0)})
+		s.publish(nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrAlarmsActive: def.AlarmModeBitmap(0), def.AttrAlarmsSuppressed: def.AlarmModeBitmap(0)})
 		s.alarmsStateChanged()
 	})
 }
@@ -737,13 +694,13 @@ func (s *Server) ClearAllAlarms() {
 // .cpp:302-319): the SensorFault event is emitted on every call when the
 // event is in the EventList, and the SensorFault attribute, when served,
 // changes with it.
-func (s *Server) SetSensorFault(fault SensorFault) {
+func (s *Server) SetSensorFault(fault def.SensorFaultBitmap) {
 	s.setSensorFault(nil, fault)
 }
 
 // setSensorFault is [Server.SetSensorFault] as a part of the host set tx
 // collects (internal/changetx); nil outside one.
-func (s *Server) setSensorFault(tx *changetx.Tx, fault SensorFault) {
+func (s *Server) setSensorFault(tx *changetx.Tx, fault def.SensorFaultBitmap) {
 	s.mu.Lock()
 	s.fault = fault
 	s.notifyUnlock(func() {

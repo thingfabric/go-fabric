@@ -7,8 +7,8 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/boolcfg"
-	"thingfabric.dev/go-fabric/cluster/energy"
+	booleanstateconfiguration "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
+
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -23,7 +23,7 @@ func TestBoolCfgTestEventTriggers(t *testing.T) {
 	if err := f.testEventTrigger(ctx, triggerBoolCfgSensorTrigger|0x0000_0014_0000_0000); err != nil {
 		t.Fatalf("SensorTrigger: %v", err)
 	}
-	if got := f.contact.config.Get().AlarmsActive; got != boolcfg.AlarmVisual {
+	if got := f.contact.config.Get().AlarmsActive; got != booleanstateconfiguration.AlarmModeVisual {
 		t.Fatalf("AlarmsActive after SensorTrigger = %v, want visual", got)
 	}
 	if err := f.testEventTrigger(ctx, triggerBoolCfgSensorUntrigger); err != nil {
@@ -56,7 +56,7 @@ func TestMeterTestEventTriggers(t *testing.T) {
 	if got := read(uint32(mtrid.AttrMeterSerialNumber)); got != "TST-123456789" {
 		t.Fatalf("MeterSerialNumber after the first update = %v", got)
 	}
-	if got := read(uint32(mtrid.AttrMeterType)); got != uint8(energy.MeterTypeUtility) {
+	if got := read(uint32(mtrid.AttrMeterType)); got != uint8(mtrid.MeterTypeUtility) {
 		t.Fatalf("MeterType after the first update = %v (%T)", got, got)
 	}
 	if err := f.testEventTrigger(ctx, triggerMeterAttributesValueUpdate); err != nil {

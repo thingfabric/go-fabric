@@ -64,7 +64,7 @@ func (t *Tariff) set(id datatype.AttributeID, v any) error {
 	switch id {
 	case ct.AttrTariffUnit:
 		if n, ok := v.(uint8); ok {
-			u := TariffUnit(n)
+			u := ct.TariffUnitEnum(n)
 			t.TariffUnit = &u
 		}
 	case ct.AttrStartDate:
@@ -77,25 +77,25 @@ func (t *Tariff) set(id datatype.AttributeID, v any) error {
 		}
 	case ct.AttrDefaultRandomizationType:
 		if n, ok := v.(uint8); ok {
-			r := DayEntryRandomizationType(n)
+			r := ct.DayEntryRandomizationTypeEnum(n)
 			t.DefaultRandomizationType = &r
 		}
 	case ct.AttrTariffInfo:
-		if info, ok := v.(TariffInformation); ok {
+		if info, ok := v.(ct.TariffInformationStruct); ok {
 			t.TariffInfo = &info
 		}
 	case ct.AttrDayEntries:
-		t.DayEntries, _ = listOf[TariffDayEntry](v)
+		t.DayEntries, _ = listOf[ct.DayEntryStruct](v)
 	case ct.AttrDayPatterns:
-		t.DayPatterns, _ = listOf[TariffDayPattern](v)
+		t.DayPatterns, _ = listOf[ct.DayPatternStruct](v)
 	case ct.AttrTariffComponents:
-		t.TariffComponents, _ = listOf[TariffComponent](v)
+		t.TariffComponents, _ = listOf[ct.TariffComponentStruct](v)
 	case ct.AttrTariffPeriods:
-		t.TariffPeriods, _ = listOf[TariffPeriod](v)
+		t.TariffPeriods, _ = listOf[ct.TariffPeriodStruct](v)
 	case ct.AttrIndividualDays:
-		t.IndividualDays, _ = listOf[TariffDay](v)
+		t.IndividualDays, _ = listOf[ct.DayStruct](v)
 	case ct.AttrCalendarPeriods:
-		t.CalendarPeriods, _ = listOf[TariffCalendarPeriod](v)
+		t.CalendarPeriods, _ = listOf[ct.CalendarPeriodStruct](v)
 	default:
 		return fmt.Errorf("%w: energy: CommodityTariff attribute 0x%04X is derived from the tariff", specserver.ErrNotHeld, id)
 	}

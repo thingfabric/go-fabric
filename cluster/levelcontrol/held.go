@@ -136,7 +136,7 @@ func (s *Server) applyStartUpLevel() {
 // server does not serve.
 var ErrFeatures = errors.New("levelcontrol: feature selection not served")
 
-// heldLevel is the [LevelSource] a held server keeps its state in: the
+// heldLevel is the [lvldef.LevelSource] a held server keeps its state in: the
 // level the engine applies and the two writable attributes; the server
 // reports their changes.
 type heldLevel struct {
@@ -171,28 +171,28 @@ func (h *heldLevel) setLevel(p *uint8) {
 	h.mu.Unlock()
 }
 
-// CurrentLevel implements [LevelSource].
+// CurrentLevel implements [lvldef.LevelSource].
 func (h *heldLevel) CurrentLevel() (uint8, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.level, h.levelKnown
 }
 
-// Options implements [LevelSource].
+// Options implements [lvldef.LevelSource].
 func (h *heldLevel) Options() uint8 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.options
 }
 
-// OnLevel implements [LevelSource].
+// OnLevel implements [lvldef.LevelSource].
 func (h *heldLevel) OnLevel() (uint8, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return levelOf(h.onLevel)
 }
 
-// SetOptions implements [LevelSource].
+// SetOptions implements [lvldef.LevelSource].
 func (h *heldLevel) SetOptions(_ context.Context, options uint8) error {
 	h.mu.Lock()
 	h.options = options
@@ -200,7 +200,7 @@ func (h *heldLevel) SetOptions(_ context.Context, options uint8) error {
 	return nil
 }
 
-// SetOnLevel implements [LevelSource].
+// SetOnLevel implements [lvldef.LevelSource].
 func (h *heldLevel) SetOnLevel(_ context.Context, level *uint8) error {
 	h.mu.Lock()
 	h.onLevel = clonePtr(level)
@@ -208,7 +208,7 @@ func (h *heldLevel) SetOnLevel(_ context.Context, level *uint8) error {
 	return nil
 }
 
-// MoveToLevel implements [LevelSource]: under the engine, the level it
+// MoveToLevel implements [lvldef.LevelSource]: under the engine, the level it
 // applies — the only command method a held server calls.
 func (h *heldLevel) MoveToLevel(_ context.Context, req lvldef.MoveToLevelRequest) error {
 	h.setLevel(&req.Level)
@@ -216,7 +216,7 @@ func (h *heldLevel) MoveToLevel(_ context.Context, req lvldef.MoveToLevelRequest
 }
 
 // The other seven command methods are never called: the engine runs the
-// commands and applies each level through MoveToLevel ([LevelSource]).
+// commands and applies each level through MoveToLevel ([lvldef.LevelSource]).
 
 func (h *heldLevel) MoveToLevelWithOnOff(ctx context.Context, req lvldef.MoveToLevelRequest) error {
 	return h.MoveToLevel(ctx, req)

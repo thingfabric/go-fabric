@@ -513,17 +513,17 @@ func TestSuggestionsSetAttributes(t *testing.T) {
 	clk := newSuggestClock()
 	srv := newTSUGGEST(t, tsuggestConfig(clk))
 	now := clk.epoch()
-	entry := func(id uint8, handle []byte) thermo.Suggestion {
-		return thermo.Suggestion{UniqueId: id, PresetHandle: handle, EffectiveTime: now, ExpirationTime: now + 1800}
+	entry := func(id uint8, handle []byte) tdef.ThermostatSuggestionStruct {
+		return tdef.ThermostatSuggestionStruct{UniqueId: id, PresetHandle: handle, EffectiveTime: now, ExpirationTime: now + 1800}
 	}
-	six := make(spec.List[thermo.Suggestion], 0, 6)
+	six := make(spec.List[tdef.ThermostatSuggestionStruct], 0, 6)
 	for id := range uint8(6) {
 		six = append(six, entry(id, handleB))
 	}
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: six}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("six entries over MaxThermostatSuggestions 5: %v, want ErrInvalidValue", err)
 	}
-	long := spec.List[thermo.Suggestion]{entry(1, make([]byte, 17))}
+	long := spec.List[tdef.ThermostatSuggestionStruct]{entry(1, make([]byte, 17))}
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: long}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a PresetHandle of 17 bytes: %v, want ErrInvalidValue", err)
 	}
@@ -532,7 +532,7 @@ func TestSuggestionsSetAttributes(t *testing.T) {
 	}
 
 	changes := recordChanges(srv)
-	unknown := spec.List[thermo.Suggestion]{entry(3, []byte{9})}
+	unknown := spec.List[tdef.ThermostatSuggestionStruct]{entry(3, []byte{9})}
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: unknown}); err != nil {
 		t.Fatalf("an entry naming no preset: %v, want accepted", err)
 	}
@@ -627,14 +627,14 @@ func TestSuggestionsSetAttributesAnnouncesCurrentOnce(t *testing.T) {
 	clk := newSuggestClock()
 	srv := newTSUGGEST(t, tsuggestConfig(clk))
 	now := clk.epoch()
-	first := thermo.Suggestion{UniqueId: 1, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 1800}
-	next := thermo.Suggestion{UniqueId: 2, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 1800}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: spec.List[thermo.Suggestion]{first}}); err != nil {
+	first := tdef.ThermostatSuggestionStruct{UniqueId: 1, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 1800}
+	next := tdef.ThermostatSuggestionStruct{UniqueId: 2, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 1800}
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: spec.List[tdef.ThermostatSuggestionStruct]{first}}); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(0)
 	changes := recordChanges(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: spec.List[thermo.Suggestion]{next}}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: spec.List[tdef.ThermostatSuggestionStruct]{next}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := changes(); slices.Contains(got, tdef.AttrCurrentThermostatSuggestion) {

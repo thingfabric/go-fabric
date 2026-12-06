@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/device"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -80,7 +82,7 @@ func TestReconcileCatchesARemovalBeforeThePublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +124,7 @@ func TestRemovalReachesTheServedTopologyAfterARefusedSnapshot(t *testing.T) {
 	cfg.Network.MDNS.Off = true
 	cfg.DeviceTypeValidation = endpoint.DeviceTypeValidationOff
 	newPlug := func() *joiningOnOff {
-		srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -67,9 +67,9 @@ func TestParityMatterJS_WindowCoveringClusterRevision(t *testing.T) {
 		t.Fatalf("matter.js schema has no cluster 0x%04X (WindowCovering)", wcdef.ClusterID)
 	}
 
-	if cover.ClusterRevision != js.Revision {
+	if wcdef.Revision != js.Revision {
 		t.Errorf("ClusterRevision = %d, want %d (matter.js HEAD for %s 0x%04X)",
-			cover.ClusterRevision, js.Revision, js.Name, js.ID)
+			wcdef.Revision, js.Revision, js.Name, js.ID)
 	}
 }
 

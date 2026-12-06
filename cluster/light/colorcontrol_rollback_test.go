@@ -29,7 +29,7 @@ var errDeviceRefused = errors.New("device refused")
 // rbWriter refuses every colour while refuse is set.
 type rbWriter struct{ refuse atomic.Bool }
 
-func (w *rbWriter) SetColor(context.Context, Color) error {
+func (w *rbWriter) SetColor(context.Context, ccdef.Color) error {
 	if w.refuse.Load() {
 		return errDeviceRefused
 	}
@@ -57,7 +57,7 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			hs := ColorModeHueSaturation
 			s, err := NewColorControl(ColorControlServerConfig{
-				Features:         ColorFeatureHueSaturation | ColorFeatureEnhancedHue | ColorFeatureColorLoop | ColorFeatureXY,
+				Features:         ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop | ccdef.FeatureXy,
 				InitialColorMode: &hs,
 			})
 			if err != nil {
@@ -90,15 +90,15 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 	fc := clocktest.New(time.Unix(1000, 0))
 	hs := ColorModeHueSaturation
-	s, err := NewColorControl(ColorControlServerConfig{Features: ColorFeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
+	s, err := NewColorControl(ColorControlServerConfig{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var reports atomic.Int32
 	s.OnAttributeReport(func(contract.Change) { reports.Add(1) })
-	s.Set(Color{Mode: ColorModeHueSaturation, Hue: 10, Saturation: 10})
+	s.Set(ccdef.Color{Mode: ColorModeHueSaturation, Hue: 10, Saturation: 10})
 	fc.Advance(100 * time.Millisecond)
-	s.Set(Color{Mode: ColorModeHueSaturation, Hue: 20, Saturation: 20})
+	s.Set(ccdef.Color{Mode: ColorModeHueSaturation, Hue: 20, Saturation: 20})
 	if fc.Pending() == 0 {
 		t.Fatal("no report is held back; the test proves nothing")
 	}
@@ -112,7 +112,7 @@ func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 		t.Errorf("%d timer(s) armed after MatterQuiesce, want 0", n)
 	}
 	// The quieters stay usable.
-	s.Set(Color{Mode: ColorModeHueSaturation, Hue: 30, Saturation: 30})
+	s.Set(ccdef.Color{Mode: ColorModeHueSaturation, Hue: 30, Saturation: 30})
 	fc.Advance(2 * time.Second)
 	if reports.Load() == at {
 		t.Error("no report after quiesce for a later change")
@@ -125,7 +125,7 @@ func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 // step of a running transition may have moved since.
 func TestHueTransitionRateFromTheEngineRead(t *testing.T) {
 	hs := ColorModeHueSaturation
-	s, err := NewColorControl(ColorControlServerConfig{Features: ColorFeatureHueSaturation, InitialColorMode: &hs})
+	s, err := NewColorControl(ColorControlServerConfig{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs})
 	if err != nil {
 		t.Fatal(err)
 	}

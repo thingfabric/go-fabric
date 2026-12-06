@@ -14,6 +14,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	valveconfigurationandcontrol "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+
 	"thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
@@ -28,7 +30,6 @@ import (
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
-	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -343,13 +344,13 @@ func TestValveTravelsThroughATarget(t *testing.T) {
 		v := newDemoValve("travel", 600)
 		var notified atomic.Int32
 		v.OnMatterValueChanged(func() { notified.Add(1) })
-		if err := v.Open(context.Background(), valve.OpenRequest{}); err != nil {
+		if err := v.Open(context.Background(), valveconfigurationandcontrol.OpenRequest{}); err != nil {
 			t.Fatalf("Open: %v", err)
 		}
-		if st, _ := v.CurrentState(); st != valve.StateTransitioning {
+		if st, _ := v.CurrentState(); st != valveconfigurationandcontrol.ValveStateTransitioning {
 			t.Fatalf("CurrentState right after Open = %v, want Transitioning", st)
 		}
-		if tg, ok := v.TargetState(); !ok || tg != valve.StateOpen {
+		if tg, ok := v.TargetState(); !ok || tg != valveconfigurationandcontrol.ValveStateOpen {
 			t.Fatalf("TargetState right after Open = %v/%v, want Open", tg, ok)
 		}
 		if d, ok := v.OpenDuration(); !ok || d != 600 {
@@ -360,7 +361,7 @@ func TestValveTravelsThroughATarget(t *testing.T) {
 		}
 		time.Sleep(valveTravel)
 		synctest.Wait()
-		if st, _ := v.CurrentState(); st != valve.StateOpen {
+		if st, _ := v.CurrentState(); st != valveconfigurationandcontrol.ValveStateOpen {
 			t.Fatalf("CurrentState after travel = %v, want Open", st)
 		}
 		if _, ok := v.TargetState(); ok {
@@ -375,7 +376,7 @@ func TestValveTravelsThroughATarget(t *testing.T) {
 		// Closing a closed valve moves nothing.
 		before := notified.Load()
 		_ = v.Close(context.Background())
-		if st, _ := v.CurrentState(); st != valve.StateClosed {
+		if st, _ := v.CurrentState(); st != valveconfigurationandcontrol.ValveStateClosed {
 			t.Fatalf("CurrentState after closing a closed valve = %v, want Closed", st)
 		}
 		if _, ok := v.TargetState(); ok {

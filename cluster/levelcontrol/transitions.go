@@ -96,7 +96,7 @@ func (s *Server) initEngine(cfg Transitions, manage bool) {
 	s.onOff, s.ct = cfg.OnOff, cfg.ColorTemperature
 	s.quiet = &cluster.Quieter{Report: func() {
 		if !s.quiescing.Load() {
-			s.changes.ReportFrom(contract.Origin(s.levelOrigin.Load()), AttrCurrentLevel) //nolint:gosec // only an Origin is stored
+			s.changes.ReportFrom(contract.Origin(s.levelOrigin.Load()), lvldef.AttrCurrentLevel) //nolint:gosec // only an Origin is stored
 		}
 	}, Clock: cfg.Clock}
 	s.engine = transition.New(transition.Config{
@@ -120,7 +120,7 @@ func (s *Server) initEngine(cfg Transitions, manage bool) {
 		// when the attribute is supported).
 		RemainingTimeChanged: func() {
 			if s.lighting {
-				s.changes.NotifyFrom(contract.OriginCommand, AttrRemainingTime)
+				s.changes.NotifyFrom(contract.OriginCommand, lvldef.AttrRemainingTime)
 			}
 		},
 		Settled: func(string) { s.quiet.EmitNow() },
@@ -219,7 +219,7 @@ func (s *Server) observeLevel(tx *changetx.Tx, origin contract.Origin) {
 		return
 	}
 	tx = changetx.Or(tx, &s.changes)
-	tx.ChangedFrom(origin, AttrCurrentLevel)
+	tx.ChangedFrom(origin, lvldef.AttrCurrentLevel)
 	if s.quiet != nil {
 		s.levelOrigin.Store(uint32(origin))
 		tx.After(func() { s.quiet.Changed(wasNull, !known) })
@@ -286,9 +286,9 @@ func (s *Server) MatterSelfReportedAttributes() []datatype.AttributeID {
 		return nil
 	}
 	if s.lighting {
-		return []datatype.AttributeID{AttrCurrentLevel, AttrRemainingTime}
+		return []datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrRemainingTime}
 	}
-	return []datatype.AttributeID{AttrCurrentLevel}
+	return []datatype.AttributeID{lvldef.AttrCurrentLevel}
 }
 
 // MatterQuiesce implements [contract.ClusterQuiescer]: a transition stops

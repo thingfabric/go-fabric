@@ -31,8 +31,8 @@ func TestSetIsOneCommit(t *testing.T) {
 	t.Run("AmbientContextSensing", func(t *testing.T) {
 		t.Parallel()
 		c := newACS(t, sensing.AmbientContextConfig{
-			Features: sensing.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), HoldTime: ptr[uint16](20),
-			SimultaneousDetectionLimit: 3, AmbientContextTypeSupported: []sensing.SemanticTag{haFall}, Clock: newFake(),
+			Features: def.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), HoldTime: ptr[uint16](20),
+			SimultaneousDetectionLimit: 3, AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: newFake(),
 		})
 		paritytest.SetIsOneCommit(t, "*sensing.AmbientContext", c, map[datatype.AttributeID]any{
 			def.AttrHoldTime:                   uint16(30),

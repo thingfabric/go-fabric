@@ -48,49 +48,49 @@ func TestCommandsTakeTheGeneratedRequests(t *testing.T) {
 		want   any
 	}{
 		{
-			levelcontrol.CmdMoveToLevel,
+			lvldef.CmdMoveToLevel,
 			lvldef.MoveToLevelRequest{Level: 7, TransitionTime: tt, OptionsMask: 1, OptionsOverride: 1},
 			"MoveToLevel",
 			lvldef.MoveToLevelRequest{Level: 7, TransitionTime: nullable(&twenty), OptionsMask: 1, OptionsOverride: 1},
 		},
 		{
-			levelcontrol.CmdMoveToLevelWithOnOff,
+			lvldef.CmdMoveToLevelWithOnOff,
 			lvldef.MoveToLevelWithOnOffRequest{Level: 7, TransitionTime: null16},
 			"MoveToLevelWithOnOff",
 			lvldef.MoveToLevelRequest{Level: 7, TransitionTime: spec.NullOf[uint16]()},
 		},
 		{
-			levelcontrol.CmdMove,
+			lvldef.CmdMove,
 			lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: rate},
 			"Move",
 			lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(&five)},
 		},
 		{
-			levelcontrol.CmdMoveWithOnOff,
+			lvldef.CmdMoveWithOnOff,
 			lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeUp, Rate: null8},
 			"MoveWithOnOff",
 			lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.NullOf[uint8]()},
 		},
 		{
-			levelcontrol.CmdStep,
+			lvldef.CmdStep,
 			lvldef.StepRequest{StepMode: lvldef.StepModeDown, StepSize: 3, TransitionTime: tt},
 			"Step",
 			lvldef.StepRequest{StepMode: lvldef.StepModeDown, StepSize: 3, TransitionTime: nullable(&twenty)},
 		},
 		{
-			levelcontrol.CmdStepWithOnOff,
+			lvldef.CmdStepWithOnOff,
 			lvldef.StepWithOnOffRequest{StepSize: 3, TransitionTime: null16, OptionsMask: 1},
 			"StepWithOnOff",
 			lvldef.StepRequest{StepSize: 3, OptionsMask: 1, TransitionTime: spec.NullOf[uint16]()},
 		},
 		{
-			levelcontrol.CmdStop,
+			lvldef.CmdStop,
 			lvldef.StopRequest{OptionsMask: 1, OptionsOverride: 1},
 			"Stop",
 			lvldef.StopRequest{OptionsMask: 1, OptionsOverride: 1},
 		},
 		{
-			levelcontrol.CmdStopWithOnOff,
+			lvldef.CmdStopWithOnOff,
 			lvldef.StopWithOnOffRequest{},
 			"StopWithOnOff",
 			lvldef.StopRequest{},

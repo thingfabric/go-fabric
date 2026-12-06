@@ -199,7 +199,7 @@ func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	s := NewServer(Config{Source: port})
 	var reports atomic.Int32
 	s.OnAttributeChange(func(contract.Change) { reports.Add(1) })
-	err := s.SetAttributes(map[datatype.AttributeID]any{AttrOptions: OptionExecuteIfOff, AttrOnLevel: uint8(5)})
+	err := s.SetAttributes(map[datatype.AttributeID]any{lvldef.AttrOptions: OptionExecuteIfOff, lvldef.AttrOnLevel: uint8(5)})
 	if err == nil {
 		t.Fatal("the refused set succeeded")
 	}
@@ -228,7 +228,7 @@ func TestRawPayloadKeepsTheDecoderStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, id := range map[string]datatype.CommandID{
-		"MoveToLevel": CmdMoveToLevel, "Move": CmdMove, "Step": CmdStep, "Stop": CmdStop,
+		"MoveToLevel": lvldef.CmdMoveToLevel, "Move": lvldef.CmdMove, "Step": lvldef.CmdStep, "Stop": lvldef.CmdStop,
 	} {
 		dec := tlv.NewDecoder(payload)
 		el, err := dec.Next()

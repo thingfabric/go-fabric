@@ -19,25 +19,13 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// ChimeClusterID is the Chime cluster id.
-const ChimeClusterID = chimedef.ClusterID
-
-// Generated types the chime speaks.
-type (
-	// ChimeSound is one installed sound: its id and its name.
-	ChimeSound = chimedef.ChimeSoundStruct
-	// ChimePort is the device's chime: the installed sounds and the
-	// player.
-	ChimePort = chimedef.ChimePort
-)
-
 // ErrNoChimePort reports a Chime built without its port.
 var ErrNoChimePort = errors.New("camera: Chime needs a ChimePort")
 
 // ChimeConfig carries the construction parameters of a [Chime].
 type ChimeConfig struct {
 	// Port is the device's chime; required.
-	Port ChimePort
+	Port chimedef.ChimePort
 	// SelectedChime is the value the host persisted; chip starts at 0
 	// (ChimeCluster.h:95), which need not name an installed sound.
 	SelectedChime uint8
@@ -57,7 +45,7 @@ type Chime struct {
 	specserver.SelfHeld
 
 	srv  *specserver.Server
-	port ChimePort
+	port chimedef.ChimePort
 
 	// mu guards endpoint, selected and enabled.
 	mu       sync.Mutex
@@ -131,7 +119,7 @@ func (c *Chime) isSupportedChimeID(id uint8) bool {
 	if err != nil {
 		return false
 	}
-	return slices.ContainsFunc(sounds, func(s ChimeSound) bool { return s.ChimeId == id })
+	return slices.ContainsFunc(sounds, func(s chimedef.ChimeSoundStruct) bool { return s.ChimeId == id })
 }
 
 // chimeSounds serves InstalledChimeSounds from the port, read on every
@@ -150,9 +138,9 @@ func (s chimeSounds) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 		return nil, false
 	}
 	if sounds == nil {
-		sounds = []ChimeSound{}
+		sounds = []chimedef.ChimeSoundStruct{}
 	}
-	list := spec.List[ChimeSound](sounds)
+	list := spec.List[chimedef.ChimeSoundStruct](sounds)
 	if _, err := s.c.CheckSet(attrID, list, nil); err != nil {
 		return nil, false
 	}

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"slices"
 
+	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
+
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
@@ -77,7 +79,7 @@ func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex datatype.Fa
 func (p *Provider) MatterHeldFabrics() []datatype.FabricIndex {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return heldFabrics(p.sessions, func(s ProviderSession) datatype.FabricIndex { return s.FabricIndex })
+	return heldFabrics(p.sessions, func(s wpdef.WebRTCSessionStruct) datatype.FabricIndex { return s.FabricIndex })
 }
 
 // MatterDropFabric implements [contract.FabricScopedState]: the removed
@@ -93,10 +95,10 @@ func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.F
 	if !r.holdsFabric(fabricIndex) {
 		return nil
 	}
-	var gone []WebRTCSession
+	var gone []wrdef.WebRTCSessionStruct
 	r.deliver.Lock() // after the fabric's signals at the port, as End (P10-conc-6601)
-	err := r.change(contract.OriginUnknown, func(sessions []WebRTCSession) ([]WebRTCSession, bool) {
-		kept := slices.DeleteFunc(slices.Clone(sessions), func(s WebRTCSession) bool {
+	err := r.change(contract.OriginUnknown, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
+		kept := slices.DeleteFunc(slices.Clone(sessions), func(s wrdef.WebRTCSessionStruct) bool {
 			if s.FabricIndex == fabricIndex {
 				gone = append(gone, s)
 				return true
@@ -124,7 +126,7 @@ func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.F
 func (r *Requestor) holdsFabric(fabricIndex datatype.FabricIndex) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if slices.ContainsFunc(r.sessions, func(s WebRTCSession) bool { return s.FabricIndex == fabricIndex }) {
+	if slices.ContainsFunc(r.sessions, func(s wrdef.WebRTCSessionStruct) bool { return s.FabricIndex == fabricIndex }) {
 		return true
 	}
 	for h := range r.holds {
@@ -138,7 +140,7 @@ func (r *Requestor) holdsFabric(fabricIndex datatype.FabricIndex) bool {
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // of CurrentSessions.
 func (r *Requestor) MatterHeldFabrics() []datatype.FabricIndex {
-	return heldFabrics(r.Sessions(), func(s WebRTCSession) datatype.FabricIndex { return s.FabricIndex })
+	return heldFabrics(r.Sessions(), func(s wrdef.WebRTCSessionStruct) datatype.FabricIndex { return s.FabricIndex })
 }
 
 // MatterDropFabric implements [contract.FabricScopedState]: every
@@ -176,5 +178,5 @@ func (p *PushTransport) MatterDropFabric(ctx context.Context, fabricIndex dataty
 func (p *PushTransport) MatterHeldFabrics() []datatype.FabricIndex {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return heldFabrics(p.conns, func(c TransportConfiguration) datatype.FabricIndex { return c.FabricIndex })
+	return heldFabrics(p.conns, func(c padef.TransportConfigurationStruct) datatype.FabricIndex { return c.FabricIndex })
 }

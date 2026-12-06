@@ -88,7 +88,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		return newOr(levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting, CurrentLevel: &lvl}))
 	}
 	color := func() contract.ClusterServer {
-		return newOr(cclight.NewColorControl(cclight.ColorControlServerConfig{Features: cclight.ColorFeatureHueSaturation}))
+		return newOr(cclight.NewColorControl(cclight.ColorControlServerConfig{Features: ccdef.FeatureHueSaturation}))
 	}
 	icd := func() contract.ClusterServer {
 		return newOr(mattercore.NewICDManagement(mattercore.ICDManagementConfig{}))

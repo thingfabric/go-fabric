@@ -102,10 +102,10 @@ func TestDeclaredServersRefuseASelectionOrAPortTheyLack(t *testing.T) {
 func TestServiceAreaStartsInTheDeclaredArea(t *testing.T) {
 	t.Parallel()
 
-	kitchen := servicearea.Area{
+	kitchen := sadef.AreaStruct{
 		AreaId: 7, MapId: spec.NullOf[uint32](),
-		AreaInfo: servicearea.AreaInfo{
-			LocationInfo: spec.ValueOf(servicearea.LocationInfo{LocationName: "Kitchen", FloorNumber: spec.NullOf[int16](), AreaType: spec.NullOf[uint8]()}),
+		AreaInfo: sadef.AreaInfoStruct{
+			LocationInfo: spec.ValueOf(sadef.Locationdesc{LocationName: "Kitchen", FloorNumber: spec.NullOf[int16](), AreaType: spec.NullOf[uint8]()}),
 			LandmarkInfo: spec.NullOf[sadef.LandmarkInfoStruct](),
 		},
 	}
@@ -115,7 +115,7 @@ func TestServiceAreaStartsInTheDeclaredArea(t *testing.T) {
 			opts:  specserver.Selection{Attributes: []datatype.AttributeID{sadef.AttrCurrentArea}},
 			ports: sadef.Declare{Selector: fakeArea{}},
 			initial: map[datatype.AttributeID]any{
-				sadef.AttrSupportedAreas: []servicearea.Area{kitchen}, sadef.AttrCurrentArea: current,
+				sadef.AttrSupportedAreas: []sadef.AreaStruct{kitchen}, sadef.AttrCurrentArea: current,
 			},
 		})
 		if err != nil {
@@ -330,7 +330,7 @@ func TestReflectedFieldsOfAGeneratedStruct(t *testing.T) {
 func TestLevelControlPortCouplesTheColorTemperature(t *testing.T) {
 	t.Parallel()
 
-	cc, err := light.NewColorControl(light.ColorControlServerConfig{Features: light.ColorFeatureColorTemperature})
+	cc, err := light.NewColorControl(light.ColorControlServerConfig{Features: ccdef.FeatureColorTemperature})
 	if err != nil {
 		t.Fatal(err)
 	}

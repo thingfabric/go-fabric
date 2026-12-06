@@ -22,7 +22,7 @@ func TestResetConditionStampsLastChangedTime(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
 	srv, err := filter.NewHepaFilterMonitoring(filter.Config{
-		Features: filter.FeatureCondition, Optional: filter.OptionalLastChangedTime | filter.OptionalResetCondition,
+		Features: hepa.FeatureCondition, Optional: filter.OptionalLastChangedTime | filter.OptionalResetCondition,
 		Resetter: &host{}, Clock: clk, Initial: filter.State{LastChangedTime: u32(5)},
 	})
 	if err != nil {

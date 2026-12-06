@@ -99,7 +99,7 @@ func newLiveOn(t *testing.T, regLog *slog.Logger, opts fabrictest.Options) *live
 	t.Helper()
 	holdSite(t)
 	site := fabrictest.NewSite(t, opts)
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, TimeSource: site.Clock()})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -32,19 +32,19 @@ import (
 
 // mockPTZ is MockCameraAvSettingsUserLevelManagementDelegate (:55-97):
 // every movement, preset and viewport change succeeds.
-type mockPTZ struct{ moves []camera.MPTZ }
+type mockPTZ struct{ moves []avdef.MPTZStruct }
 
-func (m *mockPTZ) MptzSetPosition(_ context.Context, target camera.MPTZ) error {
+func (m *mockPTZ) MptzSetPosition(_ context.Context, target avdef.MPTZStruct) error {
 	m.moves = append(m.moves, target)
 	return nil
 }
 
-func (m *mockPTZ) MptzRelativeMove(_ context.Context, target camera.MPTZ) error {
+func (m *mockPTZ) MptzRelativeMove(_ context.Context, target avdef.MPTZStruct) error {
 	m.moves = append(m.moves, target)
 	return nil
 }
 
-func (m *mockPTZ) MptzMoveToPreset(_ context.Context, _ uint8, target camera.MPTZ) error {
+func (m *mockPTZ) MptzMoveToPreset(_ context.Context, _ uint8, target avdef.MPTZStruct) error {
 	m.moves = append(m.moves, target)
 	return nil
 }
@@ -52,16 +52,16 @@ func (m *mockPTZ) MptzMoveToPreset(_ context.Context, _ uint8, target camera.MPT
 func (*mockPTZ) MptzSavePreset(context.Context, uint8) error   { return nil }
 func (*mockPTZ) MptzRemovePreset(context.Context, uint8) error { return nil }
 
-func (*mockPTZ) DptzSetViewport(context.Context, uint16, camera.Viewport) error { return nil }
+func (*mockPTZ) DptzSetViewport(context.Context, uint16, avdef.ViewportStruct) error { return nil }
 
-func (*mockPTZ) DptzRelativeMove(context.Context, avdef.DptzRelativeMoveRequest) (camera.Viewport, error) {
-	return camera.Viewport{}, nil
+func (*mockPTZ) DptzRelativeMove(context.Context, avdef.DptzRelativeMoveRequest) (avdef.ViewportStruct, error) {
+	return avdef.ViewportStruct{}, nil
 }
 
 const testMaxPresets uint8 = 5 // :53
 
-const allFeatures = camera.FeatureDigitalPTZ | camera.FeatureMechanicalPan | camera.FeatureMechanicalTilt |
-	camera.FeatureMechanicalZoom | camera.FeatureMechanicalPresets
+const allFeatures = avdef.FeatureDigitalPtz | avdef.FeatureMechanicalPan | avdef.FeatureMechanicalTilt |
+	avdef.FeatureMechanicalZoom | avdef.FeatureMechanicalPresets
 
 func newAvSettings(t *testing.T, edit ...func(*camera.AvSettingsConfig)) *camera.AvSettings {
 	t.Helper()
@@ -105,16 +105,16 @@ func readAv[T any](t *testing.T, a *camera.AvSettings, attrID datatype.Attribute
 	return got
 }
 
-func wantMovement(t *testing.T, a *camera.AvSettings, want camera.PhysicalMovement) {
+func wantMovement(t *testing.T, a *camera.AvSettings, want avdef.PhysicalMovementEnum) {
 	t.Helper()
-	if got := camera.PhysicalMovement(readAv[uint8](t, a, avdef.AttrMovementState)); got != want {
+	if got := avdef.PhysicalMovementEnum(readAv[uint8](t, a, avdef.AttrMovementState)); got != want {
 		t.Fatalf("MovementState %d, want %d", got, want)
 	}
 }
 
 func wantPosition(t *testing.T, a *camera.AvSettings, pan, tilt int16, zoom uint8) {
 	t.Helper()
-	p := readAv[camera.MPTZ](t, a, avdef.AttrMptzPosition)
+	p := readAv[avdef.MPTZStruct](t, a, avdef.AttrMptzPosition)
 	if p.Pan == nil || *p.Pan != pan || p.Tilt == nil || *p.Tilt != tilt || p.Zoom == nil || *p.Zoom != zoom {
 		t.Fatalf("MPTZPosition %v/%v/%v, want %d/%d/%d", deref(p.Pan), deref(p.Tilt), deref(p.Zoom), pan, tilt, zoom)
 	}
@@ -127,14 +127,14 @@ func deref[T any](p *T) any {
 	return *p
 }
 
-func presetsOf(t *testing.T, a *camera.AvSettings) []camera.MPTZPreset {
+func presetsOf(t *testing.T, a *camera.AvSettings) []avdef.MPTZPresetStruct {
 	t.Helper()
-	return readAv[spec.List[camera.MPTZPreset]](t, a, avdef.AttrMptzPresets)
+	return readAv[spec.List[avdef.MPTZPresetStruct]](t, a, avdef.AttrMptzPresets)
 }
 
-func streamsOf(t *testing.T, a *camera.AvSettings) []camera.DPTZStream {
+func streamsOf(t *testing.T, a *camera.AvSettings) []avdef.DPTZStruct {
 	t.Helper()
-	return readAv[spec.List[camera.DPTZStream]](t, a, avdef.AttrDptzStreams)
+	return readAv[spec.List[avdef.DPTZStruct]](t, a, avdef.AttrDptzStreams)
 }
 
 // The mid-points of :223-225: pan 180, tilt 180, zoom 49.
@@ -159,7 +159,7 @@ func savePreset(t *testing.T, a *camera.AvSettings, id uint8, name string) {
 	}
 }
 
-var fullHD = camera.Viewport{X1: 0, Y1: 0, X2: 1920, Y2: 1080} // :586
+var fullHD = avdef.ViewportStruct{X1: 0, Y1: 0, X2: 1920, Y2: 1080} // :586
 
 func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one subtest per chip TEST_F
 	t.Run("TestAttributes", func(t *testing.T) { // :125-140
@@ -197,11 +197,11 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			panMax < camera.PanMaxMinValue || panMax > camera.PanMaxMaxValue {
 			t.Fatalf("limits zoom %d tilt %d..%d pan %d..%d", zoomMax, tiltMin, tiltMax, panMin, panMax)
 		}
-		p := readAv[camera.MPTZ](t, a, avdef.AttrMptzPosition)
+		p := readAv[avdef.MPTZStruct](t, a, avdef.AttrMptzPosition)
 		if *p.Pan < panMin || *p.Pan > panMax || *p.Tilt < tiltMin || *p.Tilt > tiltMax || *p.Zoom < camera.ZoomMinValue || *p.Zoom > zoomMax {
 			t.Fatalf("MPTZPosition %d/%d/%d outside the limits", *p.Pan, *p.Tilt, *p.Zoom)
 		}
-		wantMovement(t, a, camera.MovementIdle)
+		wantMovement(t, a, avdef.PhysicalMovementIdle)
 		if len(presetsOf(t, a)) != 0 || len(streamsOf(t, a)) != 0 {
 			t.Fatal("presets or streams at start-up")
 		}
@@ -209,22 +209,22 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 	t.Run("ExecuteMPTZSetPositionCommandTest", func(t *testing.T) { // :215-263
 		a := newAvSettings(t)
 		setPosition(t, a)
-		wantMovement(t, a, camera.MovementMoving)
+		wantMovement(t, a, avdef.PhysicalMovementMoving)
 		a.PhysicalMovementComplete(nil)
 		wantPosition(t, a, testPan, testTilt, testZoom)
-		wantMovement(t, a, camera.MovementIdle)
+		wantMovement(t, a, avdef.PhysicalMovementIdle)
 	})
 	t.Run("ExecuteMPTZRelativeMoveCommandTest", func(t *testing.T) { // :265-315
 		a := newAvSettings(t)
-		start := readAv[camera.MPTZ](t, a, avdef.AttrMptzPosition)
+		start := readAv[avdef.MPTZStruct](t, a, avdef.AttrMptzPosition)
 		dp, dt, dz := int16(10), int16(10), int8(10)
 		if err := invokeAv(a, avdef.CmdMptzRelativeMove, avdef.MptzRelativeMoveRequest{PanDelta: &dp, TiltDelta: &dt, ZoomDelta: &dz}); err != nil {
 			t.Fatal(err)
 		}
-		wantMovement(t, a, camera.MovementMoving)
+		wantMovement(t, a, avdef.PhysicalMovementMoving)
 		a.PhysicalMovementComplete(nil)
 		wantPosition(t, a, *start.Pan+dp, *start.Tilt+dt, *start.Zoom+uint8(dz))
-		wantMovement(t, a, camera.MovementIdle)
+		wantMovement(t, a, avdef.PhysicalMovementIdle)
 	})
 	t.Run("ExecuteMPTZSavePresetCommandTest", func(t *testing.T) { // :317-367
 		a := newAvSettings(t)
@@ -254,9 +254,9 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		if err := invokeAv(a, avdef.CmdMptzMoveToPreset, move); err != nil {
 			t.Fatal(err)
 		}
-		wantMovement(t, a, camera.MovementMoving)
+		wantMovement(t, a, avdef.PhysicalMovementMoving)
 		a.PhysicalMovementComplete(nil)
-		wantMovement(t, a, camera.MovementIdle)
+		wantMovement(t, a, avdef.PhysicalMovementIdle)
 		wantPosition(t, a, *preset.Pan, *preset.Tilt, *preset.Zoom)
 	})
 	t.Run("ExecuteMPTZRemovePresetCommandTest", func(t *testing.T) { // :497-568
@@ -283,10 +283,10 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			t.Fatalf("SetViewport without streams: %s", got)
 		}
 		a.AddMoveCapableVideoStream(1, fullHD)
-		if got := streamsOf(t, a); len(got) != 1 || got[0] != (camera.DPTZStream{VideoStreamId: 1, Viewport: fullHD}) {
+		if got := streamsOf(t, a); len(got) != 1 || got[0] != (avdef.DPTZStruct{VideoStreamId: 1, Viewport: fullHD}) {
 			t.Fatalf("DPTZStreams %+v", got)
 		}
-		hd := camera.Viewport{X1: 0, Y1: 0, X2: 1280, Y2: 720} // :620
+		hd := avdef.ViewportStruct{X1: 0, Y1: 0, X2: 1280, Y2: 720} // :620
 		req.Viewport = hd
 		if err := invokeAv(a, avdef.CmdDptzSetViewport, req); err != nil {
 			t.Fatal(err)
@@ -321,7 +321,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 	t.Run("ExecuteMPTZPresetsPersistenceTest", func(t *testing.T) { // :755-823
 		a := newAvSettings(t)
 		savePreset(t, a, 2, "DefaultPreset")
-		check := func(got []camera.MPTZPreset) {
+		check := func(got []avdef.MPTZPresetStruct) {
 			t.Helper()
 			if len(got) != 1 || got[0].Name != "DefaultPreset" || got[0].PresetId != 2 {
 				t.Fatalf("MPTZPresets %+v", got)
@@ -337,7 +337,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 	t.Run("ExecuteDPTZStreamsPersistenceTest", func(t *testing.T) { // :825-879
 		a := newAvSettings(t)
 		a.AddMoveCapableVideoStream(1, fullHD)
-		want := []camera.DPTZStream{{VideoStreamId: 1, Viewport: fullHD}}
+		want := []avdef.DPTZStruct{{VideoStreamId: 1, Viewport: fullHD}}
 		if got := streamsOf(t, a); !slices.Equal(got, want) {
 			t.Fatalf("DPTZStreams %+v", got)
 		}
@@ -356,7 +356,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 // feature check (:59-64) and the ports a feature needs.
 func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 	t.Run("MPTZSetPosition", func(t *testing.T) {
-		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) { cfg.Features = camera.FeatureMechanicalPan })
+		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) { cfg.Features = avdef.FeatureMechanicalPan })
 		tilt, pan, far := int16(1), int16(10), int16(181)
 		if got := statusOf(invokeAv(a, avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Tilt: &tilt})); got != im.StatusInvalidCommand {
 			t.Fatalf("Tilt without MTILT: %s", got)
@@ -374,7 +374,7 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 			t.Fatalf("while moving: %s", got)
 		}
 		a.PhysicalMovementComplete(spec.Errorf(im.StatusFailure, "stalled"))
-		if p := a.Position(); *p.Pan != camera.DefaultPan || a.MovementState() != camera.MovementIdle {
+		if p := a.Position(); *p.Pan != camera.DefaultPan || a.MovementState() != avdef.PhysicalMovementIdle {
 			t.Fatalf("after a failed movement: pan %d, state %d", *p.Pan, a.MovementState())
 		}
 	})
@@ -417,7 +417,7 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 	t.Run("a restored preset holds the next id", func(t *testing.T) {
 		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) {
 			// Tilt and Zoom are mandatory with MTILT and MZOOM (R2-P6-par-1304).
-			cfg.MptzPresets = []camera.MPTZPreset{{PresetId: 1, Name: "door", Settings: camera.MPTZ{Pan: ptr(int16(5)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}
+			cfg.MptzPresets = []avdef.MPTZPresetStruct{{PresetId: 1, Name: "door", Settings: avdef.MPTZStruct{Pan: ptr(int16(5)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}
 		})
 		if id := a.NextPresetID(); id != 2 {
 			t.Fatalf("next preset id %d, want 2", id)
@@ -428,9 +428,9 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 			name string
 			cfg  camera.AvSettingsConfig
 		}{
-			{"no movement feature", camera.AvSettingsConfig{Features: camera.FeatureMechanicalPresets, Mechanical: &mockPTZ{}}},
-			{"MPAN without a MechanicalPTZ", camera.AvSettingsConfig{Features: camera.FeatureMechanicalPan}},
-			{"DPTZ without a DigitalPTZ", camera.AvSettingsConfig{Features: camera.FeatureDigitalPTZ}},
+			{"no movement feature", camera.AvSettingsConfig{Features: avdef.FeatureMechanicalPresets, Mechanical: &mockPTZ{}}},
+			{"MPAN without a MechanicalPTZ", camera.AvSettingsConfig{Features: avdef.FeatureMechanicalPan}},
+			{"DPTZ without a DigitalPTZ", camera.AvSettingsConfig{Features: avdef.FeatureDigitalPtz}},
 		} {
 			if _, err := camera.NewAvSettings(c.cfg); err == nil {
 				t.Errorf("%s: built", c.name)

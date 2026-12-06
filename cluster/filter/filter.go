@@ -44,40 +44,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Cluster ids.
-const (
-	ClusterIDHepaFilterMonitoring            = hepa.ClusterID
-	ClusterIDActivatedCarbonFilterMonitoring = carbon.ClusterID
-)
-
-// The ResourceMonitoring datatypes. Both derivations inherit them unchanged
-// from ResourceMonitoring, so the server speaks HepaFilterMonitoring's
-// generated types for both; the encodings are the same.
-type (
-	// Feature is a FeatureMap bit.
-	Feature = hepa.Feature
-	// ChangeIndication is the ChangeIndicationEnum.
-	ChangeIndication = hepa.ChangeIndicationEnum
-	// DegradationDirection is the DegradationDirectionEnum.
-	DegradationDirection = hepa.DegradationDirectionEnum
-	// ReplacementProduct is one ReplacementProductList entry.
-	ReplacementProduct = hepa.ReplacementProductStruct
-)
-
-// Features (CON, WRN, REP; every one optional).
-const (
-	FeatureCondition              = hepa.FeatureCondition
-	FeatureWarning                = hepa.FeatureWarning
-	FeatureReplacementProductList = hepa.FeatureReplacementProductList
-)
-
-// ChangeIndication values; Warning needs FeatureWarning.
-const (
-	ChangeIndicationOk       = hepa.ChangeIndicationOk
-	ChangeIndicationWarning  = hepa.ChangeIndicationWarning
-	ChangeIndicationCritical = hepa.ChangeIndicationCritical
-)
-
 // Optional names the optional elements a host serves.
 type Optional uint32
 
@@ -97,7 +63,7 @@ type State struct {
 	// Condition is the remaining resource in percent (CON).
 	Condition uint8
 	// ChangeIndication says whether the resource needs changing.
-	ChangeIndication ChangeIndication
+	ChangeIndication hepa.ChangeIndicationEnum
 	// InPlaceIndicator says whether a resource is installed.
 	InPlaceIndicator bool
 	// LastChangedTime is when the resource was last changed, in seconds
@@ -120,12 +86,12 @@ type LastChangedTimeWriter interface {
 
 // Config carries the construction parameters.
 type Config struct {
-	Features Feature
+	Features hepa.Feature
 	Optional Optional
 	// DegradationDirection is fixed (quality "F"); served with CON.
-	DegradationDirection DegradationDirection
+	DegradationDirection hepa.DegradationDirectionEnum
 	// ReplacementProducts is fixed; served with REP, at most five.
-	ReplacementProducts []ReplacementProduct
+	ReplacementProducts []hepa.ReplacementProductStruct
 	// Initial is the state the server starts with.
 	Initial State
 	// Resetter carries out ResetCondition; required with
@@ -231,7 +197,7 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 		fixed[hepa.AttrDegradationDirection] = cfg.DegradationDirection
 	}
 	if s.Serves(hepa.AttrReplacementProductList) {
-		fixed[hepa.AttrReplacementProductList] = spec.List[ReplacementProduct](s.cfg.ReplacementProducts)
+		fixed[hepa.AttrReplacementProductList] = spec.List[hepa.ReplacementProductStruct](s.cfg.ReplacementProducts)
 	}
 	// The initial values go in as a device-side change: the server holds
 	// no value before, so this is the one data-version bump construction
@@ -248,7 +214,7 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 // value check ([specserver.Elements.CheckValue]) holds all three, whether REP
 // serves the list or not.
 func (s *Server) checkProducts() error {
-	if _, err := s.CheckValue(hepa.AttrReplacementProductList, spec.List[ReplacementProduct](s.cfg.ReplacementProducts), nil); err != nil {
+	if _, err := s.CheckValue(hepa.AttrReplacementProductList, spec.List[hepa.ReplacementProductStruct](s.cfg.ReplacementProducts), nil); err != nil {
 		return fmt.Errorf("%w: replacement products: %w", ErrInvalidValue, err)
 	}
 	return nil
@@ -307,7 +273,7 @@ func (s *Server) State() State {
 	}
 	if v, ok := s.srv.Value(hepa.AttrChangeIndication); ok {
 		n, _ := v.(uint8)
-		st.ChangeIndication = ChangeIndication(n)
+		st.ChangeIndication = hepa.ChangeIndicationEnum(n)
 	}
 	if v, ok := s.srv.Value(hepa.AttrInPlaceIndicator); ok {
 		st.InPlaceIndicator, _ = v.(bool)
@@ -397,7 +363,7 @@ func (s *Server) resetCondition(ctx context.Context, _ any) (any, error) {
 			st.Condition = 0
 		}
 	}
-	st.ChangeIndication = ChangeIndicationOk
+	st.ChangeIndication = hepa.ChangeIndicationOk
 	// A served LastChangedTime takes the time of the reset. Mirrors
 	// connectedhomeip
 	// src/app/clusters/resource-monitoring-server/ResourceMonitoringCluster.cpp:375-385

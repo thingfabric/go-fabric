@@ -11,42 +11,28 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// OutputState is the AudioOutput attribute state (audio-output.element.ts:
-// 25-29), the cluster's generated State. OutputList is mandatory and has
-// no default: nil refuses construction ([ErrMissingState]).
-type OutputState = outputdef.State
-
-func outputValues(st OutputState) map[datatype.AttributeID]any {
+func outputValues(st outputdef.State) map[datatype.AttributeID]any {
 	return map[datatype.AttributeID]any{
 		outputdef.AttrOutputList:    listOr(st.OutputList),
 		outputdef.AttrCurrentOutput: st.CurrentOutput,
 	}
 }
 
-// Outputs is the AudioOutput host port (the generated [outputdef.Outputs],
-// the declaration's Outputs): SelectOutput (:30-33), status only; the port
-// makes the output current in st. A port that also implements
-// [OutputRenamer] takes RenameOutput.
-type Outputs = outputdef.Outputs
-
-// OutputRenamer is RenameOutput, required with NameUpdates (NU, :34-38).
-type OutputRenamer = outputdef.OutputRenamer
-
 // OutputsConfig carries the construction parameters of an AudioOutput
 // server.
 type OutputsConfig struct {
 	// Port carries out the commands; required.
-	Port Outputs
+	Port outputdef.Outputs
 	// Features is the FeatureMap (NU).
 	Features outputdef.Feature
 	// Initial is the state the server starts with.
-	Initial OutputState
+	Initial outputdef.State
 }
 
 // OutputsServer is an AudioOutput (0x050B) server.
 type OutputsServer struct {
 	*specserver.Server
-	stateful[OutputState]
+	stateful[outputdef.State]
 }
 
 // NewOutputs builds an AudioOutput server over cfg.Port.
@@ -54,7 +40,7 @@ func NewOutputs(cfg OutputsConfig) (*OutputsServer, error) {
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: AudioOutput", ErrNilPort)
 	}
-	renamer, canRename := cfg.Port.(OutputRenamer)
+	renamer, canRename := cfg.Port.(outputdef.OutputRenamer)
 	cmds := []command{{outputdef.CmdSelectOutput, true}, {outputdef.CmdRenameOutput, canRename}}
 	s := &OutputsServer{}
 	h := handlers{}
@@ -71,7 +57,7 @@ func NewOutputs(cfg OutputsConfig) (*OutputsServer, error) {
 		return nil, err
 	}
 	s.Server = srv
-	if err := s.init(srv, cfg.Initial, outputValues, OutputState.Clone, storeState[OutputState]); err != nil {
+	if err := s.init(srv, cfg.Initial, outputValues, outputdef.State.Clone, storeState[outputdef.State]); err != nil {
 		return nil, fmt.Errorf("media: AudioOutput: %w", err)
 	}
 	if err := checkState(srv); err != nil {

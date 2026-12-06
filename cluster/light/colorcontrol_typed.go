@@ -115,7 +115,7 @@ func (s *ColorControlServer) checkSet(values map[datatype.AttributeID]any) (map[
 			}
 			continue
 		case id == ccdef.AttrColorMode, id == ccdef.AttrEnhancedColorMode:
-			if m, _ := v.(uint8); !s.supportsColorMode(ColorMode(m)) {
+			if m, _ := v.(uint8); !s.supportsColorMode(ccdef.EnhancedColorModeEnum(m)) {
 				return nil, fmt.Errorf("%w: colorcontrol: colour mode %d has no feature here", specserver.ErrInvalidValue, m)
 			}
 		}
@@ -148,11 +148,11 @@ func (st *colorState) apply(checked map[datatype.AttributeID]any) {
 	enhanced, hasEnhanced := checked[ccdef.AttrEnhancedColorMode].(uint8)
 	switch {
 	case hasMode && hasEnhanced:
-		st.mode, st.enhancedMode = ColorMode(mode), ColorMode(enhanced)
+		st.mode, st.enhancedMode = ccdef.EnhancedColorModeEnum(mode), ccdef.EnhancedColorModeEnum(enhanced)
 	case hasMode:
-		st.mode, st.enhancedMode = ColorMode(mode), ColorMode(mode)
+		st.mode, st.enhancedMode = ccdef.EnhancedColorModeEnum(mode), ccdef.EnhancedColorModeEnum(mode)
 	case hasEnhanced:
-		st.mode, st.enhancedMode = colorModeOf(ColorMode(enhanced)), ColorMode(enhanced)
+		st.mode, st.enhancedMode = colorModeOf(ccdef.EnhancedColorModeEnum(enhanced)), ccdef.EnhancedColorModeEnum(enhanced)
 	}
 }
 

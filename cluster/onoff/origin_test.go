@@ -22,7 +22,7 @@ func TestOnOffWriteOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
-		srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 		if err != nil {
 			tb.Fatal(err)
 		}

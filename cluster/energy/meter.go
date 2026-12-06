@@ -11,23 +11,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// ClusterIDMeterIdentification is the MeterIdentification cluster id.
-const ClusterIDMeterIdentification = mtrid.ClusterID
-
-// MeterType is the MeterTypeEnum.
-type MeterType = mtrid.MeterTypeEnum
-
-// Meter types.
-const (
-	MeterTypeUtility = mtrid.MeterTypeUtility
-	MeterTypePrivate = mtrid.MeterTypePrivate
-	MeterTypeGeneric = mtrid.MeterTypeGeneric
-)
-
 // MeterConfig identifies a meter. Every attribute is nullable ("X"); a
 // nil field reads as null. ProtocolVersion is optional: served when set.
 type MeterConfig struct {
-	MeterType         *MeterType
+	MeterType         *mtrid.MeterTypeEnum
 	PointOfDelivery   *string
 	MeterSerialNumber *string
 	ProtocolVersion   *string

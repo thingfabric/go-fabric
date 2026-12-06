@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
-	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -20,7 +19,7 @@ import (
 // names the fabric whose peer holds a write, MatterDropFabric closes it.
 func TestThermostatAtomicWritesAreFabricScopedState(t *testing.T) {
 	t.Parallel()
-	cfg := thermostatConfig(5, []thermo.Preset{})
+	cfg := thermostatConfig(5, []tdef.PresetStruct{})
 	cfg.PresetStore = &memoryPresetStore{}
 	srv := mustNew(t, cfg)
 	var state contract.FabricScopedState = srv

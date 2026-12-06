@@ -7,6 +7,8 @@ import (
 	"context"
 	"log/slog"
 
+	webrtctransportrequestor "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -106,7 +108,7 @@ func (n *Node) ensureRequestorACL(ctx context.Context) {
 // entry :168-177), under the AccessControl server's write lock
 // (addLocalOperateEntry).
 func (n *Node) ensureRequestorACLOn(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber) {
-	if !n.addLocalOperateEntry(ctx, fabricIndex, epID, camera.RequestorClusterID, "webrtc.requestor.acl") {
+	if !n.addLocalOperateEntry(ctx, fabricIndex, epID, webrtctransportrequestor.ClusterID, "webrtc.requestor.acl") {
 		return
 	}
 	// After addLocalOperateEntry returned: the write lock is released, as

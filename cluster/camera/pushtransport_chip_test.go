@@ -35,7 +35,7 @@ import (
 type mockPush struct {
 	mu          sync.Mutex
 	allocated   map[uint16]padef.TransportOptionsStruct
-	credentials []camera.TLSCredentials
+	credentials []padef.TLSCredentials
 	busy        map[uint16]bool
 	statuses    map[uint16]padef.TransportStatusEnum
 	triggers    []*padef.TransportMotionTriggerTimeControlStruct
@@ -132,10 +132,10 @@ func (fakeCerts) ClientCertificate(fabric datatype.FabricIndex, ccdid uint16) (t
 }
 
 // fakeZones holds the zones the cases name.
-type fakeZones struct{ zones []camera.Zone }
+type fakeZones struct{ zones []zmdef.ZoneInformationStruct }
 
-func (f fakeZones) ZoneList() []camera.Zone { return f.zones }
-func (fakeZones) MaxZones() uint8           { return 8 }
+func (f fakeZones) ZoneList() []zmdef.ZoneInformationStruct { return f.zones }
+func (fakeZones) MaxZones() uint8                           { return 8 }
 
 const analysis = csdef.StreamUsageAnalysis
 
@@ -143,25 +143,25 @@ const analysis = csdef.StreamUsageAnalysis
 // and 22, of the Analysis usage, key frames every 500 ms.
 func pushStreams() *fakeStreams {
 	return &fakeStreams{
-		videos: []camera.VideoStream{
+		videos: []csdef.VideoStreamStruct{
 			{VideoStreamId: 1, StreamUsage: analysis, KeyFrameInterval: 500},
 			{VideoStreamId: 11, StreamUsage: analysis, KeyFrameInterval: 500},
 		},
-		audios:     []camera.AudioStream{{AudioStreamId: 2, StreamUsage: analysis}, {AudioStreamId: 22, StreamUsage: analysis}},
-		priorities: []camera.StreamUsage{analysis, liveView},
-		supported:  []camera.StreamUsage{analysis, liveView, recording},
+		audios:     []csdef.AudioStreamStruct{{AudioStreamId: 2, StreamUsage: analysis}, {AudioStreamId: 22, StreamUsage: analysis}},
+		priorities: []csdef.StreamUsageEnum{analysis, liveView},
+		supported:  []csdef.StreamUsageEnum{analysis, liveView, recording},
 	}
 }
 
 func pushZones() fakeZones {
-	return fakeZones{zones: []camera.Zone{{ZoneId: 1, ZoneSource: zmdef.ZoneSourceUser}, {ZoneId: 2}, {ZoneId: 7}, {ZoneId: 9}}}
+	return fakeZones{zones: []zmdef.ZoneInformationStruct{{ZoneId: 1, ZoneSource: zmdef.ZoneSourceUser}, {ZoneId: 2}, {ZoneId: 7}, {ZoneId: 9}}}
 }
 
 func newPush(t *testing.T, edit ...func(*camera.PushTransportConfig)) (*camera.PushTransport, *mockPush) {
 	t.Helper()
 	m := newMockPush()
 	cfg := camera.PushTransportConfig{
-		Features: camera.FeaturePushPerZoneSensitivity, Port: m, Streams: pushStreams(), Zones: pushZones(),
+		Features: padef.FeaturePerZoneSensitivity, Port: m, Streams: pushStreams(), Zones: pushZones(),
 		TLSEndpoints: fakeTLS{}, TLSCertificates: fakeCerts{},
 	}
 	for _, e := range edit {

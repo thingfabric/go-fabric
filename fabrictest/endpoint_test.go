@@ -22,7 +22,7 @@ import (
 // found by its key, serves the test's server over the wire, and a command
 // the server's feature selection leaves out is answered as such.
 func TestEndpointServesItsServers(t *testing.T) {
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureOFFONLY})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly})
 	if err != nil {
 		t.Fatal(err)
 	}
