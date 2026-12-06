@@ -717,7 +717,7 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	if err != nil {
 		return nil, fmt.Errorf("%w: OwnNetworkProfile: %w", ErrConfiguration, err)
 	}
-	if err := cfg.Sessions.validate(); err != nil {
+	if err := validSessions(cfg.Sessions); err != nil {
 		return nil, err
 	}
 	l := cfg.Listener
