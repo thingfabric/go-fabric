@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -23,6 +24,10 @@ type (
 	optionalOwnerEntry struct {
 		V           uint8
 		FabricIndex *uint8
+	}
+	optionalTypedOwnerEntry struct {
+		V           uint8
+		FabricIndex *datatype.FabricIndex
 	}
 )
 
@@ -72,6 +77,20 @@ func TestWrittenFabricScopedListCarriesTheAccessingFabric(t *testing.T) {
 		got := write(t, []optionalOwnerEntry{{V: 5}}).([]optionalOwnerEntry)
 		if got[0].FabricIndex == nil || *got[0].FabricIndex != 2 {
 			t.Errorf("server received %+v, want FabricIndex 2", got[0])
+		}
+	})
+	t.Run("an optional typed FabricIndex", func(t *testing.T) {
+		t.Parallel()
+		seven := datatype.FabricIndex(7)
+		req := []optionalTypedOwnerEntry{{V: 5, FabricIndex: &seven}, {V: 6}}
+		got := write(t, req).([]optionalTypedOwnerEntry)
+		for i, e := range got {
+			if e.FabricIndex == nil || *e.FabricIndex != 2 {
+				t.Errorf("entry %d: server received %+v, want FabricIndex 2", i, e)
+			}
+		}
+		if *req[0].FabricIndex != 7 || req[1].FabricIndex != nil {
+			t.Errorf("the request's value was changed: %+v", req)
 		}
 	})
 }

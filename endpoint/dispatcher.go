@@ -714,8 +714,8 @@ func (d *TopologyDispatcher) WriteAuthorized(ctx context.Context, path im.Concre
 				// (R2-P6-acl-0402). matter.js injects
 				// the accessing fabric into every decoded write value
 				// ("We always inject the current fabricIndex for writes",
-				// packages/protocol/src/action/server/AttributeWriteResponse.ts:466-473
-				// at db021da0) before the behaviour sees it.
+				// packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484
+				// at db91886c) before the behaviour sees it.
 				if scope != nil {
 					v.Value = stampAccessingFabric(v.Value, scope.Fabric)
 				}
@@ -2234,7 +2234,8 @@ func writersEntries(list reflect.Value, fabric datatype.FabricIndex, filteredRea
 
 // stampAccessingFabric returns value with the FabricIndex of every entry
 // set to fabric: a list (or a single struct) whose element is a struct, or
-// a pointer to one, with a field FabricIndex of type uint8 or *uint8 —
+// a pointer to one, with a field FabricIndex of an 8-bit unsigned type
+// or a pointer to one —
 // the name every generated struct gives field 254 (cluster/spec/*/
 // definition_gen.go), and the module's hand-decoded entry types. The
 // result is a copy: the request's value, which a group write hands every
