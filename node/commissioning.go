@@ -658,7 +658,7 @@ var ErrInvalidWindowCredentials = errors.New("node: invalid window credentials")
 // configured commissioning secret.
 func (c *WindowCredentials) validate() error {
 	var errs []error
-	if err := checkDiscriminator(datatype.VendorID(c.Discriminator)); err != nil {
+	if err := checkDiscriminator(c.Discriminator); err != nil {
 		errs = append(errs, err)
 	}
 	if !validSetupPIN(c.Passcode) {

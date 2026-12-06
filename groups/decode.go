@@ -269,7 +269,7 @@ func (m *Manager) mappingAllows(c candidate, groupID datatype.GroupID) bool {
 	if !ok {
 		return false
 	}
-	ks, ok := c.fabric.keySets[datatype.GroupID(mappedID)]
+	ks, ok := c.fabric.keySets[mappedID]
 	if !ok {
 		return false
 	}

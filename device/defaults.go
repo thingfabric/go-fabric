@@ -384,13 +384,13 @@ func colorConfigFrom(cfg *light.ColorControlServerConfig, initial map[datatype.A
 // so NumberOfPrimaries counts exactly the PrimaryN the server lists. The
 // white point and the colour points follow the same rule.
 func colorPointsFrom(cfg *light.ColorControlServerConfig, initial map[datatype.AttributeID]any) error {
-	primaries := [][3]uint32{
-		{uint32(ccdef.AttrPrimary1X), uint32(ccdef.AttrPrimary1Y), uint32(ccdef.AttrPrimary1Intensity)},
-		{uint32(ccdef.AttrPrimary2X), uint32(ccdef.AttrPrimary2Y), uint32(ccdef.AttrPrimary2Intensity)},
-		{uint32(ccdef.AttrPrimary3X), uint32(ccdef.AttrPrimary3Y), uint32(ccdef.AttrPrimary3Intensity)},
-		{uint32(ccdef.AttrPrimary4X), uint32(ccdef.AttrPrimary4Y), uint32(ccdef.AttrPrimary4Intensity)},
-		{uint32(ccdef.AttrPrimary5X), uint32(ccdef.AttrPrimary5Y), uint32(ccdef.AttrPrimary5Intensity)},
-		{uint32(ccdef.AttrPrimary6X), uint32(ccdef.AttrPrimary6Y), uint32(ccdef.AttrPrimary6Intensity)},
+	primaries := [][3]datatype.AttributeID{
+		{ccdef.AttrPrimary1X, ccdef.AttrPrimary1Y, ccdef.AttrPrimary1Intensity},
+		{ccdef.AttrPrimary2X, ccdef.AttrPrimary2Y, ccdef.AttrPrimary2Intensity},
+		{ccdef.AttrPrimary3X, ccdef.AttrPrimary3Y, ccdef.AttrPrimary3Intensity},
+		{ccdef.AttrPrimary4X, ccdef.AttrPrimary4Y, ccdef.AttrPrimary4Intensity},
+		{ccdef.AttrPrimary5X, ccdef.AttrPrimary5Y, ccdef.AttrPrimary5Intensity},
+		{ccdef.AttrPrimary6X, ccdef.AttrPrimary6Y, ccdef.AttrPrimary6Intensity},
 	}
 	for i, ids := range primaries {
 		c, ok := chromaticityFrom(initial, ids)
@@ -407,10 +407,10 @@ func colorPointsFrom(cfg *light.ColorControlServerConfig, initial map[datatype.A
 	if hasX || hasY {
 		cfg.WhitePoint = &light.CIEPoint{X: uint16(x), Y: uint16(y)} //nolint:gosec // consumeMax held both to 0xFFFF
 	}
-	for ids, dst := range map[[3]uint32]**light.Chromaticity{
-		{uint32(ccdef.AttrColorPointRx), uint32(ccdef.AttrColorPointRy), uint32(ccdef.AttrColorPointRIntensity)}: &cfg.ColorPointR,
-		{uint32(ccdef.AttrColorPointGx), uint32(ccdef.AttrColorPointGy), uint32(ccdef.AttrColorPointGIntensity)}: &cfg.ColorPointG,
-		{uint32(ccdef.AttrColorPointBx), uint32(ccdef.AttrColorPointBy), uint32(ccdef.AttrColorPointBIntensity)}: &cfg.ColorPointB,
+	for ids, dst := range map[[3]datatype.AttributeID]**light.Chromaticity{
+		{ccdef.AttrColorPointRx, ccdef.AttrColorPointRy, ccdef.AttrColorPointRIntensity}: &cfg.ColorPointR,
+		{ccdef.AttrColorPointGx, ccdef.AttrColorPointGy, ccdef.AttrColorPointGIntensity}: &cfg.ColorPointG,
+		{ccdef.AttrColorPointBx, ccdef.AttrColorPointBy, ccdef.AttrColorPointBIntensity}: &cfg.ColorPointB,
 	} {
 		if c, ok := chromaticityFrom(initial, ids); ok {
 			*dst = &c
@@ -422,14 +422,14 @@ func colorPointsFrom(cfg *light.ColorControlServerConfig, initial map[datatype.A
 // chromaticityFrom consumes the X, Y and Intensity of one colour point
 // from initial; ok is false when neither X nor Y is supplied, and an
 // Intensity alone stays for the server to refuse as unserved.
-func chromaticityFrom(initial map[datatype.AttributeID]any, ids [3]uint32) (light.Chromaticity, bool) {
-	x, hasX := consumeMax(initial, datatype.AttributeID(ids[0]), math.MaxUint16)
-	y, hasY := consumeMax(initial, datatype.AttributeID(ids[1]), math.MaxUint16)
+func chromaticityFrom(initial map[datatype.AttributeID]any, ids [3]datatype.AttributeID) (light.Chromaticity, bool) {
+	x, hasX := consumeMax(initial, ids[0], math.MaxUint16)
+	y, hasY := consumeMax(initial, ids[1], math.MaxUint16)
 	if !hasX && !hasY {
 		return light.Chromaticity{}, false
 	}
 	c := light.Chromaticity{X: uint16(x), Y: uint16(y)} //nolint:gosec // consumeMax held both to 0xFFFF
-	if in, hasIn := consume8(initial, datatype.AttributeID(ids[2])); hasIn {
+	if in, hasIn := consume8(initial, ids[2]); hasIn {
 		c.Intensity = &in
 	}
 	return c, true

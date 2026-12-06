@@ -87,7 +87,7 @@ type fabricGroups struct {
 	// sends (matter.js GroupSession.nodeId, fabric.nodeId).
 	nodeID datatype.NodeID
 
-	keySets map[datatype.GroupID]*keySet
+	keySets map[uint16]*keySet // by GroupKeySetID
 	// ipk is key set 0, the Identity Protection Key set, held apart from
 	// the operational key sets: never in the session index, the CASE
 	// destination identifier's keys (ipk.go).
@@ -318,7 +318,7 @@ func (m *Manager) loadFabric(ctx context.Context, idx datatype.FabricIndex) (*fa
 	}
 	f := &fabricGroups{
 		index: idx, fabricID: rec.FabricID, compressed: rec.CompressedID, nodeID: rec.NodeID,
-		keySets: make(map[datatype.GroupID]*keySet), idMap: make(map[datatype.GroupID]uint16), table: make(map[datatype.GroupID]*TableEntry),
+		keySets: make(map[uint16]*keySet), idMap: make(map[datatype.GroupID]uint16), table: make(map[datatype.GroupID]*TableEntry),
 		props: make(map[datatype.GroupID]GroupProperties),
 	}
 	sets, err := m.st.ListGroupKeySets(ctx, idx)
@@ -340,7 +340,7 @@ func (m *Manager) loadFabric(ctx context.Context, idx datatype.FabricIndex) (*fa
 			f.ipk = ks
 			continue
 		}
-		f.keySets[datatype.GroupID(s.GroupKeySetID)] = ks
+		f.keySets[s.GroupKeySetID] = ks
 	}
 	maps, err := m.st.ListGroupKeyMappings(ctx, idx)
 	if err != nil {
@@ -369,11 +369,11 @@ func (m *Manager) loadFabric(ctx context.Context, idx datatype.FabricIndex) (*fa
 
 // indexSessions builds f.bySession from f.keySets and f.idMap.
 func (f *fabricGroups) indexSessions() {
-	inMap := make(map[datatype.GroupID]bool, len(f.idMap))
+	inMap := make(map[uint16]bool, len(f.idMap))
 	for _, ks := range f.idMap {
-		inMap[datatype.GroupID(ks)] = true
+		inMap[ks] = true
 	}
-	ids := make([]datatype.GroupID, 0, len(f.keySets))
+	ids := make([]uint16, 0, len(f.keySets))
 	for id := range f.keySets {
 		if inMap[id] {
 			ids = append(ids, id)
@@ -383,7 +383,7 @@ func (f *fabricGroups) indexSessions() {
 	f.bySession = make(map[datatype.SessionID][]candidate)
 	for _, id := range ids {
 		for _, e := range f.keySets[id].epochs {
-			f.bySession[e.sessionID] = append(f.bySession[e.sessionID], candidate{fabric: f, keySetID: uint16(id), epoch: e})
+			f.bySession[e.sessionID] = append(f.bySession[e.sessionID], candidate{fabric: f, keySetID: id, epoch: e})
 		}
 	}
 }
@@ -873,7 +873,7 @@ func (m *Manager) dropParked(idx datatype.FabricIndex) {
 // parkedKey is one operational key's replay windows, parked by
 // ForgetFabric, and the ids of the fabric's key sets that derived it.
 type parkedKey struct {
-	keySets []datatype.GroupID
+	keySets []uint16
 	windows map[uint64]*mrp.Window
 }
 
@@ -1010,7 +1010,7 @@ func (m *Manager) HasUsableKey(ctx context.Context, fabricIndex datatype.FabricI
 	if !ok {
 		return false, nil
 	}
-	_, held := f.keySets[datatype.GroupID(ksID)]
+	_, held := f.keySets[ksID]
 	return held, nil
 }
 

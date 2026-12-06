@@ -73,7 +73,7 @@ func keySetsForID(t *testing.T, m *Manager, id uint16) *keySet {
 	f := groupsTestFabric(t, m)
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return f.keySets[datatype.GroupID(id)]
+	return f.keySets[id]
 }
 
 func keySetsOpKey(t *testing.T, epoch []byte) []byte {

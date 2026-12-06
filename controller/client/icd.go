@@ -801,17 +801,19 @@ func (c *ICDClient) registerOnPeer(op *icdOperation, opts ICDRegisterOptions) er
 	}
 	key := make([]byte, 16)
 	_, _ = rand.Read(key)
-	subject := own
+	// The monitored subject is a subject — a node id or a CASE
+	// Authenticated Tag — not a node id; it stays the raw 64-bit value.
+	subject := uint64(own)
 	if o.MonitoredSubject != nil {
-		subject = datatype.NodeID(*o.MonitoredSubject)
+		subject = *o.MonitoredSubject
 	}
-	counter, err := c.registerClient(op.ctx, icddef.RegisterClientRequest{CheckInNodeId: own, MonitoredSubject: uint64(subject), Key: key, ClientType: o.ClientType})
+	counter, err := c.registerClient(op.ctx, icddef.RegisterClientRequest{CheckInNodeId: own, MonitoredSubject: subject, Key: key, ClientType: o.ClientType})
 	if err != nil {
 		return c.abandoned(op, err)
 	}
 	var stored error
 	if !c.commitIfOwned(op, func() {
-		reg := &ICDRegistration{Key: key, CounterStart: counter, MonitoredSubject: uint64(subject), ClientType: o.ClientType}
+		reg := &ICDRegistration{Key: key, CounterStart: counter, MonitoredSubject: subject, ClientType: o.ClientType}
 		stored = c.persist(reg)
 		// The peer just answered: it is reachable; seed its window.
 		c.feed(table, addr, reg, true)

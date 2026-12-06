@@ -923,7 +923,7 @@ var errSetupPIN = errors.New("node: the setup passcode is invalid: zero, above 9
 
 // The checks [Config.Validate] and [Node.OpenBasicWindow] share, against
 // the bounds above.
-func checkDiscriminator(d datatype.VendorID) error {
+func checkDiscriminator(d uint16) error {
 	if d > MaxDiscriminator {
 		return fmt.Errorf("node: discriminator %d exceeds the 12-bit maximum %d", d, MaxDiscriminator)
 	}
@@ -956,7 +956,7 @@ func checkPBKDF(iterations int64, saltLen int) []error {
 func (c *Config) Validate() error {
 	var errs []error
 	cm := c.Commissioning
-	if err := checkDiscriminator(datatype.VendorID(cm.Discriminator)); err != nil {
+	if err := checkDiscriminator(cm.Discriminator); err != nil {
 		errs = append(errs, err)
 	}
 	if !validSetupPIN(cm.Passcode) {

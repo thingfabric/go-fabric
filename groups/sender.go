@@ -152,7 +152,7 @@ func (f *fabricGroups) currentKey(groupID datatype.GroupID, nowMs int64) (uint16
 	if !ok {
 		return 0, epochKey{}, fmt.Errorf("%w: no group key set found for groupId %d", ErrNoKey, groupID)
 	}
-	ks, ok := f.keySets[datatype.GroupID(ksID)]
+	ks, ok := f.keySets[ksID]
 	if !ok {
 		return 0, epochKey{}, fmt.Errorf("%w: groupId %d is mapped to group key set %d, which the fabric does not hold", ErrNoKey, groupID, ksID)
 	}
