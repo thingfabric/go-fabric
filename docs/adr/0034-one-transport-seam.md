@@ -124,7 +124,9 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    state, and the PASE session closer of a successful
    CommissioningComplete), `ConfigurationVersionServer`, and the
    `CommissioningSession` the bridge puts in the context of a command of
-   OperationalCredentials on endpoint 0, and of no other command. The
+   OperationalCredentials on endpoint 0 — by a concrete path or by a
+   wildcard endpoint that resolves to endpoint 0 —, and of no other
+   command. The
    servers call them: OperationalCredentials moves the PASE session onto
    the fabric of a successful AddNOC — a fabric the node holds, any other
    index is refused —, as matter.js's server sets the session's fabric

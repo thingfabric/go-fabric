@@ -140,8 +140,10 @@ func TestCommandFieldsReaderRefusesWhatTheDefinitionRefuses(t *testing.T) {
 // reader, with the request or the status the definition answers.
 //
 // A field above its width is CONSTRAINT_ERROR, as before (W3-clucore-08):
-// matter.js packages/types/src/tlv/TlvNumber.ts:145-156 and
-// packages/types/src/common/ValidationError.ts:35-38 at db91886c, the
+// matter.js packages/types/src/tlv/TlvNumber.ts:151-156 (validateBoundaries
+// throws ValidationOutOfBoundsError) and
+// packages/types/src/common/ValidationError.ts:16-29 at db91886c (a
+// ValidationError is ConstraintError unless its subclass says otherwise), the
 // provenance field_bounds_parity_matterjs_test.go
 // (TestParityMatterJS_DecoderFieldBounds) carried for these cases.
 // A field of the wrong TLV type is the definition's INVALID_COMMAND; the

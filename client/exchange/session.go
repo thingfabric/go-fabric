@@ -165,10 +165,10 @@ func (s *Session) SetRoute(r route.Route) {
 // OnRouteChanged installs the observer SetRoute calls after it moved the
 // session to a different address — the migration of the address monitor,
 // or the source of a message that opened a new exchange (matter.js
-// ExchangeManager.ts:425-431). It runs on the caller's goroutine, outside
-// the session's lock; nil removes it. Mirrors matter.js
-// MessageChannel.networkAddressChanged (MessageChannel.ts:125-127, emitted
-// by the socket setter at :140-161), which survives the socket swap.
+// ExchangeManager.ts:474-480 at db91886c). It runs on the caller's
+// goroutine, outside the session's lock; nil removes it. Mirrors matter.js
+// MessageChannel.networkAddressChanged (MessageChannel.ts:140-142, emitted
+// by the socket setter at :155-177), which survives the socket swap.
 func (s *Session) OnRouteChanged(fn func(r route.Route)) {
 	if fn == nil {
 		s.routeChanged.Store(nil)
