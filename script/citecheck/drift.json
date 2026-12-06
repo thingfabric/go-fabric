@@ -331,7 +331,7 @@
   },
   {
     "file": "bridge/reply.go",
-    "line": 93,
+    "line": 94,
     "citation": "packages/protocol/src/session/NodeSession.ts:398-412",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "#scheduleRolloverClose",
@@ -1178,7 +1178,7 @@
   },
   {
     "file": "cluster/closure/closurecontrol_payload_shapes_test.go",
-    "line": 147,
+    "line": 149,
     "citation": "closure-control.element.ts:80-81",
     "resolved": "packages/model/src/standard/elements/closure-control.element.ts",
     "identifier": "MotionLatching",
@@ -1363,7 +1363,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_parity_matterjs_test.go",
-    "line": 365,
+    "line": 348,
     "citation": "window-covering-cluster.element.ts:72",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "GoToLiftPercentage",
@@ -1372,7 +1372,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_payload_shapes_test.go",
-    "line": 115,
+    "line": 112,
     "citation": "window-covering-cluster.element.ts:71",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "LiftPercent100thsValue",
@@ -1381,7 +1381,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_payload_shapes_test.go",
-    "line": 200,
+    "line": 197,
     "citation": "window-covering-cluster.element.ts:71",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "CurrentPositionLiftPercentage",
@@ -1400,7 +1400,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 297,
+    "line": 292,
     "citation": "window-covering-cluster.element.ts:130-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "OperationalStatus",
@@ -1409,7 +1409,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 937,
+    "line": 932,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "db91886c",
@@ -1428,7 +1428,7 @@
   },
   {
     "file": "cluster/levelcontrol/native.go",
-    "line": 267,
+    "line": 266,
     "citation": "LevelControlServer.ts:186-195",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "identifier": "MoveMode",
@@ -1492,7 +1492,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 312,
+    "line": 313,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:890",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSetpointWithinLimits",
@@ -1501,7 +1501,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 325,
+    "line": 326,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:890",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSetpointWithinLimits",
@@ -1510,7 +1510,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 338,
+    "line": 339,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:610-629",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSystemModeChanging",
@@ -1519,7 +1519,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 351,
+    "line": 352,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:594-601",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "0ceb202d",
@@ -1529,7 +1529,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 365,
+    "line": 366,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:614",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "0ceb202d",
@@ -1539,7 +1539,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 680,
+    "line": 681,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:189-193",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "setpointRaiseLower",
@@ -1548,7 +1548,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 683,
+    "line": 684,
     "citation": "thermostat-cluster.element.ts:511",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1731,7 +1731,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_parity_test.go",
-    "line": 279,
+    "line": 275,
     "citation": "thermostat-cluster.element.ts:510-514",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1749,7 +1749,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_payload_shapes_test.go",
-    "line": 130,
+    "line": 129,
     "citation": "thermostat-cluster.element.ts:509-513",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1758,7 +1758,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_payload_shapes_test.go",
-    "line": 377,
+    "line": 357,
     "citation": "thermostat-cluster.element.ts:517-521",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "ControlSequenceOfOperationEnum",
@@ -1824,15 +1824,6 @@
     "occurrences": 1
   },
   {
-    "file": "cluster/thermo/thermostat_server.go",
-    "line": 1909,
-    "citation": "thermostat-cluster.element.ts:322-323",
-    "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
-    "identifier": "SetpointRaiseLower",
-    "nearest": 340,
-    "occurrences": 1
-  },
-  {
     "file": "cluster/thermo/thermostat_typed.go",
     "line": 376,
     "citation": "ThermostatServer.ts:2296-2307",
@@ -1859,15 +1850,6 @@
     "identifier": "rootVendorId",
     "nearest": 204,
     "occurrences": 1
-  },
-  {
-    "file": "cluster/wire/modebase.go",
-    "line": 24,
-    "citation": "mode-base.element.ts:44-56",
-    "resolved": "packages/model/src/standard/elements/mode-base.element.ts",
-    "identifier": "ModeBase",
-    "nearest": 19,
-    "occurrences": 3
   },
   {
     "file": "contract/change.go",
@@ -2461,7 +2443,7 @@
   },
   {
     "file": "controller/dcl/commission_test.go",
-    "line": 128,
+    "line": 129,
     "citation": "ControllerCommissioner.ts:665",
     "resolved": "packages/protocol/src/peer/ControllerCommissioner.ts",
     "identifier": "DeviceAttestationValidator",
@@ -2470,7 +2452,7 @@
   },
   {
     "file": "controller/dcl/commission_test.go",
-    "line": 184,
+    "line": 185,
     "citation": "DeviceAttestationValidator.ts:343-355",
     "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
     "identifier": "CertificateRevoked",
@@ -3110,7 +3092,7 @@
   },
   {
     "file": "node/node.go",
-    "line": 1866,
+    "line": 1875,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
@@ -3167,7 +3149,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 144,
+    "line": 142,
     "citation": "FabricManager.ts:325-331",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "findFabricFromDestinationId",
@@ -3176,7 +3158,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1227,
+    "line": 1226,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",

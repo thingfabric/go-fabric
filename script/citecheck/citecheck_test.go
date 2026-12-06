@@ -194,7 +194,10 @@ import (
 // Secure Channel opcodes) leaves two GeneralStatusCode citations of
 // client/exchange/manager.go and client/peer/connection.go out of the
 // drift rows: 404 (measured by make cite-report).
-const citecheckDriftRatchet = 404
+// E8 (PR A part 2, B2) removes cluster/wire/modebase.go's
+// mode-base.element.ts:44-56 and cluster/thermo/thermostat_server.go's
+// thermostat-cluster.element.ts:322-323 drift rows: 402.
+const citecheckDriftRatchet = 402
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -289,8 +292,10 @@ const citecheckDriftRatchet = 404
 // citations move from b25ed960 to the pin: 3289.
 // Issue 682 removes the deprecated surface and the citations on it: 3275.
 // 3219 after the E18 integration (PR A part 2), measured by make
-// cite-report.
-const citecheckOffPinRatchet = 3219
+// cite-report. 3216 after E8 (B2) and the follow-up that cites
+// client/discovery's Service.Resolve at the pin (measured by make
+// cite-report).
+const citecheckOffPinRatchet = 3216
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
