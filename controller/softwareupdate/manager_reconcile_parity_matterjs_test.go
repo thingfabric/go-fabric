@@ -148,7 +148,7 @@ func TestManagerOfferParity(t *testing.T) {
 	// local, then test, then prod.
 	t.Run("offers a stored local image before a prod image of the same version", func(t *testing.T) {
 		t.Parallel()
-		r := servingRig(t, func(c *Config) { c.AllowTestImages = true })
+		r := servingRig(t, func(c *Config) { c.AllowTestImages, c.AllowLocalImages = true, true })
 		r.storeImage(t, 1, ModeProd)
 		r.storeImage(t, 1, ModeLocal)
 		got := r.m.storedCandidates(context.Background(), 0xFFF1, 0x8001, 0)
@@ -166,15 +166,25 @@ type offered struct {
 }
 
 // selectionRig is a serving rig that records the updates the check
-// reports to the node, with testImages as AllowTestImages and delegate as
+// reports to the node, with testImages as matter.js's allowTestOtaImages —
+// AllowTestImages and AllowLocalImages, which matter.js gates together
+// (BD-Matter-OTAManager-LocalImagesOwnGate) — and delegate as
 // DelegateConsentToRequestor (initSiteWithoutTestImages, OtaTest.ts:3275
 // at db91886c).
 func selectionRig(t *testing.T, testImages, delegate bool) (r *managerRig, query func() []offered) {
 	t.Helper()
+	return selectionRigWith(t, func(c *Config) {
+		c.AllowTestImages, c.AllowLocalImages, c.DelegateConsentToRequestor = testImages, testImages, delegate
+	})
+}
+
+// selectionRigWith is selectionRig with the configuration edit makes.
+func selectionRigWith(t *testing.T, edit func(*Config)) (r *managerRig, query func() []offered) {
+	t.Helper()
 	var mu sync.Mutex
 	var got []offered
 	r = servingRig(t, func(c *Config) {
-		c.AllowTestImages, c.DelegateConsentToRequestor = testImages, delegate
+		edit(c)
 		c.OnUpdateAvailable = func(_ Peer, info SoftwareUpdateInfo) {
 			mu.Lock()
 			got = append(got, offered{info.SoftwareVersion, info.Source})

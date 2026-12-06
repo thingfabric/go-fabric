@@ -211,10 +211,22 @@ type Config struct {
 	// none.
 	SessionID func(p Peer) (uint16, bool)
 
-	// AllowTestImages also offers test-net and local images
-	// (State.allowTestOtaImages, SoftwareUpdateManager.ts:2144 at db91886c,
-	// default false).
+	// AllowTestImages asks the test-net ledger beside the production one
+	// and offers stored test-net images, in the check and at QueryImage
+	// (State.allowTestOtaImages, SoftwareUpdateManager.ts:2143-2144 at
+	// db91886c, default false). It does not offer stored local images:
+	// AllowLocalImages does. matter.js gates both behind
+	// allowTestOtaImages ("Stored test-net and local images are only
+	// offered while it is true", SoftwareUpdateManager.ts:224-226 at
+	// db91886c); both switches on are matter.js's true
+	// (BD-Matter-OTAManager-LocalImagesOwnGate).
 	AllowTestImages bool
+	// AllowLocalImages offers the stored local images — those the host
+	// stored itself ([Images.Store] with [ModeLocal]) —
+	// in the check and at QueryImage, independent of AllowTestImages;
+	// default false. The obsolete-image cleanup leaves local images stored
+	// either way.
+	AllowLocalImages bool
 	// UpdateCheck says when the manager checks for updates on its own: the
 	// zero value every 24 hours (State.updateCheckInterval,
 	// SoftwareUpdateManager.ts:2146-2147 at db91886c), [CheckEvery] another
@@ -1651,8 +1663,8 @@ func (m *Manager) noteAttestedIdentity(p Peer, rec client.Record, vid, pid uint1
 
 // UpdateExistsFor is the stored update the querying node gets: the
 // node's details must match the query; the candidates are the applicable
-// stored images over its version (prod ones, the others only with
-// AllowTestImages), newest first; the one whose version is the consent's
+// stored images over its version (prod ones, test ones only with
+// AllowTestImages, local ones only with AllowLocalImages), newest first; the one whose version is the consent's
 // comes first — also for 24 hours after its update failed — else the
 // newest, flagged consent-required, when the consent may be delegated to
 // the node ([Config].DelegateConsentToRequestor, mayDelegateConsentTo);
@@ -1721,15 +1733,29 @@ func (m *Manager) mayDelegateConsentTo(p Peer, req provdef.QueryImageRequest) bo
 }
 
 // storedCandidates are UpdateExistsFor's candidates: the stored images
-// of vid/pid applicable over version, test and local ones only with
-// AllowTestImages, as [Images.applicable] selects them for the update
-// check — the same set in the same order.
+// of vid/pid applicable over version in the modes storedModes allows, as
+// [Images.applicable] selects them for the update check — the same set in
+// the same order.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:685-690 at db91886c
 // (updateExistsFor's findApplicable call; #includeNonProductionImages at
 // SoftwareUpdateManager.ts:653-655 at db91886c).
 func (m *Manager) storedCandidates(ctx context.Context, vid, pid uint16, version uint32) []StoredImage {
-	return m.cfg.Images.applicable(ctx, vid, pid, version, m.cfg.AllowTestImages)
+	return m.cfg.Images.applicable(ctx, vid, pid, version, m.storedModes())
+}
+
+// storedModes are the modes of the stored images the manager offers, in
+// the check and at QueryImage: prod always, test with AllowTestImages,
+// local with AllowLocalImages.
+func (m *Manager) storedModes() []Mode {
+	modes := []Mode{ModeProd}
+	if m.cfg.AllowTestImages {
+		modes = append(modes, ModeTest)
+	}
+	if m.cfg.AllowLocalImages {
+		modes = append(modes, ModeLocal)
+	}
+	return modes
 }
 
 // CheckForUpdates checks every node for updates, stored images included,
@@ -1942,7 +1968,7 @@ func (m *Manager) suppressed() bool {
 // manager holds a consent for exactly that version is queued, every other
 // one reported as needing consent.
 func (m *Manager) checkProductForUpdates(ctx context.Context, vid, pid uint16, version uint32, targets []prepared, includeStored bool) ([]Peer, error) {
-	opts := CheckOptions{IncludeStored: includeStored}
+	opts := CheckOptions{IncludeStored: includeStored, StoredModes: m.storedModes()}
 	if !m.cfg.AllowTestImages {
 		yes := true
 		opts.IsProduction = &yes

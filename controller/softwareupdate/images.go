@@ -840,10 +840,18 @@ type CheckOptions struct {
 	// IncludeStored considers the stored images beside the ledgers.
 	IncludeStored bool
 	// IsProduction, when set, asks the production ledger only (true) or
-	// the test-net one only (false); nil asks both. True also restricts
-	// the stored images to production ones, a stored test or local image
-	// is then not considered; false and nil consider every stored image.
+	// the test-net one only (false); nil asks both. Without StoredModes,
+	// true also restricts the stored images to production ones, a stored
+	// test or local image is then not considered, and false and nil
+	// consider every stored image — matter.js's
+	// includeNonProductionImages (DclOtaUpdateService.ts:318-324 at
+	// db91886c).
 	IsProduction *bool
+	// StoredModes, when set, are the modes of the stored images considered
+	// whatever IsProduction says; prod is always one of them. The
+	// [Manager]'s check sets them from [Config].AllowTestImages and
+	// [Config].AllowLocalImages, as its QueryImage answer selects.
+	StoredModes []Mode
 	// Target, when set, considers that version only.
 	Target *uint32
 }
@@ -861,7 +869,14 @@ type CheckOptions struct {
 func (i *Images) CheckForUpdate(ctx context.Context, vid, pid uint16, current uint32, opts CheckOptions) (UpdateInfo, bool) {
 	var found []UpdateInfo
 	if opts.IncludeStored {
-		for _, e := range i.applicable(ctx, vid, pid, current, opts.IsProduction == nil || !*opts.IsProduction) {
+		modes := opts.StoredModes
+		if modes == nil {
+			modes = []Mode{ModeProd}
+			if opts.IsProduction == nil || !*opts.IsProduction {
+				modes = append(modes, ModeTest, ModeLocal)
+			}
+		}
+		for _, e := range i.applicable(ctx, vid, pid, current, modes) {
 			u := UpdateInfo{
 				VendorID: vid, ProductID: pid, SoftwareVersion: e.SoftwareVersion, SoftwareVersionString: e.SoftwareVersionString,
 				MaxApplicable: e.SoftwareVersion - 1, SpecificationVersion: e.SpecificationVersion, Source: sourceOf(e.Mode),
@@ -909,8 +924,8 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid, pid uint16, current ui
 
 // applicable are the stored images of vid/pid a node at current can
 // update to and the store serves: newer than current, current inside the
-// image's applicable range, test and local images only with
-// includeNonProduction; highest version first and, on equal versions,
+// image's applicable range, prod images and those of the other modes
+// that modes names; highest version first and, on equal versions,
 // local before test before prod. The update check
 // ([Images.CheckForUpdate]) and the QueryImage answer
 // ([Manager.UpdateExistsFor]) both select through it, so the version a
@@ -921,10 +936,10 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid, pid uint16, current ui
 // Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:394-407 at db91886c
 // (findApplicable; STORED_MODE_PRECEDENCE at
 // DclOtaUpdateService.ts:59 at db91886c).
-func (i *Images) applicable(ctx context.Context, vid, pid uint16, current uint32, includeNonProduction bool) []StoredImage {
+func (i *Images) applicable(ctx context.Context, vid, pid uint16, current uint32, modes []Mode) []StoredImage {
 	var out []StoredImage
 	for _, st := range i.Find(ctx, FindOptions{VendorID: &vid, ProductID: &pid, CurrentVersion: &current}) {
-		if st.SoftwareVersion <= current || (!includeNonProduction && st.Mode != ModeProd) {
+		if st.SoftwareVersion <= current || (st.Mode != ModeProd && !slices.Contains(modes, st.Mode)) {
 			continue
 		}
 		if !i.servable(ctx, st.Filename) {

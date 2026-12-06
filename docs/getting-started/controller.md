@@ -958,15 +958,18 @@ hours and is not announced again; `QueuedUpdates` does not list it, and
 `UpdateFailed` is reported once per consent. After the 24 hours, or when
 the node is deleted, the update ends without an event. `AddUpdateConsent`
 and `ForceUpdate` answer `ErrNoNode` (an `ErrNotApplicable`) for an
-address no node has. With `AllowTestImages` off the update check reports
-and QueryImage offers stored production images only.
+address no node has. The update check reports and QueryImage offers the
+same stored images: production ones always, test-net ones with
+`AllowTestImages`, the host's own local ones with `AllowLocalImages`. The
+two switches are independent — `AllowTestImages` alone no longer offers a
+local image; matter.js's `allowTestOtaImages` is both of them on.
 
 *Source: `controller/softwareupdate/manager.go` (`updatePhase`, `unlock`, `runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
 
 ```go
 images := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
 c, err := controller.New(ctx, controller.Config{ /* … */
-	OTA: &controller.OTAConfig{Images: images, AllowTestImages: true},
+	OTA: &controller.OTAConfig{Images: images, AllowLocalImages: true},
 })
 _, _ = images.Store(ctx, image, softwareupdate.ModeLocal, nil)
 _, err = c.SoftwareUpdates().AddUpdateConsent(ctx, peer, softwareupdate.Target{

@@ -51,7 +51,7 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 	images := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
 	done := make(chan struct{}, 1)
 	ccfg := site.ControllerConfig(fabrictest.ControllerOptions{OTA: &controller.OTAConfig{
-		Images: images, AllowTestImages: true,
+		Images: images, AllowLocalImages: true,
 		OnUpdateDone: func(softwareupdate.Peer) {
 			select {
 			case done <- struct{}{}:
