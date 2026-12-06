@@ -97,7 +97,7 @@ var floors = []packageFloor{
 		why: "Go 1.27.2 counts statements per cover block differently: against 1.27.1 the profile has the same blocks and the same covered/uncovered set, only fewer statements per block, so the percentage fell without any test or code change (94.2 % to 93.8 %)",
 	},
 	{pkg: "thingfabric.dev/go-fabric/cluster/valve", min: 98},
-	{pkg: "thingfabric.dev/go-fabric/cluster/wire", min: 94},
+	{pkg: "thingfabric.dev/go-fabric/cluster/wire", min: 100}, // wave v0.35.0: the AdministratorCommissioning server left for cluster/core
 	{pkg: "thingfabric.dev/go-fabric/conformance", min: 93},
 	{
 		pkg: "thingfabric.dev/go-fabric/controller",
