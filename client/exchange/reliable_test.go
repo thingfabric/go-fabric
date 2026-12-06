@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestReliableManagerRunsNoMRP: on a reliable carrier (BTP) nothing asks
@@ -21,13 +22,10 @@ import (
 func TestReliableManagerRunsNoMRP(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clock := newTestManager(t, Config{Reliable: true})
-		if !m.Reliable() {
-			t.Fatal("Reliable false")
-		}
-		s, p := newUnsecured(t, m)
-		if s.UsesMRP() {
-			t.Fatal("UsesMRP on a reliable manager")
+		m, conn, clock := newTestManager(t, Config{})
+		s, p := newUnsecuredOn(t, m, bleRoute)
+		if s.UsesMRP() || s.Transport() != route.TransportBLE {
+			t.Fatalf("UsesMRP %v on the %s route", s.UsesMRP(), s.Transport())
 		}
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		if err := x.Send(context.Background(), mrp.SCOpcodePBKDFParamRequest, []byte{1}, SendOptions{}); err != nil {

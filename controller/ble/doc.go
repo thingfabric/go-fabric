@@ -21,6 +21,7 @@
 // renegotiation at the minimum segment size after a stall follows
 // NobleBleChannel.ts at 862ad75f (BD-Matter-BTP-RenegotiationAfterStall).
 //
-// A BTP session is reliable, so the channel's exchange manager runs no
-// MRP (exchange.Config.Reliable; matter.js Ble.ts:38, Session.ts:355-356).
+// A BTP session is reliable, so the sessions on the channel's BLE route
+// run no MRP (exchange.Session.UsesMRP; matter.js Ble.ts:38,
+// Session.ts:368-369).
 package ble

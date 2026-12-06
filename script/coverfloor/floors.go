@@ -398,6 +398,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/transport/btp", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/transport/message", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/transport/mrp", min: 99},
+	{pkg: "thingfabric.dev/go-fabric/transport/route", min: 97},
 	// transport/tcp measures 94.7 % or 95.7 % from run to run (five and one
 	// of six runs after review II's phase 3; an accept path that depends on
 	// timing): 93 holds both under the floor's three-point rule.

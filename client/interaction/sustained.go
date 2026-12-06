@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // RetrySchedule configures the retries of a sustained subscription —
@@ -596,7 +597,7 @@ func (c *Interaction) sustainGate(ctx context.Context, outer *Subscription, w *i
 	st.mu.Lock()
 	trusted := st.trusted
 	st.mu.Unlock()
-	if s := c.provider.Session(); s != nil && s.Transport() == exchange.TransportTCP {
+	if s := c.provider.Session(); s != nil && s.Transport() == route.TransportTCP {
 		// TCP evicts the session when its connection drops: no liveness
 		// probe (ClientInteraction.ts:1155-1159 at db021da0).
 		trusted = true

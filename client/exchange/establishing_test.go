@@ -23,8 +23,8 @@ import (
 func newEstablishingPair(t *testing.T, m *Manager, id uint16) (*Session, *securePeer) {
 	t.Helper()
 	raw, err := exchangeseam.NewEstablishingSecureSession(m, SecureSessionConfig{
-		ID:   datatype.SessionID(id),
-		Addr: peerAddr,
+		ID:    datatype.SessionID(id),
+		Route: peerAddr,
 		Channel: channel.Config{
 			EncryptKey: keyI2R, DecryptKey: keyR2I,
 			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: datatype.SessionID(0x7000 + id),
@@ -70,7 +70,7 @@ func TestEstablishingSessionHoldsUntilActivated(t *testing.T) {
 	for i := range maxHeldWhileEstablishing + 2 {
 		raw[i] = p.send(t, 21, message.ProtocolHeader{Initiator: true, ExchangeID: datatype.ExchangeID(100 + i), ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse}, []byte{0x15, 0x18})
 		if i == maxHeldWhileEstablishing-2 {
-			m.HandleDatagram(raw[0], peerAddr)
+			m.HandleMessage(raw[0], peerAddr)
 		}
 	}
 	select {
@@ -100,8 +100,8 @@ func TestEstablishingSessionHoldsUntilActivated(t *testing.T) {
 	}
 
 	// The retransmissions of the two dropped at the cap are served.
-	m.HandleDatagram(raw[maxHeldWhileEstablishing], peerAddr)
-	m.HandleDatagram(raw[maxHeldWhileEstablishing+1], peerAddr)
+	m.HandleMessage(raw[maxHeldWhileEstablishing], peerAddr)
+	m.HandleMessage(raw[maxHeldWhileEstablishing+1], peerAddr)
 	var late []uint16
 	for len(late) < 2 {
 		select {

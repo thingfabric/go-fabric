@@ -102,7 +102,7 @@ func TestFailedAttemptAdvances(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			h, p := start(t)
 			connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
-			h.status(h.sigma1(t, addr1), addr1, mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolInvalidParameter, nil)
+			h.status(h.sigma1(t, addr1), addr1, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam, nil)
 			h.clock.waitTimer(t, 45*time.Second)
 			h.noSigma1(t, addr2)
 			h.clock.Advance(45*time.Second - time.Millisecond)

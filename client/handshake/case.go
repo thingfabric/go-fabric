@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"sync"
 	"time"
 
@@ -21,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // Fabric is our side of a fabric for CASE: the operational identity (NOC,
@@ -78,7 +78,7 @@ type CASEOptions struct {
 	Logger *slog.Logger
 }
 
-// CASE establishes a CASE session with node peerNodeID of fabric at addr,
+// CASE establishes a CASE session with node peerNodeID of fabric on r,
 // on a fresh exchange over a new unsecured session of mgr, and returns
 // the secure session, registered with mgr, and whether it was resumed.
 // Mirrors matter.js packages/protocol/src/session/case/CaseClient.ts:54-385
@@ -108,7 +108,7 @@ type CASEOptions struct {
 // On an error InvalidParam is sent unless ctx was cancelled, our last
 // message is unacknowledged, or the error is a network, transient or
 // retransmission-limit one (:85-101).
-func CASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, fabric Fabric, peerNodeID datatype.NodeID, opts CASEOptions) (*exchange.Session, bool, error) {
+func CASE(ctx context.Context, mgr *exchange.Manager, r route.Route, fabric Fabric, peerNodeID datatype.NodeID, opts CASEOptions) (*exchange.Session, bool, error) {
 	log := opts.Logger
 	if log == nil {
 		log = slog.Default()
@@ -116,7 +116,7 @@ func CASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, fabric 
 	if fabric.Identity == nil || fabric.Verifier == nil {
 		return nil, false, errors.New("handshake: CASE needs an identity and a verifier")
 	}
-	us, err := mgr.NewUnsecuredSession(addr, opts.PeerParameters)
+	us, err := mgr.NewUnsecuredSession(r, opts.PeerParameters)
 	if err != nil {
 		return nil, false, err
 	}
@@ -132,7 +132,7 @@ func CASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, fabric 
 	s, rec, resumed, err := c.pair(ctx)
 	if err != nil {
 		if ctx.Err() == nil && reportsFailureToPeer(x, err) {
-			if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.SCStatusGeneralFailure, statusInvalidParam); serr != nil {
+			if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
 				log.Debug("matter.controller.case.invalid_param_failed", slog.Any("err", serr))
 			}
 		}
@@ -253,8 +253,8 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 	params := exchange.PeerParameters(ptr(exchange.Overlay(exchange.Overlay(c.us.Parameters(), &recordParams), res.PeerSessionParams)))
 	cats := record.CaseAuthenticatedTags
 	s, err := c.mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID:   sessionID,
-		Addr: c.us.Addr(),
+		ID:    sessionID,
+		Route: c.us.Route(),
 		Channel: channel.Config{
 			EncryptKey:    res.Keys.I2RKey[:],
 			DecryptKey:    res.Keys.R2IKey[:],
@@ -278,7 +278,7 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 	rec.SessionParameters = s.Parameters()
 	// The session is registered before Success goes out; a failure to
 	// send Success leaves it valid (:220-233).
-	if err := sendStatus(context.WithoutCancel(ctx), c.x, mrp.SCStatusGeneralSuccess, mrp.SCStatusProtocolSessionEstablishmentSuccess); err != nil {
+	if err := sendStatus(context.WithoutCancel(ctx), c.x, mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess); err != nil {
 		c.log.Info("matter.controller.case.resume_success_failed", slog.Any("err", err))
 	}
 	return s, rec, nil
@@ -322,8 +322,8 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// and drops what arrives before (SessionManager.cpp:1007-1012).
 	// BD-Matter-CASEClient-SessionBeforeSigma3, owner decision 269.
 	registered, err := exchangeseam.NewEstablishingSecureSession(c.mgr, exchange.SecureSessionConfig{
-		ID:   sessionID,
-		Addr: c.us.Addr(),
+		ID:    sessionID,
+		Route: c.us.Route(),
 		Channel: channel.Config{
 			EncryptKey:    res.Keys.I2RKey[:],
 			DecryptKey:    res.Keys.R2IKey[:],

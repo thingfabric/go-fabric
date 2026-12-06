@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // paseAnswerer is a device that answers a PBKDFParamRequest with its
@@ -28,11 +29,14 @@ import (
 // follows on pake1. It serves as the socket of a manager and as a
 // commissioning channel.
 type paseAnswerer struct {
-	mgr    *exchange.Manager
-	addr   *net.UDPAddr
-	pake1  chan struct{}
-	closed chan struct{}
-	once   sync.Once
+	mgr  *exchange.Manager
+	addr *net.UDPAddr
+	// overChannel answers on a BLE route, as a commissioning channel's
+	// device: its sessions run no MRP.
+	overChannel bool
+	pake1       chan struct{}
+	closed      chan struct{}
+	once        sync.Once
 }
 
 // Send is the device receiving a datagram; one it cannot read it drops.
@@ -63,7 +67,7 @@ func (p *paseAnswerer) receive(b []byte) {
 		rh := message.Header{MessageCounter: 7, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
 		rp := message.ProtocolHeader{HasAck: true, AckCounter: hdr.MessageCounter, Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
 		out := append(append(headerBytes(rh), headerBytes(rp)...), resp.Marshal()...)
-		go p.mgr.HandleDatagram(out, p.addr)
+		go p.mgr.HandleMessage(out, p.Route())
 	case mrp.SCOpcodePake1:
 		select {
 		case p.pake1 <- struct{}{}:
@@ -73,9 +77,14 @@ func (p *paseAnswerer) receive(b []byte) {
 }
 
 func (p *paseAnswerer) Exchanges() *exchange.Manager { return p.mgr }
-func (p *paseAnswerer) PeerAddress() *net.UDPAddr    { return p.addr }
-func (p *paseAnswerer) Closed() <-chan struct{}      { return p.closed }
-func (p *paseAnswerer) ClosedCause() error           { return errors.New("gone") }
+func (p *paseAnswerer) Route() route.Route {
+	if p.overChannel {
+		return route.BLE("answerer")
+	}
+	return route.FromUDPAddr(p.addr)
+}
+func (p *paseAnswerer) Closed() <-chan struct{} { return p.closed }
+func (p *paseAnswerer) ClosedCause() error      { return errors.New("gone") }
 func (p *paseAnswerer) Close() error {
 	p.once.Do(func() { close(p.closed) })
 	return nil
@@ -117,8 +126,8 @@ func TestCommissionTellsTheRaceItsDeviceAnswered(t *testing.T) {
 func commissionAsAnsweredAttempt(t *testing.T, overChannel bool) {
 	t.Helper()
 	ctx := t.Context()
-	dev := &paseAnswerer{addr: &net.UDPAddr{IP: net.ParseIP("fd00::2"), Port: 5540}, pake1: make(chan struct{}, 1), closed: make(chan struct{})}
-	mgr, err := exchange.NewManager(dev, exchange.Config{Clock: newFakeClock(), Reliable: overChannel})
+	dev := &paseAnswerer{addr: &net.UDPAddr{IP: net.ParseIP("fd00::2"), Port: 5540}, overChannel: overChannel, pake1: make(chan struct{}, 1), closed: make(chan struct{})}
+	mgr, err := exchange.NewManager(dev, exchange.Config{Clock: newFakeClock()})
 	if err != nil {
 		t.Fatal(err)
 	}

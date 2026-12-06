@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestAttestedPairWithheld: an attestation that returned no error records
@@ -63,7 +64,7 @@ func TestAttestationStepClearsAnEarlierPair(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := m.NewUnsecuredSession(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, nil)
+	s, err := m.NewUnsecuredSession(route.FromUDPAddr(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

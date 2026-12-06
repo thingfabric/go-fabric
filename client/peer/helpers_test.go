@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // fakeClock is the test clock, a [clocktest.Fake]: timers fire, in order,
@@ -306,19 +307,41 @@ func newHarness(t *testing.T, edit func(*Context)) *harness {
 // secureSession registers a CASE-like session with the test node.
 func (h *harness) secureSession(t *testing.T, id uint16, addr *net.UDPAddr) *exchange.Session {
 	t.Helper()
-	s, _ := h.securePair(t, id, addr)
+	return h.secureSessionOn(t, id, route.FromUDPAddr(addr))
+}
+
+// secureSessionOn is secureSession on the route r.
+func (h *harness) secureSessionOn(t *testing.T, id uint16, r route.Route) *exchange.Session {
+	t.Helper()
+	s, _ := h.securePairOn(t, id, r)
 	return s
+}
+
+// attach attaches ch to the harness's manager and returns its route.
+func (h *harness) attach(t *testing.T, ch exchange.Channel) route.Route {
+	t.Helper()
+	r, err := h.mgr.AttachChannel(ch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
 }
 
 // securePair registers a CASE-like session with the test node and
 // returns the node's side of its keys.
 func (h *harness) securePair(t *testing.T, id uint16, addr *net.UDPAddr) (s *exchange.Session, node *channel.Session) {
 	t.Helper()
+	return h.securePairOn(t, id, route.FromUDPAddr(addr))
+}
+
+// securePairOn is securePair on the route r.
+func (h *harness) securePairOn(t *testing.T, id uint16, r route.Route) (s *exchange.Session, node *channel.Session) {
+	t.Helper()
 	key := make([]byte, 16)
 	_, _ = rand.Read(key)
 	s, err := h.mgr.NewSecureSession(exchange.SecureSessionConfig{
 		ID:             datatype.SessionID(id),
-		Addr:           addr,
+		Route:          r,
 		Channel:        channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 1, PeerNodeID: testNode, PeerSessionID: datatype.SessionID(id)},
 		PeerParameters: exchange.PeerParameters(nil),
 		FabricIndex:    1,

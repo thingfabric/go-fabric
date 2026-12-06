@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 const ciToggle = 2
@@ -632,7 +633,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 			toggle := ciInvoke(context.Background(), c, ciPath(1, ciToggle), batched())
 			queued(t, c, 1)
 			opts := batched()
-			opts.AddressOverride = override
+			opts.AddressOverride = route.FromUDPAddr(override)
 			on := ciInvoke(context.Background(), c, ciPath(1, ciOn), opts)
 			m := s.next(t)
 			direct := ciRefLess(t, s, m)

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // ErrorHandler is consulted when a connection attempt failed with an error
@@ -100,8 +101,8 @@ type Context struct {
 	// error (PeerSet.ts:284-288 at db91886c).
 	DialTCP DialTCP
 	// TransportPreference is the transport preference each new peer takes
-	// (PeerSet.ts:151-157, :178-180): [exchange.TransportTCP] or UDP.
-	TransportPreference exchange.Transport
+	// (PeerSet.ts:151-157, :178-180): [route.TransportTCP] or UDP.
+	TransportPreference route.Transport
 	// Networks are the network profiles that throttle the peers'
 	// connections and exchanges and pad their MRP backoff; nil is
 	// NewNetworkProfiles over the defaults on Clock (matter.js PeerSet's
@@ -271,7 +272,7 @@ func (s *Set) AddKnownPeer(d Descriptor) (*Peer, error) {
 		}
 	}
 	p := newPeer(s, d, fabric)
-	p.preferTCP = s.ctx.TransportPreference == exchange.TransportTCP
+	p.preferTCP = s.ctx.TransportPreference == route.TransportTCP
 	s.peers = append(s.peers, p)
 	s.mu.Unlock()
 	if fn := s.ctx.PeerAdded; fn != nil {
@@ -294,7 +295,7 @@ func (s *Set) Adopt(session *exchange.Session) *Peer {
 		return nil
 	}
 	addr := handshake.PeerAddress{FabricIndex: session.FabricIndex(), NodeID: session.PeerNodeID()}
-	p, err := s.AddKnownPeer(Descriptor{Address: addr, OperationalAddress: session.Addr()})
+	p, err := s.AddKnownPeer(Descriptor{Address: addr, OperationalAddress: session.Route().UDPAddr()})
 	if err != nil {
 		s.log.Debug("matter.controller.peer.adopt_failed", slog.String("peer", addressString(addr)), slog.Any("err", err))
 		return nil

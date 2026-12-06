@@ -31,11 +31,11 @@ func TestParityCASEServerStatusCodes(t *testing.T) {
 		name      string
 		got, want any
 	}{
-		{"GeneralStatusCode.Success", mrp.SCStatusGeneralSuccess, uint16(0)},
-		{"GeneralStatusCode.Failure", mrp.SCStatusGeneralFailure, uint16(1)},
-		{"SecureChannelStatusCode.Success", mrp.SCStatusProtocolSessionEstablishmentSuccess, uint16(0)},
-		{"SecureChannelStatusCode.NoSharedTrustRoots", mrp.SCStatusProtocolNoSharedTrustRoots, uint16(1)},
-		{"SecureChannelStatusCode.InvalidParam", statusInvalidParam, uint16(2)},
+		{"GeneralStatusCode.Success", mrp.GeneralStatusSuccess, mrp.GeneralStatusCode(0)},
+		{"GeneralStatusCode.Failure", mrp.GeneralStatusFailure, mrp.GeneralStatusCode(1)},
+		{"SecureChannelStatusCode.Success", mrp.SecureChannelStatusSuccess, mrp.SecureChannelStatusCode(0)},
+		{"SecureChannelStatusCode.NoSharedTrustRoots", mrp.SecureChannelStatusNoSharedTrustRoots, mrp.SecureChannelStatusCode(1)},
+		{"SecureChannelStatusCode.InvalidParam", mrp.SecureChannelStatusInvalidParam, mrp.SecureChannelStatusCode(2)},
 		{"EXPECTED_CRYPTO_PROCESSING_TIME", ExpectedCryptoProcessingTime, 35 * time.Second},
 	} {
 		if c.got != c.want {

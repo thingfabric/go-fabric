@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // controllerNodeID is our node id on the responder tests' fabric.
@@ -105,7 +106,7 @@ func newResponderRig(t *testing.T) *responderRig {
 
 // open runs the node's CASE to the controller.
 func (r *responderRig) open(ctx context.Context, fabric handshake.Fabric) (*exchange.Session, bool, error) {
-	return handshake.CASE(ctx, r.nodeMgr, r.serverAddr, fabric, controllerNodeID, handshake.CASEOptions{Resumption: r.nodeStore})
+	return handshake.CASE(ctx, r.nodeMgr, route.FromUDPAddr(r.serverAddr), fabric, controllerNodeID, handshake.CASEOptions{Resumption: r.nodeStore})
 }
 
 // accepted returns the next session the responder handed over, once its
@@ -163,10 +164,10 @@ func ping(t *testing.T, m *exchange.Manager, s *exchange.Session) {
 	}
 }
 
-func statusCount(reports []exchange.StatusReport, general, code uint16) int {
+func statusCount(reports []mrp.StatusReport, general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode) int {
 	n := 0
 	for _, r := range reports {
-		if r.GeneralCode == general && r.ProtocolCode == code {
+		if r.General == general && mrp.SecureChannelStatusCode(r.Protocol) == code {
 			n++
 		}
 	}
@@ -258,10 +259,10 @@ func TestCASEServerUnknownFabric(t *testing.T) {
 	defer cancel()
 	_, _, err := r.open(ctx, fabricOf(t, other, testNodeID, 1))
 	var se *exchange.StatusReportError
-	if !errors.As(err, &se) || se.Report.ProtocolCode != mrp.SCStatusProtocolNoSharedTrustRoots {
+	if !errors.As(err, &se) || mrp.SecureChannelStatusCode(se.Report.Protocol) != mrp.SecureChannelStatusNoSharedTrustRoots {
 		t.Fatalf("CASE to a foreign fabric = %v, want NoSharedTrustRoots", err)
 	}
-	if n := statusCount(r.serverRec.unsecuredStatusReports(), mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolNoSharedTrustRoots); n != 1 {
+	if n := statusCount(r.serverRec.unsecuredStatusReports(), mrp.GeneralStatusFailure, mrp.SecureChannelStatusNoSharedTrustRoots); n != 1 {
 		t.Fatalf("%d NoSharedTrustRoots reports sent, want 1", n)
 	}
 }
@@ -293,7 +294,7 @@ func TestCASEServerStatusReportThatCannotLeave(t *testing.T) {
 		t.Fatal("no StatusReport was refused: the test did not run the path it names")
 	}
 	var se *exchange.StatusReportError
-	if !errors.As(err, &se) || se.Report.ProtocolCode != mrp.SCStatusProtocolNoSharedTrustRoots {
+	if !errors.As(err, &se) || mrp.SecureChannelStatusCode(se.Report.Protocol) != mrp.SecureChannelStatusNoSharedTrustRoots {
 		t.Fatalf("CASE to a foreign fabric after a refused StatusReport = %v, want NoSharedTrustRoots", err)
 	}
 }
@@ -315,7 +316,7 @@ func TestCASEServerBadSigma3(t *testing.T) {
 	defer cancel()
 	_, _, err = r.open(ctx, bad)
 	var se *exchange.StatusReportError
-	if !errors.As(err, &se) || se.Report.ProtocolCode != mrp.SCStatusProtocolInvalidParameter {
+	if !errors.As(err, &se) || mrp.SecureChannelStatusCode(se.Report.Protocol) != mrp.SecureChannelStatusInvalidParam {
 		t.Fatalf("CASE with a forged Sigma3 = %v, want InvalidParam", err)
 	}
 	if n := invalidParams(r.serverRec.unsecuredStatusReports()); n != 1 {
@@ -427,7 +428,7 @@ func TestCASEServerResumptionPairRequired(t *testing.T) {
 	r := newResponderRig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	us, err := r.nodeMgr.NewUnsecuredSession(r.serverAddr, nil)
+	us, err := r.nodeMgr.NewUnsecuredSession(route.FromUDPAddr(r.serverAddr), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -445,8 +446,8 @@ func TestCASEServerResumptionPairRequired(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, ok := exchange.DecodeStatusReport(msg.Payload)
-	if msg.Opcode != mrp.SCOpcodeStatusReport || !ok || report.ProtocolCode != mrp.SCStatusProtocolInvalidParameter {
+	report, ok := mrp.DecodeStatusReport(msg.Payload)
+	if msg.Opcode != mrp.SCOpcodeStatusReport || !ok || mrp.SecureChannelStatusCode(report.Protocol) != mrp.SecureChannelStatusInvalidParam {
 		t.Fatalf("answer 0x%02X %+v, want InvalidParam", msg.Opcode, report)
 	}
 }
@@ -459,7 +460,7 @@ func TestCASEServerClose(t *testing.T) {
 	r.server.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if _, _, err := handshake.CASE(ctx, r.nodeMgr, r.serverAddr, r.nodeFabric, controllerNodeID, handshake.CASEOptions{}); err == nil {
+	if _, _, err := handshake.CASE(ctx, r.nodeMgr, route.FromUDPAddr(r.serverAddr), r.nodeFabric, controllerNodeID, handshake.CASEOptions{}); err == nil {
 		t.Fatal("CASE succeeded against a closed responder")
 	}
 	if _, err := handshake.NewCASEServer(r.serverMgr, handshake.CASEServerConfig{}); err == nil {
@@ -521,7 +522,7 @@ func TestCASEServerHandsTheSessionOverAsItIsEstablished(t *testing.T) {
 				if resumed {
 					opts.Resumption = r.nodeStore
 				}
-				if _, _, err := handshake.CASE(ctx, r.nodeMgr, r.serverAddr, r.nodeFabric, controllerNodeID, opts); err != nil {
+				if _, _, err := handshake.CASE(ctx, r.nodeMgr, route.FromUDPAddr(r.serverAddr), r.nodeFabric, controllerNodeID, opts); err != nil {
 					t.Fatalf("CASE to the controller: %v", err)
 				}
 			}

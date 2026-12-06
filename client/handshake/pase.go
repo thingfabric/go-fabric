@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -21,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // DefaultPasscodeID is the passcode id of the PBKDFParamRequest — matter.js
@@ -49,7 +49,7 @@ type PASEOptions struct {
 	Logger *slog.Logger
 }
 
-// PASE establishes a PASE session with the device at addr using passcode,
+// PASE establishes a PASE session with the device on r using passcode,
 // on a fresh exchange over a new unsecured session of mgr, and returns
 // the secure session, registered with mgr. Mirrors matter.js
 // packages/protocol/src/session/pase/PaseClient.ts:73-216 (pair, #doPair)
@@ -76,12 +76,12 @@ type PASEOptions struct {
 // retransmission-limit one — a StatusReport InvalidParam goes out even
 // when ctx was cancelled, so the device does not stay locked for 60 s;
 // a failure to send it is ignored (:94-115).
-func PASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, passcode uint32, opts PASEOptions) (*exchange.Session, error) {
+func PASE(ctx context.Context, mgr *exchange.Manager, r route.Route, passcode uint32, opts PASEOptions) (*exchange.Session, error) {
 	log := opts.Logger
 	if log == nil {
 		log = slog.Default()
 	}
-	us, err := mgr.NewUnsecuredSession(addr, opts.PeerParameters)
+	us, err := mgr.NewUnsecuredSession(r, opts.PeerParameters)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func PASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, passcod
 	}
 	s, err := pairPASE(ctx, mgr, us, x, passcode, opts)
 	if err != nil && reportsFailureToPeer(x, err) {
-		if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.SCStatusGeneralFailure, statusInvalidParam); serr != nil {
+		if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
 			log.Debug("matter.controller.pase.invalid_param_failed", slog.Any("err", serr))
 		}
 	}
@@ -191,8 +191,8 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 	}
 	defer clear(keys)
 	return mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID:   sessionID,
-		Addr: us.Addr(),
+		ID:    sessionID,
+		Route: us.Route(),
 		Channel: channel.Config{
 			EncryptKey:    keys[0:16],
 			DecryptKey:    keys[16:32],

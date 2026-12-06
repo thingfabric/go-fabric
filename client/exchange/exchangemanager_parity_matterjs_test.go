@@ -31,7 +31,7 @@ func emFailingPeer(t *testing.T, suppress bool) (*Manager, *Session, *lossRecord
 	rec := &lossRecorder{}
 	m, conn, clock := newTestManager(t, Config{PeerLost: rec.hook})
 	s, err := m.NewSecureSession(SecureSessionConfig{
-		ID: 0x0400, Addr: peerAddr, Channel: newSecureConfig(),
+		ID: 0x0400, Route: peerAddr, Channel: newSecureConfig(),
 		PeerParameters: PeerParameters(nil), FabricIndex: 1, SuppressPeerLoss: suppress,
 	})
 	if err != nil {
@@ -73,7 +73,7 @@ func TestExchangeManagerPeerLoss(t *testing.T) {
 		m, s, _, _ := emFailingPeer(t, false)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		newer, err := m.NewSecureSession(SecureSessionConfig{
-			ID: 0x0401, Addr: peerAddr, Channel: newSecureConfig(),
+			ID: 0x0401, Route: peerAddr, Channel: newSecureConfig(),
 			PeerParameters: PeerParameters(nil), FabricIndex: 1,
 		})
 		if err != nil {
@@ -127,7 +127,7 @@ func TestExchangeManagerInboundSecureMessages(t *testing.T) {
 		}, nil)
 		first := s.ActiveTimestamp()
 		clock.Advance(time.Second)
-		m.HandleDatagram(ack, peerAddr) // the same datagram again: a duplicate
+		m.HandleMessage(ack, peerAddr) // the same datagram again: a duplicate
 		if got := s.ActiveTimestamp(); !got.After(first) {
 			t.Errorf("active timestamp %v not after %v", got, first)
 		}
@@ -161,7 +161,7 @@ func TestExchangeManagerInboundUnsecuredSessions(t *testing.T) {
 			handled <- struct{}{}
 		})
 		for i := range 3 {
-			m.HandleDatagram(emUnsecured(uint64(i+1), datatype.MessageCounter(i+1), mrp.SCOpcodeSigma1, false), peerAddr)
+			m.HandleMessage(emUnsecured(uint64(i+1), datatype.MessageCounter(i+1), mrp.SCOpcodeSigma1, false), peerAddr)
 			<-handled
 		}
 		for i := 0; i < 1000 && emUnsecuredCount(m) != 0; i++ {
@@ -174,7 +174,7 @@ func TestExchangeManagerInboundUnsecuredSessions(t *testing.T) {
 	t.Run("discards the session when no handler is registered", func(t *testing.T) {
 		t.Parallel()
 		m, _, _ := newTestManager(t, Config{})
-		m.HandleDatagram(emUnsecured(1, 1, 0x50, true), peerAddr) // IcdCheckInMessage
+		m.HandleMessage(emUnsecured(1, 1, 0x50, true), peerAddr) // IcdCheckInMessage
 		if n := emUnsecuredCount(m); n != 0 {
 			t.Errorf("%d unsecured sessions left", n)
 		}

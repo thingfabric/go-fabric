@@ -22,6 +22,7 @@ import (
 
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // sizedChannel is a fake TCP channel with its own message limit.
@@ -39,7 +40,7 @@ const matterMessageOverhead = 26 + 12 + 16
 func tcpSessionWith(t *testing.T, m *Manager, ch Channel, reported *sessionparams.Parameters) *Session {
 	t.Helper()
 	s, err := m.NewSecureSession(SecureSessionConfig{
-		ID: 1, Addr: m.AttachChannel(ch), FabricIndex: 1,
+		ID: 1, Route: attach(t, m, ch), FabricIndex: 1,
 		Channel:        channel.Config{EncryptKey: keyI2R, DecryptKey: keyR2I, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7001},
 		PeerParameters: PeerParameters(reported),
 	})
@@ -91,7 +92,7 @@ func TestMessageChannelTCPLimitParity(t *testing.T) {
 		t.Parallel()
 		m := bindingManager(t)
 		s, err := m.NewSecureSession(SecureSessionConfig{
-			ID: 1, Addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, FabricIndex: 1,
+			ID: 1, Route: route.FromUDPAddr(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), FabricIndex: 1,
 			Channel:        channel.Config{EncryptKey: keyI2R, DecryptKey: keyR2I, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7001},
 			PeerParameters: PeerParameters(tcpPeer(1000)),
 		})

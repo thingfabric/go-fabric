@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/camera"
@@ -24,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // lostCameraPortC5 is the camera's WebRTC stack: it stores the sessions
@@ -158,7 +158,7 @@ func TestCameraSignalToASilentRequestorEndsItsSessions(t *testing.T) {
 	}
 
 	// The requestor's own TCP session to the camera, from its client stack.
-	tr := exchange.TransportTCP
+	tr := route.TransportTCP
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		pr, err := ctlDev.Node().Peers().For(handshake.PeerAddress{FabricIndex: ctlFabric.FabricIndex, NodeID: camFabric.NodeID})
 		if err != nil {

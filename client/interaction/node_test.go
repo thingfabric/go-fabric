@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -70,7 +71,7 @@ func paseTo(t *testing.T, addr *net.UDPAddr) (*exchange.Manager, *exchange.Sessi
 	})
 	pctx, pcancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer pcancel()
-	s, err := handshake.PASE(pctx, m, addr, testPasscode, handshake.PASEOptions{SuppressPeerLoss: true})
+	s, err := handshake.PASE(pctx, m, route.FromUDPAddr(addr), testPasscode, handshake.PASEOptions{SuppressPeerLoss: true})
 	if err != nil {
 		t.Fatalf("PASE: %v", err)
 	}

@@ -92,7 +92,7 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 			ch := &tcpChannel{closed: make(chan struct{})}
 			t.Cleanup(func() { close(ch.closed) })
 			if _, err := s.mgr.NewSecureSession(exchange.SecureSessionConfig{
-				ID: 0x0106, Addr: s.mgr.AttachChannel(ch), FabricIndex: 1,
+				ID: 0x0106, Route: attachRoute(t, s.mgr, ch), FabricIndex: 1,
 				Channel: channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7106},
 			}); err != nil {
 				t.Fatal(err)

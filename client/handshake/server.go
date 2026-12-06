@@ -235,8 +235,8 @@ func (c *CASEServer) forget(random [sigma.RandomSize]byte) {
 // retransmission of it, on a new unsecured session once this one closed,
 // starts the handshake again. A Sigma2 that left and was not
 // acknowledged keeps the Sigma1 remembered, as a copy of it would.
-func (c *CASEServer) sendAnswer(ctx context.Context, x *exchange.Exchange, random [sigma.RandomSize]byte, opcode uint8, payload []byte) error {
-	err := x.Send(ctx, opcode, payload, exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime})
+func (c *CASEServer) sendAnswer(ctx context.Context, x *exchange.Exchange, random [sigma.RandomSize]byte, reply mrp.HandshakeReply) error {
+	err := x.Send(ctx, uint8(reply.Opcode), reply.Payload, exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime})
 	if errors.Is(err, exchange.ErrNetwork) {
 		c.forget(random)
 	}
@@ -294,16 +294,16 @@ func (c *CASEServer) Serve(x *exchange.Exchange, first *exchange.Message) {
 	if c.ctx.Err() != nil || x.ConsiderClosed() || x.HasUnackedMessage() {
 		return
 	}
-	var code uint16
+	var code mrp.SecureChannelStatusCode
 	switch {
 	case errors.Is(err, sigma.ErrNoSharedTrustRoots):
-		code = mrp.SCStatusProtocolNoSharedTrustRoots
+		code = mrp.SecureChannelStatusNoSharedTrustRoots
 	case causedByPeerStatusOrUnresponsive(err):
 		return
 	default:
-		code = statusInvalidParam
+		code = mrp.SecureChannelStatusInvalidParam
 	}
-	if serr := c.sendStatus(c.ctx, x, mrp.SCStatusGeneralFailure, code); serr != nil {
+	if serr := c.sendStatus(c.ctx, x, mrp.GeneralStatusFailure, code); serr != nil {
 		c.log.Debug("matter.controller.case_server.status_failed", slog.Any("err", serr))
 	}
 }
@@ -320,8 +320,8 @@ func causedByPeerStatusOrUnresponsive(err error) bool {
 
 // sendStatus sends a Secure Channel StatusReport with the messenger's
 // crypto processing time (SecureChannelMessenger.ts:160-172).
-func (c *CASEServer) sendStatus(ctx context.Context, x *exchange.Exchange, general, code uint16) error {
-	report := exchange.StatusReport{GeneralCode: general, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: code}
+func (c *CASEServer) sendStatus(ctx context.Context, x *exchange.Exchange, general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode) error {
+	report := mrp.StatusReport{General: general, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code)}
 	return x.Send(ctx, mrp.SCOpcodeStatusReport, report.Encode(), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime})
 }
 
@@ -469,8 +469,8 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, responder
 	fabric := fabrics.chosen
 	keys := result.ResumeKeys
 	s, err := c.newEstablishingSession(exchange.SecureSessionConfig{
-		ID:   responder.SessionID(),
-		Addr: x.Session().Addr(),
+		ID:    responder.SessionID(),
+		Route: x.Session().Route(),
 		Channel: channel.Config{
 			EncryptKey:    keys.R2IKey[:],
 			DecryptKey:    keys.I2RKey[:],
@@ -490,7 +490,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, responder
 	if err != nil {
 		return err
 	}
-	if err := c.sendAnswer(ctx, x, sigma1.InitiatorRandom, mrp.SCOpcodeSigma2Resume, sigma.MarshalSigma2Resume(*result.Sigma2Resume)); err != nil {
+	if err := c.sendAnswer(ctx, x, sigma1.InitiatorRandom, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2Resume), Payload: sigma.MarshalSigma2Resume(*result.Sigma2Resume)}); err != nil {
 		s.Close()
 		return err
 	}
@@ -526,7 +526,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, responder
 // (:344, :367-376) and not closed again: it is closing already.
 func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *sigma.Responder, fabrics *responderFabrics, sigma1 sigma.Sigma1, result sigma.Sigma1ProcessResult) error {
 	fabric := fabrics.chosen
-	if err := c.sendAnswer(ctx, x, sigma1.InitiatorRandom, mrp.SCOpcodeSigma2, result.Sigma2.Marshal()); err != nil {
+	if err := c.sendAnswer(ctx, x, sigma1.InitiatorRandom, mrp.HandshakeReply{Opcode: mrp.SCOpcode(mrp.SCOpcodeSigma2), Payload: result.Sigma2.Marshal()}); err != nil {
 		return err
 	}
 	msg, err := nextMessage(ctx, x, mrp.SCOpcodeSigma3, ExpectedCryptoProcessingTime)
@@ -540,8 +540,8 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 	peerNodeID := responder.PeerNodeID()
 	cats := responder.PeerCATs()
 	s, err := c.newEstablishingSession(exchange.SecureSessionConfig{
-		ID:   responder.SessionID(),
-		Addr: x.Session().Addr(),
+		ID:    responder.SessionID(),
+		Route: x.Session().Route(),
 		Channel: channel.Config{
 			EncryptKey:    keys.R2IKey[:],
 			DecryptKey:    keys.I2RKey[:],
@@ -561,7 +561,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 		return err
 	}
 	established := false
-	report := exchange.StatusReport{GeneralCode: mrp.SCStatusGeneralSuccess, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: mrp.SCStatusProtocolSessionEstablishmentSuccess}
+	report := mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusSuccess)}
 	if err := exchangeseam.SendNotifyingTransmission(ctx, x, mrp.SCOpcodeStatusReport, report.Encode(),
 		exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime},
 		func() {

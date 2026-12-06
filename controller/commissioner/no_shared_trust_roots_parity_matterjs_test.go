@@ -23,22 +23,22 @@ import (
 func TestPeerConnectionErrorHandlerNoSharedTrustRoots(t *testing.T) {
 	t.Parallel()
 	c := &Commissioner{log: discard()}
-	statusError := func(code uint16) error {
-		return &exchange.StatusReportError{Report: exchange.StatusReport{
-			GeneralCode: 1, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: code,
+	statusError := func(code mrp.SecureChannelStatusCode) error {
+		return &exchange.StatusReportError{Report: mrp.StatusReport{
+			General: 1, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code),
 		}}
 	}
 
 	t.Run("returns 15s for NoSharedTrustRoots", func(t *testing.T) {
 		t.Parallel()
-		d, handled, err := c.handleNoSharedTrustRoots(statusError(mrp.SCStatusProtocolNoSharedTrustRoots))
+		d, handled, err := c.handleNoSharedTrustRoots(statusError(mrp.SecureChannelStatusNoSharedTrustRoots))
 		if err != nil || !handled || d != 15*time.Second { // PeerConnectionErrorHandlerTest.ts:167-175
 			t.Fatalf("got (%v, %v, %v), want (15s, true, nil)", d, handled, err)
 		}
 	})
 	t.Run("returns undefined for other ChannelStatusResponseErrors", func(t *testing.T) {
 		t.Parallel()
-		if d, handled, err := c.handleNoSharedTrustRoots(statusError(mrp.SCStatusProtocolInvalidParameter)); handled || err != nil {
+		if d, handled, err := c.handleNoSharedTrustRoots(statusError(mrp.SecureChannelStatusInvalidParam)); handled || err != nil {
 			t.Fatalf("got (%v, %v, %v), want unhandled", d, handled, err) // :177-185
 		}
 	})

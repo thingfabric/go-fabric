@@ -13,18 +13,19 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
-// TestAddressOverrideAndSetAddr: an exchange with an address override
+// TestAddressOverrideAndSetRoute: an exchange with an address override
 // sends — first transmission and retransmissions — to the override while
 // the session and its other exchanges keep the session's address
-// (MessageExchange.ts:297, :771, :953); SetAddr moves every later send
+// (MessageExchange.ts:297, :771, :953); SetRoute moves every later send
 // (PeerAddressMonitor.ts:243).
-func TestAddressOverrideAndSetAddr(t *testing.T) {
+func TestAddressOverrideAndSetRoute(t *testing.T) {
 	t.Parallel()
 	m, conn, clock := newTestManager(t, Config{})
 	s, p := newSecurePair(t, m, 0x0321, false)
-	other := &net.UDPAddr{IP: net.ParseIP("fd00::2"), Port: 5540}
+	other := route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::2"), Port: 5540})
 	x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{AddressOverride: other})
 	done := sendAsync(x, im.OpcodeReadRequest, nil, SendOptions{})
 	d := conn.nextOn(t, x)
@@ -41,8 +42,8 @@ func TestAddressOverrideAndSetAddr(t *testing.T) {
 	if err := waitErr(t, done); err != nil {
 		t.Fatal(err)
 	}
-	if s.Addr() != peerAddr {
-		t.Fatalf("the override moved the session to %v", s.Addr())
+	if s.Route() != peerAddr {
+		t.Fatalf("the override moved the session to %v", s.Route())
 	}
 	y, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 	if err := y.Send(context.Background(), im.OpcodeReadRequest, nil, SendOptions{DisableMRP: true}); err != nil {
@@ -51,13 +52,13 @@ func TestAddressOverrideAndSetAddr(t *testing.T) {
 	if d := conn.next(t); d.to != peerAddr {
 		t.Fatalf("plain exchange sent to %v", d.to)
 	}
-	s.SetAddr(other)
-	s.SetAddr(nil)
+	s.SetRoute(other)
+	s.SetRoute(route.Route{})
 	if err := y.Send(context.Background(), im.OpcodeReadRequest, nil, SendOptions{DisableMRP: true}); err != nil {
 		t.Fatal(err)
 	}
-	if d := conn.next(t); d.to != other || s.Addr() != other {
-		t.Fatalf("after SetAddr the send went to %v, session at %v", d.to, s.Addr())
+	if d := conn.next(t); d.to != other || s.Route() != other {
+		t.Fatalf("after SetRoute the send went to %v, session at %v", d.to, s.Route())
 	}
 }
 
@@ -97,27 +98,27 @@ func TestNewExchangeMovesSessionToSource(t *testing.T) {
 	t.Parallel()
 	m, conn, _ := newTestManager(t, Config{})
 	s, p := newSecurePair(t, m, 0x0323, false)
-	moved := make(chan *net.UDPAddr, 4)
-	s.OnAddressChanged(func(a *net.UDPAddr) { moved <- a })
+	moved := make(chan route.Route, 4)
+	s.OnRouteChanged(func(a route.Route) { moved <- a })
 	h, calls := recordingHandler(nil)
 	m.SetProtocolHandler(im.InteractionModelProtocolID, h)
-	other := &net.UDPAddr{IP: net.ParseIP("fd00::7"), Port: 5540}
+	other := route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::7"), Port: 5540})
 
 	// Inside an existing exchange: no move.
 	x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 	p.sendFrom(t, other, s.ID(), message.ProtocolHeader{Opcode: im.OpcodeReportData, ExchangeID: x.ID(), ProtocolID: im.InteractionModelProtocolID}, nil)
-	if s.Addr() != peerAddr {
-		t.Fatalf("a message inside an existing exchange moved the session to %v", s.Addr())
+	if s.Route() != peerAddr {
+		t.Fatalf("a message inside an existing exchange moved the session to %v", s.Route())
 	}
 
 	p.sendFrom(t, other, s.ID(), peerOpens(0x6101, im.InteractionModelProtocolID, im.OpcodeReportData, true), []byte{0x15, 0x18})
 	waitHandled(t, calls)
-	if got := s.Addr(); !sameAddr(got, other) {
+	if got := s.Route(); got != other {
 		t.Fatalf("session at %v, want %v", got, other)
 	}
 	select {
 	case a := <-moved:
-		if !sameAddr(a, other) {
+		if a != other {
 			t.Fatalf("observer told %v", a)
 		}
 	case <-time.After(5 * time.Second):
@@ -127,37 +128,36 @@ func TestNewExchangeMovesSessionToSource(t *testing.T) {
 	if ack := p.decode(t, d.bytes); ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.ExchangeID != 0x6101 {
 		t.Fatalf("ack %+v", ack.proto)
 	}
-	if !sameAddr(d.to, other) {
+	if d.to != other {
 		t.Fatalf("ack went to %v, want the new address %v", d.to, other)
 	}
 }
 
 // TestAddressHelpers: satAdd saturates at both Duration bounds; the
-// address observer can be removed; sameAddr compares nil and zone; an
-// unsecured session or a TCP-carried source moves nothing (W4-ctlnet-01,
-// W4-ctlnet-02).
+// route observer can be removed; routes compare the zone; an unsecured
+// session moves nothing (W4-ctlnet-01, W4-ctlnet-02).
 func TestAddressHelpers(t *testing.T) {
 	t.Parallel()
 	if satAdd(math.MaxInt64, time.Second) != math.MaxInt64 || satAdd(math.MinInt64, -time.Second) != math.MinInt64 || satAdd(time.Second, time.Second) != 2*time.Second {
 		t.Fatal("satAdd")
 	}
-	a := &net.UDPAddr{IP: net.ParseIP("fe80::1"), Port: 5540, Zone: "eth0"}
-	if !sameAddr(nil, nil) || sameAddr(a, nil) || sameAddr(a, &net.UDPAddr{IP: a.IP, Port: a.Port, Zone: "eth1"}) {
-		t.Fatal("sameAddr")
+	a := route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fe80::1"), Port: 5540, Zone: "eth0"})
+	if a == (route.Route{}) || a == route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fe80::1"), Port: 5540, Zone: "eth1"}) {
+		t.Fatal("route equality ignores the zone")
 	}
 	m, _, _ := newTestManager(t, Config{})
 	s, _ := newSecurePair(t, m, 0x0324, false)
 	called := false
-	s.OnAddressChanged(func(*net.UDPAddr) { called = true })
-	s.OnAddressChanged(nil)
-	s.SetAddr(a)
-	if called || !sameAddr(s.Addr(), a) {
-		t.Fatal("a removed observer was called, or SetAddr did not move")
+	s.OnRouteChanged(func(route.Route) { called = true })
+	s.OnRouteChanged(nil)
+	s.SetRoute(a)
+	if called || s.Route() != a {
+		t.Fatal("a removed observer was called, or SetRoute did not move")
 	}
 	u, _ := newUnsecured(t, m)
-	before := u.Addr()
-	u.adoptSource(&net.UDPAddr{IP: net.ParseIP("fd00::5"), Port: 5540})
-	if u.Addr() != before {
+	before := u.Route()
+	u.adoptSource(route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::5"), Port: 5540}))
+	if u.Route() != before {
 		t.Fatal("an unsecured session moved")
 	}
 }

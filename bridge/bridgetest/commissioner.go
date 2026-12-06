@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -419,7 +420,7 @@ func (c *Commissioner) CASEAs(ctx context.Context, nodeID datatype.NodeID, cats 
 	}
 	c.feedOperational()
 	id := c.ControllerIdentity(nodeID, cats...)
-	s, _, err := handshake.CASE(ctx, c.mgr, addr, handshake.Fabric{
+	s, _, err := handshake.CASE(ctx, c.mgr, route.FromUDPAddr(addr), handshake.Fabric{
 		Identity: &id, RootPublicKey: c.ca.RootPublicKey(), Verifier: c.ca.Verifier(),
 	}, c.opts.NodeID, handshake.CASEOptions{})
 	if err != nil {

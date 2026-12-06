@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestSessionProvider: the session-bound provider (DedicatedChannelExchangeProvider,
@@ -65,7 +66,7 @@ func TestSessionProvider(t *testing.T) {
 func paseLike(t *testing.T, s *scripted) *exchange.Session {
 	t.Helper()
 	ps, err := s.mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID: 0x0109, Addr: peerAddr, PeerParameters: exchange.PeerParameters(nil),
+		ID: 0x0109, Route: route.FromUDPAddr(peerAddr), PeerParameters: exchange.PeerParameters(nil),
 		Channel: channel.Config{EncryptKey: bytes.Repeat([]byte{3}, 16), DecryptKey: bytes.Repeat([]byte{4}, 16), PeerSessionID: 9},
 	})
 	if err != nil {
@@ -121,7 +122,7 @@ func TestPeerProvider(t *testing.T) {
 	s := newScripted(t)
 	set := peerSet(t, s)
 	session, err := s.mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID: 0x0102, Addr: peerAddr, FabricIndex: 1,
+		ID: 0x0102, Route: route.FromUDPAddr(peerAddr), FabricIndex: 1,
 		Channel:        channel.Config{EncryptKey: bytes.Repeat([]byte{1}, 16), DecryptKey: bytes.Repeat([]byte{2}, 16), LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7102},
 		PeerParameters: exchange.PeerParameters(nil),
 	})
@@ -170,7 +171,7 @@ func TestMaximumPeerResponseTimeCarriesLocalPad(t *testing.T) {
 	t.Cleanup(m.Close)
 	key := bytes.Repeat([]byte{0x11}, 16)
 	s, err := m.NewSecureSession(exchange.SecureSessionConfig{
-		ID: 0x0102, Addr: peerAddr, FabricIndex: 1,
+		ID: 0x0102, Route: route.FromUDPAddr(peerAddr), FabricIndex: 1,
 		Channel: channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7102},
 	})
 	if err != nil {

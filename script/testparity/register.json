@@ -9936,7 +9936,7 @@
         "transport/mrp:TestEncodeStatusReportWithPayload",
         "client/exchange:TestProtocolStatusCode"
       ],
-      "reason": "All three StatusReport vectors (standard, vendor-specific without and with protocol data) are ported as an encode/decode round-trip through StatusReport.Encode and DecodeStatusReport, the vendor id in the upper 16 bits of the Go ProtocolID.",
+      "reason": "All three StatusReport vectors (standard, vendor-specific without and with protocol data) are ported as an encode/decode round-trip through mrp.StatusReport.Encode and mrp.DecodeStatusReport, the vendor id in its own VendorID field.",
       "snapshotSha": "dd6c059350965b26d9728d18d9d5b6aa05cba848"
     },
     {

@@ -114,7 +114,7 @@ func TestReceiveNotifierSeesEveryMessage(t *testing.T) {
 
 	report := message.ProtocolHeader{NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: x.ID(), ProtocolID: im.InteractionModelProtocolID}
 	b := p.send(t, s.ID(), report, []byte{0x15, 0x18})
-	m.HandleDatagram(b, peerAddr) // the same counter again: a duplicate
+	m.HandleMessage(b, peerAddr) // the same counter again: a duplicate
 	got := rec.receivedSnapshot()
 	if len(got) != 3 {
 		t.Fatalf("notifier calls %+v, want 3", got)
@@ -208,7 +208,7 @@ func TestQueueNotifierSeesOnlyQueuedMessages(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("queue notifier saw %v, want the BlockAckEof once", got)
 	}
-	m.HandleDatagram(b, peerAddr) // a duplicate: acknowledged, not queued
+	m.HandleMessage(b, peerAddr) // a duplicate: acknowledged, not queued
 	ack := message.ProtocolHeader{HasAck: true, AckCounter: eof.hdr.MessageCounter, Opcode: mrp.StandaloneAckOpcode, ExchangeID: x.ID(), ProtocolID: mrp.SecureChannelProtocolID}
 	p.send(t, s.ID(), ack, nil)
 	if after := queuedSnapshot(); !slices.Equal(after, got) {

@@ -24,6 +24,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // monitorFixture is a peer with a live session at addr1, an hour past its
@@ -241,9 +243,9 @@ func TestPeerAddressMonitorBackoff(t *testing.T) {
 		h, p, n := backoff(t)
 		answered(t, h, p, n, ReasonAddressChange) // cooldown 2 s
 		h.clock.Advance(2001 * time.Millisecond)
-		answered(t, h, p, n, ReasonAddressChange) // cooldown 4 s
-		n.s.SetAddr(udpAddr(addr2))               // the current address churns
-		h.clock.Advance(3 * time.Second)          // past the old 2 s floor, under 4 s
+		answered(t, h, p, n, ReasonAddressChange)       // cooldown 4 s
+		n.s.SetRoute(route.FromUDPAddr(udpAddr(addr2))) // the current address churns
+		h.clock.Advance(3 * time.Second)                // past the old 2 s floor, under 4 s
 		skipped(t, h, p)
 	})
 
@@ -328,7 +330,7 @@ func TestPeerAddressMonitorSleepingLITICD(t *testing.T) {
 		if n.s.IsPeerLost() || !p.HasSession() {
 			t.Fatal("the healthy session was given up")
 		}
-		if got := n.s.Addr().String(); got != want {
+		if got := n.s.Route().String(); got != want {
 			t.Fatalf("session at %v, want %v", got, want)
 		}
 	}

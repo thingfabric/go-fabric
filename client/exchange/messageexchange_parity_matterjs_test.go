@@ -698,15 +698,15 @@ func TestMessageExchangeOnTransmitted(t *testing.T) {
 	})
 	t.Run("runs on a reliable channel, which sends without MRP", func(t *testing.T) {
 		t.Parallel()
-		m, conn, _ := newTestManager(t, Config{Reliable: true})
-		s, _ := newSecurePair(t, m, 0x0391, false)
+		m, conn, _ := newTestManager(t, Config{})
+		s, _ := newSecurePairOn(t, m, 0x0391, false, bleRoute)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		var transmittedAt []int
 		if err := x.send(context.Background(), 1, nil, SendOptions{}, func() { transmittedAt = append(transmittedAt, conn.count()) }); err != nil {
 			t.Fatal(err)
 		}
 		if s.UsesMRP() {
-			t.Fatal("UsesMRP on a reliable manager")
+			t.Fatal("UsesMRP on a BLE route")
 		}
 		if !slices.Equal(transmittedAt, []int{1}) {
 			t.Fatalf("transmitted at %v, want [1]", transmittedAt)

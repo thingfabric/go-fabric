@@ -6,37 +6,41 @@ package exchange
 // A port of matter.js packages/protocol/test/protocol/ProtocolStatusCodeTest.ts
 // at 862ad75f: the StatusReport body with and without protocol data, for a
 // standard and a vendor-specific protocol. The matter.js schema's
-// { protocolId, vendorId } is the Go 32-bit ProtocolID (vendor << 16 |
-// protocol), encoded by StatusReport.Encode and decoded by DecodeStatusReport.
+// { protocolId, vendorId } are the ProtocolID and VendorID of
+// transport/mrp.StatusReport, the one codec the exchange layer sends and
+// reads StatusReports with.
 
 import (
+	"bytes"
 	"encoding/hex"
 	"testing"
+
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 func TestProtocolStatusCode(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
-		in   StatusReport
+		in   mrp.StatusReport
 		wire string
 	}{
 		{
 			// GeneralStatusCode.Failure, BDX_PROTOCOL_ID, BdxStatusCode.StartOffsetNotSupported.
 			name: "Encodes and decodes without protocol data",
-			in:   StatusReport{GeneralCode: 1, ProtocolID: 0x0002, ProtocolCode: 0x52},
+			in:   mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: 0x0002, Protocol: 0x52},
 			wire: "0100020000005200",
 		},
 		{
 			name: "Encodes and decodes vendor specific without protocol data",
-			in:   StatusReport{GeneralCode: 0, ProtocolID: 0xfff1<<16 | 0xaabb, ProtocolCode: 0},
+			in:   mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: 0xaabb, VendorID: 0xfff1, Protocol: 0},
 			wire: "0000bbaaf1ff0000",
 		},
 		{
 			name: "Encodes and decodes vendor specific with protocol data",
-			in: StatusReport{
-				GeneralCode: 1, ProtocolID: 0xfff1<<16 | 0xaabb, ProtocolCode: 9921,
-				ProtocolData: []byte{0x55, 0x66, 0xee, 0xff},
+			in: mrp.StatusReport{
+				General: mrp.GeneralStatusFailure, ProtocolID: 0xaabb, VendorID: 0xfff1, Protocol: 9921,
+				Data: []byte{0x55, 0x66, 0xee, 0xff},
 			},
 			wire: "0100bbaaf1ffc1265566eeff",
 		},
@@ -47,17 +51,16 @@ func TestProtocolStatusCode(t *testing.T) {
 			if got := hex.EncodeToString(enc); got != tc.wire {
 				t.Errorf("encoded = %s, want %s", got, tc.wire)
 			}
-			dec, ok := DecodeStatusReport(enc)
+			dec, ok := mrp.DecodeStatusReport(enc)
 			if !ok {
 				t.Fatal("decode failed")
 			}
-			if dec.GeneralCode != tc.in.GeneralCode || dec.ProtocolID != tc.in.ProtocolID ||
-				dec.ProtocolCode != tc.in.ProtocolCode ||
-				hex.EncodeToString(dec.ProtocolData) != hex.EncodeToString(tc.in.ProtocolData) {
+			if dec.General != tc.in.General || dec.ProtocolID != tc.in.ProtocolID || dec.VendorID != tc.in.VendorID ||
+				dec.Protocol != tc.in.Protocol || !bytes.Equal(dec.Data, tc.in.Data) {
 				t.Errorf("decoded = %+v, want %+v", dec, tc.in)
 			}
-			if tc.in.ProtocolData == nil && dec.ProtocolData != nil {
-				t.Errorf("protocol data = %X, want none", dec.ProtocolData)
+			if tc.in.Data == nil && dec.Data != nil {
+				t.Errorf("protocol data = %X, want none", dec.Data)
 			}
 		})
 	}

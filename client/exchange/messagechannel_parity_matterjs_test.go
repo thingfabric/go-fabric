@@ -5,7 +5,7 @@ package exchange
 
 // A port of matter.js packages/protocol/test/protocol/MessageChannelTest.ts at
 // 862ad75f: the socket swap. The Go MessageChannel is folded into the
-// Session: Session.SetAddr is the swap, and there is no networkAddressChanged
+// Session: Session.SetRoute is the swap, and there is no networkAddressChanged
 // observable — client/peer reads Session.Addr after a migration
 // (peer.go followAddress). So "emits" is held as the session reporting the
 // new address and sending there, and "does not emit" as nothing changing.
@@ -14,11 +14,13 @@ import (
 	"context"
 	"net"
 	"testing"
+
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 func TestMessageChannelSocketSwap(t *testing.T) {
 	t.Parallel()
-	one := &net.UDPAddr{IP: net.ParseIP("::1"), Port: 5540}
+	one := route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("::1"), Port: 5540})
 	t.Run("emits networkAddressChanged when the socket swaps to a different address", func(t *testing.T) {
 		t.Parallel()
 		m, conn, _ := newTestManager(t, Config{})
@@ -26,15 +28,15 @@ func TestMessageChannelSocketSwap(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.SetAddr(&net.UDPAddr{IP: net.ParseIP("::2"), Port: 5540})
-		if got := s.Addr().IP.String(); got != "::2" {
+		s.SetRoute(route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("::2"), Port: 5540}))
+		if got := s.Route().AddrPort().Addr().String(); got != "::2" {
 			t.Fatalf("address = %s, want ::2", got)
 		}
 		x, _ := m.Initiate(s, 0, Options{})
 		if err := x.Send(context.Background(), 0x20, nil, SendOptions{SuppressAck: true, DisableMRP: true}); err != nil {
 			t.Fatal(err)
 		}
-		if got := conn.next(t).to.IP.String(); got != "::2" {
+		if got := conn.next(t).to.AddrPort().Addr().String(); got != "::2" {
 			t.Errorf("sent to %s, want ::2", got)
 		}
 	})
@@ -45,8 +47,8 @@ func TestMessageChannelSocketSwap(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.SetAddr(&net.UDPAddr{IP: net.ParseIP("::1"), Port: 5540})
-		if got := s.Addr().IP.String(); got != "::1" {
+		s.SetRoute(route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("::1"), Port: 5540}))
+		if got := s.Route().AddrPort().Addr().String(); got != "::1" {
 			t.Errorf("address = %s, want ::1", got)
 		}
 	})

@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // msgLog records log messages.
@@ -222,7 +223,7 @@ func (sr *scriptedRegistry) secondSession(t *testing.T) (b *exchange.Session, ch
 	i2r, r2i := bytes.Repeat([]byte{0x33}, 16), bytes.Repeat([]byte{0x44}, 16)
 	var err error
 	b, err = sr.mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID: 0x0102, Addr: peerAddr, FabricIndex: 1,
+		ID: 0x0102, Route: route.FromUDPAddr(peerAddr), FabricIndex: 1,
 		Channel:        channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7102},
 		PeerParameters: exchange.PeerParameters(nil),
 	})

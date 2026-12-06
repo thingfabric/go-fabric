@@ -14,6 +14,7 @@
   "exceptions": [],
   "only": [
     {"package": "datatype", "may": [], "reason": "the Matter identifier types are a leaf: every package, contract among them, may name them without gaining a dependency (wave v0.35.0, A2)"},
+    {"package": "transport/route", "may": ["datatype"], "reason": "the carrier of a session is a role-neutral value both the client stack and a device-side session can carry: it names the standard library's addresses and at most the identifier types, never a transport implementation or a session layer (wave v0.35.0, E18, #159)"},
     {"package": "contract", "may": ["datatype"], "reason": "the port contracts import the standard library and the identifier types only: a contract that names another package drags its release cadence and dependencies into every host (contract/doc.go; wave v0.35.0, A2)"}
   ],
   "forbidden": [

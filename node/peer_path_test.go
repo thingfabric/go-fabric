@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // cameraPeers is a camera and a camera controller (the requestor) on one
@@ -106,7 +107,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 // it: the camera completes its side of CASE after the Success that ends
 // the requestor's Connect, and its peer path picks no session still
 // establishing (review II P3b-R, candidate 1).
-func (cp *cameraPeers) requestorOpens(ctx context.Context, t *testing.T, tr exchange.Transport) {
+func (cp *cameraPeers) requestorOpens(ctx context.Context, t *testing.T, tr route.Transport) {
 	t.Helper()
 	err := cp.site.Run(ctx, func(ctx context.Context) error {
 		pr, err := cp.ctl.Node().Peers().For(handshake.PeerAddress{FabricIndex: cp.ctlFabric.FabricIndex, NodeID: cp.camFabric.NodeID})
@@ -148,7 +149,7 @@ var bothTCPRoles = &node.TCPConfig{Incoming: true, Outgoing: true}
 func TestPeerPathEstablishesTCPBesideAUDPSession(t *testing.T) {
 	ctx := parityCtx(t)
 	cp := newCameraPeers(ctx, t, bothTCPRoles, bothTCPRoles)
-	cp.requestorOpens(ctx, t, exchange.TransportUDP)
+	cp.requestorOpens(ctx, t, route.TransportUDP)
 	if err := cp.site.Run(ctx, func(ctx context.Context) error { return cp.prov.Answer(ctx, 1, "v=0 answer") }); err != nil {
 		t.Fatalf("Answer: %v", err)
 	}
@@ -156,7 +157,7 @@ func TestPeerPathEstablishesTCPBesideAUDPSession(t *testing.T) {
 		t.Fatalf("the requestor's answers: %q", got)
 	}
 	sessions := cp.camClientSessions()
-	if len(sessions) != 1 || sessions[0].Transport() != exchange.TransportTCP {
+	if len(sessions) != 1 || sessions[0].Transport() != route.TransportTCP {
 		t.Fatalf("the camera's client sessions with the requestor: %v, want one over TCP", sessions)
 	}
 }
@@ -168,7 +169,7 @@ func TestPeerPathEstablishesTCPBesideAUDPSession(t *testing.T) {
 func TestPeerPathWithoutTCPRefusesTheSignal(t *testing.T) {
 	ctx := parityCtx(t)
 	cp := newCameraPeers(ctx, t, nil, bothTCPRoles)
-	cp.requestorOpens(ctx, t, exchange.TransportUDP)
+	cp.requestorOpens(ctx, t, route.TransportUDP)
 	err := cp.site.Run(ctx, func(ctx context.Context) error { return cp.prov.Answer(ctx, 1, "v=0 answer") })
 	if !errors.Is(err, camera.ErrNoLargeMessageTransport) || !errors.Is(err, peer.ErrNoTCP) {
 		t.Fatalf("Answer without TCP: %v, want ErrNoLargeMessageTransport for peer.ErrNoTCP", err)
@@ -224,7 +225,7 @@ func TestPeerPathConcurrentSignalsShareOneHandshake(t *testing.T) {
 func TestPeerPathServedOnTheRequestorsOwnSession(t *testing.T) {
 	ctx := parityCtx(t)
 	cp := newCameraPeers(ctx, t, bothTCPRoles, bothTCPRoles)
-	cp.requestorOpens(ctx, t, exchange.TransportTCP)
+	cp.requestorOpens(ctx, t, route.TransportTCP)
 	if err := cp.site.Run(ctx, func(ctx context.Context) error { return cp.prov.Answer(ctx, 1, "v=0 answer") }); err != nil {
 		t.Fatalf("Answer on the requestor's own session: %v", err)
 	}

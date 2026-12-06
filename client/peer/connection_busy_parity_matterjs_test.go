@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // busyJitter is the waiters' jitter of the busy rig: DelayAfterNetworkError
@@ -82,7 +83,7 @@ func (h *heldSigma1) of(t *testing.T, to string) unsecured {
 
 // busy answers u, sent to addr, with a Busy of d.
 func (r *rig507) busy(u unsecured, addr string, d time.Duration) {
-	r.status(u, addr, generalStatusBusy, secureChannelStatusBusy, busyData(uint16(d/time.Millisecond)))
+	r.status(u, addr, mrp.GeneralStatusBusy, mrp.SecureChannelStatusBusy, busyData(uint16(d/time.Millisecond)))
 	synctest.Wait()
 }
 
@@ -132,7 +133,7 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 			var r *rig507
 			r = newRig507(t, func(c *Context) {
 				c.Timing = &Timing{DelayBeforeNextAddress: time.Second, DelayAfterNetworkError: 4 * time.Second}
-				c.TransportPreference = exchange.TransportTCP
+				c.TransportPreference = route.TransportTCP
 				c.DialTCP = func(ctx context.Context, addr *net.UDPAddr) (exchange.Channel, error) {
 					ch := &harnessTCP{fakeTCP: newFakeTCP(addr.Port), h: r.harness}
 					ch.remote.IP = addr.IP
@@ -172,9 +173,9 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 			mu.Lock()
 			ch1 := channels[addr1]
 			mu.Unlock()
-			busy := exchange.StatusReport{
-				GeneralCode: generalStatusBusy, ProtocolID: uint32(mrp.SecureChannelProtocolID),
-				ProtocolCode: secureChannelStatusBusy, ProtocolData: busyData(10000),
+			busy := mrp.StatusReport{
+				General: mrp.GeneralStatusBusy, ProtocolID: mrp.SecureChannelProtocolID,
+				Protocol: uint16(mrp.SecureChannelStatusBusy), Data: busyData(10000),
 			}
 			r.replyOn(ch1, held.of(t, addr1), mrp.SCOpcodeStatusReport, busy.Encode())
 			synctest.Wait()

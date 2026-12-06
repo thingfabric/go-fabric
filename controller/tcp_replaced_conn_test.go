@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/operational"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
 
@@ -43,7 +43,7 @@ func TestControllerConnectsAgainAfterItsIdleTCPConnectionWasReplaced(t *testing.
 	}
 	readLarge()
 	p := tp.peer(t)
-	first := p.NewestSessionOn(exchange.TransportTCP)
+	first := p.NewestSessionOn(route.TransportTCP)
 	if first == nil {
 		t.Fatal("no TCP session after a large-message read")
 	}
@@ -73,7 +73,7 @@ func TestControllerConnectsAgainAfterItsIdleTCPConnectionWasReplaced(t *testing.
 	fake.Set(fake.Now().Add(tcp.NewConnectionIdleTimeout / 2))
 
 	readLarge()
-	again := p.NewestSessionOn(exchange.TransportTCP)
+	again := p.NewestSessionOn(route.TransportTCP)
 	if again == nil || again == first {
 		t.Fatalf("after its connection was replaced, the controller read over TCP without a new session (%v)", again)
 	}

@@ -21,8 +21,8 @@ func peerOpens(xid datatype.ExchangeID, protocol uint16, opcode uint8, needsAck 
 	return message.ProtocolHeader{Initiator: true, NeedsAck: needsAck, Opcode: opcode, ExchangeID: xid, ProtocolID: protocol}
 }
 
-func statusBody(general, code uint16) []byte {
-	return StatusReport{GeneralCode: general, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: code}.Encode()
+func statusBody(general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode) []byte {
+	return mrp.StatusReport{General: general, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code)}.Encode()
 }
 
 // TestPeerCloseSession: an initial StatusReport Success / CloseSession on a
@@ -40,7 +40,7 @@ func TestPeerCloseSession(t *testing.T) {
 		_, err := x.Next(context.Background(), ReceiveOptions{Timeout: time.Hour})
 		next <- err
 	}()
-	sent := p.send(t, s.ID(), peerOpens(0x5000, mrp.SecureChannelProtocolID, mrp.SCOpcodeStatusReport, true), statusBody(mrp.SCStatusGeneralSuccess, statusCloseSession))
+	sent := p.send(t, s.ID(), peerOpens(0x5000, mrp.SecureChannelProtocolID, mrp.SCOpcodeStatusReport, true), statusBody(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession))
 	ack := p.decode(t, conn.next(t).bytes)
 	if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.Initiator || ack.proto.ExchangeID != 0x5000 || !ack.proto.HasAck {
 		t.Fatalf("ack of the CloseSession %+v", ack.proto)
@@ -54,7 +54,7 @@ func TestPeerCloseSession(t *testing.T) {
 		t.Fatalf("lost %v closed %v hook %d", s.IsPeerLost(), s.IsClosed(), rec.count(s))
 	}
 	// A message on the lost session opens nothing and is not acknowledged.
-	m.HandleDatagram(sent, peerAddr)
+	m.HandleMessage(sent, peerAddr)
 	conn.none(t)
 }
 

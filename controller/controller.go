@@ -68,6 +68,7 @@ import (
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -241,11 +242,11 @@ type Config struct {
 	// from 0 to the field's bound is [ErrConfiguration].
 	Sessions *SessionIntervals
 	// TransportPreference is the transport each peer prefers for its
-	// connections: exchange.TransportTCP is a soft hint — a connection
+	// connections: route.TransportTCP is a soft hint — a connection
 	// falls back to UDP when the peer does not serve TCP — and needs
 	// TCP.Outgoing; anything else is UDP (NetworkServer.ts:225-228,
 	// NetworkClient.ts:73-79 at db91886c).
-	TransportPreference exchange.Transport
+	TransportPreference route.Transport
 	// PeerTiming sets the connection timing of the controller's peer set,
 	// every parameter [client.Timing] names: the connection timeout, the
 	// address stagger, the delays after an error, the kick and probe
@@ -716,7 +717,7 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	if err != nil {
 		return nil, fmt.Errorf("%w: OwnNetworkProfile: %w", ErrConfiguration, err)
 	}
-	if err := cfg.Sessions.validate(); err != nil {
+	if err := validSessions(cfg.Sessions); err != nil {
 		return nil, err
 	}
 	l := cfg.Listener

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // TestCASEInitiatorReceivesTheResponderMessageBeforeSuccess: the
@@ -76,8 +77,8 @@ func TestCASEInitiatorReceivesTheResponderMessageBeforeSuccess(t *testing.T) {
 			}
 			responder = uint16(s2.ResponderSessionID)
 		case mrp.SCOpcodeStatusReport:
-			sr, ok := exchange.DecodeStatusReport(payload)
-			if !ok || sr.ProtocolCode != mrp.SCStatusProtocolSessionEstablishmentSuccess {
+			sr, ok := mrp.DecodeStatusReport(payload)
+			if !ok || mrp.SecureChannelStatusCode(sr.Protocol) != mrp.SecureChannelStatusSuccess {
 				return
 			}
 			once.Do(func() {
@@ -108,7 +109,7 @@ func TestCASEInitiatorReceivesTheResponderMessageBeforeSuccess(t *testing.T) {
 		}
 	})
 
-	client, resumed, err := handshake.CASE(ctx, r.nodeMgr, r.serverAddr, r.nodeFabric, controllerNodeID, handshake.CASEOptions{Resumption: r.nodeStore})
+	client, resumed, err := handshake.CASE(ctx, r.nodeMgr, route.FromUDPAddr(r.serverAddr), r.nodeFabric, controllerNodeID, handshake.CASEOptions{Resumption: r.nodeStore})
 	if err != nil {
 		t.Fatalf("CASE: %v", err)
 	}
@@ -148,7 +149,7 @@ func TestCASEInitiatorClosesTheEstablishingSessionWithoutSuccess(t *testing.T) {
 	})
 	r.serverRec.setRefuse(func(d []byte) error {
 		if opcode, payload, ok := unsecuredMessage(d); ok && opcode == mrp.SCOpcodeStatusReport {
-			if sr, ok := exchange.DecodeStatusReport(payload); ok && sr.ProtocolCode == mrp.SCStatusProtocolSessionEstablishmentSuccess {
+			if sr, ok := mrp.DecodeStatusReport(payload); ok && mrp.SecureChannelStatusCode(sr.Protocol) == mrp.SecureChannelStatusSuccess {
 				return errRefused
 			}
 		}

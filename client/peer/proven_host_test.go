@@ -9,6 +9,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // The two hosts of issue 478: the node's own (its SRP host) and a border
@@ -157,11 +158,11 @@ func TestOperationalHostLearned(t *testing.T) {
 			ds, _ := h.store.LoadPeers(testAddr.FabricIndex)
 			return len(ds) == 1 && ds[0].OperationalHost == h.hostQ
 		})
-		s.SetAddr(udpAddr(addr9))
+		s.SetRoute(route.FromUDPAddr(udpAddr(addr9)))
 		if d := p.Descriptor(); d.OperationalHost != h.hostQ || d.OperationalAddress.String() != addr9 {
 			t.Fatalf("an address no target owns: %+v", d)
 		}
-		s.SetAddr(udpAddr(routerLL))
+		s.SetRoute(route.FromUDPAddr(udpAddr(routerLL)))
 		if got := p.Descriptor().OperationalHost; got != routerHostQ {
 			t.Fatalf("OperationalHost = %q, want %q", got, routerHostQ)
 		}

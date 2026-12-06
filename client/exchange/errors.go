@@ -4,7 +4,6 @@
 package exchange
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"time"
@@ -133,52 +132,16 @@ func (*PeerInitiatedCloseError) Error() string { return "exchange: session ended
 // Is makes the error match [ErrTransient].
 func (*PeerInitiatedCloseError) Is(target error) bool { return target == ErrTransient }
 
-// StatusReport is a Secure Channel StatusReport body: general code,
-// protocol id, protocol code and optional protocol data, little-endian —
-// the layout transport/mrp.EncodeStatusReport writes.
-type StatusReport struct {
-	GeneralCode  uint16
-	ProtocolID   uint32
-	ProtocolCode uint16
-	ProtocolData []byte
-}
-
-// DecodeStatusReport splits a StatusReport body. Mirrors matter.js
-// packages/protocol/src/protocol/ProtocolStatusMessage.ts:50-66
-// (decodeInternal) at db91886c, which SecureChannelStatusMessageSchema.ts:14
-// instantiates for the Secure Channel; ProtocolID carries the vendor id
-// in its upper 16 bits as on the wire. ok is false for a body shorter
-// than 8 bytes.
-func DecodeStatusReport(payload []byte) (StatusReport, bool) {
-	if len(payload) < 8 {
-		return StatusReport{}, false
-	}
-	r := StatusReport{
-		GeneralCode:  binary.LittleEndian.Uint16(payload[0:2]),
-		ProtocolID:   binary.LittleEndian.Uint32(payload[2:6]),
-		ProtocolCode: binary.LittleEndian.Uint16(payload[6:8]),
-	}
-	if len(payload) > 8 {
-		r.ProtocolData = append([]byte(nil), payload[8:]...)
-	}
-	return r, true
-}
-
-// Encode is the wire body of r.
-func (r StatusReport) Encode() []byte {
-	return mrp.EncodeStatusReport(r.GeneralCode, r.ProtocolID, r.ProtocolCode, r.ProtocolData)
-}
-
 // StatusReportError is a StatusReport the peer answered with that is not
 // Success — matter.js ChannelStatusResponseError
 // (SecureChannelMessenger.ts:32-52, thrown at :234-259). It is transient.
 type StatusReportError struct {
-	Report StatusReport
+	Report mrp.StatusReport
 }
 
 func (e *StatusReportError) Error() string {
 	return fmt.Sprintf("exchange: peer status report general 0x%04X protocol 0x%08X code 0x%04X",
-		e.Report.GeneralCode, e.Report.ProtocolID, e.Report.ProtocolCode)
+		uint16(e.Report.General), uint32(e.Report.VendorID)<<16|uint32(e.Report.ProtocolID), e.Report.Protocol)
 }
 
 // Is makes the error match [ErrTransient].
@@ -190,11 +153,11 @@ func (e *StatusReportError) Is(target error) bool { return target == ErrTransien
 // throwIfErrorStatusReport. A body too short to decode is an
 // [ErrUnexpectedMessage].
 func CheckStatusReport(payload []byte) error {
-	r, ok := DecodeStatusReport(payload)
+	r, ok := mrp.DecodeStatusReport(payload)
 	if !ok {
 		return fmt.Errorf("%w: StatusReport body of %d bytes", ErrUnexpectedMessage, len(payload))
 	}
-	if r.GeneralCode != mrp.SCStatusGeneralSuccess || r.ProtocolCode != mrp.SCStatusProtocolSessionEstablishmentSuccess {
+	if r.General != mrp.GeneralStatusSuccess || mrp.SecureChannelStatusCode(r.Protocol) != mrp.SecureChannelStatusSuccess {
 		return &StatusReportError{Report: r}
 	}
 	return nil

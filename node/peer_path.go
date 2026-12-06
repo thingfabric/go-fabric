@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // peerPath is the node's one path to a peer a device-side server reaches:
@@ -90,7 +91,7 @@ func (s *peerPathSession) serverSession(req bridge.PeerSessionRequirement) *brid
 	}
 	var cl *exchange.Session
 	if req.LargeMessage {
-		cl = pr.NewestSessionOn(exchange.TransportTCP)
+		cl = pr.NewestSessionOn(route.TransportTCP)
 	} else {
 		cl = pr.NewestSession()
 	}
@@ -133,7 +134,7 @@ func (s *peerPathSession) clientPeer(ctx context.Context, req bridge.PeerSession
 	}
 	opts := peer.ConnectOptions{}
 	if req.LargeMessage {
-		tcp := exchange.TransportTCP
+		tcp := route.TransportTCP
 		opts.RequiredTransport = &tcp
 	}
 	if _, err := pr.Connect(ctx, opts); err != nil {

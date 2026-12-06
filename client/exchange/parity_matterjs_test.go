@@ -145,27 +145,27 @@ func TestParitySessionParameterFallbacks(t *testing.T) {
 // SecureChannelMessenger.ts:234-259.
 func TestParityStatusReport(t *testing.T) {
 	t.Parallel()
-	body := StatusReport{GeneralCode: 1, ProtocolID: 0, ProtocolCode: 2, ProtocolData: []byte{0xAA}}.Encode()
+	body := mrp.StatusReport{General: 1, ProtocolID: 0, Protocol: 2, Data: []byte{0xAA}}.Encode()
 	if string(body) != "\x01\x00\x00\x00\x00\x00\x02\x00\xAA" {
 		t.Fatalf("Encode = %x", body)
 	}
-	r, ok := DecodeStatusReport(body)
-	if !ok || r.GeneralCode != 1 || r.ProtocolCode != 2 || string(r.ProtocolData) != "\xAA" {
+	r, ok := mrp.DecodeStatusReport(body)
+	if !ok || r.General != 1 || r.Protocol != 2 || string(r.Data) != "\xAA" {
 		t.Fatalf("Decode = %+v", r)
 	}
-	if _, ok := DecodeStatusReport(body[:7]); ok {
+	if _, ok := mrp.DecodeStatusReport(body[:7]); ok {
 		t.Fatal("a 7-byte body decoded")
 	}
-	if err := CheckStatusReport(StatusReport{}.Encode()); err != nil {
+	if err := CheckStatusReport(mrp.StatusReport{}.Encode()); err != nil {
 		t.Fatalf("Success: %v", err)
 	}
 	err := CheckStatusReport(body)
 	var se *StatusReportError
-	if !errors.As(err, &se) || se.Report.ProtocolCode != 2 || !errors.Is(err, ErrTransient) || se.Error() == "" {
+	if !errors.As(err, &se) || se.Report.Protocol != 2 || !errors.Is(err, ErrTransient) || se.Error() == "" {
 		t.Fatalf("failure = %v", err)
 	}
 	// General success with a protocol code other than Success fails too.
-	if CheckStatusReport(StatusReport{ProtocolCode: 3}.Encode()) == nil {
+	if CheckStatusReport(mrp.StatusReport{Protocol: 3}.Encode()) == nil {
 		t.Fatal("CloseSession accepted as success")
 	}
 	if CheckStatusReport(nil) == nil {

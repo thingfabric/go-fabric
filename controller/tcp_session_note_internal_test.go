@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
 
@@ -61,7 +62,7 @@ func TestInboundConnectionWithASessionIsNotReclaimedAsSessionless(t *testing.T) 
 		_ = l.Serve(ctx, func(conn *tcp.Conn, msg []byte, release func()) {
 			if mgr.Session(sid) == nil { // the session established on this connection
 				if _, err := mgr.NewSecureSession(exchange.SecureSessionConfig{
-					ID: sid, Addr: mgr.AttachChannel(conn), FabricIndex: 1,
+					ID: sid, Route: attachRoute(t, mgr, conn), FabricIndex: 1,
 					Channel: channel.Config{EncryptKey: bytes.Repeat([]byte{0xAA}, 16), DecryptKey: bytes.Repeat([]byte{0xBB}, 16), LocalNodeID: 1, PeerNodeID: 2, PeerSessionID: 0x0202},
 				}); err != nil {
 					t.Error(err)
@@ -98,4 +99,15 @@ func TestInboundConnectionWithASessionIsNotReclaimedAsSessionless(t *testing.T) 
 	if _, err := a.Read(make([]byte, 1)); !errors.Is(err, os.ErrDeadlineExceeded) {
 		t.Fatalf("the session-carrying connection was closed: %v", err)
 	}
+}
+
+// attachRoute attaches ch to mgr and returns its route; a refusal fails
+// the test.
+func attachRoute(t *testing.T, mgr *exchange.Manager, ch exchange.Channel) route.Route {
+	t.Helper()
+	r, err := mgr.AttachChannel(ch)
+	if err != nil {
+		t.Error(err)
+	}
+	return r
 }

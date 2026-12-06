@@ -23,6 +23,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 var errRecorded = errors.New("recorded")
@@ -50,22 +51,22 @@ func (p *recordingProvider) Session() *exchange.Session                         
 
 func (p *recordingProvider) Manager() *exchange.Manager { return nil }
 
-func (p *recordingProvider) required() []*exchange.Transport {
+func (p *recordingProvider) required() []*route.Transport {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	out := make([]*exchange.Transport, len(p.requested))
+	out := make([]*route.Transport, len(p.requested))
 	for i, o := range p.requested {
 		out[i] = o.RequiredTransport
 	}
 	return out
 }
 
-func isTCP(t *exchange.Transport) bool { return t != nil && *t == exchange.TransportTCP }
+func isTCP(t *route.Transport) bool { return t != nil && *t == route.TransportTCP }
 
 func TestLargeMessageTransportParity(t *testing.T) {
 	t.Parallel()
 	yes, no := true, false
-	read := func(t *testing.T, large *bool) []*exchange.Transport {
+	read := func(t *testing.T, large *bool) []*route.Transport {
 		t.Helper()
 		p := &recordingProvider{}
 		c := Bind(p, Config{})

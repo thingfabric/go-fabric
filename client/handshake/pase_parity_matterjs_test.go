@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // pasePairingCallbacks pairs against script and counts onPbkdfParamResponse.
@@ -26,7 +26,7 @@ func pasePairingCallbacks(t *testing.T, script func(opcode uint8, payload []byte
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	var calls atomic.Int32
-	_, err := handshake.PASE(ctx, m, scriptAddr, testPasscode, handshake.PASEOptions{
+	_, err := handshake.PASE(ctx, m, route.FromUDPAddr(scriptAddr), testPasscode, handshake.PASEOptions{
 		OnPBKDFParamResponse: func() { calls.Add(1) },
 	})
 	return calls.Load(), err
@@ -54,7 +54,7 @@ func TestPasePairingPBKDFIterationsFromTheResponder(t *testing.T) {
 	t.Run("does not call onPbkdfParamResponse when the responder does not answer", func(t *testing.T) {
 		t.Parallel()
 		// No PBKDFParamResponse: the responder fails the exchange instead.
-		failure := exchange.StatusReport{GeneralCode: mrp.SCStatusGeneralFailure, ProtocolCode: mrp.SCStatusProtocolInvalidParameter}.Encode()
+		failure := mrp.StatusReport{General: mrp.GeneralStatusFailure, Protocol: uint16(mrp.SecureChannelStatusInvalidParam)}.Encode()
 		calls, err := pasePairingCallbacks(t, func(opcode uint8, _ []byte) (reply, bool) {
 			if opcode == mrp.SCOpcodePBKDFParamRequest {
 				return reply{mrp.SCOpcodeStatusReport, failure}, true

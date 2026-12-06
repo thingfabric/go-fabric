@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // The TCP cases: matter.js's TC-SC-8.x run the device as the DUT and a
@@ -118,7 +119,7 @@ func describeSessions(ss []*exchange.Session) string {
 func tcpSessionOf(ss []*exchange.Session) (*exchange.Session, error) {
 	var tcp []*exchange.Session
 	for _, s := range ss {
-		if s.Transport() == exchange.TransportTCP {
+		if s.Transport() == route.TransportTCP {
 			tcp = append(tcp, s)
 		}
 	}
@@ -158,7 +159,7 @@ func (r *tcpRun) establish(th *goTH) error {
 	var err error
 	r.ctrl, err = th.controllerWith("th", func(c *gocontroller.Config) {
 		c.TCP = gocontroller.TCPConfig{Outgoing: true}
-		c.TransportPreference = exchange.TransportTCP
+		c.TransportPreference = route.TransportTCP
 	})
 	if err != nil {
 		return err
@@ -225,7 +226,7 @@ func (r *tcpRun) largePayload(id datatype.SessionID) (string, error) {
 			continue
 		}
 		detail := fmt.Sprintf("the TH holds %v session %d with a maximum payload of %d bytes", s.Transport(), s.ID(), s.MaxPayloadSize())
-		if s.Transport() != exchange.TransportTCP || s.MaxPayloadSize() <= largePayloadFloor {
+		if s.Transport() != route.TransportTCP || s.MaxPayloadSize() <= largePayloadFloor {
 			return "", errors.New(detail)
 		}
 		return detail, nil
