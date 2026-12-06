@@ -77,3 +77,21 @@ Commissioning-Ereignisse auf Contract-Ebene, Träger je Session statt `*net.UDPA
 typisiert, über matter.js hinaus, mit E18 zusammen). Erst ein Fable-Planungsbrief (Schnitt in
 Agenten-Briefe, Sicherheitspfade `secure/`, Referenzzeilen), dann Opus-Implementierung. Danach
 PR A öffnen (Wellen-PR, nach `make ci` + `make ci-net`).
+
+## PR A Teil 2 — Plan und Entscheidungen O1–O6 (Owner, 2026-12-06, Wizard)
+
+Plan: `notes/review/plan-pr-a2.md` (Fable, Commit e7a2d3701; Pins matter.js `db91886c`, chip `6170af84`;
+Stichprobe vom Koordinator: `MessageCodec.ts:440-456`, `OperationalCredentialsServer.ts:277-284`,
+`general_commissioning.go:432`, `secure/operational/manager.go:1288` stimmen). Alle Empfehlungen angenommen:
+
+- **O1:** A7-Typen (`SessionID`, `ExchangeID`, `MessageCounter`, `UnsecuredSessionID`) in `datatype/`.
+- **O2:** kein `PeerSessionID`; ein `SessionID`, benannte Felder gegen Vertauschung.
+- **O3:** Träger (#159) als rollenneutraler Werttyp unter `transport/`; in Teil 2 nutzt ihn der Client-Stack,
+  `bridge` zieht mit der einen Session-Schicht nach.
+- **O4:** „168 umkehren" = nur die Rohdecoder entfallen; die Nachsicht (fehlendes TransitionTime/Rate = null)
+  bleibt im generierten Pfad samt `by_design`-Eintrag.
+- **O5:** AdministratorCommissioning-Server zieht jetzt von `cluster/wire` nach `cluster/core`.
+- **O6:** alle Requests über die Definition (`handWrittenServers` entfällt), Auflagen: Inventar zuerst,
+  Fable-Read vor Merge, `chiptool.yml`-Familien vor dem PR; nicht Abbildbares wird gemeldet, nicht erzwungen.
+
+Ablauf: V (Sonnet, `read-consumers-pr-a2.md`) ∥ B0 → B1 ∥ B2 ∥ B3 → B4 → B5 (Plan §2).
