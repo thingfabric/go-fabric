@@ -166,8 +166,8 @@ func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 					t.Errorf("%s DEPONOFF conformance %q", d.name, f.Conformance)
 				}
 			case "DIRECTMODECH":
-				if f.Conformance != "O" || uint32(modebase.FeatureDirectModeChange) != 1<<f.Bit {
-					t.Errorf("%s DIRECTMODECH %+v, constant 0x%X", d.name, f, uint32(modebase.FeatureDirectModeChange))
+				if f.Conformance != "O" || uint32(modebase.Feature(rvcrunmode.FeatureDirectModeChange)) != 1<<f.Bit {
+					t.Errorf("%s DIRECTMODECH %+v, constant 0x%X", d.name, f, uint32(modebase.Feature(rvcrunmode.FeatureDirectModeChange)))
 				}
 				build := map[string]func(modebase.Config) (*modebase.Server, error){
 					"RvcRunMode": modebase.NewRvcRunMode, "RvcCleanMode": modebase.NewRvcCleanMode,
@@ -177,7 +177,7 @@ func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 					t.Errorf("%s defines DIRECTMODECH; the server refuses it", d.name)
 					continue
 				}
-				if _, err := build(modebase.Config{Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode, Features: modebase.FeatureDirectModeChange}); err != nil {
+				if _, err := build(modebase.Config{Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); err != nil {
 					t.Errorf("%s with DIRECTMODECH: %v", d.name, err)
 				}
 			default:

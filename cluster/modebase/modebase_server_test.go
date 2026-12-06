@@ -172,7 +172,7 @@ func TestConstructionRefusesWhatMatterJSRefuses(t *testing.T) {
 		want  error
 	}{
 		{"no changer", modebase.NewRvcRunMode, modebase.Config{SupportedModes: runModes}, modebase.ErrNoChanger},
-		{"feature on LaundryWasherMode", modebase.NewLaundryWasherMode, modebase.Config{Changer: c, SupportedModes: laundryModes, Features: modebase.FeatureDirectModeChange}, modebase.ErrUnknownFeature},
+		{"feature on LaundryWasherMode", modebase.NewLaundryWasherMode, modebase.Config{Changer: c, SupportedModes: laundryModes, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}, modebase.ErrUnknownFeature},
 		{"one mode", modebase.NewLaundryWasherMode, modebase.Config{Changer: c, SupportedModes: laundryModes[:1]}, modebase.ErrModeCount},
 		{"duplicate label", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "Idle", Mode: 9, Tags: tags(modebase.TagQuick)})}, modebase.ErrDuplicateLabel},
 		{"duplicate mode", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 1, Tags: tags(modebase.TagQuick)})}, modebase.ErrDuplicateMode},
@@ -204,7 +204,7 @@ func TestConstructionRefusesWhatMatterJSRefuses(t *testing.T) {
 		t.Errorf("reordered tag set: %v", err)
 	}
 	ok[len(ok)-1].Tags = []modebase.ModeTag{mfg(0xFFF2, 0x8000), {Value: modebase.TagQuiet}}
-	if _, err := modebase.NewRvcRunMode(modebase.Config{Changer: c, SupportedModes: ok, Features: modebase.FeatureDirectModeChange}); err != nil {
+	if _, err := modebase.NewRvcRunMode(modebase.Config{Changer: c, SupportedModes: ok, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); err != nil {
 		t.Errorf("distinct manufacturer tags: %v", err)
 	}
 }
@@ -252,7 +252,7 @@ func TestReadsAndLists(t *testing.T) {
 			}
 		}
 	}
-	srv, err := modebase.NewRvcCleanMode(modebase.Config{Changer: &changer{}, SupportedModes: cleanModes, CurrentMode: 1, Features: modebase.FeatureDirectModeChange})
+	srv, err := modebase.NewRvcCleanMode(modebase.Config{Changer: &changer{}, SupportedModes: cleanModes, CurrentMode: 1, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +382,7 @@ func TestRvcRunModeDirectModeChange(t *testing.T) {
 	}
 
 	direct, err := modebase.NewRvcRunMode(modebase.Config{
-		Changer: c, SupportedModes: runModes, CurrentMode: 1, Features: modebase.FeatureDirectModeChange,
+		Changer: c, SupportedModes: runModes, CurrentMode: 1, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange),
 	})
 	if err != nil {
 		t.Fatal(err)

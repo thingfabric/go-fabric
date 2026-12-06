@@ -130,7 +130,7 @@ func TestTrancheConstructionChecks(t *testing.T) {
 	if _, err := modebase.NewMicrowaveOvenMode(modebase.Config{SupportedModes: microwaveModes}); err != nil {
 		t.Errorf("microwave without changer: %v", err)
 	}
-	if _, err := modebase.NewOvenMode(modebase.Config{Changer: c, SupportedModes: ovenModes, Features: modebase.FeatureDirectModeChange}); !errors.Is(err, modebase.ErrUnknownFeature) {
+	if _, err := modebase.NewOvenMode(modebase.Config{Changer: c, SupportedModes: ovenModes, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); !errors.Is(err, modebase.ErrUnknownFeature) {
 		t.Errorf("DIRECTMODECH on OvenMode: %v", err)
 	}
 }

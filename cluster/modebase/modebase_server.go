@@ -91,19 +91,18 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// Feature is a FeatureMap bit.
-type Feature uint32
-
-// FeatureDirectModeChange is RvcRunMode / RvcCleanMode DIRECTMODECH,
-// constraint "20" (rvc-run-mode.element.ts:23,
-// rvc-clean-mode.element.ts:23) — connectedhomeip agrees, 0x100000
+// Feature is a FeatureMap bit of a mode server, the derivation's generated
+// feature converted (modebase.Feature(rvcrunmode.FeatureDirectModeChange)).
+// The one served is RvcRunMode / RvcCleanMode DIRECTMODECH, constraint "20"
+// (rvc-run-mode.element.ts:23, rvc-clean-mode.element.ts:23) —
+// connectedhomeip agrees, 0x100000
 // (zzz_generated/app-common/clusters/RvcRunMode/Enums.h:76,
 // RvcCleanMode/Enums.h:70 at the harness pin
 // 6170af8461b10b1766044122ac83332c6d00ab20): the device changes modes
 // while the RVC Run Mode is not Idle. Without it RvcRunMode refuses a
 // change between two non-Idle modes itself (see [Server.MatterInvoke]). The other derivations define no feature; DEPONOFF
 // is "X" everywhere.
-const FeatureDirectModeChange = Feature(rvcrunmode.FeatureDirectModeChange)
+type Feature uint32
 
 // Status is a ModeChangeStatus value: ModeBase's and the derivations' own
 // are the generated ModeChangeStatus enums, as Status
@@ -212,7 +211,8 @@ type Config struct {
 	SupportedModes []ModeOption
 	// CurrentMode is the initial mode, a supported one.
 	CurrentMode uint8
-	// Features: FeatureDirectModeChange on RvcRunMode / RvcCleanMode.
+	// Features: DIRECTMODECH (Feature(rvcrunmode.FeatureDirectModeChange)) on
+	// RvcRunMode / RvcCleanMode.
 	Features Feature
 }
 
@@ -900,7 +900,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 // RvcRunMode's CurrentMode, which this server cannot see: there the host's
 // [ModeChanger] answers InvalidInMode.
 func (s *Server) runModeLocked(current, newMode uint8) bool {
-	if s.k.def != rvcrunmode.Definition || s.inst.FeatureMap()&uint32(FeatureDirectModeChange) != 0 {
+	if s.k.def != rvcrunmode.Definition || s.inst.FeatureMap()&uint32(rvcrunmode.FeatureDirectModeChange) != 0 {
 		return false
 	}
 	return !s.modeHasTag(current, RvcRunTagIdle) && !s.modeHasTag(newMode, RvcRunTagIdle)

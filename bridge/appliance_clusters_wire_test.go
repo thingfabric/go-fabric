@@ -265,7 +265,7 @@ func TestModeBaseOverTheWire(t *testing.T) {
 		runDev, cleanDev := &modeDevice{}, &modeDevice{}
 		run := newRunMode(t, runDev)
 		clean, err := modebase.NewRvcCleanMode(modebase.Config{
-			Changer: cleanDev, Features: modebase.FeatureDirectModeChange, CurrentMode: 1,
+			Changer: cleanDev, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange), CurrentMode: 1,
 			SupportedModes: []modebase.ModeOption{
 				{Label: "Vacuum", Mode: 1, Tags: []modebase.ModeTag{{Value: modebase.RvcCleanTagVacuum}}},
 				{Label: "Vacuum, then mop", Mode: 2, Tags: []modebase.ModeTag{{Value: modebase.RvcCleanTagVacuumThenMop}, {Value: modebase.RvcCleanTagMop}}},
