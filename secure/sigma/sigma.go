@@ -899,8 +899,14 @@ func signTranscript(key crypto.Signer, noc, icac, selfEph, peerEph []byte) ([]by
 // verifyTranscript verifies a signature produced by [signTranscript].
 // The verifier reconstructs the `signed-data` layout from the peer's
 // NOC + ICAC + ephemerals, hashes, and validates against the supplied
-// public key.
+// public key. The key comes from the [PeerVerifier], which may be the
+// host's: one that is nil or not on P-256 fails the check as an invalid
+// signature before ecdsa.Verify runs, which would dereference a nil key
+// on network input.
 func verifyTranscript(pub *ecdsa.PublicKey, sig, noc, icac, selfEph, peerEph []byte) error {
+	if pub == nil || pub.Curve != elliptic.P256() {
+		return ErrSignatureInvalid
+	}
 	r, s, err := unpackECDSASig(sig)
 	if err != nil {
 		return err
