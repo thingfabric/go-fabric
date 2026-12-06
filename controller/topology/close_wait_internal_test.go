@@ -4,8 +4,9 @@
 package topology
 
 import (
+	"runtime"
+	"sync/atomic"
 	"testing"
-	"time"
 )
 
 // TestServiceCloseWaitsForTheObserver: Close returns only after an
@@ -14,26 +15,30 @@ import (
 func TestServiceCloseWaitsForTheObserver(t *testing.T) {
 	h := newHarness(t, Config{}, router(1, 1024))
 	entered, release := make(chan struct{}), make(chan struct{})
+	var finished atomic.Bool
 	called := 0
 	h.svc.OnChanged(func(Topology) {
 		called++
 		close(entered)
 		<-release
+		finished.Store(true)
 	})
 	go h.svc.Snapshot()
 	<-entered
-	closed := make(chan struct{})
+	closed := make(chan bool)
 	go func() {
 		h.svc.Close()
-		close(closed)
+		closed <- finished.Load()
 	}()
-	select {
-	case <-closed:
-		t.Fatal("Close returned while an observer was being called")
-	case <-time.After(50 * time.Millisecond):
+	// Give Close the chance to return early; a Close that waits returns
+	// only after the observer finished.
+	for range 100 {
+		runtime.Gosched()
 	}
 	close(release)
-	<-closed
+	if !<-closed {
+		t.Fatal("Close returned while an observer was being called")
+	}
 	h.set(router(1, 1024), router(2, 1025))
 	h.svc.Snapshot()
 	if called != 1 {
