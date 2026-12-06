@@ -113,3 +113,106 @@ func TestResolveOperational_ZonesLinkLocalByInterface(t *testing.T) {
 		t.Fatalf("addresses %v, want [fe80::1%%eth7]:5540", addrs)
 	}
 }
+
+// TestResolveOperational_KnownAddressesAnswerAtOnce: a second resolution
+// of a peer whose address is cached and unchanged returns that address at
+// once, as matter.js's address stream starts with the known set
+// (IpService.ts:151-170 at db91886c) — it does not wait for a new
+// address, which an unchanged answer never brings (IpService.ts:318-320).
+func TestResolveOperational_KnownAddressesAnswerAtOnce(t *testing.T) {
+	t.Parallel()
+	n, conn, _ := testNames(t)
+	respond(t, conn, func(q mdns.DNSMessage) []dns.RR {
+		if hasQuestion(q, opQ, TypeSRV) {
+			return []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true), aRR("ctrl.local", "192.168.1.20", 120, true)}
+		}
+		return nil
+	})
+	for i := range 2 {
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+		addrs, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+		cancel()
+		if err != nil {
+			t.Fatalf("resolution %d: %v", i+1, err)
+		}
+		if len(addrs) != 1 || addrs[0].String() != "192.168.1.20:5540" {
+			t.Fatalf("resolution %d: addresses %v, want 192.168.1.20:5540", i+1, addrs)
+		}
+	}
+	onLoop(t, n, func() {
+		if len(n.solicitor.discovering) != 0 {
+			t.Errorf("discoveries left running: %d", len(n.solicitor.discovering))
+		}
+	})
+}
+
+// TestResolveOperational_WithoutAnAddressWaitsForTheAnswer: with no
+// address cached the port resolves and returns once the answer arrives.
+func TestResolveOperational_WithoutAnAddressWaitsForTheAnswer(t *testing.T) {
+	t.Parallel()
+	n, conn, _ := testNames(t)
+	type res struct {
+		addrs []*net.UDPAddr
+		err   error
+	}
+	done := make(chan res, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		a, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+		done <- res{a, err}
+	}()
+	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
+	select {
+	case r := <-done:
+		t.Fatalf("returned before an answer: %+v", r)
+	default:
+	}
+	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true)}, aaaaRR("ctrl.local", "fd00::20", 120, true))
+	r := <-done
+	if r.err != nil || len(r.addrs) != 1 || r.addrs[0].String() != "[fd00::20]:5540" {
+		t.Fatalf("ResolveOperational = %v, %v", r.addrs, r.err)
+	}
+}
+
+// TestResolveOperational_ExpiredAddressIsResolvedAgain: an address whose
+// record expired is no longer known, so the port resolves again.
+func TestResolveOperational_ExpiredAddressIsResolvedAgain(t *testing.T) {
+	t.Parallel()
+	n, conn, clk := testNames(t)
+	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 4500, true)}, aRR("ctrl.local", "192.0.2.1", 1, true))
+	clk.advance(n, 30*time.Second)
+	done := make(chan []*net.UDPAddr, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		a, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+		if err != nil {
+			t.Error(err)
+		}
+		done <- a
+	}()
+	waitFor(t, func() bool { return asked(t, conn, "ctrl.local", TypeA) })
+	deliver(t, n, 0, nil, aRR("ctrl.local", "192.0.2.2", 120, true))
+	if a := <-done; len(a) != 1 || a[0].String() != "192.0.2.2:5540" {
+		t.Fatalf("addresses %v, want 192.0.2.2:5540", a)
+	}
+}
+
+// TestResolveOperational_EndsWhenCancelled: a resolution without a cached
+// address ends with its context's cancellation.
+func TestResolveOperational_EndsWhenCancelled(t *testing.T) {
+	t.Parallel()
+	n, conn, _ := testNames(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() {
+		_, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+		done <- err
+	}()
+	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("err %v, want context.Canceled", err)
+	}
+}

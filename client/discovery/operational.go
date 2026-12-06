@@ -41,10 +41,30 @@ func (n *Names) Service(compressedFabricID [8]byte, nodeID datatype.NodeID) *Ser
 // packages/general/src/net/dns-sd/IpServiceResolution.ts:26-134 at
 // db91886c.
 func (s *Service) Resolve(ctx context.Context) ([]Address, error) {
+	return s.resolve(ctx, false)
+}
+
+// resolve is [Service.Resolve]; with knownSuffices it returns the
+// addresses the service already knows, most desirable first, without
+// starting a resolution, and resolves only when it knows none — checked
+// and started in one step on the loop, so an address arriving in between
+// is not taken for the known set.
+func (s *Service) resolve(ctx context.Context, knownSuffices bool) ([]Address, error) {
 	found := make(chan struct{})
 	var stop func()
-	if err := s.names.loop.call(func() { stop = s.startResolution(found) }); err != nil {
+	var known []Address
+	if err := s.names.loop.call(func() {
+		if knownSuffices {
+			if known = s.orderedAddresses(); len(known) > 0 {
+				return
+			}
+		}
+		stop = s.startResolution(found)
+	}); err != nil {
 		return nil, err
+	}
+	if len(known) > 0 {
+		return known, nil
 	}
 	var err error
 	select {
@@ -67,18 +87,28 @@ func (s *Service) Resolve(ctx context.Context) ([]Address, error) {
 	return addrs, nil
 }
 
-// ResolveOperational resolves nodeID's operational instance on the
-// fabric with compressedFabricID — one [Service.Resolve] on a view of the
-// cache, closed when it returns — and returns its addresses, most
-// desirable first. It is the bridge's port bridge.OperationalResolver, so
-// a *Names is attached to a bridge as it is (Bridge.AttachOperationalResolver)
-// and the bridge never imports this package. It returns ctx's error when
-// ctx ends before a new address is known and [ErrClosed] when the cache
-// closes.
+// ResolveOperational returns the addresses of nodeID's operational
+// instance on the fabric with compressedFabricID, most desirable first.
+// Addresses the cache holds for it (records not yet expired) are returned
+// at once; only when it holds none does it run one [Service.Resolve] on a
+// view of the cache, closed when it returns. It is the bridge's port
+// bridge.OperationalResolver, so a *Names is attached to a bridge as it is
+// (Bridge.AttachOperationalResolver) and the bridge never imports this
+// package. It returns ctx's error when ctx ends before an address is
+// known and [ErrClosed] when the cache closes.
+//
+// Mirrors matter.js's cut at db91886c: a peer's address stream starts
+// with every known address (packages/general/src/net/dns-sd/IpService.ts:151-170),
+// and IpServiceResolution runs only while the service is not reachable
+// and a connection attempt is outstanding (IpServiceStatus.ts:152-155) —
+// a service with an address is reachable (IpService.ts:324-325). The port
+// has no "unreachable" report back, so a cached address that fails is
+// returned again until its record expires or the peer re-announces
+// (notes/parity/by_design.md BD-Matter-OperationalResolveKnownFirst).
 func (n *Names) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
-	svc := n.Service(compressedFabricID, nodeID) //nolint:contextcheck // the view lives on the cache's own loop until Close below; Resolve takes ctx
+	svc := n.Service(compressedFabricID, nodeID) //nolint:contextcheck // the view takes no ctx: a status resolution it may start runs on the cache's context (status.go maybeStartResolving); this call's work, svc.resolve, takes ctx
 	defer svc.Close()
-	found, err := svc.Resolve(ctx)
+	found, err := svc.resolve(ctx, true)
 	if err != nil {
 		return nil, fmt.Errorf("discovery: resolve %s: %w", OperationalQName(compressedFabricID, nodeID), err)
 	}
