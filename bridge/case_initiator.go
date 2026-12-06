@@ -64,8 +64,9 @@ type CaseInitiatorProvider func(ctx context.Context, fabricIndex datatype.Fabric
 
 // OperationalResolver finds the addresses of a peer's operational instance
 // (`<CompressedFabricID>-<NodeID>._matter._tcp.local`), most desirable
-// first. The node implements it over client/discovery's one operational
-// resolution; the bridge stays off client/ (ADR 0032).
+// first. client/discovery's DNS-SD cache (*discovery.Names) implements it
+// with the module's one operational resolution, and node attaches one at
+// Start; the bridge stays off client/ (ADR 0032).
 type OperationalResolver interface {
 	ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error)
 }

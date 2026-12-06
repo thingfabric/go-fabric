@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package discovery
+
+import (
+	"context"
+	"errors"
+	"net"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/mdns"
+)
+
+// operationalResolver is the bridge's port bridge.OperationalResolver,
+// restated: this package does not import bridge (node asserts that *Names
+// implements the port itself).
+type operationalResolver interface {
+	ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error)
+}
+
+var _ operationalResolver = (*Names)(nil)
+
+// TestResolveOperational_AnswersTheSRVTargetsAddresses: the port answers
+// with the SRV target's addresses as socket addresses, most desirable
+// first; the resolution's view is closed when it returns and the cache
+// stays open.
+func TestResolveOperational_AnswersTheSRVTargetsAddresses(t *testing.T) {
+	t.Parallel()
+	n, conn, _ := testNames(t)
+	respond(t, conn, func(q mdns.DNSMessage) []dns.RR {
+		if hasQuestion(q, opQ, TypeSRV) {
+			return []dns.RR{
+				srvRR(opQ, "ctrl.local", 5540, 120, true),
+				aRR("ctrl.local", "192.168.1.20", 120, true),
+				aaaaRR("ctrl.local", "fd00::20", 120, true),
+			}
+		}
+		return nil
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	addrs, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, len(addrs))
+	for i, a := range addrs {
+		got[i] = a.String()
+	}
+	if want := "[fd00::20]:5540 192.168.1.20:5540"; strings.Join(got, " ") != want {
+		t.Fatalf("addresses %v, want %s", got, want)
+	}
+	onLoop(t, n, func() {
+		if len(n.solicitor.discovering) != 0 {
+			t.Errorf("discoveries left running: %d", len(n.solicitor.discovering))
+		}
+	})
+	if !n.Has(opQ) {
+		t.Fatal("the cache dropped the resolved name")
+	}
+}
+
+// TestResolveOperational_EndsWithItsContext: a peer that never answers
+// ends the resolution with the context's error.
+func TestResolveOperational_EndsWithItsContext(t *testing.T) {
+	t.Parallel()
+	n, _, _ := testNames(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	if _, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err %v, want the context's deadline", err)
+	}
+}
+
+// TestResolveOperational_OnAClosedCache: a closed cache answers
+// [ErrClosed].
+func TestResolveOperational_OnAClosedCache(t *testing.T) {
+	t.Parallel()
+	n, _, _ := testNames(t)
+	_ = n.Close()
+	if _, err := n.ResolveOperational(t.Context(), opCFID, datatype.NodeID(opNode)); !errors.Is(err, ErrClosed) {
+		t.Fatalf("err %v, want ErrClosed", err)
+	}
+}

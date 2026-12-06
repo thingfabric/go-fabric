@@ -5,6 +5,8 @@ package discovery
 
 import (
 	"context"
+	"fmt"
+	"net"
 	"net/netip"
 	"strings"
 
@@ -36,7 +38,8 @@ func (n *Names) Service(compressedFabricID [8]byte, nodeID datatype.NodeID) *Ser
 // target that has no address yet, on the solicitor's default schedule,
 // following the SRV targets as they change. It returns ctx's error when
 // ctx ends first and [ErrClosed] when the cache closes. Mirrors matter.js
-// 0ceb202d packages/general/src/net/dns-sd/IpServiceResolution.ts:26-134.
+// packages/general/src/net/dns-sd/IpServiceResolution.ts:26-134 at
+// db91886c.
 func (s *Service) Resolve(ctx context.Context) ([]Address, error) {
 	found := make(chan struct{})
 	var stop func()
@@ -60,6 +63,28 @@ func (s *Service) Resolve(ctx context.Context) ([]Address, error) {
 	}
 	if err != nil {
 		return nil, err
+	}
+	return addrs, nil
+}
+
+// ResolveOperational resolves nodeID's operational instance on the
+// fabric with compressedFabricID — one [Service.Resolve] on a view of the
+// cache, closed when it returns — and returns its addresses, most
+// desirable first. It is the bridge's port bridge.OperationalResolver, so
+// a *Names is attached to a bridge as it is (Bridge.AttachOperationalResolver)
+// and the bridge never imports this package. It returns ctx's error when
+// ctx ends before a new address is known and [ErrClosed] when the cache
+// closes.
+func (n *Names) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
+	svc := n.Service(compressedFabricID, nodeID)
+	defer svc.Close()
+	found, err := svc.Resolve(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("discovery: resolve %s: %w", OperationalQName(compressedFabricID, nodeID), err)
+	}
+	addrs := make([]*net.UDPAddr, len(found))
+	for i, a := range found {
+		addrs[i] = a.UDPAddr()
 	}
 	return addrs, nil
 }

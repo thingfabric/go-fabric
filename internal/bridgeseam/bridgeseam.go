@@ -10,8 +10,9 @@
 //
 // Direction of the edge: package bridge installs the hooks below from its
 // init; bridgetest reads them, fabrictest and node's tests one
-// ([UseListener]) and node two ([SetCaseEstablishmentCompletion],
-// [WindowStateOf]). The seam exists
+// ([UseListener]) and node four ([SetCaseEstablishmentCompletion],
+// [WindowStateOf], [CaseHandshakeLifetime], [OperationalResolverAttached]).
+// The seam exists
 // because Go has no visibility level between "exported to every consumer"
 // and "this package only" — and bridgetest and node are necessarily other
 // packages than bridge. Without the seam, every affordance bridgetest
@@ -105,6 +106,12 @@ var SetCaseEstablishmentCompletion func(a any, fn func(sessionID datatype.Sessio
 // backstop that never ends a handshake the events still hold. ok is false
 // when b is not a bridge.
 var CaseHandshakeLifetime func(b any) (d time.Duration, ok bool)
+
+// OperationalResolverAttached reports whether an operational resolver is
+// attached to the bridge b (Bridge.AttachOperationalResolver). node
+// attaches its own at Start only when none is: a resolver the host
+// attached before Start stays. ok is false when b is not a bridge.
+var OperationalResolverAttached func(b any) (attached, ok bool)
 
 // WindowState is a commissioning window read under one lock: the fields
 // the node facade's WindowSnapshot takes from the bridge.

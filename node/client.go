@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/bridgeseam"
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/client/discovery"
@@ -337,6 +338,52 @@ func (cs *clientStack) close(ctx context.Context) {
 	if cs.ownNames && cs.names != nil {
 		_ = cs.names.Close()
 	}
+}
+
+// attachOperationalResolver attaches the node's one operational
+// resolution to the bridge's port: a [discovery.Names] implements
+// bridge.OperationalResolver itself. The cache is the configured client
+// stack's ([ClientConfig].Names, or the one that stack opened), else the
+// one a site gave the peer path (internal/nodeseam.UsePeerClient), else one
+// the node opens now, keeps for its lifetime and closes at Stop — the peer
+// path's own stack, when built later, looks its peers up in it too. A
+// cache that cannot be opened leaves the port unattached: the former
+// subscriptions are dropped (bridge.ErrOperationalResolverMissing) and an
+// ICD check-in finds no address beyond a live session's. A resolver the
+// host attached before Start stays, and the node opens no cache for it.
+func (n *Node) attachOperationalResolver() {
+	if attached, _ := bridgeseam.OperationalResolverAttached(n.br); attached {
+		return // the host's, attached before Start
+	}
+	n.peerClient.mu.Lock()
+	defer n.peerClient.mu.Unlock()
+	names := n.resolverCacheLocked()
+	if names == nil {
+		own, err := discovery.Open(n.logger)
+		if err != nil {
+			n.logger.Warn("operational_resolver.open_failed", slog.Any("err", err))
+			return
+		}
+		n.resolverNames, names = own, own
+		n.peerClient.template.Names = own
+	}
+	n.br.AttachOperationalResolver(names)
+}
+
+// resolverCacheLocked is the DNS-SD cache a client stack brings for the
+// operational resolver, nil when none does (attachOperationalResolver);
+// n.peerClient.mu is held.
+func (n *Node) resolverCacheLocked() *discovery.Names {
+	if n.client != nil && n.client.names != nil {
+		return n.client.names
+	}
+	if n.peerClient.template.Names != nil {
+		return n.peerClient.template.Names
+	}
+	if n.peerClient.cs != nil {
+		return n.peerClient.cs.names
+	}
+	return nil
 }
 
 // clientFabric is our side of a peer's fabric: the node's CASE identity

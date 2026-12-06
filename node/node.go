@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -162,8 +163,12 @@ type Node struct {
 	// peerClient is the peer path's own client stack when client is nil
 	// (client.go, peerStack).
 	peerClient peerClient
-	bindings   *binding.Manager
-	bindSync   bindingSync
+	// resolverNames is the DNS-SD cache the node opened at Start for its
+	// operational resolver when no client stack brought one
+	// (attachOperationalResolver); closed at Stop.
+	resolverNames *discovery.Names
+	bindings      *binding.Manager
+	bindSync      bindingSync
 	// failSafe holds the topology's fail-safe participants (failsafe.go).
 	failSafe failSafeSync
 	// matterTime holds the topology's Matter time participants
@@ -1500,6 +1505,7 @@ func (n *Node) startLocked(ctx context.Context) error {
 	// would mark it again from this stale count.
 	n.commissioned.Store(err == nil && stored > 0)
 	loaded := n.loadStoredFabrics(ctx, fabrics)
+	n.attachOperationalResolver()
 	work.pause()
 	n.br.ReestablishFormerSubscriptions(ctx)
 	work.resume()
@@ -1691,6 +1697,9 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	// (BindingServer.ts:52, :160-163).
 	n.bindings.Close()
 	n.closeClientStacks(ctx, work)
+	if n.resolverNames != nil {
+		_ = n.resolverNames.Close()
+	}
 	n.sec.pase.Stop()
 	n.window.stop()
 	n.sec.casep.StopReaper()
