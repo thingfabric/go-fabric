@@ -90,8 +90,14 @@ func TestStopWithDoneContextReleasesThePort(t *testing.T) {
 		if i > 0 {
 			n = startOn(t.Context(), t, addr, nodeOn(addr))
 		}
-		if err := n.Stop(done); err != nil {
+		// The done context cuts the bridge's waits short: Stop answers
+		// nil or ErrStopIncomplete, and then keeps the store open until the
+		// next Stop, which closes it (review #109).
+		if err := n.Stop(done); err != nil && !errors.Is(err, node.ErrStopIncomplete) {
 			t.Fatalf("node %d: Stop with a done context: %v", i, err)
+		}
+		if err := n.Stop(t.Context()); err != nil {
+			t.Fatalf("node %d: the second Stop: %v", i, err)
 		}
 		if got := n.LocalAddr(); got != "" {
 			t.Fatalf("node %d: still bound to %s after Stop", i, got)

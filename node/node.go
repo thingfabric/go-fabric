@@ -47,6 +47,25 @@ import (
 // Stop on.
 var ErrStopped = errors.New("node: stopped")
 
+// ErrStartIncomplete is returned, joined with each step's error, by a
+// [Node.Start] that brought the node online while steps after the
+// bridge's start failed closed: the stored fabrics could not be listed or
+// a fabric's CASE identity did not load (the node is then not opened for
+// commissioning, and a fabric whose identity did not load is not
+// reachable over CASE), the ICD did not enter active mode, or the group
+// send socket did not open ([groups.Manager.Sender] answers
+// groups.ErrNoInterface). The node runs and counts as started — Stop
+// takes it down; [Node.Run] logs the error and keeps running (review
+// #110).
+var ErrStartIncomplete = errors.New("node: start incomplete: the node runs, but steps failed closed")
+
+// ErrStopIncomplete is wrapped by a [Node.Stop] whose bridge stopped
+// with a bounded wait cut short (bridge.ErrStopIncomplete): a handler of
+// the run may still be running. The node is stopped; a store it opened
+// for [Store].Path stays open, which the error says, and the next Stop
+// closes it (review #109).
+var ErrStopIncomplete = bridge.ErrStopIncomplete
+
 // ErrNotStarted is returned by a call that needs the running node's
 // assembled topology before [Node.Start] assembled it
 // ([Aggregator.IncreaseConfigurationVersions]), and by
@@ -1094,19 +1113,22 @@ func (n *Node) observedFabricRemoved(ctx context.Context, fabricIndex datatype.F
 }
 
 // loadStoredFabrics loads the CASE identity of every fabric stored when
-// the node starts and returns those it loaded; every stored fabric counts
-// as one the host may know of.
-func (n *Node) loadStoredFabrics(ctx context.Context, fabrics []store.FabricRecord) []store.FabricRecord {
+// the node starts and returns those it loaded, and one error per fabric
+// whose identity did not load; every stored fabric counts as one the host
+// may know of.
+func (n *Node) loadStoredFabrics(ctx context.Context, fabrics []store.FabricRecord) ([]store.FabricRecord, []error) {
 	loaded := make([]store.FabricRecord, 0, len(fabrics))
+	var failed []error
 	for i := range fabrics {
 		n.setAnnounced(fabrics[i].FabricIndex, true)
 		if err := n.caseIDs.load(ctx, n.st, fabrics[i].FabricIndex); err != nil {
 			n.logger.Warn("case.identity.boot_load_failed", slog.Any("err", err))
+			failed = append(failed, fmt.Errorf("node: the CASE identity of fabric %d did not load: %w", fabrics[i].FabricIndex, err))
 			continue
 		}
 		loaded = append(loaded, fabrics[i])
 	}
-	return loaded
+	return loaded, failed
 }
 
 // setAnnounced records whether the host may know of fabricIndex and
@@ -1390,6 +1412,11 @@ func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex datatype.Fab
 // [Node.OpenOwnWindow] or restarts it; [Observers].OnWindowTransition
 // reports the close. With [Commissioning].WindowOnDemand Start opens no
 // window at all.
+//
+// A step after the bridge's start that fails closed does not fail Start:
+// the node runs and counts as started, and Start returns
+// [ErrStartIncomplete] joined with each step's error, so the host decides
+// visibly whether a degraded node may run (review #110).
 func (n *Node) Start(ctx context.Context) error {
 	if err := n.enterLifecycle(ctx); err != nil {
 		return err
@@ -1401,10 +1428,14 @@ func (n *Node) Start(ctx context.Context) error {
 	case n.started.Load():
 		return nil
 	}
-	if err := n.startLocked(ctx); err != nil {
+	incomplete, err := n.startLocked(ctx)
+	if err != nil {
 		return err
 	}
 	n.started.Store(true)
+	if len(incomplete) > 0 {
+		return errors.Join(append([]error{ErrStartIncomplete}, incomplete...)...)
+	}
 	return nil
 }
 
@@ -1417,8 +1448,11 @@ func (n *Node) reestablishFormerSubscriptions(ctx context.Context, work *counted
 }
 
 // startLocked is Start's work; the lifecycle slot is held. It fails only before it has
-// started anything (see Start): every fallible step comes first.
-func (n *Node) startLocked(ctx context.Context) error {
+// started anything (see Start): every fallible step comes first. A step
+// after the bridge's start that fails closed is returned in incomplete.
+//
+//nolint:funlen // the start sequence; its order is the contract
+func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) {
 	// The start is work in hand of the node's in-flight group but for its
 	// wait on the controllers of re-established subscriptions: a
 	// fabrictest site does not move its clock under the start's own work,
@@ -1432,7 +1466,7 @@ func (n *Node) startLocked(ctx context.Context) error {
 	// without the feature a MaxPathsPerInvoke above one fails the node's
 	// start, with it a limit of one is logged.
 	if err := n.checkDataModelTest(); err != nil {
-		return err
+		return nil, err
 	}
 	// The root's and the Aggregator's live PartsList are the bridge's own
 	// (bridge.Bridge.Start installs both providers).
@@ -1452,7 +1486,7 @@ func (n *Node) startLocked(ctx context.Context) error {
 	if err := n.br.Start(ctx); err != nil {
 		n.markDevicesLive(false)
 		n.callbacks.Stop()
-		return fmt.Errorf("node: bridge start: %w", err)
+		return nil, fmt.Errorf("node: bridge start: %w", err)
 	}
 	// The goroutines New leaves unstarted (ADR 0026 principle 5): the
 	// subscription engine, the session, PASE and CASE reapers — all
@@ -1467,7 +1501,9 @@ func (n *Node) startLocked(ctx context.Context) error {
 	if n.agg != nil {
 		n.agg.setStarted()
 	}
-	n.startGroupSender()
+	if err := n.startGroupSender(); err != nil {
+		incomplete = append(incomplete, err)
+	}
 	n.startHealthProbe()
 
 	n.root.DiagnosticLogs.AttachProvider(ringLogs{n.diagRing})
@@ -1503,6 +1539,7 @@ func (n *Node) startLocked(ctx context.Context) error {
 	fabrics, err := n.st.ListFabrics(ctx)
 	if err != nil {
 		n.logger.Warn("fabrics.list_failed", slog.Any("err", err))
+		incomplete = append(incomplete, fmt.Errorf("node: list the stored fabrics: %w; the node is not opened for commissioning", err))
 	}
 	stored := len(fabrics)
 	// A node with stored fabrics starts commissioned — marked from this
@@ -1512,7 +1549,8 @@ func (n *Node) startLocked(ctx context.Context) error {
 	// only on a node already marked commissioned; marking it at the end
 	// would mark it again from this stale count.
 	n.commissioned.Store(err == nil && stored > 0)
-	loaded := n.loadStoredFabrics(ctx, fabrics)
+	loaded, failed := n.loadStoredFabrics(ctx, fabrics)
+	incomplete = append(incomplete, failed...)
 	// The operational resolver is attached before anything that reaches a
 	// peer: the former subscriptions, an ICD check-in, a CASE initiator.
 	n.attachOperationalResolver()
@@ -1534,7 +1572,9 @@ func (n *Node) startLocked(ctx context.Context) error {
 	if ts := n.root.TimeSynchronization; ts != nil {
 		ts.Start(n.life) //nolint:contextcheck // the time client runs for the node's lifetime, not the call's
 	}
-	n.startICD(ctx)
+	if err := n.startICD(ctx); err != nil {
+		incomplete = append(incomplete, err)
+	}
 	// The Binding servers register their entries once the node is online
 	// and its CASE identities are loaded (BindingManager.ts:65-78: the
 	// queue flushes on the node's online event).
@@ -1560,8 +1600,9 @@ func (n *Node) startLocked(ctx context.Context) error {
 		n.logger.Error("commissioning.no_fabric_loaded",
 			slog.Int("stored_fabrics", stored),
 			slog.String("hint", "every stored fabric failed to load its CASE identity; the node is not opened for commissioning"))
+		incomplete = append(incomplete, fmt.Errorf("node: none of the %d stored fabrics loaded its CASE identity; the node is not opened for commissioning", stored))
 	}
-	return nil
+	return incomplete, nil
 }
 
 // Stop takes the node offline and releases what New and Start began, in
@@ -1579,8 +1620,12 @@ func (n *Node) startLocked(ctx context.Context) error {
 // when the bridge did not stop (a bridge Start or Stop the host runs
 // itself held it until ctx ended, or a Start of the node's own was still
 // running when ctx ended), and then the node is not stopped yet: it keeps
-// its store and the next Stop finishes the work. Start is refused from the
-// first Stop on.
+// its store and the next Stop finishes the work; or when the bridge
+// stopped with a bounded wait cut short ([ErrStopIncomplete]), and then
+// the node is stopped, but a store it opened for [Store].Path stays open —
+// a handler of the run may still write to it — which the error says, and
+// the next Stop closes it (review #109). Start is refused from the first
+// Stop on.
 func (n *Node) Stop(ctx context.Context) error {
 	if err := n.enterLifecycle(ctx); err != nil {
 		return err
@@ -1619,6 +1664,9 @@ func (n *Node) leaveLifecycle() { <-n.lifecycle }
 // R2-P1-dr-req-01).
 func (n *Node) stopLocked(ctx context.Context) error {
 	if n.stopped {
+		// A store an incomplete stop left open closes now: the host
+		// asked again.
+		n.closeOwnedDB()
 		return nil
 	}
 	// The stop is work in hand of the node's in-flight group but for the
@@ -1635,8 +1683,9 @@ func (n *Node) stopLocked(ctx context.Context) error {
 	if err := n.root.GeneralCommissioning.Close(ctx); err != nil {
 		return fmt.Errorf("node: %w", err)
 	}
-	if err := n.br.Stop(ctx); err != nil {
-		return fmt.Errorf("node: bridge stop: %w", err)
+	brErr := n.br.Stop(ctx)
+	if brErr != nil && !errors.Is(brErr, bridge.ErrStopIncomplete) {
+		return fmt.Errorf("node: bridge stop: %w", brErr)
 	}
 	n.stopped = true
 	// The devices are unbound once no controller reaches them: each
@@ -1651,6 +1700,16 @@ func (n *Node) stopLocked(ctx context.Context) error {
 	n.keeperWG.Wait()
 	// A nonvolatile change the store refused is written once more.
 	n.nonVolatile.stop(ctx)
+	if brErr != nil {
+		// The bridge stopped, but a wait of its teardown was cut short: a
+		// handler of the run may still write to the store, so a store the
+		// node opened stays open until the next Stop, and the error says
+		// so instead of closing it under that handler.
+		if n.ownedDB != nil && !n.keepOwnedDB {
+			return fmt.Errorf("node: bridge stop: %w; the store stays open until the next Stop", brErr)
+		}
+		return fmt.Errorf("node: bridge stop: %w", brErr)
+	}
 	n.closeOwnedDB()
 	return nil
 }
@@ -1773,7 +1832,11 @@ func newCallbackQueue(clk clock.Clock, log *slog.Logger) *serialqueue.Queue {
 // describes, and Run returns its error.
 func (n *Node) Run(ctx context.Context) error {
 	if err := n.Start(ctx); err != nil {
-		return errors.Join(err, n.boundedStop(ctx))
+		if !errors.Is(err, ErrStartIncomplete) {
+			return errors.Join(err, n.boundedStop(ctx))
+		}
+		// The node runs degraded; the host of Run sees it in the log.
+		n.logger.Warn("node.start_incomplete", slog.Any("err", err))
 	}
 	<-ctx.Done()
 	return n.boundedStop(ctx)

@@ -5,6 +5,7 @@ package node_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -32,7 +33,8 @@ func startWithAnnouncedPendingAdd(t *testing.T, register func(*node.Node)) (n *n
 	cfg.Store.Credentials = counting
 	n = newNode(t, cfg)
 	register(n)
-	if err := n.Start(context.Background()); err != nil {
+	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+	if err := n.Start(context.Background()); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 		t.Fatalf("Start: %v", err)
 	}
 	if _, err := db.Exec(`UPDATE matter_fabrics SET pending = ? WHERE fabric_index = ?`, store.FabricPendingAdd, seeded.FabricIndex); err != nil {

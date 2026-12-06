@@ -560,8 +560,8 @@ func (b *Bridge) untrackBLEReceiver(r *connReceiver) {
 // its handlers in flight are waited for, so none of them writes into a
 // store the host closes or erases after Stop. Stop calls it after the
 // handler context was cancelled, so a handler that honours it ends
-// promptly.
-func (b *Bridge) waitBLEHandlers(ctx context.Context) {
+// promptly. It returns an error when ctx ended first.
+func (b *Bridge) waitBLEHandlers(ctx context.Context) error {
 	b.ble.mu.Lock()
 	rs := make([]*connReceiver, 0, len(b.ble.receivers))
 	for r := range b.ble.receivers {
@@ -569,7 +569,7 @@ func (b *Bridge) waitBLEHandlers(ctx context.Context) {
 	}
 	b.ble.mu.Unlock()
 	if len(rs) == 0 {
-		return
+		return nil
 	}
 	done := make(chan struct{})
 	go func() {
@@ -579,11 +579,11 @@ func (b *Bridge) waitBLEHandlers(ctx context.Context) {
 			r.wait()
 		}
 	}()
-	select {
-	case <-done:
-	case <-ctx.Done():
-		b.logger.Warn("matter.bridge.stop.ble_handlers_timeout", slog.Any("err", ctx.Err()))
+	if closedBefore(ctx, done) {
+		return nil
 	}
+	b.logger.Warn("matter.bridge.stop.ble_handlers_timeout", slog.Any("err", ctx.Err()))
+	return fmt.Errorf("bridge: BLE handlers: %w", ctx.Err())
 }
 
 // acceptBLE is the GATT service's accept: one central at a time, its BTP

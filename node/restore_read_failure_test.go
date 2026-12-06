@@ -91,7 +91,8 @@ func TestBridgedRestoreReadFailureFailsTheAssembly(t *testing.T) {
 				t.Fatalf("Start with the read of %s failing: %v, want the store's error", prefix+key, err)
 			}
 			st.refuseRead.Store(false)
-			if err := n.Start(ctx); err != nil {
+			// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+			if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 				t.Fatalf("Start after the store recovered: %v", err)
 			}
 			if v, ok, err := mem.GetSetting(ctx, prefix+key); err != nil || !ok || v != stored {

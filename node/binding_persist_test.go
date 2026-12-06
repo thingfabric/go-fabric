@@ -5,6 +5,7 @@ package node_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -38,7 +39,8 @@ func TestNodeBindingPersisted(t *testing.T) {
 		if err := n.Aggregator().Add(ctx, sw); err != nil {
 			t.Fatal(err)
 		}
-		if err := n.Start(ctx); err != nil {
+		// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+		if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 			t.Fatal(err)
 		}
 		b, _ := sw.Binding().Underlying().(*mattercore.Binding)

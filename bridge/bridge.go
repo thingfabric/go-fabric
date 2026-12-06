@@ -320,6 +320,14 @@ var (
 	// bridge is not restarted; a host builds a new one. Its commissioning
 	// window's opens return it too once Stop has stopped the window.
 	ErrStopped = errors.New("bridge: stopped")
+	// ErrStopIncomplete is returned, joined with each wait's error, by a
+	// [Bridge.Stop] that tore the run down but whose bounded waits — the
+	// serve loops and their handlers, the BLE handlers, the ACK pump, the
+	// BDX responders — ended before what they waited for: a goroutine of
+	// the run may still be running. The bridge is stopped all the same; a
+	// host that closes or erases a store the handlers write decides
+	// knowing that.
+	ErrStopIncomplete = errors.New("bridge: stop incomplete: a goroutine of the run may still be running")
 	// ErrOpenListenerWithTCP is returned by [New] for a [Config] with both
 	// OpenListener and TCP.Incoming: the TCP listener binds the UDP
 	// socket's port, which a listener the host opened does not give it.
@@ -2535,12 +2543,14 @@ func (b *Bridge) AttachAggregatorPartsListProvider(provider func() []datatype.En
 // R2-P6-fsm-0605). The bridge is single-run:
 // from the first Stop on, [Bridge.Start] returns [ErrStopped].
 // A Stop that overlaps a Start waits for it, until ctx ends, and then
-// stops its run; only that wait can make Stop return an error, and then
-// it has torn nothing down. A Stop with a context already done when no
-// Start or Stop is running tears the run down all the same and cuts
-// short only the waits ctx bounds.
+// stops its run; when that wait ends first Stop returns its error and has
+// torn nothing down. A Stop with a context already done when no Start or
+// Stop is running tears the run down all the same and cuts short only the
+// waits ctx bounds; a wait cut short — by ctx or by its own budget —
+// makes Stop return [ErrStopIncomplete] joined with the wait's error,
+// after the whole teardown ran (review #109).
 //
-//nolint:funlen // one teardown sequence; its order is the contract, and split up it is no longer visible in one place
+//nolint:funlen,gocyclo // one teardown sequence; its order is the contract, and split up it is no longer visible in one place
 func (b *Bridge) Stop(ctx context.Context) error {
 	// A Start still running finishes first; Stop then stops its run
 	// (review II, R2-P1-req2-05). No Start is let in from here on.
@@ -2634,9 +2644,15 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	if tcpListener != nil {
 		_ = tcpListener.Close()
 	}
-	b.waitServeStopped(ctx, listener, tcpListener, done, tcpDone)
-	b.waitBLEHandlers(ctx)
-	b.waitPumpStopped(pumpDone)
+	// Each bounded wait that ends before what it waits for is reported:
+	// the teardown goes on, and Stop returns ErrStopIncomplete with it.
+	incomplete := b.waitServeStopped(ctx, listener, tcpListener, done, tcpDone)
+	if err := b.waitBLEHandlers(ctx); err != nil {
+		incomplete = append(incomplete, err)
+	}
+	if err := b.waitPumpStopped(pumpDone); err != nil {
+		incomplete = append(incomplete, err)
+	}
 
 	// The host's notifiers are detached once nothing is served: a value
 	// change no longer marks paths dirty on a stopped engine or emits
@@ -2652,6 +2668,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// context the cancel above ended; it is gone before Stop returns.
 	if !b.waitBDXResponders(ctx) {
 		b.logger.Warn("matter.bridge.stop.bdx_responder_timeout", slog.Any("err", ctx.Err()))
+		incomplete = append(incomplete, fmt.Errorf("bridge: BDX responders: %w", ctx.Err()))
 	}
 
 	b.closeAdvertiser() //nolint:contextcheck // shutdown path: each withdraw runs on a fresh timeout ctx, not the cancelled serve ctx
@@ -2672,6 +2689,9 @@ func (b *Bridge) Stop(ctx context.Context) error {
 
 	b.stopCommissioningWindow()
 
+	if len(incomplete) > 0 {
+		return errors.Join(append([]error{ErrStopIncomplete}, incomplete...)...)
+	}
 	return nil
 }
 
@@ -2765,31 +2785,46 @@ func (b *Bridge) flushSubscriptionsForShutdown(ctx context.Context) {
 // (the TCP one's connection readers and close notifications too), so no
 // cluster server or host port still runs once [Bridge.Stop] returns (the
 // handler context was cancelled before, so a handler that honours it
-// ends promptly).
-func (b *Bridge) waitServeStopped(ctx context.Context, listener *udp.Listener, tcpListener *tcp.Listener, done, tcpDone <-chan struct{}) {
-	if done != nil {
-		select {
-		case <-done:
-		case <-ctx.Done():
-			b.logger.Warn("matter.bridge.stop.serve_timeout", slog.Any("err", ctx.Err()))
-		}
+// ends promptly). It returns one error per wait ctx ended first.
+func (b *Bridge) waitServeStopped(ctx context.Context, listener *udp.Listener, tcpListener *tcp.Listener, done, tcpDone <-chan struct{}) []error {
+	var incomplete []error
+	if done != nil && !closedBefore(ctx, done) {
+		b.logger.Warn("matter.bridge.stop.serve_timeout", slog.Any("err", ctx.Err()))
+		incomplete = append(incomplete, fmt.Errorf("bridge: UDP serve loop: %w", ctx.Err()))
 	}
 	if listener != nil {
 		if err := listener.WaitIdle(ctx); err != nil {
 			b.logger.Warn("matter.bridge.stop.handlers_timeout", slog.Any("err", err))
+			incomplete = append(incomplete, fmt.Errorf("bridge: UDP handlers: %w", err))
 		}
 	}
-	if tcpDone != nil {
-		select {
-		case <-tcpDone:
-		case <-ctx.Done():
-			b.logger.Warn("matter.bridge.stop.tcp_serve_timeout", slog.Any("err", ctx.Err()))
-		}
+	if tcpDone != nil && !closedBefore(ctx, tcpDone) {
+		b.logger.Warn("matter.bridge.stop.tcp_serve_timeout", slog.Any("err", ctx.Err()))
+		incomplete = append(incomplete, fmt.Errorf("bridge: TCP serve loop: %w", ctx.Err()))
 	}
 	if tcpListener != nil {
 		if err := tcpListener.WaitIdle(ctx); err != nil {
 			b.logger.Warn("matter.bridge.stop.tcp_handlers_timeout", slog.Any("err", err))
+			incomplete = append(incomplete, fmt.Errorf("bridge: TCP handlers: %w", err))
 		}
+	}
+	return incomplete
+}
+
+// closedBefore waits, bounded by ctx, for ch to close and reports whether
+// it did; a ch closed already counts as closed whatever ctx's state, so a
+// Stop with a done context does not report a wait it did not need.
+func closedBefore(ctx context.Context, ch <-chan struct{}) bool {
+	select {
+	case <-ch:
+		return true
+	default:
+	}
+	select {
+	case <-ch:
+		return true
+	case <-ctx.Done():
+		return false
 	}
 }
 
@@ -3022,16 +3057,19 @@ func (b *Bridge) udpConn(src *net.UDPAddr) *udp.Conn {
 // Without this, a slow serve-loop teardown burns the entire ctx and the
 // pump select falls through immediately while the goroutine is still
 // alive — that's the leak the original "Same context" branch was hiding.
-func (b *Bridge) waitPumpStopped(pumpDone chan struct{}) {
+// It returns an error when the grace ended first.
+func (b *Bridge) waitPumpStopped(pumpDone chan struct{}) error {
 	if pumpDone == nil {
-		return
+		return nil
 	}
 	pumpStopCtx, pumpStopCancel := clock.WithTimeout(context.Background(), b.clk(), pumpStopGrace)
 	defer pumpStopCancel()
 	select {
 	case <-pumpDone:
+		return nil
 	case <-pumpStopCtx.Done():
 		b.logger.Warn("matter.bridge.stop.pump_timeout", slog.Duration("grace", pumpStopGrace))
+		return fmt.Errorf("bridge: ACK pump not stopped within %v: %w", pumpStopGrace, pumpStopCtx.Err())
 	}
 }
 

@@ -5,6 +5,7 @@ package node_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -60,7 +61,8 @@ func (s *requestorACLSite) start(rc *node.WebRTCRequestorConfig) *node.Node {
 	if err := n.Aggregator().Add(ctx, ctl); err != nil {
 		s.t.Fatal(err)
 	}
-	if err := n.Start(ctx); err != nil {
+	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+	if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 		s.t.Fatal(err)
 	}
 	return n
@@ -162,7 +164,8 @@ func TestWebRTCRequestorACLOnEndpointAddedAfterStart(t *testing.T) {
 	cfg := s.cfg()
 	cfg.WebRTCRequestor = &node.WebRTCRequestorConfig{GrantFabric: func(node.FabricInfo) bool { return true }}
 	n := newNode(t, cfg)
-	if err := n.Start(ctx); err != nil {
+	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+	if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })

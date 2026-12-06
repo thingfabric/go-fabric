@@ -4,6 +4,7 @@
 package node
 
 import (
+	"fmt"
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/groups"
@@ -25,15 +26,18 @@ const groupSendAddr = "[::]:0"
 // GroupSession.ts:185-195 at db021da0). matter.js sends from its
 // operational socket; the bridge keeps that socket to itself, so the node
 // sends from one of its own. Without IPv6 no socket opens, and Sender
-// answers groups.ErrNoInterface. Called by Start with the lifecycle slot held.
-func (n *Node) startGroupSender() {
+// answers groups.ErrNoInterface, and the error is returned for
+// [Node.Start]'s [ErrStartIncomplete]. Called by Start with the lifecycle
+// slot held.
+func (n *Node) startGroupSender() error {
 	l, err := udp.New(udp.Config{LocalAddr: groupSendAddr, Logger: n.logger})
 	if err != nil {
 		n.logger.Warn("matter.groups.send_socket", slog.Any("err", err))
-		return
+		return fmt.Errorf("node: the group send socket: %w", err)
 	}
 	n.groupTx = l
 	n.groups.SetTransport(l)
+	return nil
 }
 
 // stopGroupSender detaches and closes the group send socket. Called by
