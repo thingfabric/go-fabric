@@ -47,8 +47,6 @@ import (
 	"testing"
 	"time"
 
-	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
-
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
@@ -288,7 +286,7 @@ func (p *ocuPair) setBreadcrumb(v uint64) {
 // device rolls back the pending NOC.
 func (p *ocuPair) expireFailsafe(ctx context.Context) {
 	ctx = im.WithFabricFilter(ctx, true, p.fabricIndex())
-	if _, err := p.gc().MatterInvoke(ctx, gencomm.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{}); err != nil {
+	if _, err := p.gc().MatterInvoke(ctx, gencomm.CmdArmFailSafe, gencomm.ArmFailSafeRequest{}); err != nil {
 		p.t.Error(err)
 	}
 }
