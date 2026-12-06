@@ -269,6 +269,7 @@ var floors = []packageFloor{
 		why:          "declaration-only seam: a function variable node installs from its init, so the package holds no statement a test could execute",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/idvalue", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/paritytest", min: 97},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/sealseam",

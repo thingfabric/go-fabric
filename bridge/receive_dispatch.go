@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -456,7 +457,7 @@ func (b *Bridge) replyChunkLeg(ctx context.Context, op string, src net.Addr, req
 			return 0, nil
 		},
 		done:       ctx.Done(),
-		beforeWait: func() { leaveSessionOrder(ctx) }, // the answer arrives on this session
+		beforeWait: func() { sessionturn.Leave(ctx) }, // the answer arrives on this session
 	}
 }
 

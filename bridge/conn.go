@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -643,7 +644,7 @@ func (b *Bridge) receive(ctx context.Context, buf []byte, c transport.Conn) erro
 // carries the release of the connection's turn, as the ordered UDP
 // handler's carries the session's (session_order.go).
 func (b *Bridge) handleTCPMessage(c *tcp.Conn, msg []byte, release func()) {
-	ctx := context.WithValue(b.handlerContext(), sessionTurnKey{}, release)
+	ctx := sessionturn.With(b.handlerContext(), release)
 	_ = b.receive(ctx, msg, c)
 }
 

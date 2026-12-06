@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
@@ -719,7 +720,7 @@ func (r *connReceiver) deliver(msg []byte) {
 		}
 		// As handleTCPMessage: the dispatch context carries the release of
 		// the connection's turn.
-		ctx := context.WithValue(r.b.handlerContext(), sessionTurnKey{}, release)
+		ctx := sessionturn.With(r.b.handlerContext(), release)
 		_ = r.b.receive(ctx, msg, r.conn)
 	}()
 }

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	booleanstate "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 
 	clusterpkg "thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/measurement"
@@ -2256,7 +2257,7 @@ func (b *Bridge) subscribeWith(
 	// replaces it, its session's close.
 	abort := b.primingAbort(subID)
 	defer b.forgetPrimingAbort(subID, abort)
-	leaveSessionOrder(ctx)
+	sessionturn.Leave(ctx)
 	if err := b.streamPrimingChunks(ctx, abort, src, requestHdr, proto, subID, chunker); err != nil {
 		b.abandonPrimingSubscription(subID)
 		return err

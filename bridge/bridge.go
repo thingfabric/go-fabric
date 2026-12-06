@@ -299,6 +299,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -1939,7 +1940,7 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 		return
 	}
 	if invoking := mattercore.InvokeSessionIDFromContext(ctx); invoking != 0 && m.CountBySession()[invoking] > 0 {
-		leaveSessionOrder(ctx)
+		sessionturn.Leave(ctx)
 	}
 	m.FlushFabric(ctx, fabricIndex, 0)
 }
