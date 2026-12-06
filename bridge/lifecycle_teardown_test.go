@@ -321,7 +321,7 @@ func TestFailedStartTakesItsAssemblyBack(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	q := &quiesceCounter{}
-	b.AttachRootClusters([]contract.ClusterServer{q})
+	mustAttachRoot(t, b, []contract.ClusterServer{q})
 	b.SetDeviceTypeValidation(endpoint.DeviceTypeValidationWarn)
 	if err := b.Start(context.Background()); err == nil {
 		t.Fatal("Start on an unresolvable address succeeded")

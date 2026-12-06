@@ -25,7 +25,7 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.AttachRootClusters([]contract.ClusterServer{bi})
+		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 
 		got := b.IncreaseConfigurationVersion("ccu1", "MANYTMP")
 		if len(got.Bridged) != 30 {
@@ -64,7 +64,7 @@ func TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.AttachRootClusters([]contract.ClusterServer{bi})
+		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 
 		got := b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) {
 			if raised := c.IncreaseConfigurationVersion("ccu1", "MANYTMP"); len(raised) != 30 {
@@ -99,7 +99,7 @@ func TestIncreaseEndpointConfigurationVersionRaisesOneEndpoint(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.AttachRootClusters([]contract.ClusterServer{bi})
+		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 		target := b.Topology().Bridged()[3]
 		got := b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) {
 			if v, ok := c.IncreaseEndpointConfigurationVersion(target.ID); !ok || v != 2 {

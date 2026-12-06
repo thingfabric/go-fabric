@@ -90,7 +90,7 @@ func TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		srv := &turningBadW2B10{}
 		b, nw := newStartedBridgeNet(t)
-		b.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, b, []contract.ClusterServer{srv})
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}

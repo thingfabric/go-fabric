@@ -1341,13 +1341,18 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.Endpoi
 // wireCommissioned has the root's GeneralCommissioning end the
 // commissioning window after a successful CommissioningComplete, as matter.js
 // DeviceCommissioner does on failsafeContext.commissioned. Wired from
-// whichever of AttachRootClusters / AttachCommissioningWindow comes second.
+// whichever of AttachRootClusters / AttachCommissioningWindow comes second;
+// AttachRootClusters refused a GeneralCommissioning server without
+// [contract.GeneralCommissioningServer] before it got here.
 func wireCommissioned(servers []contract.ClusterServer, w *CommissioningWindow) {
 	if w == nil {
 		return
 	}
 	for _, s := range servers {
-		if gc, ok := s.(contract.CommissioningWindowServer); ok {
+		if s.MatterClusterID() != generalCommissioningClusterID {
+			continue
+		}
+		if gc, ok := s.(contract.GeneralCommissioningServer); ok {
 			gc.SetOnCommissioned(w.EndCommissioning)
 			// ArmFailSafe over CASE answers BusyWithOtherAdmin while a
 			// window is open and the fail-safe is not armed: matter.js

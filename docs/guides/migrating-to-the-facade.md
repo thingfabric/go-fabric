@@ -65,7 +65,7 @@ give the reasons. The routes a host meets most:
 | a `cluster/wire` identifier or request type, a second name in `cluster/pump`, `alarm`, `fan`, `onoff`, `modebase` | the identifier of `cluster/spec/<cluster>`; a server takes the generated request (`lvldef.MoveToLevelRequest{…}`), not a tag map |
 | `wire.NewAdministratorCommissioning`, `wire.WindowController`, `wire.OpenWindowParams` … | the same names in `cluster/core` |
 | `core.ArmFailSafeRequest`, `core.AddNOCRequest`, `core.KeySetWriteRequest` and the other `cluster/core` request structs | the generated requests (`gencommdef.ArmFailSafeRequest`, `opcredsdef.AddNocRequest`, `gkmdef.KeySetWriteRequest`, …) |
-| `bridge.Bridge.FailSafeExpired`, a host GeneralCommissioning server the bridge asserted on | the server implements `contract.FailSafeServer`; `AttachRootClusters` refuses one that does not |
+| `bridge.Bridge.FailSafeExpired`, a host GeneralCommissioning server the bridge asserted on | the server implements `contract.GeneralCommissioningServer` (the fail-safe's and the completion's PASE session closers, the attempt tracker, the window's end and state); `AttachRootClusters` refuses one that does not, and attaches nothing |
 
 ## Moved after v0.33.0: the server runtime to `cluster/specserver`
 

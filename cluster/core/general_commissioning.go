@@ -170,6 +170,10 @@ type GeneralCommissioning struct {
 	// CommissioningComplete; the bridge wires it (bridge.AttachRootClusters
 	// / AttachCommissioningWindow), separately from the host's hook.
 	onCommissioned func()
+	// completeSessionCloser clears the PASE sessions after a successful
+	// CommissioningComplete
+	// ([GeneralCommissioning.SetCommissioningCompleteSessionCloser]).
+	completeSessionCloser func()
 	// onFailSafeExpiry is the host's expiry hook with the fail-safe's
 	// arming and adding fabrics ([GeneralCommissioning.SetOnFailSafeExpiry]).
 	onFailSafeExpiry func(ctx context.Context, e FailSafeExpiry)
@@ -527,6 +531,18 @@ func (g *GeneralCommissioning) SetOnCommissioned(fn func()) {
 	g.mu.Unlock()
 }
 
+// SetCommissioningCompleteSessionCloser wires what clears the PASE sessions
+// open after a successful CommissioningComplete — step 4 of the
+// commissioning's completion — at once and before the response goes out,
+// after the commissioned hook ([GeneralCommissioning.SetOnCommissioned]).
+// The bridge wires it ([bridge.Bridge.AttachRootClusters]). Pass nil to
+// detach.
+func (g *GeneralCommissioning) SetCommissioningCompleteSessionCloser(fn func()) {
+	g.mu.Lock()
+	g.completeSessionCloser = fn
+	g.mu.Unlock()
+}
+
 // SetOnCommissioningComplete replaces the commissioning-complete hook after
 // construction. It runs after a successful CommissioningComplete has
 // committed ([GeneralCommissioning.SetFailSafeCommit]) and disarmed the
@@ -557,8 +573,7 @@ func (g *GeneralCommissioning) SetIsCommissioningWindowOpen(fn func() bool) {
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer                  = (*GeneralCommissioning)(nil)
-	_ contract.FailSafeServer                 = (*GeneralCommissioning)(nil)
-	_ contract.CommissioningWindowServer      = (*GeneralCommissioning)(nil)
+	_ contract.GeneralCommissioningServer     = (*GeneralCommissioning)(nil)
 	_ contract.ClusterCommandLister           = (*GeneralCommissioning)(nil)
 	_ contract.ClusterDataVersion             = (*GeneralCommissioning)(nil)
 	_ contract.ClusterCommandInvokePrivilege  = (*GeneralCommissioning)(nil)
@@ -697,7 +712,16 @@ func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.
 	g.logger().Info("matter.gencomm.cmd",
 		slog.String("command_name", cmdName),
 		slog.String("command", fmt.Sprintf("0x%02X", cmdID)))
-	resp, err := g.dispatchCmd(ctx, cmdID, fields)
+	var (
+		resp      any
+		err       error
+		completed func()
+	)
+	if cmdID == gencommCmdCommissioningComplete {
+		resp, completed, err = g.handleCommissioningComplete(ctx)
+	} else {
+		resp, err = g.dispatchCmd(ctx, cmdID, fields)
+	}
 	if err != nil {
 		g.logger().Warn("matter.gencomm.cmd_err",
 			slog.String("command_name", cmdName),
@@ -706,6 +730,19 @@ func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.
 		g.logger().Info("matter.gencomm.cmd_ok",
 			slog.String("command_name", cmdName),
 			slog.String("response_type", fmt.Sprintf("%T", resp)))
+	}
+	// A successful CommissioningComplete's completion — the host's hook,
+	// the window's end, the PASE sessions' close — runs after the command
+	// logged its success and before the response goes out: the reference
+	// daemon's log then reads in the order a commissioning runs
+	// (CommissioningComplete answered OK, then
+	// matter.session.pase_close reason=commissioning_complete), the order
+	// TC-DD-3.5 steps 14 and 15 read it in (internal/chiptool,
+	// caseDD35). Run inside the handler, the close logged before cmd_ok,
+	// and step 15, which reads on from step 14's line, missed it
+	// (chip-tool run 47657946577).
+	if completed != nil {
+		completed()
 	}
 	return resp, err
 }
@@ -716,8 +753,6 @@ func (g *GeneralCommissioning) dispatchCmd(ctx context.Context, cmdID datatype.C
 		return g.handleArmFailSafe(ctx, fields)
 	case gencommCmdSetRegulatoryConfig:
 		return g.handleSetRegulatoryConfig(fields)
-	case gencommCmdCommissioningComplete:
-		return g.handleCommissioningComplete(ctx)
 	case gencommdef.CmdSetTcAcknowledgements:
 		if g.tc != nil {
 			return g.handleSetTCAcknowledgements(ctx, fields)
@@ -1173,7 +1208,10 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 	return SetRegulatoryConfigResponse{ErrorCode: CommissioningErrorOK}, nil
 }
 
-func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) (any, error) {
+// handleCommissioningComplete answers CommissioningComplete; completed,
+// non-nil on success, is what completes the commissioning — the caller
+// runs it after logging the answer and before the response goes out.
+func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) (resp any, completed func(), err error) {
 	// The durable commit holds off what it must not interleave with — the
 	// NOC commands, RemoveFabric, the fail-safe's rollback — before this
 	// cluster's lock is taken, so the lock order is the commit's, then
@@ -1197,24 +1235,17 @@ func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) 
 		return g.failSafeCommit, nil
 	}()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var (
-		resp  any
-		hooks func()
-	)
 	complete := func(commit func(ctx context.Context) error) {
-		resp, hooks, err = g.completeCommissioning(ctx, commit)
+		resp, completed, err = g.completeCommissioning(ctx, commit)
 	}
 	if commitFn != nil {
 		commitFn(ctx, complete)
 	} else {
 		complete(nil)
 	}
-	if hooks != nil {
-		hooks()
-	}
-	return resp, err
+	return resp, completed, err
 }
 
 // completeCommissioning is CommissioningComplete under the durable
@@ -1341,6 +1372,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	g.dataVersion.Bump()
 	hook := chainFabricHooks(g.facadeOnCommissioningComplete, g.onCommissioningComplete)
 	commissioned := g.onCommissioned
+	closePASE := g.completeSessionCloser
 	// The hooks run without the lock — they may take arbitrary locks
 	// (commissioning window mutex, mDNS unpublish, …) — and after the
 	// commit's hold is released.
@@ -1360,19 +1392,19 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		}
 		// Step 4 of the commissioning's completion: the PASE sessions
 		// still established are cleared, at once and before the response
-		// goes out, after the window ended (onCommissioned above) — the
-		// server calls the session's owner through the command's context
-		// (contract.CommissioningSession).
+		// goes out, after the window ended (onCommissioned above) — through
+		// the closer the bridge wired
+		// (contract.GeneralCommissioningServer).
 		//
 		// Mirrors matter.js packages/protocol/src/common/FailsafeContext.ts:138-160
-		// at b25ed960 (completeCommission), which
+		// at db91886c (completeCommission), which
 		// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:255
 		// awaits before :268 builds the response. Its step 4 at :156-157 ("The
 		// Secure Session Context of any PASE session still established at the
 		// Server SHALL be cleared") calls :191-196 (closePaseSession →
 		// initiateForceClose, no current exchange).
-		if s := contract.CommissioningSessionFromContext(ctx); s != nil {
-			s.ClosePASESessions()
+		if closePASE != nil {
+			closePASE()
 		}
 	}, nil
 }

@@ -176,7 +176,7 @@ func newSecureHarnessWith(t *testing.T, setup func(st *store.Store, fabric datat
 	b, n := newStartedBridgeWithSnapshotterNet(t, snap)
 	b.AttachACLLister(st)
 	if roots != nil {
-		b.AttachRootClusters(roots)
+		mustAttachRoot(t, b, roots)
 	}
 	if err := b.Reassemble(context.Background()); err != nil {
 		t.Fatalf("Reassemble: %v", err)

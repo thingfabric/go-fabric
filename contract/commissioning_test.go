@@ -13,8 +13,7 @@ import (
 
 type nopSession struct{}
 
-func (nopSession) AdoptFabric(datatype.FabricIndex) {}
-func (nopSession) ClosePASESessions()               {}
+func (nopSession) AdoptFabric(datatype.FabricIndex) error { return nil }
 
 // TestCommissioningSessionTravelsInTheContext: what the dispatcher stamps
 // a server reads back; a nil session stamps nothing, and a context

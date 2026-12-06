@@ -610,7 +610,7 @@ func TestAttachRootClusters_WithStartedBridge_TopologyPath(t *testing.T) {
 		// After Start, b.topology is non-nil (initial Reassemble ran).
 		// Attaching clusters must not panic and must update the root endpoint.
 		c := &noopCluster{id: 0x0028}
-		b.AttachRootClusters([]contract.ClusterServer{c})
+		mustAttachRoot(t, b, []contract.ClusterServer{c})
 		// A second call exercises the overwrite path.
 		b.AttachRootClusters(nil)
 	})
@@ -644,3 +644,14 @@ func (n *noopCluster) MatterInvoke(_ context.Context, _ datatype.CommandID, _ an
 	return nil, nil
 }
 func (n *noopCluster) MatterReportable() []datatype.AttributeID { return nil }
+
+// mustAttachRoot attaches servers as the root's cluster servers and fails
+// the test when the bridge refuses them: a fixture whose server lost a
+// capability would otherwise leave the root empty and the test checking
+// nothing (review of PR A, L6).
+func mustAttachRoot(t testing.TB, b *Bridge, servers []contract.ClusterServer) {
+	t.Helper()
+	if err := b.AttachRootClusters(servers); err != nil {
+		t.Fatalf("AttachRootClusters: %v", err)
+	}
+}

@@ -25,7 +25,7 @@ import (
 // AddNOC adopted onto a fabric included — at once outside an interaction,
 // after the response inside one on the PASE session (ArmFailSafe with
 // expiry 0 over PASE; over CASE at once, bridge/pase_close_rollback_test.go). The close is
-// the bridge's (its contract.FailSafeServer closer, wired into the root's
+// the bridge's (its contract.GeneralCommissioningServer closer, wired into the root's
 // GeneralCommissioning by AttachRootClusters); the facade adds nothing to
 // it. bridge/pase_close_failsafe_expiry_test.go holds the same without the
 // facade, on the fail-safe's timer too.

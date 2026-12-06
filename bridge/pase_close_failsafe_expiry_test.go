@@ -79,7 +79,7 @@ func newFailSafeRig(t *testing.T) *failSafeRig {
 		t.Fatal(err)
 	}
 	r.gc = gc
-	r.b.AttachRootClusters([]contract.ClusterServer{gc})
+	mustAttachRoot(t, r.b, []contract.ClusterServer{gc})
 	r.reg = newSessionListingRegistry(
 		operational.SessionInfo{SessionID: failSafeRigPASE, FabricIndex: 1, IsPASE: true},
 		operational.SessionInfo{SessionID: datatype.SessionID(failSafeRigCASE), FabricIndex: 1},

@@ -144,7 +144,7 @@ func onTimeBridge(t *testing.T) (*Bridge, *storeServer, *memnet.Network) {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
 	srv := &storeServer{id: 0x0006, vals: map[datatype.AttributeID]any{0x4001: uint16(0)}}
-	b.AttachRootClusters([]contract.ClusterServer{srv})
+	mustAttachRoot(t, b, []contract.ClusterServer{srv})
 	return b, srv, nw
 }
 
@@ -295,7 +295,7 @@ func TestSecondTimedRequestParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
-		b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x003C}})
+		mustAttachRoot(t, b, []contract.ClusterServer{&noopCluster{id: 0x003C}})
 		p := newIMPeer(t, b, nw)
 		const x = 0x4201
 		p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
@@ -426,7 +426,7 @@ func TestNonInitiatorRequestIgnoredParity(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		srv := &countingInvokeServer{id: 0x0006}
-		b.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, b, []contract.ClusterServer{srv})
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
 		p := newIMPeer(t, b, nw)
 		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true})

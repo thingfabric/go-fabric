@@ -44,7 +44,7 @@ func TestSubscribeAdmittedAtTheQuotaLogsNoRefusal(t *testing.T) {
 			defer stopCancel()
 			_ = b.Stop(stopCtx)
 		})
-		b.AttachRootClusters([]contract.ClusterServer{&panickingOnRead{}})
+		mustAttachRoot(t, b, []contract.ClusterServer{&panickingOnRead{}})
 		if err := b.Reassemble(ctx); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}

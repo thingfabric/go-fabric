@@ -2593,7 +2593,10 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// OperationalCredentialsServer.addNoc sets `session.fabric = fabric`
 	// for a PASE session, chip calls SecureSession::AdoptFabricIndex.
 	if s := contract.CommissioningSessionFromContext(ctx); s != nil {
-		s.AdoptFabric(idx)
+		if err := s.AdoptFabric(idx); err != nil {
+			o.logger().Warn("matter.opcreds.addnoc.adopt_refused",
+				slog.Int("fabric_index", int(idx)), slog.Any("err", err))
+		}
 	}
 
 	return NOCResponse{StatusCode: NOCStatusOK, FabricIndex: idx}, nil

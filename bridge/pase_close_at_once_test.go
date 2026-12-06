@@ -137,7 +137,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.AttachRootClusters([]contract.ClusterServer{gc})
+		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 
 		// The session table, wired as a host wires it (node/security.go).
 		mgr := operational.NewManager(nil)

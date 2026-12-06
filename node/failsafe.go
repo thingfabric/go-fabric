@@ -77,7 +77,7 @@ func (n *Node) failSafeParticipants() []failSafeParticipant {
 // failSafeExpired reverts every participant after the root's rollback
 // (kFailSafeTimerExpired). The PASE sessions are terminated by the bridge,
 // which owns them: it has its own hook in the root's fail-safe expiry
-// (the contract.FailSafeServer closer AttachRootClusters wires) and runs
+// (the contract.GeneralCommissioningServer closer AttachRootClusters wires) and runs
 // after this one — matter.js
 // packages/protocol/src/common/FailsafeContext.ts:277-279 at db021da0
 // (rollback step 1: closePaseSession with the current exchange).

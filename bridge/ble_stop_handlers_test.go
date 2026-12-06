@@ -41,7 +41,7 @@ func (s *blockingOnOffServer) MatterInvoke(ctx context.Context, _ datatype.Comma
 func startBLEInvoke(t *testing.T, srv *blockingOnOffServer) *tcpHarness {
 	t.Helper()
 	h, p := newBLEHarness(t, nil)
-	h.bridge.AttachRootClusters([]contract.ClusterServer{srv})
+	mustAttachRoot(t, h.bridge, []contract.ClusterServer{srv})
 	if err := h.bridge.Reassemble(t.Context()); err != nil {
 		t.Fatalf("Reassemble: %v", err)
 	}

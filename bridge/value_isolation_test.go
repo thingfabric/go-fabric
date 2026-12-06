@@ -126,7 +126,7 @@ func newLoggedBridgeW625(t *testing.T, srv contract.ClusterServer) (*Bridge, *lo
 		_ = b.Stop(stopCtx)
 	})
 	if srv != nil {
-		b.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, b, []contract.ClusterServer{srv})
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}

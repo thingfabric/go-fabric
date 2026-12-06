@@ -27,7 +27,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newReachabilityBridge(t, nil)
 		gd := mattercore.NewGeneralDiagnostics(mattercore.BootReasonPowerOnReboot)
-		b.AttachRootClusters([]contract.ClusterServer{gd})
+		mustAttachRoot(t, b, []contract.ClusterServer{gd})
 
 		if attrs := gd.MatterAttributes(); !contains(attrs, 0x000A) {
 			t.Fatalf("AttributeList %v lacks DeviceLoadStatus", attrs)

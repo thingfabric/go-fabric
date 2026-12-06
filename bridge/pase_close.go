@@ -32,7 +32,7 @@ type sessionLister interface {
 }
 
 // failSafeSessionsClosed is the root's GeneralCommissioning's session
-// closer ([contract.FailSafeServer]): it clears every PASE session open
+// closer ([contract.GeneralCommissioningServer]): it clears every PASE session open
 // now, the ones AddNOC adopted onto a fabric included — the fail-safe
 // ended without a CommissioningComplete, and what it covered is rolled
 // back — and names them, so an arm for a PASE session opened after the
@@ -94,30 +94,42 @@ func (b *Bridge) trackFailSafeAttempt(_ context.Context, started bool) {
 	b.failSafeWindow.Store(armedIn)
 }
 
-// wireFailSafeExpiry has the root's GeneralCommissioning clear the PASE
-// sessions when its fail-safe ends without commissioning, and count that
-// end as a failed commissioning attempt ([Bridge.failSafeSessionsClosed]
-// with [Bridge.trackFailSafeAttempt]), through its
-// [contract.FailSafeServer] capability — the root's server or a host's own
-// alike. Before, the close was the host's call from its fail-safe-expiry
-// hook, and a host that wired the bridge without the node facade and did
-// not make it kept the commissioning channel's implicit Administer open
-// (review II, R2-P0-sec-A03, owner decision 9). It fails closed: a server
-// of GeneralCommissioning without the capability is an error, and
-// [Bridge.AttachRootClusters] attaches nothing.
-func (b *Bridge) wireFailSafeExpiry(servers []contract.ClusterServer) error {
+// rootGeneralCommissioning returns the servers of GeneralCommissioning
+// among servers, each through its [contract.GeneralCommissioningServer]
+// capability — the root's server or a host's own alike. It fails closed:
+// a server of the cluster without the capability is an error, before
+// anything is wired. Before, the fail-safe's close was the host's call
+// from its fail-safe-expiry hook (review II, R2-P0-sec-A03, owner
+// decision 9), and the window's end and the completion's close reached
+// only a *core.GeneralCommissioning; a host's own server without them left
+// the PASE sessions or the window open (review of PR A, R2).
+func rootGeneralCommissioning(servers []contract.ClusterServer) ([]contract.GeneralCommissioningServer, error) {
+	var out []contract.GeneralCommissioningServer
 	for _, s := range servers {
 		if s.MatterClusterID() != generalCommissioningClusterID {
 			continue
 		}
-		gc, ok := s.(contract.FailSafeServer)
+		gc, ok := s.(contract.GeneralCommissioningServer)
 		if !ok {
-			return fmt.Errorf("bridge: the root's GeneralCommissioning server %T lacks contract.FailSafeServer: its fail-safe could not close the PASE sessions", s)
+			return nil, fmt.Errorf("bridge: the root's GeneralCommissioning server %T lacks contract.GeneralCommissioningServer: it could not close the PASE sessions when a commissioning ends", s)
 		}
+		out = append(out, gc)
+	}
+	return out, nil
+}
+
+// wireGeneralCommissioning has each of the root's GeneralCommissioning
+// servers clear the PASE sessions when its fail-safe ends without
+// commissioning and count that end as a failed commissioning attempt
+// ([Bridge.failSafeSessionsClosed] with [Bridge.trackFailSafeAttempt]),
+// and clear them when a CommissioningComplete succeeds
+// ([Bridge.closePASESessionsOnCommissioningComplete]).
+func (b *Bridge) wireGeneralCommissioning(servers []contract.GeneralCommissioningServer) {
+	for _, gc := range servers {
 		gc.SetFailSafeSessionCloser(b.failSafeSessionsClosed)
 		gc.SetFailSafeAttemptTracker(b.trackFailSafeAttempt)
+		gc.SetCommissioningCompleteSessionCloser(b.closePASESessionsOnCommissioningComplete)
 	}
-	return nil
 }
 
 // AdminEntrySource is the capability of an OperationalCredentials server
@@ -139,14 +151,17 @@ type AdminEntryReporter interface {
 	NotifyAdminEntryInstalled(entry store.ACLEntry)
 }
 
-// wireAdminEntryEvents connects the root's OperationalCredentials to its
+// rootAdminEntryLink finds the root's OperationalCredentials and
 // AccessControl through [AdminEntrySource] and [AdminEntryReporter] — the
-// root's servers or a host's own alike. It fails closed: with both
-// clusters served, a server lacking its capability is an error, because
-// without the link the ACL change is never reported and what the fabric
-// index owes is not settled before the new fabric uses it. With either
-// cluster absent there is nothing to connect.
-func wireAdminEntryEvents(servers []contract.ClusterServer) error {
+// root's servers or a host's own alike — and returns what connects them
+// ([AdminEntrySource.SetOnAdminEntryInstalled] with
+// [AdminEntryReporter.NotifyAdminEntryInstalled]), wiring nothing itself.
+// It fails closed: with both clusters served, a server lacking its
+// capability is an error, because without the link the ACL change is
+// never reported and what the fabric index owes is not settled before the
+// new fabric uses it. With either cluster absent there is nothing to
+// connect, and the result is nil.
+func rootAdminEntryLink(servers []contract.ClusterServer) (connect func(), err error) {
 	var source contract.ClusterServer
 	var reporter contract.ClusterServer
 	for _, s := range servers {
@@ -158,18 +173,17 @@ func wireAdminEntryEvents(servers []contract.ClusterServer) error {
 		}
 	}
 	if source == nil || reporter == nil {
-		return nil
+		return nil, nil
 	}
 	src, ok := source.(AdminEntrySource)
 	if !ok {
-		return fmt.Errorf("bridge: the root's OperationalCredentials server %T lacks bridge.AdminEntrySource: the Administer entry AddNOC installs would never be reported", source)
+		return nil, fmt.Errorf("bridge: the root's OperationalCredentials server %T lacks bridge.AdminEntrySource: the Administer entry AddNOC installs would never be reported", source)
 	}
 	rep, ok := reporter.(AdminEntryReporter)
 	if !ok {
-		return fmt.Errorf("bridge: the root's AccessControl server %T lacks bridge.AdminEntryReporter: the Administer entry AddNOC installs would never be reported", reporter)
+		return nil, fmt.Errorf("bridge: the root's AccessControl server %T lacks bridge.AdminEntryReporter: the Administer entry AddNOC installs would never be reported", reporter)
 	}
-	src.SetOnAdminEntryInstalled(rep.NotifyAdminEntryInstalled)
-	return nil
+	return func() { src.SetOnAdminEntryInstalled(rep.NotifyAdminEntryInstalled) }, nil
 }
 
 // notifySessionsClosing sends a CloseSession on each of ids that is still
@@ -195,14 +209,14 @@ func (b *Bridge) notifySessionsClosing(ids []datatype.SessionID) {
 // closePASESessionsOnCommissioningComplete clears the PASE sessions open
 // now — the one AddNOC adopted onto the fabric included — when the root's
 // GeneralCommissioning completed a CommissioningComplete (Matter
-// §11.10.6.6 step 4): the server calls it through the command's context
-// ([contract.CommissioningSession]) inside its handling, before the
-// response goes out — at once and silently (no CloseSession). The
+// §11.10.6.6 step 4): the server calls it as the completion's session
+// closer the bridge wired ([contract.GeneralCommissioningServer]) inside
+// its handling, before the response goes out — at once and silently (no CloseSession). The
 // response cannot need the PASE session: the command is CASE-only
 // (cluster/core/general_commissioning.go refuses it over PASE and closes
 // nothing). The session is marked closed with no timer on the path
 // (matter.js packages/protocol/src/session/NodeSession.ts:450-453,
-// Session.ts:331-344, NodeSession.ts:485-504 at b25ed960). Before, the
+// Session.ts:331-344, NodeSession.ts:485-504 at db91886c). Before, the
 // bridge closed after the response plus a 100 ms grace, inside which a
 // request on the PASE session was still served with the commissioning
 // channel's implicit Administer grant.

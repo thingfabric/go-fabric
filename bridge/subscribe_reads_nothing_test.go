@@ -103,7 +103,7 @@ func otherAdminEntry(subject uint64) store.ACLEntry {
 func readsNothingBridge(t *testing.T, acl *switchableACL, srv contract.ClusterServer) *Bridge {
 	t.Helper()
 	b := newStartedBridge(t)
-	b.AttachRootClusters([]contract.ClusterServer{srv})
+	mustAttachRoot(t, b, []contract.ClusterServer{srv})
 	b.AttachACLLister(acl)
 	if err := b.Reassemble(t.Context()); err != nil {
 		t.Fatalf("Reassemble: %v", err)
@@ -265,7 +265,7 @@ func TestSubjectReadsNothingIsDecidedAcrossAnUnchangedReassembly(t *testing.T) {
 			if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
 				t.Fatal("the subject reads nothing after one observation, want a second one first")
 			}
-			b.AttachRootClusters([]contract.ClusterServer{&countingOnOff{}, &countingLevel{}})
+			mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}, &countingLevel{}})
 			if err := b.Reassemble(t.Context()); err != nil {
 				t.Fatalf("Reassemble: %v", err)
 			}
@@ -304,7 +304,7 @@ func TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription(t *testing.T) {
 		acl := &closingACL{}
 		acl.set(otherAdminEntry(0xA0AD))
 		b := newStartedBridge(t)
-		b.AttachRootClusters([]contract.ClusterServer{&countingOnOff{}})
+		mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}})
 		b.AttachACLLister(acl)
 		if err := b.Reassemble(t.Context()); err != nil {
 			t.Fatalf("Reassemble: %v", err)

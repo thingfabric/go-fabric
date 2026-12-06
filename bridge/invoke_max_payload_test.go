@@ -45,7 +45,7 @@ func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b, nw := newStartedBridgeNet(t)
 			srv := &payloadBoundServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
-			b.AttachRootClusters([]contract.ClusterServer{srv})
+			mustAttachRoot(t, b, []contract.ClusterServer{srv})
 			peerConn := memPeer(t, nw)
 			proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
@@ -61,7 +61,7 @@ func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 		t.Parallel()
 		h := newTCPHarness(t)
 		srv := &payloadBoundServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
-		h.bridge.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, h.bridge, []contract.ClusterServer{srv})
 		conn, replies := h.dial()
 		if err := conn.Send(h.sealedInvoke(0x340)); err != nil {
 			t.Fatal(err)

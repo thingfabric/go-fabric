@@ -18,6 +18,8 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
@@ -805,11 +807,11 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	if challenge, ok := b.sessionAttestationChallenge(requestHdr.SessionID); ok {
 		invokeCtx = core.WithInvokeAttestationChallenge(invokeCtx, challenge)
 	}
-	// The session's owner, as the root's commissioning servers reach it:
-	// OperationalCredentials moves the PASE session onto the fabric an
-	// AddNOC installed, GeneralCommissioning clears the PASE sessions when
-	// a CommissioningComplete succeeds (contract.CommissioningSession).
-	invokeCtx = contract.WithCommissioningSession(invokeCtx, commissioningSession{b: b, sessionID: requestHdr.SessionID})
+	// The session's owner, as the root's OperationalCredentials reaches it
+	// to move the PASE session onto the fabric an AddNOC installed
+	// (contract.CommissioningSession): stamped for that server's commands
+	// alone, per command ([rootCommissioningDispatcher]).
+	invokeDispatcher := b.withCommissioningSession(dispatcher, requestHdr.SessionID)
 	// The gate above passed, so a set Timed flag means a valid window.
 	invokeCtx = im.WithTimedInteraction(invokeCtx, req.TimedRequest)
 	// Whether the session carries Large Messages: it does exactly over a
@@ -835,7 +837,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 		// Deferred, so a command that panics still ends the commits
 		// snapshotInvokedClusters opened.
 		defer b.reportInvokeChanges(invokeCtx, dispatcher, before)
-		resp = im.HandleInvokeRequest(invokeCtx, dispatcher, req)
+		resp = im.HandleInvokeRequest(invokeCtx, invokeDispatcher, req)
 	}()
 	for i := range resp.Responses {
 		rewriteInvokeResponseCommand(&resp.Responses[i])
@@ -1432,6 +1434,37 @@ type sessionFabricAdopter interface {
 	AdoptFabricIndex(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) error
 }
 
+// rootCommissioningDispatcher is the endpoint dispatcher of one invoke
+// request that hands the session's [contract.CommissioningSession] to a
+// command of OperationalCredentials on endpoint 0 and to no other: a
+// server of another cluster, or on another endpoint, never reaches the
+// session's owner (review of PR A, R1). A wildcard-endpoint command goes
+// through [endpointpkg.TopologyDispatcher.InvokeAuthorized], which this does
+// not override: it gets no session either.
+type rootCommissioningDispatcher struct {
+	*endpointpkg.TopologyDispatcher
+	session commissioningSession
+}
+
+// Invoke implements [im.Dispatcher].
+func (d rootCommissioningDispatcher) Invoke(ctx context.Context, path im.ConcreteCommandPath, fields any) im.InvokeResult {
+	if path.HasEndpoint && path.Endpoint == 0 && path.Cluster == opcredsdef.ClusterID {
+		ctx = contract.WithCommissioningSession(ctx, d.session)
+	}
+	return d.TopologyDispatcher.Invoke(ctx, path, fields)
+}
+
+// withCommissioningSession returns dispatcher as the request on sessionID
+// dispatches its commands through ([rootCommissioningDispatcher]); a
+// dispatcher other than the topology's hands no command the session.
+func (b *Bridge) withCommissioningSession(dispatcher im.Dispatcher, sessionID datatype.SessionID) im.Dispatcher {
+	td, ok := dispatcher.(*endpointpkg.TopologyDispatcher)
+	if !ok || td == nil {
+		return dispatcher
+	}
+	return rootCommissioningDispatcher{TopologyDispatcher: td, session: commissioningSession{b: b, sessionID: sessionID}}
+}
+
 // commissioningSession is the bridge's [contract.CommissioningSession]
 // for a command that arrived on sessionID.
 type commissioningSession struct {
@@ -1439,16 +1472,25 @@ type commissioningSession struct {
 	sessionID datatype.SessionID
 }
 
+// errFabricNotHeld is [commissioningSession.AdoptFabric] for a fabric the
+// root's OperationalCredentials does not list.
+var errFabricNotHeld = errors.New("bridge: the fabric is not one the node holds")
+
 // AdoptFabric moves the PASE session the command arrived on onto fabric —
 // chip calls SecureSession::AdoptFabricIndex — through the session table's
 // optional capability ([sessionFabricAdopter]); a CASE session, the
 // unsecured id 0 or a table without the capability is left as it is. The
 // session stays a PASE session (its implicit Administer grant and the
-// PASE-only rules still apply).
-func (c commissioningSession) AdoptFabric(fabric datatype.FabricIndex) {
+// PASE-only rules still apply). A fabric the root's OperationalCredentials
+// does not list in its Fabrics attribute ([Bridge.rootHoldsFabric]) is
+// refused with [errFabricNotHeld], fabric 0 among them.
+func (c commissioningSession) AdoptFabric(fabric datatype.FabricIndex) error {
 	b := c.b
-	if c.sessionID == 0 || fabric == 0 || !b.resolveSessionPASE(c.sessionID) {
-		return
+	if c.sessionID == 0 || !b.resolveSessionPASE(c.sessionID) {
+		return nil
+	}
+	if fabric == 0 || !b.rootHoldsFabric(fabric) {
+		return fmt.Errorf("%w: fabric index %d", errFabricNotHeld, fabric)
 	}
 	b.mu.RLock()
 	adopter, ok := b.sessionRegistry.(sessionFabricAdopter)
@@ -1457,17 +1499,59 @@ func (c commissioningSession) AdoptFabric(fabric datatype.FabricIndex) {
 	}
 	b.mu.RUnlock()
 	if !ok {
-		return
+		return nil
 	}
 	if err := adopter.AdoptFabricIndex(c.sessionID, fabric); err != nil {
 		b.logger.Debug("matter.rx.im.addnoc.adopt_failed",
 			slog.Int("session_id", int(c.sessionID)), slog.Any("err", err))
 	}
+	return nil
 }
 
-// ClosePASESessions is [Bridge.closePASESessionsOnCommissioningComplete].
-func (c commissioningSession) ClosePASESessions() {
-	c.b.closePASESessionsOnCommissioningComplete()
+// rootHoldsFabric reports whether the root's OperationalCredentials lists
+// fabric in its Fabrics attribute, read whole (not fabric-filtered) and
+// decoded through the attribute's generated definition — the fabric table
+// as any OperationalCredentials server, a host's own included, serves it.
+// No such server, a read that fails or a value that does not decode is
+// false.
+func (b *Bridge) rootHoldsFabric(fabric datatype.FabricIndex) bool {
+	b.mu.RLock()
+	servers := b.rootClusters
+	b.mu.RUnlock()
+	for _, s := range servers {
+		if s.MatterClusterID() != opcredsdef.ClusterID {
+			continue
+		}
+		v, ok := s.MatterRead(opcredsdef.AttrFabrics)
+		if !ok {
+			return false
+		}
+		raw, err := AttributeValueTLV(v)
+		if err != nil {
+			return false
+		}
+		dec := tlv.NewDecoder(raw)
+		el, err := dec.Next()
+		if err != nil || !el.IsContainer {
+			return false
+		}
+		n, err := spec.ReadContainer(dec, el)
+		if err != nil {
+			return false
+		}
+		decoded, err := spec.DecodeAttribute(spec.Lookup(opcredsdef.ClusterID), opcredsdef.AttrFabrics, n)
+		if err != nil {
+			return false
+		}
+		list, _ := decoded.(spec.List[opcredsdef.FabricDescriptorStruct])
+		for i := range list {
+			if list[i].FabricIndex == fabric {
+				return true
+			}
+		}
+		return false
+	}
+	return false
 }
 
 // lookupSession is the live session of the id, nil for none (or the

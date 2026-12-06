@@ -62,7 +62,7 @@ func paseSessionID(t *testing.T, mgr *operational.Manager) datatype.SessionID {
 
 // TestPASEClosedOnCommissioningCompleteParity pins Matter §11.10.6.6 step 4
 // as matter.js packages/protocol/src/common/FailsafeContext.ts:138-160 at
-// b25ed960 performs it (completeCommission; step 4 at :156-157 calls
+// db91886c performs it (completeCommission; step 4 at :156-157 calls
 // closePaseSession, awaited before the response is built,
 // GeneralCommissioningServer.ts:255), in the
 // bridge: the PASE session — the one AddNOC adopted onto the fabric
@@ -74,7 +74,7 @@ func TestPASEClosedOnCommissioningCompleteParity(t *testing.T) {
 	b, mgr, clk := paseCloseBridge(t)
 	after := &im.AfterResponse{}
 
-	commissioningSession{b: b}.ClosePASESessions()
+	b.closePASESessionsOnCommissioningComplete()
 	if got := openPASESessions(mgr); got != 0 {
 		t.Fatalf("PASE sessions before the response = %d, want 0 (cleared inside the command)", got)
 	}

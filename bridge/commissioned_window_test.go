@@ -37,9 +37,9 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			w := NewCommissioningWindow()
 			if windowFirst {
 				b.AttachCommissioningWindow(w)
-				b.AttachRootClusters([]contract.ClusterServer{gc})
+				mustAttachRoot(t, b, []contract.ClusterServer{gc})
 			} else {
-				b.AttachRootClusters([]contract.ClusterServer{gc})
+				mustAttachRoot(t, b, []contract.ClusterServer{gc})
 				b.AttachCommissioningWindow(w)
 			}
 			ctx := context.Background()

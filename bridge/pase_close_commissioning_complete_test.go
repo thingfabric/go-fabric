@@ -134,7 +134,7 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.AttachRootClusters([]contract.ClusterServer{gc})
+		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 		reg := newSessionListingRegistry(
 			operational.SessionInfo{SessionID: datatype.SessionID(paseSession), FabricIndex: 1, IsPASE: true},
 			operational.SessionInfo{SessionID: datatype.SessionID(caseSession), FabricIndex: 1},

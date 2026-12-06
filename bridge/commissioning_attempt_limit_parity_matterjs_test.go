@@ -62,7 +62,7 @@ func newAttemptRig(t *testing.T, b *Bridge) *attemptRig {
 	}
 	r := &attemptRig{b: b, gc: gc, w: NewCommissioningWindow(), ac: core.NewAdministratorCommissioning(), m: &recordingMetrics{}}
 	b.AttachMetrics(r.m)
-	b.AttachRootClusters([]contract.ClusterServer{gc})
+	mustAttachRoot(t, b, []contract.ClusterServer{gc})
 	r.w.SetFailSafeChecker(gc)
 	r.w.SetFailSafeExpirer(gc)
 	b.AttachCommissioningWindow(r.w)

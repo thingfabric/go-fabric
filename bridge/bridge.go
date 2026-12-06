@@ -123,12 +123,15 @@
 //     Another is silent: the registry lists its sessions (Sessions, as
 //     operational.Manager does), which is how the bridge clears the PASE
 //     sessions when a commissioning ends — when the root's
-//     GeneralCommissioning completes a CommissioningComplete (the server
-//     calls contract.CommissioningSession through the command's context),
-//     when that server's fail-safe ends without one (its
-//     contract.FailSafeServer closer, which AttachRootClusters wires) and
-//     when the attached commissioning window is revoked. The bridge does
-//     all three by itself. Without the capability a PASE
+//     GeneralCommissioning completes a CommissioningComplete and when
+//     that server's fail-safe ends without one (the two closers
+//     AttachRootClusters wires into it through
+//     contract.GeneralCommissioningServer, refusing a server without the
+//     capability), and when the attached commissioning window is revoked.
+//     The bridge does the last by itself; the first two are the server's
+//     calls — a host's own GeneralCommissioning server that has the
+//     capability but does not call a closer leaves the PASE session open
+//     after the commissioning ends (silent). Without the capability a PASE
 //     session keeps the commissioning channel's implicit Administer after
 //     the commissioning it served is over, until it is reaped.
 //   - AttachSubscriptionStore — silent. Start loads the previous run's
@@ -146,7 +149,13 @@
 // topology immediately as well as on the next [Reassemble]:
 //
 //   - AttachRootClusters, then AttachAggregatorClusters. Skipping either
-//     leaves that endpoint with no servers. A concrete-endpoint read
+//     leaves that endpoint with no servers. AttachRootClusters FAILS
+//     CLOSED: it returns an error and attaches and wires nothing when a
+//     GeneralCommissioning server lacks contract.GeneralCommissioningServer
+//     (its fail-safe and its CommissioningComplete could not close the
+//     PASE sessions), or when OperationalCredentials and AccessControl are
+//     both served and either lacks AdminEntrySource / AdminEntryReporter
+//     (the Administer entry AddNOC installs would never be reported). A concrete-endpoint read
 //     then returns UnsupportedCluster, but a wildcard read — what a
 //     commissioner actually sends — silently skips the endpoint
 //     (endpoint/dispatcher.go, readAt: a wildcard endpoint without the
@@ -2307,23 +2316,31 @@ func (b *Bridge) CommissioningWindow() *CommissioningWindow {
 // R2-C2-api-0601).
 //
 // A server of GeneralCommissioning among servers must implement
-// [contract.FailSafeServer]: the bridge wires its fail-safe to close the
-// PASE sessions, and without that the commissioning channel's implicit
-// Administer grant would outlive the fail-safe. One that does not is an
-// error, and nothing is attached. With OperationalCredentials and
-// AccessControl both among servers, they must implement
-// [AdminEntrySource] and [AdminEntryReporter], which the bridge connects
-// so the Administer entry AddNOC installs is reported as an ACL change;
-// one that does not is an error too. A [contract.CommissioningWindowServer]
-// ends the commissioning window on a successful CommissioningComplete
-// ([Bridge.AttachCommissioningWindow]).
+// [contract.GeneralCommissioningServer]: the bridge wires its fail-safe and
+// its CommissioningComplete to close the PASE sessions, its fail-safe to
+// count a failed commissioning attempt, and — with a commissioning window
+// attached ([Bridge.AttachCommissioningWindow]) — its CommissioningComplete
+// to end the window. Without that the commissioning channel's implicit
+// Administer grant would outlive the commissioning. One that does not is
+// an error. With OperationalCredentials and AccessControl both among
+// servers, they must implement [AdminEntrySource] and
+// [AdminEntryReporter], which the bridge connects so the Administer entry
+// AddNOC installs is reported as an ACL change; one that does not is an
+// error too. On an error nothing is attached and nothing is wired: every
+// check runs before the first server is touched.
 func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	cp := append([]contract.ClusterServer(nil), servers...)
-	if err := b.wireFailSafeExpiry(cp); err != nil {
+	gcs, err := rootGeneralCommissioning(cp)
+	if err != nil {
 		return err
 	}
-	if err := wireAdminEntryEvents(cp); err != nil {
+	connectAdminEntry, err := rootAdminEntryLink(cp)
+	if err != nil {
 		return err
+	}
+	b.wireGeneralCommissioning(gcs)
+	if connectAdminEntry != nil {
+		connectAdminEntry()
 	}
 	b.wireDeviceLoad(cp)
 	b.mu.Lock()

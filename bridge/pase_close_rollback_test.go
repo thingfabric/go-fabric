@@ -79,7 +79,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 			r.afterRollbackHook(ctx)
 		}
 	})
-	b.AttachRootClusters([]contract.ClusterServer{gc})
+	mustAttachRoot(t, b, []contract.ClusterServer{gc})
 
 	mgr := operational.NewManager(nil)
 	mgr.SetClock(clk)

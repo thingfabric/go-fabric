@@ -119,19 +119,27 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    stays `uint16`.
 8. **The commissioning servers reached through capabilities.** `contract`
    holds what the bridge needs of the root's commissioning servers:
-   `FailSafeServer` (the fail-safe's PASE sessions and attempts),
-   `CommissioningWindowServer`, `ConfigurationVersionServer`, and the
-   `CommissioningSession` the bridge puts in every command's context. A
-   server calls it: OperationalCredentials moves the PASE session onto the
-   fabric of a successful AddNOC, as matter.js's server sets the session's
-   fabric itself (`packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:277-284`),
+   `GeneralCommissioningServer` (one capability: the fail-safe's PASE
+   session closer and attempt tracker, the commissioning window's end and
+   state, and the PASE session closer of a successful
+   CommissioningComplete), `ConfigurationVersionServer`, and the
+   `CommissioningSession` the bridge puts in the context of a command of
+   OperationalCredentials on endpoint 0, and of no other command. The
+   servers call them: OperationalCredentials moves the PASE session onto
+   the fabric of a successful AddNOC — a fabric the node holds, any other
+   index is refused —, as matter.js's server sets the session's fabric
+   itself (`packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:277-284`),
    and GeneralCommissioning clears the PASE sessions on a successful
-   CommissioningComplete, as matter.js's completes the commissioning
-   through its fail-safe context (`GeneralCommissioningServer.ts:219-255`,
+   CommissioningComplete through the closer the bridge wired, as
+   matter.js's completes the commissioning through its fail-safe context
+   (`GeneralCommissioningServer.ts:219-255`,
    `packages/protocol/src/common/FailsafeContext.ts:152`, `:157`). The
    bridge no longer reads their responses or asserts on `*core.X`; a
-   GeneralCommissioning server without `FailSafeServer` is refused
-   (fail closed). The two ports that connect OperationalCredentials to
+   GeneralCommissioning server without `GeneralCommissioningServer` is
+   refused, and nothing is attached (fail closed). One capability rather
+   than three: a server that takes the fail-safe's closer but not the
+   completion's would leave the PASE session open after every
+   commissioning, so the parts are required together. The two ports that connect OperationalCredentials to
    AccessControl for the default Administer entry, `AdminEntrySource` and
    `AdminEntryReporter`, are the bridge's, not `contract`'s: they name
    `store.ACLEntry`, and `contract` imports the standard library and

@@ -15,20 +15,22 @@ import (
 )
 
 // recordingSession is a [contract.CommissioningSession] that records the
-// calls the servers make on it.
+// adoptions OperationalCredentials makes on it, and counts the calls of the
+// completion's session closer GeneralCommissioning was wired with.
 type recordingSession struct {
 	mu      sync.Mutex
 	adopted []datatype.FabricIndex
 	closes  int
 }
 
-func (s *recordingSession) AdoptFabric(fabric datatype.FabricIndex) {
+func (s *recordingSession) AdoptFabric(fabric datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.adopted = append(s.adopted, fabric)
+	return nil
 }
 
-func (s *recordingSession) ClosePASESessions() {
+func (s *recordingSession) closePASESessions() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closes++
@@ -41,12 +43,13 @@ func (s *recordingSession) calls() (adopted []datatype.FabricIndex, closes int) 
 }
 
 // TestCommissioningServersCallTheSessionOwner (#131): the root's
-// commissioning servers reach the session's owner through the command's
-// context (contract.CommissioningSession), not the dispatcher through
-// their responses — OperationalCredentials moves the session onto the
-// fabric a successful AddNOC installed, GeneralCommissioning clears the
-// PASE sessions when a CommissioningComplete succeeds, and neither calls
-// for a command that fails: a refused CommissioningComplete (over PASE,
+// commissioning servers reach the session's owner themselves, not the
+// dispatcher through their responses — OperationalCredentials moves the
+// session onto the fabric a successful AddNOC installed through the
+// command's context (contract.CommissioningSession), GeneralCommissioning
+// clears the PASE sessions when a CommissioningComplete succeeds through
+// the closer it was wired with (contract.GeneralCommissioningServer), and
+// neither calls for a command that fails: a refused CommissioningComplete (over PASE,
 // without a fail-safe, a failed commit) leaves the commissioning channel
 // alone.
 func TestCommissioningServersCallTheSessionOwner(t *testing.T) {
@@ -54,6 +57,7 @@ func TestCommissioningServersCallTheSessionOwner(t *testing.T) {
 	st := &clearFailingStore{Store: memstore.New()}
 	r := newFailSafeRig(t, st, st, nil, nil)
 	sess := &recordingSession{}
+	r.gc.SetCommissioningCompleteSessionCloser(sess.closePASESessions)
 	ctx := contract.WithCommissioningSession(context.Background(), sess)
 
 	if _, err := r.gc.MatterInvoke(ctx, 0x04, nil); err != nil {

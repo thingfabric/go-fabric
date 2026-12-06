@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -86,14 +87,23 @@ func TestAddNOCOverPASEAdoptsTheSession(t *testing.T) {
 	b.AttachSessionLookup(NewOperationalSessionLookup(nil).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
 		return id == 5, true
 	}))
+	if err := b.AttachRootClusters([]contract.ClusterServer{fabricsOperationalCredentials{fabrics: []datatype.FabricIndex{3}}}); err != nil {
+		t.Fatal(err)
+	}
 	// OperationalCredentials calls AdoptFabric only for a successful
 	// AddNOC (cluster/core); the bridge moves a PASE session only.
-	commissioningSession{b: b, sessionID: 6}.AdoptFabric(3)
-	commissioningSession{b: b, sessionID: 0}.AdoptFabric(3)
+	if err := (commissioningSession{b: b, sessionID: 6}).AdoptFabric(3); err != nil {
+		t.Fatalf("a CASE session: %v, want it left as it is without an error", err)
+	}
+	if err := (commissioningSession{b: b, sessionID: 0}).AdoptFabric(3); err != nil {
+		t.Fatalf("the unsecured id: %v, want it left as it is without an error", err)
+	}
 	if len(reg.adopted) != 0 {
 		t.Fatalf("adopted %v from a CASE session or the unsecured id", reg.adopted)
 	}
-	commissioningSession{b: b, sessionID: 5}.AdoptFabric(3)
+	if err := (commissioningSession{b: b, sessionID: 5}).AdoptFabric(3); err != nil {
+		t.Fatal(err)
+	}
 	if reg.adopted[5] != 3 {
 		t.Fatalf("adopted %v, want PASE session 5 on fabric 3", reg.adopted)
 	}
