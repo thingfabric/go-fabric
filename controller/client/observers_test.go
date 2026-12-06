@@ -53,3 +53,32 @@ func TestEveryObserverGetsEveryEvent(t *testing.T) {
 		}
 	})
 }
+
+// TestNodeObserversOfTheLifecycle: a node's own lifecycle registrations
+// return their stop — a stopped observer hears nothing — and the deleted
+// observer runs once when the registry forgets the node (E20, #168).
+func TestNodeObserversOfTheLifecycle(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		sr := newScriptedRegistry(t, seedCommissioned(3), nil)
+		n := sr.reg.Get("peer1")
+		var deleted, stopped atomic.Int32
+		n.OnDeleted(func() { deleted.Add(1) })
+		for _, stop := range []func(){
+			n.OnDeleted(func() { stopped.Add(1) }),
+			n.OnCommissioned(func() { stopped.Add(1) }),
+			n.OnDecommissioned(func() { stopped.Add(1) }),
+			n.OnConfigurationVersionChanged(func(*client.Endpoint) { stopped.Add(1) }),
+		} {
+			stop()
+			stop()
+		}
+		if err := sr.reg.Forget(context.Background(), n); err != nil {
+			t.Fatal(err)
+		}
+		client.WaitRegistry(sr.reg)
+		if deleted.Load() != 1 || stopped.Load() != 0 {
+			t.Fatalf("deleted %d (want 1), stopped observers %d (want 0)", deleted.Load(), stopped.Load())
+		}
+	})
+}

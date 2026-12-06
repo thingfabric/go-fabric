@@ -114,3 +114,26 @@ func TestOTAObserveRemovedConsent(t *testing.T) {
 		t.Errorf("events %+v", evs)
 	}
 }
+
+// TestOTACheckForUpdatesReportsTheCheck: the host's update check through
+// the facade finds the stored newer image for the device and ends with
+// one UpdateCheckFinished naming it.
+func TestOTACheckForUpdatesReportsTheCheck(t *testing.T) {
+	t.Parallel()
+	r := newOTARig(t, nil)
+	r.storeImage(t, 2)
+	su := r.c.SoftwareUpdates()
+	u := &updateEvents{}
+	defer su.Observe(u.add)()
+	r.run(t, func(ctx context.Context) error { return su.CheckForUpdates(ctx) })
+	r.eventually(t, "the check's end", u.has(softwareupdate.UpdateCheckFinished))
+	p := r.peer(t)
+	for _, e := range u.snapshot() {
+		if e.Kind != softwareupdate.UpdateCheckFinished {
+			continue
+		}
+		if e.Err != nil || len(e.Updates) != 1 || e.Updates[0].Peer != p {
+			t.Fatalf("check finished %+v, want one update for %v", e, p)
+		}
+	}
+}
