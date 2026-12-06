@@ -241,3 +241,18 @@ Host-Namen-Prüfung beim Start), später von außen benutzt. Flake, unabhängig 
 löst `localhost` vor allen Tests auf. Offen für **B3** (fasst mDNS an): `node`, `examples/reference-bridge`,
 `controller/*` starten ebenfalls Bridges in Bubbles — dort den System-Resolver in Tests per Injektion fernhalten
 statt je Paket ein Warm-up.
+
+## Stand W0/W1 (2026-12-06)
+
+- **#715 gemergt** (Squash 13e04e94e). `wave-bc` ab 13e04e94e, gepusht.
+- **W0 integriert** (1e80fb2ed; ci/ci-net/race grün): C0 `internal/observe` (`Listeners[T].Add/Emit`, `Contain`),
+  C1 E5 + E19 (`OTAConfig.CanConsent`, `ErrOTAApplierRequired`), B0 `internal/{sessionturn,dclguard,specbase}`,
+  `CaseHandshakeLifetime`, `OperationalResolverAttached`, `CommissioningWindow.Snapshot`, `Manager.CloseEntry`,
+  `SendOptions.OnTransmitted`.
+- **W1 läuft** in `../go-fabric-w1-{b1,b2,b3,b4}` (Branches `bc-w1-*` ab 1e80fb2ed). B4-Tx nimmt `specserver.Patch`
+  (C-O5); B3 macht den mDNS-Lookup injizierbar (#715-Flake). Fable-Read B1 (§3) vor der Integration.
+- **Merkliste:** B5 entfernt die node-Hülle um `observe` (`health.go`, `ota_provider.go` direkt `Add`/`Emit`);
+  B9 trägt in `notes/review/2026-11-13/phase-6a-register.md:1047` nach, dass decision 160 (CloseEntry im Seam)
+  aufgehoben ist; C8: `by_design.md:3958` und `testparity/register.json:4510` („retired"), by_design-Kandidat
+  „Applier fehlt → Fehler bei `New`"; Flake-Liste vor Release: `controller` `TestOTAObserveAppliedUpdate`
+  (Reihenfolge), `controller/topology` `TestServiceOnASite` (Zeitgrenze unter Last).
