@@ -10001,7 +10001,7 @@
       "identifier": "TestOmap_N3Disc2",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/omap_test.go",
-      "line": 46
+      "line": 49
     },
     {
       "package": "client/discovery",
