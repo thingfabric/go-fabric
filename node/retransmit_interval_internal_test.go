@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -42,25 +43,25 @@ func TestRetransmitIntervalFollowsThePeer(t *testing.T) {
 
 	interval := func(id uint16) time.Duration {
 		t.Helper()
-		d, ok := n.sec.lookup.RetransmitBaseInterval(id, clk.Now())
+		d, ok := n.sec.lookup.RetransmitBaseInterval(datatype.SessionID(id), clk.Now())
 		if !ok {
 			t.Fatalf("session %d: no retransmission interval", id)
 		}
 		return d
 	}
 	// The session opens on a message heard from the peer: active.
-	if got := interval(advertised.SessionID); got != active {
+	if got := interval(uint16(advertised.SessionID)); got != active {
 		t.Errorf("an active peer's base interval is %v, want its advertised active %v", got, active)
 	}
 	clk.Advance(threshold + time.Second)
-	if got := interval(advertised.SessionID); got != idle {
+	if got := interval(uint16(advertised.SessionID)); got != idle {
 		t.Errorf("an idle peer's base interval is %v, want its advertised idle %v", got, idle)
 	}
 	advertised.MarkActiveRx()
-	if got := interval(advertised.SessionID); got != active {
+	if got := interval(uint16(advertised.SessionID)); got != active {
 		t.Errorf("a peer heard again: %v, want its advertised active %v", got, active)
 	}
-	if got := interval(silent.SessionID); got != mrp.SessionIdleIntervalDefault {
+	if got := interval(uint16(silent.SessionID)); got != mrp.SessionIdleIntervalDefault {
 		t.Errorf("a peer that advertised nothing: %v, want the default %v", got, mrp.SessionIdleIntervalDefault)
 	}
 	if _, ok := n.sec.lookup.RetransmitBaseInterval(0xfffe, clk.Now()); ok {

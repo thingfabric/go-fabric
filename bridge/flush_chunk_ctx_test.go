@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -29,7 +31,7 @@ import (
 func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 92
+		const sessionID datatype.SessionID = 92
 		fake := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 		b, err := New(manyTempSensorsSnapshotterForTest(), mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: fake}, nil)
 		if err != nil {

@@ -77,7 +77,7 @@ func TestPaseClaimRunsFromItsFirstRequest(t *testing.T) {
 		r, clk := newPaseClaimRig(t)
 		holder := newPipelinePeer(t, r.b, r.net, 0xBAD)
 		const xid = uint16(0x0101)
-		if err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), nil); err != nil {
+		if err := holder.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), freshPBKDFParamRequest(t), nil); err != nil {
 			t.Fatal(err)
 		}
 		holder.recv(mrp.SCOpcodePBKDFParamResponse, "the first PBKDFParamRequest")
@@ -120,15 +120,15 @@ func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 				r, _ := newPaseClaimRig(t)
 				holder := newPipelinePeer(t, r.b, r.net, 0xBAD)
 				const xid = uint16(0x0101)
-				if err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), nil); err != nil {
+				if err := holder.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), freshPBKDFParamRequest(t), nil); err != nil {
 					t.Fatal(err)
 				}
 				_, counter, _ := holder.recv(mrp.SCOpcodePBKDFParamResponse, "the first PBKDFParamRequest")
-				var ack *uint32
+				var ack *datatype.MessageCounter
 				if acked {
 					ack = &counter
 				}
-				err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), ack)
+				err := holder.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), freshPBKDFParamRequest(t), ack)
 				if !acked {
 					if !errors.Is(err, errPreviousAckMissing) {
 						t.Fatalf("a repeated PBKDFParamRequest that does not acknowledge the response: dispatch %v, want errPreviousAckMissing", err)
@@ -156,7 +156,7 @@ func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 				if r.b.paseHandshakeOfAnother(other) {
 					t.Fatal("the ended pairing still holds the slot")
 				}
-				if _, begun := r.b.resolvePaseContinuation(HandshakeKey{InitiatorNodeID: 0xBAD, ExchangeID: xid}); begun {
+				if _, begun := r.b.resolvePaseContinuation(HandshakeKey{InitiatorNodeID: 0xBAD, ExchangeID: datatype.ExchangeID(xid)}); begun {
 					t.Fatal("a Pake1 of the ended pairing would still reach its handler")
 				}
 			})
@@ -175,7 +175,7 @@ func TestTwentyAbandonedPaseClaimsLockPASEOut(t *testing.T) {
 				t.Fatalf("PASE locked out after %d abandoned claims, before the %dth", i-1, paseMaxErrors)
 			}
 			p := newPipelinePeer(t, r.b, r.net, datatype.NodeID(0x7000+i))
-			if err := p.send(mrp.SCOpcodePBKDFParamRequest, uint16(0x0300+i), freshPBKDFParamRequest(t), nil); err != nil {
+			if err := p.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(0x0300+i), freshPBKDFParamRequest(t), nil); err != nil {
 				t.Fatal(err)
 			}
 			clk.Advance(pasePairingTimeout + time.Second)

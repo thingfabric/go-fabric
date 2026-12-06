@@ -26,6 +26,8 @@ package bridgeseam
 import (
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport"
@@ -94,7 +96,7 @@ var SubscriptionPersistence func(b any) (enabled bool, former int, ok bool)
 // b25ed960. Reports false when a is not a *bridge.CaseAdapter. Not public
 // API: the adapter's exported callbacks stay the ones a host that installs
 // established sessions needs.
-var SetCaseEstablishmentCompletion func(a any, fn func(sessionID uint16, completed bool) bool) bool
+var SetCaseEstablishmentCompletion func(a any, fn func(sessionID datatype.SessionID, completed bool) bool) bool
 
 // CaseHandshakeLifetime is the longest a CASE handshake the bridge b
 // answers is held by its own events, counted from the Sigma1 that began

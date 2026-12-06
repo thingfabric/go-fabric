@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -31,7 +33,7 @@ func readStandaloneAck(t *testing.T, read func([]byte) (int, error)) (uint32, bo
 	if proto.Opcode != mrp.StandaloneAckOpcode || !proto.HasAck {
 		t.Fatalf("datagram is opcode %#x, ack %v, want a standalone ack", proto.Opcode, proto.HasAck)
 	}
-	return proto.AckCounter, true
+	return uint32(proto.AckCounter), true
 }
 
 // TestDisplacedAckIsSentAfterItsSuccessorWasPiggybacked: two reliable
@@ -47,14 +49,14 @@ func readStandaloneAck(t *testing.T, read func([]byte) (int, error)) (uint32, bo
 func TestDisplacedAckIsSentAfterItsSuccessorWasPiggybacked(t *testing.T) {
 	t.Parallel()
 	const (
-		exchangeID uint16 = 0x4411
-		first      uint32 = 10
-		second     uint32 = 11
+		exchangeID datatype.ExchangeID = 0x4411
+		first      uint32              = 10
+		second     uint32              = 11
 	)
 	piggybacks := map[string]func(b *Bridge){
 		"dischargeOwedAck": func(b *Bridge) { b.dischargeOwedAck(0, exchangeID, false) },
 		"takeOwedAck": func(b *Bridge) {
-			if counter, ok := b.takeOwedAck(0, exchangeID, false); !ok || counter != second {
+			if counter, ok := b.takeOwedAck(0, exchangeID, false); !ok || counter != datatype.MessageCounter(second) {
 				t.Errorf("takeOwedAck = (%d, %v), want the second counter %d", counter, ok, second)
 			}
 		},
@@ -68,10 +70,10 @@ func TestDisplacedAckIsSentAfterItsSuccessorWasPiggybacked(t *testing.T) {
 				peerConn, peerAddr := openPeerSocket(t, nw)
 				defer peerConn.Close()
 
-				proto := buildNeedsAckProto(exchangeID, first)
+				proto := buildNeedsAckProto(exchangeID, datatype.MessageCounter(first))
 				proto.Initiator = true
-				b.owedInboundAck(peerAddr, buildMsgHdr(first), proto)
-				b.owedInboundAck(peerAddr, buildMsgHdr(second), proto)
+				b.owedInboundAck(peerAddr, buildMsgHdr(datatype.MessageCounter(first)), proto)
+				b.owedInboundAck(peerAddr, buildMsgHdr(datatype.MessageCounter(second)), proto)
 				piggyback(b)
 
 				if n := b.RunAckPumpOnce(time.Now()); n != 1 {
@@ -105,7 +107,7 @@ func TestDisplacedAckIsSentAfterItsSuccessorWasPiggybacked(t *testing.T) {
 func TestDisplacedAcksOfOnePassAreAllSent(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const exchangeID uint16 = 0x4412
+		const exchangeID datatype.ExchangeID = 0x4412
 		b, nw := newStartedBridgeNet(t)
 		b.AttachAckTracker(mrp.NewAckTracker(0)) // due at once; attached after Start: no pump
 		peerConn, peerAddr := openPeerSocket(t, nw)
@@ -114,7 +116,7 @@ func TestDisplacedAcksOfOnePassAreAllSent(t *testing.T) {
 		proto := buildNeedsAckProto(exchangeID, 10)
 		proto.Initiator = true
 		for _, counter := range []uint32{10, 11, 12} {
-			b.owedInboundAck(peerAddr, buildMsgHdr(counter), proto)
+			b.owedInboundAck(peerAddr, buildMsgHdr(datatype.MessageCounter(counter)), proto)
 		}
 		if n := b.RunAckPumpOnce(time.Now()); n != 3 {
 			t.Fatalf("RunAckPumpOnce = %d obligations, want 3", n)
@@ -150,7 +152,7 @@ func TestDisplacedAcksOfOnePassAreAllSent(t *testing.T) {
 func TestReplyRouteSurvivesAnArrivalRacingItsRelease(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const exchangeID uint16 = 0x4413
+		const exchangeID datatype.ExchangeID = 0x4413
 		b, nw := newStartedBridgeNet(t)
 		tracker := mrp.NewAckTracker(time.Hour) // attached after Start: no pump
 		b.AttachAckTracker(tracker)
@@ -160,7 +162,7 @@ func TestReplyRouteSurvivesAnArrivalRacingItsRelease(t *testing.T) {
 
 		for i := range 20000 {
 			counter := uint32(2*i + 1)
-			b.owedInboundAck(peerAddr, buildMsgHdr(counter), proto)
+			b.owedInboundAck(peerAddr, buildMsgHdr(datatype.MessageCounter(counter)), proto)
 			start := make(chan struct{})
 			done := make(chan struct{}, 2)
 			go func() {
@@ -170,7 +172,7 @@ func TestReplyRouteSurvivesAnArrivalRacingItsRelease(t *testing.T) {
 			}()
 			go func() {
 				<-start
-				b.owedInboundAck(peerAddr, buildMsgHdr(counter+1), proto)
+				b.owedInboundAck(peerAddr, buildMsgHdr(datatype.MessageCounter(counter+1)), proto)
 				done <- struct{}{}
 			}()
 			close(start)

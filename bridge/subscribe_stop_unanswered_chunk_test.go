@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -25,7 +27,7 @@ import (
 func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 93
+		const sessionID datatype.SessionID = 93
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.chunkStatusResponseTimeoutOverride = 30 * time.Second
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
@@ -83,7 +85,7 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 94
+		const sessionID datatype.SessionID = 94
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.chunkStatusResponseTimeoutOverride = 30 * time.Second
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)

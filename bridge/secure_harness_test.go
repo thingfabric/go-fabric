@@ -38,7 +38,7 @@ import (
 const harnessControllerNodeID datatype.NodeID = 0x0000_0000_0001_B669
 
 // harnessLocalSessionID is the bridge-local id of the harness session.
-const harnessLocalSessionID uint16 = 0x0042
+const harnessLocalSessionID datatype.SessionID = 0x0042
 
 // openHarnessStore opens a file-backed SQLite store with the module schema
 // applied and foreign keys enforced on every pooled connection, so the
@@ -93,7 +93,7 @@ type harnessLookup struct {
 	pase bool
 }
 
-func (h *harnessLookup) Lookup(id uint16) (*channel.Session, bool) {
+func (h *harnessLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if id != harnessLocalSessionID || h.session == nil {
@@ -102,7 +102,7 @@ func (h *harnessLookup) Lookup(id uint16) (*channel.Session, bool) {
 	return h.session, true
 }
 
-func (h *harnessLookup) FabricFor(id uint16) (datatype.FabricIndex, bool) {
+func (h *harnessLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
 	if id != harnessLocalSessionID {
 		return 0, false
 	}
@@ -111,7 +111,7 @@ func (h *harnessLookup) FabricFor(id uint16) (datatype.FabricIndex, bool) {
 	return h.fabric, true
 }
 
-func (h *harnessLookup) SubjectFor(id uint16) (nodeID datatype.NodeID, cats []uint32, ok bool) {
+func (h *harnessLookup) SubjectFor(id datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool) {
 	if id != harnessLocalSessionID {
 		return 0, nil, false
 	}
@@ -120,7 +120,7 @@ func (h *harnessLookup) SubjectFor(id uint16) (nodeID datatype.NodeID, cats []ui
 	return h.subject, nil, true
 }
 
-func (h *harnessLookup) IsPASE(id uint16) (pase, ok bool) {
+func (h *harnessLookup) IsPASE(id datatype.SessionID) (pase, ok bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.pase, id == harnessLocalSessionID
@@ -140,7 +140,7 @@ type secureHarness struct {
 	lookup *harnessLookup
 
 	mu         sync.Mutex
-	exchangeID uint16
+	exchangeID datatype.ExchangeID
 }
 
 // harnessFabricID / harnessCompressedID identify the harness fabric.
@@ -245,7 +245,7 @@ func (h *secureHarness) exchange(opcode uint8, payload []byte) (replyOpcode uint
 // exchangeOn is [secureHarness.exchange] on exchange xid, so a test sends
 // the further messages of one exchange (the chunks of a chunked write) —
 // the multi-message raw exchange of brief phase 31 §A.2.
-func (h *secureHarness) exchangeOn(xid uint16, opcode uint8, payload []byte) (replyOpcode uint8, replyPayload []byte, ok bool) {
+func (h *secureHarness) exchangeOn(xid datatype.ExchangeID, opcode uint8, payload []byte) (replyOpcode uint8, replyPayload []byte, ok bool) {
 	h.t.Helper()
 	proto := message.ProtocolHeader{
 		Initiator: true, NeedsAck: true, Opcode: opcode,

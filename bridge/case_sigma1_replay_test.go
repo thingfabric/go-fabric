@@ -36,7 +36,7 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 		established := 0
 		next := uint16(0x2001)
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(ours, caseTestVerifier{}, next)
+			responder := sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(next))
 			next++
 			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 			a := NewCaseAdapter(responder)
@@ -70,7 +70,7 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 		attacker := newPipelinePeer(t, r.b, r.net, 0)
 		for i := range maxCaseHandshakes {
 			attacker.nodeID = datatype.NodeID(0x66600000 + i)
-			if err := attacker.send(mrp.SCOpcodeSigma1, uint16(0x4000+i), s1, nil); err != nil {
+			if err := attacker.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x4000+i), s1, nil); err != nil {
 				t.Fatalf("replay %d: %v", i, err)
 			}
 		}

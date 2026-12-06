@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -20,7 +22,7 @@ import (
 // shape of [CaseAdapter] without the cryptography.
 type handshakeCaseHandler struct {
 	mu          sync.Mutex
-	sessionID   uint16
+	sessionID   datatype.SessionID
 	established bool
 }
 
@@ -40,14 +42,14 @@ func (h *handshakeCaseHandler) ProcessSigma2Resume([]byte) (opcode uint8, payloa
 	return 0, nil, errors.New("not a resume")
 }
 
-func (h *handshakeCaseHandler) establishedSession() (uint16, bool) {
+func (h *handshakeCaseHandler) establishedSession() (datatype.SessionID, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.sessionID, h.established
 }
 
 // unsecuredSC is an unsecured Secure-Channel message from the initiator.
-func unsecuredSC(opcode uint8, xid uint16, counter uint32) []byte {
+func unsecuredSC(opcode uint8, xid datatype.ExchangeID, counter datatype.MessageCounter) []byte {
 	hdr := message.Header{SessionID: 0, MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 	proto := message.ProtocolHeader{Initiator: true, Opcode: opcode, ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
 	return append(append(hdr.Marshal(), proto.Marshal()...), 0x15, 0x18)
@@ -198,7 +200,7 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 		// A PASE hold past the pairing timeout no longer counts; a CASE one
 		// still does.
 		b.routeBindMu.Lock()
-		r.handshakes = map[uint16]handshakeHold{
+		r.handshakes = map[datatype.ExchangeID]handshakeHold{
 			6: {pase: true, since: time.Now().Add(-pasePairingTimeout - time.Second)},
 			7: {pase: false, since: time.Now().Add(-pasePairingTimeout - time.Second)},
 		}
@@ -287,7 +289,7 @@ func TestSuccessStatusReportKeepsTheHandshakeHold(t *testing.T) {
 func TestPASEHoldCountsUntilItsTimeoutPasses(t *testing.T) {
 	t.Parallel()
 	since := time.Unix(1_700_000_000, 0)
-	r := &connRoute{handshakes: map[uint16]handshakeHold{1: {pase: true, since: since}}}
+	r := &connRoute{handshakes: map[datatype.ExchangeID]handshakeHold{1: {pase: true, since: since}}}
 	if n := r.liveHandshakesLocked(since.Add(pasePairingTimeout)); n != 1 {
 		t.Fatalf("%d live holds at exactly the timeout, want 1", n)
 	}

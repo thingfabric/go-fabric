@@ -41,7 +41,7 @@ func newIMPeer(t *testing.T, b *Bridge, n *memnet.Network) *imPeer {
 }
 
 // send dispatches one IM message on exchange as its initiator.
-func (p *imPeer) send(exchange uint16, opcode uint8, payload []byte) {
+func (p *imPeer) send(exchange datatype.ExchangeID, opcode uint8, payload []byte) {
 	p.t.Helper()
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: exchange, Initiator: true}.Marshal()
 	if err := p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), p.conn.LocalAddr()); err != nil {
@@ -232,7 +232,7 @@ func TestWriteOtherNodeParity(t *testing.T) {
 
 // sendReliable dispatches one IM message on exchange with the R flag set,
 // as an initiator message or not, and returns dispatch's error.
-func (p *imPeer) sendReliable(exchange uint16, opcode uint8, initiator bool, payload []byte) error {
+func (p *imPeer) sendReliable(exchange datatype.ExchangeID, opcode uint8, initiator bool, payload []byte) error {
 	p.t.Helper()
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: exchange, Initiator: initiator, NeedsAck: true}.Marshal()
 	return p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), p.conn.LocalAddr())

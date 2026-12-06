@@ -19,19 +19,20 @@ import (
 // to fabric 2.
 type icdLookup struct{}
 
-func (icdLookup) Lookup(uint16) (*channel.Session, bool) { return nil, false }
+func (icdLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
-func (icdLookup) FabricFor(id uint16) (datatype.FabricIndex, bool) {
+func (icdLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
 	switch id {
 	case 7:
 		return 1, true
 	case 8:
 		return 2, true
+	default:
+		return 0, false
 	}
-	return 0, false
 }
 
-func (icdLookup) SubjectFor(id uint16) (nodeID datatype.NodeID, cats []uint32, ok bool) {
+func (icdLookup) SubjectFor(id datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool) {
 	if id == 7 {
 		return 0x1234, []uint32{0x0001_0001}, true
 	}
@@ -134,8 +135,8 @@ func TestICDSeams(t *testing.T) {
 			b.sessions = icdLookup{}
 			b.mu.Unlock()
 			addr := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
-			b.sessionPeerAddrs.Store(uint16(7), addr)
-			b.sessionPeerAddrs.Store(uint16(8), &net.UDPAddr{IP: net.IPv6loopback, Port: 5541})
+			b.sessionPeerAddrs.Store(datatype.SessionID(7), addr)
+			b.sessionPeerAddrs.Store(datatype.SessionID(8), &net.UDPAddr{IP: net.IPv6loopback, Port: 5541})
 			if got := b.PeerSessionAddress(1, 0x1234); got != addr {
 				t.Fatalf("address %v", got)
 			}
@@ -161,21 +162,21 @@ func TestICDSeams(t *testing.T) {
 
 // sessionTable resolves each session id to the fabric and subject it names,
 // and nothing for an id it does not hold.
-type sessionTable map[uint16]tableSession
+type sessionTable map[datatype.SessionID]tableSession
 
 type tableSession struct {
 	fabric datatype.FabricIndex
 	node   datatype.NodeID
 }
 
-func (sessionTable) Lookup(uint16) (*channel.Session, bool) { return nil, false }
+func (sessionTable) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
-func (s sessionTable) FabricFor(id uint16) (datatype.FabricIndex, bool) {
+func (s sessionTable) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
 	e, ok := s[id]
 	return e.fabric, ok
 }
 
-func (s sessionTable) SubjectFor(id uint16) (nodeID datatype.NodeID, cats []uint32, ok bool) {
+func (s sessionTable) SubjectFor(id datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool) {
 	e, ok := s[id]
 	return e.node, nil, ok
 }
@@ -196,11 +197,11 @@ func TestPeerSessionAddressIsPerFabric(t *testing.T) {
 	for range 8 {
 		table := sessionTable{7: {1, node}, 8: {2, node}}
 		b := &Bridge{}
-		b.sessionPeerAddrs.Store(uint16(7), a1)
-		b.sessionPeerAddrs.Store(uint16(8), a2)
+		b.sessionPeerAddrs.Store(datatype.SessionID(7), a1)
+		b.sessionPeerAddrs.Store(datatype.SessionID(8), a2)
 		for id := uint16(20); id < 36; id++ {
-			table[id] = tableSession{2, node}
-			b.sessionPeerAddrs.Store(id, (*net.UDPAddr)(nil))
+			table[datatype.SessionID(id)] = tableSession{2, node}
+			b.sessionPeerAddrs.Store(datatype.SessionID(id), (*net.UDPAddr)(nil))
 		}
 		b.sessions = table
 		if got := b.PeerSessionAddress(1, node); got != a1 {

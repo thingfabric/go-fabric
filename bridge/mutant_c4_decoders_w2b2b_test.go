@@ -11,6 +11,8 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
@@ -114,7 +116,7 @@ func TestAttributeFixedOfAnUnknownClusterW2B2b(t *testing.T) {
 // included, is refused. Kills case_seam.go:16 (|| → &&).
 func TestCaseEstablishmentSeamRefusesANonAdapterW2B2b(t *testing.T) {
 	t.Parallel()
-	fn := func(uint16, bool) bool { return true }
+	fn := func(datatype.SessionID, bool) bool { return true }
 	if bridgeseam.SetCaseEstablishmentCompletion((*CaseAdapter)(nil), fn) {
 		t.Error("the seam accepted a nil *CaseAdapter")
 	}

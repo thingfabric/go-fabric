@@ -7,6 +7,8 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // retransmissionsWithin is MessageExchangeTest.ts:428-482 at db91886c on the
@@ -15,7 +17,7 @@ import (
 // counted over window in 500 ms ticks of the schedule's clock.
 func retransmissionsWithin(t *testing.T, bdxExchange bool, base, margin, window time.Duration) int {
 	t.Helper()
-	tr := newOutboundReliableTracker(func(uint16, time.Time) time.Duration { return base }, nil)
+	tr := newOutboundReliableTracker(func(datatype.SessionID, time.Time) time.Duration { return base }, nil)
 	start := time.UnixMilli(1_700_000_000_000)
 	dest := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
 	kick := &exchangeKick{bdx: bdxExchange, ended: func() bool { return false }}

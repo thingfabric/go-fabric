@@ -53,20 +53,20 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 			br.AttachAckTracker(mrp.NewAckTracker(0))
 		})
 		var graceful atomic.Int32
-		dev.sessions.SetGracefulCloseNotifier(func(uint16, *channel.Session) { graceful.Add(1) })
+		dev.sessions.SetGracefulCloseNotifier(func(datatype.SessionID, *channel.Session) { graceful.Add(1) })
 
 		// A peer that never answers: a bound socket nobody reads.
 		peerAddr := silentPeer(t, nw)
 
 		const (
-			initiatorSID = uint16(0x0A01)
-			responderSID = uint16(0x0A02)
-			laterSID     = uint16(0x0A03)
+			initiatorSID = datatype.SessionID(0x0A01)
+			responderSID = datatype.SessionID(0x0A02)
+			laterSID     = datatype.SessionID(0x0A03)
 		)
-		if _, err := sessionseam.OpenAt(dev.sessions, initiatorSID, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B01, nil, peerLossKeys(t)); err != nil {
+		if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(initiatorSID), true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B01, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := sessionseam.OpenAt(dev.sessions, responderSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B02, nil, peerLossKeys(t)); err != nil {
+		if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(responderSID), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B02, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.sessionPeerAddrs.Store(initiatorSID, peerAddr)
@@ -84,7 +84,7 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 		// Established after the exchange was opened: not what went
 		// unanswered. The bubble's clock orders the two stamps.
 		advance(time.Millisecond)
-		if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B03, nil, peerLossKeys(t)); err != nil {
+		if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(laterSID), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B03, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 
@@ -104,12 +104,12 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 			dev.br.tickOutboundReliable(outbound, now.Add(time.Duration(i+1)*time.Hour))
 		}
 
-		for _, sid := range []uint16{initiatorSID, responderSID} {
-			if _, err := dev.sessions.Get(sid); !errors.Is(err, operational.ErrSessionNotFound) {
+		for _, sid := range []uint16{uint16(initiatorSID), uint16(responderSID)} {
+			if _, err := dev.sessions.Get(datatype.SessionID(sid)); !errors.Is(err, operational.ErrSessionNotFound) {
 				t.Errorf("session %#x after the loss: %v, want ErrSessionNotFound", sid, err)
 			}
 		}
-		if _, err := dev.sessions.Get(laterSID); err != nil {
+		if _, err := dev.sessions.Get(datatype.SessionID(laterSID)); err != nil {
 			t.Errorf("session established after the exchange must survive: %v", err)
 		}
 		if n := graceful.Load(); n != 0 {
@@ -177,9 +177,9 @@ type chunkedReportPeer struct {
 	outbound   *outboundReliableTracker
 	target     subTarget
 	reportSub  uint32
-	reportSID  uint16
-	siblingSID uint16
-	otherSID   uint16
+	reportSID  datatype.SessionID
+	siblingSID datatype.SessionID
+	otherSID   datatype.SessionID
 	graceful   *atomic.Int32
 }
 
@@ -192,11 +192,11 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 		// while the send still waits for its StatusResponse.
 		br.chunkStatusResponseTimeoutOverride = 2 * time.Second
 	})
-	p := &chunkedReportPeer{dev: dev, graceful: &atomic.Int32{}, reportSID: base, siblingSID: base + 1, otherSID: base + 2}
-	dev.sessions.SetGracefulCloseNotifier(func(uint16, *channel.Session) { p.graceful.Add(1) })
+	p := &chunkedReportPeer{dev: dev, graceful: &atomic.Int32{}, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), otherSID: datatype.SessionID(base + 2)}
+	dev.sessions.SetGracefulCloseNotifier(func(datatype.SessionID, *channel.Session) { p.graceful.Add(1) })
 	peerAddr := silentPeer(t, nw)
 	for _, s := range []struct {
-		sid  uint16
+		sid  datatype.SessionID
 		peer uint64
 	}{{p.reportSID, resumeCtrlNode}, {p.siblingSID, resumeCtrlNode}, {p.otherSID, 0xD1D1D1D1}} {
 		if _, err := sessionseam.OpenAt(dev.sessions, s.sid, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(s.peer), s.sid+0x100, nil, peerLossKeys(t)); err != nil {
@@ -253,7 +253,7 @@ func (p *chunkedReportPeer) exhaust() {
 // firstChunk is the report's exchange and the counter of its first chunk,
 // tracked for retransmission: the exchange from the armed wait for the
 // peer's StatusResponse, the counter from the tracker.
-func (p *chunkedReportPeer) firstChunk(t *testing.T) (key mrp.ExchangeKey, counter uint32) {
+func (p *chunkedReportPeer) firstChunk(t *testing.T) (key mrp.ExchangeKey, counter datatype.MessageCounter) {
 	t.Helper()
 	settle(t, "the wait for the first chunk's StatusResponse armed", func() bool {
 		found := false
@@ -293,8 +293,8 @@ func TestChunkedReportFirstChunkUnacknowledgedIsOneFailedUpdate(t *testing.T) {
 
 		p.exhaust()
 
-		for _, sid := range []uint16{p.reportSID, p.siblingSID, p.otherSID} {
-			if _, err := p.dev.sessions.Get(sid); err != nil {
+		for _, sid := range []uint16{uint16(p.reportSID), uint16(p.siblingSID), uint16(p.otherSID)} {
+			if _, err := p.dev.sessions.Get(datatype.SessionID(sid)); err != nil {
 				t.Errorf("session %#x closed by the first chunk's loss: %v", sid, err)
 			}
 		}
@@ -337,8 +337,8 @@ func TestChunkedReportLaterChunkUnacknowledged(t *testing.T) {
 
 		p.exhaust()
 
-		for _, sid := range []uint16{p.reportSID, p.siblingSID, p.otherSID} {
-			if _, err := p.dev.sessions.Get(sid); err != nil {
+		for _, sid := range []uint16{uint16(p.reportSID), uint16(p.siblingSID), uint16(p.otherSID)} {
+			if _, err := p.dev.sessions.Get(datatype.SessionID(sid)); err != nil {
 				t.Errorf("session %#x closed by a later chunk's loss: %v", sid, err)
 			}
 		}
@@ -353,24 +353,29 @@ func TestChunkedReportLaterChunkUnacknowledged(t *testing.T) {
 
 // lostPeerLookup holds one session, sid, with peer node and fabric.
 type lostPeerLookup struct {
-	sid    uint16
+	sid    datatype.SessionID
 	sess   *channel.Session
 	fabric datatype.FabricIndex
 }
 
-func (l lostPeerLookup) Lookup(id uint16) (*channel.Session, bool) { return l.sess, id == l.sid }
+func (l lostPeerLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
+	return l.sess, id == l.sid
+}
 
-func (l lostPeerLookup) FabricFor(id uint16) (datatype.FabricIndex, bool) {
+func (l lostPeerLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
 	return l.fabric, id == l.sid
 }
 
 // lostPeerRegistry records how a peer loss closes sessions.
 type lostPeerRegistry struct {
-	closed  []uint16
+	closed  []datatype.SessionID
 	perPeer [][2]uint64
 }
 
-func (r *lostPeerRegistry) Close(id uint16) error { r.closed = append(r.closed, id); return nil }
+func (r *lostPeerRegistry) Close(id datatype.SessionID) error {
+	r.closed = append(r.closed, id)
+	return nil
+}
 
 func (r *lostPeerRegistry) CloseAllGraceful(time.Time) int { return 0 }
 
@@ -388,7 +393,7 @@ func (r *lostPeerRegistry) ClosePeerLostBefore(fabricIndex datatype.FabricIndex,
 // id names no peer.
 func TestPeerLossWithoutAFabricClosesOnlyItsSession(t *testing.T) {
 	t.Parallel()
-	const sid = uint16(0x0A10)
+	const sid = datatype.SessionID(0x0A10)
 	for _, c := range []struct {
 		name    string
 		fabric  datatype.FabricIndex
@@ -409,16 +414,16 @@ func TestPeerLossWithoutAFabricClosesOnlyItsSession(t *testing.T) {
 			}
 			reg := &lostPeerRegistry{}
 			b := &Bridge{}
-			b.sessions = lostPeerLookup{sid: sid, sess: sess, fabric: c.fabric}
+			b.sessions = lostPeerLookup{sid: datatype.SessionID(sid), sess: sess, fabric: c.fabric}
 			b.sessionRegistry = reg
-			b.closeLostPeer(&initiatedSecureExchange{b: b, sessionID: sid, exchangeID: 1, counted: true}, "a test exchange")
+			b.closeLostPeer(&initiatedSecureExchange{b: b, sessionID: datatype.SessionID(sid), exchangeID: 1, counted: true}, "a test exchange")
 			if c.perPeer {
 				if len(reg.perPeer) != 1 || reg.perPeer[0] != [2]uint64{uint64(c.fabric), uint64(c.node)} || len(reg.closed) != 0 {
 					t.Fatalf("per peer %v, closed %v; want one per-peer close of (%d, %#x) only", reg.perPeer, reg.closed, c.fabric, c.node)
 				}
 				return
 			}
-			if len(reg.perPeer) != 0 || len(reg.closed) != 1 || reg.closed[0] != sid {
+			if len(reg.perPeer) != 0 || len(reg.closed) != 1 || reg.closed[0] != datatype.SessionID(sid) {
 				t.Fatalf("per peer %v, closed %v; want session %#x closed alone", reg.perPeer, reg.closed, sid)
 			}
 		})

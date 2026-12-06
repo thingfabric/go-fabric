@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 
 	"thingfabric.dev/go-fabric/bridge"
@@ -35,14 +36,14 @@ func TestCASEHandshakesThatDoNotFinishLeaveNoSessionIDReserved(t *testing.T) {
 	const handshakes = 64
 	for i := range handshakes {
 		// A malformed Sigma1 fails its handshake.
-		key := bridge.HandshakeKey{InitiatorNodeID: 0xBAD0BAD0, ExchangeID: uint16(i + 1)}
+		key := bridge.HandshakeKey{InitiatorNodeID: 0xBAD0BAD0, ExchangeID: datatype.ExchangeID(i + 1)}
 		if h := provider.Resolve(key); h == nil {
 			t.Fatalf("handshake %d: no handler", i)
 		} else {
 			_, _, _ = h.ProcessSigma1([]byte{0x15, 0x18})
 		}
 		// An adapter built and never used is dropped by its provider.
-		provider.Resolve(bridge.HandshakeKey{InitiatorNodeID: 0xC0DE, ExchangeID: uint16(i + 1)})
+		provider.Resolve(bridge.HandshakeKey{InitiatorNodeID: 0xC0DE, ExchangeID: datatype.ExchangeID(i + 1)})
 	}
 	provider.Reset()
 
@@ -90,7 +91,7 @@ func TestAFailedCASEHandshakeReleasesOnlyItsOwnStake(t *testing.T) {
 		if op, _, err := h.ProcessSigma1(sigma1); err != nil || op != mrp.SCOpcodeSigma2 {
 			t.Fatalf("Sigma1 answered with opcode %#x, %v; want Sigma2", op, err)
 		}
-		return bridgeseam.CaseResponder(h).SessionID()
+		return uint16(bridgeseam.CaseResponder(h).SessionID())
 	}
 	first := bridge.HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: 1}
 	staked := begin(first)
@@ -108,7 +109,7 @@ func TestAFailedCASEHandshakeReleasesOnlyItsOwnStake(t *testing.T) {
 	}
 	provider.Forget(first) // the first handshake is dropped unfinished
 
-	if next, err := sessions.AllocateStake(); err != nil || next.ID == staked {
+	if next, err := sessions.AllocateStake(); err != nil || next.ID == datatype.SessionID(staked) {
 		t.Fatalf("after the first handshake let go, AllocateStake = (%d, %v): the id the second handshake holds was free again", next.ID, err)
 	}
 }

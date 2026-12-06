@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -48,7 +50,7 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 		}})
 		wrong := message.ProtocolHeader{
 			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
-			NeedsAck: true, HasAck: true, AckCounter: outstanding + 1,
+			NeedsAck: true, HasAck: true, AckCounter: datatype.MessageCounter(outstanding + 1),
 		}.Marshal()
 		datagram := secureTestDatagram(t, b, wrong, payload)
 		err := b.dispatch(context.Background(), datagram, p.conn.LocalAddr())
@@ -80,7 +82,7 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 		// A standalone acknowledgement of another counter is ignored.
 		ack := message.ProtocolHeader{
 			ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.StandaloneAckOpcode, ExchangeID: x, Initiator: true,
-			HasAck: true, AckCounter: outstanding + 1,
+			HasAck: true, AckCounter: datatype.MessageCounter(outstanding + 1),
 		}.Marshal()
 		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, ack, nil), p.conn.LocalAddr()); err != nil {
 			t.Fatalf("dispatch of a standalone ack of another counter: %v, want it passed on", err)
@@ -92,7 +94,7 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 		// The Write acknowledging the StatusResponse is processed.
 		right := message.ProtocolHeader{
 			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
-			NeedsAck: true, HasAck: true, AckCounter: outstanding,
+			NeedsAck: true, HasAck: true, AckCounter: datatype.MessageCounter(outstanding),
 		}.Marshal()
 		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, right, payload), p.conn.LocalAddr()); err != nil {
 			t.Fatalf("dispatch of the acknowledging Write: %v", err)
@@ -118,7 +120,7 @@ func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 		p := newIMPeer(t, b, nw)
 		const x, y, z = 0x4303, 0x4304, 0x4305
 		for _, ex := range []uint16{x, y} {
-			p.send(ex, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
+			p.send(datatype.ExchangeID(ex), im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
 			if got := p.status(); got != im.StatusSuccess {
 				t.Fatalf("TimedRequest on %#x: %v", ex, got)
 			}
@@ -131,21 +133,21 @@ func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 		if !ok {
 			t.Fatal("the StatusResponse on x is not awaiting its acknowledgement")
 		}
-		standalone := func(ex uint16, counter uint32) {
+		standalone := func(ex uint16, counter datatype.MessageCounter) {
 			t.Helper()
 			proto := message.ProtocolHeader{
-				ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.StandaloneAckOpcode, ExchangeID: ex, Initiator: true,
+				ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.StandaloneAckOpcode, ExchangeID: datatype.ExchangeID(ex), Initiator: true,
 				HasAck: true, AckCounter: counter,
 			}.Marshal()
 			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, nil), p.conn.LocalAddr()); err != nil {
 				t.Fatalf("dispatch of a standalone ack on %#x: %v", ex, err)
 			}
 		}
-		standalone(z, cy)
+		standalone(z, datatype.MessageCounter(cy))
 		if c, ok := pendingCounterOfExchange(b, paseTestSessionID, y); !ok || c != cy {
 			t.Fatal("an acknowledgement on another exchange cleared y's StatusResponse")
 		}
-		standalone(x, cx)
+		standalone(x, datatype.MessageCounter(cx))
 		if _, ok := pendingCounterOfExchange(b, paseTestSessionID, x); ok {
 			t.Fatal("x's own acknowledgement left its StatusResponse")
 		}
@@ -197,24 +199,24 @@ func TestHandshakeMessageWithAnIncorrectAckIsRefused(t *testing.T) {
 		r, _ := newPaseClaimRig(t)
 		holder := newPipelinePeer(t, r.b, r.net, 0xBAD)
 		const xid = uint16(0x0103)
-		key := HandshakeKey{InitiatorNodeID: 0xBAD, ExchangeID: xid}
-		if err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), nil); err != nil {
+		key := HandshakeKey{InitiatorNodeID: 0xBAD, ExchangeID: datatype.ExchangeID(xid)}
+		if err := holder.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), freshPBKDFParamRequest(t), nil); err != nil {
 			t.Fatal(err)
 		}
 		_, counter, _ := holder.recv(mrp.SCOpcodePBKDFParamResponse, "the PBKDFParamRequest")
 		wrong := counter + 1
-		err := holder.send(mrp.SCOpcodePake1, xid, []byte{0x15, 0x18}, &wrong)
+		err := holder.send(mrp.SCOpcodePake1, datatype.ExchangeID(xid), []byte{0x15, 0x18}, &wrong)
 		if !errors.Is(err, errIncorrectAck) {
 			t.Fatalf("a Pake1 acknowledging another counter: dispatch %v, want errIncorrectAck", err)
 		}
 		holder.none(300*time.Millisecond, "a Pake1 acknowledging another counter")
-		if r.b.ackTracker.Owes(0, xid, false) {
+		if r.b.ackTracker.Owes(0, datatype.ExchangeID(xid), false) {
 			t.Error("the refused Pake1 is owed an acknowledgement")
 		}
 		if got := r.b.outboundReliable.pendingOnHandshake(key); len(got) != 1 || got[0] != counter {
 			t.Fatalf("the handshake's outstanding messages are %v, want the PBKDFParamResponse %d", got, counter)
 		}
-		if err := holder.send(mrp.StandaloneAckOpcode, xid, nil, &wrong); err != nil {
+		if err := holder.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(xid), nil, &wrong); err != nil {
 			t.Fatalf("a standalone ack of another counter: %v, want it passed on", err)
 		}
 		if got := r.b.outboundReliable.pendingOnHandshake(key); len(got) != 1 || got[0] != counter {

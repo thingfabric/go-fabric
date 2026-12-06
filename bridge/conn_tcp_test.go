@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
@@ -130,7 +132,7 @@ func (h *tcpHarness) dial() (conn *tcp.Conn, replies <-chan []byte) {
 
 // sealedInvoke is an InvokeRequest on exchange xid, sealed under the
 // controller's session, with the R flag set as a UDP controller sends it.
-func (h *tcpHarness) sealedInvoke(xid uint16) []byte {
+func (h *tcpHarness) sealedInvoke(xid datatype.ExchangeID) []byte {
 	h.t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -261,7 +263,7 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 	waitReply(t, "TCP", replies)
 	_ = conn.Close()
 
-	h.awaitRegistryClose(harnessLocalSessionID)
+	h.awaitRegistryClose(uint16(harnessLocalSessionID))
 	if _, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID); ok {
 		t.Fatal("evicted session still has a route")
 	}
@@ -352,7 +354,7 @@ func TestTCPInboundCloseSessionClosesConn(t *testing.T) {
 	}
 	recvWall(t, conn.Closed(), "connection still open after the peer closed its only session")
 	h.registry.mu.Lock()
-	closed := append([]uint16(nil), h.registry.closed...)
+	closed := append([]datatype.SessionID(nil), h.registry.closed...)
 	h.registry.mu.Unlock()
 	if len(closed) != 1 || closed[0] != harnessLocalSessionID {
 		t.Fatalf("registry closed %v, want [%d]", closed, harnessLocalSessionID)

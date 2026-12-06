@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -58,7 +60,7 @@ func TestReportOfAClosedSubscriptionLeavesNoRecords(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				const sessionID uint16 = 94
+				const sessionID datatype.SessionID = 94
 				b, nw := newStartedBridgeNet(t)
 				b.AttachAckTracker(mrp.NewAckTracker(0))
 				mgr := subscription.NewManager(subscription.Config{}, nil)

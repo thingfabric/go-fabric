@@ -23,11 +23,13 @@ type fabricSessionLookup struct {
 	sess *channel.Session
 }
 
-func (l fabricSessionLookup) Lookup(id uint16) (*channel.Session, bool) {
-	return l.sess, id == l.id
+func (l fabricSessionLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
+	return l.sess, id == datatype.SessionID(l.id)
 }
 
-func (l fabricSessionLookup) FabricFor(id uint16) (datatype.FabricIndex, bool) { return 1, id == l.id }
+func (l fabricSessionLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+	return 1, id == datatype.SessionID(l.id)
+}
 
 // TestSubscriptionNamingThisNodeReportsChanges: an AttributePathIB naming
 // this node's own operational node id selects this node's attributes for
@@ -41,8 +43,8 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			sessionID   uint16          = 0x0A07
-			localNodeID datatype.NodeID = 0xAAAA0707
+			sessionID   datatype.SessionID = 0x0A07
+			localNodeID datatype.NodeID    = 0xAAAA0707
 		)
 		sess, err := channel.New(channel.Config{
 			EncryptKey: bytes.Repeat([]byte{0x11}, 16), DecryptKey: bytes.Repeat([]byte{0x22}, 16),
@@ -52,7 +54,7 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 			t.Fatalf("channel.New: %v", err)
 		}
 		b, nw := newStartedBridgeNet(t)
-		b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
+		b.AttachSessionLookup(fabricSessionLookup{id: uint16(sessionID), sess: sess})
 		reported := make(chan []im.ConcreteAttributePath, 4)
 		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			reported <- paths
@@ -104,8 +106,8 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			sessionID   uint16          = 0x0A08
-			localNodeID datatype.NodeID = 0xAAAA0808
+			sessionID   datatype.SessionID = 0x0A08
+			localNodeID datatype.NodeID    = 0xAAAA0808
 		)
 		sess, err := channel.New(channel.Config{
 			EncryptKey: bytes.Repeat([]byte{0x11}, 16), DecryptKey: bytes.Repeat([]byte{0x22}, 16),
@@ -115,7 +117,7 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 			t.Fatalf("channel.New: %v", err)
 		}
 		b, nw := newStartedBridgeNet(t)
-		b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
+		b.AttachSessionLookup(fabricSessionLookup{id: uint16(sessionID), sess: sess})
 		reported := make(chan []im.ConcreteAttributePath, 4)
 		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			reported <- paths

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -73,12 +75,12 @@ func TestSendReply_NeverSetsThePrivacyFlag(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		const (
-			localSessionID uint16 = 7
-			peerSessionID  uint16 = 0x1234
+			localSessionID datatype.SessionID = 7
+			peerSessionID  datatype.SessionID = 0x1234
 		)
 		bridgeSess, peerSess := activitySessionPair(t, peerSessionID)
 		b.AttachSessionLookup(sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-			if id == localSessionID {
+			if datatype.SessionID(id) == localSessionID {
 				return bridgeSess, true
 			}
 			return nil, false

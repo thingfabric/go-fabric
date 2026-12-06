@@ -13,7 +13,7 @@ import (
 // unsecuredHeader builds a minimal SessionID==0 (PASE / unsecured) message
 // header carrying a source node id + counter — the fields decryptIfNeeded
 // keys its per-source duplicate detector on.
-func unsecuredHeader(sourceNodeID datatype.NodeID, counter uint32) message.Header {
+func unsecuredHeader(sourceNodeID datatype.NodeID, counter datatype.MessageCounter) message.Header {
 	return message.Header{
 		SessionID:       0,
 		HasSourceNodeID: true,

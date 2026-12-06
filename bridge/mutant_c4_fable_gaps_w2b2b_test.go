@@ -173,7 +173,7 @@ func (valuesServerW2B2b) MatterReportable() []datatype.AttributeID { return nil 
 type udpLikeConnW2B2b struct {
 	fakeConn
 	b        *Bridge
-	exchange uint16
+	exchange datatype.ExchangeID
 }
 
 func (*udpLikeConnW2B2b) Remote() net.Addr { return &net.UDPAddr{IP: net.IPv6loopback, Port: 5540} }
@@ -228,9 +228,9 @@ func TestPrimingReportWithAValueThatCannotBeEncodedEstablishesTheSubscriptionW2B
 			{[]im.ConcreteAttributePath{attr(0), attr(1), attr(2)}, 2}, // the failing value in a later one (:761)
 		} {
 			exchange := uint16(0x5700 + i)
-			c := &udpLikeConnW2B2b{b: b, exchange: exchange}
-			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(300 + i)}
-			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
+			c := &udpLikeConnW2B2b{b: b, exchange: datatype.ExchangeID(exchange)}
+			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(300 + i)}
+			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: datatype.ExchangeID(exchange), Initiator: true}
 			err := b.handleSubscribeRequest(context.Background(), &connRoute{conn: c}, hdr, proto, im.SubscribeRequest{AttributeRequests: tc.paths, MaxIntervalCeiling: 60})
 			if err != nil {
 				t.Errorf("case %d: a priming report with a value that cannot be encoded failed: %v", i, err)

@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -48,7 +49,7 @@ const (
 // logs "Ignore … not matching the security requirements" for a handler
 // whose requiresSecureSession differs from session.isSecure (:448-457)
 // and opens no exchange for it (:462-467).
-func classifyIMOpcode(opcode uint8, sessionType message.SessionType, sessionID uint16) imGateAction {
+func classifyIMOpcode(opcode uint8, sessionType message.SessionType, sessionID datatype.SessionID) imGateAction {
 	if sessionType == message.SessionUnsecured && sessionID == 0 {
 		return imGateDropUnsecured
 	}

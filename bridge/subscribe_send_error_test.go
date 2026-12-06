@@ -13,6 +13,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -43,7 +45,7 @@ func oneEventReport() []im.EventReport {
 func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const liveSessionID uint16 = 73
+		const liveSessionID datatype.SessionID = 73
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, liveSessionID)
 
@@ -89,7 +91,7 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 func TestReportSubscriptionEventsEvictsAfterSendErrorCap(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 74
+		const sessionID datatype.SessionID = 74
 		b, nw := newStartedBridgeNet(t)
 		_, _, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 

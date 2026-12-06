@@ -112,7 +112,9 @@ func (h resumingHandlerW2B2a) ProcessSigma2Resume([]byte) (opcode uint8, reply [
 	return 0, nil, errors.New("bridge: test: unused")
 }
 
-func (h resumingHandlerW2B2a) establishedSession() (uint16, bool) { return h.session, true }
+func (h resumingHandlerW2B2a) establishedSession() (datatype.SessionID, bool) {
+	return datatype.SessionID(h.session), true
+}
 
 // TestForeignSigma1ResumeNamesItsSessionW2B2a (C4, securechannel.go
 // processSigma1With): a handler other than [CaseAdapter] that answers
@@ -142,7 +144,7 @@ func TestForeignSigma3AnsweringResumeIsToleratedW2B2a(t *testing.T) {
 		r := newUnsecuredRig(t)
 		const x = uint16(0x3301)
 		step := &sigma3Step{handler: resumingHandlerW2B2a{session: 0x0A0A}}
-		hdr, proto := r.request(mrp.SCOpcodeSigma3, x)
+		hdr, proto := r.request(mrp.SCOpcodeSigma3, datatype.ExchangeID(x))
 		defer func() {
 			if p := recover(); p != nil {
 				t.Fatalf("handleCase panicked on a foreign Sigma3's Sigma2_Resume: %v", p)

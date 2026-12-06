@@ -22,11 +22,11 @@ type completions struct {
 }
 
 type completion struct {
-	sessionID uint16
+	sessionID datatype.SessionID
 	completed bool
 }
 
-func (c *completions) hook(sessionID uint16, completed bool) bool {
+func (c *completions) hook(sessionID datatype.SessionID, completed bool) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.calls = append(c.calls, completion{sessionID: sessionID, completed: completed})
@@ -51,19 +51,19 @@ func TestCASEResponderEstablishment(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			c := beginCASE(t, newUnsecuredRig(t), clock.System{})
-			a, _ := c.provider.Resolve(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}).(*CaseAdapter)
+			a, _ := c.provider.Resolve(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}).(*CaseAdapter)
 			if a == nil {
 				t.Fatal("no CASE adapter for the handshake")
 			}
 			rec := &completions{}
 			a.setOnCompletion(rec.hook)
-			if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
 			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
 			// The controller has not acknowledged the Success: the host was
 			// told at its first transmission.
-			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != completedCaseSessionID || !got[0].completed {
+			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != datatype.SessionID(completedCaseSessionID) || !got[0].completed {
 				t.Fatalf("completions %+v, want one for session %#x, completed", got, completedCaseSessionID)
 			}
 		})

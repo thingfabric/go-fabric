@@ -3,7 +3,11 @@
 
 package bridge
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // TestOperationalSessionLookupPASEResolver covers the optional
 // [SessionPASEResolver] side of the adapter: unwired it must answer
@@ -18,8 +22,8 @@ func TestOperationalSessionLookupPASEResolver(t *testing.T) {
 	}
 
 	var seen uint16
-	wired := NewOperationalSessionLookup(nil).WithPASEResolver(func(id uint16) (bool, bool) {
-		seen = id
+	wired := NewOperationalSessionLookup(nil).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
+		seen = uint16(id)
 		return id == 7, true
 	})
 	if pase, ok := wired.IsPASE(7); !pase || !ok {

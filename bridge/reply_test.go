@@ -301,7 +301,7 @@ func TestEncodeInvokeResponse_Empty(t *testing.T) {
 
 // minHeader returns a minimal message.Header and ProtocolHeader for sendReply
 // tests. SessionID can be overridden by the caller after construction.
-func minHeader(sessionID uint16) (*message.Header, message.ProtocolHeader) {
+func minHeader(sessionID datatype.SessionID) (*message.Header, message.ProtocolHeader) {
 	hdr := &message.Header{
 		SessionID:      sessionID,
 		MessageCounter: 1,

@@ -15,7 +15,7 @@ import (
 
 // chunkedWriteTestChunk dispatches one chunk of a write on exchange and
 // returns the reply's opcode and, for a StatusResponse, its status.
-func chunkedWriteTestChunk(t *testing.T, b *Bridge, n *memnet.Network, exchange uint16, more bool, attribute datatype.AttributeID) (opcode uint8, status im.StatusCode) {
+func chunkedWriteTestChunk(t *testing.T, b *Bridge, n *memnet.Network, exchange datatype.ExchangeID, more bool, attribute datatype.AttributeID) (opcode uint8, status im.StatusCode) {
 	t.Helper()
 	proto := message.ProtocolHeader{
 		ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest,
@@ -54,7 +54,7 @@ func TestChunkedWritesOfOneSessionAreBounded(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 
 		for i := range maxChunkedWritesPerSession {
-			if op, _ := chunkedWriteTestChunk(t, b, nw, uint16(0x40+i), true, datatype.AttributeID(0x4000+uint32(i))); op != im.OpcodeWriteResponse {
+			if op, _ := chunkedWriteTestChunk(t, b, nw, datatype.ExchangeID(0x40+i), true, datatype.AttributeID(0x4000+uint32(i))); op != im.OpcodeWriteResponse {
 				t.Fatalf("chunked write %d: first chunk answered with opcode %#x, want WriteResponse", i, op)
 			}
 		}
@@ -101,10 +101,10 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name  string
-		close func(b *Bridge, sid uint16)
+		close func(b *Bridge, sid datatype.SessionID)
 	}{
-		{"SessionClosed", func(b *Bridge, sid uint16) { b.SessionClosed(sid) }},
-		{"evictSession", func(b *Bridge, sid uint16) { b.evictSession(sid, nil) }},
+		{"SessionClosed", func(b *Bridge, sid datatype.SessionID) { b.SessionClosed(sid) }},
+		{"evictSession", func(b *Bridge, sid datatype.SessionID) { b.evictSession(sid, nil) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -129,7 +129,7 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 				}
 				const sid, other = 0x77, 0x78
 				for i := range uint32(maxChunkedWritesPerSession) {
-					if _, opened := write(mrp.ExchangeKey{SessionID: sid, ExchangeID: uint16(1 + i)}, attr(i), true); !opened {
+					if _, opened := write(mrp.ExchangeKey{SessionID: sid, ExchangeID: datatype.ExchangeID(1 + i)}, attr(i), true); !opened {
 						t.Fatalf("chunked write %d refused", i)
 					}
 				}
@@ -145,7 +145,7 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 				b.routing.endWriteChunk(late, lateTx, true)
 
 				for i := range uint32(maxChunkedWritesPerSession) {
-					if s, _ := write(mrp.ExchangeKey{SessionID: other, ExchangeID: uint16(0x100 + i)}, attr(i), false); s != im.StatusSuccess {
+					if s, _ := write(mrp.ExchangeKey{SessionID: other, ExchangeID: datatype.ExchangeID(0x100 + i)}, attr(i), false); s != im.StatusSuccess {
 						t.Errorf("attribute %d held by the closed session's chunked write: another session's write answered %v, want SUCCESS", i, s)
 					}
 				}
@@ -153,7 +153,7 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 					t.Errorf("the attribute a chunk overlapping the close took: another session's write answered %v, want SUCCESS", s)
 				}
 				for i := range uint32(maxChunkedWritesPerSession) {
-					if _, opened := write(mrp.ExchangeKey{SessionID: sid, ExchangeID: uint16(0x300 + i)}, attr(0x10+i), true); !opened {
+					if _, opened := write(mrp.ExchangeKey{SessionID: sid, ExchangeID: datatype.ExchangeID(0x300 + i)}, attr(0x10+i), true); !opened {
 						t.Fatalf("a session reusing the id: chunked write %d refused, want the count to start at zero", i)
 					}
 				}

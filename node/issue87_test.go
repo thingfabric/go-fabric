@@ -331,7 +331,7 @@ func TestSessionAndSubscriptionDiagnostics(t *testing.T) {
 		t.Fatalf("Commission: %v", err)
 	}
 	waitCASESession(t, n, c.FabricIndex())
-	var operational []uint16
+	var operational []datatype.SessionID
 	for _, e := range n.Sessions().Sessions() {
 		if !e.IsPASE && e.FabricIndex == c.FabricIndex() {
 			operational = append(operational, e.SessionID)

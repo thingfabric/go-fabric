@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -47,19 +49,19 @@ func (c *noterConnW2B2b) counts() (notes, closes int) {
 
 // sessionReporterW2B2b names the session a handshake established.
 type sessionReporterW2B2b struct {
-	sid uint16
+	sid datatype.SessionID
 	ok  bool
 }
 
-func (r sessionReporterW2B2b) establishedSession() (uint16, bool) { return r.sid, r.ok }
+func (r sessionReporterW2B2b) establishedSession() (datatype.SessionID, bool) { return r.sid, r.ok }
 
 // failingRegistryW2B2b is a session registry whose Close always fails.
 type failingRegistryW2B2b struct{ fakeSessionRegistry }
 
-func (*failingRegistryW2B2b) Close(uint16) error { return errors.New("unknown session") }
+func (*failingRegistryW2B2b) Close(datatype.SessionID) error { return errors.New("unknown session") }
 
 // boundW2B2b reports whether sid has a recorded route.
-func boundW2B2b(b *Bridge, sid uint16) bool {
+func boundW2B2b(b *Bridge, sid datatype.SessionID) bool {
 	_, ok := b.sessionPeerAddrs.Load(sid)
 	return ok
 }

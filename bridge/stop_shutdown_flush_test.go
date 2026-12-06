@@ -45,7 +45,7 @@ func TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd(t *testing.T) {
 			steps = append(steps, step)
 			mu.Unlock()
 		}
-		opMgr.SetOnSessionClose(func(sessionID uint16) {
+		opMgr.SetOnSessionClose(func(sessionID datatype.SessionID) {
 			record("session closed")
 			mgr.CloseSession(sessionID)
 		})
@@ -59,7 +59,7 @@ func TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd(t *testing.T) {
 		subIDs := make([]uint32, 0, len(fabrics))
 		path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
 		for i, fabric := range fabrics {
-			entry, err := opMgr.OpenFromPase(0xB0B, datatype.NodeID(0xA10+i), uint16(0x4320+i), []byte("stop-flush-shared-secret"))
+			entry, err := opMgr.OpenFromPase(0xB0B, datatype.NodeID(0xA10+i), datatype.SessionID(0x4320+i), []byte("stop-flush-shared-secret"))
 			if err != nil {
 				t.Fatalf("OpenFromPase: %v", err)
 			}

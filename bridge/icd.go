@@ -148,7 +148,7 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
 	var found *net.UDPAddr
-	udp := func(id uint16) bool {
+	udp := func(id datatype.SessionID) bool {
 		raw, _ := b.sessionPeerAddrs.Load(id)
 		addr, ok := raw.(*net.UDPAddr)
 		if !ok || addr == nil {
@@ -172,11 +172,7 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 		}
 		return nil
 	}
-	b.sessionPeerAddrs.Range(func(k, v any) bool {
-		sid, ok := k.(uint16)
-		if !ok {
-			return true
-		}
+	b.sessionPeerAddrs.Range(func(sid datatype.SessionID, v any) bool {
 		addr, ok := v.(*net.UDPAddr)
 		if !ok || addr == nil || b.resolveSessionFabric(sid) != fabricIndex {
 			return true
@@ -213,7 +209,7 @@ func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabric
 // (activeSubscriptionSubjects), over the bridge's subscription targets.
 func (b *Bridge) ActiveSubscriptionSubjects(fabricIndex datatype.FabricIndex) []icd.SubscriptionSubject {
 	var out []icd.SubscriptionSubject
-	seen := map[uint16]bool{}
+	seen := map[datatype.SessionID]bool{}
 	b.routing.subTargets.Range(func(_, v any) bool {
 		t, ok := v.(subTarget)
 		if !ok || t.pase || t.fabricIndex != fabricIndex || seen[t.sessionID] {

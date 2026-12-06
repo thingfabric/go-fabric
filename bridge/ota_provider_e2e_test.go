@@ -257,10 +257,10 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 // so ConnectOtaProvider finds the harness's session as the provider's.
 type peerListingRegistry struct {
 	*fakeSessionRegistry
-	ids []uint16
+	ids []datatype.SessionID
 }
 
-func (r *peerListingRegistry) SessionIDsForPeer(datatype.FabricIndex, datatype.NodeID) []uint16 {
+func (r *peerListingRegistry) SessionIDsForPeer(datatype.FabricIndex, datatype.NodeID) []datatype.SessionID {
 	return r.ids
 }
 
@@ -272,7 +272,7 @@ func (r *peerListingRegistry) SessionIDsForPeer(datatype.FabricIndex, datatype.N
 // MRP on the exchange the bridge opened.
 func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	h := newTCPHarness(t)
-	h.bridge.AttachSessionRegistry(&peerListingRegistry{fakeSessionRegistry: h.registry, ids: []uint16{harnessLocalSessionID}})
+	h.bridge.AttachSessionRegistry(&peerListingRegistry{fakeSessionRegistry: h.registry, ids: []datatype.SessionID{harnessLocalSessionID}})
 	h.bridge.mu.RLock()
 	lookup, _ := h.bridge.sessions.(*harnessLookup)
 	tl := h.bridge.tcpListener

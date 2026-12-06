@@ -21,6 +21,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -36,19 +38,19 @@ type markingSessionLookup struct {
 	tx []uint16
 }
 
-func (f *markingSessionLookup) Lookup(_ uint16) (*channel.Session, bool) {
+func (f *markingSessionLookup) Lookup(_ datatype.SessionID) (*channel.Session, bool) {
 	return f.session, f.session != nil
 }
 
-func (f *markingSessionLookup) MarkActiveRx(sessionID uint16) {
+func (f *markingSessionLookup) MarkActiveRx(sessionID datatype.SessionID) {
 	f.mu.Lock()
-	f.rx = append(f.rx, sessionID)
+	f.rx = append(f.rx, uint16(sessionID))
 	f.mu.Unlock()
 }
 
-func (f *markingSessionLookup) MarkActiveTx(sessionID uint16) {
+func (f *markingSessionLookup) MarkActiveTx(sessionID datatype.SessionID) {
 	f.mu.Lock()
-	f.tx = append(f.tx, sessionID)
+	f.tx = append(f.tx, uint16(sessionID))
 	f.mu.Unlock()
 }
 
@@ -60,7 +62,7 @@ func (f *markingSessionLookup) marks() (rx, tx []uint16) {
 
 // activitySessionPair builds the bridge-side and peer-side halves of an
 // established secure session (same key material, mirrored directions).
-func activitySessionPair(t *testing.T, peerSessionID uint16) (bridgeSess, peerSess *channel.Session) {
+func activitySessionPair(t *testing.T, peerSessionID datatype.SessionID) (bridgeSess, peerSess *channel.Session) {
 	t.Helper()
 	encKey := make([]byte, 16) // bridge → peer
 	decKey := make([]byte, 16) // peer → bridge
@@ -89,7 +91,7 @@ func activitySessionPair(t *testing.T, peerSessionID uint16) (bridgeSess, peerSe
 
 // encryptInboundIMDatagram seals an IM ReadRequest from the peer for the
 // bridge-local session id and returns the full wire datagram.
-func encryptInboundIMDatagram(t *testing.T, peerSess *channel.Session, localSessionID uint16) []byte {
+func encryptInboundIMDatagram(t *testing.T, peerSess *channel.Session, localSessionID datatype.SessionID) []byte {
 	t.Helper()
 	body := buildDatagram(nil,
 		buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest),
@@ -113,7 +115,7 @@ func TestDispatch_AuthenticatedInboundMarksRxActivity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		const localSessionID uint16 = 7
+		const localSessionID datatype.SessionID = 7
 		bridgeSess, peerSess := activitySessionPair(t, 0x1234)
 		lookup := &markingSessionLookup{session: bridgeSess}
 		b.AttachSessionLookup(lookup)
@@ -124,13 +126,13 @@ func TestDispatch_AuthenticatedInboundMarksRxActivity(t *testing.T) {
 			t.Fatalf("dispatch (fresh): %v", err)
 		}
 		rx, tx := lookup.marks()
-		if len(rx) != 1 || rx[0] != localSessionID {
+		if len(rx) != 1 || datatype.SessionID(rx[0]) != localSessionID {
 			t.Fatalf("rx marks after fresh message = %v, want [%d]", rx, localSessionID)
 		}
 		// The Read produced a ReportData reply through the outbound
 		// chokepoint — every Tx mark must carry the LOCAL session id.
 		for _, id := range tx {
-			if id != localSessionID {
+			if datatype.SessionID(id) != localSessionID {
 				t.Fatalf("tx marks = %v, want only the local id %d", tx, localSessionID)
 			}
 		}
@@ -181,8 +183,8 @@ func TestSendReplyOpts_SecureReplyMarksTxActivity(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		const (
-			localSessionID uint16 = 7
-			peerSessionID  uint16 = 0x1234
+			localSessionID datatype.SessionID = 7
+			peerSessionID  datatype.SessionID = 0x1234
 		)
 		bridgeSess, _ := activitySessionPair(t, peerSessionID)
 		lookup := &markingSessionLookup{session: bridgeSess}
@@ -203,7 +205,7 @@ func TestSendReplyOpts_SecureReplyMarksTxActivity(t *testing.T) {
 		}
 
 		rx, tx := lookup.marks()
-		if len(tx) != 1 || tx[0] != localSessionID {
+		if len(tx) != 1 || datatype.SessionID(tx[0]) != localSessionID {
 			t.Fatalf("tx marks = %v, want [%d] (local id, not the peer's %#x)", tx, localSessionID, peerSessionID)
 		}
 		if len(rx) != 0 {
@@ -246,10 +248,10 @@ func TestSendReplyOpts_EncryptFailureDoesNotMarkTx(t *testing.T) {
 func TestOperationalSessionLookup_ActivityMarkers(t *testing.T) {
 	t.Parallel()
 	var gotRx, gotTx []uint16
-	l := NewOperationalSessionLookup(func(uint16) (*channel.Session, bool) { return nil, false }).
+	l := NewOperationalSessionLookup(func(datatype.SessionID) (*channel.Session, bool) { return nil, false }).
 		WithActivityMarkers(
-			func(id uint16) { gotRx = append(gotRx, id) },
-			func(id uint16) { gotTx = append(gotTx, id) },
+			func(id datatype.SessionID) { gotRx = append(gotRx, uint16(id)) },
+			func(id datatype.SessionID) { gotTx = append(gotTx, uint16(id)) },
 		)
 	l.MarkActiveRx(7)
 	l.MarkActiveTx(9)
@@ -260,7 +262,7 @@ func TestOperationalSessionLookup_ActivityMarkers(t *testing.T) {
 		t.Errorf("tx closure calls = %v, want [9]", gotTx)
 	}
 
-	bare := NewOperationalSessionLookup(func(uint16) (*channel.Session, bool) { return nil, false })
+	bare := NewOperationalSessionLookup(func(datatype.SessionID) (*channel.Session, bool) { return nil, false })
 	bare.MarkActiveRx(1) // must not panic
 	bare.MarkActiveTx(1) // must not panic
 }

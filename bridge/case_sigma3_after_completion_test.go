@@ -28,7 +28,7 @@ const (
 	// the handshake of [completeCASE] runs on and the session id its
 	// responder announces.
 	completedCaseExchange  = uint16(0x0202)
-	completedCaseSessionID = uint16(0x2001)
+	completedCaseSessionID = datatype.SessionID(0x2001)
 	// completedCaseFabricIndex is the fabric the responder's identity is
 	// on.
 	completedCaseFabricIndex = uint8(3)
@@ -46,10 +46,10 @@ type completedCase struct {
 	sigma2     []byte
 	sigma3     []byte
 	// sigma2Counter is the message counter of the Sigma2.
-	sigma2Counter uint32
+	sigma2Counter datatype.MessageCounter
 	// report is the message counter of the success report that answered
 	// the completing Sigma3.
-	report   uint32
+	report   datatype.MessageCounter
 	ring     *diagevent.Ring
 	sessions *atomic.Int32
 	// released counts the staked ids the adapters returned
@@ -69,7 +69,7 @@ type completedCase struct {
 func completeCASE(t *testing.T, clk clock.Clock) *completedCase {
 	t.Helper()
 	c := beginCASE(t, newUnsecuredRig(t), clk)
-	if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+	if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 		t.Fatal(err)
 	}
 	c.report = c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
@@ -84,7 +84,7 @@ func completeCASE(t *testing.T, clk clock.Clock) *completedCase {
 func beginCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase {
 	t.Helper()
 	c := prepareCASE(t, r, clk)
-	if err := c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, c.sigma1, nil); err != nil {
+	if err := c.controller.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(completedCaseExchange), c.sigma1, nil); err != nil {
 		t.Fatal(err)
 	}
 	var err error
@@ -111,11 +111,11 @@ func prepareCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase 
 	ours.FabricIndex = datatype.FabricIndex(completedCaseFabricIndex)
 	sessions, released := new(atomic.Int32), new(atomic.Int32)
 	newAdapter := func() *CaseAdapter {
-		responder := sigma.NewResponder(ours, caseTestVerifier{}, completedCaseSessionID)
+		responder := sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(completedCaseSessionID))
 		responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 		a := NewCaseAdapter(responder)
 		a.SetOnEstablished(func(sigma.Established) error { sessions.Add(1); return nil })
-		a.SetOnUnfinished(func(uint16) { released.Add(1) })
+		a.SetOnUnfinished(func(datatype.SessionID) { released.Add(1) })
 		return a
 	}
 	c := &completedCase{r: r, ring: ring, sessions: sessions, released: released, resolver: oneFabricResolver{ours: ours, rootPub: rootPub}}
@@ -172,7 +172,7 @@ func (c *completedCase) otherPeer(t *testing.T) *pipelinePeer {
 
 // expectReport reads the StatusReport p receives, checks its general
 // status and returns its message counter.
-func (c *completedCase) expectReport(t *testing.T, p *pipelinePeer, want uint16, what string) uint32 {
+func (c *completedCase) expectReport(t *testing.T, p *pipelinePeer, want uint16, what string) datatype.MessageCounter {
 	t.Helper()
 	report, counter, _ := p.recv(mrp.SCOpcodeStatusReport, what)
 	general, _, protocol, ok := decodeStatusReport(report)
@@ -190,7 +190,7 @@ func (c *completedCase) expectReport(t *testing.T, p *pipelinePeer, want uint16,
 func (c *completedCase) expectAcknowledgedOnly(t *testing.T, pendingBefore int, what string) {
 	t.Helper()
 	c.expectNoReply(t, pendingBefore, what)
-	if got := pendingOnUnsecuredExchange(c.r.b, completedCaseExchange); got != pendingBefore {
+	if got := pendingOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange)); got != pendingBefore {
 		t.Fatalf("%s: %d replies wait for the peer's acknowledgement, %d before — one was taken away", what, got, pendingBefore)
 	}
 }
@@ -200,10 +200,10 @@ func (c *completedCase) expectAcknowledgedOnly(t *testing.T, pendingBefore int, 
 // was added to those waiting for the peer's acknowledgement before it.
 func (c *completedCase) expectNoReply(t *testing.T, pendingBefore int, what string) {
 	t.Helper()
-	if !c.r.b.ackTracker.Owes(0, completedCaseExchange, false) {
+	if !c.r.b.ackTracker.Owes(0, datatype.ExchangeID(completedCaseExchange), false) {
 		t.Fatalf("%s: no acknowledgement owed — a reply carried it", what)
 	}
-	if got := pendingOnUnsecuredExchange(c.r.b, completedCaseExchange); got > pendingBefore {
+	if got := pendingOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange)); got > pendingBefore {
 		t.Fatalf("%s: %d replies wait for the peer's acknowledgement, %d before — a reply was sent", what, got, pendingBefore)
 	}
 }
@@ -221,10 +221,10 @@ func (c *completedCase) expectRefused(t *testing.T, err, want error, pendingBefo
 	if !errors.Is(err, want) {
 		t.Fatalf("%s: dispatch %v, want %v", what, err, want)
 	}
-	if c.r.b.ackTracker.Owes(0, completedCaseExchange, false) {
+	if c.r.b.ackTracker.Owes(0, datatype.ExchangeID(completedCaseExchange), false) {
 		t.Fatalf("%s: an acknowledgement is owed for the refused message", what)
 	}
-	if got := pendingOnUnsecuredExchange(c.r.b, completedCaseExchange); got != pendingBefore {
+	if got := pendingOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange)); got != pendingBefore {
 		t.Fatalf("%s: %d replies wait for the peer's acknowledgement, %d before", what, got, pendingBefore)
 	}
 }
@@ -233,7 +233,7 @@ func (c *completedCase) expectRefused(t *testing.T, err, want error, pendingBefo
 // the success report.
 func (c *completedCase) acknowledgeReport(t *testing.T) {
 	t.Helper()
-	if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.report); err != nil {
+	if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.report); err != nil {
 		t.Fatal(err)
 	}
 	if c.successReportPending() {
@@ -248,7 +248,7 @@ func (c *completedCase) successReportPending() bool {
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
 	for key, e := range tr.pending {
-		if key.sessionID == 0 && e.exchangeID == completedCaseExchange && e.dest != nil && e.dest.String() == c.controller.conn.LocalAddr().String() {
+		if key.sessionID == 0 && e.exchangeID == datatype.ExchangeID(completedCaseExchange) && e.dest != nil && e.dest.String() == c.controller.conn.LocalAddr().String() {
 			return true
 		}
 	}
@@ -276,8 +276,8 @@ func TestSigma3AfterCompletionChangesNothingAboutTheSession(t *testing.T) {
 		}
 		for _, payload := range [][]byte{{0x15, 0x18}, c.sigma3} {
 			other := c.otherPeer(t)
-			pending := pendingOnUnsecuredExchange(c.r.b, completedCaseExchange)
-			err := other.send(mrp.SCOpcodeSigma3, completedCaseExchange, payload, nil)
+			pending := pendingOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange))
+			err := other.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), payload, nil)
 			c.expectRefused(t, err, errPreviousAckMissing, pending, "a Sigma3 from another sender")
 			if !c.successReportPending() {
 				t.Fatalf("a Sigma3 of %d bytes from another sender took the success report from the retransmission", len(payload))
@@ -320,26 +320,26 @@ func TestSigma3OfACompletedHandshakeIsAcknowledgedOnly(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		c := completeCASE(t, clocktest.New(time.Unix(1_700_000_000, 0)))
 
-		err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter)
+		err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter)
 		c.expectRefused(t, err, errIncorrectAck, 1, "the retransmission while the success report waits for its acknowledgement")
 		c.acknowledgeReport(t)
 		if c.recordHeld() || c.provider.Active() != 0 {
 			t.Fatalf("after the report's acknowledgement: record held %v, %d adapters; want neither", c.recordHeld(), c.provider.Active())
 		}
 
-		pending := pendingOnUnsecuredExchange(c.r.b, completedCaseExchange)
-		if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, append([]byte(nil), c.sigma3[:len(c.sigma3)-1]...), nil); err != nil {
+		pending := pendingOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange))
+		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), append([]byte(nil), c.sigma3[:len(c.sigma3)-1]...), nil); err != nil {
 			t.Fatal(err)
 		}
 		c.expectAcknowledgedOnly(t, pending, "other bytes over the completing route")
 
 		other := c.otherPeer(t)
-		if err := other.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, nil); err != nil {
+		if err := other.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, nil); err != nil {
 			t.Fatal(err)
 		}
 		c.expectAcknowledgedOnly(t, pending, "the same bytes from another address")
 
-		if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
 		c.expectAcknowledgedOnly(t, pending, "the retransmission over the completing route")
@@ -368,8 +368,8 @@ func TestSigma3RetransmissionKeepsNoRecordAlive(t *testing.T) {
 		// refused on receive (decision 277); after, it is acknowledged only
 		// (decision 284).
 		c.acknowledgeReport(t)
-		pending := pendingOnUnsecuredExchange(c.r.b, completedCaseExchange)
-		if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+		pending := pendingOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange))
+		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
 		c.expectAcknowledgedOnly(t, pending, "the retransmission after the acknowledgement")
@@ -382,7 +382,7 @@ func TestSigma3RetransmissionKeepsNoRecordAlive(t *testing.T) {
 			t.Fatalf("the provider holds %d adapters one TTL after the handshake, want 0", got)
 		}
 		c.r.b.mu.RLock()
-		_, held := c.r.b.sigma1Replied[HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}]
+		_, held := c.r.b.sigma1Replied[HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}]
 		c.r.b.mu.RUnlock()
 		if held {
 			t.Fatal("the completed handshake's record outlived its adapter")
@@ -392,7 +392,7 @@ func TestSigma3RetransmissionKeepsNoRecordAlive(t *testing.T) {
 
 // pendingDestsOnUnsecuredExchange lists where the unsecured-session
 // messages on exchangeID that wait for their acknowledgement go.
-func pendingDestsOnUnsecuredExchange(b *Bridge, exchangeID uint16) []string {
+func pendingDestsOnUnsecuredExchange(b *Bridge, exchangeID datatype.ExchangeID) []string {
 	tr := b.outboundReliable
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
@@ -435,24 +435,24 @@ func TestSigma3AfterCompletionKeepsTheSuccessReportPending(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				c := completeCASE(t, clocktest.New(time.Unix(1_700_000_000, 0)))
 				want := c.controller.conn.LocalAddr().String()
-				before := pendingDestsOnUnsecuredExchange(c.r.b, completedCaseExchange)
+				before := pendingDestsOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange))
 				if len(before) != 1 || before[0] != want {
 					t.Fatalf("after completion the replies waiting for an acknowledgement go to %v, want the report to %s", before, want)
 				}
 				for _, payload := range [][]byte{{0x15, 0x18}, c.sigma3} {
 					other := c.otherPeer(t)
-					err := other.send(tc.opcode, completedCaseExchange, payload, nil)
+					err := other.send(tc.opcode, datatype.ExchangeID(completedCaseExchange), payload, nil)
 					c.expectRefused(t, err, errPreviousAckMissing, 1, "a message from another sender")
-					if got := pendingDestsOnUnsecuredExchange(c.r.b, completedCaseExchange); len(got) != 1 || got[0] != want {
+					if got := pendingDestsOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange)); len(got) != 1 || got[0] != want {
 						t.Fatalf("opcode %#x of %d bytes from another sender left the replies waiting for an acknowledgement going to %v, want the report to %s", tc.opcode, len(payload), got, want)
 					}
 				}
-				if ok := c.r.b.handshakeCompleted(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}); !ok {
+				if ok := c.r.b.handshakeCompleted(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}); !ok {
 					t.Fatal("the completed handshake's record did not outlive the messages from another sender")
 				}
-				err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter)
+				err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter)
 				c.expectRefused(t, err, errIncorrectAck, 1, "the retransmission of the completing Sigma3 over its route")
-				if got := pendingDestsOnUnsecuredExchange(c.r.b, completedCaseExchange); len(got) != 1 || got[0] != want {
+				if got := pendingDestsOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange)); len(got) != 1 || got[0] != want {
 					t.Fatalf("the refused retransmission left the replies waiting for an acknowledgement going to %v, want the report to %s", got, want)
 				}
 			})
@@ -482,18 +482,18 @@ func TestSigma1ThatBeginsNothingKeepsACompletedHandshake(t *testing.T) {
 		c := completeCASE(t, clocktest.New(time.Unix(1_700_000_000, 0)))
 		want := c.controller.conn.LocalAddr().String()
 		other := c.otherPeer(t)
-		err := other.send(mrp.SCOpcodeSigma1, completedCaseExchange, []byte{0x15, 0x18}, nil)
+		err := other.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(completedCaseExchange), []byte{0x15, 0x18}, nil)
 		c.expectRefused(t, err, errPreviousAckMissing, 1, "a Sigma1 that began nothing")
-		if ok := c.r.b.handshakeCompleted(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}); !ok {
+		if ok := c.r.b.handshakeCompleted(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}); !ok {
 			t.Fatal("a Sigma1 that began nothing ended the completed handshake's record")
 		}
 		if !c.successReportPending() {
 			t.Fatalf("a Sigma1 that began nothing took the success report from the retransmission; the replies waiting go to %v, want the report to %s",
-				pendingDestsOnUnsecuredExchange(c.r.b, completedCaseExchange), want)
+				pendingDestsOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange)), want)
 		}
 		c.acknowledgeReport(t)
-		pending := pendingOnUnsecuredExchange(c.r.b, completedCaseExchange)
-		if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+		pending := pendingOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange))
+		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
 		c.expectAcknowledgedOnly(t, pending, "the retransmission of the completing Sigma3 over its route")
@@ -511,7 +511,7 @@ func TestSigma1ThatBeginsNothingKeepsACompletedHandshake(t *testing.T) {
 // ([Bridge.ForgetSigma1Replied]), and the sweep drops the unsecured windows
 // that held nothing else.
 func (c *completedCase) forgetAdapter() {
-	c.provider.Forget(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange})
+	c.provider.Forget(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)})
 	c.r.b.sweepUnsecuredWindows()
 }
 
@@ -520,7 +520,7 @@ func (c *completedCase) forgetAdapter() {
 func (c *completedCase) recordHeld() bool {
 	c.r.b.mu.RLock()
 	defer c.r.b.mu.RUnlock()
-	_, held := c.r.b.sigma1Replied[HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}]
+	_, held := c.r.b.sigma1Replied[HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}]
 	return held
 }
 
@@ -561,28 +561,28 @@ func expectNoHandshakeState(t *testing.T, b *Bridge, when string) {
 // :102-146, :236, :241).
 func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 	t.Parallel()
-	key := HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}
+	key := HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}
 	inBubble(t, func(t *testing.T) {
 		c := completeCASE(t, clocktest.New(time.Unix(1_700_000_000, 0)))
 		controllerRoute := c.route(t)
-		if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.report); err != nil {
+		if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.report); err != nil {
 			t.Fatal(err)
 		}
 		if c.recordHeld() || c.provider.Active() != 0 {
 			t.Fatalf("after the report's acknowledgement: record held %v, %d adapters; want neither", c.recordHeld(), c.provider.Active())
 		}
-		if err := c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, c.sigma1, nil); err != nil {
+		if err := c.controller.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(completedCaseExchange), c.sigma1, nil); err != nil {
 			t.Fatal(err)
 		}
 		sigma2, counter, _ := c.controller.recv(mrp.SCOpcodeSigma2, "the same Sigma1 again")
 		if bytes.Equal(sigma2, c.sigma2) {
 			t.Fatal("the same Sigma1 again was answered with the finished handshake's Sigma2, want a fresh one")
 		}
-		if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &counter); err != nil {
+		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &counter); err != nil {
 			t.Fatal(err)
 		}
 		failure := c.expectReport(t, c.controller, mrp.SCStatusGeneralFailure, "the finished handshake's Sigma3 after the fresh Sigma2")
-		if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &failure); err != nil {
+		if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &failure); err != nil {
 			t.Fatal(err)
 		}
 		if got := c.route(t); got != controllerRoute {
@@ -603,7 +603,7 @@ func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			c := completeCASE(t, clocktest.New(time.Unix(1_700_000_000, 0)))
-			if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.report); err != nil {
+			if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.report); err != nil {
 				t.Fatal(err)
 			}
 			// The record loses its place at the bound
@@ -624,8 +624,8 @@ func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 				opcode  uint8
 				payload []byte
 			}{{mrp.SCOpcodeSigma1, c.sigma1}, {mrp.SCOpcodeSigma3, c.sigma3}} {
-				hdr := &message.Header{MessageCounter: uint32(0x7000 + i), HasSourceNodeID: true, SourceNodeID: completedCaseInitiator}
-				proto := message.ProtocolHeader{Initiator: true, Opcode: step.opcode, ExchangeID: completedCaseExchange, ProtocolID: mrp.SecureChannelProtocolID}
+				hdr := &message.Header{MessageCounter: datatype.MessageCounter(0x7000 + i), HasSourceNodeID: true, SourceNodeID: completedCaseInitiator}
+				proto := message.ProtocolHeader{Initiator: true, Opcode: step.opcode, ExchangeID: datatype.ExchangeID(completedCaseExchange), ProtocolID: mrp.SecureChannelProtocolID}
 				if err := c.r.b.dispatchSecureChannel(route, hdr, proto, step.payload); err != nil {
 					t.Fatal(err)
 				}

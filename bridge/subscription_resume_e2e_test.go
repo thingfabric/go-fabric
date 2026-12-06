@@ -196,7 +196,7 @@ const silentAnswer = im.StatusCode(0xFF)
 // reportSeen is one ReportData the fake controller received.
 type reportSeen struct {
 	subID     uint32
-	sessionID uint16
+	sessionID datatype.SessionID
 	attrs     int
 	// payload is the ReportData's TLV, for a test that reads more.
 	payload []byte
@@ -213,11 +213,11 @@ type fakeController struct {
 	mu       sync.Mutex
 	bridge   *net.UDPAddr
 	sess     *channel.Session
-	localSID uint16
-	peerSID  uint16
+	localSID datatype.SessionID
+	peerSID  datatype.SessionID
 	resp     *sigma.Responder
 	answer   im.StatusCode
-	counter  uint32
+	counter  datatype.MessageCounter
 
 	reports chan reportSeen
 	subResp chan uint32
@@ -264,7 +264,7 @@ func (c *fakeController) bridgeAddr() *net.UDPAddr {
 	return c.bridge
 }
 
-func (c *fakeController) setSession(sess *channel.Session, localSID, peerSID uint16) {
+func (c *fakeController) setSession(sess *channel.Session, localSID, peerSID datatype.SessionID) {
 	c.mu.Lock()
 	c.sess, c.localSID, c.peerSID = sess, localSID, peerSID
 	c.mu.Unlock()
@@ -340,7 +340,7 @@ func (c *fakeController) sendSecure(inReplyTo message.ProtocolHeader, opcode uin
 
 // sendSecureAck sends on the secure session, piggybacking an ack of
 // ackCounter when it is non-zero.
-func (c *fakeController) sendSecureAck(inReplyTo message.ProtocolHeader, ackCounter uint32, opcode uint8, payload []byte) {
+func (c *fakeController) sendSecureAck(inReplyTo message.ProtocolHeader, ackCounter datatype.MessageCounter, opcode uint8, payload []byte) {
 	c.mu.Lock()
 	sess, peerSID, out := c.sess, c.peerSID, c.secureOut
 	c.mu.Unlock()
@@ -397,10 +397,10 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 	switch proto.Opcode {
 	case mrp.StandaloneAckOpcode:
 		if proto.HasAck {
-			c.acked <- proto.AckCounter
+			c.acked <- uint32(proto.AckCounter)
 		}
 	case mrp.SCOpcodeSigma1:
-		resp := sigma.NewResponder(c.fab.controller, c.fab.verifier, resumeCtrlSIDRun2)
+		resp := sigma.NewResponder(c.fab.controller, c.fab.verifier, datatype.SessionID(resumeCtrlSIDRun2))
 		resp.SetIdentityResolver(c.fab)
 		sigma2, err := resp.ProcessSigma1(payload)
 		if err != nil {
@@ -435,10 +435,10 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 			c.t.Errorf("controller session: %v", err)
 			return
 		}
-		c.setSession(sess, resumeCtrlSIDRun2, resp.PeerSessionID())
+		c.setSession(sess, datatype.SessionID(resumeCtrlSIDRun2), resp.PeerSessionID())
 		ok := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
 		c.mu.Lock()
-		c.statusSent = c.counter + 1
+		c.statusSent = uint32(c.counter + 1)
 		c.mu.Unlock()
 		c.sendUnsecured(hdr, proto, mrp.SCOpcodeStatusReport, ok)
 	}
@@ -586,19 +586,19 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	br.AttachRootClusters(append([]contract.ClusterServer{ac}, extra...))
 	br.AttachACLLister(acl)
 	sessions := operational.NewManager(nopResumptionStore{})
-	br.AttachSessionLookup(NewOperationalSessionLookup(func(id uint16) (*channel.Session, bool) {
+	br.AttachSessionLookup(NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session == nil {
 			return nil, false
 		}
 		return e.Session, true
-	}).WithFabricResolver(func(id uint16) (datatype.FabricIndex, bool) {
+	}).WithFabricResolver(func(id datatype.SessionID) (datatype.FabricIndex, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return 0, false
 		}
 		return e.FabricIndex(), true
-	}).WithSubjectResolver(func(id uint16) (datatype.NodeID, []uint32, bool) {
+	}).WithSubjectResolver(func(id datatype.SessionID) (datatype.NodeID, []uint32, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session == nil {
 			return 0, nil, false
@@ -701,17 +701,17 @@ func subscribeOverCASEWith(t *testing.T, dev *resumeDevice, ctrl *fakeController
 	var keys sigma.SessionKeys
 	_, _ = rand.Read(keys.I2RKey[:])
 	_, _ = rand.Read(keys.R2IKey[:])
-	if _, err := sessionseam.OpenAt(dev.sessions, resumeDeviceSIDRun, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), resumeCtrlSIDRun1, nil, keys); err != nil {
+	if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(resumeDeviceSIDRun), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(resumeCtrlSIDRun1), nil, keys); err != nil {
 		t.Fatal(err)
 	}
 	sess, err := channel.New(channel.Config{
 		EncryptKey: keys.I2RKey[:], DecryptKey: keys.R2IKey[:],
-		LocalNodeID: datatype.NodeID(resumeCtrlNode), PeerNodeID: datatype.NodeID(resumeDeviceNode), PeerSessionID: resumeDeviceSIDRun,
+		LocalNodeID: datatype.NodeID(resumeCtrlNode), PeerNodeID: datatype.NodeID(resumeDeviceNode), PeerSessionID: datatype.SessionID(resumeDeviceSIDRun),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctrl.setSession(sess, resumeCtrlSIDRun1, resumeDeviceSIDRun)
+	ctrl.setSession(sess, datatype.SessionID(resumeCtrlSIDRun1), datatype.SessionID(resumeDeviceSIDRun))
 	ctrl.subscribe(req)
 	priming := ctrl.nextReport(t, 3*time.Second)
 	if priming.attrs == 0 {
@@ -794,7 +794,7 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 
 	// The priming report arrived on the NEW session under the OLD id.
 	priming := ctrl.nextReport(t, time.Second)
-	if priming.subID != subID || priming.sessionID != resumeCtrlSIDRun2 || priming.attrs == 0 {
+	if priming.subID != subID || priming.sessionID != datatype.SessionID(resumeCtrlSIDRun2) || priming.attrs == 0 {
 		t.Fatalf("priming after restart = %+v, want id %#x on session %#x with data", priming, subID, resumeCtrlSIDRun2)
 	}
 	select {
@@ -812,7 +812,7 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 	// Ongoing reports flow on the new session under the old id.
 	run2.subs.OnAttributeChanged(accessControlACLPath())
 	ongoing := ctrl.nextReport(t, 2*time.Second)
-	if ongoing.subID != subID || ongoing.sessionID != resumeCtrlSIDRun2 {
+	if ongoing.subID != subID || ongoing.sessionID != datatype.SessionID(resumeCtrlSIDRun2) {
 		t.Fatalf("ongoing report = %+v, want id %#x on the new session", ongoing, subID)
 	}
 }

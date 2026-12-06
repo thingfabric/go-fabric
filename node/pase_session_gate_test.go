@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -80,7 +81,7 @@ func pbkdfParamRequestAnswered(t *testing.T, addr string) bool {
 	// session, dropped before it is judged.
 	var ids [12]byte
 	_, _ = rand.Read(ids[:])
-	hdr := message.Header{MessageCounter: binary.BigEndian.Uint32(ids[:4]), HasSourceNodeID: true, SourceNodeID: binary.BigEndian.Uint64(ids[4:]) | 1}
+	hdr := message.Header{MessageCounter: datatype.MessageCounter(binary.BigEndian.Uint32(ids[:4])), HasSourceNodeID: true, SourceNodeID: binary.BigEndian.Uint64(ids[4:]) | 1}
 	proto := message.ProtocolHeader{
 		Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodePBKDFParamRequest,
 		ExchangeID: 0x7777, ProtocolID: mrp.SecureChannelProtocolID,

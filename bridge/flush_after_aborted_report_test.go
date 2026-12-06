@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -44,7 +45,7 @@ func TestFlushAfterAnAbortedOngoingReportSends(t *testing.T) {
 			found := false
 			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
 				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
-					reportExch, found = ek.ExchangeID, true
+					reportExch, found = uint16(ek.ExchangeID), true
 				}
 				return !found
 			})
@@ -76,8 +77,8 @@ func TestFlushAfterAnAbortedOngoingReportSends(t *testing.T) {
 			}
 			found := false
 			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator && ek.ExchangeID != reportExch {
-					flushExch, found = ek.ExchangeID, true
+				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator && ek.ExchangeID != datatype.ExchangeID(reportExch) {
+					flushExch, found = uint16(ek.ExchangeID), true
 				}
 				return !found
 			})
@@ -86,7 +87,7 @@ func TestFlushAfterAnAbortedOngoingReportSends(t *testing.T) {
 		if flushExch == 0 {
 			t.Fatal("the flush that waited for an aborted report sent nothing, as after a failed update")
 		}
-		if !r.dev.br.signalStatusResponseRX(r.reportSID, flushExch, true, im.StatusSuccess) {
+		if !r.dev.br.signalStatusResponseRX(r.reportSID, datatype.ExchangeID(flushExch), true, im.StatusSuccess) {
 			t.Fatal("the StatusResponse found no waiting flush report")
 		}
 		<-flushed

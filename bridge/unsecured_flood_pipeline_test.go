@@ -45,7 +45,7 @@ type pipelinePeer struct {
 	b       *Bridge
 	conn    deadlineConn
 	nodeID  datatype.NodeID
-	counter uint32
+	counter datatype.MessageCounter
 }
 
 func newPipelinePeer(t *testing.T, b *Bridge, n *memnet.Network, nodeID datatype.NodeID) *pipelinePeer {
@@ -56,7 +56,7 @@ func newPipelinePeer(t *testing.T, b *Bridge, n *memnet.Network, nodeID datatype
 
 // send delivers one handshake message through the receive pipeline; ack,
 // when set, piggybacks the acknowledgement of the bridge's last message.
-func (p *pipelinePeer) send(opcode uint8, exchangeID uint16, payload []byte, ack *uint32) error {
+func (p *pipelinePeer) send(opcode uint8, exchangeID datatype.ExchangeID, payload []byte, ack *datatype.MessageCounter) error {
 	p.counter++
 	hdr := message.Header{MessageCounter: p.counter, HasSourceNodeID: true, SourceNodeID: uint64(p.nodeID)}
 	proto := message.ProtocolHeader{
@@ -74,7 +74,7 @@ func (p *pipelinePeer) send(opcode uint8, exchangeID uint16, payload []byte, ack
 // recv reads the bridge's next message with opcode want and returns its
 // payload, its message counter and whether it asks for an acknowledgement.
 // Standalone acknowledgements on the way are skipped.
-func (p *pipelinePeer) recv(want uint8, what string) (payload []byte, counter uint32, needsAck bool) {
+func (p *pipelinePeer) recv(want uint8, what string) (payload []byte, counter datatype.MessageCounter, needsAck bool) {
 	p.t.Helper()
 	buf := make([]byte, 1500)
 	for {
@@ -122,7 +122,7 @@ func unsecuredFromBridge(b *Bridge, from *net.UDPAddr, datagram []byte) bool {
 
 // pendingOnUnsecuredExchange counts the unsecured session's entries of
 // exchangeID that still wait for an acknowledgement.
-func pendingOnUnsecuredExchange(b *Bridge, exchangeID uint16) int {
+func pendingOnUnsecuredExchange(b *Bridge, exchangeID datatype.ExchangeID) int {
 	tr := b.outboundReliable
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
@@ -171,7 +171,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 		var caseSessions, paseSessions, responders atomic.Int32
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(ours, caseTestVerifier{}, uint16(0x2000+responders.Add(1)))
+			responder := sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(0x2000+responders.Add(1)))
 			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 			a := NewCaseAdapter(responder)
 			a.SetOnEstablished(func(sigma.Established) error { caseSessions.Add(1); return nil })
@@ -185,7 +185,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		salt := []byte("SPAKE2P Key Salt")
 		pase := newPaseAdapterWithVerifier(t)
 		pase.SetPBKDFParams(iterations, salt, 1)
-		pase.SetOnSessionEstablished(func([]byte, uint16) error { paseSessions.Add(1); return nil })
+		pase.SetOnSessionEstablished(func([]byte, datatype.SessionID) error { paseSessions.Add(1); return nil })
 		r.b.attachSharedPaseHandler(pase)
 
 		// The flood: its replies go to a socket that reads and never answers.
@@ -213,10 +213,10 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		floodOne := func() {
 			t.Helper()
 			sent++
-			hdr := message.Header{MessageCounter: uint32(sent), HasSourceNodeID: true, SourceNodeID: 0xF100_0000 + uint64(sent)}
+			hdr := message.Header{MessageCounter: datatype.MessageCounter(sent), HasSourceNodeID: true, SourceNodeID: 0xF100_0000 + uint64(sent)}
 			proto := message.ProtocolHeader{
 				Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1,
-				ExchangeID: uint16(0x8000 + sent), ProtocolID: mrp.SecureChannelProtocolID,
+				ExchangeID: datatype.ExchangeID(0x8000 + sent), ProtocolID: mrp.SecureChannelProtocolID,
 			}
 			datagram := append(hdr.Marshal(), proto.Marshal()...)
 			datagram = append(datagram, strangerSigma1()...)
@@ -277,7 +277,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 			t.Fatal(err)
 		}
 		pbkdfReq := buildTestPBKDFParamRequest(t, initRand)
-		if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, paseExchange, pbkdfReq, nil); err != nil {
+		if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(paseExchange), pbkdfReq, nil); err != nil {
 			t.Fatalf("PBKDFParamRequest at a full table: %v", err)
 		}
 		pbkdfResp, counter, _ := commissioner.recv(mrp.SCOpcodePBKDFParamResponse, "PBKDFParamResponse at a full table")
@@ -294,7 +294,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GeneratePake1: %v", err)
 		}
-		if err := commissioner.send(mrp.SCOpcodePake1, paseExchange, spake2.EncodePake1(pA), &counter); err != nil {
+		if err := commissioner.send(mrp.SCOpcodePake1, datatype.ExchangeID(paseExchange), spake2.EncodePake1(pA), &counter); err != nil {
 			t.Fatalf("Pake1: %v", err)
 		}
 		pake2, counter, _ := commissioner.recv(mrp.SCOpcodePake2, "Pake2")
@@ -307,7 +307,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("the commissioner refused Pake2: %v", err)
 		}
-		if err := commissioner.send(mrp.SCOpcodePake3, paseExchange, spake2.EncodePake3(cA), &counter); err != nil {
+		if err := commissioner.send(mrp.SCOpcodePake3, datatype.ExchangeID(paseExchange), spake2.EncodePake3(cA), &counter); err != nil {
 			t.Fatalf("Pake3: %v", err)
 		}
 		status, counter, needsAck := commissioner.recv(mrp.SCOpcodeStatusReport, "the PASE StatusReport")
@@ -319,13 +319,13 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		}
 		// The report that ends the handshake is retransmitted until it is
 		// acknowledged, and it is all the handshake still holds.
-		if got := pendingOnUnsecuredExchange(r.b, paseExchange); !needsAck || got != 1 {
+		if got := pendingOnUnsecuredExchange(r.b, datatype.ExchangeID(paseExchange)); !needsAck || got != 1 {
 			t.Errorf("after the PASE StatusReport: needs ack %v, %d entries of its exchange pending — want the report alone, awaiting its acknowledgement", needsAck, got)
 		}
-		if err := commissioner.send(mrp.StandaloneAckOpcode, paseExchange, nil, &counter); err != nil {
+		if err := commissioner.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(paseExchange), nil, &counter); err != nil {
 			t.Fatalf("the commissioner's acknowledgement: %v", err)
 		}
-		if got := pendingOnUnsecuredExchange(r.b, paseExchange); got != 0 {
+		if got := pendingOnUnsecuredExchange(r.b, datatype.ExchangeID(paseExchange)); got != 0 {
 			t.Errorf("%d entries of the PASE exchange pending after its last acknowledgement, want 0", got)
 		}
 
@@ -346,19 +346,19 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GenerateSigma1: %v", err)
 		}
-		if err := controller.send(mrp.SCOpcodeSigma1, caseExchange, sigma1, nil); err != nil {
+		if err := controller.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(caseExchange), sigma1, nil); err != nil {
 			t.Fatalf("Sigma1 at a full table: %v", err)
 		}
 		sigma2, counter, _ := controller.recv(mrp.SCOpcodeSigma2, "Sigma2 at a full table")
 		flood(500 - sent)
-		if got := pendingOnUnsecuredExchange(r.b, caseExchange); got != 0 {
+		if got := pendingOnUnsecuredExchange(r.b, datatype.ExchangeID(caseExchange)); got != 0 {
 			t.Fatalf("%d entries of the CASE exchange pending after the flood, want Sigma2 evicted: the test does not exercise the eviction", got)
 		}
 		sigma3, err := initiator.ProcessSigma2Bytes(sigma2)
 		if err != nil {
 			t.Fatalf("the controller refused Sigma2: %v", err)
 		}
-		if err := controller.send(mrp.SCOpcodeSigma3, caseExchange, sigma3, &counter); err != nil {
+		if err := controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(caseExchange), sigma3, &counter); err != nil {
 			t.Fatalf("Sigma3: %v", err)
 		}
 		status, counter, needsAck = controller.recv(mrp.SCOpcodeStatusReport, "the CASE StatusReport")
@@ -368,13 +368,13 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		if got := caseSessions.Load(); got != 1 {
 			t.Fatalf("%d CASE sessions established, want 1", got)
 		}
-		if got := pendingOnUnsecuredExchange(r.b, caseExchange); !needsAck || got != 1 {
+		if got := pendingOnUnsecuredExchange(r.b, datatype.ExchangeID(caseExchange)); !needsAck || got != 1 {
 			t.Errorf("after the CASE StatusReport: needs ack %v, %d entries of its exchange pending — want the report alone, awaiting its acknowledgement", needsAck, got)
 		}
-		if err := controller.send(mrp.StandaloneAckOpcode, caseExchange, nil, &counter); err != nil {
+		if err := controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(caseExchange), nil, &counter); err != nil {
 			t.Fatalf("the controller's acknowledgement: %v", err)
 		}
-		if got := pendingOnUnsecuredExchange(r.b, caseExchange); got != 0 {
+		if got := pendingOnUnsecuredExchange(r.b, datatype.ExchangeID(caseExchange)); got != 0 {
 			t.Errorf("%d entries of the CASE exchange pending after its last acknowledgement, want 0", got)
 		}
 

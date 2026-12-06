@@ -29,6 +29,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -188,7 +189,7 @@ func TestDispatchSecureChannel_Pake1Failure_CountsPaseFailure(t *testing.T) {
 
 		const exchangeID = uint16(7)
 		reqBytes := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize))
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, exchangeID, false, 0), reqBytes); err != nil {
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0), reqBytes); err != nil {
 			t.Fatalf("dispatch valid PBKDFParamRequest: %v", err)
 		}
 		if got := b.failedAttempts.Load(); got != 0 {
@@ -196,7 +197,7 @@ func TestDispatchSecureChannel_Pake1Failure_CountsPaseFailure(t *testing.T) {
 		}
 
 		badPake1 := spake2.EncodePake1(make([]byte, 10)) // wrong pA length
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, exchangeID, false, 0), badPake1)
+		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0), badPake1)
 		if got := b.failedAttempts.Load(); got != 1 {
 			t.Fatalf("failedAttempts = %d after a malformed Pake1, want 1 — Pake1 decode failures must count toward the brute-force cap", got)
 		}

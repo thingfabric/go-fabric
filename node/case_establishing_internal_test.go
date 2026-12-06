@@ -40,9 +40,9 @@ func newEstablishingRigLogged(t *testing.T, logger *slog.Logger) *establishingRi
 	fx := newCaseFabricFixture(t)
 	r := &establishingRig{sessions: operational.NewManager(testStore(t)), peer: uint64(fx.peer.NodeID)}
 	fx.ids.testEstablishment = func(e *caseEstablishment) { r.est = e }
-	adapter, err := buildCaseAdapter(r.sessions, fx.ids, nil, logger, func(id uint16) {
+	adapter, err := buildCaseAdapter(r.sessions, fx.ids, nil, logger, func(id datatype.SessionID) {
 		r.mu.Lock()
-		r.opened = append(r.opened, id)
+		r.opened = append(r.opened, uint16(id))
 		r.mu.Unlock()
 	})
 	if err != nil {
@@ -74,7 +74,7 @@ func newEstablishingRigLogged(t *testing.T, logger *slog.Logger) *establishingRi
 	if snap == nil {
 		t.Fatal("no responder")
 	}
-	r.id = snap.SessionID()
+	r.id = uint16(snap.SessionID())
 	return r
 }
 
@@ -95,7 +95,7 @@ func TestCASEResponderSessionEstablishingOnTheDevice(t *testing.T) {
 	t.Run("no picker returns the session before its Success is sent", func(t *testing.T) {
 		t.Parallel()
 		r := newEstablishingRig(t)
-		if _, err := r.sessions.Get(r.id); err != nil {
+		if _, err := r.sessions.Get(datatype.SessionID(r.id)); err != nil {
 			t.Fatalf("Get(%#x): %v; the establishing session must route", r.id, err)
 		}
 		if id, ok := r.sessions.NewestSessionForPeer(1, datatype.NodeID(r.peer), nil); ok {
@@ -114,10 +114,10 @@ func TestCASEResponderSessionEstablishingOnTheDevice(t *testing.T) {
 	t.Run("the Success's first transmission establishes the session", func(t *testing.T) {
 		t.Parallel()
 		r := newEstablishingRig(t)
-		if !r.est.complete(r.id, true) {
+		if !r.est.complete(datatype.SessionID(r.id), true) {
 			t.Fatal("complete = false")
 		}
-		if id, ok := r.sessions.NewestSessionForPeer(1, datatype.NodeID(r.peer), nil); !ok || id != r.id {
+		if id, ok := r.sessions.NewestSessionForPeer(1, datatype.NodeID(r.peer), nil); !ok || id != datatype.SessionID(r.id) {
 			t.Fatalf("NewestSessionForPeer = %#x, %v; want %#x", id, ok, r.id)
 		}
 		if got := r.openedIDs(); len(got) != 1 || got[0] != r.id {
@@ -127,10 +127,10 @@ func TestCASEResponderSessionEstablishingOnTheDevice(t *testing.T) {
 	t.Run("a Success that never went out closes the session", func(t *testing.T) {
 		t.Parallel()
 		r := newEstablishingRig(t)
-		if r.est.complete(r.id, false) {
+		if r.est.complete(datatype.SessionID(r.id), false) {
 			t.Fatal("complete = true for a failed handshake")
 		}
-		if _, err := r.sessions.Get(r.id); err == nil {
+		if _, err := r.sessions.Get(datatype.SessionID(r.id)); err == nil {
 			t.Fatal("the session whose Success never went out is still in the table")
 		}
 		if got := r.openedIDs(); len(got) != 0 {
@@ -141,7 +141,7 @@ func TestCASEResponderSessionEstablishingOnTheDevice(t *testing.T) {
 		t.Parallel()
 		r := newEstablishingRig(t)
 		r.sessions.CloseFabric(1)
-		if r.est.complete(r.id, true) {
+		if r.est.complete(datatype.SessionID(r.id), true) {
 			t.Fatal("complete = true for a session its fabric's teardown closed")
 		}
 		if got := r.openedIDs(); len(got) != 0 {
@@ -207,7 +207,7 @@ func TestCASESessionEstablishedIsLoggedAtCompletion(t *testing.T) {
 		if levels, _ := logs.at("case.session_established"); len(levels) != 0 {
 			t.Fatalf("case.session_established logged %d times before the completion", len(levels))
 		}
-		if !r.est.complete(r.id, true) {
+		if !r.est.complete(datatype.SessionID(r.id), true) {
 			t.Fatal("complete = false")
 		}
 		levels, ids := logs.at("case.session_established")
@@ -219,7 +219,7 @@ func TestCASESessionEstablishedIsLoggedAtCompletion(t *testing.T) {
 		t.Parallel()
 		logs := &recordedLogs{}
 		r := newEstablishingRigLogged(t, slog.New(logs))
-		r.est.complete(r.id, false)
+		r.est.complete(datatype.SessionID(r.id), false)
 		if levels, _ := logs.at("case.session_established"); len(levels) != 0 {
 			t.Fatalf("case.session_established logged for a failed handshake (%v)", levels)
 		}

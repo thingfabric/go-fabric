@@ -128,7 +128,7 @@ type PeerSession struct {
 // peerActivityReader is the optional [SessionRegistry] capability that
 // reads a session's entry (secure/operational.Manager.Get).
 type peerActivityReader interface {
-	Get(sessionID uint16) (*operational.Entry, error)
+	Get(sessionID datatype.SessionID) (*operational.Entry, error)
 }
 
 // LastActivityMonotonic is when the peer last sent on the session, on the
@@ -301,8 +301,8 @@ func (s *PeerSession) OpenExchange(context.Context) (bdx.Exchange, error) {
 // in resumptionState.initiated; the CASE handshake's unsecured exchanges
 // are keyed by their bare exchange id there, so the two never collide.
 type secureExchangeKey struct {
-	sessionID  uint16
-	exchangeID uint16
+	sessionID  datatype.SessionID
+	exchangeID datatype.ExchangeID
 }
 
 // initiatedSecureExchange is an exchange this node opened on a secure
@@ -310,9 +310,9 @@ type secureExchangeKey struct {
 // message the peer sends on it ([Bridge.deliverInitiatedSecure]).
 type initiatedSecureExchange struct {
 	b          *Bridge
-	sessionID  uint16
+	sessionID  datatype.SessionID
 	addr       net.Addr
-	exchangeID uint16
+	exchangeID datatype.ExchangeID
 	// session is the session the exchange was opened on. A session id is
 	// handed out again once its session closed, so the id alone does not
 	// name it: a message or a send under the id finds another session
@@ -477,7 +477,7 @@ func (e *initiatedSecureExchange) boundTo(sess *channel.Session, live bool) bool
 
 // sessionNow is the session the lookup holds under the exchange's session
 // id, and whether it holds one.
-func (b *Bridge) sessionNow(sessionID uint16) (*channel.Session, bool) {
+func (b *Bridge) sessionNow(sessionID datatype.SessionID) (*channel.Session, bool) {
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
@@ -554,7 +554,7 @@ type peerLossOrder interface {
 // (registeredBefore, ExchangeManager.ts:623; [Bridge.closeLostPeer]).
 // An exhausted counter of a subscription report is no peer loss
 // ([Bridge.noteReportUndelivered]).
-func (b *Bridge) handleInitiatedPeerLoss(sessionID, exchangeID uint16) {
+func (b *Bridge) handleInitiatedPeerLoss(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) {
 	raw, ok := b.resumption.initiated.Load(secureExchangeKey{sessionID: sessionID, exchangeID: exchangeID})
 	if !ok {
 		return
@@ -744,7 +744,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		// A give-up of the exchange's last message ends every later send,
 		// also one that begins between the tracker's drop and the
 		// exchange's end, where there is nothing left to wait on.
-		if last := e.lastTracked.Load(); last != 0 && tracker.Abandoned(e.sessionID, uint32(last-1)) { //nolint:gosec // last-1 is a counter stored from a uint32
+		if last := e.lastTracked.Load(); last != 0 && tracker.Abandoned(e.sessionID, datatype.MessageCounter(last-1)) { //nolint:gosec // last-1 is a counter stored from a uint32
 			if e.ended() {
 				return e.closedErr()
 			}
@@ -825,7 +825,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 // track records the reliable message counter of the exchange, sent with
 // proto, for retransmission ([initiatedSecureExchange.Send]), with what the
 // liveness kick reads of the exchange ([exchangeKick]).
-func (e *initiatedSecureExchange) track(tracker *outboundReliableTracker, proto message.ProtocolHeader, counter uint32, datagram []byte, dest net.Addr, at time.Time) error {
+func (e *initiatedSecureExchange) track(tracker *outboundReliableTracker, proto message.ProtocolHeader, counter datatype.MessageCounter, datagram []byte, dest net.Addr, at time.Time) error {
 	kick := &exchangeKick{bdx: e.isBDX(), hasAck: proto.HasAck, ackCounter: proto.AckCounter, ended: e.ended}
 	if err := tracker.trackKickable(counter, e.sessionID, e.exchangeID, !e.responder, datagram, dest, at, time.Duration(e.peerMargin.Load()), kick); err != nil {
 		// A concurrent send on the exchange took its place since the
@@ -923,7 +923,7 @@ func (e *initiatedSecureExchange) MaxPayloadSize() int {
 // by the peer's, matter.js MessageChannel.maxPayloadSize) less
 // MATTER_MESSAGE_OVERHEAD (packages/protocol/src/protocol/MessageExchange.ts:465-469
 // at db021da0), and [exchangeMaxPayloadSize] over UDP; never below that.
-func (b *Bridge) invokeMaxPayloadSize(route net.Addr, sessionID uint16) int {
+func (b *Bridge) invokeMaxPayloadSize(route net.Addr, sessionID datatype.SessionID) int {
 	size, ok := b.connMessageLimit(route, sessionID)
 	if !ok {
 		return exchangeMaxPayloadSize

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -50,8 +52,8 @@ func newUnsecuredRig(t *testing.T) *unsecuredRig {
 }
 
 // request is the header pair of a handshake message on exchangeID.
-func (r *unsecuredRig) request(opcode uint8, exchangeID uint16) (*message.Header, message.ProtocolHeader) {
-	return &message.Header{MessageCounter: uint32(exchangeID) + 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A},
+func (r *unsecuredRig) request(opcode uint8, exchangeID datatype.ExchangeID) (*message.Header, message.ProtocolHeader) {
+	return &message.Header{MessageCounter: datatype.MessageCounter(uint32(exchangeID) + 1), HasSourceNodeID: true, SourceNodeID: 0x5A5A},
 		message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: opcode, ExchangeID: exchangeID, ProtocolID: mrp.SecureChannelProtocolID}
 }
 
@@ -94,7 +96,7 @@ func (r *unsecuredRig) nextMessage(t *testing.T, what string) (message.Header, m
 
 // tracked returns the opcodes of the unsecured session's entries of
 // exchangeID that wait for an acknowledgement.
-func (r *unsecuredRig) tracked(t *testing.T, exchangeID uint16) []uint8 {
+func (r *unsecuredRig) tracked(t *testing.T, exchangeID datatype.ExchangeID) []uint8 {
 	t.Helper()
 	tr := r.b.outboundReliable
 	tr.mu.Lock()
@@ -120,7 +122,7 @@ func (r *unsecuredRig) tracked(t *testing.T, exchangeID uint16) []uint8 {
 // wantOnlyTheStatusReport asserts that the handshake on exchangeID holds
 // one entry, its StatusReport, and that the report on the wire asks for an
 // acknowledgement.
-func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID uint16) {
+func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype.ExchangeID) {
 	t.Helper()
 	var onWire message.ProtocolHeader
 	for onWire.Opcode != mrp.SCOpcodeStatusReport {
@@ -392,18 +394,18 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
 		type eviction struct {
-			exchangeID uint16
-			counter    uint32
+			exchangeID datatype.ExchangeID
+			counter    datatype.MessageCounter
 		}
 		var evicted []eviction
-		r.b.outboundReliable.evicted = func(exchangeID uint16, counter uint32) {
+		r.b.outboundReliable.evicted = func(exchangeID datatype.ExchangeID, counter datatype.MessageCounter) {
 			evicted = append(evicted, eviction{exchangeID, counter})
 		}
 		// A secure session's message, tracked before everything else.
 		r.b.outboundReliable.Track(1, 5, 0x6000, []byte{1}, r.peer.LocalAddr(), time.Now())
 		sigma2 := func([]byte) (uint8, []byte, error) { return mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil }
 		for i := range unsecuredEntryLimit {
-			hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x6000+uint16(i))
+			hdr, proto := r.request(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x6000+uint16(i)))
 			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", sigma2, parkedPeer); err != nil {
 				t.Fatalf("handleCase %d: %v", i, err)
 			}
@@ -428,7 +430,7 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 			t.Errorf("the oldest entry is still tracked (%d entries)", len(got))
 		}
 		for i := 1; i < unsecuredEntryLimit; i++ {
-			if got := r.tracked(t, 0x6000+uint16(i)); len(got) != 1 {
+			if got := r.tracked(t, datatype.ExchangeID(0x6000+uint16(i))); len(got) != 1 {
 				t.Errorf("exchange %#x has %d entries, want 1: only the oldest loses its place", 0x6000+i, len(got))
 			}
 		}
@@ -471,7 +473,7 @@ func TestInitiatedHandshakeIsTrackedAtAFullTable(t *testing.T) {
 		r := newUnsecuredRig(t)
 		now := time.Now()
 		for i := range unsecuredEntryLimit {
-			r.b.outboundReliable.trackUnsecured(uint32(1000+i), onExchange(uint16(0x6000+i)), []byte{1}, r.peer.LocalAddr(), now, nil)
+			r.b.outboundReliable.trackUnsecured(datatype.MessageCounter(1000+i), onExchange(datatype.ExchangeID(0x6000+i)), []byte{1}, r.peer.LocalAddr(), now, nil)
 		}
 		peerAddr, _ := r.peer.LocalAddr().(*net.UDPAddr)
 		if err := r.b.sendInitiatedUnsecured(peerAddr, 0x0042, 0xE0E0, mrp.SCOpcodeSigma1, []byte{0x15, 0x18}, nil); err != nil {
@@ -586,8 +588,8 @@ func TestSigma1FloodDoesNotGrowTheRetransmitTable(t *testing.T) {
 			if err != nil {
 				t.Fatalf("GenerateSigma1: %v", err)
 			}
-			adapter := NewCaseAdapter(sigma.NewResponder(ours, caseTestVerifier{}, uint16(0x2000+i)))
-			hdr, proto := r.request(mrp.SCOpcodeSigma1, uint16(0x8000+i))
+			adapter := NewCaseAdapter(sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(0x2000+i)))
+			hdr, proto := r.request(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x8000+i))
 			// Every reply is sent: none is refused for a full table.
 			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, sigma1, "sigma1", adapter.ProcessSigma1, adapter); err != nil {
 				t.Fatalf("handleCase %d: %v", i, err)
@@ -600,7 +602,7 @@ func TestSigma1FloodDoesNotGrowTheRetransmitTable(t *testing.T) {
 			t.Errorf("%d entries pending after %d Sigma1, want %d", got, flood, unsecuredEntryLimit)
 		}
 		// The newest are the ones that stay.
-		if got := r.tracked(t, uint16(0x8000+flood-1)); len(got) != 1 {
+		if got := r.tracked(t, datatype.ExchangeID(0x8000+flood-1)); len(got) != 1 {
 			t.Errorf("the last reply of the flood has %d entries, want 1", len(got))
 		}
 		if got := r.tracked(t, 0x8000); len(got) != 0 {

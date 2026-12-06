@@ -98,7 +98,7 @@ type AckHandler interface {
 	// discharging each other's obligations. initiator is the LOCAL
 	// side's role. Returns whether an obligation existed
 	// (informational; the router does not branch on the result).
-	Discharge(sessionID, exchangeID uint16, initiator bool) bool
+	Discharge(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) bool
 }
 
 // noopPaseHandler is the default when no PASE handler is wired.
@@ -135,7 +135,7 @@ func (noopCaseHandler) ProcessSigma2Resume([]byte) (opcode uint8, payload []byte
 // every Discharge returns false (obligation never existed).
 type noopAckHandler struct{}
 
-func (noopAckHandler) Discharge(uint16, uint16, bool) bool { return false }
+func (noopAckHandler) Discharge(datatype.SessionID, datatype.ExchangeID, bool) bool { return false }
 
 // HandshakeKey names one handshake on the unsecured session: the node id of
 // its initiator and the exchange id that initiator chose. Exchange ids are
@@ -153,12 +153,12 @@ type HandshakeKey struct {
 	// packet.header.sourceNodeId`). Zero for a message that carries neither.
 	InitiatorNodeID datatype.NodeID
 	// ExchangeID is the exchange the initiator opened the handshake on.
-	ExchangeID uint16
+	ExchangeID datatype.ExchangeID
 }
 
 // handshakeKeyOf is the [HandshakeKey] of an unsecured message on
 // exchangeID.
-func handshakeKeyOf(hdr *message.Header, exchangeID uint16) HandshakeKey {
+func handshakeKeyOf(hdr *message.Header, exchangeID datatype.ExchangeID) HandshakeKey {
 	key := HandshakeKey{ExchangeID: exchangeID}
 	switch {
 	case hdr.DestSize == message.DestNodeID:
@@ -1007,7 +1007,7 @@ func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, pr
 // name its established PASE sessions (secure/operational
 // Manager.PASESessionIDs).
 type paseSessionIDLister interface {
-	PASESessionIDs() []uint16
+	PASESessionIDs() []datatype.SessionID
 }
 
 // paseSessionExists reports whether the attached session registry holds an
@@ -1073,7 +1073,7 @@ func (b *Bridge) abandonHandshakeReplies(key HandshakeKey) {
 
 // dropHandshakeReplies drops the replies of the handshake key names and
 // returns the sessions they installed unacknowledged.
-func (b *Bridge) dropHandshakeReplies(key HandshakeKey) []uint16 {
+func (b *Bridge) dropHandshakeReplies(key HandshakeKey) []datatype.SessionID {
 	b.mu.RLock()
 	tracker := b.outboundReliable
 	b.mu.RUnlock()
@@ -1547,7 +1547,7 @@ func (b *Bridge) handleCase(
 	// (packages/protocol/src/session/case/CaseServer.ts:177-190, :192-211 at
 	// b25ed960).
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
-	var installed, tracked uint16
+	var installed, tracked datatype.SessionID
 	resumer := caseAdapterOf(handler)
 	if step, ok := handler.(*sigma1Step); ok && resumer != nil && respOpcode == mrp.SCOpcodeSigma2Resume {
 		if installed = step.resumeInstalled; installed != 0 {
@@ -1604,7 +1604,7 @@ func (b *Bridge) handleCase(
 // handler the provider shares between keys may have replaced the adapter's
 // established session by then, and the Success's send would complete or close
 // that one (R4-sec-4402).
-func sigma3EstablisherOf(handler any) (a *CaseAdapter, sessionID uint16) {
+func sigma3EstablisherOf(handler any) (a *CaseAdapter, sessionID datatype.SessionID) {
 	step, ok := handler.(*sigma3Step)
 	if !ok {
 		return nil, 0
@@ -1722,7 +1722,7 @@ func (b *Bridge) armResumeDeadline(a *CaseAdapter, key HandshakeKey, overConn, a
 	if atSend && !overConn {
 		d += unsecuredEntryLifetime
 	}
-	a.armAwaitedResume(key, b.clk(), d, !atSend, func(id uint16) {
+	a.armAwaitedResume(key, b.clk(), d, !atSend, func(id datatype.SessionID) {
 		b.logger.Info("matter.rx.sc.resume_success_timeout",
 			slog.Int("session_id", int(id)))
 		b.failResume(a, id)
@@ -1736,7 +1736,7 @@ func (b *Bridge) armResumeDeadline(a *CaseAdapter, key HandshakeKey, overConn, a
 // key: nothing happens. It returns the session it ended and whether that
 // was closed (by entry); one installed established is left to the callers
 // that close by id, as before.
-func (b *Bridge) endAwaitedResume(key HandshakeKey) (sessionID uint16, byEntry bool) {
+func (b *Bridge) endAwaitedResume(key HandshakeKey) (sessionID datatype.SessionID, byEntry bool) {
 	a := b.awaitingResumeAdapter(key)
 	if a == nil {
 		return 0, false
@@ -1759,7 +1759,7 @@ func (b *Bridge) endAwaitedResume(key HandshakeKey) (sessionID uint16, byEntry b
 // session established, and the callers close it by id where they did
 // before ([Bridge.closeUnacknowledgedResume]). It
 // reports whether the session was closed by entry.
-func (b *Bridge) failResume(a *CaseAdapter, id uint16) bool {
+func (b *Bridge) failResume(a *CaseAdapter, id datatype.SessionID) bool {
 	if !a.completesEstablishment() {
 		return false
 	}
@@ -1788,7 +1788,7 @@ func (b *Bridge) failResume(a *CaseAdapter, id uint16) bool {
 // ([unsecuredEntryLimit]) closes nothing — its datagram went out, and the
 // peer's acknowledgement may still come; the session is left to the idle
 // reaper. Review II, R2-P6-sec-3320.
-func (b *Bridge) closeUnacknowledgedResume(sessionID uint16) {
+func (b *Bridge) closeUnacknowledgedResume(sessionID datatype.SessionID) {
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
@@ -2597,18 +2597,18 @@ func (b *Bridge) handshakeCompleted(key HandshakeKey) bool {
 // the diagnostics event, the establishment's completion and the reply's
 // timing would follow that handshake (R3-sec-3404, R4-sec-4401, R4-sec-4402).
 type caseStepTaken struct {
-	sessionID uint16
+	sessionID datatype.SessionID
 	named     bool
 	peer      *sessionparams.Parameters
 	// resumeInstalled is the session this Sigma1 installed by resumption
 	// (the established-callback took it), zero for none: the router ties
 	// it to the Sigma2_Resume's retransmission entry ([Bridge.handleCase];
 	// R5-sec-5103).
-	resumeInstalled uint16
+	resumeInstalled datatype.SessionID
 }
 
 // establishedSession implements [establishedSessionReporter].
-func (t *caseStepTaken) establishedSession() (uint16, bool) {
+func (t *caseStepTaken) establishedSession() (datatype.SessionID, bool) {
 	if !t.named {
 		return 0, false
 	}
@@ -2669,7 +2669,7 @@ type sigma3Step struct {
 }
 
 // establishedSession implements [establishedSessionReporter].
-func (s *sigma3Step) establishedSession() (uint16, bool) {
+func (s *sigma3Step) establishedSession() (datatype.SessionID, bool) {
 	if s.outcome != sigma3Established {
 		return 0, false
 	}
@@ -2766,7 +2766,7 @@ const stopSessionCloseBudget = 2500 * time.Millisecond
 type SessionRegistry interface {
 	// Close removes the session and runs the manager's close hooks
 	// (subscription cascade). Returns an error when the id is unknown.
-	Close(sessionID uint16) error
+	Close(sessionID datatype.SessionID) error
 	// CloseAllGraceful notifies every peer (best-effort CloseSession
 	// StatusReport via the registry's graceful-close notifier) and
 	// closes all sessions. Notifications stop once deadline passes;
@@ -2781,7 +2781,7 @@ type SessionRegistry interface {
 // translation of matter.js ExchangeManager.ts:767 (at db91886c) observing
 // session.gracefulClose and shipping the report via #sendCloseSession.
 type gracefulCloseNotifierSetter interface {
-	SetGracefulCloseNotifier(fn func(sessionID uint16, sess *channel.Session))
+	SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session))
 }
 
 // reannounceTriggerSetter is the optional capability a
@@ -2835,7 +2835,7 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) {
 // PASE session (secure/operational Manager.SetOnPaseSessionClose), which
 // the bridge takes for the commissioning re-advertisement.
 type paseCloseNotifierSetter interface {
-	SetOnPaseSessionClose(fn func(sessionID uint16))
+	SetOnPaseSessionClose(fn func(sessionID datatype.SessionID))
 }
 
 // abortPaseOnStatusReport ends the PASE handshake in progress when the
@@ -2978,7 +2978,7 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 // Returns nil when the peer address was never observed; the caller
 // skips the notification (best-effort, matching the try/catch around
 // matter.js ExchangeManager.ts:790-800 #sendCloseSession at db91886c).
-func (b *Bridge) resolveSessionPeerAddr(sessionID uint16) net.Addr {
+func (b *Bridge) resolveSessionPeerAddr(sessionID datatype.SessionID) net.Addr {
 	if raw, ok := b.sessionPeerAddrs.Load(sessionID); ok {
 		if addr, ok := raw.(net.Addr); ok && !isNilRoute(addr) {
 			return addr
@@ -3023,7 +3023,7 @@ func (b *Bridge) resolveSessionPeerAddr(sessionID uint16) net.Addr {
 // (sendCloseSession → #sendStatusReport(Success, CloseSession,
 // suppressAck: true)): the report is NOT MRP-tracked, the peer does not
 // ack a farewell.
-func (b *Bridge) sendCloseSessionReport(sessionID uint16, sess *channel.Session) {
+func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *channel.Session) {
 	// The session is being torn down whether or not the farewell
 	// reaches the peer, so its per-exchange timed deadlines and its
 	// learned peer address can never be used again — neither of the
@@ -3216,7 +3216,7 @@ func (b *Bridge) triggerSessionReannounce(fabricIndex datatype.FabricIndex) {
 // startup round (mdns.Responder.Publish, same fingerprint). Runs on its
 // own goroutine, bounded and awaited as triggerSessionReannounce's; a
 // no-op once the bridge stopped or the record is withdrawn.
-func (b *Bridge) triggerCommissioningReannounce(uint16) {
+func (b *Bridge) triggerCommissioningReannounce(datatype.SessionID) {
 	b.mu.RLock()
 	started := b.started
 	advertiser := b.advertiser

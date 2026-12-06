@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -37,8 +38,8 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	// close here): this closer names each PASE session the manager holds,
 	// the new one included, and leaves the close itself to the node.
 	var sessions *operational.Manager
-	gc.SetFailSafeSessionCloser(func(context.Context) []uint16 {
-		var named []uint16
+	gc.SetFailSafeSessionCloser(func(context.Context) []datatype.SessionID {
+		var named []datatype.SessionID
 		for _, s := range sessions.Sessions() {
 			if s.IsPASE {
 				named = append(named, s.SessionID)

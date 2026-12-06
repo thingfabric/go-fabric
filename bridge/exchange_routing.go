@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -33,8 +35,8 @@ const timedSweepInterval = time.Minute
 // exchange id (src/messaging/ExchangeMgr.cpp:296,
 // src/messaging/ExchangeContext.cpp:364-374).
 type timedKey struct {
-	sessionID  uint16
-	exchangeID uint16
+	sessionID  datatype.SessionID
+	exchangeID datatype.ExchangeID
 }
 
 // exchangeRouting bundles the four routing tables the receive / ack /
@@ -223,7 +225,7 @@ func (r *exchangeRouting) sweepExpiredTimedDeadlines(now time.Time) int {
 // pendingTimedRequests counts the timed deadlines of sessionID that have
 // not elapsed at now, the one of exceptExchange left out — a TimedRequest
 // repeated on an exchange replaces its own entry.
-func (r *exchangeRouting) pendingTimedRequests(sessionID, exceptExchange uint16, now time.Time) int {
+func (r *exchangeRouting) pendingTimedRequests(sessionID datatype.SessionID, exceptExchange datatype.ExchangeID, now time.Time) int {
 	n := 0
 	r.timedDeadlines.Range(func(k, v any) bool {
 		key, ok := k.(timedKey)
@@ -244,7 +246,7 @@ func (r *exchangeRouting) pendingTimedRequests(sessionID, exceptExchange uint16,
 // with the exchange (MessageExchange.ts:1148 close) and the exchange
 // die with the session — so a peer that rotates sessions must not be
 // able to leave one entry behind per abandoned interaction.
-func (r *exchangeRouting) dropSessionTimedDeadlines(sessionID uint16) {
+func (r *exchangeRouting) dropSessionTimedDeadlines(sessionID datatype.SessionID) {
 	r.timedDeadlines.Range(func(k, _ any) bool {
 		if key, ok := k.(timedKey); ok && key.sessionID == sessionID {
 			r.timedDeadlines.Delete(k)
@@ -343,7 +345,7 @@ func (r *exchangeRouting) writeTransaction(key mrp.ExchangeKey, more bool, at ti
 
 // latestTimedDeadline is the latest timed deadline of sessionID that has
 // not elapsed at now, and whether there is one.
-func (r *exchangeRouting) latestTimedDeadline(sessionID uint16, now time.Time) (time.Time, bool) {
+func (r *exchangeRouting) latestTimedDeadline(sessionID datatype.SessionID, now time.Time) (time.Time, bool) {
 	var latest time.Time
 	found := false
 	r.timedDeadlines.Range(func(k, v any) bool {
@@ -363,7 +365,7 @@ func (r *exchangeRouting) latestTimedDeadline(sessionID uint16, now time.Time) (
 }
 
 // openWriteTxs counts the chunked writes sessionID has open.
-func (r *exchangeRouting) openWriteTxs(sessionID uint16) int {
+func (r *exchangeRouting) openWriteTxs(sessionID datatype.SessionID) int {
 	n := 0
 	r.writeTxs.Range(func(k, _ any) bool {
 		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID {
@@ -381,7 +383,7 @@ func (r *exchangeRouting) openWriteTxs(sessionID uint16) int {
 // II, R2-P1-dr-req-02). matter.js releases a chunked write's holds when
 // handleWriteRequest leaves its scope (InteractionServer.ts:460-469 at
 // db021da0), which the session's force-close ends.
-func (r *exchangeRouting) dropSessionWriteTxs(sessionID uint16) {
+func (r *exchangeRouting) dropSessionWriteTxs(sessionID datatype.SessionID) {
 	r.writeTxs.Range(func(k, _ any) bool {
 		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID {
 			if v, loaded := r.writeTxs.LoadAndDelete(k); loaded {

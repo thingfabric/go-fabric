@@ -70,7 +70,7 @@ func newBDXSessionHarness(t *testing.T, responder BDXResponder) (*fakeController
 }
 
 // sendBDX sends a BDX message as the initiator of exchange id.
-func sendBDX(peer *fakeController, exchangeID uint16, t bdx.MessageType, payload []byte) {
+func sendBDX(peer *fakeController, exchangeID datatype.ExchangeID, t bdx.MessageType, payload []byte) {
 	peer.sendSecure(message.ProtocolHeader{Initiator: false, ExchangeID: exchangeID, ProtocolID: bdx.ProtocolID}, uint8(t), payload)
 }
 

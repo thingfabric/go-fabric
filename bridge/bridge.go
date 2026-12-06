@@ -770,17 +770,17 @@ type Bridge struct {
 	// scheduled and not yet run ([Bridge.paseSessionsCloser]): they are
 	// closing, and do not keep a new PASE exchange out
 	// ([Bridge.paseSessionExists]). Guarded by b.mu.
-	paseClosing map[uint16]struct{}
+	paseClosing map[datatype.SessionID]struct{}
 	// paseDeferred holds the graceful close of each revoked PASE session
 	// that waits for the session to become idle
 	// ([Bridge.closePASESessionsOnRevoke]); paseDeferredN counts it for the
 	// receive path's fast check. Guarded by b.mu.
-	paseDeferred  map[uint16]*paseDeferredClose
+	paseDeferred  map[datatype.SessionID]*paseDeferredClose
 	paseDeferredN atomic.Int32
 	// sessionTurns counts the handler turns running per secure session
 	// ([Bridge.enterSessionTurn]): session id → *atomic.Int32, the entry
 	// dropped when the session closes ([Bridge.SessionClosed]).
-	sessionTurns sync.Map
+	sessionTurns sessionMap
 	// advertiserClosed: [Bridge.Stop] withdrew the advertiser's records and
 	// closed it ([Bridge.closeAdvertiser]); a second Stop does not again.
 	// Guarded by b.mu.
@@ -933,7 +933,7 @@ type Bridge struct {
 	// id space is uint16 and the next session that draws the same id
 	// overwrites it on its first authenticated datagram, so the map
 	// stays bounded and cannot outlive a reuse.
-	sessionPeerAddrs sync.Map
+	sessionPeerAddrs sessionMap
 
 	// connRoutes maps each connection a message arrived on (a
 	// transport.Conn other than the UDP adapter) to its one reply route,
@@ -945,7 +945,7 @@ type Bridge struct {
 	// its sessionPeerAddrs entry was bound under, so a reused id is
 	// told apart from the session that still holds it
 	// (conn.go bindSessionRoute).
-	sessionRouteOwners sync.Map
+	sessionRouteOwners sessionMap
 
 	// routeBindMu serialises the session-route bindings with the
 	// per-connection session counts they keep (conn.go
@@ -1884,7 +1884,7 @@ type fabricSessionCloser interface {
 // [SessionRegistry] to close every session of one fabric but one
 // (operational.Manager.CloseFabricExcept).
 type fabricSessionExceptCloser interface {
-	CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID uint16)
+	CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID)
 }
 
 // EmitFabricLeavingContext flushes the subscriptions of a fabric that is
@@ -1993,7 +1993,7 @@ func (b *Bridge) EmitFabricRemovedContext(ctx context.Context, fabricIndex datat
 // NodeSession.ts:379-382, and spares the invoking exchange,
 // Session.ts:336-340); keeping it is the existing rule of
 // operational.Manager.CloseFabricExcept, which this does not change.
-func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exceptSessionID uint16) {
+func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
@@ -2048,7 +2048,7 @@ func (b *Bridge) CloseFabricSessionsAfterUpdate(ctx context.Context, fabricIndex
 // but invoking with a CloseSession and, when the registry can, closes
 // them at once; without that capability they close with the rest of the
 // fabric in the caller's CloseFabric.
-func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex datatype.FabricIndex, invoking uint16) {
+func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex datatype.FabricIndex, invoking datatype.SessionID) {
 	b.notifyFabricSessionsClosing(fabricIndex, invoking)
 	if invoking == 0 {
 		return // the caller's CloseFabric closes them all at once
@@ -2064,7 +2064,7 @@ func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex 
 // never routed a message of has no address to tell; it closes silently.
 // The fabric of a session is read from the [SessionLookup]'s
 // [SessionFabricResolver]; without one nothing is sent.
-func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, exceptSessionID uint16) {
+func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	b.mu.RLock()
 	lookup := b.sessions
 	b.mu.RUnlock()
@@ -2072,9 +2072,9 @@ func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, e
 	if !ok || fabricIndex == 0 {
 		return
 	}
-	var sids []uint16
-	b.sessionPeerAddrs.Range(func(k, _ any) bool {
-		if sid, ok := k.(uint16); ok && sid != 0 && sid != exceptSessionID {
+	var sids []datatype.SessionID
+	b.sessionPeerAddrs.Range(func(sid datatype.SessionID, _ any) bool {
+		if sid != datatype.UnsecuredSessionID && sid != exceptSessionID {
 			sids = append(sids, sid)
 		}
 		return true

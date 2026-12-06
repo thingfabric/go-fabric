@@ -357,7 +357,7 @@ func (b *Bridge) sendPrimingReport(target subTarget, chunker *reportChunker) err
 	leg := chunkLeg{
 		op: "subscribe.reestablish", src: target.src,
 		sessionID: target.sessionID, exchangeID: target.exchangeID, role: true,
-		send: func(_ int, body []byte) (uint32, error) {
+		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkTarget := target
 			if counter, ok := b.takeOwedAck(target.sessionID, target.exchangeID, true); ok {
 				chunkTarget.hasAck, chunkTarget.ackCounter = true, counter

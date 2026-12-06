@@ -77,7 +77,7 @@ func TestLoadSubscriptionFanout(t *testing.T) {
 			if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 				FabricIndex:        datatype.FabricIndex(fabricIndex),
 				PeerNodeID:         1,
-				SessionID:          uint16(ep + 1), //nolint:gosec // bounded by endpoints constant
+				SessionID:          datatype.SessionID(ep + 1), //nolint:gosec // bounded by endpoints constant
 				MinIntervalFloor:   minFloor,
 				MaxIntervalCeiling: maxCeil,
 				AttributePaths:     []im.ConcreteAttributePath{path},

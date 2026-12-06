@@ -30,7 +30,7 @@ import (
 func openSessions(mgr *exchange.Manager) map[uint16]*exchange.Session {
 	out := map[uint16]*exchange.Session{}
 	for id := range 1 << 16 {
-		if s := mgr.Session(uint16(id)); s != nil && !s.IsClosed() {
+		if s := mgr.Session(datatype.SessionID(id)); s != nil && !s.IsClosed() {
 			out[uint16(id)] = s
 		}
 	}

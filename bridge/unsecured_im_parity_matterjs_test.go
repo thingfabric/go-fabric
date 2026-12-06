@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -43,7 +44,7 @@ func TestParityMatterJS_IMOnUnsecuredSessionIsDropped(t *testing.T) {
 		}
 		for i, c := range cases {
 			//nolint:gosec // test fixture, a handful of cases.
-			buf := buildDatagram(buildHeader(0, uint32(100+i)), buildProtocolHeader(im.InteractionModelProtocolID, c.opcode), c.payload)
+			buf := buildDatagram(buildHeader(0, datatype.MessageCounter(100+i)), buildProtocolHeader(im.InteractionModelProtocolID, c.opcode), c.payload)
 			if err := b.dispatch(context.Background(), buf, peerAddr); !errors.Is(err, ErrUnsecuredIM) {
 				t.Errorf("%s on session 0: err = %v, want ErrUnsecuredIM", c.name, err)
 			}

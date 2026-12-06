@@ -146,7 +146,7 @@ func TestInvokeStampsTheSessionIdentity(t *testing.T) {
 		if id == 0 {
 			t.Fatal("no session id stamped")
 		}
-		if want := b.lookupSession(id); want == nil || srv.got.Load() != want {
+		if want := b.lookupSession(datatype.SessionID(id)); want == nil || srv.got.Load() != want {
 			t.Errorf("identity %p, want the session of id %d (%p)", srv.got.Load(), id, want)
 		}
 	})

@@ -207,7 +207,7 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 	a, initiator, responder := pairedCaseAdapter(t)
 
 	var gotKeys sigma.SessionKeys
-	var gotPeerSessionID uint16
+	var gotPeerSessionID datatype.SessionID
 	cbCalls := 0
 	a.SetOnEstablished(func(est sigma.Established) error {
 		keys, peerSessionID := est.Keys, est.PeerSessionID

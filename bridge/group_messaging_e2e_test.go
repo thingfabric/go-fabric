@@ -78,10 +78,10 @@ func (f *fakeMulticastMember) addresses() []string {
 type groupSender struct {
 	t         *testing.T
 	opKey     []byte
-	sessionID uint16
+	sessionID datatype.SessionID
 	source    uint64
-	counter   uint32
-	exchange  uint16
+	counter   datatype.MessageCounter
+	exchange  datatype.ExchangeID
 }
 
 func newGroupSender(t *testing.T, epochKey []byte) *groupSender {
@@ -114,7 +114,7 @@ func (g *groupSender) seal(groupID datatype.GroupID, opcode uint8, payload []byt
 	raw := hdr.Marshal()
 	nonce := make([]byte, aesccm.NonceSize)
 	nonce[0] = raw[3]
-	binary.LittleEndian.PutUint32(nonce[1:5], g.counter)
+	binary.LittleEndian.PutUint32(nonce[1:5], uint32(g.counter))
 	binary.LittleEndian.PutUint64(nonce[5:13], g.source)
 	ccm, err := aesccm.New(g.opKey)
 	if err != nil {

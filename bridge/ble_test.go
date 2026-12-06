@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
@@ -695,7 +696,7 @@ func TestBLECentralKeepsItsPlaceWhilePASERuns(t *testing.T) {
 		})
 		r, _ := h.bridge.routeFor(conn).(*connRoute)
 		h.bridge.routeBindMu.Lock()
-		r.handshakes = map[uint16]handshakeHold{0x40: {pase: true, since: clk.Now()}}
+		r.handshakes = map[datatype.ExchangeID]handshakeHold{0x40: {pase: true, since: clk.Now()}}
 		h.bridge.routeBindMu.Unlock()
 
 		advanceBy(clk, 2*btp.ConnRspTimeout)
@@ -736,7 +737,7 @@ func TestBLECentralWithAnAbandonedPASEGivesUpItsPlace(t *testing.T) {
 		})
 		r, _ := h.bridge.routeFor(conn).(*connRoute)
 		h.bridge.routeBindMu.Lock()
-		r.handshakes = map[uint16]handshakeHold{0x40: {pase: true, since: clk.Now()}}
+		r.handshakes = map[datatype.ExchangeID]handshakeHold{0x40: {pase: true, since: clk.Now()}}
 		h.bridge.routeBindMu.Unlock()
 
 		advanceBy(clk, pasePairingTimeout+btp.ConnRspTimeout)

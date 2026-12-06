@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -88,7 +89,7 @@ func TestPaseAdapter_Pake3ConfirmationMismatch_SurfacesErrorForBruteForceCount(t
 	primePaseAdapterToPake1(t, a)
 
 	var cbCalled atomic.Bool
-	a.SetOnSessionEstablished(func([]byte, uint16) error {
+	a.SetOnSessionEstablished(func([]byte, datatype.SessionID) error {
 		cbCalled.Store(true)
 		return nil
 	})
@@ -140,15 +141,15 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 
 		const exchangeID = uint16(7)
 		drive := func() {
-			if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, exchangeID, false, 0), reqBytes); err != nil {
+			if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0), reqBytes); err != nil {
 				t.Fatalf("dispatch PBKDFParamRequest: %v", err)
 			}
-			if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, exchangeID, false, 0), pake1Payload); err != nil {
+			if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0), pake1Payload); err != nil {
 				t.Fatalf("dispatch Pake1: %v", err)
 			}
 			// Wrong-passcode Pake3: dispatch returns the confirmation error
 			// (handlePase already emitted the StatusReport + counted it).
-			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake3, exchangeID, false, 0), pake3Payload)
+			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake3, datatype.ExchangeID(exchangeID), false, 0), pake3Payload)
 		}
 
 		for range paseMaxErrors - 1 {
@@ -216,7 +217,7 @@ func TestPaseAdapter_HappyPathPake3_StillEstablishes(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 	var cbCalls atomic.Int32
-	a.SetOnSessionEstablished(func([]byte, uint16) error {
+	a.SetOnSessionEstablished(func([]byte, datatype.SessionID) error {
 		cbCalls.Add(1)
 		return nil
 	})
@@ -253,7 +254,7 @@ func TestPaseAdapter_TheCallbackOwnsKe(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 	var seen [][]byte
-	a.SetOnSessionEstablished(func(ke []byte, _ uint16) error {
+	a.SetOnSessionEstablished(func(ke []byte, _ datatype.SessionID) error {
 		if len(ke) != 16 || bytes.Equal(ke, make([]byte, 16)) {
 			t.Errorf("the callback was handed Ke = %x, want 16 bytes that are not all zero", ke)
 		}

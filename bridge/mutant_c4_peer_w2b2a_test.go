@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -50,16 +51,16 @@ func TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a(t *testing.T)
 // table wired: an exchange opens, and a send finds no listener.
 func peerSessionW2B2a(t *testing.T) *PeerSession {
 	t.Helper()
-	const sid = uint16(0x0E21)
+	const sid = datatype.SessionID(0x0E21)
 	key := make([]byte, 16)
 	sess, err := channel.New(channel.Config{EncryptKey: key, DecryptKey: key, PeerNodeID: 0x1234, InitialCounter: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	b := &Bridge{}
-	b.sessions = lostPeerLookup{sid: sid, sess: sess, fabric: 1}
+	b.sessions = lostPeerLookup{sid: datatype.SessionID(sid), sess: sess, fabric: 1}
 	b.sessionRegistry = &orderedRegistry{count: 1}
-	return &PeerSession{b: b, link: peerLink{sessionID: sid, addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}}
+	return &PeerSession{b: b, link: peerLink{sessionID: datatype.SessionID(sid), addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}}
 }
 
 // octetsW2B2a encodes as an octet string of n bytes.

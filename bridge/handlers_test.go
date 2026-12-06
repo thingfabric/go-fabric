@@ -285,7 +285,7 @@ func TestPaseAdapter_CallbackInvokedOnSuccess(t *testing.T) {
 	var cbCalls atomic.Int32
 	var cbSecret []byte
 	var cbMu sync.Mutex
-	a.SetOnSessionEstablished(func(secret []byte, _ uint16) error {
+	a.SetOnSessionEstablished(func(secret []byte, _ datatype.SessionID) error {
 		cbCalls.Add(1)
 		cbMu.Lock()
 		cbSecret = append([]byte(nil), secret...)
@@ -322,7 +322,7 @@ func TestPaseAdapter_OnEstablishedRunsOutsideAdapterLock(t *testing.T) {
 	a := newPaseAdapterWithVerifier(t)
 
 	var gotParams atomic.Bool
-	a.SetOnSessionEstablished(func(_ []byte, _ uint16) error {
+	a.SetOnSessionEstablished(func(_ []byte, _ datatype.SessionID) error {
 		// Calling back into the adapter is what the daemon's
 		// production callback does; it must not deadlock. Under the
 		// adapter mutex TryLock fails — a deterministic signal, where
@@ -357,7 +357,7 @@ func TestPaseAdapter_OnEstablishedRunsOutsideAdapterLock(t *testing.T) {
 func TestPaseAdapter_CallbackErrorWrapped(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterWithVerifier(t)
-	a.SetOnSessionEstablished(func(_ []byte, _ uint16) error {
+	a.SetOnSessionEstablished(func(_ []byte, _ datatype.SessionID) error {
 		return errors.New("rejected")
 	})
 
@@ -380,7 +380,7 @@ func TestPaseAdapter_NoCallbackOnDecodeError(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapter(newTestVerifier(t))
 	var called atomic.Bool
-	a.SetOnSessionEstablished(func(_ []byte, _ uint16) error {
+	a.SetOnSessionEstablished(func(_ []byte, _ datatype.SessionID) error {
 		called.Store(true)
 		return nil
 	})
@@ -484,7 +484,7 @@ func TestOperationalSessionLookup_DelegatesToFn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("channel.New: %v", err)
 	}
-	get := func(id uint16) (*channel.Session, bool) {
+	get := func(id datatype.SessionID) (*channel.Session, bool) {
 		if id == 42 {
 			return want, true
 		}
@@ -505,7 +505,7 @@ func TestOperationalSessionLookup_DelegatesToFn(t *testing.T) {
 // bridge handler tests. The tlv package is not imported here so we
 // encode the bytes manually using the Matter §4.13.5.2 control-byte
 // formulas (TagKindContext=1, so control = 1<<5 | ElementType).
-func buildBridgeRequestPayload(rand32 []byte, sessionID uint16, hasPBKDF bool) []byte {
+func buildBridgeRequestPayload(rand32 []byte, sessionID datatype.SessionID, hasPBKDF bool) []byte {
 	const (
 		controlAnonStruct   = byte(0x15) // AnonymousTag + TypeStructure
 		controlEndContainer = byte(0x18)
@@ -536,7 +536,7 @@ func buildBridgeRequestPayload(rand32 []byte, sessionID uint16, hasPBKDF bool) [
 	buf := make([]byte, 0, 4+len(rand32)+4+3+2+1)
 	buf = append(buf, controlAnonStruct)
 	buf = append(buf, writeOctets1(1, rand32)...)
-	buf = append(buf, writeUint16(2, sessionID)...)
+	buf = append(buf, writeUint16(2, uint16(sessionID))...)
 	buf = append(buf, writeUint8(3, 0)...)
 	buf = append(buf, writeBool(4, hasPBKDF)...)
 	buf = append(buf, controlEndContainer)
@@ -581,10 +581,10 @@ func TestPaseAdapter_PBKDFRequestHappyPathWithoutParams(t *testing.T) {
 	}
 
 	a := NewPaseAdapter(nil)
-	a.SetPBKDFParams(iterations, salt, respSessID)
+	a.SetPBKDFParams(iterations, salt, datatype.SessionID(respSessID))
 	a.randomSource = fixedRandomSource(fixed32)
 
-	payload := buildBridgeRequestPayload(initRand[:], initSessID, false)
+	payload := buildBridgeRequestPayload(initRand[:], datatype.SessionID(initSessID), false)
 	opcode, respBytes, err := a.ProcessPBKDFParamRequest(payload)
 	if err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
@@ -602,7 +602,7 @@ func TestPaseAdapter_PBKDFRequestHappyPathWithoutParams(t *testing.T) {
 	if !bytes.Equal(resp.InitiatorRandom, initRand[:]) {
 		t.Fatalf("InitiatorRandom mismatch: got %x, want %x", resp.InitiatorRandom, initRand)
 	}
-	if resp.ResponderSessionID != respSessID {
+	if resp.ResponderSessionID != datatype.SessionID(respSessID) {
 		t.Fatalf("ResponderSessionID = %d, want %d", resp.ResponderSessionID, respSessID)
 	}
 	if resp.Parameters == nil {
@@ -734,7 +734,7 @@ func TestOperationalSessionLookup_ManagerIntegration(t *testing.T) {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
 
-	l := NewOperationalSessionLookup(func(id uint16) (*channel.Session, bool) {
+	l := NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
 		e, lookupErr := mgr.Get(id)
 		if lookupErr != nil {
 			return nil, false
@@ -994,7 +994,7 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 		a := NewPaseAdapterWithFactory(nil)
 		made, closed := observe(a)
 		var secret []byte
-		a.SetOnSessionEstablished(func(s []byte, _ uint16) error { secret = s; return nil })
+		a.SetOnSessionEstablished(func(s []byte, _ datatype.SessionID) error { secret = s; return nil })
 		if _, _, err := paseRoundTrip(t, a); err != nil {
 			t.Fatal(err)
 		}

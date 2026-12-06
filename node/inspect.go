@@ -111,11 +111,11 @@ func (n *Node) SessionDiagnostics() SessionDiagnostics {
 
 // subscriptionIDs are the ids of the node's subscriptions by session,
 // each list ascending (Snapshot lists by id).
-func (n *Node) subscriptionIDs() map[uint16][]uint32 {
+func (n *Node) subscriptionIDs() map[datatype.SessionID][]uint32 {
 	if n.sec == nil || n.sec.subs == nil {
 		return nil
 	}
-	out := map[uint16][]uint32{}
+	out := map[datatype.SessionID][]uint32{}
 	for _, sub := range n.sec.subs.Snapshot() {
 		out[sub.SessionID] = append(out[sub.SessionID], sub.ID)
 	}

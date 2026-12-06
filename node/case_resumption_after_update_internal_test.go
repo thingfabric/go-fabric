@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -108,7 +109,7 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 		st := fabricStore(t, fx)
 		sessions := operational.NewManager(st)
 		fx.ids.resumptions = st
-		provider := caseInitiatorProvider(st, sessions, fx.ids, slog.New(slog.DiscardHandler), func(uint16) { fx.updateWithRecords(t, st, sessions) })
+		provider := caseInitiatorProvider(st, sessions, fx.ids, slog.New(slog.DiscardHandler), func(datatype.SessionID) { fx.updateWithRecords(t, st, sessions) })
 		init, err := provider(context.Background(), 1, fx.peer.NodeID)
 		if err != nil {
 			t.Fatal(err)

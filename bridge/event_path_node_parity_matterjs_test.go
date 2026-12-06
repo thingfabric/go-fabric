@@ -98,8 +98,8 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			sessionID   uint16          = 0x0A09
-			localNodeID datatype.NodeID = 0xAAAA0909
+			sessionID   datatype.SessionID = 0x0A09
+			localNodeID datatype.NodeID    = 0xAAAA0909
 		)
 		sess, err := channel.New(channel.Config{
 			EncryptKey: bytes.Repeat([]byte{0x11}, 16), DecryptKey: bytes.Repeat([]byte{0x22}, 16),
@@ -109,7 +109,7 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 			t.Fatalf("channel.New: %v", err)
 		}
 		b, nw := newStartedBridgeNet(t)
-		b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
+		b.AttachSessionLookup(fabricSessionLookup{id: uint16(sessionID), sess: sess})
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 
@@ -149,7 +149,7 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 func TestReadEventPathNamingAnotherNode(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 93
+		const sessionID datatype.SessionID = 93
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		markPASE(b, sessionID)

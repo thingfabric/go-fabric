@@ -174,10 +174,10 @@ func (g *pgNode) openBridge(t *testing.T, peer uint64) uint16 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.n.sec.sessions.OpenFromSigmaWithStake(stake, datatype.FabricIndex(pgFabric), datatype.NodeID(pgLocal), datatype.NodeID(peer), g.next, nil, keys); err != nil {
+	if _, err := g.n.sec.sessions.OpenFromSigmaWithStake(stake, datatype.FabricIndex(pgFabric), datatype.NodeID(pgLocal), datatype.NodeID(peer), datatype.SessionID(g.next), nil, keys); err != nil {
 		t.Fatalf("open session %#x: %v", stake.ID, err)
 	}
-	return stake.ID
+	return uint16(stake.ID)
 }
 
 // openClient registers a secure session with peer in the peer path's
@@ -274,7 +274,7 @@ func TestCameraPeerLossEndsTheLostPeersSessions(t *testing.T) {
 func TestCameraCloseThatIsNoLossEndsNothing(t *testing.T) {
 	t.Parallel()
 	g := newPGNode(t)
-	if err := g.n.sec.sessions.Close(g.openBridge(t, pgPeerA)); err != nil {
+	if err := g.n.sec.sessions.Close(datatype.SessionID(g.openBridge(t, pgPeerA))); err != nil {
 		t.Fatal(err)
 	}
 	g.n.bridgePeerGone(datatype.FabricIndex(pgFabric), datatype.NodeID(pgPeerA), operational.PeerGoneClosed)

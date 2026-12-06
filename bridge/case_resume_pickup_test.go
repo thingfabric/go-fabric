@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -27,7 +28,7 @@ func TestResumePickupFailureEndsTheAdapter(t *testing.T) {
 		responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
 		a := NewCaseAdapter(responder)
 		a.SetOnEstablished(func(sigma.Established) error { return errors.New("stake lost") })
-		a.SetOnUnfinished(func(id uint16) { released = append(released, id) })
+		a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 		return a
 	})
 	var evicted []HandshakeKey

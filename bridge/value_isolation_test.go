@@ -239,8 +239,8 @@ func TestHostEncoderFailureCostsItsPathOnReadW625(t *testing.T) {
 				b, logs, nw := newLoggedBridgeW625(t, srv)
 				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 				sent := answerAndDecodeW625(t, b, peerConn)
-				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(500 + i)}
-				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: uint16(0x6250 + i), Initiator: true}
+				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(500 + i)}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: datatype.ExchangeID(0x6250 + i), Initiator: true}
 				req := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
 					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 1, HasAttribute: true},
@@ -279,8 +279,8 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 				other.Attribute = 1
 				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 				sent := answerAndDecodeW625(t, b, peerConn)
-				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(600 + i)}
-				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: uint16(0x6260 + i)}
+				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(600 + i)}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: datatype.ExchangeID(0x6260 + i)}
 				req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path, other}, MaxIntervalCeiling: 60}
 				if err := b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req); err != nil {
 					t.Fatalf("handleSubscribeRequest: %v", err)
@@ -360,8 +360,8 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 					}
 				}
 				req := im.InvokeRequest{Invokes: []im.CommandInvocation{cmd(1, 7), cmd(2, 8)}}
-				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: uint16(0x6270 + i), Initiator: true}
-				hdr := &message.Header{MessageCounter: uint32(700 + i), HasSourceNodeID: true, SourceNodeID: 0x1234}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: datatype.ExchangeID(0x6270 + i), Initiator: true}
+				hdr := &message.Header{MessageCounter: datatype.MessageCounter(700 + i), HasSourceNodeID: true, SourceNodeID: 0x1234}
 				if err := b.dispatchInvokeRequest(im.WithAuthModePASE(context.Background()), peerAddr, hdr, proto, failingInvokerW625{kind: kind}, req); err != nil {
 					t.Fatalf("dispatchInvokeRequest: %v", err)
 				}

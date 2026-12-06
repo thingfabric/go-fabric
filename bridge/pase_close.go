@@ -72,7 +72,7 @@ func (b *Bridge) FailSafeExpired(ctx context.Context) {
 // order there (FailsafeContext.ts:152 emits commissioned, which closes the
 // window, before :159 closes the context); here the closer does not run on
 // that path at all.
-func (b *Bridge) failSafeSessionsClosed(ctx context.Context) []uint16 {
+func (b *Bridge) failSafeSessionsClosed(ctx context.Context) []datatype.SessionID {
 	closed := b.closePASESessions(ctx, nil)
 	if armedIn := b.failSafeWindow.Swap(0); armedIn != 0 {
 		if w := b.attemptWindow.Load(); w != nil {
@@ -128,7 +128,7 @@ func (b *Bridge) wireFailSafeExpiry(servers []contract.ClusterServer) {
 // notifySessionsClosing sends a CloseSession on each of ids that is still
 // live and that the bridge has a route for ([Bridge.sendCloseSessionReport],
 // best-effort); one without either closes silently.
-func (b *Bridge) notifySessionsClosing(ids []uint16) {
+func (b *Bridge) notifySessionsClosing(ids []datatype.SessionID) {
 	if len(ids) == 0 {
 		return
 	}
@@ -230,7 +230,7 @@ func (b *Bridge) closePASESessionsOnCommissioningComplete(_ context.Context, res
 // of a command over CASE as well, and a request on the PASE session in
 // that window was served with the commissioning channel's implicit
 // Administer grant (F-b25ed960-54).
-func (b *Bridge) closePASESessions(ctx context.Context, closing func(ids []uint16)) []uint16 {
+func (b *Bridge) closePASESessions(ctx context.Context, closing func(ids []datatype.SessionID)) []datatype.SessionID {
 	closeNow, ids := b.paseSessionsCloser()
 	if closeNow == nil {
 		return nil
@@ -257,7 +257,7 @@ func (b *Bridge) closePASESessions(ctx context.Context, closing func(ids []uint1
 // force-closes a session a revoke closes gracefully, and a second revoke
 // does not close it again (Session.ts:305-307 at db91886c). Empty when the
 // [SessionRegistry] does not list its sessions.
-func (b *Bridge) listPASESessions() []uint16 {
+func (b *Bridge) listPASESessions() []datatype.SessionID {
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
@@ -265,7 +265,7 @@ func (b *Bridge) listPASESessions() []uint16 {
 	if !ok {
 		return nil
 	}
-	var ids []uint16
+	var ids []datatype.SessionID
 	for _, s := range lister.Sessions() {
 		if s.IsPASE && !b.paseCloseDeferred(s.SessionID) {
 			ids = append(ids, s.SessionID)
@@ -278,7 +278,7 @@ func (b *Bridge) listPASESessions() []uint16 {
 // ([Bridge.listPASESessions]) and returns what closes exactly those, by
 // id, with the ids; nil when there is none, or when the [SessionRegistry]
 // does not list its sessions.
-func (b *Bridge) paseSessionsCloser() (closeNow func(), ids []uint16) {
+func (b *Bridge) paseSessionsCloser() (closeNow func(), ids []datatype.SessionID) {
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
@@ -290,7 +290,7 @@ func (b *Bridge) paseSessionsCloser() (closeNow func(), ids []uint16) {
 	// waits for the response their close follows ([Bridge.paseSessionExists]).
 	b.mu.Lock()
 	if b.paseClosing == nil {
-		b.paseClosing = make(map[uint16]struct{})
+		b.paseClosing = make(map[datatype.SessionID]struct{})
 	}
 	for _, id := range ids {
 		b.paseClosing[id] = struct{}{}

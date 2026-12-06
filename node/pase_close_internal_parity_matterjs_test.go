@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -29,7 +30,7 @@ import (
 // it. bridge/pase_close_failsafe_expiry_test.go holds the same without the
 // facade, on the fail-safe's timer too.
 func TestPASEClosedOnFailSafeExpiryParity(t *testing.T) {
-	armed := func(t *testing.T) (*node.Node, uint16) {
+	armed := func(t *testing.T) (*node.Node, datatype.SessionID) {
 		t.Helper()
 		n := startedNode(t, mdns.NewNoop())
 		e, err := n.Sessions().OpenFromPase(1, 2, 7, []byte("pase-shared-secret"))

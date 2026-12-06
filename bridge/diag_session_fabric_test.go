@@ -6,6 +6,8 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -14,10 +16,12 @@ import (
 // session it established, as [CaseAdapter] does.
 type establishedSuccessHandler struct {
 	sigma2ThenSuccessHandler
-	sid uint16
+	sid datatype.SessionID
 }
 
-func (h establishedSuccessHandler) establishedSession() (uint16, bool) { return h.sid, true }
+func (h establishedSuccessHandler) establishedSession() (datatype.SessionID, bool) {
+	return h.sid, true
+}
 
 // sessionEvents are the KindSession events of ring.
 func sessionEvents(ring *diagevent.Ring) []diagevent.Event {

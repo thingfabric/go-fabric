@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/tlv"
@@ -91,7 +92,7 @@ func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 				adapter := func() *CaseAdapter {
 					responder := sigma.NewResponder(id, caseTestVerifier{}, 0)
 					responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
-					responder.SetSessionIDRenewer(func(uint16) (uint16, bool) { return uint16(next.Add(1)), true })
+					responder.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) { return datatype.SessionID(next.Add(1)), true })
 					a := NewCaseAdapter(responder)
 					a.SetOnEstablished(func(sigma.Established) error { return nil })
 					a.setOnCompletion(rec.hook)

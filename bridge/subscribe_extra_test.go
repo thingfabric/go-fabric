@@ -20,11 +20,14 @@ import (
 
 // fabricResolvingLookup implements both SessionLookup and SessionFabricResolver.
 type fabricResolvingLookup struct {
-	fabricMap map[uint16]uint8
+	fabricMap map[datatype.SessionID]uint8
 }
 
-func (f fabricResolvingLookup) Lookup(_ uint16) (*channel.Session, bool) { return nil, false }
-func (f fabricResolvingLookup) FabricFor(sessionID uint16) (datatype.FabricIndex, bool) {
+func (f fabricResolvingLookup) Lookup(_ datatype.SessionID) (*channel.Session, bool) {
+	return nil, false
+}
+
+func (f fabricResolvingLookup) FabricFor(sessionID datatype.SessionID) (datatype.FabricIndex, bool) {
 	idx, ok := f.fabricMap[sessionID]
 	return datatype.FabricIndex(idx), ok
 }
@@ -62,7 +65,7 @@ func TestResolveSessionFabric_WithResolver_ReturnsCorrectFabric(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachSessionLookup(fabricResolvingLookup{
-			fabricMap: map[uint16]uint8{5: 3},
+			fabricMap: map[datatype.SessionID]uint8{5: 3},
 		})
 		if idx := b.resolveSessionFabric(5); idx != 3 {
 			t.Errorf("sessionID=5: want fabricIndex=3, got %d", idx)
@@ -75,7 +78,7 @@ func TestResolveSessionFabric_WithResolver_UnknownSession_ReturnsZero(t *testing
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachSessionLookup(fabricResolvingLookup{
-			fabricMap: map[uint16]uint8{5: 3},
+			fabricMap: map[datatype.SessionID]uint8{5: 3},
 		})
 		if idx := b.resolveSessionFabric(99); idx != 0 {
 			t.Errorf("unknown sessionID: want 0, got %d", idx)

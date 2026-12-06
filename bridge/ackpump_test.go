@@ -29,7 +29,7 @@ import (
 
 // buildNeedsAckProto builds a ProtocolHeader for the SecureChannel
 // protocol with NeedsAck=true so owedInboundAck records an obligation.
-func buildNeedsAckProto(exchangeID uint16, msgCounter uint32) message.ProtocolHeader {
+func buildNeedsAckProto(exchangeID datatype.ExchangeID, msgCounter datatype.MessageCounter) message.ProtocolHeader {
 	return message.ProtocolHeader{
 		ProtocolID: mrp.SecureChannelProtocolID,
 		Opcode:     mrp.SCOpcodePake1,
@@ -41,7 +41,7 @@ func buildNeedsAckProto(exchangeID uint16, msgCounter uint32) message.ProtocolHe
 // buildMsgHdr builds a minimal unsecured message.Header with the given
 // counter and the initiator's source node id (an unsecured message carries
 // exactly one node id, matter.js MessageCodec.ts:234-239 at db021da0).
-func buildMsgHdr(counter uint32) *message.Header {
+func buildMsgHdr(counter datatype.MessageCounter) *message.Header {
 	return &message.Header{SessionID: 0, MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 }
 
@@ -88,8 +88,8 @@ func TestAckPump_OweAndEmit(t *testing.T) {
 		defer peerConn.Close()
 
 		const (
-			exchangeID uint16 = 7
-			msgCounter uint32 = 0xABCD
+			exchangeID datatype.ExchangeID     = 7
+			msgCounter datatype.MessageCounter = 0xABCD
 		)
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
 		hdr := buildMsgHdr(msgCounter)
@@ -157,9 +157,9 @@ func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 		defer peerConn.Close()
 
 		const (
-			exchangeID uint16          = 21
-			msgCounter uint32          = 0xDEAD
-			peerNodeID datatype.NodeID = 0xE6834AF097E578C1 // chip-tool-style ephemeral
+			exchangeID datatype.ExchangeID     = 21
+			msgCounter datatype.MessageCounter = 0xDEAD
+			peerNodeID datatype.NodeID         = 0xE6834AF097E578C1 // chip-tool-style ephemeral
 		)
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
 		hdr := &message.Header{
@@ -215,9 +215,9 @@ func TestAckPump_SourceFromTheInboundDestination(t *testing.T) {
 		peerConn, peerAddr := openPeerSocket(t, nw)
 		defer peerConn.Close()
 		const (
-			exchangeID uint16          = 22
-			msgCounter uint32          = 0xBEEF
-			ourNodeID  datatype.NodeID = 0x1122334455667788
+			exchangeID datatype.ExchangeID     = 22
+			msgCounter datatype.MessageCounter = 0xBEEF
+			ourNodeID  datatype.NodeID         = 0x1122334455667788
 		)
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
 		hdr := &message.Header{SessionID: 0, MessageCounter: msgCounter, DestSize: message.DestNodeID, DestNodeID: uint64(ourNodeID)}
@@ -256,8 +256,8 @@ func TestAckPump_Discharge(t *testing.T) {
 		defer peerConn.Close()
 
 		const (
-			exchangeID uint16 = 11
-			msgCounter uint32 = 99
+			exchangeID datatype.ExchangeID     = 11
+			msgCounter datatype.MessageCounter = 99
 		)
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
 		hdr := buildMsgHdr(msgCounter)
@@ -300,17 +300,17 @@ func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 		defer peerDischarged.Close()
 
 		const (
-			exchangeID       uint16 = 30
-			survivorSession  uint16 = 0
-			dischargeSession uint16 = 99
-			survivorCounter  uint32 = 0x1111
-			dischargeCounter uint32 = 0x2222
+			exchangeID       datatype.ExchangeID     = 30
+			survivorSession  uint16                  = 0
+			dischargeSession uint16                  = 99
+			survivorCounter  datatype.MessageCounter = 0x1111
+			dischargeCounter datatype.MessageCounter = 0x2222
 		)
 
 		protoSurvivor := buildNeedsAckProto(exchangeID, survivorCounter)
 		hdrSurvivor := buildMsgHdr(survivorCounter) // SessionID 0
 		protoDischarged := buildNeedsAckProto(exchangeID, dischargeCounter)
-		hdrDischarged := &message.Header{SessionID: dischargeSession, MessageCounter: dischargeCounter}
+		hdrDischarged := &message.Header{SessionID: datatype.SessionID(dischargeSession), MessageCounter: dischargeCounter}
 
 		b.owedInboundAck(addrSurvivor, hdrSurvivor, protoSurvivor)
 		b.owedInboundAck(addrDischarged, hdrDischarged, protoDischarged)
@@ -320,7 +320,7 @@ func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 		}
 
 		// Discharge session 99's obligation — session 0's must survive intact.
-		b.dischargeOwedAck(dischargeSession, exchangeID, true)
+		b.dischargeOwedAck(datatype.SessionID(dischargeSession), exchangeID, true)
 		if got := tracker.Pending(); got != 1 {
 			t.Fatalf("Pending() = %d after discharging session %d, want 1 (session %d must survive)", got, dischargeSession, survivorSession)
 		}
@@ -352,7 +352,7 @@ func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		if rxHdr.SessionID != survivorSession {
+		if rxHdr.SessionID != datatype.SessionID(survivorSession) {
 			t.Errorf("SessionID = %d, want %d", rxHdr.SessionID, survivorSession)
 		}
 		rxProto, _, err := message.UnmarshalProtocolHeader(buf[hdrLen:nRead])
@@ -409,8 +409,8 @@ func TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole(t *testing.T) {
 				defer peerConn.Close()
 
 				const (
-					exchangeID uint16 = 64
-					msgCounter uint32 = 0x4242
+					exchangeID datatype.ExchangeID     = 64
+					msgCounter datatype.MessageCounter = 0x4242
 				)
 				proto := buildNeedsAckProto(exchangeID, msgCounter)
 				proto.Initiator = tc.peerInitiator
@@ -457,8 +457,8 @@ func TestAckPump_MultipleExchanges(t *testing.T) {
 		defer peerConn.Close()
 
 		for i, exchangeID := range []uint16{1, 2} {
-			proto := buildNeedsAckProto(exchangeID, uint32(100+i))
-			hdr := buildMsgHdr(uint32(100 + i))
+			proto := buildNeedsAckProto(datatype.ExchangeID(exchangeID), datatype.MessageCounter(100+i))
+			hdr := buildMsgHdr(datatype.MessageCounter(100 + i))
 			b.owedInboundAck(peerAddr, hdr, proto)
 		}
 
@@ -492,8 +492,8 @@ func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 
 		// Add an obligation directly to the tracker — no src in exchangeSrcs.
 		const (
-			exchangeID uint16 = 77
-			msgCounter uint32 = 1234
+			exchangeID datatype.ExchangeID     = 77
+			msgCounter datatype.MessageCounter = 1234
 		)
 		tracker.Owe(msgCounter, 0, exchangeID, false, time.Now())
 		before := sock.writes.Load()
@@ -557,8 +557,8 @@ func TestAckPump_ExpediteDuplicateAck(t *testing.T) {
 		defer peerConn.Close()
 
 		const (
-			exchangeID uint16 = 88
-			msgCounter uint32 = 0x4242
+			exchangeID datatype.ExchangeID     = 88
+			msgCounter datatype.MessageCounter = 0x4242
 		)
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
 		hdr := buildMsgHdr(msgCounter)
@@ -633,8 +633,8 @@ func TestAckPump_PeerAckLeavesTheAckTheBridgeOwes(t *testing.T) {
 		b.AttachAckTracker(tracker)
 
 		const (
-			exchangeID uint16 = 55
-			msgCounter uint32 = 500
+			exchangeID datatype.ExchangeID     = 55
+			msgCounter datatype.MessageCounter = 500
 		)
 
 		// The bridge owes an acknowledgement on the exchange. The inbound

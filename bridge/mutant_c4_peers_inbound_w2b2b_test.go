@@ -102,12 +102,12 @@ type blockingRegistryW2B2b struct {
 	fakeSessionRegistry
 	block *peerBlockList
 	k     peerKey
-	sid   uint16
+	sid   datatype.SessionID
 }
 
-func (r *blockingRegistryW2B2b) SessionIDsForPeer(datatype.FabricIndex, datatype.NodeID) []uint16 {
+func (r *blockingRegistryW2B2b) SessionIDsForPeer(datatype.FabricIndex, datatype.NodeID) []datatype.SessionID {
 	r.block.add(r.k)
-	return []uint16{r.sid}
+	return []datatype.SessionID{r.sid}
 }
 
 // refusingConnW2B2b records every send and refuses it, so a priming

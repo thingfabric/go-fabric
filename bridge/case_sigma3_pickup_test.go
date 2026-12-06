@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -26,7 +27,7 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 		a := NewCaseAdapter(sigma.NewResponder(respID, caseTestVerifier{}, 0x2001))
 		a.SetOnEstablished(func(sigma.Established) error { return errors.New("table refused") })
-		a.SetOnUnfinished(func(id uint16) { released = append(released, id) })
+		a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 		return a
 	})
 	var evicted []HandshakeKey

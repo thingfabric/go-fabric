@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -206,7 +207,7 @@ func TestCaseAdapter_SecondResumeWithFreshSessionIDFiresOnEstablished(t *testing
 	ipk := newCaseTestIPK(t)
 	respID := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 	responder := sigma.NewResponder(respID, caseTestVerifier{}, 0x2001)
-	responder.SetSessionIDRenewer(func(previous uint16) (uint16, bool) { return previous + 1, true })
+	responder.SetSessionIDRenewer(func(previous datatype.SessionID) (datatype.SessionID, bool) { return previous + 1, true })
 
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
 	responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
@@ -214,7 +215,7 @@ func TestCaseAdapter_SecondResumeWithFreshSessionIDFiresOnEstablished(t *testing
 	a := NewCaseAdapter(responder)
 	var seenIDs []uint16
 	a.SetOnEstablished(func(sigma.Established) error {
-		seenIDs = append(seenIDs, responder.SessionID())
+		seenIDs = append(seenIDs, uint16(responder.SessionID()))
 		return nil
 	})
 

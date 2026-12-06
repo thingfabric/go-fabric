@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/internal/idvalue"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -47,8 +49,8 @@ var (
 // value plus one (see [Bridge.seedCounters]); it wraps freely past 2^32 per
 // Matter §4.5.4.4 (the unsecured peer is a transient PASE-only
 // commissioner that never reaches counter exhaustion in practice).
-func (b *Bridge) nextUnsecuredCounter() uint32 {
-	return b.unsecuredCounter.Add(1)
+func (b *Bridge) nextUnsecuredCounter() datatype.MessageCounter {
+	return datatype.MessageCounter(b.unsecuredCounter.Add(1))
 }
 
 // encryptSecureOutbound seals body for sess and refreshes the session's
@@ -64,7 +66,7 @@ func (b *Bridge) nextUnsecuredCounter() uint32 {
 // for the activity lookup. The graceful CloseSession farewell
 // deliberately bypasses this helper — it seals for a session that is
 // being torn down, whose entry has already left the manager's table.
-func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID uint16, hdr *message.Header, body []byte) (*channel.EncryptResult, error) {
+func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID datatype.SessionID, hdr *message.Header, body []byte) (*channel.EncryptResult, error) {
 	enc, err := sess.Encrypt(hdr, securityFlagsByte(hdr), body)
 	if err != nil {
 		if errors.Is(err, mrp.ErrCounterExhausted) && sess.RolloverDue() {
@@ -93,7 +95,7 @@ func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID uin
 // here it runs on its own goroutine for the same reason (the sender may
 // hold locks the close hooks take). Without a registry the session is
 // closed locally.
-func (b *Bridge) endSessionAtRollover(localSessionID uint16, sess *channel.Session) {
+func (b *Bridge) endSessionAtRollover(localSessionID datatype.SessionID, sess *channel.Session) {
 	b.mu.RLock()
 	run := b.started
 	reg := b.sessionRegistry
@@ -132,7 +134,7 @@ func (b *Bridge) endSessionAtRollover(localSessionID uint16, sess *channel.Sessi
 // cancels the handler context before it waits for the rollover closes.
 //
 //nolint:contextcheck // detached by design: the send that noticed the rollover has returned; the run's handler context bounds the flush
-func (b *Bridge) flushSessionAtRollover(localSessionID uint16) {
+func (b *Bridge) flushSessionAtRollover(localSessionID datatype.SessionID) {
 	if m := b.subscriptionManagerLocked(); m != nil {
 		m.FlushSession(b.handlerContext(), localSessionID)
 	}
@@ -219,7 +221,7 @@ func (b *Bridge) sendHandshakeReplyReliable(
 	responseOpcode uint8,
 	responsePayload []byte,
 	peer *handshakePeerTiming,
-	installed uint16,
+	installed datatype.SessionID,
 ) error {
 	return b.sendReplyTimed(src, requestHdr, requestProto, responseOpcode, responsePayload, true, peer, installed)
 }
@@ -237,7 +239,7 @@ func (b *Bridge) sendReplyTimed(
 	responsePayload []byte,
 	reliable bool,
 	peer *handshakePeerTiming,
-	installed uint16,
+	installed datatype.SessionID,
 ) error {
 	if requestProto.ProtocolID == im.InteractionModelProtocolID {
 		b.load.imSent.Add(1)
@@ -476,14 +478,14 @@ var udpChunkLimits = chunkLimits{budget: reportChunkPayloadBudget, hardCap: repo
 // MaxTcpMessageSize after the Matter 1.5 gate, sessionparams); ok is false
 // when the session is unknown or stated none.
 type SessionTransportResolver interface {
-	TransportParametersFor(sessionID uint16) (transports uint16, maxTCPMessageSize uint32, ok bool)
+	TransportParametersFor(sessionID datatype.SessionID) (transports uint16, maxTCPMessageSize uint32, ok bool)
 }
 
 // chunkLimitsFor picks the chunk limits for a reply to sessionID over dst.
 // Over a connection both stay within its message limit: a limit above the
 // UDP hard cap is the budget and the cap, a smaller one caps the UDP
 // budget and is the hard cap.
-func (b *Bridge) chunkLimitsFor(dst net.Addr, sessionID uint16) chunkLimits {
+func (b *Bridge) chunkLimitsFor(dst net.Addr, sessionID datatype.SessionID) chunkLimits {
 	size, ok := b.connMessageLimit(dst, sessionID)
 	if !ok {
 		return udpChunkLimits
@@ -512,7 +514,7 @@ const maxUDPMessageSize = 1280 - 48
 // SessionParameters.ts:187) at db021da0. The peer's size is the one its
 // session states ([SessionTransportResolver]); a session that states none
 // takes the 64000 fallback.
-func (b *Bridge) connMessageLimit(route net.Addr, sessionID uint16) (int, bool) {
+func (b *Bridge) connMessageLimit(route net.Addr, sessionID datatype.SessionID) (int, bool) {
 	r, ok := route.(*connRoute)
 	if !ok || r == nil || r.conn == nil || !r.conn.Reliable() {
 		return 0, false
@@ -545,7 +547,7 @@ func (b *Bridge) connMessageLimit(route net.Addr, sessionID uint16) (int, bool) 
 // cut. matter.js MessageChannel.send throws MessageTooLargeError for an
 // encoded message above maxPayloadSize on a TCP channel, before the write
 // (packages/protocol/src/protocol/MessageChannel.ts:104-112 at db91886c).
-func (b *Bridge) sendRouted(listener *udp.Listener, dst net.Addr, sessionID uint16, datagram []byte) error {
+func (b *Bridge) sendRouted(listener *udp.Listener, dst net.Addr, sessionID datatype.SessionID, datagram []byte) error {
 	if r, ok := dst.(*connRoute); ok && r != nil && connNetwork(r.conn) == "tcp" {
 		if limit, ok := b.connMessageLimit(dst, sessionID); ok && len(datagram) > limit {
 			return fmt.Errorf("%w: %d bytes exceed the limit of %d for session %d", tcp.ErrMessageTooLarge, len(datagram), limit, sessionID)

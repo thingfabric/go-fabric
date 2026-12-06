@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -75,7 +76,7 @@ func controllerOnClientSession(t *testing.T) (p *fabrictest.Pair, ctlAddr handsh
 	// device already closed (R2-P6-test-3106, N6a-flake-3; a hardening,
 	// the stale window was not seen in 120 probe runs).
 	waitLive(t, "the controller to drop the device's closed server-stack sessions", func() bool {
-		opened := map[uint16]bool{}
+		opened := map[datatype.SessionID]bool{}
 		if dp := p.Device.Node().Peers().Get(ctlAddr); dp != nil {
 			for _, s := range dp.Sessions() {
 				opened[s.ID()] = true

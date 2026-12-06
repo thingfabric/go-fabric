@@ -6,6 +6,8 @@ package bridge
 import (
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestSessionMissBurst_FiresAtThreshold locks the rule that the eighth
@@ -147,7 +149,7 @@ func TestSessionMissBurst_StaleEntriesAreReclaimed(t *testing.T) {
 	// exactly the shape that never touches the window-reset branch and
 	// so previously sat in the map forever.
 	for id := range uint16(1000) {
-		b.record(id, now)
+		b.record(datatype.SessionID(id), now)
 	}
 	if got := len(b.entries); got != 1000 {
 		t.Fatalf("entries after initial burst = %d, want 1000", got)
@@ -189,7 +191,7 @@ func TestSessionMissBurst_HardCapStopsGrowth(t *testing.T) {
 	// amortised sweep (gated to once per sessionMissBurstSweepInterval)
 	// never fires mid-loop and cannot mask the cap.
 	for id := range uint16(sessionMissBurstMaxEntries + 500) {
-		b.record(id, now)
+		b.record(datatype.SessionID(id), now)
 	}
 
 	b.mu.Lock()

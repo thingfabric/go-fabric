@@ -25,12 +25,12 @@ func (c *sizedConn) MaxMessageSize() int { return c.size }
 // stubTransports answers TransportParametersFor for one session.
 type stubTransports struct {
 	SessionLookup
-	sid   uint16
+	sid   datatype.SessionID
 	trans uint16
 	max   uint32
 }
 
-func (s stubTransports) TransportParametersFor(sessionID uint16) (transports uint16, maxTCPMessageSize uint32, ok bool) {
+func (s stubTransports) TransportParametersFor(sessionID datatype.SessionID) (transports uint16, maxTCPMessageSize uint32, ok bool) {
 	if sessionID != s.sid {
 		return 0, 0, false
 	}

@@ -112,7 +112,7 @@ func TestReleaseCASEHandshakeEverywhereSkipsANilConnRouteAR630(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
 	key := HandshakeKey{InitiatorNodeID: 1, ExchangeID: 2}
-	held := &connRoute{handshakes: map[uint16]handshakeHold{2: {initiator: 1}}}
+	held := &connRoute{handshakes: map[datatype.ExchangeID]handshakeHold{2: {initiator: 1}}}
 	b.connRoutes.Store("nil", (*connRoute)(nil))
 	b.connRoutes.Store("held", held)
 	b.releaseCASEHandshakeEverywhere(key)

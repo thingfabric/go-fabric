@@ -65,18 +65,18 @@ func TestSendInitiatedReport_FreshExchange(t *testing.T) {
 			t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
 		}
 
-		const sessionID uint16 = 1
+		const sessionID datatype.SessionID = 1
 		b := &Bridge{}
 		b.listener = listener
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-			if id == sessionID {
+			if datatype.SessionID(id) == sessionID {
 				return bridgeSess, true
 			}
 			return nil, false
 		})
 		b.outboundReliable = newOutboundReliableTracker(nil, nil)
 
-		const peerExchangeID uint16 = 7
+		const peerExchangeID datatype.ExchangeID = 7
 		target := subTarget{
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
@@ -190,11 +190,11 @@ func TestSendInitiatedReport_MonotonicallyIncreasing(t *testing.T) {
 			t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
 		}
 
-		const sessionID uint16 = 2
+		const sessionID datatype.SessionID = 2
 		b := &Bridge{}
 		b.listener = listener
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-			if id == sessionID {
+			if datatype.SessionID(id) == sessionID {
 				return bridgeSess, true
 			}
 			return nil, false

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -61,8 +62,8 @@ const largePayloadFloor = 1280
 // tcpFacts are TcpSessionFacts (:501-505): the TH's session over TCP, the
 // daemon's id for it, and the connection the daemon served it on.
 type tcpFacts struct {
-	thSession     uint16
-	daemonSession uint16
+	thSession     datatype.SessionID
+	daemonSession datatype.SessionID
 	channel       string
 }
 
@@ -217,7 +218,7 @@ func (r *tcpRun) capture(th *goTH, from int) (*tcpFacts, error) {
 
 // largePayload is largePayloadSessionCheck (:591-608): the session the TH
 // holds runs over TCP and allows payloads larger than MRP carries.
-func (r *tcpRun) largePayload(id uint16) (string, error) {
+func (r *tcpRun) largePayload(id datatype.SessionID) (string, error) {
 	ss := r.sessions()
 	for _, s := range ss {
 		if s.ID() != id {

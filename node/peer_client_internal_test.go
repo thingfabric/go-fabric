@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
@@ -114,8 +115,8 @@ func clientSessionTo(t *testing.T, n *Node, id uint16, addr handshake.PeerAddres
 	t.Helper()
 	key := bytes.Repeat([]byte{byte(id)}, 16)
 	s, err := n.client.exchanges.NewSecureSession(exchange.SecureSessionConfig{
-		ID: id, Addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, FabricIndex: addr.FabricIndex,
-		Channel:          channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 0x1111, PeerNodeID: addr.NodeID, PeerSessionID: 0x7000 + id},
+		ID: datatype.SessionID(id), Addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, FabricIndex: addr.FabricIndex,
+		Channel:          channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 0x1111, PeerNodeID: addr.NodeID, PeerSessionID: datatype.SessionID(0x7000 + id)},
 		SuppressPeerLoss: true,
 	})
 	if err != nil {

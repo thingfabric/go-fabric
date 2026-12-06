@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -37,7 +39,7 @@ func TestCASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 		ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 		var caseSessions, responders atomic.Int32
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(ours, caseTestVerifier{}, uint16(0x2000+responders.Add(1)))
+			responder := sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(0x2000+responders.Add(1)))
 			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 			a := NewCaseAdapter(responder)
 			a.SetOnEstablished(func(sigma.Established) error { caseSessions.Add(1); return nil })
@@ -62,15 +64,15 @@ func TestCASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := controller.send(mrp.SCOpcodeSigma1, caseExchange, sigma1, nil); err != nil {
+		if err := controller.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(caseExchange), sigma1, nil); err != nil {
 			t.Fatalf("Sigma1: %v", err)
 		}
 		sigma2, counter, _ := controller.recv(mrp.SCOpcodeSigma2, "Sigma2")
 
 		// Another initiator's Sigma3 on the same exchange id, between the
 		// controller's Sigma2 and its Sigma3.
-		_ = other.send(mrp.SCOpcodeSigma3, caseExchange, []byte{0x15, 0x18}, nil)
-		if !r.b.outboundReliable.holdsUnsecuredExchange(HandshakeKey{InitiatorNodeID: controller.nodeID, ExchangeID: caseExchange}) {
+		_ = other.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(caseExchange), []byte{0x15, 0x18}, nil)
+		if !r.b.outboundReliable.holdsUnsecuredExchange(HandshakeKey{InitiatorNodeID: controller.nodeID, ExchangeID: datatype.ExchangeID(caseExchange)}) {
 			t.Fatal("the controller's Sigma2 stopped waiting for its acknowledgement when another initiator's Sigma3 named its exchange id")
 		}
 
@@ -78,7 +80,7 @@ func TestCASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 		if err != nil {
 			t.Fatalf("the controller refused Sigma2: %v", err)
 		}
-		_ = controller.send(mrp.SCOpcodeSigma3, caseExchange, sigma3, &counter)
+		_ = controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(caseExchange), sigma3, &counter)
 		if got := caseSessions.Load(); got != 1 {
 			t.Fatalf("CASE sessions established for the controller: %d, want 1 — another initiator's Sigma3 on the "+
 				"controller's exchange id reached the controller's responder", got)
@@ -99,7 +101,7 @@ func TestPASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 		provider := NewPerExchangePaseProvider(func() *PaseAdapter {
 			a := newPaseAdapterWithVerifier(t)
 			a.SetPBKDFParams(iterations, salt, 1)
-			a.SetOnSessionEstablished(func([]byte, uint16) error { paseSessions.Add(1); return nil })
+			a.SetOnSessionEstablished(func([]byte, datatype.SessionID) error { paseSessions.Add(1); return nil })
 			return a
 		})
 		r.b.AttachPaseHandlerProvider(provider.Resolve)
@@ -112,7 +114,7 @@ func TestPASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 			t.Fatal(err)
 		}
 		pbkdfReq := buildTestPBKDFParamRequest(t, initRand)
-		if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, paseExchange, pbkdfReq, nil); err != nil {
+		if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(paseExchange), pbkdfReq, nil); err != nil {
 			t.Fatal(err)
 		}
 		pbkdfResp, counter, _ := commissioner.recv(mrp.SCOpcodePBKDFParamResponse, "PBKDFParamResponse")
@@ -128,14 +130,14 @@ func TestPASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := commissioner.send(mrp.SCOpcodePake1, paseExchange, spake2.EncodePake1(pA), &counter); err != nil {
+		if err := commissioner.send(mrp.SCOpcodePake1, datatype.ExchangeID(paseExchange), spake2.EncodePake1(pA), &counter); err != nil {
 			t.Fatal(err)
 		}
 		pake2, counter, _ := commissioner.recv(mrp.SCOpcodePake2, "Pake2")
 
 		// Another initiator's Pake3 on the same exchange id, between the
 		// commissioner's Pake2 and its Pake3.
-		_ = other.send(mrp.SCOpcodePake3, paseExchange, []byte{0x15, 0x30, 0x01, 0x20}, nil)
+		_ = other.send(mrp.SCOpcodePake3, datatype.ExchangeID(paseExchange), []byte{0x15, 0x30, 0x01, 0x20}, nil)
 
 		pB, cB, err := spake2.DecodePake2(pake2)
 		if err != nil {
@@ -145,7 +147,7 @@ func TestPASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 		if err != nil {
 			t.Fatalf("the commissioner refused Pake2: %v", err)
 		}
-		_ = commissioner.send(mrp.SCOpcodePake3, paseExchange, spake2.EncodePake3(cA), &counter)
+		_ = commissioner.send(mrp.SCOpcodePake3, datatype.ExchangeID(paseExchange), spake2.EncodePake3(cA), &counter)
 		if got := paseSessions.Load(); got != 1 {
 			t.Fatalf("PASE sessions established for the commissioner: %d, want 1 — another initiator's Pake3 on the "+
 				"commissioner's exchange id reached the commissioner's handshake", got)
@@ -155,4 +157,6 @@ func TestPASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 
 // onExchange is the key of a handshake on exchangeID whose initiator named
 // no node id — the key every test that predates [HandshakeKey] used.
-func onExchange(exchangeID uint16) HandshakeKey { return HandshakeKey{ExchangeID: exchangeID} }
+func onExchange(exchangeID datatype.ExchangeID) HandshakeKey {
+	return HandshakeKey{ExchangeID: exchangeID}
+}

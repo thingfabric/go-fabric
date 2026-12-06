@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
@@ -25,7 +27,7 @@ import (
 type deferredRevokeRig struct {
 	dev           *resumeDevice
 	w             *CommissioningWindow
-	sid, peerSID  uint16
+	sid, peerSID  datatype.SessionID
 	peer          revokePeer
 	peerSess      *channel.Session
 	sink          net.Addr
@@ -82,7 +84,7 @@ func (r *deferredRevokeRig) revokeOverPASE(t *testing.T, tracked bool) {
 // responder exchange in the retransmit table, unacknowledged.
 func (r *deferredRevokeRig) trackResponse(t *testing.T) {
 	t.Helper()
-	if err := r.outbound.TrackOnExchange(r.responseCount, r.sid, r.responseExch, false, []byte{0}, r.sink, r.dev.br.clk().Now()); err != nil {
+	if err := r.outbound.TrackOnExchange(datatype.MessageCounter(r.responseCount), r.sid, datatype.ExchangeID(r.responseExch), false, []byte{0}, r.sink, r.dev.br.clk().Now()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -104,8 +106,8 @@ func (r *deferredRevokeRig) fromPeer(t *testing.T, proto message.ProtocolHeader,
 func (r *deferredRevokeRig) ackResponse(t *testing.T) {
 	t.Helper()
 	d := r.fromPeer(t, message.ProtocolHeader{
-		Initiator: true, HasAck: true, AckCounter: r.responseCount,
-		Opcode: mrp.StandaloneAckOpcode, ExchangeID: r.responseExch, ProtocolID: mrp.SecureChannelProtocolID,
+		Initiator: true, HasAck: true, AckCounter: datatype.MessageCounter(r.responseCount),
+		Opcode: mrp.StandaloneAckOpcode, ExchangeID: datatype.ExchangeID(r.responseExch), ProtocolID: mrp.SecureChannelProtocolID,
 	}, nil)
 	if err := r.dev.br.dispatch(context.Background(), d, r.peerAddr); err != nil {
 		t.Fatalf("dispatch ack: %v", err)
@@ -355,10 +357,10 @@ func TestRevokeMarksASessionOnce(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newDeferredRevokeRig(t)
 		b := r.dev.br
-		if got := b.markPASECloses([]uint16{r.sid}); len(got) != 1 {
+		if got := b.markPASECloses([]datatype.SessionID{r.sid}); len(got) != 1 {
 			t.Fatalf("first mark %v, want [%d]", got, r.sid)
 		}
-		if got := b.markPASECloses([]uint16{r.sid}); len(got) != 0 {
+		if got := b.markPASECloses([]datatype.SessionID{r.sid}); len(got) != 0 {
 			t.Fatalf("second mark %v, want none: the first revoke's", got)
 		}
 		if n := b.paseDeferredN.Load(); n != 1 {
@@ -417,7 +419,7 @@ func TestRevokeLeavesAForceClosingPASESessionAlone(t *testing.T) {
 		if closeNow == nil || len(ids) != 1 || ids[0] != r.sid {
 			t.Fatalf("force close named %v, want [%d]", ids, r.sid)
 		}
-		if got := b.markPASECloses([]uint16{r.sid}); len(got) != 0 {
+		if got := b.markPASECloses([]datatype.SessionID{r.sid}); len(got) != 0 {
 			t.Fatalf("the revoke marked %v, a session already force-closing", got)
 		}
 		if b.paseCloseDeferred(r.sid) || b.paseDeferredN.Load() != 0 {

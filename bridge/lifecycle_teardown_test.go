@@ -380,7 +380,7 @@ func TestStopLeavesNoPASECloseTimer(t *testing.T) {
 			after := &im.AfterResponse{}
 			ctx := im.WithAfterResponse(context.Background(), after)
 			var closings atomic.Int32
-			if ids := b.closePASESessions(ctx, func([]uint16) { closings.Add(1) }); len(ids) != 1 {
+			if ids := b.closePASESessions(ctx, func([]datatype.SessionID) { closings.Add(1) }); len(ids) != 1 {
 				t.Fatalf("closePASESessions named %v, want one session", ids)
 			}
 			if err := b.Stop(context.Background()); err != nil {

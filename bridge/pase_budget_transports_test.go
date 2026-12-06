@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -40,8 +42,8 @@ func (h failingPaseHandler) ProcessPake3([]byte) (opcode uint8, reply []byte, er
 
 // pbkdfParamRequest is an unsecured PBKDFParamRequest from source node src
 // on exchange xid; its body does not matter to a handler that refuses it.
-func pbkdfParamRequest(src uint64, xid uint16) []byte {
-	hdr := message.Header{MessageCounter: uint32(xid), HasSourceNodeID: true, SourceNodeID: src}
+func pbkdfParamRequest(src uint64, xid datatype.ExchangeID) []byte {
+	hdr := message.Header{MessageCounter: datatype.MessageCounter(xid), HasSourceNodeID: true, SourceNodeID: src}
 	proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
 	return append(hdr.Marshal(), proto.Marshal()...)
 }
@@ -142,7 +144,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 		name    string
 		send    func([]byte) error
 		replies <-chan []byte
-		xid     uint16
+		xid     datatype.ExchangeID
 	}{
 		{"TCP", tcpConn.Send, tcpReplies, 0x105},
 		{"BLE", central.s.Send, central.replies, 0x106},

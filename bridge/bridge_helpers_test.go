@@ -94,8 +94,8 @@ func TestSignalStatusResponseRX_ClosesChannel(t *testing.T) {
 			exch = uint16(42)
 		)
 		ch := make(chan statusAnswer, 1)
-		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}, ch)
-		b.signalStatusResponseRX(sess, exch, true, im.StatusInvalidSubscription)
+		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, ch)
+		b.signalStatusResponseRX(datatype.SessionID(sess), datatype.ExchangeID(exch), true, im.StatusInvalidSubscription)
 		// The channel should carry the status and be closed.
 		select {
 		case answer, open := <-ch:
@@ -109,7 +109,7 @@ func TestSignalStatusResponseRX_ClosesChannel(t *testing.T) {
 			t.Error("signalStatusResponseRX did not close the registered channel")
 		}
 		// Entry should be deleted from the map.
-		if _, loaded := b.routing.statusResponseWaits.Load(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}); loaded {
+		if _, loaded := b.routing.statusResponseWaits.Load(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}); loaded {
 			t.Error("signalStatusResponseRX should have deleted the map entry")
 		}
 	})
@@ -125,9 +125,9 @@ func TestSignalStatusResponseRX_IdempotentOnClosedChannel(t *testing.T) {
 		)
 		ch := make(chan statusAnswer, 1)
 		close(ch) // already closed
-		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}, ch)
+		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, ch)
 		// Must not panic despite closed channel.
-		b.signalStatusResponseRX(sess, exch, true, im.StatusSuccess)
+		b.signalStatusResponseRX(datatype.SessionID(sess), datatype.ExchangeID(exch), true, im.StatusSuccess)
 	})
 }
 
@@ -143,11 +143,11 @@ func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 		b := newStartedBridge(t)
 		const exch = uint16(5)
 
-		waitCh := b.armStatusResponseWait(10, exch, true)
+		waitCh := b.armStatusResponseWait(10, datatype.ExchangeID(exch), true)
 
 		// A StatusResponse for a different session on the same exchange ID
 		// must not release the waiter.
-		b.signalStatusResponseRX(20, exch, true, im.StatusSuccess)
+		b.signalStatusResponseRX(20, datatype.ExchangeID(exch), true, im.StatusSuccess)
 		select {
 		case <-waitCh:
 			t.Fatal("waitCh closed after signal for an unrelated session; want still open")
@@ -156,7 +156,7 @@ func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 		}
 
 		// The StatusResponse for the actual owning session releases it.
-		b.signalStatusResponseRX(10, exch, true, im.StatusSuccess)
+		b.signalStatusResponseRX(10, datatype.ExchangeID(exch), true, im.StatusSuccess)
 		select {
 		case <-waitCh:
 			// OK — closed.

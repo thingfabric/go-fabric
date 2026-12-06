@@ -90,7 +90,7 @@ func (b *Bridge) AttachOperationalResolver(r OperationalResolver) {
 
 // peerLink is a secure session to a peer, ready to carry reports.
 type peerLink struct {
-	sessionID uint16
+	sessionID datatype.SessionID
 	// addr is the session's route: the peer's UDP address, or the
 	// *connRoute of the TCP connection the session is bound to.
 	addr net.Addr
@@ -99,7 +99,7 @@ type peerLink struct {
 // peerSessionLister is the optional [SessionRegistry] capability that
 // names the live sessions of a peer (secure/operational.Manager has it).
 type peerSessionLister interface {
-	SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []uint16
+	SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []datatype.SessionID
 }
 
 // connectPeer obtains a secure session with the peer, establishing one as
@@ -239,7 +239,7 @@ func abandon(init *CaseInitiation) {
 // which livePeerLink relies on: usable is asked newest first and not
 // again after its first true, whose id is the one returned.
 type newestPeerSessionFinder interface {
-	NewestSessionForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, usable func(id uint16) bool) (uint16, bool)
+	NewestSessionForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, usable func(id datatype.SessionID) bool) (datatype.SessionID, bool)
 }
 
 // existingPeerSession returns the newest live session with the peer whose
@@ -266,7 +266,7 @@ func (b *Bridge) livePeerLink(fabricIndex datatype.FabricIndex, peerNodeID datat
 		return peerLink{}, false
 	}
 	var link peerLink
-	usable := func(id uint16) bool {
+	usable := func(id datatype.SessionID) bool {
 		if _, live := lookup.Lookup(id); !live {
 			return false
 		}
@@ -308,7 +308,7 @@ func (b *Bridge) livePeerLink(fabricIndex datatype.FabricIndex, peerNodeID datat
 // exchange this node opened.
 type initiatedMessage struct {
 	opcode  uint8
-	counter uint32
+	counter datatype.MessageCounter
 	payload []byte
 }
 
@@ -353,7 +353,7 @@ func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto messag
 // CaseClient.ts:pair on an unsecured exchange: Sigma1 → Sigma2 → Sigma3 →
 // StatusReport(Success), or Sigma1 → Sigma2_Resume → StatusReport(Success)
 // sent by the initiator.
-func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *CaseInitiation) (uint16, error) {
+func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *CaseInitiation) (datatype.SessionID, error) {
 	exchangeID := b.nextOutboundExchangeID()
 	// The unsecured session of the initiator is identified by an
 	// ephemeral source node id (Matter §4.13.2.1 / chip
@@ -497,7 +497,7 @@ func statusReportSuccessOr(payload []byte, failure error) error {
 // [Bridge.endHandshakeUnreported] on the responder side, which also says
 // where the guard is still reached since decision 277: a reply that does
 // not acknowledge the Sigma1 is refused on receive).
-func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID uint16, ephemeral datatype.NodeID, ackCounter uint32, sigma1Unacked bool) {
+func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, ackCounter datatype.MessageCounter, sigma1Unacked bool) {
 	if sigma1Unacked {
 		b.logger.Debug("matter.sc.handshake.failure_report_skipped",
 			slog.String("stage", "case_initiator"),
@@ -518,7 +518,7 @@ func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID uint16, ephemeral d
 // entry and never leaves a new message untracked ([unsecuredEntryLimit]).
 // ackCounter, when non-nil, piggybacks the acknowledgement of the peer's
 // last message and discharges the pump's standalone-ack obligation for it.
-func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID uint16, ephemeral datatype.NodeID, opcode uint8, payload []byte, ackCounter *uint32) error {
+func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, opcode uint8, payload []byte, ackCounter *datatype.MessageCounter) error {
 	b.mu.RLock()
 	listener := b.listener
 	tracker := b.outboundReliable
@@ -565,7 +565,7 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID uint16, ep
 // sendInitiatedAck sends the standalone acknowledgement of counter on an
 // unsecured exchange this node initiated. Best effort: a lost ack makes the
 // peer retransmit, which the unsecured handler answers by nothing worse.
-func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID uint16, ephemeral datatype.NodeID, counter uint32) {
+func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, counter datatype.MessageCounter) {
 	b.mu.RLock()
 	listener := b.listener
 	b.mu.RUnlock()

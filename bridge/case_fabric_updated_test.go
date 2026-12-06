@@ -32,7 +32,7 @@ func TestFabricUpdateAbortsPendingHandshake(t *testing.T) {
 			if c.recordHeld() {
 				t.Fatal("the aborted handshake's record is held")
 			}
-			if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
 			if n := c.sessions.Load(); n != 0 {
@@ -46,7 +46,7 @@ func TestFabricUpdateAbortsPendingHandshake(t *testing.T) {
 			clk := clocktest.New(time.Unix(1_700_000_000, 0))
 			c := beginCASE(t, newUnsecuredRigOn(t, clk), clk)
 			c.r.b.CloseFabricSessionsAfterUpdate(context.Background(), datatype.FabricIndex(completedCaseFabricIndex+1))
-			if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
 			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")

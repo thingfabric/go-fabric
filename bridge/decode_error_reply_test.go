@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -21,12 +23,12 @@ import (
 func TestUndecodableRequestIsAnsweredWithAStatusResponse(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 91
+		const sessionID datatype.SessionID = 91
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		for i, op := range []uint8{im.OpcodeReadRequest, im.OpcodeWriteRequest, im.OpcodeInvokeRequest, im.OpcodeSubscribeRequest} {
 			request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-				Opcode: op, ExchangeID: 0x2200 + uint16(i), Initiator: true,
+				Opcode: op, ExchangeID: datatype.ExchangeID(0x2200 + uint16(i)), Initiator: true,
 			}, []byte{0x16, 0x18}) // an array where the request struct belongs
 			_ = b.dispatch(context.Background(), request, peerAddr)
 			proto, payload, ok := readOneIMDatagram(t, peerConn, peerSess, 2*time.Second)
@@ -49,7 +51,7 @@ func TestUndecodableRequestIsAnsweredWithAStatusResponse(t *testing.T) {
 func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 94
+		const sessionID datatype.SessionID = 94
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		ops := []uint8{
@@ -62,7 +64,7 @@ func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T)
 				payload = []byte{0x15, 0x24, 0x00, 0x00, 0x18} // Status: Success
 			}
 			request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-				Opcode: op, ExchangeID: 0x2400 + uint16(i), Initiator: true,
+				Opcode: op, ExchangeID: datatype.ExchangeID(0x2400 + uint16(i)), Initiator: true,
 			}, payload)
 			_ = b.dispatch(context.Background(), request, peerAddr)
 			proto, body, ok := readOneIMDatagram(t, peerConn, peerSess, 2*time.Second)

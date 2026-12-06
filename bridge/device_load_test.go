@@ -104,7 +104,7 @@ func TestDeviceLoadCountsPerFabric(t *testing.T) {
 		peer    uint64
 	}{{7, 1, 0x1111}, {7, 1, 0x1111}, {8, 2, 0x2222}} {
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-			FabricIndex: s.fabric, PeerNodeID: datatype.NodeID(s.peer), SessionID: s.session, MaxIntervalCeiling: 60,
+			FabricIndex: s.fabric, PeerNodeID: datatype.NodeID(s.peer), SessionID: datatype.SessionID(s.session), MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: 0x28, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}},
 		}); err != nil {
 			t.Fatal(err)

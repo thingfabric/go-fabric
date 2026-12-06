@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -36,10 +38,10 @@ func TestAckOfAnUnsecuredMessageGoesToItsInitiator(t *testing.T) {
 				// an unhandled Secure-Channel opcode stands in for any
 				// reliable message whose reply is not piggybacked in time.
 				const opcode = uint8(0x7E)
-				_ = commissioner.send(opcode, exchange, nil, nil)
+				_ = commissioner.send(opcode, datatype.ExchangeID(exchange), nil, nil)
 				counter := commissioner.counter
 				if other {
-					_ = stranger.send(opcode, exchange, nil, nil)
+					_ = stranger.send(opcode, datatype.ExchangeID(exchange), nil, nil)
 					if !ackArrives(t, stranger.conn, stranger.counter) {
 						t.Error("the other initiator's message was not acknowledged to it")
 					}
@@ -55,7 +57,7 @@ func TestAckOfAnUnsecuredMessageGoesToItsInitiator(t *testing.T) {
 
 // ackArrives reports whether conn receives a StandaloneAck for counter
 // before the test's read deadline.
-func ackArrives(t *testing.T, conn deadlineConn, counter uint32) bool {
+func ackArrives(t *testing.T, conn deadlineConn, counter datatype.MessageCounter) bool {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()

@@ -61,14 +61,14 @@ func TestEmitFabricRemovedContextClosesTheFabricsSessions(t *testing.T) {
 type adoptingRegistry struct {
 	fakeSessionRegistry
 	mu      sync.Mutex
-	adopted map[uint16]uint8
+	adopted map[datatype.SessionID]uint8
 }
 
-func (r *adoptingRegistry) AdoptFabricIndex(sessionID uint16, fabricIndex datatype.FabricIndex) error {
+func (r *adoptingRegistry) AdoptFabricIndex(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.adopted == nil {
-		r.adopted = map[uint16]uint8{}
+		r.adopted = map[datatype.SessionID]uint8{}
 	}
 	r.adopted[sessionID] = uint8(fabricIndex)
 	return nil
@@ -84,7 +84,7 @@ func TestAddNOCOverPASEAdoptsTheSession(t *testing.T) {
 	b := newUnstartedBridge(t)
 	reg := &adoptingRegistry{}
 	b.AttachSessionRegistry(reg)
-	b.AttachSessionLookup(NewOperationalSessionLookup(nil).WithPASEResolver(func(id uint16) (bool, bool) {
+	b.AttachSessionLookup(NewOperationalSessionLookup(nil).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
 		return id == 5, true
 	}))
 	nocResp := func(status, idx uint8) im.InvokeResponse {

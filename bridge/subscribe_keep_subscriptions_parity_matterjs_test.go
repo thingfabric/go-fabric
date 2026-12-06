@@ -35,19 +35,19 @@ func TestKeepSubscriptionsFalseTearsDownOnlyWithAFabric(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				const sess uint16 = 12
 				b := newStartedBridge(t)
-				lookup := identityTestLookup{fabric: map[uint16]uint8{sess: uint8(tc.fabric)}, subject: map[uint16]uint64{}}
+				lookup := identityTestLookup{fabric: map[datatype.SessionID]uint8{datatype.SessionID(sess): uint8(tc.fabric)}, subject: map[datatype.SessionID]uint64{}}
 				if tc.peer != 0 {
-					lookup.subject[sess] = tc.peer
+					lookup.subject[datatype.SessionID(sess)] = tc.peer
 				}
 				b.AttachSessionLookup(lookup)
 				mgr := subscription.NewManager(subscription.Config{}, nil)
 				b.AttachSubscriptionManager(mgr)
-				earlier, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: tc.fabric, PeerNodeID: datatype.NodeID(tc.peer), SessionID: sess, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
+				earlier, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: tc.fabric, PeerNodeID: datatype.NodeID(tc.peer), SessionID: datatype.SessionID(sess), MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
 				if err != nil {
 					t.Fatal(err)
 				}
 
-				b.teardownForSubscribe(loopbackSrc(), &message.Header{SessionID: sess}, im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}})
+				b.teardownForSubscribe(loopbackSrc(), &message.Header{SessionID: datatype.SessionID(sess)}, im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}})
 
 				_, getErr := mgr.Get(earlier.ID)
 				if gone := getErr != nil; gone != tc.tornDown {

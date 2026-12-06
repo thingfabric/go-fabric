@@ -6,6 +6,8 @@ package bridge
 import (
 	"strconv"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/diagevent"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 )
@@ -14,7 +16,7 @@ import (
 // [diagevent.DetailFabricIndex] when the bridge can name it; a session it
 // cannot attribute to a fabric (a PASE session, an unresolvable one)
 // gets no key.
-func (b *Bridge) sessionEventDetail(sessionID uint16, detail map[string]string) map[string]string {
+func (b *Bridge) sessionEventDetail(sessionID datatype.SessionID, detail map[string]string) map[string]string {
 	idx := b.resolveSessionFabric(sessionID)
 	if idx != 0 && idx != endpointpkg.FabricIndexUnresolvable {
 		detail[diagevent.DetailFabricIndex] = strconv.Itoa(int(idx))

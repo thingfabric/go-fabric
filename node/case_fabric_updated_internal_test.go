@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -204,7 +205,7 @@ func TestCASEResponderKeepsTheResolutionOfItsAcceptedSigma1(t *testing.T) {
 	newInitiator := func(id uint16) *sigma.Initiator {
 		t.Helper()
 		in, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
-			Identity: fx.peer, Verifier: fx.verifier, SessionID: id,
+			Identity: fx.peer, Verifier: fx.verifier, SessionID: datatype.SessionID(id),
 			PeerNodeID: fx.local.NodeID, RootPublicKey: fx.root,
 		})
 		if err != nil {

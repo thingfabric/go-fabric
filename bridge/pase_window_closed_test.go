@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -27,7 +29,7 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 	t.Parallel()
 	request := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, 32))
 	const exchange = uint16(0x3100)
-	key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: exchange}
+	key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: datatype.ExchangeID(exchange)}
 
 	t.Run("closed window, no acceptor", func(t *testing.T) {
 		t.Parallel()
@@ -35,7 +37,7 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 			r := newUnsecuredRig(t)
 			r.b.AttachCommissioningWindow(NewCommissioningWindow())
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
 			body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the window-closed StatusReport")
 			if len(body) < 8 {
 				t.Fatalf("StatusReport body %x too short", body)
@@ -58,8 +60,8 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
-			requireAcknowledgedOnly(t, r.b, exchange, "a PBKDFParamRequest without a window")
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
+			requireAcknowledgedOnly(t, r.b, datatype.ExchangeID(exchange), "a PBKDFParamRequest without a window")
 		})
 	})
 
@@ -73,8 +75,8 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 			}
 			r.b.AttachCommissioningWindow(w)
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
-			requireAcknowledgedOnly(t, r.b, exchange, "a PBKDFParamRequest on an open window without an acceptor")
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
+			requireAcknowledgedOnly(t, r.b, datatype.ExchangeID(exchange), "a PBKDFParamRequest on an open window without an acceptor")
 		})
 	})
 
@@ -87,9 +89,9 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 			a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 			r.b.attachSharedPaseHandler(a)
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
 			peer.recv(mrp.SCOpcodePBKDFParamResponse, "the PBKDFParamResponse")
-			if !r.b.paseHandshakeOfAnother(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: exchange + 1}) {
+			if !r.b.paseHandshakeOfAnother(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: datatype.ExchangeID(exchange + 1)}) {
 				t.Fatalf("the handshake %+v holds no claim", key)
 			}
 		})
@@ -100,9 +102,11 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 // session and closes nothing.
 type paseListingRegistry struct{ id uint16 }
 
-func (paseListingRegistry) Close(uint16) error             { return nil }
+func (paseListingRegistry) Close(datatype.SessionID) error { return nil }
 func (paseListingRegistry) CloseAllGraceful(time.Time) int { return 0 }
-func (r paseListingRegistry) PASESessionIDs() []uint16     { return []uint16{r.id} }
+func (r paseListingRegistry) PASESessionIDs() []datatype.SessionID {
+	return []datatype.SessionID{datatype.SessionID(r.id)}
+}
 
 // TestPBKDFParamRequestOnAClosedWindowBesideALivePASESession: the window's
 // timer closes the window and leaves a PASE session alive; a

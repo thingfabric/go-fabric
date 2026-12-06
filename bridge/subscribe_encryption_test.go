@@ -78,11 +78,11 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 			t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
 		}
 
-		const sessionID uint16 = 1
+		const sessionID datatype.SessionID = 1
 		b := &Bridge{}
 		b.listener = listener
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-			if id == sessionID {
+			if datatype.SessionID(id) == sessionID {
 				return bridgeSess, true
 			}
 			return nil, false
@@ -174,4 +174,6 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 // surface so the test wires lookup logic inline.
 type sessionLookupFunc func(uint16) (*channel.Session, bool)
 
-func (f sessionLookupFunc) Lookup(id uint16) (*channel.Session, bool) { return f(id) }
+func (f sessionLookupFunc) Lookup(id datatype.SessionID) (*channel.Session, bool) {
+	return f(uint16(id))
+}

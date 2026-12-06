@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
@@ -47,7 +49,7 @@ func openPASESessions(mgr *operational.Manager) int {
 }
 
 // paseSessionID is the id of the one PASE session in mgr.
-func paseSessionID(t *testing.T, mgr *operational.Manager) uint16 {
+func paseSessionID(t *testing.T, mgr *operational.Manager) datatype.SessionID {
 	t.Helper()
 	for _, s := range mgr.Sessions() {
 		if s.IsPASE {

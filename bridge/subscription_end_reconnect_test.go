@@ -14,7 +14,7 @@ import (
 )
 
 // subscribeOn opens a subscription of fabricIndex on sessionID in m.
-func subscribeOn(t *testing.T, m *subscription.Manager, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, sessionID uint16) *subscription.Subscription {
+func subscribeOn(t *testing.T, m *subscription.Manager, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, sessionID datatype.SessionID) *subscription.Subscription {
 	t.Helper()
 	sub, err := m.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: fabricIndex, PeerNodeID: peerNodeID, SessionID: sessionID,

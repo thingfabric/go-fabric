@@ -68,7 +68,7 @@ type SessionLookup interface {
 	// (core.WithInvokeSession) — a CSRRequest binds to it and AddNOC must
 	// come on it — so a fresh object per call would leave a CSR that its
 	// own session cannot consume (review II, Fable R3-1b).
-	Lookup(sessionID uint16) (*channel.Session, bool)
+	Lookup(sessionID datatype.SessionID) (*channel.Session, bool)
 }
 
 // noopSessionLookup is the default when the bridge starts without a
@@ -78,7 +78,7 @@ type SessionLookup interface {
 // operational manager).
 type noopSessionLookup struct{}
 
-func (noopSessionLookup) Lookup(uint16) (*channel.Session, bool) { return nil, false }
+func (noopSessionLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
 // AttachSessionLookup wires a session lookup into the bridge after
 // construction. Calling this twice replaces the previous lookup.
@@ -392,7 +392,7 @@ type unsecuredWindowEntry struct {
 	// A message's end prunes those that hold no state any more, so the
 	// set stays within the live handshakes and the messages in dispatch,
 	// and it never holds more than [maxUnsecuredWindowExchanges].
-	exchanges []uint16
+	exchanges []datatype.ExchangeID
 	// inUse counts the source's messages between their window lookup and
 	// the end of their dispatch; such a window is never swept.
 	inUse int
@@ -468,7 +468,7 @@ const maxUnsecuredWindowExchanges = 4
 // bindUnsecuredWindow adds exchangeID to the exchanges of hdr's unsecured
 // source, up to [maxUnsecuredWindowExchanges]; the caller binds new
 // messages only, so a replayed datagram moves nothing.
-func (b *Bridge) bindUnsecuredWindow(hdr *message.Header, exchangeID uint16) {
+func (b *Bridge) bindUnsecuredWindow(hdr *message.Header, exchangeID datatype.ExchangeID) {
 	id, ok := unsecuredSource(hdr)
 	if !ok {
 		return
@@ -484,8 +484,8 @@ func (b *Bridge) bindUnsecuredWindow(hdr *message.Header, exchangeID uint16) {
 // liveUnsecuredExchanges returns those of source id's exchanges that hold
 // handshake state of that source. The caller must not hold the window
 // table's lock.
-func (b *Bridge) liveUnsecuredExchanges(id datatype.NodeID, exchanges []uint16) []uint16 {
-	var live []uint16
+func (b *Bridge) liveUnsecuredExchanges(id datatype.NodeID, exchanges []datatype.ExchangeID) []datatype.ExchangeID {
+	var live []datatype.ExchangeID
 	for _, exchange := range exchanges {
 		if b.unsecuredExchangeLive(HandshakeKey{InitiatorNodeID: id, ExchangeID: exchange}) {
 			live = append(live, exchange)
@@ -706,7 +706,7 @@ func (b *Bridge) decryptIfNeeded(hdr *message.Header, body []byte) (plaintext []
 // rx=false marks an outbound secure send (idle-reaper timestamp only).
 // The Go translation of matter.js Session.ts:127 notifyActivity — a
 // lookup without the capability (test fakes) degrades to a no-op.
-func (b *Bridge) notifySessionActivity(sessionID uint16, rx bool) {
+func (b *Bridge) notifySessionActivity(sessionID datatype.SessionID, rx bool) {
 	b.mu.RLock()
 	lookup := b.sessions
 	b.mu.RUnlock()
@@ -877,7 +877,7 @@ func (b *Bridge) unsolicitedRequest(src net.Addr, requestHdr *message.Header, pr
 // src/app/TimedHandler.cpp:61-72 at 6170af84 answers Timeout before it
 // looks at the message. The mismatch for a set flag without a window was
 // found by the CHIP Python harness (TC-IDM-1.2 step 8).
-func (b *Bridge) checkTimedGate(timedFlag bool, sessionID, exchangeID uint16) (im.StatusCode, bool) {
+func (b *Bridge) checkTimedGate(timedFlag bool, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) (im.StatusCode, bool) {
 	raw, window := b.routing.timedDeadlines.LoadAndDelete(timedKey{sessionID: sessionID, exchangeID: exchangeID})
 	if window {
 		if deadline, isTime := raw.(time.Time); !isTime || b.clk().Now().After(deadline) {
@@ -894,7 +894,7 @@ func (b *Bridge) checkTimedGate(timedFlag bool, sessionID, exchangeID uint16) (i
 // has not expired, without consuming it — matter.js
 // exchange.hasActiveTimedInteraction()
 // (packages/protocol/src/protocol/MessageExchange.ts:1101-1103 at db021da0).
-func (b *Bridge) timedWindowRunning(sessionID, exchangeID uint16) bool {
+func (b *Bridge) timedWindowRunning(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) bool {
 	raw, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionID, exchangeID: exchangeID})
 	if !ok {
 		return false

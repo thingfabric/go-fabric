@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -66,7 +67,7 @@ func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 		}
 		proto = message.ProtocolHeader{
 			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
-			HasAck: true, AckCounter: ackFor,
+			HasAck: true, AckCounter: datatype.MessageCounter(ackFor),
 		}.Marshal()
 		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, payload), p.conn.LocalAddr()); err != nil {
 			t.Fatalf("dispatch of the acknowledging Write: %v", err)
@@ -83,6 +84,6 @@ func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 // holdsExchange reports whether the bridge's message on the PASE test
 // session's exchange x, as its responder, waits for its acknowledgement.
 func holdsExchange(b *Bridge, x uint16) bool {
-	_, ok := b.outboundReliable.pendingOnExchange(paseTestSessionID, x, exchangeResponder)
+	_, ok := b.outboundReliable.pendingOnExchange(paseTestSessionID, datatype.ExchangeID(x), exchangeResponder)
 	return ok
 }

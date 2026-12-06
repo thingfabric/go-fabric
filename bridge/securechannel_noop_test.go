@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -146,11 +147,11 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 					const exchange = uint16(5)
 					switch tc.opcode {
 					case mrp.SCOpcodePake1, mrp.SCOpcodePake3:
-						beginPase(t, b, scKey(exchange))
+						beginPase(t, b, scKey(datatype.ExchangeID(exchange)))
 					case mrp.SCOpcodeSigma3:
-						b.markSigma1Replied(scKey(exchange), sha256.Sum256([]byte("Sigma1")))
+						b.markSigma1Replied(scKey(datatype.ExchangeID(exchange)), sha256.Sum256([]byte("Sigma1")))
 					}
-					err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(tc.opcode, exchange, false, 0), []byte{0x15, 0x18})
+					err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(tc.opcode, datatype.ExchangeID(exchange), false, 0), []byte{0x15, 0x18})
 					if !errors.Is(err, tc.want) {
 						t.Fatalf("dispatch %v, want %v", err, tc.want)
 					}
@@ -160,7 +161,7 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 					if records != 0 {
 						t.Fatalf("%d Sigma1 records held, want none", records)
 					}
-					if got := pendingOnUnsecuredExchange(b, exchange); got != 0 {
+					if got := pendingOnUnsecuredExchange(b, datatype.ExchangeID(exchange)); got != 0 {
 						t.Fatalf("%d replies wait for an acknowledgement, want none", got)
 					}
 				})
@@ -181,13 +182,13 @@ func TestSigma3WithoutABegunRecordAsksNoProvider(t *testing.T) {
 		var asked int
 		b.AttachCaseHandlerProvider(func(HandshakeKey) CaseHandler { asked++; return h })
 		const exchange = uint16(6)
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, exchange, false, 0), []byte{0x15, 0x18}); err != nil {
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, datatype.ExchangeID(exchange), false, 0), []byte{0x15, 0x18}); err != nil {
 			t.Fatalf("dispatch %v, want nil", err)
 		}
 		if asked != 0 || h.sigma3Calls.Load() != 0 {
 			t.Fatalf("the provider was asked %d times and the handler handed %d Sigma3s, want none", asked, h.sigma3Calls.Load())
 		}
-		if got := pendingOnUnsecuredExchange(b, exchange); got != 0 {
+		if got := pendingOnUnsecuredExchange(b, datatype.ExchangeID(exchange)); got != 0 {
 			t.Fatalf("%d replies wait for an acknowledgement, want none", got)
 		}
 	})

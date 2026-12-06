@@ -21,7 +21,7 @@ import (
 
 // bdxSeen is one BDX message the device sent, with its message counter.
 type bdxSeen struct {
-	counter uint32
+	counter datatype.MessageCounter
 	opcode  bdx.MessageType
 	payload []byte
 }
@@ -71,14 +71,14 @@ func nextBDX(ctx context.Context, got chan bdxSeen) (bdxSeen, bool) {
 // to the device's receive path and returns the path's verdict — the
 // refusal of the receive rules is synchronous, so a test reads it without
 // waiting for an absence.
-func dispatchBDXFrom(ctx context.Context, t *testing.T, dev *resumeDevice, peer *fakeController, exchangeID uint16, initiator bool, ack uint32, opcode uint8, payload []byte) error {
+func dispatchBDXFrom(ctx context.Context, t *testing.T, dev *resumeDevice, peer *fakeController, exchangeID datatype.ExchangeID, initiator bool, ack uint32, opcode uint8, payload []byte) error {
 	t.Helper()
 	peer.mu.Lock()
 	sess, peerSID := peer.sess, peer.peerSID
 	peer.mu.Unlock()
 	proto := message.ProtocolHeader{
 		Initiator: initiator, Opcode: opcode, ExchangeID: exchangeID, ProtocolID: bdx.ProtocolID,
-		NeedsAck: true, HasAck: ack != 0, AckCounter: ack,
+		NeedsAck: true, HasAck: ack != 0, AckCounter: datatype.MessageCounter(ack),
 	}
 	hdr := message.Header{SessionID: peerSID}
 	enc, err := sess.Encrypt(&hdr, hdr.NonceSecurityFlags(), append(proto.Marshal(), payload...))
@@ -95,8 +95,8 @@ func pendingOnBDXExchange(dev *resumeDevice, x uint16, role exchangeRole) (uint3
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
 	for key, e := range tr.pending {
-		if key.sessionID != 0 && e.exchangeID == x && e.role == role {
-			return key.counter, true
+		if key.sessionID != 0 && e.exchangeID == datatype.ExchangeID(x) && e.role == role {
+			return uint32(key.counter), true
 		}
 	}
 	return 0, false
@@ -104,8 +104,8 @@ func pendingOnBDXExchange(dev *resumeDevice, x uint16, role exchangeRole) (uint3
 
 // sendBDXAck sends a BDX message on exchange id, the peer in role
 // initiator, acknowledging ack when it is non-zero.
-func sendBDXAck(peer *fakeController, exchangeID uint16, initiator bool, ack uint32, opcode uint8, payload []byte) {
-	peer.sendSecureAck(message.ProtocolHeader{Initiator: !initiator, ExchangeID: exchangeID, ProtocolID: bdx.ProtocolID}, ack, opcode, payload)
+func sendBDXAck(peer *fakeController, exchangeID datatype.ExchangeID, initiator bool, ack uint32, opcode uint8, payload []byte) {
+	peer.sendSecureAck(message.ProtocolHeader{Initiator: !initiator, ExchangeID: exchangeID, ProtocolID: bdx.ProtocolID}, datatype.MessageCounter(ack), opcode, payload)
 }
 
 // TestBDXBlockWaitsForTheAcceptsAck (review II, phase 7, decision 276): an
@@ -194,7 +194,7 @@ func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 		// is not sent.
 		held := func(what string) {
 			t.Helper()
-			if c, ok := pendingOnBDXExchange(dev, x, exchangeResponder); !ok || c != block0.counter {
+			if c, ok := pendingOnBDXExchange(dev, x, exchangeResponder); !ok || datatype.MessageCounter(c) != block0.counter {
 				t.Fatalf("after %s the exchange's outstanding message is %d (held %t), want Block 0's %d", what, c, ok, block0.counter)
 			}
 		}
@@ -202,11 +202,11 @@ func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 			t.Fatalf("a BlockAck without the Block's acknowledgement: %v, want errPreviousAckMissing", err)
 		}
 		held("a BlockAck without the Block's acknowledgement")
-		if err := dispatchBDXFrom(ctx, t, dev, peer, x, true, block0.counter+1, uint8(bdx.MessageBlockAck), blockAck); !errors.Is(err, errIncorrectAck) {
+		if err := dispatchBDXFrom(ctx, t, dev, peer, x, true, uint32(block0.counter+1), uint8(bdx.MessageBlockAck), blockAck); !errors.Is(err, errIncorrectAck) {
 			t.Fatalf("a BlockAck acknowledging another counter: %v, want errIncorrectAck", err)
 		}
 		held("a BlockAck acknowledging another counter")
-		if err := dispatchBDXFrom(ctx, t, dev, peer, x, true, block0.counter, uint8(bdx.MessageBlockAck), blockAck); err != nil {
+		if err := dispatchBDXFrom(ctx, t, dev, peer, x, true, uint32(block0.counter), uint8(bdx.MessageBlockAck), blockAck); err != nil {
 			t.Fatalf("the BlockAck that acknowledges Block 0: %v", err)
 		}
 		for {
@@ -276,7 +276,7 @@ func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 		if err := dispatchBDXFrom(ctx, t, dev, peer, xid, false, 0, uint8(bdx.MessageSendAccept), []byte{0x03}); !errors.Is(err, errPreviousAckMissing) || queued() != 0 {
 			t.Fatalf("a SendAccept without the SendInit's acknowledgement: %v, %d queued; want errPreviousAckMissing, none", err, queued())
 		}
-		if err := dispatchBDXFrom(ctx, t, dev, peer, xid, false, sendInit.counter+1, uint8(bdx.MessageSendAccept), []byte{0x03}); !errors.Is(err, errIncorrectAck) || queued() != 0 {
+		if err := dispatchBDXFrom(ctx, t, dev, peer, xid, false, uint32(sendInit.counter+1), uint8(bdx.MessageSendAccept), []byte{0x03}); !errors.Is(err, errIncorrectAck) || queued() != 0 {
 			t.Fatalf("a SendAccept acknowledging another counter: %v, %d queued; want errIncorrectAck, none", err, queued())
 		}
 		select {
@@ -284,7 +284,7 @@ func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 			t.Fatalf("the second Send returned (%v) on a refused answer", err)
 		default:
 		}
-		if err := dispatchBDXFrom(ctx, t, dev, peer, xid, false, sendInit.counter, uint8(bdx.MessageSendAccept), []byte{0x03}); err != nil {
+		if err := dispatchBDXFrom(ctx, t, dev, peer, xid, false, uint32(sendInit.counter), uint8(bdx.MessageSendAccept), []byte{0x03}); err != nil {
 			t.Fatalf("the acknowledging SendAccept: %v", err)
 		}
 		if m, err := ex.Receive(ctx); err != nil || bdx.MessageType(m.Opcode) != bdx.MessageSendAccept {
@@ -429,7 +429,7 @@ func TestBDXSendAfterAGiveUpSendsNothing(t *testing.T) {
 		}
 		// Every reliable message is tracked before it is sent: none tracked
 		// is none sent.
-		if c, ok := pendingOnBDXExchange(dev, ex.(*initiatedSecureExchange).exchangeID, exchangeInitiator); ok {
+		if c, ok := pendingOnBDXExchange(dev, uint16(ex.(*initiatedSecureExchange).exchangeID), exchangeInitiator); ok {
 			t.Fatalf("after the give-up the device tracked message %d on the exchange", c)
 		}
 	})
@@ -487,7 +487,7 @@ func TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing(t *testing.T) {
 		}
 		// Every reliable message is tracked before it is sent: none tracked
 		// is none sent.
-		if c, ok := pendingOnBDXExchange(dev, ex.(*initiatedSecureExchange).exchangeID, exchangeInitiator); ok {
+		if c, ok := pendingOnBDXExchange(dev, uint16(ex.(*initiatedSecureExchange).exchangeID), exchangeInitiator); ok {
 			t.Fatalf("after the give-up the device tracked message %d on the exchange", c)
 		}
 	})

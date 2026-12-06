@@ -140,7 +140,7 @@ func TestReestablishTriesTheNewestFirst(t *testing.T) {
 		subA := subscribeOverCASE(t, run1, ctrl)
 		settle(t, "A persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA}) })
 		// The session closes while the node runs; A's row stays.
-		if err := run1.sessions.Close(resumeDeviceSIDRun); err != nil {
+		if err := run1.sessions.Close(datatype.SessionID(resumeDeviceSIDRun)); err != nil {
 			t.Fatal(err)
 		}
 		settle(t, "A closed", func() bool { _, err := run1.subs.Get(subA); return err != nil })

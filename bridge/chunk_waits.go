@@ -84,7 +84,7 @@ const chunkWaitFabricThreshold = 512
 // session and per fabric.
 type chunkWaitClaims struct {
 	mu       sync.Mutex
-	n        map[uint16]int
+	n        map[datatype.SessionID]int
 	byFabric map[datatype.FabricIndex]int
 	total    int
 	// fabrics counts the fabrics the node holds ([Bridge.SetFabricCounter]).
@@ -96,7 +96,7 @@ type chunkWaitClaims struct {
 // the claims reach the threshold and the fabric already holds share
 // claims. Fabric 0 — no fabric — is held to no share. A true claim is
 // given back with [chunkWaitClaims.release].
-func (c *chunkWaitClaims) claim(sessionID uint16, fabric datatype.FabricIndex, share int) bool {
+func (c *chunkWaitClaims) claim(sessionID datatype.SessionID, fabric datatype.FabricIndex, share int) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.n[sessionID] >= maxChunkWaitsPerSession {
@@ -106,7 +106,7 @@ func (c *chunkWaitClaims) claim(sessionID uint16, fabric datatype.FabricIndex, s
 		return false
 	}
 	if c.n == nil {
-		c.n, c.byFabric = map[uint16]int{}, map[datatype.FabricIndex]int{}
+		c.n, c.byFabric = map[datatype.SessionID]int{}, map[datatype.FabricIndex]int{}
 	}
 	c.n[sessionID]++
 	c.byFabric[fabric]++
@@ -115,7 +115,7 @@ func (c *chunkWaitClaims) claim(sessionID uint16, fabric datatype.FabricIndex, s
 }
 
 // release gives back a claim [chunkWaitClaims.claim] granted.
-func (c *chunkWaitClaims) release(sessionID uint16, fabric datatype.FabricIndex) {
+func (c *chunkWaitClaims) release(sessionID datatype.SessionID, fabric datatype.FabricIndex) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.n[sessionID] == 0 {
@@ -180,7 +180,7 @@ func (b *Bridge) SetFabricCounter(fn func(context.Context) (int, error)) {
 // ok is false when the session holds every claim, or its fabric its whole
 // share ([chunkWaitFabricThreshold]). A session without a fabric asks the
 // host's fabric count never: it is held to no share.
-func (b *Bridge) claimChunkWait(ctx context.Context, sessionID uint16, needed bool) (release func(), ok bool) {
+func (b *Bridge) claimChunkWait(ctx context.Context, sessionID datatype.SessionID, needed bool) (release func(), ok bool) {
 	if !needed {
 		return func() {}, true
 	}
@@ -204,7 +204,7 @@ func (b *Bridge) claimChunkWait(ctx context.Context, sessionID uint16, needed bo
 
 // endSessionChunkWaits disarms every StatusResponse wait of sessionID: a
 // chunk loop waiting on one returns [errChunkWaitAborted] at once.
-func (b *Bridge) endSessionChunkWaits(sessionID uint16) {
+func (b *Bridge) endSessionChunkWaits(sessionID datatype.SessionID) {
 	b.routing.statusResponseWaits.Range(func(k, _ any) bool {
 		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID {
 			b.disarmStatusResponseWait(key.SessionID, key.ExchangeID, key.Initiator)

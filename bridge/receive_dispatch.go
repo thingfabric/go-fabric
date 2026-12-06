@@ -444,7 +444,7 @@ func (b *Bridge) replyChunkLeg(ctx context.Context, op string, src net.Addr, req
 	return chunkLeg{
 		op: op, src: src,
 		sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID, role: !proto.Initiator,
-		send: func(_ int, body []byte) (uint32, error) {
+		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkHdr := *requestHdr
 			b.refreshAckCounter(&chunkHdr, proto.ExchangeID, !proto.Initiator)
 			if err := b.sendReplyReliable(src, &chunkHdr, proto, opcode, body); err != nil {
@@ -477,7 +477,7 @@ var errChunkWaitAborted = errors.New("bridge: chunk wait aborted")
 // and when the wait is disarmed by another hand: the close of its session
 // ([Bridge.SessionClosed]; [errChunkWaitDisarmed] too). Review II,
 // R2-P1-req2-01.
-func (b *Bridge) awaitChunkStatusResponseWithin(timeout time.Duration, done, abort <-chan struct{}, waitCh <-chan statusAnswer, op string, src net.Addr, sessionID, exchangeID uint16, initiator bool, chunkIdx int, chunk im.ReportData) error {
+func (b *Bridge) awaitChunkStatusResponseWithin(timeout time.Duration, done, abort <-chan struct{}, waitCh <-chan statusAnswer, op string, src net.Addr, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, chunkIdx int, chunk im.ReportData) error {
 	timer := b.clk().NewTimer(timeout)
 	defer timer.Stop()
 	select {
@@ -1426,7 +1426,7 @@ func oversizedInvokeEntry(ent im.InvokeResponseEntry) im.InvokeResponseEntry {
 // sessionFabricAdopter is the optional capability of the session table to
 // move a session onto a fabric (operational.Manager.AdoptFabricIndex).
 type sessionFabricAdopter interface {
-	AdoptFabricIndex(sessionID uint16, fabricIndex datatype.FabricIndex) error
+	AdoptFabricIndex(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) error
 }
 
 // adoptPASESessionOnAddNOC moves the PASE session an AddNOC succeeded on
@@ -1439,7 +1439,7 @@ type sessionFabricAdopter interface {
 // cluster, which answers InvalidAuthentication (TC-CGEN-2.4). The session
 // stays a PASE session (its implicit Administer grant and the PASE-only
 // rules still apply).
-func (b *Bridge) adoptPASESessionOnAddNOC(sessionID uint16, resp im.InvokeResponse) {
+func (b *Bridge) adoptPASESessionOnAddNOC(sessionID datatype.SessionID, resp im.InvokeResponse) {
 	if sessionID == 0 || !b.resolveSessionPASE(sessionID) {
 		return
 	}
@@ -1492,7 +1492,7 @@ func (b *Bridge) endWriteChunk(key mrp.ExchangeKey, tx *im.WriteTransaction, mor
 	}
 }
 
-func (b *Bridge) lookupSession(sessionID uint16) *channel.Session {
+func (b *Bridge) lookupSession(sessionID datatype.SessionID) *channel.Session {
 	if sessionID == 0 {
 		return nil
 	}
@@ -1513,12 +1513,12 @@ func (b *Bridge) lookupSession(sessionID uint16) *channel.Session {
 // table to name a session's attestation challenge
 // (operational.Manager.AttestationChallengeFor).
 type sessionAttestationChallenger interface {
-	AttestationChallengeFor(sessionID uint16) ([]byte, bool)
+	AttestationChallengeFor(sessionID datatype.SessionID) ([]byte, bool)
 }
 
 // sessionAttestationChallenge returns the attestation challenge of the
 // session an invoke arrived on, when the session table can name it.
-func (b *Bridge) sessionAttestationChallenge(sessionID uint16) ([]byte, bool) {
+func (b *Bridge) sessionAttestationChallenge(sessionID datatype.SessionID) ([]byte, bool) {
 	if sessionID == 0 {
 		return nil, false
 	}

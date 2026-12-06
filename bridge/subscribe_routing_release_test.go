@@ -28,7 +28,7 @@ func subscribeAndCapture(t *testing.T, b *Bridge, m *subscription.Manager, sessi
 	sub, err := m.Subscribe(subscription.SubscribeArgs{
 		FabricIndex:        1,
 		PeerNodeID:         0xBEEF,
-		SessionID:          uint16(sessionID),
+		SessionID:          datatype.SessionID(sessionID),
 		MinIntervalFloor:   1,
 		MaxIntervalCeiling: 60,
 		AttributePaths: []im.ConcreteAttributePath{{
@@ -43,7 +43,7 @@ func subscribeAndCapture(t *testing.T, b *Bridge, m *subscription.Manager, sessi
 	b.captureSubTarget(
 		sub.ID,
 		&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5555},
-		&message.Header{SessionID: uint16(sessionID)},
+		&message.Header{SessionID: datatype.SessionID(sessionID)},
 		message.ProtocolHeader{ExchangeID: 21, Initiator: true},
 		false,
 	)

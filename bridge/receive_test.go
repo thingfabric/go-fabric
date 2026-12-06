@@ -39,7 +39,7 @@ type wbFakeSessionLookup struct {
 	found   bool
 }
 
-func (f wbFakeSessionLookup) Lookup(_ uint16) (*channel.Session, bool) {
+func (f wbFakeSessionLookup) Lookup(_ datatype.SessionID) (*channel.Session, bool) {
 	return f.session, f.found
 }
 
@@ -84,7 +84,7 @@ func newStartedBridgeOn(t *testing.T, n *memnet.Network) *Bridge {
 // the initiator's source node id — the decoder drops an unsecured message
 // with neither or both node ids (matter.js MessageCodec.ts:234-239 at
 // db021da0); a secure one carries no node ids.
-func buildHeader(sessionID uint16, msgCounter uint32) []byte {
+func buildHeader(sessionID datatype.SessionID, msgCounter datatype.MessageCounter) []byte {
 	h := message.Header{
 		SessionID:      sessionID,
 		MessageCounter: msgCounter,
@@ -160,7 +160,7 @@ func loopbackSrc() *net.UDPAddr {
 // (classifyIMOpcode drops session 0), and a PASE session keeps the
 // commissioning channel's implicit Administer grant, so the requests
 // reach the handlers as the former session-0 datagrams did.
-const paseTestSessionID uint16 = 0x0F0F
+const paseTestSessionID datatype.SessionID = 0x0F0F
 
 // paseTestLookup is a [SessionLookup] and [SessionPASEResolver] holding
 // one PASE session; peer is the peer's side of it, which seals the
@@ -171,14 +171,16 @@ type paseTestLookup struct {
 	peer *channel.Session
 }
 
-func (l paseTestLookup) Lookup(id uint16) (*channel.Session, bool) {
-	if id == l.id {
+func (l paseTestLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
+	if id == datatype.SessionID(l.id) {
 		return l.sess, true
 	}
 	return nil, false
 }
 
-func (l paseTestLookup) IsPASE(id uint16) (pase, ok bool) { return id == l.id, id == l.id }
+func (l paseTestLookup) IsPASE(id datatype.SessionID) (pase, ok bool) {
+	return id == datatype.SessionID(l.id), id == datatype.SessionID(l.id)
+}
 
 // newPASETestSessions builds the bridge's and the peer's side of a
 // session with fixed keys and returns the bridge's lookup and the peer's
@@ -199,7 +201,7 @@ func newPASETestSessions(t *testing.T) (paseTestLookup, *channel.Session) {
 	if err != nil {
 		t.Fatalf("peer session: %v", err)
 	}
-	return paseTestLookup{id: paseTestSessionID, sess: bridgeSess, peer: peerSess}, peerSess
+	return paseTestLookup{id: uint16(paseTestSessionID), sess: bridgeSess, peer: peerSess}, peerSess
 }
 
 // attachPASETestPeer attaches a PASE session to b — or reuses the one
@@ -490,7 +492,7 @@ func TestDispatch_IMResponseOpcodeIsUnsupported(t *testing.T) {
 // assertUnsupportedOpcodeAnswered drives opcode from a CASE peer twice: as
 // the initiator of a fresh exchange (answered InvalidAction) and as the
 // responder on an exchange nothing waits for (dropped, no reply).
-func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID uint16) {
+func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID datatype.SessionID) {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
 	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
@@ -708,11 +710,11 @@ func TestTimedRequest_SessionScopeIsolation(t *testing.T) {
 		exchangeID = uint16(42)
 	)
 	// Register a deadline for session A, exchange 42.
-	b.routing.timedDeadlines.Store(timedKey{sessionID: sessionA, exchangeID: exchangeID}, time.Now().Add(10*time.Second))
+	b.routing.timedDeadlines.Store(timedKey{sessionID: datatype.SessionID(sessionA), exchangeID: datatype.ExchangeID(exchangeID)}, time.Now().Add(10*time.Second))
 
 	// Attempt to consume from session B on the same exchange-ID:
 	// must hit the "no prior TimedRequest" path (TIMED_REQUEST_MISMATCH).
-	status, gated := b.checkTimedGate(true, sessionB, exchangeID)
+	status, gated := b.checkTimedGate(true, datatype.SessionID(sessionB), datatype.ExchangeID(exchangeID))
 	if !gated {
 		t.Fatal("session B: gated=false, want true (different session must not consume session A's deadline)")
 	}
@@ -721,11 +723,11 @@ func TestTimedRequest_SessionScopeIsolation(t *testing.T) {
 	}
 	// Session A's deadline must still be present — session B's miss must not
 	// have cleared it.
-	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionA, exchangeID: exchangeID}); !ok {
+	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: datatype.SessionID(sessionA), exchangeID: datatype.ExchangeID(exchangeID)}); !ok {
 		t.Error("session A's deadline was erroneously consumed by session B's check")
 	}
 	// Session A itself must succeed.
-	statusA, gatedA := b.checkTimedGate(true, sessionA, exchangeID)
+	statusA, gatedA := b.checkTimedGate(true, datatype.SessionID(sessionA), datatype.ExchangeID(exchangeID))
 	if gatedA {
 		t.Errorf("session A: unexpectedly gated (status=%v)", statusA)
 	}

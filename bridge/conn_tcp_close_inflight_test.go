@@ -102,7 +102,7 @@ func testTCPCloseInFlight(t *testing.T, resume func(b *Bridge, c *tcp.Conn, rout
 	unparkOnce.Do(func() { close(unpark) })
 	recvWall(t, handled, "the handler never returned")
 
-	h.awaitRegistryClose(harnessLocalSessionID)
+	h.awaitRegistryClose(uint16(harnessLocalSessionID))
 	if _, ok := b.sessionPeerAddrs.Load(harnessLocalSessionID); ok {
 		t.Fatal("evicted session still has a route")
 	}

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -15,7 +17,7 @@ import (
 
 // sealHarnessStatusResponse seals one StatusResponse on the harness session
 // with the controller half's next message counter and returns the datagram.
-func sealHarnessStatusResponse(t *testing.T, h *secureHarness, xid uint16) []byte {
+func sealHarnessStatusResponse(t *testing.T, h *secureHarness, xid datatype.ExchangeID) []byte {
 	t.Helper()
 	proto := message.ProtocolHeader{
 		Initiator: true, NeedsAck: true, Opcode: im.OpcodeStatusResponse,
@@ -114,7 +116,7 @@ func TestReceive_ReplayDoesNotMoveExchangeAckRoute(t *testing.T) {
 
 // receivesAckFor reads conn until a standalone acknowledgement of counter
 // arrives (true) or the read deadline passes (false).
-func receivesAckFor(t *testing.T, h *secureHarness, conn deadlineConn, counter uint32) bool {
+func receivesAckFor(t *testing.T, h *secureHarness, conn deadlineConn, counter datatype.MessageCounter) bool {
 	t.Helper()
 	buf := make([]byte, 1500)
 	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))

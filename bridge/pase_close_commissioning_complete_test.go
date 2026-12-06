@@ -38,7 +38,7 @@ func newSessionListingRegistry(sessions ...operational.SessionInfo) *sessionList
 	return &sessionListingRegistry{sessions: sessions, closedOne: make(chan struct{})}
 }
 
-func (r *sessionListingRegistry) Close(sessionID uint16) error {
+func (r *sessionListingRegistry) Close(sessionID datatype.SessionID) error {
 	err := r.fakeSessionRegistry.Close(sessionID)
 	r.closedOnce.Do(func() { close(r.closedOne) })
 	return err
@@ -63,7 +63,7 @@ func (r *sessionListingRegistry) Sessions() []operational.SessionInfo {
 	return slices.Clone(r.sessions)
 }
 
-func (r *sessionListingRegistry) closedIDs() []uint16 {
+func (r *sessionListingRegistry) closedIDs() []datatype.SessionID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.closed)
@@ -76,18 +76,20 @@ type caseOnFabricLookup struct {
 	fabric datatype.FabricIndex
 }
 
-func (l caseOnFabricLookup) FabricFor(id uint16) (datatype.FabricIndex, bool) {
-	if id != l.id {
+func (l caseOnFabricLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+	if id != datatype.SessionID(l.id) {
 		return 0, false
 	}
 	return l.fabric, true
 }
 
-func (l caseOnFabricLookup) SubjectFor(id uint16) (nodeID datatype.NodeID, cats []uint32, ok bool) {
-	return 0x1234, nil, id == l.id
+func (l caseOnFabricLookup) SubjectFor(id datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool) {
+	return 0x1234, nil, id == datatype.SessionID(l.id)
 }
 
-func (l caseOnFabricLookup) IsPASE(id uint16) (pase, ok bool) { return false, id == l.id }
+func (l caseOnFabricLookup) IsPASE(id datatype.SessionID) (pase, ok bool) {
+	return false, id == datatype.SessionID(l.id)
+}
 
 // TestCommissioningCompleteThroughTheBridgeClosesThePASESessions: a host
 // that wires the bridge and the root clusters itself — no node facade —
@@ -103,9 +105,9 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			caseSession uint16 = 91
-			paseSession uint16 = 77
-			exchangeID  uint16 = 0x3091
+			caseSession uint16              = 91
+			paseSession uint16              = 77
+			exchangeID  datatype.ExchangeID = 0x3091
 		)
 		var logs syncBuffer
 		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
@@ -134,11 +136,11 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 		}
 		b.AttachRootClusters([]contract.ClusterServer{gc})
 		reg := newSessionListingRegistry(
-			operational.SessionInfo{SessionID: paseSession, FabricIndex: 1, IsPASE: true},
-			operational.SessionInfo{SessionID: caseSession, FabricIndex: 1},
+			operational.SessionInfo{SessionID: datatype.SessionID(paseSession), FabricIndex: 1, IsPASE: true},
+			operational.SessionInfo{SessionID: datatype.SessionID(caseSession), FabricIndex: 1},
 		)
 		b.AttachSessionRegistry(reg)
-		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, caseSession)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, datatype.SessionID(caseSession))
 		b.mu.RLock()
 		inner := b.sessions
 		b.mu.RUnlock()
@@ -148,7 +150,7 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 		if err := gc.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
 			t.Fatalf("ArmFailSafeFor: %v", err)
 		}
-		request := encryptIMFromPeer(t, peerSess, caseSession, message.ProtocolHeader{
+		request := encryptIMFromPeer(t, peerSess, datatype.SessionID(caseSession), message.ProtocolHeader{
 			Opcode: im.OpcodeInvokeRequest, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
 		}, encodeInvokeRequestSuppress(t, false, im.ConcreteCommandPath{
 			Endpoint: 0, Cluster: 0x0030, Command: 0x04, HasEndpoint: true,
@@ -164,7 +166,7 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 			t.Fatal("the fail-safe is still armed: CommissioningComplete did not succeed, the test checks nothing")
 		}
 		// The close precedes the response: it is done once the reply is here.
-		if got := reg.closedIDs(); !slices.Equal(got, []uint16{paseSession}) {
+		if got := reg.closedIDs(); !slices.Equal(got, []datatype.SessionID{datatype.SessionID(paseSession)}) {
 			t.Fatalf("sessions closed after CommissioningComplete = %v, want the PASE session [%d] alone", got, paseSession)
 		}
 		// The line is written before the first close, so it is there now.

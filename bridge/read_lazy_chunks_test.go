@@ -179,7 +179,7 @@ func assertChunksStreamed(t *testing.T, b *Bridge, d *wideCountingDispatcher, pe
 func TestReadResponseIsGeneratedChunkByChunk(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 91
+		const sessionID datatype.SessionID = 91
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		markPASE(b, sessionID)
@@ -205,7 +205,7 @@ func TestReadResponseIsGeneratedChunkByChunk(t *testing.T) {
 func TestPrimingReportIsGeneratedChunkByChunk(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 92
+		const sessionID datatype.SessionID = 92
 		b, nw := newStartedBridgeNet(t)
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)

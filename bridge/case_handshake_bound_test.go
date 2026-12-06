@@ -60,7 +60,7 @@ func TestCaseAdaptersAreBounded(t *testing.T) {
 	var evicted []HandshakeKey
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 		a := NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
-		a.SetOnUnfinished(func(uint16) { released.Add(1) })
+		a.SetOnUnfinished(func(datatype.SessionID) { released.Add(1) })
 		return a
 	})
 	p.SetOnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })

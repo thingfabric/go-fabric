@@ -211,7 +211,7 @@ func TestAdmitSessionClosesASessionWhoseFabricWentWhileItOpened(t *testing.T) {
 		sessions.CloseFabric(1) // finds nothing yet
 		e, err := sessions.OpenFromSigma(1, fx.local.NodeID, fx.peer.NodeID, keys)
 		if e != nil {
-			opened = e.SessionID
+			opened = uint16(e.SessionID)
 		}
 		return e, err
 	})
@@ -221,7 +221,7 @@ func TestAdmitSessionClosesASessionWhoseFabricWentWhileItOpened(t *testing.T) {
 	if opened == 0 {
 		t.Fatal("the open did not run")
 	}
-	if _, err := sessions.Get(opened); err == nil {
+	if _, err := sessions.Get(datatype.SessionID(opened)); err == nil {
 		t.Fatalf("session %d of the removed fabric is still open", opened)
 	}
 }

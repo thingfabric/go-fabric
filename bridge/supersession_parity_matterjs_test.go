@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -44,7 +45,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 		flag := inMoveOf(b)
 		flag.Store(true)
 		defer flag.Store(false)
-		b.SessionSuperseded(former, newer)
+		b.SessionSuperseded(datatype.SessionID(former), datatype.SessionID(newer))
 	}
 	peerAddr := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
 
@@ -75,14 +76,14 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 		m := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
-			FabricIndex: 1, PeerNodeID: 0xBBBB4444, SessionID: former,
+			FabricIndex: 1, PeerNodeID: 0xBBBB4444, SessionID: datatype.SessionID(former),
 			MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{attrPath},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		b.routing.subTargets.Store(sub.ID, subTarget{
-			src: peerAddr, sessionID: former, exchangeID: 21, peerInitiator: true,
+			src: peerAddr, sessionID: datatype.SessionID(former), exchangeID: 21, peerInitiator: true,
 			fabricIndex: 1, subjectNodeID: 0xBBBB4444,
 		})
 		return b, m, sub
@@ -103,7 +104,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			return 0
 		}
 		target, _ := raw.(subTarget)
-		return target.sessionID
+		return uint16(target.sessionID)
 	}
 
 	t.Run("counts failed updates anew on a newer session", func(t *testing.T) {
@@ -118,7 +119,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			if n := failures(b, sub.ID); n != sendErrorRetryLimit {
 				t.Fatalf("%d failed updates counted on the former session; want %d", n, sendErrorRetryLimit)
 			}
-			b.SessionSuperseded(former, newer)
+			b.SessionSuperseded(datatype.SessionID(former), datatype.SessionID(newer))
 			if got := routedOn(b, sub.ID); got != newer {
 				t.Fatalf("routed on session %d; want %d", got, newer)
 			}
@@ -223,8 +224,8 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			// Subscribe, so a supersession in between reaches the manager only.
 			b, m, sub := setup(t, nil)
 			b.routing.subTargets.Delete(sub.ID)
-			b.SessionSuperseded(former, newer)
-			b.routing.subTargets.Store(sub.ID, subTarget{src: peerAddr, sessionID: former, fabricIndex: 1, subjectNodeID: 0xBBBB4444})
+			b.SessionSuperseded(datatype.SessionID(former), datatype.SessionID(newer))
+			b.routing.subTargets.Store(sub.ID, subTarget{src: peerAddr, sessionID: datatype.SessionID(former), fabricIndex: 1, subjectNodeID: 0xBBBB4444})
 			b.followMovedSession(m, sub.ID)
 			if got := routedOn(b, sub.ID); got != newer {
 				t.Fatalf("routed on session %d; want %d", got, newer)

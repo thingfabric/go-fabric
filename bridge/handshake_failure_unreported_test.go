@@ -56,12 +56,12 @@ func (r *unsecuredRig) wantUnreportedRetransmitting(t *testing.T, key HandshakeK
 	var counters []uint32
 	for k, e := range tr.pending {
 		if k.sessionID == 0 && e.exchangeID == key.ExchangeID {
-			counters = append(counters, k.counter)
+			counters = append(counters, uint32(k.counter))
 		}
 	}
 	tr.mu.Unlock()
 	for _, c := range counters {
-		tr.AckUnsecured(key, c)
+		tr.AckUnsecured(key, datatype.MessageCounter(c))
 	}
 	if got := r.tracked(t, key.ExchangeID); len(got) != 0 {
 		t.Errorf("entries after the peer acknowledged the reply: opcodes %#x, want none", got)
@@ -70,7 +70,7 @@ func (r *unsecuredRig) wantUnreportedRetransmitting(t *testing.T, key HandshakeK
 
 // ackLastReply reads the bridge's reply on the wire and acknowledges it as
 // the peer's next message would, on the handshake key of [scKey].
-func (r *unsecuredRig) ackLastReply(t *testing.T, exchangeID uint16, want uint8) {
+func (r *unsecuredRig) ackLastReply(t *testing.T, exchangeID datatype.ExchangeID, want uint8) {
 	t.Helper()
 	hdr, proto := r.nextMessage(t, "the handshake's reply")
 	if proto.Opcode != want {
@@ -92,14 +92,14 @@ func refuseStep([]byte) (opcode uint8, payload []byte, err error) {
 // paseFailsAtPake1 runs PBKDFParamRequest, then a Pake1 the handler refuses.
 func paseFailsAtPake1(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	t.Helper()
-	hdr, proto := r.request(mrp.SCOpcodePBKDFParamRequest, x)
+	hdr, proto := r.request(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(x))
 	if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pbkdf_param_req", replyWith(mrp.SCOpcodePBKDFParamResponse), parkedPeer); err != nil {
 		t.Fatalf("handlePase: %v", err)
 	}
 	if acked {
-		r.ackLastReply(t, x, mrp.SCOpcodePBKDFParamResponse)
+		r.ackLastReply(t, datatype.ExchangeID(x), mrp.SCOpcodePBKDFParamResponse)
 	}
-	hdr, proto = r.request(mrp.SCOpcodePake1, x)
+	hdr, proto = r.request(mrp.SCOpcodePake1, datatype.ExchangeID(x))
 	if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pake1", refuseStep, parkedPeer); err == nil {
 		t.Fatal("handlePase accepted a refused Pake1")
 	}
@@ -124,23 +124,23 @@ func (pake3Refuser) ProcessPake3([]byte) (opcode uint8, payload []byte, err erro
 func paseFailsAtPake3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	t.Helper()
 	r.b.attachSharedPaseHandler(pake3Refuser{})
-	hdr, proto := r.request(mrp.SCOpcodePake1, x)
-	beginPase(t, r.b, handshakeKeyOf(hdr, x))
+	hdr, proto := r.request(mrp.SCOpcodePake1, datatype.ExchangeID(x))
+	beginPase(t, r.b, handshakeKeyOf(hdr, datatype.ExchangeID(x)))
 	if err := r.b.dispatchPase(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
 		t.Fatalf("Pake1: %v", err)
 	}
 	if acked {
-		r.ackLastReply(t, x, mrp.SCOpcodePake2)
+		r.ackLastReply(t, datatype.ExchangeID(x), mrp.SCOpcodePake2)
 	}
 	before := r.b.failedAttempts.Load()
-	hdr, proto = r.request(mrp.SCOpcodePake3, x)
+	hdr, proto = r.request(mrp.SCOpcodePake3, datatype.ExchangeID(x))
 	if err := r.b.dispatchPase(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err == nil {
 		t.Fatal("dispatchPase accepted a refused Pake3")
 	}
 	if got := r.b.failedAttempts.Load() - before; got != 1 {
 		t.Errorf("PASE failures counted for the refused Pake3 = %d, want 1", got)
 	}
-	if _, begun := r.b.resolvePaseContinuation(handshakeKeyOf(hdr, x)); begun {
+	if _, begun := r.b.resolvePaseContinuation(handshakeKeyOf(hdr, datatype.ExchangeID(x))); begun {
 		t.Error("the PASE claim is still held after the refused Pake3")
 	}
 }
@@ -148,14 +148,14 @@ func paseFailsAtPake3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 // caseFailsAtSigma3 runs Sigma1, then a Sigma3 the handler refuses.
 func caseFailsAtSigma3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	t.Helper()
-	hdr, proto := r.request(mrp.SCOpcodeSigma1, x)
+	hdr, proto := r.request(mrp.SCOpcodeSigma1, datatype.ExchangeID(x))
 	if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", replyWith(mrp.SCOpcodeSigma2), parkedPeer); err != nil {
 		t.Fatalf("handleCase: %v", err)
 	}
 	if acked {
-		r.ackLastReply(t, x, mrp.SCOpcodeSigma2)
+		r.ackLastReply(t, datatype.ExchangeID(x), mrp.SCOpcodeSigma2)
 	}
-	hdr, proto = r.request(mrp.SCOpcodeSigma3, x)
+	hdr, proto = r.request(mrp.SCOpcodeSigma3, datatype.ExchangeID(x))
 	if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma3", refuseStep, parkedPeer); err == nil {
 		t.Fatal("handleCase accepted a refused Sigma3")
 	}
@@ -166,14 +166,14 @@ func caseFailsAtSigma3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 func caseRefusedAtSigma3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	t.Helper()
 	r.b.attachSharedCaseHandler(sigma2ThenRefusalHandler{})
-	hdr, proto := r.request(mrp.SCOpcodeSigma1, x)
+	hdr, proto := r.request(mrp.SCOpcodeSigma1, datatype.ExchangeID(x))
 	if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
 		t.Fatalf("Sigma1: %v", err)
 	}
 	if acked {
-		r.ackLastReply(t, x, mrp.SCOpcodeSigma2)
+		r.ackLastReply(t, datatype.ExchangeID(x), mrp.SCOpcodeSigma2)
 	}
-	hdr, proto = r.request(mrp.SCOpcodeSigma3, x)
+	hdr, proto = r.request(mrp.SCOpcodeSigma3, datatype.ExchangeID(x))
 	if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
 		t.Fatalf("Sigma3: %v", err)
 	}
@@ -220,10 +220,10 @@ func TestHandshakeFailureUnreportedWhileAReplyIsUnacknowledged(t *testing.T) {
 					r := newUnsecuredRig(t)
 					c.run(t, r, x, acked)
 					if acked {
-						r.wantOnlyTheStatusReport(t, x)
+						r.wantOnlyTheStatusReport(t, datatype.ExchangeID(x))
 						return
 					}
-					r.wantUnreportedRetransmitting(t, scKey(x), c.reply)
+					r.wantUnreportedRetransmitting(t, scKey(datatype.ExchangeID(x)), c.reply)
 				})
 			})
 		}

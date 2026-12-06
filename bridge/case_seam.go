@@ -13,11 +13,13 @@ package bridge
 import (
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 )
 
 func init() {
-	bridgeseam.SetCaseEstablishmentCompletion = func(adapter any, fn func(sessionID uint16, completed bool) bool) bool {
+	bridgeseam.SetCaseEstablishmentCompletion = func(adapter any, fn func(sessionID datatype.SessionID, completed bool) bool) bool {
 		a, ok := adapter.(*CaseAdapter)
 		if !ok || a == nil {
 			return false

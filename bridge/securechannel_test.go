@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -91,7 +93,7 @@ type recordingAckHandler struct {
 	lastExchangeID atomic.Uint32
 }
 
-func (h *recordingAckHandler) Discharge(sessionID, exchangeID uint16, _ bool) bool {
+func (h *recordingAckHandler) Discharge(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, _ bool) bool {
 	h.discharges.Add(1)
 	h.lastSessionID.Store(uint32(sessionID))
 	h.lastExchangeID.Store(uint32(exchangeID))
@@ -102,7 +104,7 @@ func (h *recordingAckHandler) Discharge(sessionID, exchangeID uint16, _ bool) bo
 
 // scProto builds a ProtocolHeader for the SecureChannel protocol with the
 // given opcode, exchangeID, and ack settings.
-func scProto(opcode uint8, exchangeID uint16, hasAck bool, ackCounter uint32) message.ProtocolHeader {
+func scProto(opcode uint8, exchangeID datatype.ExchangeID, hasAck bool, ackCounter datatype.MessageCounter) message.ProtocolHeader {
 	return message.ProtocolHeader{
 		ProtocolID: mrp.SecureChannelProtocolID,
 		Opcode:     opcode,
@@ -118,7 +120,7 @@ func scHdr() *message.Header {
 }
 
 // scKey is the [HandshakeKey] of an [scHdr] message on exchangeID.
-func scKey(exchangeID uint16) HandshakeKey {
+func scKey(exchangeID datatype.ExchangeID) HandshakeKey {
 	return HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: exchangeID}
 }
 
@@ -325,11 +327,11 @@ func TestDispatchSC_Sigma3ForgetsExchange(t *testing.T) {
 		const exch = uint16(99)
 		sigma1Bytes := []byte{0xAA, 0xBB}
 
-		proto1 := scProto(mrp.SCOpcodeSigma1, exch, false, 0)
+		proto1 := scProto(mrp.SCOpcodeSigma1, datatype.ExchangeID(exch), false, 0)
 		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto1, sigma1Bytes); err != nil {
 			t.Fatalf("sigma1: %v", err)
 		}
-		proto3 := scProto(mrp.SCOpcodeSigma3, exch, false, 0)
+		proto3 := scProto(mrp.SCOpcodeSigma3, datatype.ExchangeID(exch), false, 0)
 		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto3, []byte{0xEE}); err != nil {
 			t.Fatalf("sigma3: %v", err)
 		}
@@ -630,7 +632,7 @@ func TestDispatchSC_PerExchangeProviderRouting(t *testing.T) {
 			20: {},
 		}
 		b.AttachPaseHandlerProvider(func(key HandshakeKey) PaseHandler {
-			if h, ok := handlers[key.ExchangeID]; ok {
+			if h, ok := handlers[uint16(key.ExchangeID)]; ok {
 				return h
 			}
 			return nil
@@ -638,7 +640,7 @@ func TestDispatchSC_PerExchangeProviderRouting(t *testing.T) {
 
 		for _, exID := range []uint16{10, 20} {
 			for _, op := range []uint8{mrp.SCOpcodePBKDFParamRequest, mrp.SCOpcodePake1, mrp.SCOpcodePake3} {
-				proto := scProto(op, exID, false, 0)
+				proto := scProto(op, datatype.ExchangeID(exID), false, 0)
 				// The recording handler returns nil errors; the return
 				// value is ignored intentionally.
 				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
@@ -675,7 +677,7 @@ func TestPaseHandlerProvider_ProviderInvokedPerOpcode(t *testing.T) {
 			mrp.SCOpcodePake3,
 		}
 		for _, op := range opcodes {
-			proto := scProto(op, exID, false, 0)
+			proto := scProto(op, datatype.ExchangeID(exID), false, 0)
 			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
 		}
 
@@ -702,22 +704,22 @@ func TestSigma1Replied_PrunedOnSigma3(t *testing.T) {
 
 		const exch = uint16(77)
 		// Register a dedupe entry via Sigma1.
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, exch, false, 0), []byte{0x01}); err != nil {
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, datatype.ExchangeID(exch), false, 0), []byte{0x01}); err != nil {
 			t.Fatalf("sigma1: %v", err)
 		}
 		b.mu.RLock()
-		_, present := b.sigma1Replied[scKey(exch)]
+		_, present := b.sigma1Replied[scKey(datatype.ExchangeID(exch))]
 		b.mu.RUnlock()
 		if !present {
 			t.Fatal("sigma1Replied[onExchange(77)] should be populated after Sigma1 dispatch")
 		}
 
 		// Sigma3 fires — must prune the entry.
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, exch, false, 0), []byte{0x02}); err != nil {
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, datatype.ExchangeID(exch), false, 0), []byte{0x02}); err != nil {
 			t.Fatalf("sigma3: %v", err)
 		}
 		b.mu.RLock()
-		_, stillPresent := b.sigma1Replied[scKey(exch)]
+		_, stillPresent := b.sigma1Replied[scKey(datatype.ExchangeID(exch))]
 		b.mu.RUnlock()
 		if stillPresent {
 			t.Error("sigma1Replied[onExchange(77)] should be absent after Sigma3 — forgetSigma1Replied was not called")
@@ -746,12 +748,12 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 		const exch = uint16(88)
 		// Simulate: Sigma1 arrived, populating sigma1Replied.
 		b.mu.Lock()
-		b.sigma1Replied[onExchange(exch)] = sigma1Record{hash: [32]byte{0xAB}}
+		b.sigma1Replied[onExchange(datatype.ExchangeID(exch))] = sigma1Record{hash: [32]byte{0xAB}}
 		b.mu.Unlock()
 		// Also simulate a stale caseEntry in the provider (as if Sigma1 triggered
 		// Resolve but Sigma3 never came).
 		provider.mu.Lock()
-		provider.entries[onExchange(exch)] = &caseEntry{adapter: nil, lastTouched: time.Now().Add(-10 * time.Minute)}
+		provider.entries[onExchange(datatype.ExchangeID(exch))] = &caseEntry{adapter: nil, lastTouched: time.Now().Add(-10 * time.Minute)}
 		provider.mu.Unlock()
 
 		// Trigger the reaper with an immediate TTL (1 ms).
@@ -759,7 +761,7 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 
 		// The onEvict callback must have been called → sigma1Replied pruned.
 		b.mu.RLock()
-		_, present := b.sigma1Replied[onExchange(exch)]
+		_, present := b.sigma1Replied[onExchange(datatype.ExchangeID(exch))]
 		b.mu.RUnlock()
 		if present {
 			t.Error("sigma1Replied[onExchange(88)] should be absent after TTL-reap eviction — SetOnEvict callback not fired")
@@ -995,7 +997,7 @@ func interleavedResumeAdapter(t *testing.T, other uint16) (a *CaseAdapter, sigma
 	a = NewCaseAdapter(responder)
 	a.SetOnEstablished(func(sigma.Established) error {
 		a.mu.Lock()
-		a.established, a.establishedSessionID = true, other
+		a.established, a.establishedSessionID = true, datatype.SessionID(other)
 		a.mu.Unlock()
 		return nil
 	})
@@ -1022,10 +1024,10 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 				t.Fatal(err)
 			}
 			p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-			if raw, ok := r.b.sessionPeerAddrs.Load(uint16(other)); ok {
+			if raw, ok := r.b.sessionPeerAddrs.Load(datatype.SessionID(other)); ok {
 				t.Fatalf("the resume's source %v is bound as the route of session %#x, which the resume did not establish", raw, other)
 			}
-			raw, ok := r.b.sessionPeerAddrs.Load(uint16(resumed))
+			raw, ok := r.b.sessionPeerAddrs.Load(datatype.SessionID(resumed))
 			if addr, _ := raw.(net.Addr); !ok || addr == nil || addr.String() != p.conn.LocalAddr().String() {
 				t.Fatalf("the resumed session %#x is bound to %v, want the resume's source %v", resumed, raw, p.conn.LocalAddr())
 			}
@@ -1045,10 +1047,10 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 		if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); got != mrp.SCOpcodeSigma2Resume {
 			t.Fatalf("Sigma1 answered with opcode %#x, want Sigma2_Resume", got)
 		}
-		if raw, ok := h.bridge.sessionPeerAddrs.Load(uint16(other)); ok {
+		if raw, ok := h.bridge.sessionPeerAddrs.Load(datatype.SessionID(other)); ok {
 			t.Fatalf("the resume's connection %v is bound as the route of session %#x, which the resume did not establish", raw, other)
 		}
-		raw, ok := h.bridge.sessionPeerAddrs.Load(uint16(resumed))
+		raw, ok := h.bridge.sessionPeerAddrs.Load(datatype.SessionID(resumed))
 		if route, _ := raw.(*connRoute); !ok || route == nil {
 			t.Fatalf("the resumed session %#x is bound to %v, want the resume's connection", resumed, raw)
 		}

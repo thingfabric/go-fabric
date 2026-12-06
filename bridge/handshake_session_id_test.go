@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -35,7 +37,7 @@ import (
 // requireAcknowledgedOnly fails t unless the message on exchangeID was
 // acknowledged and no more: its acknowledgement is still owed — no reply
 // carried it — and nothing on the exchange waits for the peer's.
-func requireAcknowledgedOnly(t *testing.T, b *Bridge, exchangeID uint16, what string) {
+func requireAcknowledgedOnly(t *testing.T, b *Bridge, exchangeID datatype.ExchangeID, what string) {
 	t.Helper()
 	if !b.ackTracker.Owes(0, exchangeID, false) {
 		t.Fatalf("%s on exchange %#x: no acknowledgement owed — a reply carried it", what, exchangeID)
@@ -57,15 +59,15 @@ func TestCASEMessagesThatStartNoHandshakeBuildNoAdapter(t *testing.T) {
 		r.b.AttachCaseHandlerProvider(provider.Resolve)
 		peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 		for i := range 32 {
-			_ = peer.send(mrp.SCOpcodeSigma3, uint16(0x4000+i), []byte{0x15, 0x18}, nil)
-			_ = peer.send(mrp.SCOpcodeSigma2Resume, uint16(0x5000+i), []byte{0x15, 0x18}, nil)
+			_ = peer.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(0x4000+i), []byte{0x15, 0x18}, nil)
+			_ = peer.send(mrp.SCOpcodeSigma2Resume, datatype.ExchangeID(0x5000+i), []byte{0x15, 0x18}, nil)
 		}
 		if got := built.Load(); got != 0 {
 			t.Fatalf("CASE adapters built for Sigma3 / Sigma2_Resume on exchanges without a Sigma1: %d, want 0", got)
 		}
 		for i := range 32 {
-			requireAcknowledgedOnly(t, r.b, uint16(0x4000+i), "a Sigma3 without a Sigma1")
-			requireAcknowledgedOnly(t, r.b, uint16(0x5000+i), "a Sigma2_Resume without a Sigma1")
+			requireAcknowledgedOnly(t, r.b, datatype.ExchangeID(0x4000+i), "a Sigma3 without a Sigma1")
+			requireAcknowledgedOnly(t, r.b, datatype.ExchangeID(0x5000+i), "a Sigma2_Resume without a Sigma1")
 		}
 	})
 }
@@ -133,19 +135,19 @@ func TestPASEContinuationsThatStartNoHandshakeAreDroppedOnASharedHandler(t *test
 // releaseRecorder records the session ids an adapter returns.
 type releaseRecorder struct {
 	mu  sync.Mutex
-	ids []uint16
+	ids []datatype.SessionID
 }
 
-func (r *releaseRecorder) release(id uint16) {
+func (r *releaseRecorder) release(id datatype.SessionID) {
 	r.mu.Lock()
 	r.ids = append(r.ids, id)
 	r.mu.Unlock()
 }
 
-func (r *releaseRecorder) released() []uint16 {
+func (r *releaseRecorder) released() []datatype.SessionID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]uint16(nil), r.ids...)
+	return append([]datatype.SessionID(nil), r.ids...)
 }
 
 func TestCASEAdapterReturnsItsSessionIDWhenItsHandshakeDoesNotFinish(t *testing.T) {

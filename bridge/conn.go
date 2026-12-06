@@ -56,7 +56,7 @@ type connRoute struct {
 	// fails, or its exchange ends. A connection with a handshake in
 	// flight is not closed when its last secure session goes. Guarded by
 	// Bridge.routeBindMu.
-	handshakes map[uint16]handshakeHold
+	handshakes map[datatype.ExchangeID]handshakeHold
 }
 
 // handshakeHold is one handshake in flight on a connection.
@@ -218,7 +218,7 @@ func sendVia(listener *udp.Listener, dst net.Addr, datagram []byte) error {
 // "The same session" is the session object, not the id: an id is
 // reused once its session is gone, and the new session binds afresh
 // even where a teardown path left the old entry behind.
-func (b *Bridge) bindSessionRoute(sid uint16, dst net.Addr) {
+func (b *Bridge) bindSessionRoute(sid datatype.SessionID, dst net.Addr) {
 	b.mu.RLock()
 	lookup := b.sessions
 	b.mu.RUnlock()
@@ -290,7 +290,7 @@ func noteSessionTraffic(route net.Addr) {
 // keeps the count
 // on the route instead. The 10 s first-message timer of the listener is
 // not involved: it covers only a connection that never carried a message.
-func (b *Bridge) unbindSessionRoute(sid uint16) {
+func (b *Bridge) unbindSessionRoute(sid datatype.SessionID) {
 	b.routeBindMu.Lock()
 	raw, loaded := b.sessionPeerAddrs.LoadAndDelete(sid)
 	b.sessionRouteOwners.Delete(sid)
@@ -369,7 +369,7 @@ func (b *Bridge) holdHandshake(src net.Addr, key HandshakeKey, pase bool) {
 		return // a retransmitted first message: the handshake already counts
 	}
 	if r.handshakes == nil {
-		r.handshakes = make(map[uint16]handshakeHold)
+		r.handshakes = make(map[datatype.ExchangeID]handshakeHold)
 	}
 	r.handshakes[key.ExchangeID] = handshakeHold{pase: pase, initiator: key.InitiatorNodeID, since: b.clk().Now()}
 }
@@ -414,7 +414,7 @@ func (b *Bridge) releaseCASEHandshakeEverywhere(key HandshakeKey) {
 // handler to name the secure session its handshake established
 // ([PaseAdapter], [CaseAdapter]).
 type establishedSessionReporter interface {
-	establishedSession() (sessionID uint16, ok bool)
+	establishedSession() (sessionID datatype.SessionID, ok bool)
 }
 
 // settleHandshake follows one handshake step on exchangeID over src — the
@@ -511,7 +511,7 @@ func (b *Bridge) closeConnRoute(r *connRoute) {
 // reapExemptionSetter is the session registry's idle-reaper exemption
 // (secure/operational Manager.SetReapExemption).
 type reapExemptionSetter interface {
-	SetReapExemption(fn func(sessionID uint16) bool)
+	SetReapExemption(fn func(sessionID datatype.SessionID) bool)
 }
 
 // wireReapExemption hands reg, when it has an idle reaper, the bridge's
@@ -532,7 +532,7 @@ func (b *Bridge) wireReapExemption(reg SessionRegistry) {
 // subscription's own liveness (its report sends failing, the peer's MRP
 // exhaustion) ends a session whose peer is gone, and the reaper takes it
 // once its last subscription has closed.
-func (b *Bridge) sessionHoldsSubscription(sessionID uint16) bool {
+func (b *Bridge) sessionHoldsSubscription(sessionID datatype.SessionID) bool {
 	m := b.subscriptionManagerLocked()
 	if m == nil {
 		return false
@@ -552,7 +552,7 @@ func (b *Bridge) sessionHoldsSubscription(sessionID uint16) bool {
 // connection whose last session this was (unbindSessionRoute;
 // matter.js ExchangeManager.ts:748-755 at db91886c). Calling it for a session the
 // bridge never routed, or twice, is a no-op.
-func (b *Bridge) SessionClosed(sessionID uint16) {
+func (b *Bridge) SessionClosed(sessionID datatype.SessionID) {
 	// A revoked PASE session that closed another way than its deferred
 	// close ([Bridge.closePASESessionsOnRevoke]) has nothing left to close.
 	b.dropPASEClose(sessionID)
@@ -568,7 +568,7 @@ func (b *Bridge) SessionClosed(sessionID uint16) {
 // every close, and [Bridge.evictSession], which runs before it — so no
 // table keeps an entry of a closed session until its own sweep. It is
 // idempotent. Review II, R2-P2-sess-06 and R2-P2-sess-10 (S-21).
-func (b *Bridge) purgeSessionState(sessionID uint16) {
+func (b *Bridge) purgeSessionState(sessionID datatype.SessionID) {
 	// A handler waiting for the session's answer to a chunk stops now,
 	// not at its timer (review II, R2-P1-req2-01).
 	b.endSessionChunkWaits(sessionID)
@@ -598,7 +598,7 @@ func (b *Bridge) purgeSessionState(sessionID uint16) {
 // its obligation ([Bridge.owedInboundAck]), so an arrival racing the purge
 // is either dropped whole or stores both afterwards. tracker may be nil
 // (no MRP wired): the routes still go.
-func (b *Bridge) dropSessionReplyRoutes(tracker *mrp.AckTracker, sessionID uint16) {
+func (b *Bridge) dropSessionReplyRoutes(tracker *mrp.AckTracker, sessionID datatype.SessionID) {
 	b.routing.ackRouteMu.Lock()
 	defer b.routing.ackRouteMu.Unlock()
 	b.routing.exchangeSrcs.Range(func(k, _ any) bool {
@@ -676,16 +676,15 @@ func (b *Bridge) handleTCPClose(c *tcp.Conn) {
 // db91886c (#sessionsOnChannel matches a session whose transport channel
 // is the connection). Idempotent: a second call evicts only what bound
 // since the first.
-func (b *Bridge) evictConn(c transport.Conn) []uint16 {
+func (b *Bridge) evictConn(c transport.Conn) []datatype.SessionID {
 	b.connRoutes.Delete(c)
 	var (
-		sids   []uint16
+		sids   []datatype.SessionID
 		routes []*connRoute
 	)
-	b.sessionPeerAddrs.Range(func(k, v any) bool {
-		sid, okK := k.(uint16)
-		r, okV := v.(*connRoute)
-		if okK && okV && r != nil && r.conn == c {
+	b.sessionPeerAddrs.Range(func(sid datatype.SessionID, v any) bool {
+		r, ok := v.(*connRoute)
+		if ok && r != nil && r.conn == c {
 			sids = append(sids, sid)
 			routes = append(routes, r)
 		}
@@ -717,7 +716,7 @@ func (b *Bridge) evictConn(c transport.Conn) []uint16 {
 // Session.initiateForceClose, Session.ts:331-344, which closes the
 // subscriptions and does not notify the peer — NodeSession.ts:450-453
 // marks it lost, and :490 sends no farewell to a lost peer).
-func (b *Bridge) evictSession(sid uint16, route *connRoute) {
+func (b *Bridge) evictSession(sid datatype.SessionID, route *connRoute) {
 	// Exchanges: a chunked report waiting for its StatusResponse on the
 	// dead connection is released now rather than at its timeout, and
 	// the per-exchange reply routes, ack obligations, timed deadlines and
