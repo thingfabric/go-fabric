@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.35.0` (was `v0.34.0`) and are tagged `ble/bluez/v0.35.0`, `ble/esphome/v0.35.0` and `wifi/wpasupplicant/v0.35.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.35.0`. Their own code did not change since `v0.34.0` (only their `go.mod` requirement); the root `go.mod` and `go.sum` did not change between `v0.34.0` and `v0.35.0`.
+
 ## [0.35.0] — 2026-12-06
 
 After v0.34.0, and breaking for the OTA update manager (#710): consents survive a controller restart, `CheckPolicy` replaces `UpdateCheckInterval`, `Images.StoreFrom` stores an image from a reader, and `AllowLocalImages` gates local images apart from `AllowTestImages` (issues 705–709, pulled forward for go-fabric-server).
