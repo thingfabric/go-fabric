@@ -1108,11 +1108,11 @@ func (g *GroupKeyManagement) validateGroupKeyMap(list []GroupKeyMapStruct) error
 }
 
 // keySetWriteFields is the key set of a KeySetWrite request — the
-// generated [gkmdef.KeySetWriteRequest], the server's one request form
-// (#136) — whose nullable start times say whether EpochStartTime1 and
+// generated [gkmdef.KeySetWriteRequest] by value or by pointer
+// ([specserver.RequestOf]), the server's one request form (#136) — whose nullable start times say whether EpochStartTime1 and
 // EpochStartTime2 are set (a 0 that is not null is set).
 func keySetWriteFields(fields any) (gks GroupKeySetStruct, start1Set, start2Set, ok bool) {
-	req, ok := fields.(gkmdef.KeySetWriteRequest)
+	req, ok := specserver.RequestOf[gkmdef.KeySetWriteRequest](fields)
 	if !ok {
 		return GroupKeySetStruct{}, false, false, false
 	}
@@ -1142,9 +1142,10 @@ func keySetWriteFields(fields any) (gks GroupKeySetStruct, start1Set, start2Set,
 	return gks, !in.EpochStartTime1.Null, !in.EpochStartTime2.Null, true
 }
 
-// validateKeySet is KeySetWrite's key and start-time validation of gks,
-// whose disabled slots (MAX_64BIT_TIME) are already cleared; start1Set and
-// start2Set say that a start time is not null.
+// validateKeySet is KeySetWrite's key and start-time validation of gks as
+// the request carried it — before the MAX_64BIT_TIME rule clears a disabled
+// slot of the stored copy ([GroupKeyManagement.handleKeySetWrite]);
+// start1Set and start2Set say that a start time is not null.
 func validateKeySet(gks GroupKeySetStruct, start1Set, start2Set bool) error {
 	// EpochKey length constraint: each non-nil key must be exactly 16 bytes.
 	// Mirrors chip src/app/clusters/group-key-mgmt-server/
@@ -1174,7 +1175,7 @@ func validateKeySet(gks GroupKeySetStruct, start1Set, start2Set bool) error {
 	}
 	// A null key with a start time that is not null — 0 included — is
 	// refused, as matter.js refuses it (GroupKeyManagementServer.ts:335-337,
-	// :351-353 at db021da0; review II, R2-P6-par-1013).
+	// :351-353 at db91886c; review II, R2-P6-par-1013).
 	if len(gks.EpochKey1) == 0 && start1Set {
 		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochKey1 must be set if EpochStartTime1 is set")
 	}
@@ -1324,21 +1325,29 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 	}
 
 	// Mirrors matter.js packages/node/src/behaviors/group-key-management/
-	// GroupKeyManagementServer.ts:291-357 at db91886c. Five validation classes,
-	// every failure is reported as InvalidCommand (a typed
-	// spec.Errorf(im.StatusInvalidCommand, …)):
+	// GroupKeyManagementServer.ts:291-357 at db91886c: the request's fields
+	// are read into locals first (:294-303), the MAX_64BIT_TIME rule then
+	// nulls a disabled slot of the key set it stores (:308-319), and the
+	// checks read the locals, as the request carried them (:321-353) — so
+	// the rule changes what is stored, never what is checked. An
+	// EpochStartTime0 of MAX_64BIT_TIME with EpochKey0 is accepted, and a
+	// null EpochKey1 with an EpochStartTime1 of MAX_64BIT_TIME is refused
+	// (review of PR A, R5). The checks, every failure INVALID_COMMAND:
 	//
-	//   1. MAX_64BIT_TIME on EpochStartTimeN disables the slot —
-	//      treat (start, key) as null.
-	//   2. EpochKey0 + EpochStartTime0 are mandatory and EpochStartTime0
+	//   1. EpochKey0 + EpochStartTime0 are mandatory and EpochStartTime0
 	//      must exceed IPK_DEFAULT_EPOCH_START_TIME.
-	//   3. EpochKey1 ↔ EpochStartTime1 must agree (both set or both
+	//   2. EpochKey1 ↔ EpochStartTime1 must agree (both set or both
 	//      absent), EpochStartTime1 > EpochStartTime0.
-	//   4. EpochKey2 ↔ EpochStartTime2 must agree, EpochStartTime2 >
+	//   3. EpochKey2 ↔ EpochStartTime2 must agree, EpochStartTime2 >
 	//      EpochStartTime1, and EpochKey1 must be present whenever
 	//      EpochKey2 is present.
-	//   5. GroupKeySecurityPolicy must be TrustFirst (the only value
+	//   4. GroupKeySecurityPolicy must be TrustFirst (the only value
 	//      matter.js accepts as of HEAD).
+	if err := validateKeySet(gks, start1Set, start2Set); err != nil {
+		return nil, err
+	}
+	// MAX_64BIT_TIME on EpochStartTimeN disables the slot in the stored key
+	// set: its start time and key are null.
 	if gks.EpochStartTime0 == max64BitTime {
 		gks.EpochStartTime0 = 0
 		gks.EpochKey0 = nil
@@ -1346,16 +1355,10 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 	if gks.EpochStartTime1 == max64BitTime {
 		gks.EpochStartTime1 = 0
 		gks.EpochKey1 = nil
-		start1Set = false
 	}
 	if gks.EpochStartTime2 == max64BitTime {
 		gks.EpochStartTime2 = 0
 		gks.EpochKey2 = nil
-		start2Set = false
-	}
-
-	if err := validateKeySet(gks, start1Set, start2Set); err != nil {
-		return nil, err
 	}
 	// GroupKeyMulticastPolicy (field 8) is accepted whatever its value and
 	// never stored — matter.js 452d6f5c dropped the PerGroupID-only check

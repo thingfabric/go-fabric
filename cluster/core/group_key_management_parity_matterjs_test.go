@@ -13,6 +13,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -207,6 +208,50 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		}
 		if n := mappings(t, fs); n != 0 {
 			t.Errorf("%d mappings stored, want 0", n)
+		}
+	})
+}
+
+// TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel pins the order of
+// matter.js's KeySetWrite: the request's fields are read into locals
+// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:294-303
+// at db91886c) before the MAX_64BIT_TIME rule nulls a disabled slot of the
+// key set it stores (:308-319), and the checks read the locals (:321-353).
+// So an EpochStartTime0 of MAX_64BIT_TIME with EpochKey0 passes the checks
+// (:321, :324), and a null EpochKey1 with an EpochStartTime1 of
+// MAX_64BIT_TIME is refused INVALID_COMMAND (:335-337). Both answered the
+// other way while the rule ran before the checks (review of PR A, R5).
+func TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel(t *testing.T) {
+	t.Parallel()
+	const max64 = uint64(0xFFFFFFFFFFFFFFFF)
+	ctx := im.WithFabricFilter(context.Background(), true, 1)
+
+	t.Run("EpochStartTime0 at the sentinel with its key is accepted", func(t *testing.T) {
+		t.Parallel()
+		gkm, _ := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{})
+		gks := validCoreKeySet(7)
+		gks.EpochStartTime0 = max64
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks)); err != nil {
+			t.Fatalf("KeySetWrite: %v, want it accepted", err)
+		}
+	})
+
+	t.Run("a null EpochKey1 with EpochStartTime1 at the sentinel is refused", func(t *testing.T) {
+		t.Parallel()
+		gkm, _ := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{})
+		req := validKeySet(7)
+		req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: max64}
+		if _, err := gkm.MatterInvoke(ctx, 0x00, req); gkmStatus(t, err) != im.StatusInvalidCommand {
+			t.Fatalf("KeySetWrite: %v, want INVALID_COMMAND", err)
+		}
+	})
+
+	t.Run("the generated request by pointer is the same request", func(t *testing.T) {
+		t.Parallel()
+		gkm, _ := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{})
+		req := validKeySet(7)
+		if _, err := gkm.MatterInvoke(ctx, 0x00, &req); err != nil {
+			t.Fatalf("KeySetWrite by pointer: %v, want it accepted as by value", err)
 		}
 	})
 }

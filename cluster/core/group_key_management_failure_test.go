@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -421,11 +422,14 @@ func TestGKMKeySetWriteEpochKeyLengthConstraint(t *testing.T) {
 }
 
 // TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime pins the
-// MAX_64BIT_TIME handling. matter.js GroupKeyManagementServer.ts:24,298-309
-// treats an EpochStartTime of 0xFFFFFFFFFFFFFFFF as "this slot is
-// disabled" and nulls the paired key. Slot 1 carrying the sentinel must
-// therefore leave a key set that is valid on slot 0 alone — not a
-// refusal, and not a stored key with a nonsensical start time.
+// MAX_64BIT_TIME handling: an EpochStartTime of 0xFFFFFFFFFFFFFFFF
+// disables its slot in the stored key set, the paired key nulled — after
+// the checks, which read the request as it came (see
+// TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel). Slot 1 carrying
+// the sentinel with its key leaves a stored key set valid on slot 0 alone
+// — not a refusal, and not a stored key with a nonsensical start time.
+// Two slots carrying it are not ordered (EpochStartTime2 must exceed
+// EpochStartTime1) and are refused.
 func TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
@@ -433,11 +437,15 @@ func TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime(t *testing.T) {
 	req := validKeySet(7)
 	req.GroupKeySet.EpochKey1 = spec.Nullable[[]byte]{Value: make([]byte, 16)}
 	req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: 0xFFFFFFFFFFFFFFFF}
-	req.GroupKeySet.EpochKey2 = spec.Nullable[[]byte]{Value: make([]byte, 16)}
-	req.GroupKeySet.EpochStartTime2 = spec.Nullable[uint64]{Value: 0xFFFFFFFFFFFFFFFF}
+	both := req
+	both.GroupKeySet.EpochKey2 = spec.Nullable[[]byte]{Value: make([]byte, 16)}
+	both.GroupKeySet.EpochStartTime2 = spec.Nullable[uint64]{Value: 0xFFFFFFFFFFFFFFFF}
+	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, both); specserver.StatusOf(err) != im.StatusInvalidCommand {
+		t.Fatalf("KeySetWrite with two slots at the sentinel: %v, want INVALID_COMMAND (not ordered)", err)
+	}
 
 	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, req); err != nil {
-		t.Fatalf("KeySetWrite with two disabled slots: %v", err)
+		t.Fatalf("KeySetWrite with slot 1 disabled: %v", err)
 	}
 	raw, err := gkm.MatterInvoke(fabricCtx(1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
 	if err != nil {
