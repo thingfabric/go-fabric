@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // TestBusyAtAnotherAddressOfTheProvenHostHoldsOnlyItsAttempt: a Busy
@@ -28,7 +29,7 @@ func TestBusyAtAnotherAddressOfTheProvenHostHoldsOnlyItsAttempt(t *testing.T) {
 				if busyAt < 0 {
 					busyAt = r.now()
 				}
-				r.status(u, to, generalStatusBusy, secureChannelStatusBusy, busyData(65535))
+				r.status(u, to, mrp.GeneralStatusBusy, mrp.SecureChannelStatusBusy, busyData(65535))
 			}
 		}
 		p := r.peer(i507Host)

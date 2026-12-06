@@ -258,7 +258,7 @@ func TestIssue507_BusyDeadline(t *testing.T) {
 	busyAt := func(r *rig507, addr string) {
 		r.respond = func(u unsecured, to string) {
 			if to == addr {
-				r.status(u, addr, generalStatusBusy, secureChannelStatusBusy, busyData(65535))
+				r.status(u, addr, mrp.GeneralStatusBusy, mrp.SecureChannelStatusBusy, busyData(65535))
 			}
 		}
 	}
@@ -476,7 +476,7 @@ func TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt(t *testing.T) {
 						if busyAt < 0 {
 							busyAt = r.now()
 						}
-						r.status(u, to, generalStatusBusy, secureChannelStatusBusy, busyData(65535))
+						r.status(u, to, mrp.GeneralStatusBusy, mrp.SecureChannelStatusBusy, busyData(65535))
 					}
 				}
 				p := r.peer(c.host)
@@ -515,7 +515,7 @@ func TestIssue507_BusyIgnoresTheHandlersDelay(t *testing.T) {
 			c.HandleError = func(error) (time.Duration, bool, error) { return 2 * time.Second, true, nil }
 		})
 		r.respond = func(u unsecured, to string) {
-			r.status(u, to, generalStatusBusy, secureChannelStatusBusy, busyData(65535))
+			r.status(u, to, mrp.GeneralStatusBusy, mrp.SecureChannelStatusBusy, busyData(65535))
 		}
 		p := r.peer(i507Host)
 		r.nodeOnly()

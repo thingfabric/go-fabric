@@ -42,7 +42,7 @@ type scripted struct {
 	mu      sync.Mutex
 	counter datatype.MessageCounter
 	sent    []uint8
-	reports []exchange.StatusReport
+	reports []mrp.StatusReport
 }
 
 func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
@@ -60,7 +60,7 @@ func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
 	c.mu.Lock()
 	c.sent = append(c.sent, proto.Opcode)
 	if proto.Opcode == mrp.SCOpcodeStatusReport {
-		if r, ok := exchange.DecodeStatusReport(d[hl+pl:]); ok {
+		if r, ok := mrp.DecodeStatusReport(d[hl+pl:]); ok {
 			c.reports = append(c.reports, r)
 		}
 	}
@@ -117,7 +117,7 @@ func pbkdfResponse(withParams bool) []byte {
 // :158-160; SecureChannelMessenger.ts:83-100).
 func TestPASEScriptedFailures(t *testing.T) {
 	t.Parallel()
-	failure := exchange.StatusReport{GeneralCode: mrp.SCStatusGeneralFailure, ProtocolCode: mrp.SCStatusProtocolInvalidParameter}.Encode()
+	failure := mrp.StatusReport{General: mrp.GeneralStatusFailure, Protocol: uint16(mrp.SecureChannelStatusInvalidParam)}.Encode()
 	for _, tc := range []struct {
 		name         string
 		answer       reply

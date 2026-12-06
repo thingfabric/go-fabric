@@ -49,15 +49,6 @@ func (e *UnreachableError) Error() string {
 // Is makes the error match exchange.ErrTransient.
 func (e *UnreachableError) Is(target error) bool { return target == exchange.ErrTransient }
 
-// Secure Channel status codes the error handling reads — matter.js
-// GeneralStatusCode.Busy (types/src/protocol/definitions/general.ts:33)
-// and SecureChannelStatusCode.Busy
-// (types/src/protocol/definitions/secure-channel.ts:65-79).
-const (
-	generalStatusBusy       uint16 = 8
-	secureChannelStatusBusy uint16 = 4
-)
-
 // kickOrigin says who kicked the connection process — matter.js KickOrigin
 // (PeerConnection.ts:49-55).
 type kickOrigin int
@@ -1788,7 +1779,7 @@ func classifyError(err error, timing Timing, rand func() float64, deleteRecord f
 			// delayAfterNetworkError) (PeerConnection.ts:748 at db91886c).
 			busy, _ := busyDelayOf(err)
 			return busy + jitterOf(timing, rand), true, "busy"
-		case r.ProtocolCode == mrp.SCStatusProtocolNoSharedTrustRoots && deleteRecord():
+		case mrp.SecureChannelStatusCode(r.Protocol) == mrp.SecureChannelStatusNoSharedTrustRoots && deleteRecord():
 			return 0, false, "resumption"
 		default:
 			return timing.DelayAfterPeerError, true, "peer"
@@ -1802,8 +1793,8 @@ func classifyError(err error, timing Timing, rand func() float64, deleteRecord f
 
 // isBusy reports whether r is a Busy status report carrying the peer's
 // minimum wait.
-func isBusy(r exchange.StatusReport) bool {
-	return r.GeneralCode == generalStatusBusy && r.ProtocolCode == secureChannelStatusBusy && len(r.ProtocolData) == 2
+func isBusy(r mrp.StatusReport) bool {
+	return r.General == mrp.GeneralStatusBusy && mrp.SecureChannelStatusCode(r.Protocol) == mrp.SecureChannelStatusBusy && len(r.Data) == 2
 }
 
 // busyDelayOf is the minimum wait a Busy status report asks for — matter.js
@@ -1815,7 +1806,7 @@ func busyDelayOf(err error) (time.Duration, bool) {
 	if !errors.As(err, &sre) || !isBusy(sre.Report) {
 		return 0, false
 	}
-	return time.Duration(binary.LittleEndian.Uint16(sre.Report.ProtocolData)) * time.Millisecond, true
+	return time.Duration(binary.LittleEndian.Uint16(sre.Report.Data)) * time.Millisecond, true
 }
 
 // deleteResumptionRecord forgets the peer's resumption record and reports

@@ -27,8 +27,8 @@ func isSuccess(d []byte) bool {
 	if !ok || opcode != mrp.SCOpcodeStatusReport {
 		return false
 	}
-	r, ok := exchange.DecodeStatusReport(payload)
-	return ok && r.GeneralCode == mrp.SCStatusGeneralSuccess && r.ProtocolCode == mrp.SCStatusProtocolSessionEstablishmentSuccess
+	r, ok := mrp.DecodeStatusReport(payload)
+	return ok && r.General == mrp.GeneralStatusSuccess && mrp.SecureChannelStatusCode(r.Protocol) == mrp.SecureChannelStatusSuccess
 }
 
 // TestCASEServerResponderSessionEstablishing: the CASE responder's session
@@ -214,7 +214,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 					s.Close()
 				}
 			case mrp.SCOpcodeStatusReport:
-				if sr, ok := exchange.DecodeStatusReport(payload); ok && sr.GeneralCode == mrp.SCStatusGeneralFailure {
+				if sr, ok := mrp.DecodeStatusReport(payload); ok && sr.General == mrp.GeneralStatusFailure {
 					reported <- struct{}{}
 				}
 			}
@@ -227,7 +227,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		case <-ctx.Done():
 			t.Fatalf("no failure reported; reports %+v", r.serverRec.unsecuredStatusReports())
 		}
-		if n := statusCount(r.serverRec.unsecuredStatusReports(), mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolInvalidParameter); n != 1 {
+		if n := statusCount(r.serverRec.unsecuredStatusReports(), mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); n != 1 {
 			t.Fatalf("%d InvalidParam reports; reports %+v", n, r.serverRec.unsecuredStatusReports())
 		}
 		if len(r.sessions) != 0 {

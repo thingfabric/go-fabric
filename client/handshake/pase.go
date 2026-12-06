@@ -92,7 +92,7 @@ func PASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, passcod
 	}
 	s, err := pairPASE(ctx, mgr, us, x, passcode, opts)
 	if err != nil && reportsFailureToPeer(x, err) {
-		if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.SCStatusGeneralFailure, statusInvalidParam); serr != nil {
+		if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
 			log.Debug("matter.controller.pase.invalid_param_failed", slog.Any("err", serr))
 		}
 	}

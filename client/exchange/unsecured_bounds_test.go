@@ -216,11 +216,11 @@ func expectBusy(t *testing.T, d decoded, waitMS uint16) {
 	if d.proto.Opcode != mrp.SCOpcodeStatusReport || !d.proto.HasAck || d.proto.Initiator {
 		t.Fatalf("answer %+v, want a StatusReport acknowledging the Sigma1", d.proto)
 	}
-	r, ok := DecodeStatusReport(d.payload)
-	if !ok || r.GeneralCode != 8 || r.ProtocolID != uint32(mrp.SecureChannelProtocolID) || r.ProtocolCode != 4 || len(r.ProtocolData) != 2 {
+	r, ok := mrp.DecodeStatusReport(d.payload)
+	if !ok || r.General != 8 || r.ProtocolID != mrp.SecureChannelProtocolID || r.Protocol != 4 || len(r.Data) != 2 {
 		t.Fatalf("report %+v, want Busy with a 16-bit minimum wait time", r)
 	}
-	if got := uint16(r.ProtocolData[0]) | uint16(r.ProtocolData[1])<<8; got != waitMS {
+	if got := uint16(r.Data[0]) | uint16(r.Data[1])<<8; got != waitMS {
 		t.Fatalf("minimum wait time %d ms, want %d", got, waitMS)
 	}
 }
@@ -331,7 +331,7 @@ func TestSigma1AfterTheHandlerEndedIsServed(t *testing.T) {
 				// retransmissions.
 				ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
 				defer cancel()
-				_ = x.Send(ctx, mrp.SCOpcodeStatusReport, StatusReport{GeneralCode: mrp.SCStatusGeneralFailure, ProtocolID: uint32(mrp.SecureChannelProtocolID)}.Encode(), SendOptions{})
+				_ = x.Send(ctx, mrp.SCOpcodeStatusReport, mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: mrp.SecureChannelProtocolID}.Encode(), SendOptions{})
 			}
 		})
 		unsecuredRequest(m, 0xCCCC, 1, 0x6600, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, []byte{0x15, 0x18})

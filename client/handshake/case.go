@@ -132,7 +132,7 @@ func CASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, fabric 
 	s, rec, resumed, err := c.pair(ctx)
 	if err != nil {
 		if ctx.Err() == nil && reportsFailureToPeer(x, err) {
-			if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.SCStatusGeneralFailure, statusInvalidParam); serr != nil {
+			if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
 				log.Debug("matter.controller.case.invalid_param_failed", slog.Any("err", serr))
 			}
 		}
@@ -278,7 +278,7 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 	rec.SessionParameters = s.Parameters()
 	// The session is registered before Success goes out; a failure to
 	// send Success leaves it valid (:220-233).
-	if err := sendStatus(context.WithoutCancel(ctx), c.x, mrp.SCStatusGeneralSuccess, mrp.SCStatusProtocolSessionEstablishmentSuccess); err != nil {
+	if err := sendStatus(context.WithoutCancel(ctx), c.x, mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess); err != nil {
 		c.log.Info("matter.controller.case.resume_success_failed", slog.Any("err", err))
 	}
 	return s, rec, nil

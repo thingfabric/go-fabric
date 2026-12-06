@@ -249,8 +249,8 @@ func TestPeerConnectionSocketOwnershipParity(t *testing.T) {
 			connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
 			ch := <-dialed
 			s := h.sigma1(t, addr1)
-			h.replyOn(ch, s, mrp.SCOpcodeStatusReport, exchange.StatusReport{
-				GeneralCode: mrp.SCStatusGeneralFailure, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: mrp.SCStatusProtocolInvalidParameter,
+			h.replyOn(ch, s, mrp.SCOpcodeStatusReport, mrp.StatusReport{
+				General: mrp.GeneralStatusFailure, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusInvalidParam),
 			}.Encode())
 			select {
 			case <-ch.Closed():

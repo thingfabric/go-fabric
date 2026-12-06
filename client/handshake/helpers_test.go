@@ -95,10 +95,10 @@ func (r *recorder) setHook(f func([]byte)) {
 // unsecuredStatusReports returns the Secure Channel StatusReports the
 // manager sent on the unsecured session, a retransmission (the same
 // message counter) once.
-func (r *recorder) unsecuredStatusReports() []exchange.StatusReport {
+func (r *recorder) unsecuredStatusReports() []mrp.StatusReport {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var out []exchange.StatusReport
+	var out []mrp.StatusReport
 	seen := map[uint32]bool{}
 	for _, d := range r.sent {
 		opcode, payload, ok := unsecuredMessage(d)
@@ -110,7 +110,7 @@ func (r *recorder) unsecuredStatusReports() []exchange.StatusReport {
 			continue
 		}
 		seen[uint32(hdr.MessageCounter)] = true
-		if sr, ok := exchange.DecodeStatusReport(payload); ok {
+		if sr, ok := mrp.DecodeStatusReport(payload); ok {
 			out = append(out, sr)
 		}
 	}
@@ -201,10 +201,10 @@ func readNodeLabel(t *testing.T, m *exchange.Manager, s *exchange.Session) {
 }
 
 // invalidParams counts the StatusReports (Failure, InvalidParam) sent.
-func invalidParams(reports []exchange.StatusReport) int {
+func invalidParams(reports []mrp.StatusReport) int {
 	n := 0
 	for _, r := range reports {
-		if r.GeneralCode == mrp.SCStatusGeneralFailure && r.ProtocolCode == mrp.SCStatusProtocolInvalidParameter {
+		if r.General == mrp.GeneralStatusFailure && mrp.SecureChannelStatusCode(r.Protocol) == mrp.SecureChannelStatusInvalidParam {
 			n++
 		}
 	}

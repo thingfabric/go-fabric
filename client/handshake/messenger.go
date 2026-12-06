@@ -38,9 +38,6 @@ const (
 	DefaultNormalProcessingTime  = 2 * time.Second
 )
 
-// statusInvalidParam is the Secure Channel protocol code INVALID_PARAMETER.
-const statusInvalidParam = mrp.SCStatusProtocolInvalidParameter
-
 // nextMessage waits for the next message on x and checks it: a
 // StatusReport that is not Success is a [*exchange.StatusReportError],
 // any other message than want an [ErrUnexpectedData]. Mirrors matter.js
@@ -69,8 +66,8 @@ func checkStatus(msg *exchange.Message) error {
 
 // sendStatus sends a reliable Secure Channel StatusReport — matter.js
 // SecureChannelMessenger.ts:170-176, :209-232 (sendError, sendSuccess).
-func sendStatus(ctx context.Context, x *exchange.Exchange, general, code uint16) error {
-	report := exchange.StatusReport{GeneralCode: general, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: code}
+func sendStatus(ctx context.Context, x *exchange.Exchange, general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode) error {
+	report := mrp.StatusReport{General: general, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code)}
 	return x.Send(ctx, mrp.SCOpcodeStatusReport, report.Encode(), exchange.SendOptions{})
 }
 

@@ -82,7 +82,7 @@ func (h *heldSigma1) of(t *testing.T, to string) unsecured {
 
 // busy answers u, sent to addr, with a Busy of d.
 func (r *rig507) busy(u unsecured, addr string, d time.Duration) {
-	r.status(u, addr, generalStatusBusy, secureChannelStatusBusy, busyData(uint16(d/time.Millisecond)))
+	r.status(u, addr, mrp.GeneralStatusBusy, mrp.SecureChannelStatusBusy, busyData(uint16(d/time.Millisecond)))
 	synctest.Wait()
 }
 
@@ -172,9 +172,9 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 			mu.Lock()
 			ch1 := channels[addr1]
 			mu.Unlock()
-			busy := exchange.StatusReport{
-				GeneralCode: generalStatusBusy, ProtocolID: uint32(mrp.SecureChannelProtocolID),
-				ProtocolCode: secureChannelStatusBusy, ProtocolData: busyData(10000),
+			busy := mrp.StatusReport{
+				General: mrp.GeneralStatusBusy, ProtocolID: mrp.SecureChannelProtocolID,
+				Protocol: uint16(mrp.SecureChannelStatusBusy), Data: busyData(10000),
 			}
 			r.replyOn(ch1, held.of(t, addr1), mrp.SCOpcodeStatusReport, busy.Encode())
 			synctest.Wait()

@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -54,7 +53,7 @@ func TestPasePairingPBKDFIterationsFromTheResponder(t *testing.T) {
 	t.Run("does not call onPbkdfParamResponse when the responder does not answer", func(t *testing.T) {
 		t.Parallel()
 		// No PBKDFParamResponse: the responder fails the exchange instead.
-		failure := exchange.StatusReport{GeneralCode: mrp.SCStatusGeneralFailure, ProtocolCode: mrp.SCStatusProtocolInvalidParameter}.Encode()
+		failure := mrp.StatusReport{General: mrp.GeneralStatusFailure, Protocol: uint16(mrp.SecureChannelStatusInvalidParam)}.Encode()
 		calls, err := pasePairingCallbacks(t, func(opcode uint8, _ []byte) (reply, bool) {
 			if opcode == mrp.SCOpcodePBKDFParamRequest {
 				return reply{mrp.SCOpcodeStatusReport, failure}, true

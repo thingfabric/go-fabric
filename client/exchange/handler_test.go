@@ -256,8 +256,8 @@ func TestPBKDFParamRequestIsRefused(t *testing.T) {
 		if d.proto.Opcode != mrp.SCOpcodeStatusReport || d.hdr.DestNodeID != 0xAAAA || !d.proto.HasAck || d.proto.AckCounter != 5 || !d.proto.NeedsAck {
 			t.Fatalf("refusal %+v / %+v", d.hdr, d.proto)
 		}
-		r, ok := DecodeStatusReport(d.payload)
-		if !ok || r.GeneralCode != mrp.SCStatusGeneralFailure || r.ProtocolCode != mrp.SCStatusProtocolInvalidParameter {
+		r, ok := mrp.DecodeStatusReport(d.payload)
+		if !ok || r.General != mrp.GeneralStatusFailure || mrp.SecureChannelStatusCode(r.Protocol) != mrp.SecureChannelStatusInvalidParam {
 			t.Fatalf("status %+v", r)
 		}
 		hdr := message.Header{MessageCounter: 6, HasSourceNodeID: true, SourceNodeID: 0xAAAA}

@@ -76,8 +76,8 @@ func TestCASEInitiatorReceivesTheResponderMessageBeforeSuccess(t *testing.T) {
 			}
 			responder = uint16(s2.ResponderSessionID)
 		case mrp.SCOpcodeStatusReport:
-			sr, ok := exchange.DecodeStatusReport(payload)
-			if !ok || sr.ProtocolCode != mrp.SCStatusProtocolSessionEstablishmentSuccess {
+			sr, ok := mrp.DecodeStatusReport(payload)
+			if !ok || mrp.SecureChannelStatusCode(sr.Protocol) != mrp.SecureChannelStatusSuccess {
 				return
 			}
 			once.Do(func() {
@@ -148,7 +148,7 @@ func TestCASEInitiatorClosesTheEstablishingSessionWithoutSuccess(t *testing.T) {
 	})
 	r.serverRec.setRefuse(func(d []byte) error {
 		if opcode, payload, ok := unsecuredMessage(d); ok && opcode == mrp.SCOpcodeStatusReport {
-			if sr, ok := exchange.DecodeStatusReport(payload); ok && sr.ProtocolCode == mrp.SCStatusProtocolSessionEstablishmentSuccess {
+			if sr, ok := mrp.DecodeStatusReport(payload); ok && mrp.SecureChannelStatusCode(sr.Protocol) == mrp.SecureChannelStatusSuccess {
 				return errRefused
 			}
 		}

@@ -717,10 +717,10 @@ func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	s.mu.Unlock()
 	if s.secure != nil && !s.IsPeerLost() {
 		if x, err := m.Initiate(s, mrp.SecureChannelProtocolID, Options{}); err == nil {
-			report := StatusReport{
-				GeneralCode:  mrp.SCStatusGeneralSuccess,
-				ProtocolID:   uint32(mrp.SecureChannelProtocolID),
-				ProtocolCode: statusCloseSession,
+			report := mrp.StatusReport{
+				General:    mrp.GeneralStatusSuccess,
+				ProtocolID: mrp.SecureChannelProtocolID,
+				Protocol:   uint16(mrp.SecureChannelStatusCloseSession),
 			}
 			if err := x.Send(ctx, mrp.SCOpcodeStatusReport, report.Encode(), SendOptions{SuppressAck: true}); err != nil {
 				m.log.Debug("matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.Any("err", err))
@@ -730,10 +730,6 @@ func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	}
 	s.Close()
 }
-
-// statusCloseSession is the Secure Channel protocol code CloseSession
-// (Matter §4.10.1.3).
-const statusCloseSession uint16 = 0x0003
 
 // Close closes every exchange and session without telling the peers and
 // waits for the goroutines the manager started: [Manager.Shutdown] without
@@ -1384,16 +1380,6 @@ func (m *Manager) dispatch(s *Session, msg *Message, h ProtocolHandler) (release
 	return false
 }
 
-// Secure Channel status codes of a Busy answer: matter.js
-// GeneralStatusCode.Busy (packages/types/src/protocol/definitions/general.ts:33
-// at db91886c) and SecureChannelStatusCode.Busy
-// (packages/types/src/protocol/definitions/secure-channel.ts:65-79), the
-// codes client/peer reads.
-const (
-	generalStatusBusy       uint16 = 8
-	secureChannelStatusBusy uint16 = 4
-)
-
 // busyDefaultWait is the minimum wait time of a Busy answer while the
 // running handshake has not sent its Sigma2 — connectedhomeip's
 // (src/protocols/secure_channel/CASEServer.cpp:116-120 at 6170af84).
@@ -1468,7 +1454,7 @@ func (m *Manager) sendBusy(x *Exchange, _ *Message) {
 	x.mu.Unlock()
 	var data [2]byte
 	binary.LittleEndian.PutUint16(data[:], wait)
-	report := StatusReport{GeneralCode: generalStatusBusy, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: secureChannelStatusBusy, ProtocolData: data[:]}
+	report := mrp.StatusReport{General: mrp.GeneralStatusBusy, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusBusy), Data: data[:]}
 	if err := x.Send(context.Background(), mrp.SCOpcodeStatusReport, report.Encode(), SendOptions{}); err != nil {
 		m.log.Debug("matter.controller.busy_answer_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))
 	}
@@ -1480,7 +1466,7 @@ func (m *Manager) sendBusy(x *Exchange, _ *Message) {
 // :170-172, a reliable StatusReport with general code Failure), then the
 // exchange closes.
 func (m *Manager) refusePASE(x *Exchange, _ *Message) {
-	report := StatusReport{GeneralCode: mrp.SCStatusGeneralFailure, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: mrp.SCStatusProtocolInvalidParameter}
+	report := mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusInvalidParam)}
 	if err := x.Send(context.Background(), mrp.SCOpcodeStatusReport, report.Encode(), SendOptions{}); err != nil {
 		m.log.Debug("matter.controller.pase_refusal_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))
 	}
@@ -1735,11 +1721,11 @@ func (m *Manager) acceptAs(s *Session, msg *Message, countHandshake bool) *Excha
 func (m *Manager) handleSecureChannel(x *Exchange, msg *Message) {
 	switch {
 	case msg.Opcode == mrp.SCOpcodeStatusReport:
-		r, ok := DecodeStatusReport(msg.Payload)
-		if !ok || r.GeneralCode != mrp.SCStatusGeneralSuccess || r.ProtocolCode != statusCloseSession {
+		r, ok := mrp.DecodeStatusReport(msg.Payload)
+		if !ok || r.General != mrp.GeneralStatusSuccess || mrp.SecureChannelStatusCode(r.Protocol) != mrp.SecureChannelStatusCloseSession {
 			m.log.Debug("matter.controller.secure_channel.ignored_status",
 				slog.Int("session_id", int(x.session.id)), slog.Int("exchange_id", int(x.id)),
-				slog.Int("general_code", int(r.GeneralCode)), slog.Int("protocol_code", int(r.ProtocolCode)))
+				slog.Int("general_code", int(r.General)), slog.Int("protocol_code", int(r.Protocol)))
 			x.Close()
 			return
 		}

@@ -147,8 +147,8 @@ func (h *harness) reply(to unsecured, from string, opcode uint8, payload []byte)
 }
 
 // status answers a Sigma1 with a StatusReport.
-func (h *harness) status(to unsecured, from string, general, code uint16, data []byte) {
-	r := exchange.StatusReport{GeneralCode: general, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: code, ProtocolData: data}
+func (h *harness) status(to unsecured, from string, general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode, data []byte) {
+	r := mrp.StatusReport{General: general, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code), Data: data}
 	h.reply(to, from, mrp.SCOpcodeStatusReport, r.Encode())
 }
 

@@ -451,7 +451,7 @@ func TestIssue507_BusyNodeAcrossFlips(t *testing.T) {
 		r := newRig507(t)
 		r.respond = func(u unsecured, to string) {
 			if to == addr1 {
-				r.status(u, addr1, generalStatusBusy, secureChannelStatusBusy, busyData(65535))
+				r.status(u, addr1, mrp.GeneralStatusBusy, mrp.SecureChannelStatusBusy, busyData(65535))
 			}
 		}
 		p := r.peer(i507Host)

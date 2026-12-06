@@ -163,10 +163,10 @@ func ping(t *testing.T, m *exchange.Manager, s *exchange.Session) {
 	}
 }
 
-func statusCount(reports []exchange.StatusReport, general, code uint16) int {
+func statusCount(reports []mrp.StatusReport, general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode) int {
 	n := 0
 	for _, r := range reports {
-		if r.GeneralCode == general && r.ProtocolCode == code {
+		if r.General == general && mrp.SecureChannelStatusCode(r.Protocol) == code {
 			n++
 		}
 	}
@@ -258,10 +258,10 @@ func TestCASEServerUnknownFabric(t *testing.T) {
 	defer cancel()
 	_, _, err := r.open(ctx, fabricOf(t, other, testNodeID, 1))
 	var se *exchange.StatusReportError
-	if !errors.As(err, &se) || se.Report.ProtocolCode != mrp.SCStatusProtocolNoSharedTrustRoots {
+	if !errors.As(err, &se) || mrp.SecureChannelStatusCode(se.Report.Protocol) != mrp.SecureChannelStatusNoSharedTrustRoots {
 		t.Fatalf("CASE to a foreign fabric = %v, want NoSharedTrustRoots", err)
 	}
-	if n := statusCount(r.serverRec.unsecuredStatusReports(), mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolNoSharedTrustRoots); n != 1 {
+	if n := statusCount(r.serverRec.unsecuredStatusReports(), mrp.GeneralStatusFailure, mrp.SecureChannelStatusNoSharedTrustRoots); n != 1 {
 		t.Fatalf("%d NoSharedTrustRoots reports sent, want 1", n)
 	}
 }
@@ -293,7 +293,7 @@ func TestCASEServerStatusReportThatCannotLeave(t *testing.T) {
 		t.Fatal("no StatusReport was refused: the test did not run the path it names")
 	}
 	var se *exchange.StatusReportError
-	if !errors.As(err, &se) || se.Report.ProtocolCode != mrp.SCStatusProtocolNoSharedTrustRoots {
+	if !errors.As(err, &se) || mrp.SecureChannelStatusCode(se.Report.Protocol) != mrp.SecureChannelStatusNoSharedTrustRoots {
 		t.Fatalf("CASE to a foreign fabric after a refused StatusReport = %v, want NoSharedTrustRoots", err)
 	}
 }
@@ -315,7 +315,7 @@ func TestCASEServerBadSigma3(t *testing.T) {
 	defer cancel()
 	_, _, err = r.open(ctx, bad)
 	var se *exchange.StatusReportError
-	if !errors.As(err, &se) || se.Report.ProtocolCode != mrp.SCStatusProtocolInvalidParameter {
+	if !errors.As(err, &se) || mrp.SecureChannelStatusCode(se.Report.Protocol) != mrp.SecureChannelStatusInvalidParam {
 		t.Fatalf("CASE with a forged Sigma3 = %v, want InvalidParam", err)
 	}
 	if n := invalidParams(r.serverRec.unsecuredStatusReports()); n != 1 {
@@ -445,8 +445,8 @@ func TestCASEServerResumptionPairRequired(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, ok := exchange.DecodeStatusReport(msg.Payload)
-	if msg.Opcode != mrp.SCOpcodeStatusReport || !ok || report.ProtocolCode != mrp.SCStatusProtocolInvalidParameter {
+	report, ok := mrp.DecodeStatusReport(msg.Payload)
+	if msg.Opcode != mrp.SCOpcodeStatusReport || !ok || mrp.SecureChannelStatusCode(report.Protocol) != mrp.SecureChannelStatusInvalidParam {
 		t.Fatalf("answer 0x%02X %+v, want InvalidParam", msg.Opcode, report)
 	}
 }

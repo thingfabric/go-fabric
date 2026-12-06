@@ -701,8 +701,8 @@ func TestCloseSessionSendsCloseSession(t *testing.T) {
 		x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 		m.CloseSession(context.Background(), s)
 		out := p.decode(t, conn.next(t).bytes)
-		r, ok := DecodeStatusReport(out.payload)
-		if !ok || out.proto.Opcode != mrp.SCOpcodeStatusReport || out.proto.NeedsAck || r.GeneralCode != 0 || r.ProtocolCode != 3 || r.ProtocolID != 0 {
+		r, ok := mrp.DecodeStatusReport(out.payload)
+		if !ok || out.proto.Opcode != mrp.SCOpcodeStatusReport || out.proto.NeedsAck || r.General != 0 || r.Protocol != 3 || r.ProtocolID != 0 {
 			t.Fatalf("CloseSession %+v %+v", out.proto, r)
 		}
 		if _, err := x.Next(context.Background(), ReceiveOptions{}); !errors.Is(err, ErrSessionClosed) {
