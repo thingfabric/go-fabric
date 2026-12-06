@@ -66,7 +66,7 @@ func (p *pipelinePeer) send(opcode uint8, exchangeID datatype.ExchangeID, payloa
 	if ack != nil {
 		proto.HasAck, proto.AckCounter = true, *ack
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...)
+	datagram := append(headerBytes(hdr), headerBytes(proto)...)
 	datagram = append(datagram, payload...)
 	return p.b.dispatch(context.Background(), datagram, p.conn.LocalAddr())
 }
@@ -218,7 +218,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 				Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1,
 				ExchangeID: datatype.ExchangeID(0x8000 + sent), ProtocolID: mrp.SecureChannelProtocolID,
 			}
-			datagram := append(hdr.Marshal(), proto.Marshal()...)
+			datagram := append(headerBytes(hdr), headerBytes(proto)...)
 			datagram = append(datagram, strangerSigma1()...)
 			if err := r.b.dispatch(context.Background(), datagram, flooder.LocalAddr()); err != nil {
 				t.Fatalf("Sigma1 %d of the flood: %v", sent, err)
@@ -406,7 +406,7 @@ func TestPipelinePeerSkipsAStrayDatagram(t *testing.T) {
 		// A secure-session header and a body as a ciphertext would be: read
 		// as a protocol header, its exchange flags carry the SX bit and a
 		// length beyond the datagram.
-		stray := append((&message.Header{SessionID: 0x1234, MessageCounter: 7}).Marshal(), 0x08|0x01, 0x40, 0x34, 0x12, 0x00, 0x00, 0xFF, 0xFF, 0xAA, 0xBB)
+		stray := append(headerBytes(message.Header{SessionID: 0x1234, MessageCounter: 7}), 0x08|0x01, 0x40, 0x34, 0x12, 0x00, 0x00, 0xFF, 0xFF, 0xAA, 0xBB)
 		if _, err := other.WriteToUDP(stray, p.conn.LocalAddr().(*net.UDPAddr)); err != nil {
 			t.Fatal(err)
 		}

@@ -81,11 +81,11 @@ func dispatchBDXFrom(ctx context.Context, t *testing.T, dev *resumeDevice, peer 
 		NeedsAck: true, HasAck: ack != 0, AckCounter: datatype.MessageCounter(ack),
 	}
 	hdr := message.Header{SessionID: peerSID}
-	enc, err := sess.Encrypt(&hdr, hdr.NonceSecurityFlags(), append(proto.Marshal(), payload...))
+	enc, err := sess.Encrypt(&hdr, hdr.NonceSecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatalf("peer encrypt: %v", err)
 	}
-	return dev.br.dispatch(ctx, append(hdr.Marshal(), enc.Ciphertext...), peer.addr)
+	return dev.br.dispatch(ctx, append(headerBytes(hdr), enc.Ciphertext...), peer.addr)
 }
 
 // pendingOnBDXExchange is the counter of the device's message on exchange

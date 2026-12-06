@@ -126,8 +126,14 @@ func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode uint8, payload []byte) 
 		HasSourceNodeID: true,
 		SourceNodeID:    uint64(ephemeral),
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...) //nolint:gocritic // single-allocation join
-	datagram = append(datagram, payload...)
+	body, err := payloadBytes(proto, payload)
+	if err != nil {
+		return err
+	}
+	datagram, err := packetBytes(hdr, body)
+	if err != nil {
+		return err
+	}
 	return listener.Send(addr, datagram)
 }
 

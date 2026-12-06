@@ -34,8 +34,10 @@ import (
 // UDP handler (which has no error channel); the bridge logs them and
 // drops the reply, leaving the commissioner to retry per MRP.
 var (
-	// ErrReplyEncode wraps any TLV-encoding failure when assembling
-	// the response payload.
+	// ErrReplyEncode wraps any encoding failure when assembling the
+	// response: a TLV failure of the payload, or a message or protocol
+	// header the encoder refuses ([message.Header.MarshalPacket],
+	// [message.ProtocolHeader.MarshalPayload]).
 	ErrReplyEncode = errors.New("bridge: encode")
 	// ErrReplyEncrypt wraps any AES-CCM seal failure when sealing the
 	// response for an encrypted session.
@@ -277,12 +279,13 @@ func (b *Bridge) sendReplyTimed(
 	if usesMRP {
 		respProto.AckCounter = requestHdr.MessageCounter
 	}
-	protoBytes := respProto.Marshal()
-
 	// Body = ProtocolHeader || responsePayload. Encryption (when
 	// enabled) seals the body with the request's MessageHeader as
 	// AAD; for unsecured the body is shipped verbatim.
-	body := append(protoBytes, responsePayload...) //nolint:gocritic // small, single-allocation join
+	body, err := payloadBytes(respProto, responsePayload)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrReplyEncode, err)
+	}
 
 	respHdr := unicastReplyHeader(requestHdr)
 
@@ -290,8 +293,10 @@ func (b *Bridge) sendReplyTimed(
 		respHdr.SessionID = 0
 		counter := b.nextUnsecuredCounter()
 		respHdr.MessageCounter = counter
-		hdrBytes := respHdr.Marshal()
-		datagram := append(hdrBytes, body...) //nolint:gocritic // single-allocation join
+		datagram, err := packetBytes(respHdr, body)
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrReplyEncode, err)
+		}
 		// Tracked before it is sent: the peer's ack can arrive (and be
 		// handled on another goroutine) before Send returns, and an ack
 		// for an untracked message is lost — the message then goes out
@@ -334,10 +339,10 @@ func (b *Bridge) sendReplyTimed(
 	// counter; read it back so the retransmit tracker stores the
 	// canonical value the peer will see.
 	counter := respHdr.MessageCounter
-	hdrBytes := respHdr.Marshal()
-	datagram := make([]byte, 0, len(hdrBytes)+len(enc.Ciphertext))
-	datagram = append(datagram, hdrBytes...)
-	datagram = append(datagram, enc.Ciphertext...)
+	datagram, err := packetBytes(respHdr, enc.Ciphertext)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrReplyEncode, err)
+	}
 	// Tracked before it is sent, for the reason above — and not sent at
 	// all while an earlier message of the exchange waits for its
 	// acknowledgement ([outboundReliableTracker.TrackOnExchange]; hs 4b).

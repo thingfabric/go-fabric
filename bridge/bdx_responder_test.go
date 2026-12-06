@@ -159,7 +159,7 @@ func TestBDXResponder_RefusedWithoutResponder(t *testing.T) {
 		if b.deliverRespondedBDX(context.Background(), &hdr, proto, init) {
 			t.Fatal("a bridge without a responder took a BDX exchange")
 		}
-		buf := buildDatagram(buildHeader(0, 3), proto.Marshal(), init)
+		buf := buildDatagram(buildHeader(0, 3), headerBytes(proto), init)
 		if err := b.dispatch(context.Background(), buf, nil); !errors.Is(err, ErrUnknownProtocol) {
 			t.Fatalf("dispatch = %v, want ErrUnknownProtocol", err)
 		}

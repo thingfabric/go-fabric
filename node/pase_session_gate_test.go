@@ -86,7 +86,7 @@ func pbkdfParamRequestAnswered(t *testing.T, addr string) bool {
 		Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodePBKDFParamRequest,
 		ExchangeID: 0x7777, ProtocolID: mrp.SecureChannelProtocolID,
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...)
+	datagram := append(headerBytes(hdr), headerBytes(proto)...)
 	datagram = append(datagram, req...)
 	if _, err := conn.WriteToUDP(datagram, device); err != nil {
 		t.Fatal(err)

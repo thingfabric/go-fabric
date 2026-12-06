@@ -3061,12 +3061,18 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 		ProtocolID: mrp.SecureChannelProtocolID,
 		NeedsAck:   false,
 	}
-	body := append(proto.Marshal(), mrp.EncodeStatusReport(
+	body, err := payloadBytes(proto, mrp.EncodeStatusReport(
 		mrp.SCStatusGeneralSuccess,
 		uint32(mrp.SecureChannelProtocolID),
 		scStatusProtocolCloseSession,
 		nil,
-	)...)
+	))
+	if err != nil {
+		b.logger.Debug("matter.tx.sc.close_session.encode",
+			slog.Int("session_id", int(sessionID)),
+			slog.Any("err", err))
+		return
+	}
 	// Stamp the peer's view of the SessionID so their inbound table
 	// resolves the session — see [Bridge.sendReply] for the rationale.
 	hdr := message.Header{SessionID: sess.PeerSessionID()}
@@ -3084,7 +3090,13 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 			slog.Any("err", err))
 		return
 	}
-	datagram := append(hdr.Marshal(), enc.Ciphertext...) //nolint:gocritic // single-allocation join
+	datagram, err := packetBytes(hdr, enc.Ciphertext)
+	if err != nil {
+		b.logger.Debug("matter.tx.sc.close_session.encode",
+			slog.Int("session_id", int(sessionID)),
+			slog.Any("err", err))
+		return
+	}
 	if err := b.sendRouted(listener, dst, sessionID, datagram); err != nil {
 		b.logger.Debug("matter.tx.sc.close_session.send",
 			slog.Int("session_id", int(sessionID)),

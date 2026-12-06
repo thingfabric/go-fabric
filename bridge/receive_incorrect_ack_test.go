@@ -48,10 +48,10 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 		payload := writeRequestBytes(t, im.WriteRequest{TimedRequest: true, Writes: []im.AttributeWrite{
 			{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
 		}})
-		wrong := message.ProtocolHeader{
+		wrong := headerBytes(message.ProtocolHeader{
 			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
 			NeedsAck: true, HasAck: true, AckCounter: datatype.MessageCounter(outstanding + 1),
-		}.Marshal()
+		})
 		datagram := secureTestDatagram(t, b, wrong, payload)
 		err := b.dispatch(context.Background(), datagram, p.conn.LocalAddr())
 		if !errors.Is(err, errIncorrectAck) {
@@ -80,10 +80,10 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 		}
 
 		// A standalone acknowledgement of another counter is ignored.
-		ack := message.ProtocolHeader{
+		ack := headerBytes(message.ProtocolHeader{
 			ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.StandaloneAckOpcode, ExchangeID: x, Initiator: true,
 			HasAck: true, AckCounter: datatype.MessageCounter(outstanding + 1),
-		}.Marshal()
+		})
 		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, ack, nil), p.conn.LocalAddr()); err != nil {
 			t.Fatalf("dispatch of a standalone ack of another counter: %v, want it passed on", err)
 		}
@@ -92,10 +92,10 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 		}
 
 		// The Write acknowledging the StatusResponse is processed.
-		right := message.ProtocolHeader{
+		right := headerBytes(message.ProtocolHeader{
 			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
 			NeedsAck: true, HasAck: true, AckCounter: datatype.MessageCounter(outstanding),
-		}.Marshal()
+		})
 		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, right, payload), p.conn.LocalAddr()); err != nil {
 			t.Fatalf("dispatch of the acknowledging Write: %v", err)
 		}
@@ -135,10 +135,10 @@ func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 		}
 		standalone := func(ex uint16, counter datatype.MessageCounter) {
 			t.Helper()
-			proto := message.ProtocolHeader{
+			proto := headerBytes(message.ProtocolHeader{
 				ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.StandaloneAckOpcode, ExchangeID: datatype.ExchangeID(ex), Initiator: true,
 				HasAck: true, AckCounter: counter,
-			}.Marshal()
+			})
 			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, nil), p.conn.LocalAddr()); err != nil {
 				t.Fatalf("dispatch of a standalone ack on %#x: %v", ex, err)
 			}

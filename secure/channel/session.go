@@ -234,8 +234,12 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 	// s.localNodeID so the peer's session-derived node id matches.
 	nonce := buildNonce(secFlags, counter, s.localNodeID)
 	// Outbound AAD binds to the header we are about to marshal onto the
-	// wire (matter.js encode uses encodePacketHeader for AAD).
-	aad := header.Marshal()
+	// wire: matter.js encode uses encodePacketHeader for AAD, which
+	// refuses a header it cannot encode (message.Header.MarshalPacket).
+	aad, err := header.MarshalPacket()
+	if err != nil {
+		return nil, fmt.Errorf("channel: %w", err)
+	}
 	encCipher := s.encCipher.Load()
 	if encCipher == nil {
 		return nil, ErrSessionInactive

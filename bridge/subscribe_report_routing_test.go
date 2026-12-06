@@ -88,13 +88,13 @@ func readOneIMDatagramFrom(t *testing.T, peerConn deadlineConn, from *net.UDPAdd
 func encryptIMFromPeer(t *testing.T, peerSess *channel.Session, localSessionID datatype.SessionID, proto message.ProtocolHeader, payload []byte) []byte {
 	t.Helper()
 	proto.ProtocolID = im.InteractionModelProtocolID
-	body := append(proto.Marshal(), payload...)
+	body := append(headerBytes(proto), payload...)
 	hdr := message.Header{SessionID: localSessionID}
 	enc, err := peerSess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return append(hdr.Marshal(), enc.Ciphertext...)
+	return append(headerBytes(hdr), enc.Ciphertext...)
 }
 
 // TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange pins

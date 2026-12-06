@@ -23,7 +23,7 @@ func TestHeaderRoundTripUnsecured(t *testing.T) {
 		HasSourceNodeID: true,
 		SourceNodeID:    0x0102030405060708,
 	}
-	wire := in.Marshal()
+	wire := in.marshal()
 	if len(wire) != 16 {
 		t.Fatalf("len(wire)=%d, want 16 (8 fixed + 8 src, no dst)", len(wire))
 	}
@@ -51,7 +51,7 @@ func TestHeaderWithSourceAndDestNodeID(t *testing.T) {
 		DestSize:        DestNodeID,
 		DestNodeID:      0x8899AABBCCDDEEFF,
 	}
-	wire := in.Marshal()
+	wire := in.marshal()
 	if len(wire) != 8+8+8 {
 		t.Fatalf("len(wire)=%d, want 24", len(wire))
 	}
@@ -79,7 +79,7 @@ func TestHeaderWithGroupDest(t *testing.T) {
 		DestSize:        DestGroup,
 		DestGroupID:     0xABCD,
 	}
-	wire := in.Marshal()
+	wire := in.marshal()
 	if len(wire) != 18 {
 		t.Fatalf("len(wire)=%d, want 18", len(wire))
 	}
@@ -105,7 +105,7 @@ func TestHeaderSecurityFlagsRoundTrip(t *testing.T) {
 		Privacy:         true,
 		HasExtension:    true,
 	}
-	wire := in.Marshal()
+	wire := in.marshal()
 	out, _, err := UnmarshalHeader(wire)
 	if err != nil {
 		t.Fatalf("err: %v", err)
@@ -133,7 +133,7 @@ func TestHeaderSecurityFlagsMatchesTheWireByte(t *testing.T) {
 			Control: true, HasExtension: true, MessageExtension: []byte{0xAB},
 		},
 	} {
-		if got, want := h.SecurityFlags(), h.Marshal()[3]; got != want {
+		if got, want := h.SecurityFlags(), h.marshal()[3]; got != want {
 			t.Errorf("%+v: SecurityFlags() = 0x%02X, wire byte 3 = 0x%02X", h, got, want)
 		}
 	}
@@ -148,7 +148,7 @@ func TestHeaderSecurityFlagsAfterDecode(t *testing.T) {
 	wire := Header{
 		MessageCounter: 1, SessionType: SessionGroup, HasSourceNodeID: true, DestSize: DestGroup,
 		Privacy: true, HasExtension: true,
-	}.Marshal()
+	}.marshal()
 	out, _, err := UnmarshalHeader(wire)
 	if err != nil {
 		t.Fatalf("err: %v", err)
@@ -162,7 +162,7 @@ func TestHeaderSecurityFlagsAfterDecode(t *testing.T) {
 // rejected on decode. Mirrors matter.js MessageCodec.ts decodeFixedHeader
 // ("Control Messages not supported").
 func TestHeaderRejectsControlMessage(t *testing.T) {
-	wire := Header{MessageCounter: 1}.Marshal()
+	wire := Header{MessageCounter: 1}.marshal()
 	wire[3] |= 0x40 // Control bit
 	_, _, err := UnmarshalHeader(wire)
 	if !errors.Is(err, ErrControlMessage) {
@@ -175,7 +175,7 @@ func TestHeaderRejectsControlMessage(t *testing.T) {
 // decodeFixedHeader ("Unsupported session type").
 func TestHeaderRejectsUnsupportedSessionType(t *testing.T) {
 	for _, st := range []byte{2, 3} {
-		wire := Header{MessageCounter: 1}.Marshal()
+		wire := Header{MessageCounter: 1}.marshal()
 		wire[3] = (wire[3] &^ 0x03) | st
 		_, _, err := UnmarshalHeader(wire)
 		if !errors.Is(err, ErrUnsupportedSessionType) {
@@ -194,7 +194,7 @@ func TestHeaderAADIsRawReceivedBytes(t *testing.T) {
 		HasSourceNodeID: true,
 		SourceNodeID:    0x1122334455667788,
 	}
-	wire := in.Marshal()
+	wire := in.marshal()
 	out, n, err := UnmarshalHeader(wire)
 	if err != nil {
 		t.Fatalf("Unmarshal: %v", err)
@@ -203,7 +203,7 @@ func TestHeaderAADIsRawReceivedBytes(t *testing.T) {
 		t.Fatalf("AAD = % X, want raw % X", out.AAD(), wire[:n])
 	}
 	// A header built in memory (Raw nil) falls back to Marshal.
-	if !bytes.Equal(in.AAD(), in.Marshal()) {
+	if !bytes.Equal(in.AAD(), in.marshal()) {
 		t.Fatalf("in-memory AAD must equal Marshal()")
 	}
 }
@@ -221,7 +221,7 @@ func TestHeaderTruncatedFlags(t *testing.T) {
 // a source but truncates before the 8 source bytes.
 func TestHeaderTruncatedSourceNodeID(t *testing.T) {
 	in := Header{HasSourceNodeID: true, SourceNodeID: 1}
-	wire := in.Marshal()
+	wire := in.marshal()
 	// Truncate to the first 8 bytes (loses source).
 	_, _, err := UnmarshalHeader(wire[:8])
 	if !errors.Is(err, ErrTruncated) {
@@ -232,7 +232,7 @@ func TestHeaderTruncatedSourceNodeID(t *testing.T) {
 // TestHeaderRejectsNonZeroVersion catches forward-incompatible
 // version bits.
 func TestHeaderRejectsNonZeroVersion(t *testing.T) {
-	wire := Header{}.Marshal()
+	wire := Header{}.marshal()
 	wire[0] |= 0x10 // bit 4 of version field
 	_, _, err := UnmarshalHeader(wire)
 	if !errors.Is(err, ErrUnsupportedVersion) {
@@ -243,7 +243,7 @@ func TestHeaderRejectsNonZeroVersion(t *testing.T) {
 // TestHeaderRejectsReservedDestSize catches the 0b11 reserved
 // DSIZ encoding.
 func TestHeaderRejectsReservedDestSize(t *testing.T) {
-	wire := Header{HasSourceNodeID: true, SourceNodeID: 1}.Marshal()
+	wire := Header{HasSourceNodeID: true, SourceNodeID: 1}.marshal()
 	wire[0] |= 0x03 // DSIZ = 0b11 (reserved)
 	_, _, err := UnmarshalHeader(wire)
 	if !errors.Is(err, ErrReservedDestSize) {
@@ -262,7 +262,7 @@ func TestProtocolHeaderRoundTripMinimum(t *testing.T) {
 		ExchangeID: 0xABCD,
 		ProtocolID: 0x0001,
 	}
-	wire := in.Marshal()
+	wire := in.marshal()
 	if len(wire) != 6 {
 		t.Fatalf("len(wire)=%d, want 6", len(wire))
 	}
@@ -286,7 +286,7 @@ func TestProtocolHeaderWithAckRoundTrip(t *testing.T) {
 		ProtocolID: 2,
 		AckCounter: 0xDEADBEEF,
 	}
-	wire := in.Marshal()
+	wire := in.marshal()
 	if len(wire) != 6+4 {
 		t.Fatalf("len(wire)=%d, want 10", len(wire))
 	}
@@ -319,7 +319,7 @@ var (
 // TestProtocolHeaderWithVendorEncodesWireOrder locks the encode side of a
 // vendor-specific protocol message against the fixture.
 func TestProtocolHeaderWithVendorEncodesWireOrder(t *testing.T) {
-	wire := vendorProtocolHeaderDecoded.Marshal()
+	wire := vendorProtocolHeaderDecoded.marshal()
 	if !bytes.Equal(wire, vendorProtocolHeaderFixture) {
 		t.Fatalf("wire = % X, want % X", wire, vendorProtocolHeaderFixture)
 	}
@@ -354,7 +354,7 @@ func TestProtocolHeaderTruncated(t *testing.T) {
 // bytes after the A flag is set.
 func TestProtocolHeaderTruncatedAckCounter(t *testing.T) {
 	in := ProtocolHeader{HasAck: true, AckCounter: 1, Opcode: 1, ProtocolID: 1}
-	wire := in.Marshal()
+	wire := in.marshal()
 	_, _, err := UnmarshalProtocolHeader(wire[:6]) // chop the ack-counter
 	if !errors.Is(err, ErrTruncated) {
 		t.Fatalf("err = %v, want ErrTruncated", err)
@@ -375,7 +375,7 @@ func TestHeaderMessageExtensionRoundTrip(t *testing.T) {
 		HasExtension:     true,
 		MessageExtension: []byte{0xDE, 0xAD, 0xBE, 0xEF},
 	}
-	wire := in.Marshal()
+	wire := in.marshal()
 	// 8 fixed + 8 source node id + 2 length prefix + 4 data.
 	if len(wire) != 8+8+2+4 {
 		t.Fatalf("len(wire)=%d, want 22", len(wire))
@@ -399,7 +399,7 @@ func TestHeaderMessageExtensionRoundTrip(t *testing.T) {
 func TestHeaderExtensionThenProtocolHeader(t *testing.T) {
 	hdr := Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 1, HasExtension: true, MessageExtension: []byte{0x01, 0x02}}
 	proto := ProtocolHeader{Opcode: 0x42, ExchangeID: 0x1234, ProtocolID: 0x0001}
-	frame := append(hdr.Marshal(), proto.Marshal()...)
+	frame := append(hdr.marshal(), proto.marshal()...)
 
 	out, n, err := UnmarshalHeader(frame)
 	if err != nil {
@@ -423,7 +423,7 @@ func TestHeaderExtensionThenProtocolHeader(t *testing.T) {
 // from matter.js MessageCodec.ts.
 func TestHeaderMessageExtensionLengthOverflow(t *testing.T) {
 	in := Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 1, HasExtension: true, MessageExtension: []byte{0xAA, 0xBB}}
-	wire := in.Marshal()
+	wire := in.marshal()
 	// Inflate the uint16 length prefix (immediately after the 8-byte fixed
 	// header and the 8-byte source node id) to exceed the 2 bytes that
 	// actually follow it.
@@ -439,7 +439,7 @@ func TestHeaderMessageExtensionLengthOverflow(t *testing.T) {
 // extension flag is set but which ends before the 2-byte length prefix.
 func TestHeaderMessageExtensionTruncatedLength(t *testing.T) {
 	in := Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 1, HasExtension: true}
-	wire := in.Marshal()
+	wire := in.marshal()
 	_, _, err := UnmarshalHeader(wire[:16]) // keep fixed header + source node id, drop the length prefix
 	if !errors.Is(err, ErrTruncated) {
 		t.Fatalf("err = %v, want ErrTruncated", err)
@@ -456,7 +456,7 @@ func TestProtocolHeaderSecuredExtensionRoundTrip(t *testing.T) {
 		HasSecuredExt:    true,
 		SecuredExtension: []byte{0x11, 0x22, 0x33},
 	}
-	wire := in.Marshal()
+	wire := in.marshal()
 	// 6 fixed + 2 length prefix + 3 data.
 	if len(wire) != 6+2+3 {
 		t.Fatalf("len(wire)=%d, want 11", len(wire))
@@ -477,7 +477,7 @@ func TestProtocolHeaderSecuredExtensionRoundTrip(t *testing.T) {
 // secured-extension length prefix.
 func TestProtocolHeaderSecuredExtensionLengthOverflow(t *testing.T) {
 	in := ProtocolHeader{Opcode: 1, ProtocolID: 1, HasSecuredExt: true, SecuredExtension: []byte{0x01}}
-	wire := in.Marshal()
+	wire := in.marshal()
 	// The length prefix sits right after the 6-byte fixed portion.
 	wire[6] = 0xFF
 	wire[7] = 0xFF
@@ -492,7 +492,7 @@ func TestProtocolHeaderSecuredExtensionLengthOverflow(t *testing.T) {
 // inside it has five bytes.
 func TestProtocolHeaderTruncatedVendorID(t *testing.T) {
 	in := ProtocolHeader{HasVendorID: true, VendorID: 1, Opcode: 1, ProtocolID: 1}
-	wire := in.Marshal()
+	wire := in.marshal()
 	_, _, err := UnmarshalProtocolHeader(wire[:5])
 	if !errors.Is(err, ErrTruncated) {
 		t.Fatalf("err = %v, want ErrTruncated", err)
@@ -504,7 +504,7 @@ func TestProtocolHeaderTruncatedVendorID(t *testing.T) {
 // fixed six-byte pre-check is satisfied, yet eight bytes are required.
 func TestProtocolHeaderTruncatedProtocolIDAfterVendor(t *testing.T) {
 	in := ProtocolHeader{HasVendorID: true, VendorID: 1, Opcode: 1, ProtocolID: 1}
-	wire := in.Marshal()
+	wire := in.marshal()
 	_, _, err := UnmarshalProtocolHeader(wire[:7])
 	if !errors.Is(err, ErrTruncated) {
 		t.Fatalf("err = %v, want ErrTruncated", err)
@@ -517,7 +517,7 @@ func TestProtocolHeaderTruncatedProtocolIDAfterVendor(t *testing.T) {
 func TestHeaderTruncatedDestNodeID(t *testing.T) {
 	t.Parallel()
 	in := Header{DestSize: DestNodeID, DestNodeID: 0x0011223344556677, MessageCounter: 1}
-	wire := in.Marshal()
+	wire := in.marshal()
 	// wire has 8 (base) + 8 (dest) = 16 bytes; truncate to 12 (only 4 dest bytes).
 	_, _, err := UnmarshalHeader(wire[:12])
 	if !errors.Is(err, ErrTruncated) {
@@ -534,7 +534,7 @@ func TestHeaderTruncatedDestGroup(t *testing.T) {
 		SessionType: SessionGroup, HasSourceNodeID: true, SourceNodeID: 5,
 		DestSize: DestGroup, DestGroupID: 0xABCD, MessageCounter: 1,
 	}
-	wire := in.Marshal()
+	wire := in.marshal()
 	// wire has 8 (base) + 8 (source) + 2 (dest group) = 18 bytes; truncate
 	// to 17 (only 1 dest byte).
 	_, _, err := UnmarshalHeader(wire[:17])
@@ -555,7 +555,7 @@ func TestProtocolHeaderWithSecuredExt(t *testing.T) {
 		ProtocolID:    0x0001,
 		HasSecuredExt: true,
 	}
-	wire := in.Marshal()
+	wire := in.marshal()
 	if len(wire) < 1 {
 		t.Fatal("empty wire output")
 	}
@@ -580,7 +580,7 @@ func TestSessionOrderKey(t *testing.T) {
 		if dst != nil {
 			h.DestSize, h.DestNodeID = DestNodeID, *dst
 		}
-		return h.Marshal()
+		return h.marshal()
 	}
 	a, b := uint64(0x1122334455667788), uint64(0x0102030405060708)
 	keyOf := func(buf []byte) uint32 {

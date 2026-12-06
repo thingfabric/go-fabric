@@ -40,12 +40,12 @@ func newHeardRig(t *testing.T) *heardRig {
 	const sid = datatype.SessionID(0x0E01)
 	keys := peerLossKeys(t)
 	// The device initiated the session: it seals with I2R, the peer with R2I.
-	if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(sid), true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, keys); err != nil {
+	if _, err := sessionseam.OpenAt(dev.sessions, sid, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, keys); err != nil {
 		t.Fatal(err)
 	}
 	peer, err := channel.New(channel.Config{
 		EncryptKey: keys.R2IKey[:], DecryptKey: keys.I2RKey[:],
-		LocalNodeID: datatype.NodeID(resumeCtrlNode), PeerNodeID: datatype.NodeID(resumeDeviceNode), PeerSessionID: datatype.SessionID(sid),
+		LocalNodeID: datatype.NodeID(resumeCtrlNode), PeerNodeID: datatype.NodeID(resumeDeviceNode), PeerSessionID: sid,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -60,13 +60,13 @@ func newHeardRig(t *testing.T) *heardRig {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ex.Close() })
-	if ex.sessionID != datatype.SessionID(sid) {
+	if ex.sessionID != sid {
 		t.Fatalf("exchange opened on session %#x, want %#x", ex.sessionID, sid)
 	}
 	if err := ex.Send(context.Background(), im.InteractionModelProtocolID, im.OpcodeInvokeRequest, []byte{0x15, 0x18}); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
-	return &heardRig{dev: dev, sid: datatype.SessionID(sid), peer: peer, peerAddr: peerAddr, ex: ex}
+	return &heardRig{dev: dev, sid: sid, peer: peer, peerAddr: peerAddr, ex: ex}
 }
 
 // lastSentCounter is the message counter of the exchange's last reliable
@@ -89,11 +89,11 @@ func (r *heardRig) standaloneAck(t *testing.T, counter datatype.MessageCounter) 
 		ExchangeID: r.ex.exchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	hdr := message.Header{SessionID: r.sid}
-	sealed, err := r.peer.Encrypt(&hdr, securityFlagsByte(&hdr), proto.Marshal())
+	sealed, err := r.peer.Encrypt(&hdr, securityFlagsByte(&hdr), headerBytes(proto))
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
-	r.dev.br.handleDatagram(append(hdr.Marshal(), sealed.Ciphertext...), r.peerAddr)
+	r.dev.br.handleDatagram(append(headerBytes(hdr), sealed.Ciphertext...), r.peerAddr)
 }
 
 // giveUp drives the exchange's outstanding message to exhaustion without

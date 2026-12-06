@@ -63,7 +63,7 @@ func TestCASEResponderEstablishment(t *testing.T) {
 			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
 			// The controller has not acknowledged the Success: the host was
 			// told at its first transmission.
-			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != datatype.SessionID(completedCaseSessionID) || !got[0].completed {
+			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != completedCaseSessionID || !got[0].completed {
 				t.Fatalf("completions %+v, want one for session %#x, completed", got, completedCaseSessionID)
 			}
 		})

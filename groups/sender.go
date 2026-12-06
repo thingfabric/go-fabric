@@ -355,7 +355,11 @@ func (s *Sender) encode(messageID datatype.MessageCounter, exchangeID datatype.E
 		SessionType: message.SessionGroup, Privacy: true,
 	}
 	ph := message.ProtocolHeader{Initiator: true, Opcode: opcode, ExchangeID: exchangeID, ProtocolID: protocol}
-	plain := append(ph.Marshal(), payload...)
+	plain, err := ph.MarshalPayload()
+	if err != nil {
+		return nil, err
+	}
+	plain = append(plain, payload...)
 	headerBytes, ciphertext, err := channel.EncryptGroup(s.key, s.nodeID, hdr, plain)
 	if err != nil {
 		return nil, err

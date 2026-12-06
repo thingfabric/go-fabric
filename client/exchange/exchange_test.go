@@ -55,7 +55,7 @@ func TestExchangeIDsAreConsecutiveAndIndexedApart(t *testing.T) {
 		p.counter++
 		hdr := message.Header{MessageCounter: p.counter, HasSourceNodeID: true, SourceNodeID: 0x5555}
 		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeStatusReport, ExchangeID: x1.ID(), ProtocolID: 0}
-		m.HandleDatagram(append(hdr.Marshal(), proto.Marshal()...), peerAddr)
+		m.HandleDatagram(append(headerBytes(hdr), headerBytes(proto)...), peerAddr)
 		ack := decodeUnsecured(t, conn.next(t).bytes)
 		if ack.proto.Opcode != mrp.StandaloneAckOpcode || ack.proto.Initiator || !ack.proto.HasAck || ack.proto.AckCounter != p.counter ||
 			ack.hdr.DestSize != message.DestNodeID || ack.hdr.DestNodeID != 0x5555 {
@@ -88,12 +88,12 @@ func TestUnsolicitedMessageWithoutAckIsDropped(t *testing.T) {
 		// An unsecured response for a session we do not have, and a secure
 		// message for an unknown session, are dropped.
 		hdr := message.Header{MessageCounter: 1, DestSize: message.DestNodeID, DestNodeID: 0x9999}
-		m.HandleDatagram(append(hdr.Marshal(), message.ProtocolHeader{NeedsAck: true}.Marshal()...), peerAddr)
+		m.HandleDatagram(append(headerBytes(hdr), headerBytes(message.ProtocolHeader{NeedsAck: true})...), peerAddr)
 		hdr = message.Header{SessionID: 0x3333, MessageCounter: 1}
-		m.HandleDatagram(append(hdr.Marshal(), 0, 0, 0, 0), peerAddr)
+		m.HandleDatagram(append(headerBytes(hdr), 0, 0, 0, 0), peerAddr)
 		m.HandleDatagram([]byte{0xFF}, peerAddr)
-		group := message.Header{SessionType: message.SessionGroup, DestSize: message.DestGroup, DestGroupID: 1, MessageCounter: 1}
-		m.HandleDatagram(group.Marshal(), peerAddr)
+		group := message.Header{SessionType: message.SessionGroup, DestSize: message.DestGroup, DestGroupID: 1, MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+		m.HandleDatagram(headerBytes(group), peerAddr)
 		conn.none(t)
 	})
 }

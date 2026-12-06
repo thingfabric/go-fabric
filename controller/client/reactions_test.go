@@ -242,11 +242,11 @@ func (sr *scriptedRegistry) sendOn(t *testing.T, ch *channel.Session, id uint16,
 	t.Helper()
 	sr.counter++
 	hdr := message.Header{SessionID: datatype.SessionID(id), MessageCounter: 0x100 + sr.counter}
-	sealed, err := ch.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
+	sealed, err := ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sr.mgr.HandleDatagram(append(hdr.Marshal(), sealed.Ciphertext...), peerAddr)
+	sr.mgr.HandleDatagram(append(headerBytes(hdr), sealed.Ciphertext...), peerAddr)
 }
 
 // TestReactionStartUp: Peers.#onStartUp — the sessions registered before

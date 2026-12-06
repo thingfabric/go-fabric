@@ -785,16 +785,19 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		proto.HasAck, proto.AckCounter = true, counter
 	}
 	e.protocol.CompareAndSwap(0, uint32(protocolID)+1)
-	body := append(proto.Marshal(), payload...) //nolint:gocritic // single-allocation join
-	hdr := message.Header{SessionID: e.sessionID}
-	if peerID := sess.PeerSessionID(); peerID != 0 {
-		hdr.SessionID = peerID
+	body, err := payloadBytes(proto, payload)
+	if err != nil {
+		return err
 	}
+	hdr := secureHeader(sess, e.sessionID)
 	enc, err := b.encryptSecureOutbound(sess, e.sessionID, &hdr, body)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrUnsolicitedEncrypt, err)
 	}
-	datagram := append(hdr.Marshal(), enc.Ciphertext...) //nolint:gocritic // single-allocation join
+	datagram, err := packetBytes(hdr, enc.Ciphertext)
+	if err != nil {
+		return err
+	}
 	sentAt := e.b.clk().Now()
 	if tracker != nil {
 		if err := e.track(tracker, proto, hdr.MessageCounter, datagram, dest, sentAt); err != nil {

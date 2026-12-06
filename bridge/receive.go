@@ -1143,7 +1143,7 @@ func (b *Bridge) replyTimedStatus(src net.Addr, requestHdr *message.Header, prot
 
 // protocolHeaderSize returns the wire size of a decoded
 // ProtocolHeader. Matches the encode-side layout in
-// [message.ProtocolHeader.Marshal].
+// [message.ProtocolHeader.MarshalPayload].
 func protocolHeaderSize(p message.ProtocolHeader) int {
 	size := 6 // flags + opcode + exchange-id + protocol-id
 	if p.HasVendorID {

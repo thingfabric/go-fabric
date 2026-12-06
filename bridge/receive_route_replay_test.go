@@ -23,13 +23,13 @@ func sealHarnessStatusResponse(t *testing.T, h *secureHarness, xid datatype.Exch
 		Initiator: true, NeedsAck: true, Opcode: im.OpcodeStatusResponse,
 		ExchangeID: xid, ProtocolID: im.InteractionModelProtocolID,
 	}
-	plain := append(proto.Marshal(), 0x15, 0x24, 0x00, 0x00, 0x24, 0xFF, 0x0C, 0x18)
+	plain := append(headerBytes(proto), 0x15, 0x24, 0x00, 0x00, 0x24, 0xFF, 0x0C, 0x18)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
 	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
-	return append(hdr.Marshal(), sealed.Ciphertext...)
+	return append(headerBytes(hdr), sealed.Ciphertext...)
 }
 
 // assertHarnessRoute fails unless the harness session's outbound route is want.

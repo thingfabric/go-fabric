@@ -543,8 +543,14 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.E
 		HasSourceNodeID: true,
 		SourceNodeID:    uint64(ephemeral),
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...) //nolint:gocritic // single-allocation join
-	datagram = append(datagram, payload...)
+	body, err := payloadBytes(proto, payload)
+	if err != nil {
+		return err
+	}
+	datagram, err := packetBytes(hdr, body)
+	if err != nil {
+		return err
+	}
 	// Tracked before it is sent, so an ack handled before Send returns is
 	// not lost (bridge/reply.go sendReplyReliable).
 	if tracker != nil {
@@ -586,8 +592,14 @@ func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID datatype.Exchang
 		HasSourceNodeID: true,
 		SourceNodeID:    uint64(ephemeral),
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...) //nolint:gocritic // single-allocation join
-	if err := listener.Send(addr, datagram); err != nil {
+	body, err := payloadBytes(proto, nil)
+	if err == nil {
+		var datagram []byte
+		if datagram, err = packetBytes(hdr, body); err == nil {
+			err = listener.Send(addr, datagram)
+		}
+	}
+	if err != nil {
 		b.logger.Debug("matter.case.initiator.ack_send", slog.Any("err", err))
 	}
 	b.dischargeOwedHandshakeAck(HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}, true)

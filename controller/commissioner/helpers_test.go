@@ -183,9 +183,9 @@ func (d *scriptedDevice) send(proto message.ProtocolHeader, payload []byte) {
 	d.counter++
 	hdr := message.Header{SessionID: datatype.SessionID(d.session), MessageCounter: 0x1000 + d.counter}
 	d.mu.Unlock()
-	sealed, err := d.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
+	sealed, err := d.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		return
 	}
-	go d.mgr.HandleDatagram(append(hdr.Marshal(), sealed.Ciphertext...), deviceAddr)
+	go d.mgr.HandleDatagram(append(headerBytes(hdr), sealed.Ciphertext...), deviceAddr)
 }

@@ -199,7 +199,7 @@ func sealGroup(tb testing.TB, opKey []byte, sessionID, groupID datatype.GroupID,
 		DestSize: message.DestGroup, DestGroupID: uint16(groupID),
 		SessionType: message.SessionGroup, Privacy: privacy,
 	}
-	raw := hdr.Marshal()
+	raw := headerBytes(hdr)
 	nonce := make([]byte, aesccm.NonceSize)
 	nonce[0] = raw[3]
 	binary.LittleEndian.PutUint32(nonce[1:5], uint32(counter))
@@ -236,7 +236,7 @@ func sealGroup(tb testing.TB, opKey []byte, sessionID, groupID datatype.GroupID,
 // message a test means to be accepted carries one.
 func imPayload(body []byte) []byte {
 	ph := message.ProtocolHeader{Initiator: true, Opcode: 0x08, ExchangeID: 1, ProtocolID: 0x0001}
-	return append(ph.Marshal(), body...)
+	return append(headerBytes(ph), body...)
 }
 
 // GetMetadataCounter makes memStore a [CounterStore].

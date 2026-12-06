@@ -54,7 +54,7 @@ func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 			ownSID   = datatype.SessionID(0x0E01)
 			laterSID = datatype.SessionID(0x0E02)
 		)
-		if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(ownSID), true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, peerLossKeys(t)); err != nil {
+		if _, err := sessionseam.OpenAt(dev.sessions, ownSID, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.sessionPeerAddrs.Store(ownSID, silent.LocalAddr())
@@ -70,21 +70,21 @@ func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 		if !ex.counted {
 			t.Fatal("the exchange took no registration count from the operational manager")
 		}
-		if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(laterSID), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F02, nil, peerLossKeys(t)); err != nil {
+		if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F02, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		own, _ := dev.sessions.Get(datatype.SessionID(ownSID))
-		later, _ := dev.sessions.Get(datatype.SessionID(laterSID))
+		own, _ := dev.sessions.Get(ownSID)
+		later, _ := dev.sessions.Get(laterSID)
 		if mono := clock.MonotonicOf(frozen); own.CreatedAtMonotonic() != mono || later.CreatedAtMonotonic() != mono {
 			t.Fatal("the stamps differ")
 		}
 
-		dev.br.handleInitiatedPeerLoss(datatype.SessionID(ownSID), ex.exchangeID)
+		dev.br.handleInitiatedPeerLoss(ownSID, ex.exchangeID)
 
-		if _, err := dev.sessions.Get(datatype.SessionID(ownSID)); !errors.Is(err, operational.ErrSessionNotFound) {
+		if _, err := dev.sessions.Get(ownSID); !errors.Is(err, operational.ErrSessionNotFound) {
 			t.Errorf("the exchange's own session after the loss: %v, want ErrSessionNotFound", err)
 		}
-		if _, err := dev.sessions.Get(datatype.SessionID(laterSID)); err != nil {
+		if _, err := dev.sessions.Get(laterSID); err != nil {
 			t.Errorf("a session registered after the exchange opened must survive: %v", err)
 		}
 	})
@@ -129,9 +129,9 @@ func TestPeerLossCapabilityOrder(t *testing.T) {
 	open := func(t *testing.T, reg SessionRegistry) (*Bridge, *initiatedSecureExchange) {
 		t.Helper()
 		b := &Bridge{}
-		b.sessions = lostPeerLookup{sid: datatype.SessionID(sid), sess: sess, fabric: 1}
+		b.sessions = lostPeerLookup{sid: sid, sess: sess, fabric: 1}
 		b.sessionRegistry = reg
-		ex, err := b.openInitiatedExchange(peerLink{sessionID: datatype.SessionID(sid)})
+		ex, err := b.openInitiatedExchange(peerLink{sessionID: sid})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +152,7 @@ func TestPeerLossCapabilityOrder(t *testing.T) {
 		reg := &closeOnlyRegistry{}
 		b, ex := open(t, reg)
 		b.closeLostPeer(ex, "a test exchange")
-		if len(reg.closed) != 1 || reg.closed[0] != datatype.SessionID(sid) {
+		if len(reg.closed) != 1 || reg.closed[0] != sid {
 			t.Fatalf("closed %v, want %#x alone", reg.closed, sid)
 		}
 	})
@@ -180,9 +180,9 @@ func TestInitiatedExchangeReceivePeerLoss(t *testing.T) {
 		t.Helper()
 		reg := &orderedRegistry{count: 1}
 		b := &Bridge{}
-		b.sessions = lostPeerLookup{sid: datatype.SessionID(sid), sess: sess, fabric: 1}
+		b.sessions = lostPeerLookup{sid: sid, sess: sess, fabric: 1}
 		b.sessionRegistry = reg
-		ex, err := b.openInitiatedExchange(peerLink{sessionID: datatype.SessionID(sid)})
+		ex, err := b.openInitiatedExchange(peerLink{sessionID: sid})
 		if err != nil {
 			t.Fatal(err)
 		}

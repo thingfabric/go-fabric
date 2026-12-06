@@ -535,7 +535,7 @@ func TestInitiatedHandshakeKeepsItsFailureReportTracked(t *testing.T) {
 			Opcode: mrp.SCOpcodeSigma2, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
 		}
-		datagram := append(hdr.Marshal(), proto.Marshal()...)
+		datagram := append(headerBytes(hdr), headerBytes(proto)...)
 		datagram = append(datagram, 0xFF)
 		if err := r.b.dispatch(ctx, datagram, r.peer.LocalAddr()); err != nil {
 			t.Fatalf("dispatch(Sigma2): %v", err)

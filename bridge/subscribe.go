@@ -1957,7 +1957,10 @@ func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byt
 		respProto.HasAck = true
 		respProto.AckCounter = target.ackCounter
 	}
-	body := append(respProto.Marshal(), payload...) //nolint:gocritic // single-allocation join
+	body, err := payloadBytes(respProto, payload)
+	if err != nil {
+		return 0, err
+	}
 
 	respHdr := message.Header{
 		SessionID: target.sessionID,
@@ -1972,7 +1975,9 @@ func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byt
 	if target.sessionID == 0 {
 		counter = b.nextUnsecuredCounter()
 		respHdr.MessageCounter = counter
-		datagram = append(respHdr.Marshal(), body...) //nolint:gocritic // single-allocation join
+		if datagram, err = packetBytes(respHdr, body); err != nil {
+			return 0, err
+		}
 	} else {
 		if sessions == nil {
 			return 0, ErrUnsolicitedSessionMissing
@@ -1994,7 +1999,9 @@ func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byt
 		// Tx counter — read it back from the encoded header so the
 		// retransmit tracker stores the canonical value.
 		counter = respHdr.MessageCounter
-		datagram = append(respHdr.Marshal(), enc.Ciphertext...)
+		if datagram, err = packetBytes(respHdr, enc.Ciphertext); err != nil {
+			return 0, err
+		}
 	}
 
 	// Tracked before it is sent, so an ack handled before Send returns is

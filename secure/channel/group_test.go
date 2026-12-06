@@ -35,7 +35,7 @@ func TestEncryptGroupOpensWithTheReceiveNonce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(raw, hdr.Marshal()) || len(ct) != len(plain)+aesccm.TagSize {
+	if !bytes.Equal(raw, headerBytes(hdr)) || len(ct) != len(plain)+aesccm.TagSize {
 		t.Fatalf("header % X, ciphertext %d bytes", raw, len(ct))
 	}
 	ccm, _ := aesccm.New(key)
@@ -102,7 +102,7 @@ func TestObfuscateIsTheReceiveKeystream(t *testing.T) {
 	if err := ApplyPrivacyMask(mask, region); err != nil || !bytes.Equal(region, raw[4:]) {
 		t.Fatalf("deobfuscated % X, want % X (%v)", region, raw[4:], err)
 	}
-	if !bytes.Equal(raw, hdr.Marshal()) {
+	if !bytes.Equal(raw, headerBytes(hdr)) {
 		t.Error("ObfuscateGroupHeader modified its input")
 	}
 	// Obfuscate is its own inverse, over more than one block too.

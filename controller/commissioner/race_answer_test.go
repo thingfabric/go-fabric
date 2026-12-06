@@ -62,7 +62,7 @@ func (p *paseAnswerer) receive(b []byte) {
 		}
 		rh := message.Header{MessageCounter: 7, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
 		rp := message.ProtocolHeader{HasAck: true, AckCounter: hdr.MessageCounter, Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
-		out := append(append(rh.Marshal(), rp.Marshal()...), resp.Marshal()...)
+		out := append(append(headerBytes(rh), headerBytes(rp)...), resp.Marshal()...)
 		go p.mgr.HandleDatagram(out, p.addr)
 	case mrp.SCOpcodePake1:
 		select {

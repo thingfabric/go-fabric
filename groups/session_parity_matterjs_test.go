@@ -71,7 +71,7 @@ func secureSessionGroupEncode(t *testing.T, s *Sender, counter datatype.MessageC
 		SessionType: message.SessionGroup, Privacy: privacy,
 	}
 	ph := message.ProtocolHeader{Initiator: true, Opcode: 0x05, ExchangeID: 0x1234, ProtocolID: 0x0001}
-	raw, ct, err := channel.EncryptGroup(s.key, datatype.NodeID(source), hdr, append(ph.Marshal(), 0x00, 0x11, 0x22, 0x33))
+	raw, ct, err := channel.EncryptGroup(s.key, datatype.NodeID(source), hdr, append(headerBytes(ph), 0x00, 0x11, 0x22, 0x33))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +301,7 @@ func secureSessionDatagram(t *testing.T, st *memStore, groupID datatype.GroupID)
 		t.Fatal(err)
 	}
 	ph := message.ProtocolHeader{Initiator: true, Opcode: 0x05, ExchangeID: 0x1234, ProtocolID: 0x0001}
-	return sealGroup(t, op, datatype.GroupID(sid), groupID, 1, 0x1234567b, true, append(ph.Marshal(), 0x00, 0x11, 0x22, 0x33))
+	return sealGroup(t, op, datatype.GroupID(sid), groupID, 1, 0x1234567b, true, append(headerBytes(ph), 0x00, 0x11, 0x22, 0x33))
 }
 
 // secureSessionAddTwin is addTwinFabric (SecureSessionTest.ts:565-588 at

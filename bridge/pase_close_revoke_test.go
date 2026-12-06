@@ -54,7 +54,7 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 		peerNodeID    = uint64(2)
 	)
 	secret := []byte("pase-shared-secret")
-	e, err := dev.sessions.OpenFromPase(datatype.NodeID(bridgeNodeID), datatype.NodeID(peerNodeID), datatype.SessionID(peerSessionID), secret)
+	e, err := dev.sessions.OpenFromPase(datatype.NodeID(bridgeNodeID), datatype.NodeID(peerNodeID), peerSessionID, secret)
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
@@ -72,7 +72,7 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 	dev.br.bindSessionRoute(e.SessionID, conn.LocalAddr())
 	w = NewCommissioningWindow()
 	dev.br.AttachCommissioningWindow(w)
-	return dev, w, e.SessionID, datatype.SessionID(peerSessionID), revokePeer{conn: conn, from: dev.br.LocalAddr(), peers: map[datatype.SessionID]*channel.Session{datatype.SessionID(peerSessionID): peerSess}}
+	return dev, w, e.SessionID, peerSessionID, revokePeer{conn: conn, from: dev.br.LocalAddr(), peers: map[datatype.SessionID]*channel.Session{peerSessionID: peerSess}}
 }
 
 // assertOneCloseSession holds got to exactly one datagram, on peerSID: a

@@ -217,7 +217,7 @@ func TestGroupMessageFromANonInitiatorIsDroppedW2B2b(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: 1}
-		payload := append(proto.Marshal(), 0xFF) // not TLV
+		payload := append(headerBytes(proto), 0xFF) // not TLV
 		b.AttachGroupMessaging(groupPortW2B2b{msg: &groups.Message{Payload: payload, FabricIndex: 1, GroupID: 0x0101}})
 		if err := b.dispatchGroupMessage(context.Background(), []byte{0}, nil); err != nil {
 			t.Fatalf("a non-initiator's group message was read: %v", err)

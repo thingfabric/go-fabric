@@ -142,11 +142,11 @@ func (s *scripted) send(t *testing.T, proto message.ProtocolHeader, payload []by
 	t.Helper()
 	s.counter++
 	hdr := message.Header{SessionID: 0x0101, MessageCounter: 0x100 + s.counter}
-	sealed, err := s.peer.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
+	sealed, err := s.peer.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.mgr.HandleDatagram(append(hdr.Marshal(), sealed.Ciphertext...), peerAddr)
+	s.mgr.HandleDatagram(append(headerBytes(hdr), sealed.Ciphertext...), peerAddr)
 }
 
 // scriptedNode is a client node over a scripted session.

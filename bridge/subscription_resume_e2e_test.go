@@ -353,16 +353,16 @@ func (c *fakeController) sendSecureAck(inReplyTo message.ProtocolHeader, ackCoun
 		AckCounter: ackCounter,
 	}
 	hdr := message.Header{SessionID: peerSID}
-	enc, err := sess.Encrypt(&hdr, hdr.NonceSecurityFlags(), append(proto.Marshal(), payload...))
+	enc, err := sess.Encrypt(&hdr, hdr.NonceSecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		c.t.Errorf("controller encrypt: %v", err)
 		return
 	}
 	if out != nil {
-		_ = out(append(hdr.Marshal(), enc.Ciphertext...))
+		_ = out(append(headerBytes(hdr), enc.Ciphertext...))
 		return
 	}
-	_, _ = c.conn.WriteToUDP(append(hdr.Marshal(), enc.Ciphertext...), c.bridgeAddr())
+	_, _ = c.conn.WriteToUDP(append(headerBytes(hdr), enc.Ciphertext...), c.bridgeAddr())
 }
 
 func (c *fakeController) sendUnsecured(to *message.Header, inReplyTo message.ProtocolHeader, opcode uint8, payload []byte) {
@@ -383,7 +383,7 @@ func (c *fakeController) sendUnsecured(to *message.Header, inReplyTo message.Pro
 		ExchangeID: inReplyTo.ExchangeID,
 		ProtocolID: mrp.SecureChannelProtocolID,
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...)
+	datagram := append(headerBytes(hdr), headerBytes(proto)...)
 	_, _ = c.conn.WriteToUDP(append(datagram, payload...), c.bridgeAddr())
 }
 

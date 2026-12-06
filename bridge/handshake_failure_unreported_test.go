@@ -277,7 +277,7 @@ func TestInitiatedHandshakeFailureUnreportedWhileSigma1IsUnacknowledged(t *testi
 			Opcode: mrp.SCOpcodeSigma2, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true,
 		}
-		datagram := append(hdr.Marshal(), proto.Marshal()...)
+		datagram := append(headerBytes(hdr), headerBytes(proto)...)
 		datagram = append(datagram, 0xFF)
 		if err := r.b.dispatch(ctx, datagram, r.peer.LocalAddr()); !errors.Is(err, errPreviousAckMissing) {
 			t.Fatalf("dispatch(Sigma2): %v, want errPreviousAckMissing", err)

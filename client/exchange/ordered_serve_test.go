@@ -70,11 +70,11 @@ func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {
 	for i := range burst {
 		hdr := message.Header{SessionID: s.ID()}
 		proto := message.ProtocolHeader{Opcode: im.OpcodeReportData, ExchangeID: xs[i%spread].ID(), ProtocolID: im.InteractionModelProtocolID}
-		sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), 0x15, 0x18))
+		sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), 0x15, 0x18))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := peer.Write(append(hdr.Marshal(), sealed.Ciphertext...)); err != nil {
+		if _, err := peer.Write(append(headerBytes(hdr), sealed.Ciphertext...)); err != nil {
 			t.Fatal(err)
 		}
 	}

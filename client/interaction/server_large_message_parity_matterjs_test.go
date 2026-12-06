@@ -103,11 +103,11 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 			}
 			hdr := message.Header{SessionID: 0x0106, MessageCounter: 0x500}
 			proto := message.ProtocolHeader{Initiator: true, Opcode: im.OpcodeInvokeRequest, ExchangeID: 0x7302, ProtocolID: im.InteractionModelProtocolID}
-			sealed, err := peer.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), provideOffer(t)...))
+			sealed, err := peer.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), provideOffer(t)...))
 			if err != nil {
 				t.Fatal(err)
 			}
-			s.mgr.HandleChannelMessage(ch, append(hdr.Marshal(), sealed.Ciphertext...))
+			s.mgr.HandleChannelMessage(ch, append(headerBytes(hdr), sealed.Ciphertext...))
 			synctest.Wait()
 			if ran := d.ran(); len(ran) != 1 || !ran[0] {
 				t.Errorf("over TCP the command ran %v, want once with the session stated as carrying large messages", ran)

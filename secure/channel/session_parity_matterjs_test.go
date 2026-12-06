@@ -98,7 +98,7 @@ func TestSecureSessionEncrypt(t *testing.T) {
 			NeedsAck: true, HasAck: true, AckCounter: 0x00531422,
 			Opcode: 0x05, ExchangeID: 0x048d, ProtocolID: 0x0001,
 		}
-		plain := append(ph.Marshal(), mustHex(t, secureSessionPayload)...)
+		plain := append(headerBytes(ph), mustHex(t, secureSessionPayload)...)
 		res, err := s.Encrypt(&hdr, hdr.SecurityFlags(), plain)
 		if err != nil {
 			t.Fatal(err)

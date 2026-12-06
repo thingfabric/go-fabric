@@ -111,7 +111,7 @@ func prepareCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase 
 	ours.FabricIndex = datatype.FabricIndex(completedCaseFabricIndex)
 	sessions, released := new(atomic.Int32), new(atomic.Int32)
 	newAdapter := func() *CaseAdapter {
-		responder := sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(completedCaseSessionID))
+		responder := sigma.NewResponder(ours, caseTestVerifier{}, completedCaseSessionID)
 		responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 		a := NewCaseAdapter(responder)
 		a.SetOnEstablished(func(sigma.Established) error { sessions.Add(1); return nil })

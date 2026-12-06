@@ -45,7 +45,7 @@ func (h failingPaseHandler) ProcessPake3([]byte) (opcode uint8, reply []byte, er
 func pbkdfParamRequest(src uint64, xid datatype.ExchangeID) []byte {
 	hdr := message.Header{MessageCounter: datatype.MessageCounter(xid), HasSourceNodeID: true, SourceNodeID: src}
 	proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
-	return append(hdr.Marshal(), proto.Marshal()...)
+	return append(headerBytes(hdr), headerBytes(proto)...)
 }
 
 // unsecuredOpcode is the secure-channel opcode of an unsecured reply.

@@ -92,20 +92,20 @@ func buildHeader(sessionID datatype.SessionID, msgCounter datatype.MessageCounte
 	if sessionID == 0 {
 		h.HasSourceNodeID, h.SourceNodeID = true, 0x5A5A
 	}
-	return h.Marshal()
+	return headerBytes(h)
 }
 
 // buildProtocolHeader encodes a ProtocolHeader with the given ProtocolID
 // and Opcode. ExchangeID is fixed at 1.
 func buildProtocolHeader(protocolID uint16, opcode uint8) []byte {
-	return message.ProtocolHeader{
+	return headerBytes(message.ProtocolHeader{
 		ProtocolID: protocolID,
 		Opcode:     opcode,
 		ExchangeID: 1,
 		// The peer opens the exchange: a request that is not an initiator
 		// message is not served (ExchangeManager.ts:462-467 at db021da0).
 		Initiator: true,
-	}.Marshal()
+	})
 }
 
 // buildIMReadRequestPayload returns a valid minimal TLV-encoded
@@ -251,7 +251,7 @@ func sealTestDatagram(t *testing.T, peerSess *channel.Session, proto, payload []
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return append(hdr.Marshal(), enc.Ciphertext...)
+	return append(headerBytes(hdr), enc.Ciphertext...)
 }
 
 // openTestReply decrypts a datagram the bridge sealed for the peer and
@@ -356,13 +356,13 @@ func TestDispatch_VendorQualifiedProtocolCollisionRejected(t *testing.T) {
 		b.attachSharedPaseHandler(h)
 
 		hdr := buildHeader(0, 10)
-		proto := message.ProtocolHeader{
+		proto := headerBytes(message.ProtocolHeader{
 			HasVendorID: true,
 			VendorID:    0xFFF1,
 			ProtocolID:  mrp.SecureChannelProtocolID, // 0x0000 — collides with SecureChannel
 			Opcode:      mrp.SCOpcodePake1,
 			ExchangeID:  1,
-		}.Marshal()
+		})
 		payload := []byte{0x01}
 		buf := buildDatagram(hdr, proto, payload)
 
@@ -385,13 +385,13 @@ func TestDispatch_VendorIDZeroStillRoutesNormally(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		proto := message.ProtocolHeader{
+		proto := headerBytes(message.ProtocolHeader{
 			HasVendorID: true,
 			VendorID:    0,
 			ProtocolID:  im.InteractionModelProtocolID,
 			Opcode:      im.OpcodeReadRequest,
 			ExchangeID:  1,
-		}.Marshal()
+		})
 		payload := buildIMReadRequestPayload(t)
 		buf := secureTestDatagram(t, b, proto, payload)
 		if err := b.dispatch(context.Background(), buf, loopbackSrc()); err != nil {

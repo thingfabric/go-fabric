@@ -191,7 +191,7 @@ func TestR2P6Sec3320Ends(t *testing.T) {
 			rr, sigma1 := newResumeRig(t, false)
 			hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xD00D}
 			proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x0400, ProtocolID: mrp.SecureChannelProtocolID}
-			datagram := append(append(hdr.Marshal(), proto.Marshal()...), sigma1...)
+			datagram := append(append(headerBytes(hdr), headerBytes(proto)...), sigma1...)
 			// A route the bridge cannot send on: the reply's send fails.
 			_ = rr.r.b.dispatch(t.Context(), datagram, &net.IPAddr{IP: net.IPv6loopback})
 			if got := rr.closed(); !slices.Equal(got, []datatype.SessionID{0x2001}) {

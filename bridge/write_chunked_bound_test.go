@@ -17,10 +17,10 @@ import (
 // returns the reply's opcode and, for a StatusResponse, its status.
 func chunkedWriteTestChunk(t *testing.T, b *Bridge, n *memnet.Network, exchange datatype.ExchangeID, more bool, attribute datatype.AttributeID) (opcode uint8, status im.StatusCode) {
 	t.Helper()
-	proto := message.ProtocolHeader{
+	proto := headerBytes(message.ProtocolHeader{
 		ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest,
 		ExchangeID: exchange, Initiator: true,
-	}.Marshal()
+	})
 	payload := encodeWriteChunkedTestRequest(t, false, false, more, im.ConcreteAttributePath{
 		Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: attribute,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,

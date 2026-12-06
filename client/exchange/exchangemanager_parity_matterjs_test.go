@@ -138,7 +138,7 @@ func TestExchangeManagerInboundSecureMessages(t *testing.T) {
 func emUnsecured(src uint64, counter datatype.MessageCounter, opcode uint8, requiresAck bool) []byte {
 	hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: src}
 	proto := message.ProtocolHeader{Initiator: true, NeedsAck: requiresAck, Opcode: opcode, ExchangeID: 1, ProtocolID: mrp.SecureChannelProtocolID}
-	return append(hdr.Marshal(), proto.Marshal()...)
+	return append(headerBytes(hdr), headerBytes(proto)...)
 }
 
 func emUnsecuredCount(m *Manager) int {

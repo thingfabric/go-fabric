@@ -67,7 +67,7 @@ func startInitiatedHandshake(t *testing.T, r *unsecuredRig) initiatedHandshake {
 // addressed to the initiator destNodeID.
 func responderDatagram(counter datatype.MessageCounter, destNodeID datatype.NodeID, proto message.ProtocolHeader, payload []byte) []byte {
 	hdr := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: uint64(destNodeID)}
-	datagram := append(hdr.Marshal(), proto.Marshal()...)
+	datagram := append(headerBytes(hdr), headerBytes(proto)...)
 	return append(datagram, payload...)
 }
 

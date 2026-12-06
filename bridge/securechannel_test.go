@@ -1041,7 +1041,7 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 		conn, replies := h.dial()
 		hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x0402, ProtocolID: mrp.SecureChannelProtocolID}
-		if err := conn.Send(append(append(hdr.Marshal(), proto.Marshal()...), sigma1...)); err != nil {
+		if err := conn.Send(append(append(headerBytes(hdr), headerBytes(proto)...), sigma1...)); err != nil {
 			t.Fatal(err)
 		}
 		if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); got != mrp.SCOpcodeSigma2Resume {

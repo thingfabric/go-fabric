@@ -1509,7 +1509,11 @@ func (m *Manager) sendAck(s *Session, msg *Message, dest uint64) {
 // on a secure session encrypted under the peer's session id. It returns
 // the datagram and the message counter.
 func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte, dest uint64) (datagram []byte, counter datatype.MessageCounter, err error) {
-	plain := append(proto.Marshal(), payload...)
+	plain, err := proto.MarshalPayload()
+	if err != nil {
+		return nil, 0, err
+	}
+	plain = append(plain, payload...)
 	if s.secure == nil {
 		hdr := message.Header{MessageCounter: m.counter.Next()}
 		switch {
@@ -1522,7 +1526,11 @@ func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte,
 		case s.nodeID != 0:
 			hdr.HasSourceNodeID, hdr.SourceNodeID = true, uint64(s.nodeID)
 		}
-		return append(hdr.Marshal(), plain...), hdr.MessageCounter, nil
+		hdrBytes, err := hdr.MarshalPacket()
+		if err != nil {
+			return nil, 0, err
+		}
+		return append(hdrBytes, plain...), hdr.MessageCounter, nil
 	}
 	hdr := message.Header{SessionID: s.peer}
 	sealed, err := s.secure.Encrypt(&hdr, hdr.SecurityFlags(), plain)
@@ -1532,7 +1540,11 @@ func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte,
 	if err != nil {
 		return nil, 0, fmt.Errorf("%w: %w", ErrSessionClosed, err)
 	}
-	return append(hdr.Marshal(), sealed.Ciphertext...), sealed.Counter, nil
+	hdrBytes, err := hdr.MarshalPacket()
+	if err != nil {
+		return nil, 0, err
+	}
+	return append(hdrBytes, sealed.Ciphertext...), sealed.Counter, nil
 }
 
 // endSessionAtRollover ends the secure session s whose outbound counter

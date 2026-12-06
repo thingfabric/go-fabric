@@ -104,14 +104,14 @@ func (g *groupSender) seal(groupID datatype.GroupID, opcode uint8, payload []byt
 	g.counter++
 	g.exchange++
 	proto := message.ProtocolHeader{Initiator: true, Opcode: opcode, ExchangeID: g.exchange, ProtocolID: im.InteractionModelProtocolID}
-	plain := append(proto.Marshal(), payload...)
+	plain := append(headerBytes(proto), payload...)
 	hdr := message.Header{
 		SessionID: g.sessionID, MessageCounter: g.counter,
 		HasSourceNodeID: true, SourceNodeID: g.source,
 		DestSize: message.DestGroup, DestGroupID: uint16(groupID),
 		SessionType: message.SessionGroup, Privacy: true,
 	}
-	raw := hdr.Marshal()
+	raw := headerBytes(hdr)
 	nonce := make([]byte, aesccm.NonceSize)
 	nonce[0] = raw[3]
 	binary.LittleEndian.PutUint32(nonce[1:5], uint32(g.counter))

@@ -63,10 +63,10 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 			responderSID = datatype.SessionID(0x0A02)
 			laterSID     = datatype.SessionID(0x0A03)
 		)
-		if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(initiatorSID), true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B01, nil, peerLossKeys(t)); err != nil {
+		if _, err := sessionseam.OpenAt(dev.sessions, initiatorSID, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B01, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(responderSID), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B02, nil, peerLossKeys(t)); err != nil {
+		if _, err := sessionseam.OpenAt(dev.sessions, responderSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B02, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.sessionPeerAddrs.Store(initiatorSID, peerAddr)
@@ -84,7 +84,7 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 		// Established after the exchange was opened: not what went
 		// unanswered. The bubble's clock orders the two stamps.
 		advance(time.Millisecond)
-		if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(laterSID), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B03, nil, peerLossKeys(t)); err != nil {
+		if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B03, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 
@@ -109,7 +109,7 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 				t.Errorf("session %#x after the loss: %v, want ErrSessionNotFound", sid, err)
 			}
 		}
-		if _, err := dev.sessions.Get(datatype.SessionID(laterSID)); err != nil {
+		if _, err := dev.sessions.Get(laterSID); err != nil {
 			t.Errorf("session established after the exchange must survive: %v", err)
 		}
 		if n := graceful.Load(); n != 0 {
@@ -414,16 +414,16 @@ func TestPeerLossWithoutAFabricClosesOnlyItsSession(t *testing.T) {
 			}
 			reg := &lostPeerRegistry{}
 			b := &Bridge{}
-			b.sessions = lostPeerLookup{sid: datatype.SessionID(sid), sess: sess, fabric: c.fabric}
+			b.sessions = lostPeerLookup{sid: sid, sess: sess, fabric: c.fabric}
 			b.sessionRegistry = reg
-			b.closeLostPeer(&initiatedSecureExchange{b: b, sessionID: datatype.SessionID(sid), exchangeID: 1, counted: true}, "a test exchange")
+			b.closeLostPeer(&initiatedSecureExchange{b: b, sessionID: sid, exchangeID: 1, counted: true}, "a test exchange")
 			if c.perPeer {
 				if len(reg.perPeer) != 1 || reg.perPeer[0] != [2]uint64{uint64(c.fabric), uint64(c.node)} || len(reg.closed) != 0 {
 					t.Fatalf("per peer %v, closed %v; want one per-peer close of (%d, %#x) only", reg.perPeer, reg.closed, c.fabric, c.node)
 				}
 				return
 			}
-			if len(reg.perPeer) != 0 || len(reg.closed) != 1 || reg.closed[0] != datatype.SessionID(sid) {
+			if len(reg.perPeer) != 0 || len(reg.closed) != 1 || reg.closed[0] != sid {
 				t.Fatalf("per peer %v, closed %v; want session %#x closed alone", reg.perPeer, reg.closed, sid)
 			}
 		})

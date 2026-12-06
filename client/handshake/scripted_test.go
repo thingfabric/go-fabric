@@ -77,7 +77,7 @@ func (c *scripted) Send(_ *net.UDPAddr, d []byte) error {
 		NeedsAck: r.opcode != mrp.StandaloneAckOpcode, HasAck: true, AckCounter: hdr.MessageCounter,
 		Opcode: r.opcode, ExchangeID: proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
-	datagram := append(append(out.Marshal(), p.Marshal()...), r.payload...)
+	datagram := append(append(headerBytes(out), headerBytes(p)...), r.payload...)
 	go c.m.HandleDatagram(datagram, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540})
 	return nil
 }

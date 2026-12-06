@@ -1978,7 +1978,7 @@ func gcSealGroup(t *testing.T, f *gcFixture, fabric datatype.FabricIndex, epochK
 		DestSize: message.DestGroup, DestGroupID: uint16(groupID), SessionType: message.SessionGroup, Privacy: true,
 	}
 	ph := message.ProtocolHeader{Initiator: true, Opcode: 0x08, ExchangeID: 0x1234, ProtocolID: 0x0001}
-	raw, ct, err := channel.EncryptGroup(op, datatype.NodeID(source), hdr, ph.Marshal())
+	raw, ct, err := channel.EncryptGroup(op, datatype.NodeID(source), hdr, headerBytes(ph))
 	if err != nil {
 		t.Fatal(err)
 	}

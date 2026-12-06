@@ -39,7 +39,7 @@ func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 		}
 		// The timed Write, without a piggybacked acknowledgement of that
 		// StatusResponse.
-		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true}.Marshal()
+		proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true})
 		payload := writeRequestBytes(t, im.WriteRequest{TimedRequest: true, Writes: []im.AttributeWrite{
 			{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
 		}})
@@ -65,10 +65,10 @@ func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 		if !ok {
 			t.Fatal("the StatusResponse no longer waits for its acknowledgement")
 		}
-		proto = message.ProtocolHeader{
+		proto = headerBytes(message.ProtocolHeader{
 			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
 			HasAck: true, AckCounter: datatype.MessageCounter(ackFor),
-		}.Marshal()
+		})
 		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, payload), p.conn.LocalAddr()); err != nil {
 			t.Fatalf("dispatch of the acknowledging Write: %v", err)
 		}

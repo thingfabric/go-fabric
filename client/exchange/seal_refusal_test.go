@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package exchange
+
+import (
+	"errors"
+	"testing"
+
+	"thingfabric.dev/go-fabric/transport/message"
+)
+
+// TestSealRefusesSecuredExtensions holds the client's one framing path to
+// matter.js encodePayload (MessageCodec.ts:440-449 at db91886c), which
+// encodes no Secured Extensions (:441-443): the protocol header is refused
+// before anything is sealed, and nothing is sent.
+func TestSealRefusesSecuredExtensions(t *testing.T) {
+	t.Parallel()
+	m, conn, _ := newTestManager(t, Config{})
+	s, _ := newSecurePair(t, m, 0x0101, false)
+	proto := message.ProtocolHeader{Initiator: true, HasSecuredExt: true, SecuredExtension: []byte{1}}
+	if _, _, err := m.seal(s, proto, nil, 0); !errors.Is(err, message.ErrEncodeSecuredExtensions) {
+		t.Fatalf("seal: %v, want ErrEncodeSecuredExtensions", err)
+	}
+	conn.none(t)
+}

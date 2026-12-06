@@ -26,7 +26,7 @@ func sendAtCounter(p *pipelinePeer, counter datatype.MessageCounter, opcode uint
 	if ack != nil {
 		proto.HasAck, proto.AckCounter = true, *ack
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...)
+	datagram := append(headerBytes(hdr), headerBytes(proto)...)
 	datagram = append(datagram, payload...)
 	return p.b.dispatch(context.Background(), datagram, p.conn.LocalAddr())
 }

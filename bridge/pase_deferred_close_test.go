@@ -92,13 +92,13 @@ func (r *deferredRevokeRig) trackResponse(t *testing.T) {
 // fromPeer seals a message of the commissioner on the PASE session.
 func (r *deferredRevokeRig) fromPeer(t *testing.T, proto message.ProtocolHeader, payload []byte) []byte {
 	t.Helper()
-	body := append(proto.Marshal(), payload...)
+	body := append(headerBytes(proto), payload...)
 	hdr := message.Header{SessionID: r.sid}
 	enc, err := r.peerSess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return append(hdr.Marshal(), enc.Ciphertext...)
+	return append(headerBytes(hdr), enc.Ciphertext...)
 }
 
 // ackResponse has the commissioner acknowledge the tracked response with

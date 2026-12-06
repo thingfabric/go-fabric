@@ -31,21 +31,21 @@ func FuzzUnmarshalHeader(f *testing.F) {
 	// Known-good: the exact wire shapes the package's own round-trip
 	// tests pin — unsecured, unicast with source + dest, group dest, and
 	// a privacy-flagged header carrying a message extension.
-	f.Add(Header{SessionID: 0, MessageCounter: 0xCAFEBABE, SessionType: SessionUnsecured, HasSourceNodeID: true, SourceNodeID: 0x0102030405060708}.Marshal())
+	f.Add(Header{SessionID: 0, MessageCounter: 0xCAFEBABE, SessionType: SessionUnsecured, HasSourceNodeID: true, SourceNodeID: 0x0102030405060708}.marshal())
 	f.Add(Header{
 		SessionID: 0x1234, MessageCounter: 42,
 		HasSourceNodeID: true, SourceNodeID: 0x0011223344556677,
 		DestSize: DestNodeID, DestNodeID: 0x8899AABBCCDDEEFF,
-	}.Marshal())
+	}.marshal())
 	f.Add(Header{
 		MessageCounter: 1, SessionType: SessionGroup, HasSourceNodeID: true, SourceNodeID: 5,
 		DestSize: DestGroup, DestGroupID: 0xABCD,
-	}.Marshal())
+	}.marshal())
 	f.Add(Header{
 		SessionID: 7, MessageCounter: 9, Privacy: true, SessionType: SessionGroup,
 		HasSourceNodeID: true, SourceNodeID: 5, DestSize: DestGroup, DestGroupID: 1,
 		HasExtension: true, MessageExtension: []byte{0xDE, 0xAD, 0xBE, 0xEF},
-	}.Marshal())
+	}.marshal())
 
 	// Deliberately malformed.
 	f.Add([]byte{})
@@ -56,7 +56,7 @@ func FuzzUnmarshalHeader(f *testing.F) {
 	f.Add([]byte{0x00, 0, 0, 0x02, 0, 0, 0, 0})                                          // session type 2
 	f.Add([]byte{0x04, 0, 0, 0x20, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF})      // extension length past the buffer
 	f.Add([]byte{0x01, 0, 0, 0, 0, 0, 0, 0, 0x01, 0x02, 0x03})                           // dest node id truncated
-	f.Add(Header{MessageCounter: 1, DestSize: DestGroup, DestGroupID: 0xABCD}.Marshal()) // unicast with a group destination
+	f.Add(Header{MessageCounter: 1, DestSize: DestGroup, DestGroupID: 0xABCD}.marshal()) // unicast with a group destination
 	f.Add([]byte{0x04, 0, 0, 0x01, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0})                  // group without a destination
 	f.Add([]byte{0x02, 0, 0, 0x01, 0, 0, 0, 0, 0xCD, 0xAB})                              // group without a source node id
 
@@ -83,7 +83,7 @@ func FuzzUnmarshalHeader(f *testing.F) {
 			t.Fatalf("Header.Raw is %d bytes but %d were consumed", len(h.Raw), n)
 		}
 
-		again, n2, err := UnmarshalHeader(h.Marshal())
+		again, n2, err := UnmarshalHeader(h.marshal())
 		if err != nil {
 			t.Fatalf("re-decoding a marshalled header failed: %v (header=%+v)", err, h)
 		}
@@ -99,10 +99,10 @@ func FuzzUnmarshalHeader(f *testing.F) {
 // on every decrypted frame — including duplicates, whose plaintext the
 // MRP layer peeks at specifically to synthesise an ack.
 func FuzzUnmarshalProtocolHeader(f *testing.F) {
-	f.Add(ProtocolHeader{Initiator: true, Opcode: 0x20, ExchangeID: 1, ProtocolID: 0x0001}.Marshal())
-	f.Add(ProtocolHeader{HasAck: true, AckCounter: 0xDEADBEEF, Opcode: 0x10, ExchangeID: 0xFFFF}.Marshal())
-	f.Add(ProtocolHeader{HasVendorID: true, VendorID: 0xFFF1, ProtocolID: 0x0002, NeedsAck: true}.Marshal())
-	f.Add(ProtocolHeader{HasSecuredExt: true, SecuredExtension: []byte{1, 2, 3}}.Marshal())
+	f.Add(ProtocolHeader{Initiator: true, Opcode: 0x20, ExchangeID: 1, ProtocolID: 0x0001}.marshal())
+	f.Add(ProtocolHeader{HasAck: true, AckCounter: 0xDEADBEEF, Opcode: 0x10, ExchangeID: 0xFFFF}.marshal())
+	f.Add(ProtocolHeader{HasVendorID: true, VendorID: 0xFFF1, ProtocolID: 0x0002, NeedsAck: true}.marshal())
+	f.Add(ProtocolHeader{HasSecuredExt: true, SecuredExtension: []byte{1, 2, 3}}.marshal())
 
 	f.Add([]byte{})
 	f.Add([]byte{0x00, 0x00, 0x00})                               // shorter than the 4-byte base
@@ -118,7 +118,7 @@ func FuzzUnmarshalProtocolHeader(f *testing.F) {
 		if n < 0 || n > len(buf) {
 			t.Fatalf("UnmarshalProtocolHeader consumed %d of %d bytes", n, len(buf))
 		}
-		again, _, err := UnmarshalProtocolHeader(h.Marshal())
+		again, _, err := UnmarshalProtocolHeader(h.marshal())
 		if err != nil {
 			t.Fatalf("re-decoding a marshalled protocol header failed: %v (header=%+v)", err, h)
 		}

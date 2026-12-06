@@ -47,11 +47,11 @@ func (n nodeSide) read(t *testing.T, d datagram) (message.Header, message.Protoc
 func (n nodeSide) send(t *testing.T, proto message.ProtocolHeader, payload []byte) {
 	t.Helper()
 	hdr := message.Header{SessionID: n.s.ID()}
-	sealed, err := n.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
+	sealed, err := n.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	n.h.mgr.HandleDatagram(append(hdr.Marshal(), sealed.Ciphertext...), n.s.Addr())
+	n.h.mgr.HandleDatagram(append(headerBytes(hdr), sealed.Ciphertext...), n.s.Addr())
 }
 
 func reportData(more, suppress bool) []byte {

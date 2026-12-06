@@ -141,7 +141,7 @@ func TestHandlerNotForUnsecuredOrSecureChannel(t *testing.T) {
 func unsecuredRequest(m *Manager, src uint64, counter datatype.MessageCounter, xid datatype.ExchangeID, protocol uint16, opcode uint8, payload []byte) {
 	hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: src}
 	proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: opcode, ExchangeID: xid, ProtocolID: protocol}
-	m.HandleDatagram(append(append(hdr.Marshal(), proto.Marshal()...), payload...), peerAddr)
+	m.HandleDatagram(append(append(headerBytes(hdr), headerBytes(proto)...), payload...), peerAddr)
 }
 
 // waitNoInbound waits until no inbound session is left: the release runs
@@ -207,7 +207,7 @@ func TestSigma1ReachesHandlerOnInboundSession(t *testing.T) {
 		// The peer's Sigma3 acknowledges it and reaches Next.
 		hdr := message.Header{MessageCounter: 11, HasSourceNodeID: true, SourceNodeID: 0x8888}
 		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma3, ExchangeID: 0x6100, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: reply.hdr.MessageCounter}
-		m.HandleDatagram(append(hdr.Marshal(), proto.Marshal()...), peerAddr)
+		m.HandleDatagram(append(headerBytes(hdr), headerBytes(proto)...), peerAddr)
 		if err := waitErr(t, sendDone); err != nil {
 			t.Fatalf("Send: %v", err)
 		}
@@ -238,7 +238,7 @@ func TestSigma1WithoutHandlerIsAcknowledged(t *testing.T) {
 		}
 		hdr := message.Header{MessageCounter: 2}
 		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x6201}
-		m.HandleDatagram(append(hdr.Marshal(), proto.Marshal()...), peerAddr)
+		m.HandleDatagram(append(headerBytes(hdr), headerBytes(proto)...), peerAddr)
 		conn.none(t)
 		waitNoInbound(t, m)
 	})
@@ -262,7 +262,7 @@ func TestPBKDFParamRequestIsRefused(t *testing.T) {
 		}
 		hdr := message.Header{MessageCounter: 6, HasSourceNodeID: true, SourceNodeID: 0xAAAA}
 		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.StandaloneAckOpcode, ExchangeID: 0x6300, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: d.hdr.MessageCounter}
-		m.HandleDatagram(append(hdr.Marshal(), proto.Marshal()...), peerAddr)
+		m.HandleDatagram(append(headerBytes(hdr), headerBytes(proto)...), peerAddr)
 		synctest.Wait()
 		if countInbound(m) != 0 {
 			t.Fatal("inbound session left after the refusal")
@@ -293,11 +293,11 @@ func TestPeerOpenedExchangeOnClosingSessionDeclined(t *testing.T) {
 		}
 		b := func() []byte {
 			hdr := message.Header{SessionID: s.ID()}
-			sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(peerOpens(0x6400, im.InteractionModelProtocolID, im.OpcodeReportData, true).Marshal(), 0x15, 0x18))
+			sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(peerOpens(0x6400, im.InteractionModelProtocolID, im.OpcodeReportData, true)), 0x15, 0x18))
 			if err != nil {
 				t.Fatal(err)
 			}
-			return append(hdr.Marshal(), sealed.Ciphertext...)
+			return append(headerBytes(hdr), sealed.Ciphertext...)
 		}()
 		s.handlePeerLoss(errors.New("peer gone"), ours)
 		if !s.IsPeerLost() || !s.IsClosing() || s.IsClosed() {

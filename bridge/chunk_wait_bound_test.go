@@ -331,10 +331,10 @@ func TestChunkWaitsBoundTheBatchInvoke(t *testing.T) {
 		off := im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true}
 		invoke := func(exchange datatype.ExchangeID, payload []byte) uint8 {
 			t.Helper()
-			proto := message.ProtocolHeader{
+			proto := headerBytes(message.ProtocolHeader{
 				ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest,
 				ExchangeID: exchange, Initiator: true,
-			}.Marshal()
+			})
 			got, ok := dispatchInvokeCapture(t, b, nw, secureTestDatagram(t, b, proto, payload), 2*time.Second)
 			if !ok {
 				t.Fatalf("the invoke on exchange %#x was not answered", exchange)

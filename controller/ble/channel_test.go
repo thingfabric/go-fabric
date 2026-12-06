@@ -47,7 +47,7 @@ func echo(t *testing.T, got chan<- message.ProtocolHeader) *bletest.Peripheral {
 				counter++
 				rh := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
 				rp := message.ProtocolHeader{NeedsAck: true, Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
-				out := append(rh.Marshal(), rp.Marshal()...)
+				out := append(headerBytes(rh), headerBytes(rp)...)
 				_ = conn.Send(append(out, msg[hl+pl:]...))
 			}, nil
 		},
@@ -352,7 +352,7 @@ func sized(t *testing.T, total int) *bletest.Peripheral {
 				}
 				rh := message.Header{MessageCounter: 9, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
 				rp := message.ProtocolHeader{Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
-				out := append(rh.Marshal(), rp.Marshal()...)
+				out := append(headerBytes(rh), headerBytes(rp)...)
 				// Past Conn.Send's 1232-byte cap: the session takes up to
 				// the 16-bit declared length, as a hostile peer sends.
 				if err := conn.Session().Send(append(out, make([]byte, total-len(out))...)); err != nil {

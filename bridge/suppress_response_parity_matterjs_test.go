@@ -338,7 +338,7 @@ func TestSuppressedRequestAcknowledgedParity(t *testing.T) {
 				if counter, ok := pendingCounterOfExchange(b, paseTestSessionID, x); ok {
 					proto.HasAck, proto.AckCounter = true, datatype.MessageCounter(counter)
 				}
-				if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto.Marshal(), c.payload), p.conn.LocalAddr()); (err != nil) != c.undecoded {
+				if err := b.dispatch(context.Background(), secureTestDatagram(t, b, headerBytes(proto), c.payload), p.conn.LocalAddr()); (err != nil) != c.undecoded {
 					t.Fatalf("dispatch: %v", err)
 				}
 				b.RunAckPumpOnce(b.clk().Now())

@@ -36,5 +36,8 @@ func (s *sessionMap) Delete(id datatype.SessionID) { s.m.Delete(id) }
 
 // Range is sync.Map.Range over the typed keys.
 func (s *sessionMap) Range(f func(id datatype.SessionID, v any) bool) {
-	s.m.Range(func(k, v any) bool { return f(k.(datatype.SessionID), v) }) //nolint:forcetypeassert // every key is stored through the typed methods above
+	s.m.Range(func(k, v any) bool {
+		id, _ := k.(datatype.SessionID) // every key is stored through the typed methods above
+		return f(id, v)
+	})
 }

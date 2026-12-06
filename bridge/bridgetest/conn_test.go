@@ -46,7 +46,7 @@ func TestServeConn(t *testing.T) {
 	// garbage the bridge drops: both reach the receive path without MRP.
 	hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x42}
 	proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodeStatusReport, ExchangeID: 7, ProtocolID: mrp.SecureChannelProtocolID}
-	srv.Deliver(append(hdr.Marshal(), proto.Marshal()...))
+	srv.Deliver(append(headerBytes(hdr), headerBytes(proto)...))
 	srv.Deliver([]byte{0xff})
 	srv.Wait()
 	srv.Close()

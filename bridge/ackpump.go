@@ -879,7 +879,16 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 		// no encryption.
 		hdr.SessionID = 0
 		hdr.MessageCounter = b.nextUnsecuredCounter()
-		datagram = append(hdr.Marshal(), proto.Marshal()...)
+		body, err := payloadBytes(proto, nil)
+		if err == nil {
+			datagram, err = packetBytes(hdr, body)
+		}
+		if err != nil {
+			b.logger.Warn("matter.tx.ack_pump.encode",
+				slog.Int("exchange_id", int(obl.ExchangeID)),
+				slog.Any("err", err))
+			return
+		}
 	} else {
 		if sessions == nil {
 			b.logger.Debug("matter.tx.ack_pump.no_sessions",
@@ -906,7 +915,13 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 		} else {
 			hdr.SessionID = target.sessionID
 		}
-		body := proto.Marshal()
+		body, err := payloadBytes(proto, nil)
+		if err != nil {
+			b.logger.Warn("matter.tx.ack_pump.encode",
+				slog.Int("exchange_id", int(obl.ExchangeID)),
+				slog.Any("err", err))
+			return
+		}
 		enc, err := b.encryptSecureOutbound(sess, target.sessionID, &hdr, body)
 		if err != nil {
 			b.logger.Warn("matter.tx.ack_pump.encrypt",
@@ -915,7 +930,13 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 				slog.Any("err", err))
 			return
 		}
-		datagram = append(hdr.Marshal(), enc.Ciphertext...)
+		datagram, err = packetBytes(hdr, enc.Ciphertext)
+		if err != nil {
+			b.logger.Warn("matter.tx.ack_pump.encode",
+				slog.Int("exchange_id", int(obl.ExchangeID)),
+				slog.Any("err", err))
+			return
+		}
 	}
 
 	if err := b.sendRouted(listener, target.src, target.sessionID, datagram); err != nil {

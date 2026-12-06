@@ -55,7 +55,7 @@ func replay(t *testing.T, conn *net.UDPConn, to *net.UDPAddr, sigma1 []byte, cou
 		h := hdr
 		h.SourceNodeID = base + i
 		h.MessageCounter = datatype.MessageCounter(base + i) //nolint:gosec // a test counter
-		if _, err := conn.WriteToUDP(append(h.Marshal(), sigma1[hl:]...), to); err != nil {
+		if _, err := conn.WriteToUDP(append(headerBytes(h), sigma1[hl:]...), to); err != nil {
 			t.Fatal(err)
 		}
 	}

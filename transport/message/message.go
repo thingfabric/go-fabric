@@ -95,9 +95,9 @@ type Header struct {
 	// authenticates the raw received header, not a re-encoded copy
 	// (packages/protocol/src/protocol/ExchangeManager.ts:196-197 —
 	// aad = bytes.slice(0, len - applicationPayload.length)), so a
-	// reserved wire bit that does not round-trip through Marshal cannot
+	// reserved wire bit that does not round-trip through the encoder cannot
 	// break authentication. Nil for headers built in memory; [Header.AAD]
-	// falls back to [Header.Marshal] in that case.
+	// falls back to the encoder of [Header.MarshalPacket] in that case.
 	Raw []byte
 }
 
@@ -192,8 +192,9 @@ func readExtension(buf []byte, what string) (ext []byte, consumed int, err error
 	return ext, 2 + n, nil
 }
 
-// Marshal encodes the message header into a fresh byte slice.
-func (h Header) Marshal() []byte {
+// marshal encodes the message header into a fresh byte slice, unchecked:
+// the encoder behind [Header.MarshalPacket] and [Header.AAD].
+func (h Header) marshal() []byte {
 	buf := make([]byte, 0, 18)
 	flags := byte(msgFlagVersion0)
 	if h.HasSourceNodeID {
@@ -224,7 +225,7 @@ func (h Header) Marshal() []byte {
 }
 
 // SecurityFlags returns the Security Flags byte (Core Spec §4.4.1.3) this
-// header encodes to — the same byte [Header.Marshal] writes at offset 3.
+// header encodes to — the same byte [Header.MarshalPacket] writes at offset 3.
 //
 // It is exported because the byte is an input every caller of
 // channel.Session.Encrypt / Decrypt has to supply alongside the header: the
@@ -261,8 +262,8 @@ func (h Header) SecurityFlags() uint8 {
 // raw byte for the same reason (packages/protocol/src/codec/
 // MessageCodec.ts:45 "The SecurityFlags as pure data field to be used
 // as nonce"; NodeSession.ts:203). A header built in memory has no wire
-// byte and encodes to [Header.SecurityFlags], which is what its
-// Marshal writes, so the two stay consistent for outbound frames.
+// byte and encodes to [Header.SecurityFlags], which is what
+// MarshalPacket writes, so the two stay consistent for outbound frames.
 func (h Header) NonceSecurityFlags() uint8 {
 	if len(h.Raw) > 3 {
 		return h.Raw[3]
@@ -273,7 +274,8 @@ func (h Header) NonceSecurityFlags() uint8 {
 // AAD returns the additional authenticated data that binds this header
 // to its AEAD tag. When the header came off the wire ([Header.Raw]
 // populated by UnmarshalHeader) the exact received bytes are returned;
-// otherwise the header is re-encoded via Marshal. Mirrors matter.js
+// otherwise the header is re-encoded unchecked, with the bytes of
+// [Header.MarshalPacket]. Mirrors matter.js
 // authenticating the raw received header bytes — the AAD is the received
 // datagram up to its application payload
 // (packages/protocol/src/protocol/ExchangeManager.ts:297 at db021da0),
@@ -284,7 +286,7 @@ func (h Header) AAD() []byte {
 	if len(h.Raw) > 0 {
 		return h.Raw
 	}
-	return h.Marshal()
+	return h.marshal()
 }
 
 // SessionOrderKey is the order key of a datagram for transport/udp's
@@ -480,7 +482,8 @@ type ProtocolHeader struct {
 	SecuredExtension []byte
 }
 
-// Marshal encodes the protocol header into a fresh byte slice.
+// marshal encodes the protocol header into a fresh byte slice, unchecked:
+// the encoder behind [ProtocolHeader.MarshalPayload].
 //
 // Field order follows Core Spec §4.4.3: exchange flags, protocol opcode,
 // exchange id, vendor id (only when the V flag is set), protocol id, ack
@@ -488,7 +491,7 @@ type ProtocolHeader struct {
 // id because the two together form the 32-bit protocol identifier
 // vendorID*0x10000 + protocolID.
 // Mirrors matter.js packages/protocol/src/codec/MessageCodec.ts:encodePayloadHeader.
-func (h ProtocolHeader) Marshal() []byte {
+func (h ProtocolHeader) marshal() []byte {
 	buf := make([]byte, 0, 12)
 	flags := byte(0)
 	if h.Initiator {

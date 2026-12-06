@@ -57,16 +57,16 @@ func FuzzSessionDecrypt(f *testing.F) {
 		if err != nil {
 			f.Fatalf("seed encrypt: %v", err)
 		}
-		f.Add(append(hdr.Marshal(), out.Ciphertext...))
+		f.Add(append(headerBytes(hdr), out.Ciphertext...))
 	}
 
 	// Deliberately malformed: no header at all, a header with no body, a
 	// header followed by a body shorter than the 16-byte MIC, and a
 	// header whose ciphertext is all-ones.
 	f.Add([]byte{})
-	f.Add(message.Header{SessionID: 1, MessageCounter: 1}.Marshal())
-	f.Add(append(message.Header{SessionID: 1, MessageCounter: 1}.Marshal(), 0x00, 0x01, 0x02))
-	f.Add(append(message.Header{SessionID: 1, MessageCounter: 1}.Marshal(), bytes.Repeat([]byte{0xFF}, 32)...))
+	f.Add(headerBytes(message.Header{SessionID: 1, MessageCounter: 1}))
+	f.Add(append(headerBytes(message.Header{SessionID: 1, MessageCounter: 1}), 0x00, 0x01, 0x02))
+	f.Add(append(headerBytes(message.Header{SessionID: 1, MessageCounter: 1}), bytes.Repeat([]byte{0xFF}, 32)...))
 
 	f.Fuzz(func(t *testing.T, datagram []byte) {
 		_, bob := newFuzzPair(t)

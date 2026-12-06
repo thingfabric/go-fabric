@@ -251,13 +251,13 @@ func (h *secureHarness) exchangeOn(xid datatype.ExchangeID, opcode uint8, payloa
 		Initiator: true, NeedsAck: true, Opcode: opcode,
 		ExchangeID: xid, ProtocolID: im.InteractionModelProtocolID,
 	}
-	plain := append(proto.Marshal(), payload...)
+	plain := append(headerBytes(proto), payload...)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
 	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
 	if err != nil {
 		h.t.Fatalf("controller Encrypt: %v", err)
 	}
-	datagram := append(hdr.Marshal(), sealed.Ciphertext...)
+	datagram := append(headerBytes(hdr), sealed.Ciphertext...)
 	src, _ := h.conn.LocalAddr().(*net.UDPAddr)
 	if err := h.bridge.dispatch(context.Background(), datagram, src); err != nil {
 		h.t.Fatalf("dispatch: %v", err)

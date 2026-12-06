@@ -52,7 +52,7 @@ func (h *handshakeCaseHandler) establishedSession() (datatype.SessionID, bool) {
 func unsecuredSC(opcode uint8, xid datatype.ExchangeID, counter datatype.MessageCounter) []byte {
 	hdr := message.Header{SessionID: 0, MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 	proto := message.ProtocolHeader{Initiator: true, Opcode: opcode, ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
-	return append(append(hdr.Marshal(), proto.Marshal()...), 0x15, 0x18)
+	return append(append(headerBytes(hdr), headerBytes(proto)...), 0x15, 0x18)
 }
 
 // TestTCPHandshakeHoldsConnection: the last secure session on a TCP

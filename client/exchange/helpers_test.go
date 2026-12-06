@@ -178,7 +178,7 @@ func (p *peer) replyWith(counter datatype.MessageCounter, xid datatype.ExchangeI
 	if ack != nil {
 		proto.HasAck, proto.AckCounter = true, *ack
 	}
-	b := append(hdr.Marshal(), proto.Marshal()...)
+	b := append(headerBytes(hdr), headerBytes(proto)...)
 	p.m.HandleDatagram(append(b, payload...), peerAddr)
 	return uint32(counter)
 }
@@ -251,11 +251,11 @@ func (p *securePeer) send(t *testing.T, sessionID datatype.SessionID, proto mess
 func (p *securePeer) sendFrom(t *testing.T, src *net.UDPAddr, sessionID datatype.SessionID, proto message.ProtocolHeader, payload []byte) []byte {
 	t.Helper()
 	hdr := message.Header{SessionID: sessionID}
-	sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
+	sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := append(hdr.Marshal(), sealed.Ciphertext...)
+	b := append(headerBytes(hdr), sealed.Ciphertext...)
 	p.m.HandleDatagram(b, src)
 	return b
 }

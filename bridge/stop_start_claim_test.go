@@ -82,7 +82,7 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 		peer := memPeer(t, nw)
 		hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: 7, ProtocolID: mrp.SecureChannelProtocolID}
-		if _, err := peer.WriteToUDP(append(hdr.Marshal(), proto.Marshal()...), bridgeUDPAddr(t, b)); err != nil {
+		if _, err := peer.WriteToUDP(append(headerBytes(hdr), headerBytes(proto)...), bridgeUDPAddr(t, b)); err != nil {
 			t.Fatalf("send: %v", err)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
