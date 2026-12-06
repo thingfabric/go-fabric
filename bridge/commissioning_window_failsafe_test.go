@@ -10,7 +10,6 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -36,7 +35,7 @@ func windowOverGC(t *testing.T) (*bridge.CommissioningWindow, *core.GeneralCommi
 func TestCommissioningWindow_OpenArmsNoFailSafe(t *testing.T) {
 	t.Parallel()
 	w, gc := windowOverGC(t)
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 		t.Fatal(err)
 	}
 	if gc.FailSafeArmed() {

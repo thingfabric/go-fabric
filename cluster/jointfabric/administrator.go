@@ -12,10 +12,10 @@ import (
 
 	"thingfabric.dev/go-fabric/client/jcm"
 	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -134,7 +134,7 @@ type Administrator struct {
 	// fabrics and window are the node's, attached as the topology is
 	// assembled; failSafe reports the node's fail-safe and its fabric.
 	fabrics  FabricTable
-	window   wire.WindowController
+	window   core.WindowController
 	failSafe func() (datatype.FabricIndex, bool)
 	// vidVerified is the fabric whose VID verification succeeded
 	// (JointFabricAdministrator.h:54-70), 0 none.
@@ -190,7 +190,7 @@ func NewAdministrator(cfg AdministratorConfig) (*Administrator, error) {
 // commissioning window; the node calls it as the endpoint joins the
 // topology. A null AdministratorFabricIndex is derived then
 // ([Administrator.restoreFabricIndex], R2-P6-store-1105).
-func (a *Administrator) AttachNode(fabrics FabricTable, window wire.WindowController) {
+func (a *Administrator) AttachNode(fabrics FabricTable, window core.WindowController) {
 	a.mu.Lock()
 	a.fabrics, a.window = fabrics, window
 	a.mu.Unlock()
@@ -421,7 +421,7 @@ func accessing(ctx context.Context) (fabricIndex datatype.FabricIndex, isCASE bo
 	return fabricIndex, caseauth.IsCASE(ctx)
 }
 
-func (a *Administrator) node() (FabricTable, wire.WindowController, bool) {
+func (a *Administrator) node() (FabricTable, core.WindowController, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	armed := false
@@ -432,11 +432,11 @@ func (a *Administrator) node() (FabricTable, wire.WindowController, bool) {
 }
 
 // windowOpen reports whether a commissioning window is open.
-func windowOpen(w wire.WindowController) bool {
-	if r, ok := w.(wire.AnyWindowReporter); ok {
+func windowOpen(w core.WindowController) bool {
+	if r, ok := w.(core.AnyWindowReporter); ok {
 		return r.IsOpen()
 	}
-	return w.CurrentWindow().Status != wire.WindowStatusClosed
+	return w.CurrentWindow().Status != core.WindowStatusClosed
 }
 
 // openJointCommissioningWindow opens the joint commissioning window: the
@@ -478,7 +478,7 @@ func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields
 		len(req.PakePasscodeVerifier) != verifierLength:                                            // :215-216
 		return nil, statusErr(im.StatusInvalidCommand, "OpenJointCommissioningWindow parameters out of bounds")
 	}
-	if err := window.OpenWindow(ctx, wire.OpenWindowParams{ // :217-219
+	if err := window.OpenWindow(ctx, core.OpenWindowParams{ // :217-219
 		CommissioningTimeoutSeconds: req.CommissioningTimeout, PAKEPasscodeVerifier: req.PakePasscodeVerifier,
 		Discriminator: req.Discriminator, Iterations: req.Iterations, Salt: req.Salt,
 		AdminFabricIndex: fabricIndex, AdminVendorID: fabric.VendorID, JointFabric: true,

@@ -91,7 +91,7 @@ var serverRelaxations = []struct {
 		{kind: relaxRequestField, key: "Identify.TriggerEffect.EffectIdentifier", ref: identifyRelaxed},
 		{kind: relaxRequestField, key: "Identify.TriggerEffect.EffectVariant", ref: identifyRelaxed},
 	}},
-	{"cluster/wire AdministratorCommissioning", []relaxation{
+	{"cluster/core AdministratorCommissioning", []relaxation{
 		// "relax constraints on OpenCommissioningWindow fields … so the
 		// behavior can validate and return PakeParameterError or
 		// INVALID_COMMAND" (BD-Matter-AdminCommissioning-OpenWindowParams).

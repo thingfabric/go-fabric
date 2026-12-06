@@ -21,7 +21,6 @@ import (
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/cluster/tls"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
@@ -63,7 +62,7 @@ type RootClusters struct {
 	BasicInformation           *mattercore.BasicInformation
 	AccessControl              *mattercore.AccessControl
 	GeneralCommissioning       *mattercore.GeneralCommissioning
-	AdministratorCommissioning *wire.AdministratorCommissioning
+	AdministratorCommissioning *mattercore.AdministratorCommissioning
 	// NetworkCommissioning is the Ethernet server; nil when
 	// [Network].WiFi has a Driver.
 	NetworkCommissioning *mattercore.NetworkCommissioning
@@ -289,7 +288,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err != nil {
 		return nil, fmt.Errorf("root descriptor: %w", err)
 	}
-	r.AdministratorCommissioning = wire.NewAdministratorCommissioningWith(wire.AdministratorCommissioningConfig{BasicCommissioning: cfg.Commissioning.BasicCommissioning})
+	r.AdministratorCommissioning = mattercore.NewAdministratorCommissioningWith(mattercore.AdministratorCommissioningConfig{BasicCommissioning: cfg.Commissioning.BasicCommissioning})
 	if r.TimeSynchronization, err = d.timeSynchronization(cfg, r.GeneralDiagnostics); err != nil { //nolint:contextcheck // the constructor takes no context; it reads the store once
 		return nil, err
 	}

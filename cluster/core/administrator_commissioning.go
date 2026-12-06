@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package wire
+package core
 
 import (
 	"context"
@@ -50,9 +50,10 @@ import (
 // attribute and command lists, the write statuses and the invoke
 // privileges. The window state, the PAKE checks, the session and
 // fail-safe gates and the [WindowController] port stay here.
-// OpenCommissioningWindow keeps the bridge's hand-written decoder into
-// [OpenWindowParams], the struct the WindowController port takes
-// (notes/parity/by_design.md BD-Matter-AdminCommissioning-OpenWindowParams).
+// OpenCommissioningWindow decodes through the definition; the server
+// converts the generated request into [OpenWindowParams], the struct the
+// WindowController port takes (notes/parity/by_design.md
+// BD-Matter-AdminCommissioning-OpenWindowParams).
 const (
 	matterClusterAdminCommissioning = admdef.ClusterID
 
@@ -69,8 +70,6 @@ const (
 	maxDiscriminator                = 0xFFF
 	matterCmdAdmCommOpenBasicWindow = admdef.CmdOpenBasicCommissioningWindow
 	matterCmdAdmCommRevoke          = admdef.CmdRevokeCommissioning
-
-	admCommClusterRevision = admdef.Revision
 )
 
 // admCommInst is the definition bound to what the server serves without
@@ -87,7 +86,7 @@ var (
 func mustAdmCommInstance(features uint32) *specserver.Elements {
 	inst, err := specserver.NewElements(admdef.Definition, specserver.Selection{Features: features})
 	if err != nil {
-		panic(fmt.Sprintf("wire: AdministratorCommissioning: %v", err))
+		panic(fmt.Sprintf("core: AdministratorCommissioning: %v", err))
 	}
 	return inst
 }
@@ -653,7 +652,7 @@ func openBasicWindowTimeout(fields any) (uint16, bool) {
 type admCommBusyErr struct{}
 
 func (admCommBusyErr) Error() string {
-	return "wire: AdministratorCommissioning busy (no controller wired)"
+	return "core: AdministratorCommissioning busy (no controller wired)"
 }
 
 // MatterStatusCode / MatterClusterStatus: FAILURE with the cluster-specific
@@ -674,7 +673,7 @@ func (admCommBusyErr) MatterClusterStatus() uint8      { return 0x02 } // Busy
 type admCommPakeErr struct{}
 
 func (admCommPakeErr) Error() string {
-	return "wire: AdministratorCommissioning PAKE parameter out of range"
+	return "core: AdministratorCommissioning PAKE parameter out of range"
 }
 func (admCommPakeErr) MatterStatusCode() im.StatusCode { return im.StatusFailure }
 func (admCommPakeErr) MatterClusterStatus() uint8      { return 0x03 } // PAKEParameterError
@@ -690,7 +689,7 @@ func (admCommPakeErr) MatterClusterStatus() uint8      { return 0x03 } // PAKEPa
 type admCommWindowNotOpenErr struct{}
 
 func (admCommWindowNotOpenErr) Error() string {
-	return "wire: AdministratorCommissioning window not open"
+	return "core: AdministratorCommissioning window not open"
 }
 func (admCommWindowNotOpenErr) MatterStatusCode() im.StatusCode { return im.StatusFailure }
 func (admCommWindowNotOpenErr) MatterClusterStatus() uint8      { return 0x04 } // WindowNotOpen
@@ -704,7 +703,7 @@ func (admCommWindowNotOpenErr) MatterClusterStatus() uint8      { return 0x04 } 
 type admCommInvalidFieldsErr struct{}
 
 func (admCommInvalidFieldsErr) Error() string {
-	return "wire: AdministratorCommissioning fields malformed"
+	return "core: AdministratorCommissioning fields malformed"
 }
 func (admCommInvalidFieldsErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
 
@@ -729,7 +728,7 @@ var (
 //   - [ErrAdmCommWindowNotOpen]       → §11.19.8.3 WindowNotOpen cluster-specific failure
 var (
 	errAdmCommBusy               = admCommBusyErr{}
-	errAdmCommUnsupportedCommand = im.UnsupportedCommandf("wire: AdministratorCommissioning command unsupported")
+	errAdmCommUnsupportedCommand = im.UnsupportedCommandf("core: AdministratorCommissioning command unsupported")
 	errAdmCommInvalidFields      = admCommInvalidFieldsErr{}
 	// errAdmCommPakeParameter mirrors Matter §11.19.7.3
 	// PakeParameterError (0x03). Surfaces when OpenCommissioningWindow

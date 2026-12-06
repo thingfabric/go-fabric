@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -252,8 +251,8 @@ type GeneralDiagnosticsFeatures = mattercore.GeneralDiagnosticsFeatures
 // DeviceTypeValidationMode is the type of [Config].DeviceTypeValidation: how the node treats a device type that breaks its conformance ([endpoint.DeviceTypeValidationMode]).
 type DeviceTypeValidationMode = endpoint.DeviceTypeValidationMode
 
-// WindowStatus is the AdministratorCommissioning view [WindowSnapshot].Administrator carries ([wire.WindowStatusSnapshot]).
-type WindowStatus = wire.WindowStatusSnapshot
+// WindowStatus is the AdministratorCommissioning view [WindowSnapshot].Administrator carries ([mattercore.WindowStatusSnapshot]).
+type WindowStatus = mattercore.WindowStatusSnapshot
 
 // AttestationChain is the type of [Attestation].Chain: the DAC, its key and the PAI ([attestation.Chain]).
 type AttestationChain = attestation.Chain

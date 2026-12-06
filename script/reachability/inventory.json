@@ -425,21 +425,21 @@
       "package": "cluster/jointfabric",
       "identifier": "Datastore.FriendlyName",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 674,
+      "line": 673,
       "kind": "method"
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "Datastore.SetAnchorVendorID",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 775,
+      "line": 774,
       "kind": "method"
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "Datastore.Status",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 681,
+      "line": 680,
       "kind": "method"
     },
     {
@@ -974,7 +974,7 @@
       "identifier": "TestAdministratorCommissioningAttemptLimitParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/commissioning_attempt_limit_parity_matterjs_test.go",
-      "line": 389
+      "line": 388
     },
     {
       "package": "bridge",
@@ -2745,14 +2745,14 @@
       "identifier": "TestCommissioningAttemptLimitPASEFailureParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/commissioning_attempt_limit_parity_matterjs_test.go",
-      "line": 360
+      "line": 359
     },
     {
       "package": "bridge",
       "identifier": "TestCommissioningAttemptLimitParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/commissioning_attempt_limit_parity_matterjs_test.go",
-      "line": 124
+      "line": 123
     },
     {
       "package": "bridge",
@@ -2766,7 +2766,7 @@
       "identifier": "TestCommissioningCompleteEndsTheWindow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/commissioned_window_test.go",
-      "line": 27
+      "line": 26
     },
     {
       "package": "bridge",
@@ -9339,14 +9339,14 @@
       "identifier": "TestWindowTransitionsReachSubscribers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/commissioned_window_test.go",
-      "line": 79
+      "line": 78
     },
     {
       "package": "bridge",
       "identifier": "TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/commissioning_window_armfailsafe_test.go",
-      "line": 23
+      "line": 22
     },
     {
       "package": "bridge",
@@ -13431,6 +13431,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestAdmCommBusyIsTheClusterSpecificStatus",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/administrator_commissioning_busy_status_test.go",
+      "line": 17
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestBasicInformationMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
@@ -15345,35 +15352,35 @@
       "identifier": "ACLEntry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 52
+      "line": 51
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "AccessControlEntry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 54
+      "line": 53
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "AccessControlTarget",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 56
+      "line": 55
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "AddGroupRequest",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 66
+      "line": 65
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "AdminEntry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 40
+      "line": 39
     },
     {
       "package": "cluster/jointfabric",
@@ -15394,7 +15401,7 @@
       "identifier": "BindingTarget",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 60
+      "line": 59
     },
     {
       "package": "cluster/jointfabric",
@@ -15415,49 +15422,49 @@
       "identifier": "DatastoreStore",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 36
+      "line": 35
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "DatastoreSync",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 34
+      "line": 33
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "EndpointBindingEntry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 48
+      "line": 47
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "EndpointEntry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 58
+      "line": 57
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "EndpointGroupIDEntry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 46
+      "line": 45
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "GroupEntry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 44
+      "line": 43
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "GroupKeySet",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 38
+      "line": 37
     },
     {
       "package": "cluster/jointfabric",
@@ -15478,28 +15485,28 @@
       "identifier": "NodeEntry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 42
+      "line": 41
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "NodeKeySetEntry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 50
+      "line": 49
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "State",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 64
+      "line": 63
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "StatusEntry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 62
+      "line": 61
     },
     {
       "package": "cluster/jointfabric",
@@ -16157,7 +16164,7 @@
       "identifier": "UpdateGroupRequest",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 68
+      "line": 67
     },
     {
       "package": "cluster/levelcontrol",
@@ -22433,24 +22440,17 @@
     },
     {
       "package": "cluster/wire",
-      "identifier": "TestAdmCommBusyIsTheClusterSpecificStatus",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/wire/admincommissioning_busy_status_test.go",
-      "line": 17
-    },
-    {
-      "package": "cluster/wire",
       "identifier": "TestParityMatterJS_SchedulesClusterIsNotShipped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/wire/parity_matterjs_test.go",
-      "line": 98
+      "line": 100
     },
     {
       "package": "cluster/wire",
       "identifier": "TestParityMatterJS_WireClusterRevisions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/wire/parity_matterjs_test.go",
-      "line": 57
+      "line": 59
     },
     {
       "package": "conformance",
@@ -37507,7 +37507,7 @@
       "identifier": "AttestationChain",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 259
+      "line": 258
     },
     {
       "package": "node",
@@ -37521,7 +37521,7 @@
       "identifier": "BDXResponder",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 275
+      "line": 274
     },
     {
       "package": "node",
@@ -37556,14 +37556,14 @@
       "identifier": "CapabilityMinimaStruct",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 247
+      "line": 246
     },
     {
       "package": "node",
       "identifier": "CommissionerControlServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 278
+      "line": 277
     },
     {
       "package": "node",
@@ -37584,7 +37584,7 @@
       "identifier": "CommissioningApprover",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 241
+      "line": 240
     },
     {
       "package": "node",
@@ -37612,14 +37612,14 @@
       "identifier": "DeviceTypeValidationMode",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 253
+      "line": 252
     },
     {
       "package": "node",
       "identifier": "DiagnosticEvent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 72
+      "line": 71
     },
     {
       "package": "node",
@@ -37633,7 +37633,7 @@
       "identifier": "DiscoveryNames",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 281
+      "line": 280
     },
     {
       "package": "node",
@@ -37696,7 +37696,7 @@
       "identifier": "GeneralDiagnosticsFeatures",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 250
+      "line": 249
     },
     {
       "package": "node",
@@ -37745,14 +37745,14 @@
       "identifier": "NTPClient",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 195
+      "line": 194
     },
     {
       "package": "node",
       "identifier": "OTAApplier",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 222
+      "line": 221
     },
     {
       "package": "node",
@@ -37766,21 +37766,21 @@
       "identifier": "OTAConsent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 204
+      "line": 203
     },
     {
       "package": "node",
       "identifier": "OTAConsentState",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 207
+      "line": 206
     },
     {
       "package": "node",
       "identifier": "OTADownloadProtocol",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 225
+      "line": 224
     },
     {
       "package": "node",
@@ -37794,7 +37794,7 @@
       "identifier": "OTAHTTPClient",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 228
+      "line": 227
     },
     {
       "package": "node",
@@ -37822,21 +37822,21 @@
       "identifier": "OTAImageSource",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 201
+      "line": 200
     },
     {
       "package": "node",
       "identifier": "OTAPeer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 216
+      "line": 215
     },
     {
       "package": "node",
       "identifier": "OTAProviderServer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 272
+      "line": 271
     },
     {
       "package": "node",
@@ -37850,21 +37850,21 @@
       "identifier": "OTAUpdateAttempt",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 213
+      "line": 212
     },
     {
       "package": "node",
       "identifier": "OTAUpdateManager",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 210
+      "line": 209
     },
     {
       "package": "node",
       "identifier": "OTAUpdateStatus",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 219
+      "line": 218
     },
     {
       "package": "node",
@@ -37941,21 +37941,21 @@
       "identifier": "ReverseCommissioner",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 244
+      "line": 243
     },
     {
       "package": "node",
       "identifier": "Sealer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 68
+      "line": 67
     },
     {
       "package": "node",
       "identifier": "SemanticTag",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 59
+      "line": 58
     },
     {
       "package": "node",
@@ -37983,14 +37983,14 @@
       "identifier": "SessionManager",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 50
+      "line": 49
     },
     {
       "package": "node",
       "identifier": "SessionParameters",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 269
+      "line": 268
     },
     {
       "package": "node",
@@ -38004,28 +38004,28 @@
       "identifier": "Snapshotter",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 37
+      "line": 36
     },
     {
       "package": "node",
       "identifier": "SubscriptionInfo",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 63
+      "line": 62
     },
     {
       "package": "node",
       "identifier": "SubscriptionManager",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 55
+      "line": 54
     },
     {
       "package": "node",
       "identifier": "TCPConfig",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 45
+      "line": 44
     },
     {
       "package": "node",
@@ -38858,21 +38858,21 @@
       "identifier": "TimePeerReader",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 198
+      "line": 197
     },
     {
       "package": "node",
       "identifier": "TimeSynchronizationConfig",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 192
+      "line": 191
     },
     {
       "package": "node",
       "identifier": "Topology",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 41
+      "line": 40
     },
     {
       "package": "node",
@@ -38886,14 +38886,14 @@
       "identifier": "WiFiReporter",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 238
+      "line": 237
     },
     {
       "package": "node",
       "identifier": "WindowStatus",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
-      "line": 256
+      "line": 255
     },
     {
       "package": "node",

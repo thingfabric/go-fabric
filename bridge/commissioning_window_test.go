@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -34,7 +34,7 @@ func TestCommissioningWindow_NewlyCreated_IsClosed(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
 	snap := w.CurrentWindow()
-	if snap.Status != wire.WindowStatusClosed {
+	if snap.Status != core.WindowStatusClosed {
 		t.Errorf("Status = %v, want Closed", snap.Status)
 	}
 	if !snap.AdminFabricIsNull {
@@ -48,14 +48,14 @@ func TestCommissioningWindow_NewlyCreated_IsClosed(t *testing.T) {
 func TestCommissioningWindow_OpenWindow_Valid_StatusBecomesEnhanced(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
-	err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	})
 	if err != nil {
 		t.Fatalf("OpenWindow(600s): unexpected error: %v", err)
 	}
 	snap := w.CurrentWindow()
-	if snap.Status != wire.WindowStatusEnhanced {
+	if snap.Status != core.WindowStatusEnhanced {
 		t.Errorf("Status = %v, want Enhanced after OpenWindow", snap.Status)
 	}
 }
@@ -72,7 +72,7 @@ func TestCommissioningWindow_RequestedDurationSeconds_ReflectsOpenWindow(t *test
 	if got := w.RequestedDurationSeconds(); got != 0 {
 		t.Errorf("fresh window: RequestedDurationSeconds() = %d, want 0", got)
 	}
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	}); err != nil {
 		t.Fatalf("OpenWindow: unexpected error: %v", err)
@@ -91,15 +91,15 @@ func TestCommissioningWindow_RequestedDurationSeconds_ReflectsOpenWindow(t *test
 func TestCommissioningWindow_OpenWindow_Twice_ReturnsBusy(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	}); err != nil {
 		t.Fatalf("first OpenWindow: unexpected error: %v", err)
 	}
-	err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	})
-	if !errors.Is(err, wire.ErrAdmCommBusy) {
+	if !errors.Is(err, core.ErrAdmCommBusy) {
 		t.Errorf("second OpenWindow: want ErrAdmCommBusy, got %v", err)
 	}
 }
@@ -107,7 +107,7 @@ func TestCommissioningWindow_OpenWindow_Twice_ReturnsBusy(t *testing.T) {
 func TestCommissioningWindow_OpenWindow_DurationTooShort_ReturnsInvalid(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
-	err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 179, // < 180
 	})
 	if !errors.Is(err, bridge.ErrCommissioningWindowDurationInvalid) {
@@ -118,7 +118,7 @@ func TestCommissioningWindow_OpenWindow_DurationTooShort_ReturnsInvalid(t *testi
 func TestCommissioningWindow_OpenWindow_DurationTooLong_ReturnsInvalid(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
-	err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 901, // > 900
 	})
 	if !errors.Is(err, bridge.ErrCommissioningWindowDurationInvalid) {
@@ -149,7 +149,7 @@ func TestCommissioningWindow_DurationBoundaries_Valid(t *testing.T) {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
 			w := bridge.NewCommissioningWindow()
-			err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+			err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 				CommissioningTimeoutSeconds: dur,
 			})
 			if err != nil {
@@ -168,7 +168,7 @@ func TestCommissioningWindow_RevokeWindow_OnClosedWindow_IsIdempotent(t *testing
 		t.Errorf("RevokeWindow on closed window: unexpected error: %v", err)
 	}
 	// Still closed.
-	if snap := w.CurrentWindow(); snap.Status != wire.WindowStatusClosed {
+	if snap := w.CurrentWindow(); snap.Status != core.WindowStatusClosed {
 		t.Errorf("Status after RevokeWindow on closed = %v, want Closed", snap.Status)
 	}
 }
@@ -176,7 +176,7 @@ func TestCommissioningWindow_RevokeWindow_OnClosedWindow_IsIdempotent(t *testing
 func TestCommissioningWindow_RevokeWindow_OnOpenWindow_StatusReturnsToClosed(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	}); err != nil {
 		t.Fatalf("OpenWindow: unexpected error: %v", err)
@@ -185,7 +185,7 @@ func TestCommissioningWindow_RevokeWindow_OnOpenWindow_StatusReturnsToClosed(t *
 		t.Fatalf("RevokeWindow: unexpected error: %v", err)
 	}
 	snap := w.CurrentWindow()
-	if snap.Status != wire.WindowStatusClosed {
+	if snap.Status != core.WindowStatusClosed {
 		t.Errorf("Status after RevokeWindow = %v, want Closed", snap.Status)
 	}
 }
@@ -196,7 +196,7 @@ func TestCommissioningWindow_TransitionHook_CalledOnOpenAndRevoke(t *testing.T) 
 	var count atomic.Int32
 	w.SetTransitionHook(func() { count.Add(1) })
 
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	}); err != nil {
 		t.Fatalf("OpenWindow: unexpected error: %v", err)
@@ -279,7 +279,7 @@ func TestCommissioningWindow_RevokeWindow_DisarmsFailSafe(t *testing.T) {
 	w := bridge.NewCommissioningWindow()
 	a := &expiringArmer{}
 	w.SetFailSafeExpirer(a)
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	}); err != nil {
 		t.Fatalf("OpenWindow: unexpected error: %v", err)
@@ -319,7 +319,7 @@ func TestCommissioningWindow_OpenAfterRevoke_NotBusy(t *testing.T) {
 	w.SetFailSafeExpirer(fake)
 	w.SetFailSafeChecker(fake)
 
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	}); err != nil {
 		t.Fatalf("first OpenWindow: unexpected error: %v", err)
@@ -328,7 +328,7 @@ func TestCommissioningWindow_OpenAfterRevoke_NotBusy(t *testing.T) {
 	if err := w.RevokeWindow(context.Background()); err != nil {
 		t.Fatalf("RevokeWindow: unexpected error: %v", err)
 	}
-	err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	})
 	if err != nil {
@@ -348,7 +348,7 @@ func TestCommissioningWindow_PaseSessionCloser_CalledOnRevoke(t *testing.T) {
 	w.SetPaseSessionCloser(closer)
 
 	// Open the window then revoke.
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	}); err != nil {
 		t.Fatalf("OpenWindow: unexpected error: %v", err)
@@ -388,7 +388,7 @@ func TestCommissioningWindow_PaseSessionCloser_ErrorDoesNotAbortRevoke(t *testin
 	closer := &fakePaseSessionCloser{err: errors.New("session close failed")}
 	w.SetPaseSessionCloser(closer)
 
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	}); err != nil {
 		t.Fatalf("OpenWindow: unexpected error: %v", err)
@@ -396,7 +396,7 @@ func TestCommissioningWindow_PaseSessionCloser_ErrorDoesNotAbortRevoke(t *testin
 	if err := w.RevokeWindow(context.Background()); err != nil {
 		t.Errorf("RevokeWindow: unexpected error %v — session-close failure must not abort revoke", err)
 	}
-	if snap := w.CurrentWindow(); snap.Status != wire.WindowStatusClosed {
+	if snap := w.CurrentWindow(); snap.Status != core.WindowStatusClosed {
 		t.Errorf("Status after revoke with session-close error = %v, want Closed", snap.Status)
 	}
 }
@@ -409,14 +409,14 @@ func TestCommissioningWindow_PaseSessionCloser_ErrorDoesNotAbortRevoke(t *testin
 func TestCommissioningWindow_IsBasicWindow_StatusBasic(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		IsBasicWindow:               true,
 	}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
 	snap := w.CurrentWindow()
-	if snap.Status != wire.WindowStatusBasic {
+	if snap.Status != core.WindowStatusBasic {
 		t.Errorf("Status = %v, want WindowStatusBasic (2)", snap.Status)
 	}
 }
@@ -427,14 +427,14 @@ func TestCommissioningWindow_IsBasicWindow_StatusBasic(t *testing.T) {
 func TestCommissioningWindow_IsBasicWindowFalse_StatusEnhanced(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		IsBasicWindow:               false,
 	}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
 	snap := w.CurrentWindow()
-	if snap.Status != wire.WindowStatusEnhanced {
+	if snap.Status != core.WindowStatusEnhanced {
 		t.Errorf("Status = %v, want WindowStatusEnhanced (1)", snap.Status)
 	}
 }
@@ -445,16 +445,16 @@ func TestCommissioningWindow_IsBasicWindowFalse_StatusEnhanced(t *testing.T) {
 func TestCommissioningWindow_IsBasicWindow_ClearedOnRevoke(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
-	_ = w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	_ = w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		IsBasicWindow:               true,
 	})
 	_ = w.RevokeWindow(context.Background())
 	// Second open without IsBasicWindow set → must be Enhanced.
-	_ = w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	_ = w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 	})
-	if snap := w.CurrentWindow(); snap.Status != wire.WindowStatusEnhanced {
+	if snap := w.CurrentWindow(); snap.Status != core.WindowStatusEnhanced {
 		t.Errorf("Status after revoke+reopen = %v, want Enhanced", snap.Status)
 	}
 }
@@ -468,7 +468,7 @@ func TestCommissioningWindow_IsBasicWindow_ClearedOnRevoke(t *testing.T) {
 func TestCommissioningWindow_AdminFabric_StoredFromParams(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		AdminFabricIndex:            3,
 		AdminVendorID:               0x1234,
@@ -496,7 +496,7 @@ func TestCommissioningWindow_AdminFabric_StoredFromParams(t *testing.T) {
 func TestCommissioningWindow_AdminFabric_ZeroIsNull(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		AdminFabricIndex:            0,
 		AdminVendorID:               0,
@@ -517,14 +517,14 @@ func TestCommissioningWindow_AdminFabric_ZeroIsNull(t *testing.T) {
 func TestCommissioningWindow_AdminFabric_ClearedOnRevoke(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
-	_ = w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	_ = w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		AdminFabricIndex:            7,
 		AdminVendorID:               0xABCD,
 	})
 	_ = w.RevokeWindow(context.Background())
 	snap := w.CurrentWindow()
-	if snap.Status != wire.WindowStatusClosed {
+	if snap.Status != core.WindowStatusClosed {
 		t.Errorf("Status = %v after revoke, want Closed", snap.Status)
 	}
 }
@@ -586,10 +586,10 @@ func TestCommissioningWindow_OpenWindow_RejectsBusyWhenFailSafeArmed(t *testing.
 	checker := &fakeFailSafeChecker{armed: true}
 	w.SetFailSafeChecker(checker)
 
-	err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	})
-	if !errors.Is(err, wire.ErrAdmCommBusy) {
+	if !errors.Is(err, core.ErrAdmCommBusy) {
 		t.Errorf("OpenWindow with armed FailSafe: got %v, want ErrAdmCommBusy", err)
 	}
 }
@@ -603,7 +603,7 @@ func TestCommissioningWindow_OpenWindow_AllowsWhenFailSafeDisarmed(t *testing.T)
 	checker := &fakeFailSafeChecker{armed: false}
 	w.SetFailSafeChecker(checker)
 
-	err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
 	})
 	if err != nil {
@@ -670,7 +670,7 @@ func TestCommissioningWindow_FabricRemovedClearsTheAdminFabric(t *testing.T) {
 	w := bridge.NewCommissioningWindow()
 	var fired atomic.Int32
 	w.SetTransitionHook(func() { fired.Add(1) })
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600, AdminFabricIndex: 2, AdminVendorID: 0xFFF1,
 	}); err != nil {
 		t.Fatal(err)
@@ -682,7 +682,7 @@ func TestCommissioningWindow_FabricRemovedClearsTheAdminFabric(t *testing.T) {
 	}
 	w.FabricRemoved(2)
 	snap := w.CurrentWindow()
-	if !snap.AdminFabricIsNull || snap.Status == wire.WindowStatusClosed || snap.AdminVendorIsNull {
+	if !snap.AdminFabricIsNull || snap.Status == core.WindowStatusClosed || snap.AdminVendorIsNull {
 		t.Fatalf("after the admin fabric's removal: %+v, want AdminFabricIndex null, window open, vendor kept", snap)
 	}
 	if fired.Load() != before+1 {

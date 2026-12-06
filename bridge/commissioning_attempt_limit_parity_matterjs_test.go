@@ -30,7 +30,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -49,7 +48,7 @@ type attemptRig struct {
 	b  *Bridge
 	gc *core.GeneralCommissioning
 	w  *CommissioningWindow
-	ac *wire.AdministratorCommissioning
+	ac *core.AdministratorCommissioning
 	m  *recordingMetrics
 }
 
@@ -61,7 +60,7 @@ func newAttemptRig(t *testing.T, b *Bridge) *attemptRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &attemptRig{b: b, gc: gc, w: NewCommissioningWindow(), ac: wire.NewAdministratorCommissioning(), m: &recordingMetrics{}}
+	r := &attemptRig{b: b, gc: gc, w: NewCommissioningWindow(), ac: core.NewAdministratorCommissioning(), m: &recordingMetrics{}}
 	b.AttachMetrics(r.m)
 	b.AttachRootClusters([]contract.ClusterServer{gc})
 	r.w.SetFailSafeChecker(gc)
@@ -111,7 +110,7 @@ func (r *attemptRig) openOwn(t *testing.T) {
 
 func (r *attemptRig) openEnhanced(t *testing.T) {
 	t.Helper()
-	if err := r.w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 300, Discriminator: 0xABC}); err != nil {
+	if err := r.w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 300, Discriminator: 0xABC}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
 }
@@ -242,11 +241,11 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			for range paseMaxErrors - 1 {
 				r.b.recordFailedAttempt(attemptPASEPairing)
 			}
-			if got := r.w.CurrentWindow().Status; got != wire.WindowStatusEnhanced {
+			if got := r.w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
 				t.Fatalf("Status after %d failed pairings = %v, want Enhanced", paseMaxErrors-1, got)
 			}
 			r.b.recordFailedAttempt(attemptPASEPairing)
-			if got := r.w.CurrentWindow().Status; got != wire.WindowStatusClosed {
+			if got := r.w.CurrentWindow().Status; got != core.WindowStatusClosed {
 				t.Fatalf("Status after the twentieth failed pairing = %v, want Closed", got)
 			}
 		})
@@ -396,19 +395,19 @@ func TestAdministratorCommissioningAttemptLimitParity(t *testing.T) {
 			for range paseMaxErrors - 1 {
 				r.abandon(t)
 			}
-			if got := r.w.CurrentWindow().Status; got != wire.WindowStatusEnhanced {
+			if got := r.w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
 				t.Fatalf("Status after %d attempts = %v, want Enhanced", paseMaxErrors-1, got)
 			}
 			if code := r.arm(paseCtx(), t, 60); code != core.CommissioningErrorOK {
 				t.Fatalf("ArmFailSafe(60) = %d", code)
 			}
 			if _, err := r.ac.MatterInvoke(caseCtx(), admcommCmdRevokeCommissioningID, nil); err != nil {
-				if errors.Is(err, wire.ErrAdmCommWindowNotOpen) {
+				if errors.Is(err, core.ErrAdmCommWindowNotOpen) {
 					t.Fatal("RevokeCommissioning answered WindowNotOpen: the window's state was read after the fail-safe closed it")
 				}
 				t.Fatalf("RevokeCommissioning: %v", err)
 			}
-			if got := r.w.CurrentWindow(); got.Status != wire.WindowStatusClosed {
+			if got := r.w.CurrentWindow(); got.Status != core.WindowStatusClosed {
 				t.Fatalf("Status after the revoke = %v, want Closed", got.Status)
 			}
 			if got := r.attempts(); got != 0 && !r.b.paseLockedOut() {

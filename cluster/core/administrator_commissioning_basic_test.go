@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package wire_test
+package core_test
 
 import (
 	"context"
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // The Basic feature (BC): served only behind the switch of
-// wire.AdministratorCommissioningConfig. matter.js serves it only through
+// core.AdministratorCommissioningConfig. matter.js serves it only through
 // AdministratorCommissioningServer.with("Basic")
 // (AdministratorCommissioningServer.ts:59-61 at db021da0). With it,
 // OpenBasicCommissioningWindow (:115-127) opens the controller's window as
@@ -25,8 +25,8 @@ import (
 // a PAKE verifier (DeviceCommissioner.allowBasicCommissioning builds the
 // PASE server from the node's own passcode, DeviceCommissioner.ts:130-137).
 
-func newBasicAdmComm() *wire.AdministratorCommissioning {
-	return wire.NewAdministratorCommissioningWith(wire.AdministratorCommissioningConfig{BasicCommissioning: true})
+func newBasicAdmComm() *core.AdministratorCommissioning {
+	return core.NewAdministratorCommissioningWith(core.AdministratorCommissioningConfig{BasicCommissioning: true})
 }
 
 func TestAdmComm_Basic_FeatureMapAdvertisesBC(t *testing.T) {
@@ -67,14 +67,14 @@ func TestAdmComm_Basic_OpenBasicWindow_GatesLikeTheEnhancedCommand(t *testing.T)
 	// Over PASE (no fabric): PAKEParameterError, as OpenCommissioningWindow answers.
 	ac := newBasicAdmComm()
 	ac.SetController(&fakeWindowController{})
-	if _, err := ac.MatterInvoke(context.Background(), admCommCmdOpenBasicWindow, req); !errors.Is(err, wire.ErrAdmCommPakeParameter) {
+	if _, err := ac.MatterInvoke(context.Background(), admCommCmdOpenBasicWindow, req); !errors.Is(err, core.ErrAdmCommPakeParameter) {
 		t.Errorf("over PASE: %v, want ErrAdmCommPakeParameter", err)
 	}
 	// An administrator's open enhanced window: Busy
 	// (AdministratorCommissioningServerTest.ts:457-463 at db021da0).
 	ac = newBasicAdmComm()
-	ac.SetController(&fakeWindowController{snapshot: wire.WindowStatusSnapshot{Status: wire.WindowStatusEnhanced, AdminFabricIndex: 2}})
-	if _, err := ac.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), admCommCmdOpenBasicWindow, req); !errors.Is(err, wire.ErrAdmCommBusy) {
+	ac.SetController(&fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: core.WindowStatusEnhanced, AdminFabricIndex: 2}})
+	if _, err := ac.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), admCommCmdOpenBasicWindow, req); !errors.Is(err, core.ErrAdmCommBusy) {
 		t.Errorf("window open: %v, want ErrAdmCommBusy", err)
 	}
 	// An armed fail-safe: Busy.

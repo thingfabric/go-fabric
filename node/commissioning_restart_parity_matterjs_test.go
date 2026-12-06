@@ -21,7 +21,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -72,14 +72,14 @@ func TestCommissioningRestart(t *testing.T) {
 			t.Fatalf("openEnhancedCommissioningWindow: %v", err)
 		}
 
-		var status wire.CommissioningWindowStatus
+		var status core.CommissioningWindowStatus
 		if err := p.Device.Act(func(n *node.Node) error {
 			status = n.Bridge().CommissioningWindow().CurrentWindow().Status
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if status != wire.WindowStatusEnhanced {
+		if status != core.WindowStatusEnhanced {
 			t.Errorf("AdministratorCommissioning WindowStatus %v, want EnhancedWindowOpen", status)
 		}
 	})

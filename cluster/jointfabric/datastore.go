@@ -12,15 +12,14 @@ import (
 	"slices"
 	"sync"
 
-	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/deepcopy"
-
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -850,7 +849,7 @@ func (d *Datastore) SetAnchorFabricIndex(ctx context.Context, fabricIndex dataty
 // outside the node must forward them too, or a fabric that took the
 // anchor's index after a removal it did not forward is held against the
 // cached verdict (Fable RECORD-16).
-func (d *Datastore) AttachNode(fabrics FabricTable, _ wire.WindowController) {
+func (d *Datastore) AttachNode(fabrics FabricTable, _ core.WindowController) {
 	d.mu.Lock()
 	d.fabrics, d.checked = fabrics, false
 	d.version++

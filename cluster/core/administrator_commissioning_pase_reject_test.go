@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package wire_test
+package core_test
 
 import (
 	"context"
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -34,8 +34,8 @@ import (
 func TestPin_OpenWindow_PaseReject(t *testing.T) {
 	t.Parallel()
 
-	params := func() wire.OpenWindowParams {
-		return wire.OpenWindowParams{
+	params := func() core.OpenWindowParams {
+		return core.OpenWindowParams{
 			CommissioningTimeoutSeconds: 300,
 			Iterations:                  1000,
 			Salt:                        make([]byte, 16),
@@ -52,8 +52,8 @@ func TestPin_OpenWindow_PaseReject(t *testing.T) {
 		// A bare context carries no fabric filter, so
 		// im.FabricFilterFromContext reports FabricIndex 0 — the PASE case.
 		_, err := ac.MatterInvoke(context.Background(), admCommCmdOpenWindow, params())
-		if !errors.Is(err, wire.ErrAdmCommPakeParameter) {
-			t.Errorf("MatterInvoke(OpenWindow) over PASE: error = %v, want wire.ErrAdmCommPakeParameter", err)
+		if !errors.Is(err, core.ErrAdmCommPakeParameter) {
+			t.Errorf("MatterInvoke(OpenWindow) over PASE: error = %v, want core.ErrAdmCommPakeParameter", err)
 		}
 		if ctrl.openWindowCalls != 0 {
 			t.Errorf("controller OpenWindow calls = %d, want 0 — a PASE caller opened a commissioning window",

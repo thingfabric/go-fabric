@@ -38,9 +38,9 @@ Entry points: 11076 across 300 test packages, and 382 package initializers.
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 249 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 769 |
 | cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1043 |
-| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 674 |
-| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 775 |
-| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 681 |
+| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 673 |
+| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 774 |
+| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 680 |
 | cluster/measurement | HeldBooleanState.Set | cluster/measurement/booleanstate_held.go | 61 |
 | controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 406 |
 | controller/client | ICDClient.OnRegistered | controller/client/icd.go | 392 |

@@ -15,8 +15,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/jcm"
+	"thingfabric.dev/go-fabric/cluster/core"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -115,20 +115,20 @@ func (f *fakeFabrics) GetIdentity(_ context.Context, idx datatype.FabricIndex) (
 type fakeWindow struct {
 	mu     sync.Mutex
 	open   bool
-	opened []wire.OpenWindowParams
+	opened []core.OpenWindowParams
 	err    error
 }
 
-func (w *fakeWindow) CurrentWindow() wire.WindowStatusSnapshot {
+func (w *fakeWindow) CurrentWindow() core.WindowStatusSnapshot {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.open {
-		return wire.WindowStatusSnapshot{Status: wire.WindowStatusEnhanced}
+		return core.WindowStatusSnapshot{Status: core.WindowStatusEnhanced}
 	}
-	return wire.WindowStatusSnapshot{Status: wire.WindowStatusClosed, AdminFabricIsNull: true, AdminVendorIsNull: true}
+	return core.WindowStatusSnapshot{Status: core.WindowStatusClosed, AdminFabricIsNull: true, AdminVendorIsNull: true}
 }
 
-func (w *fakeWindow) OpenWindow(_ context.Context, p wire.OpenWindowParams) error {
+func (w *fakeWindow) OpenWindow(_ context.Context, p core.OpenWindowParams) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.err != nil {

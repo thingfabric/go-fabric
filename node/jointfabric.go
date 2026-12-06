@@ -6,8 +6,8 @@ package node
 import (
 	"context"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/jointfabric"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -21,7 +21,7 @@ import (
 // attaches each as its endpoint joins the topology, with the fail-safe
 // participants (failsafe.go).
 type nodeServicesParticipant interface {
-	AttachNode(fabrics jointfabric.FabricTable, window wire.WindowController)
+	AttachNode(fabrics jointfabric.FabricTable, window core.WindowController)
 }
 
 // fabricRemovedParticipant is a cluster server of an endpoint that drops

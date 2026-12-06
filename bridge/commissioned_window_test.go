@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -44,7 +43,7 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 				b.AttachCommissioningWindow(w)
 			}
 			ctx := context.Background()
-			if err := w.OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
+			if err := w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 				t.Fatal(err)
 			}
 			// The commissioner arms the fail-safe over PASE (fabric 0); AddNOC
@@ -61,10 +60,10 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			if err != nil || resp.(core.CommissioningCompleteResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("CommissioningComplete: %v %+v", err, resp)
 			}
-			if s := w.CurrentWindow().Status; s != wire.WindowStatusClosed {
+			if s := w.CurrentWindow().Status; s != core.WindowStatusClosed {
 				t.Fatalf("window-first=%v: window status %v after CommissioningComplete, want closed", windowFirst, s)
 			}
-			if err := w.OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
+			if err := w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 				t.Fatalf("window-first=%v: the next OpenWindow failed: %v", windowFirst, err)
 			}
 		}
@@ -94,7 +93,7 @@ func TestWindowTransitionsReachSubscribers(t *testing.T) {
 		attachSpied(b, mgr)
 		w := NewCommissioningWindow()
 		b.AttachCommissioningWindow(w)
-		if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
+		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 			t.Fatal(err)
 		}
 		if err := w.RevokeWindow(context.Background()); err != nil {

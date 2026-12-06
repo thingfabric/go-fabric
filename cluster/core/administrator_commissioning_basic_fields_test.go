@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package wire_test
+package core_test
 
 import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -23,8 +23,8 @@ func TestAdmComm_Basic_OpenBasicWindow_FieldShapes(t *testing.T) {
 	for name, fields := range map[string]any{
 		"request":         admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 200},
 		"request pointer": &admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 200},
-		"params":          wire.OpenWindowParams{CommissioningTimeoutSeconds: 200},
-		"params pointer":  &wire.OpenWindowParams{CommissioningTimeoutSeconds: 200},
+		"params":          core.OpenWindowParams{CommissioningTimeoutSeconds: 200},
+		"params pointer":  &core.OpenWindowParams{CommissioningTimeoutSeconds: 200},
 	} {
 		ac := newBasicAdmComm()
 		ctrl := &fakeWindowController{}
@@ -39,7 +39,7 @@ func TestAdmComm_Basic_OpenBasicWindow_FieldShapes(t *testing.T) {
 	}
 	for name, fields := range map[string]any{
 		"nil request pointer": (*admdef.OpenBasicCommissioningWindowRequest)(nil),
-		"nil params pointer":  (*wire.OpenWindowParams)(nil),
+		"nil params pointer":  (*core.OpenWindowParams)(nil),
 	} {
 		ac := newBasicAdmComm()
 		ac.SetController(&fakeWindowController{})

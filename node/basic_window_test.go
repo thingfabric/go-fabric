@@ -18,7 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -207,7 +207,7 @@ func TestOpenBasicWindowRefusals(t *testing.T) {
 		t.Errorf("record after refused opens D=%d present=%v; want the configured 3840", d, ok)
 	}
 
-	if err := n.Bridge().CommissioningWindow().OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100, IsUncommissioned: true}); err != nil {
+	if err := n.Bridge().CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100, IsUncommissioned: true}); err != nil {
 		t.Fatalf("administrator OpenWindow: %v", err)
 	}
 	if err := n.OpenBasicWindow(ctx, randomCredentials(t, 0)); !errors.Is(err, bridge.ErrAdministratorWindowOpen) {

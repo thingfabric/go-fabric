@@ -1195,6 +1195,24 @@
     "occurrences": 3
   },
   {
+    "file": "cluster/core/administrator_commissioning_test.go",
+    "line": 345,
+    "citation": "AdministratorCommissioningServer.ts:176-180",
+    "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
+    "identifier": "adminFabricIndex",
+    "nearest": 203,
+    "occurrences": 4
+  },
+  {
+    "file": "cluster/core/administrator_commissioning_test.go",
+    "line": 375,
+    "citation": "AdministratorCommissioningServer.ts:176-180",
+    "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
+    "identifier": "rootVendorId",
+    "nearest": 204,
+    "occurrences": 1
+  },
+  {
     "file": "cluster/core/basic_information_test.go",
     "line": 686,
     "citation": "packages/model/src/standard/elements/basic-information.element.ts:165-169",
@@ -1832,24 +1850,6 @@
     "identifier": "CurrentThermostatSuggestion",
     "nearest": 2415,
     "occurrences": 4
-  },
-  {
-    "file": "cluster/wire/admincommissioning_test.go",
-    "line": 345,
-    "citation": "AdministratorCommissioningServer.ts:176-180",
-    "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
-    "identifier": "adminFabricIndex",
-    "nearest": 203,
-    "occurrences": 4
-  },
-  {
-    "file": "cluster/wire/admincommissioning_test.go",
-    "line": 375,
-    "citation": "AdministratorCommissioningServer.ts:176-180",
-    "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
-    "identifier": "rootVendorId",
-    "nearest": 204,
-    "occurrences": 1
   },
   {
     "file": "contract/change.go",

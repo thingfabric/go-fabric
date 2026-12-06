@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -31,7 +30,7 @@ func TestCommissioningWindow_BlockEndsACommissioningAfterTheWindowClosed(t *test
 	closer := &fakePaseSessionCloser{}
 	w.SetPaseSessionCloser(closer)
 	ctx := context.Background()
-	if err := w.OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 180}); err != nil {
+	if err := w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180}); err != nil {
 		t.Fatal(err)
 	}
 	if resp, err := gc.MatterInvoke(im.WithAuthModePASE(ctx), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {

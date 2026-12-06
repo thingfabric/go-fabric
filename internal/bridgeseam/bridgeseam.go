@@ -27,9 +27,8 @@ package bridgeseam
 import (
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -123,7 +122,7 @@ type WindowState struct {
 	// own, a restart of the node's own) and is 0 only before the first.
 	Generation uint64
 	// Administrator is the AdministratorCommissioning view of the window.
-	Administrator wire.WindowStatusSnapshot
+	Administrator core.WindowStatusSnapshot
 	// OpenedAt, Deadline and Timeout are the window's timing; zero while
 	// none is open.
 	OpenedAt, Deadline time.Time

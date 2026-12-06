@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 )
 
 // armedFailSafeW2B2a reports a fail-safe armed.
@@ -48,8 +48,8 @@ func TestBlockedWindowWithArmedFailSafeIsNotBusyW2B2a(t *testing.T) {
 	w := NewCommissioningWindow()
 	w.SetBlocked(context.Background(), errors.New("attestation unavailable"))
 	w.SetFailSafeChecker(armedFailSafeW2B2a{})
-	err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600})
-	if !errors.Is(err, ErrCommissioningBlocked) || errors.Is(err, wire.ErrAdmCommBusy) || w.IsOpen() {
+	err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600})
+	if !errors.Is(err, ErrCommissioningBlocked) || errors.Is(err, core.ErrAdmCommBusy) || w.IsOpen() {
 		t.Fatalf("OpenWindow = %v (open %v), want ErrCommissioningBlocked, not Busy, and closed", err, w.IsOpen())
 	}
 }
@@ -62,7 +62,7 @@ func TestWindowRefusalPrecedenceW2B2a(t *testing.T) {
 	t.Parallel()
 	blockedErr := errors.New("attestation unavailable")
 	adminOpen := func(w *CommissioningWindow) error {
-		return w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600})
+		return w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600})
 	}
 	ownOpen := func(w *CommissioningWindow) error { return w.OpenOwnWindow(context.Background(), 0) }
 	for _, tc := range []struct {
