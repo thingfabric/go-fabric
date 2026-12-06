@@ -51,7 +51,6 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -913,7 +912,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 		t.Parallel()
 		srv := newDishwasherModeServer()
 		resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, dishdef.ChangeToModeRequest{NewMode: 1})
-		if err != nil || resp.(wire.ChangeToModeResponse).Status != 0 {
+		if err != nil || resp.(dishdef.ChangeToModeResponse).Status != 0 {
 			t.Fatalf("ChangeToMode 1: %+v, %v", resp, err)
 		}
 		if v, _ := srv.MatterRead(modebase.AttrCurrentMode); v != uint8(1) {
@@ -927,7 +926,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GoHome: %v", err)
 		}
-		if r := resp.(wire.OperationalCommandResponse); r.CommandResponseState.ErrorStateID != 0 {
+		if r := resp.(rvcopdef.OperationalCommandResponse); r.CommandResponseState.ErrorStateId != 0 {
 			t.Errorf("GoHome = %+v, want NoError", r)
 		}
 	})

@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -163,12 +162,12 @@ func TestChangeToModeAcceptsGeneratedRequests(t *testing.T) {
 			t.Fatal(err)
 		}
 		resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, tc.req)
-		if err != nil || resp != (clusterwire.ChangeToModeResponse{Status: uint8(modebase.StatusSuccess)}) || current(srv) == tc.modes[0].Mode || len(c.asked) != 1 {
+		if err != nil || !isResponse(srv, resp, modeResponse{Status: uint8(modebase.StatusSuccess)}) || current(srv) == tc.modes[0].Mode || len(c.asked) != 1 {
 			t.Errorf("0x%04X %T: %+v, %v, current %d", srv.MatterClusterID(), tc.req, resp, err, current(srv))
 		}
 		// An unsupported mode through a generated request: UnsupportedMode.
 		resp, err = srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, ovenmode.ChangeToModeRequest{NewMode: 200})
-		if r, ok := resp.(clusterwire.ChangeToModeResponse); err != nil || !ok || r.Status != uint8(modebase.StatusUnsupportedMode) {
+		if r, ok := responseOf(srv, resp); err != nil || !ok || r.Status != uint8(modebase.StatusUnsupportedMode) {
 			t.Errorf("0x%04X unsupported mode: %+v, %v", srv.MatterClusterID(), resp, err)
 		}
 	}

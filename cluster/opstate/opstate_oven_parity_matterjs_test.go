@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -137,7 +136,7 @@ func TestOvenCavityCommands(t *testing.T) {
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
 	resp, err := srv.MatterInvoke(context.Background(), opstate.CmdStart, nil)
-	if err != nil || resp.(clusterwire.OperationalCommandResponse).CommandResponseState.ErrorStateID != 0 {
+	if err != nil || resp.(ovendef.OperationalCommandResponse).CommandResponseState.ErrorStateId != 0 {
 		t.Fatalf("Start: %v %v", resp, err)
 	}
 	if v, _ := srv.MatterRead(opstate.AttrOperationalState); v != uint8(opstate.StateRunning) {
@@ -155,7 +154,7 @@ func TestOvenCavityCommands(t *testing.T) {
 	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opstate.AttrOperationalError); v.(clusterwire.ErrorStateStruct).ErrorStateID != 0 {
+	if v, _ := srv.MatterRead(opstate.AttrOperationalError); v.(ovendef.ErrorStateStruct).ErrorStateId != 0 {
 		t.Errorf("error %v not cleared", v)
 	}
 }

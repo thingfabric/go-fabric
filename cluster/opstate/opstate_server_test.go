@@ -6,13 +6,16 @@ package opstate_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/opstate"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	rvcdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -148,11 +151,16 @@ func invoke(t *testing.T, srv *opstate.Server, cmd datatype.CommandID) opstate.E
 	if err != nil {
 		t.Fatalf("invoke 0x%02X: %v", cmd, err)
 	}
-	r, ok := resp.(clusterwire.OperationalCommandResponse)
-	if !ok {
-		t.Fatalf("invoke 0x%02X answered %T", cmd, resp)
+	// Each derivation answers with its own generated response, which
+	// names its own cluster's response command.
+	switch r := resp.(type) {
+	case opdef.OperationalCommandResponse:
+		return opstate.ErrorID(r.CommandResponseState.ErrorStateId)
+	case rvcdef.OperationalCommandResponse:
+		return opstate.ErrorID(r.CommandResponseState.ErrorStateId)
 	}
-	return opstate.ErrorID(r.CommandResponseState.ErrorStateID)
+	t.Fatalf("invoke 0x%02X answered %T", cmd, resp)
+	return 0
 }
 
 func state(t *testing.T, srv *opstate.Server) opstate.State {
@@ -242,11 +250,12 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 		t.Errorf("CurrentPhase = %v, want null", v)
 	}
 	v, _ := srv.MatterRead(opstate.AttrOperationalStateList)
-	list := v.([]clusterwire.OperationalStateStruct)
-	if len(list) != 5 || list[4] != (clusterwire.OperationalStateStruct{OperationalStateID: 0x80, OperationalStateLabel: "Pre-soak"}) {
+	list := v.([]opdef.OperationalStateStruct)
+	if len(list) != 5 || list[0].OperationalStateLabel != nil ||
+		!reflect.DeepEqual(list[4], opdef.OperationalStateStruct{OperationalStateId: 0x80, OperationalStateLabel: ptr("Pre-soak")}) {
 		t.Errorf("OperationalStateList = %+v", list)
 	}
-	if v, _ := srv.MatterRead(opstate.AttrOperationalError); v != (clusterwire.ErrorStateStruct{}) {
+	if v, _ := srv.MatterRead(opstate.AttrOperationalError); v != (opdef.ErrorStateStruct{}) {
 		t.Errorf("OperationalError = %+v, want NoError", v)
 	}
 
@@ -388,8 +397,8 @@ func TestDeviceRepliesAndFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp, err := srv.MatterInvoke(context.Background(), opstate.CmdStart, nil)
-	if err != nil || resp.(clusterwire.OperationalCommandResponse).CommandResponseState !=
-		(clusterwire.ErrorStateStruct{ErrorStateID: 1, ErrorStateDetails: "door open"}) {
+	if err != nil || !reflect.DeepEqual(resp.(opdef.OperationalCommandResponse).CommandResponseState,
+		opdef.ErrorStateStruct{ErrorStateId: 1, ErrorStateDetails: ptr("door open")}) {
 		t.Fatalf("refused Start = %+v, %v", resp, err)
 	}
 	// An undefined error state is the host's bug: FAILURE.
@@ -458,14 +467,14 @@ func TestStateAndErrorReactors(t *testing.T) {
 	evs := rec.all()
 	if len(evs) != 1 || evs[0].event != opstate.EventOperationalError || evs[0].priority != contract.EventPriorityCritical ||
 		evs[0].endpoint != 7 || evs[0].cluster != opstate.ClusterIDOperationalState ||
-		evs[0].data != (clusterwire.OperationalErrorEvent{ErrorState: clusterwire.ErrorStateStruct{ErrorStateID: 2, ErrorStateDetails: "drain blocked"}}) {
+		!reflect.DeepEqual(evs[0].data, opdef.OperationalErrorEvent{ErrorState: opdef.ErrorStateStruct{ErrorStateId: 2, ErrorStateDetails: ptr("drain blocked")}}) {
 		t.Errorf("events = %+v, want one critical OperationalError", evs)
 	}
 	// Leaving Error clears the error.
 	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opstate.AttrOperationalError); v != (clusterwire.ErrorStateStruct{}) {
+	if v, _ := srv.MatterRead(opstate.AttrOperationalError); v != (opdef.ErrorStateStruct{}) {
 		t.Errorf("OperationalError after leaving Error = %+v", v)
 	}
 	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opstate.AttrOperationalState, opstate.AttrOperationalError}) {
@@ -571,13 +580,13 @@ func TestOperationCompletion(t *testing.T) {
 	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{Code: opstate.ErrorStuck}); !errors.Is(err, opstate.ErrUnknownError) {
 		t.Errorf("RVC code on a washer: %v", err)
 	}
-	total := &clusterwire.ElapsedS{Seconds: 3600}
+	total := &spec.Nullable[uint32]{Value: 3600}
 	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{Code: opstate.ErrorNoError, TotalOperationalTime: total}); err != nil {
 		t.Fatal(err)
 	}
 	evs := rec.all()
 	if len(evs) != 1 || evs[0].event != opstate.EventOperationCompletion || evs[0].priority != contract.EventPriorityInfo ||
-		evs[0].data.(clusterwire.OperationCompletionEvent).TotalOperationalTime != total {
+		evs[0].data.(opdef.OperationCompletionEvent).TotalOperationalTime != total {
 		t.Errorf("events = %+v", evs)
 	}
 }

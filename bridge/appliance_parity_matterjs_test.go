@@ -18,13 +18,13 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
 	"thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	rvcopdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -33,8 +33,8 @@ import (
 // application test skips them.
 var applianceClusters = []datatype.ClusterID{
 	opdef.ClusterID, rvcopdef.ClusterID,
-	clusterwire.LaundryWasherModeClusterID, clusterwire.RvcRunModeClusterID,
-	clusterwire.RvcCleanModeClusterID, clusterwire.DishwasherModeClusterID,
+	laundrywashermode.ClusterID, rvcrunmode.ClusterID,
+	rvccleanmode.ClusterID, dishwashermode.ClusterID,
 }
 
 type applianceFixture struct {
@@ -80,32 +80,33 @@ func encodeCommandResponse(t *testing.T, v any) string {
 	return hex.EncodeToString(b)
 }
 
-// errorStateFixture is matter.js's ErrorStateStruct.
+// errorStateFixture is matter.js's ErrorStateStruct; an absent optional
+// field stays nil.
 type errorStateFixture struct {
-	ErrorStateID      uint8  `json:"errorStateId"`
-	ErrorStateLabel   string `json:"errorStateLabel"`
-	ErrorStateDetails string `json:"errorStateDetails"`
+	ErrorStateID      uint8   `json:"errorStateId"`
+	ErrorStateLabel   *string `json:"errorStateLabel"`
+	ErrorStateDetails *string `json:"errorStateDetails"`
 }
 
-func (f errorStateFixture) wire() clusterwire.ErrorStateStruct {
-	return clusterwire.ErrorStateStruct{ErrorStateID: f.ErrorStateID, ErrorStateLabel: f.ErrorStateLabel, ErrorStateDetails: f.ErrorStateDetails}
+func (f errorStateFixture) generated() opdef.ErrorStateStruct {
+	return opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateEnum(f.ErrorStateID), ErrorStateLabel: f.ErrorStateLabel, ErrorStateDetails: f.ErrorStateDetails}
 }
 
 // elapsedFixture reads an optional, nullable elapsed-s field.
-func elapsedFixture(t *testing.T, fields map[string]json.RawMessage, name string) *clusterwire.ElapsedS {
+func elapsedFixture(t *testing.T, fields map[string]json.RawMessage, name string) *spec.Nullable[uint32] {
 	t.Helper()
 	raw, ok := fields[name]
 	if !ok {
 		return nil
 	}
 	if string(raw) == "null" {
-		return &clusterwire.ElapsedS{Null: true}
+		return &spec.Nullable[uint32]{Null: true}
 	}
 	var v uint32
 	if err := json.Unmarshal(raw, &v); err != nil {
 		t.Fatal(err)
 	}
-	return &clusterwire.ElapsedS{Seconds: v}
+	return &spec.Nullable[uint32]{Value: v}
 }
 
 func TestOperationalStatePayloadsMatchMatterJS(t *testing.T) {
@@ -124,7 +125,7 @@ func TestOperationalStatePayloadsMatchMatterJS(t *testing.T) {
 					CommandResponseState errorStateFixture `json:"commandResponseState"`
 				}
 				mustUnmarshal(t, f.Fixture, &fx)
-				if enc := encodeCommandResponse(t, clusterwire.OperationalCommandResponse{CommandResponseState: fx.CommandResponseState.wire()}); enc != f.BytesHex {
+				if enc := encodeCommandResponse(t, opdef.OperationalCommandResponse{CommandResponseState: fx.CommandResponseState.generated()}); enc != f.BytesHex {
 					t.Fatalf("encoded %s\n  matter.js %s", enc, f.BytesHex)
 				}
 				return
@@ -133,32 +134,32 @@ func TestOperationalStatePayloadsMatchMatterJS(t *testing.T) {
 					ErrorState errorStateFixture `json:"errorState"`
 				}
 				mustUnmarshal(t, f.Fixture, &fx)
-				got = clusterwire.OperationalErrorEvent{ErrorState: fx.ErrorState.wire()}
+				got = opdef.OperationalErrorEvent{ErrorState: fx.ErrorState.generated()}
 			case "events/OperationCompletion":
 				var fields map[string]json.RawMessage
 				mustUnmarshal(t, f.Fixture, &fields)
 				var code uint8
 				mustUnmarshal(t, fields["completionErrorCode"], &code)
-				got = clusterwire.OperationCompletionEvent{
+				got = opdef.OperationCompletionEvent{
 					CompletionErrorCode:  code,
 					TotalOperationalTime: elapsedFixture(t, fields, "totalOperationalTime"),
 					PausedTime:           elapsedFixture(t, fields, "pausedTime"),
 				}
 			case "attributes/OperationalStateList":
 				var fx []struct {
-					OperationalStateID    uint8  `json:"operationalStateId"`
-					OperationalStateLabel string `json:"operationalStateLabel"`
+					OperationalStateID    uint8   `json:"operationalStateId"`
+					OperationalStateLabel *string `json:"operationalStateLabel"`
 				}
 				mustUnmarshal(t, f.Fixture, &fx)
-				list := []clusterwire.OperationalStateStruct{}
+				list := []opdef.OperationalStateStruct{}
 				for _, e := range fx {
-					list = append(list, clusterwire.OperationalStateStruct{OperationalStateID: e.OperationalStateID, OperationalStateLabel: e.OperationalStateLabel})
+					list = append(list, opdef.OperationalStateStruct{OperationalStateId: opdef.OperationalStateEnum(e.OperationalStateID), OperationalStateLabel: e.OperationalStateLabel})
 				}
 				got = list
 			case "attributes/OperationalError":
 				var fx errorStateFixture
 				mustUnmarshal(t, f.Fixture, &fx)
-				got = fx.wire()
+				got = fx.generated()
 			case "attributes/PhaseList":
 				var fx []string
 				mustUnmarshal(t, f.Fixture, &fx)
@@ -182,8 +183,8 @@ func mustUnmarshal(t *testing.T, raw json.RawMessage, v any) {
 
 func TestModeBasePayloadsMatchMatterJS(t *testing.T) {
 	t.Parallel()
-	for _, f := range loadApplianceFixtures(t, clusterwire.LaundryWasherModeClusterID, clusterwire.RvcRunModeClusterID,
-		clusterwire.RvcCleanModeClusterID, clusterwire.DishwasherModeClusterID) {
+	for _, f := range loadApplianceFixtures(t, laundrywashermode.ClusterID, rvcrunmode.ClusterID,
+		rvccleanmode.ClusterID, dishwashermode.ClusterID) {
 		t.Run(f.Label, func(t *testing.T) {
 			t.Parallel()
 			switch f.Kind + "/" + f.Element {
@@ -192,7 +193,7 @@ func TestModeBasePayloadsMatchMatterJS(t *testing.T) {
 					NewMode uint8 `json:"newMode"`
 				}
 				mustUnmarshal(t, f.Fixture, &fx)
-				got := decodeCommandFields(t, f.Cluster, clusterwire.ModeBaseCmdChangeToMode, f.BytesHex)
+				got := decodeCommandFields(t, f.Cluster, laundrywashermode.CmdChangeToMode, f.BytesHex)
 				if mode, ok := newModeOf(got); !ok || mode != fx.NewMode {
 					t.Fatalf("decoded %+v, want NewMode %d", got, fx.NewMode)
 				}
@@ -202,7 +203,7 @@ func TestModeBasePayloadsMatchMatterJS(t *testing.T) {
 					StatusText string `json:"statusText"`
 				}
 				mustUnmarshal(t, f.Fixture, &fx)
-				if enc := encodeCommandResponse(t, clusterwire.ChangeToModeResponse{Status: fx.Status, StatusText: fx.StatusText}); enc != f.BytesHex {
+				if enc := encodeCommandResponse(t, laundrywashermode.ChangeToModeResponse{Status: laundrywashermode.ModeChangeStatus(fx.Status), StatusText: fx.StatusText}); enc != f.BytesHex {
 					t.Fatalf("encoded %s\n  matter.js %s", enc, f.BytesHex)
 				}
 			case "attributes/SupportedModes":
@@ -215,11 +216,13 @@ func TestModeBasePayloadsMatchMatterJS(t *testing.T) {
 					} `json:"modeTags"`
 				}
 				mustUnmarshal(t, f.Fixture, &fx)
-				modes := make([]clusterwire.ModeOptionStruct, 0, len(fx))
+				// The four derivations generate the same ModeOptionStruct
+				// codec; LaundryWasherMode's stands for them.
+				modes := make([]laundrywashermode.ModeOptionStruct, 0, len(fx))
 				for _, m := range fx {
-					opt := clusterwire.ModeOptionStruct{Label: m.Label, Mode: m.Mode}
+					opt := laundrywashermode.ModeOptionStruct{Label: m.Label, Mode: m.Mode}
 					for _, tg := range m.ModeTags {
-						opt.ModeTags = append(opt.ModeTags, clusterwire.ModeTagStruct{MfgCode: tg.MfgCode, Value: tg.Value})
+						opt.ModeTags = append(opt.ModeTags, laundrywashermode.ModeTagStruct{MfgCode: tg.MfgCode, Value: laundrywashermode.ModeTag(tg.Value)})
 					}
 					modes = append(modes, opt)
 				}

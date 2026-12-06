@@ -86,7 +86,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -293,20 +292,189 @@ type kind struct {
 	def      *spec.Cluster
 	statuses *spec.Enum
 	check    func([]ModeOption) error
+	// supportedModes and response build the derivation's own generated
+	// values, so SupportedModes is the definition's list and a
+	// ChangeToModeResponse names its own cluster's response command
+	// ([spec.ResponsePayload]).
+	supportedModes func([]ModeOption) any
+	response       func(status Status, text string) any
 }
 
 var (
-	laundryWasherKind = kind{laundrywashermode.Definition, laundrywashermode.ModeChangeStatusDef, requireTag(LaundryTagNormal, "Normal")}
-	dishwasherKind    = kind{dishwashermode.Definition, dishwashermode.ModeChangeStatusDef, requireTag(DishwasherTagNormal, "Normal")}
-	rvcRunKind        = kind{rvcrunmode.Definition, rvcrunmode.ModeChangeStatusDef, checkRvcRun}
-	rvcCleanKind      = kind{rvccleanmode.Definition, rvccleanmode.ModeChangeStatusDef, checkRvcClean}
-	ovenKind          = kind{ovenmode.Definition, ovenmode.ModeChangeStatusDef, requireTag(OvenTagBake, "Bake")}
-	refrigeratorKind  = kind{rtcc.Definition, rtcc.ModeChangeStatusDef, requireTag(uint16(rtcc.ModeTagAuto), "Auto")}
-	microwaveKind     = kind{microwaveovenmode.Definition, microwaveovenmode.ModeChangeStatusDef, checkMicrowaveOven}
-	evseKind          = kind{energyevsemode.Definition, energyevsemode.ModeChangeStatusDef, checkEnergyEvse}
-	waterHeaterKind   = kind{waterheatermode.Definition, waterheatermode.ModeChangeStatusDef, checkWaterHeater}
-	demKind           = kind{deviceenergymanagementmode.Definition, deviceenergymanagementmode.ModeChangeStatusDef, checkDeviceEnergyManagement}
+	laundryWasherKind = kind{laundrywashermode.Definition, laundrywashermode.ModeChangeStatusDef, requireTag(LaundryTagNormal, "Normal"), laundrywashermodeModes, laundrywashermodeResponse}
+	dishwasherKind    = kind{dishwashermode.Definition, dishwashermode.ModeChangeStatusDef, requireTag(DishwasherTagNormal, "Normal"), dishwashermodeModes, dishwashermodeResponse}
+	rvcRunKind        = kind{rvcrunmode.Definition, rvcrunmode.ModeChangeStatusDef, checkRvcRun, rvcrunmodeModes, rvcrunmodeResponse}
+	rvcCleanKind      = kind{rvccleanmode.Definition, rvccleanmode.ModeChangeStatusDef, checkRvcClean, rvccleanmodeModes, rvccleanmodeResponse}
+	ovenKind          = kind{ovenmode.Definition, ovenmode.ModeChangeStatusDef, requireTag(OvenTagBake, "Bake"), ovenmodeModes, ovenmodeResponse}
+	refrigeratorKind  = kind{rtcc.Definition, rtcc.ModeChangeStatusDef, requireTag(uint16(rtcc.ModeTagAuto), "Auto"), rtccModes, rtccResponse}
+	microwaveKind     = kind{microwaveovenmode.Definition, microwaveovenmode.ModeChangeStatusDef, checkMicrowaveOven, microwaveovenmodeModes, microwaveovenmodeResponse}
+	evseKind          = kind{energyevsemode.Definition, energyevsemode.ModeChangeStatusDef, checkEnergyEvse, energyevsemodeModes, energyevsemodeResponse}
+	waterHeaterKind   = kind{waterheatermode.Definition, waterheatermode.ModeChangeStatusDef, checkWaterHeater, waterheatermodeModes, waterheatermodeResponse}
+	demKind           = kind{deviceenergymanagementmode.Definition, deviceenergymanagementmode.ModeChangeStatusDef, checkDeviceEnergyManagement, deviceenergymanagementmodeModes, deviceenergymanagementmodeResponse}
 )
+
+// The per-derivation builders of [kind]: the same ModeBase shapes, each in
+// its derivation's generated types.
+
+func laundrywashermodeModes(modes []ModeOption) any {
+	out := make([]laundrywashermode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]laundrywashermode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = laundrywashermode.ModeTagStruct{MfgCode: t.MfgCode, Value: laundrywashermode.ModeTag(t.Value)}
+		}
+		out[i] = laundrywashermode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func laundrywashermodeResponse(status Status, text string) any {
+	return laundrywashermode.ChangeToModeResponse{Status: laundrywashermode.ModeChangeStatus(status), StatusText: text}
+}
+
+func dishwashermodeModes(modes []ModeOption) any {
+	out := make([]dishwashermode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]dishwashermode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = dishwashermode.ModeTagStruct{MfgCode: t.MfgCode, Value: dishwashermode.ModeTag(t.Value)}
+		}
+		out[i] = dishwashermode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func dishwashermodeResponse(status Status, text string) any {
+	return dishwashermode.ChangeToModeResponse{Status: dishwashermode.ModeChangeStatus(status), StatusText: text}
+}
+
+func rvcrunmodeModes(modes []ModeOption) any {
+	out := make([]rvcrunmode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]rvcrunmode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = rvcrunmode.ModeTagStruct{MfgCode: t.MfgCode, Value: rvcrunmode.ModeTag(t.Value)}
+		}
+		out[i] = rvcrunmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func rvcrunmodeResponse(status Status, text string) any {
+	return rvcrunmode.ChangeToModeResponse{Status: rvcrunmode.ModeChangeStatus(status), StatusText: text}
+}
+
+func rvccleanmodeModes(modes []ModeOption) any {
+	out := make([]rvccleanmode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]rvccleanmode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = rvccleanmode.ModeTagStruct{MfgCode: t.MfgCode, Value: rvccleanmode.ModeTag(t.Value)}
+		}
+		out[i] = rvccleanmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func rvccleanmodeResponse(status Status, text string) any {
+	return rvccleanmode.ChangeToModeResponse{Status: rvccleanmode.ModeChangeStatus(status), StatusText: text}
+}
+
+func ovenmodeModes(modes []ModeOption) any {
+	out := make([]ovenmode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]ovenmode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = ovenmode.ModeTagStruct{MfgCode: t.MfgCode, Value: ovenmode.ModeTag(t.Value)}
+		}
+		out[i] = ovenmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func ovenmodeResponse(status Status, text string) any {
+	return ovenmode.ChangeToModeResponse{Status: ovenmode.ModeChangeStatus(status), StatusText: text}
+}
+
+func rtccModes(modes []ModeOption) any {
+	out := make([]rtcc.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]rtcc.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = rtcc.ModeTagStruct{MfgCode: t.MfgCode, Value: rtcc.ModeTag(t.Value)}
+		}
+		out[i] = rtcc.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func rtccResponse(status Status, text string) any {
+	return rtcc.ChangeToModeResponse{Status: rtcc.ModeChangeStatus(status), StatusText: text}
+}
+
+func microwaveovenmodeModes(modes []ModeOption) any {
+	out := make([]microwaveovenmode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]microwaveovenmode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = microwaveovenmode.ModeTagStruct{MfgCode: t.MfgCode, Value: microwaveovenmode.ModeTag(t.Value)}
+		}
+		out[i] = microwaveovenmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func microwaveovenmodeResponse(status Status, text string) any {
+	return microwaveovenmode.ChangeToModeResponse{Status: microwaveovenmode.ModeChangeStatus(status), StatusText: text}
+}
+
+func energyevsemodeModes(modes []ModeOption) any {
+	out := make([]energyevsemode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]energyevsemode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = energyevsemode.ModeTagStruct{MfgCode: t.MfgCode, Value: energyevsemode.ModeTag(t.Value)}
+		}
+		out[i] = energyevsemode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func energyevsemodeResponse(status Status, text string) any {
+	return energyevsemode.ChangeToModeResponse{Status: energyevsemode.ModeChangeStatus(status), StatusText: text}
+}
+
+func waterheatermodeModes(modes []ModeOption) any {
+	out := make([]waterheatermode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]waterheatermode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = waterheatermode.ModeTagStruct{MfgCode: t.MfgCode, Value: waterheatermode.ModeTag(t.Value)}
+		}
+		out[i] = waterheatermode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func waterheatermodeResponse(status Status, text string) any {
+	return waterheatermode.ChangeToModeResponse{Status: waterheatermode.ModeChangeStatus(status), StatusText: text}
+}
+
+func deviceenergymanagementmodeModes(modes []ModeOption) any {
+	out := make([]deviceenergymanagementmode.ModeOptionStruct, len(modes))
+	for i, m := range modes {
+		tags := make([]deviceenergymanagementmode.ModeTagStruct, len(m.Tags))
+		for j, t := range m.Tags {
+			tags[j] = deviceenergymanagementmode.ModeTagStruct{MfgCode: t.MfgCode, Value: deviceenergymanagementmode.ModeTag(t.Value)}
+		}
+		out[i] = deviceenergymanagementmode.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags}
+	}
+	return out
+}
+
+func deviceenergymanagementmodeResponse(status Status, text string) any {
+	return deviceenergymanagementmode.ChangeToModeResponse{Status: deviceenergymanagementmode.ModeChangeStatus(status), StatusText: text}
+}
 
 func hasTag(m ModeOption, values ...uint16) bool {
 	return slices.ContainsFunc(m.Tags, func(t ModeTag) bool { return slices.Contains(values, t.Value) })
@@ -674,15 +842,7 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	}
 	switch attrID {
 	case AttrSupportedModes:
-		out := make([]clusterwire.ModeOptionStruct, 0, len(s.modes))
-		for _, m := range s.modes {
-			tags := make([]clusterwire.ModeTagStruct, 0, len(m.Tags))
-			for _, t := range m.Tags {
-				tags = append(tags, clusterwire.ModeTagStruct{MfgCode: t.MfgCode, Value: t.Value})
-			}
-			out = append(out, clusterwire.ModeOptionStruct{Label: m.Label, Mode: m.Mode, ModeTags: tags})
-		}
-		return out, true
+		return s.k.supportedModes(s.modes), true
 	case AttrCurrentMode:
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -729,18 +889,13 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	s.mu.Unlock()
 	// ModeUtils.assertModeChange.
 	if newMode == current {
-		return clusterwire.ChangeToModeResponse{Status: uint8(StatusSuccess)}, nil
+		return s.k.response(StatusSuccess, ""), nil
 	}
 	if !s.supports(newMode) {
-		return clusterwire.ChangeToModeResponse{
-			Status: uint8(StatusUnsupportedMode), StatusText: fmt.Sprintf("Unsupported mode: %d", newMode),
-		}, nil
+		return s.k.response(StatusUnsupportedMode, fmt.Sprintf("Unsupported mode: %d", newMode)), nil
 	}
 	if s.runModeLocked(current, newMode) {
-		return clusterwire.ChangeToModeResponse{
-			Status:     uint8(StatusInvalidInMode),
-			StatusText: "Change to a non-idle mode is only allowed from idle",
-		}, nil
+		return s.k.response(StatusInvalidInMode, "Change to a non-idle mode is only allowed from idle"), nil
 	}
 	status, text, err := s.changer.ChangeToMode(ctx, newMode)
 	if err != nil {
@@ -752,7 +907,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	if status == StatusSuccess {
 		s.setCurrent(contract.OriginCommand, newMode)
 	}
-	return clusterwire.ChangeToModeResponse{Status: uint8(status), StatusText: truncate(text, LabelMaxBytes)}, nil
+	return s.k.response(status, truncate(text, LabelMaxBytes)), nil
 }
 
 // runModeLocked is RvcRunMode's DIRECTMODECH rule, the one this server can

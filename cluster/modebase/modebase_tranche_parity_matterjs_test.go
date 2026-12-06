@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
@@ -116,7 +115,7 @@ func TestParityMatterJS_ModeChangeStatusAgainstSnapshot(t *testing.T) {
 		}
 		for st := range uint8(0x80) {
 			srv := rebuild(t, d.name, &changer{status: modebase.Status(st)})
-			resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, changeRequestTo(srv))
+			resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, changeRequestTo(t, srv))
 			want := listed[uint64(st)] && modebase.Status(st) != modebase.StatusUnsupportedMode
 			if (err == nil) != want {
 				t.Errorf("%s host status 0x%02X: %+v, %v (listed %v)", d.name, st, resp, err, listed[uint64(st)])
@@ -187,7 +186,7 @@ func rebuild(t *testing.T, name string, c *changer) *modebase.Server {
 }
 
 // changeRequestTo asks for the second supported mode, never the current one.
-func changeRequestTo(srv *modebase.Server) any {
-	v, _ := srv.MatterRead(modebase.AttrSupportedModes)
-	return changeRequest(srv, v.([]clusterwire.ModeOptionStruct)[1].Mode)
+func changeRequestTo(t *testing.T, srv *modebase.Server) any {
+	t.Helper()
+	return changeRequest(srv, supportedModes(t, srv)[1].Mode)
 }
