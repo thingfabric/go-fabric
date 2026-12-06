@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -171,14 +172,12 @@ func TestGKM_KeySetWriteAndRead_RoundTrip(t *testing.T) {
 	gkm := newGKM(t)
 	ctx := context.Background()
 
-	req := core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          42,
-			GroupKeySecurityPolicy: 0,
-			EpochKey0:              make([]byte, 16), // 16-byte AES-128 key per spec
-			EpochStartTime0:        100,
-		},
-	}
+	req := keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          42,
+		GroupKeySecurityPolicy: 0,
+		EpochKey0:              make([]byte, 16), // 16-byte AES-128 key per spec
+		EpochStartTime0:        100,
+	})
 	_, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00 /*KeySetWrite*/, req)
 	if err != nil {
 		t.Fatalf("KeySetWrite: %v", err)
@@ -225,9 +224,7 @@ func TestGKM_KeySetRemove(t *testing.T) {
 	ctx := context.Background()
 
 	// Write first.
-	_, _ = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStartTime0: 1},
-	})
+	_, _ = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStartTime0: 1}))
 
 	// Remove.
 	_, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x03, core.KeySetRemoveRequest{GroupKeySetID: 7})
@@ -294,9 +291,7 @@ func TestGKM_KeySetReadAllIndices(t *testing.T) {
 	ctx := context.Background()
 
 	for _, id := range []uint16{10, 20, 30} {
-		_, _ = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, core.KeySetWriteRequest{
-			GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1},
-		})
+		_, _ = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1}))
 	}
 
 	resp, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x04, nil)
@@ -576,7 +571,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 			_, err := gkm.MatterInvoke(
 				fabricCtx(1),
 				0x00, // KeySetWrite
-				core.KeySetWriteRequest{GroupKeySet: tc.gks},
+				keySetWrite(tc.gks),
 			)
 			if tc.wantError {
 				if specserver.StatusOf(err) != im.StatusInvalidCommand {
@@ -596,15 +591,13 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 // budget tests — only GroupKeySetID varies; EpochKey0/EpochStartTime0
 // satisfy the mandatory-field validation so the request reaches
 // enforceKeySetBudget.
-func keySetWriteFields(id uint16) core.KeySetWriteRequest {
-	return core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          id,
-			GroupKeySecurityPolicy: 0, // TrustFirst
-			EpochKey0:              make([]byte, 16),
-			EpochStartTime0:        1,
-		},
-	}
+func keySetWriteFields(id uint16) gkmdef.KeySetWriteRequest {
+	return keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          id,
+		GroupKeySecurityPolicy: 0, // TrustFirst
+		EpochKey0:              make([]byte, 16),
+		EpochStartTime0:        1,
+	})
 }
 
 // mustBeResourceExhausted fails the test unless err is a typed
@@ -755,14 +748,12 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	}
 
 	// Pre-populate a KeySet and a mapping for fabric 2.
-	ksBuf := core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          1,
-			GroupKeySecurityPolicy: 0, // TrustFirst
-			EpochKey0:              make([]byte, 16),
-			EpochStartTime0:        1000,
-		},
-	}
+	ksBuf := keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          1,
+		GroupKeySecurityPolicy: 0, // TrustFirst
+		EpochKey0:              make([]byte, 16),
+		EpochStartTime0:        1000,
+	})
 	ctx2 := im.WithFabricFilter(context.Background(), true, 2)
 	if _, err := gkm.MatterInvoke(ctx2, 0x00 /* KeySetWrite */, ksBuf); err != nil {
 		t.Fatalf("KeySetWrite fabric 2: %v", err)
@@ -775,14 +766,12 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	}
 
 	// Also write a mapping for fabric 3.
-	ksBuf3 := core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          2,
-			GroupKeySecurityPolicy: 0,
-			EpochKey0:              make([]byte, 16),
-			EpochStartTime0:        2000,
-		},
-	}
+	ksBuf3 := keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          2,
+		GroupKeySecurityPolicy: 0,
+		EpochKey0:              make([]byte, 16),
+		EpochStartTime0:        2000,
+	})
 	ctx3 := im.WithFabricFilter(context.Background(), true, 3)
 	if _, err := gkm.MatterInvoke(ctx3, 0x00, ksBuf3); err != nil {
 		t.Fatalf("KeySetWrite fabric 3: %v", err)

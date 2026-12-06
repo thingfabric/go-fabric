@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -115,13 +117,19 @@ func newBrokenGKM(t *testing.T, s *brokenGroupStore) *core.GroupKeyManagement {
 // src/app/clusters/group-key-mgmt-server: epochKey.size() == 16) and
 // GroupKeySecurityPolicy is TrustFirst, the only policy matter.js
 // GroupKeyManagementServer.ts accepts.
-func validKeySet(id uint16) core.KeySetWriteRequest {
-	return core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
+func validKeySet(id uint16) gkmdef.KeySetWriteRequest {
+	return keySetWrite(validCoreKeySet(id))
+}
+
+// validCoreKeySet is [validKeySet]'s key set in the module's struct, for a
+// test that mutates it before it is sent.
+func validCoreKeySet(id uint16) core.GroupKeySetStruct {
+	return core.GroupKeySetStruct{
 		GroupKeySetID:          id,
 		GroupKeySecurityPolicy: uint8(mstore.SecurityPolicyTrustFirst),
 		EpochKey0:              make([]byte, 16),
 		EpochStartTime0:        1000,
-	}}
+	}
 }
 
 // TestGKMPrivilegesMatchTheElementAccessTags pins the privilege each
@@ -383,7 +391,7 @@ func TestGKMKeySetWriteEpochKeyLengthConstraint(t *testing.T) {
 		t.Parallel()
 		gkm := newGKM(t)
 		req := validKeySet(7)
-		req.GroupKeySet.EpochKey0 = make([]byte, 8)
+		req.GroupKeySet.EpochKey0 = spec.Nullable[[]byte]{Value: make([]byte, 8)}
 		if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, req); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("an 8-byte EpochKey0: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 		}
@@ -392,8 +400,8 @@ func TestGKMKeySetWriteEpochKeyLengthConstraint(t *testing.T) {
 		t.Parallel()
 		gkm := newGKM(t)
 		req := validKeySet(7)
-		req.GroupKeySet.EpochKey1 = make([]byte, 17)
-		req.GroupKeySet.EpochStartTime1 = 2000
+		req.GroupKeySet.EpochKey1 = spec.Nullable[[]byte]{Value: make([]byte, 17)}
+		req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: 2000}
 		if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, req); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("a 17-byte EpochKey1: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 		}
@@ -402,10 +410,10 @@ func TestGKMKeySetWriteEpochKeyLengthConstraint(t *testing.T) {
 		t.Parallel()
 		gkm := newGKM(t)
 		req := validKeySet(7)
-		req.GroupKeySet.EpochKey1 = make([]byte, 16)
-		req.GroupKeySet.EpochStartTime1 = 2000
-		req.GroupKeySet.EpochKey2 = make([]byte, 4)
-		req.GroupKeySet.EpochStartTime2 = 3000
+		req.GroupKeySet.EpochKey1 = spec.Nullable[[]byte]{Value: make([]byte, 16)}
+		req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: 2000}
+		req.GroupKeySet.EpochKey2 = spec.Nullable[[]byte]{Value: make([]byte, 4)}
+		req.GroupKeySet.EpochStartTime2 = spec.Nullable[uint64]{Value: 3000}
 		if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, req); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("a 4-byte EpochKey2: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 		}
@@ -423,10 +431,10 @@ func TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime(t *testing.T) {
 	gkm := newGKM(t)
 
 	req := validKeySet(7)
-	req.GroupKeySet.EpochKey1 = make([]byte, 16)
-	req.GroupKeySet.EpochStartTime1 = 0xFFFFFFFFFFFFFFFF
-	req.GroupKeySet.EpochKey2 = make([]byte, 16)
-	req.GroupKeySet.EpochStartTime2 = 0xFFFFFFFFFFFFFFFF
+	req.GroupKeySet.EpochKey1 = spec.Nullable[[]byte]{Value: make([]byte, 16)}
+	req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: 0xFFFFFFFFFFFFFFFF}
+	req.GroupKeySet.EpochKey2 = spec.Nullable[[]byte]{Value: make([]byte, 16)}
+	req.GroupKeySet.EpochStartTime2 = spec.Nullable[uint64]{Value: 0xFFFFFFFFFFFFFFFF}
 
 	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, req); err != nil {
 		t.Fatalf("KeySetWrite with two disabled slots: %v", err)
@@ -486,8 +494,9 @@ func TestGKMKeySetWriteEpochSlotOrdering(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			gkm := newGKM(t)
-			req := validKeySet(7)
-			mutate(&req.GroupKeySet)
+			gks := validCoreKeySet(7)
+			mutate(&gks)
+			req := keySetWrite(gks)
 			if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, req); statusOf(err) != im.StatusInvalidCommand {
 				t.Fatalf("KeySetWrite with %s: %v (status %v), want INVALID_COMMAND", name, err, statusOf(err))
 			}

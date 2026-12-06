@@ -71,9 +71,9 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	fctx := im.WithFabricFilter(ctx, true, idx)
-	if _, err := gkm.MatterInvoke(fctx, 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
+	if _, err := gkm.MatterInvoke(fctx, 0x00, keySetWrite(core.GroupKeySetStruct{
 		GroupKeySetID: 0x10, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
-	}}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
 	if err := gkm.MatterWrite(fctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 0x10}}); err != nil {

@@ -56,9 +56,9 @@ func newGroupsFixture(t *testing.T, maxGroups uint16) *groupsFixture {
 		t.Fatal(err)
 	}
 	// Key set 0x10 and a GroupKeyMap binding groups 1..5 to it.
-	if _, err := gkm.MatterInvoke(f.ctx, 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
+	if _, err := gkm.MatterInvoke(f.ctx, 0x00, keySetWrite(core.GroupKeySetStruct{
 		GroupKeySetID: 0x10, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
-	}}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
 	mapped := uint16(5)

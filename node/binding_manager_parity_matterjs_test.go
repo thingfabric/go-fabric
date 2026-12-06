@@ -36,7 +36,9 @@ import (
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -265,8 +267,10 @@ func (b *bqSwitch) provisionKey(t *testing.T, group datatype.GroupID, keySet uin
 	b.keyMap = append(b.keyMap, core.GroupKeyMapStruct{GroupID: group, GroupKeySetID: keySet, FabricIndex: b.fabric})
 	if err := b.dev.Act(func(n *node.Node) error {
 		gkm := n.Root().GroupKeyManagement
-		if _, err := gkm.MatterInvoke(adminContext(b.fabric), 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID: keySet, EpochKey0: bqEpochKey, EpochStartTime0: 1,
+		if _, err := gkm.MatterInvoke(adminContext(b.fabric), 0x00, gkmdef.KeySetWriteRequest{GroupKeySet: gkmdef.GroupKeySetStruct{
+			GroupKeySetId: keySet, EpochKey0: spec.Nullable[[]byte]{Value: bqEpochKey}, EpochStartTime0: spec.Nullable[uint64]{Value: 1},
+			EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochStartTime1: spec.Nullable[uint64]{Null: true},
+			EpochKey2: spec.Nullable[[]byte]{Null: true}, EpochStartTime2: spec.Nullable[uint64]{Null: true},
 		}}); err != nil {
 			return err
 		}

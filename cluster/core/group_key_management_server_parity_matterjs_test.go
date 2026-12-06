@@ -113,11 +113,11 @@ func TestGroupKeyManagementTooManyGroupKeys(t *testing.T) {
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, fabric)
 	for _, id := range []uint16{1, 2} {
-		if _, err := gkm.MatterInvoke(ctx, 0x00, core.KeySetWriteRequest{GroupKeySet: gkmKeySet(id)}); err != nil {
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gkmKeySet(id))); err != nil {
 			t.Fatalf("KeySetWrite %d: %v", id, err)
 		}
 	}
-	_, err = gkm.MatterInvoke(ctx, 0x00, core.KeySetWriteRequest{GroupKeySet: gkmKeySet(3)})
+	_, err = gkm.MatterInvoke(ctx, 0x00, keySetWrite(gkmKeySet(3)))
 	if statusOf(err) != im.StatusResourceExhausted { // 0x89, code 137
 		t.Errorf("KeySetWrite 3: %v, want ResourceExhausted (137)", err)
 	}

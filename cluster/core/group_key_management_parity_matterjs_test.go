@@ -34,9 +34,9 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 	t.Parallel()
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	write := func(gkm *core.GroupKeyManagement, id uint16, policy uint8) error {
-		_, err := gkm.MatterInvoke(ctx, 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
+		_, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(core.GroupKeySetStruct{
 			GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1, GroupKeyMulticastPolicy: policy,
-		}})
+		}))
 		return err
 	}
 
@@ -157,9 +157,9 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 	t.Parallel()
 	keySet := func(t *testing.T, gkm *core.GroupKeyManagement, fabric datatype.FabricIndex) {
 		t.Helper()
-		if _, err := gkm.MatterInvoke(im.WithFabricFilter(context.Background(), true, fabric), 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
+		if _, err := gkm.MatterInvoke(im.WithFabricFilter(context.Background(), true, fabric), 0x00, keySetWrite(core.GroupKeySetStruct{
 			GroupKeySetID: 1, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
-		}}); err != nil {
+		})); err != nil {
 			t.Fatal(err)
 		}
 	}

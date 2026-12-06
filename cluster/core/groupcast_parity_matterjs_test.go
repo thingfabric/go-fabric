@@ -479,7 +479,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 	t.Run("a Groups-cluster group kept sender-only keeps its policy", func(t *testing.T) {
 		t.Parallel()
 		f := setup(t)
-		if _, err := f.gkm.MatterInvoke(admin, 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5}}); err != nil {
+		if _, err := f.gkm.MatterInvoke(admin, 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5})); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.gkm.MatterWrite(admin, 0, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 1}, {GroupID: 2, GroupKeySetID: 1}, {GroupID: 0x10, GroupKeySetID: 7}}); err != nil {
@@ -577,7 +577,7 @@ func TestGroupcastUpdateKeyAndAuxiliaryACLParityMatterJS(t *testing.T) {
 	// A legacy group keeps the PerGroup default when the flag is set
 	// ("keeps the feature-aware mcastAddrPolicy default on a legacy-only
 	// group").
-	if _, err := f.gkm.MatterInvoke(admin, 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5}}); err != nil {
+	if _, err := f.gkm.MatterInvoke(admin, 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5})); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.gkm.MatterWrite(admin, 0, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}, {GroupID: 0x10, GroupKeySetID: 7}}); err != nil {

@@ -1107,46 +1107,39 @@ func (g *GroupKeyManagement) validateGroupKeyMap(list []GroupKeyMapStruct) error
 	return nil
 }
 
-// KeySetWriteRequest mirrors Matter §11.2.10.6.1.
-type KeySetWriteRequest struct {
-	GroupKeySet GroupKeySetStruct
-}
-
-// keySetWriteFields is the key set of a KeySetWrite request — the module's
-// [KeySetWriteRequest], or the generated one, whose nullable start times
-// say whether EpochStartTime1 and EpochStartTime2 are set (a 0 that is
-// not null is set).
+// keySetWriteFields is the key set of a KeySetWrite request — the
+// generated [gkmdef.KeySetWriteRequest], the server's one request form
+// (#136) — whose nullable start times say whether EpochStartTime1 and
+// EpochStartTime2 are set (a 0 that is not null is set).
 func keySetWriteFields(fields any) (gks GroupKeySetStruct, start1Set, start2Set, ok bool) {
-	switch req := fields.(type) {
-	case KeySetWriteRequest:
-		return req.GroupKeySet, false, false, true
-	case gkmdef.KeySetWriteRequest:
-		in := req.GroupKeySet
-		gks = GroupKeySetStruct{
-			GroupKeySetID:          in.GroupKeySetId,
-			GroupKeySecurityPolicy: uint8(in.GroupKeySecurityPolicy),
-			EpochKey0:              nullableBytes(in.EpochKey0),
-			EpochStartTime0:        in.EpochStartTime0.Value,
-			EpochKey1:              nullableBytes(in.EpochKey1),
-			EpochStartTime1:        in.EpochStartTime1.Value,
-			EpochKey2:              nullableBytes(in.EpochKey2),
-			EpochStartTime2:        in.EpochStartTime2.Value,
-		}
-		if in.EpochStartTime0.Null {
-			gks.EpochStartTime0 = 0
-		}
-		if in.EpochStartTime1.Null {
-			gks.EpochStartTime1 = 0
-		}
-		if in.EpochStartTime2.Null {
-			gks.EpochStartTime2 = 0
-		}
-		if in.GroupKeyMulticastPolicy != nil {
-			gks.GroupKeyMulticastPolicy = uint8(*in.GroupKeyMulticastPolicy)
-		}
-		return gks, !in.EpochStartTime1.Null, !in.EpochStartTime2.Null, true
+	req, ok := fields.(gkmdef.KeySetWriteRequest)
+	if !ok {
+		return GroupKeySetStruct{}, false, false, false
 	}
-	return GroupKeySetStruct{}, false, false, false
+	in := req.GroupKeySet
+	gks = GroupKeySetStruct{
+		GroupKeySetID:          in.GroupKeySetId,
+		GroupKeySecurityPolicy: uint8(in.GroupKeySecurityPolicy),
+		EpochKey0:              nullableBytes(in.EpochKey0),
+		EpochStartTime0:        in.EpochStartTime0.Value,
+		EpochKey1:              nullableBytes(in.EpochKey1),
+		EpochStartTime1:        in.EpochStartTime1.Value,
+		EpochKey2:              nullableBytes(in.EpochKey2),
+		EpochStartTime2:        in.EpochStartTime2.Value,
+	}
+	if in.EpochStartTime0.Null {
+		gks.EpochStartTime0 = 0
+	}
+	if in.EpochStartTime1.Null {
+		gks.EpochStartTime1 = 0
+	}
+	if in.EpochStartTime2.Null {
+		gks.EpochStartTime2 = 0
+	}
+	if in.GroupKeyMulticastPolicy != nil {
+		gks.GroupKeyMulticastPolicy = uint8(*in.GroupKeyMulticastPolicy)
+	}
+	return gks, !in.EpochStartTime1.Null, !in.EpochStartTime2.Null, true
 }
 
 // validateKeySet is KeySetWrite's key and start-time validation of gks,
@@ -1181,10 +1174,8 @@ func validateKeySet(gks GroupKeySetStruct, start1Set, start2Set bool) error {
 	}
 	// A null key with a start time that is not null — 0 included — is
 	// refused, as matter.js refuses it (GroupKeyManagementServer.ts:335-337,
-	// :351-353 at db021da0); a request in the module's own struct carries
-	// no null, and there a start time of 0 reads as absent (review II,
-	// R2-P6-par-1013).
-	if len(gks.EpochKey1) == 0 && (start1Set || gks.EpochStartTime1 != 0) {
+	// :351-353 at db021da0; review II, R2-P6-par-1013).
+	if len(gks.EpochKey1) == 0 && start1Set {
 		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochKey1 must be set if EpochStartTime1 is set")
 	}
 
@@ -1194,7 +1185,7 @@ func validateKeySet(gks GroupKeySetStruct, start1Set, start2Set bool) error {
 	if len(gks.EpochKey2) > 0 && (gks.EpochStartTime2 == 0 || gks.EpochStartTime1 == 0 || gks.EpochStartTime2 <= gks.EpochStartTime1) {
 		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochStartTime2 must be set and greater than EpochStartTime1")
 	}
-	if len(gks.EpochKey2) == 0 && (start2Set || gks.EpochStartTime2 != 0) {
+	if len(gks.EpochKey2) == 0 && start2Set {
 		return spec.Errorf(im.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: EpochKey2 must be set if EpochStartTime2 is set")
 	}
 
