@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/bdx"
 	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 )
@@ -31,7 +33,7 @@ func (quiesceCollectorP10) StartLogCollection(context.Context, uint8) (LogSessio
 
 type quiesceOpenerP10 struct{}
 
-func (quiesceOpenerP10) OpenSessionExchange(context.Context, uint16) (bdx.Exchange, error) {
+func (quiesceOpenerP10) OpenSessionExchange(context.Context, datatype.SessionID) (bdx.Exchange, error) {
 	return nil, errors.New("no exchange")
 }
 

@@ -26,7 +26,7 @@ func TestOTAProviderDropWithdrawsTheScopeOfAnEndedAttempt(t *testing.T) {
 	}
 	for n := uint64(1); n <= otaAttemptsPerFabric; n++ {
 		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(otaTestFabric)), datatype.NodeID(otaTestPeerNode+n), nil)
-		if _, err := f.p.MatterInvoke(WithInvokeSessionID(ctx, uint16(100+n)), provdef.CmdQueryImage, bdxQuery()); err != nil {
+		if _, err := f.p.MatterInvoke(WithInvokeSessionID(ctx, datatype.SessionID(100+n)), provdef.CmdQueryImage, bdxQuery()); err != nil {
 			t.Fatalf("query of node %d: %v", otaTestPeerNode+n, err)
 		}
 	}

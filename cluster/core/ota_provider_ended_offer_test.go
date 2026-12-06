@@ -18,7 +18,7 @@ import (
 // otaScopeEnabled reports whether the test requestor may start a transfer
 // of the fixture's image: a ReceiveInit is accepted. An accepted probe is
 // closed again.
-func (f *otaFixture) otaScopeEnabled(t *testing.T, sessionID uint16) bool {
+func (f *otaFixture) otaScopeEnabled(t *testing.T, sessionID datatype.SessionID) bool {
 	t.Helper()
 	uri := bdx.FileDesignator(otaScope + "/" + string(f.src.img.FileDesignator)).BdxURI(datatype.NodeID(otaTestOwnNode))
 	fd, _, err := bdx.ParseBdxURI(uri)

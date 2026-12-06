@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -49,7 +51,7 @@ type recordingSender struct {
 func (s *recordingSender) send(_ context.Context, sub *Subscription, r Report) ReportOutcome {
 	s.mu.Lock()
 	index := len(s.sent)
-	s.sent = append(s.sent, sentReport{session: sub.CurrentSessionID(), report: r, at: s.clk.Now()})
+	s.sent = append(s.sent, sentReport{session: uint16(sub.CurrentSessionID()), report: r, at: s.clk.Now()})
 	on := s.onRep
 	s.mu.Unlock()
 	if on != nil {
@@ -73,7 +75,7 @@ func newSupersessionManager(t *testing.T) (*Manager, *recordingSender, *clocktes
 	return m, rs, clk
 }
 
-func subscribeOn(t *testing.T, m *Manager, sessionID uint16, priming bool) *Subscription {
+func subscribeOn(t *testing.T, m *Manager, sessionID datatype.SessionID, priming bool) *Subscription {
 	t.Helper()
 	sub, err := m.Subscribe(SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: 0x1234, SessionID: sessionID, MaxIntervalCeiling: 60,
@@ -104,7 +106,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		t.Parallel()
 		m, rs, _ := newSupersessionManager(t)
 		var changed []uint16
-		m.SetOnSessionSubscriptionsChanged(func(id uint16) { changed = append(changed, id) })
+		m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) { changed = append(changed, uint16(id)) })
 		sub := subscribeOn(t, m, 1, false)
 		changed = nil
 
@@ -166,7 +168,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		t.Parallel()
 		m, _, _ := newSupersessionManager(t)
 		var changed []uint16
-		m.SetOnSessionSubscriptionsChanged(func(id uint16) { changed = append(changed, id) })
+		m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) { changed = append(changed, uint16(id)) })
 		sub := subscribeOn(t, m, 1, false)
 		if err := m.Close(sub.ID); err != nil {
 			t.Fatal(err)
@@ -190,7 +192,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 			if index >= 3 {
 				return
 			}
-			m.MoveSession(uint16(index+1), uint16(index+2))
+			m.MoveSession(datatype.SessionID(index+1), datatype.SessionID(index+2))
 			clk.Advance(10 * time.Millisecond)
 			owedAgainUncounted(sub, r)
 		}

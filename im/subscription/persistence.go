@@ -92,7 +92,7 @@ func (s *Subscription) PeerSubscription(isFabricFiltered bool) PeerSubscription 
 // has no report sender ([ErrNoReportSender]). A restored subscription fires
 // the session-subscriptions-changed hook
 // ([Manager.SetOnSessionSubscriptionsChanged]) as Subscribe does.
-func (m *Manager) Restore(p PeerSubscription, sessionID uint16) (*Subscription, error) {
+func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID) (*Subscription, error) {
 	if p.SubscriptionID == 0 {
 		return nil, errors.New("subscription: restore: zero subscription id")
 	}

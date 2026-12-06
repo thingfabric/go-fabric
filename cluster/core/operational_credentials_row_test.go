@@ -771,7 +771,7 @@ func TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession(t *tes
 			}
 			var reports []report
 			r.oc.SetOnFabricUpdated(func(ctx context.Context, fabricIndex datatype.FabricIndex) {
-				reports = append(reports, report{fabricIndex, core.InvokeSessionIDFromContext(ctx)})
+				reports = append(reports, report{fabricIndex, uint16(core.InvokeSessionIDFromContext(ctx))})
 			})
 			arming := second
 			if c.ownFabric {

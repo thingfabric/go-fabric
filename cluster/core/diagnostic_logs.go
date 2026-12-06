@@ -115,7 +115,7 @@ type LogSession interface {
 // exchangeMgr->NewContext(sessionHandle) (BDLP:67-70). *bridge.Bridge
 // implements it.
 type BDXExchangeOpener interface {
-	OpenSessionExchange(ctx context.Context, sessionID uint16) (bdx.Exchange, error)
+	OpenSessionExchange(ctx context.Context, sessionID datatype.SessionID) (bdx.Exchange, error)
 }
 
 // ErrNoLogs is a [LogCollector]'s "no logs of this intent" (chip's

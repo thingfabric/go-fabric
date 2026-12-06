@@ -48,9 +48,9 @@ func TestParityMatterJS_OTAProviderTransferKeepsEntryAlive(t *testing.T) {
 				t.Fatalf("%s: the attempt kept its aged activity", what)
 			}
 		}
-		block := func(m *bdx.Messenger, counter uint32) bdx.MessageType {
+		block := func(m *bdx.Messenger, counter datatype.MessageCounter) bdx.MessageType {
 			t.Helper()
-			if err := m.SendBlockQuery(ctx, counter); err != nil {
+			if err := m.SendBlockQuery(ctx, uint32(counter)); err != nil {
 				t.Fatal(err)
 			}
 			typ, _, err := m.ReadBlock(ctx)
@@ -65,7 +65,7 @@ func TestParityMatterJS_OTAProviderTransferKeepsEntryAlive(t *testing.T) {
 		block(m, 0)
 		refreshed("the first transfer", aged)
 		counter := uint32(1)
-		for block(m, counter) != bdx.MessageBlockEOF {
+		for block(m, datatype.MessageCounter(counter)) != bdx.MessageBlockEOF {
 			counter++
 		}
 		if err := m.SendBlockAckEOF(ctx, counter); err != nil {

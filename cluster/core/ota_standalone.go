@@ -44,7 +44,7 @@ type OTAUpdateManager interface {
 	// sessionID, from a requestor that reports reportedVersion, may get an
 	// offer while the requestor has an attempt with one; false answers
 	// Busy (:1802-1881).
-	AdmitQuery(ctx context.Context, peer OTAPeer, sessionID uint16, reportedVersion uint32) bool
+	AdmitQuery(ctx context.Context, peer OTAPeer, sessionID datatype.SessionID, reportedVersion uint32) bool
 	// MayDelegateConsentTo reports whether the requestor may obtain the
 	// user's consent itself (:631-647).
 	MayDelegateConsentTo(peer OTAPeer, req provdef.QueryImageRequest) bool
@@ -87,13 +87,13 @@ type otaStandaloneManager struct {
 	bdx      *bdx.Responder
 	maxBlock uint16
 	delegate bool
-	activity func(uint16) (time.Time, bool)
+	activity func(datatype.SessionID) (time.Time, bool)
 	clock    clock.Clock
 	logger   *slog.Logger
 
 	// restartedForTests, nil in production, learns the session of each
 	// query admitted for the requestor's restart.
-	restartedForTests func(sessionID uint16)
+	restartedForTests func(sessionID datatype.SessionID)
 }
 
 var (
@@ -153,7 +153,7 @@ type OTAStandaloneManagerConfig struct {
 	// their activeTimestamp); without it, or when it knows either session
 	// not, the transfer's last block stands in for its session's activity
 	// and the query's session is active now.
-	SessionActivity func(sessionID uint16) (time.Time, bool)
+	SessionActivity func(sessionID datatype.SessionID) (time.Time, bool)
 	// Clock is the manager's clock. Nil is [clock.System].
 	Clock clock.Clock
 	// Logger is the manager's logger; nil is slog.Default().
@@ -214,7 +214,7 @@ func (m *otaStandaloneManager) EndQuery(a *OTAUpdateAttempt) {
 // nil: the transfer's last block stands in for its session's activity and
 // the query's session is active now). A query admitted for the
 // requestor's restart cancels its running transfer.
-func (m *otaStandaloneManager) AdmitQuery(_ context.Context, peer OTAPeer, sessionID uint16, _ uint32) bool {
+func (m *otaStandaloneManager) AdmitQuery(_ context.Context, peer OTAPeer, sessionID datatype.SessionID, _ uint32) bool {
 	m.mu.Lock()
 	admitted, running, restart := m.set.AdmitQuery(peer, sessionID, transferOf(m.bdx, peer), m.activity, m.clock.Now())
 	if running != nil && !restart && !admitted {

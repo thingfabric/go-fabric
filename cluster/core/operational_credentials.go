@@ -261,15 +261,15 @@ type invokeSessionCtxKey struct{}
 // session ID of the current invoke request. The bridge stamps this before
 // dispatching commands to the IM layer; cluster handlers read it via
 // [InvokeSessionIDFromContext].
-func WithInvokeSessionID(ctx context.Context, sessionID uint16) context.Context {
+func WithInvokeSessionID(ctx context.Context, sessionID datatype.SessionID) context.Context {
 	return context.WithValue(ctx, invokeSessionCtxKey{}, sessionID)
 }
 
 // InvokeSessionIDFromContext extracts the session ID stamped by
 // [WithInvokeSessionID]. Returns 0 when no session ID is present
 // (safe default: PASE / test paths without session wiring).
-func InvokeSessionIDFromContext(ctx context.Context) uint16 {
-	v, _ := ctx.Value(invokeSessionCtxKey{}).(uint16)
+func InvokeSessionIDFromContext(ctx context.Context) datatype.SessionID {
+	v, _ := ctx.Value(invokeSessionCtxKey{}).(datatype.SessionID)
 	return v
 }
 
@@ -280,7 +280,7 @@ type invokeSessionKeyCtxKey struct{}
 // the session the invoke arrived on: a comparable value unique to that
 // session among every session of the node, whichever stack holds it — the
 // bridge stamps its session, a node's client stack its *exchange.Session.
-// It sits beside [WithInvokeSessionID], whose uint16 names a session of the
+// It sits beside [WithInvokeSessionID], whose session id names a session of the
 // bridge's registry only: a request on a client-stack session carries the
 // identity and no id. The key is a pointer — always comparable, and stable
 // for the session's life when the stack keeps one object per session; nil

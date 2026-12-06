@@ -110,7 +110,7 @@ func (f *otaFixture) attempts() int {
 }
 
 // otaCtx is an invoke from the test requestor on sessionID.
-func otaCtx(sessionID uint16) context.Context {
+func otaCtx(sessionID datatype.SessionID) context.Context {
 	ctx := im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(otaTestFabric))
 	ctx = im.WithSubject(ctx, datatype.NodeID(otaTestPeerNode), nil)
 	return WithInvokeSessionID(ctx, sessionID)
@@ -125,7 +125,7 @@ func bdxQuery() provdef.QueryImageRequest {
 	}
 }
 
-func (f *otaFixture) query(t *testing.T, sessionID uint16, req provdef.QueryImageRequest) provdef.QueryImageResponse {
+func (f *otaFixture) query(t *testing.T, sessionID datatype.SessionID, req provdef.QueryImageRequest) provdef.QueryImageResponse {
 	t.Helper()
 	resp, err := f.p.MatterInvoke(otaCtx(sessionID), provdef.CmdQueryImage, req)
 	if err != nil {
@@ -229,7 +229,7 @@ func (p *otaPipe) Close() error        { return nil }
 // startDownload opens the requestor's receiver-driven transfer of the
 // image on session sessionID and stops after the ReceiveAccept; the
 // returned messenger continues it. done closes when the responder ends.
-func (f *otaFixture) startDownload(t *testing.T, sessionID uint16, uri string) (m *bdx.Messenger, done chan struct{}) {
+func (f *otaFixture) startDownload(t *testing.T, sessionID datatype.SessionID, uri string) (m *bdx.Messenger, done chan struct{}) {
 	t.Helper()
 	fd, _, err := bdx.ParseBdxURI(uri)
 	if err != nil {
@@ -590,8 +590,8 @@ func TestOTAProvider_RebootJudgedBySessionActivity(t *testing.T) {
 	f := newOTAFixture(t, func(cfg *OTAProviderConfig) {
 		cfg.Manager = NewOTAStandaloneManager(OTAStandaloneManagerConfig{
 			BDX: cfg.BDX, Clock: cfg.Clock, Logger: cfg.Logger,
-			SessionActivity: func(id uint16) (time.Time, bool) {
-				at, ok := activity[id]
+			SessionActivity: func(id datatype.SessionID) (time.Time, bool) {
+				at, ok := activity[uint16(id)]
 				return at, ok
 			},
 		})
@@ -630,7 +630,7 @@ func TestOTAStandaloneManagerUnderItsLock(t *testing.T) {
 	for g := range 4 {
 		wg.Go(func() {
 			for i := range 25 {
-				r := f.query(t, uint16(10+g), bdxQuery())
+				r := f.query(t, datatype.SessionID(10+g), bdxQuery())
 				if r.UpdateToken == nil {
 					continue
 				}

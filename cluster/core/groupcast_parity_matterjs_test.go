@@ -1955,7 +1955,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 // privacy group message to groupID from source with counter, an initiator
 // payload header (exchange 0x1234, protocol 1, opcode 8) and no payload,
 // as GroupcastServerTest.ts:2073-2108 encodes it.
-func gcSealGroup(t *testing.T, f *gcFixture, fabric datatype.FabricIndex, epochKey []byte, groupID datatype.GroupID, counter uint32, source uint64) []byte {
+func gcSealGroup(t *testing.T, f *gcFixture, fabric datatype.FabricIndex, epochKey []byte, groupID datatype.GroupID, counter datatype.MessageCounter, source uint64) []byte {
 	t.Helper()
 	rec, err := f.fs.GetFabric(context.Background(), fabric)
 	if err != nil {

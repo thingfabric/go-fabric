@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -19,7 +20,7 @@ func TestSessionSubscriptionsChangedHook(t *testing.T) {
 	t.Parallel()
 	m := newTestManager(Config{})
 	var seen []uint16
-	m.SetOnSessionSubscriptionsChanged(func(id uint16) { seen = append(seen, id) })
+	m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
 	sub, err := m.Subscribe(SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: 0xC0, SessionID: 5, MinIntervalFloor: 1, MaxIntervalCeiling: 10,
 		AttributePaths: []im.ConcreteAttributePath{{}},
@@ -51,7 +52,7 @@ func TestSessionSubscriptionsChangedHookOnRestore(t *testing.T) {
 	t.Parallel()
 	m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})
 	var seen []uint16
-	m.SetOnSessionSubscriptionsChanged(func(id uint16) { seen = append(seen, id) })
+	m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
 	if _, err := m.Restore(samplePeerSubscription(), 0x4242); err != nil {
 		t.Fatal(err)
 	}

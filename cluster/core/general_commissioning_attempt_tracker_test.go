@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -47,7 +48,7 @@ func newTrackedGC(t *testing.T) (*core.GeneralCommissioning, *trackerLog) {
 			log.add("closed")
 		}
 	})
-	gc.SetFailSafeSessionCloser(func(context.Context) []uint16 {
+	gc.SetFailSafeSessionCloser(func(context.Context) []datatype.SessionID {
 		log.add("end")
 		return nil
 	})

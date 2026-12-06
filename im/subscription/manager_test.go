@@ -202,7 +202,7 @@ func TestSubscribe_MultipleIDs_AreUnique(t *testing.T) {
 	seen := make(map[uint32]bool)
 	for i := range 5 {
 		args := defaultArgs()
-		args.SessionID = uint16(i + 1) //nolint:gosec // G115: i bounded by loop constant
+		args.SessionID = datatype.SessionID(i + 1) //nolint:gosec // G115: i bounded by loop constant
 		sub, err := m.Subscribe(args)
 		if err != nil {
 			t.Fatalf("Subscribe #%d: %v", i, err)
@@ -268,7 +268,7 @@ func TestSubscribe_FabricQuotaExceeded(t *testing.T) {
 	m := newManager(cfg, nil)
 	for i := range 2 {
 		args := defaultArgs()
-		args.SessionID = uint16(i + 1) //nolint:gosec // G115: i bounded by loop constant
+		args.SessionID = datatype.SessionID(i + 1) //nolint:gosec // G115: i bounded by loop constant
 		if _, err := m.Subscribe(args); err != nil {
 			t.Fatalf("Subscribe #%d: %v", i, err)
 		}
@@ -294,7 +294,7 @@ func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 	m.SetOnSubscriptionTerminated(func(id uint32, _ datatype.FabricIndex) { terminated = append(terminated, id) })
 	subscribe := func(fabric datatype.FabricIndex, peer uint64, session uint16, evict bool) (*subscription.Subscription, error) {
 		args := defaultArgs()
-		args.FabricIndex, args.PeerNodeID, args.SessionID, args.EvictAtQuota = fabric, datatype.NodeID(peer), session, evict
+		args.FabricIndex, args.PeerNodeID, args.SessionID, args.EvictAtQuota = fabric, datatype.NodeID(peer), datatype.SessionID(session), evict
 		return m.Subscribe(args)
 	}
 	other, err := subscribe(2, 0xB001, 50, false)
@@ -920,7 +920,7 @@ func TestConcurrent_OnAttributeChanged_Tick_Subscribe_Close(t *testing.T) {
 	subs := make([]*subscription.Subscription, 8)
 	for i := range 8 {
 		args := defaultArgs()
-		args.SessionID = uint16(i + 1) //nolint:gosec // G115: i bounded by 8
+		args.SessionID = datatype.SessionID(i + 1) //nolint:gosec // G115: i bounded by 8
 		sub, err := m.Subscribe(args)
 		if err != nil {
 			t.Fatalf("pre-populate Subscribe #%d: %v", i, err)
@@ -953,7 +953,7 @@ func TestConcurrent_OnAttributeChanged_Tick_Subscribe_Close(t *testing.T) {
 			defer wg.Done()
 			args := defaultArgs()
 			args.FabricIndex = datatype.FabricIndex(idx + 2) //nolint:gosec // G115: idx bounded by 4
-			args.SessionID = uint16(100 + idx)               //nolint:gosec // G115: idx bounded by 4
+			args.SessionID = datatype.SessionID(100 + idx)   //nolint:gosec // G115: idx bounded by 4
 			_, _ = m.Subscribe(args)
 		}(i)
 	}

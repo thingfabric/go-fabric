@@ -49,7 +49,7 @@ type Subscription struct {
 	// down every subscription with a matching id. It changes when a newer
 	// session of the subscriber supersedes it ([Manager.MoveSession]); it
 	// is written under the manager's and the subscription's lock.
-	sessionID uint16
+	sessionID datatype.SessionID
 
 	// MinIntervalFloor / MaxIntervalCeiling come from the request
 	// (Matter §10.6.9). The negotiated cadence the bridge advertises
@@ -146,7 +146,7 @@ type Subscription struct {
 // subscriber supersedes that session ([Manager.MoveSession]). Mirrors
 // matter.js packages/node/src/node/server/ServerSubscription.ts:214-219 at
 // db91886c (the session getter).
-func (s *Subscription) CurrentSessionID() uint16 {
+func (s *Subscription) CurrentSessionID() datatype.SessionID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.sessionID
@@ -416,7 +416,7 @@ type dueWork struct {
 	stamped, prev time.Time
 	// sentOn is the session the subscription reported on when the pass
 	// took its data: the session the report goes out on.
-	sentOn uint16
+	sentOn datatype.SessionID
 }
 
 // drainDue decides whether a report of the subscription is due at now and
@@ -545,7 +545,7 @@ func (s *Subscription) takeLeftSessionResend(sent dueWork, now time.Time, src Ev
 // own lock. A failure on the session it left says nothing about the new
 // one: the requeue flag of a report sent before the move stays, the
 // keep-alive owed by it too.
-func (s *Subscription) moveTo(sessionID uint16) {
+func (s *Subscription) moveTo(sessionID datatype.SessionID) {
 	s.mu.Lock()
 	s.sessionID = sessionID
 	s.mu.Unlock()

@@ -278,15 +278,16 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 	t.Parallel()
 	// activity has the transfer's session (7) last active at transfer and
 	// the query's (8) at query, relative to the fixture's start.
-	activity := func(start time.Time, transfer, query time.Duration) func(uint16) (time.Time, bool) {
-		return func(id uint16) (time.Time, bool) {
+	activity := func(start time.Time, transfer, query time.Duration) func(datatype.SessionID) (time.Time, bool) {
+		return func(id datatype.SessionID) (time.Time, bool) {
 			switch id {
 			case 7:
 				return start.Add(transfer), true
 			case 8:
 				return start.Add(query), true
+			default:
+				return time.Time{}, false
 			}
-			return time.Time{}, false
 		}
 	}
 	for _, tc := range []struct {
@@ -315,9 +316,9 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 					BDX: c.BDX, Clock: c.Clock, Logger: c.Logger,
 					SessionActivity: activity(start, tc.transfer, tc.query),
 				}).(*otaStandaloneManager)
-				m.restartedForTests = func(sessionID uint16) {
+				m.restartedForTests = func(sessionID datatype.SessionID) {
 					mu.Lock()
-					reboots = append(reboots, sessionID)
+					reboots = append(reboots, uint16(sessionID))
 					mu.Unlock()
 				}
 				c.Manager = m
@@ -331,7 +332,7 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 				f.clock.Advance(16 * time.Minute)
 			}
 			first := f.p.mgr.AttemptFor(otaTestPeer, *r.UpdateToken)
-			second := f.query(t, tc.querySession, bdxQuery())
+			second := f.query(t, datatype.SessionID(tc.querySession), bdxQuery())
 			if admitted := second.Status == provdef.StatusUpdateAvailable; admitted != tc.admitted {
 				t.Fatalf("second query %+v, admitted %v", second, tc.admitted)
 			}

@@ -51,7 +51,7 @@ func (g *GeneralCommissioning) trackRollbackLocked(hook expiryHook, windowFabric
 		removed = windowFabric
 	}
 	return func(ctx context.Context, fabricIndex datatype.FabricIndex) {
-		var closed []uint16
+		var closed []datatype.SessionID
 		defer func() {
 			g.mu.Lock()
 			if pasesClosed {
@@ -207,7 +207,7 @@ var errGencommArmedForAnotherFabric = errors.New("core: GeneralCommissioning: th
 // paseSession names the arming PASE session (ArmOnPaseSession; 0 unnamed):
 // a named session is refused by the session closer's close only when that
 // close named it (review II, R2-P2-comm-11).
-func (g *GeneralCommissioning) settleArmLocked(ctx context.Context, sessFabric datatype.FabricIndex, paseSession uint16) error {
+func (g *GeneralCommissioning) settleArmLocked(ctx context.Context, sessFabric datatype.FabricIndex, paseSession datatype.SessionID) error {
 	// A closed server arms nothing: the node is stopping, and the
 	// fail-safe its stop expired is not armed again behind it.
 	if g.closed {

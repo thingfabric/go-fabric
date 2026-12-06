@@ -38,7 +38,7 @@ func TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose(t *testing.
 		ctx := context.Background()
 		entered, release := make(chan struct{}), make(chan struct{})
 		var once sync.Once
-		g.SetFailSafeSessionCloser(func(context.Context) []uint16 {
+		g.SetFailSafeSessionCloser(func(context.Context) []datatype.SessionID {
 			once.Do(func() { close(entered); <-release })
 			return nil
 		})

@@ -143,7 +143,7 @@ type Manager struct {
 	onClosed   func(subID uint32)
 	// onSessionChanged observes a change of one session's subscription
 	// set: a subscription added to it or closed on it.
-	onSessionChanged func(sessionID uint16)
+	onSessionChanged func(sessionID datatype.SessionID)
 	// onTerminated observes the subset of closes that end a subscription
 	// for good — see [Manager.SetOnSubscriptionTerminated].
 	onTerminated func(subID uint32, fabricIndex datatype.FabricIndex)
@@ -232,7 +232,7 @@ func (m *Manager) SetOnSubscriptionTerminated(fn func(subID uint32, fabricIndex 
 // db021da0), which SessionsBehavior observes
 // (packages/node/src/behavior/system/sessions/SessionsBehavior.ts:54,
 // :75-93). Pass nil to detach.
-func (m *Manager) SetOnSessionSubscriptionsChanged(fn func(sessionID uint16)) {
+func (m *Manager) SetOnSessionSubscriptionsChanged(fn func(sessionID datatype.SessionID)) {
 	m.mu.Lock()
 	m.onSessionChanged = fn
 	m.mu.Unlock()
@@ -574,7 +574,7 @@ func (m *Manager) closeOne(id uint32, terminated bool) error {
 // says nothing about whether the peer still wants them, so a persisted
 // record survives (matter.js SubscriptionsServer keeps a cancelled but
 // not terminated subscription).
-func (m *Manager) CloseSession(sessionID uint16) {
+func (m *Manager) CloseSession(sessionID datatype.SessionID) {
 	m.closeSession(sessionID, false)
 }
 
@@ -599,7 +599,7 @@ func (m *Manager) CloseSession(sessionID uint16) {
 // activated, so it announces the change for an established one only;
 // this manager counts a priming one too ([Manager.CountBySession]) and
 // announces its move.
-func (m *Manager) MoveSession(olderID, newerID uint16) []uint32 {
+func (m *Manager) MoveSession(olderID, newerID datatype.SessionID) []uint32 {
 	if olderID == newerID {
 		return nil
 	}
@@ -631,7 +631,7 @@ func (m *Manager) MoveSession(olderID, newerID uint16) []uint32 {
 // closeSessionEstablished terminates the subscriptions of sessionID that
 // are no longer priming — the replacement [SubscribeArgs.ReplaceSessionDuplicate]
 // asks for, which leaves one still priming as [Manager.ClosePeer] does.
-func (m *Manager) closeSessionEstablished(sessionID uint16) {
+func (m *Manager) closeSessionEstablished(sessionID datatype.SessionID) {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
 	for id, sub := range m.byID {
@@ -648,7 +648,7 @@ func (m *Manager) closeSessionEstablished(sessionID uint16) {
 	m.finishClose(victims, true)
 }
 
-func (m *Manager) closeSession(sessionID uint16, terminated bool) {
+func (m *Manager) closeSession(sessionID datatype.SessionID, terminated bool) {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
 	for id, sub := range m.byID {
@@ -747,7 +747,7 @@ func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 // FlushFabric leaves the subscriptions open; they close with their
 // sessions right after, when the fabric is removed. In that window only
 // an ongoing report can go out, and none waits for its answer.
-func (m *Manager) FlushFabric(ctx context.Context, fabricIndex datatype.FabricIndex, exceptSessionID uint16) {
+func (m *Manager) FlushFabric(ctx context.Context, fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	m.flush(ctx, func(sub *Subscription) bool {
 		return sub.FabricIndex == fabricIndex && sub.CurrentSessionID() != exceptSessionID
 	})
@@ -766,7 +766,7 @@ func (m *Manager) FlushFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // newer session is flushed with that one, as matter.js's #follow moves
 // it into the newer session's set (ServerSubscription.ts:820-834 at
 // db91886c).
-func (m *Manager) FlushSession(ctx context.Context, sessionID uint16) {
+func (m *Manager) FlushSession(ctx context.Context, sessionID datatype.SessionID) {
 	m.flush(ctx, func(sub *Subscription) bool { return sub.CurrentSessionID() == sessionID })
 }
 
@@ -858,7 +858,7 @@ func (m *Manager) claimReport(ctx context.Context, sub *Subscription) (claimed, 
 // it carries) so its NOCResponse reaches the wire and it can re-CASE. Mirrors
 // chip FabricTable::AbortAllOtherCommunicationOnFabric pinning the invoking
 // session. exceptSessionID==0 terminates every subscription on the fabric.
-func (m *Manager) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID uint16) {
+func (m *Manager) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
 	for id, sub := range m.byID {
@@ -965,7 +965,7 @@ func (m *Manager) DeferReports(endpoints map[datatype.EndpointNumber]bool, delay
 type SubscribeArgs struct {
 	FabricIndex        datatype.FabricIndex
 	PeerNodeID         datatype.NodeID
-	SessionID          uint16
+	SessionID          datatype.SessionID
 	MinIntervalFloor   uint16
 	MaxIntervalCeiling uint16
 	KeepSubscriptions  bool
@@ -1136,7 +1136,7 @@ type Info struct {
 	ID          uint32
 	FabricIndex datatype.FabricIndex
 	PeerNodeID  datatype.NodeID
-	SessionID   uint16
+	SessionID   datatype.SessionID
 	// MinIntervalFloor and MaxIntervalCeiling are the request's, in
 	// seconds.
 	MinIntervalFloor, MaxIntervalCeiling uint16
@@ -1184,10 +1184,10 @@ func (m *Manager) Snapshot() []Info {
 // outside: the manager counted subscriptions only to enforce its
 // per-fabric quota. Read-only snapshot; the returned map is the
 // caller's.
-func (m *Manager) CountBySession() map[uint16]int {
+func (m *Manager) CountBySession() map[datatype.SessionID]int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	out := make(map[uint16]int, len(m.byID))
+	out := make(map[datatype.SessionID]int, len(m.byID))
 	for _, sub := range m.byID {
 		if sub == nil {
 			continue

@@ -366,7 +366,7 @@ func (s *otaImageStorage) Open(ctx context.Context, name string) (bdx.Blob, erro
 // requestor of a command, its fabric and node, and the session id the
 // command arrived on. CASE is told apart by internal/caseauth, the one
 // rule every CASE-only server of the module shares.
-func remotePeer(ctx context.Context) (OTAPeer, uint16, error) {
+func remotePeer(ctx context.Context) (OTAPeer, datatype.SessionID, error) {
 	if !caseauth.IsCASE(ctx) {
 		return OTAPeer{}, 0, otaStatusError{im.StatusUnsupportedAccess, "OTA provider commands need a CASE session"}
 	}
@@ -403,7 +403,7 @@ func (p *OTAProvider) QueryImage(ctx context.Context, req provdef.QueryImageRequ
 //
 // Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:161-315 at db91886c
 // (#answerQuery).
-func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageRequest, peer OTAPeer, sessionID uint16, attempt *OTAUpdateAttempt) (provdef.QueryImageResponse, error) {
+func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageRequest, peer OTAPeer, sessionID datatype.SessionID, attempt *OTAUpdateAttempt) (provdef.QueryImageResponse, error) {
 	img, ok, err := p.cfg.ImageSource.QueryImage(ctx, peer, req)
 	if err != nil {
 		return provdef.QueryImageResponse{}, err

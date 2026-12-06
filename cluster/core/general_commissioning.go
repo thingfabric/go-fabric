@@ -101,7 +101,7 @@ type GeneralCommissioning struct {
 	// order; an arm for a named PASE session looks for its own id among
 	// those closed across its settle (ArmOnPaseSession). Emptied when no
 	// arm waits (pendingPaseArms).
-	rollbackClosedPase []uint16
+	rollbackClosedPase []datatype.SessionID
 	pendingPaseArms    int
 	// onFailSafeStarting runs before a fresh arm is recorded
 	// ([GeneralCommissioning.SetOnFailSafeStarting]).
@@ -175,7 +175,7 @@ type GeneralCommissioning struct {
 	onFailSafeExpiry func(ctx context.Context, e FailSafeExpiry)
 	// failSafeSessionCloser closes the PASE sessions when the fail-safe
 	// expires and names them ([GeneralCommissioning.SetFailSafeSessionCloser]).
-	failSafeSessionCloser func(ctx context.Context) (closed []uint16)
+	failSafeSessionCloser func(ctx context.Context) (closed []datatype.SessionID)
 	// failSafeAttemptTracker is told when a fail-safe context starts and
 	// when the server closes ([GeneralCommissioning.SetFailSafeAttemptTracker]).
 	failSafeAttemptTracker func(ctx context.Context, started bool)
@@ -429,7 +429,7 @@ func (g *GeneralCommissioning) SetOnFailSafeExpiry(fn func(ctx context.Context, 
 // the close arms. ctx is the expiring command's context, or — on the timer
 // — the context of the ArmFailSafe that armed the fail-safe. Pass nil to
 // detach.
-func (g *GeneralCommissioning) SetFailSafeSessionCloser(fn func(ctx context.Context) (closed []uint16)) {
+func (g *GeneralCommissioning) SetFailSafeSessionCloser(fn func(ctx context.Context) (closed []datatype.SessionID)) {
 	g.mu.Lock()
 	g.failSafeSessionCloser = fn
 	g.mu.Unlock()
@@ -490,7 +490,7 @@ func (g *GeneralCommissioning) expiryLocked() FailSafeExpiry {
 
 // expiryHook is what runs when the fail-safe expires; it returns the PASE
 // session ids the session closer closed.
-type expiryHook func(ctx context.Context, fabricIndex datatype.FabricIndex) (closed []uint16)
+type expiryHook func(ctx context.Context, fabricIndex datatype.FabricIndex) (closed []datatype.SessionID)
 
 // failSafeExpiryHooksLocked returns what runs when the fail-safe expires:
 // the host's hooks (the configured OnFailSafeExpired, then
@@ -502,7 +502,7 @@ func (g *GeneralCommissioning) failSafeExpiryHooksLocked(e FailSafeExpiry) expir
 	if host == nil && hostWith == nil && closer == nil {
 		return nil
 	}
-	return func(ctx context.Context, fabricIndex datatype.FabricIndex) []uint16 {
+	return func(ctx context.Context, fabricIndex datatype.FabricIndex) []datatype.SessionID {
 		if host != nil {
 			host(ctx, fabricIndex)
 		}
@@ -1379,7 +1379,7 @@ func (g *GeneralCommissioning) ArmFailSafeFor(ctx context.Context, seconds uint3
 // rollback of a due window, or one in flight it waits for, may end — then
 // nothing is armed. An arm for a
 // session to come (OpenCommissioningWindow's) arms either way.
-func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex, forSession bool, paseSession uint16) error {
+func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex, forSession bool, paseSession datatype.SessionID) error {
 	if seconds == 0 {
 		// A zero-second arm is a DISARM request, a pure state reset: it
 		// does NOT run the arm logic below (now+0 is immediately expired,
@@ -1664,7 +1664,7 @@ const PaseSessionAutoArmSeconds uint16 = 60
 // fail-safe", src/app/server/CommissioningWindowManager.cpp:240-241 at
 // 6170af84): without the close the session kept its implicit Administer
 // with no fail-safe to end it (review II, R2-P3-pase-03).
-func (g *GeneralCommissioning) ArmOnPaseSession(ctx context.Context, sessionID uint16) error {
+func (g *GeneralCommissioning) ArmOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error {
 	return g.armFailSafeFor(ctx, uint32(PaseSessionAutoArmSeconds), 0, true, sessionID)
 }
 
