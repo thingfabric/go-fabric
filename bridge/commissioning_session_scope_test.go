@@ -109,7 +109,7 @@ func TestCommissioningSessionForAWildcardAddNOCOnTheRoot(t *testing.T) {
 	}
 	wild := im.ConcreteCommandPath{Cluster: opcredsdef.ClusterID, Command: opcredsdef.CmdAddNoc}
 	results := scoped.InvokeAuthorized(context.Background(), wild, nil, authorize)
-	var ran []datatype.EndpointNumber
+	ran := make([]datatype.EndpointNumber, 0, len(results))
 	for _, r := range results {
 		ran = append(ran, r.Path.Endpoint)
 	}
