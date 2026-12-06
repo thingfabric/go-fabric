@@ -51,22 +51,46 @@ func TestControllerConnectsAgainAfterItsIdleTCPConnectionWasReplaced(t *testing.
 	// The site's clock steps past the grace without firing a timer, so no
 	// session is reaped for idleness: what closes the connection is the
 	// device's listener, which a further connection reaches at its bound.
+	//
+	// The device counts a report it sent as the session's traffic once the
+	// socket write returned (transport/tcp Conn.Send, markSentSession), which
+	// can be after this test read the report and stepped the clock: the
+	// note then reads the stepped clock, the connection is not idle, and the
+	// listener refuses the new connection — closes it at once — instead of
+	// giving it the place. A refused connection is retried after another
+	// step; the late note has been taken by then. A slow runner (linux/386
+	// in CI) hit the window; a delay injected before the note reproduced it.
 	fake := tp.site.Fake()
-	fake.Set(fake.Now().Add(operational.SessionIdleTimeout + time.Second))
 	a := tp.dev.Addr()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	var d net.Dialer
-	other, err := d.DialContext(ctx, "tcp", net.JoinHostPort(a.IP.String(), strconv.Itoa(a.Port)))
-	if err != nil {
-		t.Fatal(err)
+	var other net.Conn
+	for attempt := 1; other == nil; attempt++ {
+		fake.Set(fake.Now().Add(operational.SessionIdleTimeout + time.Second))
+		var d net.Dialer
+		c, err := d.DialContext(ctx, "tcp", net.JoinHostPort(a.IP.String(), strconv.Itoa(a.Port)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		refused := make(chan struct{})
+		go func() {
+			_, _ = c.Read(make([]byte, 1))
+			close(refused)
+		}()
+		select {
+		case <-first.Closing():
+			other = c
+		case <-refused:
+			_ = c.Close()
+			if attempt == 3 {
+				t.Fatal("the device refused a new connection three times instead of giving it the idle connection's place")
+			}
+		case <-ctx.Done():
+			_ = c.Close()
+			t.Fatal("the controller's TCP session stayed open after the device gave its idle connection's place to a new one")
+		}
 	}
 	defer func() { _ = other.Close() }()
-	select {
-	case <-first.Closing():
-	case <-ctx.Done():
-		t.Fatal("the controller's TCP session stayed open after the device gave its idle connection's place to a new one")
-	}
 	// The silent connection now holds the one place; past the age that
 	// spares a fresh connection (a fraction of tcp.NewConnectionIdleTimeout,
 	// review II R2-P6-bound-0203) the controller's next connection takes it.
