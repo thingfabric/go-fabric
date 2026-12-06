@@ -23,7 +23,7 @@ Gemessen = mit `datei:zeile`. Alles andere steht unter „Unverifiziert" am Ende
   gilt bei `v0.18.0` (dort gelesen), nicht am Pin. Am Pin sind es die zwei Zeilen oben.
 - `UpdateConsent` = `UpdateTarget` + `peerAddress` + `failedAt?` (`SUM.ts:82-85`).
 - Schlüssel ist die Peer-Adresse; ein gelöschter Peer verliert den Consent
-  (`#forgetPeer`, `SUM.ts:320-327`). Ein neu kommissionierter Knoten ist ein anderer
+  (`#forgetPeer`, `SUM.ts:319-327`). Ein neu kommissionierter Knoten ist ein anderer
   Peer — matter.js überträgt nichts.
 - matter.js-Tests zur Persistenz: keine (es gibt keine Persistenz).
 
@@ -320,7 +320,7 @@ Zusätzlich fällig im selben PR: `manager.go:2319` („not persisted", #705),
    auf**; Alternative: tut nichts, wie matterjs-server (`…Manager.ts:19-24`).
 
 Aus der Issue #705 beantwortet, keine Entscheidung nötig: Consent überlebt eine
-Neu-Kommissionierung nicht (anderer Peer; `SUM.ts:320-327`); `Peer` ist der richtige
+Neu-Kommissionierung nicht (anderer Peer; `SUM.ts:319-327`); `Peer` ist der richtige
 Schlüssel (Fabric-Index persistiert, `commissioner/fabric.go:355-359`).
 
 ## Unverifiziert
