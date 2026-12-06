@@ -135,7 +135,7 @@ Branch `typed-ids-and-seams`, HEAD 63d600d59, nicht gepusht; `main` hereingemerg
    B3 Route-Bindung, B4 Sicherheitscluster + #131-Capabilities + AdminEntry-Ports, Resolver) und der B5-Texte
    (ADR 0034, ADR-0013-Amendment, by_design: `BD-Matter-Datatype-TransportIDsTyped` + Registerzeile,
    `TLVPermissive`-Schluss, `LevelControl-LenientDecoders`, `Commissioning-HandDecoders`, `PeerPath-TwoStacksOnePath`).
-   Dazu klären: Zitat `:59-62` in plan §1.4 (SessionManager.ts oder SessionIntervals.ts?); AddScene doppelter
+   Dazu klären: Zitat `:59-62` in plan §1.4 (geklärt: `session/SessionManager.ts:59-62`); AddScene doppelter
    Wert-Tag — was antwortet matter.js (heute INVALID_COMMAND, ohne Test).
 2. Opus-Review des Gesamt-PR (`main..typed-ids-and-seams`), fester Report; high/medium → Fable bestätigt.
 3. chip-tool-Familien (Auflage O6): ACL, ACE, OPCREDS, GRPKEY, CGEN, G, S, CADMIN über `chiptool.yml`
@@ -166,3 +166,7 @@ chip-tool-Familien ACL,ACE,OPCREDS,GRPKEY,CGEN,G,S,CADMIN: Run 47657946577.
 - R4: AddScene spiegeln — über die Definition dekodieren, Hand-Reader/HandForm-Pfad weg, Paritätstest; by_design `Commissioning-HandDecoders` schließen.
 - R5: GKM KeySetWrite Epoch-Prüfung vor dem MAX-Nullen spiegeln (matter.js `GroupKeyManagementServer.ts:294-303` vor `:308-319`), in dieser Welle.
 - R6: ACL-Eintragsform nach `contract` → Folge-Issue vor dem Release, eigener PR.
+
+**chip-tool-Lauf 47657946577 (39c399502):** alle Familien ACL,ACE,OPCREDS,GRPKEY,CGEN,G,S,CADMIN grün; Go-TH grün außer
+**TC-DD-3.5 Schritt 15** (keine `matter.session.pase_close reason=commissioning_complete` nach CommissioningComplete;
+auf main cb0801c49 grün) → Regression aus #131, an den Fix-Agenten gegeben. Nach dem Fix: chiptool.yml erneut (gocert + Familien).
