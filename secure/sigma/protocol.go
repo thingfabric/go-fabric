@@ -1299,17 +1299,6 @@ func (r *Responder) verifySigma3Locked(sigma3Bytes []byte) error {
 		return err
 	}
 
-	// The peer is authenticated; its subject becomes the session's. The
-	// NodeID rides into the secure channel's AES-CCM nonce (Matter
-	// §4.5.1.4). The tag set is replaced, never merged: a peer whose NOC
-	// carries no CATs ends up with none, otherwise it would inherit every
-	// CAT-scoped ACE written for whoever held this responder before it.
-	r.peerNodeID = peer.NodeID
-	r.peerCATs = nil
-	if len(peer.CATs) > 0 {
-		r.peerCATs = append([]uint32(nil), peer.CATs...)
-	}
-
 	// Secure-session salt = IPK || SHA256(sigma1 || sigma2 || sigma3).
 	finalSalt := sc.add("sessionKeys.salt", sessionKeysSalt(r.identity.IPK[:], r.sigma1Bytes, r.sigma2Bytes, sigma3Bytes))
 	final, err := hkdfDerive(r.shared, finalSalt, HKDFInfoSessionKeys, FinalKeyMaterialSize)
@@ -1320,6 +1309,18 @@ func (r *Responder) verifySigma3Locked(sigma3Bytes []byte) error {
 	copy(r.keys.I2RKey[:], final[0:SessionKeySize])
 	copy(r.keys.R2IKey[:], final[SessionKeySize:2*SessionKeySize])
 	copy(r.keys.AttestationChallenge[:], final[2*SessionKeySize:3*SessionKeySize])
+
+	// The peer is authenticated and the keys are derived; its subject
+	// becomes the session's, last, so a failed derivation leaves none. The
+	// NodeID rides into the secure channel's AES-CCM nonce (Matter
+	// §4.5.1.4). The tag set is replaced, never merged: a peer whose NOC
+	// carries no CATs ends up with none, otherwise it would inherit every
+	// CAT-scoped ACE written for whoever held this responder before it.
+	r.peerNodeID = peer.NodeID
+	r.peerCATs = nil
+	if len(peer.CATs) > 0 {
+		r.peerCATs = append([]uint32(nil), peer.CATs...)
+	}
 	return nil
 }
 

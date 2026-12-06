@@ -191,6 +191,7 @@ pseudo-version of `main`.
 - `secure/sigma`, `secure/attestation`: a `crypto.Signer` that holds a nil `*ecdsa.PrivateKey` is refused as a missing signer by the operational signer check and by `attestation.CheckSigner` / `Sign` instead of panicking in its `Public` (review of wave 1, Fable's read, L1).
 - `secure/sigma`: a `PeerVerifier` that returns a `PeerIdentity` without a P-256 public key and without an error fails the CASE handshake with `ErrSignatureInvalid` on the responder (Sigma3) and the initiator (Sigma2) instead of panicking in `ecdsa.Verify` on network input (review of wave 1, Fable's read, L4).
 - `secure/sigma`, `secure/attestation`: a signature from a `crypto.Signer` with a component at or above the P-256 group order is refused where it is produced, instead of being put on the wire for the peer to reject (review of wave 1, Fable's read, L2).
+- `secure/sigma`: the responder takes the peer's node id and CATs only after the session keys are derived, so a failed derivation no longer leaves a failed responder reporting a `PeerNodeID` (review of wave 1, Fable's read, L6).
 
 ## [0.35.0] — 2026-12-06
 
