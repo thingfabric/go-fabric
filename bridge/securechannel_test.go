@@ -944,9 +944,10 @@ func TestHandlePase_MissingHandler_NoStatusReport(t *testing.T) {
 }
 
 // TestCloseSessionNeedsGeneralSuccess: a StatusReport closes the secure
-// session it rides on only as the full CloseSession triple — general
-// Success, the Secure Channel protocol, code CloseSession — so a report that
-// differs in any one of them closes nothing (R2-P6-test-0819).
+// session it rides on when its general code is Success and its protocol
+// code CloseSession — a report that differs in either closes nothing
+// (R2-P6-test-0819) — whatever its vendor and protocol id, as matter.js
+// and connectedhomeip read it (handleSecureChannelStatusReport).
 func TestCloseSessionNeedsGeneralSuccess(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -956,8 +957,8 @@ func TestCloseSessionNeedsGeneralSuccess(t *testing.T) {
 	}{
 		{"CloseSession", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, true},
 		{"general failure", mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, false},
-		{"another protocol", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID + 1, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, false},
-		{"another vendor", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, VendorID: 0xFFF1, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, false},
+		{"another protocol", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID + 1, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, true},
+		{"another vendor", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, VendorID: 0xFFF1, Protocol: uint16(mrp.SecureChannelStatusCloseSession)}, true},
 		{"another code", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusSuccess)}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {

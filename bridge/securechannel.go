@@ -2875,7 +2875,10 @@ func secureChannelReport(general mrp.GeneralStatusCode, code mrp.SecureChannelSt
 
 // onSecureChannel reports whether r is a Secure Channel report of the
 // standard vendor: protocol id 0 with vendor id 0, the whole 32-bit
-// vendor-qualified protocol id the bridge has always compared.
+// vendor-qualified protocol id. Only the initiator's handshake report
+// compares it, as connectedhomeip does for a handshake's report
+// (src/protocols/secure_channel/PairingSession.h:196 at 6170af84); an
+// initial CloseSession does not ([Bridge.handleSecureChannelStatusReport]).
 func onSecureChannel(r mrp.StatusReport) bool {
 	return r.ProtocolID == mrp.SecureChannelProtocolID && r.VendorID == 0
 }
@@ -2889,12 +2892,17 @@ func onSecureChannel(r mrp.StatusReport) bool {
 // SecureChannelProtocol.ts:54-82 handleInitialStatusReport: non-close
 // reports log + close the exchange, CloseSession resolves the session
 // and calls session.handlePeerClose (SecureChannelProtocol.ts:81-82
-// "Closed by peer").
+// "Closed by peer"). The report is a CloseSession by its general code
+// Success and its protocol code alone, whatever its vendor and protocol
+// id: matter.js reads only those two (SecureChannelProtocol.ts:67-70 at
+// db91886c; its decoder returns both ids unchecked,
+// packages/protocol/src/protocol/ProtocolStatusMessage.ts:51-67), and so
+// does connectedhomeip (src/protocols/secure_channel/
+// UnsolicitedStatusHandler.cpp:52 at 6170af84).
 func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *message.Header, payload []byte) error {
 	r, ok := mrp.DecodeStatusReport(payload)
 	isClose := ok &&
 		r.General == mrp.GeneralStatusSuccess &&
-		onSecureChannel(r) &&
 		r.Protocol == uint16(mrp.SecureChannelStatusCloseSession)
 	if !isClose || requestHdr.SessionID == 0 {
 		// matter.js ignores unexpected initial StatusReports with a
