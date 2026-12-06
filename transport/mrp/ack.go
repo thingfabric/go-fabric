@@ -37,7 +37,6 @@ const (
 	SCOpcodePake1              SCOpcode = 0x22
 	SCOpcodePake2              SCOpcode = 0x23
 	SCOpcodePake3              SCOpcode = 0x24
-	SCOpcodePakeFinished       SCOpcode = 0x25
 
 	// CASE Sigma exchange opcodes (Spec §4.14).
 	SCOpcodeSigma1       SCOpcode = 0x30
