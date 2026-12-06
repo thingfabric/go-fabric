@@ -245,3 +245,84 @@ func TestImagesStoreFromLargeImageBoundedHeap(t *testing.T) {
 		t.Fatalf("heap objects rose by %d bytes storing a %d-byte image, want at most %d", peak, total, size/16)
 	}
 }
+
+// cancellingReader hands out at most 16 bytes per Read and cancels its
+// context once after bytes were read.
+type cancellingReader struct {
+	r      io.Reader
+	after  int
+	read   int
+	cancel context.CancelFunc
+}
+
+func (c *cancellingReader) Read(p []byte) (int, error) {
+	if len(p) > 16 {
+		p = p[:16]
+	}
+	n, err := c.r.Read(p)
+	c.read += n
+	if c.read >= c.after {
+		c.cancel()
+	}
+	return n, err
+}
+
+// TestImagesStoreFromCancelledMidStream (#707): a context that ends while
+// the image is read ends StoreFrom with ErrOTA wrapping the context's
+// error; nothing is committed, no file is left and the stored image of the
+// same name stays as it was.
+func TestImagesStoreFromCancelledMidStream(t *testing.T) {
+	t.Parallel()
+	good := createOtaImage(t, 0xfff1, 0x8000, 3)
+	vb := &volumeBlobs{}
+	imgs := NewImages(ImagesConfig{Blobs: vb, Logger: quietLog()})
+	before, err := imgs.StoreFrom(context.Background(), bytes.NewReader(good), ModeLocal, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := listed(t, vb)
+	_, commits, aborts, _ := vb.totals()
+	_, _, raw, err := otaimage.ReadHeader(bytes.NewReader(good))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(good) <= len(raw)+16 {
+		t.Fatalf("the image (%d bytes) has no payload past its header (%d bytes) to cancel in", len(good), len(raw))
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := &cancellingReader{r: bytes.NewReader(good), after: len(raw) + 1, cancel: cancel}
+	if _, err := imgs.StoreFrom(ctx, r, ModeLocal, nil); !errors.Is(err, context.Canceled) || !errors.Is(err, ErrOTA) {
+		t.Fatalf("StoreFrom with a context cancelled mid-stream: %v, want ErrOTA wrapping context.Canceled", err)
+	}
+	if r.read >= len(good) {
+		t.Fatalf("the whole image (%d bytes) was read after the cancel", r.read)
+	}
+	if _, c, a, _ := vb.totals(); c != commits || a != aborts+1 {
+		t.Fatalf("%d commits and %d aborts after the cancel, want %d and %d", c, a, commits, aborts+1)
+	}
+	if got := listed(t, vb); !slices.Equal(got, files) {
+		t.Fatalf("files %v after the cancel, want %v", got, files)
+	}
+	if stored, err := vb.Get(context.Background(), before.Filename); err != nil || !bytes.Equal(stored, good) {
+		t.Fatalf("the stored image changed (err %v)", err)
+	}
+}
+
+// TestImagesStoreFromInfoCheckedBeforeWriting (#707): an image whose header
+// disagrees with info is refused before a file is created.
+func TestImagesStoreFromInfoCheckedBeforeWriting(t *testing.T) {
+	t.Parallel()
+	vb := &volumeBlobs{}
+	imgs := NewImages(ImagesConfig{Blobs: vb, Logger: quietLog()})
+	info := &UpdateInfo{VendorID: 0xfff1, ProductID: 0x8000, SoftwareVersion: 4}
+	if _, err := imgs.StoreFrom(context.Background(), bytes.NewReader(createOtaImage(t, 0xfff1, 0x8000, 3)), ModeLocal, info); !errors.Is(err, ErrOTA) {
+		t.Fatalf("StoreFrom of an image of another version than info: %v, want ErrOTA", err)
+	}
+	vb.mu.Lock()
+	created := len(vb.written)
+	vb.mu.Unlock()
+	if created != 0 {
+		t.Fatalf("%d files created for an image info refuses, want none", created)
+	}
+}

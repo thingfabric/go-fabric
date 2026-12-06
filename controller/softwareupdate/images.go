@@ -594,22 +594,24 @@ func (i *Images) Store(ctx context.Context, image []byte, mode Mode, info *Updat
 
 // StoreFrom is [Images.Store] for an image read from r, without holding it
 // in memory when the store's Blobs implements [BlobStreamer]: the header
-// is read first and names the file, then the image is written into a new
-// file of that name as it is read, and checked on the way — the file
-// (storeValidation) and, when info is given, its header against info's
-// vendor, product and version, as Store checks. Only an image that passes
-// is committed; a refused one is aborted, so it leaves no file, and a
-// stored image of the same name stays as it was. It returns Store's record
-// and Store's errors for the same bytes; a read error of r ends it with
-// [ErrOTA] wrapping that error. StoreFrom does not bound the size of the
-// image: the caller bounds r (an upload's limit). Without a BlobStreamer it
-// reads r whole and calls Store.
+// is read first, checked against info's vendor, product and version when
+// info is given, and names the file; then the image is written into a new
+// file of that name as it is read and checked on the way
+// (storeValidation), as Store checks it. Only an image that passes is
+// committed; a refused one is aborted, so it leaves no file, and a stored
+// image of the same name stays as it was. It returns Store's record and
+// Store's errors for the same bytes; a read error of r ends it with
+// [ErrOTA] wrapping that error, and so does ctx ending before the image is
+// committed. StoreFrom does not bound the size of the image: the caller
+// bounds r (an upload's limit). Without a BlobStreamer it reads r whole
+// and calls Store.
 //
 // matter.js stores from a stream too (store(stream, updateInfo, mode),
 // DclOtaUpdateService.ts:562-567 at db91886c), writes the file first and
 // checks it read back (:590-614); here, as in Store, the check comes
 // before the file is visible (BD-Matter-OtaImageDigestAtStore).
 func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *UpdateInfo) (StoredImage, error) {
+	r = ctxReader{ctx: ctx, r: r}
 	s, ok := i.blobs.(BlobStreamer)
 	if !ok {
 		image, err := io.ReadAll(r)
@@ -618,9 +620,9 @@ func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *Up
 		}
 		return i.Store(ctx, image, mode, info)
 	}
-	h, _, raw, err := otaimage.ReadHeader(r)
+	h, raw, err := checkHeader(r, info)
 	if err != nil {
-		return StoredImage{}, fmt.Errorf("%w: %w", ErrOTA, err)
+		return StoredImage{}, err
 	}
 	name := fileName(h.VendorID, h.ProductID, mode, h.SoftwareVersion)
 	unlock, err := i.names.lock(ctx, name)
@@ -632,20 +634,30 @@ func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *Up
 	if err != nil {
 		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
-	if _, err := checkStream(io.TeeReader(io.MultiReader(bytes.NewReader(raw), r), w), info); err != nil {
-		_ = w.Abort()
+	committed := false
+	defer func() {
+		if committed {
+			return
+		}
+		if err := w.Abort(); err != nil {
+			i.log.Warn("ota.images.abort_failed", slog.String("file", name), slog.Any("err", err))
+		}
+	}()
+	if err := checkFile(io.TeeReader(io.MultiReader(bytes.NewReader(raw), r), w), info); err != nil {
 		return StoredImage{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
 	// The provenance record of a former image of the name goes before the
 	// new bytes are visible, as store removes it before Put.
 	if err := i.forgetOrigin(ctx, name); err != nil {
-		_ = w.Abort()
 		return StoredImage{}, err
 	}
 	if err := w.Commit(); err != nil {
-		_ = w.Abort()
 		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
+	committed = true
 	var spec uint32
 	if info != nil {
 		spec = info.SpecificationVersion
@@ -657,25 +669,57 @@ func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *Up
 	return st, nil
 }
 
-// checkImage is Store's check of a whole image before it is kept: the
-// file (storeValidation) and, when info is given, its header against
-// info's vendor, product and version.
-func checkImage(image []byte, info *UpdateInfo) (otaimage.Header, error) {
-	return checkStream(bytes.NewReader(image), info)
+// ctxReader reads from r while ctx has not ended, so a long stream ends
+// with its context.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
 }
 
-// checkStream is checkImage over an image read from r, to its end.
-func checkStream(r io.Reader, info *UpdateInfo) (otaimage.Header, error) {
-	h, err := otaimage.ValidateFile(r, storeValidation(info))
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
+}
+
+// checkImage is Store's check of a whole image before it is kept: its
+// header against info's vendor, product and version when info is given,
+// then the file (storeValidation).
+func checkImage(image []byte, info *UpdateInfo) (otaimage.Header, error) {
+	h, _, err := checkHeader(bytes.NewReader(image), info)
 	if err != nil {
-		return otaimage.Header{}, fmt.Errorf("%w: %w", ErrOTA, err)
+		return otaimage.Header{}, err
+	}
+	if err := checkFile(bytes.NewReader(image), info); err != nil {
+		return otaimage.Header{}, err
+	}
+	return h, nil
+}
+
+// checkHeader reads the header from r and, when info is given, checks it
+// against info's vendor, product and version. raw are the bytes read,
+// prefix included.
+func checkHeader(r io.Reader, info *UpdateInfo) (h otaimage.Header, raw []byte, err error) {
+	h, _, raw, err = otaimage.ReadHeader(r)
+	if err != nil {
+		return otaimage.Header{}, nil, fmt.Errorf("%w: %w", ErrOTA, err)
 	}
 	if info != nil {
 		if err := verifyHeader(h, *info); err != nil {
-			return otaimage.Header{}, err
+			return otaimage.Header{}, nil, err
 		}
 	}
-	return h, nil
+	return h, raw, nil
+}
+
+// checkFile checks the whole image read from r, to its end
+// (storeValidation).
+func checkFile(r io.Reader, info *UpdateInfo) error {
+	if _, err := otaimage.ValidateFile(r, storeValidation(info)); err != nil {
+		return fmt.Errorf("%w: %w", ErrOTA, err)
+	}
+	return nil
 }
 
 // store is Store under name's lock, once the image is checked.
