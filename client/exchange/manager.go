@@ -902,7 +902,7 @@ func (m *Manager) cleanupSessionExchanges(s *Session) {
 // HandleMessage processes one message received on the route src — the
 // UDP route of a datagram, the route of an attached channel
 // ([Manager.HandleChannelMessage]), the BLE route of a BTP manager.
-// Mirrors matter.js ExchangeManager.ts:282-533 at db91886c (#onMessage) for unicast messages: a
+// Mirrors matter.js ExchangeManager.ts:282-533 at db91886c for unicast messages: a
 // message for an unknown session is dropped, the counter goes through
 // the session's reception window (a duplicate still reaches its
 // exchange, which acknowledges it), every decoded message marks the peer

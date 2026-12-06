@@ -299,8 +299,11 @@ const citecheckDriftRatchet = 402
 // comment on the CommissioningComplete close carried its
 // NodeSession.ts/Session.ts lines with their `at b25ed960` in one sentence,
 // checked at that commit instead of as bare line parts; no citation was
-// new.
-const citecheckOffPinRatchet = 3218
+// new. 3208 after the review of PR A: the Fable reads moved the citations
+// whose lines hold at db91886c onto the pin (FailsafeContext.ts,
+// Session.ts, GroupKeyManagementServer.ts, MessageCodec.ts,
+// NodeSession.ts, ExchangeManager.ts, MessageChannel.ts, MessageExchange).
+const citecheckOffPinRatchet = 3208
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
