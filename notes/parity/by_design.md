@@ -564,9 +564,8 @@ BD-Matter-LevelControl-LenientDecoders: when the mandatory-but-nullable
 TransitionTime field of LevelControl MoveToLevel / MoveToLevelWithOnOff /
 Step is absent (an absent context tag, not TLV Null), the bridge's generated LevelControl
 decoder fills the omitted field with its fallback, null
-(`bridge/fields_definition.go` `requestFallbacks`, BD-Matter-LevelControl-LenientDecoders),
-and `cluster/wire/levelcontrol.go` `DecodeMoveToLevel` / `DecodeStep` keep
-decoding that shape to `TransitionTime == nil`. matter.js HEAD itself decodes an absent struct
+(`bridge/fields_definition.go` `requestFallbacks`, BD-Matter-LevelControl-LenientDecoders).
+matter.js HEAD itself decodes an absent struct
 member leniently (`packages/types/src/tlv/TlvObject.ts:205`
 `decodeTlvInternalValue` leaves it unset); the strict mandatory-field
 rejection (`ValidationMandatoryFieldMissingError`, `TlvObject.ts:261`)
@@ -579,8 +578,7 @@ claim that "real controllers emit spec-valid TLV, so the permissive path is
 never reached on the wire" is WRONG for command fields and is withdrawn.
 
 The wire shape is pinned by regression tests:
-`TestDecodeMoveToLevelOmitsTransitionTime`,
-`TestDecodeStepOmitsTransitionTime` (cluster/wire),
+`TestCommandFieldsReaderFieldCases`,
 `TestDecodeMoveToLevelRequest_AbsentTransitionTime`,
 `TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime`,
 `TestCommandFieldsReader_LevelControlStepAbsentTransitionTime`
@@ -595,7 +593,7 @@ The leniency is the absent field only. A present field of the wrong type
 or above its width is refused — INVALID_ACTION and CONSTRAINT_ERROR, as
 matter.js's `TlvNumber.validate` refuses it (`TlvNumber.ts:145-156`,
 `ValidationError.ts:35-38`) — rather than masked into a different, valid
-value (`cluster/wire/field_bounds.go`, W3-clucore-08).
+value (W3-clucore-08).
 ### BD-Matter-TLVSchemaLayer — the generated codecs are the TLV schema layer; tlv/ has no TlvObject
 
 matter.js's TLV package is a schema layer: `TlvObject` / `TlvTaggedList`
