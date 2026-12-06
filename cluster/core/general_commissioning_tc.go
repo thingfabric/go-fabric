@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -135,10 +134,14 @@ func (g *GeneralCommissioning) readTermsLocked(attrID datatype.AttributeID) (any
 	case gencommdef.AttrTcAcknowledgementsRequired:
 		return g.acknowledgementsRequiredLocked(), true
 	case gencommdef.AttrTcUpdateDeadline:
+		// Null is nil and a deadline its uint32, as every server here
+		// answers a nullable scalar: the bridge's value writer has no
+		// encoding for a spec.Nullable and would answer FAILURE (E6),
+		// which TC-CGEN-2.5 step 3 reads as a failed read.
 		if g.tc.UpdateDeadline == nil {
-			return spec.Nullable[uint32]{Null: true}, true
+			return nil, true
 		}
-		return spec.Nullable[uint32]{Value: *g.tc.UpdateDeadline}, true
+		return *g.tc.UpdateDeadline, true
 	}
 	return nil, false
 }

@@ -10,9 +10,9 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -226,14 +226,22 @@ func TestGencommTerms_SurfaceAndInitialReads(t *testing.T) {
 	if !readBool(t, gc, gencommdef.AttrTcAcknowledgementsRequired) {
 		t.Fatal("TcAcknowledgementsRequired = false before any acceptance (TC-CGEN-2.5 step 2)")
 	}
+	// Read through the bridge's value writer, the path TC-CGEN-2.5 step 3
+	// takes: a value the writer cannot encode answers FAILURE (E6).
 	v, _ := gc.MatterRead(gencommdef.AttrTcUpdateDeadline)
-	if n, ok := v.(spec.Nullable[uint32]); !ok || n.Null || n.Value != deadline {
+	if got, ok := v.(uint32); !ok || got != deadline {
 		t.Fatalf("TcUpdateDeadline = %#v, want %d", v, deadline)
+	}
+	if _, err := bridge.AttributeValueTLV(v); err != nil {
+		t.Fatalf("TcUpdateDeadline does not encode: %v", err)
 	}
 	gcNoDeadline := newTermsGencomm(t, newSettingsFake(), nil)
 	v, _ = gcNoDeadline.MatterRead(gencommdef.AttrTcUpdateDeadline)
-	if n, ok := v.(spec.Nullable[uint32]); !ok || !n.Null {
-		t.Fatalf("TcUpdateDeadline = %#v, want null", v)
+	if v != nil {
+		t.Fatalf("TcUpdateDeadline = %#v, want null (nil)", v)
+	}
+	if b, err := bridge.AttributeValueTLV(v); err != nil || len(b) == 0 || b[0] != 0x14 {
+		t.Fatalf("null TcUpdateDeadline encodes as % x, %v; want a TLV null", b, err)
 	}
 	if tc := gc.TermsAndConditions(); tc == nil || tc.RequiredVersion != 1 || tc.RequiredAcknowledgements != 1 {
 		t.Fatalf("TermsAndConditions() = %+v", tc)
