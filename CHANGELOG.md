@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.35.0] — 2026-12-06
+
+After v0.34.0, and breaking for the OTA update manager (#710): consents survive a controller restart, `CheckPolicy` replaces `UpdateCheckInterval`, `Images.StoreFrom` stores an image from a reader, and `AllowLocalImages` gates local images apart from `AllowTestImages` (issues 705–709, pulled forward for go-fabric-server).
+
 ### Added
 
 - `controller`: the OTA update manager's consents survive a restart (issue 705, ahead of matter.js, which keeps them in memory: by_design `BD-Matter-OTAManager-ConsentsPersist`). The controller keeps them in its database (`Config.DB`, settings key `controller.ota.consents`), saved at every change — a consent given, replaced or removed, a failed update with its time, the 24-hour retention's expiry, a completed update, a node deleted or gone; a failed save is logged and retried by the manager's next operation — and restores them when it comes back on the database: a consent of a node the registry no longer holds, or for a version the node runs, is dropped, a failed one keeps its retention, and an applicable node's update is queued again. `Controller.Erase` removes them. No configuration: `OTAConfig` has no new field. `controller/softwareupdate`: the port behind it, `Config.Consents` (a `ConsentStore` with `Load` and `Save` of `[]StoredConsent{Peer, Target, FailedAt}`); nil keeps the consents in memory, as before.
@@ -7497,7 +7501,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/thingfabric/go-fabric/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/thingfabric/go-fabric/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/thingfabric/go-fabric/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/thingfabric/go-fabric/compare/v0.31.0...v0.32.0
