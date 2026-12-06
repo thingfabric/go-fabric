@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"context"
@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	otareq "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -39,7 +40,7 @@ type announcements struct {
 	log   *slog.Logger
 
 	mu       sync.Mutex
-	queue    []Peer
+	queue    []softwareupdate.Peer
 	interval time.Duration
 	timer    clock.Timer // the all-nodes timer; nil while announcements are off
 	delay    clock.Timer // the per-node delay; nil while not running
@@ -128,7 +129,7 @@ func (a *announcements) queueAllPeers() {
 }
 
 // queuePeerLocked is #queuePeer (OtaAnnouncements.ts:106-116 at db91886c).
-func (a *announcements) queuePeerLocked(p Peer) {
+func (a *announcements) queuePeerLocked(p softwareupdate.Peer) {
 	a.queue = append(a.queue, p)
 	a.log.Debug("ota.announcements.queued", slog.String("node", peerString(p)), slog.Int("queued", len(a.queue)))
 	if a.delay == nil {
@@ -174,7 +175,7 @@ func (a *announcements) processQueueEntry() {
 // same one; a failed write waits for the next day. matter.js deliberately
 // sends no Simple Announcement after it (OtaAnnouncements.ts:192-194 at
 // db91886c).
-func (a *announcements) announceDefaultProvider(ctx context.Context, p Peer) error { //nolint:unparam // the callers keep matter.js's catch (OtaAnnouncements.ts:130-137 at db91886c)
+func (a *announcements) announceDefaultProvider(ctx context.Context, p softwareupdate.Peer) error { //nolint:unparam // the callers keep matter.js's catch (OtaAnnouncements.ts:130-137 at db91886c)
 	n := a.m.nodeAt(p)
 	if n == nil || !n.IsCommissioned() {
 		return nil
@@ -255,7 +256,7 @@ func (a *announcements) close() {
 // otaTarget is peerApplicableForUpdate's result.
 type otaTarget struct {
 	endpoint datatype.EndpointNumber
-	peer     Peer
+	peer     softwareupdate.Peer
 }
 
 // peerApplicableForUpdate is peerApplicableForUpdate

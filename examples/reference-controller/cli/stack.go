@@ -13,7 +13,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
@@ -72,11 +71,8 @@ type stack struct {
 	certs    *ctldcl.CertificateStore
 	policy   attestation.Policy
 
-	// images is the OTA push's image store; onStatus the serving
-	// command's observer of the update statuses, under statusMu.
-	images   *softwareupdate.Images
-	statusMu sync.Mutex
-	onStatus func(p softwareupdate.Peer, st softwareupdate.Status, v uint32)
+	// images is the OTA push's image store.
+	images *softwareupdate.Images
 	// restore undoes what a command changed on a node for its run; close
 	// runs it, so every return of the command — an error after the
 	// change included — undoes it (R2-C2-err-2651).

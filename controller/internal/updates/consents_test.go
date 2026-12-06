@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"context"
@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -24,7 +25,7 @@ import (
 // Save fails, counts down and stores nothing.
 type memConsents struct {
 	mu        sync.Mutex
-	stored    []StoredConsent
+	stored    []softwareupdate.StoredConsent
 	saves     int
 	failSaves int
 	// block, when set, holds each Save until it is closed; entered gets
@@ -35,13 +36,13 @@ type memConsents struct {
 	underMgr       bool
 }
 
-func (s *memConsents) Load(context.Context) ([]StoredConsent, error) {
+func (s *memConsents) Load(context.Context) ([]softwareupdate.StoredConsent, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.stored), s.loadErr
 }
 
-func (s *memConsents) Save(_ context.Context, c []StoredConsent) error {
+func (s *memConsents) Save(_ context.Context, c []softwareupdate.StoredConsent) error {
 	s.mu.Lock()
 	m, block, entered := s.m, s.block, s.entered
 	s.mu.Unlock()
@@ -85,7 +86,7 @@ func (s *memConsents) failNext(n int) {
 	s.mu.Unlock()
 }
 
-func (s *memConsents) snapshot() (stored []StoredConsent, saves int) {
+func (s *memConsents) snapshot() (stored []softwareupdate.StoredConsent, saves int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.stored), s.saves
@@ -110,7 +111,7 @@ func newPersistRig() *persistRig {
 	}
 }
 
-func (r *persistRig) nodeOf(p Peer) (nodeView, bool) {
+func (r *persistRig) nodeOf(p softwareupdate.Peer) (nodeView, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if p != testPeer || r.gone {
@@ -124,14 +125,14 @@ func (r *persistRig) nodeOf(p Peer) (nodeView, bool) {
 func (r *persistRig) manager(t *testing.T) *Manager {
 	t.Helper()
 	m, err := New(Config{
-		Registry: &client.Registry{}, Images: NewImages(ImagesConfig{}), Clock: r.clock,
-		Consents: r.store, UpdateCheck: CheckOnRequestOnly(), Logger: slog.New(slog.DiscardHandler),
+		Registry: &client.Registry{}, Images: softwareupdate.NewImages(softwareupdate.ImagesConfig{}), Clock: r.clock,
+		Consents: r.store, UpdateCheck: softwareupdate.CheckOnRequestOnly(), Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	m.node = r.nodeOf
-	m.announce = func(context.Context, Peer, datatype.EndpointNumber) error { return nil }
+	m.announce = func(context.Context, softwareupdate.Peer, datatype.EndpointNumber) error { return nil }
 	r.store.mu.Lock()
 	r.store.m = m
 	r.store.mu.Unlock()
@@ -147,8 +148,8 @@ func (r *persistRig) start(t *testing.T) *Manager {
 	return m
 }
 
-func storedTarget(version uint32) Target {
-	return Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: version}
+func storedTarget(version uint32) softwareupdate.Target {
+	return softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: version}
 }
 
 func addConsent(t *testing.T, m *Manager, version uint32) {
@@ -372,7 +373,7 @@ func TestConsentsLoadFailureSavesNothing(t *testing.T) {
 func TestConsentsGivenBeforeStartWin(t *testing.T) {
 	t.Parallel()
 	r := newPersistRig()
-	r.store.stored = []StoredConsent{{Peer: testPeer, Target: storedTarget(3)}}
+	r.store.stored = []softwareupdate.StoredConsent{{Peer: testPeer, Target: storedTarget(3)}}
 	m := r.manager(t)
 	addConsent(t, m, 2)
 	if stored, n := r.store.snapshot(); n != 0 || len(stored) != 1 || stored[0].Target.TargetSoftwareVersion != 3 {
@@ -410,7 +411,7 @@ func awaitFailedSave(t *testing.T, s *memConsents, m *Manager) {
 
 // awaitStored waits until the stored consents satisfy ok: the save of an
 // operation may run on a goroutine of the manager that took its snapshot.
-func awaitStored(t *testing.T, s *memConsents, ok func([]StoredConsent) bool) {
+func awaitStored(t *testing.T, s *memConsents, ok func([]softwareupdate.StoredConsent) bool) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); ; runtime.Gosched() {
 		stored, _ := s.snapshot()
@@ -425,7 +426,7 @@ func awaitStored(t *testing.T, s *memConsents, ok func([]StoredConsent) bool) {
 
 // otherPeer is a peer the rig has no node for; NodeDeleted of it is an
 // operation that changes no consent.
-var otherPeer = Peer{FabricIndex: 1, NodeID: 0x99}
+var otherPeer = softwareupdate.Peer{FabricIndex: 1, NodeID: 0x99}
 
 // TestConsentsSaveFailureRetriedByTheNextOperation (#705): a failed save
 // leaves the consents unsaved, and the next operation of the manager saves
@@ -441,7 +442,7 @@ func TestConsentsSaveFailureRetriedByTheNextOperation(t *testing.T) {
 		addConsent(t, m, 2)
 		awaitFailedSave(t, r.store, m)
 		m.NodeDeleted(otherPeer)
-		awaitStored(t, r.store, func(stored []StoredConsent) bool {
+		awaitStored(t, r.store, func(stored []softwareupdate.StoredConsent) bool {
 			return len(stored) == 1 && stored[0].Target.TargetSoftwareVersion == 2
 		})
 	})
@@ -454,7 +455,7 @@ func TestConsentsSaveFailureRetriedByTheNextOperation(t *testing.T) {
 		m1.RemoveConsent(testPeer, 0)
 		awaitFailedSave(t, r.store, m1)
 		m1.NodeDeleted(otherPeer)
-		awaitStored(t, r.store, func(stored []StoredConsent) bool { return len(stored) == 0 })
+		awaitStored(t, r.store, func(stored []softwareupdate.StoredConsent) bool { return len(stored) == 0 })
 		m1.Close()
 		if r.start(t).HasConsent(testPeer, 0) {
 			t.Fatal("the revoked consent came back after a restart")
@@ -496,7 +497,7 @@ func TestConsentsRemovedBeforeStartNotRestored(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			r := newPersistRig()
-			r.store.stored = []StoredConsent{{Peer: testPeer, Target: storedTarget(2)}}
+			r.store.stored = []softwareupdate.StoredConsent{{Peer: testPeer, Target: storedTarget(2)}}
 			m := r.manager(t)
 			tc.remove(m)
 			m.Start()

@@ -3,11 +3,7 @@
 
 package softwareupdate
 
-import (
-	"errors"
-	"sync"
-	"sync/atomic"
-)
+import "errors"
 
 // UpdateEventKind is what an [UpdateEvent] reports.
 type UpdateEventKind uint8
@@ -69,10 +65,16 @@ const (
 	// the node's BDX session starts; a retry's new session does not
 	// report it again. Go-only.
 	UpdateTransferStarted
+	// UpdateStatus: the provider reported a status of a node's update
+	// attempt — every status, and Done with the version a node's
+	// NotifyUpdateApplied names; Status and Version carry them. It is
+	// delivered as every event is, never on the path that received the
+	// node's message. Go-only.
+	UpdateStatus
 )
 
 // String is the kind's name: available, consent_changed, check_finished,
-// applying, done, failed, queued, transfer_started.
+// applying, done, failed, queued, transfer_started, status.
 func (k UpdateEventKind) String() string {
 	switch k {
 	case UpdateAvailable:
@@ -91,6 +93,8 @@ func (k UpdateEventKind) String() string {
 		return "queued"
 	case UpdateTransferStarted:
 		return "transfer_started"
+	case UpdateStatus:
+		return "status"
 	}
 	return "unknown"
 }
@@ -108,7 +112,8 @@ var ErrNotApplied = errors.New("softwareupdate: the node did not apply the updat
 // consent left (#retarget, SoftwareUpdateManager.ts:487-496 at db91886c).
 var ErrUpdateCancelled = errors.New("softwareupdate: the update was cancelled")
 
-// UpdateEvent is one report of [Manager.Observe].
+// UpdateEvent is one report of the update manager's Observe
+// (controller.SoftwareUpdates.Observe).
 type UpdateEvent struct {
 	Kind UpdateEventKind
 	// Peer is the node; zero for an [UpdateCheckFinished] of every node.
@@ -125,98 +130,8 @@ type UpdateEvent struct {
 	Updates []PeerUpdate
 	// Err is the error of UpdateCheckFinished and UpdateFailed.
 	Err error
-}
-
-type observer struct {
-	fn     func(UpdateEvent)
-	active atomic.Bool
-}
-
-// observers deliver the manager's events in order on a goroutine of their
-// own, never under the manager's lock.
-type observers struct {
-	mu      sync.Mutex
-	list    []*observer
-	queue   []UpdateEvent
-	running bool
-	closed  bool
-	wg      sync.WaitGroup
-}
-
-// Observe calls fn with every [UpdateEvent] from now on, until the
-// returned unsubscribe is called; unsubscribe is idempotent, and no event
-// is delivered to fn after it returned except the one a running call is
-// delivering. The events are delivered in the order the manager's state
-// moved, one at a time, on a goroutine of the manager's that holds none
-// of its locks — fn may call back into the manager (QueuedUpdates,
-// HasConsent), but must not call Close, which waits for the delivery of
-// the events already emitted. After Close nothing is delivered.
-func (m *Manager) Observe(fn func(UpdateEvent)) (unsubscribe func()) {
-	o := &observer{fn: fn}
-	o.active.Store(true)
-	m.obs.mu.Lock()
-	m.obs.list = append(m.obs.list, o)
-	m.obs.mu.Unlock()
-	return func() {
-		if !o.active.Swap(false) {
-			return
-		}
-		m.obs.mu.Lock()
-		for i, x := range m.obs.list {
-			if x == o {
-				m.obs.list = append(m.obs.list[:i:i], m.obs.list[i+1:]...)
-				break
-			}
-		}
-		m.obs.mu.Unlock()
-	}
-}
-
-// emit queues ev for the observers; with none, or once closed, it is
-// dropped.
-func (m *Manager) emit(ev UpdateEvent) {
-	o := &m.obs
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if o.closed || len(o.list) == 0 {
-		return
-	}
-	o.queue = append(o.queue, ev)
-	if !o.running {
-		o.running = true
-		o.wg.Add(1)
-		go o.deliver()
-	}
-}
-
-// deliver hands the queued events to the observers subscribed when each
-// is taken, until the queue is empty.
-func (o *observers) deliver() {
-	defer o.wg.Done()
-	for {
-		o.mu.Lock()
-		if len(o.queue) == 0 {
-			o.running = false
-			o.mu.Unlock()
-			return
-		}
-		ev := o.queue[0]
-		o.queue[0] = UpdateEvent{}
-		o.queue = o.queue[1:]
-		list := o.list
-		o.mu.Unlock()
-		for _, x := range list {
-			if x.active.Load() {
-				x.fn(ev)
-			}
-		}
-	}
-}
-
-// close drops later events and waits for the delivery of the queued ones.
-func (o *observers) close() {
-	o.mu.Lock()
-	o.closed = true
-	o.mu.Unlock()
-	o.wg.Wait()
+	// Status and Version are the status an UpdateStatus reports and the
+	// version of the attempt it belongs to.
+	Status  Status
+	Version uint32
 }

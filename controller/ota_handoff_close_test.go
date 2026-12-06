@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/internal/controllerseam"
 )
 
 // deletedWithQueuedUpdate is queuedWithHeldQuery with the node forgotten:
@@ -34,14 +35,14 @@ func queuedWithHeldQuery(t *testing.T, onFailed func(r *otaRig, p softwareupdate
 	t.Cleanup(release)
 	var rig *otaRig
 	r = newOTARig(t, func(o *controller.OTAConfig) {
-		o.ScriptQueryImage = func(softwareupdate.Peer, softwareupdate.QueryImageRequest) (softwareupdate.QueryImageScript, bool) {
+		hooksOf(o).Script.QueryImage = func(softwareupdate.Peer, softwareupdate.QueryImageRequest) (controllerseam.QueryImageScript, bool) {
 			hold.Do(func() {
 				close(entered)
 				<-held
 			})
-			return softwareupdate.QueryImageScript{}, false
+			return controllerseam.QueryImageScript{}, false
 		}
-		o.OnUpdateFailed = func(p softwareupdate.Peer) { onFailed(rig, p) }
+		hooksOf(o).OnUpdateFailed = func(p softwareupdate.Peer) { onFailed(rig, p) }
 	})
 	rig = r
 	r.storeImage(t, 2)

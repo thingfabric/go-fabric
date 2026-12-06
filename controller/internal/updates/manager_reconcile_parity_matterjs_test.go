@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"bytes"
@@ -20,12 +20,14 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/controllerseam"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
 // The queue, consent and offer rules of matter.js's SoftwareUpdateManager
@@ -36,7 +38,7 @@ import (
 
 // storeImage stores an image of the test product at version in mode, as
 // OtaTest's storeImage (OtaTest.ts:3430-3444 at db91886c).
-func (r *managerRig) storeImage(t *testing.T, version uint32, mode Mode) {
+func (r *managerRig) storeImage(t *testing.T, version uint32, mode softwareupdate.Mode) {
 	t.Helper()
 	image, err := otaimage.Create(otaimage.CreateOptions{
 		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: version, SoftwareVersionString: fmt.Sprintf("v%d.0.0", version),
@@ -55,7 +57,7 @@ func (r *managerRig) storeImage(t *testing.T, version uint32, mode Mode) {
 func servingRig(t *testing.T, edit func(*Config)) *managerRig {
 	t.Helper()
 	return newManagerRig(t, func(c *Config) {
-		c.Images = NewImages(ImagesConfig{AllowUnverifiedLedgerImages: true})
+		c.Images = softwareupdate.NewImages(softwareupdate.ImagesConfig{AllowUnverifiedLedgerImages: true})
 		if edit != nil {
 			edit(c)
 		}
@@ -64,7 +66,7 @@ func servingRig(t *testing.T, edit func(*Config)) *managerRig {
 
 // offerToRequestor is what the manager offers the node for a QueryImage
 // from its version (OtaTest.ts:3540-3550 at db91886c).
-func (r *managerRig) offerToRequestor(canConsent bool) (AvailableDetails, bool) {
+func (r *managerRig) offerToRequestor(canConsent bool) (softwareupdate.AvailableDetails, bool) {
 	return r.m.UpdateExistsFor(context.Background(), testPeer, provdef.QueryImageRequest{
 		VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: r.basic.SoftwareVersion,
 		ProtocolsSupported:  []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous},
@@ -93,15 +95,15 @@ func deliverOffer(t *testing.T, r *managerRig, version uint32) *mattercore.OTAUp
 
 // reportStatus delivers an offer of version as deliverOffer does and
 // reports status for it (OtaTest.ts:111-123 at db91886c).
-func reportStatus(t *testing.T, r *managerRig, version uint32, status Status) *mattercore.OTAUpdateAttempt {
+func reportStatus(t *testing.T, r *managerRig, version uint32, status softwareupdate.Status) *mattercore.OTAUpdateAttempt {
 	t.Helper()
 	a := deliverOffer(t, r, version)
 	providerPorts{r.m}.ReportAttemptStatus(a, status)
 	return a
 }
 
-func testTarget(version uint32) Target {
-	return Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: version}
+func testTarget(version uint32) softwareupdate.Target {
+	return softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: version}
 }
 
 // TestManagerOfferParity ports the offer rows of updateExistsFor
@@ -114,7 +116,7 @@ func TestManagerOfferParity(t *testing.T) {
 	t.Run("offers a requestor that can consent the newest image when its consented version is not stored", func(t *testing.T) {
 		t.Parallel()
 		r := servingRig(t, func(c *Config) { c.DelegateConsentToRequestor = true })
-		r.storeImage(t, 1, ModeProd)
+		r.storeImage(t, 1, softwareupdate.ModeProd)
 		if _, err := r.m.AddUpdateConsent(context.Background(), testPeer, testTarget(2)); err != nil {
 			t.Fatal(err)
 		}
@@ -128,7 +130,7 @@ func TestManagerOfferParity(t *testing.T) {
 		t.Parallel()
 		r := servingRig(t, func(c *Config) { c.DelegateConsentToRequestor = true })
 		r.setNode(false, func(s *basicinfo.State) { s.LocalConfigDisabled = true })
-		r.storeImage(t, 1, ModeProd)
+		r.storeImage(t, 1, softwareupdate.ModeProd)
 		if d, ok := r.offerToRequestor(true); ok {
 			t.Fatalf("offer %+v, want none", d)
 		}
@@ -137,7 +139,7 @@ func TestManagerOfferParity(t *testing.T) {
 	t.Run("does not delegate consent to a requestor that cannot obtain it, also while delegation is on", func(t *testing.T) {
 		t.Parallel()
 		r := servingRig(t, func(c *Config) { c.DelegateConsentToRequestor = true })
-		r.storeImage(t, 1, ModeProd)
+		r.storeImage(t, 1, softwareupdate.ModeProd)
 		if d, ok := r.offerToRequestor(false); ok {
 			t.Fatalf("offer %+v to a requestor that cannot consent, want none", d)
 		}
@@ -150,10 +152,10 @@ func TestManagerOfferParity(t *testing.T) {
 	t.Run("offers a stored local image before a prod image of the same version", func(t *testing.T) {
 		t.Parallel()
 		r := servingRig(t, func(c *Config) { c.AllowTestImages, c.AllowLocalImages = true, true })
-		r.storeImage(t, 1, ModeProd)
-		r.storeImage(t, 1, ModeLocal)
+		r.storeImage(t, 1, softwareupdate.ModeProd)
+		r.storeImage(t, 1, softwareupdate.ModeLocal)
 		got := r.m.storedCandidates(context.Background(), 0xFFF1, 0x8001, 0)
-		if len(got) != 2 || got[0].Mode != ModeLocal || got[1].Mode != ModeProd {
+		if len(got) != 2 || got[0].Mode != softwareupdate.ModeLocal || got[1].Mode != softwareupdate.ModeProd {
 			t.Fatalf("candidates %+v, want local then prod", got)
 		}
 	})
@@ -184,13 +186,14 @@ func selectionRigWith(t *testing.T, edit func(*Config)) (r *managerRig, query fu
 	t.Helper()
 	var mu sync.Mutex
 	var got []offered
-	r = servingRig(t, func(c *Config) {
-		edit(c)
-		c.OnUpdateAvailable = func(_ Peer, info SoftwareUpdateInfo) {
-			mu.Lock()
-			got = append(got, offered{info.SoftwareVersion, info.Source})
-			mu.Unlock()
+	r = servingRig(t, edit)
+	r.onEvent(func(ev softwareupdate.UpdateEvent) {
+		if ev.Kind != softwareupdate.UpdateAvailable {
+			return
 		}
+		mu.Lock()
+		got = append(got, offered{ev.Info.SoftwareVersion, ev.Info.Source})
+		mu.Unlock()
 	})
 	// queryUpdates (OtaTest.ts:3466-3476 at db91886c): the check with the
 	// stored images of the node's product group, as queryUpdates runs it
@@ -212,7 +215,7 @@ func selectionRigWith(t *testing.T, edit func(*Config)) (r *managerRig, query fu
 // unanswered, and returns what the manager then offers the node's
 // QueryImage (OtaTest's forceUpdate, OtaTest.ts:3564-3572 at db91886c, and
 // the query the device answers it with).
-func (r *managerRig) forceAndOffer(t *testing.T, version uint32) (AvailableDetails, bool) {
+func (r *managerRig) forceAndOffer(t *testing.T, version uint32) (softwareupdate.AvailableDetails, bool) {
 	t.Helper()
 	l := r.interceptAnnouncements(hanging)
 	if err := r.m.ForceUpdate(context.Background(), testPeer, testTarget(version)); err != nil {
@@ -224,7 +227,9 @@ func (r *managerRig) forceAndOffer(t *testing.T, version uint32) (AvailableDetai
 
 // storedFile is the file name the store gives the test product's image of
 // version in mode.
-func storedFile(version uint32, mode Mode) string { return fileName(0xFFF1, 0x8001, mode, version) }
+func storedFile(version uint32, mode softwareupdate.Mode) string {
+	return fileName(0xFFF1, 0x8001, mode, version)
+}
 
 // TestManagerStoredImageSelectionParity ports the stored-image selection
 // rows of OtaTest (OtaTest.ts at db91886c): the update check and the
@@ -237,8 +242,8 @@ func TestManagerStoredImageSelectionParity(t *testing.T) {
 	t.Run("offers neither a stored local nor a stored test-net image", func(t *testing.T) {
 		t.Parallel()
 		r, query := selectionRig(t, false, true)
-		r.storeImage(t, 1, ModeLocal)
-		r.storeImage(t, 2, ModeTest)
+		r.storeImage(t, 1, softwareupdate.ModeLocal)
+		r.storeImage(t, 2, softwareupdate.ModeTest)
 		if got := query(); len(got) != 0 {
 			t.Fatalf("the check reported %+v, want nothing", got)
 		}
@@ -253,12 +258,12 @@ func TestManagerStoredImageSelectionParity(t *testing.T) {
 	t.Run("offers a stored production image, not a newer stored local image", func(t *testing.T) {
 		t.Parallel()
 		r, query := selectionRig(t, false, false)
-		r.storeImage(t, 1, ModeProd)
-		r.storeImage(t, 2, ModeLocal)
-		if got := query(); !slices.Equal(got, []offered{{1, SourceProd}}) {
+		r.storeImage(t, 1, softwareupdate.ModeProd)
+		r.storeImage(t, 2, softwareupdate.ModeLocal)
+		if got := query(); !slices.Equal(got, []offered{{1, softwareupdate.SourceProd}}) {
 			t.Fatalf("the check reported %+v, want version 1 from dcl-prod", got)
 		}
-		if d, ok := r.forceAndOffer(t, 1); !ok || d.NewSoftwareVersion != 1 || d.Filename != storedFile(1, ModeProd) {
+		if d, ok := r.forceAndOffer(t, 1); !ok || d.NewSoftwareVersion != 1 || d.Filename != storedFile(1, softwareupdate.ModeProd) {
 			t.Fatalf("offer %+v %v, want the stored prod image of version 1", d, ok)
 		}
 	})
@@ -266,12 +271,12 @@ func TestManagerStoredImageSelectionParity(t *testing.T) {
 	t.Run("offers a stored test-net image over a stored production image of the same version once enabled", func(t *testing.T) {
 		t.Parallel()
 		r, query := selectionRig(t, true, false)
-		r.storeImage(t, 1, ModeProd)
-		r.storeImage(t, 1, ModeTest)
-		if got := query(); !slices.Equal(got, []offered{{1, SourceTest}}) {
+		r.storeImage(t, 1, softwareupdate.ModeProd)
+		r.storeImage(t, 1, softwareupdate.ModeTest)
+		if got := query(); !slices.Equal(got, []offered{{1, softwareupdate.SourceTest}}) {
 			t.Fatalf("the check reported %+v, want version 1 from dcl-test", got)
 		}
-		if d, ok := r.forceAndOffer(t, 1); !ok || d.Filename != storedFile(1, ModeTest) {
+		if d, ok := r.forceAndOffer(t, 1); !ok || d.Filename != storedFile(1, softwareupdate.ModeTest) {
 			t.Fatalf("offer %+v %v, want the stored test image of version 1", d, ok)
 		}
 	})
@@ -279,12 +284,12 @@ func TestManagerStoredImageSelectionParity(t *testing.T) {
 	t.Run("offers a stored local image over a stored production image of the same version once test images are enabled", func(t *testing.T) {
 		t.Parallel()
 		r, query := selectionRig(t, true, false)
-		r.storeImage(t, 1, ModeProd)
-		r.storeImage(t, 1, ModeLocal)
-		if got := query(); !slices.Equal(got, []offered{{1, SourceLocal}}) {
+		r.storeImage(t, 1, softwareupdate.ModeProd)
+		r.storeImage(t, 1, softwareupdate.ModeLocal)
+		if got := query(); !slices.Equal(got, []offered{{1, softwareupdate.SourceLocal}}) {
 			t.Fatalf("the check reported %+v, want version 1 from local", got)
 		}
-		if d, ok := r.forceAndOffer(t, 1); !ok || d.Filename != storedFile(1, ModeLocal) {
+		if d, ok := r.forceAndOffer(t, 1); !ok || d.Filename != storedFile(1, softwareupdate.ModeLocal) {
 			t.Fatalf("offer %+v %v, want the stored local image of version 1", d, ok)
 		}
 	})
@@ -298,10 +303,10 @@ func TestManagerConsentParity(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
 		r.setNode(true, nil)
-		if _, err := r.m.AddUpdateConsent(context.Background(), testPeer, testTarget(2)); !errors.Is(err, ErrNoNode) {
+		if _, err := r.m.AddUpdateConsent(context.Background(), testPeer, testTarget(2)); !errors.Is(err, softwareupdate.ErrNoNode) {
 			t.Fatalf("AddUpdateConsent for a gone node: %v, want ErrNoNode", err)
 		}
-		if err := r.m.ForceUpdate(context.Background(), testPeer, testTarget(2)); !errors.Is(err, ErrNoNode) {
+		if err := r.m.ForceUpdate(context.Background(), testPeer, testTarget(2)); !errors.Is(err, softwareupdate.ErrNoNode) {
 			t.Fatalf("ForceUpdate for a gone node: %v, want ErrNoNode", err)
 		}
 		if r.m.HasConsent(testPeer, 0) {
@@ -321,7 +326,7 @@ func TestManagerConsentParity(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
 		r.setNode(false, func(s *basicinfo.State) { s.SoftwareVersion = 2 })
-		if err := r.m.ForceUpdate(context.Background(), testPeer, testTarget(2)); !errors.Is(err, ErrNotApplicable) {
+		if err := r.m.ForceUpdate(context.Background(), testPeer, testTarget(2)); !errors.Is(err, softwareupdate.ErrNotApplicable) {
 			t.Fatalf("ForceUpdate below the running version: %v, want ErrNotApplicable", err)
 		}
 		if r.m.HasConsent(testPeer, 0) {
@@ -436,7 +441,7 @@ func TestManagerScriptedDiscontinueParity(t *testing.T) {
 	t.Run("proceeds with a scripted Discontinue under an unknown token for a version above 0", func(t *testing.T) {
 		t.Parallel()
 		s := newScriptRig(t)
-		s.applies = []ApplyUpdateScript{{Action: provdef.ApplyUpdateActionDiscontinue}}
+		s.applies = []controllerseam.ApplyUpdateScript{{Action: provdef.ApplyUpdateActionDiscontinue}}
 		req := provdef.ApplyUpdateRequestRequest{UpdateToken: []byte{1, 2, 3, 4, 5, 6, 7, 8}, NewVersion: 2}
 		resp, err := s.commands(t).ApplyUpdate(context.Background(), testOTAPeer, req, s.ownApply(req))
 		if err != nil {
@@ -452,7 +457,7 @@ func TestManagerScriptedDiscontinueParity(t *testing.T) {
 		if _, err := s.r.m.AddUpdateConsent(context.Background(), testPeer, testTarget(2)); err != nil {
 			t.Fatal(err)
 		}
-		s.applies = []ApplyUpdateScript{{Action: provdef.ApplyUpdateActionDiscontinue}}
+		s.applies = []controllerseam.ApplyUpdateScript{{Action: provdef.ApplyUpdateActionDiscontinue}}
 		req := provdef.ApplyUpdateRequestRequest{UpdateToken: []byte{1, 2, 3, 4, 5, 6, 7, 8}, NewVersion: 0}
 		resp, err := s.commands(t).ApplyUpdate(context.Background(), testOTAPeer, req, s.ownApply(req))
 		if err != nil {
@@ -473,7 +478,7 @@ func TestManagerCloseAbortsTheAnnouncement(t *testing.T) {
 	r := newManagerRig(t, nil)
 	release := make(chan struct{})
 	entered := make(chan struct{}, 1)
-	r.m.announce = func(ctx context.Context, _ Peer, _ datatype.EndpointNumber) error {
+	r.m.announce = func(ctx context.Context, _ softwareupdate.Peer, _ datatype.EndpointNumber) error {
 		entered <- struct{}{}
 		select {
 		case <-ctx.Done():
@@ -518,7 +523,7 @@ type announceLog struct {
 // node's answer; call it before the first consent.
 func (r *managerRig) interceptAnnouncements(reply func(n int) (hang bool, err error)) *announceLog {
 	l := &announceLog{}
-	r.m.announce = func(ctx context.Context, _ Peer, _ datatype.EndpointNumber) error {
+	r.m.announce = func(ctx context.Context, _ softwareupdate.Peer, _ datatype.EndpointNumber) error {
 		l.mu.Lock()
 		n := len(l.ctxs) + 1
 		hang, err := reply(n)
@@ -779,7 +784,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		r.consentTo(t, 1)
 		r.settle(t, l)
 		cancels := 0
-		r.m.disableTransfer = func(Peer) error { cancels++; return nil }
+		r.m.disableTransfer = func(softwareupdate.Peer) error { cancels++; return nil }
 		a := reportStatus(t, r, 1, mattercore.OTAUpdateDownloading)
 		r.consentTo(t, 2) // the update underway keeps its version
 		r.m.RemoveConsent(testPeer, 1)
@@ -978,7 +983,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 			return n == 1, errors.New("simulated unreachable node") // the retry fails at once
 		})
 		r.consentTo(t, 2)
-		r.clock.Advance(ProgressTimeout - time.Second)
+		r.clock.Advance(softwareupdate.ProgressTimeout - time.Second)
 		r.settle(t, l)
 		if got := l.abortedAll(); len(got) != 1 || got[0] {
 			t.Fatalf("aborted %v before the progress timeout, want one running announcement", got)
@@ -994,7 +999,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		deadline := time.Now().Add(5 * time.Second)
 		for {
 			q := r.m.QueuedUpdates()
-			if len(q) == 1 && q[0].Status == PendingQueued && q[0].LastProgressStatus != nil &&
+			if len(q) == 1 && q[0].Status == softwareupdate.PendingQueued && q[0].LastProgressStatus != nil &&
 				*q[0].LastProgressStatus == mattercore.OTAUpdateUnknown {
 				break
 			}
@@ -1090,14 +1095,14 @@ func TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity(t *testing.T) {
 			if tc.transfer != nil {
 				transfer = tc.transfer(r.clock.Now())
 			}
-			r.m.admitTransfer = func(Peer) admissionTransfer {
+			r.m.admitTransfer = func(softwareupdate.Peer) admissionTransfer {
 				if transfer == nil {
 					return nil
 				}
 				return *transfer
 			}
 			var got outcome
-			r.m.disableTransfer = func(Peer) error {
+			r.m.disableTransfer = func(softwareupdate.Peer) error {
 				got.cancels++
 				if tc.cancelFail {
 					return errors.New("simulated BDX cancel failure")
@@ -1144,8 +1149,8 @@ func TestManagerBDXCancelOfRemovedConsentsParity(t *testing.T) {
 			case "applying":
 				reportStatus(t, r, 1, mattercore.OTAUpdateApplying)
 			}
-			var disabled []Peer
-			r.m.disableTransfer = func(p Peer) error { disabled = append(disabled, p); return nil }
+			var disabled []softwareupdate.Peer
+			r.m.disableTransfer = func(p softwareupdate.Peer) error { disabled = append(disabled, p); return nil }
 			r.m.RemoveConsent(testPeer, 0)
 			if got := len(disabled) == 1 && disabled[0] == testPeer; got != tc.cancels || (!tc.cancels && len(disabled) != 0) {
 				t.Fatalf("disabled %v, want cancelled %v", disabled, tc.cancels)
@@ -1203,7 +1208,7 @@ func TestManagerDelegatedOfferParity(t *testing.T) {
 	rig := func(t *testing.T) *managerRig {
 		t.Helper()
 		r := servingRig(t, func(c *Config) { c.DelegateConsentToRequestor = true })
-		r.storeImage(t, 1, ModeProd)
+		r.storeImage(t, 1, softwareupdate.ModeProd)
 		return r
 	}
 	// OtaTest.ts:5257
@@ -1287,12 +1292,12 @@ func TestManagerConsentRequiredOverrideParity(t *testing.T) {
 		t.Parallel()
 		asked := 0
 		r := servingRig(t, func(c *Config) {
-			c.RequestConsent = func(context.Context, Peer, QueryImageRequest, AvailableDetails) (ConsentState, time.Duration) {
+			c.RequestConsent = func(context.Context, softwareupdate.Peer, softwareupdate.QueryImageRequest, softwareupdate.AvailableDetails) (softwareupdate.ConsentState, time.Duration) {
 				asked++
 				return mattercore.OTAConsentGranted, 0
 			}
 		})
-		r.storeImage(t, 1, ModeProd)
+		r.storeImage(t, 1, softwareupdate.ModeProd)
 		r.consentTo(t, 1)
 		responder := bdx.NewResponder(nil)
 		responder.SetClock(r.clock)
@@ -1315,14 +1320,14 @@ func TestManagerConsentRequiredOverrideParity(t *testing.T) {
 // for that read, as the registry read leaves it (review-a M1).
 func (r *managerRig) staleOnce(during func()) {
 	var used atomic.Bool
-	r.m.presenceOf = func() func(Peer) bool {
+	r.m.presenceOf = func() func(softwareupdate.Peer) bool {
 		r.mu.Lock()
 		gone := r.gone
 		r.mu.Unlock()
 		if used.CompareAndSwap(false, true) {
 			during() // a nested read during it answers from its own, live snapshot
 		}
-		return func(p Peer) bool { return p == testPeer && !gone }
+		return func(p softwareupdate.Peer) bool { return p == testPeer && !gone }
 	}
 }
 
@@ -1339,7 +1344,7 @@ func TestManagerPresenceAsOfTheRun(t *testing.T) {
 	}{
 		{"keeps an update queued while the queue run read the registry", func(r *managerRig) { r.m.triggerQueuedUpdate() }},
 		{"keeps a consent and update given while the check read the registry", func(r *managerRig) {
-			r.m.query = func(ctx context.Context, only *client.Node, includeStored bool) ([]PeerUpdate, bool, error) {
+			r.m.query = func(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error) {
 				r.m.forgetGone()
 				return nil, true, nil
 			}
@@ -1370,12 +1375,14 @@ func TestManagerChangeEmitsItsOwnEvents(t *testing.T) {
 	t.Parallel()
 	var inOther atomic.Bool
 	var failedInOther, failedCalls atomic.Int32
-	r := newManagerRig(t, func(c *Config) {
-		c.OnUpdateFailed = func(Peer) {
-			failedCalls.Add(1)
-			if inOther.Load() {
-				failedInOther.Add(1)
-			}
+	r := newManagerRig(t, nil)
+	r.onEvent(func(ev softwareupdate.UpdateEvent) {
+		if ev.Kind != softwareupdate.UpdateFailed {
+			return
+		}
+		failedCalls.Add(1)
+		if inOther.Load() {
+			failedInOther.Add(1)
 		}
 	})
 	r.consentTo(t, 2)
@@ -1417,10 +1424,13 @@ func TestManagerProductCheckQueuesParity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var available atomic.Int32
-			r := servingRig(t, func(c *Config) {
-				c.OnUpdateAvailable = func(Peer, SoftwareUpdateInfo) { available.Add(1) }
+			r := servingRig(t, nil)
+			r.onEvent(func(ev softwareupdate.UpdateEvent) {
+				if ev.Kind == softwareupdate.UpdateAvailable {
+					available.Add(1)
+				}
 			})
-			r.storeImage(t, 2, ModeProd)
+			r.storeImage(t, 2, softwareupdate.ModeProd)
 			r.mu.Lock()
 			r.notApplicable = tc.unqueued
 			r.mu.Unlock()
@@ -1460,9 +1470,9 @@ func TestManagerProductCheckQueuesParity(t *testing.T) {
 func TestManagerForceRunsTheQueueFirstParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
-	other := Peer{FabricIndex: 1, NodeID: 0x22}
+	other := softwareupdate.Peer{FabricIndex: 1, NodeID: 0x22}
 	r.mu.Lock()
-	r.extra = map[Peer]bool{other: true}
+	r.extra = map[softwareupdate.Peer]bool{other: true}
 	r.mu.Unlock()
 	if _, err := r.m.AddUpdateConsent(context.Background(), other, testTarget(2)); err != nil {
 		t.Fatal(err) // no announcements yet: it waits as queued
@@ -1485,7 +1495,7 @@ func TestManagerErrNoNodeIsNotApplicable(t *testing.T) {
 	r := newManagerRig(t, nil)
 	r.setNode(true, nil)
 	err := r.m.ForceUpdate(context.Background(), testPeer, testTarget(2))
-	if !errors.Is(err, ErrNoNode) || !errors.Is(err, ErrNotApplicable) || !errors.Is(ErrNoNode, ErrNotApplicable) {
+	if !errors.Is(err, softwareupdate.ErrNoNode) || !errors.Is(err, softwareupdate.ErrNotApplicable) || !errors.Is(softwareupdate.ErrNoNode, softwareupdate.ErrNotApplicable) {
 		t.Fatalf("ForceUpdate for a gone node: %v, want ErrNoNode that is ErrNotApplicable", err)
 	}
 }
@@ -1498,11 +1508,11 @@ func TestManagerGoneNodeConsentReported(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
 	r.consentTo(t, 2)
-	l := observe(t, r.m)
+	l := observeEvents(t, r.m)
 	r.setNode(true, nil)
 	r.m.forgetGone()
 	evs := l.await(t, 1)
-	if evs[0].Kind != UpdateConsentChanged || evs[0].Consented || evs[0].Peer != testPeer {
+	if evs[0].Kind != softwareupdate.UpdateConsentChanged || evs[0].Consented || evs[0].Peer != testPeer {
 		t.Fatalf("event %+v, want the consent reported removed", evs[0])
 	}
 }

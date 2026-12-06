@@ -123,10 +123,13 @@ already draws that line for itself: `internal/` holds three kinds of
 package, and Go makes all of them unimportable from outside — the one-way
 seams through which the facade, the test-support packages, the reference
 programs and the module's own tests reach package internals (`bridgeseam`,
-`coreseam`, `dclseam`, `deviceseam`, `exchangeseam`, `facadeseam`, `fabrictestseam`,
+`controllerseam`, `coreseam`, `dclseam`, `deviceseam`, `exchangeseam`, `facadeseam`, `fabrictestseam`,
 `nodeseam`, `sealseam`, `sessionseam`, `specseam`, `surfaceseam`, `vocabseam`, `inflight`, `clockvar`); shared
 internals behind them (`serialqueue`, `observe`, `changetx`, `forward`, `netwatch`, `memnet`, `valuejson`, `attestids`, `reportchunk`, `valueenc`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `specbase`);
-and test support (`paritytest`, `chipdm`, the chip-tool suite `chiptool`). Nothing else is private by convention, so nothing
+and test support (`paritytest`, `chipdm`, the chip-tool suite `chiptool`). One
+package tree keeps an `internal/` of its own: `controller/internal/` holds
+the controller's update manager and the seam to the value package it
+serves, which only the controller's packages can import. Nothing else is private by convention, so nothing
 else may be changed as if it were.
 
 Depend freely on `bdx/`, `binding/`, `bootid/`, `bridge/`, `client/…`, `clock/`, `cluster/…`,

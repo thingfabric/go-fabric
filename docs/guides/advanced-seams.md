@@ -297,19 +297,17 @@ on the facade: `Node.DiagnosticEvents`, `Node.OnDiagnosticEvent` and
 
 ## `controller/softwareupdate`
 
-**Gives.** The update manager the controller runs (`softwareupdate.Manager`,
-its image store `Images` and the provider ports `Manager.ProviderConfig`)
-below the controller's facade. The provider itself is the controller's
-(`controller.Config.OTA`, served at `controller.OTAProviderEndpoint` of the
-controller's own tree); there is no separate node to start since phase 37.
+**Gives.** The values of the update manager the controller runs — the
+image store `Images`, the targets, consents, queue entries and the
+`UpdateEvent`s — below the controller's facade. The manager itself is the
+controller's (`controller/internal/updates`): the controller builds it
+from `controller.Config.OTA`, feeds it the nodes' events and serves its
+provider at `controller.OTAProviderEndpoint` of its own tree, and a host
+drives it through `Controller.SoftwareUpdates()` (`controller.SoftwareUpdates`:
+consents, checks, the queue, `Observe`).
 
-**When.** A host that wants the update decisions without the controller's
-facade builds a `softwareupdate.Manager` over its registry and serves the
-provider (`cluster/core.NewOTAProvider`) on a tree of its own.
-
-**Costs.** The manager's provider identity (`Config.ProviderNodeID`,
-`ProviderEndpoint`) must be the one the host serves, or the announcements
-point nowhere.
+**When.** A host that stores images, reads the ledgers or shows the
+update events.
 
 **Identity.** A QueryImage whose vendor and product id are not the ids the
 node's attestation validated when it was commissioned
@@ -332,7 +330,7 @@ implements `BlobStreamer` promotes it, and the embedding type's own `Put`
 and `Get` are then bypassed for image files. A blob that implements
 `io.Closer` is closed by the BDX server when its transfer ends.
 
-*Source: `controller/ota.go`, `controller/ota_provider.go`, `controller/softwareupdate/manager.go`, `controller/softwareupdate/provider.go`.*
+*Source: `controller/ota.go`, `controller/ota_provider.go`, `controller/software_updates.go`, `controller/internal/updates/manager.go`, `controller/internal/updates/provider.go`.*
 
 ## `controller/topology`
 

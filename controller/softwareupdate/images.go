@@ -1117,7 +1117,7 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid 
 // that modes names; highest version first and, on equal versions,
 // local before test before prod. The update check
 // ([Images.CheckForUpdate]) and the QueryImage answer
-// ([Manager.UpdateExistsFor]) both select through it, so the version a
+// (the update manager's UpdateExistsFor) both select through it, so the version a
 // check reports is one a QueryImage is offered. That the store serves
 // the image (ImagesConfig.AllowUnverifiedLedgerImages) is Go's own
 // condition.

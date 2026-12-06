@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/internal/controllerseam"
 )
 
 // The scripted provider (script.go) against matter.js's cert harness
@@ -27,36 +29,36 @@ func ptrTo[T any](v T) *T { return &v }
 // and the provider's own handlers as fakes that count their calls.
 type scriptRig struct {
 	r         *managerRig
-	exchanges []ProviderExchange
-	queries   []QueryImageScript
-	applies   []ApplyUpdateScript
+	exchanges []controllerseam.ProviderExchange
+	queries   []controllerseam.QueryImageScript
+	applies   []controllerseam.ApplyUpdateScript
 	ownCalls  int
 }
 
 func newScriptRig(t *testing.T) *scriptRig {
 	t.Helper()
 	s := &scriptRig{}
-	s.r = newManagerRig(t, func(c *Config) {
-		c.ApplyDelay = 5 * time.Second
-		c.OnProviderExchange = func(x ProviderExchange) { s.exchanges = append(s.exchanges, x) }
+	s.r = newManagerRig(t, func(c *Config) { c.ApplyDelay = 5 * time.Second })
+	s.r.m.SetScript(controllerseam.OTAScript{
+		OnExchange: func(x controllerseam.ProviderExchange) { s.exchanges = append(s.exchanges, x) },
 		// One entry per command, in order; a spent list lets the provider
 		// answer for itself (OtaProviderScript, controller-adapter.ts:617-620).
-		c.ScriptQueryImage = func(Peer, QueryImageRequest) (QueryImageScript, bool) {
+		QueryImage: func(softwareupdate.Peer, softwareupdate.QueryImageRequest) (controllerseam.QueryImageScript, bool) {
 			if len(s.queries) == 0 {
-				return QueryImageScript{}, false
+				return controllerseam.QueryImageScript{}, false
 			}
 			q := s.queries[0]
 			s.queries = s.queries[1:]
 			return q, true
-		}
-		c.ScriptApplyUpdate = func(Peer, provdef.ApplyUpdateRequestRequest) (ApplyUpdateScript, bool) {
+		},
+		ApplyUpdate: func(softwareupdate.Peer, provdef.ApplyUpdateRequestRequest) (controllerseam.ApplyUpdateScript, bool) {
 			if len(s.applies) == 0 {
-				return ApplyUpdateScript{}, false
+				return controllerseam.ApplyUpdateScript{}, false
 			}
 			a := s.applies[0]
 			s.applies = s.applies[1:]
 			return a, true
-		}
+		},
 	})
 	return s
 }
@@ -91,11 +93,28 @@ func (s *scriptRig) ownApply(req provdef.ApplyUpdateRequestRequest) func(ctx con
 	}
 }
 
+// TestScriptedProviderWithoutHooksIsUnwrapped: without a script each
+// command goes to the provider's own handler and its answer is returned
+// unchanged; a zero script set after one removes it again.
 func TestScriptedProviderWithoutHooksIsUnwrapped(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
-	if c := r.m.ProviderConfig().Commands; c != nil {
-		t.Fatalf("a manager without script hooks wraps the provider: %+v", c)
+	r.m.SetScript(controllerseam.OTAScript{OnExchange: func(controllerseam.ProviderExchange) { t.Error("an exchange was reported without a script") }})
+	r.m.SetScript(controllerseam.OTAScript{})
+	c := r.m.ProviderConfig().Commands
+	ctx := context.Background()
+	own := 0
+	want := provdef.QueryImageResponse{Status: provdef.StatusBusy}
+	got, err := c.QueryImage(ctx, testOTAPeer, provdef.QueryImageRequest{}, func(context.Context) (provdef.QueryImageResponse, error) { own++; return want, nil })
+	if err != nil || own != 1 || got.Status != want.Status {
+		t.Fatalf("QueryImage = %+v, %v after %d own calls, want the provider's answer once", got, err, own)
+	}
+	ack := provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionAwaitNextAction}
+	if got, err := c.ApplyUpdate(ctx, testOTAPeer, provdef.ApplyUpdateRequestRequest{}, func(context.Context) (provdef.ApplyUpdateResponse, error) { own++; return ack, nil }); err != nil || got.Action != ack.Action || own != 2 {
+		t.Fatalf("ApplyUpdate = %+v, %v after %d own calls", got, err, own)
+	}
+	if err := c.NotifyUpdateApplied(ctx, testOTAPeer, provdef.NotifyUpdateAppliedRequest{}, func(context.Context) error { own++; return nil }); err != nil || own != 3 {
+		t.Fatalf("NotifyUpdateApplied = %v after %d own calls", err, own)
 	}
 }
 
@@ -109,7 +128,7 @@ func TestScriptedQueryImage(t *testing.T) {
 	c := s.commands(t)
 	ctx := context.Background()
 	busy := provdef.QueryImageResponse{Status: provdef.StatusBusy, DelayedActionTime: ptrTo[uint32](1)}
-	s.queries = []QueryImageScript{{Response: &busy}, {UserConsentNeeded: ptrTo(true)}}
+	s.queries = []controllerseam.QueryImageScript{{Response: &busy}, {UserConsentNeeded: ptrTo(true)}}
 	req := provdef.QueryImageRequest{VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: 1}
 
 	got, err := c.QueryImage(ctx, testOTAPeer, req, s.ownQuery)
@@ -151,7 +170,7 @@ func TestScriptedApplyUpdate(t *testing.T) {
 	ctx := context.Background()
 	req := provdef.ApplyUpdateRequestRequest{UpdateToken: make([]byte, 8), NewVersion: 2}
 	s.r.queue(2, nil)
-	s.applies = []ApplyUpdateScript{
+	s.applies = []controllerseam.ApplyUpdateScript{
 		{Action: provdef.ApplyUpdateActionAwaitNextAction, DelayedActionTime: ptrTo[uint32](60)},
 		{Action: provdef.ApplyUpdateActionProceed, DelayedActionTime: ptrTo[uint32](180)},
 		{Action: provdef.ApplyUpdateActionDiscontinue, DelayedActionTime: ptrTo[uint32](180)},
@@ -196,7 +215,7 @@ func TestScriptedApplyUpdate(t *testing.T) {
 	}
 	// A scripted Discontinue under the token of an update that applies
 	// already proceeds, as a resent ApplyUpdateRequest (row 4).
-	s.applies = []ApplyUpdateScript{{Action: provdef.ApplyUpdateActionDiscontinue}}
+	s.applies = []controllerseam.ApplyUpdateScript{{Action: provdef.ApplyUpdateActionDiscontinue}}
 	got, err = c.ApplyUpdate(ctx, testOTAPeer, req, s.ownApply(req))
 	if err != nil || got.Action != provdef.ApplyUpdateActionProceed {
 		t.Fatalf("Discontinue of an applying update: %+v %v, want Proceed", got, err)

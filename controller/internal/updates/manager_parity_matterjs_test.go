@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"bytes"
@@ -17,6 +17,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -28,20 +29,22 @@ import (
 // own fields. The cases that run a device are the controller's
 // (controller/ota_parity_matterjs_test.go).
 
-var testPeer = Peer{FabricIndex: 1, NodeID: 0x11}
+var testPeer = softwareupdate.Peer{FabricIndex: 1, NodeID: 0x11}
 
 type managerRig struct {
 	m     *Manager
 	clock *clocktest.Fake
 
 	mu     sync.Mutex
-	failed []Peer
-	done   []Peer
+	failed []softwareupdate.Peer
+	done   []softwareupdate.Peer
+	// on, when set, is told each event the manager emits (onEvent).
+	on func(softwareupdate.UpdateEvent)
 	// gone and basic are testPeer's node (nodeOf).
 	gone  bool
 	basic basicinfo.State
 	// extra are further present peers with testPeer's node.
-	extra map[Peer]bool
+	extra map[softwareupdate.Peer]bool
 	// notApplicable has the nodes present but not applicable for updates.
 	notApplicable bool
 }
@@ -50,10 +53,8 @@ func newManagerRig(t *testing.T, edit func(*Config)) *managerRig {
 	t.Helper()
 	r := &managerRig{clock: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))}
 	cfg := Config{
-		Registry: &client.Registry{}, Images: NewImages(ImagesConfig{}), Clock: r.clock,
-		Logger:         slog.New(slog.DiscardHandler),
-		OnUpdateFailed: func(p Peer) { r.mu.Lock(); r.failed = append(r.failed, p); r.mu.Unlock() },
-		OnUpdateDone:   func(p Peer) { r.mu.Lock(); r.done = append(r.done, p); r.mu.Unlock() },
+		Registry: &client.Registry{}, Images: softwareupdate.NewImages(softwareupdate.ImagesConfig{}), Clock: r.clock,
+		Logger: slog.New(slog.DiscardHandler),
 	}
 	if edit != nil {
 		edit(&cfg)
@@ -62,6 +63,9 @@ func newManagerRig(t *testing.T, edit func(*Config)) *managerRig {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The events as the change emits them, where the hooks the manager's
+	// Config carried before ran (updateDone, updateFailed).
+	m.emitted = r.record
 	// The manager online without its timers (#nodeOnline's suppressUpdates
 	// lifted); no announcements to send.
 	m.mu.Lock()
@@ -77,7 +81,7 @@ func newManagerRig(t *testing.T, edit func(*Config)) *managerRig {
 }
 
 // nodeOf is the rig's node seam: testPeer's node unless gone.
-func (r *managerRig) nodeOf(p Peer) (nodeView, bool) {
+func (r *managerRig) nodeOf(p softwareupdate.Peer) (nodeView, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if (p != testPeer || r.gone) && !r.extra[p] {
@@ -105,8 +109,8 @@ func (r *managerRig) setNode(gone bool, edit func(*basicinfo.State)) {
 // without the queue run; with status, the entry is in progress following
 // an answered attempt that offers target and reports status at the current
 // time, as matter.js's cases set su.internal.updateQueue directly.
-func (r *managerRig) queue(target uint32, status *Status) *queueEntry {
-	t := Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: target}
+func (r *managerRig) queue(target uint32, status *softwareupdate.Status) *queueEntry {
+	t := softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: target}
 	e := &queueEntry{Target: t, peer: testPeer, phase: &updatePhase{state: phaseQueued}}
 	r.m.mu.Lock()
 	if status != nil {
@@ -130,7 +134,7 @@ func (r *managerRig) counts() (failed, done int) {
 	return len(r.failed), len(r.done)
 }
 
-func statusPtr(s Status) *Status { return &s }
+func statusPtr(s softwareupdate.Status) *softwareupdate.Status { return &s }
 
 // TestManagerCancelledResetsForRetryParity: a Cancelled status (a BDX
 // interruption) resets the entry for a retry and reports no failure —
@@ -141,7 +145,7 @@ func TestManagerCancelledResetsForRetryParity(t *testing.T) {
 	e := r.queue(2, statusPtr(mattercore.OTAUpdateDownloading))
 	providerPorts{r.m}.ReportAttemptStatus(e.phase.attempt, mattercore.OTAUpdateCancelled)
 	q := r.m.QueuedUpdates()
-	if len(q) != 1 || q[0].Status != PendingQueued || q[0].LastProgressStatus == nil || *q[0].LastProgressStatus != mattercore.OTAUpdateUnknown {
+	if len(q) != 1 || q[0].Status != softwareupdate.PendingQueued || q[0].LastProgressStatus == nil || *q[0].LastProgressStatus != mattercore.OTAUpdateUnknown {
 		t.Fatalf("queue %+v, want one queued entry with status Unknown", q)
 	}
 	if failed, _ := r.counts(); failed != 0 {
@@ -161,7 +165,7 @@ func TestManagerStalledAfterApplyDelayParity(t *testing.T) {
 	if !(providerPorts{r.m}).ApplyUpdate(context.Background(), testOTAPeer, a.Token(), 2, 30*time.Minute) {
 		t.Fatal("the apply was refused")
 	}
-	statusOf := func() PendingStatus {
+	statusOf := func() softwareupdate.PendingStatus {
 		q := r.m.QueuedUpdates()
 		if len(q) == 0 {
 			return ""
@@ -169,11 +173,11 @@ func TestManagerStalledAfterApplyDelayParity(t *testing.T) {
 		return q[0].Status
 	}
 	r.clock.Advance(40 * time.Minute)
-	if s := statusOf(); s != PendingInProgress {
+	if s := statusOf(); s != softwareupdate.PendingInProgress {
 		t.Fatalf("after 40 min %q, want in-progress", s)
 	}
 	r.clock.Advance(10 * time.Minute)
-	if s := statusOf(); s != PendingStalled && s != PendingQueued {
+	if s := statusOf(); s != softwareupdate.PendingStalled && s != softwareupdate.PendingQueued {
 		t.Fatalf("after 50 min %q, want stalled or queued", s)
 	}
 }
@@ -205,7 +209,7 @@ func TestManagerSuppressNextStartUpParity(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name              string
-		status            Status
+		status            softwareupdate.Status
 		session, suppress uint16
 		wantFailed        int
 	}{
@@ -215,7 +219,9 @@ func TestManagerSuppressNextStartUpParity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			r := newManagerRig(t, func(c *Config) {
-				c.SessionID = func(p Peer) (datatype.SessionID, bool) { return datatype.SessionID(tc.session), p == testPeer }
+				c.SessionID = func(p softwareupdate.Peer) (datatype.SessionID, bool) {
+					return datatype.SessionID(tc.session), p == testPeer
+				}
 			})
 			r.queue(2, statusPtr(tc.status))
 			r.m.mu.Lock()
@@ -247,7 +253,7 @@ func TestManagerAppliedUpdateAfterResubscriptionParity(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name       string
-		status     Status
+		status     softwareupdate.Status
 		target     uint32
 		applyDelay time.Duration
 		after      time.Duration
@@ -300,25 +306,50 @@ func TestManagerCleanupPurgesTestImagesParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	for _, mode := range []Mode{ModeTest, ModeProd, ModeLocal} {
+	for _, mode := range []softwareupdate.Mode{softwareupdate.ModeTest, softwareupdate.ModeProd, softwareupdate.ModeLocal} {
 		if _, err := r.m.cfg.Images.Store(ctx, image, mode, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	modes := func() map[Mode]int {
-		out := map[Mode]int{}
-		for _, st := range r.m.cfg.Images.Find(ctx, FindOptions{}) {
+	modes := func() map[softwareupdate.Mode]int {
+		out := map[softwareupdate.Mode]int{}
+		for _, st := range r.m.cfg.Images.Find(ctx, softwareupdate.FindOptions{}) {
 			out[st.Mode]++
 		}
 		return out
 	}
-	if got := modes(); got[ModeTest] != 1 || got[ModeProd] != 1 || got[ModeLocal] != 1 {
+	if got := modes(); got[softwareupdate.ModeTest] != 1 || got[softwareupdate.ModeProd] != 1 || got[softwareupdate.ModeLocal] != 1 {
 		t.Fatalf("stored %v, want one of each mode", got)
 	}
 	if err := r.m.CheckForUpdates(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := modes(); got[ModeTest] != 0 || got[ModeProd] != 1 || got[ModeLocal] != 1 {
+	if got := modes(); got[softwareupdate.ModeTest] != 0 || got[softwareupdate.ModeProd] != 1 || got[softwareupdate.ModeLocal] != 1 {
 		t.Errorf("after the check %v, want the test image purged", got)
 	}
+}
+
+// record counts the updateFailed and updateDone the manager emits and
+// hands every event to the test's on.
+func (r *managerRig) record(ev softwareupdate.UpdateEvent) {
+	r.mu.Lock()
+	switch ev.Kind {
+	case softwareupdate.UpdateFailed:
+		r.failed = append(r.failed, ev.Peer)
+	case softwareupdate.UpdateDone:
+		r.done = append(r.done, ev.Peer)
+	}
+	on := r.on
+	r.mu.Unlock()
+	if on != nil {
+		on(ev)
+	}
+}
+
+// onEvent has fn told each event the manager emits, on the emitting
+// goroutine, as the change ends.
+func (r *managerRig) onEvent(fn func(softwareupdate.UpdateEvent)) {
+	r.mu.Lock()
+	r.on = fn
+	r.mu.Unlock()
 }

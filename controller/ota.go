@@ -11,8 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
-	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -50,8 +50,7 @@ type OTAConfig struct {
 	Images *softwareupdate.Images
 	// AllowTestImages, AllowLocalImages, UpdateCheck,
 	// AnnounceAsDefaultProvider, AnnouncementInterval, MaxBDXBlockSize,
-	// BDXAdditionalMrpDelay and ApplyDelay are the manager's
-	// ([softwareupdate.Config]). AllowTestImages offers test-net images,
+	// BDXAdditionalMrpDelay and ApplyDelay are the manager's. AllowTestImages offers test-net images,
 	// AllowLocalImages the images the host stored with
 	// [softwareupdate.ModeLocal]; neither implies the other.
 	AllowTestImages           bool
@@ -62,30 +61,17 @@ type OTAConfig struct {
 	MaxBDXBlockSize           uint16
 	BDXAdditionalMrpDelay     *time.Duration
 	ApplyDelay                time.Duration
-	// DelegateConsentToRequestor is the manager's
-	// ([softwareupdate.Config].DelegateConsentToRequestor, default off):
+	// DelegateConsentToRequestor is the manager's (default off):
 	// on, a node whose QueryImage says it can obtain the user's consent
 	// itself is offered the newest applicable stored image without a
 	// consent given to the manager, with UserConsentNeeded, and may apply
 	// it.
 	DelegateConsentToRequestor bool
-	// RequestConsent, OnUpdateAvailable, OnUpdateApplying, OnUpdateDone,
-	// OnUpdateFailed and OnStatus are the manager's hooks. OnStatus may run
-	// on the receive path: a download's WaitForApply is reported when the
-	// node's final BlockAckEof arrives, on that session's turn of the
-	// controller's socket. It must not block and must not call back into
-	// the controller synchronously; a blocking hook stalls the session's
-	// datagrams.
-	RequestConsent                                 func(ctx context.Context, p softwareupdate.Peer, req softwareupdate.QueryImageRequest, d softwareupdate.AvailableDetails) (softwareupdate.ConsentState, time.Duration)
-	OnUpdateAvailable                              func(p softwareupdate.Peer, info softwareupdate.SoftwareUpdateInfo)
-	OnUpdateApplying, OnUpdateDone, OnUpdateFailed func(p softwareupdate.Peer)
-	OnStatus                                       func(p softwareupdate.Peer, status softwareupdate.Status, version uint32)
-	// ScriptQueryImage, ScriptApplyUpdate and OnProviderExchange are the
-	// manager's test-harness seam: they script the provider's answers and
-	// report what it answered ([softwareupdate.Config]).
-	ScriptQueryImage   func(p softwareupdate.Peer, req softwareupdate.QueryImageRequest) (softwareupdate.QueryImageScript, bool)
-	ScriptApplyUpdate  func(p softwareupdate.Peer, req provdef.ApplyUpdateRequestRequest) (softwareupdate.ApplyUpdateScript, bool)
-	OnProviderExchange func(x softwareupdate.ProviderExchange)
+	// RequestConsent asks the user for an update a requestor that cannot
+	// consent needs consent for; nil answers Unknown, which declines. The
+	// manager's events — an update available, applying, done or failed,
+	// each status the provider reports — reach [SoftwareUpdates.Observe].
+	RequestConsent func(ctx context.Context, p softwareupdate.Peer, req softwareupdate.QueryImageRequest, d softwareupdate.AvailableDetails) (softwareupdate.ConsentState, time.Duration)
 }
 
 // openOTA builds the update manager and the provider server, which
@@ -96,7 +82,7 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 	if images == nil {
 		images = softwareupdate.NewImages(softwareupdate.ImagesConfig{Logger: c.log})
 	}
-	mgr, err := softwareupdate.New(softwareupdate.Config{
+	mgr, err := updates.New(updates.Config{
 		Registry: c.reg, Images: images, FabricIndex: c.fabricIndex(), ProviderNodeID: c.fabric.RootNodeID, ProviderEndpoint: OTAProviderEndpoint,
 		VendorID: c.fabric.RootVendorID, Armer: c.armer,
 		SessionID: func(p softwareupdate.Peer) (datatype.SessionID, bool) {
@@ -115,15 +101,15 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 		AnnounceAsDefaultProvider: o.AnnounceAsDefaultProvider, AnnouncementInterval: o.AnnouncementInterval,
 		MaxBDXBlockSize: o.MaxBDXBlockSize, BDXAdditionalMrpDelay: o.BDXAdditionalMrpDelay, ApplyDelay: o.ApplyDelay,
 		DelegateConsentToRequestor: o.DelegateConsentToRequestor,
-		RequestConsent:             o.RequestConsent, OnUpdateAvailable: o.OnUpdateAvailable, OnUpdateApplying: o.OnUpdateApplying,
-		OnUpdateDone: o.OnUpdateDone, OnUpdateFailed: o.OnUpdateFailed, OnStatus: c.traceOTAStatus(o.OnStatus),
-		ScriptQueryImage: o.ScriptQueryImage, ScriptApplyUpdate: o.ScriptApplyUpdate, OnProviderExchange: o.OnProviderExchange,
-		Consents: otaConsents{st: c.st},
-		Clock:    c.clock, Logger: c.log,
+		RequestConsent:             o.RequestConsent,
+		Consents:                   otaConsents{st: c.st},
+		Clock:                      c.clock, Logger: c.log,
 	})
 	if err != nil {
 		return err
 	}
+	// The trace observes first, before any host can (traceOTAStatus).
+	mgr.Observe(c.traceOTAStatus)
 	c.ota.Store(mgr)
 	provider, err := c.newOTAProvider(ctx, mgr, o.BDXAdditionalMrpDelay)
 	if err != nil {
@@ -155,15 +141,17 @@ func (c *Controller) startOTA(ctx context.Context) error {
 
 func (c *Controller) fabricIndex() datatype.FabricIndex { return c.fabric.AddressOf(0).FabricIndex }
 
-// SoftwareUpdates is the update manager — matter.js's SoftwareUpdateManager
-// (docs/OTA.md "Triggering an Update", "Monitoring Update Progress" at
-// 862ad75f): AddUpdateConsent, ForceUpdate, RemoveConsent, QueryUpdates,
-// QueuedUpdates; nil without [Config].OTA and once Close has begun.
-func (c *Controller) SoftwareUpdates() *softwareupdate.Manager {
+// SoftwareUpdates is the update manager as a host drives it
+// ([SoftwareUpdates]); nil without [Config].OTA and once Close has begun.
+func (c *Controller) SoftwareUpdates() *SoftwareUpdates {
 	if _, ok := c.open(); !ok {
 		return nil
 	}
-	return c.ota.Load()
+	m := c.ota.Load()
+	if m == nil {
+		return nil
+	}
+	return &SoftwareUpdates{m: m}
 }
 
 // BDX is the provider's BDX responder, the transfers a node downloads an
@@ -297,7 +285,7 @@ func (a armerSession) CreatedAt() time.Time { return a.s.CreatedAt() }
 // manager is built after the registry, so each observer reads it when it
 // runs, and it acts only for a node the registry holds.
 func (c *Controller) observeOTA(r *client.Registry) {
-	held := func(n *client.Node) (*softwareupdate.Manager, bool) {
+	held := func(n *client.Node) (*updates.Manager, bool) {
 		m := c.ota.Load()
 		if m == nil || r.Get(n.ID()) != n {
 			return nil, false

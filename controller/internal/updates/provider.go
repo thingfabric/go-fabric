@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -74,7 +75,9 @@ func (m *Manager) SetBDX(r *bdx.Responder) {
 	m.mu.Unlock()
 }
 
-func peerOf(p mattercore.OTAPeer) Peer { return Peer{FabricIndex: p.FabricIndex, NodeID: p.NodeID} }
+func peerOf(p mattercore.OTAPeer) softwareupdate.Peer {
+	return softwareupdate.Peer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}
+}
 
 // providerPorts is the manager as the provider's ports. It adds no method
 // to [Manager]: the provider reaches the manager through it only.
@@ -117,7 +120,7 @@ func (s providerPorts) RequestConsent(ctx context.Context, p mattercore.OTAPeer,
 	if s.m.cfg.RequestConsent == nil {
 		return mattercore.OTAConsentUnknown, 0, nil
 	}
-	d := AvailableDetails{
+	d := softwareupdate.AvailableDetails{
 		NewSoftwareVersion: img.SoftwareVersion, NewSoftwareVersionString: img.SoftwareVersionString,
 		Filename: string(img.FileDesignator), ConsentRequired: img.ConsentRequired,
 	}
@@ -189,7 +192,7 @@ func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sess
 
 // admissionTransferOf is the node's running "ota" transfer, as an untyped
 // nil when none runs.
-func (m *Manager) admissionTransferOf(p Peer) admissionTransfer {
+func (m *Manager) admissionTransferOf(p softwareupdate.Peer) admissionTransfer {
 	if m.admitTransfer != nil {
 		return m.admitTransfer(p)
 	}
@@ -206,7 +209,7 @@ func (m *Manager) admissionTransferOf(p Peer) admissionTransfer {
 
 // cancelTransferForRestart cancels the node's transfer for its restart
 // (SoftwareUpdateManager.ts:1863-1872 at db91886c), outside m.mu.
-func (m *Manager) cancelTransferForRestart(p Peer) error {
+func (m *Manager) cancelTransferForRestart(p softwareupdate.Peer) error {
 	if m.disableTransfer != nil {
 		return m.disableTransfer(p)
 	}

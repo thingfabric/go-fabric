@@ -570,22 +570,22 @@ func (c *Controller) watchDiscovery() func() {
 	}
 }
 
-// traceOTAStatus wraps the update manager's OnStatus: the status enters
-// the trace — Cancelled, an interrupted transfer, as a warning — and then
-// host runs.
-func (c *Controller) traceOTAStatus(host func(softwareupdate.Peer, softwareupdate.Status, uint32)) func(softwareupdate.Peer, softwareupdate.Status, uint32) {
-	return func(p softwareupdate.Peer, status softwareupdate.Status, version uint32) {
-		severity := diagevent.SeverityInfo
-		if status == mattercore.OTAUpdateCancelled {
-			severity = diagevent.SeverityWarning
-		}
-		id := nodeHex(p.NodeID)
-		c.record(diagevent.KindOTA, severity, fmt.Sprintf("Node %s's software update is %s (version %d).", id, status, version),
-			map[string]string{"node_id": id, "fabric_index": strconv.Itoa(int(p.FabricIndex)), "status": status.String(), "version": strconv.FormatUint(uint64(version), 10)})
-		if host != nil {
-			host(p, status, version)
-		}
+// traceOTAStatus is the trace's observer of the update manager: a status
+// the provider reports enters the trace — Cancelled, an interrupted
+// transfer, as a warning. The controller registers it before any host
+// observes the manager (openOTA).
+func (c *Controller) traceOTAStatus(ev softwareupdate.UpdateEvent) {
+	if ev.Kind != softwareupdate.UpdateStatus {
+		return
 	}
+	p, status, version := ev.Peer, ev.Status, ev.Version
+	severity := diagevent.SeverityInfo
+	if status == mattercore.OTAUpdateCancelled {
+		severity = diagevent.SeverityWarning
+	}
+	id := nodeHex(p.NodeID)
+	c.record(diagevent.KindOTA, severity, fmt.Sprintf("Node %s's software update is %s (version %d).", id, status, version),
+		map[string]string{"node_id": id, "fabric_index": strconv.Itoa(int(p.FabricIndex)), "status": status.String(), "version": strconv.FormatUint(uint64(version), 10)})
 }
 
 // DiagnoseMDNS reports what keeps the controller's DNS-SD from working:

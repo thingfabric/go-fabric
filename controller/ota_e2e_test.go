@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/controllerseam"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -93,22 +94,7 @@ func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *no
 		cfg.OTA = devOTA
 	}})
 	dev.Store(r.dev)
-	ota := &controller.OTAConfig{
-		Images: r.images, AllowTestImages: true,
-		OnStatus: func(_ softwareupdate.Peer, s softwareupdate.Status, _ uint32) {
-			r.mu.Lock()
-			r.statuses = append(r.statuses, s)
-			r.mu.Unlock()
-		},
-		OnUpdateDone:     func(p softwareupdate.Peer) { r.mu.Lock(); r.done = append(r.done, p); r.mu.Unlock() },
-		OnUpdateFailed:   func(p softwareupdate.Peer) { r.mu.Lock(); r.failed = append(r.failed, p); r.mu.Unlock() },
-		OnUpdateApplying: func(p softwareupdate.Peer) { r.mu.Lock(); r.applying = append(r.applying, p); r.mu.Unlock() },
-		OnUpdateAvailable: func(_ softwareupdate.Peer, i softwareupdate.SoftwareUpdateInfo) {
-			r.mu.Lock()
-			r.avail = append(r.avail, i)
-			r.mu.Unlock()
-		},
-	}
+	ota := &controller.OTAConfig{Images: r.images, AllowTestImages: true}
 	if edit != nil {
 		edit(ota)
 	}
@@ -127,6 +113,9 @@ func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *no
 		defer cancel()
 		_ = r.site.Run(ctx, r.c.Close)
 	})
+	// The rig records first, then the case's own hooks run.
+	r.c.SoftwareUpdates().Observe(r.record)
+	installHooks(r.c, ota)
 	r.run(t, func(ctx context.Context) (err error) {
 		r.n, err = r.c.Pair(ctx, manualCode(t, r.dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
 		return err
@@ -294,9 +283,7 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 	applying := make(chan struct{})
 	var once sync.Once
 	r := newOTARig(t, func(o *controller.OTAConfig) {
-		record := o.OnStatus
-		o.OnStatus = func(p softwareupdate.Peer, s softwareupdate.Status, v uint32) {
-			record(p, s, v)
+		hooksOf(o).OnStatus = func(_ softwareupdate.Peer, s softwareupdate.Status, _ uint32) {
 			if s == mattercore.OTAUpdateApplying {
 				once.Do(func() { close(applying) })
 			}
@@ -344,19 +331,19 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 func TestOTAPushScriptedProvider(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
-	var exchanges []softwareupdate.ProviderExchange
+	var exchanges []controllerseam.ProviderExchange
 	scripted := false
 	r := newOTARig(t, func(o *controller.OTAConfig) {
-		o.OnProviderExchange = func(x softwareupdate.ProviderExchange) { mu.Lock(); exchanges = append(exchanges, x); mu.Unlock() }
-		o.ScriptApplyUpdate = func(softwareupdate.Peer, provdef.ApplyUpdateRequestRequest) (softwareupdate.ApplyUpdateScript, bool) {
+		hooksOf(o).Script.OnExchange = func(x controllerseam.ProviderExchange) { mu.Lock(); exchanges = append(exchanges, x); mu.Unlock() }
+		hooksOf(o).Script.ApplyUpdate = func(softwareupdate.Peer, provdef.ApplyUpdateRequestRequest) (controllerseam.ApplyUpdateScript, bool) {
 			mu.Lock()
 			defer mu.Unlock()
 			if scripted {
-				return softwareupdate.ApplyUpdateScript{}, false
+				return controllerseam.ApplyUpdateScript{}, false
 			}
 			scripted = true
 			d := uint32(1)
-			return softwareupdate.ApplyUpdateScript{Action: provdef.ApplyUpdateActionProceed, DelayedActionTime: &d}, true
+			return controllerseam.ApplyUpdateScript{Action: provdef.ApplyUpdateActionProceed, DelayedActionTime: &d}, true
 		}
 	})
 	r.storeImage(t, 2)
@@ -371,8 +358,8 @@ func TestOTAPushScriptedProvider(t *testing.T) {
 	})
 	mu.Lock()
 	defer mu.Unlock()
-	var query *softwareupdate.QueryImageExchange
-	var apply *softwareupdate.ApplyUpdateExchange
+	var query *controllerseam.QueryImageExchange
+	var apply *controllerseam.ApplyUpdateExchange
 	for _, x := range exchanges {
 		if x.QueryImage != nil && query == nil {
 			query = x.QueryImage
@@ -389,5 +376,24 @@ func TestOTAPushScriptedProvider(t *testing.T) {
 	}
 	if n := exchanges[len(exchanges)-1].NotifyUpdateApplied; n.SoftwareVersion != 2 || !bytes.Equal(n.UpdateToken, *query.Response.UpdateToken) {
 		t.Fatalf("NotifyUpdateApplied %+v against the token %x", n, *query.Response.UpdateToken)
+	}
+}
+
+// record is the rig's observer of the update manager: the statuses and
+// the updates done, failed, applying and available.
+func (r *otaRig) record(ev softwareupdate.UpdateEvent) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	switch ev.Kind {
+	case softwareupdate.UpdateStatus:
+		r.statuses = append(r.statuses, ev.Status)
+	case softwareupdate.UpdateDone:
+		r.done = append(r.done, ev.Peer)
+	case softwareupdate.UpdateFailed:
+		r.failed = append(r.failed, ev.Peer)
+	case softwareupdate.UpdateApplying:
+		r.applying = append(r.applying, ev.Peer)
+	case softwareupdate.UpdateAvailable:
+		r.avail = append(r.avail, ev.Info)
 	}
 }

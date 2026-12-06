@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"slices"
 	"testing"
+
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
 // TestManagerLocalImagesOwnGate (#708): AllowLocalImages offers the stored
@@ -20,18 +22,18 @@ func TestManagerLocalImagesOwnGate(t *testing.T) {
 		want        []offered
 		file        string
 	}{
-		{"local on, test off: the local image, not the test one", false, true, []offered{{2, SourceLocal}}, storedFile(2, ModeLocal)},
-		{"test on, local off: the test image, not the local one", true, false, []offered{{3, SourceTest}}, storedFile(3, ModeTest)},
+		{"local on, test off: the local image, not the test one", false, true, []offered{{2, softwareupdate.SourceLocal}}, storedFile(2, softwareupdate.ModeLocal)},
+		{"test on, local off: the test image, not the local one", true, false, []offered{{3, softwareupdate.SourceTest}}, storedFile(3, softwareupdate.ModeTest)},
 		{"both off: neither", false, false, nil, ""},
-		{"both on: the newest of both", true, true, []offered{{3, SourceTest}}, storedFile(3, ModeTest)},
+		{"both on: the newest of both", true, true, []offered{{3, softwareupdate.SourceTest}}, storedFile(3, softwareupdate.ModeTest)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			r, query := selectionRigWith(t, func(c *Config) {
 				c.AllowTestImages, c.AllowLocalImages, c.DelegateConsentToRequestor = tc.test, tc.local, true
 			})
-			r.storeImage(t, 2, ModeLocal)
-			r.storeImage(t, 3, ModeTest)
+			r.storeImage(t, 2, softwareupdate.ModeLocal)
+			r.storeImage(t, 3, softwareupdate.ModeTest)
 			if got := query(); !slices.Equal(got, tc.want) {
 				t.Fatalf("the check reported %+v, want %+v", got, tc.want)
 			}

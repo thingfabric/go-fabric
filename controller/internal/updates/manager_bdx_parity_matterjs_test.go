@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"context"
@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
 // The BDX-liveness and reboot-armer cases of matter.js's OtaTest
@@ -60,7 +61,7 @@ func (f *fakeTransfer) add(v uint64) {
 
 // withTransfer makes f the running transfer of testPeer.
 func (r *managerRig) withTransfer(f *fakeTransfer) {
-	r.m.bdxSession = func(p Peer) bdxTransfer {
+	r.m.bdxSession = func(p softwareupdate.Peer) bdxTransfer {
 		if p == testPeer {
 			return f
 		}
@@ -79,7 +80,7 @@ func (r *managerRig) downloading(t *testing.T) {
 
 // attemptActiveAt is an attempt of testPeer with status whose last activity
 // is at.
-func attemptActiveAt(at time.Time, status Status) *mattercore.OTAUpdateAttempt {
+func attemptActiveAt(at time.Time, status softwareupdate.Status) *mattercore.OTAUpdateAttempt {
 	set := mattercore.NewOTAUpdateAttempts(clocktest.New(at))
 	a := set.Begin(testOTAPeer)
 	set.SetStatus(a, status, 0)
@@ -93,7 +94,7 @@ func (r *managerRig) advance(d time.Duration) {
 	}
 }
 
-func (r *managerRig) only(t *testing.T) PendingUpdate {
+func (r *managerRig) only(t *testing.T) softwareupdate.PendingUpdate {
 	t.Helper()
 	q := r.m.QueuedUpdates()
 	if len(q) != 1 {
@@ -102,7 +103,7 @@ func (r *managerRig) only(t *testing.T) PendingUpdate {
 	return q[0]
 }
 
-func wantStatus(t *testing.T, u PendingUpdate, status PendingStatus, last Status) {
+func wantStatus(t *testing.T, u softwareupdate.PendingUpdate, status softwareupdate.PendingStatus, last softwareupdate.Status) {
 	t.Helper()
 	if u.Status != status || u.LastProgressStatus == nil || *u.LastProgressStatus != last {
 		t.Fatalf("entry %+v, want %s with last status %v", u, status, last)
@@ -154,7 +155,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		if !rec.has("ota.manager.bdx_active_skip") || rec.has("ota.manager.announcing") {
 			t.Fatalf("log %v, want the announcement skipped for the running transfer", rec.msgs)
 		}
-		if u := r.only(t); u.Status != PendingQueued {
+		if u := r.only(t); u.Status != softwareupdate.PendingQueued {
 			t.Fatalf("entry %+v, want queued", u)
 		}
 	})
@@ -171,7 +172,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 			r.advance(5 * time.Minute)
 		}
 		u := r.only(t)
-		wantStatus(t, u, PendingInProgress, mattercore.OTAUpdateDownloading)
+		wantStatus(t, u, softwareupdate.PendingInProgress, mattercore.OTAUpdateDownloading)
 		if u.BDXTransferred == nil || *u.BDXTransferred != 1_200_000 || u.BDXDataLength == nil || *u.BDXDataLength != length {
 			t.Fatalf("transfer %v of %v, want 1200000 of 6000000", u.BDXTransferred, u.BDXDataLength)
 		}
@@ -180,7 +181,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		r.m.queue[0].phase.attempt = attemptActiveAt(r.clock.Now().Add(-20*time.Minute), mattercore.OTAUpdateDownloading)
 		r.m.mu.Unlock()
 		f.add(200_000)
-		wantStatus(t, r.only(t), PendingInProgress, mattercore.OTAUpdateDownloading)
+		wantStatus(t, r.only(t), softwareupdate.PendingInProgress, mattercore.OTAUpdateDownloading)
 	})
 
 	// :2044-2098
@@ -196,7 +197,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 			f.add(20_000)
 			r.advance(5 * time.Minute)
 		}
-		wantStatus(t, r.only(t), PendingInProgress, mattercore.OTAUpdateDownloading)
+		wantStatus(t, r.only(t), softwareupdate.PendingInProgress, mattercore.OTAUpdateDownloading)
 	})
 
 	// :2187-2235
@@ -206,7 +207,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		r.withTransfer(&fakeTransfer{})
 		r.downloading(t)
 		r.advance(22 * time.Minute)
-		wantStatus(t, r.only(t), PendingQueued, mattercore.OTAUpdateUnknown)
+		wantStatus(t, r.only(t), softwareupdate.PendingQueued, mattercore.OTAUpdateUnknown)
 	})
 
 	// :2239-2286
@@ -216,7 +217,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		r.withTransfer(&fakeTransfer{transferred: 512_000, length: &length})
 		r.downloading(t)
 		r.advance(30 * time.Minute)
-		wantStatus(t, r.only(t), PendingQueued, mattercore.OTAUpdateUnknown)
+		wantStatus(t, r.only(t), softwareupdate.PendingQueued, mattercore.OTAUpdateUnknown)
 	})
 }
 

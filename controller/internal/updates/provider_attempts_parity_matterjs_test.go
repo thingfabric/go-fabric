@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"bytes"
@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/bdx"
@@ -146,7 +147,7 @@ func (p *attemptPipe) Receive(ctx context.Context) (bdx.Message, error) {
 func (p *attemptPipe) MaxPayloadSize() int { return 1178 }
 func (p *attemptPipe) Close() error        { return nil }
 
-func (r *attemptRig) entryStatus() (*Status, bool) {
+func (r *attemptRig) entryStatus() (*softwareupdate.Status, bool) {
 	q := r.m.QueuedUpdates()
 	if len(q) == 0 {
 		return nil, false
@@ -369,7 +370,7 @@ func TestManagerAttemptsUnderTheManagerLock(t *testing.T) {
 				case 4:
 					r.m.NodeDeleted(testPeer)
 				default:
-					_, _ = r.m.AddUpdateConsent(context.Background(), testPeer, Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2})
+					_, _ = r.m.AddUpdateConsent(context.Background(), testPeer, softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2})
 				}
 				_ = r.m.QueuedUpdates()
 				r.m.triggerQueuedUpdate()
@@ -516,7 +517,7 @@ func TestManagerDelegatesConsentOnlyWhenOnParity(t *testing.T) {
 	t.Parallel()
 	yes := true
 	req := provdef.QueryImageRequest{RequestorCanConsent: &yes}
-	candidates := []StoredImage{{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 3}, {VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 2}}
+	candidates := []softwareupdate.StoredImage{{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 3}, {VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 2}}
 	t.Run("offers a requestor that can consent the newest image without a consent only while delegation is on", func(t *testing.T) {
 		t.Parallel()
 		for _, on := range []bool{false, true} {

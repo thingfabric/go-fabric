@@ -57,7 +57,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
 	"thingfabric.dev/go-fabric/controller/commissioner"
-	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/diag"
@@ -385,7 +385,7 @@ type Controller struct {
 
 	// The OTA push (ota.go): the update manager and the reboot armer;
 	// registry is reg for the node hooks, which run while New builds it.
-	ota atomic.Pointer[softwareupdate.Manager]
+	ota atomic.Pointer[updates.Manager]
 	// otaHandoffs are the update manager's NodeDeleted calls the node
 	// hooks handed off (ota_handoff.go).
 	otaHandoffs otaHandoffs

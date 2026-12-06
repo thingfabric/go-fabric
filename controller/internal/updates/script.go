@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/internal/controllerseam"
 )
 
 // The scripted provider: a test harness has the controller's OTA provider
@@ -18,80 +19,11 @@ import (
 // behavior it installs on the controller's node
 // (support/chip-testing/src/cert/InProcessControllerAdapter.ts:628-814 at
 // b25ed960, RecordingOtaProviderServer); a Go controller cannot subclass
-// its provider, so the seam is [Config]'s ScriptQueryImage,
-// ScriptApplyUpdate and OnProviderExchange, which [Manager.ProviderConfig]
-// hands the controller as [ProviderCommands]. Without them the provider
-// runs unwrapped.
-
-// QueryImageScript is a scripted answer to one QueryImage — matter.js
-// OtaScriptedQueryAnswer (packages/testing/src/chip/cert/
-// controller-adapter.ts:560-582 at b25ed960).
-type QueryImageScript struct {
-	// Response, when set, is answered as it stands and the provider is not
-	// asked: its answer stages an in-progress entry and registers the peer
-	// for BDX, which a status stated over it afterwards would leave behind
-	// (InProcessControllerAdapter.ts:681-694 at b25ed960). A scripted UpdateAvailable
-	// names an image the provider does not hold; its fields are the
-	// script's to fill (#unheldUpdate, InProcessControllerAdapter.ts:727-745 at
-	// b25ed960).
-	Response *provdef.QueryImageResponse
-	// UserConsentNeeded, without Response, is laid over the provider's own
-	// answer (withUserConsent, InProcessControllerAdapter.ts:944-949 at
-	// b25ed960).
-	UserConsentNeeded *bool
-}
-
-// ApplyUpdateScript is a scripted answer to one ApplyUpdateRequest —
-// matter.js OtaScriptedApplyAnswer (controller-adapter.ts:597-610 at
-// b25ed960). Each
-// action reaches the requestor the way matter.js routes it
-// (InProcessControllerAdapter.ts:747-799 at b25ed960):
-//
-//   - AwaitNextAction is stated directly, with DelayedActionTime (0 when
-//     nil); the provider is not asked, so the requestor's next request
-//     finds the transfer and the image it already downloaded.
-//   - Discontinue withdraws the consent of the version the update token
-//     applies ([Manager.RemoveConsent]), when the token names one, and the
-//     provider answers by its apply table: a known token whose attempt does
-//     not apply yet is refused, an applying one proceeds, an unknown token
-//     with a version above 0 proceeds as a new attempt, version 0 under an
-//     unknown token is refused; DelayedActionTime is not laid over it.
-//   - Proceed runs the provider's own path with DelayedActionTime in place
-//     of [Config].ApplyDelay; the provider still refuses an update it holds
-//     no consent for, and the delay is not laid over that refusal.
-type ApplyUpdateScript struct {
-	Action            provdef.ApplyUpdateActionEnum
-	DelayedActionTime *uint32
-}
-
-// ProviderExchange is one command the provider answered, with the answer —
-// one entry of matter.js OtaProviderExchanges (controller-adapter.ts:481-485
-// at b25ed960). Exactly one of the three exchange fields is set. A command the
-// provider rejected is not reported: an answer is recorded once it was
-// produced (InProcessControllerAdapter.ts:622-624 at b25ed960).
-type ProviderExchange struct {
-	Peer Peer
-	// At is when the provider received the command, on the manager's
-	// clock: only the difference between two exchanges means anything
-	// (receivedAtMs, controller-adapter.ts:420-431 at b25ed960).
-	At                  time.Time
-	QueryImage          *QueryImageExchange
-	ApplyUpdate         *ApplyUpdateExchange
-	NotifyUpdateApplied *provdef.NotifyUpdateAppliedRequest
-}
-
-// QueryImageExchange is a QueryImage and the answer the provider gave.
-type QueryImageExchange struct {
-	Request  QueryImageRequest
-	Response provdef.QueryImageResponse
-}
-
-// ApplyUpdateExchange is an ApplyUpdateRequest and the answer the provider
-// gave.
-type ApplyUpdateExchange struct {
-	Request  provdef.ApplyUpdateRequestRequest
-	Response provdef.ApplyUpdateResponse
-}
+// its provider, so the seam is the test seam
+// internal/controllerseam.UseOTAScript, which sets the manager's script
+// ([Manager.SetScript]). [Manager.ProviderConfig] hands the controller its
+// [ProviderCommands]; without a script they leave every answer to the
+// provider.
 
 // ProviderCommands wraps the provider's command handlers: each gets the
 // requestor, the request and the provider's own handler, and answers in
@@ -103,29 +35,43 @@ type ProviderCommands struct {
 	NotifyUpdateApplied func(ctx context.Context, p mattercore.OTAPeer, req provdef.NotifyUpdateAppliedRequest, own func(context.Context) error) error
 }
 
-// providerCommands is the wrapper of [Config]'s script and observer, nil
-// without either.
+// providerCommands is the wrapper of the manager's script and exchange
+// observer; each command goes to the provider unchanged while no script is
+// set.
 func (m *Manager) providerCommands() *ProviderCommands {
-	if m.cfg.ScriptQueryImage == nil && m.cfg.ScriptApplyUpdate == nil && m.cfg.OnProviderExchange == nil {
-		return nil
-	}
 	return &ProviderCommands{QueryImage: m.scriptedQueryImage, ApplyUpdate: m.scriptedApplyUpdate, NotifyUpdateApplied: m.observedNotifyApplied}
 }
 
-func (m *Manager) record(x ProviderExchange) {
-	if fn := m.cfg.OnProviderExchange; fn != nil {
-		fn(x)
+// SetScript sets the provider's script and exchange observer, replacing
+// the one set before; a zero script runs the provider unwrapped again.
+// The test seam internal/controllerseam.UseOTAScript sets it on the
+// controller's manager.
+func (m *Manager) SetScript(s controllerseam.OTAScript) {
+	if s.QueryImage == nil && s.ApplyUpdate == nil && s.OnExchange == nil {
+		m.script.Store(nil)
+		return
+	}
+	m.script.Store(&s)
+}
+
+func (m *Manager) record(s *controllerseam.OTAScript, x controllerseam.ProviderExchange) {
+	if s.OnExchange != nil {
+		s.OnExchange(x)
 	}
 }
 
 // scriptedQueryImage is RecordingOtaProviderServer.queryImage
 // (InProcessControllerAdapter.ts:676-719 at b25ed960).
 func (m *Manager) scriptedQueryImage(ctx context.Context, op mattercore.OTAPeer, req provdef.QueryImageRequest, own func(context.Context) (provdef.QueryImageResponse, error)) (provdef.QueryImageResponse, error) {
+	sc := m.script.Load()
+	if sc == nil {
+		return own(ctx)
+	}
 	at := m.clock.Now()
 	p := peerOf(op)
-	var script QueryImageScript
+	var script controllerseam.QueryImageScript
 	scripted := false
-	if fn := m.cfg.ScriptQueryImage; fn != nil {
+	if fn := sc.QueryImage; fn != nil {
 		script, scripted = fn(p, req)
 	}
 	var resp provdef.QueryImageResponse
@@ -141,18 +87,22 @@ func (m *Manager) scriptedQueryImage(ctx context.Context, op mattercore.OTAPeer,
 			resp.UserConsentNeeded = &v
 		}
 	}
-	m.record(ProviderExchange{Peer: p, At: at, QueryImage: &QueryImageExchange{Request: req, Response: resp}})
+	m.record(sc, controllerseam.ProviderExchange{Peer: p, At: at, QueryImage: &controllerseam.QueryImageExchange{Request: req, Response: resp}})
 	return resp, nil
 }
 
 // scriptedApplyUpdate is RecordingOtaProviderServer.applyUpdateRequest
 // (InProcessControllerAdapter.ts:747-799 at b25ed960).
 func (m *Manager) scriptedApplyUpdate(ctx context.Context, op mattercore.OTAPeer, req provdef.ApplyUpdateRequestRequest, own func(context.Context) (provdef.ApplyUpdateResponse, error)) (provdef.ApplyUpdateResponse, error) {
+	sc := m.script.Load()
+	if sc == nil {
+		return own(ctx)
+	}
 	at := m.clock.Now()
 	p := peerOf(op)
-	var script ApplyUpdateScript
+	var script controllerseam.ApplyUpdateScript
 	scripted := false
-	if fn := m.cfg.ScriptApplyUpdate; fn != nil {
+	if fn := sc.ApplyUpdate; fn != nil {
 		script, scripted = fn(p, req)
 	}
 	var resp provdef.ApplyUpdateResponse
@@ -193,19 +143,23 @@ func (m *Manager) scriptedApplyUpdate(ctx context.Context, op mattercore.OTAPeer
 			resp.DelayedActionTime = min(*script.DelayedActionTime, uint32(maxApplyDelay/time.Second))
 		}
 	}
-	m.record(ProviderExchange{Peer: p, At: at, ApplyUpdate: &ApplyUpdateExchange{Request: req, Response: resp}})
+	m.record(sc, controllerseam.ProviderExchange{Peer: p, At: at, ApplyUpdate: &controllerseam.ApplyUpdateExchange{Request: req, Response: resp}})
 	return resp, nil
 }
 
 // observedNotifyApplied is RecordingOtaProviderServer.notifyUpdateApplied
 // (InProcessControllerAdapter.ts:801-813 at b25ed960).
 func (m *Manager) observedNotifyApplied(ctx context.Context, op mattercore.OTAPeer, req provdef.NotifyUpdateAppliedRequest, own func(context.Context) error) error {
+	sc := m.script.Load()
+	if sc == nil {
+		return own(ctx)
+	}
 	at := m.clock.Now()
 	if err := own(ctx); err != nil {
 		return err
 	}
 	r := req
-	m.record(ProviderExchange{Peer: peerOf(op), At: at, NotifyUpdateApplied: &r})
+	m.record(sc, controllerseam.ProviderExchange{Peer: peerOf(op), At: at, NotifyUpdateApplied: &r})
 	return nil
 }
 

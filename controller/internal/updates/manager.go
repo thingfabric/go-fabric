@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"cmp"
@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
@@ -25,22 +26,11 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/controllerseam"
 )
-
-// Peer is a node's address on our fabric.
-type Peer = exchange.PeerAddress
-
-// Status is an update's status as the provider reports it — matter.js
-// OtaUpdateStatus (OtaProgress.ts:16-25 at db91886c),
-// cluster/core's OTAUpdateStatus.
-type Status = mattercore.OTAUpdateStatus
-
-// ProgressTimeout is how long an update may go without a status change or
-// BDX activity before it counts as stalled — OTA_PROGRESS_TIMEOUT
-// (OtaProgress.ts:14 at db91886c, Minutes(15)), the provider's too.
-const ProgressTimeout = 15 * time.Minute
 
 // queueCheckInterval is the period of the stalled-update check
 // (#restartQueueTimer, SoftwareUpdateManager.ts:1355-1362 at db91886c,
@@ -53,140 +43,23 @@ const queueCheckInterval = 5 * time.Minute
 // db91886c).
 const maxApplyDelay = 24 * time.Hour
 
-// ErrNotApplicable is a node that is not currently applicable for OTA
-// updates — matter.js's OtaUpdateError of forceUpdate
-// (SoftwareUpdateManager.ts:1486-1489 at db91886c).
-var ErrNotApplicable = errors.New("softwareupdate: node is not currently applicable for OTA updates")
-
-// ErrNoNode is a peer address no node has: [Manager.AddUpdateConsent] and
-// [Manager.ForceUpdate] change nothing for it — matter.js's OtaUpdateError
-// of #otaEndpointFor (SoftwareUpdateManager.ts:1574-1578 at db91886c), as
-// for a node removed after the caller looked it up.
-// It is an [ErrNotApplicable] too (errors.Is), as matter.js throws the one
-// OtaUpdateError for both (C-24).
-var ErrNoNode error = noNodeError{}
-
-type noNodeError struct{}
-
-func (noNodeError) Error() string { return "softwareupdate: no node has the peer address" }
-func (noNodeError) Unwrap() error { return ErrNotApplicable }
-
-// ErrMismatch is a consent whose vendor or product does not match the
-// node — ImplementationError (SoftwareUpdateManager.ts:1584-1586 at
-// db91886c).
-var ErrMismatch = errors.New("softwareupdate: node does not match the given vendorId/productId")
-
-// ErrTransferOptions is an invalid transfer option — assertTransferOptions
-// (SoftwareUpdateManager.ts:66-76 at db91886c).
-var ErrTransferOptions = errors.New("softwareupdate: invalid transfer options")
-
-// Target names the update a consent applies to and how to transfer it —
-// SoftwareUpdateManager.UpdateTarget (SoftwareUpdateManager.ts:2191-2208 at
-// db91886c).
-type Target struct {
-	VendorID              datatype.VendorID
-	ProductID             uint16
-	TargetSoftwareVersion uint32
-	// MaxBDXBlockSize caps the block size of this transfer over
-	// [Config].MaxBDXBlockSize; nil falls back to it. It must be positive.
-	MaxBDXBlockSize *uint16
-	// BDXAdditionalMrpDelay is the transfer's MRP margin over
-	// [Config].BDXAdditionalMrpDelay; nil falls back to it. It must not
-	// be negative.
-	BDXAdditionalMrpDelay *time.Duration
-}
-
-func (t Target) assert() error {
+// assertTarget is assertTransferOptions of t's transfer options.
+func assertTarget(t softwareupdate.Target) error {
 	if t.MaxBDXBlockSize != nil && *t.MaxBDXBlockSize == 0 {
-		return fmt.Errorf("%w: maxBdxBlockSize must be a positive integer, got 0", ErrTransferOptions)
+		return fmt.Errorf("%w: maxBdxBlockSize must be a positive integer, got 0", softwareupdate.ErrTransferOptions)
 	}
 	if t.BDXAdditionalMrpDelay != nil && *t.BDXAdditionalMrpDelay < 0 {
-		return fmt.Errorf("%w: bdxAdditionalMrpDelay must be a finite, non-negative duration, got %v", ErrTransferOptions, *t.BDXAdditionalMrpDelay)
+		return fmt.Errorf("%w: bdxAdditionalMrpDelay must be a finite, non-negative duration, got %v", softwareupdate.ErrTransferOptions, *t.BDXAdditionalMrpDelay)
 	}
 	return nil
 }
-
-// TransferOptions are a peer's BDX options — bdxTransferOptionsFor
-// (SoftwareUpdateManager.ts:1526-1536 at db91886c): 0 and nil leave the
-// decision to the peer and its medium.
-type TransferOptions struct {
-	MaxBlockSize       *uint16
-	AdditionalMrpDelay *time.Duration
-}
-
-// SoftwareUpdateInfo is an update found for a node — matter.js
-// SoftwareUpdateInfo (SoftwareUpdateManager.ts:170-191 at db91886c).
-type SoftwareUpdateInfo struct { //nolint:revive // matter.js's name (SoftwareUpdateInfo); UpdateInfo is the store's
-	VendorID              datatype.VendorID
-	ProductID             uint16
-	SoftwareVersion       uint32
-	SoftwareVersionString string
-	ReleaseNotesURL       string
-	SpecificationVersion  uint32
-	// Source is SourceLocal, SourceProd or SourceTest.
-	Source string
-}
-
-// PeerUpdate is a node with an update, as [Manager.QueryUpdates] returns it.
-type PeerUpdate struct {
-	Peer Peer
-	Info SoftwareUpdateInfo
-}
-
-// PendingStatus is a queued update's state — PendingUpdateInfo.status
-// (SoftwareUpdateManager.ts:193-216 at db91886c).
-type PendingStatus string
-
-// The pending statuses.
-const (
-	// PendingQueued waits for its turn; no announcement was sent yet.
-	PendingQueued PendingStatus = "queued"
-	// PendingInProgress was announced to the node; the manager waits for it.
-	PendingInProgress PendingStatus = "in-progress"
-	// PendingStalled had no status change and no BDX activity within
-	// [ProgressTimeout]; it is reset and retried.
-	PendingStalled PendingStatus = "stalled"
-)
-
-// PendingUpdate is one entry of [Manager.QueuedUpdates] — PendingUpdateInfo
-// (SoftwareUpdateManager.ts:193-216 at db91886c).
-type PendingUpdate struct {
-	Peer                  Peer
-	VendorID              datatype.VendorID
-	ProductID             uint16
-	TargetSoftwareVersion uint32
-	Status                PendingStatus
-	// LastProgressStatus is the last status the provider reported; nil
-	// before any.
-	LastProgressStatus *Status
-	// LastProgressUpdateTime is when the update last moved; zero while
-	// queued.
-	LastProgressUpdateTime time.Time
-	// BDXTransferred and BDXDataLength are the transfer's progress of an
-	// in-progress update; nil otherwise or while unknown.
-	BDXTransferred, BDXDataLength *uint64
-}
-
-// AvailableDetails is what [Manager.UpdateExistsFor] offers a querying
-// node — OtaUpdateAvailableDetails (SoftwareUpdateManager.ts:161-168 at
-// db91886c).
-type AvailableDetails struct {
-	NewSoftwareVersion       uint32
-	NewSoftwareVersionString string
-	// Filename is the stored image (the file designator "ota/<filename>").
-	Filename        string
-	ConsentRequired bool
-}
-
-// ConsentState is the answer of a [Config].RequestConsent hook.
-type ConsentState = mattercore.OTAConsentState
 
 // Config configures a [Manager]. The controller builds it (controller.Config.OTA).
 type Config struct {
 	// Registry holds the nodes the manager updates (required).
 	Registry *client.Registry
 	// Images is the image store and the ledger lookups (required).
-	Images *Images
+	Images *softwareupdate.Images
 	// FabricIndex, ProviderNodeID and ProviderEndpoint name the provider
 	// on our fabric: the DefaultOTAProviders record and the announcement
 	// carry them (OtaAnnouncements.ts:34-39 at db91886c, the record
@@ -211,7 +84,7 @@ type Config struct {
 	// fallback of the startUp suppression's session
 	// (SoftwareUpdateManager.ts:1045-1047 at db91886c); nil knows
 	// none.
-	SessionID func(p Peer) (datatype.SessionID, bool)
+	SessionID func(p softwareupdate.Peer) (datatype.SessionID, bool)
 
 	// AllowTestImages asks the test-net ledger beside the production one
 	// and offers stored test-net images, in the check and at QueryImage
@@ -236,7 +109,7 @@ type Config struct {
 	// images no node needs and nothing drops what a node that left without
 	// NodeDeleted left behind until the host calls
 	// [Manager.CheckForUpdates].
-	UpdateCheck CheckPolicy
+	UpdateCheck softwareupdate.CheckPolicy
 	// DelegateConsentToRequestor offers a node whose QueryImage says it can
 	// obtain the user's consent itself (RequestorCanConsent) the newest
 	// applicable stored image without a consent given to the manager, with
@@ -264,35 +137,7 @@ type Config struct {
 	// OtaSoftwareUpdateProviderServer.ts:382-393 at db91886c); nil answers
 	// Unknown,
 	// which declines.
-	RequestConsent func(ctx context.Context, p Peer, req QueryImageRequest, d AvailableDetails) (ConsentState, time.Duration)
-
-	// OnUpdateAvailable learns an update a node has no consent for
-	// (events.updateAvailable, SoftwareUpdateManager.ts:2281-2285 at
-	// db91886c); the host grants it with
-	// AddUpdateConsent.
-	OnUpdateAvailable func(p Peer, info SoftwareUpdateInfo)
-	// OnUpdateApplying, OnUpdateDone and OnUpdateFailed are
-	// events.updateApplying, updateDone and updateFailed
-	// (SoftwareUpdateManager.ts:2287-2309 at db91886c); [Manager.Observe]
-	// reports them too.
-	OnUpdateApplying, OnUpdateDone, OnUpdateFailed func(p Peer)
-	// OnStatus observes each status the provider reports for a node. A
-	// download's WaitForApply is reported on the receive path, when the
-	// node's final BlockAckEof arrives, so it must not block and must not
-	// call back into the controller synchronously.
-	OnStatus func(p Peer, status Status, version uint32)
-
-	// ScriptQueryImage and ScriptApplyUpdate, when set, are asked before
-	// the provider answers a QueryImage or an ApplyUpdateRequest; ok has
-	// the provider answer as the script says (script.go,
-	// [QueryImageScript], [ApplyUpdateScript]), and not ok leaves the
-	// answer to the provider. OnProviderExchange is told each command the
-	// provider answered, with its answer. A test harness's seam: matter.js
-	// keeps all three in its cert harness (support/chip-testing/src/cert/
-	// InProcessControllerAdapter.ts:628-814 at b25ed960).
-	ScriptQueryImage   func(p Peer, req QueryImageRequest) (QueryImageScript, bool)
-	ScriptApplyUpdate  func(p Peer, req provdef.ApplyUpdateRequestRequest) (ApplyUpdateScript, bool)
-	OnProviderExchange func(x ProviderExchange)
+	RequestConsent func(ctx context.Context, p softwareupdate.Peer, req softwareupdate.QueryImageRequest, d softwareupdate.AvailableDetails) (softwareupdate.ConsentState, time.Duration)
 
 	// Consents keeps the consents across a restart: [Manager.Start] loads
 	// them, and every change of the consents — one given, replaced or
@@ -301,7 +146,7 @@ type Config struct {
 	// released the manager's lock. nil keeps them in memory only, as
 	// matter.js does (BD-Matter-OTAManager-ConsentsPersist). The controller
 	// sets it to its own database.
-	Consents ConsentStore
+	Consents softwareupdate.ConsentStore
 
 	// Clock runs the timers; nil is the system clock.
 	Clock clock.Clock
@@ -314,8 +159,8 @@ type Config struct {
 // consent is the consent the application gave for a peer, one per peer —
 // UpdateConsent (SoftwareUpdateManager.ts:78-85 at db91886c).
 type consent struct {
-	Target
-	peer Peer
+	softwareupdate.Target
+	peer softwareupdate.Peer
 	// failedAt is when the update to the consent's version failed since
 	// the consent was given; zero while it did not.
 	failedAt time.Time
@@ -385,7 +230,7 @@ func (p *updatePhase) underway() bool {
 
 // status is the status of an entry in progress, its attempt's; nil in any
 // other phase.
-func (p *updatePhase) status() *Status {
+func (p *updatePhase) status() *softwareupdate.Status {
 	if p.state != phaseProgress || p.attempt == nil {
 		return nil
 	}
@@ -408,7 +253,7 @@ func (p *updatePhase) applying() bool {
 func (p *updatePhase) stalled(now time.Time) bool {
 	switch p.state {
 	case phaseAnnounced:
-		return p.since.Add(ProgressTimeout).Before(now)
+		return p.since.Add(softwareupdate.ProgressTimeout).Before(now)
 	case phaseProgress:
 		if p.attempt != nil {
 			return p.attempt.IsStale(now)
@@ -469,8 +314,8 @@ type queueEntry struct {
 	// entry's; outside progress the version is the consent's (#retarget).
 	// The transfer options are the consent's when the entry took it, for
 	// the events only: a transfer takes the consent's ([TransferOptionsFor]).
-	Target
-	peer     Peer
+	softwareupdate.Target
+	peer     softwareupdate.Peer
 	endpoint datatype.EndpointNumber
 	phase    *updatePhase
 	// announcement aborts the announcement still running for the entry,
@@ -495,7 +340,7 @@ type Manager struct {
 	// and again from Close.
 	suppress bool
 	// consents are internal.consents, one per peer.
-	consents map[Peer]*consent
+	consents map[softwareupdate.Peer]*consent
 	// consentsDirty marks a change of the consents that is not saved yet;
 	// consentsLoaded is set once Start loaded the stored ones — nothing is
 	// saved before, so a consent given before Start does not overwrite
@@ -505,7 +350,7 @@ type Manager struct {
 	// removedBeforeStart are the consents RemoveConsent and NodeDeleted
 	// removed before Start restored the stored ones, by peer: the versions
 	// removed, 0 for all. Start does not restore them and drops the set.
-	removedBeforeStart map[Peer][]uint32
+	removedBeforeStart map[softwareupdate.Peer][]uint32
 	// saveMu serialises the saves; savedSeq is the newest snapshot a save
 	// was attempted for, so an older one never overwrites it. saves are
 	// the saves under way, which Close waits for. saveMu is taken before
@@ -518,14 +363,14 @@ type Manager struct {
 	// effect before Close is saved.
 	saveCtx context.Context
 	queue   []*queueEntry
-	known   map[Peer]SoftwareUpdateInfo
+	known   map[softwareupdate.Peer]softwareupdate.SoftwareUpdateInfo
 	// startUpSuppress is internal.pendingStartUpSuppress
 	// (SoftwareUpdateManager.ts:2266 at db91886c).
-	startUpSuppress map[Peer]datatype.SessionID
+	startUpSuppress map[softwareupdate.Peer]datatype.SessionID
 	// observed are the nodes preparePeerForUpdate registered on, with the
 	// software version last seen (the versionUpdateObservers,
 	// SoftwareUpdateManager.ts:2253-2254 at db91886c).
-	observed map[Peer]uint32
+	observed map[softwareupdate.Peer]uint32
 	// attempts are the nodes' update attempts — internal.attempts
 	// (SoftwareUpdateManager.ts:2273-2274 at db91886c) — under m.mu with
 	// the queue, as matter.js changes both in one synchronous change
@@ -552,7 +397,7 @@ type Manager struct {
 	// absent from a registry read and it gained no state after the read
 	// began, as matter.js reads #peerOf inside the change (review-a M1).
 	seq     uint64
-	touched map[Peer]uint64
+	touched map[softwareupdate.Peer]uint64
 	// running are internal.runningAnnouncements: the aborts of the
 	// announcements that run; Close aborts them and waits for them.
 	running       map[*announcement]struct{}
@@ -568,37 +413,43 @@ type Manager struct {
 	check func(ctx context.Context) error
 	// query stands in for queryUpdates; nil is queryUpdates. A test seam:
 	// a product check that fails needs a commissioned node.
-	query func(ctx context.Context, only *client.Node, includeStored bool) ([]PeerUpdate, bool, error)
+	query func(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error)
 	// obs are the observers of [Manager.Observe], with their own lock.
 	obs observers
+	// emitted is a test seam: when set, emit calls it with each event, on
+	// the emitting goroutine, before the observers' queue takes it.
+	emitted func(softwareupdate.UpdateEvent)
+	// script is the provider's script and exchange observer; nil runs the
+	// provider unwrapped (SetScript).
+	script atomic.Pointer[controllerseam.OTAScript]
 	// bdxSession, when set, stands in for the BDX responder's session
 	// lookup — a test seam (manager_bdx_parity_matterjs_test.go), as
 	// matter.js's OtaTest replaces BdxProtocol.sessionFor; set before the
 	// manager runs, nil in production.
-	bdxSession func(p Peer) bdxTransfer
+	bdxSession func(p softwareupdate.Peer) bdxTransfer
 	// admitTransfer and disableTransfer, when set, stand in for the BDX
 	// responder's session lookup and forced close in the admission of a
 	// query — test seams, as OtaTest replaces BdxProtocol.sessionFor and
 	// disablePeerForScope (OtaTest.ts:5455-5465 at db91886c).
-	admitTransfer   func(p Peer) admissionTransfer
-	disableTransfer func(p Peer) error
+	admitTransfer   func(p softwareupdate.Peer) admissionTransfer
+	disableTransfer func(p softwareupdate.Peer) error
 	// node, when set, stands in for the registry's node of a peer — a
 	// test seam, as OtaTest's peers are the controller's ClientNodes
 	// (#peerOf, #basicInformationOf, #otaEndpointFor,
 	// SoftwareUpdateManager.ts:599-612, :1574-1588 at b25ed960): false is
 	// no node with the address. Set before the manager runs, nil in
 	// production.
-	node func(p Peer) (nodeView, bool)
+	node func(p softwareupdate.Peer) (nodeView, bool)
 	// announce, when set, stands in for the AnnounceOTAProvider invoke of
 	// a queued update — a test seam, as OtaTest's interceptAnnouncements
 	// replaces announceOtaProvider (OtaTest.ts:3482-3499 at db91886c);
 	// ctx is the announcement's abort. Set before the manager runs, nil in
 	// production.
-	announce func(ctx context.Context, p Peer, endpoint datatype.EndpointNumber) error
+	announce func(ctx context.Context, p softwareupdate.Peer, endpoint datatype.EndpointNumber) error
 	// presenceOf, when set, stands in for presence's one read of the
 	// registry — a test seam that answers from a snapshot, as the registry
 	// read does. Set before the manager runs, nil in production.
-	presenceOf func() func(Peer) bool
+	presenceOf func() func(softwareupdate.Peer) bool
 }
 
 // nodeView is what the node test seam says of a peer's node: its cached
@@ -630,14 +481,14 @@ func New(cfg Config) (*Manager, error) {
 	if cfg.Registry == nil || cfg.Images == nil {
 		return nil, errors.New("softwareupdate: a Manager needs Registry and Images")
 	}
-	if err := cfg.UpdateCheck.validate(); err != nil {
+	if err := validateCheck(cfg.UpdateCheck); err != nil {
 		return nil, err
 	}
 	m := &Manager{
 		cfg: cfg, clock: clock.Or(cfg.Clock), rand: cfg.Rand, log: cfg.Logger,
-		suppress: true, known: map[Peer]SoftwareUpdateInfo{}, startUpSuppress: map[Peer]datatype.SessionID{},
-		observed: map[Peer]uint32{}, consents: map[Peer]*consent{}, running: map[*announcement]struct{}{},
-		touched:  map[Peer]uint64{},
+		suppress: true, known: map[softwareupdate.Peer]softwareupdate.SoftwareUpdateInfo{}, startUpSuppress: map[softwareupdate.Peer]datatype.SessionID{},
+		observed: map[softwareupdate.Peer]uint32{}, consents: map[softwareupdate.Peer]*consent{}, running: map[*announcement]struct{}{},
+		touched:  map[softwareupdate.Peer]uint64{},
 		attempts: mattercore.NewOTAUpdateAttempts(cfg.Clock),
 	}
 	m.life, m.stopLife = context.WithCancel(context.Background())
@@ -648,6 +499,7 @@ func New(cfg Config) (*Manager, error) {
 	if m.log == nil {
 		m.log = slog.Default()
 	}
+	m.obs.log = m.log
 	if m.cfg.AnnouncementInterval == 0 {
 		m.cfg.AnnouncementInterval = 24 * time.Hour
 	}
@@ -677,7 +529,7 @@ func (m *Manager) Start() {
 		m.checkTimer.Stop()
 		m.checkTimer = nil
 	}
-	if _, periodic := m.cfg.UpdateCheck.interval(); !periodic {
+	if _, periodic := checkInterval(m.cfg.UpdateCheck); !periodic {
 		m.log.Info("ota.manager.check_on_request_only")
 	} else {
 		delay := 5*time.Minute + time.Duration(math.Floor(m.rand()*300))*time.Second
@@ -714,7 +566,7 @@ func (m *Manager) runCheck() error {
 func (m *Manager) scheduleCheck() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	every, periodic := m.cfg.UpdateCheck.interval()
+	every, periodic := checkInterval(m.cfg.UpdateCheck)
 	if m.closed || !periodic {
 		return
 	}
@@ -780,32 +632,32 @@ func (m *Manager) goWork(fn func()) {
 }
 
 // nodeAt is the registry's node of p, nil for none.
-func (m *Manager) nodeAt(p Peer) *client.Node { return m.cfg.Registry.GetByAddress(p) }
+func (m *Manager) nodeAt(p softwareupdate.Peer) *client.Node { return m.cfg.Registry.GetByAddress(p) }
 
 // presence reports, for a peer, whether a node has its address now — the
 // question of #peerOf (SoftwareUpdateManager.ts:599-602 at db91886c),
 // answered from one read of the registry, so the queue run asks it with
 // m.mu held without reaching into the registry. Called without m.mu.
-func (m *Manager) presence() func(Peer) bool {
+func (m *Manager) presence() func(softwareupdate.Peer) bool {
 	if m.presenceOf != nil {
 		return m.presenceOf()
 	}
 	if m.node != nil {
-		return func(p Peer) bool { _, ok := m.node(p); return ok }
+		return func(p softwareupdate.Peer) bool { _, ok := m.node(p); return ok }
 	}
-	present := map[Peer]bool{}
+	present := map[softwareupdate.Peer]bool{}
 	for _, n := range m.cfg.Registry.Nodes() {
 		if p, ok := n.PeerAddress(); ok {
 			present[p] = true
 		}
 	}
-	return func(p Peer) bool { return present[p] }
+	return func(p softwareupdate.Peer) bool { return present[p] }
 }
 
 // peerPresent reports whether a node has p's address now, by one lookup
 // (#peerOf, SoftwareUpdateManager.ts:599-602 at db91886c). Called without
 // m.mu.
-func (m *Manager) peerPresent(p Peer) bool {
+func (m *Manager) peerPresent(p softwareupdate.Peer) bool {
 	if m.node != nil {
 		_, ok := m.node(p)
 		return ok
@@ -816,7 +668,7 @@ func (m *Manager) peerPresent(p Peer) bool {
 // basicInformationOf is the node's cached Basic Information, false while
 // no node has the address or its cache holds none (#basicInformationOf,
 // SoftwareUpdateManager.ts:604-607 at db91886c). Called without m.mu.
-func (m *Manager) basicInformationOf(p Peer) (basicinfo.State, bool) {
+func (m *Manager) basicInformationOf(p softwareupdate.Peer) (basicinfo.State, bool) {
 	if m.node != nil {
 		v, ok := m.node(p)
 		if !ok || v.basic == nil {
@@ -834,7 +686,7 @@ func (m *Manager) basicInformationOf(p Peer) (basicinfo.State, bool) {
 // softwareVersionOf is the software version of the node's cached Basic
 // Information (#softwareVersionOf, SoftwareUpdateManager.ts:609-612 at
 // db91886c). Called without m.mu.
-func (m *Manager) softwareVersionOf(p Peer) (uint32, bool) {
+func (m *Manager) softwareVersionOf(p softwareupdate.Peer) (uint32, bool) {
 	st, ok := m.basicInformationOf(p)
 	return st.SoftwareVersion, ok
 }
@@ -846,7 +698,7 @@ func (m *Manager) softwareVersionOf(p Peer) (uint32, bool) {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1569-1588 at db91886c
 // (#otaEndpointFor).
-func (m *Manager) otaEndpointFor(p Peer, t Target) (endpoint datatype.EndpointNumber, applicable bool, err error) {
+func (m *Manager) otaEndpointFor(p softwareupdate.Peer, t softwareupdate.Target) (endpoint datatype.EndpointNumber, applicable bool, err error) {
 	var (
 		vid datatype.VendorID
 		pid uint16
@@ -854,7 +706,7 @@ func (m *Manager) otaEndpointFor(p Peer, t Target) (endpoint datatype.EndpointNu
 	if m.node != nil {
 		v, ok := m.node(p)
 		if !ok {
-			return 0, false, fmt.Errorf("%w: %s", ErrNoNode, peerString(p))
+			return 0, false, fmt.Errorf("%w: %s", softwareupdate.ErrNoNode, peerString(p))
 		}
 		if v.endpoint == nil || v.basic == nil {
 			return 0, false, nil
@@ -863,7 +715,7 @@ func (m *Manager) otaEndpointFor(p Peer, t Target) (endpoint datatype.EndpointNu
 	} else {
 		n := m.nodeAt(p)
 		if n == nil {
-			return 0, false, fmt.Errorf("%w: %s", ErrNoNode, peerString(p))
+			return 0, false, fmt.Errorf("%w: %s", softwareupdate.ErrNoNode, peerString(p))
 		}
 		d, ok := m.preparePeerForUpdate(n)
 		if !ok {
@@ -872,20 +724,20 @@ func (m *Manager) otaEndpointFor(p Peer, t Target) (endpoint datatype.EndpointNu
 		endpoint, vid, pid = d.endpoint, datatype.VendorID(d.vendorID), d.productID
 	}
 	if vid != t.VendorID || pid != t.ProductID {
-		return 0, false, fmt.Errorf("%w: %s", ErrMismatch, peerString(p))
+		return 0, false, fmt.Errorf("%w: %s", softwareupdate.ErrMismatch, peerString(p))
 	}
 	return endpoint, true, nil
 }
 
 // announceTo sends AnnounceOTAProvider with reason UpdateAvailable to the
 // node's requestor endpoint under ctx, the announcement's abort.
-func (m *Manager) announceTo(ctx context.Context, a *announcements, p Peer, endpoint datatype.EndpointNumber) error {
+func (m *Manager) announceTo(ctx context.Context, a *announcements, p softwareupdate.Peer, endpoint datatype.EndpointNumber) error {
 	if m.announce != nil {
 		return m.announce(ctx, p, endpoint)
 	}
 	n := m.nodeAt(p)
 	if n == nil {
-		return fmt.Errorf("%w: %s", ErrNoNode, peerString(p))
+		return fmt.Errorf("%w: %s", softwareupdate.ErrNoNode, peerString(p))
 	}
 	return a.announceOtaProvider(ctx, n, endpoint, announceUpdateAvailable)
 }
@@ -908,7 +760,7 @@ func basicInformation(n *client.Node) (basicinfo.State, bool) {
 // prepared is #preparePeerForUpdate's result.
 type prepared struct {
 	endpoint              datatype.EndpointNumber
-	peer                  Peer
+	peer                  softwareupdate.Peer
 	vendorID, productID   uint16
 	softwareVersion       uint32
 	softwareVersionString string
@@ -994,10 +846,7 @@ func (m *Manager) bdxResponder() *bdx.Responder {
 	return m.cfg.BDX
 }
 
-// QueryImageRequest is a requestor's QueryImage.
-type QueryImageRequest = provdef.QueryImageRequest
-
-func (m *Manager) isObserved(p Peer) bool {
+func (m *Manager) isObserved(p softwareupdate.Peer) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	_, ok := m.observed[p]
@@ -1028,13 +877,13 @@ func (m *Manager) versionMaybeChanged(n *client.Node) {
 	}
 }
 
-func (m *Manager) indexOfLocked(p Peer) int {
+func (m *Manager) indexOfLocked(p softwareupdate.Peer) int {
 	return slices.IndexFunc(m.queue, func(e *queueEntry) bool { return e.peer == p })
 }
 
 // entryOfLocked is the node's queue entry, nil for none (#entryFor,
 // SoftwareUpdateManager.ts:595-597 at db91886c).
-func (m *Manager) entryOfLocked(p Peer) *queueEntry {
+func (m *Manager) entryOfLocked(p softwareupdate.Peer) *queueEntry {
 	if i := m.indexOfLocked(p); i >= 0 {
 		return m.queue[i]
 	}
@@ -1049,7 +898,7 @@ func (m *Manager) entryOfLocked(p Peer) *queueEntry {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1035-1089 at db91886c
 // (#onSoftwareVersionChanged).
-func (m *Manager) onSoftwareVersionChanged(p Peer, newVersion uint32, isStartUp bool) {
+func (m *Manager) onSoftwareVersionChanged(p softwareupdate.Peer, newVersion uint32, isStartUp bool) {
 	m.mu.Lock()
 	if isStartUp {
 		if suppressed, ok := m.startUpSuppress[p]; ok {
@@ -1102,7 +951,7 @@ func (m *Manager) onSoftwareVersionChanged(p Peer, newVersion uint32, isStartUp 
 // (SoftwareUpdateManager.ts:1091-1118 at db91886c): an
 // Applying update whose node reports a version below the target over a
 // subscription established after its restart deadline did not apply.
-func (m *Manager) onSubscribedAfterApply(p Peer, n *client.Node) {
+func (m *Manager) onSubscribedAfterApply(p softwareupdate.Peer, n *client.Node) {
 	if st, ok := basicInformation(n); ok {
 		m.subscribedAfterApply(p, st.SoftwareVersion)
 	}
@@ -1114,7 +963,7 @@ func (m *Manager) onSubscribedAfterApply(p Peer, n *client.Node) {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1091-1118 at db91886c
 // (#onSubscribedAfterApply).
-func (m *Manager) subscribedAfterApply(p Peer, version uint32) {
+func (m *Manager) subscribedAfterApply(p softwareupdate.Peer, version uint32) {
 	m.mu.Lock()
 	e := m.entryOfLocked(p)
 	if e == nil || e.phase.state != phaseProgress {
@@ -1160,10 +1009,10 @@ func (m *Manager) failUpdateLocked(e *queueEntry) {
 	}
 	e.phase = &updatePhase{state: phaseQueued}
 	if c := m.consents[p]; c == nil {
-		m.dequeueLocked(e, UpdateFailed, ErrNotApplied)
+		m.dequeueLocked(e, softwareupdate.UpdateFailed, softwareupdate.ErrNotApplied)
 	} else {
 		if c.TargetSoftwareVersion != failed.TargetSoftwareVersion || c.failedAt.IsZero() {
-			m.postOutcomeLocked(UpdateFailed, p, failed, ErrNotApplied)
+			m.postOutcomeLocked(softwareupdate.UpdateFailed, p, failed, softwareupdate.ErrNotApplied)
 		}
 		if c.TargetSoftwareVersion == failed.TargetSoftwareVersion && c.failedAt.IsZero() {
 			c.failedAt = m.clock.Now()
@@ -1246,7 +1095,7 @@ func (m *Manager) expireFailedUpdates(gen uint64) {
 func (m *Manager) completeUpdateLocked(e *queueEntry, completed uint32) {
 	p := e.peer
 	delete(m.known, p)
-	m.dequeueLocked(e, UpdateDone, nil)
+	m.dequeueLocked(e, softwareupdate.UpdateDone, nil)
 	if c := m.consents[p]; c != nil && c.TargetSoftwareVersion <= completed {
 		delete(m.consents, p)
 		m.consentsDirty = true
@@ -1286,7 +1135,7 @@ func (m *Manager) retargetLocked(e *queueEntry) {
 	}
 	c := m.consents[e.peer]
 	if c == nil {
-		m.dequeueLocked(e, UpdateFailed, ErrUpdateCancelled)
+		m.dequeueLocked(e, softwareupdate.UpdateFailed, softwareupdate.ErrUpdateCancelled)
 		return
 	}
 	e.VendorID, e.ProductID = c.VendorID, c.ProductID
@@ -1300,7 +1149,7 @@ func (m *Manager) retargetLocked(e *queueEntry) {
 	m.abortAnnouncementLocked(e)
 	e.phase = &updatePhase{state: phaseQueued}
 	p, t := e.peer, e.Target
-	m.post = append(m.post, func() { m.emit(UpdateEvent{Kind: UpdateQueued, Peer: p, Target: t}) })
+	m.post = append(m.post, func() { m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateQueued, Peer: p, Target: t}) })
 }
 
 // isFailedLocked reports an entry that waits as failed: the update to the
@@ -1319,7 +1168,7 @@ func (m *Manager) isFailedLocked(e *queueEntry) bool {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:517-523 at db91886c
 // (#targetOf).
-func (m *Manager) targetOfLocked(p Peer, vid datatype.VendorID, pid uint16) (uint32, bool) {
+func (m *Manager) targetOfLocked(p softwareupdate.Peer, vid datatype.VendorID, pid uint16) (uint32, bool) {
 	if c := m.consents[p]; c != nil && c.VendorID == vid && c.ProductID == pid {
 		return c.TargetSoftwareVersion, true
 	}
@@ -1333,7 +1182,7 @@ func (m *Manager) targetOfLocked(p Peer, vid datatype.VendorID, pid uint16) (uin
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:525-537 at db91886c
 // (#dequeue).
-func (m *Manager) dequeueLocked(e *queueEntry, kind UpdateEventKind, err error) {
+func (m *Manager) dequeueLocked(e *queueEntry, kind softwareupdate.UpdateEventKind, err error) {
 	m.abortAnnouncementLocked(e)
 	delete(m.startUpSuppress, e.peer)
 	m.queue = slices.DeleteFunc(m.queue, func(x *queueEntry) bool { return x == e })
@@ -1351,38 +1200,29 @@ func (m *Manager) abortAnnouncementLocked(e *queueEntry) {
 	}
 }
 
-// postOutcomeLocked queues [UpdateDone] or [UpdateFailed] of the peer with
-// its hook, emitted once the change ends (#queueEvent,
+// postOutcomeLocked queues [UpdateDone] or [UpdateFailed] of the peer,
+// emitted once the change ends (#queueEvent,
 // SoftwareUpdateManager.ts:563-569 at db91886c).
-func (m *Manager) postOutcomeLocked(kind UpdateEventKind, p Peer, t Target, err error) {
-	hook := m.cfg.OnUpdateFailed
-	if kind == UpdateDone {
-		hook = m.cfg.OnUpdateDone
-	}
+func (m *Manager) postOutcomeLocked(kind softwareupdate.UpdateEventKind, p softwareupdate.Peer, t softwareupdate.Target, err error) {
 	m.post = append(m.post, func() {
-		if hook != nil {
-			hook(p)
-		}
-		m.emit(UpdateEvent{Kind: kind, Peer: p, Target: t, Err: err})
+		m.emit(softwareupdate.UpdateEvent{Kind: kind, Peer: p, Target: t, Err: err})
 	})
 }
 
-// postUpdateAvailableLocked queues updateAvailable of the peer with its
-// hook (requestConsentForUpdate, SoftwareUpdateManager.ts:1252-1259 at
+// postUpdateAvailableLocked queues updateAvailable of the peer
+// (requestConsentForUpdate, SoftwareUpdateManager.ts:1252-1259 at
 // db91886c).
-func (m *Manager) postUpdateAvailableLocked(p Peer, details SoftwareUpdateInfo, t Target) {
-	hook := m.cfg.OnUpdateAvailable
+func (m *Manager) postUpdateAvailableLocked(p softwareupdate.Peer, details softwareupdate.SoftwareUpdateInfo, t softwareupdate.Target) {
 	m.post = append(m.post, func() {
-		if hook != nil {
-			hook(p, details)
-		}
-		m.emit(UpdateEvent{Kind: UpdateAvailable, Peer: p, Target: t, Info: details})
+		m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateAvailable, Peer: p, Target: t, Info: details})
 	})
 }
 
 // postConsentChangedLocked queues [UpdateConsentChanged] (Go-only).
-func (m *Manager) postConsentChangedLocked(p Peer, t Target, consented bool) {
-	m.post = append(m.post, func() { m.emit(UpdateEvent{Kind: UpdateConsentChanged, Peer: p, Target: t, Consented: consented}) })
+func (m *Manager) postConsentChangedLocked(p softwareupdate.Peer, t softwareupdate.Target, consented bool) {
+	m.post = append(m.post, func() {
+		m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateConsentChanged, Peer: p, Target: t, Consented: consented})
+	})
 }
 
 // requestQueueRunLocked has the running change end with a queue run
@@ -1391,7 +1231,7 @@ func (m *Manager) requestQueueRunLocked() { m.queueRunPending = true }
 
 // touchLocked records that a change gave p state (seq, touched). m.mu is
 // held.
-func (m *Manager) touchLocked(p Peer) {
+func (m *Manager) touchLocked(p softwareupdate.Peer) {
 	m.seq++
 	m.touched[p] = m.seq
 }
@@ -1400,12 +1240,12 @@ func (m *Manager) touchLocked(p Peer) {
 // m.mu held again, which peers are gone as of that read: no node has the
 // address, and no change gave the peer state after the read began. m.mu
 // is held on entry and on return.
-func (m *Manager) readPresenceLocked() (gone func(Peer) bool) {
+func (m *Manager) readPresenceLocked() (gone func(softwareupdate.Peer) bool) {
 	snap := m.seq
 	m.mu.Unlock()
 	present := m.presence()
 	m.mu.Lock()
-	return func(p Peer) bool { return !present(p) && m.touched[p] <= snap }
+	return func(p softwareupdate.Peer) bool { return !present(p) && m.touched[p] <= snap }
 }
 
 // unlock ends a change of the manager's state (#mutate,
@@ -1494,18 +1334,17 @@ func (m *Manager) linkAttemptLocked(a *mattercore.OTAUpdateAttempt) *queueEntry 
 // reportAttemptStatusLocked records a status of the attempt and moves the
 // queue entry linked to it: Cancelled resets it for a retry, Applying arms
 // the restart's fast resubscription and reports the update applying once.
-// Every status also reaches [Config].OnStatus. m.mu is held.
+// Every status is also reported as [softwareupdate.UpdateStatus]. m.mu is
+// held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2021-2050 at db91886c
 // (#reportAttemptStatus).
-func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, status Status, applyDelay time.Duration) {
+func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, status softwareupdate.Status, applyDelay time.Duration) {
 	wasApplying := a.Status() == mattercore.OTAUpdateApplying
 	m.attempts.SetStatus(a, status, applyDelay)
 	p := peerOf(a.Peer())
 	version, _ := a.Version()
-	if fn := m.cfg.OnStatus; fn != nil {
-		m.post = append(m.post, func() { fn(p, status, version) })
-	}
+	m.postStatusLocked(p, status, version)
 	if m.suppress {
 		return
 	}
@@ -1543,7 +1382,9 @@ func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, stat
 		// Go-only: the entry's first transfer reports [UpdateTransferStarted].
 		if !e.transferStarted {
 			e.transferStarted = true
-			m.post = append(m.post, func() { m.emit(UpdateEvent{Kind: UpdateTransferStarted, Peer: p, Target: target}) })
+			m.post = append(m.post, func() {
+				m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateTransferStarted, Peer: p, Target: target})
+			})
 		}
 	default:
 		// Any other status only moves the attempt.
@@ -1552,16 +1393,16 @@ func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, stat
 
 // bdxSessionFor is #bdxSessionFor (SoftwareUpdateManager.ts:432-438 at
 // db91886c); nil when no transfer runs.
-func (m *Manager) bdxSessionFor(p Peer) bdxTransfer {
+func (m *Manager) bdxSessionFor(p softwareupdate.Peer) bdxTransfer {
 	return m.bdxSessionWith(p, m.bdxResponder())
 }
 
 // bdxSessionForLocked is bdxSessionFor with m.mu held.
-func (m *Manager) bdxSessionForLocked(p Peer) bdxTransfer {
+func (m *Manager) bdxSessionForLocked(p softwareupdate.Peer) bdxTransfer {
 	return m.bdxSessionWith(p, m.cfg.BDX)
 }
 
-func (m *Manager) bdxSessionWith(p Peer, r *bdx.Responder) bdxTransfer {
+func (m *Manager) bdxSessionWith(p softwareupdate.Peer, r *bdx.Responder) bdxTransfer {
 	if m.bdxSession != nil {
 		return m.bdxSession(p)
 	}
@@ -1615,16 +1456,11 @@ func transferredOf(s bdxTransfer) *uint64 {
 	return &v
 }
 
-// QueuedUpdates is a snapshot of the update queue. A failed update is not
-// listed — updateFailed reported it — until the node retries it on its
-// own; the status is the phase's, stalled for an update underway without
-// activity or a moving transfer.
-//
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:388-430 at db91886c
-// (queuedUpdates).
-func (m *Manager) QueuedUpdates() []PendingUpdate {
+// QueuedUpdates is [controller.SoftwareUpdates].QueuedUpdates, whose documentation states
+// the contract.
+func (m *Manager) QueuedUpdates() []softwareupdate.PendingUpdate {
 	type listed struct {
-		u  PendingUpdate
+		u  softwareupdate.PendingUpdate
 		ph updatePhase
 	}
 	m.mu.Lock()
@@ -1634,7 +1470,7 @@ func (m *Manager) QueuedUpdates() []PendingUpdate {
 			continue
 		}
 		ph := *e.phase
-		u := PendingUpdate{Peer: e.peer, VendorID: e.VendorID, ProductID: e.ProductID, TargetSoftwareVersion: e.TargetSoftwareVersion}
+		u := softwareupdate.PendingUpdate{Peer: e.peer, VendorID: e.VendorID, ProductID: e.ProductID, TargetSoftwareVersion: e.TargetSoftwareVersion}
 		switch ph.state {
 		case phaseProgress:
 			u.LastProgressStatus = ph.status()
@@ -1654,19 +1490,19 @@ func (m *Manager) QueuedUpdates() []PendingUpdate {
 	}
 	m.mu.Unlock()
 	now := m.clock.Now()
-	out := make([]PendingUpdate, 0, len(entries))
+	out := make([]softwareupdate.PendingUpdate, 0, len(entries))
 	for i := range entries {
 		u, ph := entries[i].u, entries[i].ph
 		s := m.bdxSessionFor(u.Peer)
 		switch {
 		case ph.state == phaseQueued:
-			u.Status = PendingQueued
+			u.Status = softwareupdate.PendingQueued
 		case ph.stalled(now) && !isTransferring(&ph, transferredOf(s)):
-			u.Status = PendingStalled
+			u.Status = softwareupdate.PendingStalled
 		default:
-			u.Status = PendingInProgress
+			u.Status = softwareupdate.PendingInProgress
 		}
-		if u.Status == PendingInProgress && s != nil {
+		if u.Status == softwareupdate.PendingInProgress && s != nil {
 			u.BDXTransferred = transferredOf(s)
 			if res, ok := s.Negotiated(); ok && res.Length != nil {
 				l := *res.Length
@@ -1682,7 +1518,7 @@ func (m *Manager) QueuedUpdates() []PendingUpdate {
 // (SoftwareUpdateManager.ts:615-629 at db91886c). Beside it, a
 // query whose ids are not the node's attested ones is logged
 // ([Manager.noteAttestedIdentity]); the answer does not depend on it.
-func (m *Manager) validatePeerDetails(p Peer, version uint32, vid datatype.VendorID, pid uint16) bool {
+func (m *Manager) validatePeerDetails(p softwareupdate.Peer, version uint32, vid datatype.VendorID, pid uint16) bool {
 	if n := m.nodeAt(p); n != nil {
 		m.noteAttestedIdentity(p, n.Record(), vid, pid)
 	}
@@ -1702,7 +1538,7 @@ func (m *Manager) validatePeerDetails(p Peer, version uint32, vid datatype.Vendo
 // declaration lists. A product id the same declaration also lists, other
 // than the attested one, is flagged: the declaration's product list is not
 // kept.
-func (m *Manager) noteAttestedIdentity(p Peer, rec client.Record, vid datatype.VendorID, pid uint16) {
+func (m *Manager) noteAttestedIdentity(p softwareupdate.Peer, rec client.Record, vid datatype.VendorID, pid uint16) {
 	av, ap := rec.AttestedVendorID, rec.AttestedProductID
 	if av == nil || ap == nil || (*av == vid && *ap == pid) {
 		return
@@ -1725,14 +1561,14 @@ func (m *Manager) noteAttestedIdentity(p Peer, rec client.Record, vid datatype.V
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:657-715 at db91886c
 // (updateExistsFor).
-func (m *Manager) UpdateExistsFor(ctx context.Context, p Peer, req provdef.QueryImageRequest) (AvailableDetails, bool) {
+func (m *Manager) UpdateExistsFor(ctx context.Context, p softwareupdate.Peer, req provdef.QueryImageRequest) (softwareupdate.AvailableDetails, bool) {
 	if !m.validatePeerDetails(p, req.SoftwareVersion, req.VendorId, req.ProductId) {
 		m.log.Info("ota.manager.peer_details_mismatch", slog.String("node", peerString(p)))
-		return AvailableDetails{}, false
+		return softwareupdate.AvailableDetails{}, false
 	}
 	candidates := m.storedCandidates(ctx, req.VendorId, req.ProductId, req.SoftwareVersion)
 	if len(candidates) == 0 {
-		return AvailableDetails{}, false
+		return softwareupdate.AvailableDetails{}, false
 	}
 	delegate := m.mayDelegateConsentTo(p, req)
 	m.mu.Lock()
@@ -1740,9 +1576,9 @@ func (m *Manager) UpdateExistsFor(ctx context.Context, p Peer, req provdef.Query
 	m.mu.Unlock()
 	if chosen == nil {
 		m.log.Info("ota.manager.no_candidate", slog.String("node", peerString(p)))
-		return AvailableDetails{}, false
+		return softwareupdate.AvailableDetails{}, false
 	}
-	return AvailableDetails{
+	return softwareupdate.AvailableDetails{
 		NewSoftwareVersion: chosen.SoftwareVersion, NewSoftwareVersionString: chosen.SoftwareVersionString,
 		Filename: chosen.Filename, ConsentRequired: required,
 	}, true
@@ -1754,7 +1590,7 @@ func (m *Manager) UpdateExistsFor(ctx context.Context, p Peer, req provdef.Query
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:698-701 at db91886c
 // (the consented candidate, else the delegated one).
-func (m *Manager) offerOfLocked(p Peer, candidates []StoredImage, vid datatype.VendorID, pid uint16, delegate bool) (*StoredImage, bool) {
+func (m *Manager) offerOfLocked(p softwareupdate.Peer, candidates []softwareupdate.StoredImage, vid datatype.VendorID, pid uint16, delegate bool) (*softwareupdate.StoredImage, bool) {
 	if v, ok := m.targetOfLocked(p, vid, pid); ok {
 		for i := range candidates {
 			if candidates[i].SoftwareVersion == v {
@@ -1775,7 +1611,7 @@ func (m *Manager) offerOfLocked(p Peer, candidates []StoredImage, vid datatype.V
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:638-647 at db91886c
 // (mayDelegateConsentTo).
-func (m *Manager) mayDelegateConsentTo(p Peer, req provdef.QueryImageRequest) bool {
+func (m *Manager) mayDelegateConsentTo(p softwareupdate.Peer, req provdef.QueryImageRequest) bool {
 	if req.RequestorCanConsent == nil || !*req.RequestorCanConsent || !m.cfg.DelegateConsentToRequestor {
 		return false
 	}
@@ -1791,33 +1627,26 @@ func (m *Manager) mayDelegateConsentTo(p Peer, req provdef.QueryImageRequest) bo
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:685-690 at db91886c
 // (updateExistsFor's findApplicable call; #includeNonProductionImages at
 // SoftwareUpdateManager.ts:653-655 at db91886c).
-func (m *Manager) storedCandidates(ctx context.Context, vid datatype.VendorID, pid uint16, version uint32) []StoredImage {
-	return m.cfg.Images.applicable(ctx, vid, pid, version, m.storedModes())
+func (m *Manager) storedCandidates(ctx context.Context, vid datatype.VendorID, pid uint16, version uint32) []softwareupdate.StoredImage {
+	return applicable(m.cfg.Images, ctx, vid, pid, version, m.storedModes())
 }
 
 // storedModes are the modes of the stored images the manager offers, in
 // the check and at QueryImage: prod always, test with AllowTestImages,
 // local with AllowLocalImages.
-func (m *Manager) storedModes() ModeSet {
-	var modes []Mode
+func (m *Manager) storedModes() softwareupdate.ModeSet {
+	var modes []softwareupdate.Mode
 	if m.cfg.AllowTestImages {
-		modes = append(modes, ModeTest)
+		modes = append(modes, softwareupdate.ModeTest)
 	}
 	if m.cfg.AllowLocalImages {
-		modes = append(modes, ModeLocal)
+		modes = append(modes, softwareupdate.ModeLocal)
 	}
-	return StoredModes(modes...)
+	return softwareupdate.StoredModes(modes...)
 }
 
-// CheckForUpdates checks every node for updates, stored images included,
-// and purges the stored images no node needs — checkForUpdates
-// (SoftwareUpdateManager.ts:722-725 at db91886c). It runs under every
-// [CheckPolicy], [CheckOnRequestOnly] included: the host asked.
-// A product whose check failed is logged and passed over, the others are
-// still checked and the purge still runs; the error joins the failures of
-// those products (errors.Join), as [Manager.QueryUpdates] returns them,
-// and is nil only when every product's check succeeded (review II,
-// R2-P6-err-1912).
+// CheckForUpdates is [controller.SoftwareUpdates].CheckForUpdates, whose documentation states
+// the contract.
 func (m *Manager) CheckForUpdates(ctx context.Context) error {
 	return m.checkForUpdates(ctx)
 }
@@ -1854,16 +1683,16 @@ func (m *Manager) cleanupObsoleteUpdates(ctx context.Context) {
 	if len(versions) == 0 && !purgeTest {
 		return
 	}
-	opts := FindOptions{}
+	opts := softwareupdate.FindOptions{}
 	if len(versions) == 0 {
-		opts.Mode = ModeTest
+		opts.Mode = softwareupdate.ModeTest
 	}
 	for _, st := range m.cfg.Images.Find(ctx, opts) {
-		if st.Mode == ModeLocal {
+		if st.Mode == softwareupdate.ModeLocal {
 			continue
 		}
-		if st.Mode == ModeTest && purgeTest {
-			if n, err := m.cfg.Images.Delete(ctx, DeleteOptions{Filename: st.Filename}); err == nil && n > 0 {
+		if st.Mode == softwareupdate.ModeTest && purgeTest {
+			if n, err := m.cfg.Images.Delete(ctx, softwareupdate.DeleteOptions{Filename: st.Filename}); err == nil && n > 0 {
 				m.log.Info("ota.manager.cleaned_test_image", slog.String("file", st.Filename))
 			}
 			continue
@@ -1873,38 +1702,28 @@ func (m *Manager) cleanupObsoleteUpdates(ctx context.Context) {
 			continue
 		}
 		if st.SoftwareVersion <= v {
-			if n, err := m.cfg.Images.Delete(ctx, DeleteOptions{Filename: st.Filename}); err == nil && n > 0 {
+			if n, err := m.cfg.Images.Delete(ctx, softwareupdate.DeleteOptions{Filename: st.Filename}); err == nil && n > 0 {
 				m.log.Info("ota.manager.cleaned_obsolete_image", slog.String("file", st.Filename))
 			}
 		}
 	}
 }
 
-// QueryUpdates checks every node, or only, for updates over the ledgers
-// and — with includeStored — the stored images, and returns the nodes it
-// found one for — queryUpdates (SoftwareUpdateManager.ts:810-870 at
-// db91886c). A check the manager ran (it
-// was not suppressed) ends with an [UpdateCheckFinished] event. A product
-// whose check failed is logged and passed over and the others are still
-// checked: the nodes returned are those of the products that succeeded,
-// and the error joins the failures, one [*ProductCheckError] per product
-// naming its nodes (errors.Join, [ProductCheckErrors]; the event's Err is
-// the same error). It is nil only when every product's check succeeded, so a
-// caller that treats any error as fatal discards the updates found
-// besides (review II, R2-P6-err-1912).
-func (m *Manager) QueryUpdates(ctx context.Context, only *client.Node, includeStored bool) ([]PeerUpdate, error) {
+// QueryUpdates is [controller.SoftwareUpdates].QueryUpdates, whose documentation states
+// the contract.
+func (m *Manager) QueryUpdates(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, error) {
 	return m.queryUpdatesAndReport(ctx, only, includeStored)
 }
 
 // queryUpdatesAndReport is QueryUpdates.
-func (m *Manager) queryUpdatesAndReport(ctx context.Context, only *client.Node, includeStored bool) ([]PeerUpdate, error) {
+func (m *Manager) queryUpdatesAndReport(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, error) {
 	query := m.queryUpdates
 	if m.query != nil {
 		query = m.query
 	}
 	out, ran, failed := query(ctx, only, includeStored)
 	if ran {
-		ev := UpdateEvent{Kind: UpdateCheckFinished, Updates: slices.Clone(out), Err: failed}
+		ev := softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateCheckFinished, Updates: slices.Clone(out), Err: failed}
 		if only != nil {
 			ev.Peer, _ = only.PeerAddress()
 		}
@@ -1916,7 +1735,7 @@ func (m *Manager) queryUpdatesAndReport(ctx context.Context, only *client.Node, 
 // queryUpdates is QueryUpdates; ran is false when the manager was
 // suppressed before the check ended, failed joins the errors of the
 // products whose check failed and was passed over.
-func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeStored bool) (_ []PeerUpdate, ran bool, failed error) {
+func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeStored bool) (_ []softwareupdate.PeerUpdate, ran bool, failed error) {
 	type group struct {
 		vid     datatype.VendorID
 		pid     uint16
@@ -1953,7 +1772,7 @@ func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeSt
 		m.log.Info("ota.manager.no_updatable_nodes")
 		return nil, true, nil
 	}
-	var out []PeerUpdate
+	var out []softwareupdate.PeerUpdate
 	for _, k := range order {
 		if m.suppressed() {
 			return nil, false, nil
@@ -1968,7 +1787,7 @@ func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeSt
 		m.mu.Lock()
 		for _, p := range peers {
 			if info, ok := m.known[p]; ok {
-				out = append(out, PeerUpdate{Peer: p, Info: info})
+				out = append(out, softwareupdate.PeerUpdate{Peer: p, Info: info})
 			}
 		}
 		m.mu.Unlock()
@@ -1989,14 +1808,14 @@ func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeSt
 func (m *Manager) forgetGone() {
 	m.mu.Lock()
 	gone := m.readPresenceLocked()
-	maps.DeleteFunc(m.observed, func(p Peer, _ uint32) bool { return gone(p) })
+	maps.DeleteFunc(m.observed, func(p softwareupdate.Peer, _ uint32) bool { return gone(p) })
 	for _, a := range m.attempts.All() {
 		if gone(peerOf(a.Peer())) {
 			m.attempts.End(a)
 		}
 	}
-	maps.DeleteFunc(m.known, func(p Peer, _ SoftwareUpdateInfo) bool { return gone(p) })
-	maps.DeleteFunc(m.startUpSuppress, func(p Peer, _ datatype.SessionID) bool { return gone(p) })
+	maps.DeleteFunc(m.known, func(p softwareupdate.Peer, _ softwareupdate.SoftwareUpdateInfo) bool { return gone(p) })
+	maps.DeleteFunc(m.startUpSuppress, func(p softwareupdate.Peer, _ datatype.SessionID) bool { return gone(p) })
 	for p, c := range m.consents {
 		if gone(p) {
 			delete(m.consents, p)
@@ -2007,7 +1826,7 @@ func (m *Manager) forgetGone() {
 	for _, e := range slices.Clone(m.queue) {
 		m.dequeueIfGoneLocked(e, gone)
 	}
-	maps.DeleteFunc(m.touched, func(p Peer, _ uint64) bool { return gone(p) })
+	maps.DeleteFunc(m.touched, func(p softwareupdate.Peer, _ uint64) bool { return gone(p) })
 	m.scheduleExpiryLocked()
 	m.unlock()
 }
@@ -2023,8 +1842,8 @@ func (m *Manager) suppressed() bool {
 // product's update is found and made available in the store; a node the
 // manager holds a consent for exactly that version is queued, every other
 // one reported as needing consent.
-func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.VendorID, pid uint16, version uint32, targets []prepared, includeStored bool) ([]Peer, error) {
-	opts := CheckOptions{IncludeStored: includeStored, StoredModes: m.storedModes()}
+func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.VendorID, pid uint16, version uint32, targets []prepared, includeStored bool) ([]softwareupdate.Peer, error) {
+	opts := softwareupdate.CheckOptions{IncludeStored: includeStored, StoredModes: m.storedModes()}
 	if !m.cfg.AllowTestImages {
 		yes := true
 		opts.IsProduction = &yes
@@ -2039,12 +1858,12 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 	if _, err := m.cfg.Images.DownloadUpdate(ctx, info, false); err != nil {
 		return nil, err
 	}
-	details := SoftwareUpdateInfo{
+	details := softwareupdate.SoftwareUpdateInfo{
 		VendorID: datatype.VendorID(info.VendorID), ProductID: info.ProductID, SoftwareVersion: info.SoftwareVersion,
 		SoftwareVersionString: info.SoftwareVersionString, ReleaseNotesURL: info.ReleaseNotesURL,
 		SpecificationVersion: info.SpecificationVersion, Source: info.Source,
 	}
-	peers := make([]Peer, 0, len(targets))
+	peers := make([]softwareupdate.Peer, 0, len(targets))
 	for _, t := range targets {
 		// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:876-938 at b25ed960
 		// (#checkProductForUpdates, its loop :902-935: a node removed during the check is
@@ -2067,7 +1886,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 			m.queueUpdateLocked(t.peer, t.endpoint, vid, pid)
 		}
 		if !ok || target < info.SoftwareVersion {
-			m.postUpdateAvailableLocked(t.peer, details, Target{VendorID: vid, ProductID: pid, TargetSoftwareVersion: info.SoftwareVersion})
+			m.postUpdateAvailableLocked(t.peer, details, softwareupdate.Target{VendorID: vid, ProductID: pid, TargetSoftwareVersion: info.SoftwareVersion})
 		}
 		m.unlock()
 	}
@@ -2082,7 +1901,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1261-1293 at db91886c
 // (#queueUpdate).
-func (m *Manager) queueUpdateLocked(p Peer, endpoint datatype.EndpointNumber, vid datatype.VendorID, pid uint16) *queueEntry {
+func (m *Manager) queueUpdateLocked(p softwareupdate.Peer, endpoint datatype.EndpointNumber, vid datatype.VendorID, pid uint16) *queueEntry {
 	if e := m.entryOfLocked(p); e != nil {
 		e.endpoint = endpoint
 		m.retargetLocked(e)
@@ -2092,7 +1911,7 @@ func (m *Manager) queueUpdateLocked(p Peer, endpoint datatype.EndpointNumber, vi
 		m.queue = append(m.queue, e)
 		m.touchLocked(p)
 		t := e.Target
-		m.post = append(m.post, func() { m.emit(UpdateEvent{Kind: UpdateQueued, Peer: p, Target: t}) })
+		m.post = append(m.post, func() { m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateQueued, Peer: p, Target: t}) })
 	}
 	m.requestQueueRunLocked()
 	return m.entryOfLocked(p)
@@ -2115,7 +1934,7 @@ func (m *Manager) triggerQueuedUpdate() {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1295-1340 at db91886c
 // (#triggerQueuedUpdate).
-func (m *Manager) runQueueLocked(gone func(Peer) bool) {
+func (m *Manager) runQueueLocked(gone func(softwareupdate.Peer) bool) {
 	if m.suppress {
 		return
 	}
@@ -2160,7 +1979,7 @@ func (m *Manager) runQueueLocked(gone func(Peer) bool) {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1342-1353 at db91886c
 // (#dequeueIfGone).
-func (m *Manager) dequeueIfGoneLocked(e *queueEntry, gone func(Peer) bool) bool {
+func (m *Manager) dequeueIfGoneLocked(e *queueEntry, gone func(softwareupdate.Peer) bool) bool {
 	if !gone(e.peer) {
 		return false
 	}
@@ -2212,7 +2031,7 @@ func (m *Manager) queueTick(gen uint64) {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1368-1397 at db91886c
 // (#startAnnouncement).
-func (m *Manager) startAnnouncementLocked(e *queueEntry, gone func(Peer) bool) {
+func (m *Manager) startAnnouncementLocked(e *queueEntry, gone func(softwareupdate.Peer) bool) {
 	if m.suppress || e.phase.state != phaseQueued || m.dequeueIfGoneLocked(e, gone) {
 		return
 	}
@@ -2227,7 +2046,7 @@ func (m *Manager) startAnnouncementLocked(e *queueEntry, gone func(Peer) bool) {
 	}
 	phase := &updatePhase{state: phaseAnnouncing}
 	run := &announcement{}
-	run.timer = m.clock.AfterFunc(ProgressTimeout, func() { run.abort(errAnnouncementTimeout) })
+	run.timer = m.clock.AfterFunc(softwareupdate.ProgressTimeout, func() { run.abort(errAnnouncementTimeout) })
 	e.phase, e.announcement = phase, run
 	m.running[run] = struct{}{}
 	p, endpoint := e.peer, e.endpoint
@@ -2246,7 +2065,7 @@ func (m *Manager) startAnnouncementLocked(e *queueEntry, gone func(Peer) bool) {
 // (#runAnnouncement).
 //
 //nolint:contextcheck // the announcement runs on the manager's lifetime (m.life), as matter.js's on its own abort, not on a caller's context
-func (m *Manager) runAnnouncement(a *announcements, e *queueEntry, phase *updatePhase, run *announcement, p Peer, endpoint datatype.EndpointNumber) {
+func (m *Manager) runAnnouncement(a *announcements, e *queueEntry, phase *updatePhase, run *announcement, p softwareupdate.Peer, endpoint datatype.EndpointNumber) {
 	ctx, cancel := context.WithCancelCause(m.life)
 	run.bind(cancel)
 	err := m.announceTo(ctx, a, p, endpoint)
@@ -2274,12 +2093,12 @@ func (m *Manager) runAnnouncement(a *announcements, e *queueEntry, phase *update
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1417-1444 at db91886c
 // (#announce).
-func (m *Manager) logAnnouncement(ctx context.Context, p Peer, err error) {
+func (m *Manager) logAnnouncement(ctx context.Context, p softwareupdate.Peer, err error) {
 	switch {
 	case err == nil:
 	case ctx.Err() != nil:
 		if errors.Is(context.Cause(ctx), errAnnouncementTimeout) {
-			m.log.Info("ota.manager.announce_unanswered", slog.String("node", peerString(p)), slog.Duration("within", ProgressTimeout))
+			m.log.Info("ota.manager.announce_unanswered", slog.String("node", peerString(p)), slog.Duration("within", softwareupdate.ProgressTimeout))
 		}
 	case errors.Is(err, exchange.ErrSessionClosed) || errors.Is(err, peer.ErrClosed):
 		m.log.Debug("ota.manager.announce_closed", slog.String("node", peerString(p)), slog.Any("err", err))
@@ -2288,27 +2107,10 @@ func (m *Manager) logAnnouncement(ctx context.Context, p Peer, err error) {
 	}
 }
 
-// ForceUpdate replaces the node's consent as [Manager.AddUpdateConsent]
-// does and announces the update at once, also while updates of other
-// nodes are in progress:
-//
-//   - no node has the address: [ErrNoNode]; not applicable for updates:
-//     [ErrNotApplicable]; vendor or product differ: [ErrMismatch] —
-//     nothing changes;
-//   - the node runs the target or a higher version: [ErrNotApplicable];
-//   - a BDX transfer of the node runs for the target: the consent is
-//     replaced, the transfer continues and no announcement starts; one
-//     runs for another or an unknown version: [ErrNotApplicable];
-//   - otherwise the consent is replaced, an update the node was announced
-//     for or follows is reset, and the announcement starts unless one runs.
-//
-// A BDX registration of the node is not cancelled; the next transfer
-// replaces it. That an announcement started is not promised.
-//
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1455-1524 at db91886c
-// (forceUpdate).
-func (m *Manager) ForceUpdate(_ context.Context, p Peer, t Target) error {
-	if err := t.assert(); err != nil {
+// ForceUpdate is [controller.SoftwareUpdates].ForceUpdate, whose documentation states
+// the contract.
+func (m *Manager) ForceUpdate(_ context.Context, p softwareupdate.Peer, t softwareupdate.Target) error {
+	if err := assertTarget(t); err != nil {
 		return err
 	}
 	endpoint, applicable, err := m.otaEndpointFor(p, t)
@@ -2316,11 +2118,11 @@ func (m *Manager) ForceUpdate(_ context.Context, p Peer, t Target) error {
 		return err
 	}
 	if !applicable {
-		return fmt.Errorf("%w: %s", ErrNotApplicable, peerString(p))
+		return fmt.Errorf("%w: %s", softwareupdate.ErrNotApplicable, peerString(p))
 	}
 	running, known := m.softwareVersionOf(p)
 	if known && running >= t.TargetSoftwareVersion {
-		return fmt.Errorf("%w: %s runs version %d, not below the target %d", ErrNotApplicable, peerString(p), running, t.TargetSoftwareVersion)
+		return fmt.Errorf("%w: %s runs version %d, not below the target %d", softwareupdate.ErrNotApplicable, peerString(p), running, t.TargetSoftwareVersion)
 	}
 	m.mu.Lock()
 	gone := m.readPresenceLocked()
@@ -2341,7 +2143,7 @@ func (m *Manager) ForceUpdate(_ context.Context, p Peer, t Target) error {
 			if transferred != nil {
 				what = "version " + strconv.FormatUint(uint64(*transferred), 10)
 			}
-			return fmt.Errorf("%w: %s transfers %s right now, cannot force version %d", ErrNotApplicable, peerString(p), what, t.TargetSoftwareVersion)
+			return fmt.Errorf("%w: %s transfers %s right now, cannot force version %d", softwareupdate.ErrNotApplicable, peerString(p), what, t.TargetSoftwareVersion)
 		}
 		m.log.Info("ota.manager.force_transfers_target", slog.String("node", peerString(p)))
 	}
@@ -2367,7 +2169,7 @@ func (m *Manager) ForceUpdate(_ context.Context, p Peer, t Target) error {
 // transfer (#cancelBdxTransfer, SoftwareUpdateManager.ts:1239-1250 at
 // db91886c), outside m.mu: the
 // closed transfer reports its status back into the manager.
-func (m *Manager) closeTransfer(p Peer) {
+func (m *Manager) closeTransfer(p softwareupdate.Peer) {
 	if m.disableTransfer != nil {
 		_ = m.disableTransfer(p)
 		return
@@ -2382,10 +2184,10 @@ func (m *Manager) closeTransfer(p Peer) {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1526-1536 at db91886c
 // (bdxTransferOptionsFor).
-func (m *Manager) TransferOptionsFor(p Peer) TransferOptions {
+func (m *Manager) TransferOptionsFor(p softwareupdate.Peer) softwareupdate.TransferOptions {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := TransferOptions{AdditionalMrpDelay: m.cfg.BDXAdditionalMrpDelay}
+	out := softwareupdate.TransferOptions{AdditionalMrpDelay: m.cfg.BDXAdditionalMrpDelay}
 	if m.cfg.MaxBDXBlockSize != 0 {
 		b := m.cfg.MaxBDXBlockSize
 		out.MaxBlockSize = &b
@@ -2401,27 +2203,10 @@ func (m *Manager) TransferOptionsFor(p Peer) TransferOptions {
 	return out
 }
 
-// AddUpdateConsent gives the consent to update the node to t's version; a
-// node has one consent:
-//
-//   - no node has the address: [ErrNoNode]; vendor or product of an
-//     applicable node differ: [ErrMismatch] — nothing changes;
-//   - the node runs the target or a higher version: false, nothing stored;
-//   - the node is not applicable for updates: the consent is stored, false;
-//   - otherwise it replaces the node's consent, also a failed one; a queued
-//     update the node does not follow yet takes the version; true when the
-//     node has a queued update afterwards.
-//
-// The update is announced with the next queue slot. A consent given while
-// the node follows an update to another version takes effect when that
-// update ends. With [Config].Consents the consents are kept across a
-// restart (BD-Matter-OTAManager-ConsentsPersist); matter.js keeps them in
-// memory only (SoftwareUpdateManager.ts:1557-1558 at db91886c).
-//
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1538-1567 at db91886c
-// (addUpdateConsent).
-func (m *Manager) AddUpdateConsent(_ context.Context, p Peer, t Target) (bool, error) {
-	if err := t.assert(); err != nil {
+// AddUpdateConsent is [controller.SoftwareUpdates].AddUpdateConsent, whose documentation states
+// the contract.
+func (m *Manager) AddUpdateConsent(_ context.Context, p softwareupdate.Peer, t softwareupdate.Target) (bool, error) {
+	if err := assertTarget(t); err != nil {
 		return false, err
 	}
 	endpoint, applicable, err := m.otaEndpointFor(p, t)
@@ -2444,7 +2229,7 @@ func (m *Manager) AddUpdateConsent(_ context.Context, p Peer, t Target) (bool, e
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1590-1625 at db91886c
 // (#storeConsent).
-func (m *Manager) storeConsentLocked(p Peer, t Target, endpoint datatype.EndpointNumber, applicable bool, running uint32, known bool) *queueEntry {
+func (m *Manager) storeConsentLocked(p softwareupdate.Peer, t softwareupdate.Target, endpoint datatype.EndpointNumber, applicable bool, running uint32, known bool) *queueEntry {
 	if known && t.TargetSoftwareVersion <= running {
 		m.log.Info("ota.manager.consent_not_above_running", slog.String("node", peerString(p)),
 			slog.Uint64("running", uint64(running)), slog.Uint64("target", uint64(t.TargetSoftwareVersion)))
@@ -2465,39 +2250,18 @@ func (m *Manager) storeConsentLocked(p Peer, t Target, endpoint datatype.Endpoin
 	return m.queueUpdateLocked(p, endpoint, t.VendorID, t.ProductID)
 }
 
-// HasConsent reports a consent of the node, for version when it is not 0;
-// a failed update keeps its consent for 24 hours.
-//
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1627-1637 at db91886c
-// (hasConsent).
-func (m *Manager) HasConsent(p Peer, version uint32) bool {
+// HasConsent is [controller.SoftwareUpdates].HasConsent, whose documentation states
+// the contract.
+func (m *Manager) HasConsent(p softwareupdate.Peer, version uint32) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c := m.consents[p]
 	return c != nil && (version == 0 || c.TargetSoftwareVersion == version)
 }
 
-// RemoveConsent removes the node's consent for version, or for any
-// version when it is 0. The node's offers of the version (of any, for 0)
-// lose their apply right, so an ApplyUpdateRequest under their token is
-// refused unless the update already applies, and its queries that made no
-// offer yet end, answered NotAvailable. The queued update to a removed
-// version:
-//
-//   - applies: continues, it can no longer be stopped;
-//   - was announced or is followed by the node: leaves the queue with
-//     updateFailed ([ErrUpdateCancelled]), its BDX transfer cancelled;
-//   - is queued or announcing: leaves with updateFailed, its announcement
-//     aborted.
-//
-// updateFailed is not reported again for an update whose failure it
-// reported. For 0, a transfer of the node is cancelled in every case but an
-// applying update. A consent left after an update was cancelled with its
-// transfer is queued again.
-//
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1639-1723 at db91886c
-// (removeConsent).
-func (m *Manager) RemoveConsent(p Peer, version uint32) {
+// RemoveConsent is [controller.SoftwareUpdates].RemoveConsent, whose documentation states
+// the contract.
+func (m *Manager) RemoveConsent(p softwareupdate.Peer, version uint32) {
 	removesAll := version == 0
 	m.mu.Lock()
 	m.rememberRemovedLocked(p, version)
@@ -2530,7 +2294,7 @@ func (m *Manager) RemoveConsent(p Peer, version uint32) {
 		if reportedFailed {
 			m.dequeueLocked(e, 0, nil)
 		} else {
-			m.dequeueLocked(e, UpdateFailed, ErrUpdateCancelled)
+			m.dequeueLocked(e, softwareupdate.UpdateFailed, softwareupdate.ErrUpdateCancelled)
 		}
 		m.requestQueueRunLocked()
 		cancelTransfer = removesAll || underway
@@ -2565,7 +2329,7 @@ func (m *Manager) RemoveConsent(p Peer, version uint32) {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:312-342 at db91886c
 // (#forgetPeer).
-func (m *Manager) NodeDeleted(p Peer) {
+func (m *Manager) NodeDeleted(p softwareupdate.Peer) {
 	m.mu.Lock()
 	if m.suppress {
 		m.rememberRemovedLocked(p, 0)
@@ -2599,16 +2363,15 @@ func (m *Manager) NodeDeleted(p Peer) {
 // the attempt of the token ends Done, linked to the node's queued update
 // first; the update is done at or above its target, retried below it when
 // it followed that attempt, and left as it is otherwise. Every
-// NotifyUpdateApplied reaches [Config].OnStatus as Done with the version.
+// NotifyUpdateApplied is reported as [softwareupdate.UpdateStatus] Done
+// with the version.
 // m.mu is held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1958-2004 at db91886c
 // (updateApplied, #updateApplied).
 func (m *Manager) updateAppliedLocked(op mattercore.OTAPeer, token []byte, softwareVersion uint32) {
 	p := peerOf(op)
-	if fn := m.cfg.OnStatus; fn != nil {
-		m.post = append(m.post, func() { fn(p, mattercore.OTAUpdateDone, softwareVersion) })
-	}
+	m.postStatusLocked(p, mattercore.OTAUpdateDone, softwareVersion)
 	var linked *queueEntry
 	if a := m.attempts.Find(op, token); a != nil && !m.suppress {
 		linked = m.linkAttemptLocked(a)
@@ -2634,14 +2397,18 @@ func (m *Manager) updateAppliedLocked(op mattercore.OTAPeer, token []byte, softw
 	}
 }
 
-// postApplyingLocked queues [UpdateApplying] of the peer with its hook.
-func (m *Manager) postApplyingLocked(p Peer, t Target) {
-	applying := m.cfg.OnUpdateApplying
+// postStatusLocked queues [softwareupdate.UpdateStatus] of the peer: a
+// status the provider reported, at the update's version (Go-only).
+func (m *Manager) postStatusLocked(p softwareupdate.Peer, status softwareupdate.Status, version uint32) {
 	m.post = append(m.post, func() {
-		if applying != nil {
-			applying(p)
-		}
-		m.emit(UpdateEvent{Kind: UpdateApplying, Peer: p, Target: t})
+		m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateStatus, Peer: p, Status: status, Version: version})
+	})
+}
+
+// postApplyingLocked queues [UpdateApplying] of the peer.
+func (m *Manager) postApplyingLocked(p softwareupdate.Peer, t softwareupdate.Target) {
+	m.post = append(m.post, func() {
+		m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateApplying, Peer: p, Target: t})
 	})
 }
 
@@ -2655,7 +2422,7 @@ func (m *Manager) postApplyingLocked(p Peer, t Target) {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2091-2125 at db91886c
 // (dropUndeliverableUpdate).
-func (m *Manager) dropUndeliverableUpdate(p Peer, reported uint32) {
+func (m *Manager) dropUndeliverableUpdate(p softwareupdate.Peer, reported uint32) {
 	cached, known := m.softwareVersionOf(p)
 	m.mu.Lock()
 	e := m.entryOfLocked(p)
@@ -2669,6 +2436,6 @@ func (m *Manager) dropUndeliverableUpdate(p Peer, reported uint32) {
 	m.unlock()
 }
 
-func peerString(p Peer) string {
+func peerString(p softwareupdate.Peer) string {
 	return "@" + strconv.Itoa(int(p.FabricIndex)) + ":" + strconv.FormatUint(uint64(p.NodeID), 16)
 }

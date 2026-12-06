@@ -21,7 +21,12 @@ type updateEvents struct {
 	events []softwareupdate.UpdateEvent
 }
 
+// add records ev; the statuses the provider reports (UpdateStatus) are
+// left to the cases that count them (otaRig.record).
 func (u *updateEvents) add(ev softwareupdate.UpdateEvent) {
+	if ev.Kind == softwareupdate.UpdateStatus {
+		return
+	}
 	u.mu.Lock()
 	u.events = append(u.events, ev)
 	u.mu.Unlock()

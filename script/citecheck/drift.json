@@ -2478,8 +2478,35 @@
     "occurrences": 4
   },
   {
+    "file": "controller/internal/updates/manager_parity_matterjs_test.go",
+    "line": 158,
+    "citation": "OtaTest.ts:1660-1691",
+    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
+    "identifier": "queuedUpdates",
+    "nearest": 1637,
+    "occurrences": 19
+  },
+  {
+    "file": "controller/internal/updates/manager_parity_matterjs_test.go",
+    "line": 187,
+    "citation": "OtaTest.ts:1693-1752",
+    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
+    "identifier": "#onSoftwareVersionChanged",
+    "nearest": 3076,
+    "occurrences": 2
+  },
+  {
+    "file": "controller/internal/updates/manager_parity_matterjs_test.go",
+    "line": 296,
+    "citation": "OtaTest.ts:2772-2817",
+    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
+    "identifier": "#cleanupObsoleteUpdates",
+    "nearest": 3230,
+    "occurrences": 1
+  },
+  {
     "file": "controller/ota_observe_test.go",
-    "line": 90,
+    "line": 95,
     "citation": "SoftwareUpdateManager.ts:1217-1232",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "identifier": "removeConsent",
@@ -2539,33 +2566,6 @@
     "identifier": "#verifyUpdate",
     "nearest": 595,
     "occurrences": 3
-  },
-  {
-    "file": "controller/softwareupdate/manager_parity_matterjs_test.go",
-    "line": 154,
-    "citation": "OtaTest.ts:1660-1691",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "queuedUpdates",
-    "nearest": 1637,
-    "occurrences": 19
-  },
-  {
-    "file": "controller/softwareupdate/manager_parity_matterjs_test.go",
-    "line": 183,
-    "citation": "OtaTest.ts:1693-1752",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "#onSoftwareVersionChanged",
-    "nearest": 3076,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/softwareupdate/manager_parity_matterjs_test.go",
-    "line": 290,
-    "citation": "OtaTest.ts:2772-2817",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "#cleanupObsoleteUpdates",
-    "nearest": 3230,
-    "occurrences": 1
   },
   {
     "file": "dcl/ota_test.go",

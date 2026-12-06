@@ -234,7 +234,7 @@ of each:
 | `camera` | a WebRTC signal the controller's requestor refused (a node's command for a session it does not hold, answered NOT_FOUND); Offer and Answer as warnings | "The controller refused node 5C50D14E724B52F1's WebRTC answer for session 3: no such session." |
 
 The host's own observers — `PairOptions.Progress`, the registry's
-`OnNode…`, `OTAConfig.OnStatus`, `Controller.OnCameraSignal` — still run,
+`OnNode…`, `SoftwareUpdates().Observe`, `Controller.OnCameraSignal` — still run,
 after the trace recorded the event.
 
 **Findings.** `Controller.DiagnoseMDNS()` returns `[]mdns.Finding`:

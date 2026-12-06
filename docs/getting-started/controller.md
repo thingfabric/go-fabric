@@ -931,8 +931,8 @@ are nil.
 ### OTA push
 
 `controller.Config.OTA` (`controller.OTAConfig`) runs matter.js's
-software-update manager: `Controller.SoftwareUpdates()` is a
-`softwareupdate.Manager` — `AddUpdateConsent` queues a node's update and
+software-update manager: `Controller.SoftwareUpdates()` is its facade,
+`controller.SoftwareUpdates` — `AddUpdateConsent` queues a node's update and
 announces the provider to it, `ForceUpdate` announces at once,
 `RemoveConsent` cancels, `QueryUpdates` and `CheckForUpdates` look for
 updates in the `softwareupdate.Images` store and the DCL ledgers (a product
@@ -961,7 +961,7 @@ as `UpdateConsentChanged`. `Controller.Erase` removes them with the rest
 of the database. A node commissioned again is a new peer and gets no
 consent of the old one.
 
-`Manager.Observe(fn)` reports the manager's state as it moves, as a
+`SoftwareUpdates().Observe(fn)` reports the manager's state as it moves, as a
 `softwareupdate.UpdateEvent` with the peer, the target and, where it
 applies, an error. `UpdateAvailable`, `UpdateApplying`, `UpdateDone` and
 `UpdateFailed` are matter.js's `updateAvailable`, `updateApplying`,
@@ -969,12 +969,14 @@ applies, an error. `UpdateAvailable`, `UpdateApplying`, `UpdateDone` and
 restored at the start, removed or expired, or dropped with its node), `UpdateCheckFinished` (a check's end, with the nodes it
 found an update for), `UpdateQueued` (an update entered the queue) and
 `UpdateTransferStarted` (the node began downloading it, once per update,
-not again for a retry) are this module's own. One update reports queued,
+not again for a retry) and `UpdateStatus` (each status the provider
+reports, with the attempt's version) are this module's own. One update reports queued,
 transfer started, applying, then done or failed. A failed update carries
 `ErrNotApplied` or `ErrUpdateCancelled`. Events arrive in order on a
 goroutine of the manager's that holds none of its locks, so `fn` may call
-back into the manager. The returned function unsubscribes and is
-idempotent. The `OTAConfig.OnUpdate…` callbacks remain.
+back into the manager and may close the controller; a panicking `fn` is
+logged and the others run. The returned function unsubscribes and is
+idempotent. The controller's diagnostic trace observes first.
 
 The queue follows matter.js's phases: an update is queued, announcing,
 announced or in progress; a failed update stays queued. An announcement the node does not answer is aborted
@@ -990,7 +992,7 @@ same stored images: production ones always, test-net ones with
 two switches are independent — `AllowTestImages` alone no longer offers a
 local image; matter.js's `allowTestOtaImages` is both of them on.
 
-*Source: `controller/softwareupdate/manager.go` (`updatePhase`, `unlock`, `runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
+*Source: `controller/internal/updates/manager.go` (`updatePhase`, `unlock`, `runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
 
 ```go
 images := softwareupdate.NewImages(softwareupdate.ImagesConfig{})

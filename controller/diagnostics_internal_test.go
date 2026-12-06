@@ -146,13 +146,14 @@ func TestTraceConnectionStates(t *testing.T) {
 }
 
 // TestTraceOTAStatus: a status enters the trace — Cancelled as a warning
-// — and the host's hook runs after.
+// — and the manager's other events do not.
 func TestTraceOTAStatus(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()
-	var host int
-	on := c.traceOTAStatus(func(softwareupdate.Peer, softwareupdate.Status, uint32) { host++ })
 	p := softwareupdate.Peer{FabricIndex: 1, NodeID: 0x55}
+	on := func(p softwareupdate.Peer, s softwareupdate.Status, v uint32) {
+		c.traceOTAStatus(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateStatus, Peer: p, Status: s, Version: v})
+	}
 	on(p, mattercore.OTAUpdateDownloading, 2)
 	if e := only(t, c); e.Kind != diagevent.KindOTA || e.Severity != diagevent.SeverityInfo ||
 		e.Message != "Node 0000000000000055's software update is Downloading (version 2)." || e.Detail["status"] != "Downloading" || e.Detail["version"] != "2" {
@@ -162,9 +163,10 @@ func TestTraceOTAStatus(t *testing.T) {
 	if e := c.DiagnosticEvents()[0]; e.Severity != diagevent.SeverityWarning {
 		t.Fatalf("a cancelled update %+v", e)
 	}
-	c.traceOTAStatus(nil)(p, mattercore.OTAUpdateDone, 3)
-	if host != 2 || len(c.DiagnosticEvents()) != 3 {
-		t.Fatalf("host %d, events %d", host, len(c.DiagnosticEvents()))
+	c.traceOTAStatus(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateDone, Peer: p})
+	on(p, mattercore.OTAUpdateDone, 3)
+	if len(c.DiagnosticEvents()) != 3 {
+		t.Fatalf("events %d, want the three statuses", len(c.DiagnosticEvents()))
 	}
 }
 

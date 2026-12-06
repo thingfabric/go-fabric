@@ -62,13 +62,3 @@ func ProductCheckErrors(err error) []*ProductCheckError {
 	walk(err)
 	return out
 }
-
-// productCheckFailed is the [ProductCheckError] of a product whose check
-// for targets failed with err.
-func productCheckFailed(vid datatype.VendorID, pid uint16, version uint32, targets []prepared, err error) error {
-	pe := &ProductCheckError{VendorID: vid, ProductID: pid, SoftwareVersion: version, Err: err}
-	for _, t := range targets {
-		pe.Peers = append(pe.Peers, t.peer)
-	}
-	return pe
-}

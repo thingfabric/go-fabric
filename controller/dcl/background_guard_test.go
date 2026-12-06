@@ -15,7 +15,7 @@ import (
 // TestBackgroundContextsAreNamed (review II, R2-P6-conc-1906,
 // R2-P6-conc-1907) is the standing guard of the class "work a Close cannot
 // cancel": every context.Background() in controller/dcl,
-// controller/softwareupdate and dcl (where the ledger client moved, review
+// controller/softwareupdate, controller/internal/updates and dcl (where the ledger client moved, review
 // II, decision 553) is listed here by file and function, with the
 // reason it is not a caller's or the service's life. Periodic work runs
 // under the context its Close cancels; a new Background joins the list
@@ -26,17 +26,17 @@ func TestBackgroundContextsAreNamed(t *testing.T) {
 		"dcl/certstore.go OpenCertificateStore":     "the root of the periodic context Close cancels",
 		"dcl/certstore.go Close":                    "Close waits for an update in flight after it cancelled the periodic one",
 		"ledger/vendorinfo.go NewVendorInfoService": "the root of the periodic context Close cancels",
-		"softwareupdate/manager.go New":             "the root of the manager's life Close cancels",
+		"updates/manager.go New":                    "the root of the manager's life Close cancels",
 	}
 	seen := map[string]bool{}
 	fset := token.NewFileSet()
-	for _, dir := range []string{".", "../softwareupdate", "../../dcl"} {
+	for _, dir := range []string{".", "../softwareupdate", "../internal/updates", "../../dcl"} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		// "ledger" is package dcl at the module root, "dcl" this one.
-		pkg := map[string]string{".": "dcl", "../softwareupdate": "softwareupdate", "../../dcl": "ledger"}[dir]
+		pkg := map[string]string{".": "dcl", "../softwareupdate": "softwareupdate", "../internal/updates": "updates", "../../dcl": "ledger"}[dir]
 		for _, name := range files {
 			if strings.HasSuffix(name, "_test.go") {
 				continue

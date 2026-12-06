@@ -49,12 +49,6 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 	done := make(chan struct{}, 1)
 	ccfg := site.ControllerConfig(fabrictest.ControllerOptions{OTA: &controller.OTAConfig{
 		Images: images, AllowLocalImages: true,
-		OnUpdateDone: func(softwareupdate.Peer) {
-			select {
-			case done <- struct{}{}:
-			default:
-			}
-		},
 	}})
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -63,6 +57,15 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = site.Run(context.Background(), c.Close) })
+	t.Cleanup(c.SoftwareUpdates().Observe(func(ev softwareupdate.UpdateEvent) {
+		if ev.Kind != softwareupdate.UpdateDone {
+			return
+		}
+		select {
+		case done <- struct{}{}:
+		default:
+		}
+	}))
 	code, err := setup.ManualCode(discriminator, passcode)
 	if err != nil {
 		t.Fatal(err)

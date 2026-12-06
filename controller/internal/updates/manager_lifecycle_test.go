@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package softwareupdate
+package updates
 
 import (
 	"context"
@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
 // lineRecorder keeps the messages of the lines logged.
@@ -57,7 +58,7 @@ func (l *lineRecorder) has(msg string) bool {
 func startedManager(t *testing.T, log *slog.Logger, check func(ctx context.Context) error) (*Manager, *clocktest.Fake) {
 	t.Helper()
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	m, err := New(Config{Registry: &client.Registry{}, Images: NewImages(ImagesConfig{}), Clock: clk, Logger: log})
+	m, err := New(Config{Registry: &client.Registry{}, Images: softwareupdate.NewImages(softwareupdate.ImagesConfig{}), Clock: clk, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,15 +126,15 @@ func TestManagerInitialCheckReportsItsFailures(t *testing.T) {
 func TestManagerForgetsNodesThatLeft(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
-	gone := Peer{FabricIndex: 1, NodeID: 0x22}
+	gone := softwareupdate.Peer{FabricIndex: 1, NodeID: 0x22}
 	r.queue(2, nil) // testPeer: queued
 	r.m.mu.Lock()
-	for _, p := range []Peer{gone, testPeer} {
+	for _, p := range []softwareupdate.Peer{gone, testPeer} {
 		r.m.observed[p] = 1
-		r.m.known[p] = SoftwareUpdateInfo{}
+		r.m.known[p] = softwareupdate.SoftwareUpdateInfo{}
 		r.m.startUpSuppress[p] = 7
 	}
-	r.m.consents[gone] = &consent{Target: Target{TargetSoftwareVersion: 2}, peer: gone}
+	r.m.consents[gone] = &consent{Target: softwareupdate.Target{TargetSoftwareVersion: 2}, peer: gone}
 	r.m.mu.Unlock()
 	if err := r.m.CheckForUpdates(context.Background()); err != nil {
 		t.Fatal(err)
@@ -230,8 +231,8 @@ func TestQueryUpdatesReturnsTheProductFailures(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
 	first, second := errors.New("product fff1-8000 failed"), errors.New("product fff1-8001 failed")
-	found := []PeerUpdate{{Peer: testPeer}}
-	r.m.query = func(context.Context, *client.Node, bool) ([]PeerUpdate, bool, error) {
+	found := []softwareupdate.PeerUpdate{{Peer: testPeer}}
+	r.m.query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
 		return found, true, errors.Join(first, second)
 	}
 	got, err := r.m.QueryUpdates(context.Background(), nil, true)
@@ -241,7 +242,9 @@ func TestQueryUpdatesReturnsTheProductFailures(t *testing.T) {
 	if err := r.m.CheckForUpdates(context.Background()); !errors.Is(err, first) || !errors.Is(err, second) {
 		t.Fatalf("CheckForUpdates = %v; want both failures", err)
 	}
-	r.m.query = func(context.Context, *client.Node, bool) ([]PeerUpdate, bool, error) { return found, true, nil }
+	r.m.query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
+		return found, true, nil
+	}
 	if _, err := r.m.QueryUpdates(context.Background(), nil, true); err != nil {
 		t.Fatalf("QueryUpdates with every product checked: %v", err)
 	}
@@ -256,15 +259,15 @@ func TestQueryUpdatesReturnsTheProductFailures(t *testing.T) {
 func TestManagerNodeDeleted(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
-	other := Peer{FabricIndex: 1, NodeID: 0x22}
+	other := softwareupdate.Peer{FabricIndex: 1, NodeID: 0x22}
 	r.queue(2, statusPtr(mattercore.OTAUpdateDownloading))
 	r.m.mu.Lock()
-	for _, p := range []Peer{testPeer, other} {
+	for _, p := range []softwareupdate.Peer{testPeer, other} {
 		r.m.observed[p] = 1
-		r.m.known[p] = SoftwareUpdateInfo{}
+		r.m.known[p] = softwareupdate.SoftwareUpdateInfo{}
 		r.m.startUpSuppress[p] = 7
 	}
-	r.m.consents[other] = &consent{Target: Target{TargetSoftwareVersion: 3}, peer: other}
+	r.m.consents[other] = &consent{Target: softwareupdate.Target{TargetSoftwareVersion: 3}, peer: other}
 	r.m.mu.Unlock()
 
 	r.setNode(true, nil) // the registry removed it before its Deleted hook
@@ -287,7 +290,7 @@ func TestManagerNodeDeleted(t *testing.T) {
 	if !otherKept || !r.m.HasConsent(other, 3) {
 		t.Fatal("another node's state went with it")
 	}
-	r.m.NodeDeleted(Peer{FabricIndex: 9, NodeID: 9}) // never seen: no effect, no panic
+	r.m.NodeDeleted(softwareupdate.Peer{FabricIndex: 9, NodeID: 9}) // never seen: no effect, no panic
 }
 
 // TestManagerNodeDeletedDisarmsWithoutAQueuedUpdate (review II,
@@ -303,7 +306,7 @@ func TestManagerNodeDeletedDisarmsWithoutAQueuedUpdate(t *testing.T) {
 		ClosePeerSessionsRegisteredBefore: func(exchange.PeerAddress, peer.ArmerSession) {}, CloseSubscriptions: func(exchange.PeerAddress) {},
 		Logger: slog.New(slog.DiscardHandler),
 	})
-	m, err := New(Config{Registry: &client.Registry{}, Images: NewImages(ImagesConfig{}), Clock: clk, Armer: armer, Logger: slog.New(slog.DiscardHandler)})
+	m, err := New(Config{Registry: &client.Registry{}, Images: softwareupdate.NewImages(softwareupdate.ImagesConfig{}), Clock: clk, Armer: armer, Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

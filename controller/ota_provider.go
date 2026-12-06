@@ -15,7 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
-	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -51,7 +51,7 @@ type otaProvider struct {
 // over the update manager's ports — image source, consent, the update
 // manager and the apply delay — with the manager's scripted commands in front of it, as
 // node/controllernode wrapped them for the own node.
-func (c *Controller) newOTAProvider(ctx context.Context, mgr *softwareupdate.Manager, bdxDelay *time.Duration) (*otaProvider, error) {
+func (c *Controller) newOTAProvider(ctx context.Context, mgr *updates.Manager, bdxDelay *time.Duration) (*otaProvider, error) {
 	p := mgr.ProviderConfig()
 	responder := bdx.NewResponder(c.log)
 	responder.SetClock(c.clock)
@@ -158,10 +158,10 @@ func (e *bdxExchange) Close() error {
 var _ bdx.ReceiveNotifier = (*bdxExchange)(nil)
 
 // wrapProviderCommands puts the manager's scripted commands
-// ([softwareupdate.ProviderCommands]) in front of the provider's own
+// (updates.ProviderCommands) in front of the provider's own
 // handlers: a script answers for the requestor it is written for, the
 // provider for every other. The returned function restores the handlers.
-func wrapProviderCommands(p *mattercore.OTAProvider, cmds *softwareupdate.ProviderCommands) (restore func()) {
+func wrapProviderCommands(p *mattercore.OTAProvider, cmds *updates.ProviderCommands) (restore func()) {
 	if p == nil || cmds == nil {
 		return func() {}
 	}

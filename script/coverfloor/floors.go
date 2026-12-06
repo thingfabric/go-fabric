@@ -126,9 +126,15 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/dcl", min: 90},       // review II run 3 (R3-api-3780): 90.8 when the ledger client moved here from controller/dcl
 	{
 		pkg: "thingfabric.dev/go-fabric/controller/softwareupdate",
-		min: 81,
-		why: "brief CM §1: measured 29.4; review 2026-11 W6-test-05: 40.3; phase 29a-2 (the scripted provider, script_parity_matterjs_test.go): 44.2; phase 32 (the image store and BDX liveness ports): 54.9; review II 5b (the blob streamer and the attested-identity line): 57.9; review II 6b dcl (writers per name, header read, the manager's life): 63.1; pin lift b25ed960 P4b-C (the update attempts driven through the provider, provider_attempts_parity_matterjs_test.go): 68.8; P4b-C2 and P4b-REG (the delegation switch, the StartUp table): 71.5; pin lift b25ed960 P5-A and P5-A2 (the queue phases, the OtaTest ports, the stored-image selection): 78.5-78.7 over three runs; issues 705-708 and their review (consent persistence, StoreFrom, CheckPolicy, ModeSet): 81.1. The manager runs against a controller and a device: its end-to-end and OtaTest cases are the controller package's (controller:TestOTA*), which a per-package profile does not count; the package's own tests set the queue's state as matter.js's do",
+		min: 83,
+		why: "wave v0.36.0 C2 (E16, decision C-O6): the update manager moved to controller/internal/updates; what stays is the image store and the values, 83.7 when the manager left",
 	},
+	{
+		pkg: "thingfabric.dev/go-fabric/controller/internal/updates",
+		min: 77,
+		why: "wave v0.36.0 C2 (E16, decision C-O6): the update manager of controller/softwareupdate, 77.4 when it moved here. Its history there: brief CM §1: measured 29.4; review 2026-11 W6-test-05: 40.3; phase 29a-2 (the scripted provider, script_parity_matterjs_test.go): 44.2; phase 32 (the image store and BDX liveness ports): 54.9; review II 5b (the blob streamer and the attested-identity line): 57.9; review II 6b dcl (writers per name, header read, the manager's life): 63.1; pin lift b25ed960 P4b-C (the update attempts driven through the provider, provider_attempts_parity_matterjs_test.go): 68.8; P4b-C2 and P4b-REG (the delegation switch, the StartUp table): 71.5; pin lift b25ed960 P5-A and P5-A2 (the queue phases, the OtaTest ports, the stored-image selection): 78.5-78.7 over three runs; issues 705-708 and their review (consent persistence, StoreFrom, CheckPolicy, ModeSet): 81.1. The manager runs against a controller and a device: its end-to-end and OtaTest cases are the controller package's (controller:TestOTA*), which a per-package profile does not count; the package's own tests set the queue's state as matter.js's do",
+	},
+	{pkg: "thingfabric.dev/go-fabric/controller/internal/updateseam", min: 0, unmeasurable: true, why: "declaration-only seam: function variables controller/softwareupdate installs from its init, controller/internal/updates reads at its initialisation (wave v0.36.0 C2)"},
 	{pkg: "thingfabric.dev/go-fabric/controller/dcl/snapshot", min: 83},
 	{pkg: "thingfabric.dev/go-fabric/controller/topology", min: 95},
 	// 94.9-95.3 over six local runs, 94.8 in CI: eleven one-statement
@@ -281,6 +287,7 @@ var floors = []packageFloor{
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionseam", min: 0, unmeasurable: true, why: "function variables only: secure/operational installs them, node and the module's test fixtures call them (review II, decisions 159, 160)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/specseam", min: 0, unmeasurable: true, why: "declaration-only seam: a function variable cluster/specserver installs from its init, the camera servers call it (PR 1 review M1, decision 682)"},
+	{pkg: "thingfabric.dev/go-fabric/internal/controllerseam", min: 0, unmeasurable: true, why: "declaration-only test seam: the OTA script types and the hook package controller installs from its init (wave v0.36.0 C2)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/vocabseam", min: 0, unmeasurable: true, why: "declaration-only seam: function variables cluster/spec installs from its init, cluster/specserver reads at its initialisation (ADR 0033 decision 6)"},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/surfaceseam",

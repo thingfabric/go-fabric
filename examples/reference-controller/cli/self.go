@@ -31,20 +31,12 @@ var selfHooks struct {
 	started func(nodeID datatype.NodeID, addr *net.UDPAddr)
 }
 
-// otaConfig is the OTA push the stack runs with: the image store and the
-// serving command's status observer.
+// otaConfig is the OTA push the stack runs with: the image store. The
+// serving command observes the statuses (SoftwareUpdates.Observe).
 func (s *stack) otaConfig() *controller.OTAConfig {
 	s.images = softwareupdate.NewImages(softwareupdate.ImagesConfig{Logger: s.e.log})
 	return &controller.OTAConfig{
 		Images: s.images, AllowLocalImages: true,
-		OnStatus: func(p softwareupdate.Peer, st softwareupdate.Status, v uint32) {
-			s.statusMu.Lock()
-			f := s.onStatus
-			s.statusMu.Unlock()
-			if f != nil {
-				f(p, st, v)
-			}
-		},
 	}
 }
 
