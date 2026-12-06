@@ -186,23 +186,26 @@ settings of the host's own.
 
 ## `mdns`
 
-**Gives.** The advertisers (`mdns.Responder`, `mdns.Noop`),
-`mdns.Diagnose`, the optional interface `mdns.Enabled`.
+**Gives.** The advertisers (`mdns.Responder`, `mdns.Noop`) and
+`mdns.Diagnose`; the `mdns.Advertiser` contract carries `Enabled`, the
+broadcast events and `Err`.
 
 **When.** A host with its own advertiser — another mDNS stack on the
 machine, a test spy — sets `Config.Advertiser`.
 
 **Costs.** A host's advertiser replaces the node's: the subtype records
 (the `_L<discriminator>._sub` answers commissioners filtering by
-discriminator need), the broadcast schedule, the clock the node hands it,
-the end of the operational broadcast at a CASE connection and the on-demand
-announcement work only if the host's advertiser provides them (`SetClock`,
-`ServiceConnected`, `TriggerReannounce`; the bridge's session-teardown,
-subscription-end and retransmission events take `ServiceDisconnected` and
-`ServiceRetransmission`, for the session's fabric's operational service
-only). `Node.Stop` closes it either way.
+discriminator need), the broadcast schedule and the clock the node hands it
+(`SetClock`, which only `mdns.Responder` takes) are the host's. The
+broadcast events are the contract's: the node calls `ServiceConnected` at
+a CASE connection and `TriggerReannounce` on demand, the bridge's
+session-teardown, subscription-end and retransmission events call
+`ServiceDisconnected` and `ServiceRetransmission` for the session's
+fabric's operational service only, and `Node.DiagnoseMDNS` reports a
+non-nil `Err`. A wrapper that embeds the advertiser it decorates forwards
+all of them. `Node.Stop` closes it either way.
 
-*Source: `node/mdns.go`, `node/node.go` (`New`: `SetClock`), `node/reannounce.go`, `mdns/advertiser.go`, `mdns/responder.go` (`NewResponder`, `ServiceConnected`), `bridge/securechannel.go` (`triggerSessionReannounce`), `bridge/ackpump.go` (`retransmissionBroadcast`), `bridge/subscribe.go` (`AttachSubscriptionManager`).*
+*Source: `node/mdns.go` (`defaultAdvertiser`: `SetClock`; `DiagnoseMDNS`), `node/reannounce.go`, `mdns/advertiser.go`, `mdns/responder.go` (`NewResponder`, `ServiceConnected`), `bridge/securechannel.go` (`triggerSessionReannounce`), `bridge/ackpump.go` (`retransmissionBroadcast`), `bridge/subscribe.go` (`AttachSubscriptionManager`).*
 
 ## `secure/…`
 

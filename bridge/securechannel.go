@@ -3096,18 +3096,6 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 		slog.Int("session_id", int(sessionID)))
 }
 
-// serviceDisconnecter is the advertiser capability of the "reconnect"
-// broadcast event (mdns.Responder.ServiceDisconnected).
-type serviceDisconnecter interface {
-	ServiceDisconnected(instanceName, serviceType string)
-}
-
-// serviceRetransmitter is the advertiser capability of the "retransmit"
-// broadcast event (mdns.Responder.ServiceRetransmission).
-type serviceRetransmitter interface {
-	ServiceRetransmission(instanceName, serviceType string)
-}
-
 // triggerSessionReannounce resumes mDNS broadcast for fabricIndex after
 // a session teardown left a peer of that fabric with zero live sessions,
 // so the controller rediscovers the bridge and re-establishes CASE
@@ -3116,10 +3104,10 @@ type serviceRetransmitter interface {
 // (sessions.deleted → advertisementForFabric(fabric).serviceDisconnected(),
 // Advertiser.ts:69-75, which starts the "reconnect" broadcast event,
 // MdnsAdvertisement.ts:133-135; a running schedule is not reset,
-// Advertisement.ts:78-91): an advertiser with ServiceDisconnected
+// Advertisement.ts:78-91): the advertiser's ServiceDisconnected
 // (mdns.Responder) runs the broadcast schedule again for that fabric's
-// operational service only; an advertiser without the events re-publishes
-// every active operational record instead. Index 0 — a PASE session, no
+// operational service only; mdns.Noop's is empty, and a fabric without an
+// announced operational service is skipped. Index 0 — a PASE session, no
 // fabric — reaches no operational service and returns: a closed PASE
 // session's commissioning re-advertisement is
 // [Bridge.triggerCommissioningReannounce]'s (DeviceAdvertiser.ts:152-161),
@@ -3128,11 +3116,10 @@ type serviceRetransmitter interface {
 // this path for its fabric (DeviceAdvertiser.ts:174-179; see
 // [Bridge.AttachSubscriptionManager]).
 //
-// The republish runs on its own goroutine bounded by the advertise
-// timeout, because the trigger fires from the reaper / receive paths
-// which must not block on the advertiser. The bridge owns
-// it: it runs under the serve context, which Stop cancels, and Stop
-// waits for it before the advertiser closes. No-op once the bridge
+// The event runs on its own goroutine, because the trigger fires from
+// the reaper / receive paths which must not block on the advertiser — a
+// host's advertiser included. The bridge owns
+// it: Stop waits for it before the advertiser closes. No-op once the bridge
 // stopped — matter.js shuts the advertiser down before removing
 // sessions to prevent exactly this re-announce
 // (ServerNetworkRuntime.ts:450-453 at db91886c).
@@ -3144,10 +3131,7 @@ func (b *Bridge) triggerSessionReannounce(fabricIndex datatype.FabricIndex) {
 	b.mu.RLock()
 	started := b.started
 	advertiser := b.advertiser
-	timeout := b.cfg.AdvertiseTimeout
-	base := b.handlerCtx
-	_, events := advertiser.(serviceDisconnecter)
-	run := started && advertiser != nil && (scoped || !events)
+	run := started && advertiser != nil && scoped
 	if run {
 		// Added under mu while started: Stop's Wait follows its
 		// started=false under the write lock, so no Add races it.
@@ -3157,35 +3141,9 @@ func (b *Bridge) triggerSessionReannounce(fabricIndex datatype.FabricIndex) {
 	if !run {
 		return
 	}
-	if base == nil {
-		base = context.Background()
-	}
 	go func() {
 		defer b.reannounces.Done()
-		ctx, cancel := clock.WithTimeout(base, b.clk(), timeout)
-		defer cancel()
-		// The responder takes the "reconnect" event; an advertiser
-		// with only an on-demand trigger announces once; the rest
-		// degrade to a per-record re-publish, which the
-		// [mdns.Advertiser] contract defines as a re-announce.
-		switch ev := advertiser.(type) {
-		case serviceDisconnecter:
-			ev.ServiceDisconnected(instance, mdns.ServiceTypeOperational)
-		case interface{ TriggerReannounce(context.Context) }:
-			ev.TriggerReannounce(ctx)
-		default:
-			active := advertiser.Active()
-			for i := range active {
-				if active[i].ServiceType != mdns.ServiceTypeOperational {
-					continue
-				}
-				if err := advertiser.Publish(ctx, active[i]); err != nil {
-					b.logger.Debug("matter.mdns.session_reannounce",
-						slog.String("instance", active[i].InstanceName),
-						slog.Any("err", err))
-				}
-			}
-		}
+		advertiser.ServiceDisconnected(instance, mdns.ServiceTypeOperational)
 		b.logger.Debug("matter.mdns.session_reannounce.done")
 	}()
 	// An mDNS advertisement change is exactly what an operator needs in

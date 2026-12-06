@@ -22,6 +22,9 @@ func TestDiagnosticRingAttachIsSafeWhileTheReceivePathRecords(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
+		// Fabric 1's announced operational service is what the
+		// re-announce runs for.
+		b.AnnounceFabric(t.Context(), 1, [8]byte{0x01}, 0x11)
 		const rounds = 200
 
 		var wg sync.WaitGroup

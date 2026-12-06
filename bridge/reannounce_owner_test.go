@@ -7,37 +7,34 @@ import (
 	"context"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// slowReannouncer is an advertiser whose re-announce blocks until its
-// context ends — an mDNS round that does not finish before Stop.
+// slowReannouncer is an advertiser whose "reconnect" event blocks until
+// release closes — a host's advertiser that is slow to take it.
 type slowReannouncer struct {
 	*mdns.Noop
-	entered  chan struct{}
-	returned atomic.Bool
+	entered, release chan struct{}
+	returned         atomic.Bool
 }
 
-func (a *slowReannouncer) TriggerReannounce(ctx context.Context) {
+func (a *slowReannouncer) ServiceDisconnected(string, string) {
 	close(a.entered)
-	<-ctx.Done()
+	<-a.release
 	a.returned.Store(true)
 }
 
 // TestStopWaitsForTheSessionReannounce pins the bridge as the owner of
-// the session re-announce goroutine (G1-14, ADR 0026 P5): Stop cancels
-// it with the serve context and returns only after it returned, before
-// the advertiser closes.
+// the session re-announce goroutine (G1-14, ADR 0026 P5): Stop returns
+// only after the event returned, before the advertiser closes.
 func TestStopWaitsForTheSessionReannounce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		adv := &slowReannouncer{Noop: mdns.NewNoop(), entered: make(chan struct{})}
-		b, err := New(wbEmptySnapshotter, adv, Config{
-			Listen:           "127.0.0.1:0",
-			AdvertiseTimeout: time.Hour, // only Stop's cancel ends the round
-		}, nil)
+		adv := &slowReannouncer{Noop: mdns.NewNoop(), entered: make(chan struct{}), release: make(chan struct{})}
+		b, err := New(wbEmptySnapshotter, adv, Config{Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -47,9 +44,22 @@ func TestStopWaitsForTheSessionReannounce(t *testing.T) {
 		if err := b.Start(ctx); err != nil {
 			t.Fatal(err)
 		}
+		b.AnnounceFabric(ctx, 1, [8]byte{0x01}, 0x11)
 		b.triggerSessionReannounce(1)
 		<-adv.entered
-		if err := b.Stop(ctx); err != nil {
+		var stopped atomic.Bool
+		done := make(chan error, 1)
+		go func() {
+			err := b.Stop(ctx)
+			stopped.Store(true)
+			done <- err
+		}()
+		synctest.Wait()
+		if stopped.Load() {
+			t.Fatal("Stop returned while the session re-announce still ran")
+		}
+		close(adv.release)
+		if err := <-done; err != nil {
 			t.Fatal(err)
 		}
 		if !adv.returned.Load() {

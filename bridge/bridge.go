@@ -3309,13 +3309,11 @@ func (b *Bridge) AnnounceCommissioning(ctx context.Context, params Commissioning
 	return nil
 }
 
-// advertiserIsNoop reports whether the wired advertiser is the
-// in-memory noop implementation — i.e. Publish calls succeed without
-// putting any record on the network.
-func (b *Bridge) advertiserIsNoop() bool {
-	_, ok := b.advertiser.(*mdns.Noop)
-	return ok
-}
+// advertiserIsNoop reports whether the wired advertiser puts nothing on
+// the network ([mdns.Advertiser].Enabled false, mdns.Noop or a wrapper of
+// it) — i.e. Publish calls succeed without any record reaching a
+// controller.
+func (b *Bridge) advertiserIsNoop() bool { return !mdns.IsEnabled(b.advertiser) }
 
 // WithdrawCommissioning withdraws the most recent
 // [Bridge.AnnounceCommissioning] publish so commissioners no longer

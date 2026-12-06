@@ -315,14 +315,8 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 			n.abandon()
 		}
 	}()
-	// A nil advertiser is the node's own (mdns.go).
+	// A nil advertiser is the node's own (mdns.go), on the node's clock.
 	n.resolveAdvertiser()
-
-	// An advertiser that paces its own timers (mdns.Responder) runs them on
-	// the node's clock.
-	if a, ok := n.advertiser.(interface{ SetClock(clock.Clock) }); ok {
-		a.SetClock(n.cfg.Clock)
-	}
 
 	// --- persistence (main.go:146-165 at b4ea1f96^, persist.go openDB) ---------------
 	if err := n.openStores(ctx); err != nil {

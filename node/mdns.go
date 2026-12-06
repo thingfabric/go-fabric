@@ -84,6 +84,7 @@ func (n *Node) defaultAdvertiser() mdns.Advertiser {
 	}
 	r := mdns.NewResponder()
 	r.SetLogger(n.logger)
+	r.SetClock(n.cfg.Clock)
 	r.HostName = m.HostName
 	r.InterfaceFilter = m.interfaceFilter()
 	r.SetInterfaceCheckInterval(n.cfg.Network.interfaceCheck())
@@ -114,13 +115,15 @@ func (n *Node) MDNSServices() []MDNSService { return n.advertiser.Active() }
 // (mdns.Diagnose), and with [MDNS].Interfaces each named interface the
 // host does not have, the default filter keeps out or that carries no
 // advertised address (mdns.DiagnoseInterfaces); nil when the advertiser
-// publishes nothing on purpose ([MDNS].Off, or a host's Noop). Errors
-// come first.
+// publishes nothing on purpose ([MDNS].Off, or a host's Noop). An
+// advertiser whose network path stopped for good (mdns.Advertiser.Err,
+// a responder receive loop that gave up) is the first finding
+// (mdns.DiagnoseFailure). Errors come first.
 func (n *Node) DiagnoseMDNS() []MDNSFinding {
 	if !n.MDNSEnabled() {
 		return nil
 	}
-	out := mdns.Diagnose(n.advertiser.Active())
+	out := append(mdns.DiagnoseFailure(n.advertiser.Err()), mdns.Diagnose(n.advertiser.Active())...)
 	if n.ownsAdvertiser {
 		out = append(out, mdns.DiagnoseInterfaces(n.cfg.Network.MDNS.Interfaces)...)
 		rank := func(f MDNSFinding) int {

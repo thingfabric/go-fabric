@@ -754,20 +754,18 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 // already (packages/protocol/src/protocol/DeviceAdvertiser.ts:164-172,
 // MdnsAdvertiser.ts:234-242 at db021da0). fabrics are the
 // distinct fabrics of one tick's re-sent sessions; each fabric's announced
-// service takes the event once, a fabric without one is skipped. An
-// advertiser without the event (mdns.Noop, a custom Advertiser) is left
-// alone.
+// service takes the event once, a fabric without one is skipped.
+// mdns.Noop's ServiceRetransmission is empty.
 func (b *Bridge) retransmissionBroadcast(fabrics []datatype.FabricIndex) {
 	b.mu.RLock()
 	advertiser := b.advertiser
 	b.mu.RUnlock()
-	ev, ok := advertiser.(serviceRetransmitter)
-	if !ok {
+	if advertiser == nil {
 		return
 	}
 	for _, fabricIndex := range fabrics {
 		if instance, ok := b.operationalInstanceFor(fabricIndex); ok {
-			ev.ServiceRetransmission(instance, mdns.ServiceTypeOperational)
+			advertiser.ServiceRetransmission(instance, mdns.ServiceTypeOperational)
 		}
 	}
 }

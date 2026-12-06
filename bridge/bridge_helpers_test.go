@@ -347,7 +347,13 @@ func (f *fakeAdvertiser) Active() []mdns.Service {
 	return out
 }
 
-func (f *fakeAdvertiser) Close() error { return nil }
+func (f *fakeAdvertiser) Enabled() bool                        { return true }
+func (f *fakeAdvertiser) TriggerReannounce(context.Context)    {}
+func (f *fakeAdvertiser) ServiceConnected(string, string)      {}
+func (f *fakeAdvertiser) ServiceDisconnected(string, string)   {}
+func (f *fakeAdvertiser) ServiceRetransmission(string, string) {}
+func (f *fakeAdvertiser) Err() error                           { return nil }
+func (f *fakeAdvertiser) Close() error                         { return nil }
 
 // newBridgeWithAdvertiser constructs a Bridge wired to advertiser and a
 // logger writing to buf, without starting the UDP listener —

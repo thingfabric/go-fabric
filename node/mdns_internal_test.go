@@ -5,6 +5,7 @@ package node
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"path/filepath"
 	"slices"
@@ -109,5 +110,33 @@ func TestOperationalConnectedEndsTheBroadcast(t *testing.T) {
 	defer adv.mu.Unlock()
 	if want := []string{"0000000000000018-0000000000000001|_matter._tcp"}; !slices.Equal(adv.connected, want) {
 		t.Errorf("ServiceConnected calls %v, want %v", adv.connected, want)
+	}
+}
+
+// failedAdvertiser is a host's advertiser that publishes and whose
+// network path stopped for good.
+type failedAdvertiser struct {
+	*mdns.Noop
+	err error
+}
+
+func (a *failedAdvertiser) Enabled() bool { return true }
+func (a *failedAdvertiser) Err() error    { return a.err }
+
+// TestDiagnoseMDNSReportsAFailedAdvertiser: the terminal failure of the
+// advertiser's network path (mdns.Advertiser.Err) reaches the node's
+// owner as the first finding of DiagnoseMDNS.
+func TestDiagnoseMDNSReportsAFailedAdvertiser(t *testing.T) {
+	adv := &failedAdvertiser{Noop: mdns.NewNoop(), err: fmt.Errorf("%w (v4): recvmsg: broken", mdns.ErrReceiveStopped)}
+	cfg := mdnsTestConfig(t)
+	cfg.Advertiser = adv
+	n := newMDNSTestNode(t, cfg)
+	f := n.DiagnoseMDNS()
+	if len(f) == 0 || f[0].Code != mdns.CodeAdvertiserFailed || f[0].Severity != mdns.SeverityError {
+		t.Fatalf("DiagnoseMDNS = %+v, want %s first", f, mdns.CodeAdvertiserFailed)
+	}
+	adv.err = nil
+	if f := n.DiagnoseMDNS(); len(f) > 0 && f[0].Code == mdns.CodeAdvertiserFailed {
+		t.Fatalf("DiagnoseMDNS = %+v on a serving advertiser, want no %s", f, mdns.CodeAdvertiserFailed)
 	}
 }
