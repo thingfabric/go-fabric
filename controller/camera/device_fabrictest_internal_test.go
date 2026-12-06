@@ -178,12 +178,7 @@ func (d *devSite) startService() {
 	var mu sync.Mutex
 	var reports []string
 	var signals []Signal
-	svc, err := New(context.Background(), d.c, Config{Reports: d.rep, Observer: Observer{Signal: func(s Signal) { mu.Lock(); signals = append(signals, s); mu.Unlock() }}})
-	if err != nil {
-		d.t.Fatal(err)
-	}
-	reconcile := svc.reported
-	svc.reported = func(node datatype.NodeID, ep datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
+	record := func(_ datatype.NodeID, ep datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
 		ids := make([]int, 0, len(present))
 		for id := range present {
 			ids = append(ids, int(id))
@@ -192,7 +187,13 @@ func (d *devSite) startService() {
 		mu.Lock()
 		reports = append(reports, fmt.Sprintf("%d [%s] restarted=%v", ep, strings.Trim(fmt.Sprint(ids), "[]"), restarted))
 		mu.Unlock()
-		reconcile(node, ep, present, restarted)
+	}
+	// The recorder is installed by the constructor, before the session
+	// watch can read it: assigning svc.reported after New raced with the
+	// watch's goroutine.
+	svc, err := newService(context.Background(), d.c, Config{Reports: d.rep, Observer: Observer{Signal: func(s Signal) { mu.Lock(); signals = append(signals, s); mu.Unlock() }}}, record)
+	if err != nil {
+		d.t.Fatal(err)
 	}
 	d.svc = svc
 	d.reports = func() []string { mu.Lock(); defer mu.Unlock(); return slices.Clone(reports) }

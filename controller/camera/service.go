@@ -227,6 +227,14 @@ type Service struct {
 // R2-C2-api-2201). A Service's claim on its controller ends when its
 // Close has finished the teardown.
 func New(ctx context.Context, ctrl *controller.Controller, cfg Config) (*Service, error) {
+	return newService(ctx, ctrl, cfg, nil)
+}
+
+// newService is [New]. observe, when set, sees each CurrentSessions
+// report before the service reconciles it: installed before the service
+// can receive a report, so a test that records the reports does not
+// write the hook while the session watch reads it.
+func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, observe func(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool)) (*Service, error) {
 	switch {
 	case ctrl.CameraRequestor() == nil:
 		return nil, ErrNoRequestor
@@ -253,6 +261,12 @@ func New(ctx context.Context, ctrl *controller.Controller, cfg Config) (*Service
 	s.image = s.io
 	s.localNodeID = func() datatype.NodeID { return ctrl.Fabric().RootNodeID }
 	s.reported = s.reconcile
+	if observe != nil {
+		s.reported = func(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
+			observe(nodeID, endpointID, present, restarted)
+			s.reconcile(nodeID, endpointID, present, restarted)
+		}
+	}
 	s.w = newSessionWatch(life, serviceWatch{s}, ctrl.Clock(), log)
 	s.ps = &providerSessions{nodes: clientProviderNodes{s.io}, requestor: requestor{ctrl.CameraRequestor()}, fabricIndex: ctrl.Fabric().FabricIndex, watch: s.w, log: log, cleanup: s.m.cleanupContext, offers: map[providerKey]*sentOffer{}}
 	s.wire()
