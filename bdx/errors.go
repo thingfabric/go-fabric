@@ -4,11 +4,10 @@
 package bdx
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // Error is a BDX failure carrying the status code a StatusReport reports it
@@ -77,7 +76,7 @@ func (c StatusCode) String() string {
 //
 // Mirrors matter.js BdxError.ts:31-41 (BdxStatusResponseError).
 type StatusResponseError struct {
-	GeneralStatus  uint16
+	GeneralStatus  mrp.GeneralStatusCode
 	ProtocolStatus StatusCode
 	Msg            string
 }
@@ -102,48 +101,11 @@ const (
 	OpcodeStatusReport      uint8  = 0x40
 )
 
-// General status codes (matter.js packages/types/src/protocol/definitions/
-// general.ts:7-12).
-const (
-	GeneralSuccess uint16 = 0
-	GeneralFailure uint16 = 1
-)
-
-// StatusReport is a StatusReport with the BDX protocol id.
-//
-// Mirrors matter.js schema/BdxStatusMessageSchema.ts:14 (a
-// ProtocolStatusMessageSchema for BDX_PROTOCOL_ID that allows no
-// protocol-specific data) and ProtocolStatusMessage.ts:39-66: general
-// status u16, vendor-qualified protocol id u32, protocol status u16, all
-// little-endian.
-type StatusReport struct {
-	GeneralStatus  uint16
-	ProtocolID     uint16
-	VendorID       datatype.VendorID
-	ProtocolStatus StatusCode
-}
-
-// EncodeStatusReport encodes a BDX StatusReport.
-func EncodeStatusReport(general uint16, code StatusCode) []byte {
-	out := binary.LittleEndian.AppendUint16(nil, general)
-	out = binary.LittleEndian.AppendUint32(out, uint32(ProtocolID))
-	return binary.LittleEndian.AppendUint16(out, uint16(code))
-}
-
-// DecodeStatusReport decodes a StatusReport payload; trailing
-// protocol-specific data is ignored.
-func DecodeStatusReport(b []byte) (StatusReport, error) {
-	r := reader{b: b}
-	general := r.u16()
-	vp := r.u32()
-	code := r.u16()
-	if r.err != nil {
-		return StatusReport{}, r.err
-	}
-	return StatusReport{
-		GeneralStatus:  general,
-		ProtocolID:     uint16(vp & 0xFFFF),         //nolint:gosec // masked
-		VendorID:       datatype.VendorID(vp >> 16), //nolint:gosec // shifted out of 32 bits
-		ProtocolStatus: StatusCode(code),
-	}, nil
+// statusReport is the StatusReport a BDX transfer sends: the BDX protocol
+// id and code, no protocol data. Mirrors matter.js
+// schema/BdxStatusMessageSchema.ts:10-14 (an instance of the one
+// ProtocolStatusMessage schema for BDX_PROTOCOL_ID that allows no
+// protocol-specific data), encoded by [mrp.StatusReport.Encode].
+func statusReport(general mrp.GeneralStatusCode, code StatusCode) mrp.StatusReport {
+	return mrp.StatusReport{General: general, ProtocolID: ProtocolID, Protocol: uint16(code)}
 }

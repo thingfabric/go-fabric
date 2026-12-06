@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // recordingEnd wraps a pipe end and records the message types it sends
@@ -336,9 +337,9 @@ func expectStatus(t *testing.T, end *pipeEnd, code bdx.StatusCode) {
 			if m.ProtocolID != bdx.SecureChannelProtocolID {
 				continue
 			}
-			sr, err := bdx.DecodeStatusReport(m.Payload)
-			if err != nil || sr.GeneralStatus != bdx.GeneralFailure || sr.ProtocolStatus != code {
-				t.Fatalf("StatusReport %+v, %v, want %s", sr, err, code)
+			sr, ok := mrp.DecodeStatusReport(m.Payload)
+			if !ok || sr.General != mrp.GeneralStatusFailure || bdx.StatusCode(sr.Protocol) != code {
+				t.Fatalf("StatusReport %+v, %v, want %s", sr, ok, code)
 			}
 			return
 		case <-time.After(5 * time.Second):

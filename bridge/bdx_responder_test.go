@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // memStorage is a bdx.Storage over named byte slices.
@@ -180,9 +181,9 @@ func TestBDXResponder_UnknownScope(t *testing.T) {
 		if m.ProtocolID != bdx.SecureChannelProtocolID || m.Opcode != bdx.OpcodeStatusReport {
 			t.Fatalf("answer %+v, want a StatusReport", m)
 		}
-		sr, err := bdx.DecodeStatusReport(m.Payload)
-		if err != nil || sr.GeneralStatus != bdx.GeneralFailure || sr.ProtocolStatus != bdx.StatusFileDesignatorUnknown || sr.ProtocolID != bdx.ProtocolID {
-			t.Fatalf("StatusReport %+v, %v", sr, err)
+		sr, ok := mrp.DecodeStatusReport(m.Payload)
+		if !ok || sr.General != mrp.GeneralStatusFailure || bdx.StatusCode(sr.Protocol) != bdx.StatusFileDesignatorUnknown || sr.ProtocolID != bdx.ProtocolID {
+			t.Fatalf("StatusReport %+v, %v", sr, ok)
 		}
 	})
 }
