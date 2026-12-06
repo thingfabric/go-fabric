@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package observe_test
+
+import (
+	"bytes"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"thingfabric.dev/go-fabric/internal/observe"
+)
+
+// recorder collects the values its callbacks see, tagged by callback.
+type recorder struct {
+	mu   sync.Mutex
+	seen []string
+}
+
+func (r *recorder) fn(tag string) func(int) {
+	return func(v int) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.seen = append(r.seen, tag+string(rune('0'+v)))
+	}
+}
+
+func (r *recorder) take() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := r.seen
+	r.seen = nil
+	return out
+}
+
+func discard() *slog.Logger { return slog.New(slog.DiscardHandler) }
+
+func TestEmitRunsCallbacksInRegistrationOrder(t *testing.T) {
+	var l observe.Listeners[int]
+	var r recorder
+	l.Add(r.fn("a"))
+	l.Add(r.fn("b"))
+	l.Add(r.fn("c"))
+	l.Emit(discard(), "x.panic", "ev", 1)
+	if got, want := r.take(), []string{"a1", "b1", "c1"}; !slices.Equal(got, want) {
+		t.Fatalf("Emit order = %v, want %v", got, want)
+	}
+}
+
+func TestZeroValueEmitsNothing(t *testing.T) {
+	var l observe.Listeners[int]
+	var buf bytes.Buffer
+	l.Emit(slog.New(slog.NewTextHandler(&buf, nil)), "x.panic", "ev", 1)
+	if buf.Len() != 0 {
+		t.Fatalf("an empty Listeners logged %q", buf.String())
+	}
+}
+
+func TestNilCallbackRegistersNothing(t *testing.T) {
+	var l observe.Listeners[int]
+	var r recorder
+	stop := l.Add(nil)
+	if stop == nil {
+		t.Fatal("Add(nil) returned a nil stop")
+	}
+	l.Add(r.fn("a"))
+	l.Emit(discard(), "x.panic", "ev", 2) // a nil entry would panic and be logged
+	stop()
+	stop()
+	if got, want := r.take(), []string{"a2"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestPanickingCallbackIsLoggedAndOthersRun(t *testing.T) {
+	var l observe.Listeners[int]
+	var r recorder
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&buf, nil))
+	l.Add(r.fn("a"))
+	l.Add(func(int) { panic("boom") })
+	l.Add(r.fn("c"))
+	l.Emit(logger, "x.observer.panic", "sample", 3)
+	if got, want := r.take(), []string{"a3", "c3"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	line := buf.String()
+	for _, want := range []string{"level=ERROR", "msg=x.observer.panic", "event=sample", "panic=boom"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("log %q lacks %q", line, want)
+		}
+	}
+}
+
+func TestContainWithNilLoggerUsesDefault(t *testing.T) {
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	observe.Contain(nil, "x.observer.panic", "ev", func() { panic("p") })
+	if !strings.Contains(buf.String(), "msg=x.observer.panic") {
+		t.Fatalf("default logger did not record the panic: %q", buf.String())
+	}
+}
+
+func TestContainWithoutPanicLogsNothing(t *testing.T) {
+	var buf bytes.Buffer
+	ran := false
+	observe.Contain(slog.New(slog.NewTextHandler(&buf, nil)), "x.panic", "ev", func() { ran = true })
+	if !ran || buf.Len() != 0 {
+		t.Fatalf("ran = %v, log = %q", ran, buf.String())
+	}
+}
+
+func TestStopRemovesOnlyItsRegistrationAndIsIdempotent(t *testing.T) {
+	var l observe.Listeners[int]
+	var r recorder
+	fn := r.fn("a")
+	stop1 := l.Add(fn)
+	l.Add(fn) // the same function twice: two registrations
+	l.Add(r.fn("b"))
+	stop1()
+	stop1()
+	l.Emit(discard(), "x.panic", "ev", 4)
+	if got, want := r.take(), []string{"a4", "b4"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestStopDuringEmit(t *testing.T) {
+	var l observe.Listeners[int]
+	var r recorder
+	var stopB, stopSelf func()
+	l.Add(func(v int) {
+		r.fn("a")(v)
+		stopB() // b's turn has not come: this Emit still calls it
+	})
+	stopSelf = l.Add(func(v int) {
+		r.fn("s")(v)
+		stopSelf() // a callback may stop itself without deadlocking
+	})
+	stopB = l.Add(r.fn("b"))
+	l.Emit(discard(), "x.panic", "ev", 5)
+	if got, want := r.take(), []string{"a5", "s5", "b5"}; !slices.Equal(got, want) {
+		t.Fatalf("first Emit = %v, want %v", got, want)
+	}
+	l.Emit(discard(), "x.panic", "ev", 6)
+	if got, want := r.take(), []string{"a6"}; !slices.Equal(got, want) {
+		t.Fatalf("second Emit = %v, want %v", got, want)
+	}
+}
+
+func TestAddDuringEmitIsCalledByTheNextEmit(t *testing.T) {
+	var l observe.Listeners[int]
+	var r recorder
+	var once sync.Once
+	l.Add(func(int) { once.Do(func() { l.Add(r.fn("n")) }) })
+	l.Emit(discard(), "x.panic", "ev", 1)
+	if got := r.take(); len(got) != 0 {
+		t.Fatalf("first Emit called the new callback: %v", got)
+	}
+	l.Emit(discard(), "x.panic", "ev", 2)
+	if got, want := r.take(), []string{"n2"}; !slices.Equal(got, want) {
+		t.Fatalf("second Emit = %v, want %v", got, want)
+	}
+}
+
+// TestConcurrentAddStopEmit is for -race: registrations, stops and
+// emissions from many goroutines at once.
+func TestConcurrentAddStopEmit(t *testing.T) {
+	var l observe.Listeners[int]
+	var calls sync.Map // goroutine → whether its own callback saw its emission
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Go(func() {
+			for range 100 {
+				seen := false
+				stop := l.Add(func(v int) {
+					if v == i {
+						seen = true
+					}
+				})
+				l.Emit(discard(), "x.panic", "ev", i)
+				stop()
+				stop()
+				calls.Store(i, seen)
+				if !seen {
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	for i := range 8 {
+		if v, _ := calls.Load(i); v != true {
+			t.Errorf("goroutine %d: its callback missed its own emission", i)
+		}
+	}
+}
