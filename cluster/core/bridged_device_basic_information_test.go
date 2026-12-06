@@ -335,7 +335,7 @@ func TestBridgedBasicInfo_SetReachableEmitsReachableChanged(t *testing.T) {
 	if ev.priority != contract.EventPriorityInfo {
 		t.Errorf("priority = %v, want Info (matter.js bridged-device-basic-information.element.ts:55)", ev.priority)
 	}
-	payload, ok := ev.data.(core.ReachableChangedEvent)
+	payload, ok := ev.data.(bdbidef.ReachableChangedEvent)
 	if !ok {
 		t.Fatalf("data = %T, want ReachableChangedEvent", ev.data)
 	}

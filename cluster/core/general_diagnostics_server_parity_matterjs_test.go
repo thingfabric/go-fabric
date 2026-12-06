@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
@@ -63,7 +65,7 @@ func gdStatus(t *testing.T, err error) im.StatusCode {
 
 func gdTrigger(t *testing.T, g *core.GeneralDiagnostics, key []byte, trigger uint64) im.StatusCode {
 	t.Helper()
-	_, err := g.MatterInvoke(context.Background(), 0x00, core.TestEventTriggerRequest{EnableKey: key, EventTrigger: trigger})
+	_, err := g.MatterInvoke(context.Background(), 0x00, gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: trigger})
 	return gdStatus(t, err)
 }
 
@@ -73,7 +75,7 @@ func gdPayload(t *testing.T, g *core.GeneralDiagnostics, key []byte, count uint1
 	if err != nil {
 		return gdStatus(t, err), nil
 	}
-	return im.StatusSuccess, resp.(core.PayloadTestResponse).Payload
+	return im.StatusSuccess, resp.(gendiagdef.PayloadTestResponse).Payload
 }
 
 func gdEnabled(t *testing.T, g *core.GeneralDiagnostics) bool {
@@ -292,7 +294,7 @@ func TestGeneralDiagnosticsServerPayloadTestRequestFitsTheExchange(t *testing.T)
 		if err != nil {
 			return gdStatus(t, err)
 		}
-		if n := len(resp.(core.PayloadTestResponse).Payload); n != int(count) {
+		if n := len(resp.(gendiagdef.PayloadTestResponse).Payload); n != int(count) {
 			t.Errorf("count %d: payload of %d bytes", count, n)
 		}
 		return im.StatusSuccess

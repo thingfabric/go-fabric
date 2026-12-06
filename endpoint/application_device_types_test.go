@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
@@ -130,7 +132,7 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.D
 		t.Errorf("ServerList = %v, want the mounted set %v", list, mounted)
 	}
 	v, _ = desc.MatterRead(0x0000) // DeviceTypeList
-	types, _ := v.([]mattercore.DeviceTypeStruct)
+	types, _ := v.([]descdef.DeviceTypeStruct)
 	wantRev, _ := schema.DeviceTypeRevision(deviceType)
 	if len(types) == 0 || types[0].DeviceType != deviceType || types[0].Revision != wantRev {
 		t.Errorf("DeviceTypeList = %+v, want the primary 0x%04X rev %d first", types, deviceType, wantRev)

@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -48,8 +50,8 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		if !ok {
 			t.Fatal("DeviceLoadStatus not served")
 		}
-		got := v.(mattercore.DeviceLoadStruct)
-		want := mattercore.DeviceLoadStruct{
+		got := v.(gendiagdef.DeviceLoadStruct)
+		want := gendiagdef.DeviceLoadStruct{
 			CurrentSubscriptions: 1, TotalSubscriptionsEstablished: 2,
 			TotalInteractionModelMessagesSent: 3, TotalInteractionModelMessagesReceived: 5,
 		}

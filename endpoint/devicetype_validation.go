@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -226,7 +228,7 @@ func (s *assembledSubject) EndpointNumber() datatype.EndpointNumber { return s.e
 func (s *assembledSubject) DeviceTypeIDs() []datatype.DeviceTypeID {
 	if d := s.descriptor; d != nil {
 		if v, ok := d.MatterRead(0x0000); ok {
-			if list, ok := v.([]mattercore.DeviceTypeStruct); ok {
+			if list, ok := v.([]descdef.DeviceTypeStruct); ok {
 				ids := make([]datatype.DeviceTypeID, 0, len(list))
 				for _, dt := range list {
 					ids = append(ids, dt.DeviceType)

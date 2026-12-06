@@ -528,7 +528,7 @@ func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess Ot
 	v := version
 	switch {
 	case strings.HasPrefix(uri, "bdx://"):
-		if !slices.Contains(r.cfg.TransferProtocols, DownloadProtocolBDXSynchronous) {
+		if !slices.Contains(r.cfg.TransferProtocols, provdef.DownloadProtocolBdxSynchronous) {
 			return "", errors.New("core: BDX Synchronous not supported") // :1078-1083
 		}
 		r.updateState(otadef.UpdateStateDownloading, otadef.ChangeReasonSuccess, &v)
@@ -540,7 +540,7 @@ func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess Ot
 			return "", err
 		}
 	case strings.HasPrefix(uri, "https://"):
-		if !slices.Contains(r.cfg.TransferProtocols, DownloadProtocolHTTPS) {
+		if !slices.Contains(r.cfg.TransferProtocols, provdef.DownloadProtocolHttps) {
 			return "", errors.New("core: HTTPS not supported") // :1095-1096
 		}
 		r.updateState(otadef.UpdateStateDownloading, otadef.ChangeReasonSuccess, &v)

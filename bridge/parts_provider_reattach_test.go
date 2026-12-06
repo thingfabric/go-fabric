@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -44,7 +46,7 @@ func TestReattachedDescriptorKeepsTheHostsProvider(t *testing.T) {
 				}
 				t.Cleanup(func() { _ = b.Stop(context.Background()) })
 				descriptor := func() *mattercore.Descriptor {
-					d, err := mattercore.NewDescriptor([]mattercore.DeviceTypeStruct{{DeviceType: ep.deviceType, Revision: 1}}, []datatype.ClusterID{0x001D}, nil, nil)
+					d, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: ep.deviceType, Revision: 1}}, []datatype.ClusterID{0x001D}, nil, nil)
 					if err != nil {
 						t.Fatalf("NewDescriptor: %v", err)
 					}

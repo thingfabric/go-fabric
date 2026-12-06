@@ -309,7 +309,7 @@ func TestGroupsServerSurface(t *testing.T) {
 	t.Parallel()
 	f := newGroupsFixture(t, 0)
 	s := f.ep3
-	if s.MatterClusterID() != core.GroupsClusterID {
+	if s.MatterClusterID() != groupsdef.ClusterID {
 		t.Fatal("cluster id")
 	}
 	if !slices.Equal(s.MatterAcceptedCommands(), []datatype.CommandID{0, 1, 2, 3, 4, 5}) || !slices.Equal(s.MatterGeneratedCommands(), []datatype.CommandID{0, 1, 2, 3}) {

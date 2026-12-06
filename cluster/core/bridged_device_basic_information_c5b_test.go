@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -32,7 +34,7 @@ func (e *reachHoldA2) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.Clus
 		<-e.release
 	}
 	e.mu.Lock()
-	e.values = append(e.values, data.(core.ReachableChangedEvent).ReachableNewValue)
+	e.values = append(e.values, data.(bdbidef.ReachableChangedEvent).ReachableNewValue)
 	e.mu.Unlock()
 }
 

@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
@@ -101,7 +103,7 @@ func TestGroupsServerIsMountedWhereTheDeviceTypeMandatesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	onoff := fakeServer{id: 0x0006}
-	stub := fakeServer{id: uint32(mattercore.GroupsClusterID)}
+	stub := fakeServer{id: uint32(groupsdef.ClusterID)}
 
 	cases := []struct {
 		name      string
@@ -124,12 +126,12 @@ func TestGroupsServerIsMountedWhereTheDeviceTypeMandatesIt(t *testing.T) {
 			Source: deviceTypeSource{dt: tc.dt, servers: tc.servers}, groups: tc.groups,
 		}
 		servers := ClusterServers(ep)
-		n, stack := countCluster(servers, uint32(mattercore.GroupsClusterID))
+		n, stack := countCluster(servers, uint32(groupsdef.ClusterID))
 		if n != tc.wantCount || (n > 0 && stack != tc.wantStack) {
 			t.Errorf("%s: Groups servers = %d (stack=%v), want %d (stack=%v); clusters %v", tc.name, n, stack, tc.wantCount, tc.wantStack, clusterIDs(servers))
 		}
 		if tc.wantStack {
-			if ids := clusterIDs(servers); len(ids) < 2 || ids[0] != 0x0003 || ids[1] != mattercore.GroupsClusterID {
+			if ids := clusterIDs(servers); len(ids) < 2 || ids[0] != 0x0003 || ids[1] != groupsdef.ClusterID {
 				t.Errorf("%s: cluster order %v, want Identify then Groups first", tc.name, ids)
 			}
 			// The ServerList the Descriptor serves names it once.
@@ -142,7 +144,7 @@ func TestGroupsServerIsMountedWhereTheDeviceTypeMandatesIt(t *testing.T) {
 				list, _ := v.([]datatype.ClusterID)
 				seen := 0
 				for _, id := range list {
-					if id == mattercore.GroupsClusterID {
+					if id == groupsdef.ClusterID {
 						seen++
 					}
 				}
@@ -174,7 +176,7 @@ func TestAssemblerStampsGroupState(t *testing.T) {
 	if len(bridged) != 1 || bridged[0].groups != mgr {
 		t.Fatalf("bridged endpoints %+v do not carry the group state", bridged)
 	}
-	if n, stack := countCluster(ClusterServers(bridged[0]), uint32(mattercore.GroupsClusterID)); n != 1 || !stack {
+	if n, stack := countCluster(ClusterServers(bridged[0]), uint32(groupsdef.ClusterID)); n != 1 || !stack {
 		t.Fatal("assembled OnOffLight endpoint does not serve the stack's Groups server")
 	}
 }
@@ -218,11 +220,11 @@ func TestScenesServerReplacesTheStub(t *testing.T) {
 	mgr, _ := groups.NewManager(nopGroupStore{}, nil)
 	ep := &Endpoint{
 		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
-		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{fakeServer{id: 0x0006}, fakeServer{id: uint32(mattercore.ScenesManagementClusterID)}}}, // a source's own ScenesManagement stub
+		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{fakeServer{id: 0x0006}, fakeServer{id: uint32(scenesdef.ClusterID)}}}, // a source's own ScenesManagement stub
 		groups: mgr,
 	}
 	servers := ClusterServers(ep)
-	if n, stack := countCluster(servers, uint32(mattercore.GroupsClusterID)); n != 1 || !stack {
+	if n, stack := countCluster(servers, uint32(groupsdef.ClusterID)); n != 1 || !stack {
 		t.Fatal("no stack Groups server")
 	}
 	var scenes contract.ClusterServer
@@ -257,7 +259,7 @@ func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const scenes = mattercore.ScenesManagementClusterID
+	const scenes = scenesdef.ClusterID
 	cases := []struct {
 		name       string
 		dt         uint16
@@ -266,9 +268,9 @@ func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 		wantScenes int
 	}{
 		{"WindowCovering without opting in", 0x0202, nil, 0, 0},
-		{"WindowCovering opting into Groups", 0x0202, []datatype.ClusterID{mattercore.GroupsClusterID}, 1, 0},
-		{"Pump opting into both", 0x0303, []datatype.ClusterID{mattercore.GroupsClusterID, scenes}, 1, 1},
-		{"TemperatureSensor, which allows neither", 0x0302, []datatype.ClusterID{mattercore.GroupsClusterID, scenes}, 0, 0},
+		{"WindowCovering opting into Groups", 0x0202, []datatype.ClusterID{groupsdef.ClusterID}, 1, 0},
+		{"Pump opting into both", 0x0303, []datatype.ClusterID{groupsdef.ClusterID, scenes}, 1, 1},
+		{"TemperatureSensor, which allows neither", 0x0302, []datatype.ClusterID{groupsdef.ClusterID, scenes}, 0, 0},
 		{"an id the assembler does not mount", 0x0202, []datatype.ClusterID{0x0008}, 0, 0},
 	}
 	for _, tc := range cases {
@@ -279,7 +281,7 @@ func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 			OptIn:  spec.OptIn, groups: mgr,
 		}
 		servers := ClusterServers(ep)
-		if n, _ := countCluster(servers, uint32(mattercore.GroupsClusterID)); n != tc.wantGroups {
+		if n, _ := countCluster(servers, uint32(groupsdef.ClusterID)); n != tc.wantGroups {
 			t.Errorf("%s: Groups servers %d, want %d (%v)", tc.name, n, tc.wantGroups, clusterIDs(servers))
 		}
 		if n, _ := countCluster(servers, uint32(scenes)); n != tc.wantScenes {

@@ -8,7 +8,8 @@ import (
 	"context"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -45,7 +46,7 @@ func TestGroupKeyMapBeforeKeySetOverTheWire(t *testing.T) {
 		}
 		// The mapping alone lets AddGroup through (GroupsServer.addGroup checks
 		// only groupKeyIdMap.has).
-		if _, fields, _, _ := invokeResult(t, gh.invoke(lamp, mattercore.GroupsClusterID, 0x00, func(enc *tlv.Encoder) {
+		if _, fields, _, _ := invokeResult(t, gh.invoke(lamp, groupsdef.ClusterID, 0x00, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), uint64(groupID))
 			enc.PutUTF8(tlv.ContextTag(1), "")
 		})); fields.mustChild(t, 0).El.Uint != 0 {

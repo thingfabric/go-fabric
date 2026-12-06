@@ -29,9 +29,6 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// ICDManagementClusterID is the ICD Management cluster (0x0046).
-const ICDManagementClusterID = icddef.ClusterID
-
 // ICDFastPollingInterval is the MRP backoff addend of a node operating as an
 // ICD: an ICD in active mode polls for the acknowledgement only at its
 // fast-poll cadence, so the sender pads its retransmission backoff by one
@@ -934,7 +931,7 @@ func (s *ICDManagement) MatterHeldFabrics() []datatype.FabricIndex {
 }
 
 // MatterClusterID implements [contract.ClusterServer].
-func (s *ICDManagement) MatterClusterID() datatype.ClusterID { return ICDManagementClusterID }
+func (s *ICDManagement) MatterClusterID() datatype.ClusterID { return icddef.ClusterID }
 
 // MatterRead implements [contract.ClusterServer]: a read without a request
 // behind it sees every fabric's registrations whole.
@@ -1257,7 +1254,7 @@ func (s *ICDManagement) persistFabric(ctx context.Context, fabric datatype.Fabri
 // otherwise (Core §9.16.7.1 step 2, §9.16.7.3 step 2).
 func assertMayModify(ctx context.Context, stored []byte, verificationKey *[]byte) error {
 	path, _ := im.CommandPathFromContext(ctx)
-	if im.AuthorityAt(ctx, path.Endpoint, ICDManagementClusterID, uint8(spec.PrivilegeAdminister)).IsSuccess() {
+	if im.AuthorityAt(ctx, path.Endpoint, icddef.ClusterID, uint8(spec.PrivilegeAdminister)).IsSuccess() {
 		return nil
 	}
 	if verificationKey == nil || stored == nil || !verificationKeyMatches(*verificationKey, stored) {

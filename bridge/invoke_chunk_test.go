@@ -7,7 +7,8 @@ import (
 	"bytes"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -24,7 +25,7 @@ func TestChunkInvokeResponseSplitsWhatDoesNotFit(t *testing.T) {
 	entry := func(cmd datatype.CommandID, n int) im.InvokeResponseEntry {
 		return im.InvokeResponseEntry{
 			Path:     im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0033, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true},
-			Response: mattercore.PayloadTestResponse{Payload: bytes.Repeat([]byte{'A'}, n)}, HasResponse: true,
+			Response: gendiagdef.PayloadTestResponse{Payload: bytes.Repeat([]byte{'A'}, n)}, HasResponse: true,
 			CommandRef: uint16(cmd), HasCommandRef: true,
 		}
 	}
@@ -83,7 +84,7 @@ func TestChunkInvokeResponseAtTheBudgetAndHardCap(t *testing.T) {
 	entry := func(cmd datatype.CommandID, n int) im.InvokeResponseEntry {
 		return im.InvokeResponseEntry{
 			Path:     im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0033, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true},
-			Response: mattercore.PayloadTestResponse{Payload: bytes.Repeat([]byte{'A'}, n)}, HasResponse: true,
+			Response: gendiagdef.PayloadTestResponse{Payload: bytes.Repeat([]byte{'A'}, n)}, HasResponse: true,
 			CommandRef: uint16(cmd), HasCommandRef: true,
 		}
 	}

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -94,7 +93,7 @@ func TestBridgeSimFlag(t *testing.T) {
 		}
 		t.Errorf("device type violation: %s", v)
 	}
-	types := readMounted(t, composed, descriptordef.ClusterID, descriptordef.AttrDeviceTypeList).([]mattercore.DeviceTypeStruct)
+	types := readMounted(t, composed, descriptordef.ClusterID, descriptordef.AttrDeviceTypeList).([]descriptordef.DeviceTypeStruct)
 	ids := make([]uint32, 0, len(types))
 	for _, dt := range types {
 		ids = append(ids, uint32(dt.DeviceType))
@@ -117,7 +116,7 @@ func TestBridgeSimFlag(t *testing.T) {
 		}
 	}
 	for i, no := range partNos {
-		tags, _ := readMounted(t, byID(no), descriptordef.ClusterID, descriptordef.AttrTagList).([]mattercore.SemanticTag)
+		tags, _ := readMounted(t, byID(no), descriptordef.ClusterID, descriptordef.AttrTagList).([]descriptordef.Semtag)
 		if len(tags) != 1 || tags[0].NamespaceId != descriptordef.NamespaceCommonNumber || tags[0].Tag != uint8(i+1) || !tags[0].MfgCode.Null {
 			t.Errorf("composed part %d TagList %+v, want CommonNumberTag %d (:306-317)", no, tags, i+1)
 		}

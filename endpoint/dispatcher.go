@@ -2013,7 +2013,7 @@ func endpointHasDeviceType(ep *Endpoint, deviceType datatype.DeviceTypeID) bool 
 
 // attachedDescriptorDeviceTypes returns the DeviceTypeList of the
 // Descriptor published on ep, false when none is published.
-func attachedDescriptorDeviceTypes(ep *Endpoint) ([]mattercore.DeviceTypeStruct, bool) {
+func attachedDescriptorDeviceTypes(ep *Endpoint) ([]descdef.DeviceTypeStruct, bool) {
 	for _, srv := range ep.AttachedClusterServers() {
 		desc, ok := srv.(*mattercore.Descriptor)
 		if !ok {
@@ -2023,7 +2023,7 @@ func attachedDescriptorDeviceTypes(ep *Endpoint) ([]mattercore.DeviceTypeStruct,
 		if !ok {
 			return nil, false
 		}
-		list, ok := v.([]mattercore.DeviceTypeStruct)
+		list, ok := v.([]descdef.DeviceTypeStruct)
 		return list, ok
 	}
 	return nil, false

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -569,9 +571,9 @@ func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
 	if ev.priority != contract.EventPriorityCritical {
 		t.Errorf("priority = %v, want Critical", ev.priority)
 	}
-	payload, ok := ev.data.(core.StartUpEvent)
+	payload, ok := ev.data.(bidef.StartUpEvent)
 	if !ok {
-		t.Fatalf("data = %T, want core.StartUpEvent", ev.data)
+		t.Fatalf("data = %T, want basicinformation.StartUpEvent", ev.data)
 	}
 	if payload.SoftwareVersion != 42 {
 		t.Errorf("SoftwareVersion = %d, want 42", payload.SoftwareVersion)
@@ -608,8 +610,8 @@ func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
 	if ev.priority != contract.EventPriorityCritical {
 		t.Errorf("priority = %v, want Critical", ev.priority)
 	}
-	if _, ok := ev.data.(core.ShutDownEvent); !ok {
-		t.Fatalf("data = %T, want core.ShutDownEvent", ev.data)
+	if _, ok := ev.data.(bidef.ShutDownEvent); !ok {
+		t.Fatalf("data = %T, want basicinformation.ShutDownEvent", ev.data)
 	}
 }
 
@@ -643,9 +645,9 @@ func TestBasicInfo_EmitLeave_FiresEvent(t *testing.T) {
 	if ev.priority != contract.EventPriorityInfo {
 		t.Errorf("priority = %v, want Info", ev.priority)
 	}
-	payload, ok := ev.data.(core.LeaveEvent)
+	payload, ok := ev.data.(bidef.LeaveEvent)
 	if !ok {
-		t.Fatalf("data = %T, want core.LeaveEvent", ev.data)
+		t.Fatalf("data = %T, want basicinformation.LeaveEvent", ev.data)
 	}
 	if payload.FabricIndex != 3 {
 		t.Errorf("FabricIndex = %d, want 3", payload.FabricIndex)
@@ -998,7 +1000,7 @@ func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 	if em.priority != contract.EventPriorityInfo {
 		t.Errorf("priority=%v, want Info", em.priority)
 	}
-	payload, ok := em.payload.(core.ReachableChangedEvent)
+	payload, ok := em.payload.(bdbidef.ReachableChangedEvent)
 	if !ok {
 		t.Fatalf("payload type=%T, want ReachableChangedEvent", em.payload)
 	}

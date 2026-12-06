@@ -11,6 +11,10 @@ import (
 	"slices"
 	"strings"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/bootid"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/measurement"
@@ -518,13 +522,13 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 	supplied := false
 	kept := make([]contract.ClusterServer, 0, len(inner)+1)
 	for _, srv := range inner {
-		if srv != nil && srv.MatterClusterID() == mattercore.GroupsClusterID {
+		if srv != nil && srv.MatterClusterID() == groupsdef.ClusterID {
 			supplied = true
 			continue
 		}
 		kept = append(kept, srv)
 	}
-	if !supplied && !stackClusterWanted(ep, mattercore.GroupsClusterID) {
+	if !supplied && !stackClusterWanted(ep, groupsdef.ClusterID) {
 		return inner
 	}
 	srv, err := mattercore.NewGroups(ep.ID, ep.groups, func() uint16 {
@@ -571,13 +575,13 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 	supplied := false
 	kept := make([]contract.ClusterServer, 0, len(inner)+1)
 	for _, srv := range inner {
-		if srv != nil && srv.MatterClusterID() == mattercore.ScenesManagementClusterID {
+		if srv != nil && srv.MatterClusterID() == scenesdef.ClusterID {
 			supplied = true
 			continue
 		}
 		kept = append(kept, srv)
 	}
-	if !supplied && !stackClusterWanted(ep, mattercore.ScenesManagementClusterID) {
+	if !supplied && !stackClusterWanted(ep, scenesdef.ClusterID) {
 		return inner
 	}
 	state := ep.scenesState()
@@ -678,11 +682,11 @@ func enableTags(descriptor *mattercore.Descriptor, ep *Endpoint) {
 
 // descriptorDeviceTypes is ep's DeviceTypeList: [listedDeviceTypes], each
 // with the revision [deviceTypeRevision] advertises for it.
-func descriptorDeviceTypes(ep *Endpoint) []mattercore.DeviceTypeStruct {
+func descriptorDeviceTypes(ep *Endpoint) []descdef.DeviceTypeStruct {
 	ids := listedDeviceTypes(ep)
-	out := make([]mattercore.DeviceTypeStruct, 0, len(ids))
+	out := make([]descdef.DeviceTypeStruct, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, mattercore.DeviceTypeStruct{DeviceType: id, Revision: deviceTypeRevision(id)})
+		out = append(out, descdef.DeviceTypeStruct{DeviceType: id, Revision: deviceTypeRevision(id)})
 	}
 	return out
 }

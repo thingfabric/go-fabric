@@ -46,7 +46,7 @@ func icdStore(t *testing.T) *memstore.Store {
 // invokeCtx is a command's context on fabric, with privilege granted.
 func icdInvokeCtx(fabric datatype.FabricIndex, privilege uint8) context.Context {
 	ctx := im.WithFabricFilter(context.Background(), true, fabric)
-	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: core.ICDManagementClusterID})
+	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: icddef.ClusterID})
 	return im.WithAuthority(ctx, func(_ datatype.EndpointNumber, _ datatype.ClusterID, want uint8) im.StatusCode {
 		if want <= privilege {
 			return im.StatusSuccess

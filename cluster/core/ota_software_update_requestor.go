@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
@@ -154,11 +156,11 @@ type OTARequestorConfig struct {
 	CanConsent bool
 	// TransferProtocols are the download protocols QueryImage announces
 	// (transferProtocolsSupported, :1367-1372); empty is BDX synchronous
-	// alone, matter.js's default. Add [DownloadProtocolHTTPS] only where
+	// alone, matter.js's default. Add [provdef.DownloadProtocolHttps] only where
 	// the node reaches the image hosts, as matter.js advises there. A list
-	// without [DownloadProtocolBDXSynchronous] does not conform and is
+	// without [provdef.DownloadProtocolBdxSynchronous] does not conform and is
 	// refused, as is another protocol.
-	TransferProtocols []DownloadProtocol
+	TransferProtocols []provdef.DownloadProtocolEnum
 	// HTTPClient sends the GET of an HTTPS download; *http.Client
 	// implements it. nil is the module's client: http.DefaultTransport,
 	// and a redirect followed only to an https:// target, ten at most. A
@@ -210,20 +212,6 @@ type OtaNodeInformation struct {
 type OtaProviderConnector interface {
 	ConnectOtaProvider(ctx context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (OtaProviderSession, error)
 }
-
-// DownloadProtocol is a protocol of [OTARequestorConfig].TransferProtocols:
-// the OTA provider cluster's DownloadProtocolEnum.
-type DownloadProtocol = provdef.DownloadProtocolEnum
-
-// The download protocols the requestor implements.
-const (
-	// DownloadProtocolBDXSynchronous is a BDX download from the provider,
-	// the protocol every requestor supports.
-	DownloadProtocolBDXSynchronous = provdef.DownloadProtocolBdxSynchronous
-	// DownloadProtocolHTTPS is a download from the https:// URI the
-	// provider names.
-	DownloadProtocolHTTPS = provdef.DownloadProtocolHttps
-)
 
 // OtaHTTPClient sends the GET of an HTTPS download (matter.js's fetch,
 // :1009); *http.Client implements it. The request carries the download's
@@ -397,10 +385,10 @@ var (
 // endpoint lists (matter.js initialize, :181:
 // `addDeviceTypes("OtaRequestor")`), with the revision of the schema
 // snapshot.
-func OtaRequestorDeviceType() DeviceTypeStruct {
+func OtaRequestorDeviceType() descdef.DeviceTypeStruct {
 	const id = 0x0012 // OtaRequestor (ota-requestor.element.ts)
 	rev, _ := schema.DeviceTypeRevision(id)
-	return DeviceTypeStruct{DeviceType: id, Revision: rev}
+	return descdef.DeviceTypeStruct{DeviceType: id, Revision: rev}
 }
 
 // NewOTASoftwareUpdateRequestor builds the requestor. It does nothing on
@@ -422,16 +410,16 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 		cfg.MinimumApplyDelay = 2 * time.Minute
 	}
 	for _, p := range cfg.TransferProtocols {
-		if p != DownloadProtocolBDXSynchronous && p != DownloadProtocolHTTPS {
+		if p != provdef.DownloadProtocolBdxSynchronous && p != provdef.DownloadProtocolHttps {
 			return nil, fmt.Errorf("core: OTA requestor cannot download over protocol %d", p)
 		}
 	}
 	if len(cfg.TransferProtocols) == 0 {
-		cfg.TransferProtocols = []DownloadProtocol{DownloadProtocolBDXSynchronous}
-	} else if !slices.Contains(cfg.TransferProtocols, DownloadProtocolBDXSynchronous) {
+		cfg.TransferProtocols = []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous}
+	} else if !slices.Contains(cfg.TransferProtocols, provdef.DownloadProtocolBdxSynchronous) {
 		// matter.js's query carries BDX synchronous by default
 		// (OtaSoftwareUpdateRequestorServer.ts:1367-1372 at db91886c).
-		return nil, errors.New("core: OTA requestor TransferProtocols must include DownloadProtocolBDXSynchronous")
+		return nil, errors.New("core: OTA requestor TransferProtocols must include otasoftwareupdateprovider.DownloadProtocolBdxSynchronous")
 	} else {
 		cfg.TransferProtocols = slices.Clone(cfg.TransferProtocols)
 	}

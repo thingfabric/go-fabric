@@ -12,7 +12,8 @@ import (
 	"slices"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -72,14 +73,14 @@ func TestGroupsCommandsOverTheWire(t *testing.T) {
 		}
 
 		// ViewGroup answers the name.
-		cmd, fields, _, isStatus := invokeResult(t, gh.invoke(lamps[0], mattercore.GroupsClusterID, 0x01, putUint16Field(0x0101)))
+		cmd, fields, _, isStatus := invokeResult(t, gh.invoke(lamps[0], groupsdef.ClusterID, 0x01, putUint16Field(0x0101)))
 		if isStatus || cmd != 0x01 || fields.mustChild(t, 0).El.Uint != 0 || fields.mustChild(t, 2).El.String != "Kitchen" {
 			t.Fatalf("ViewGroup = cmd 0x%02X fields %+v", cmd, fields)
 		}
 
 		// GetGroupMembership with an empty list answers every group and the
 		// remaining capacity.
-		cmd, fields, _, _ = invokeResult(t, gh.invoke(lamps[0], mattercore.GroupsClusterID, 0x02, func(enc *tlv.Encoder) {
+		cmd, fields, _, _ = invokeResult(t, gh.invoke(lamps[0], groupsdef.ClusterID, 0x02, func(enc *tlv.Encoder) {
 			enc.StartArray(tlv.ContextTag(0))
 			_ = enc.EndContainer()
 		}))
@@ -88,7 +89,7 @@ func TestGroupsCommandsOverTheWire(t *testing.T) {
 		}
 
 		// AddGroup for a group without a GroupKeyMap entry: UnsupportedAccess.
-		_, fields, _, _ = invokeResult(t, gh.invoke(lamps[0], mattercore.GroupsClusterID, 0x00, func(enc *tlv.Encoder) {
+		_, fields, _, _ = invokeResult(t, gh.invoke(lamps[0], groupsdef.ClusterID, 0x00, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 0x0777)
 			enc.PutUTF8(tlv.ContextTag(1), "")
 		}))
@@ -97,7 +98,7 @@ func TestGroupsCommandsOverTheWire(t *testing.T) {
 		}
 
 		// RemoveGroup on one lamp leaves the other in the group.
-		_, fields, _, _ = invokeResult(t, gh.invoke(lamps[0], mattercore.GroupsClusterID, 0x03, putUint16Field(0x0101)))
+		_, fields, _, _ = invokeResult(t, gh.invoke(lamps[0], groupsdef.ClusterID, 0x03, putUint16Field(0x0101)))
 		if fields.mustChild(t, 0).El.Uint != 0 {
 			t.Fatalf("RemoveGroup = %+v", fields)
 		}
@@ -106,7 +107,7 @@ func TestGroupsCommandsOverTheWire(t *testing.T) {
 		}
 
 		// RemoveAllGroups on the other lamp empties the table.
-		if _, _, status, isStatus := invokeResult(t, gh.invoke(lamps[1], mattercore.GroupsClusterID, 0x04, nil)); !isStatus || status != im.StatusSuccess {
+		if _, _, status, isStatus := invokeResult(t, gh.invoke(lamps[1], groupsdef.ClusterID, 0x04, nil)); !isStatus || status != im.StatusSuccess {
 			t.Fatalf("RemoveAllGroups = %v", status)
 		}
 		if got := gh.readGroupTable(t); len(got) != 0 {
@@ -114,7 +115,7 @@ func TestGroupsCommandsOverTheWire(t *testing.T) {
 		}
 
 		// AddGroupIfIdentifying while not identifying: success, nothing added.
-		if _, _, status, _ := invokeResult(t, gh.invoke(lamps[0], mattercore.GroupsClusterID, 0x05, func(enc *tlv.Encoder) {
+		if _, _, status, _ := invokeResult(t, gh.invoke(lamps[0], groupsdef.ClusterID, 0x05, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 0x0101)
 			enc.PutUTF8(tlv.ContextTag(1), "x")
 		})); status != im.StatusSuccess {
@@ -153,13 +154,13 @@ func TestGroupsMalformedPayloadsOverTheWire(t *testing.T) {
 			{"AddGroupIfIdentifying without an id", 0x05, func(enc *tlv.Encoder) { enc.PutUTF8(tlv.ContextTag(1), "x") }},
 		}
 		for _, tc := range cases {
-			_, _, status, isStatus := invokeResult(t, gh.invoke(ep, mattercore.GroupsClusterID, tc.cmd, tc.fields))
+			_, _, status, isStatus := invokeResult(t, gh.invoke(ep, groupsdef.ClusterID, tc.cmd, tc.fields))
 			if !isStatus || status != im.StatusInvalidCommand {
 				t.Errorf("%s: status %v (isStatus=%v), want InvalidCommand", tc.name, status, isStatus)
 			}
 		}
 		// A group id beyond uint16 violates the field's type bound.
-		_, _, status, _ := invokeResult(t, gh.invoke(ep, mattercore.GroupsClusterID, 0x01, func(enc *tlv.Encoder) {
+		_, _, status, _ := invokeResult(t, gh.invoke(ep, groupsdef.ClusterID, 0x01, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 0x1_0000)
 		}))
 		if status != im.StatusConstraintError {

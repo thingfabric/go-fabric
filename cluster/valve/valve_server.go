@@ -613,7 +613,7 @@ func openRequestFrom(fields any) (valvedef.OpenRequest, error) {
 	if p, isPtr := fields.(*valvedef.OpenRequest); fields == nil || (isPtr && p == nil) {
 		return valvedef.OpenRequest{}, nil
 	}
-	return valvedef.OpenRequest{}, spec.Errorf(im.StatusInvalidCommand, "valve: Open expected valve.OpenRequest, got %T", fields)
+	return valvedef.OpenRequest{}, spec.Errorf(im.StatusInvalidCommand, "valve: Open expected valveconfigurationandcontrol.OpenRequest, got %T", fields)
 }
 
 // openRequestFromGenerated takes a decoded request as it is: an absent

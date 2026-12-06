@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/internal/idvalue"
@@ -1079,7 +1081,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
-	case []mattercore.DeviceTypeStruct:
+	case []descdef.DeviceTypeStruct:
 		// Descriptor.DeviceTypeList (Matter §9.5.5.1). list of struct{
 		//   [0] DeviceType uint32 (vendor + device-type ID),
 		//   [1] Revision   uint16

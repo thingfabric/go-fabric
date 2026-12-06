@@ -44,8 +44,6 @@ import (
 // (notes/parity/by_design.md BD-Matter-Groups-HandDecoders); the scene
 // table is this package's ScenesState.
 const (
-	ScenesManagementClusterID = scenesdef.ClusterID
-
 	scenesClusterRevision   = scenesdef.Revision
 	scenesFeatureSceneNames = uint32(scenesdef.FeatureSceneNames)
 
@@ -776,7 +774,7 @@ func (s *ScenesManagement) OnAttributeChange(cb func(change contract.Change)) (u
 }
 
 // MatterClusterID implements [contract.ClusterServer].
-func (s *ScenesManagement) MatterClusterID() datatype.ClusterID { return ScenesManagementClusterID }
+func (s *ScenesManagement) MatterClusterID() datatype.ClusterID { return scenesdef.ClusterID }
 
 // MatterDropFabric implements [contract.FabricScopedState]: the endpoint's
 // table forgets the fabric ([ScenesState.ForgetFabric]); a removal the

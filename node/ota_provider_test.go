@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 
@@ -95,7 +97,7 @@ func TestOTAProviderEndpoint(t *testing.T) {
 	}
 	d := descriptorOf(t, ep)
 	dts, _ := d.MatterRead(0x0000)
-	if got := dts.([]mattercore.DeviceTypeStruct); len(got) != 1 || got[0].DeviceType != 0x0014 || got[0].Revision != 1 {
+	if got := dts.([]descdef.DeviceTypeStruct); len(got) != 1 || got[0].DeviceType != 0x0014 || got[0].Revision != 1 {
 		t.Fatalf("DeviceTypeList %+v", got)
 	}
 	servers, _ := d.MatterRead(0x0001)

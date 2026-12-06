@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+
 	"thingfabric.dev/go-fabric/bootid"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -571,19 +573,6 @@ func (c CapabilityMinimaStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DEFAULT_SUBSCRIBE_PATHS_SUPPORTED, all 20).
 const capabilityMinimaRev6Default uint16 = 20
 
-// StartUpEvent is the payload of StartUp (0x00, critical): the
-// generated payload of basic-information.element.ts, SoftwareVersion at
-// tag 0.
-type StartUpEvent = bidef.StartUpEvent
-
-// ShutDownEvent is the payload of ShutDown (0x01, critical): an empty
-// structure, which keeps the EventDataIB.Data slot well-formed for
-// chip-tool's StructDecodeIterator.
-type ShutDownEvent = bidef.ShutDownEvent
-
-// LeaveEvent is the payload of Leave (0x02, info): FabricIndex at tag 0.
-type LeaveEvent = bidef.LeaveEvent
-
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer                  = (*BasicInformation)(nil)
@@ -1129,7 +1118,7 @@ func (b *BasicInformation) EmitStartUp() {
 	b.logger().Info("matter.basic_information.emit_startup",
 		slog.Any("endpoint", endpoint), slog.Any("sw_version", swVersion))
 	emitter.MatterEmitEvent(endpoint, basicInfoClusterID, basicInfoEventStartUp,
-		StartUpEvent{SoftwareVersion: swVersion},
+		bidef.StartUpEvent{SoftwareVersion: swVersion},
 		b.inst().EventPriority(basicInfoEventStartUp))
 }
 
@@ -1146,7 +1135,7 @@ func (b *BasicInformation) EmitShutDown() {
 		return
 	}
 	emitter.MatterEmitEvent(endpoint, basicInfoClusterID, basicInfoEventShutDown,
-		ShutDownEvent{},
+		bidef.ShutDownEvent{},
 		b.inst().EventPriority(basicInfoEventShutDown))
 }
 
@@ -1163,7 +1152,7 @@ func (b *BasicInformation) EmitLeave(fabricIndex datatype.FabricIndex) {
 		return
 	}
 	emitter.MatterEmitEvent(endpoint, basicInfoClusterID, basicInfoEventLeave,
-		LeaveEvent{FabricIndex: fabricIndex},
+		bidef.LeaveEvent{FabricIndex: fabricIndex},
 		b.inst().EventPriority(basicInfoEventLeave))
 }
 
@@ -1183,7 +1172,7 @@ func (b *BasicInformation) EmitReachableChanged(reachable bool) {
 		return
 	}
 	emitter.MatterEmitEvent(endpoint, basicInfoClusterID, basicInfoEventReachableChanged,
-		ReachableChangedEvent{ReachableNewValue: reachable},
+		bdbidef.ReachableChangedEvent{ReachableNewValue: reachable},
 		b.inst().EventPriority(basicInfoEventReachableChanged))
 }
 

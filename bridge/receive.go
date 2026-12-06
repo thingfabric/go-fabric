@@ -1047,7 +1047,7 @@ func (b *Bridge) notifyReachable(ep *endpoint.Endpoint, reachable bool) {
 	b.MatterEmitEvent(ep.ID,
 		core.BridgedDeviceBasicInformationClusterID,
 		core.EventReachableChanged,
-		core.ReachableChangedEvent{ReachableNewValue: reachable},
+		bdbidef.ReachableChangedEvent{ReachableNewValue: reachable},
 		contract.EventPriorityInfo)
 	// Advance the endpoint-hosted BDBI DataVersion — the reachability
 	// flip is a cluster state change, so DataVersionFilters must miss

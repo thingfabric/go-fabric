@@ -6,7 +6,8 @@ package endpoint
 import (
 	"strings"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -114,7 +115,7 @@ type Spec struct {
 	DeviceTypes []datatype.DeviceTypeID
 	// Tags are the semantic tags the endpoint's Descriptor serves in
 	// TagList ([Endpoint.Tags]); nil leaves the TagList feature off.
-	Tags []mattercore.SemanticTag
+	Tags []descdef.Semtag
 	// ClientClusters are the client clusters the endpoint declares: the
 	// Descriptor's ClientList, as matter.js MutableEndpoint.ts:53-61
 	// registers a type's mandatory client clusters and

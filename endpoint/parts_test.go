@@ -8,7 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -70,7 +71,7 @@ func TestSpecPartsComposeAChildEndpoint(t *testing.T) {
 	if v, _ := read(alarm, 0x001D, 0x0003); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{part.ID}) {
 		t.Errorf("alarm PartsList = %v, want [%d]", v, part.ID)
 	}
-	if v, _ := read(part, 0x001D, 0x0000); len(v.([]core.DeviceTypeStruct)) != 1 || v.([]core.DeviceTypeStruct)[0].DeviceType != dtPowerSource {
+	if v, _ := read(part, 0x001D, 0x0000); len(v.([]descdef.DeviceTypeStruct)) != 1 || v.([]descdef.DeviceTypeStruct)[0].DeviceType != dtPowerSource {
 		t.Errorf("part DeviceTypeList = %v, want PowerSource alone", v)
 	}
 	if _, ok := read(part, 0x002F, 0x0000); !ok {

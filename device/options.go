@@ -12,8 +12,9 @@ import (
 	"slices"
 	"strings"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/clock"
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -72,8 +73,8 @@ type Options struct {
 }
 
 // SemanticTag is one entry of a Descriptor's TagList, as [Options].Tags
-// declares it ([mattercore.SemanticTag]).
-type SemanticTag = mattercore.SemanticTag
+// declares it ([descdef.Semtag]).
+type SemanticTag = descdef.Semtag
 
 // SourceKey is the type of [Options].StableKey ([endpoint.SourceKey]).
 type SourceKey = endpoint.SourceKey

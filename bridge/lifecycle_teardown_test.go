@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -179,7 +181,7 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 	t.Parallel()
 	descriptor := func(t *testing.T, deviceType datatype.DeviceTypeID) *mattercore.Descriptor {
 		t.Helper()
-		d, err := mattercore.NewDescriptor([]mattercore.DeviceTypeStruct{{DeviceType: deviceType, Revision: 1}}, []datatype.ClusterID{0x001D}, nil, nil)
+		d, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: 1}}, []datatype.ClusterID{0x001D}, nil, nil)
 		if err != nil {
 			t.Fatalf("NewDescriptor: %v", err)
 		}

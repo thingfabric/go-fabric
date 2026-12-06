@@ -4036,7 +4036,7 @@ The generated codecs encode every integer at its smallest TLV width, as
 matter.js's `TlvNumber` does, and the measurement, BasicInformation,
 GeneralDiagnostics and DiagnosticLogs values now encode through them. Two
 hand-written encoders in `bridge/reply.go` stay: Descriptor's
-`DeviceTypeList` (`[]core.DeviceTypeStruct`, now an alias of the generated
+`DeviceTypeList` (`[]descriptor.DeviceTypeStruct`, the generated
 struct) writes DeviceType as a 4-byte and Revision as a 2-byte integer, and
 GeneralCommissioning's `BasicCommissioningInfoStruct` writes both fields as
 2-byte integers. Both record controller-side findings — Apple Home's

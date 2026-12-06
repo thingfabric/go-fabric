@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/bridge"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -46,7 +48,7 @@ func stopBridge(t *testing.T, b *bridge.Bridge) {
 
 func aggregatorDescriptor(t *testing.T) contract.ClusterServer {
 	t.Helper()
-	d, err := mattercore.NewDescriptor([]mattercore.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, nil, nil, nil)
+	d, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

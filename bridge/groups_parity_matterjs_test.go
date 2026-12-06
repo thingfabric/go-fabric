@@ -213,7 +213,7 @@ func checkGroupsFixture(t *testing.T, f groupWireFixture) {
 		t.Fatal(err)
 	}
 	decoded := func(cmd datatype.CommandID) any {
-		return decodeCommandFields(t, mattercore.GroupsClusterID, cmd, f.BytesHex)
+		return decodeCommandFields(t, groupsdef.ClusterID, cmd, f.BytesHex)
 	}
 	encoded := func(v any) {
 		t.Helper()

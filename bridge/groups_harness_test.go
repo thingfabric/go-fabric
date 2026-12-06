@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -259,7 +261,7 @@ func (gh *groupsHarness) provisionGroup(t *testing.T, keySetID uint16, epochKey 
 		t.Fatalf("GroupKeyMap write: status 0x%02X", status)
 	}
 	for _, ep := range lamps {
-		cmd, fields, status, isStatus := invokeResult(t, gh.invoke(ep, mattercore.GroupsClusterID, 0x00, func(enc *tlv.Encoder) {
+		cmd, fields, status, isStatus := invokeResult(t, gh.invoke(ep, groupsdef.ClusterID, 0x00, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), uint64(groupID))
 			enc.PutUTF8(tlv.ContextTag(1), name)
 		}))

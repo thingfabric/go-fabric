@@ -12,6 +12,8 @@ import (
 	"sort"
 	"sync"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -465,7 +467,7 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 		HasParentEndpointID: true,
 		DeviceConditions:    append([]string(nil), spec.DeviceConditions...),
 		DeviceTypes:         append([]datatype.DeviceTypeID(nil), spec.DeviceTypes...),
-		Tags:                append([]mattercore.SemanticTag(nil), spec.Tags...),
+		Tags:                append([]descdef.Semtag(nil), spec.Tags...),
 		ClientClusters:      append([]datatype.ClusterID(nil), spec.ClientClusters...),
 		OptIn:               append([]datatype.ClusterID(nil), spec.OptIn...),
 		groups:              a.cfg.Groups,

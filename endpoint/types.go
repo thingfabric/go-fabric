@@ -10,6 +10,9 @@ import (
 	"sync"
 	"sync/atomic"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
@@ -211,7 +214,7 @@ type Endpoint struct {
 	// (matter.js DescriptorServer.with("TagList") with a tagList state,
 	// BridgeTestInstance.ts:306-317). Nil leaves it off, the default
 	// (cluster/core Descriptor.EnableTagList). Carried from [Spec.Tags].
-	Tags []mattercore.SemanticTag
+	Tags []descdef.Semtag
 
 	// ClientClusters are the client clusters the endpoint declares, served
 	// as its Descriptor ClientList. Carried from [Spec.ClientClusters].
@@ -501,7 +504,7 @@ type keyState struct {
 func holdsCluster(clusterID datatype.ClusterID) bool {
 	switch clusterID {
 	case identifyClusterID, mattercore.BridgedDeviceBasicInformationClusterID,
-		mattercore.ScenesManagementClusterID, bindingClusterID:
+		scenesdef.ClusterID, bindingClusterID:
 		return true
 	}
 	return false

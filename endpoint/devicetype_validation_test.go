@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -467,9 +469,9 @@ func (s listedServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 func descriptorFor(t *testing.T, clients []datatype.ClusterID, deviceTypes ...datatype.DeviceTypeID) *mattercore.Descriptor {
 	t.Helper()
-	dts := make([]mattercore.DeviceTypeStruct, 0, len(deviceTypes))
+	dts := make([]descdef.DeviceTypeStruct, 0, len(deviceTypes))
 	for _, id := range deviceTypes {
-		dts = append(dts, mattercore.DeviceTypeStruct{DeviceType: id, Revision: 1})
+		dts = append(dts, descdef.DeviceTypeStruct{DeviceType: id, Revision: 1})
 	}
 	d, err := mattercore.NewDescriptor(dts, nil, clients, nil)
 	if err != nil {

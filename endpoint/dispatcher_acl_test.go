@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -263,7 +265,7 @@ func TestEndpointHasDeviceType(t *testing.T) {
 	part := &Endpoint{ID: 7, Part: true, DeviceType: 0x0100, DeviceTypes: []datatype.DeviceTypeID{0x0011}}
 	// A root whose attached Descriptor lists more than RootNode (OTA
 	// Requestor, 0x0012): the ACL answers from that list.
-	rootDesc, err := mattercore.NewDescriptor([]mattercore.DeviceTypeStruct{
+	rootDesc, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{
 		{DeviceType: deviceTypeRootNode, Revision: 1}, {DeviceType: 0x0012, Revision: 1},
 	}, nil, nil, nil)
 	if err != nil {

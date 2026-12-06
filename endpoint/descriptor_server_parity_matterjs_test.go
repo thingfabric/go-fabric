@@ -37,6 +37,8 @@ import (
 	"sync"
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
@@ -191,8 +193,8 @@ func TestDescriptorServerStopsWatchingARemovedPart(t *testing.T) {
 
 // dsTag is tag (DescriptorServerTest.ts:189-191): namespace 7, no
 // manufacturer code, the label undefined (nil), null or a string.
-func dsTag(tag uint8, label ...*string) core.SemanticTag {
-	t := core.SemanticTag{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: tag}
+func dsTag(tag uint8, label ...*string) descdef.Semtag {
+	t := descdef.Semtag{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: tag}
 	if len(label) > 0 {
 		if label[0] == nil {
 			t.Label = &spec.Nullable[string]{Null: true}
@@ -217,7 +219,7 @@ func tagsOf(t *testing.T, d *core.Descriptor) []dsTagLabel {
 	if !ok {
 		t.Fatal("TagList not served")
 	}
-	tags, _ := v.([]core.SemanticTag)
+	tags, _ := v.([]descdef.Semtag)
 	out := make([]dsTagLabel, 0, len(tags))
 	for _, tg := range tags {
 		l := ""
@@ -238,14 +240,14 @@ func TestDescriptorServerAddTags(t *testing.T) {
 	t.Parallel()
 	createTagged := func(t *testing.T) *core.Descriptor {
 		t.Helper()
-		d, err := core.NewDescriptor([]core.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, nil, nil, nil)
+		d, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, nil, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		d.EnableTagList(dsTag(1))
 		return d
 	}
-	addTags := func(t *testing.T, d *core.Descriptor, tags ...core.SemanticTag) {
+	addTags := func(t *testing.T, d *core.Descriptor, tags ...descdef.Semtag) {
 		t.Helper()
 		if err := d.AddTags(tags...); err != nil {
 			t.Fatal(err)
@@ -288,7 +290,7 @@ func TestDescriptorServerAddTags(t *testing.T) {
 	})
 	t.Run("requires the TagList feature", func(t *testing.T) {
 		t.Parallel()
-		d, err := core.NewDescriptor([]core.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, nil, nil, nil)
+		d, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, nil, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

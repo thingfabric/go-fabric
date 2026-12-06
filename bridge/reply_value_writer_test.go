@@ -14,6 +14,9 @@ import (
 	"errors"
 	"testing"
 
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	electricalenergymeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -299,7 +302,7 @@ func TestDefaultAttributeValueWriter_TargetStructSlice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_DeviceTypeStructSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.DeviceTypeStruct{
+	v := []descdef.DeviceTypeStruct{
 		{DeviceType: 0x0100, Revision: 2},
 		{DeviceType: 0x0013, Revision: 1},
 	}
@@ -396,17 +399,17 @@ func TestDefaultAttributeValueWriter_EnergyMeasurementStruct(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_StartUpEvent(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "StartUpEvent", callAttributeWriter(im.AttributeValue{Value: mattercore.StartUpEvent{SoftwareVersion: 42}}))
+	verifyNonEmpty(t, "StartUpEvent", callAttributeWriter(im.AttributeValue{Value: bidef.StartUpEvent{SoftwareVersion: 42}}))
 }
 
 func TestDefaultAttributeValueWriter_ShutDownEvent(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "ShutDownEvent", callAttributeWriter(im.AttributeValue{Value: mattercore.ShutDownEvent{}}))
+	verifyNonEmpty(t, "ShutDownEvent", callAttributeWriter(im.AttributeValue{Value: bidef.ShutDownEvent{}}))
 }
 
 func TestDefaultAttributeValueWriter_LeaveEvent(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "LeaveEvent", callAttributeWriter(im.AttributeValue{Value: mattercore.LeaveEvent{FabricIndex: 3}}))
+	verifyNonEmpty(t, "LeaveEvent", callAttributeWriter(im.AttributeValue{Value: bidef.LeaveEvent{FabricIndex: 3}}))
 }
 
 func TestDefaultAttributeValueWriter_BootReasonEvent(t *testing.T) {
@@ -416,7 +419,7 @@ func TestDefaultAttributeValueWriter_BootReasonEvent(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_ReachableChangedEvent(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "ReachableChangedEvent", callAttributeWriter(im.AttributeValue{Value: mattercore.ReachableChangedEvent{ReachableNewValue: true}}))
+	verifyNonEmpty(t, "ReachableChangedEvent", callAttributeWriter(im.AttributeValue{Value: bdbidef.ReachableChangedEvent{ReachableNewValue: true}}))
 }
 
 func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_NilLatestValue(t *testing.T) {

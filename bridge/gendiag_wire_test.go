@@ -6,6 +6,8 @@ package bridge
 import (
 	"testing"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -33,7 +35,7 @@ func TestGeneralDiagnosticsResponsesCrossTheWire(t *testing.T) {
 				t.Errorf("PosixTimeMs = %v (present %v), want null", v, ok)
 			}
 		}},
-		{mattercore.PayloadTestResponse{Payload: []byte{7, 7, 7}}, 0x04, func(t *testing.T, m map[uint8]any) {
+		{gendiagdef.PayloadTestResponse{Payload: []byte{7, 7, 7}}, 0x04, func(t *testing.T, m map[uint8]any) {
 			t.Helper()
 			if b, _ := m[0].([]byte); len(b) != 3 || b[0] != 7 {
 				t.Errorf("Payload = %v", m[0])

@@ -15,7 +15,6 @@ package device
 import (
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/contract"
@@ -41,10 +40,10 @@ func descriptorOf(t *testing.T, topo *endpoint.Topology, d *Device) contract.Clu
 	return nil
 }
 
-func deviceTypeList(t *testing.T, desc contract.ClusterServer) []mattercore.DeviceTypeStruct {
+func deviceTypeList(t *testing.T, desc contract.ClusterServer) []descriptordef.DeviceTypeStruct {
 	t.Helper()
 	v, _ := desc.MatterRead(descriptordef.AttrDeviceTypeList)
-	l, ok := v.([]mattercore.DeviceTypeStruct)
+	l, ok := v.([]descriptordef.DeviceTypeStruct)
 	if !ok {
 		t.Fatalf("DeviceTypeList is %T", v)
 	}
@@ -78,7 +77,7 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := deviceTypeList(t, descriptorOf(t, assemble(t, composed.Device), composed.Device))
-		want := []mattercore.DeviceTypeStruct{
+		want := []descriptordef.DeviceTypeStruct{
 			{DeviceType: BridgedNodeID, Revision: revisionOf(t, BridgedNodeID)},
 			{DeviceType: PowerSourceID, Revision: revisionOf(t, PowerSourceID)},
 		}
@@ -146,7 +145,7 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 			t.Errorf("tagged FeatureMap %v without TAGLIST", fm)
 		}
 		v, ok := desc.MatterRead(descriptordef.AttrTagList)
-		tags, _ := v.([]mattercore.SemanticTag)
+		tags, _ := v.([]descriptordef.Semtag)
 		if !ok || len(tags) != 1 || tags[0].Tag != 1 || tags[0].Label == nil || tags[0].Label.Value != "One" {
 			t.Errorf("TagList = %+v, want CommonNumberTag One", v)
 		}

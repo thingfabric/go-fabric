@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/bridge"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -86,7 +88,7 @@ func TestRefusedReassemblyKeepsTheRegistry(t *testing.T) {
 	const flowCluster = 0x0404
 	before := g10EndpointA(t, b.Topology()).ClusterDataVersion(flowCluster)
 
-	descriptor, err := mattercore.NewDescriptor([]mattercore.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, nil, nil, nil)
+	descriptor, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

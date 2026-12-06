@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -296,7 +298,7 @@ func TestGenDiag_DataModelTest(t *testing.T) {
 	if s != im.StatusSuccess {
 		t.Fatalf("enabled: %v", s)
 	}
-	if got := resp.(core.PayloadTestResponse).Payload; !bytes.Equal(got, []byte{0x5A, 0x5A, 0x5A, 0x5A}) {
+	if got := resp.(gendiagdef.PayloadTestResponse).Payload; !bytes.Equal(got, []byte{0x5A, 0x5A, 0x5A, 0x5A}) {
 		t.Errorf("payload %x", got)
 	}
 	if s, _ := status(req(2049)); s != im.StatusConstraintError {
@@ -596,7 +598,7 @@ func TestGenDiag_TestEventTriggersEnabled(t *testing.T) {
 	if s := status(map[uint8]any{0: wrong, 1: uint64(0x005c00000000009c)}); s != im.StatusConstraintError {
 		t.Errorf("wrong key: %v, want ConstraintError", s)
 	}
-	if s := status(core.TestEventTriggerRequest{EnableKey: key, EventTrigger: 0x005c00000000009c}); s != im.StatusSuccess || got != 0x005c00000000009c {
+	if s := status(gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: 0x005c00000000009c}); s != im.StatusSuccess || got != 0x005c00000000009c {
 		t.Errorf("right key: %v, handler saw 0x%X", s, got)
 	}
 	if s := status(map[uint8]any{0: key, 1: uint64(7)}); s != im.StatusInvalidCommand {

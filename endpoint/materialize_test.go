@@ -8,7 +8,8 @@ import (
 	"errors"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -203,7 +204,7 @@ func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 				continue
 			}
 			v, _ := srv.MatterRead(0x0000)
-			list, _ := v.([]mattercore.DeviceTypeStruct)
+			list, _ := v.([]descdef.DeviceTypeStruct)
 			if len(list) != 1 || list[0].DeviceType != matterDeviceTypeBridgedNode {
 				t.Errorf("DeviceTypeList = %v, want BridgedNode once", list)
 			}

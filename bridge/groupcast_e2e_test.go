@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
@@ -84,7 +86,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 
 		// The auxiliary grant is Operate: a Manage command (Groups
 		// RemoveAllGroups) on the same group goes nowhere.
-		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, mattercore.GroupsClusterID, 0x04, nil)))
+		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, groupsdef.ClusterID, 0x04, nil)))
 		if table, _ := gh.groups.GroupTable(ctx, gh.fabric); len(table) != 1 || len(table[0].Endpoints) != 2 {
 			t.Fatalf("a Manage command passed the Operate grant: %+v", table)
 		}

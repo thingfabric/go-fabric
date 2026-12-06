@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -21,7 +23,7 @@ import (
 func defaultDescriptor(t *testing.T) *core.Descriptor {
 	t.Helper()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
 		[]datatype.ClusterID{0x001D, 0x001E},
 		[]datatype.ClusterID{},
 		[]datatype.EndpointNumber{1, 2},
@@ -42,7 +44,7 @@ func TestDescriptor_NewEmptyDeviceTypes(t *testing.T) {
 
 func TestDescriptor_NewEmptySliceDeviceTypes(t *testing.T) {
 	t.Parallel()
-	_, err := core.NewDescriptor([]core.DeviceTypeStruct{}, nil, nil, nil)
+	_, err := core.NewDescriptor([]descdef.DeviceTypeStruct{}, nil, nil, nil)
 	if err == nil {
 		t.Fatal("expected error for empty deviceTypes slice, got nil")
 	}
@@ -87,7 +89,7 @@ func TestDescriptor_ReadDeviceTypeList(t *testing.T) {
 	if !ok {
 		t.Fatal("DeviceTypeList: ok=false")
 	}
-	list := v.([]core.DeviceTypeStruct)
+	list := v.([]descdef.DeviceTypeStruct)
 	if len(list) != 1 {
 		t.Fatalf("DeviceTypeList len=%d, want 1", len(list))
 	}
@@ -215,10 +217,10 @@ func TestDescriptor_ReadReturnsDefensiveCopy(t *testing.T) {
 
 	// Mutate DeviceTypeList returned slice.
 	v1, _ := d.MatterRead(0x0000)
-	list1 := v1.([]core.DeviceTypeStruct)
+	list1 := v1.([]descdef.DeviceTypeStruct)
 	list1[0].DeviceType = 0xDEAD
 	v2, _ := d.MatterRead(0x0000)
-	list2 := v2.([]core.DeviceTypeStruct)
+	list2 := v2.([]descdef.DeviceTypeStruct)
 	if list2[0].DeviceType == 0xDEAD {
 		t.Fatal("DeviceTypeList: mutation of returned slice affected internal state")
 	}
@@ -269,7 +271,7 @@ func TestDescriptor_WriteErrorWrapsReadOnly(t *testing.T) {
 func TestDescriptor_ServerListProvider_Overrides(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}},
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}},
 		[]datatype.ClusterID{0xDEAD}, // static list — must be ignored when provider is set
 		nil,
 		nil,
@@ -323,7 +325,7 @@ func TestDescriptor_ServerListProvider_Overrides(t *testing.T) {
 func TestDescriptor_ServerListProvider_NilReverts(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}},
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}},
 		[]datatype.ClusterID{0x001D, 0x001F},
 		nil,
 		nil,
@@ -344,7 +346,7 @@ func TestDescriptor_ServerListProvider_NilReverts(t *testing.T) {
 func TestDescriptor_SetPartsListProvider(t *testing.T) {
 	t.Parallel()
 	desc, err := core.NewDescriptor(
-		[]core.DeviceTypeStruct{{DeviceType: 0x0013, Revision: 3}},
+		[]descdef.DeviceTypeStruct{{DeviceType: 0x0013, Revision: 3}},
 		[]datatype.ClusterID{},
 		[]datatype.ClusterID{},
 		[]datatype.EndpointNumber{},
@@ -424,7 +426,7 @@ func TestDescriptor_ProviderReadDoesNotCopyStaticLists(t *testing.T) {
 			parts[i] = datatype.EndpointNumber(1 + i)
 		}
 		d, err := core.NewDescriptor(
-			[]core.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
+			[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
 			servers, []datatype.ClusterID{}, parts,
 		)
 		if err != nil {
@@ -457,7 +459,7 @@ func TestDescriptor_ProviderReadDoesNotCopyStaticLists(t *testing.T) {
 // when either changes, never the sentinel.
 func TestDescriptorDataVersionFollowsItsLists(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor([]core.DeviceTypeStruct{{DeviceType: 0x16, Revision: 4}}, nil, nil, nil)
+	d, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x16, Revision: 4}}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,7 +495,7 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 	v0 := d.MatterDataVersion()
 
 	label := func(s string) *spec.Nullable[string] { return &spec.Nullable[string]{Value: s} }
-	d.EnableTagList(core.SemanticTag{NamespaceId: 7, Tag: 1, Label: label("left")})
+	d.EnableTagList(descdef.Semtag{NamespaceId: 7, Tag: 1, Label: label("left")})
 	v1 := d.MatterDataVersion()
 	if v1 == v0 {
 		t.Error("selecting the TagList feature kept the version")
@@ -505,7 +507,7 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 		t.Fatalf("an unchanged TagList moved the version %d → %d", v1, v)
 	}
 
-	if err := d.AddTags(core.SemanticTag{NamespaceId: 7, Tag: 2}); err != nil {
+	if err := d.AddTags(descdef.Semtag{NamespaceId: 7, Tag: 2}); err != nil {
 		t.Fatal(err)
 	}
 	v2 := d.MatterDataVersion()
@@ -513,7 +515,7 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 		t.Error("AddTags after the first read kept the version")
 	}
 
-	if err := d.AddTags(core.SemanticTag{NamespaceId: 7, Tag: 1, Label: label("right")}); err != nil {
+	if err := d.AddTags(descdef.Semtag{NamespaceId: 7, Tag: 1, Label: label("right")}); err != nil {
 		t.Fatal(err)
 	}
 	v3 := d.MatterDataVersion()
@@ -521,7 +523,7 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 		t.Error("a replaced label kept the version")
 	}
 
-	if err := d.AddTags(core.SemanticTag{NamespaceId: 7, Tag: 2}); err != nil {
+	if err := d.AddTags(descdef.Semtag{NamespaceId: 7, Tag: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if v := d.MatterDataVersion(); v != v3 {

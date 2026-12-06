@@ -27,9 +27,6 @@ import (
 // structs below (notes/parity/by_design.md BD-Matter-Groups-HandDecoders);
 // the group table is the groups.Manager's.
 const (
-	// GroupsClusterID is the Groups cluster id.
-	GroupsClusterID = groupsdef.ClusterID
-
 	groupsAttrNameSupport = groupsdef.AttrNameSupport
 
 	groupsCmdAddGroup              = groupsdef.CmdAddGroup
@@ -136,7 +133,7 @@ var (
 )
 
 // MatterClusterID implements [contract.ClusterServer].
-func (s *Groups) MatterClusterID() datatype.ClusterID { return GroupsClusterID }
+func (s *Groups) MatterClusterID() datatype.ClusterID { return groupsdef.ClusterID }
 
 // MatterRead implements [contract.ClusterServer].
 func (s *Groups) MatterRead(attrID datatype.AttributeID) (any, bool) {

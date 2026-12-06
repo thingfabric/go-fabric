@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+
 	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
@@ -269,8 +271,8 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(ICDManagementClusterID), // 0x0046
-			codeClusterID: ICDManagementClusterID,
+			jsID:          uint32(icddef.ClusterID), // 0x0046
+			codeClusterID: icddef.ClusterID,
 			// All other attrs (RegisteredClients, IcdCounter, etc.) are
 			// conformance "CIP", "UAT" or "LITS" — feature-conditional.
 			codeAttrIDs: []datatype.AttributeID{

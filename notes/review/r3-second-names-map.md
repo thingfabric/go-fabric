@@ -11,6 +11,7 @@ Für die Migration der Konsumenten (loom, go-ha2fabric, go-fabric-ui, go-fabric-
 | `cluster/boolcfg` | `booleanstateconfiguration` | 8 / 5 |
 | `cluster/camera` | `cameraavsettingsuserlevelmanagement`, `cameraavstreammanagement`, `chime`, `pushavstreamtransport`, `webrtctransportprovider`, `webrtctransportrequestor`, `zonemanagement` | 39 / 41 |
 | `cluster/closure` | `closurecontrol`, `closuredimension` | 5 / 17 |
+| `cluster/core` | `basicinformation`, `bridgeddevicebasicinformation`, `descriptor`, `generaldiagnostics`, `groups`, `icdmanagement`, `otasoftwareupdateprovider`, `scenesmanagement` | 8 / 7 |
 | `cluster/cover` | `windowcovering` | 0 / 1 |
 | `cluster/energy` | `commoditymetering`, `commodityprice`, `commoditytariff`, `deviceenergymanagement`, `electricalgridconditions`, `energyevse`, `energypreference`, `meteridentification`, `waterheatermanagement` | 7 / 115 |
 | `cluster/filter` | `activatedcarbonfiltermonitoring`, `hepafiltermonitoring` | 7 / 5 |
@@ -107,6 +108,13 @@ Für die Migration der Konsumenten (loom, go-ha2fabric, go-fabric-ui, go-fabric-
 | `cluster/closure.StepDirection` | `closuredimension.StepDirectionEnum` |
 | `cluster/closure.ThreeLevelAuto` | `closuredimension.ThreeLevelAutoEnum` |
 | `cluster/closure.UnitRange` | `closuredimension.UnitRangeStruct` |
+| `cluster/core.DownloadProtocolBDXSynchronous` | `otasoftwareupdateprovider.DownloadProtocolBdxSynchronous` |
+| `cluster/core.DownloadProtocolHTTPS` | `otasoftwareupdateprovider.DownloadProtocolHttps` |
+| `cluster/core.DownloadProtocol` | `otasoftwareupdateprovider.DownloadProtocolEnum` |
+| `cluster/core.GroupsClusterID` | `groups.ClusterID` |
+| `cluster/core.ICDManagementClusterID` | `icdmanagement.ClusterID` |
+| `cluster/core.ScenesManagementClusterID` | `scenesmanagement.ClusterID` |
+| `cluster/core.SemanticTag` | `descriptor.Semtag` |
 | `cluster/cover.ClusterRevision` | `windowcovering.Revision` |
 | `cluster/energy.AdjustmentCause` | `deviceenergymanagement.AdjustmentCauseEnum` |
 | `cluster/energy.Balance` | `energypreference.BalanceStruct` |
@@ -440,6 +448,14 @@ Für die Migration der Konsumenten (loom, go-ha2fabric, go-fabric-ui, go-fabric-
 | `cluster/closure.MovementCompletedEvent` | `closurecontrol.MovementCompletedEvent` |
 | `cluster/closure.Mover` | `closurecontrol.Mover` |
 | `cluster/closure.SecureStateChangedEvent` | `closurecontrol.SecureStateChangedEvent` |
+| `cluster/core.DeviceLoadStruct` | `generaldiagnostics.DeviceLoadStruct` |
+| `cluster/core.DeviceTypeStruct` | `descriptor.DeviceTypeStruct` |
+| `cluster/core.LeaveEvent` | `basicinformation.LeaveEvent` |
+| `cluster/core.PayloadTestResponse` | `generaldiagnostics.PayloadTestResponse` |
+| `cluster/core.ReachableChangedEvent` | `bridgeddevicebasicinformation.ReachableChangedEvent` |
+| `cluster/core.ShutDownEvent` | `basicinformation.ShutDownEvent` |
+| `cluster/core.StartUpEvent` | `basicinformation.StartUpEvent` |
+| `cluster/core.TestEventTriggerRequest` | `generaldiagnostics.TestEventTriggerRequest` |
 | `cluster/energy.BoostStateActive` | `waterheatermanagement.BoostStateActive` |
 | `cluster/energy.BoostStateInactive` | `waterheatermanagement.BoostStateInactive` |
 | `cluster/energy.Booster` | `waterheatermanagement.Booster` |
@@ -589,5 +605,5 @@ Für die Migration der Konsumenten (loom, go-ha2fabric, go-fabric-ui, go-fabric-
 
 ## Nicht entfernt
 
-- `cluster/core`: 15 Zweitnamen (`StartUpEvent`, `ShutDownEvent`, `LeaveEvent`, `ReachableChangedEvent`, `DeviceTypeStruct`, `SemanticTag`, `DeviceLoadStruct`, `PayloadTestResponse`, `TestEventTriggerRequest`, `GroupsClusterID`, `ICDManagementClusterID`, `DownloadProtocol`, `DownloadProtocolBDXSynchronous`, `DownloadProtocolHTTPS`, `ScenesManagementClusterID`) — in diesem Lauf zurückgestellt, weil `cluster/core` parallel bearbeitet wird; Folgeschritt.
+- `cluster/core`: die 15 hier zunächst zurückgestellten Zweitnamen sind im Folgeschritt entfernt (Owner-Entscheidung R3 „vollständig“, 2026-12-06); Zeilen oben unter `cluster/core`. Bleiben: `device.SemanticTag` und `node.SemanticTag` (Fassaden-Namen, nicht `cluster/`), jetzt Alias auf `descriptor.Semtag`.
 - `cluster/modebase` ModeTag-`uint16`-Namen (#103) und die opstate-Grenzen (`PhaseListMaxEntries`, `PhaseMaxBytes`, `LabelMaxBytes`, `CountdownTimeMax`): Owner-Entscheidung, bleiben.

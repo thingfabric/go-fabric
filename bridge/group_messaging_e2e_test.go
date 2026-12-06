@@ -22,9 +22,10 @@ import (
 	"testing"
 	"time"
 
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
 	"golang.org/x/net/ipv6"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -302,7 +303,7 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 			"wrong key":                      newGroupSender(t, bytes.Repeat([]byte{0x55}, 16)).seal(0x0101, im.OpcodeInvokeRequest, toggle),
 			"unmapped group, same key":       sender.seal(0x0909, im.OpcodeInvokeRequest, toggle),
 			"tampered ciphertext":            tamper(sender.seal(0x0101, im.OpcodeInvokeRequest, toggle)),
-			"manage command beyond Operate":  sender.seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, mattercore.GroupsClusterID, 0x04, nil)),
+			"manage command beyond Operate":  sender.seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, groupsdef.ClusterID, 0x04, nil)),
 		} {
 			before := gh.counts()
 			gh.deliver(datagram)
@@ -346,7 +347,7 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 		}
 
 		// Membership follows RemoveGroup: lamp 1 leaves the kitchen.
-		if _, fields, _, _ := invokeResult(t, gh.invoke(lamps[0], mattercore.GroupsClusterID, 0x03, putUint16Field(0x0101))); fields.mustChild(t, 0).El.Uint != 0 {
+		if _, fields, _, _ := invokeResult(t, gh.invoke(lamps[0], groupsdef.ClusterID, 0x03, putUint16Field(0x0101))); fields.mustChild(t, 0).El.Uint != 0 {
 			t.Fatal("RemoveGroup failed")
 		}
 		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, toggle))
@@ -388,7 +389,7 @@ func (gh *groupsHarness) provisionGroupOnly(t *testing.T, keySetID uint16, epoch
 	}); status != 0 {
 		t.Fatalf("GroupKeyMap write: 0x%02X", status)
 	}
-	if _, fields, _, _ := invokeResult(t, gh.invoke(datatype.EndpointNumber(lamp), mattercore.GroupsClusterID, 0x00, func(enc *tlv.Encoder) {
+	if _, fields, _, _ := invokeResult(t, gh.invoke(datatype.EndpointNumber(lamp), groupsdef.ClusterID, 0x00, func(enc *tlv.Encoder) {
 		enc.PutUint(tlv.ContextTag(0), uint64(groupID))
 		enc.PutUTF8(tlv.ContextTag(1), "")
 	})); fields.mustChild(t, 0).El.Uint != 0 {

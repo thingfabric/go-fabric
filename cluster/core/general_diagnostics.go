@@ -124,7 +124,7 @@ type GeneralDiagnostics struct {
 	// deviceLoad supplies DeviceLoadStatus for an accessing fabric; nil
 	// reports the zeroed struct matter.js reports before its interaction
 	// server is online.
-	deviceLoad func(fabricIndex datatype.FabricIndex) DeviceLoadStruct
+	deviceLoad func(fabricIndex datatype.FabricIndex) gendiagdef.DeviceLoadStruct
 
 	// upTimeHighWater is the highest UpTime (in nanoseconds) reported since
 	// startTime; see upTime.
@@ -259,7 +259,7 @@ const (
 	// advertises.
 	gendiagAttrDeviceLoadStatus = gendiagdef.AttrDeviceLoadStatus
 
-	// Commands. PayloadTestRequest / PayloadTestResponse carry
+	// Commands. PayloadTestRequest / gendiagdef.PayloadTestResponse carry
 	// conformance DMTEST.
 	gendiagCmdTestEventTrigger    = gendiagdef.CmdTestEventTrigger
 	gendiagCmdTimeSnapshot        = gendiagdef.CmdTimeSnapshot
@@ -689,13 +689,6 @@ func (g *GeneralDiagnostics) MatterInvoke(ctx context.Context, cmdID datatype.Co
 	return nil, im.UnsupportedCommandf("core: GeneralDiagnostics command 0x%02X not supported", cmdID)
 }
 
-// DeviceLoadStruct is DeviceLoadStatus' value, the generated struct of
-// general-diagnostics.element.ts: the node's subscription and Interaction
-// Model message load, as matter.js computes it from its InteractionServer
-// counters and SessionManager (GeneralDiagnosticsServer.ts
-// deviceLoadStatus).
-type DeviceLoadStruct = gendiagdef.DeviceLoadStruct
-
 // upTime is the node's System Time, the time since the node came up, which
 // UpTime and TimeSnapshot's SystemTimeMs both read. Mirrors matter.js
 // GeneralDiagnosticsServer.ts systemTime (:61-85 at db021da0): the larger of the
@@ -738,7 +731,7 @@ func (g *GeneralDiagnostics) SetUTCClock(utc func() (time.Time, bool)) {
 // SetDeviceLoadProvider wires the source of DeviceLoadStatus. The bridge
 // installs its own counters when the cluster is attached to the root
 // (bridge.AttachRootClusters); a host only calls this to override them.
-func (g *GeneralDiagnostics) SetDeviceLoadProvider(fn func(fabricIndex datatype.FabricIndex) DeviceLoadStruct) {
+func (g *GeneralDiagnostics) SetDeviceLoadProvider(fn func(fabricIndex datatype.FabricIndex) gendiagdef.DeviceLoadStruct) {
 	g.mu.Lock()
 	g.deviceLoad = fn
 	g.mu.Unlock()
@@ -757,7 +750,7 @@ func (g *GeneralDiagnostics) MatterReadFiltered(ctx context.Context, attrID data
 	fn := g.deviceLoad
 	g.mu.RUnlock()
 	if fn == nil {
-		return DeviceLoadStruct{}, true
+		return gendiagdef.DeviceLoadStruct{}, true
 	}
 	return fn(fabricIndex), true
 }
@@ -855,10 +848,6 @@ func (g *GeneralDiagnostics) testEventTrigger(ctx context.Context, fields any) e
 	return nil
 }
 
-// PayloadTestResponse is the DMTEST response, the generated payload:
-// Payload is Count copies of Value.
-type PayloadTestResponse = gendiagdef.PayloadTestResponse
-
 // payloadTestRequest implements PayloadTestRequest, mirroring matter.js
 // GeneralDiagnosticsServer.ts payloadTestRequest (:253-298 at db021da0):
 // Count's constraint is checked as the schema checks it, the enable key
@@ -877,7 +866,7 @@ func (g *GeneralDiagnostics) payloadTestRequest(ctx context.Context, fields any)
 	if err := g.assertEnableKey("PayloadTestRequest", key); err != nil {
 		return nil, err
 	}
-	resp := PayloadTestResponse{Payload: bytes.Repeat([]byte{value}, int(count))}
+	resp := gendiagdef.PayloadTestResponse{Payload: bytes.Repeat([]byte{value}, int(count))}
 	if !payloadTestResponseFits(ctx, resp) {
 		return nil, gendiagStatusErr{im.StatusResourceExhausted, "PayloadTestRequest: response too large"}
 	}
@@ -894,7 +883,7 @@ func (g *GeneralDiagnostics) payloadTestRequest(ctx context.Context, fields any)
 // exchange.maxPayloadSize`). The path is the dispatched command's
 // ([im.CommandPathFromContext]), the root endpoint without one. Without the
 // stamp the Payload is held to [payloadTestMaxResponse].
-func payloadTestResponseFits(ctx context.Context, resp PayloadTestResponse) bool {
+func payloadTestResponseFits(ctx context.Context, resp gendiagdef.PayloadTestResponse) bool {
 	limit, ok := im.MaxPayloadSizeFromContext(ctx)
 	if !ok {
 		return len(resp.Payload) <= payloadTestMaxResponse
@@ -909,18 +898,13 @@ func payloadTestResponseFits(ctx context.Context, resp PayloadTestResponse) bool
 		MoreChunkedMessages: true,
 		Responses:           []im.InvokeResponseEntry{{Path: path, Response: resp, HasResponse: true, HasCommandRef: true}},
 	}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v any) {
-		if r, ok := v.(PayloadTestResponse); ok {
+		if r, ok := v.(gendiagdef.PayloadTestResponse); ok {
 			r.EncodeTLV(enc, tag)
 		}
 	})
 	encoded, err := enc.Bytes()
 	return err == nil && len(encoded) <= limit
 }
-
-// TestEventTriggerRequest is the decoded TestEventTrigger command, the
-// generated request (EnableKey tag 0, EventTrigger tag 1) the bridge now
-// decodes.
-type TestEventTriggerRequest = gendiagdef.TestEventTriggerRequest
 
 // decodePayloadTestRequest accepts the generated request the bridge
 // decodes or the generic tag-keyed map a host hands over.
@@ -947,9 +931,9 @@ func decodePayloadTestRequest(fields any) (key []byte, value uint8, count uint64
 // tag-keyed map the bridge's fields reader produces for it.
 func decodeTestEventTrigger(fields any) (enableKey []byte, trigger uint64, ok bool) {
 	switch f := fields.(type) {
-	case TestEventTriggerRequest:
+	case gendiagdef.TestEventTriggerRequest:
 		return f.EnableKey, f.EventTrigger, true
-	case *TestEventTriggerRequest:
+	case *gendiagdef.TestEventTriggerRequest:
 		if f == nil {
 			return nil, 0, false
 		}
@@ -1052,7 +1036,7 @@ func (g *GeneralDiagnostics) MatterAcceptedCommands() []datatype.CommandID {
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
 // responses of the accepted requests, TimeSnapshotResponse and (DMTEST)
-// PayloadTestResponse.
+// gendiagdef.PayloadTestResponse.
 func (g *GeneralDiagnostics) MatterGeneratedCommands() []datatype.CommandID {
 	return g.def().MatterGeneratedCommands()
 }

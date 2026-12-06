@@ -145,11 +145,6 @@ const (
 	EventReachableChanged = bridgedBasicInfoEventReachableChanged
 )
 
-// ReachableChangedEvent is the payload of ReachableChanged (0x03) on both
-// BridgedDeviceBasicInformation and BasicInformation: the generated
-// payload, ReachableNewValue as a TLV bool at tag 0.
-type ReachableChangedEvent = bdbidef.ReachableChangedEvent
-
 // errBridgedBasicInfoUnknown is returned for unsupported writes /
 // unknown attributes.
 var errBridgedBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: BridgedDeviceBasicInformation unknown / read-only attribute")
@@ -639,7 +634,7 @@ func (b *BridgedDeviceBasicInformation) SetReachable(reachable bool) (changed bo
 			// events live.
 			emitter.MatterEmitEvent(endpoint, bridgedBasicInfoClusterID,
 				bridgedBasicInfoEventReachableChanged,
-				ReachableChangedEvent{ReachableNewValue: reachable},
+				bdbidef.ReachableChangedEvent{ReachableNewValue: reachable},
 				b.inst().EventPriority(bridgedBasicInfoEventReachableChanged))
 		}
 	}

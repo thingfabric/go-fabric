@@ -48,12 +48,12 @@ func (l listedGlobals) MatterAttributes() []datatype.AttributeID {
 // feature: TagList stays out).
 func TestDescriptorMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	d, err := NewDescriptor([]DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, []datatype.ClusterID{0x001D}, nil, nil)
+	d, err := NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, []datatype.ClusterID{0x001D}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, listedGlobals{d}, descdef.Definition, 0)
-	spectest.RoundTrip(t, DeviceTypeStruct{DeviceType: 0x0100, Revision: 3}, spec.DecodeStruct[DeviceTypeStruct])
+	spectest.RoundTrip(t, descdef.DeviceTypeStruct{DeviceType: 0x0100, Revision: 3}, spec.DecodeStruct[descdef.DeviceTypeStruct])
 }
 
 // TestIdentifyMatchesTheGeneratedDefinition holds Identify against
@@ -112,9 +112,9 @@ func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	if err != nil || cm.CaseSessionsPerFabric < 3 || cm.ReadPathsSupported == nil || *cm.ReadPathsSupported != 20 {
 		t.Errorf("CapabilityMinima decoded as %+v (%v)", cm, err)
 	}
-	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventStartUp, StartUpEvent{SoftwareVersion: 7})
-	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventShutDown, ShutDownEvent{})
-	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventLeave, LeaveEvent{FabricIndex: 2})
+	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventStartUp, bidef.StartUpEvent{SoftwareVersion: 7})
+	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventShutDown, bidef.ShutDownEvent{})
+	spectest.RoundTripEvent(t, bidef.Definition, bidef.EventLeave, bidef.LeaveEvent{FabricIndex: 2})
 }
 
 // TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition holds
@@ -137,7 +137,7 @@ func TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition(t *testing.T
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, full, bdbidef.Definition, 0)
-	spectest.RoundTripEvent(t, bdbidef.Definition, bdbidef.EventReachableChanged, ReachableChangedEvent{ReachableNewValue: true})
+	spectest.RoundTripEvent(t, bdbidef.Definition, bdbidef.EventReachableChanged, bdbidef.ReachableChangedEvent{ReachableNewValue: true})
 }
 
 // TestGeneralDiagnosticsMatchesTheGeneratedDefinition holds
@@ -158,9 +158,9 @@ func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.RoundTripCommand(t, gendiagdef.Definition, gendiagdef.CmdPayloadTestResponse, spec.Response, resp.(PayloadTestResponse))
+	spectest.RoundTripCommand(t, gendiagdef.Definition, gendiagdef.CmdPayloadTestResponse, spec.Response, resp.(gendiagdef.PayloadTestResponse))
 	if _, err := g.MatterInvoke(context.Background(), gendiagdef.CmdTestEventTrigger,
-		TestEventTriggerRequest{EnableKey: key, EventTrigger: 1}); err != nil {
+		gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: 1}); err != nil {
 		t.Errorf("TestEventTrigger: %v", err)
 	}
 	resp, err = g.MatterInvoke(context.Background(), gendiagdef.CmdTimeSnapshot, gendiagdef.TimeSnapshotRequest{})

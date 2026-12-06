@@ -30,7 +30,7 @@ import (
 // its own parts — empty for a device of one endpoint, its sub-endpoints
 // for a composed one.
 type Descriptor struct {
-	deviceTypes []DeviceTypeStruct
+	deviceTypes []descdef.DeviceTypeStruct
 	clientList  []datatype.ClusterID
 
 	// mu guards the fields the topology assembler installs after the
@@ -46,7 +46,7 @@ type Descriptor struct {
 	// tagList is TagList, served only with the TagList feature selected
 	// (tagListOn, [Descriptor.EnableTagList]).
 	tagListOn bool
-	tagList   []SemanticTag
+	tagList   []descdef.Semtag
 
 	// version is the cluster's DataVersion, bumped whenever an observed
 	// DeviceTypeList / ServerList / PartsList / TagList differs from the
@@ -111,10 +111,6 @@ func (d *Descriptor) tagListDigest() string {
 	return b.String()
 }
 
-// DeviceTypeStruct is the Descriptor.DeviceTypeList entry, the generated
-// struct of descriptor.element.ts: (DeviceType, Revision).
-type DeviceTypeStruct = descdef.DeviceTypeStruct
-
 // Cluster ID, revision and attribute ids: the generated definition's
 // (cluster/spec/descriptor, ADR 0013). The attribute list and the write
 // statuses come from it as well; the lists' content is the topology's.
@@ -137,9 +133,6 @@ var descriptorInst = mustInstance(descdef.Definition, specserver.Selection{})
 // Descriptor [Descriptor.EnableTagList] opted in.
 var descriptorInstTagList = mustInstance(descdef.Definition, specserver.Selection{Features: uint32(descdef.FeatureTagList)})
 
-// SemanticTag is a TagList entry, the generated semtag struct.
-type SemanticTag = descdef.Semtag
-
 // ErrTagListNotEnabled is [Descriptor.AddTags] on a Descriptor without the
 // TagList feature. Mirrors matter.js DescriptorServer.ts:124-126.
 var ErrTagListNotEnabled = errors.New(`core: you must enable the descriptor "TagList" feature to set tags`)
@@ -152,7 +145,7 @@ var errDescriptorReadOnly = spec.Errorf(im.StatusUnsupportedWrite, "core: Descri
 // deviceTypes must contain at least one entry per Matter §9.5.5.1. A
 // device type listed twice is kept once, at the revision of its first
 // entry (see [dedupeDeviceTypes]).
-func NewDescriptor(deviceTypes []DeviceTypeStruct, serverList, clientList []datatype.ClusterID, partsList []datatype.EndpointNumber) (*Descriptor, error) {
+func NewDescriptor(deviceTypes []descdef.DeviceTypeStruct, serverList, clientList []datatype.ClusterID, partsList []datatype.EndpointNumber) (*Descriptor, error) {
 	if len(deviceTypes) == 0 {
 		return nil, errors.New("core: Descriptor requires at least one DeviceType entry")
 	}
@@ -173,8 +166,8 @@ func NewDescriptor(deviceTypes []DeviceTypeStruct, serverList, clientList []data
 // listed revision", :86-87). It catches a bridged endpoint whose host
 // device type is BridgedNode itself, which endpoint.ClusterServers lists
 // next to the BridgedNode entry it adds (descriptorDeviceTypes).
-func dedupeDeviceTypes(deviceTypes []DeviceTypeStruct) []DeviceTypeStruct {
-	out := make([]DeviceTypeStruct, 0, len(deviceTypes))
+func dedupeDeviceTypes(deviceTypes []descdef.DeviceTypeStruct) []descdef.DeviceTypeStruct {
+	out := make([]descdef.DeviceTypeStruct, 0, len(deviceTypes))
 next:
 	for _, dt := range deviceTypes {
 		for _, listed := range out {
@@ -198,7 +191,7 @@ func (d *Descriptor) MatterClusterID() datatype.ClusterID { return descriptorClu
 func (d *Descriptor) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case descriptorAttrDeviceTypeList:
-		return append([]DeviceTypeStruct(nil), d.deviceTypes...), true
+		return append([]descdef.DeviceTypeStruct(nil), d.deviceTypes...), true
 	case descriptorAttrServerList:
 		// Apple Home reads ServerList post-CASE and rejects an endpoint
 		// as schematically inconsistent when a Subscribe AttributeReport
@@ -286,7 +279,7 @@ func (d *Descriptor) def() *specserver.Elements {
 // then carries TAGLIST and TagList is served. Without it neither is (the
 // default: Apple's Matter stack rejects a Descriptor serving TagList, see
 // MatterAttributes).
-func (d *Descriptor) EnableTagList(tags ...SemanticTag) {
+func (d *Descriptor) EnableTagList(tags ...descdef.Semtag) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.tagListOn = true
@@ -298,7 +291,7 @@ func (d *Descriptor) EnableTagList(tags ...SemanticTag) {
 // a non-null label given with it replaces the listed label, a null or
 // missing label keeps it. It fails with [ErrTagListNotEnabled] without the
 // TagList feature. Mirrors matter.js DescriptorServer.ts addTags (:122-147).
-func (d *Descriptor) AddTags(tags ...SemanticTag) error {
+func (d *Descriptor) AddTags(tags ...descdef.Semtag) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if !d.tagListOn {
@@ -315,14 +308,14 @@ next:
 				continue next
 			}
 		}
-		d.tagList = append(d.tagList, cloneTags([]SemanticTag{t})...)
+		d.tagList = append(d.tagList, cloneTags([]descdef.Semtag{t})...)
 	}
 	return nil
 }
 
 // cloneTags copies tags, labels included.
-func cloneTags(tags []SemanticTag) []SemanticTag {
-	out := make([]SemanticTag, len(tags))
+func cloneTags(tags []descdef.Semtag) []descdef.Semtag {
+	out := make([]descdef.Semtag, len(tags))
 	for i, t := range tags {
 		out[i] = t.Clone() // the generated deep copy (decision 142)
 	}

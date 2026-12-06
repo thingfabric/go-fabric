@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -26,7 +28,7 @@ func TestKeyStateFieldsAreClassified(t *testing.T) {
 		"nodeLabel":       uint32(mattercore.BridgedDeviceBasicInformationClusterID),
 		"hostName":        uint32(mattercore.BridgedDeviceBasicInformationClusterID),
 		"configVersion":   uint32(mattercore.BridgedDeviceBasicInformationClusterID),
-		"scenes":          uint32(mattercore.ScenesManagementClusterID),
+		"scenes":          uint32(scenesdef.ClusterID),
 		"binding":         uint32(bindingClusterID),
 		"nilServerLogged": none,
 		"labelMu":         none,

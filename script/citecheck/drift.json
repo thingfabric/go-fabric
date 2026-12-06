@@ -331,7 +331,7 @@
   },
   {
     "file": "bridge/reply.go",
-    "line": 93,
+    "line": 95,
     "citation": "packages/protocol/src/session/NodeSession.ts:398-412",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "#scheduleRolloverClose",
@@ -1214,7 +1214,7 @@
   },
   {
     "file": "cluster/core/basic_information_test.go",
-    "line": 686,
+    "line": 688,
     "citation": "packages/model/src/standard/elements/basic-information.element.ts:165-169",
     "resolved": "packages/model/src/standard/elements/basic-information.element.ts",
     "identifier": "CapabilityMinima",
@@ -1241,7 +1241,7 @@
   },
   {
     "file": "cluster/core/descriptor_test.go",
-    "line": 265,
+    "line": 267,
     "citation": "DescriptorServer.ts:241-250",
     "resolved": "packages/node/src/behaviors/descriptor/DescriptorServer.ts",
     "identifier": "#serverList",
@@ -1362,7 +1362,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 683,
+    "line": 681,
     "citation": "ScenesManagementServer.ts:77-80",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "identifier": "OnOff",

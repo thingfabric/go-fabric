@@ -33,7 +33,7 @@ func sceneInvoke(t *testing.T, n *node.Node, ep datatype.EndpointNumber, cmd dat
 	t.Helper()
 	ctx := im.WithFabricFilter(t.Context(), true, 1)
 	return endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(ctx,
-		im.ConcreteCommandPath{Endpoint: ep, Cluster: core.ScenesManagementClusterID, Command: cmd, HasEndpoint: true}, fields)
+		im.ConcreteCommandPath{Endpoint: ep, Cluster: scenesdef.ClusterID, Command: cmd, HasEndpoint: true}, fields)
 }
 
 // sceneStatus is a scene command's answer: the IM status when it failed
