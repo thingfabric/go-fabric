@@ -14,29 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
-	"thingfabric.dev/go-fabric/tlv"
 )
-
-// structDecoderW2B2b encodes fill into an anonymous structure and returns
-// a decoder past its opener.
-func structDecoderW2B2b(t *testing.T, fill func(enc *tlv.Encoder)) *tlv.Decoder {
-	t.Helper()
-	enc := tlv.NewEncoder()
-	enc.StartStruct(tlv.AnonymousTag())
-	fill(enc)
-	if err := enc.EndContainer(); err != nil {
-		t.Fatal(err)
-	}
-	buf, err := enc.Bytes()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dec := tlv.NewDecoder(buf)
-	if _, err := dec.Next(); err != nil {
-		t.Fatal(err)
-	}
-	return dec
-}
 
 // TestAttributeFixedOfAnUnknownClusterW2B2b: a cluster with no definition
 // has no fixed attribute. Kills element_qualities.go:41 (guard off).

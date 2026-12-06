@@ -649,9 +649,9 @@ func (n *noopCluster) MatterReportable() []datatype.AttributeID { return nil }
 // the test when the bridge refuses them: a fixture whose server lost a
 // capability would otherwise leave the root empty and the test checking
 // nothing (review of PR A, L6).
-func mustAttachRoot(t testing.TB, b *Bridge, servers []contract.ClusterServer) {
-	t.Helper()
+func mustAttachRoot(tb testing.TB, b *Bridge, servers []contract.ClusterServer) {
+	tb.Helper()
 	if err := b.AttachRootClusters(servers); err != nil {
-		t.Fatalf("AttachRootClusters: %v", err)
+		tb.Fatalf("AttachRootClusters: %v", err)
 	}
 }
