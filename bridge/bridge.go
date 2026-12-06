@@ -320,6 +320,10 @@ var (
 	// bridge is not restarted; a host builds a new one. Its commissioning
 	// window's opens return it too once Stop has stopped the window.
 	ErrStopped = errors.New("bridge: stopped")
+	// ErrOpenListenerWithTCP is returned by [New] for a [Config] with both
+	// OpenListener and TCP.Incoming: the TCP listener binds the UDP
+	// socket's port, which a listener the host opened does not give it.
+	ErrOpenListenerWithTCP = errors.New("bridge: Config.OpenListener serves UDP only; TCP.Incoming binds its own sockets")
 )
 
 // Snapshotter supplies the endpoint topology the bridge serves.
@@ -376,6 +380,14 @@ type Config struct {
 	// PreferIPv4 forces an IPv4-only socket. Defaults to dual-stack
 	// IPv6 (which also accepts IPv4 traffic).
 	PreferIPv4 bool
+
+	// OpenListener, when set, opens the UDP listener Start serves in
+	// place of binding Listen: a socket the host bound itself, a
+	// userspace one, or an in-memory network's (udp.NewFromConn). It is
+	// called by Start; Stop closes what it returned. nil binds
+	// Listen. It carries UDP only: with TCP.Incoming, whose listener
+	// shares the bound port, New refuses it ([ErrOpenListenerWithTCP]).
+	OpenListener func() (*udp.Listener, error)
 
 	// TCP selects the Matter TCP transport: a listener on the UDP
 	// socket's port for Incoming, and the T key of the operational
@@ -907,11 +919,6 @@ type Bridge struct {
 	servedTopology *endpoint.Topology
 	servedGen      uint64
 
-	// openUDP, when set (internal/bridgeseam UseListener), opens the
-	// UDP listener Start serves instead of binding a socket: fabrictest's
-	// in-memory network. Nil binds Config.Listen.
-	openUDP atomic.Pointer[func() (*udp.Listener, error)]
-
 	// sessionMissTracker counts decrypt-side session-id lookup misses
 	// per source-address so the receive path can surface a single
 	// operator-actionable warning (with the "iPhone reboot" remediation
@@ -1030,6 +1037,9 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 	}
 	if cfg.TCP.MaxInboundConnections < 0 {
 		return nil, fmt.Errorf("bridge: TCP.MaxInboundConnections %d is negative", cfg.TCP.MaxInboundConnections)
+	}
+	if cfg.OpenListener != nil && cfg.TCP.Incoming {
+		return nil, ErrOpenListenerWithTCP
 	}
 	if cfg.AdvertiseTimeout == 0 {
 		cfg.AdvertiseTimeout = 5 * time.Second

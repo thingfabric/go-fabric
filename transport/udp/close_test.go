@@ -55,7 +55,7 @@ func (c *slowCloseConn) Close() error {
 func TestCloseWaitsForTheClosingCall(t *testing.T) {
 	t.Parallel()
 	conn := newSlowCloseConn()
-	l := newListener(conn)
+	l := NewFromConn(conn)
 	ctx, cancel := context.WithCancel(context.Background())
 	served := make(chan bool)
 	go func() {
@@ -86,7 +86,7 @@ func TestCloseReturnsTheSocketErrorOnce(t *testing.T) {
 	t.Parallel()
 	conn := newSlowCloseConn()
 	close(conn.release)
-	l := newListener(conn)
+	l := NewFromConn(conn)
 	if err := l.Close(); err != nil {
 		t.Fatalf("first Close: %v", err)
 	}

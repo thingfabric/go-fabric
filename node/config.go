@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // Advertiser is the type of [Config].Advertiser: what publishes the node
@@ -247,6 +248,14 @@ type Config struct {
 	// nil runs without one ([Node.Peers] is nil, a node Binding entry is
 	// dropped).
 	Client *ClientConfig
+	// PeerClient configures the client stack the node builds for its own
+	// peer path when Client is nil — the OTA requestor's provider, a
+	// subscription's re-establishment, an ICD check-in's client (ADR
+	// 0032): its socket (Listen, OpenListener) and DNS-SD cache (Names).
+	// The stack is built at its first use and closed with the node. The
+	// zero value is an ephemeral socket and a cache of the node's own.
+	// Ignored when Client is set: the peer path uses that stack.
+	PeerClient ClientConfig
 	// Health runs the node's health probe ([Health], [Node.Health]); nil
 	// runs none.
 	Health *Health
@@ -284,6 +293,12 @@ type Network struct {
 	Listen string
 	// PreferIPv4 forces an IPv4-only socket.
 	PreferIPv4 bool
+	// OpenListener, when set, opens the node's UDP listener in place of
+	// binding Listen: a socket the host bound itself, a userspace one, or
+	// an in-memory network's (udp.NewFromConn). [Node.Start] calls it
+	// once; [Node.Stop] closes what it returned. It carries UDP only:
+	// with TCP.Incoming [New] fails (bridge.ErrOpenListenerWithTCP).
+	OpenListener func() (*udp.Listener, error)
 	// TCP selects the Matter TCP transport; the zero value is TCP off. A
 	// TCP role is also what the node's PASE and CASE responders advertise
 	// in their session parameters (SupportedTransports: tcpServer for

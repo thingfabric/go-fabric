@@ -3,14 +3,13 @@
 
 // Package bridgeseam carries the one-way seams through which packages of
 // this module reach bridge internals that are not public API: the
-// bridge/bridgetest support package and fabrictest (test support), and the
-// node facade, which completes the establishment of the CASE responder
+// bridge/bridgetest support package (test support) and the node facade, which completes the establishment of the CASE responder
 // sessions it installs ([SetCaseEstablishmentCompletion], a production
 // hook).
 //
 // Direction of the edge: package bridge installs the hooks below from its
-// init; bridgetest reads them, fabrictest and node's tests one
-// ([UseListener]) and node one ([SetCaseEstablishmentCompletion]).
+// init; bridgetest reads them and node one
+// ([SetCaseEstablishmentCompletion]).
 // The seam exists
 // because Go has no visibility level between "exported to every consumer"
 // and "this package only" — and bridgetest and node are necessarily other
@@ -29,7 +28,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport"
-	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // The bridge is threaded through as any because this package must not
@@ -65,16 +63,6 @@ var AckPumpTick func(b any, now time.Time) (int, bool)
 // bound to c, as a dropped TCP connection does; wait waits for the
 // delivered messages' handlers. ok is false when b is not a bridge.
 var ServeConn func(b any, c transport.Conn) (deliver func(msg []byte), closeConn, wait func(), ok bool)
-
-// UseListener makes b's Start serve the listener open returns instead of
-// binding a UDP socket of its own: fabrictest's in-memory network hands a
-// node's bridge a transport/udp.Listener over a socket of that network, so
-// every datagram the bridge receives, answers or initiates (a CASE to a
-// controller, a report, an OTA query) takes the production UDP path. open
-// is called on every Start, so a stopped bridge starts again on a new
-// listener. Reports false when b is not a bridge, has started, or listens
-// on TCP (Config.TCP.Incoming), which the in-memory network does not carry.
-var UseListener func(b any, open func() (*udp.Listener, error)) bool
 
 // SubscriptionPersistence reads the subscription persistence's state:
 // whether it is on (Bridge.SetSubscriptionPersistence) and how many

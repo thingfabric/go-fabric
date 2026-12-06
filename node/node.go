@@ -305,6 +305,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 		cfg: cfg, logger: cfg.Logger, advertiser: cfg.Advertiser, callbacks: newCallbackQueue(cfg.Clock, cfg.Logger), bootReason: cfg.BootReason,
 		attestationErr: attestationErr, lifecycle: make(chan struct{}, 1),
 	}
+	n.peerClient.template = cfg.PeerClient
 	n.life, n.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	n.windowLife, n.cancelWindow = context.WithCancel(n.life)
 	n.surfaceDigest = cfg.Surface.Digest()
@@ -369,11 +370,12 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 
 	// --- the bridge (main.go:188-228 at b4ea1f96^) -----------------------------------
 	n.br, err = bridge.New(snapshotter, n.advertiser, bridge.Config{
-		Listen:     cfg.Network.Listen,
-		PreferIPv4: cfg.Network.PreferIPv4,
-		TCP:        cfg.Network.TCP,
-		GATT:       cfg.Network.GATT,
-		Clock:      n.cfg.Clock,
+		Listen:       cfg.Network.Listen,
+		PreferIPv4:   cfg.Network.PreferIPv4,
+		OpenListener: cfg.Network.OpenListener,
+		TCP:          cfg.Network.TCP,
+		GATT:         cfg.Network.GATT,
+		Clock:        n.cfg.Clock,
 		// The invoke path refuses what BasicInformation does not advertise.
 		MaxPathsPerInvoke: cfg.Limits.MaxPathsPerInvoke,
 		// The operational record advertises the reported intervals.

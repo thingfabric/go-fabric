@@ -33,7 +33,6 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
-	"thingfabric.dev/go-fabric/internal/udpseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -42,6 +41,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // memSubscriptionStore is an in-memory [SubscriptionStore].
@@ -207,7 +207,7 @@ type reportSeen struct {
 type fakeController struct {
 	t    *testing.T
 	fab  resumeFabric
-	conn udpseam.PacketConn
+	conn udp.PacketConn
 	addr *net.UDPAddr
 
 	mu       sync.Mutex
@@ -240,7 +240,7 @@ type fakeController struct {
 func newFakeController(t *testing.T, n *memnet.Network, fab resumeFabric) *fakeController {
 	t.Helper()
 	peer := memPeer(t, n)
-	conn, addr := udpseam.PacketConn(peer), peer.UDPAddr()
+	conn, addr := udp.PacketConn(peer), peer.UDPAddr()
 	c := &fakeController{
 		t: t, fab: fab, conn: conn, addr: addr, answer: im.StatusSuccess,
 		reports: make(chan reportSeen, 16),

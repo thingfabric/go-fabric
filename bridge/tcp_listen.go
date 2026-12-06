@@ -62,8 +62,8 @@ const maxPortAssignmentRetries = 10
 // interface's port; when that port is taken for TCP and the port was
 // auto-assigned, both sockets are closed and the pair is tried again.
 func (b *Bridge) openTransports() (udpListener *udp.Listener, tcpListener *tcp.Listener, err error) {
-	if open := b.openUDP.Load(); open != nil && !b.cfg.TCP.Incoming {
-		udpListener, err = (*open)()
+	if open := b.cfg.OpenListener; open != nil {
+		udpListener, err = open()
 		return udpListener, nil, err
 	}
 	udpCfg := udp.Config{LocalAddr: b.cfg.Listen, PreferIPv4: b.cfg.PreferIPv4, Logger: b.logger}

@@ -87,7 +87,7 @@ subscribed.
 
 *Source: `fabrictest/device.go` (`config`, `Start`), `fabrictest/endpoint.go`, `fabrictest/controller.go`
 (`start`), `fabrictest/net.go`, `fabrictest/mdns.go`,
-`internal/udpseam/udpseam.go`, `bridge/seam.go` (`UseListener`).*
+`transport/udp/listener.go` (`NewFromConn`), `node/config.go` (`Network.OpenListener`, `Config.PeerClient`), `node/client.go` (`ClientConfig.OpenListener`).*
 
 ## The wire helpers
 

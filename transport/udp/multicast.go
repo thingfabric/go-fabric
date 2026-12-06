@@ -35,7 +35,7 @@ var multicastInterfaces = func() []net.Interface {
 
 // multicastMember is the optional multicast surface of a socket that is
 // no kernel socket — the in-memory socket of fabrictest's network, handed
-// in through internal/udpseam. [Listener.JoinGroup],
+// in through [NewFromConn]. [Listener.JoinGroup],
 // [Listener.LeaveGroup] and [Listener.SendMulticast] delegate to it
 // before they demand a *net.UDPConn, so the socket's own model decides
 // which groups it holds and who receives what it sends to one, as matter.js
