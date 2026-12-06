@@ -85,6 +85,12 @@ func TestCheckPolicyEveryRefusesNonPositive(t *testing.T) {
 		if _, err := New(Config{Registry: &client.Registry{}, Images: NewImages(ImagesConfig{}), UpdateCheck: CheckEvery(d)}); err == nil {
 			t.Fatalf("New with CheckEvery(%v) succeeded, want an error", d)
 		}
+		if got, want := CheckEvery(d).String(), "invalid: every "+d.String(); got != want {
+			t.Fatalf("CheckEvery(%v).String() = %q, want %q", d, got, want)
+		}
+		if a, b := CheckEvery(d), CheckEvery(d); a != b || a == (CheckPolicy{}) {
+			t.Fatalf("CheckEvery(%v) does not compare by value, or equals the zero value", d)
+		}
 	}
 }
 

@@ -21,12 +21,14 @@ const defaultCheckInterval = 24 * time.Hour
 // functions only.
 type CheckPolicy struct {
 	// every is the period; 0 under the zero value is the default, and is
-	// not otherwise reachable.
+	// not otherwise reachable but with invalid. With invalid it is
+	// CheckEvery's rejected period, which [New] reports.
 	every time.Duration
 	// onRequest turns the periodic check off.
 	onRequest bool
-	// invalid holds CheckEvery's rejected period, which [New] reports.
-	invalid *time.Duration
+	// invalid marks a policy CheckEvery built from a period that is not
+	// positive.
+	invalid bool
 }
 
 // CheckEvery checks for updates every d, the first check 5 to 10 minutes
@@ -35,7 +37,7 @@ type CheckPolicy struct {
 // positive: [New] refuses a policy built from another value.
 func CheckEvery(d time.Duration) CheckPolicy {
 	if d <= 0 {
-		return CheckPolicy{invalid: &d}
+		return CheckPolicy{every: d, invalid: true}
 	}
 	return CheckPolicy{every: d}
 }
@@ -55,8 +57,8 @@ func CheckOnRequestOnly() CheckPolicy { return CheckPolicy{onRequest: true} }
 
 // validate is New's check of the policy.
 func (p CheckPolicy) validate() error {
-	if p.invalid != nil {
-		return fmt.Errorf("softwareupdate: CheckEvery needs a positive period, got %v", *p.invalid)
+	if p.invalid {
+		return fmt.Errorf("softwareupdate: CheckEvery needs a positive period, got %v", p.every)
 	}
 	return nil
 }
@@ -75,6 +77,9 @@ func (p CheckPolicy) interval() (time.Duration, bool) {
 
 // String describes the policy for a log line.
 func (p CheckPolicy) String() string {
+	if p.invalid {
+		return "invalid: every " + p.every.String()
+	}
 	if d, ok := p.interval(); ok {
 		return "every " + d.String()
 	}
