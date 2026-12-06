@@ -7,6 +7,9 @@ import (
 	"errors"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/datatype"
@@ -25,7 +28,7 @@ func TestEndpointServesItsServers(t *testing.T) {
 	}
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-		Bridged: []node.Endpoint{fabrictest.Endpoint("offonly:1", onoff.DeviceTypeOnOffPlugInUnit, srv)},
+		Bridged: []node.Endpoint{fabrictest.Endpoint("offonly:1", device.OnOffPlugInUnitID, srv)},
 	}})
 	ep, ok := p.Device.EndpointOf("offonly:1")
 	if !ok {
@@ -33,16 +36,16 @@ func TestEndpointServesItsServers(t *testing.T) {
 	}
 	ctx := testContext(t)
 	cmd := func(id uint32) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: datatype.CommandID(id)}
+		return im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: datatype.CommandID(id)}
 	}
 	srv.Set(true)
-	if _, err := fabrictest.Invoke(ctx, p, cmd(uint32(onoff.CmdOff)), nil); err != nil {
+	if _, err := fabrictest.Invoke(ctx, p, cmd(uint32(onoffdef.CmdOff)), nil); err != nil {
 		t.Fatalf("Off: %v", err)
 	}
 	if srv.OnOff() {
 		t.Fatal("OnOff still true after Off")
 	}
-	_, err = fabrictest.Invoke(ctx, p, cmd(uint32(onoff.CmdOn)), nil)
+	_, err = fabrictest.Invoke(ctx, p, cmd(uint32(onoffdef.CmdOn)), nil)
 	var se *interaction.StatusError
 	if !errors.As(err, &se) || se.Status != im.StatusUnsupportedCommand {
 		t.Fatalf("On on an OffOnly server: %v, want UNSUPPORTED_COMMAND", err)

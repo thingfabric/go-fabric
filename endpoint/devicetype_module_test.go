@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lightcluster "thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/measurement"
@@ -116,7 +118,7 @@ func TestMeasurementKindsMeetTheirDeviceTypeRequirements(t *testing.T) {
 
 // lightingOnOff is a host's OnOff server with the Lighting feature.
 func lightingOnOff() contract.ClusterServer {
-	return dtServer{id: uint32(onoff.ClusterID), features: onoff.FeatureLighting, attrs: onoff.LightingAttributes(), cmds: onoff.LightingCommands()}
+	return dtServer{id: uint32(onoffdef.ClusterID), features: uint32(onoffdef.FeatureLighting), attrs: onoff.LightingAttributes(), cmds: onoff.LightingCommands()}
 }
 
 // TestLightServersMeetTheLightDeviceTypes: the module's LevelControl (with

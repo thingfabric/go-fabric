@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
@@ -52,16 +54,16 @@ type plug struct {
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
 		StableKey: endpoint.StringKey(p.key), DeviceAddress: p.key, ChannelAddress: p.key + ":0",
-		DeviceType: onoff.DeviceTypeOnOffPlugInUnit, FriendlyName: p.key, Source: p,
+		DeviceType: device.OnOffPlugInUnitID, FriendlyName: p.key, Source: p,
 	}
 }
-func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
 }
 
 func onOff(srv *onoff.Server) bool {
-	v, _ := srv.MatterRead(onoff.AttrOnOff)
+	v, _ := srv.MatterRead(onoffdef.AttrOnOff)
 	b, _ := v.(bool)
 	return b
 }

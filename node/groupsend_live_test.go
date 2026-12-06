@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/device"
+
 	"github.com/miekg/dns"
 	_ "modernc.org/sqlite"
 
@@ -62,11 +64,11 @@ type groupPlug struct {
 func (p *groupPlug) Spec() endpoint.Spec {
 	return endpoint.Spec{
 		StableKey: endpoint.StringKey(p.key), DeviceAddress: p.key, ChannelAddress: p.key + ":0",
-		DeviceType: onoff.DeviceTypeOnOffPlugInUnit, FriendlyName: p.key, Source: p,
+		DeviceType: device.OnOffPlugInUnitID, FriendlyName: p.key, Source: p,
 	}
 }
 
-func (p *groupPlug) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *groupPlug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *groupPlug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}

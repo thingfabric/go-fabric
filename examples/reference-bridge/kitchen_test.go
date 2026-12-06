@@ -8,10 +8,13 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec/microwaveovenmode"
+	"thingfabric.dev/go-fabric/cluster/spec/ovenmode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	"thingfabric.dev/go-fabric/cluster/appliance"
-	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
@@ -49,7 +52,7 @@ func TestOvenHasItsHeatingCavityPart(t *testing.T) {
 	if fm := readMounted(t, cavity, tcdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(tcdef.FeatureTemperatureNumber) {
 		t.Errorf("cavity TemperatureControl FeatureMap = %v, want TN", fm)
 	}
-	readMounted(t, cavity, modebase.ClusterIDOvenMode, modebase.AttrCurrentMode)
+	readMounted(t, cavity, ovenmode.ClusterID, rvcrunmode.AttrCurrentMode)
 	if v := readMounted(t, cavity, opstate.ClusterIDOvenCavityOperationalState, opstate.AttrPhaseList); !slices.Equal(v.([]string), opstate.OvenCavityPhases) {
 		t.Errorf("PhaseList %v", v)
 	}
@@ -74,7 +77,7 @@ func TestMicrowaveCooks(t *testing.T) {
 			t.Errorf("device type violation: %s", v)
 		}
 	}
-	readMounted(t, mw, modebase.ClusterIDMicrowaveOvenMode, modebase.AttrCurrentMode)
+	readMounted(t, mw, microwaveovenmode.ClusterID, rvcrunmode.AttrCurrentMode)
 	readMounted(t, mw, opstate.ClusterIDOperationalState, opstate.AttrCountdownTime)
 	control := mountedServer(t, mw, appliance.ClusterIDMicrowaveOvenControl)
 	start, cook := true, uint32(90)
@@ -85,7 +88,7 @@ func TestMicrowaveCooks(t *testing.T) {
 	if v := readMounted(t, mw, opstate.ClusterIDOperationalState, opstate.AttrOperationalState); v != uint8(opstate.StateRunning) {
 		t.Errorf("OperationalState %v", v)
 	}
-	if v := readMounted(t, mw, modebase.ClusterIDMicrowaveOvenMode, modebase.AttrCurrentMode); v != microwaveDefrost {
+	if v := readMounted(t, mw, microwaveovenmode.ClusterID, rvcrunmode.AttrCurrentMode); v != microwaveDefrost {
 		t.Errorf("CurrentMode %v", v)
 	}
 	if v, _ := control.MatterRead(mwo.AttrCookTime); v != cook {

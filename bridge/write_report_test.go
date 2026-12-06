@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	core "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -149,17 +151,17 @@ func TestUnchangedWriteOverTheWireIsNotReported(t *testing.T) {
 		}
 		h := newAppHarness(t, appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x0100]
-		w := watchCluster(t, h, datatype.EndpointNumber(epID), onoff.ClusterID)
+		w := watchCluster(t, h, datatype.EndpointNumber(epID), onoffdef.ClusterID)
 		write := func(v uint64) func() {
 			return func() {
-				if st := h.writeAttribute(datatype.EndpointNumber(epID), onoff.ClusterID, onoff.AttrOnTime, uintValue(v)); st != 0 {
+				if st := h.writeAttribute(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnTime, uintValue(v)); st != 0 {
 					t.Fatalf("OnTime write: status 0x%02X", st)
 				}
 			}
 		}
-		w.expect("a new OnTime", write(50), onoff.AttrOnTime, 1, 1)
-		w.expect("the OnTime the server holds", write(50), onoff.AttrOnTime, 0, 0)
-		w.expect("another new OnTime", write(60), onoff.AttrOnTime, 1, 1)
+		w.expect("a new OnTime", write(50), onoffdef.AttrOnTime, 1, 1)
+		w.expect("the OnTime the server holds", write(50), onoffdef.AttrOnTime, 0, 0)
+		w.expect("another new OnTime", write(60), onoffdef.AttrOnTime, 1, 1)
 	})
 }
 
@@ -236,17 +238,17 @@ type siblingMovingOnOff struct {
 	offWaitTime uint16
 }
 
-func (*siblingMovingOnOff) MatterClusterID() datatype.ClusterID { return onoff.ClusterID }
+func (*siblingMovingOnOff) MatterClusterID() datatype.ClusterID { return onoffdef.ClusterID }
 
 func (s *siblingMovingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch attrID {
-	case onoff.AttrOnOff:
+	case onoffdef.AttrOnOff:
 		return false, true
-	case onoff.AttrOnTime:
+	case onoffdef.AttrOnTime:
 		return uint16(0), true
-	case onoff.AttrOffWaitTime:
+	case onoffdef.AttrOffWaitTime:
 		return s.offWaitTime, true
 	case 0xFFFC: // FeatureMap: Lighting
 		return uint32(onoff.FeatureLT), true
@@ -262,13 +264,13 @@ func (s *siblingMovingOnOff) MatterWrite(ctx context.Context, attrID datatype.At
 }
 
 func (s *siblingMovingOnOff) MatterWriteCommit(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
-	if attrID != onoff.AttrOnTime {
+	if attrID != onoffdef.AttrOnTime {
 		return nil, nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.offWaitTime++
-	return []datatype.AttributeID{onoff.AttrOffWaitTime}, nil
+	return []datatype.AttributeID{onoffdef.AttrOffWaitTime}, nil
 }
 
 func (*siblingMovingOnOff) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
@@ -276,7 +278,7 @@ func (*siblingMovingOnOff) MatterInvoke(context.Context, datatype.CommandID, any
 }
 
 func (*siblingMovingOnOff) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{onoff.AttrOnOff, onoff.AttrOnTime, onoff.AttrOffWaitTime}
+	return []datatype.AttributeID{onoffdef.AttrOnOff, onoffdef.AttrOnTime, onoffdef.AttrOffWaitTime}
 }
 
 // TestWriteReportsTheAttributesItsCommitNames: a write that leaves the
@@ -294,18 +296,18 @@ func TestWriteReportsTheAttributesItsCommitNames(t *testing.T) {
 		srv := &siblingMovingOnOff{}
 		h := newAppHarness(t, appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x0100]
-		w := watchCluster(t, h, datatype.EndpointNumber(epID), onoff.ClusterID)
+		w := watchCluster(t, h, datatype.EndpointNumber(epID), onoffdef.ClusterID)
 		write := func() {
-			if st := h.writeAttribute(datatype.EndpointNumber(epID), onoff.ClusterID, onoff.AttrOnTime, uintValue(0)); st != 0 {
+			if st := h.writeAttribute(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnTime, uintValue(0)); st != 0 {
 				t.Fatalf("OnTime write: status 0x%02X", st)
 			}
 		}
-		advanced, onTime := w.step(write, onoff.AttrOnTime)
+		advanced, onTime := w.step(write, onoffdef.AttrOnTime)
 		if advanced != 1 || onTime != 0 {
 			t.Errorf("DataVersion advanced %d, OnTime reported %d times; want 1 and 0", advanced, onTime)
 		}
 		// The sibling: one more write, counted on OffWaitTime.
-		w.expect("OffWaitTime, moved by the OnTime write", write, onoff.AttrOffWaitTime, 1, 1)
+		w.expect("OffWaitTime, moved by the OnTime write", write, onoffdef.AttrOffWaitTime, 1, 1)
 	})
 }
 

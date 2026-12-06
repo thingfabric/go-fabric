@@ -8,8 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
-	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cdim "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
@@ -88,7 +89,7 @@ func TestVacuumServesItsAreas(t *testing.T) {
 	if sel := readMounted(t, vac, sa.ClusterID, sa.AttrSelectedAreas).([]uint32); len(sel) != 0 {
 		t.Errorf("SelectedAreas after Reset %v", sel)
 	}
-	if mode := readMounted(t, vac, modebase.ClusterIDRvcRunMode, modebase.AttrCurrentMode); mode != rvcIdle {
+	if mode := readMounted(t, vac, rvcrunmode.ClusterID, rvcrunmode.AttrCurrentMode); mode != rvcIdle {
 		t.Errorf("run mode after Reset %v", mode)
 	}
 }

@@ -8,6 +8,9 @@ import (
 	"errors"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -38,7 +41,7 @@ func (p10Singleton) MatterReportable() []datatype.AttributeID { return nil }
 // p10Source serves the plug's servers.
 type p10Source struct{ servers []contract.ClusterServer }
 
-func (p *p10Source) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *p10Source) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *p10Source) MatterClusterServers() []contract.ClusterServer { return p.servers }
 
@@ -54,7 +57,7 @@ func newP10Plug(t *testing.T, key string, misplaced bool) *p10Plug {
 		servers = append(servers, p10Singleton{})
 	}
 	return &p10Plug{spec: endpoint.Spec{
-		StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: onoff.DeviceTypeOnOffPlugInUnit,
+		StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: device.OnOffPlugInUnitID,
 		FriendlyName: key, ChannelAddress: key + ":1", Source: &p10Source{servers: servers},
 	}}
 }
@@ -63,7 +66,7 @@ func p10DataVersion(t *testing.T, n *Node, key string) datatype.DataVersion {
 	t.Helper()
 	for _, ep := range n.Bridge().Topology().Endpoints {
 		if ep.SourceKey != nil && ep.SourceKey.String() == key {
-			return ep.ClusterDataVersion(onoff.ClusterID)
+			return ep.ClusterDataVersion(onoffdef.ClusterID)
 		}
 	}
 	t.Fatalf("key %s is not in the served topology", key)

@@ -35,7 +35,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -392,7 +391,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		// fills the hook, and RefreshRequest runs after it as after
 		// matter.js's bootstrap read.
 		req := interaction.SubscribeRequest{
-			Attributes:     []im.ConcreteAttributePath{clusterPath(cp.lightEP, onoff.ClusterID)},
+			Attributes:     []im.ConcreteAttributePath{clusterPath(cp.lightEP, onoffdef.ClusterID)},
 			NoFabricFilter: true,
 			Sustain:        true,
 			BootstrapRead:  func(context.Context) error { return nil },
@@ -402,7 +401,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 			},
 			Updated: func(r *interaction.Report) error {
 				for _, a := range r.Attributes {
-					if a.Path.Attribute == onoff.AttrOnOff && a.Value.El.Bool {
+					if a.Path.Attribute == onoffdef.AttrOnOff && a.Value.El.Bool {
 						once.Do(func() { close(reported) })
 					}
 				}
@@ -418,7 +417,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		defer s.Close()
 		cp.eventually(t, "the sustained subscription", s.Active)
 		onOffOf := func() any {
-			v, _ := cp.node.Endpoint(cp.lightEP).Cluster(onoff.ClusterID).Decoded(onoff.AttrOnOff)
+			v, _ := cp.node.Endpoint(cp.lightEP).Cluster(onoffdef.ClusterID).Decoded(onoffdef.AttrOnOff)
 			return v
 		}
 		if v := onOffOf(); v != false {

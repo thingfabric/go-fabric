@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
@@ -230,7 +232,7 @@ func TestDimmableLightCouplingIsTheCommands(t *testing.T) {
 	}
 	var got []contract.Origin
 	defer d.Server(0x0006).(contract.AttributeChangeNotifier).OnAttributeChange(func(c contract.Change) {
-		if slices.Contains(c.Attributes, onoff.AttrOnOff) {
+		if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {
 			got = append(got, c.Origin)
 		}
 	})()

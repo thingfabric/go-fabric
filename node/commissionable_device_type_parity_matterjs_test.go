@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -117,9 +119,9 @@ func TestParityMatterJS_CommissionableDeviceType(t *testing.T) {
 	// (ProductDescriptionServer.ts:99-125).
 	t.Run("a bridged device's type is advertised", func(t *testing.T) {
 		t.Parallel()
-		_, adv := startAdvertising(t, config(t), newTypedDevice(t, "plug:1", onoff.DeviceTypeOnOffPlugInUnit), newTypedDevice(t, "light:1", onoff.DeviceTypeOnOffLight))
-		if dt := advertisedDeviceType(t, adv); dt != uint64(onoff.DeviceTypeOnOffPlugInUnit) {
-			t.Errorf("DT %d, want %d (the first bridged device)", dt, onoff.DeviceTypeOnOffPlugInUnit)
+		_, adv := startAdvertising(t, config(t), newTypedDevice(t, "plug:1", device.OnOffPlugInUnitID), newTypedDevice(t, "light:1", device.OnOffLightID))
+		if dt := advertisedDeviceType(t, adv); dt != uint64(device.OnOffPlugInUnitID) {
+			t.Errorf("DT %d, want %d (the first bridged device)", dt, device.OnOffPlugInUnitID)
 		}
 	})
 
@@ -132,7 +134,7 @@ func TestParityMatterJS_CommissionableDeviceType(t *testing.T) {
 	t.Run("a device type outside the snapshot is advertised", func(t *testing.T) {
 		t.Parallel()
 		const unlisted = 0x0FF1 // no device type of parity/schema.json
-		_, adv := startAdvertising(t, config(t), newTypedDevice(t, "custom:1", unlisted), newTypedDevice(t, "light:1", onoff.DeviceTypeOnOffLight))
+		_, adv := startAdvertising(t, config(t), newTypedDevice(t, "custom:1", unlisted), newTypedDevice(t, "light:1", device.OnOffLightID))
 		if dt := advertisedDeviceType(t, adv); dt != unlisted {
 			t.Errorf("DT %d, want %d (the first bridged device, of the simple class)", dt, unlisted)
 		}
@@ -143,7 +145,7 @@ func TestParityMatterJS_CommissionableDeviceType(t *testing.T) {
 		t.Parallel()
 		cfg := config(t)
 		cfg.ProductDescription.DeviceType = 0x0101
-		_, adv := startAdvertising(t, cfg, newTypedDevice(t, "plug:1", onoff.DeviceTypeOnOffPlugInUnit))
+		_, adv := startAdvertising(t, cfg, newTypedDevice(t, "plug:1", device.OnOffPlugInUnitID))
 		if dt := advertisedDeviceType(t, adv); dt != 0x0101 {
 			t.Errorf("DT %d, want the configured 257", dt)
 		}
@@ -159,23 +161,23 @@ func TestParityMatterJS_CommissionableDeviceType(t *testing.T) {
 		if dt := advertisedDeviceType(t, adv); dt != 0x0016 {
 			t.Errorf("DT without an application endpoint %d, want RootNode (22)", dt)
 		}
-		if err := n.Aggregator().Add(ctx, newTypedDevice(t, "light:1", onoff.DeviceTypeOnOffLight)); err != nil {
+		if err := n.Aggregator().Add(ctx, newTypedDevice(t, "light:1", device.OnOffLightID)); err != nil {
 			t.Fatal(err)
 		}
 		if err := n.OpenOwnWindow(ctx, 3*time.Minute); err != nil {
 			t.Fatal(err)
 		}
-		if dt := advertisedDeviceType(t, adv); dt != uint64(onoff.DeviceTypeOnOffLight) {
-			t.Errorf("DT after the device came %d, want %d", dt, onoff.DeviceTypeOnOffLight)
+		if dt := advertisedDeviceType(t, adv); dt != uint64(device.OnOffLightID) {
+			t.Errorf("DT after the device came %d, want %d", dt, device.OnOffLightID)
 		}
-		if err := n.Aggregator().Replace(ctx, endpoint.StringKey("light:1"), newTypedDevice(t, "light:1", onoff.DeviceTypeOnOffPlugInUnit)); err != nil {
+		if err := n.Aggregator().Replace(ctx, endpoint.StringKey("light:1"), newTypedDevice(t, "light:1", device.OnOffPlugInUnitID)); err != nil {
 			t.Fatal(err)
 		}
 		if err := n.OpenOwnWindow(ctx, 3*time.Minute); err != nil {
 			t.Fatal(err)
 		}
-		if dt := advertisedDeviceType(t, adv); dt != uint64(onoff.DeviceTypeOnOffLight) {
-			t.Errorf("DT after the device changed type %d, want the first found, %d", dt, onoff.DeviceTypeOnOffLight)
+		if dt := advertisedDeviceType(t, adv); dt != uint64(device.OnOffLightID) {
+			t.Errorf("DT after the device changed type %d, want the first found, %d", dt, device.OnOffLightID)
 		}
 	})
 }

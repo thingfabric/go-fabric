@@ -43,7 +43,7 @@ func within(t *testing.T, what string, fn func()) {
 func countOnOff(ids []datatype.AttributeID) int {
 	n := 0
 	for _, id := range ids {
-		if id == onoff.AttrOnOff {
+		if id == onoffdef.AttrOnOff {
 			n++
 		}
 	}
@@ -67,7 +67,7 @@ func TestSinkSynchronousEcho(t *testing.T) {
 	var changed []datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
 	within(t, "On", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOn, nil); err != nil {
+		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOn, nil); err != nil {
 			t.Errorf("On: %v", err)
 		}
 	})
@@ -103,7 +103,7 @@ func TestSinkEchoFromAnotherGoroutine(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	within(t, "On", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOn, nil); err != nil {
+		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOn, nil); err != nil {
 			t.Errorf("On: %v", err)
 		}
 	})
@@ -131,7 +131,7 @@ func TestHostChangeDuringSinkLosesToTheCommand(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	within(t, "Off", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOff, nil); err != nil {
+		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOff, nil); err != nil {
 			t.Errorf("Off: %v", err)
 		}
 	})
@@ -160,7 +160,7 @@ func TestSinkEchoInTheTimedOffTick(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	within(t, "OnWithTimedOff", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: 3}); err != nil {
+		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: 3}); err != nil {
 			t.Errorf("OnWithTimedOff: %v", err)
 		}
 	})
@@ -190,10 +190,10 @@ func TestSinkEchoInvalidatesScenes(t *testing.T) {
 		cmd   datatype.CommandID
 		want  int
 	}{
-		{"On from off", false, onoff.CmdOn, 1},
-		{"Off from on", true, onoff.CmdOff, 1},
-		{"On when on", true, onoff.CmdOn, 0},
-		{"Off when off", false, onoff.CmdOff, 0},
+		{"On from off", false, onoffdef.CmdOn, 1},
+		{"Off from on", true, onoffdef.CmdOff, 1},
+		{"On when on", true, onoffdef.CmdOn, 0},
+		{"Off when off", false, onoffdef.CmdOff, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/binding"
@@ -137,7 +139,7 @@ func (a aclList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 	enc.StartArray(tlv.ContextTag(4))
 	enc.StartStruct(tlv.AnonymousTag())
-	enc.PutUint(tlv.ContextTag(0), uint64(onoff.ClusterID))
+	enc.PutUint(tlv.ContextTag(0), uint64(onoffdef.ClusterID))
 	enc.PutUint(tlv.ContextTag(1), uint64(a.endpoint))
 	enc.PutNull(tlv.ContextTag(2))
 	_ = enc.EndContainer()
@@ -260,7 +262,7 @@ func (h *bindHost) switchCommand(ctx context.Context, t *testing.T, cmd datatype
 		if r.Kind != binding.KindClient {
 			t.Fatalf("resolution %+v", r)
 		}
-		res, err := r.Interaction.Invoke(ctx, im.ConcreteCommandPath{Endpoint: r.Endpoint, Cluster: onoff.ClusterID, Command: cmd}, nil, interaction.InvokeOptions{})
+		res, err := r.Interaction.Invoke(ctx, im.ConcreteCommandPath{Endpoint: r.Endpoint, Cluster: onoffdef.ClusterID, Command: cmd}, nil, interaction.InvokeOptions{})
 		if err != nil || res.Status != im.StatusSuccess {
 			t.Fatalf("command 0x%02X to node %d: %+v %v", cmd, r.Entry.Node, res, err)
 		}
@@ -289,7 +291,7 @@ func waitLive(t *testing.T, what string, cond func() bool) {
 }
 
 func onOff(srv *onoff.Server) bool {
-	v, _ := srv.MatterRead(onoff.AttrOnOff)
+	v, _ := srv.MatterRead(onoffdef.AttrOnOff)
 	b, _ := v.(bool)
 	return b
 }
@@ -440,7 +442,7 @@ func TestLiveBinding(t *testing.T) {
 		list := make(spec.List[bindingdef.TargetStruct], 0, len(entries))
 		local := make([]mattercore.TargetStruct, 0, len(entries))
 		for _, id := range entries {
-			node, ep, cl := id, targets[id].ep, onoff.ClusterID
+			node, ep, cl := id, targets[id].ep, onoffdef.ClusterID
 			list = append(list, bindingdef.TargetStruct{Node: &node, Endpoint: &ep, Cluster: &cl})
 			local = append(local, mattercore.TargetStruct{Node: id, Endpoint: ep, Cluster: cl})
 		}
@@ -472,7 +474,7 @@ func TestLiveBinding(t *testing.T) {
 	dut.n.Bindings().OnEstablished(host.onEstablished)
 	waitLive(t, "both bindings established", func() bool { return slices.Equal(host.nodes(), []datatype.NodeID{bindTH2, bindTH3}) })
 	for id, r := range host.established {
-		if r.SourceEndpoint != switchEP || r.Endpoint != targets[id].ep || !slices.Equal(r.Clients, []datatype.ClusterID{onoff.ClusterID}) || r.Peer == nil {
+		if r.SourceEndpoint != switchEP || r.Endpoint != targets[id].ep || !slices.Equal(r.Clients, []datatype.ClusterID{onoffdef.ClusterID}) || r.Peer == nil {
 			t.Fatalf("resolution of node %d: %+v", id, r)
 		}
 	}
@@ -517,7 +519,7 @@ func TestLiveBinding(t *testing.T) {
 	// the group's sender and, finding none, drops the entry.
 	const group, keySet = datatype.GroupID(0x0101), uint16(0x01A1)
 	if err := b.MatterWrite(im.WithFabricFilter(ctx, false, dutFabric), bindingdef.AttrBinding, []mattercore.TargetStruct{
-		{Node: bindTH2, Endpoint: targets[bindTH2].ep, Cluster: onoff.ClusterID}, {Group: group},
+		{Node: bindTH2, Endpoint: targets[bindTH2].ep, Cluster: onoffdef.ClusterID}, {Group: group},
 	}); err != nil {
 		t.Fatal(err)
 	}

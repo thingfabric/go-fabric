@@ -24,9 +24,10 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -38,7 +39,7 @@ func (cp *clientPair) toggle(t *testing.T, n *client.Node) error {
 	t.Helper()
 	var ierr error
 	if err := cp.site.Run(parityCtx(t), func(ctx context.Context) error {
-		_, ierr = n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoff.ClusterID, Command: onoff.CmdToggle}, nil, interaction.InvokeOptions{})
+		_, ierr = n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}, nil, interaction.InvokeOptions{})
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -59,7 +60,7 @@ func (cp *clientPair) subscriptionID() uint32 {
 func (cp *clientPair) onOffIs(t *testing.T, n *client.Node, want bool) {
 	t.Helper()
 	cp.eventually(t, "OnOff in the image", func() bool {
-		v, ok := imageValue(n, cp.lightPath(onoff.ClusterID, onoff.AttrOnOff))
+		v, ok := imageValue(n, cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnOff))
 		return ok && v.El.Bool == want
 	})
 }

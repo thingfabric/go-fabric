@@ -15,6 +15,9 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/client/discovery"
@@ -254,11 +257,11 @@ func onOffOf(n *client.Node, ep datatype.EndpointNumber) any {
 	if e == nil {
 		return nil
 	}
-	c := e.Cluster(onoff.ClusterID)
+	c := e.Cluster(onoffdef.ClusterID)
 	if c == nil {
 		return nil
 	}
-	v, _ := c.Decoded(onoff.AttrOnOff)
+	v, _ := c.Decoded(onoffdef.AttrOnOff)
 	return v
 }
 
@@ -441,11 +444,11 @@ type plug struct{ srv *onoff.Server }
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
 		StableKey: endpoint.StringKey("plug:1"), DeviceAddress: "plug:1", ChannelAddress: "plug:1:0",
-		DeviceType: onoff.DeviceTypeOnOffPlugInUnit, FriendlyName: "plug", Source: p,
+		DeviceType: device.OnOffPlugInUnitID, FriendlyName: "plug", Source: p,
 	}
 }
 
-func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}

@@ -13,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -208,18 +211,18 @@ func TestLiveClientNode(t *testing.T) {
 		t.Fatal("the root took a revision from its DeviceTypeList")
 	}
 	plugEP := n.Endpoint(datatype.EndpointNumber(lv.plugEP))
-	if plugEP == nil || plugEP.DeviceType() != onoff.DeviceTypeOnOffPlugInUnit || plugEP.Name() != "OnOffPlugInUnit" {
+	if plugEP == nil || plugEP.DeviceType() != device.OnOffPlugInUnitID || plugEP.Name() != "OnOffPlugInUnit" {
 		t.Fatalf("plug endpoint %v", tree(n))
 	}
 	agg := plugEP.Owner()
 	if agg == nil || agg.DeviceType() != 0x000E || agg.Name() != "Aggregator" || agg.Owner() != root {
 		t.Fatalf("aggregator %v", tree(n))
 	}
-	c := plugEP.Cluster(onoff.ClusterID)
-	if c == nil || c.Definition() == nil || !c.Supports(onoff.AttrOnOff) || !c.SupportsCommand(onoff.CmdToggle) {
+	c := plugEP.Cluster(onoffdef.ClusterID)
+	if c == nil || c.Definition() == nil || !c.Supports(onoffdef.AttrOnOff) || !c.SupportsCommand(onoffdef.CmdToggle) {
 		t.Fatal("the plug's OnOff cluster")
 	}
-	if v, err := c.Decoded(onoff.AttrOnOff); err != nil || v != false {
+	if v, err := c.Decoded(onoffdef.AttrOnOff); err != nil || v != false {
 		t.Fatalf("OnOff %v %v", v, err)
 	}
 	// The client view: the generated device type, and the image judged
@@ -260,7 +263,7 @@ func TestLiveClientNode(t *testing.T) {
 
 	// A toggle on the node reaches the image.
 	lv.srv.Set(true)
-	h.waitFor(t, lv, "OnOff true", func() bool { v, _ := c.Decoded(onoff.AttrOnOff); return v == true })
+	h.waitFor(t, lv, "OnOff true", func() bool { v, _ := c.Decoded(onoffdef.AttrOnOff); return v == true })
 
 	// The node restarts on its database: the subscription delivers again.
 	if err := lv.dev.Restart(ctx); err != nil {
@@ -269,8 +272,8 @@ func TestLiveClientNode(t *testing.T) {
 	h.waitFor(t, lv, "the subscription after the restart", n.SubscriptionActive)
 	lv.srv.Set(false)
 	h.waitFor(t, lv, "OnOff false after the restart", func() bool {
-		cl := n.Endpoint(datatype.EndpointNumber(lv.plugEP)).Cluster(onoff.ClusterID)
-		v, _ := cl.Decoded(onoff.AttrOnOff)
+		cl := n.Endpoint(datatype.EndpointNumber(lv.plugEP)).Cluster(onoffdef.ClusterID)
+		v, _ := cl.Decoded(onoffdef.AttrOnOff)
 		return v == false
 	})
 	mu.Lock()

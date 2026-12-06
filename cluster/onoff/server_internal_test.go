@@ -37,7 +37,7 @@ func (c *raceClock) AfterFunc(d time.Duration, f func()) clock.Timer {
 func TestTickHoldsAt0xFFFF(t *testing.T) {
 	t.Parallel()
 	s, err := New(Config{Features: FeatureLT, TimeSource: clocktest.New(time.Unix(0, 0)), Initial: map[datatype.AttributeID]any{
-		AttrOnOff: true, AttrOnTime: uint16(hold), AttrOffWaitTime: uint16(hold),
+		onoffdef.AttrOnOff: true, onoffdef.AttrOnTime: uint16(hold), onoffdef.AttrOffWaitTime: uint16(hold),
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -66,13 +66,13 @@ func TestStaleTickDoesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.MatterInvoke(t.Context(), CmdOnWithTimedOff, timedOffReq(50)); err != nil {
+	if _, err := s.MatterInvoke(t.Context(), onoffdef.CmdOnWithTimedOff, timedOffReq(50)); err != nil {
 		t.Fatal(err)
 	}
 	stale := rc.f
 	s.MatterQuiesce()
 	stale()
-	if v, _ := s.MatterRead(AttrOnTime); v != uint16(50) {
+	if v, _ := s.MatterRead(onoffdef.AttrOnTime); v != uint16(50) {
 		t.Errorf("OnTime %v after a stale tick", v)
 	}
 }
@@ -91,7 +91,7 @@ func TestDelayedSceneApplyStaleRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.MatterApplySceneValues(t.Context(), map[datatype.AttributeID]uint64{AttrOnOff: 1}, 500)
+	s.MatterApplySceneValues(t.Context(), map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 500)
 	due := rc.f
 	s.Set(true) // drops the pending value
 	s.Set(false)

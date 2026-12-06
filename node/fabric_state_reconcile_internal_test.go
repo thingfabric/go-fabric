@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -57,7 +59,7 @@ func (s *joiningOnOff) AttachFailSafe(func() (datatype.FabricIndex, bool), func(
 type joiningPlug struct{ srv *joiningOnOff }
 
 func (p *joiningPlug) MatterDeviceType() datatype.DeviceTypeID {
-	return onoff.DeviceTypeOnOffPlugInUnit
+	return device.OnOffPlugInUnitID
 }
 
 func (p *joiningPlug) MatterClusterServers() []contract.ClusterServer {
@@ -97,7 +99,7 @@ func TestReconcileCatchesARemovalBeforeThePublish(t *testing.T) {
 	}
 	inner := func(ctx context.Context) (*endpoint.Topology, error) {
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("plug:joining"), DeviceAddress: "J", DeviceType: onoff.DeviceTypeOnOffPlugInUnit,
+			StableKey: endpoint.StringKey("plug:joining"), DeviceAddress: "J", DeviceType: device.OnOffPlugInUnitID,
 			FriendlyName: "Joining", ChannelAddress: "J:1", Source: &joiningPlug{srv: joining},
 		}}}})
 	}
@@ -143,7 +145,7 @@ func TestRemovalReachesTheServedTopologyAfterARefusedSnapshot(t *testing.T) {
 		}
 		mu.Unlock()
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: onoff.DeviceTypeOnOffPlugInUnit,
+			StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: device.OnOffPlugInUnitID,
 			FriendlyName: key, ChannelAddress: key + ":1", Source: &joiningPlug{srv: srv},
 		}}}})
 	}

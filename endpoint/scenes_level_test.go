@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -25,7 +27,7 @@ type levelOnOff struct{ srv *onoffsrv.Server }
 
 func (p levelOnOff) OnOff() bool { return p.srv.OnOff() }
 func (p levelOnOff) SetOnOff(_ context.Context, on bool) error {
-	return p.srv.SetAttributes(map[datatype.AttributeID]any{onoffsrv.AttrOnOff: on})
+	return p.srv.SetAttributes(map[datatype.AttributeID]any{onoffdef.AttrOnOff: on})
 }
 
 // TestScenesMountWiresLevelControlScenesPort pins the LevelControl

@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
@@ -224,7 +226,7 @@ func verdictCases() []verdictCase {
 			t.Helper()
 			s, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
 			return must(t, s, err)
-		}, onoff.AttrOnTime, uint16(7)},
+		}, onoffdef.AttrOnTime, uint16(7)},
 		{"specserver.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewUserLabel(mattercore.UserLabelConfig{})

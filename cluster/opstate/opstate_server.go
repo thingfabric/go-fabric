@@ -135,7 +135,9 @@ const (
 	EventOperationCompletion = opdef.EventOperationCompletion // O, info
 )
 
-// Limits from the element's constraints.
+// Limits from the element's constraints. They stay as named constants
+// beside the definition: the server checks against them on every set, and
+// TestLimitsMatchTheDefinition holds each to the generated constraint.
 const (
 	// PhaseListMaxEntries / PhaseMaxBytes: PhaseList "max 32[max 64]".
 	PhaseListMaxEntries = 32

@@ -16,6 +16,9 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	_ "modernc.org/sqlite"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
@@ -94,13 +97,13 @@ func (p *plug) Spec() endpoint.Spec {
 		StableKey:      endpoint.StringKey(p.key),
 		DeviceAddress:  p.key,
 		ChannelAddress: p.key + ":0",
-		DeviceType:     onoff.DeviceTypeOnOffPlugInUnit,
+		DeviceType:     device.OnOffPlugInUnitID,
 		FriendlyName:   p.key,
 		Source:         p,
 	}
 }
 
-func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
@@ -181,11 +184,11 @@ func TestNodeServesPASEReadAndSubscription(t *testing.T) {
 	if got, _ := root.Value(0, 0x001D, 0x0003); !slices.Equal(uintList(got), []uint64{1, uint64(plugEP)}) {
 		t.Errorf("root PartsList %v, want [1 %d]", uintList(got), plugEP)
 	}
-	bridged, err := s.Read(ctx, attr(plugEP, onoff.ClusterID, onoff.AttrOnOff))
+	bridged, err := s.Read(ctx, attr(plugEP, onoffdef.ClusterID, onoffdef.AttrOnOff))
 	if err != nil {
 		t.Fatalf("read bridged: %v", err)
 	}
-	if v, ok := bridged.Value(plugEP, onoff.ClusterID, onoff.AttrOnOff); !ok || v.Bool {
+	if v, ok := bridged.Value(plugEP, onoffdef.ClusterID, onoffdef.AttrOnOff); !ok || v.Bool {
 		t.Errorf("bridged OnOff %+v (%v), want false", v, ok)
 	}
 
@@ -610,7 +613,7 @@ func TestBootReason(t *testing.T) {
 		t.Helper()
 		srv, err := onoff.New(onoff.Config{
 			Features: onoff.FeatureLT, BootReason: n.BootReason,
-			Initial: map[datatype.AttributeID]any{onoff.AttrStartUpOnOff: onoff.StartUpOn},
+			Initial: map[datatype.AttributeID]any{onoffdef.AttrStartUpOnOff: onoff.StartUpOn},
 		})
 		if err != nil {
 			t.Fatal(err)

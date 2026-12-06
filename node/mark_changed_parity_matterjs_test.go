@@ -29,6 +29,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -103,7 +105,7 @@ func computedPair(t *testing.T, c *computedServer) (site *fabrictest.Site, p *fa
 	t.Helper()
 	site = quietSite(t)
 	p = site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-		Bridged: []node.Endpoint{fabrictest.Endpoint("computed:1", onoff.DeviceTypeOnOffLight, c.srv)},
+		Bridged: []node.Endpoint{fabrictest.Endpoint("computed:1", device.OnOffLightID, c.srv)},
 	}})
 	ep, ok := p.Device.EndpointOf("computed:1")
 	if !ok {

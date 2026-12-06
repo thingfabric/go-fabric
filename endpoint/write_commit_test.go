@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -125,15 +127,15 @@ func TestTwoAttributeDataOfOneClusterAdvanceTwice(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := gateDispatcher(t, store.PrivilegeAdminister, light)
-	before, _ := d.CurrentDataVersion(context.Background(), 2, onoff.ClusterID)
+	before, _ := d.CurrentDataVersion(context.Background(), 2, onoffdef.ClusterID)
 	out := im.HandleWrite(caseCtx(false), d, im.WriteRequest{Writes: []im.AttributeWrite{
-		writeOf(concreteAttrPath(2, onoff.ClusterID, onoff.AttrOnTime), uint16(7)),
-		writeOf(concreteAttrPath(2, onoff.ClusterID, onoff.AttrOffWaitTime), uint16(9)),
+		writeOf(concreteAttrPath(2, onoffdef.ClusterID, onoffdef.AttrOnTime), uint16(7)),
+		writeOf(concreteAttrPath(2, onoffdef.ClusterID, onoffdef.AttrOffWaitTime), uint16(9)),
 	}})
 	if len(out.Results) != 2 || out.Results[0].Status != im.StatusSuccess || out.Results[1].Status != im.StatusSuccess {
 		t.Fatalf("results %+v", out.Results)
 	}
-	after, _ := d.CurrentDataVersion(context.Background(), 2, onoff.ClusterID)
+	after, _ := d.CurrentDataVersion(context.Background(), 2, onoffdef.ClusterID)
 	if after-before != 2 {
 		t.Fatalf("DataVersion %d → %d, want two advances for two changing attribute data", before, after)
 	}

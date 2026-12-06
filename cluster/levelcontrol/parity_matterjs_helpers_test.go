@@ -20,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
@@ -85,7 +87,7 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 	}
 	d := newDevice(o.level, o.on)
 	d.onLevel, d.options = o.onLevel, o.options
-	onOffSrv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[datatype.AttributeID]any{onoff.AttrOnOff: o.on}, Bridged: true, TimeSource: site.Clock()})
+	onOffSrv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[datatype.AttributeID]any{onoffdef.AttrOnOff: o.on}, Bridged: true, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}

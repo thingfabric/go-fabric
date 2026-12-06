@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -53,7 +55,7 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 		p.HasListIndex, p.ListAppend = true, true
 		return p
 	}
-	onTime := concreteAttrPath(2, onoff.ClusterID, onoff.AttrOnTime)
+	onTime := concreteAttrPath(2, onoffdef.ClusterID, onoffdef.AttrOnTime)
 	labelList := concreteAttrPath(2, userlabeldef.ClusterID, userlabeldef.AttrLabelList)
 	nodeLabel := concreteAttrPath(2, bdbidef.ClusterID, bdbidef.AttrNodeLabel)
 	hostOnTime := concreteAttrPath(2, datatype.ClusterID(host.id), datatype.AttributeID(gateOnTime))

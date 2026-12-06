@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -159,7 +158,7 @@ func subscribeWithProbe(t *testing.T, paths []im.ConcreteAttributePath) *subscri
 	s := &subscribed{m: &mockPair{site: site, pair: p}, light: light, ep: ep, reports: make(chan *interaction.Report, 16)}
 	primed := false
 	sub, err := fabrictest.Subscribe(parityCtx(t), p, interaction.SubscribeRequest{
-		Attributes:       append(append([]im.ConcreteAttributePath(nil), paths...), attrPath(ep, onoff.ClusterID, onoff.AttrOnOff)),
+		Attributes:       append(append([]im.ConcreteAttributePath(nil), paths...), attrPath(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)),
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Hour),
 		Updated: func(r *interaction.Report) error {
 			if !primed {
@@ -200,7 +199,7 @@ func (s *subscribed) assertReport(t *testing.T, want []im.ConcreteAttributePath)
 	t.Helper()
 	ctx := parityCtx(t)
 	var got []interaction.AttributeData
-	probe := attrPath(s.ep, onoff.ClusterID, onoff.AttrOnOff)
+	probe := attrPath(s.ep, onoffdef.ClusterID, onoffdef.AttrOnOff)
 	err := s.m.site.Eventually(ctx, "the report of the probe", func() bool {
 		select {
 		case r := <-s.reports:

@@ -14,8 +14,13 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
+
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	eprefdef "thingfabric.dev/go-fabric/cluster/spec/energypreference"
 	mtriddef "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
@@ -83,7 +88,7 @@ func TestBridgedEndpointsMeetTheirDeviceTypeConformance(t *testing.T) {
 					ep.DeviceAddress, ep.ID, name, deviceType, clusterName, id)
 			}
 		}
-		if deviceType == uint32(onoff.DeviceTypeOnOffLight) || deviceType == uint32(onoff.DeviceTypeOnOffPlugInUnit) {
+		if deviceType == uint32(device.OnOffLightID) || deviceType == uint32(device.OnOffPlugInUnitID) {
 			assertOnOffLighting(t, ep, servers)
 		}
 	}
@@ -97,14 +102,14 @@ func TestBridgedEndpointsMeetTheirDeviceTypeConformance(t *testing.T) {
 func assertOnOffLighting(t *testing.T, ep *endpoint.Endpoint, servers []contract.ClusterServer) {
 	t.Helper()
 	for _, srv := range servers {
-		if srv.MatterClusterID() != onoff.ClusterID {
+		if srv.MatterClusterID() != onoffdef.ClusterID {
 			continue
 		}
 		raw, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
 		fm, isU32 := raw.(uint32)
-		if !ok || !isU32 || fm&onoff.FeatureLighting == 0 {
+		if !ok || !isU32 || fm&uint32(onoffdef.FeatureLighting) == 0 {
 			t.Errorf("%s (endpoint %d): OnOff FeatureMap = %v, want the LT bit (%#x) set — the device type mandates the LIGHTING feature",
-				ep.DeviceAddress, ep.ID, raw, onoff.FeatureLighting)
+				ep.DeviceAddress, ep.ID, raw, uint32(onoffdef.FeatureLighting))
 		}
 		lister, ok := srv.(contract.ClusterAttributeLister)
 		if !ok {
@@ -194,14 +199,14 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 			reported = append(reported, ids)
 			reportedMu.Unlock()
 		})
-		if _, err := srv.Underlying().MatterInvoke(context.Background(), onoff.CmdOnWithTimedOff,
+		if _, err := srv.Underlying().MatterInvoke(context.Background(), onoffdef.CmdOnWithTimedOff,
 			onoffdef.OnWithTimedOffRequest{OnTime: 3}); err != nil {
 			t.Fatalf("OnWithTimedOff: %v", err)
 		}
 		if !light.isOn() {
 			t.Fatal("OnWithTimedOff left the light off")
 		}
-		if v, _ := srv.Underlying().MatterRead(onoff.AttrOnTime); v != uint16(3) {
+		if v, _ := srv.Underlying().MatterRead(onoffdef.AttrOnTime); v != uint16(3) {
 			t.Fatalf("OnTime right after OnWithTimedOff = %v, want 3", v)
 		}
 		// OnTime counts down once per tick (3 -> 2 -> 1) and the tick
@@ -212,7 +217,7 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 		if !light.isOn() {
 			t.Fatal("the light turned off before the OnTime countdown elapsed")
 		}
-		if v, _ := srv.Underlying().MatterRead(onoff.AttrOnTime); v != uint16(1) {
+		if v, _ := srv.Underlying().MatterRead(onoffdef.AttrOnTime); v != uint16(1) {
 			t.Fatalf("OnTime one nanosecond before the last tick = %v, want 1", v)
 		}
 		time.Sleep(time.Nanosecond)
@@ -220,14 +225,14 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 		if light.isOn() {
 			t.Fatal("the light is still on after OnWithTimedOff(OnTime=3 tenths) elapsed")
 		}
-		if v, _ := srv.Underlying().MatterRead(onoff.AttrOnTime); v != uint16(0) {
+		if v, _ := srv.Underlying().MatterRead(onoffdef.AttrOnTime); v != uint16(0) {
 			t.Errorf("OnTime after the countdown = %v, want 0", v)
 		}
 		// Every tick reports what it changed — the request that started the
 		// countdown is long answered, so nothing else would.
 		reportedMu.Lock()
 		defer reportedMu.Unlock()
-		want := [][]datatype.AttributeID{{onoff.AttrOnOff, onoff.AttrOnTime}, {onoff.AttrOnTime}, {onoff.AttrOnTime}, {onoff.AttrOnOff, onoff.AttrOnTime}}
+		want := [][]datatype.AttributeID{{onoffdef.AttrOnOff, onoffdef.AttrOnTime}, {onoffdef.AttrOnTime}, {onoffdef.AttrOnTime}, {onoffdef.AttrOnOff, onoffdef.AttrOnTime}}
 		if !reflect.DeepEqual(reported, want) {
 			t.Errorf("reported changes = %v, want %v (the command, two countdown ticks, then the timed-off)", reported, want)
 		}
@@ -241,10 +246,10 @@ func TestDelayedOffReportsItsCountdown(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, srv := testLight(t, "guard")
 		ctx := context.Background()
-		if _, err := srv.Underlying().MatterInvoke(ctx, onoff.CmdOn, nil); err != nil {
+		if _, err := srv.Underlying().MatterInvoke(ctx, onoffdef.CmdOn, nil); err != nil {
 			t.Fatalf("On: %v", err)
 		}
-		if err := srv.Underlying().MatterWrite(ctx, onoff.AttrOffWaitTime, uint16(2)); err != nil {
+		if err := srv.Underlying().MatterWrite(ctx, onoffdef.AttrOffWaitTime, uint16(2)); err != nil {
 			t.Fatalf("write OffWaitTime: %v", err)
 		}
 		var reportedMu sync.Mutex
@@ -255,17 +260,17 @@ func TestDelayedOffReportsItsCountdown(t *testing.T) {
 			reported = append(reported, ids)
 			reportedMu.Unlock()
 		})
-		if _, err := srv.Underlying().MatterInvoke(ctx, onoff.CmdOff, nil); err != nil {
+		if _, err := srv.Underlying().MatterInvoke(ctx, onoffdef.CmdOff, nil); err != nil {
 			t.Fatalf("Off: %v", err)
 		}
 		time.Sleep(2 * onOffTick)
 		synctest.Wait()
-		if v, _ := srv.Underlying().MatterRead(onoff.AttrOffWaitTime); v != uint16(0) {
+		if v, _ := srv.Underlying().MatterRead(onoffdef.AttrOffWaitTime); v != uint16(0) {
 			t.Fatalf("OffWaitTime after the guard = %v, want 0", v)
 		}
 		reportedMu.Lock()
 		defer reportedMu.Unlock()
-		want := [][]datatype.AttributeID{{onoff.AttrOnOff}, {onoff.AttrOffWaitTime}, {onoff.AttrOffWaitTime}}
+		want := [][]datatype.AttributeID{{onoffdef.AttrOnOff}, {onoffdef.AttrOffWaitTime}, {onoffdef.AttrOffWaitTime}}
 		if !reflect.DeepEqual(reported, want) {
 			t.Errorf("reported changes = %v, want %v (the command, then the two guard ticks)", reported, want)
 		}
@@ -284,16 +289,16 @@ func TestCeilingLightOnDoesNotDeadlockItsNotifier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := dev.Server(onoff.ClusterID)
+	srv := dev.Server(onoffdef.ClusterID)
 	reads := 0
 	light.OnMatterValueChanged(func() {
-		if _, ok := srv.MatterRead(onoff.AttrOnTime); ok {
+		if _, ok := srv.MatterRead(onoffdef.AttrOnTime); ok {
 			reads++
 		}
 	})
 	done := make(chan error, 1)
 	go func() {
-		_, err := srv.MatterInvoke(context.Background(), onoff.CmdOn, nil)
+		_, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOn, nil)
 		done <- err
 	}()
 	select {
@@ -320,11 +325,11 @@ func TestLightKeepsItsOnOffStateAcrossDispatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := dev.Spec().Source.MatterClusterServers()[0]
-	if err := first.MatterWrite(context.Background(), onoff.AttrOnTime, uint16(30)); err != nil {
+	if err := first.MatterWrite(context.Background(), onoffdef.AttrOnTime, uint16(30)); err != nil {
 		t.Fatalf("write OnTime: %v", err)
 	}
 	again := dev.Spec().Source.MatterClusterServers()[0]
-	if v, _ := again.MatterRead(onoff.AttrOnTime); v != uint16(30) {
+	if v, _ := again.MatterRead(onoffdef.AttrOnTime); v != uint16(30) {
 		t.Fatalf("OnTime on the next dispatch = %v, want 30", v)
 	}
 }
@@ -415,8 +420,8 @@ func TestFridgeHasItsCoolingCabinetPart(t *testing.T) {
 	if fm := readMounted(t, cabinet, tcdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(tcdef.FeatureTemperatureNumber|tcdef.FeatureTemperatureStep) {
 		t.Errorf("cabinet TemperatureControl FeatureMap = %v, want TN | STEP", fm)
 	}
-	readMounted(t, cabinet, modebase.ClusterIDRefrigeratorAndTemperatureControlledCabinetMode, modebase.AttrCurrentMode)
-	readMounted(t, fridge, modebase.ClusterIDRefrigeratorAndTemperatureControlledCabinetMode, modebase.AttrCurrentMode)
+	readMounted(t, cabinet, refrigeratorandtemperaturecontrolledcabinetmode.ClusterID, rvcrunmode.AttrCurrentMode)
+	readMounted(t, fridge, refrigeratorandtemperaturecontrolledcabinetmode.ClusterID, rvcrunmode.AttrCurrentMode)
 
 	// SetTemperature through the mounted server moves the setpoint.
 	for _, srv := range endpoint.ClusterServers(cabinet) {
@@ -468,7 +473,7 @@ func TestWaterHeaterAndThermostatEnergyPreference(t *testing.T) {
 	if fm := readMounted(t, heater, thermostatdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(thermostatdef.FeatureHeating) {
 		t.Errorf("water heater Thermostat FeatureMap = %v, want HEAT", fm)
 	}
-	readMounted(t, heater, modebase.ClusterIDWaterHeaterMode, modebase.AttrCurrentMode)
+	readMounted(t, heater, waterheatermode.ClusterID, rvcrunmode.AttrCurrentMode)
 
 	if fm := readMounted(t, thermostat, eprefdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(eprefdef.FeatureEnergyBalance) {
 		t.Errorf("thermostat EnergyPreference FeatureMap = %v, want BALA", fm)

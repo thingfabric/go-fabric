@@ -116,7 +116,7 @@ type healablePlug struct {
 func (p *healablePlug) Spec() endpoint.Spec { return p.spec }
 
 func (p *healablePlug) MatterDeviceType() datatype.DeviceTypeID {
-	return onoff.DeviceTypeOnOffPlugInUnit
+	return device.OnOffPlugInUnitID
 }
 
 func (p *healablePlug) MatterClusterServers() []contract.ClusterServer {
@@ -139,7 +139,7 @@ func newHealablePlug(t *testing.T, key string) *healablePlug {
 	}
 	p := &healablePlug{srv: []contract.ClusterServer{srv, healableSingleton{}}}
 	p.spec = endpoint.Spec{
-		StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: onoff.DeviceTypeOnOffPlugInUnit,
+		StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: device.OnOffPlugInUnitID,
 		FriendlyName: key, ChannelAddress: key + ":1", Source: p,
 	}
 	return p

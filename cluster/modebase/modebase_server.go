@@ -91,34 +91,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// Cluster ids (the generated definitions').
-const (
-	ClusterIDLaundryWasherMode = laundrywashermode.ClusterID
-	ClusterIDRvcRunMode        = rvcrunmode.ClusterID
-	ClusterIDRvcCleanMode      = rvccleanmode.ClusterID
-	ClusterIDDishwasherMode    = dishwashermode.ClusterID
-
-	ClusterIDOvenMode                                        = ovenmode.ClusterID
-	ClusterIDRefrigeratorAndTemperatureControlledCabinetMode = rtcc.ClusterID
-	ClusterIDMicrowaveOvenMode                               = microwaveovenmode.ClusterID
-	ClusterIDEnergyEvseMode                                  = energyevsemode.ClusterID
-	ClusterIDWaterHeaterMode                                 = waterheatermode.ClusterID
-	ClusterIDDeviceEnergyManagementMode                      = deviceenergymanagementmode.ClusterID
-)
-
-// Attribute ids, ModeBase's and so every derivation's. StartUpMode
-// (0x0002) and OnMode (0x0003) are "X" in every derivation served here.
-const (
-	AttrSupportedModes = rvcrunmode.AttrSupportedModes // M, list[ModeOptionStruct] 2 to 255, F
-	AttrCurrentMode    = rvcrunmode.AttrCurrentMode    // M, uint8, N
-)
-
-// Command ids.
-const (
-	CmdChangeToMode         = rvcrunmode.CmdChangeToMode
-	CmdChangeToModeResponse = rvcrunmode.CmdChangeToModeResponse
-)
-
 // Feature is a FeatureMap bit.
 type Feature uint32
 
@@ -133,29 +105,16 @@ type Feature uint32
 // is "X" everywhere.
 const FeatureDirectModeChange = Feature(rvcrunmode.FeatureDirectModeChange)
 
-// Status is a ModeChangeStatus value.
+// Status is a ModeChangeStatus value: ModeBase's and the derivations' own
+// are the generated ModeChangeStatus enums, as Status
+// (Status(rvcrunmode.ModeChangeStatusSuccess)).
 type Status uint8
 
-// ModeChangeStatus values: ModeBase's and the derivations' own, from the
-// generated ModeChangeStatus enums.
-const (
-	StatusSuccess               = Status(rvcrunmode.ModeChangeStatusSuccess)
-	StatusUnsupportedMode       = Status(rvcrunmode.ModeChangeStatusUnsupportedMode)
-	StatusGenericFailure        = Status(rvcrunmode.ModeChangeStatusGenericFailure)
-	StatusInvalidInMode         = Status(rvcrunmode.ModeChangeStatusInvalidInMode)
-	StatusCleaningInProgress    = Status(rvccleanmode.ModeChangeStatusCleaningInProgress)  // RvcCleanMode
-	StatusStuck                 = Status(rvcrunmode.ModeChangeStatusStuck)                 // RvcRunMode
-	StatusDustBinMissing        = Status(rvcrunmode.ModeChangeStatusDustBinMissing)        // RvcRunMode
-	StatusDustBinFull           = Status(rvcrunmode.ModeChangeStatusDustBinFull)           // RvcRunMode
-	StatusWaterTankEmpty        = Status(rvcrunmode.ModeChangeStatusWaterTankEmpty)        // RvcRunMode
-	StatusWaterTankMissing      = Status(rvcrunmode.ModeChangeStatusWaterTankMissing)      // RvcRunMode
-	StatusWaterTankLidOpen      = Status(rvcrunmode.ModeChangeStatusWaterTankLidOpen)      // RvcRunMode
-	StatusMopCleaningPadMissing = Status(rvcrunmode.ModeChangeStatusMopCleaningPadMissing) // RvcRunMode
-	StatusBatteryLow            = Status(rvcrunmode.ModeChangeStatusBatteryLow)            // RvcRunMode
-)
-
 // ModeTag values: the common ModeBase tags and each derivation's own, from
-// the generated ModeTag enums.
+// the generated ModeTag enums. They stay as uint16 second names: one
+// server serves every derivation, whose generated ModeTag types are
+// distinct, and a ModeOptionStruct's tag is the uint16 they share (review
+// #103).
 const (
 	TagAuto      = uint16(rvcrunmode.ModeTagAuto)
 	TagQuick     = uint16(rvcrunmode.ModeTagQuick)
@@ -621,7 +580,7 @@ type modeSource struct{ s *Server }
 // MatterAttribute implements [specserver.Source].
 func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case AttrSupportedModes, AttrCurrentMode:
+	case rvcrunmode.AttrSupportedModes, rvcrunmode.AttrCurrentMode:
 		return m.s.MatterRead(attrID)
 	}
 	return nil, false
@@ -676,7 +635,7 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnknownFeature, err)
 	}
-	accepts := inst.Accepts(CmdChangeToMode)
+	accepts := inst.Accepts(rvcrunmode.CmdChangeToMode)
 	if cfg.Changer == nil && accepts {
 		return nil, ErrNoChanger
 	}
@@ -694,7 +653,7 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	s := &Server{k: k, bounds: b, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
 	sc := specserver.Config{Source: modeSource{s}}
 	if accepts {
-		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{CmdChangeToMode: s.changeToMode}
+		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{rvcrunmode.CmdChangeToMode: s.changeToMode}
 	}
 	srv, err := specserver.New(k.def, specserver.Selection{Features: uint32(cfg.Features)}, sc)
 	if err != nil {
@@ -727,12 +686,12 @@ type bounds struct {
 // boundsOf reads [bounds] from def.
 func boundsOf(def *spec.Cluster) bounds {
 	var b bounds
-	modes := def.Attribute(AttrSupportedModes)
+	modes := def.Attribute(rvcrunmode.AttrSupportedModes)
 	b.modesMin, b.modesMax = constraintBounds(modes.Constraint)
 	option := modes.Type.Entry.Type.Struct.Fields
 	_, b.labelMax = constraintBounds(fieldNamed(option, "Label").Constraint)
 	b.tagMin, b.tagMax = constraintBounds(fieldNamed(option, "ModeTags").Constraint)
-	if response := def.Command(CmdChangeToModeResponse, spec.Response); response != nil {
+	if response := def.Command(rvcrunmode.CmdChangeToModeResponse, spec.Response); response != nil {
 		_, b.statusTextMax = constraintBounds(fieldNamed(response.Fields, "StatusText").Constraint)
 	}
 	return b
@@ -856,9 +815,9 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 		return v, true
 	}
 	switch attrID {
-	case AttrSupportedModes:
+	case rvcrunmode.AttrSupportedModes:
 		return s.k.supportedModes(s.modes), true
-	case AttrCurrentMode:
+	case rvcrunmode.AttrCurrentMode:
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		return s.current, true
@@ -904,13 +863,13 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	s.mu.Unlock()
 	// ModeUtils.assertModeChange.
 	if newMode == current {
-		return s.k.response(StatusSuccess, ""), nil
+		return s.k.response(Status(rvcrunmode.ModeChangeStatusSuccess), ""), nil
 	}
 	if !s.supports(newMode) {
-		return s.k.response(StatusUnsupportedMode, fmt.Sprintf("Unsupported mode: %d", newMode)), nil
+		return s.k.response(Status(rvcrunmode.ModeChangeStatusUnsupportedMode), fmt.Sprintf("Unsupported mode: %d", newMode)), nil
 	}
 	if s.runModeLocked(current, newMode) {
-		return s.k.response(StatusInvalidInMode, "Change to a non-idle mode is only allowed from idle"), nil
+		return s.k.response(Status(rvcrunmode.ModeChangeStatusInvalidInMode), "Change to a non-idle mode is only allowed from idle"), nil
 	}
 	status, text, err := s.changer.ChangeToMode(ctx, newMode)
 	if err != nil {
@@ -919,7 +878,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	if !s.validHostStatus(status) {
 		return nil, statusError{im.StatusFailure, fmt.Sprintf("%v: 0x%02X", ErrInvalidHostStatus, uint8(status))}
 	}
-	if status == StatusSuccess {
+	if status == Status(rvcrunmode.ModeChangeStatusSuccess) {
 		s.setCurrent(contract.OriginCommand, newMode)
 	}
 	return s.k.response(status, truncate(text, s.bounds.statusTextMax)), nil
@@ -1003,7 +962,7 @@ func modeOf[T any](get func(T) uint8) func(any) (uint8, bool) {
 // is the module's own guard on the host port: matter.js's ModeBase server
 // checks no host status.
 func (s *Server) validHostStatus(st Status) bool {
-	if st == StatusUnsupportedMode {
+	if st == Status(rvcrunmode.ModeChangeStatusUnsupportedMode) {
 		return false
 	}
 	return s.inst.EnumSupported(s.k.statuses, uint64(st))
@@ -1042,7 +1001,7 @@ func (s *Server) setCurrent(origin contract.Origin, mode uint8) {
 	}
 	s.current = mode
 	s.mu.Unlock()
-	s.NotifyFrom(origin, AttrCurrentMode)
+	s.NotifyFrom(origin, rvcrunmode.AttrCurrentMode)
 }
 
 // statusError carries an exact IM status to the dispatcher.

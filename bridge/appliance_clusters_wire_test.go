@@ -17,6 +17,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	"thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
@@ -222,10 +225,10 @@ func (d *modeDevice) ChangeToMode(_ context.Context, mode uint8) (modebase.Statu
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.asked = append(d.asked, mode)
-	if d.refuse != modebase.StatusSuccess {
+	if d.refuse != modebase.Status(rvcrunmode.ModeChangeStatusSuccess) {
 		return d.refuse, "dust bin missing", nil
 	}
-	return modebase.StatusSuccess, "", nil
+	return modebase.Status(rvcrunmode.ModeChangeStatusSuccess), "", nil
 }
 
 func newRunMode(t *testing.T, d *modeDevice) *modebase.Server {
@@ -247,10 +250,10 @@ func newRunMode(t *testing.T, d *modeDevice) *modebase.Server {
 // StatusText.
 func (h *appHarness) changeToMode(t *testing.T, ep datatype.EndpointNumber, clusterID datatype.ClusterID, mode uint8) (status uint64, text string) {
 	t.Helper()
-	id, fields, imStatus, isStatus := invokeResult(t, h.invoke(ep, clusterID, modebase.CmdChangeToMode, func(enc *tlv.Encoder) {
+	id, fields, imStatus, isStatus := invokeResult(t, h.invoke(ep, clusterID, rvcrunmode.CmdChangeToMode, func(enc *tlv.Encoder) {
 		enc.PutUint(tlv.ContextTag(0), uint64(mode))
 	}))
-	if isStatus || id != modebase.CmdChangeToModeResponse {
+	if isStatus || id != rvcrunmode.CmdChangeToModeResponse {
 		t.Fatalf("ChangeToMode answered command 0x%02X / status %v, want ChangeToModeResponse", id, imStatus)
 	}
 	return fields.mustChild(t, 0).El.Uint, fields.mustChild(t, 1).El.String
@@ -281,51 +284,51 @@ func TestModeBaseOverTheWire(t *testing.T) {
 		h := newAppHarness(t, appDevice{deviceType: opstate.DeviceTypeRoboticVacuumCleaner, servers: []contract.ClusterServer{rvc, run, clean}})
 		ep := h.endpoints[uint16(opstate.DeviceTypeRoboticVacuumCleaner)]
 
-		modes, _, _ := h.readAttribute(datatype.EndpointNumber(ep), modebase.ClusterIDRvcCleanMode, modebase.AttrSupportedModes)
+		modes, _, _ := h.readAttribute(datatype.EndpointNumber(ep), rvccleanmode.ClusterID, rvcrunmode.AttrSupportedModes)
 		if len(modes.Children) != 2 || modes.Children[1].mustChild(t, 0).El.String != "Vacuum, then mop" ||
 			len(modes.Children[1].mustChild(t, 2).Children) != 2 {
 			t.Errorf("SupportedModes = %+v", modes)
 		}
-		if fm, _, _ := h.readAttribute(datatype.EndpointNumber(ep), modebase.ClusterIDRvcCleanMode, 0xFFFC); fm.El.Uint != 1<<20 {
+		if fm, _, _ := h.readAttribute(datatype.EndpointNumber(ep), rvccleanmode.ClusterID, 0xFFFC); fm.El.Uint != 1<<20 {
 			t.Errorf("RvcCleanMode FeatureMap = 0x%X", fm.El.Uint)
 		}
 
 		// RvcRunMode: an accepted change moves CurrentMode.
-		if st, text := h.changeToMode(t, datatype.EndpointNumber(ep), modebase.ClusterIDRvcRunMode, 1); st != 0 || text != "" {
+		if st, text := h.changeToMode(t, datatype.EndpointNumber(ep), rvcrunmode.ClusterID, 1); st != 0 || text != "" {
 			t.Errorf("ChangeToMode 1 = %d %q", st, text)
 		}
-		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), modebase.ClusterIDRvcRunMode, modebase.AttrCurrentMode); v.El.Uint != 1 {
+		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), rvcrunmode.ClusterID, rvcrunmode.AttrCurrentMode); v.El.Uint != 1 {
 			t.Errorf("CurrentMode = %d", v.El.Uint)
 		}
 		// An unsupported mode never reaches the device.
-		if st, text := h.changeToMode(t, datatype.EndpointNumber(ep), modebase.ClusterIDRvcRunMode, 5); st != uint64(modebase.StatusUnsupportedMode) || text != "Unsupported mode: 5" {
+		if st, text := h.changeToMode(t, datatype.EndpointNumber(ep), rvcrunmode.ClusterID, 5); st != uint64(modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode)) || text != "Unsupported mode: 5" {
 			t.Errorf("ChangeToMode 5 = %d %q", st, text)
 		}
 		// The device refuses with an RvcRunMode status.
 		runDev.mu.Lock()
-		runDev.refuse = modebase.StatusDustBinMissing
+		runDev.refuse = modebase.Status(rvcrunmode.ModeChangeStatusDustBinMissing)
 		runDev.mu.Unlock()
-		if st, text := h.changeToMode(t, datatype.EndpointNumber(ep), modebase.ClusterIDRvcRunMode, 0); st != uint64(modebase.StatusDustBinMissing) || text != "dust bin missing" {
+		if st, text := h.changeToMode(t, datatype.EndpointNumber(ep), rvcrunmode.ClusterID, 0); st != uint64(modebase.Status(rvcrunmode.ModeChangeStatusDustBinMissing)) || text != "dust bin missing" {
 			t.Errorf("refused ChangeToMode = %d %q", st, text)
 		}
 		if len(runDev.asked) != 2 {
 			t.Errorf("device asked %v", runDev.asked)
 		}
 		// Malformed requests.
-		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), modebase.ClusterIDRvcRunMode, modebase.CmdChangeToMode, nil)); status != im.StatusInvalidCommand {
+		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, nil)); status != im.StatusInvalidCommand {
 			t.Errorf("ChangeToMode without NewMode = %v", status)
 		}
-		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), modebase.ClusterIDRvcRunMode, modebase.CmdChangeToMode, func(enc *tlv.Encoder) {
+		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, func(enc *tlv.Encoder) {
 			enc.PutUint16(tlv.ContextTag(0), 0x100)
 		})); status != im.StatusConstraintError {
 			t.Errorf("ChangeToMode 0x100 = %v", status)
 		}
-		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), modebase.ClusterIDRvcRunMode, modebase.CmdChangeToMode, func(enc *tlv.Encoder) {
+		if _, _, status, _ := invokeResult(t, h.invoke(datatype.EndpointNumber(ep), rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, func(enc *tlv.Encoder) {
 			enc.PutUTF8(tlv.ContextTag(0), "idle")
 		})); status != im.StatusInvalidCommand {
 			t.Errorf("ChangeToMode \"idle\" = %v", status)
 		}
-		if st := h.writeAttribute(datatype.EndpointNumber(ep), modebase.ClusterIDRvcRunMode, modebase.AttrCurrentMode, func(enc *tlv.Encoder, tag tlv.Tag) {
+		if st := h.writeAttribute(datatype.EndpointNumber(ep), rvcrunmode.ClusterID, rvcrunmode.AttrCurrentMode, func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.PutUint(tag, 0)
 		}); st != uint64(im.StatusUnsupportedWrite) {
 			t.Errorf("CurrentMode write status 0x%02X", st)
@@ -360,7 +363,7 @@ func TestLaundryWasherModeOverTheWire(t *testing.T) {
 		if st, _ := h.changeToMode(t, datatype.EndpointNumber(ep), laundrywashermode.ClusterID, 3); st != 0 {
 			t.Errorf("ChangeToMode 3 = %d", st)
 		}
-		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), laundrywashermode.ClusterID, modebase.AttrCurrentMode); v.El.Uint != 3 {
+		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), laundrywashermode.ClusterID, rvcrunmode.AttrCurrentMode); v.El.Uint != 3 {
 			t.Errorf("CurrentMode = %d", v.El.Uint)
 		}
 	})

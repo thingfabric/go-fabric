@@ -220,7 +220,7 @@ func newOpStateServer(rvc bool) *opstate.Server {
 type modeHost struct{}
 
 func (modeHost) ChangeToMode(context.Context, uint8) (modebase.Status, string, error) {
-	return modebase.StatusSuccess, "", nil
+	return modebase.Status(rvcrundef.ModeChangeStatusSuccess), "", nil
 }
 
 // newDishwasherModeServer is a DishwasherMode with Normal (0) and Heavy (1).
@@ -601,7 +601,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			} {
 				return newDishwasherModeServer()
 			},
-			attrID:     modebase.AttrCurrentMode,
+			attrID:     rvcrundef.AttrCurrentMode,
 			value:      uint64(1),
 			wantStatus: im.StatusUnsupportedWrite,
 		},
@@ -782,7 +782,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			} {
 				return newDishwasherModeServer()
 			},
-			cmdID:      modebase.CmdChangeToMode,
+			cmdID:      rvcrundef.CmdChangeToMode,
 			fields:     map[uint8]any{},
 			wantStatus: im.StatusInvalidCommand,
 		},
@@ -913,11 +913,11 @@ func TestPositiveInvokeControl(t *testing.T) {
 	t.Run("DishwasherMode/ChangeToMode Heavy answered Success", func(t *testing.T) {
 		t.Parallel()
 		srv := newDishwasherModeServer()
-		resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, dishdef.ChangeToModeRequest{NewMode: 1})
+		resp, err := srv.MatterInvoke(context.Background(), rvcrundef.CmdChangeToMode, dishdef.ChangeToModeRequest{NewMode: 1})
 		if err != nil || resp.(dishdef.ChangeToModeResponse).Status != 0 {
 			t.Fatalf("ChangeToMode 1: %+v, %v", resp, err)
 		}
-		if v, _ := srv.MatterRead(modebase.AttrCurrentMode); v != uint8(1) {
+		if v, _ := srv.MatterRead(rvcrundef.AttrCurrentMode); v != uint8(1) {
 			t.Errorf("CurrentMode = %v", v)
 		}
 	})

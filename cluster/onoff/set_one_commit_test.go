@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/datatype"
@@ -26,6 +28,6 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	paritytest.SetIsOneCommit(t, "*onoff.Server", srv, map[datatype.AttributeID]any{
-		onoff.AttrOnOff: true, onoff.AttrOnTime: uint16(30),
+		onoffdef.AttrOnOff: true, onoffdef.AttrOnTime: uint16(30),
 	})
 }

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
@@ -177,7 +179,7 @@ func applianceServer(dt uint16) contract.ClusterServer {
 type modeChanger struct{}
 
 func (modeChanger) ChangeToMode(context.Context, uint8) (modebase.Status, string, error) {
-	return modebase.StatusSuccess, "", nil
+	return modebase.Status(rvcrunmode.ModeChangeStatusSuccess), "", nil
 }
 
 // rvcServers is what a robotic vacuum cleaner host supplies: the

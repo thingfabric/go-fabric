@@ -50,7 +50,7 @@ func TestParityMatterJS_OnOffServers(t *testing.T) {
 // supported" (OnOffServer.ts:26).
 func TestParityMatterJS_OnOffSnapshot(t *testing.T) {
 	t.Parallel()
-	js := paritytest.ClusterSnapshot(t, onoff.ClusterID)
+	js := paritytest.ClusterSnapshot(t, onoffdef.ClusterID)
 	if js.Revision != onoffdef.Revision {
 		t.Errorf("revision %d, generated %d", js.Revision, onoffdef.Revision)
 	}
@@ -69,7 +69,7 @@ func TestParityMatterJS_OnOffSnapshot(t *testing.T) {
 			t.Errorf("%s %+v", name, c)
 		}
 	}
-	spectest.RoundTripCommand(t, onoffdef.Definition, onoff.CmdOnWithTimedOff, spec.Request, onoffdef.OnWithTimedOffRequest{OnOffControl: onoffdef.OnOffControlAcceptOnlyWhenOn, OnTime: 65534, OffWaitTime: 1})
+	spectest.RoundTripCommand(t, onoffdef.Definition, onoffdef.CmdOnWithTimedOff, spec.Request, onoffdef.OnWithTimedOffRequest{OnOffControl: onoffdef.OnOffControlAcceptOnlyWhenOn, OnTime: 65534, OffWaitTime: 1})
 }
 
 // TestParityMatterJS_OnOffServerBehaviour walks the matter.js
@@ -83,28 +83,28 @@ func TestParityMatterJS_OnOffSnapshot(t *testing.T) {
 func TestParityMatterJS_OnOffServerBehaviour(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, onoff.FeatureLT, nil)
-	f.mustInvoke(onoff.CmdOnWithTimedOff, timedOff(0, 10, 20)) // :216-224
+	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 10, 20)) // :216-224
 	f.want(lt{OnOff: true, GSC: true, OnTime: 10, OffWaitTime: 20})
 
 	f.clock.Advance(time.Second) // :245-251: OnTime reaches 0 → off, OffWaitTime 0
 	f.want(lt{GSC: true})
 
 	// A plain Off with OffWaitTime enters the guard period (:131-137).
-	if err := f.srv.MatterWrite(context.Background(), onoff.AttrOffWaitTime, uint64(20)); err != nil {
+	if err := f.srv.MatterWrite(context.Background(), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
 		t.Fatal(err)
 	}
-	f.mustInvoke(onoff.CmdOn, nil)
+	f.mustInvoke(onoffdef.CmdOn, nil)
 	// On with OnTime 0 clears OffWaitTime (:105-110).
 	f.want(lt{OnOff: true, GSC: true})
-	if err := f.srv.MatterWrite(context.Background(), onoff.AttrOffWaitTime, uint64(20)); err != nil {
+	if err := f.srv.MatterWrite(context.Background(), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
 		t.Fatal(err)
 	}
-	f.mustInvoke(onoff.CmdOff, nil)
+	f.mustInvoke(onoffdef.CmdOff, nil)
 	f.clock.Advance(500 * time.Millisecond)
 	f.want(lt{GSC: true, OffWaitTime: 15})
 
 	// Inside the guard period OnWithTimedOff only lowers OffWaitTime (:203-213).
-	f.mustInvoke(onoff.CmdOnWithTimedOff, timedOff(0, 50, 5))
+	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 5))
 	f.want(lt{GSC: true, OffWaitTime: 5})
 	f.clock.Advance(time.Second)
 	f.want(lt{GSC: true})
@@ -153,20 +153,20 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 		calls []string
 		end   lt
 	}{
-		{"On from off invalidates", lt{}, []step{{fabric1, onoff.CmdOn, nil}}, []string{"invalidate"}, lt{OnOff: true, GSC: true}},
-		{"On while on keeps the scene", lt{OnOff: true, GSC: true}, []step{{fabric1, onoff.CmdOn, nil}}, nil, lt{OnOff: true, GSC: true}},
-		{"Off from on invalidates", lt{OnOff: true, GSC: true}, []step{{fabric1, onoff.CmdOff, nil}}, []string{"invalidate"}, lt{GSC: true}},
-		{"Off while off keeps the scene", lt{}, []step{{fabric1, onoff.CmdOff, nil}}, nil, lt{}},
-		{"Toggle invalidates", lt{}, []step{{fabric1, onoff.CmdToggle, nil}}, []string{"invalidate"}, lt{OnOff: true, GSC: true}},
-		{"OffWithEffect stores the global scene", lt{OnOff: true, GSC: true}, []step{{fabric1, onoff.CmdOffWithEffect, onoffdef.OffWithEffectRequest{}}}, []string{"store:1", "invalidate"}, lt{}},
-		{"OffWithEffect without GSC stores nothing", lt{OnOff: true}, []step{{fabric1, onoff.CmdOffWithEffect, onoffdef.OffWithEffectRequest{}}}, []string{"invalidate"}, lt{}},
-		{"OffWithEffect without a fabric stores nothing", lt{OnOff: true, GSC: true}, []step{{context.Background(), onoff.CmdOffWithEffect, onoffdef.OffWithEffectRequest{}}}, []string{"invalidate"}, lt{}},
-		{"OnWithRecallGlobalScene recalls", lt{}, []step{{fabric1, onoff.CmdOnWithRecallGlobalScene, nil}}, []string{"recall:1", "invalidate"}, lt{OnOff: true, GSC: true}},
-		{"OnWithRecallGlobalScene with GSC does nothing", lt{GSC: true}, []step{{fabric1, onoff.CmdOnWithRecallGlobalScene, nil}}, nil, lt{GSC: true}},
+		{"On from off invalidates", lt{}, []step{{fabric1, onoffdef.CmdOn, nil}}, []string{"invalidate"}, lt{OnOff: true, GSC: true}},
+		{"On while on keeps the scene", lt{OnOff: true, GSC: true}, []step{{fabric1, onoffdef.CmdOn, nil}}, nil, lt{OnOff: true, GSC: true}},
+		{"Off from on invalidates", lt{OnOff: true, GSC: true}, []step{{fabric1, onoffdef.CmdOff, nil}}, []string{"invalidate"}, lt{GSC: true}},
+		{"Off while off keeps the scene", lt{}, []step{{fabric1, onoffdef.CmdOff, nil}}, nil, lt{}},
+		{"Toggle invalidates", lt{}, []step{{fabric1, onoffdef.CmdToggle, nil}}, []string{"invalidate"}, lt{OnOff: true, GSC: true}},
+		{"OffWithEffect stores the global scene", lt{OnOff: true, GSC: true}, []step{{fabric1, onoffdef.CmdOffWithEffect, onoffdef.OffWithEffectRequest{}}}, []string{"store:1", "invalidate"}, lt{}},
+		{"OffWithEffect without GSC stores nothing", lt{OnOff: true}, []step{{fabric1, onoffdef.CmdOffWithEffect, onoffdef.OffWithEffectRequest{}}}, []string{"invalidate"}, lt{}},
+		{"OffWithEffect without a fabric stores nothing", lt{OnOff: true, GSC: true}, []step{{context.Background(), onoffdef.CmdOffWithEffect, onoffdef.OffWithEffectRequest{}}}, []string{"invalidate"}, lt{}},
+		{"OnWithRecallGlobalScene recalls", lt{}, []step{{fabric1, onoffdef.CmdOnWithRecallGlobalScene, nil}}, []string{"recall:1", "invalidate"}, lt{OnOff: true, GSC: true}},
+		{"OnWithRecallGlobalScene with GSC does nothing", lt{GSC: true}, []step{{fabric1, onoffdef.CmdOnWithRecallGlobalScene, nil}}, nil, lt{GSC: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoff.AttrOnOff: tc.start.OnOff, onoff.AttrGlobalSceneControl: tc.start.GSC})
+			f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoffdef.AttrOnOff: tc.start.OnOff, onoffdef.AttrGlobalSceneControl: tc.start.GSC})
 			sc := &recScenes{}
 			f.srv.SetScenes(sc)
 			for _, s := range tc.steps {
@@ -187,10 +187,10 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 		sc := &recScenes{}
 		sc.recall = func(ctx context.Context) {
 			// The stored scene is on: applied at once to the command's state.
-			f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 1}, 0)
+			f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 0)
 		}
 		f.srv.SetScenes(sc)
-		f.mustInvokeCtx(fabric1, onoff.CmdOnWithRecallGlobalScene, nil)
+		f.mustInvokeCtx(fabric1, onoffdef.CmdOnWithRecallGlobalScene, nil)
 		if want := []string{"recall:1", "invalidate"}; !slices.Equal(sc.calls, want) {
 			t.Errorf("scenes calls %v, want %v (on() after the recall changes nothing)", sc.calls, want)
 		}
@@ -203,29 +203,29 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 		sc := &recScenes{}
 		f.srv.SetScenes(sc)
 		ctx := context.Background()
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 2}, 0) // not a boolean (:273)
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{}, 0)                   // no OnOff value
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 0}, 0) // equals OnOff
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 2}, 0) // not a boolean (:273)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{}, 0)                      // no OnOff value
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 0) // equals OnOff
 		f.want(lt{})
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 1}, 0) // :277-281 at once
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 0) // :277-281 at once
 		f.want(lt{OnOff: true, GSC: true})
 
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 0}, 1500) // :283-288 delayed
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 1500) // :283-288 delayed
 		f.clock.Advance(1400 * time.Millisecond)
 		f.want(lt{OnOff: true, GSC: true})
 		f.clock.Advance(100 * time.Millisecond) // :299-309
 		f.want(lt{GSC: true})
 
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 1}, 1000)
-		f.mustInvoke(onoff.CmdOn, nil) // OnOff changes: the pending value goes (:62)
-		f.mustInvoke(onoff.CmdOff, nil)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 1000)
+		f.mustInvoke(onoffdef.CmdOn, nil) // OnOff changes: the pending value goes (:62)
+		f.mustInvoke(onoffdef.CmdOff, nil)
 		f.clock.Advance(2 * time.Second)
 		f.want(lt{GSC: true})
 
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 1}, 200) // delayed on (:305-306)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 200) // delayed on (:305-306)
 		f.clock.Advance(200 * time.Millisecond)
 		f.want(lt{OnOff: true, GSC: true})
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 0}, 0) // off at once (:281)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 0) // off at once (:281)
 		f.want(lt{GSC: true})
 		if want := slices.Repeat([]string{"invalidate"}, 6); !slices.Equal(sc.calls, want) {
 			t.Errorf("scenes calls %v, want %v", sc.calls, want)
@@ -234,12 +234,12 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 
 	t.Run("without a port", func(t *testing.T) {
 		t.Parallel()
-		f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoff.AttrOnOff: true, onoff.AttrGlobalSceneControl: true})
+		f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true, onoffdef.AttrGlobalSceneControl: true})
 		if f.srv.MatterInvalidatesScenes() {
 			t.Fatal("a server without a scenes port claims the invalidation")
 		}
-		f.mustInvokeCtx(fabric1, onoff.CmdOffWithEffect, onoffdef.OffWithEffectRequest{})
-		f.mustInvokeCtx(fabric1, onoff.CmdOnWithRecallGlobalScene, nil)
+		f.mustInvokeCtx(fabric1, onoffdef.CmdOffWithEffect, onoffdef.OffWithEffectRequest{})
+		f.mustInvokeCtx(fabric1, onoffdef.CmdOnWithRecallGlobalScene, nil)
 		f.want(lt{OnOff: true, GSC: true})
 		f.srv.SetScenes(&recScenes{})
 		if !f.srv.MatterInvalidatesScenes() {

@@ -9,6 +9,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 
@@ -34,7 +36,7 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 		if !ok {
 			t.Fatal("the dimmer mounts no LevelControl server")
 		}
-		srv, _ := dev.Server(onoff.ClusterID).(*onoff.Server)
+		srv, _ := dev.Server(onoffdef.ClusterID).(*onoff.Server)
 		ctx := context.Background()
 		tenths := uint16(20)
 		if _, err := lvl.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff,

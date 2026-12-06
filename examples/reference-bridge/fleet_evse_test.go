@@ -10,6 +10,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
+	"thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/modebase"
@@ -62,11 +66,11 @@ func TestEvseHasItsParts(t *testing.T) {
 	if fm := readMounted(t, demPart, demdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(0x7B) {
 		t.Errorf("DeviceEnergyManagement FeatureMap = %v, want 0x7B", fm)
 	}
-	readMounted(t, demPart, modebase.ClusterIDDeviceEnergyManagementMode, modebase.AttrCurrentMode)
+	readMounted(t, demPart, deviceenergymanagementmode.ClusterID, rvcrunmode.AttrCurrentMode)
 	if fm := readMounted(t, charger, evsedef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(0x1F) {
 		t.Errorf("EnergyEvse FeatureMap = %v, want PREF|SOC|PNC|RFID|V2X", fm)
 	}
-	readMounted(t, charger, modebase.ClusterIDEnergyEvseMode, modebase.AttrCurrentMode)
+	readMounted(t, charger, energyevsemode.ClusterID, rvcrunmode.AttrCurrentMode)
 	power := parts[deviceTypePowerSource]
 	if power == nil {
 		t.Fatal("no PowerSource part")
@@ -287,10 +291,10 @@ func TestDemTriggers(t *testing.T) {
 	if e.testEventTrigger(0x0098_0000_0000_00FF) {
 		t.Error("an unknown DEM trigger was handled")
 	}
-	if status, _, err := e.dem.ChangeToMode(context.Background(), demModeAllOptimization); err != nil || status != uint8(modebase.StatusSuccess) {
+	if status, _, err := e.dem.ChangeToMode(context.Background(), demModeAllOptimization); err != nil || status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusSuccess)) {
 		t.Errorf("DEM ChangeToMode %v %v", status, err)
 	}
-	if status, _, err := e.ChangeToMode(context.Background(), evseModeSolarCharging); err != nil || status != uint8(modebase.StatusSuccess) {
+	if status, _, err := e.ChangeToMode(context.Background(), evseModeSolarCharging); err != nil || status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusSuccess)) {
 		t.Errorf("EVSE ChangeToMode %v %v", status, err)
 	}
 }

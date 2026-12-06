@@ -9,10 +9,11 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -238,7 +239,7 @@ func waitOnReported(ctx context.Context, t *testing.T, site *fabrictest.Site, p 
 		for {
 			select {
 			case r := <-reports:
-				v, ok := r.Value(ep, onoff.ClusterID, onoff.AttrOnOff)
+				v, ok := r.Value(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)
 				on = on || (ok && v.El.Bool)
 			default:
 				return on

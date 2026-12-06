@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -40,11 +43,11 @@ func newPlug(t *testing.T) *plug {
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
 		StableKey: endpoint.StringKey("plug:1"), DeviceAddress: "plug:1", ChannelAddress: "plug:1:0",
-		DeviceType: onoff.DeviceTypeOnOffPlugInUnit, FriendlyName: "plug", Source: p,
+		DeviceType: device.OnOffPlugInUnitID, FriendlyName: "plug", Source: p,
 	}
 }
 
-func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
@@ -55,7 +58,7 @@ func rootAttr(cluster datatype.ClusterID, attr datatype.AttributeID) im.Concrete
 }
 
 func onOffPath(ep datatype.EndpointNumber) im.ConcreteAttributePath {
-	return im.ConcreteAttributePath{Endpoint: ep, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	return im.ConcreteAttributePath{Endpoint: ep, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
 func stringValue(v string) spec.Encodable {
@@ -125,7 +128,7 @@ func TestCommissionedPair(t *testing.T) {
 	if _, err := fabrictest.Read(ctx, p, rootAttr(basicinfo.ClusterID, 0x7777)); !errors.As(err, &se) || se.Status != im.StatusUnsupportedAttribute {
 		t.Fatalf("unknown attribute read: %v", err)
 	}
-	toggle := im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: onoff.CmdToggle}
+	toggle := im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}
 	if res, err := fabrictest.Invoke(ctx, p, toggle, nil); err != nil || res.Status != im.StatusSuccess {
 		t.Fatalf("Toggle: %+v, %v", res, err)
 	}
@@ -135,7 +138,7 @@ func TestCommissionedPair(t *testing.T) {
 	if d, err := fabrictest.Read(ctx, p, onOffPath(ep)); err != nil || d.Value.El.Bool {
 		t.Fatalf("OnOff after two toggles: %+v, %v", d, err)
 	}
-	if _, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: 0x77}, nil); !errors.As(err, &se) {
+	if _, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: 0x77}, nil); !errors.As(err, &se) {
 		t.Fatalf("unknown command: %v", err)
 	}
 	if ix, err := fabrictestseam.Connect(ctx, p); err != nil || ix != fabrictestseam.Interaction(p) {
@@ -171,7 +174,7 @@ func TestEventsAndSubscribe(t *testing.T) {
 	if err := site.Eventually(ctx, "the report of OnOff true", func() bool {
 		select {
 		case r := <-reports:
-			v, ok := r.Value(ep, onoff.ClusterID, onoff.AttrOnOff)
+			v, ok := r.Value(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)
 			on = ok && v.El.Bool
 		default:
 		}

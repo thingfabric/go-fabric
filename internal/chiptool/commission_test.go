@@ -11,7 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/onoff"
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -132,14 +133,14 @@ func TestChipToolCommissionsReferenceBridge(t *testing.T) {
 				t.Fatalf("read ServerList on endpoint %d: %v", epID, err)
 			}
 			for _, id := range listAfter(srvOut, "ServerList:") {
-				if datatype.ClusterID(id) == onoff.ClusterID {
+				if datatype.ClusterID(id) == onoffdef.ClusterID {
 					lightEndpoint, lightKnown = epID, true
-					t.Logf("OnOff (0x%04X) found on endpoint %d", onoff.ClusterID, epID)
+					t.Logf("OnOff (0x%04X) found on endpoint %d", onoffdef.ClusterID, epID)
 					return
 				}
 			}
 		}
-		t.Fatalf("no endpoint in %v hosts OnOff (0x%04X)", parts, onoff.ClusterID)
+		t.Fatalf("no endpoint in %v hosts OnOff (0x%04X)", parts, onoffdef.ClusterID)
 	})
 	if !discoverOK || !lightKnown {
 		t.Fatal("no OnOff endpoint — the drive stage would measure nothing")

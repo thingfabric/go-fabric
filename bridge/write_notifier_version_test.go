@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	matterfan "thingfabric.dev/go-fabric/cluster/fan"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -370,11 +372,11 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 			n := &hostNotifier{}
 			h := newNotifyingAppHarness(t, notifyingAppDevice{appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}}, n})
 			epID := h.endpoints[0x0100]
-			w := watchCluster(t, h, datatype.EndpointNumber(epID), onoff.ClusterID)
-			w.expect("a notification before any write", n.fire, onoff.AttrOnTime, 0, 0)
-			w.expect("the OnTime write", write(h, datatype.EndpointNumber(epID), onoff.ClusterID, onoff.AttrOnTime, 50), onoff.AttrOnTime, 1, 1)
-			w.expect("the next notification, which moved nothing", n.fire, onoff.AttrOnTime, 0, 0)
-			w.expect("a second notification", n.fire, onoff.AttrOnTime, 0, 0)
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), onoffdef.ClusterID)
+			w.expect("a notification before any write", n.fire, onoffdef.AttrOnTime, 0, 0)
+			w.expect("the OnTime write", write(h, datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnTime, 50), onoffdef.AttrOnTime, 1, 1)
+			w.expect("the next notification, which moved nothing", n.fire, onoffdef.AttrOnTime, 0, 0)
+			w.expect("a second notification", n.fire, onoffdef.AttrOnTime, 0, 0)
 		})
 	})
 }
@@ -432,7 +434,7 @@ func TestWriteHoldScope(t *testing.T) {
 func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	t.Parallel()
 	ep := &endpoint.Endpoint{ID: 3}
-	p := im.ConcreteAttributePath{Endpoint: 3, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnTime, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	p := im.ConcreteAttributePath{Endpoint: 3, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnTime, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	spy := &reachAttrReporterSpy{}
 	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
@@ -449,13 +451,13 @@ func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	if left := b.writeHolds.holdPaths(ep, mgr, []im.ConcreteAttributePath{p}); len(left) != 0 {
 		t.Fatal("the notification was not held")
 	}
-	before := ep.ClusterDataVersion(onoff.ClusterID)
+	before := ep.ClusterDataVersion(onoffdef.ClusterID)
 	// The first write changed nothing of the endpoint.
 	b.settleWrite(first, recordOf([]im.WriteResult{{Path: p, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{}}}}))
 	// The second changed OnTime; its dispatcher advanced the cluster.
-	ep.BumpClusterDataVersion(onoff.ClusterID)
-	b.settleWrite(second, recordOf([]im.WriteResult{{Path: p, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{onoff.AttrOnTime}}}}))
-	if got := ep.ClusterDataVersion(onoff.ClusterID) - before; got != 1 {
+	ep.BumpClusterDataVersion(onoffdef.ClusterID)
+	b.settleWrite(second, recordOf([]im.WriteResult{{Path: p, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{onoffdef.AttrOnTime}}}}))
+	if got := ep.ClusterDataVersion(onoffdef.ClusterID) - before; got != 1 {
 		t.Errorf("DataVersion advanced %d times, want once", got)
 	}
 	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))

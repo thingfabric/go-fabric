@@ -7,6 +7,11 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
+	"thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
@@ -189,17 +194,17 @@ func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 func TestParityMatterJS_ModeBaseDeviceTypes(t *testing.T) {
 	t.Parallel()
 	const rvc, washer, dishwasher, dryer = 0x0074, 0x0073, 0x0075, 0x007C
-	if !schema.DeviceTypeRequiresServerCluster(rvc, modebase.ClusterIDRvcRunMode) {
+	if !schema.DeviceTypeRequiresServerCluster(rvc, rvcrunmode.ClusterID) {
 		t.Error("RoboticVacuumCleaner does not mandate RvcRunMode")
 	}
 	for _, c := range []struct {
 		dt      datatype.DeviceTypeID
 		cluster datatype.ClusterID
 	}{
-		{rvc, modebase.ClusterIDRvcCleanMode},
-		{washer, modebase.ClusterIDLaundryWasherMode},
-		{dryer, modebase.ClusterIDLaundryWasherMode},
-		{dishwasher, modebase.ClusterIDDishwasherMode},
+		{rvc, rvccleanmode.ClusterID},
+		{washer, laundrywashermode.ClusterID},
+		{dryer, laundrywashermode.ClusterID},
+		{dishwasher, dishwashermode.ClusterID},
 	} {
 		if ok, _ := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !ok {
 			t.Errorf("device type 0x%04X does not allow 0x%04X", c.dt, c.cluster)
@@ -227,10 +232,10 @@ func TestParityMatterJS_ModeBaseEnumValues(t *testing.T) {
 		t.Errorf("ModeTag values %v, want %v", tagValues, wantTags)
 	}
 	statuses := []modebase.Status{
-		modebase.StatusSuccess, modebase.StatusUnsupportedMode, modebase.StatusGenericFailure, modebase.StatusInvalidInMode,
-		modebase.StatusCleaningInProgress, modebase.StatusStuck, modebase.StatusDustBinMissing, modebase.StatusDustBinFull,
-		modebase.StatusWaterTankEmpty, modebase.StatusWaterTankMissing, modebase.StatusWaterTankLidOpen,
-		modebase.StatusMopCleaningPadMissing, modebase.StatusBatteryLow,
+		modebase.Status(rvcrunmode.ModeChangeStatusSuccess), modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode), modebase.Status(rvcrunmode.ModeChangeStatusGenericFailure), modebase.Status(rvcrunmode.ModeChangeStatusInvalidInMode),
+		modebase.Status(rvccleanmode.ModeChangeStatusCleaningInProgress), modebase.Status(rvcrunmode.ModeChangeStatusStuck), modebase.Status(rvcrunmode.ModeChangeStatusDustBinMissing), modebase.Status(rvcrunmode.ModeChangeStatusDustBinFull),
+		modebase.Status(rvcrunmode.ModeChangeStatusWaterTankEmpty), modebase.Status(rvcrunmode.ModeChangeStatusWaterTankMissing), modebase.Status(rvcrunmode.ModeChangeStatusWaterTankLidOpen),
+		modebase.Status(rvcrunmode.ModeChangeStatusMopCleaningPadMissing), modebase.Status(rvcrunmode.ModeChangeStatusBatteryLow),
 	}
 	if want := []modebase.Status{0, 1, 2, 3, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48}; !slices.Equal(statuses, want) {
 		t.Errorf("ModeChangeStatus values %v, want %v", statuses, want)

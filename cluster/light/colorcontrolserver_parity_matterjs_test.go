@@ -29,6 +29,8 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
@@ -58,7 +60,7 @@ type colorNode struct {
 func setupColorNode(t *testing.T) *colorNode {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	onOff, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[datatype.AttributeID]any{onoff.AttrOnOff: true}, Bridged: true, TimeSource: site.Clock()})
+	onOff, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[datatype.AttributeID]any{onoffdef.AttrOnOff: true}, Bridged: true, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}

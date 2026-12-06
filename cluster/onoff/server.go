@@ -230,24 +230,24 @@ var (
 func New(cfg Config) (*Server, error) {
 	s := &Server{sink: cfg.Sink, clock: portClock{clock.Or(cfg.TimeSource)}, scenes: cfg.Scenes}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
-		CmdOff:                     s.command(func(ctx context.Context, st *state, _ any) error { return s.off(ctx, st) }),
-		CmdOn:                      s.command(func(ctx context.Context, st *state, _ any) error { return s.on(ctx, st) }),
-		CmdToggle:                  s.command(s.toggle),
-		CmdOffWithEffect:           s.command(s.offWithEffect),
-		CmdOnWithRecallGlobalScene: s.command(s.onWithRecallGlobalScene),
-		CmdOnWithTimedOff:          s.command(s.onWithTimedOff),
+		onoffdef.CmdOff:                     s.command(func(ctx context.Context, st *state, _ any) error { return s.off(ctx, st) }),
+		onoffdef.CmdOn:                      s.command(func(ctx context.Context, st *state, _ any) error { return s.on(ctx, st) }),
+		onoffdef.CmdToggle:                  s.command(s.toggle),
+		onoffdef.CmdOffWithEffect:           s.command(s.offWithEffect),
+		onoffdef.CmdOnWithRecallGlobalScene: s.command(s.onWithRecallGlobalScene),
+		onoffdef.CmdOnWithTimedOff:          s.command(s.onWithTimedOff),
 	}
 	srv, err := specserver.New(onoffdef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 	s.Elements, s.srv, s.lighting = srv.Elements, srv, srv.HasFeature("LT")
-	initial := map[datatype.AttributeID]any{AttrOnOff: false}
+	initial := map[datatype.AttributeID]any{onoffdef.AttrOnOff: false}
 	if s.lighting {
-		initial[AttrGlobalSceneControl] = false
-		initial[AttrOnTime] = uint16(0)
-		initial[AttrOffWaitTime] = uint16(0)
-		initial[AttrStartUpOnOff] = nil
+		initial[onoffdef.AttrGlobalSceneControl] = false
+		initial[onoffdef.AttrOnTime] = uint16(0)
+		initial[onoffdef.AttrOffWaitTime] = uint16(0)
+		initial[onoffdef.AttrStartUpOnOff] = nil
 	}
 	for id, v := range cfg.Initial {
 		initial[id] = v
@@ -266,7 +266,7 @@ func New(cfg Config) (*Server, error) {
 // applyStartUp is OnOffServer.ts:39-49: a non-null StartUpOnOff sets
 // OnOff — Toggle inverts it, On / Off set it.
 func (s *Server) applyStartUp() {
-	v, _ := s.srv.Value(AttrStartUpOnOff)
+	v, _ := s.srv.Value(onoffdef.AttrStartUpOnOff)
 	mode, ok := v.(uint8)
 	if !ok { // null
 		return
@@ -277,7 +277,7 @@ func (s *Server) applyStartUp() {
 		target = !current
 	}
 	if target != current {
-		_ = s.srv.Set(AttrOnOff, target)
+		_ = s.srv.Set(onoffdef.AttrOnOff, target)
 	}
 }
 
@@ -302,11 +302,11 @@ func (s *Server) load() state {
 	on := s.OnOff()
 	st := state{onOff: on, stored: on, timedOnRunning: s.timedOn.running, delayedOffRunning: s.delayedOff.running}
 	if s.lighting {
-		if v, ok := s.srv.Value(AttrGlobalSceneControl); ok {
+		if v, ok := s.srv.Value(onoffdef.AttrGlobalSceneControl); ok {
 			st.globalSceneControl, _ = v.(bool)
 		}
-		st.onTime = s.uint16Value(AttrOnTime)
-		st.offWaitTime = s.uint16Value(AttrOffWaitTime)
+		st.onTime = s.uint16Value(onoffdef.AttrOnTime)
+		st.offWaitTime = s.uint16Value(onoffdef.AttrOffWaitTime)
 	}
 	return st
 }
@@ -337,11 +337,11 @@ func (s *Server) store(st state) {
 	if st.onOff != s.OnOff() {
 		s.clearSceneApply()
 	}
-	values := map[datatype.AttributeID]any{AttrOnOff: st.onOff}
+	values := map[datatype.AttributeID]any{onoffdef.AttrOnOff: st.onOff}
 	if s.lighting {
-		values[AttrGlobalSceneControl] = st.globalSceneControl
-		values[AttrOnTime] = st.onTime
-		values[AttrOffWaitTime] = st.offWaitTime
+		values[onoffdef.AttrGlobalSceneControl] = st.globalSceneControl
+		values[onoffdef.AttrOnTime] = st.onTime
+		values[onoffdef.AttrOffWaitTime] = st.offWaitTime
 	}
 	_ = s.srv.SetAttributesFrom(contract.OriginCommand, values) // every value is one the model admits
 }
@@ -549,7 +549,7 @@ func (s *Server) applySceneValues(ctx context.Context, st *state, values map[dat
 	s.mu.Lock()
 	s.clearSceneApply()
 	s.mu.Unlock()
-	v, ok := values[AttrOnOff]
+	v, ok := values[onoffdef.AttrOnOff]
 	if !ok || v > 1 || (v == 1) == st.onOff {
 		return false
 	}
@@ -732,7 +732,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 	if err != nil {
 		return false, err
 	}
-	if s.lighting && (attrID == AttrOnTime || attrID == AttrOffWaitTime) {
+	if s.lighting && (attrID == onoffdef.AttrOnTime || attrID == onoffdef.AttrOffWaitTime) {
 		s.stopHeldTimer()
 	}
 	return changed, nil
@@ -818,7 +818,7 @@ func (s *Server) MatterQuiesce() {
 // it: the command wins its own attribute, and the host's echo of the very
 // change carries the same value.
 func (s *Server) Set(on bool) {
-	_ = s.SetAttributes(map[datatype.AttributeID]any{AttrOnOff: on})
+	_ = s.SetAttributes(map[datatype.AttributeID]any{onoffdef.AttrOnOff: on})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
@@ -852,7 +852,7 @@ func (s *Server) SetAttributesFrom(origin contract.Origin, values map[datatype.A
 
 // OnOff returns the current OnOff value.
 func (s *Server) OnOff() bool {
-	v, _ := s.srv.Value(AttrOnOff)
+	v, _ := s.srv.Value(onoffdef.AttrOnOff)
 	b, _ := v.(bool)
 	return b
 }

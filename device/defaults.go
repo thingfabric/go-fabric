@@ -580,7 +580,7 @@ func onOffOf(srv contract.ClusterServer) onOffPort { return onOffPort{srv: srv} 
 
 // OnOff implements [levelcontrol.OnOff] and [light.OnOffState].
 func (p onOffPort) OnOff() bool {
-	v, _ := p.srv.MatterRead(onoff.AttrOnOff)
+	v, _ := p.srv.MatterRead(onoffdef.AttrOnOff)
 	on, _ := v.(bool)
 	return on
 }
@@ -598,7 +598,7 @@ type originSetter interface {
 // (BD-Matter-CommandOrigin-PerServerFlag, issue #658). A server that
 // cannot take an origin is set as the host's Set.
 func (p onOffPort) SetOnOff(_ context.Context, on bool) error {
-	values := map[datatype.AttributeID]any{onoff.AttrOnOff: on}
+	values := map[datatype.AttributeID]any{onoffdef.AttrOnOff: on}
 	if setter, ok := p.srv.(originSetter); ok {
 		return setter.SetAttributesFrom(contract.OriginCommand, values)
 	}

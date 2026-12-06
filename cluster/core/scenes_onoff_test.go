@@ -61,8 +61,8 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 		return si[0]
 	}
 
-	invokeOnOff(onoff.CmdOn, nil)
-	invokeOnOff(onoff.CmdOffWithEffect, onoffdef.OffWithEffectRequest{})
+	invokeOnOff(onoffdef.CmdOn, nil)
+	invokeOnOff(onoffdef.CmdOffWithEffect, onoffdef.OffWithEffectRequest{})
 	if light.OnOff() {
 		t.Fatal("OffWithEffect left the light on")
 	}
@@ -79,7 +79,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 		t.Fatalf("after OffWithEffect: %+v (stored, not current)", i)
 	}
 
-	invokeOnOff(onoff.CmdOnWithRecallGlobalScene, nil)
+	invokeOnOff(onoffdef.CmdOnWithRecallGlobalScene, nil)
 	if !light.OnOff() {
 		t.Fatal("OnWithRecallGlobalScene left the light off")
 	}
@@ -87,7 +87,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 		t.Fatalf("after the recall: %+v, want the global scene current and valid", i)
 	}
 
-	invokeOnOff(onoff.CmdOff, nil)
+	invokeOnOff(onoffdef.CmdOff, nil)
 	if i := info(); i.SceneValid {
 		t.Fatalf("after Off: %+v, want the scene invalid", i)
 	}

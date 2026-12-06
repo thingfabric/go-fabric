@@ -14,6 +14,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster/modebase"
 )
 
@@ -50,7 +52,7 @@ func TestEnergyEvseModeServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Contains(srv.MatterAcceptedCommands(), modebase.CmdChangeToMode) {
+		if !slices.Contains(srv.MatterAcceptedCommands(), rvcrunmode.CmdChangeToMode) {
 			t.Fatalf("AcceptedCommandList %v lacks ChangeToMode", srv.MatterAcceptedCommands())
 		}
 		if resp := change(t, srv, 1); resp.Status != 0 || current(srv) != 1 {

@@ -23,6 +23,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
@@ -53,7 +55,7 @@ func failingEndpoint(t *testing.T, key string) node.Endpoint {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fabrictest.Endpoint(key, onoff.DeviceTypeOnOffLight, srv)
+	return fabrictest.Endpoint(key, device.OnOffLightID, srv)
 }
 
 // refusedNumber adds ep and returns the number the refusal names.
@@ -100,7 +102,7 @@ func numberOf(topo *endpoint.Topology, key string) datatype.EndpointNumber {
 // holds for the key, the Go form of a preset number.
 func preset(t *testing.T, store endpoint.Store, key string, number uint16) {
 	t.Helper()
-	if _, err := store.UpsertEndpointAssigning(context.Background(), endpoint.Record{Key: endpoint.StringKey(key), Scope: "host", EndpointID: datatype.EndpointNumber(number), DeviceType: onoff.DeviceTypeOnOffLight}); err != nil {
+	if _, err := store.UpsertEndpointAssigning(context.Background(), endpoint.Record{Key: endpoint.StringKey(key), Scope: "host", EndpointID: datatype.EndpointNumber(number), DeviceType: device.OnOffLightID}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -14,7 +14,6 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -142,7 +141,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 		t.Fatal("lamp not assembled")
 	}
 
-	onOffPath := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: ep, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff}
+	onOffPath := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: ep, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnOff}
 	knobPath := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: ep, Cluster: knob.MatterClusterID(), Attribute: 0}
 	for name, c := range map[string]struct {
 		path   im.ConcreteAttributePath

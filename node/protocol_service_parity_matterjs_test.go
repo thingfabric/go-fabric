@@ -27,6 +27,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -192,7 +194,7 @@ func testDevice(t *testing.T, handler func(req testRequest) testResponse) (p *fa
 		t.Fatal(err)
 	}
 	p = quietSite(t).CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-		Bridged: []node.Endpoint{fabrictest.Endpoint("test", onoff.DeviceTypeOnOffLight, srv)},
+		Bridged: []node.Endpoint{fabrictest.Endpoint("test", device.OnOffLightID, srv)},
 	}})
 	ep, ok := p.Device.EndpointOf("test")
 	if !ok {
@@ -341,7 +343,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				t.Fatal(err)
 			}
 			p := quietSite(t).CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-				Bridged: []node.Endpoint{fabrictest.Endpoint("light", onoff.DeviceTypeOnOffLight, srv)},
+				Bridged: []node.Endpoint{fabrictest.Endpoint("light", device.OnOffLightID, srv)},
 			}})
 			ep, _ := p.Device.EndpointOf("light")
 			accepted := listOf(readWith(t, p, true, client.AttributeAt(ep, ncdef.ClusterID, 0xFFF9)))
@@ -352,12 +354,12 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 		})
 
 		t.Run("publishes correct feature map", func(t *testing.T) {
-			srv, err := onoff.New(onoff.Config{Features: onoff.Feature(onoff.FeatureLighting)})
+			srv, err := onoff.New(onoff.Config{Features: onoff.Feature(uint32(onoffdef.FeatureLighting))})
 			if err != nil {
 				t.Fatal(err)
 			}
 			p := quietSite(t).CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-				Bridged: []node.Endpoint{fabrictest.Endpoint("light", onoff.DeviceTypeOnOffLight, srv)},
+				Bridged: []node.Endpoint{fabrictest.Endpoint("light", device.OnOffLightID, srv)},
 			}})
 			ep, _ := p.Device.EndpointOf("light")
 			// Lighting set, DeadFrontBehavior and OffOnly clear.
@@ -388,7 +390,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 					t.Fatal(err)
 				}
 				p := quietSite(t).CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-					Bridged: []node.Endpoint{fabrictest.Endpoint("light", onoff.DeviceTypeOnOffLight, srv)},
+					Bridged: []node.Endpoint{fabrictest.Endpoint("light", device.OnOffLightID, srv)},
 				}})
 				ep, _ := p.Device.EndpointOf("light")
 				_, err = fabrictest.Invoke(parityCtx(t), p, client.CommandAt(ep, onoffdef.ClusterID, onoffdef.CmdOffWithEffect), req)
@@ -429,7 +431,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 					t.Fatal(err)
 				}
 				p := quietSite(t).CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-					Bridged: []node.Endpoint{fabrictest.Endpoint("light", onoff.DeviceTypeOnOffLight, srv)},
+					Bridged: []node.Endpoint{fabrictest.Endpoint("light", device.OnOffLightID, srv)},
 				}})
 				ep, _ := p.Device.EndpointOf("light")
 				_, err = fabrictest.Invoke(parityCtx(t), p, client.CommandAt(ep, ccdef.ClusterID, ccdef.CmdColorLoopSet),

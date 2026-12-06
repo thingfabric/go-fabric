@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -228,7 +227,7 @@ func observeFirst(n *client.Node) func() interaction.SubscribeRequest {
 
 // onOffOf is the light's OnOff as the node's image holds it.
 func (cp *clientPair) onOffOf(n *client.Node) any {
-	v, _ := n.Endpoint(cp.lightEP).Cluster(onoff.ClusterID).Decoded(onoff.AttrOnOff)
+	v, _ := n.Endpoint(cp.lightEP).Cluster(onoffdef.ClusterID).Decoded(onoffdef.AttrOnOff)
 	return v
 }
 
@@ -308,14 +307,14 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		t.Parallel()
 		fp := newFilterPair(t, false)
 		onOffOf := func(n *client.Node, filtered bool) []im.DataVersionFilter {
-			return client.KnownVersions(n, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{clusterPath(fp.lightEP, onoff.ClusterID)}, NoFabricFilter: !filtered})
+			return client.KnownVersions(n, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{clusterPath(fp.lightEP, onoffdef.ClusterID)}, NoFabricFilter: !filtered})
 		}
 		if len(onOffOf(fp.node, true)) != 1 {
 			t.Fatal("no OnOff version before the switch")
 		}
 		// As loading a cluster with unlisted values does: the stored
 		// version stays.
-		client.InvalidateVersion(fp.node, fp.lightEP, onoff.ClusterID)
+		client.InvalidateVersion(fp.node, fp.lightEP, onoffdef.ClusterID)
 		fp.setDefault(t, &client.SubscribeOptions{NoFabricFilter: true})
 		if f := onOffOf(fp.restarted(t), false); len(f) != 0 {
 			t.Fatalf("filters %v after the restart, want none", f)
@@ -440,7 +439,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		}
 		fp.switchOn(t)
 		fp.run(t, func(ctx context.Context) error {
-			_, err := fp.node.Read(ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Attributes: []client.AttributePath{clusterPath(fp.lightEP, onoff.ClusterID)}}, IncludeKnownVersions: true})
+			_, err := fp.node.Read(ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Attributes: []client.AttributePath{clusterPath(fp.lightEP, onoffdef.ClusterID)}}, IncludeKnownVersions: true})
 			return err
 		})
 		if v := fp.onOffOf(fp.node); v != true {

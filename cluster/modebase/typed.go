@@ -8,6 +8,8 @@ import (
 	"maps"
 	"slices"
 
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -34,7 +36,7 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 		if err != nil {
 			return err
 		}
-		if id != AttrCurrentMode {
+		if id != rvcrunmode.AttrCurrentMode {
 			return fmt.Errorf("%w: modebase: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 		mode, _ = v.(uint8)

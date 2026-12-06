@@ -8,8 +8,10 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/cluster/modebase"
 	demdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -29,7 +31,7 @@ func TestStateForecastEsa(t *testing.T) {
 	if fm := readMounted(t, esa, demdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(0x7C) {
 		t.Errorf("DeviceEnergyManagement FeatureMap = %v, want 0x7C", fm)
 	}
-	readMounted(t, esa, modebase.ClusterIDDeviceEnergyManagementMode, modebase.AttrCurrentMode)
+	readMounted(t, esa, deviceenergymanagementmode.ClusterID, rvcrunmode.AttrCurrentMode)
 	for _, v := range endpoint.ValidateDeviceTypes(br.Topology()) {
 		if v.Endpoint == esa.ID {
 			t.Errorf("device type violation: %s", v)
