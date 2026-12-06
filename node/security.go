@@ -590,7 +590,7 @@ func responderSessionParams(tcp bridge.TCPConfig, maxPathsPerInvoke uint16, inte
 	if maxPathsPerInvoke != 0 {
 		p.MaxPathsPerInvoke = maxPathsPerInvoke
 	}
-	intervals.apply(&p)
+	resolvedSessions(intervals).Apply(&p)
 	return &p
 }
 

@@ -378,7 +378,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 		// The invoke path refuses what BasicInformation does not advertise.
 		MaxPathsPerInvoke: cfg.Limits.MaxPathsPerInvoke,
 		// The operational record advertises the reported intervals.
-		SessionIntervals: cfg.Sessions.advertised(),
+		SessionIntervals: resolvedSessions(cfg.Sessions),
 	}, n.logger)
 	if err != nil {
 		return nil, fmt.Errorf("node: bridge: %w", err)

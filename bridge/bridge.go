@@ -281,6 +281,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -399,10 +400,10 @@ type Config struct {
 	SessionIntervals SessionIntervals
 }
 
-// SessionIntervals are a node's MRP intervals ([Config.SessionIntervals]).
-type SessionIntervals struct {
-	Idle, Active, ActiveThreshold time.Duration
-}
+// SessionIntervals are a node's MRP intervals ([Config.SessionIntervals]):
+// matter.js's one SessionIntervals for both roles,
+// [sessionparams.Intervals].
+type SessionIntervals = sessionparams.Intervals
 
 // Bridge owns the live Matter runtime: the assembled topology, the
 // dispatcher routing IM Read/Write/Invoke into cluster servers, the
