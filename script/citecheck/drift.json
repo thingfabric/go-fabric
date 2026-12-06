@@ -2634,7 +2634,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1186,
+    "line": 1192,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:425-459",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",

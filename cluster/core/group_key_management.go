@@ -1376,8 +1376,8 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 		g.keySetMu.Unlock()
 		return nil, err
 	}
-	// MAX_64BIT_TIME on EpochStartTime0 would store a key set without
-	// EpochKey0: FAILURE with nothing written, after the budget — matter.js
+	// MAX_64BIT_TIME on the first start time would store a key set without
+	// its first epoch key: FAILURE with nothing written, after the budget — matter.js
 	// answers a new id on a full fabric RESOURCE_EXHAUSTED
 	// (GroupKeyManagementServer.ts:373-380) before its group manager sees
 	// the set and refuses it (:384, FabricGroups.ts:144-146; see above).
