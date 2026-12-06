@@ -888,30 +888,26 @@ func (e notSavedError) Unwrap() error                 { return e.err }
 func (notSavedError) MatterStatusCode() im.StatusCode { return im.StatusFailure }
 
 // lockRequest reads the PINCode and the UnlockWithTimeout timeout of a
-// lock command; a command without fields carries neither.
+// lock command — its generated request by value or by pointer
+// ([specserver.RequestOf]); a command without fields carries neither, and
+// a nil pointer is no request.
 func lockRequest(fields any) (pinCode *[]byte, timeout *uint16, err error) {
-	switch r := fields.(type) {
-	case nil:
-	case lockdef.LockDoorRequest:
-		pinCode = r.PinCode
-	case lockdef.UnlockDoorRequest:
-		pinCode = r.PinCode
-	case lockdef.UnboltDoorRequest:
-		pinCode = r.PinCode
-	case lockdef.UnlockWithTimeoutRequest:
-		pinCode, timeout = r.PinCode, &r.Timeout
-	case *lockdef.LockDoorRequest:
-		pinCode = r.PinCode
-	case *lockdef.UnlockDoorRequest:
-		pinCode = r.PinCode
-	case *lockdef.UnboltDoorRequest:
-		pinCode = r.PinCode
-	case *lockdef.UnlockWithTimeoutRequest:
-		pinCode, timeout = r.PinCode, &r.Timeout
-	default:
-		return nil, nil, spec.Errorf(im.StatusInvalidCommand, "lock: lock command fields %T", fields)
+	if fields == nil {
+		return nil, nil, nil
 	}
-	return pinCode, timeout, nil
+	if r, ok := specserver.RequestOf[lockdef.LockDoorRequest](fields); ok {
+		return r.PinCode, nil, nil
+	}
+	if r, ok := specserver.RequestOf[lockdef.UnlockDoorRequest](fields); ok {
+		return r.PinCode, nil, nil
+	}
+	if r, ok := specserver.RequestOf[lockdef.UnboltDoorRequest](fields); ok {
+		return r.PinCode, nil, nil
+	}
+	if r, ok := specserver.RequestOf[lockdef.UnlockWithTimeoutRequest](fields); ok {
+		return r.PinCode, &r.Timeout, nil
+	}
+	return nil, nil, spec.Errorf(im.StatusInvalidCommand, "lock: lock command fields %T", fields)
 }
 
 // requester is who asks for a lock operation, as far as the credential

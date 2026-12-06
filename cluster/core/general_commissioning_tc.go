@@ -149,13 +149,9 @@ func (g *GeneralCommissioning) readTermsLocked(attrID datatype.AttributeID) (any
 // tentatively while the fail-safe is armed, committed otherwise — and
 // reported.
 func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(gencommdef.SetTcAcknowledgementsRequest)
+	req, ok := specserver.RequestOf[gencommdef.SetTcAcknowledgementsRequest](fields)
 	if !ok {
-		if p, isPtr := fields.(*gencommdef.SetTcAcknowledgementsRequest); isPtr && p != nil {
-			req = *p
-		} else {
-			return nil, fmt.Errorf("%w: SetTcAcknowledgementsRequest expected, got %T", errGencommInvalidArg, fields)
-		}
+		return nil, fmt.Errorf("%w: SetTcAcknowledgementsRequest expected, got %T", errGencommInvalidArg, fields)
 	}
 	accepted := termsAcceptance{version: req.TcVersion, acks: req.TcUserResponse}
 	g.mu.Lock()

@@ -1410,11 +1410,9 @@ func (n *Node) Start(ctx context.Context) error {
 	return nil
 }
 
-// reestablishFormerSubscriptions attaches the node's operational resolver
-// (attachOperationalResolver) and re-establishes the former subscriptions;
+// reestablishFormerSubscriptions re-establishes the former subscriptions;
 // work, Start's count, is paused while it waits on the controllers.
 func (n *Node) reestablishFormerSubscriptions(ctx context.Context, work *countedWork) {
-	n.attachOperationalResolver()
 	work.pause()
 	n.br.ReestablishFormerSubscriptions(ctx)
 	work.resume()
@@ -1517,6 +1515,9 @@ func (n *Node) startLocked(ctx context.Context) error {
 	// would mark it again from this stale count.
 	n.commissioned.Store(err == nil && stored > 0)
 	loaded := n.loadStoredFabrics(ctx, fabrics)
+	// The operational resolver is attached before anything that reaches a
+	// peer: the former subscriptions, an ICD check-in, a CASE initiator.
+	n.attachOperationalResolver()
 	n.reestablishFormerSubscriptions(ctx, work)
 	if n.root.OTARequestor != nil {
 		if err := n.root.OTARequestor.Start(ctx); err != nil {
