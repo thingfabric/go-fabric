@@ -45,6 +45,12 @@ func (e *Encoder) Mark() Mark {
 // writer that closed a container of its caller is undone as well. It
 // fails with [ErrMarkAhead], and leaves the encoder as it is, when the
 // stream is shorter than at m.
+//
+// The bound is [Encoder.Reset]: a mark does not survive one. A Reset
+// after m that leaves the stream shorter than m is refused; one followed
+// by enough writes to reach m again is not detected — the bytes up to m
+// are then not the ones m was taken on. A writer handed an encoder must
+// not Reset it (see [Encoder.Reset]).
 func (e *Encoder) Rewind(m Mark) error {
 	if m.n > len(e.buf) {
 		return ErrMarkAhead

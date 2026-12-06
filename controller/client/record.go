@@ -222,33 +222,33 @@ func clonePtr[T any](p *T) *T {
 // absent one so a Save deletes what the record no longer holds.
 func (r Record) encode() (map[datatype.AttributeID][]byte, error) {
 	out := make(map[datatype.AttributeID][]byte, recordFields)
-	for id := range uint32(recordFields) {
-		out[datatype.AttributeID(id)] = nil
+	for id := range datatype.AttributeID(recordFields) {
+		out[id] = nil
 	}
-	put := func(id uint32, f func(e *tlv.Encoder)) error {
+	put := func(id datatype.AttributeID, f func(e *tlv.Encoder)) error {
 		e := tlv.NewEncoder()
 		f(e)
 		b, err := e.Bytes()
 		if err != nil {
 			return fmt.Errorf("record field %d: %w", id, err)
 		}
-		out[datatype.AttributeID(id)] = b
+		out[id] = b
 		return nil
 	}
 	anon := tlv.AnonymousTag()
 	var puts []func() error
-	add := func(cond bool, id uint32, f func(e *tlv.Encoder)) {
+	add := func(cond bool, id datatype.AttributeID, f func(e *tlv.Encoder)) {
 		if cond {
 			puts = append(puts, func() error { return put(id, f) })
 		}
 	}
-	add(r.PeerAddress != nil, uint32(recPeerAddress), func(e *tlv.Encoder) {
+	add(r.PeerAddress != nil, recPeerAddress, func(e *tlv.Encoder) {
 		e.StartStruct(anon)
 		e.PutUint(tlv.ContextTag(0), uint64(r.PeerAddress.FabricIndex))
 		e.PutUint(tlv.ContextTag(1), uint64(r.PeerAddress.NodeID))
 		_ = e.EndContainer()
 	})
-	add(r.Addresses != nil, uint32(recAddresses), func(e *tlv.Encoder) {
+	add(r.Addresses != nil, recAddresses, func(e *tlv.Encoder) {
 		e.StartArray(anon)
 		for _, a := range r.Addresses {
 			e.StartStruct(anon)
@@ -264,37 +264,37 @@ func (r Record) encode() (map[datatype.AttributeID][]byte, error) {
 		}
 		_ = e.EndContainer()
 	})
-	str := func(id uint32, s string) {
+	str := func(id datatype.AttributeID, s string) {
 		add(s != "", id, func(e *tlv.Encoder) { e.PutUTF8(anon, s) })
 	}
-	millis := func(id uint32, t time.Time) {
+	millis := func(id datatype.AttributeID, t time.Time) {
 		add(!t.IsZero(), id, func(e *tlv.Encoder) { e.PutUint(anon, uint64(t.UnixMilli())) }) //nolint:gosec // a record time is after the epoch
 	}
-	str(uint32(recHostname), r.Hostname)
-	str(uint32(recOperationalHost), r.OperationalHost)
-	millis(uint32(recDiscoveredAt), r.DiscoveredAt)
-	millis(uint32(recCommissionedAt), r.CommissionedAt)
-	add(r.FabricIndexOnPeer != 0, uint32(recFabricIndexOnPeer), func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.FabricIndexOnPeer)) })
-	add(r.TTL > 0, uint32(recTTL), func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.TTL/time.Second)) }) //nolint:gosec // a positive TTL
-	str(uint32(recDeviceIdentifier), r.DeviceIdentifier)
-	add(r.Discriminator != nil, uint32(recDiscriminator), func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.Discriminator)) })
-	add(r.CommissioningMode != 0, uint32(recCommissioningMode), func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.CommissioningMode)) })
-	add(r.VendorID != nil, uint32(recVendorID), func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.VendorID)) })
-	add(r.ProductID != nil, uint32(recProductID), func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.ProductID)) })
-	add(r.AttestedVendorID != nil && r.AttestedProductID != nil, uint32(recAttestedProduct), func(e *tlv.Encoder) {
+	str(recHostname, r.Hostname)
+	str(recOperationalHost, r.OperationalHost)
+	millis(recDiscoveredAt, r.DiscoveredAt)
+	millis(recCommissionedAt, r.CommissionedAt)
+	add(r.FabricIndexOnPeer != 0, recFabricIndexOnPeer, func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.FabricIndexOnPeer)) })
+	add(r.TTL > 0, recTTL, func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.TTL/time.Second)) }) //nolint:gosec // a positive TTL
+	str(recDeviceIdentifier, r.DeviceIdentifier)
+	add(r.Discriminator != nil, recDiscriminator, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.Discriminator)) })
+	add(r.CommissioningMode != 0, recCommissioningMode, func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.CommissioningMode)) })
+	add(r.VendorID != nil, recVendorID, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.VendorID)) })
+	add(r.ProductID != nil, recProductID, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.ProductID)) })
+	add(r.AttestedVendorID != nil && r.AttestedProductID != nil, recAttestedProduct, func(e *tlv.Encoder) {
 		e.StartStruct(anon)
 		e.PutUint(tlv.ContextTag(0), uint64(*r.AttestedVendorID))
 		e.PutUint(tlv.ContextTag(1), uint64(*r.AttestedProductID))
 		_ = e.EndContainer()
 	})
-	add(r.DeviceType != nil, uint32(recDeviceType), func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.DeviceType)) })
-	str(uint32(recDeviceName), r.DeviceName)
-	add(r.ReportedSessionParameters != nil, uint32(recReportedSessionParameters), func(e *tlv.Encoder) { r.ReportedSessionParameters.Encode(e, anon) })
-	add(r.TCPUnsupported, uint32(recTCPUnsupported), func(e *tlv.Encoder) { e.PutBool(anon, true) })
-	str(uint32(recRotatingIdentifier), r.RotatingIdentifier)
-	add(r.PairingHint != nil, uint32(recPairingHint), func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.PairingHint)) })
-	str(uint32(recPairingInstructions), r.PairingInstructions)
-	add(r.AdvertisedIntervals != nil, uint32(recAdvertisedIntervals), func(e *tlv.Encoder) {
+	add(r.DeviceType != nil, recDeviceType, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.DeviceType)) })
+	str(recDeviceName, r.DeviceName)
+	add(r.ReportedSessionParameters != nil, recReportedSessionParameters, func(e *tlv.Encoder) { r.ReportedSessionParameters.Encode(e, anon) })
+	add(r.TCPUnsupported, recTCPUnsupported, func(e *tlv.Encoder) { e.PutBool(anon, true) })
+	str(recRotatingIdentifier, r.RotatingIdentifier)
+	add(r.PairingHint != nil, recPairingHint, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.PairingHint)) })
+	str(recPairingInstructions, r.PairingInstructions)
+	add(r.AdvertisedIntervals != nil, recAdvertisedIntervals, func(e *tlv.Encoder) {
 		e.StartStruct(anon)
 		for i, d := range []*time.Duration{r.AdvertisedIntervals.IdleInterval, r.AdvertisedIntervals.ActiveInterval, r.AdvertisedIntervals.ActiveThreshold} {
 			if d != nil {
@@ -303,8 +303,8 @@ func (r Record) encode() (map[datatype.AttributeID][]byte, error) {
 		}
 		_ = e.EndContainer()
 	})
-	add(r.TCPSupport != nil, uint32(recTCPSupport), func(e *tlv.Encoder) { e.PutUint(anon, uint64(encodeTransports(*r.TCPSupport))) })
-	add(r.LongIdleTimeOperatingMode != nil, uint32(recLongIdleTimeOperatingMode), func(e *tlv.Encoder) { e.PutBool(anon, *r.LongIdleTimeOperatingMode) })
+	add(r.TCPSupport != nil, recTCPSupport, func(e *tlv.Encoder) { e.PutUint(anon, uint64(encodeTransports(*r.TCPSupport))) })
+	add(r.LongIdleTimeOperatingMode != nil, recLongIdleTimeOperatingMode, func(e *tlv.Encoder) { e.PutBool(anon, *r.LongIdleTimeOperatingMode) })
 	for _, p := range puts {
 		if err := p(); err != nil {
 			return nil, err

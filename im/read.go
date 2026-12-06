@@ -531,13 +531,25 @@ func (rep AttributeReport) marshal(enc *tlv.Encoder, valueWriter AttributeValueW
 			// :487, :498 at 6170af84). matter.js answers no path: its
 			// throw aborts the whole report (by_design.md
 			// BD-Matter-UnencodableValueIsAFailure).
-			_ = enc.Rewind(mark)
+			rewindOrPanic(enc, mark)
 			rep.failure().marshal(enc, valueWriter)
 			return
 		}
 		_ = enc.EndContainer()
 	}
 	_ = enc.EndContainer()
+}
+
+// rewindOrPanic returns enc to mark, where a value writer refused its
+// value. A rewind fails only when the writer reset the encoder it was
+// handed, against [tlv.Encoder.Reset]'s contract: the message before the
+// report is gone then, and no status can stand in for it, so the broken
+// writer surfaces as a panic — as a writer's own panic does on this path,
+// which contains no encoder (the report chunker's isolation does).
+func rewindOrPanic(enc *tlv.Encoder, mark tlv.Mark) {
+	if err := enc.Rewind(mark); err != nil {
+		panic(fmt.Errorf("im: a value writer reset the message's encoder: %w", err))
+	}
 }
 
 // failure is rep as the AttributeStatusIB FAILURE of its path: the value

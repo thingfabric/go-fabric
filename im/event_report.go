@@ -291,7 +291,7 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 				// The payload cannot be encoded: the event answers
 				// EventStatusIB FAILURE, as the report chunker answers
 				// it (internal/reportchunk, resolver.event).
-				_ = enc.Rewind(mark)
+				rewindOrPanic(enc, mark)
 				EventReport{Path: rep.Path, IsStatus: true, Status: StatusIB{Status: StatusFailure}}.marshal(enc, valueWriter)
 				return
 			}

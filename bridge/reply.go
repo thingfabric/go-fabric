@@ -413,8 +413,11 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 // scalars and strings, the raw TLV of a list a cluster encodes itself,
 // and the struct values it names.
 //
-// It writes each value on rd's own encoder, as it is: a value whose
-// encoder fails is not contained here. The bridge's reports go out
+// It writes each value on rd's own encoder, as it is. A value of a type
+// the writer does not know answers FAILURE for its path here too: the
+// encoder rewinds to the report and writes the status in its place (E6).
+// A value whose own encoder fails — a panic, a container left open, other
+// than one element — is not contained here. The bridge's reports go out
 // through its chunker, which resolves every value once in isolation and
 // answers a failing one FAILURE for its path (#625); a caller that builds
 // a ReportData itself checks a host value first with [AttributeValueTLV].
@@ -681,10 +684,10 @@ func EncodeSubscribeResponse(sr im.SubscribeResponse) ([]byte, error) {
 
 // EncodesAttributeValue reports whether the bridge's attribute writer has an
 // encoding for a Go value a cluster server returns from MatterRead. A
-// value of a type the writer does not know goes on the wire as TLV null
-// (the writer's default arm), which a guard over a fleet's servers must
-// catch before a controller does; a nil value encodes as null by design
-// and reports false too.
+// value of a type the writer does not know is [im.ErrUnencodableValue] and
+// its path answers FAILURE (E6), which a guard over a fleet's servers
+// catches before a controller does; a nil value, and any value written
+// as TLV null, encodes as null by design and reports false too.
 func EncodesAttributeValue(v any) bool {
 	if v == nil {
 		return false
@@ -699,8 +702,9 @@ func EncodesAttributeValue(v any) bool {
 // AttributeValueTLV returns v, a Go value a cluster server returns from
 // MatterRead or emits as an event payload, as the bridge writes it on the
 // wire: one anonymous TLV element — the Data of an AttributeDataIB or an
-// EventDataIB. A nil value, and one of a type the writer does not know,
-// is TLV null, as on the wire.
+// EventDataIB. A nil value is TLV null, as on the wire; a value of a type
+// the writer does not know is an error wrapping [im.ErrUnencodableValue],
+// and answers FAILURE for its path in a report (E6).
 //
 // The value is encoded as a report encodes it: once, on an encoder of its
 // own, under a recover. An encoder that panics, leaves a container open,

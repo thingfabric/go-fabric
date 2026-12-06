@@ -22,7 +22,8 @@ import (
 // cluster/wire and cluster/alarm implement it themselves. A list arrives
 // as a plain slice, which carries no method, so the three list shapes
 // are converted to their generated list here. It reports false for a
-// value it does not know, which the caller then encodes as null. Kept out
+// value it does not know, which the caller then answers with
+// im.ErrUnencodableValue (E6). Kept out
 // of defaultAttributeValueWriter's own switch so each cluster's shapes sit
 // next to each other rather than among the root clusters'.
 func encodeApplicationValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
