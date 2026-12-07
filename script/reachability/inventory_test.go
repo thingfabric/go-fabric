@@ -87,7 +87,7 @@ import (
 // unreached methods with the rest of the marked surface,
 // bridge.Bridge.SubscriptionFlushReporter and
 // cluster/core.AccessControl.NotifyLocalEntryInstalled.
-const reachabilityUnreachedRatchet = 20
+const reachabilityUnreachedRatchet = 19
 
 // reachabilityWhitelistRatchet holds, per class, the exemptions that take an
 // exported identifier out of the measure by a decision rather than by what its
