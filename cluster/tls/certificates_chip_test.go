@@ -26,6 +26,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -107,7 +109,7 @@ func testCertificate(tb testing.TB, serial int64) []byte {
 }
 
 func peer(fabric datatype.FabricIndex) context.Context {
-	return im.WithSubject(im.WithFabricFilter(context.Background(), false, fabric), datatype.NodeID(testPeerNode), nil)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: datatype.NodeID(testPeerNode)})
 }
 
 func statusOf(err error) im.StatusCode {

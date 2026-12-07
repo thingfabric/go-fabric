@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -272,7 +274,7 @@ func TestTimeSyncValveNeedsTheNodesTime(t *testing.T) {
 // participant: the stopped node's valve keeps its AutoCloseTime.
 func TestMatterTimeWatchEndsAtStop(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	rows := surface.NewExtensions(append([]string{"BD-chip-TimeSynchronization-Features"}, valve.Ahead.IDs()...)...)
 	v, err := device.NewWaterValve(context.Background(), device.Options{StableKey: device.StringKey("valve"), Name: "valve", Surface: surface.Policies{Extensions: rows}},
 		valvedef.Declare{Features: valvedef.FeatureTimeSync, StateSource: timedValve{}})
@@ -292,7 +294,7 @@ func TestMatterTimeWatchEndsAtStop(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 600}}); err != nil {
 		t.Fatal(err)
 	}
-	before, _ := srv.MatterRead(context.Background(), valvedef.AttrAutoCloseTime)
+	before, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrAutoCloseTime)
 	if before == nil {
 		t.Fatal("no AutoCloseTime on the node's time")
 	}
@@ -306,7 +308,7 @@ func TestMatterTimeWatchEndsAtStop(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if after, _ := srv.MatterRead(context.Background(), valvedef.AttrAutoCloseTime); after != before {
+	if after, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrAutoCloseTime); after != before {
 		t.Errorf("AutoCloseTime %v after an adoption past Stop, want %v unchanged", after, before)
 	}
 }

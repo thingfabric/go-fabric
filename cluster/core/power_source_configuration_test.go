@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	pscfgdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -19,7 +21,7 @@ func TestPowerSourceConfigurationSources(t *testing.T) {
 	t.Parallel()
 	read := func(p *PowerSourceConfiguration) []datatype.EndpointNumber {
 		t.Helper()
-		v, ok := p.MatterRead(context.Background(), pscfgdef.AttrSources)
+		v, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pscfgdef.AttrSources)
 		l, isList := v.([]datatype.EndpointNumber)
 		if !ok || !isList {
 			t.Fatalf("Sources = %#v (%v)", v, ok)
@@ -56,7 +58,7 @@ func TestPowerSourceConfigurationSources(t *testing.T) {
 	if _, ok := (pscfgSource{p}).MatterAttribute(pscfgdef.AttrSources + 1); ok {
 		t.Error("the source answered an attribute other than Sources")
 	}
-	if _, err := p.MatterWrite(context.Background(), pscfgdef.AttrSources, []datatype.EndpointNumber{1}); err == nil {
+	if _, err := p.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), pscfgdef.AttrSources, []datatype.EndpointNumber{1}); err == nil {
 		t.Error("Sources write accepted")
 	}
 }

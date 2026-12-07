@@ -288,7 +288,7 @@ func (s *ManagementServer) failSafeArmedFor(ctx context.Context) bool {
 	if failSafe == nil {
 		return false
 	}
-	_, accessing := im.FabricFilterFromContext(ctx)
+	accessing := contract.SubjectOf(ctx).Fabric
 	fabric, armed := failSafe()
 	return armed && fabric == accessing
 }

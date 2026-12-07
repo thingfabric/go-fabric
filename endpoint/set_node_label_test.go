@@ -109,7 +109,7 @@ func labelEndpoint(p Persistence) *Endpoint {
 // (Datasource.ts:1345-1350, :1446-1457, :1476-1481 at db021da0).
 func TestNodeLabelWritesOnTwoServerInstances(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	p := &labelStore{}
 	ep := labelEndpoint(p)
 	a, b := bdbiOf(t, ep), bdbiOf(t, ep)
@@ -135,7 +135,7 @@ func TestNodeLabelWritesOnTwoServerInstances(t *testing.T) {
 // end with the label served equal to the label stored last.
 func TestNodeLabelServedIsStoredLast(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for round := range 50 {
 		p := &labelStore{}
 		ep := labelEndpoint(p)

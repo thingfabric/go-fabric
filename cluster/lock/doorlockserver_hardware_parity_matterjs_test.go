@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
@@ -125,7 +127,7 @@ func TestDoorLockServerLockHardwareParity(t *testing.T) {
 		f := setUpScheduledLock(t, withLockState(lockdef.LockStateLocked), scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		// matter.js's local agent carries no fabric (lock.act, :1506); a Go
 		// request without an Interaction Model context has none either.
-		_, err := f.srv.MatterInvoke(context.Background(), lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{})
+		_, err := f.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{})
 		var sc im.StatusCodeError
 		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedAccess {
 			t.Errorf("local unlock: %v, want UNSUPPORTED_ACCESS", err)

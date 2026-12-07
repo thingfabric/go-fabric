@@ -63,19 +63,19 @@ var _ contract.ClusterServer = (*freshStructServer)(nil)
 // invokes it, the dispatcher's path for a bridged cluster.
 type freshStructDispatcher struct{ srv *freshStructServer }
 
-func (d freshStructDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
-	v, _ := d.srv.MatterRead(context.Background(), 0)
+func (d freshStructDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
+	v, _ := d.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0)
 	return []im.ReadResult{{Path: im.ConcreteAttributePath{
 		Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: 0,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}, Value: im.AttributeValue{Value: v}, Status: im.StatusSuccess}}
 }
 
-func (d freshStructDispatcher) Write(context.Context, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
+func (d freshStructDispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
 	return nil
 }
 
-func (d freshStructDispatcher) Invoke(ctx context.Context, p im.ConcreteCommandPath, f any) im.InvokeResult {
+func (d freshStructDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
 	_, _ = d.srv.MatterInvoke(ctx, p.Command, f)
 	return im.InvokeResult{Path: p, Status: im.StatusSuccess}
 }
@@ -105,13 +105,13 @@ func TestInvokeChangesCompareByValue(t *testing.T) {
 
 		invoke := func(cmd datatype.CommandID) int {
 			t.Helper()
-			ctx, cancel := context.WithTimeout(im.WithAuthModePASE(t.Context()), 5*time.Second)
+			ctx, cancel := context.WithTimeout(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE, Timed: true}), 5*time.Second) // ClosureControl.MoveTo is timed
 			defer cancel()
 			req := im.InvokeRequest{Invokes: []im.CommandInvocation{{
 				Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0104, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true},
 			}}}
 			before := b.snapshotInvokedClusters(ctx, d, req)
-			_ = im.HandleInvokeRequest(ctx, d, req)
+			_ = im.HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), req)
 			b.reportInvokeChanges(ctx, d, before)
 			mgr.Tick(ctx, time.Now().Add(2*time.Second))
 			spy.mu.Lock()
@@ -142,7 +142,7 @@ func TestPathValuesCompareByValue(t *testing.T) {
 	if got := v.changed(); len(got) != 0 {
 		t.Fatalf("nothing moved: %v reported", got)
 	}
-	_, _ = srv.MatterInvoke(t.Context(), 1, nil)
+	_, _ = srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), 1, nil)
 	if got := v.changed(); len(got) != 1 || got[0] != state {
 		t.Fatalf("the nested Latch moved: %v, want it reported", got)
 	}

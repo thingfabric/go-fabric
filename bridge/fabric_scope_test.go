@@ -231,8 +231,8 @@ func TestDispatcherScopesAHostServersFabricScopedLists(t *testing.T) {
 		filtered bool
 		reader   uint8
 	}{{false, 2}, {true, 2}, {false, 0}, {true, 0}} {
-		ctx := im.WithAuthModePASE(im.WithFabricFilter(context.Background(), tc.filtered, datatype.FabricIndex(tc.reader)))
-		reports := im.NewReadReports(ctx, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath, tlsPath}})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: datatype.FabricIndex(tc.reader), FabricFiltered: tc.filtered})
+		reports := im.NewReadReports(ctx, d, contract.SubjectOf(ctx), im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath, tlsPath}})
 		var got []im.AttributeReport
 		for rep, ok := reports.Next(); ok; rep, ok = reports.Next() {
 			got = append(got, rep)
@@ -255,7 +255,7 @@ func TestDispatcherScopesPrimingAndChangeReports(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		d := hostDispatcher()
 		b := &Bridge{logger: slog.New(slog.DiscardHandler)}
-		ctx := im.WithAuthModePASE(im.WithFabricFilter(context.Background(), false, 2))
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2})
 		p := b.newPrimingSource(ctx, d, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath, tlsPath}})
 		var priming []im.AttributeReport
 		for rep, ok := p.next(); ok; rep, ok = p.next() {
@@ -267,7 +267,7 @@ func TestDispatcherScopesPrimingAndChangeReports(t *testing.T) {
 
 		sb := newStartedBridge(t)
 		sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{membershipPath, tlsPath}}
-		changes := sb.subscriptionAttributeReports(context.Background(), d, subTarget{fabricIndex: 2, pase: true}, sub, []im.ConcreteAttributePath{membershipPath, tlsPath})
+		changes := sb.subscriptionAttributeReports(context.Background(), d, subTarget{subject: contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2}}, sub, []im.ConcreteAttributePath{membershipPath, tlsPath})
 		wire := onWire(t, changes...)
 		if len(wire) != 2 {
 			t.Fatalf("change reports %+v, want both paths", wire)
@@ -294,10 +294,10 @@ func TestDispatcherScopesAListBeforeItIsSplit(t *testing.T) {
 		hostListServer{gcdef.ClusterID, gcdef.AttrMembership, memberships},
 		hostListServer{tcldef.ClusterID, tcldef.AttrProvisionedEndpoints, endpoints},
 	)
-	ctx := im.WithFabricFilter(context.Background(), false, 2)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	var reports []im.AttributeReport
 	for _, path := range []im.ConcreteAttributePath{membershipPath, tlsPath} {
-		for _, rr := range d.Read(ctx, path) {
+		for _, rr := range d.Read(ctx, contract.SubjectOf(ctx), path) {
 			reports = append(reports, im.AttributeReport{Path: rr.Path, Value: rr.Value, FabricScope: rr.FabricScope})
 		}
 	}
@@ -360,8 +360,8 @@ func TestFabricScopedEntryWithoutAnOwnerFailsThePath(t *testing.T) {
 	for _, index := range []*uint8{nil, &zero} {
 		d := scopeDispatcher(hostListServer{gcdef.ClusterID, gcdef.AttrMembership, []indexlessEntry{{&one}, {index}}})
 		for _, filtered := range []bool{false, true} {
-			ctx := im.WithAuthModePASE(im.WithFabricFilter(context.Background(), filtered, 1))
-			reports := im.NewReadReports(ctx, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath}})
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1, FabricFiltered: filtered})
+			reports := im.NewReadReports(ctx, d, contract.SubjectOf(ctx), im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath}})
 			rep, ok := reports.Next()
 			if !ok {
 				t.Fatal("no report")
@@ -390,8 +390,8 @@ func TestDispatcherScopesTheGeneratedServersSensitiveList(t *testing.T) {
 	}
 	d := scopeDispatcher(srv)
 	for _, filtered := range []bool{false, true} {
-		ctx := im.WithAuthModePASE(im.WithFabricFilter(context.Background(), filtered, 2))
-		reports := im.NewReadReports(ctx, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{tlsPath}})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2, FabricFiltered: filtered})
+		reports := im.NewReadReports(ctx, d, contract.SubjectOf(ctx), im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{tlsPath}})
 		rep, ok := reports.Next()
 		if !ok {
 			t.Fatal("no report")
@@ -401,7 +401,7 @@ func TestDispatcherScopesTheGeneratedServersSensitiveList(t *testing.T) {
 		}
 	}
 	// A read with no request behind it — a local actor — reads both.
-	v, _ := srv.MatterRead(context.Background(), tcldef.AttrProvisionedEndpoints)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tcldef.AttrProvisionedEndpoints)
 	if got, _ := v.(spec.List[tcldef.TLSEndpointStruct]); len(got) != 2 {
 		t.Errorf("local read %v, want both fabrics' entries", v)
 	}

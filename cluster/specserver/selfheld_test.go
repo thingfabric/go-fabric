@@ -137,7 +137,7 @@ func newHeldServer(t *testing.T) *heldServer {
 func TestSelfHeld(t *testing.T) {
 	t.Parallel()
 	s := newHeldServer(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var _ specserver.AttributeSetter = &s.SelfHeld
 	var _ specserver.CommandRegistrar = &s.SelfHeld
 	var _ specserver.EventEmitting = &s.SelfHeld
@@ -222,7 +222,7 @@ func TestRequestOf(t *testing.T) {
 func TestServerHandleRefusesAndRestores(t *testing.T) {
 	t.Parallel()
 	s := newHeldServer(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if err := s.srv.Handle(0x7F, nil); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("unaccepted: %v", err)
 	}

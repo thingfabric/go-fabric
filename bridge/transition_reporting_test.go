@@ -71,7 +71,7 @@ func (s *serverSource) MatterClusterServers() []contract.ClusterServer { return 
 // CurrentLevel and an OnLevel that both move when a command runs.
 type levelDispatcher struct{ level, onLevel uint8 }
 
-func (d *levelDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
+func (d *levelDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	mk := func(attr datatype.AttributeID, v any) im.ReadResult {
 		return im.ReadResult{Path: im.ConcreteAttributePath{
 			Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: attr,
@@ -81,11 +81,11 @@ func (d *levelDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []
 	return []im.ReadResult{mk(0x0000, d.level), mk(0x0011, d.onLevel)}
 }
 
-func (d *levelDispatcher) Write(context.Context, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
+func (d *levelDispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
 	return nil
 }
 
-func (d *levelDispatcher) Invoke(_ context.Context, p im.ConcreteCommandPath, _ any) im.InvokeResult {
+func (d *levelDispatcher) Invoke(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
 	d.level++
 	d.onLevel++
 	return im.InvokeResult{Path: p, Status: im.StatusSuccess}
@@ -123,7 +123,7 @@ func TestCommandLeavesSelfReportedAttributesToTheServer(t *testing.T) {
 			Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0008, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
 		}}}
 		before := b.snapshotInvokedClusters(context.Background(), d, req)
-		_ = im.HandleInvokeRequest(im.WithAuthModePASE(context.Background()), d, req)
+		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: contract.AuthModePASE}, req)
 		b.reportInvokeChanges(context.Background(), d, before)
 
 		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))

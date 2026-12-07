@@ -91,7 +91,7 @@ func TestParityMatterJS_ColorControlMandatoryAttributes(t *testing.T) {
 		if !present[m.id] {
 			t.Errorf("description Attributes missing mandatory %s", m.name)
 		}
-		_, ok := srv.MatterRead(context.Background(), datatype.AttributeID(m.id))
+		_, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(m.id))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=false for %s", m.id, m.name)
 		}
@@ -106,7 +106,7 @@ func TestParityMatterJS_ColorControlMandatoryAttributes(t *testing.T) {
 func TestParityMatterJS_ColorControlColorCapabilitiesBits(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
-	raw, ok := srv.MatterRead(context.Background(), ccdef.AttrColorCapabilities)
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorCapabilities)
 	if !ok {
 		t.Fatal("MatterRead(ColorCapabilities) returned ok=false")
 	}
@@ -140,7 +140,7 @@ func TestParityMatterJS_ColorControlColorModeDefault(t *testing.T) {
 		{uint32(ccdef.AttrColorMode), "ColorMode (0x0008)"},
 		{uint32(ccdef.AttrEnhancedColorMode), "EnhancedColorMode (0x4001)"},
 	} {
-		raw, ok := srv.MatterRead(context.Background(), datatype.AttributeID(tc.id))
+		raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(tc.id))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=false for %s", tc.id, tc.name)
 			continue
@@ -190,7 +190,7 @@ func TestParityMatterJS_ColorControlAcceptedCommands(t *testing.T) {
 func TestColorControl_FeatureMap_CTOnlyBit4(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
-	raw, ok := srv.MatterRead(context.Background(), 0xFFFC) // AttrGlobalFeatureMap
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC) // AttrGlobalFeatureMap
 	if !ok {
 		t.Fatal("MatterRead(FeatureMap 0xFFFC) returned ok=false")
 	}
@@ -241,7 +241,7 @@ func TestParityMatterJS_ColorControl_MoveToColorTemperatureCropsToRange(t *testi
 			if _, err := invokeWire(ctx, srv2, ccdef.CmdMoveToColorTemperature, ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: tc.target}); err != nil {
 				t.Fatalf("MoveToColorTemperature(%d): %v", tc.target, err)
 			}
-			v, ok := srv2.MatterRead(context.Background(), ccdef.AttrColorTemperatureMireds)
+			v, ok := srv2.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorTemperatureMireds)
 			if !ok {
 				t.Fatal("ColorTemperatureMireds: ok=false after command")
 			}
@@ -268,7 +268,7 @@ func TestParityMatterJS_ColorControl_MoveToColorTemperatureTagMapPayload(t *test
 	if _, err := invokeWire(ctx, srv, ccdef.CmdMoveToColorTemperature, fields); err != nil {
 		t.Fatalf("MoveToColorTemperature(tag map): %v", err)
 	}
-	v, ok := srv.MatterRead(context.Background(), ccdef.AttrColorTemperatureMireds)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorTemperatureMireds)
 	if !ok {
 		t.Fatal("ColorTemperatureMireds: ok=false")
 	}
@@ -301,7 +301,7 @@ func TestColorControl_NoHSXYAttributes(t *testing.T) {
 		if haveAttrs[a.id] {
 			t.Errorf("description Attributes contains %s but neither HS nor XY feature is set", a.name)
 		}
-		_, ok := srv.MatterRead(context.Background(), datatype.AttributeID(a.id))
+		_, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(a.id))
 		if ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=true for %s but HS/XY feature absent", a.id, a.name)
 		}
@@ -315,32 +315,32 @@ func TestParityMatterJS_ColorControlStartUpColorTemperatureMireds(t *testing.T) 
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
 	attr := ccdef.AttrStartUpColorTemperatureMireds
-	if v, ok := srv.MatterRead(context.Background(), attr); !ok || v != nil {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok || v != nil {
 		t.Fatalf("initial read = %v, %v; want null", v, ok)
 	}
 	if got := max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[attr]); got != 4 {
 		t.Errorf("MinWritePrivilege = %d, want 4 (Manage, access RW VM)", got)
 	}
-	if _, err := srv.MatterWrite(context.Background(), attr, uint64(250)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attr, uint64(250)); err != nil {
 		t.Fatalf("write 250: %v", err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), attr); v != uint16(250) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); v != uint16(250) {
 		t.Errorf("after write 250 read %v", v)
 	}
 	for _, bad := range []any{uint64(0), uint64(65280)} {
-		_, err := srv.MatterWrite(context.Background(), attr, bad)
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attr, bad)
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
 			t.Errorf("write %v = %v, want CONSTRAINT_ERROR", bad, err)
 		}
 	}
-	if _, err := srv.MatterWrite(context.Background(), attr, nil); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attr, nil); err != nil {
 		t.Fatalf("write null: %v", err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), attr); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); v != nil {
 		t.Errorf("after null write read %v", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), ccdef.AttrCoupleColorTempToLevelMinMireds); v != uint16(153) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrCoupleColorTempToLevelMinMireds); v != uint16(153) {
 		t.Errorf("CoupleColorTempToLevelMinMireds = %v, want the physical minimum 153", v)
 	}
 }

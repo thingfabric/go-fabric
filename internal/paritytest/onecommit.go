@@ -62,7 +62,7 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 	ids := slices.Sorted(maps.Keys(values))
 	before := map[datatype.AttributeID]any{}
 	for _, id := range ids {
-		before[id], _ = srv.MatterRead(context.Background(), id)
+		before[id], _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 	}
 	versioned, ownVersion := srv.(interface{ MatterDataVersion() datatype.DataVersion })
 	var v0 datatype.DataVersion
@@ -100,7 +100,7 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 		tb.Fatalf("%s: SetAttributes(%v): %v", name, values, err)
 	}
 	for _, id := range ids {
-		if after, _ := srv.MatterRead(context.Background(), id); reflect.DeepEqual(after, before[id]) {
+		if after, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); reflect.DeepEqual(after, before[id]) {
 			tb.Fatalf("%s: attribute 0x%04X reads %v before and after the set: the set does not change it", name, id, after)
 		}
 	}

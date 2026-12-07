@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 )
@@ -30,7 +32,7 @@ func TestClosureControlLatchedClosureIsNotDrivenByTheFallback(t *testing.T) {
 	srv.SetMainState(closuredef.MainStateStopped)
 	fullyOpen := closuredef.TargetPositionMoveToFullyOpen
 	unlatch := false
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &fullyOpen, Latch: &unlatch}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &fullyOpen, Latch: &unlatch}); err != nil {
 		t.Fatal(err)
 	}
 	// The drive stopped short and latched: FullyOpen is still outstanding.
@@ -39,13 +41,13 @@ func TestClosureControlLatchedClosureIsNotDrivenByTheFallback(t *testing.T) {
 	srv.SetMainState(closuredef.MainStateStopped)
 	moves := m.moves
 	auto := closuredef.ThreeLevelAutoAuto
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Speed: &auto}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Speed: &auto}); err != nil {
 		t.Fatalf("MoveTo with an ignored Speed: %v, want SUCCESS", err)
 	}
 	if m.moves != moves {
 		t.Errorf("the mover was driven to the outstanding target while latched (%d MoveTo calls, want %d)", m.moves, moves)
 	}
-	if v, _ := srv.MatterRead(context.Background(), closuredef.AttrMainState); v != uint8(closuredef.MainStateStopped) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); v != uint8(closuredef.MainStateStopped) {
 		t.Errorf("MainState %v, want Stopped unchanged", v)
 	}
 }

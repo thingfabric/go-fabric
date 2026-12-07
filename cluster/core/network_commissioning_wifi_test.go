@@ -86,18 +86,18 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	if _, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{}); err == nil {
 		t.Fatal("no driver accepted")
 	}
-	if fm, _ := w.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != NetworkCommFeatureWiFi {
+	if fm, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != NetworkCommFeatureWiFi {
 		t.Fatalf("FeatureMap %v", fm)
 	}
 	for attr, want := range map[datatype.AttributeID]any{
 		netcommAttrMaxNetworks: uint8(1), netcommAttrScanMaxTimeSeconds: uint8(10), netcommAttrConnectMaxTimeSeconds: uint8(20),
 		netcommAttrInterfaceEnabled: true, netcommAttrLastNetworkingStatus: nil, netcommAttrLastNetworkID: nil, netcommAttrLastConnectErrorValue: nil,
 	} {
-		if v, ok := w.MatterRead(context.Background(), attr); !ok || v != want {
+		if v, ok := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v, want %v", attr, v, want)
 		}
 	}
-	if v, ok := w.MatterRead(context.Background(), netcommdef.AttrSupportedWiFiBands); !ok {
+	if v, ok := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommdef.AttrSupportedWiFiBands); !ok {
 		t.Fatal("no SupportedWiFiBands")
 	} else {
 		enc := tlv.NewEncoder()
@@ -106,7 +106,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 			t.Fatalf("SupportedWiFiBands %x", b)
 		}
 	}
-	if _, ok := w.MatterRead(context.Background(), 0x7777); ok {
+	if _, ok := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x7777); ok {
 		t.Fatal("unknown attribute read")
 	}
 	for _, id := range []uint32{uint32(netcommAttrScanMaxTimeSeconds), uint32(netcommAttrConnectMaxTimeSeconds), uint32(netcommdef.AttrSupportedWiFiBands)} {
@@ -120,13 +120,13 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	if max(uint8(contract.PrivilegeOperate), w.MatterDescribe().InvokePrivilege[netcommdef.CmdConnectNetwork]) != 5 || w.MatterDescribe().ID != netcommClusterID || w.MatterDataVersion() == 0 || len(w.MatterDescribe().Attributes) == 0 || len(w.MatterDescribe().Reportable) == 0 {
 		t.Fatal("privileges or identity")
 	}
-	if _, err := w.MatterWrite(context.Background(), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
+	if _, err := w.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
 		t.Fatalf("InterfaceEnabled false without a switch: %v, want INVALID_ACTION", err)
 	}
-	if _, err := w.MatterWrite(context.Background(), netcommAttrInterfaceEnabled, 1); err == nil {
+	if _, err := w.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrInterfaceEnabled, 1); err == nil {
 		t.Fatal("a non-bool write accepted")
 	}
-	if _, err := w.MatterWrite(context.Background(), netcommAttrMaxNetworks, uint8(2)); wifiStatusOf(t, err) != im.StatusUnsupportedWrite {
+	if _, err := w.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrMaxNetworks, uint8(2)); wifiStatusOf(t, err) != im.StatusUnsupportedWrite {
 		t.Fatalf("MaxNetworks written: %v, want UNSUPPORTED_WRITE", err)
 	}
 	// A refusal the definition does not judge is still the server's
@@ -150,7 +150,7 @@ func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	t.Parallel()
 	w, _ := newSwitchingWiFiNC(t)
 	before := w.MatterDataVersion()
-	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
+	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: true}); err != nil {
@@ -159,7 +159,7 @@ func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	if got := w.MatterDataVersion(); got != before {
 		t.Errorf("an unchanged InterfaceEnabled moved the DataVersion %d -> %d", before, got)
 	}
-	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); err != nil {
+	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.MatterDataVersion(); got != before+1 {
@@ -223,16 +223,16 @@ func TestWiFiInterfaceEnabledWithoutASwitch(t *testing.T) {
 	var crumbs []uint64
 	w, _ := newWiFiNC(t, &armed, &crumbs)
 	before := w.MatterDataVersion()
-	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
+	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
 		t.Fatalf("InterfaceEnabled false: %v, want INVALID_ACTION", err)
 	}
-	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
+	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatalf("InterfaceEnabled true: %v", err)
 	}
 	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: false}); err == nil {
 		t.Error("a restored false was taken without a switch")
 	}
-	if v, _ := w.MatterRead(context.Background(), netcommAttrInterfaceEnabled); v != true {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrInterfaceEnabled); v != true {
 		t.Errorf("InterfaceEnabled %v, want true", v)
 	}
 	if got := w.MatterDataVersion(); got != before {
@@ -255,10 +255,10 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 	w, d := newSwitchingWiFiNC(t)
 	read := func() any {
 		t.Helper()
-		v, _ := w.MatterRead(context.Background(), netcommAttrInterfaceEnabled)
+		v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrInterfaceEnabled)
 		return v
 	}
-	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
+	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := d.switched(); len(got) != 0 {
@@ -266,11 +266,11 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 	}
 
 	d.answer(errors.New("rfkill"))
-	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); err == nil || errors.As(err, new(im.StatusCodeError)) {
+	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, false); err == nil || errors.As(err, new(im.StatusCodeError)) {
 		t.Fatalf("a switch the driver failed: %v, want FAILURE", err)
 	}
 	d.answer(fmt.Errorf("not now: %w", errors.ErrUnsupported))
-	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
+	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
 		t.Fatalf("a switch the driver cannot carry out: %v, want INVALID_ACTION", err)
 	}
 	if v := read(); v != true {
@@ -279,7 +279,7 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 
 	d.answer(nil)
 	before := w.MatterDataVersion()
-	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); err != nil {
+	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, false); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(); v != false || w.MatterDataVersion() != before+1 {
@@ -302,7 +302,7 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 // TestWiFiNetworkCommissioningCommands follows a commissioning: add,
 // connect, the list, the breadcrumbs, and the refusals of chip's handlers.
 func TestWiFiNetworkCommissioningCommands(t *testing.T) {
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	armed := false
 	var crumbs []uint64
 	w, d := newWiFiNC(t, &armed, &crumbs)
@@ -343,13 +343,13 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if cr := r.(netcommdef.ConnectNetworkResponse); err != nil || cr.NetworkingStatus != netcommdef.NetworkCommissioningStatusSuccess || !cr.ErrorValue.Null {
 		t.Fatalf("connect = %+v, %v", r, err)
 	}
-	if v, _ := w.MatterRead(context.Background(), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 1 || !v.(spec.List[netcommdef.NetworkInfoStruct])[0].Connected {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 1 || !v.(spec.List[netcommdef.NetworkInfoStruct])[0].Connected {
 		t.Fatalf("Networks %v", v)
 	}
-	if v, _ := w.MatterRead(context.Background(), netcommAttrLastNetworkID); !bytes.Equal(v.([]byte), []byte("lab")) {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkID); !bytes.Equal(v.([]byte), []byte("lab")) {
 		t.Fatalf("LastNetworkID %v", v)
 	}
-	if v, _ := w.MatterRead(context.Background(), netcommAttrLastNetworkingStatus); v != uint8(0) {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkingStatus); v != uint8(0) {
 		t.Fatalf("LastNetworkingStatus %v", v)
 	}
 	if len(d.connects) != 1 || string(d.connects[0]) != "lab" {
@@ -361,7 +361,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if cr := r.(netcommdef.ConnectNetworkResponse); cr.NetworkingStatus != netcommdef.NetworkCommissioningStatusAuthFailure || cr.ErrorValue.Value != -7 {
 		t.Fatalf("refused connect %+v", cr)
 	}
-	if v, _ := w.MatterRead(context.Background(), netcommAttrLastConnectErrorValue); v != int32(-7) {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastConnectErrorValue); v != int32(-7) {
 		t.Fatalf("LastConnectErrorValue %v", v)
 	}
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: make([]byte, 33)}); wifiStatusOf(t, err) != im.StatusConstraintError {
@@ -380,17 +380,17 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	}
 	// The failsafe expires before CommissioningComplete: the list reverts.
 	w.OnFailSafeExpired()
-	if v, _ := w.MatterRead(context.Background(), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 0 {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 0 {
 		t.Fatalf("Networks after the revert %v", v)
 	}
-	if v, _ := w.MatterRead(context.Background(), netcommAttrLastNetworkingStatus); v != nil {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkingStatus); v != nil {
 		t.Fatalf("LastNetworkingStatus after the revert %v", v)
 	}
 	// Committed by CommissioningComplete, a revert keeps it; Remove empties it.
 	_, _ = add("lab", "secret12", nil)
 	w.OnCommissioningComplete(t.Context())
 	w.OnFailSafeExpired()
-	if v, _ := w.MatterRead(context.Background(), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 1 {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 1 {
 		t.Fatalf("committed Networks %v", v)
 	}
 	r, _ = w.MatterInvoke(ctx, netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: []byte("nope")})
@@ -425,7 +425,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 // TestWiFiNetworkCommissioningScan: HandleScanNetworks (:309-371) and
 // OnFinished (:930-961).
 func TestWiFiNetworkCommissioningScan(t *testing.T) {
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	armed := false
 	var crumbs []uint64
 	w, d := newWiFiNC(t, &armed, &crumbs)
@@ -445,7 +445,7 @@ func TestWiFiNetworkCommissioningScan(t *testing.T) {
 	if r := scan([]byte("lab"), bc(1)); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusNetworkNotFound {
 		t.Fatalf("directed scan %+v", r)
 	}
-	if v, _ := w.MatterRead(context.Background(), netcommAttrLastNetworkingStatus); v != uint8(netcommdef.NetworkCommissioningStatusNetworkNotFound) {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkingStatus); v != uint8(netcommdef.NetworkCommissioningStatusNetworkNotFound) {
 		t.Fatalf("LastNetworkingStatus %v", v)
 	}
 	d.results = []contract.WiFiScanResult{{SSID: []byte("lab"), BSSID: make([]byte, 6), Channel: 6, HasBand: true, HasRSSI: true, RSSI: -40}}
@@ -462,7 +462,7 @@ func TestWiFiNetworkCommissioningScan(t *testing.T) {
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{Ssid: &spec.Nullable[[]byte]{Value: make([]byte, 33)}}); wifiStatusOf(t, err) != im.StatusConstraintError {
 		t.Fatal("overlong SSID scanned")
 	}
-	if v, _ := w.MatterRead(context.Background(), netcommAttrLastNetworkingStatus); v != uint8(netcommdef.NetworkCommissioningStatusUnknownError) {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkingStatus); v != uint8(netcommdef.NetworkCommissioningStatusUnknownError) {
 		t.Fatalf("LastNetworkingStatus after an overlong SSID %v", v)
 	}
 	// A command while a scan runs is Busy.
@@ -493,12 +493,12 @@ func TestWiFiNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {
 		{"RemoveNetwork", uint32(netcommdef.CmdRemoveNetwork), netcommdef.RemoveNetworkRequest{NetworkId: []byte("home")}},
 		{"ConnectNetwork", uint32(netcommdef.CmdConnectNetwork), netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")}},
 	} {
-		other := im.WithFabricFilter(context.Background(), false, 1)
+		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 		if _, err := w.MatterInvoke(other, datatype.CommandID(cmd.id), cmd.req); wifiStatusOf(t, err) != im.StatusFailsafeRequired {
 			t.Errorf("%s under fabric 2's window from fabric 1 = %v, want FAILSAFE_REQUIRED", cmd.name, err)
 		}
 	}
-	own := im.WithFabricFilter(context.Background(), false, 2)
+	own := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	resp, err := w.MatterInvoke(own, netcommdef.CmdAddOrUpdateWiFiNetwork, add)
 	if err != nil {
 		t.Fatalf("AddOrUpdateWiFiNetwork from the arming fabric: %v", err)

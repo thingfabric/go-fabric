@@ -51,7 +51,7 @@ func newGroupsFixture(t *testing.T, maxGroups uint16) *groupsFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &groupsFixture{ctx: im.WithFabricFilter(context.Background(), true, 1), store: fs, gkm: gkm, mgr: mgr}
+	f := &groupsFixture{ctx: contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), store: fs, gkm: gkm, mgr: mgr}
 	if f.ep3, err = core.NewGroups(3, mgr, func() uint16 { return f.identify }); err != nil {
 		t.Fatal(err)
 	}
@@ -116,13 +116,13 @@ func TestGroupsParityMatterJS(t *testing.T) {
 	t.Run("initialize: NameSupport and FeatureMap advertise GroupNames", func(t *testing.T) {
 		t.Parallel()
 		f := newGroupsFixture(t, 0)
-		if v, _ := f.ep3.MatterRead(context.Background(), 0x0000); v != uint8(0x80) {
+		if v, _ := f.ep3.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint8(0x80) {
 			t.Errorf("NameSupport = %v, want 0x80", v)
 		}
-		if v, _ := f.ep3.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); v != uint32(1) {
+		if v, _ := f.ep3.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); v != uint32(1) {
 			t.Errorf("FeatureMap = %v, want 1", v)
 		}
-		if v, _ := f.ep3.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); v != uint16(4) {
+		if v, _ := f.ep3.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); v != uint16(4) {
 			t.Errorf("ClusterRevision = %v, want 4 (groups.element.ts)", v)
 		}
 	})
@@ -270,7 +270,7 @@ func TestGroupsParityMatterJS(t *testing.T) {
 			t.Errorf("GroupTable = %+v", got)
 		}
 		// Another fabric sees nothing.
-		other := im.WithFabricFilter(context.Background(), true, 2)
+		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 		if v, ok := f.gkm.MatterRead(other, 0x0001); ok && len(v.([]core.GroupInfoMapStruct)) != 0 {
 			t.Errorf("fabric 2 sees fabric 1's groups: %+v", v)
 		}
@@ -280,7 +280,7 @@ func TestGroupsParityMatterJS(t *testing.T) {
 func TestGroupsCommandsNeedAFabric(t *testing.T) {
 	t.Parallel()
 	f := newGroupsFixture(t, 0)
-	_, err := f.ep3.MatterInvoke(context.Background(), 0x00, groupsdef.AddGroupRequest{GroupId: 1})
+	_, err := f.ep3.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, groupsdef.AddGroupRequest{GroupId: 1})
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAccess {
 		t.Fatalf("command without a fabric: %v, want UnsupportedAccess", err)
@@ -325,11 +325,11 @@ func TestGroupsServerSurface(t *testing.T) {
 		t.Fatal("attribute lists")
 	}
 	for _, attr := range []datatype.AttributeID{cluster.AttrGlobalAcceptedCommandList, cluster.AttrGlobalGeneratedCommandList, cluster.AttrGlobalAttributeList} {
-		if _, ok := s.MatterRead(context.Background(), attr); !ok {
+		if _, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok {
 			t.Errorf("global 0x%04X not served", attr)
 		}
 	}
-	if _, ok := s.MatterRead(context.Background(), 0x0042); ok {
+	if _, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0042); ok {
 		t.Error("unknown attribute served")
 	}
 }

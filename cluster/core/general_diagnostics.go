@@ -276,7 +276,7 @@ const (
 	// payloadTestMaxCount is PayloadTestRequest.Count's constraint "max 2048".
 	payloadTestMaxCount = 2048
 	// payloadTestMaxResponse bounds the Payload a response can carry when
-	// the invoke context names no exchange bound ([im.MaxPayloadSizeFromContext]):
+	// the invoke context names no exchange bound ([contract.Subject.MaxPayload]):
 	// one unsegmented UDP message, 1280 minus the message and security
 	// overhead, rounded down. With the bound stamped, the encoded response
 	// is compared with it, as matter.js compares it with
@@ -727,7 +727,7 @@ func (g *GeneralDiagnostics) readScoped(ctx context.Context, attrID datatype.Att
 	if attrID != gendiagAttrDeviceLoadStatus {
 		return g.readPlain(attrID) //nolint:contextcheck // MatterRead is the contract's context-free read; no request state applies
 	}
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
+	fabricIndex := contract.SubjectOf(ctx).Fabric
 	g.mu.RLock()
 	fn := g.deviceLoad
 	g.mu.RUnlock()
@@ -871,7 +871,7 @@ func (g *GeneralDiagnostics) payloadTestRequest(ctx context.Context, fields any)
 
 // payloadTestResponseFits reports whether resp fits one message of the
 // request's exchange. With the exchange's bound stamped
-// ([im.MaxPayloadSizeFromContext]) it encodes the InvokeResponse that
+// ([contract.Subject.MaxPayload]) it encodes the InvokeResponse that
 // would carry resp alone — not suppressed, MoreChunkedMessages set, the
 // command's path with the response command id 0x04 and CommandRef 0 — and
 // compares its size, as matter.js does (GeneralDiagnosticsServer.ts:262-292
@@ -880,7 +880,8 @@ func (g *GeneralDiagnostics) payloadTestRequest(ctx context.Context, fields any)
 // ([im.CommandPathFromContext]), the root endpoint without one. Without the
 // stamp the Payload is held to [payloadTestMaxResponse].
 func payloadTestResponseFits(ctx context.Context, resp gendiagdef.PayloadTestResponse) bool {
-	limit, ok := im.MaxPayloadSizeFromContext(ctx)
+	limit := contract.SubjectOf(ctx).MaxPayload
+	ok := limit > 0
 	if !ok {
 		return len(resp.Payload) <= payloadTestMaxResponse
 	}

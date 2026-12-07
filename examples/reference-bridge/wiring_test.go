@@ -30,7 +30,6 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -76,12 +75,12 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	// armed for its accessing fabric only (chip FailSafeContext.h:76-79).
 	// CSRRequest signs over the invoking session's attestation challenge,
 	// which the bridge stamps on a real invoke.
-	csrCtx := mattercore.WithInvokeAttestationChallenge(im.WithFabricFilter(ctx, false, fabric), make([]byte, 16))
+	csrCtx := mattercore.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric}), make([]byte, 16))
 	if _, err := root.OperationalCredentials.MatterInvoke(csrCtx, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 
-	raw, err := root.GeneralCommissioning.MatterInvoke(im.WithFabricFilter(ctx, false, fabric), 0x04, nil)
+	raw, err := root.GeneralCommissioning.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric}), 0x04, nil)
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
@@ -172,7 +171,7 @@ func partsList(t *testing.T, ep *endpoint.Endpoint) []datatype.EndpointNumber {
 		if srv == nil || srv.MatterDescribe().ID != 0x001D {
 			continue
 		}
-		raw, ok := srv.MatterRead(context.Background(), 0x0003)
+		raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 		if !ok {
 			t.Fatalf("endpoint %d: Descriptor.PartsList unreadable", ep.ID)
 		}
@@ -197,7 +196,7 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 	servers, _ := testRootClusters(t)
 	features := map[uint32]uint32{}
 	for _, srv := range servers {
-		if v, ok := srv.MatterRead(context.Background(), 0xFFFC); ok {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); ok {
 			if fm, isU32 := v.(uint32); isU32 {
 				features[uint32(srv.MatterDescribe().ID)] = fm
 			}
@@ -213,7 +212,7 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 		if srv.MatterDescribe().ID != 0x001D {
 			continue
 		}
-		raw, _ := srv.MatterRead(context.Background(), 0x0001)
+		raw, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 		if list, _ := raw.([]datatype.ClusterID); !slices.Contains(list, mattercore.GroupcastClusterID) {
 			t.Errorf("root ServerList %v does not name Groupcast", list)
 		}
@@ -225,7 +224,7 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 // keeps WindowCovering state non-volatile; TC-WNCV-4.5).
 func TestBlindPositionSurvivesARestart(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "reference-bridge.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -250,7 +249,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 	}
 	deadline := time.After(20 * time.Second)
 	for {
-		if v, _ := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths); v == uint16(9000) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionLiftPercent100ths); v == uint16(9000) {
 			break
 		}
 		select {
@@ -265,7 +264,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := secondDevice.Server(wcdef.ClusterID).MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths); v != uint16(9000) {
+	if v, _ := secondDevice.Server(wcdef.ClusterID).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionLiftPercent100ths); v != uint16(9000) {
 		t.Fatalf("restarted blind at %v, want 9000", v)
 	}
 }

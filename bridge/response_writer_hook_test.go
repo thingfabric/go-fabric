@@ -157,7 +157,7 @@ func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 					d.SetResponseWriter(write)
 				}
 				path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: req.ID}
-				return d.Invoke(context.Background(), path, generated).Status
+				return d.Invoke(context.Background(), contract.InternalSubject(), path, generated).Status
 			}
 			if st := invoke(defaultCommandFieldsWriter, true); st != im.StatusSuccess {
 				t.Errorf("complete, as the bridge writes it: %v, want Success", st)

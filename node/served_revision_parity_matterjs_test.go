@@ -148,14 +148,14 @@ var unansweredWithDefaults = map[string]bool{}
 // answersRead reports whether srv answers a read of attr on the path the
 // dispatcher takes (endpoint/dispatcher.go readOne), outside a request.
 func answersRead(srv contract.ClusterServer, attr datatype.AttributeID) bool {
-	_, ok := srv.MatterRead(context.Background(), attr)
+	_, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	return ok
 }
 
 // readUint reads a global attribute as an unsigned value, whatever unsigned
 // type the server answers it in.
 func readUint(srv contract.ClusterServer, attr datatype.AttributeID) (uint64, bool) {
-	v, ok := srv.MatterRead(context.Background(), attr)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		return 0, false
 	}

@@ -29,7 +29,7 @@ func invoke(t *testing.T, srv contract.ClusterServer, def *spec.Cluster, cmdID d
 	if err != nil {
 		t.Fatalf("%s.%s: decode: %v", def.Name, cmd.Name, err)
 	}
-	return srv.MatterInvoke(context.Background(), cmdID, fields)
+	return srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmdID, fields)
 }
 
 // wantStatus wants err to carry the IM status code.
@@ -54,7 +54,7 @@ func wantResponse(t *testing.T, def *spec.Cluster, respID uint32, resp, want spe
 // read reads attrID or fails.
 func read(t *testing.T, srv contract.ClusterServer, attrID datatype.AttributeID) any {
 	t.Helper()
-	v, ok := srv.MatterRead(context.Background(), attrID)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X absent", attrID)
 	}

@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	"thingfabric.dev/go-fabric/datatype"
@@ -25,7 +27,7 @@ import (
 // controller does: its status and, on success, the value formatted.
 func tflRead(t *testing.T, n *node.Node, attr datatype.AttributeID) (status im.StatusCode, value string) {
 	t.Helper()
-	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Read(t.Context(), attrPath(0, tfldef.ClusterID, attr))
+	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Read(t.Context(), contract.InternalSubject(), attrPath(0, tfldef.ClusterID, attr))
 	if len(res) != 1 {
 		t.Fatalf("read 0x%04x: %d results", attr, len(res))
 	}

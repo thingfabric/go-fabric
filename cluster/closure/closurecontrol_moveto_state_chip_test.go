@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/im"
@@ -39,8 +41,8 @@ func TestClosureControlMoveToMainStateChip(t *testing.T) {
 		s := closure.NewControlServer(h.config())
 		s.SetMainState(c.state)
 		target := closuredef.TargetPositionMoveToFullyOpen
-		_, err := s.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &target})
-		state, _ := s.MatterRead(context.Background(), closuredef.AttrMainState)
+		_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &target})
+		state, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState)
 		if c.ok {
 			if err != nil || len(h.moved) != 1 || state != uint8(closuredef.MainStateMoving) {
 				t.Errorf("MainState %d: %v, moved %v, MainState after %v; want accepted and Moving", c.state, err, h.moved, state)

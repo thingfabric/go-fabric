@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
@@ -20,7 +22,7 @@ func TestStructDefaultIsServed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, ok := srv.MatterRead(context.Background(), opdef.AttrOperationalError)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalError)
 	if got, isStruct := v.(opdef.ErrorStateStruct); !ok || !isStruct || got.ErrorStateId != 0 {
 		t.Fatalf("OperationalError = %#v (%v), want ErrorStateStruct{ErrorStateId: 0}", v, ok)
 	}

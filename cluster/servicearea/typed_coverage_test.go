@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
@@ -96,10 +98,10 @@ func TestSetAttributesNullCurrentAreaResetsTheEstimate(t *testing.T) {
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{sa.AttrCurrentArea: nil}); err != nil {
 		t.Fatalf("SetAttributes: %v", err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), sa.AttrCurrentArea); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrCurrentArea); v != nil {
 		t.Errorf("CurrentArea %v, want null", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), sa.AttrEstimatedEndTime); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrEstimatedEndTime); v != nil {
 		t.Errorf("EstimatedEndTime %v, want null", v)
 	}
 
@@ -109,7 +111,7 @@ func TestSetAttributesNullCurrentAreaResetsTheEstimate(t *testing.T) {
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{sa.AttrEstimatedEndTime: nil}); err != nil {
 		t.Fatalf("SetAttributes(EstimatedEndTime null): %v", err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), sa.AttrEstimatedEndTime); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrEstimatedEndTime); v != nil {
 		t.Errorf("EstimatedEndTime %v, want null", v)
 	}
 
@@ -191,7 +193,7 @@ func TestSetAttributesNeedsTheOptionalAttribute(t *testing.T) {
 func TestHandleReplacesSelectAreas(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newServer(t, vacuum(d))
 	calls := 0
@@ -241,7 +243,7 @@ func TestSetBeforeWriteAcceptsAVeto(t *testing.T) {
 		ran = true
 		return errors.New("vetoed")
 	})
-	_, err := srv.MatterWrite(context.Background(), sa.AttrSelectedAreas, []uint32{7})
+	_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrSelectedAreas, []uint32{7})
 	if statusCodeOf(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("MatterWrite = %v, want UnsupportedWrite", err)
 	}

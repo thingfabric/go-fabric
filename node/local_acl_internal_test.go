@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
@@ -58,7 +60,7 @@ func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
 	for _, site := range []string{"requestor", "ota provider"} {
 		t.Run(site, func(t *testing.T) {
 			t.Parallel()
-			ctx := t.Context()
+			ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 			n, _, idx := commissionedKeeperNode(t, mdns.NewNoop())
 			port := &pausingACLPort{Port: n.st, entered: make(chan struct{}), release: make(chan struct{})}
 			// The entry is the AccessControl server's write

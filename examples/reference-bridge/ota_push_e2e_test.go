@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/controller"
@@ -105,7 +107,7 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 	if err := site.Eventually(ctx, "the update done", func() bool { return len(done) > 0 }); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := n.Root().BasicInformation.MatterRead(context.Background(), 0x0009); v != uint32(2) {
+	if v, _ := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
 		t.Errorf("the daemon's SoftwareVersion %v, want 2", v)
 	}
 }

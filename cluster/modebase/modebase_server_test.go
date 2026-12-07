@@ -92,7 +92,7 @@ func newRun(t *testing.T, c *changer) *modebase.Server {
 
 func change(t *testing.T, srv *modebase.Server, mode uint8) modeResponse {
 	t.Helper()
-	resp, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, changeRequest(srv, mode))
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, changeRequest(srv, mode))
 	if err != nil {
 		t.Fatalf("ChangeToMode %d: %v", mode, err)
 	}
@@ -130,7 +130,7 @@ func responseOf(srv *modebase.Server, resp any) (modeResponse, bool) {
 // generated ModeOptionStruct, back as [modebase.ModeOption]s.
 func supportedModes(t *testing.T, srv *modebase.Server) []modebase.ModeOption {
 	t.Helper()
-	v, _ := srv.MatterRead(context.Background(), rvcrunmode.AttrSupportedModes)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrSupportedModes)
 	list := reflect.ValueOf(v)
 	if list.Kind() != reflect.Slice || list.Type().Elem().Name() != "ModeOptionStruct" ||
 		list.Type().Elem().PkgPath() == "thingfabric.dev/go-fabric/cluster/wire" {
@@ -155,7 +155,7 @@ func supportedModes(t *testing.T, srv *modebase.Server) []modebase.ModeOption {
 }
 
 func current(srv *modebase.Server) uint8 {
-	v, _ := srv.MatterRead(context.Background(), rvcrunmode.AttrCurrentMode)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode)
 	return v.(uint8)
 }
 
@@ -228,10 +228,10 @@ func TestReadsAndLists(t *testing.T) {
 		if srv.MatterDescribe().ID != datatype.ClusterID(tc.id) || srv.Revision() == 0 {
 			t.Errorf("0x%04X: id / revision", tc.id)
 		}
-		if rev, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); rev != srv.Revision() {
+		if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); rev != srv.Revision() {
 			t.Errorf("0x%04X ClusterRevision %v", tc.id, rev)
 		}
-		if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != uint32(0) {
+		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(0) {
 			t.Errorf("0x%04X FeatureMap %v", tc.id, fm)
 		}
 		if current(srv) != tc.modes[1].Mode {
@@ -247,7 +247,7 @@ func TestReadsAndLists(t *testing.T) {
 			t.Errorf("0x%04X lists", tc.id)
 		}
 		for _, attr := range []uint32{0x0002, 0x0003} { // StartUpMode, OnMode: "X"
-			if _, ok := srv.MatterRead(context.Background(), datatype.AttributeID(attr)); ok {
+			if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr)); ok {
 				t.Errorf("0x%04X serves attribute 0x%04X", tc.id, attr)
 			}
 		}
@@ -256,7 +256,7 @@ func TestReadsAndLists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != uint32(1<<20) {
+	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(1<<20) {
 		t.Errorf("FeatureMap with DIRECTMODECH = %v", fm)
 	}
 }
@@ -304,21 +304,21 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	var sce im.StatusCodeError
 	for _, st := range []modebase.Status{modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode), modebase.Status(rvccleanmode.ModeChangeStatusCleaningInProgress), 0x04, 0xC0, 0xFF} {
 		c.status = st
-		_, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, changeRequest(srv, 0))
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, changeRequest(srv, 0))
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure || !strings.Contains(err.Error(), modebase.ErrInvalidHostStatus.Error()) {
 			t.Errorf("host status 0x%02X: %v", uint8(st), err)
 		}
 	}
 	// A device error fails the invoke.
 	c.status, c.err = modebase.Status(rvcrunmode.ModeChangeStatusSuccess), errors.New("offline")
-	if _, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, changeRequest(srv, 0)); err == nil || current(srv) != 1 {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, changeRequest(srv, 0)); err == nil || current(srv) != 1 {
 		t.Errorf("device error: %v", err)
 	}
 	// Malformed fields and other commands.
-	if _, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, map[uint8]any{0: uint64(1)}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, map[uint8]any{0: uint64(1)}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
 		t.Errorf("untyped fields: %v", err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToModeResponse, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToModeResponse, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
 		t.Errorf("ChangeToModeResponse invoked: %v", err)
 	}
 	// RvcCleanMode answers its own CleaningInProgress.
@@ -347,10 +347,10 @@ func TestSetCurrentModeAndWrites(t *testing.T) {
 		t.Errorf("out-of-band change: %v, %d notes", err, notes)
 	}
 	var sce im.StatusCodeError
-	if _, err := srv.MatterWrite(context.Background(), rvcrunmode.AttrCurrentMode, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("CurrentMode write: %v", err)
 	}
-	if _, err := srv.MatterWrite(context.Background(), 0x0002, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
 		t.Errorf("StartUpMode write: %v", err)
 	}
 	if err := srv.SetCurrentMode(1); err != nil || notes != 2 {

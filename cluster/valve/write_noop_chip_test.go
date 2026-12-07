@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 
 	"thingfabric.dev/go-fabric/cluster/valve"
@@ -19,7 +21,7 @@ import (
 // 6170af84; W3-club2-05); a changed value still reaches the host.
 func TestDefaultOpenDurationUnchangedIsNoOp(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	host := fullyObservedHost()
 	srv := valve.NewServer(valve.Config{Source: host})
 	version := srv.MatterDataVersion()

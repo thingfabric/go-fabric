@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	tma "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
@@ -55,13 +57,13 @@ func TestTypedSetThresholds(t *testing.T) {
 	if err := s.Set(tma.Patch{MajorOverTemperatureThreshold: alarm(int16(6000))}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), tma.AttrMajorOverTemperatureThreshold); v != int16(6000) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tma.AttrMajorOverTemperatureThreshold); v != int16(6000) {
 		t.Errorf("MajorOver = %v", v)
 	}
 	if err := s.Set(tma.Patch{CriticalOverTemperatureThreshold: alarm(int16(9500)), Mask: alarm(tma.AlarmBitmap(0x1))}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), tma.AttrCriticalOverTemperatureThreshold); v != int16(9500) || srv.Mask() != 0x1 {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tma.AttrCriticalOverTemperatureThreshold); v != int16(9500) || srv.Mask() != 0x1 {
 		t.Errorf("CriticalOver = %v, Mask 0x%X", v, srv.Mask())
 	}
 }
@@ -71,7 +73,7 @@ func TestTypedSetThresholds(t *testing.T) {
 // Reset and ModifyEnabledAlarms are disallowed, "X".)
 func TestGeneratedRequestsByPointer(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	f := uint32(tma.FeatureReset | tma.FeatureOverTemperature)
 	temp, err := alarmbase.NewTemperatureAlarm(alarmbase.Config{Features: f, Supported: 0x1, Latch: 0x1, ModifyEnabledAlarms: true, Thresholds: allThresholds})
 	if err != nil {

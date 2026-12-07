@@ -11,6 +11,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
@@ -53,8 +55,7 @@ func (s *upsertIdentityFailStore) UpsertIdentity(_ context.Context, _ mstore.Ide
 func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	inner := newFakeStore()
 	wrapped := &replaceACLFailStore{
 		fakeStore:     inner,
@@ -144,8 +145,7 @@ func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 func TestAddNOC_UpsertIdentityFailure_RevertsViaCanonicalHelper(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	inner := newFakeStore()
 	wrapped := &upsertIdentityFailStore{
 		fakeStore:         inner,
@@ -233,7 +233,7 @@ func TestAddNOC_InvalidCaseAdminSubject_PersistsNothing(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 			store := newFakeStore()
 			oc, err := core.NewOperationalCredentials(store, core.OpcredsConfig{SupportedFabrics: 5})
 			if err != nil {
@@ -299,8 +299,7 @@ func TestAddNOC_InvalidCaseAdminSubject_PersistsNothing(t *testing.T) {
 // write it again.
 func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	const catSubject uint64 = 0xFFFF_FFFD_0001_0001 // CAT id 0x0001, version 1
 
 	store := newFakeStore()
@@ -381,7 +380,7 @@ func (s *upsertGroupKeySetFailStore) UpsertGroupKeySet(context.Context, mstore.G
 // II, R2-P6-err-1004).
 func TestAddNOC_IPKKeySetWriteFailure_FailsAndRollsBack(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	inner := newFakeStore()
 	oc, err := core.NewOperationalCredentials(&upsertGroupKeySetFailStore{fakeStore: inner}, core.OpcredsConfig{SupportedFabrics: 5})
 	if err != nil {

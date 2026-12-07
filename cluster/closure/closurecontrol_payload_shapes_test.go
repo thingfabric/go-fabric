@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -55,7 +57,7 @@ func TestClosureControlAdvertisesItsClusterIDAndFeatureMap(t *testing.T) {
 	}
 	// The same value must reach a controller through the global
 	// attribute, not only through the Go accessor.
-	raw, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
 	if !ok {
 		t.Fatal("MatterRead(FeatureMap): ok = false")
 	}
@@ -188,13 +190,13 @@ func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 		t.Errorf("MoveTo on an unready closure without a handler: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
 	// The state must not claim a move that never left the process.
-	if raw, ok := srv.MatterRead(context.Background(), closuredef.AttrMainState); !ok ||
+	if raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); !ok ||
 		raw.(uint8) != uint8(closuredef.MainStateSetupRequired) {
 		t.Errorf("MainState = %v, want SetupRequired after a failed MoveTo", raw)
 	}
 	// Stop acts only on a closure in motion (cluster§5.4.8.1); in
 	// SetupRequired it changes nothing and answers SUCCESS, handler or not.
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, nil); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil); err != nil {
 		t.Errorf("Stop outside a motion: %v, want SUCCESS", err)
 	}
 	srv.SetMainState(closuredef.MainStateMoving)
@@ -216,11 +218,11 @@ func TestClosureControlStopReportsADeviceRefusal(t *testing.T) {
 	srv := ready(closure.NewControlServer(h.config()))
 	srv.SetMainState(closuredef.MainStateMoving) // Stop acts on a closure in motion only
 
-	_, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, nil)
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil)
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("err = %v, want it to wrap %v", err, sentinel)
 	}
-	if raw, ok := srv.MatterRead(context.Background(), closuredef.AttrMainState); !ok ||
+	if raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); !ok ||
 		raw.(uint8) != uint8(closuredef.MainStateMoving) {
 		t.Errorf("MainState = %v, want Moving — a refused Stop is not a stop", raw)
 	}
@@ -235,7 +237,7 @@ func TestClosureControlUnknownCommandIsRefused(t *testing.T) {
 	h := &recordingHandlers{}
 	srv := ready(closure.NewControlServer(h.config()))
 
-	if _, err := srv.MatterInvoke(context.Background(), 0x7F, nil); err == nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x7F, nil); err == nil {
 		t.Fatal("an unknown command reported success")
 	}
 	if h.stopped != 0 || len(h.moved) != 0 {

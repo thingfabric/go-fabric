@@ -167,7 +167,7 @@ func newFaultDevice(t *testing.T) (*GeneralDiagnostics, *faultHost, *faultEvents
 
 func readFaults(t *testing.T, g *GeneralDiagnostics, attr datatype.AttributeID) []uint8 {
 	t.Helper()
-	v, ok := g.MatterRead(context.Background(), attr)
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attr)
 	}
@@ -296,7 +296,7 @@ func TestGeneralDiagnosticsFaultsAbsentWithoutPort(t *testing.T) {
 	t.Parallel()
 	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
 	for _, a := range gendiagFaultAttrs {
-		if _, ok := g.MatterRead(context.Background(), a); ok || slices.Contains(g.MatterDescribe().Attributes, a) {
+		if _, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); ok || slices.Contains(g.MatterDescribe().Attributes, a) {
 			t.Fatalf("attribute 0x%04X served without a fault port", a)
 		}
 	}
@@ -307,7 +307,7 @@ func TestGeneralDiagnosticsFaultsAbsentWithoutPort(t *testing.T) {
 	}
 	g.SetFaultSource(&faultHost{})
 	for _, a := range gendiagFaultAttrs {
-		if _, ok := g.MatterRead(context.Background(), a); !ok || !slices.Contains(g.MatterDescribe().Attributes, a) {
+		if _, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); !ok || !slices.Contains(g.MatterDescribe().Attributes, a) {
 			t.Fatalf("attribute 0x%04X not served with a fault port", a)
 		}
 	}

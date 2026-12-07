@@ -35,7 +35,7 @@ func (*fencedServer) MatterInvoke(context.Context, datatype.CommandID, any) (any
 }
 
 func (*fencedServer) readAllowed(ctx context.Context, attr datatype.AttributeID) bool {
-	fabric, _, _ := contract.AccessingFabric(ctx)
+	fabric := contract.SubjectOf(ctx).Fabric
 	return attr != 1 || fabric == 1
 }
 
@@ -59,19 +59,19 @@ func TestReadAccessDeclarerIsAskedBeforeTheRead(t *testing.T) {
 	srv := &fencedServer{}
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(2, store.PrivilegeAdminister, nil), caseEntry(1, store.PrivilegeAdminister, nil)}})
-	fabric2 := im.WithSubject(im.WithFabricFilter(context.Background(), true, 2), 0x2222, nil)
-	fabric1 := im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 0x1111, nil)
+	fabric2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x2222, FabricFiltered: true})
+	fabric1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	concrete := concreteAttrPath(2, 0xFFF1FC05, 1)
 
-	res := d.Read(fabric2, concrete)
+	res := d.Read(fabric2, contract.SubjectOf(fabric2), concrete)
 	if len(res) != 1 || res[0].Status != im.StatusUnsupportedAccess || srv.reads.Load() != 0 {
 		t.Fatalf("concrete refused read: %+v, server reads %d — want one UnsupportedAccess, no read", res, srv.reads.Load())
 	}
-	if st := d.AttributePathStatus(fabric2, concrete); st != im.StatusUnsupportedAccess {
+	if st := d.AttributePathStatus(fabric2, contract.SubjectOf(fabric2), concrete); st != im.StatusUnsupportedAccess {
 		t.Errorf("AttributePathStatus = %v, want UnsupportedAccess", st)
 	}
 	// Through the IM read: the status reaches the wire as the path's.
-	rd := im.HandleReadRequest(fabric2, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{concrete}})
+	rd := im.HandleReadRequest(fabric2, d, contract.SubjectOf(fabric2), im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{concrete}})
 	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != im.StatusUnsupportedAccess {
 		t.Errorf("IM read reports %+v, want one UnsupportedAccess status", rd.Reports)
 	}
@@ -80,19 +80,19 @@ func TestReadAccessDeclarerIsAskedBeforeTheRead(t *testing.T) {
 		{Endpoint: 2, Cluster: 0xFFF1FC05, HasEndpoint: true, HasCluster: true},
 		{Cluster: 0xFFF1FC05, Attribute: 1, HasCluster: true, HasAttribute: true},
 	} {
-		for _, r := range d.Read(fabric2, wild) {
+		for _, r := range d.Read(fabric2, contract.SubjectOf(fabric2), wild) {
 			if r.Path.Attribute == 1 {
 				t.Errorf("wildcard %+v: attribute 1 reported %+v", wild, r)
 			}
 		}
 	}
-	if got := d.Read(fabric2, concreteAttrPath(2, 0xFFF1FC05, 0)); len(got) != 1 || got[0].Status != im.StatusSuccess {
+	if got := d.Read(fabric2, contract.SubjectOf(fabric2), concreteAttrPath(2, 0xFFF1FC05, 0)); len(got) != 1 || got[0].Status != im.StatusSuccess {
 		t.Errorf("an admitted attribute: %+v", got)
 	}
-	if got := d.Read(fabric1, concrete); len(got) != 1 || got[0].Status != im.StatusSuccess {
+	if got := d.Read(fabric1, contract.SubjectOf(fabric1), concrete); len(got) != 1 || got[0].Status != im.StatusSuccess {
 		t.Errorf("the admitted fabric: %+v", got)
 	}
-	if got := d.Read(context.Background(), concrete); len(got) != 1 || got[0].Status != im.StatusSuccess {
+	if got := d.Read(context.Background(), contract.InternalSubject(), concrete); len(got) != 1 || got[0].Status != im.StatusSuccess {
 		t.Errorf("a local read: %+v", got)
 	}
 }

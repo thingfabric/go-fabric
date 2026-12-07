@@ -43,6 +43,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -103,7 +105,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 		t.Parallel()
 		srv := thermostat(t, 5)
 		storesOne(t, srv, newSchedule())
-		v, _ := srv.MatterRead(context.Background(), schedulesAttribute)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), schedulesAttribute)
 		if l, ok := v.(spec.List[tdef.ScheduleStruct]); !ok || len(l) != 1 || len(l[0].ScheduleHandle.Value) != 16 {
 			t.Errorf("Schedules reads %+v", v)
 		}

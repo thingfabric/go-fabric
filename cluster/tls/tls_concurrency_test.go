@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
@@ -265,7 +267,7 @@ func (h *checkerHook) RootCertificateInUse(fabric datatype.FabricIndex, caid uin
 
 // danglingEndpoints are the endpoints whose root certificate is gone.
 func danglingEndpoints(m *tls.ClientManagement, c *tls.CertificateManagement) []uint16 {
-	v, _ := m.MatterRead(context.Background(), tcldef.AttrProvisionedEndpoints)
+	v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tcldef.AttrProvisionedEndpoints)
 	var eps []tcldef.TLSEndpointStruct
 	spec.Assign(&eps, v)
 	var out []uint16

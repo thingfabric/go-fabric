@@ -15,6 +15,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -31,7 +33,7 @@ func TestEventsNeedTEVT(t *testing.T) {
 	v := int16(2100)
 	srv.SetLocalTemperature(&v)
 	srv.SetSystemMode(uint8(tdef.SystemModeCool))
-	if _, err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.SetThermostatRunningMode(uint8(tdef.ThermostatRunningModeHeat)); !isStatus(err, im.StatusUnsupportedAttribute) {
@@ -69,7 +71,7 @@ func TestEventsOnlyForAChange(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, featAutoTEVT)
 	srv.SetSystemMode(uint8(tdef.SystemModeAuto)) // the default
-	if _, err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.SetThermostatRunningMode(uint8(tdef.ThermostatRunningModeOff)); err != nil {
@@ -94,7 +96,7 @@ func TestSetpointChangeEvents(t *testing.T) {
 	t.Parallel()
 	occ := false
 	srv, rec := tevtServer(t, featAutoTEVT|thermo.ThermostatFeatureOCC, func(c *thermo.ThermostatConfig) { c.Occupied = &occ })
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterWrite(ctx, tdef.AttrUnoccupiedHeatingSetpoint, int16(1800)); err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +164,7 @@ func TestDirectSetpointWriteClearsThePresetWithAnEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = rec.take()
-	if _, err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
 	got := rec.take()
@@ -236,7 +238,7 @@ func TestActiveScheduleChangeFromEverySource(t *testing.T) {
 	c.record()
 	invoke := func(h []byte) {
 		t.Helper()
-		if _, err := c.srv.MatterInvoke(context.Background(), tdef.CmdSetActiveScheduleRequest, tdef.SetActiveScheduleRequestRequest{ScheduleHandle: h}); err != nil {
+		if _, err := c.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetActiveScheduleRequest, tdef.SetActiveScheduleRequestRequest{ScheduleHandle: h}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -42,7 +42,7 @@ func TestBridgedEndpointWithoutNameServesDescriptor(t *testing.T) {
 	d := endpoint.NewTopologyDispatcher(topo)
 	read := func(cluster datatype.ClusterID, attr datatype.AttributeID) im.ReadResult {
 		t.Helper()
-		res := d.Read(context.Background(), im.ConcreteAttributePath{
+		res := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 			Endpoint: ep.ID, Cluster: cluster, Attribute: attr,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		})

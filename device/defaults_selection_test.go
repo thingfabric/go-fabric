@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/pump"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -57,10 +59,10 @@ func TestALevelSourceServesTheSelection(t *testing.T) {
 	if !ok {
 		t.Fatalf("LevelControl is %T, want the port server", d.Server(lvldef.ClusterID))
 	}
-	if fm, _ := srv.MatterRead(context.Background(), spec.AttrFeatureMap); fm != uint32(0) {
+	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want the Speaker's empty selection", fm)
 	}
-	if v, _ := srv.MatterRead(context.Background(), lvldef.AttrCurrentLevel); v != uint8(100) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel); v != uint8(100) {
 		t.Errorf("CurrentLevel %v, want the source's 100", v)
 	}
 }
@@ -81,7 +83,7 @@ func TestPumpSpeedLimitsWithoutAuto(t *testing.T) {
 	if !ok {
 		t.Fatalf("PumpConfigurationAndControl is %T, want the module's server", d.Server(pumpdef.ClusterID))
 	}
-	if v, _ := srv.MatterRead(context.Background(), pumpdef.AttrMaxConstSpeed); v != hi {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrMaxConstSpeed); v != hi {
 		t.Errorf("MaxConstSpeed %v, want %d", v, hi)
 	}
 }

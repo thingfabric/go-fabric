@@ -35,7 +35,7 @@ func descriptorList(t *testing.T, topo *endpoint.Topology, d *Device, attr datat
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
 			if srv.MatterDescribe().ID == 0x001D {
-				v, _ := srv.MatterRead(context.Background(), attr)
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 				l, ok := v.([]datatype.ClusterID)
 				if !ok {
 					t.Fatalf("Descriptor 0x%04X reads %T, want []datatype.ClusterID", attr, v)

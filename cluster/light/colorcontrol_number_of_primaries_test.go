@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 )
@@ -21,7 +23,7 @@ func TestColorControlServer_NumberOfPrimaries_Null(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
 
-	val, ok := srv.MatterRead(context.Background(), ccdef.AttrNumberOfPrimaries)
+	val, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrNumberOfPrimaries)
 	if !ok {
 		t.Fatal("MatterRead(NumberOfPrimaries 0x0010) returned ok=false; attribute must be present (mandatory, Quality X)")
 	}

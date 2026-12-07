@@ -87,14 +87,14 @@ func TestLowPowerSleep(t *testing.T) {
 		t.Errorf("Sleep reached the port %d times", port.slept)
 	}
 	// A command without a payload arrives without fields.
-	if _, err := srv.MatterInvoke(context.Background(), lowpowerdef.CmdSleep, nil); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lowpowerdef.CmdSleep, nil); err != nil {
 		t.Fatal(err)
 	}
 	port.err = errPort
 	_, err = invoke(t, srv, lowpowerdef.Definition, lowpowerdef.CmdSleep, lowpowerdef.SleepRequest{})
 	wantStatus(t, err, im.StatusFailure)
 	// Fields of another type are INVALID_COMMAND.
-	_, err = srv.MatterInvoke(context.Background(), lowpowerdef.CmdSleep, "garbage")
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lowpowerdef.CmdSleep, "garbage")
 	wantStatus(t, err, im.StatusInvalidCommand)
 	if _, err := media.NewLowPower(media.LowPowerConfig{}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)

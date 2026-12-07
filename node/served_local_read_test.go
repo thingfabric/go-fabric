@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestReadServedFabricScopedListsWhole: the facade's read has no request
@@ -65,7 +64,7 @@ func TestReadServedFabricScopedListsWhole(t *testing.T) {
 		t.Fatal("the root serves no AccessControl or GroupKeyManagement")
 	}
 	for _, f := range fabrics {
-		req := im.WithFabricFilter(ctx, false, f.FabricIndex)
+		req := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f.FabricIndex})
 		if _, err := acl.MatterWrite(req, 0x0001, []core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension of fabric %d: %v", f.FabricIndex, err)
 		}

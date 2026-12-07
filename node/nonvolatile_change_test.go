@@ -40,9 +40,7 @@ var nvHeat = nvCase{key: "thermo", build: nvDevice(device.NewThermostat, thermos
 // nvRaise invokes SetpointRaiseLower(Heat, +1 °C) on ep.
 func nvRaise(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 	t.Helper()
-	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(t.Context(),
-		im.ConcreteCommandPath{Endpoint: ep, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetpointRaiseLower, HasEndpoint: true},
-		thermostatdef.SetpointRaiseLowerRequest{Mode: thermostatdef.SetpointRaiseLowerModeHeat, Amount: 10})
+	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(t.Context(), contract.InternalSubject(), im.ConcreteCommandPath{Endpoint: ep, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetpointRaiseLower, HasEndpoint: true}, thermostatdef.SetpointRaiseLowerRequest{Mode: thermostatdef.SetpointRaiseLowerModeHeat, Amount: 10})
 	if res.Status != im.StatusSuccess {
 		t.Fatalf("SetpointRaiseLower: %v", res.Status)
 	}
@@ -391,7 +389,7 @@ func TestNonVolatileWriteNotHeldBehindAnotherAttributesVeto(t *testing.T) {
 	slowEP, _ := endpointOf(t, n, "slow")
 	quickEP, _ := endpointOf(t, n, "quick")
 	write := func(ep datatype.EndpointNumber, level uint64, out chan<- im.StatusCode) {
-		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, attrPath(ep, levelcontroldef.ClusterID, levelcontroldef.AttrStartUpCurrentLevel), im.AttributeValue{Value: level})
+		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, contract.InternalSubject(), attrPath(ep, levelcontroldef.ClusterID, levelcontroldef.AttrStartUpCurrentLevel), im.AttributeValue{Value: level})
 		status := im.StatusFailure
 		if len(res) == 1 {
 			status = res[0].Status
@@ -444,7 +442,7 @@ func TestNonVolatileWriteToAReplacedServerIsNotStored(t *testing.T) {
 	}
 	// The write a controller sent before the replace, answered by the old
 	// Device's server on the topology it was resolved on.
-	old.Write(ctx, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), im.AttributeValue{Value: int64(2100)})
+	old.Write(ctx, contract.SubjectOf(ctx), attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), im.AttributeValue{Value: int64(2100)})
 	ep, ok := endpointOf(t, n, nvHeat.key)
 	if !ok {
 		t.Fatal("the new Device is not served")

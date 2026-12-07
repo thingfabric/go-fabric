@@ -43,7 +43,7 @@ func descriptorOf(t *testing.T, topo *endpoint.Topology, d *Device) contract.Clu
 
 func deviceTypeList(t *testing.T, desc contract.ClusterServer) []descriptordef.DeviceTypeStruct {
 	t.Helper()
-	v, _ := desc.MatterRead(context.Background(), descriptordef.AttrDeviceTypeList)
+	v, _ := desc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptordef.AttrDeviceTypeList)
 	l, ok := v.([]descriptordef.DeviceTypeStruct)
 	if !ok {
 		t.Fatalf("DeviceTypeList is %T", v)
@@ -142,19 +142,19 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 		}
 		topo := assemble(t, one.Device, plain.Device)
 		desc := descriptorOf(t, topo, one.Device)
-		if fm, _ := desc.MatterRead(context.Background(), 0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) == 0 {
+		if fm, _ := desc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) == 0 {
 			t.Errorf("tagged FeatureMap %v without TAGLIST", fm)
 		}
-		v, ok := desc.MatterRead(context.Background(), descriptordef.AttrTagList)
+		v, ok := desc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptordef.AttrTagList)
 		tags, _ := v.([]descriptordef.Semtag)
 		if !ok || len(tags) != 1 || tags[0].Tag != 1 || tags[0].Label == nil || tags[0].Label.Value != "One" {
 			t.Errorf("TagList = %+v, want CommonNumberTag One", v)
 		}
 		bare := descriptorOf(t, topo, plain.Device)
-		if fm, _ := bare.MatterRead(context.Background(), 0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) != 0 {
+		if fm, _ := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) != 0 {
 			t.Errorf("untagged FeatureMap %v with TAGLIST", fm)
 		}
-		if _, ok := bare.MatterRead(context.Background(), descriptordef.AttrTagList); ok {
+		if _, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptordef.AttrTagList); ok {
 			t.Error("untagged Descriptor serves TagList")
 		}
 	})

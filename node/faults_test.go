@@ -51,10 +51,10 @@ func TestConfigFaultsServedByRootGeneralDiagnostics(t *testing.T) {
 			t.Fatalf("attribute 0x%04X not listed with Config.Faults", a)
 		}
 	}
-	if _, ok := on.MatterRead(context.Background(), gendiagdef.AttrActiveHardwareFaults); !ok {
+	if _, ok := on.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.AttrActiveHardwareFaults); !ok {
 		t.Fatal("ActiveHardwareFaults not served")
 	}
-	if fm, _ := on.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm == nil {
+	if fm, _ := on.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm == nil {
 		t.Fatal("no FeatureMap")
 	}
 }

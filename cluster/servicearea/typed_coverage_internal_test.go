@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -60,17 +62,17 @@ func TestMatterWriteRunsTheVetoOnAWritableAttribute(t *testing.T) {
 		seen = uint32(attrID)
 		return veto
 	})
-	if _, err := s.MatterWrite(context.Background(), sa.AttrSelectedAreas, []uint32{7}); !errors.Is(err, veto) {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrSelectedAreas, []uint32{7}); !errors.Is(err, veto) {
 		t.Fatalf("MatterWrite = %v, want the veto", err)
 	}
 	if datatype.AttributeID(seen) != sa.AttrSelectedAreas {
 		t.Errorf("the veto saw attribute 0x%04X", seen)
 	}
-	if changedIDs, err := s.MatterWrite(context.Background(), sa.AttrSelectedAreas, []uint32{7}); (len(changedIDs) > 0) || !errors.Is(err, veto) {
+	if changedIDs, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrSelectedAreas, []uint32{7}); (len(changedIDs) > 0) || !errors.Is(err, veto) {
 		t.Errorf("MatterWrite = %v, %v; want unchanged and the veto", (len(changedIDs) > 0), err)
 	}
 	s.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return nil })
-	if changedIDs, err := s.MatterWrite(context.Background(), sa.AttrSelectedAreas, []uint32{7}); (len(changedIDs) > 0) || err != nil {
+	if changedIDs, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrSelectedAreas, []uint32{7}); (len(changedIDs) > 0) || err != nil {
 		t.Errorf("MatterWrite past the veto = %v, %v; want unchanged without an error", (len(changedIDs) > 0), err)
 	}
 }

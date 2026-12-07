@@ -41,7 +41,7 @@ func TestNetcomm_ClusterID(t *testing.T) {
 func TestNetcomm_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, ok := nc.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -55,7 +55,7 @@ func TestNetcomm_ClusterRevision(t *testing.T) {
 func TestNetcomm_DefaultInterfaceID(t *testing.T) {
 	t.Parallel()
 	nc := newNetcomm(core.NetworkCommissioningConfig{InterfaceID: nil})
-	v, ok := nc.MatterRead(context.Background(), 0x0001) // Networks
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // Networks
 	if !ok {
 		t.Fatal("Networks: ok=false")
 	}
@@ -72,7 +72,7 @@ func TestNetcomm_CustomInterfaceID(t *testing.T) {
 	t.Parallel()
 	custom := []byte("enp3s0")
 	nc := newNetcomm(core.NetworkCommissioningConfig{InterfaceID: custom})
-	v, ok := nc.MatterRead(context.Background(), 0x0001)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("Networks: ok=false")
 	}
@@ -87,7 +87,7 @@ func TestNetcomm_CustomInterfaceID(t *testing.T) {
 func TestNetcomm_ReadMaxNetworks(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, ok := nc.MatterRead(context.Background(), 0x0000)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("MaxNetworks: ok=false")
 	}
@@ -99,7 +99,7 @@ func TestNetcomm_ReadMaxNetworks(t *testing.T) {
 func TestNetcomm_ReadNetworks_OneEntry_Connected(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, ok := nc.MatterRead(context.Background(), 0x0001)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("Networks: ok=false")
 	}
@@ -118,7 +118,7 @@ func TestNetcomm_ReadScanMaxTimeSeconds_NotAdvertisedOnEthernet(t *testing.T) {
 	// to Ethernet-only mode. MatterRead must return ok=false so the IM
 	// dispatcher signals UnsupportedAttribute.
 	nc := defaultNetcomm()
-	_, ok := nc.MatterRead(context.Background(), 0x0002)
+	_, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if ok {
 		t.Fatal("ScanMaxTimeSeconds: ok=true on ETH-only, want false (WI|TH conformance)")
 	}
@@ -130,7 +130,7 @@ func TestNetcomm_ReadConnectMaxTimeSeconds_NotAdvertisedOnEthernet(t *testing.T)
 	// to Ethernet-only mode. MatterRead must return ok=false so the IM
 	// dispatcher signals UnsupportedAttribute.
 	nc := defaultNetcomm()
-	_, ok := nc.MatterRead(context.Background(), 0x0003)
+	_, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if ok {
 		t.Fatal("ConnectMaxTimeSeconds: ok=true on ETH-only, want false (WI|TH conformance)")
 	}
@@ -139,7 +139,7 @@ func TestNetcomm_ReadConnectMaxTimeSeconds_NotAdvertisedOnEthernet(t *testing.T)
 func TestNetcomm_ReadInterfaceEnabled_InitialTrue(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, ok := nc.MatterRead(context.Background(), 0x0004)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if !ok {
 		t.Fatal("InterfaceEnabled: ok=false")
 	}
@@ -154,7 +154,7 @@ func TestNetcomm_ReadInterfaceEnabled_InitialTrue(t *testing.T) {
 func TestNetcomm_ReadLastNetworkingStatus_SuccessOnEthernet(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, ok := nc.MatterRead(context.Background(), 0x0005)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005)
 	if !ok {
 		t.Fatal("LastNetworkingStatus: ok=false")
 	}
@@ -168,11 +168,11 @@ func TestNetcomm_ReadLastNetworkingStatus_SuccessOnEthernet(t *testing.T) {
 func TestNetcomm_ReadLastNetworkID_IsTheInterface(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, ok := nc.MatterRead(context.Background(), 0x0006)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0006)
 	if !ok {
 		t.Fatal("LastNetworkID: ok=false")
 	}
-	nets, _ := nc.MatterRead(context.Background(), 0x0001)
+	nets, _ := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if id, isBytes := v.([]byte); !isBytes || !bytes.Equal(id, nets.([]core.NetworkInfoStruct)[0].NetworkID) {
 		t.Fatalf("LastNetworkID = %v, want the network id of Networks[0]", v)
 	}
@@ -181,7 +181,7 @@ func TestNetcomm_ReadLastNetworkID_IsTheInterface(t *testing.T) {
 func TestNetcomm_ReadLastConnectErrorValue_NilInitially(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, ok := nc.MatterRead(context.Background(), 0x0007)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007)
 	if !ok {
 		t.Fatal("LastConnectErrorValue: ok=false")
 	}
@@ -193,7 +193,7 @@ func TestNetcomm_ReadLastConnectErrorValue_NilInitially(t *testing.T) {
 func TestNetcomm_ReadFeatureMap_Ethernet(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, ok := nc.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -206,7 +206,7 @@ func TestNetcomm_ReadFeatureMap_Ethernet(t *testing.T) {
 func TestNetcomm_ReadUnknownAttr(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, ok := nc.MatterRead(context.Background(), 0xDEAD)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xDEAD)
 	if ok || v != nil {
 		t.Fatalf("unknown attr: got (%v, %v), want (nil, false)", v, ok)
 	}
@@ -217,10 +217,10 @@ func TestNetcomm_ReadUnknownAttr(t *testing.T) {
 func TestNetcomm_WriteInterfaceEnabled_False(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	if _, err := nc.MatterWrite(context.Background(), 0x0004, false); err != nil {
+	if _, err := nc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004, false); err != nil {
 		t.Fatalf("MatterWrite InterfaceEnabled=false: %v", err)
 	}
-	v, ok := nc.MatterRead(context.Background(), 0x0004)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if !ok {
 		t.Fatal("InterfaceEnabled: ok=false")
 	}
@@ -250,7 +250,7 @@ func TestNetcomm_WriteInterfaceEnabled_AdvancesDataVersion(t *testing.T) {
 	}
 
 	before := nc.MatterDataVersion()
-	if _, err := nc.MatterWrite(t.Context(), 0x0004, true); err != nil {
+	if _, err := nc.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), 0x0004, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := nc.MatterDataVersion(); got != before {
@@ -272,7 +272,7 @@ func TestNetcomm_WriteInterfaceEnabled_AdvancesDataVersion(t *testing.T) {
 func TestNetcomm_WriteInterfaceEnabled_WrongType(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	_, err := nc.MatterWrite(context.Background(), 0x0004, "yes")
+	_, err := nc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004, "yes")
 	if specserver.StatusOf(err) != im.StatusFailure {
 		t.Fatalf("InterfaceEnabled of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
@@ -282,7 +282,7 @@ func TestNetcomm_WriteReadOnlyAttr(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
 	// MaxNetworks (0x0000) is read-only.
-	_, err := nc.MatterWrite(context.Background(), 0x0000, uint8(2))
+	_, err := nc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, uint8(2))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("write to read-only MaxNetworks: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -293,7 +293,7 @@ func TestNetcomm_WriteReadOnlyAttr(t *testing.T) {
 func TestNetcomm_Invoke_AllRejected(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x00, 0x02, 0x03, 0x04, 0x06, 0x08} {
 		_, err := nc.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
@@ -320,14 +320,14 @@ func TestNetcomm_Reportable_ContainsExpected(t *testing.T) {
 func TestNetcomm_Networks_DefensiveCopy(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, _ := nc.MatterRead(context.Background(), 0x0001)
+	v, _ := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	nets := v.([]core.NetworkInfoStruct)
 	// Mutate the returned slice.
 	nets[0].Connected = false
 	nets[0].NetworkID = []byte("tampered")
 
 	// Read again — internal state must be unchanged.
-	v2, _ := nc.MatterRead(context.Background(), 0x0001)
+	v2, _ := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	nets2 := v2.([]core.NetworkInfoStruct)
 	if !nets2[0].Connected {
 		t.Fatal("defensive copy failed: Connected was mutated in internal state")
@@ -342,8 +342,7 @@ func TestNetcomm_Networks_DefensiveCopy(t *testing.T) {
 func TestNetcomm_Concurrent_Race(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var wg sync.WaitGroup
 	for i := range 8 {
 		wg.Add(1)
@@ -351,12 +350,12 @@ func TestNetcomm_Concurrent_Race(t *testing.T) {
 			defer wg.Done()
 			switch i % 3 {
 			case 0:
-				_, _ = nc.MatterRead(context.Background(), 0x0001)
-				_, _ = nc.MatterRead(context.Background(), 0x0004)
+				_, _ = nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
+				_, _ = nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 			case 1:
 				_, _ = nc.MatterWrite(ctx, 0x0004, i%2 == 0)
 			case 2:
-				_, _ = nc.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
+				_, _ = nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
 			}
 		}(i)
 	}

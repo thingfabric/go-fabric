@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/bdx"
@@ -73,7 +75,7 @@ func TestDiagLogsRequestWhileQuiescingIsBusy(t *testing.T) {
 	}
 
 	designator := "logs.txt"
-	resp, err := d.MatterInvoke(context.Background(), diaglogsCmdRetrieveLogsRequest, diaglogsdef.RetrieveLogsRequestRequest{
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), diaglogsCmdRetrieveLogsRequest, diaglogsdef.RetrieveLogsRequestRequest{
 		Intent: diaglogsdef.IntentEndUserSupport, RequestedProtocol: diaglogsdef.TransferProtocolBdx, TransferFileDesignator: &designator,
 	})
 	if err != nil {

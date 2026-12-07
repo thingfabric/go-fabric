@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster"
 	accesscontroldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
@@ -62,7 +64,7 @@ func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
 			fm, isUint32 := v.(uint32)
 			if !ok || !isUint32 {
 				t.Errorf("endpoint %d cluster 0x%04X answers FeatureMap %v (%v)", ep.ID, srv.MatterDescribe().ID, v, ok)

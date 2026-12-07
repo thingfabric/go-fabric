@@ -361,7 +361,8 @@ func (g *Groupcast) readPlain(attrID datatype.AttributeID) (any, bool) {
 // fabric's entries, an unfiltered one every fabric's, whole — the
 // dispatcher withholds KeySetId (access "S") from the others'.
 func (g *Groupcast) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabric := im.FabricFilterFromContext(ctx)
+	subject := contract.SubjectOf(ctx)
+	filtered, fabric := subject.FabricFiltered, subject.Fabric
 	return g.read(ctx, attrID, filtered, fabric, false)
 }
 
@@ -488,7 +489,7 @@ var groupcastDescription = contract.ClusterDescription{
 // MatterInvoke implements [contract.ClusterServer]. Every command is
 // fabric-scoped; without an accessing fabric it answers UnsupportedAccess.
 func (g *Groupcast) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric := contract.SubjectOf(ctx).Fabric
 	if fabric == 0 {
 		return nil, groupcastErr(im.StatusUnsupportedAccess, "command requires an accessing fabric")
 	}

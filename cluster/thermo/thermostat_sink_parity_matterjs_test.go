@@ -87,7 +87,7 @@ func TestSinkRefusalKeepsTheStoredSetpoint(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("radio timeout")}
 	srv := newSinkHeatCool(sink)
-	_, err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2500))
+	_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2500))
 	if err == nil {
 		t.Fatal("refused write answered success")
 	}
@@ -111,11 +111,11 @@ func TestSinkStatusErrorPassesThrough(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: spec.Errorf(im.StatusBusy, "device busy")}
 	srv := newSinkHeatCool(sink)
-	_, err := srv.MatterWrite(context.Background(), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat))
+	_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat))
 	if got := sinkStatus(t, err); got != im.StatusBusy {
 		t.Errorf("status = %s, want BUSY", got)
 	}
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrSystemMode); v != uint8(tdef.SystemModeAuto) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeAuto) {
 		t.Errorf("SystemMode = %v after a refusal, want Auto", v)
 	}
 }
@@ -130,11 +130,11 @@ func TestSinkSeesSystemModeAndTheCompanions(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}
 	srv := newSinkHeatCool(sink)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeCool)); err != nil {
 		t.Fatalf("SystemMode: %v", err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrSystemMode); v != uint8(tdef.SystemModeCool) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeCool) {
 		t.Errorf("SystemMode = %v, want Cool", v)
 	}
 	if _, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
@@ -162,7 +162,7 @@ func TestSinkNotCalledForLimitsOrRefusedWrites(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}
 	srv := newSinkHeatCool(sink)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterWrite(ctx, tdef.AttrMaxHeatSetpointLimit, int16(2800)); err != nil {
 		t.Fatalf("MaxHeatSetpointLimit: %v", err)
 	}
@@ -205,7 +205,7 @@ func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 
 	refusing := &recordingThermoSink{err: errors.New("no")}
 	srv = newSinkHeatCool(refusing)
-	_, err := srv.MatterInvoke(context.Background(), tdef.CmdSetpointRaiseLower,
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 		tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeBoth, Amount: 3})
 	if got := sinkStatus(t, err); got != im.StatusFailure {
 		t.Errorf("refused SetpointRaiseLower: status %s, want FAILURE", got)
@@ -231,7 +231,7 @@ func TestUnchangedValueDoesNotCallTheSink(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("must not be called")}
 	srv := newSinkHeatCool(sink)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
 		t.Errorf("unchanged OccupiedHeatingSetpoint: %v", err)
 	}
@@ -278,7 +278,7 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	defer unsub()
 
 	srv.SetSystemMode(uint8(tdef.SystemModeHeat))
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat", v)
 	}
 	srv.SetOccupiedHeatingSetpoint(2500)
@@ -311,11 +311,11 @@ func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()
 	srv.SetSystemMode(uint8(tdef.SystemModeCool))
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat kept", v)
 	}
 	srv.SetOccupiedCoolingSetpoint(2000) // no COOL: ignored
-	if _, ok := srv.MatterRead(context.Background(), tdef.AttrOccupiedCoolingSetpoint); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedCoolingSetpoint); ok {
 		t.Error("OccupiedCoolingSetpoint served without COOL")
 	}
 }

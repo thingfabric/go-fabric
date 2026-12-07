@@ -9,6 +9,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -44,7 +46,7 @@ func trigger(code uint64) func(*testing.T, *demoWaterHeater) {
 func invoke(cmd datatype.CommandID, fields any) func(*testing.T, *demoWaterHeater) {
 	return func(t *testing.T, w *demoWaterHeater) {
 		t.Helper()
-		if _, err := w.whm.Underlying().MatterInvoke(context.Background(), cmd, fields); err != nil {
+		if _, err := w.whm.Underlying().MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, fields); err != nil {
 			t.Fatalf("invoke 0x%02X: %v", cmd, err)
 		}
 	}

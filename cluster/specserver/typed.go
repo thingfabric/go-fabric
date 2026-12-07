@@ -112,7 +112,7 @@ func StateOf[S any, P interface {
 }](srv contract.ClusterServer) S {
 	var st S
 	P(&st).FromAttributeValues(func(id datatype.AttributeID) (any, bool) {
-		return srv.MatterRead(context.Background(), id)
+		return srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 	})
 	return st
 }
@@ -127,7 +127,7 @@ func stateWith[S any, P interface {
 		if id == attrID {
 			return value, true
 		}
-		return srv.MatterRead(context.Background(), id)
+		return srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 	})
 	return st
 }

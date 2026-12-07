@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -76,7 +78,7 @@ func valueOf[T any](n *spec.Nullable[T]) *T {
 // always serves Positioning) and SecureState is mandatory.
 func readOverallCurrent(t *testing.T, s *closure.ControlServer) currentView {
 	t.Helper()
-	v, ok := s.MatterRead(context.Background(), closuredef.AttrOverallCurrentState)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrOverallCurrentState)
 	if !ok {
 		t.Fatal("OverallCurrentState is not served")
 	}
@@ -97,7 +99,7 @@ func readOverallCurrent(t *testing.T, s *closure.ControlServer) currentView {
 // returns it as a [targetView].
 func readOverallTarget(t *testing.T, s *closure.ControlServer) targetView {
 	t.Helper()
-	v, ok := s.MatterRead(context.Background(), closuredef.AttrOverallTargetState)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrOverallTargetState)
 	if !ok {
 		t.Fatal("OverallTargetState is not served")
 	}
@@ -129,7 +131,7 @@ func TestClosureControlReportsNullPositionBeforeTheDriveHasSpoken(t *testing.T) 
 	if got := readOverallTarget(t, s); got.Position != nil {
 		t.Errorf("target Position = %v before any command, want null", *got.Position)
 	}
-	v, ok := s.MatterRead(context.Background(), closuredef.AttrMainState)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState)
 	if !ok {
 		t.Fatal("MainState is not served")
 	}
@@ -253,7 +255,7 @@ func TestClosureControlStopKeepsTheTarget(t *testing.T) {
 		t.Fatal("setup: the move did not record a target")
 	}
 
-	if _, err := s.MatterInvoke(context.Background(), closuredef.CmdStop,
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop,
 		nil); err != nil {
 		t.Fatalf("Stop: %v", err)
 	}
@@ -281,7 +283,7 @@ func TestClosureControlCalibrateIsUnsupported(t *testing.T) {
 	t.Parallel()
 	s := closure.NewControlServer(closure.Config{})
 
-	_, err := s.MatterInvoke(context.Background(), closuredef.CmdCalibrate,
+	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdCalibrate,
 		nil)
 	if err == nil {
 		t.Fatal("Calibrate must be refused without the Calibration feature")
@@ -346,13 +348,13 @@ func TestClosureControlUnknownPositionIsNotMotion(t *testing.T) {
 	if got := readOverallCurrent(t, s).Position; got != nil {
 		t.Errorf("Position = %v with an unknown position, want null", *got)
 	}
-	if v, _ := s.MatterRead(context.Background(), closuredef.AttrMainState); v != uint8(closuredef.MainStateStopped) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); v != uint8(closuredef.MainStateStopped) {
 		t.Errorf("MainState = %v, want the state the model last reported (Stopped) — position must not overwrite it", v)
 	}
 
 	// And the model's answer is what moves it.
 	s.SetMainState(closuredef.MainStateMoving)
-	if v, _ := s.MatterRead(context.Background(), closuredef.AttrMainState); v != uint8(closuredef.MainStateMoving) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); v != uint8(closuredef.MainStateMoving) {
 		t.Errorf("MainState = %v after the model reported motion, want Moving", v)
 	}
 }
@@ -371,7 +373,7 @@ func TestClosureControlErrorListHonoursTheSpecConstraint(t *testing.T) {
 	}
 	s.SetErrorList(long)
 
-	v, ok := s.MatterRead(context.Background(), closuredef.AttrCurrentErrorList)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrCurrentErrorList)
 	if !ok {
 		t.Fatal("CurrentErrorList is not served")
 	}
@@ -394,11 +396,11 @@ func TestClosureControlErrorListReadIsACopy(t *testing.T) {
 	s := closure.NewControlServer(closure.Config{})
 	s.SetErrorList([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorPhysicallyBlocked})
 
-	v, _ := s.MatterRead(context.Background(), closuredef.AttrCurrentErrorList)
+	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrCurrentErrorList)
 	list, _ := v.([]closuredef.ClosureErrorEnum)
 	list[0] = closuredef.ClosureErrorInternalInterference
 
-	v2, _ := s.MatterRead(context.Background(), closuredef.AttrCurrentErrorList)
+	v2, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrCurrentErrorList)
 	again, _ := v2.([]closuredef.ClosureErrorEnum)
 	if again[0] != closuredef.ClosureErrorPhysicallyBlocked {
 		t.Error("mutating a read value changed cluster state")
@@ -411,7 +413,7 @@ func TestClosureControlNoAttributeIsWritable(t *testing.T) {
 	t.Parallel()
 	s := closure.NewControlServer(closure.Config{})
 	for _, id := range s.MatterDescribe().Attributes {
-		_, err := s.MatterWrite(context.Background(), id, uint8(0))
+		_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), id, uint8(0))
 		if err == nil {
 			t.Errorf("attribute 0x%04X accepted a write; every ClosureControl attribute is R V", id)
 			continue

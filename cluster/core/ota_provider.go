@@ -370,8 +370,8 @@ func remotePeer(ctx context.Context) (OTAPeer, datatype.SessionID, error) {
 	if !caseauth.IsCASE(ctx) {
 		return OTAPeer{}, 0, otaStatusError{im.StatusUnsupportedAccess, "OTA provider commands need a CASE session"}
 	}
-	_, fabric := im.FabricFilterFromContext(ctx)
-	node, _ := im.SubjectFromContext(ctx)
+	fabric := contract.SubjectOf(ctx).Fabric
+	node := contract.SubjectOf(ctx).NodeID
 	return OTAPeer{FabricIndex: fabric, NodeID: node}, InvokeSessionIDFromContext(ctx), nil
 }
 

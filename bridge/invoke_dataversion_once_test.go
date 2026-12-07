@@ -144,7 +144,7 @@ func (s *brokenAfterCommandServer) MatterRead(ctx context.Context, attrID dataty
 	if s.readPanics.Swap(false) {
 		panic("read after the failed command")
 	}
-	return s.notifyingCounterServer.MatterRead(context.Background(), attrID)
+	return s.notifyingCounterServer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 func (s *brokenAfterCommandServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {

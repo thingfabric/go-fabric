@@ -125,21 +125,21 @@ func TestListsAndReads(t *testing.T) {
 		hepa.AttrInPlaceIndicator: true, hepa.AttrLastChangedTime: nil,
 	}
 	for id, w := range want {
-		if got, ok := srv.MatterRead(context.Background(), id); !ok || got != w {
+		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || got != w {
 			t.Errorf("read 0x%04X = %v (%v), want %v", id, got, ok, w)
 		}
 	}
-	list, ok := srv.MatterRead(context.Background(), hepa.AttrReplacementProductList)
+	list, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrReplacementProductList)
 	if l, isList := list.(spec.List[hepa.ReplacementProductStruct]); !ok || !isList || !slices.Equal(l, products) {
 		t.Errorf("ReplacementProductList %#v", list)
 	}
-	if _, ok := minimal.MatterRead(context.Background(), hepa.AttrCondition); ok {
+	if _, ok := minimal.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition); ok {
 		t.Error("Condition served without CON")
 	}
 	if err := srv.SetState(filter.State{LastChangedTime: u32(7)}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), hepa.AttrLastChangedTime); v != uint32(7) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime); v != uint32(7) {
 		t.Errorf("LastChangedTime %v", v)
 	}
 }
@@ -150,7 +150,7 @@ func TestWrite(t *testing.T) {
 	srv := full(t, h)
 	changes := 0
 	srv.OnAttributeChange(func(contract.Change) { changes++ })
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	before := srv.MatterDataVersion()
 	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000)); err != nil {
 		t.Fatal(err)
@@ -192,7 +192,7 @@ func TestWriteVerdict(t *testing.T) {
 	t.Parallel()
 	h := &host{}
 	srv := full(t, h)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	before := srv.MatterDataVersion()
 	changedIDs, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000))
 	changed := len(changedIDs) > 0
@@ -200,7 +200,7 @@ func TestWriteVerdict(t *testing.T) {
 		t.Fatalf("write 1000: changed %v, %v, writer heard %d, version moved %v; want changed, heard once, moved",
 			changed, err, len(h.written), srv.MatterDataVersion() != before)
 	}
-	if v, _ := srv.MatterRead(context.Background(), hepa.AttrLastChangedTime); v != uint32(1000) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime); v != uint32(1000) {
 		t.Errorf("LastChangedTime %v after the write, want 1000", v)
 	}
 	before = srv.MatterDataVersion()
@@ -231,7 +231,7 @@ func TestWriteVerdict(t *testing.T) {
 	if changed || !errors.Is(err, h.writeErr) {
 		t.Errorf("a write the host refuses: changed %v, %v; want unchanged and its error", changed, err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), hepa.AttrLastChangedTime); v != uint32(1000) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime); v != uint32(1000) {
 		t.Errorf("LastChangedTime %v after a refused write, want 1000 kept", v)
 	}
 }
@@ -240,7 +240,7 @@ func TestResetCondition(t *testing.T) {
 	t.Parallel()
 	h := &host{}
 	srv := full(t, h)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if resp, err := srv.MatterInvoke(ctx, hepa.CmdResetCondition, hepa.ResetConditionRequest{}); err != nil || resp != nil {
 		t.Fatalf("ResetCondition: %v %v", resp, err)
 	}

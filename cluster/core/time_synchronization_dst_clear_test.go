@@ -45,7 +45,7 @@ func (s *refusingSettings) SetSetting(_ context.Context, k, v string) error {
 // (by_design BD-chip-TimeSync-StateBeforePersist).
 func TestSetDSTOffsetEmptyStoreFailureIsConstraintError(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := &refusingSettings{vals: map[string]string{}}
 	srv, err := core.NewTimeSynchronizationWith(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st})
 	if err != nil {

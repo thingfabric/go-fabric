@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/im"
@@ -68,8 +70,7 @@ func overlapServer(t *testing.T, on string) *boolcfg.Server {
 // suppressed.
 func TestACommandKeepsAHostChangeMadeWhileItsPortRan(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	t.Run("EnableDisableAlarm", func(t *testing.T) {
 		t.Parallel()
 		srv := overlapServer(t, "enabled")

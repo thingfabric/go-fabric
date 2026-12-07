@@ -114,7 +114,7 @@ func TestHeldServerRunsTheCommands(t *testing.T) {
 	t.Parallel()
 	onOff := &typedOnOff{on: true}
 	s, srv := heldServer(t, onOff)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200}); err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestHeldServerFollowsOnOff(t *testing.T) {
 func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 	t.Parallel()
 	s, srv := heldServer(t, nil)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var got []lvldef.MoveToLevelRequest
 	if err := s.HandleMoveToLevel(func(_ context.Context, req lvldef.MoveToLevelRequest) (struct{}, error) {
 		got = append(got, req)
@@ -333,7 +333,7 @@ func ptr[T any](v T) *T { return &v }
 // servedValue is attribute id as srv serves it, a nullable level as a
 // uint8 or nil and Options as its uint8 bits, the form a set names it in.
 func servedValue(srv *levelcontrol.Server, id uint32) any {
-	v, _ := srv.MatterRead(context.Background(), datatype.AttributeID(id))
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 	switch x := v.(type) {
 	case *uint8:
 		if x == nil {

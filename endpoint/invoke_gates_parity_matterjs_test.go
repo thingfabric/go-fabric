@@ -71,14 +71,14 @@ func gateDispatcher(t *testing.T, priv store.Privilege, srvs ...contract.Cluster
 
 // caseCtx is a CASE request on fabric 1, timed or not.
 func caseCtx(timed bool) context.Context {
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
-	ctx = im.WithSubject(ctx, 0x1111, nil)
-	return im.WithTimedInteraction(ctx, timed)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = 0x1111; s.CATs = nil; return s }())
+	return contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.Timed = timed; return s }())
 }
 
 // paseCtx is a PASE request before AddNOC: no fabric.
 func paseCtx() context.Context {
-	return im.WithAuthModePASE(im.WithTimedInteraction(im.WithFabricFilter(context.Background(), false, 0), false))
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 }
 
 func cmdAt(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) im.ConcreteCommandPath {
@@ -87,7 +87,7 @@ func cmdAt(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command
 
 func invokeStatus(ctx context.Context, t *testing.T, d im.Dispatcher, p im.ConcreteCommandPath) im.StatusCode {
 	t.Helper()
-	resp := im.HandleInvokeRequest(ctx, d, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: p}}})
+	resp := im.HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: p}}})
 	if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus {
 		t.Fatalf("responses %+v, want one status", resp.Responses)
 	}
@@ -146,7 +146,7 @@ func TestWildcardInvokeUndecodableFieldsParity(t *testing.T) {
 
 	srv := &gateServer{id: onOff, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{}}
 	d := gateDispatcher(t, store.PrivilegeAdminister, srv)
-	resp := im.HandleInvokeRequest(caseCtx(false), d, im.InvokeRequest{Invokes: []im.CommandInvocation{inv}})
+	resp := im.HandleInvokeRequest(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.InvokeRequest{Invokes: []im.CommandInvocation{inv}})
 	if len(resp.Responses) != 1 {
 		t.Fatalf("responses %+v, want one", resp.Responses)
 	}
@@ -160,7 +160,7 @@ func TestWildcardInvokeUndecodableFieldsParity(t *testing.T) {
 
 	// No endpoint the session may invoke the command on: no status at all.
 	denied := gateDispatcher(t, store.PrivilegeView, &gateServer{id: onOff, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{}})
-	if resp := im.HandleInvokeRequest(caseCtx(false), denied, im.InvokeRequest{Invokes: []im.CommandInvocation{inv}}); len(resp.Responses) != 0 {
+	if resp := im.HandleInvokeRequest(caseCtx(false), denied, contract.SubjectOf(caseCtx(false)), im.InvokeRequest{Invokes: []im.CommandInvocation{inv}}); len(resp.Responses) != 0 {
 		t.Errorf("denied everywhere: responses %+v, want none", resp.Responses)
 	}
 }

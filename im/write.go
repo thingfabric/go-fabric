@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"sync"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -336,13 +337,14 @@ func (wr WriteResponse) MarshalTLV(enc *tlv.Encoder) {
 // before each write path is dispatched, at the location the path resolves
 // to. The required privilege for a plain Write is Operate (3) per Matter
 // §9.10.4.4, raised per attribute by [AttributeWritePrivilegeProvider].
-// fabricIndex is extracted via [FabricFilterFromContext]; a PASE session
-// bypasses the ACL check — fabricIndex==0 before AddNOC, and
-// [IsPASEFromContext] after it, mirroring matter.js
+// subject is the requesting subject; the zero value — no subject — is
+// refused at the ACL gate with UnsupportedAccess (checkSubjectACL). A PASE
+// subject bypasses the ACL check by its auth mode
+// ([contract.AuthModePASE]), before AddNOC and after it, mirroring matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:189-191, which
 // keys the implicit Administer grant on the session's auth mode.
-func HandleWriteRequest(ctx context.Context, d Dispatcher, req WriteRequest) WriteResponse {
-	return HandleWrite(ctx, d, req).Response
+func HandleWriteRequest(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) WriteResponse {
+	return HandleWrite(ctx, d, subject, req).Response
 }
 
 // WriteOutcome is what [HandleWrite] returns: the response for the wire
@@ -364,10 +366,9 @@ type WriteOutcome struct {
 // attributes to its subscribers, or settles a host's notifications
 // against the write, reads which attributes changed from
 // [WriteResult.Commit].
-func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutcome { //nolint:gocyclo,gocognit,funlen // the write interaction's per-path gates in matter.js order
-	_, fabricIndex := FabricFilterFromContext(ctx)
-	subjectNodeID, subjectCATs := SubjectFromContext(ctx)
-	pase := IsPASEFromContext(ctx)
+func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) WriteOutcome { //nolint:gocyclo,gocognit,funlen // the write interaction's per-path gates in matter.js order
+	fabricIndex := subject.Fabric
+	pase := subject.IsPASE()
 	aclChecker, hasACL := aclCheckerOf(d), true
 	privProvider, hasPrivProvider := d.(AttributeWritePrivilegeProvider)
 	authWriter, hasAuthWriter := d.(AuthorizingWriter)
@@ -414,11 +415,11 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 		if !aclActive {
 			return StatusSuccess
 		}
-		return checkSubjectACL(ctx, aclChecker, fabricIndex, subjectNodeID, subjectCATs, endpoint, clusterID, writePrivilege(endpoint, clusterID, attrID))
+		return checkSubjectACL(ctx, aclChecker, subject, endpoint, clusterID, writePrivilege(endpoint, clusterID, attrID))
 	}
 	lastWritten := tx.lastWritten
 	defer func() { tx.lastWritten = lastWritten }()
-	localNodeID, hasLocalNodeID := LocalNodeIDFromContext(ctx)
+	localNodeID := subject.LocalNodeID
 	var (
 		wr      WriteResponse
 		applied []WriteResult
@@ -451,9 +452,8 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 		// at db021da0, #processWildcard); a concrete one answers
 		// UnsupportedNode below, once the interaction has accepted it.
 		// The node is this node's id on the session's fabric
-		// ([WithLocalNodeID]; DataResponse.ts:54-63); without the stamp the
-		// field is not looked at.
-		otherNode := hasLocalNodeID && w.Path.HasNode && w.Path.Node != localNodeID
+		// ([contract.Subject.LocalNodeID]; DataResponse.ts:54-63).
+		otherNode := w.Path.HasNode && w.Path.Node != localNodeID
 		if otherNode && (!w.Path.HasEndpoint || !w.Path.HasCluster || !w.Path.HasAttribute) {
 			continue
 		}
@@ -502,7 +502,7 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 		}
 		if aclActive && w.Path.HasEndpoint && !sameAsLast {
 			priv := writePrivilege(w.Path.Endpoint, w.Path.Cluster, w.Path.Attribute)
-			if status := checkSubjectACL(ctx, aclChecker, fabricIndex, subjectNodeID, subjectCATs, w.Path.Endpoint, w.Path.Cluster, priv); !status.IsSuccess() {
+			if status := checkSubjectACL(ctx, aclChecker, subject, w.Path.Endpoint, w.Path.Cluster, priv); !status.IsSuccess() {
 				wr.Responses = append(wr.Responses, AttributeStatus{
 					Path:   w.Path,
 					Status: StatusIB{Status: status},
@@ -531,7 +531,7 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 			if !w.Path.HasEndpoint {
 				continue
 			}
-			if reachesWriteGates(ctx, d, w.Path) {
+			if reachesWriteGates(ctx, d, subject, w.Path) {
 				wr.Responses = append(wr.Responses, AttributeStatus{
 					Path:   w.Path,
 					Status: StatusIB{Status: StatusUnsupportedAccess},
@@ -568,7 +568,7 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 		// matter.js AttributeWriteResponse.ts:254-257 and chip
 		// WriteHandler.cpp DataVersion guard: a DataVersion that is present
 		// is compared, 0 included.
-		if namesStaleDataVersion(ctx, d, dvReader, hasDV, w) {
+		if namesStaleDataVersion(ctx, d, subject, dvReader, hasDV, w) {
 			wr.Responses = append(wr.Responses, AttributeStatus{
 				Path:   w.Path,
 				Status: StatusIB{Status: StatusDataVersionMismatch},
@@ -594,18 +594,18 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 		gate := valueGateFor(w)
 		switch {
 		case w.Path.HasEndpoint && gate != nil && hasAuthWriter:
-			results = authWriter.WriteAuthorized(ctx, w.Path, w.Value, gate.wrap(nil))
+			results = authWriter.WriteAuthorized(ctx, subject, w.Path, w.Value, gate.wrap(nil))
 		case gate != nil && !hasAuthWriter:
 			// No dispatcher gate to wait for: the element ends here.
 			gate.reached = true
 		case w.Path.HasEndpoint:
-			results = d.Write(ctx, w.Path, w.Value)
+			results = d.Write(ctx, subject, w.Path, w.Value)
 		case hasAuthWriter && gate != nil:
-			results = authWriter.WriteAuthorized(ctx, w.Path, w.Value, gate.wrap(authorizeWildcard))
+			results = authWriter.WriteAuthorized(ctx, subject, w.Path, w.Value, gate.wrap(authorizeWildcard))
 		case hasAuthWriter:
-			results = authWriter.WriteAuthorized(ctx, w.Path, w.Value, authorizeWildcard)
+			results = authWriter.WriteAuthorized(ctx, subject, w.Path, w.Value, authorizeWildcard)
 		case !aclActive:
-			results = d.Write(ctx, w.Path, w.Value)
+			results = d.Write(ctx, subject, w.Path, w.Value)
 		default:
 			// ACL enforcement is on but this dispatcher cannot authorize
 			// the endpoints a wildcard resolves to. Fail closed rather
@@ -716,10 +716,10 @@ func (g *valueGate) wrap(inner WriteAuthorizer) WriteAuthorizer {
 // (`if (version !== undefined && version !== cluster.version)`) and
 // connectedhomeip src/app/WriteHandler.cpp:818-825
 // (`if (aPath.mDataVersion.HasValue())`).
-func namesStaleDataVersion(ctx context.Context, d Dispatcher, dvReader DataVersionReader, hasDV bool, w AttributeWrite) bool {
+func namesStaleDataVersion(ctx context.Context, d Dispatcher, subject contract.Subject, dvReader DataVersionReader, hasDV bool, w AttributeWrite) bool {
 	if hasDV && w.HasDataVersion && w.Path.HasEndpoint {
 		if current, ok := dvReader.CurrentDataVersion(ctx, w.Path.Endpoint, w.Path.Cluster); ok {
-			if current != w.DataVersion && reachesWriteGates(ctx, d, w.Path) {
+			if current != w.DataVersion && reachesWriteGates(ctx, d, subject, w.Path) {
 				return true
 			}
 		}
@@ -736,14 +736,14 @@ func namesStaleDataVersion(ctx context.Context, d Dispatcher, dvReader DataVersi
 // the version), so the dispatcher's answer is left to those.
 // InteractionProtocolTest.ts:557-627 (WRITE_REQUEST: the read-only
 // ProductName with a version is UNSUPPORTED_WRITE).
-func reachesWriteGates(ctx context.Context, d Dispatcher, p ConcreteAttributePath) bool {
+func reachesWriteGates(ctx context.Context, d Dispatcher, subject contract.Subject, p ConcreteAttributePath) bool {
 	if writable, known := schema.AttributeWritable(p.Cluster, p.Attribute); known && !writable {
 		return false
 	}
-	if timed, known := TimedInteractionFromContext(ctx); known && !timed && schema.IsTimedWrite(p.Cluster, p.Attribute) {
+	if !subject.Timed && schema.IsTimedWrite(p.Cluster, p.Attribute) {
 		return false
 	}
-	for _, r := range d.Read(ctx, p) {
+	for _, r := range d.Read(ctx, subject, p) {
 		switch r.Status {
 		case StatusUnsupportedEndpoint, StatusUnsupportedCluster, StatusUnsupportedAttribute:
 			return false

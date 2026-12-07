@@ -84,7 +84,7 @@ func TestWindowCoveringTypedSetGetOnChanged(t *testing.T) {
 
 func TestWindowCoveringTypedHandleReplacesTheCommand(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedCovering(t)
 	var got []wcdef.GoToLiftPercentageRequest
 	if err := s.HandleGoToLiftPercentage(func(_ context.Context, req wcdef.GoToLiftPercentageRequest) (struct{}, error) {
@@ -118,7 +118,7 @@ func TestWindowCoveringTypedHandleReplacesTheCommand(t *testing.T) {
 
 func TestWindowCoveringTypedEmitAndOnWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedCovering(t)
 	if err := s.Underlying().(specserver.EventEmitting).EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event of a cluster without events: %v", err)

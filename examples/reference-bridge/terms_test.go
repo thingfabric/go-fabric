@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/datatype"
@@ -44,7 +46,7 @@ func TestTermsAndConditionsFlag(t *testing.T) {
 			if s.MatterDescribe().ID != gencommdef.ClusterID {
 				continue
 			}
-			v, ok := s.MatterRead(context.Background(), attr)
+			v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 			if !ok {
 				t.Fatalf("GeneralCommissioning serves no attribute 0x%04X", attr)
 			}

@@ -120,7 +120,7 @@ func readsNothingBridge(t *testing.T, acl *switchableACL, srv contract.ClusterSe
 // readsNothingSubscription is a CASE subscription of the test's subject on
 // fabric 1 to paths.
 func readsNothingSubscription(paths ...im.ConcreteAttributePath) (subTarget, *subscription.Subscription) {
-	target := subTarget{fabricIndex: 1, subjectNodeID: datatype.NodeID(readsNothingSubject), fabricFiltered: true}
+	target := subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(readsNothingSubject), FabricFiltered: true}}
 	return target, &subscription.Subscription{ID: 7, FabricIndex: 1, AttributePaths: paths}
 }
 
@@ -329,7 +329,7 @@ func TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		target := subTarget{fabricIndex: 1, subjectNodeID: datatype.NodeID(readsNothingSubject), fabricFiltered: true}
+		target := subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(readsNothingSubject), FabricFiltered: true}}
 		acl.close = func() { _ = m.Close(sub.ID) }
 		_ = b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub)
 		if _, ok := b.subAccess.Load(sub.ID); ok {

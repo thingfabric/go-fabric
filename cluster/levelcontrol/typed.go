@@ -61,7 +61,7 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 		case lvldef.AttrRemainingTime:
 			return fmt.Errorf("%w: levelcontrol: RemainingTime is derived from the running transition", specserver.ErrNotHeld)
 		case lvldef.AttrMinLevel, lvldef.AttrMaxLevel:
-			if fixed, _ := s.MatterRead(context.Background(), id); v != fixed {
+			if fixed, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != fixed {
 				return fmt.Errorf("%w: levelcontrol: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, id, fixed)
 			}
 			continue

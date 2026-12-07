@@ -9,9 +9,10 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -115,7 +116,7 @@ func TestAuxiliarySyncOnASourceErrorKeepsTheState(t *testing.T) {
 	if got := auxUpdates(em); len(got) != 0 {
 		t.Errorf("a failing source emitted %+v", got)
 	}
-	if v, ok := acl.MatterRead(context.Background(), 0x0007); ok {
+	if v, ok := acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007); ok {
 		t.Errorf("AuxiliaryAcl with a failing source = %+v, want unreadable", v)
 	}
 }
@@ -156,14 +157,20 @@ func TestAuxiliaryEventOnlyForAKnownFabric(t *testing.T) {
 // none.
 func TestAuxiliaryEventAdminNode(t *testing.T) {
 	t.Parallel()
-	base := im.WithFabricFilter(context.Background(), false, 1)
+	base := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	for _, tc := range []struct {
 		name string
 		ctx  context.Context
 		want datatype.NodeID // 0: none
 	}{
-		{"CASE subject", im.WithSubject(base, 0xA1, nil), 0xA1},
-		{"PASE", im.WithAuthModePASE(im.WithSubject(base, 0xA1, nil)), 0},
+		{"CASE subject", contract.WithSubject(base, func() contract.Subject { s := contract.SubjectOf(base); s.NodeID = 0xA1; s.CATs = nil; return s }()), 0xA1},
+		{"PASE", contract.WithSubject(base, func() contract.Subject {
+			s := contract.SubjectOf(base)
+			s.AuthMode = contract.AuthModePASE
+			s.NodeID = 0xA1
+			s.CATs = nil
+			return s
+		}()), 0},
 		{"no subject", base, 0},
 	} {
 		src := &auxSource{fabrics: []datatype.FabricIndex{1}}
@@ -193,7 +200,7 @@ func TestAuxiliaryACLSplitEdges(t *testing.T) {
 	wildcard := auxEntry(1, []datatype.EndpointNumber{1})
 	wildcard.Subjects = nil
 	src.emit(wildcard, auxEntry(1, []datatype.EndpointNumber{2}, 1, 2, 3, 4, 5, 6, 7, 8))
-	v, ok := acl.MatterRead(context.Background(), 0x0007)
+	v, ok := acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007)
 	if !ok {
 		t.Fatal("AuxiliaryAcl unreadable")
 	}

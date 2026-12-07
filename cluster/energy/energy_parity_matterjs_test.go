@@ -9,6 +9,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/energy"
 	ep "thingfabric.dev/go-fabric/cluster/spec/energypreference"
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
@@ -133,15 +135,18 @@ func TestParityChip_EnergyPreferenceIndexWrites(t *testing.T) {
 		{ep.AttrCurrentLowPowerModeSensitivity, len(cfg.LowPowerModeSensitivities)},
 	} {
 		for _, bad := range []uint64{uint64(c.n), uint64(c.n) + 1, 255} {
-			wantStatus(t, func() error { _, err := srv.MatterWrite(context.Background(), c.attr, bad); return err }(), im.StatusConstraintError)
+			wantStatus(t, func() error {
+				_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr, bad)
+				return err
+			}(), im.StatusConstraintError)
 		}
-		if v, _ := srv.MatterRead(context.Background(), c.attr); v != uint8(0) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr); v != uint8(0) {
 			t.Errorf("0x%04X after refused writes = %v, want 0", c.attr, v)
 		}
-		if _, err := srv.MatterWrite(context.Background(), c.attr, uint64(c.n-1)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr, uint64(c.n-1)); err != nil {
 			t.Errorf("0x%04X write of the last index: %v", c.attr, err)
 		}
-		if v, _ := srv.MatterRead(context.Background(), c.attr); v != uint8(c.n-1) { //nolint:gosec // a short test list
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr); v != uint8(c.n-1) { //nolint:gosec // a short test list
 			t.Errorf("0x%04X = %v, want %d", c.attr, v, c.n-1)
 		}
 	}
@@ -170,7 +175,7 @@ func TestParityChip_BoostFieldRules(t *testing.T) {
 	} {
 		host := &booster{}
 		srv := newWaterHeater(t, c.features, host)
-		_, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: c.info})
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.CmdBoost, whm.BoostRequest{BoostInfo: c.info})
 		wantStatus(t, err, im.StatusInvalidCommand)
 		if host.boosts != 0 || srv.BoostState() != whm.BoostStateInactive {
 			t.Errorf("%s: host called %d times, BoostState %d", c.name, host.boosts, srv.BoostState())
@@ -179,7 +184,7 @@ func TestParityChip_BoostFieldRules(t *testing.T) {
 	// The accepted boundary: TP, percentage and reheat at 100, no OneShot.
 	host := &booster{}
 	srv := newWaterHeater(t, whm.FeatureTankPercent, host)
-	if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 1, TargetPercentage: p(100), TargetReheat: p(100)}}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 1, TargetPercentage: p(100), TargetReheat: p(100)}}); err != nil {
 		t.Errorf("boundary Boost: %v", err)
 	}
 }
@@ -270,11 +275,11 @@ func TestParityMatterJS_MeterIdentification(t *testing.T) {
 	}
 	spectest.CheckServer(t, srv, mtrid.Definition, 0)
 	for id, want := range map[datatype.AttributeID]any{mtrid.AttrMeterType: uint8(mtrid.MeterTypeUtility), mtrid.AttrMeterSerialNumber: "M-1", mtrid.AttrPointOfDelivery: nil} {
-		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != want {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
 	}
-	if _, ok := srv.MatterRead(context.Background(), mtrid.AttrProtocolVersion); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mtrid.AttrProtocolVersion); ok {
 		t.Error("ProtocolVersion served without a value")
 	}
 	pod := "DE0001"
@@ -282,10 +287,10 @@ func TestParityMatterJS_MeterIdentification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), mtrid.AttrProtocolVersion); v != version {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mtrid.AttrProtocolVersion); v != version {
 		t.Errorf("ProtocolVersion %v", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), mtrid.AttrPointOfDelivery); v != pod {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mtrid.AttrPointOfDelivery); v != pod {
 		t.Errorf("PointOfDelivery %v", v)
 	}
 	bad := mtrid.MeterTypeEnum(9)

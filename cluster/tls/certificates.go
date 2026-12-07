@@ -280,7 +280,8 @@ func cloneRecord(r certificateRecord) certificateRecord {
 // accessingFabric is the invoking fabric; 0 without one (chip's
 // kUndefinedFabricIndex).
 func accessingFabric(ctx context.Context) datatype.FabricIndex {
-	_, fabric, _ := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric := subject.Fabric
 	return fabric
 }
 
@@ -865,7 +866,7 @@ func (c *CertificateManagement) OnAttributeChange(cb func(change contract.Change
 //
 //nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (c *CertificateManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return c.srv.MatterRead(context.Background(), attrID)
+	return c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 // readScoped is MatterRead's read by its reader: a peer's
@@ -873,7 +874,8 @@ func (c *CertificateManagement) readPlain(attrID datatype.AttributeID) (any, boo
 // ReadAttribute encodes the accessing fabric's certificates
 // (TLSCertificateManagementCluster.cpp:102-171).
 func (c *CertificateManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	_, fabric, remote := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, remote := subject.Fabric, !subject.IsInternal()
 	if !remote || (attrID != tcmdef.AttrProvisionedRootCertificates && attrID != tcmdef.AttrProvisionedClientCertificates) {
 		return c.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}

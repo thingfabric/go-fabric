@@ -103,7 +103,7 @@ func addSuggestion(srv *thermo.ThermostatServer, handle []byte, effective *uint3
 	if effective != nil {
 		req.EffectiveTime = spec.ValueOf(*effective)
 	}
-	resp, err := srv.MatterInvoke(context.Background(), tdef.CmdAddThermostatSuggestion, req)
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdAddThermostatSuggestion, req)
 	if err != nil {
 		return 0, err
 	}
@@ -111,14 +111,14 @@ func addSuggestion(srv *thermo.ThermostatServer, handle []byte, effective *uint3
 }
 
 func removeSuggestion(srv *thermo.ThermostatServer, id uint8) error {
-	_, err := srv.MatterInvoke(context.Background(), tdef.CmdRemoveThermostatSuggestion, tdef.RemoveThermostatSuggestionRequest{UniqueId: id})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdRemoveThermostatSuggestion, tdef.RemoveThermostatSuggestionRequest{UniqueId: id})
 	return err
 }
 
 // readSuggestions reads ThermostatSuggestions.
 func readSuggestions(t *testing.T, srv *thermo.ThermostatServer) []tdef.ThermostatSuggestionStruct {
 	t.Helper()
-	v, ok := srv.MatterRead(context.Background(), tdef.AttrThermostatSuggestions)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatSuggestions)
 	if !ok {
 		t.Fatal("ThermostatSuggestions not served")
 	}
@@ -128,7 +128,7 @@ func readSuggestions(t *testing.T, srv *thermo.ThermostatServer) []tdef.Thermost
 // readCurrent reads CurrentThermostatSuggestion; false for null.
 func readCurrent(t *testing.T, srv *thermo.ThermostatServer) (tdef.ThermostatSuggestionStruct, bool) {
 	t.Helper()
-	v, ok := srv.MatterRead(context.Background(), tdef.AttrCurrentThermostatSuggestion)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrCurrentThermostatSuggestion)
 	if !ok {
 		t.Fatal("CurrentThermostatSuggestion not served")
 	}
@@ -141,7 +141,7 @@ func readCurrent(t *testing.T, srv *thermo.ThermostatServer) (tdef.ThermostatSug
 // readReason reads ThermostatSuggestionNotFollowingReason; nil for null.
 func readReason(t *testing.T, srv *thermo.ThermostatServer) *uint16 {
 	t.Helper()
-	v, ok := srv.MatterRead(context.Background(), tdef.AttrThermostatSuggestionNotFollowingReason)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatSuggestionNotFollowingReason)
 	if !ok {
 		t.Fatal("ThermostatSuggestionNotFollowingReason not served")
 	}
@@ -704,7 +704,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		t.Run("keeps adjusted setpoints while the suggestion's preset stays active", func(t *testing.T) {
 			c := onlineSuggestions(t)
 			c.mustAdd(presetB, nil, 0)
-			if _, err := c.srv.MatterInvoke(context.Background(), tdef.CmdSetpointRaiseLower,
+			if _, err := c.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 				tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 5}); err != nil {
 				t.Fatal(err)
 			}
@@ -1058,7 +1058,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 				r.store(cfg, stored...)
 				cfg.MaxThermostatSuggestions = 5
 			})
-			if v, _ := c.srv.MatterRead(context.Background(), tdef.AttrMaxThermostatSuggestions); v != uint8(7) {
+			if v, _ := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrMaxThermostatSuggestions); v != uint8(7) {
 				t.Errorf("MaxThermostatSuggestions %v, want 7", v)
 			}
 			if n := len(readSuggestions(t, c.srv)); n != 7 {
@@ -1177,7 +1177,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 	t.Run("MaxThermostatSuggestions", func(t *testing.T) {
 		t.Run("defaults to 5", func(t *testing.T) {
 			c := onlineSuggestions(t)
-			if v, _ := c.srv.MatterRead(context.Background(), tdef.AttrMaxThermostatSuggestions); v != uint8(5) {
+			if v, _ := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrMaxThermostatSuggestions); v != uint8(5) {
 				t.Errorf("MaxThermostatSuggestions %v, want 5", v)
 			}
 		})

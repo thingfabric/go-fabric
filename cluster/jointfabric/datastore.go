@@ -993,7 +993,8 @@ func (d *Datastore) admits(ctx context.Context, fabric datatype.FabricIndex) boo
 // 152, R2-P6-sec-1103). A read without a request — the host's — is
 // admitted.
 func (d *Datastore) readAllowed(ctx context.Context, attrID datatype.AttributeID) bool {
-	_, fabric, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, request := subject.Fabric, !subject.IsInternal()
 	if !request || (attrID >= 0xFFF8 && attrID <= 0xFFFD) {
 		return true
 	}
@@ -1027,7 +1028,7 @@ func (d *Datastore) MatterDescribe() contract.ClusterDescription {
 // No attribute of the cluster is nullable. Owner decision 129,
 // R2-P6-sec-1103.
 func (d *Datastore) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	if _, fabric, request := im.LookupFabricFilter(ctx); request && !d.admits(ctx, fabric) {
+	if s := contract.SubjectOf(ctx); !s.IsInternal() && !d.admits(ctx, s.Fabric) {
 		if v, ok := withheld(attrID); ok {
 			return v, true
 		}
@@ -1116,7 +1117,7 @@ func (d *Datastore) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 //
 //nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (d *Datastore) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return d.srv.MatterRead(context.Background(), attrID)
+	return d.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 // MatterWrite refuses a write: every attribute is read-only.

@@ -120,7 +120,7 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 			t.Parallel()
 			ep := &Endpoint{ID: 2, Source: heldSource{tc.srv}}
 			d := NewTopologyDispatcher(makeTopology(ep))
-			res := d.Write(context.Background(), concreteAttrPath(2, datatype.ClusterID(tc.srv.id), tc.attrID), im.AttributeValue{Value: tc.value})
+			res := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, datatype.ClusterID(tc.srv.id), tc.attrID), im.AttributeValue{Value: tc.value})
 			if len(res) != 1 || res[0].Status != tc.want {
 				t.Fatalf("results %+v, want %v", res, tc.want)
 			}
@@ -143,7 +143,7 @@ func TestWrittenValueIsHeldOnAGenericServer(t *testing.T) {
 	}
 	ep := &Endpoint{ID: 2, Source: genericSource{srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
-	res := d.Write(context.Background(), concreteAttrPath(2, occdef.ClusterID, occdef.AttrPirUnoccupiedToOccupiedThreshold), im.AttributeValue{Value: uint64(0)})
+	res := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, occdef.ClusterID, occdef.AttrPirUnoccupiedToOccupiedThreshold), im.AttributeValue{Value: uint64(0)})
 	if len(res) != 1 || res[0].Status != im.StatusConstraintError {
 		t.Fatalf("results %+v, want CONSTRAINT_ERROR", res)
 	}

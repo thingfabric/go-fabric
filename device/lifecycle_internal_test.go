@@ -225,7 +225,7 @@ func TestKitOptionsAndPorts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.Server(lwmdef.ClusterID).MatterInvoke(context.Background(), lwmdef.CmdChangeToMode, lwmdef.ChangeToModeRequest{NewMode: 1}); err != nil {
+	if _, err := w.Server(lwmdef.ClusterID).MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lwmdef.CmdChangeToMode, lwmdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if len(ch.changed) != 1 || ch.changed[0] != 1 {
@@ -249,7 +249,7 @@ func TestPortConfigurationAndHookRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := d.Server(fandef.ClusterID).MatterRead(context.Background(), fandef.AttrSpeedMax); v != uint8(10) && v != uint64(10) {
+	if v, _ := d.Server(fandef.ClusterID).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrSpeedMax); v != uint8(10) && v != uint64(10) {
 		t.Errorf("SpeedMax %v, want the declared 10", v)
 	}
 	host := &hostServer{id: uint32(onoffdef.ClusterID)}

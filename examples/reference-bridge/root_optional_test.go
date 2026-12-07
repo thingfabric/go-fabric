@@ -42,7 +42,7 @@ func TestRootMountsLabelsLocalizationAndDiagnostics(t *testing.T) {
 
 	// A UserLabel list written on one boot is served on the next: two
 	// nodes, one after the other, over one database.
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	path := filepath.Join(t.TempDir(), "reference-bridge.db")
 	userLabel := func(n *node.Node) contract.ClusterServer {
 		t.Helper()
@@ -63,7 +63,7 @@ func TestRootMountsLabelsLocalizationAndDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := testNode(t, newFleet(), path)
-	if v, _ := userLabel(second).MatterRead(context.Background(), userlabeldef.AttrLabelList); !slices.Equal(v.(spec.List[userlabeldef.LabelStruct]), want) {
+	if v, _ := userLabel(second).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), userlabeldef.AttrLabelList); !slices.Equal(v.(spec.List[userlabeldef.LabelStruct]), want) {
 		t.Errorf("after restart LabelList %v, want %v", v, want)
 	}
 }

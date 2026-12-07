@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -41,7 +43,7 @@ func (s *malformedServerP10) MatterRead(ctx context.Context, attrID datatype.Att
 	if attrID == 0 {
 		return malformedValueP10{kind: s.kind}, true
 	}
-	return s.failingServerW625.MatterRead(context.Background(), attrID)
+	return s.failingServerW625.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 // TestMalformedHostElementCostsItsPathOnReadP10 (P10-wire-6402): a Read

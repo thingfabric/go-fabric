@@ -273,7 +273,7 @@ func TestKitWriteVerdictParity(t *testing.T) {
 				if !ok {
 					t.Fatalf("no DataVersion for 0x%04X on endpoint %d", path.Cluster, ep)
 				}
-				out := im.HandleWrite(caseCtx(false), d, im.WriteRequest{Writes: []im.AttributeWrite{writeOf(path, c.value)}})
+				out := im.HandleWrite(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: []im.AttributeWrite{writeOf(path, c.value)}})
 				if len(out.Results) != 1 || out.Results[0].Status != im.StatusSuccess || out.Results[0].Commit == nil {
 					t.Fatalf("write %d of %v: %+v", i+1, c.value, out.Results)
 				}

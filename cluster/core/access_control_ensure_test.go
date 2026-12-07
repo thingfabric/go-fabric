@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -149,7 +148,7 @@ func TestAccessControlEnsureEntryUnderAControllerWrite(t *testing.T) {
 		var wg sync.WaitGroup
 		var werr, eerr error
 		wg.Go(func() {
-			_, werr = r.a.MatterWrite(im.WithFabricFilter(ctx, true, r.committed), accessControlAttrACL, []AccessControlEntryStruct{admin, ctrl})
+			_, werr = r.a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: r.committed, FabricFiltered: true}), accessControlAttrACL, []AccessControlEntryStruct{admin, ctrl})
 		})
 		wg.Go(func() { _, eerr = r.a.EnsureEntry(ctx, node) })
 		wg.Wait()

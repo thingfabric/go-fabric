@@ -21,6 +21,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -241,7 +243,7 @@ func newChipAvStream(t *testing.T, edit ...func(*camera.AvStreamConfig)) (*camer
 // readAv reads an attribute as T.
 func readStream[T any](t *testing.T, a *camera.AvStream, attrID datatype.AttributeID) T {
 	t.Helper()
-	v, ok := a.MatterRead(context.Background(), attrID)
+	v, ok := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not readable", attrID)
 	}
@@ -258,11 +260,14 @@ func writeStream(a *camera.AvStream, attrID datatype.AttributeID, v any) im.Stat
 	if rv := reflect.ValueOf(v); rv.CanUint() {
 		v = rv.Uint()
 	}
-	return statusOf(func() error { _, err := a.MatterWrite(context.Background(), attrID, v); return err }())
+	return statusOf(func() error {
+		_, err := a.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID, v)
+		return err
+	}())
 }
 
 func invokeStream(a *camera.AvStream, cmdID datatype.CommandID, req any) (any, im.StatusCode) {
-	resp, err := a.MatterInvoke(context.Background(), cmdID, req)
+	resp, err := a.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmdID, req)
 	return resp, statusOf(err)
 }
 
@@ -541,7 +546,7 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			a, _ := newChipAvStream(t)
 			same := func(want any) bool {
-				got, ok := a.MatterRead(context.Background(), c.attrID)
+				got, ok := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attrID)
 				if !ok {
 					return false
 				}

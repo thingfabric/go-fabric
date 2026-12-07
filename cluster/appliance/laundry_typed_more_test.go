@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
@@ -73,7 +75,7 @@ func TestTypedWasherConfiguredLists(t *testing.T) {
 		t.Errorf("a NumberOfRinses outside SupportedRinses: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
 	// The stored list form compares as the configured list too.
-	stored, _ := washer.MatterRead(context.Background(), lwc.AttrSupportedRinses)
+	stored, _ := washer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lwc.AttrSupportedRinses)
 	if err := washer.SetAttributes(map[datatype.AttributeID]any{lwc.AttrSupportedRinses: stored}); err != nil {
 		t.Errorf("the stored SupportedRinses: %v", err)
 	}

@@ -67,14 +67,14 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 			s.SetScenes(sc)
 			s.SetColorWriter(w)
 			w.refuse.Store(true)
-			if _, err := s.MatterInvoke(context.Background(), tc.cmd, tc.fields); !errors.Is(err, errDeviceRefused) {
+			if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.fields); !errors.Is(err, errDeviceRefused) {
 				t.Fatalf("err = %v, want the device's refusal", err)
 			}
 			if n := sc.invalidated.Load(); n != 0 {
 				t.Errorf("a failed %s invalidated the scene %d time(s); the rollback keeps it", tc.name, n)
 			}
 			w.refuse.Store(false)
-			if _, err := s.MatterInvoke(context.Background(), tc.cmd, tc.fields); err != nil {
+			if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.fields); err != nil {
 				t.Fatal(err)
 			}
 			if n := sc.invalidated.Load(); n != 1 {

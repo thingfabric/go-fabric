@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/valve"
@@ -23,7 +25,7 @@ import (
 // the read-only attributes refuse a write.
 func TestValveOrigins(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	host := fullyObservedHost()
 	srv := valve.NewServer(valve.Config{Source: host})
 

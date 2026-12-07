@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -99,7 +101,7 @@ func TestCommandsTakeTheGeneratedRequests(t *testing.T) {
 	for _, tc := range cases {
 		host := &fakeHost{}
 		srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-		if _, err := srv.MatterInvoke(context.Background(), tc.cmd, forCommand(tc.cmd, tc.fields)); err != nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, forCommand(tc.cmd, tc.fields)); err != nil {
 			t.Fatalf("%s: %v", tc.call, err)
 		}
 		if len(host.calls) != 1 || host.calls[0] != tc.call {

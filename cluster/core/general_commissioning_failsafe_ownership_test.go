@@ -7,11 +7,12 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // These tests lock in the fail-safe ownership + CASE-while-window-open
@@ -29,7 +30,7 @@ func TestGencomm_ArmFailSafe_CASEArmWhileWindowOpen_Busy(t *testing.T) {
 	gc := defaultGencomm(t)
 	gc.SetIsCommissioningWindowOpen(func() bool { return true })
 
-	ctx := im.WithFabricFilter(context.Background(), false, 2)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	resp, err := gc.MatterInvoke(ctx, 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 0})
 	if err != nil {
@@ -52,7 +53,7 @@ func TestGencomm_ArmFailSafe_PASEArmWhileWindowOpen_OK(t *testing.T) {
 	gc := defaultGencomm(t)
 	gc.SetIsCommissioningWindowOpen(func() bool { return true })
 
-	ctx := im.WithFabricFilter(context.Background(), false, 0)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
 	resp, err := gc.MatterInvoke(ctx, 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 0})
 	if err != nil {
@@ -75,7 +76,7 @@ func TestGencomm_ArmFailSafe_CASEArmWindowClosed_OK(t *testing.T) {
 	gc := defaultGencomm(t)
 	gc.SetIsCommissioningWindowOpen(func() bool { return false })
 
-	ctx := im.WithFabricFilter(context.Background(), false, 2)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	resp, err := gc.MatterInvoke(ctx, 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 0})
 	if err != nil {
@@ -97,7 +98,7 @@ func TestGencomm_ArmFailSafe_ReArmDifferentFabric_Busy(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
 
-	owner := im.WithFabricFilter(context.Background(), false, 1)
+	owner := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	resp, err := gc.MatterInvoke(owner, 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 0})
 	if err != nil {
@@ -107,7 +108,7 @@ func TestGencomm_ArmFailSafe_ReArmDifferentFabric_Busy(t *testing.T) {
 		t.Fatalf("owner arm ErrorCode = %d, want OK", resp.(core.ArmFailSafeResponse).ErrorCode)
 	}
 
-	intruder := im.WithFabricFilter(context.Background(), false, 2)
+	intruder := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	resp, err = gc.MatterInvoke(intruder, 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 0})
 	if err != nil {
@@ -128,7 +129,7 @@ func TestGencomm_ArmFailSafe_ReArmSameFabric_OK(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
 
-	owner := im.WithFabricFilter(context.Background(), false, 1)
+	owner := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	resp, err := gc.MatterInvoke(owner, 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 0})
 	if err != nil {
@@ -174,7 +175,7 @@ func TestGencomm_ArmFailSafe_DisarmDifferentFabric_Busy_And_StaysArmed(t *testin
 		},
 	})
 
-	owner := im.WithFabricFilter(context.Background(), false, ownerFabric)
+	owner := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: ownerFabric})
 	resp, err := gc.MatterInvoke(owner, 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 600, Breadcrumb: 0})
 	if err != nil {
@@ -185,7 +186,7 @@ func TestGencomm_ArmFailSafe_DisarmDifferentFabric_Busy_And_StaysArmed(t *testin
 	}
 
 	// Intruder disarm: rejected, fail-safe stays armed, hook does NOT fire.
-	intruder := im.WithFabricFilter(context.Background(), false, intruderFabric)
+	intruder := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: intruderFabric})
 	resp, err = gc.MatterInvoke(intruder, 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 0})
 	if err != nil {

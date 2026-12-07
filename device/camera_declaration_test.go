@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
@@ -65,7 +67,7 @@ func TestCameraServesTheKitAvSettings(t *testing.T) {
 	if !ok {
 		t.Fatalf("CameraAvSettingsUserLevelManagement is %T", d.Server(avdef.ClusterID))
 	}
-	if v, _ := av.MatterRead(context.Background(), avdef.AttrPanMax); v != int16(90) {
+	if v, _ := av.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), avdef.AttrPanMax); v != int16(90) {
 		t.Fatalf("PanMax %v, want the declared 90", v)
 	}
 }

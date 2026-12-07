@@ -66,7 +66,7 @@ func TestBridgedBasicInfo_EmptyNodeLabelAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("empty NodeLabel refused: %v", err)
 	}
-	v, ok := b.MatterRead(context.Background(), 0x0005) // NodeLabel
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005) // NodeLabel
 	if !ok || v != "" {
 		t.Fatalf("NodeLabel = %v (%v), want \"\"", v, ok)
 	}
@@ -83,7 +83,7 @@ func TestBridgedBasicInfo_ClusterID(t *testing.T) {
 func TestBridgedBasicInfo_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	v, ok := b.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -140,7 +140,7 @@ func TestBridgedBasicInfo_ReadAllAttributes(t *testing.T) {
 		uint32(cluster.AttrGlobalClusterRevision),
 	}
 	for _, id := range attrIDs {
-		v, ok := b.MatterRead(context.Background(), datatype.AttributeID(id))
+		v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) = (_, false), want true", id)
 		}
@@ -151,11 +151,11 @@ func TestBridgedBasicInfo_ReadAllAttributes(t *testing.T) {
 func TestBridgedBasicInfo_WriteNodeLabelValid(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	_, err := b.MatterWrite(context.Background(), 0x0005, "new-label")
+	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, "new-label")
 	if err != nil {
 		t.Fatalf("MatterWrite NodeLabel: %v", err)
 	}
-	v, _ := b.MatterRead(context.Background(), 0x0005)
+	v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005)
 	if v.(string) != "new-label" {
 		t.Fatalf("NodeLabel = %q, want new-label", v.(string))
 	}
@@ -164,14 +164,14 @@ func TestBridgedBasicInfo_WriteNodeLabelValid(t *testing.T) {
 func TestBridgedBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	_, err := b.MatterWrite(context.Background(), 0x0005, strings.Repeat("z", 33))
+	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, strings.Repeat("z", 33))
 	// CONSTRAINT_ERROR, as matter.js's string-length validator answers it
 	// (constraint.ts:200-211 at db021da0) and the root cluster does
 	// (W3-clucore-01); it used to be FAILURE.
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusConstraintError {
 		t.Fatalf("NodeLabel > 32 bytes: %v, want CONSTRAINT_ERROR", err)
 	}
-	if _, err := b.MatterWrite(context.Background(), 0x0005, strings.Repeat("z", 32)); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, strings.Repeat("z", 32)); err != nil {
 		t.Fatalf("NodeLabel of 32 bytes: %v", err)
 	}
 }
@@ -179,7 +179,7 @@ func TestBridgedBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 func TestBridgedBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	_, err := b.MatterWrite(context.Background(), 0x0005, 42)
+	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, 42)
 	if specserver.StatusOf(err) != im.StatusFailure {
 		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
@@ -188,7 +188,7 @@ func TestBridgedBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 func TestBridgedBasicInfo_WriteReadOnlyAttrReturnsError(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for attrID, want := range map[uint32]im.StatusCode{
 		0x0001: im.StatusUnsupportedAttribute, 0x0002: im.StatusUnsupportedAttribute,
 		0x0011: im.StatusUnsupportedWrite, 0x0012: im.StatusUnsupportedWrite,
@@ -241,7 +241,7 @@ func TestBridgedBasicInfo_SetReachableReflectedInRead(t *testing.T) {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
 	}
 	b.SetReachable(false)
-	v, ok := b.MatterRead(context.Background(), 0x0011)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0011)
 	if !ok {
 		t.Fatal("Reachable: ok=false")
 	}
@@ -265,7 +265,7 @@ func TestBridgedBasicInfo_ConcurrentReadSetReachable(t *testing.T) {
 		}(i)
 		go func() {
 			defer wg.Done()
-			_, _ = b.MatterRead(context.Background(), 0x0011)
+			_, _ = b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0011)
 		}()
 	}
 	wg.Wait()
@@ -390,7 +390,7 @@ func TestBridgedBasicInfo_SetReachableNoEmitterIsSafe(t *testing.T) {
 func TestBridgedBasicInfo_InvokeReturnsError(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x00, 0xFF} {
 		_, err := b.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
@@ -470,7 +470,7 @@ func TestBridgedBasicInfo_MatterRead_EmptyOptionals(t *testing.T) {
 	for _, a := range optionalAttrs {
 		t.Run(a.name, func(t *testing.T) {
 			t.Parallel()
-			v, ok := b.MatterRead(context.Background(), a.id)
+			v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a.id)
 			if ok || v != nil {
 				t.Errorf("MatterRead(%s 0x%04X) with empty field: got (%v, %v), want (nil, false)", a.name, a.id, v, ok)
 			}
@@ -483,7 +483,7 @@ func TestBridgedBasicInfo_MatterRead_EmptyOptionals(t *testing.T) {
 func TestBridgedBasicInfo_MatterRead_UnknownAttr(t *testing.T) {
 	t.Parallel()
 	b := newMinimalBridged(t)
-	v, ok := b.MatterRead(context.Background(), 0xBEEF)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xBEEF)
 	if ok || v != nil {
 		t.Errorf("MatterRead(0xBEEF): got (%v, %v), want (nil, false)", v, ok)
 	}
@@ -514,7 +514,7 @@ func TestBridgedBasicInfo_MatterAttributes_WithProductAppearance(t *testing.T) {
 func TestBridgedBasicInfo_MatterRead_ConfigurationVersion(t *testing.T) {
 	t.Parallel()
 	b := newMinimalBridged(t)
-	v, ok := b.MatterRead(context.Background(), 0x0018)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018)
 	if !ok {
 		t.Fatal("MatterRead(0x0018 ConfigurationVersion): ok=false")
 	}

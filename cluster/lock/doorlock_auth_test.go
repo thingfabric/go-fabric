@@ -12,6 +12,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
@@ -139,7 +141,7 @@ func TestRecordsPersistEncrypted(t *testing.T) {
 func TestEmptySelectionIsNone(t *testing.T) {
 	t.Parallel()
 	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Source: &stubSourceFull{}})
-	if fm, _ := srv.MatterRead(context.Background(), 0xFFFC); fm != uint32(0) {
+	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0", fm)
 	}
 	if !slices.Contains(srv.MatterDescribe().AcceptedCommands, lockdef.CmdUnlockWithTimeout) {

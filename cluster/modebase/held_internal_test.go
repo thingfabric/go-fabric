@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -33,8 +35,8 @@ func TestStoreReadsTheServersValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []uint32{uint32(rvcrunmode.AttrSupportedModes), uint32(rvcrunmode.AttrCurrentMode)} {
-		want, _ := s.MatterRead(context.Background(), datatype.AttributeID(id))
-		got, ok := s.srv.MatterRead(context.Background(), datatype.AttributeID(id))
+		want, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
+		got, ok := s.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		if !ok || !reflect.DeepEqual(got, want) {
 			t.Errorf("attribute 0x%04X: the store reads %v (%v), the server %v", id, got, ok, want)
 		}
@@ -42,7 +44,7 @@ func TestStoreReadsTheServersValues(t *testing.T) {
 	if _, ok := (modeSource{s}).MatterAttribute(0xFFF0); ok {
 		t.Error("the store's source answers an attribute the server does not serve")
 	}
-	if changedIDs, err := s.MatterWrite(context.Background(), rvcrunmode.AttrCurrentMode, uint8(0)); (len(changedIDs) > 0) || err == nil {
+	if changedIDs, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode, uint8(0)); (len(changedIDs) > 0) || err == nil {
 		t.Errorf("a write of CurrentMode: changed %v, err %v; want a refusal that changes nothing", (len(changedIDs) > 0), err)
 	}
 }
@@ -64,19 +66,19 @@ func TestHostHandlerAndEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := rvcrunmode.ChangeToModeRequest{NewMode: 1}
-	if _, err := s.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, req); err != nil || calls != 1 || currentOf(s) != 0 {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, req); err != nil || calls != 1 || currentOf(s) != 0 {
 		t.Fatalf("ChangeToMode with a host handler: %v, handler calls %d, CurrentMode %d; want the handler and no change", err, calls, currentOf(s))
 	}
 	if err := s.Handle(rvcrunmode.CmdChangeToMode, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, req); err != nil || calls != 1 || currentOf(s) != 1 {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, req); err != nil || calls != 1 || currentOf(s) != 1 {
 		t.Errorf("ChangeToMode after Handle(nil): %v, handler calls %d, CurrentMode %d; want the server's own change to 1", err, calls, currentOf(s))
 	}
 	veto := errors.New("vetoed")
 	s.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return veto })
 	var sce im.StatusCodeError
-	if _, err := s.MatterWrite(context.Background(), rvcrunmode.AttrCurrentMode, uint8(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode, uint8(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("a write of the read-only CurrentMode: %v, want UNSUPPORTED_WRITE before the veto", err)
 	}
 	s.SetEndpoint(3)

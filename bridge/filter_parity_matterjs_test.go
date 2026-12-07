@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/filter"
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -74,7 +76,7 @@ func TestFilterPayloadsMatchMatterJS(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				v, _ := srv.MatterRead(context.Background(), hepa.AttrReplacementProductList)
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrReplacementProductList)
 				if got := encodeValue(t, v); got != f.BytesHex {
 					t.Fatalf("encoded %s, matter.js %s", got, f.BytesHex)
 				}

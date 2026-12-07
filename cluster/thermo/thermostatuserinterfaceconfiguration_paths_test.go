@@ -33,7 +33,7 @@ var keypadStorePaths = map[string]func(srv *thermo.ThermostatUIServer, v tsuic.K
 		return srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tsuic.AttrKeypadLockout: v})
 	},
 	"MatterWrite": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
-		_, err := srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint64(v))
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout, uint64(v))
 		return err
 	},
 }

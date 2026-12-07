@@ -12,6 +12,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -27,7 +29,7 @@ type dataVersionDispatcher struct {
 	dataVersion datatype.DataVersion
 }
 
-func (d *dataVersionDispatcher) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
+func (d *dataVersionDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{
 		Path:        p,
 		Value:       d.readVal,
@@ -39,11 +41,11 @@ func (d *dataVersionDispatcher) Read(_ context.Context, p ConcreteAttributePath)
 	}}
 }
 
-func (d *dataVersionDispatcher) Write(_ context.Context, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
+func (d *dataVersionDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	return []WriteResult{{Path: p, Status: d.readStat}}
 }
 
-func (d *dataVersionDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (d *dataVersionDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p, Status: d.readStat}
 }
 
@@ -72,7 +74,7 @@ func TestRead_DataVersionStampedFromCluster(t *testing.T) {
 		},
 	}
 
-	rd := HandleReadRequest(unchecked(), d, req)
+	rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1", len(rd.Reports))
 	}
@@ -117,7 +119,7 @@ func TestRead_DataVersionFilterMatching_SkipsCluster(t *testing.T) {
 		},
 	}
 
-	rd := HandleReadRequest(unchecked(), d, req)
+	rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(rd.Reports) != 0 {
 		t.Errorf("reports=%d, want 0 (cluster filtered)", len(rd.Reports))
 	}
@@ -147,7 +149,7 @@ func TestRead_DataVersionFilterMismatch_EmitsAttributes(t *testing.T) {
 		},
 	}
 
-	rd := HandleReadRequest(unchecked(), d, req)
+	rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1 (version mismatch → emit data)", len(rd.Reports))
 	}

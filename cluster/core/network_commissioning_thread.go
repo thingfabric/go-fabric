@@ -403,7 +403,7 @@ func (n *ThreadNetworkCommissioning) armedFor(ctx context.Context) bool {
 	n.mu.Lock()
 	failSafe := n.failSafe
 	n.mu.Unlock()
-	_, accessing := im.FabricFilterFromContext(ctx)
+	accessing := contract.SubjectOf(ctx).Fabric
 	return FailSafeArmedFor(failSafe, accessing)
 }
 

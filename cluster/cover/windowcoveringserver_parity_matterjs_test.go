@@ -29,6 +29,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
@@ -65,7 +67,7 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 			t.Parallel()
 			srv := createTiltBlindLift(t)
 			read := func() uint8 {
-				v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus)
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrOperationalStatus)
 				u, _ := v.(uint8)
 				return u
 			}
@@ -83,7 +85,7 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 				if got := read(); got != step.old {
 					t.Fatalf("%s: OperationalStatus before 0x%02X, want 0x%02X", step.name, got, step.old)
 				}
-				if _, err := srv.MatterInvoke(context.Background(), step.cmd, nil); err != nil {
+				if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), step.cmd, nil); err != nil {
 					t.Fatalf("%s: %v", step.name, err)
 				}
 				if got := read(); got != step.new {

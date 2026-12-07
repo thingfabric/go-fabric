@@ -16,10 +16,11 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -922,7 +923,7 @@ func mintUpdateNOC(fabCtx context.Context, t *testing.T, oc *core.OperationalCre
 	// OperationalCredentialsServer.ts:132-138 (failsafeContext.fabricIndex !==
 	// undefined). Simulate the re-arm here so the helper reflects the real flow:
 	// the new window is armed by the fabric that updates its NOC.
-	_, updating := im.FabricFilterFromContext(fabCtx)
+	updating := contract.SubjectOf(fabCtx).Fabric
 	commitForTest(t, oc)
 	oc.SetFailSafe(armedFailSafe(updating))
 	oc.ClearPendingState()

@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	"thingfabric.dev/go-fabric/datatype"
@@ -30,7 +32,7 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 	mustT(t, store.SaveNetwork(ctx, exPanID2, dataset2))
 	s, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store, PreferredExtendedPanID: exPanID2})
 	mustT(t, err)
-	if v, _ := s.MatterRead(context.Background(), tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID2) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID2) {
 		t.Errorf("start without a saved preferred: %X, want the configuration's %X", v, exPanID2)
 	}
 	mustT(t, func() error {
@@ -42,7 +44,7 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 	}
 	again, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store, PreferredExtendedPanID: exPanID2})
 	mustT(t, err)
-	if v, _ := again.MatterRead(context.Background(), tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID1) {
+	if v, _ := again.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID1) {
 		t.Errorf("restart: %X, want the saved %X", v, exPanID1)
 	}
 	mustT(t, again.SetPreferredExtendedPanID(nil))
@@ -82,7 +84,7 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 	mustT(t, null.SavePreferred(ctx, nil))
 	n, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: null, PreferredExtendedPanID: exPanID1})
 	mustT(t, err)
-	if v, _ := n.MatterRead(context.Background(), tdir.AttrPreferredExtendedPanId); v != nil {
+	if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("a saved null served as %X", v)
 	}
 }
@@ -97,7 +99,7 @@ func TestThreadDirectoryUnknownPreferredIsCleared(t *testing.T) {
 	stale := &failingStore{datasets: [][]byte{dataset1}, preferred: exPanID3, hasPreferred: true}
 	c, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: stale})
 	mustT(t, err)
-	if v, _ := c.MatterRead(context.Background(), tdir.AttrPreferredExtendedPanId); v != nil {
+	if v, _ := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("an unknown saved preferred served as %X, want null", v)
 	}
 	if stale.preferred != nil {
@@ -120,7 +122,7 @@ func TestThreadDirectoryUnknownPreferredIsCleared(t *testing.T) {
 	if err := b.SetPreferredExtendedPanID(exPanID1); statusOf(err) != im.StatusFailure {
 		t.Errorf("SavePreferred failing on the host's Set: %v, want FAILURE", err)
 	}
-	if v, _ := b.MatterRead(context.Background(), tdir.AttrPreferredExtendedPanId); v != nil {
+	if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("preferred %X stored although the store failed", v)
 	}
 	// An unchanged preferred network calls no store.
@@ -138,7 +140,7 @@ func TestThreadDirectoryUnknownPreferredIsCleared(t *testing.T) {
 	}
 	// The refused reload keeps the table its attribute lists
 	// (R2-P6-store-1119 b).
-	if v, _ := r.MatterRead(context.Background(), tdir.AttrThreadNetworks); reflect.ValueOf(v).Len() != 1 {
+	if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrThreadNetworks); reflect.ValueOf(v).Len() != 1 {
 		t.Errorf("ThreadNetworks after the refused reload: %v", v)
 	}
 	if _, err := r.MatterInvoke(caseCtx(), tdir.CmdGetOperationalDataset, tdir.GetOperationalDatasetRequest{ExtendedPanId: exPanID1}); err != nil {

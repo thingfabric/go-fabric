@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestGencomm_PASEAutoArmStartsTheCumulativeLimit is R2-P3-pase-02: the
@@ -34,7 +35,7 @@ func TestGencomm_PASEAutoArmStartsTheCumulativeLimit(t *testing.T) {
 		t.Parallel()
 		clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 		gc := newGencomm(t, core.GeneralCommissioningConfig{Clock: clk})
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		_ = gc.ArmOnPaseSession(ctx, 0)
 		// A further PASE session every 50 s re-arms to 60 s from then,
 		// the last at 850 s.
@@ -55,7 +56,7 @@ func TestGencomm_PASEAutoArmStartsTheCumulativeLimit(t *testing.T) {
 		t.Parallel()
 		clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 		gc := newGencomm(t, core.GeneralCommissioningConfig{Clock: clk})
-		ctx := im.WithAuthModePASE(context.Background())
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 		_ = gc.ArmOnPaseSession(ctx, 0)
 		clk.StepWall(50 * time.Second)
 		resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900})

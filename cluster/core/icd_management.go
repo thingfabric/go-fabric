@@ -940,7 +940,8 @@ func (s *ICDManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 // every fabric-scoped attribute of the model. An entry holds no Key
 // ([icdClient.wire]).
 func (s *ICDManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabric, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	filtered, fabric, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
 	if attrID != icddef.AttrRegisteredClients || !request {
 		return s.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
@@ -1057,7 +1058,7 @@ func (s *ICDManagement) MatterInvoke(ctx context.Context, cmdID datatype.Command
 // without one is refused, as matter.js's assertRemoteActor and
 // session.associatedFabric refuse it (IcdManagementServer.ts:554-555).
 func accessingFabric(ctx context.Context) (datatype.FabricIndex, error) {
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric := contract.SubjectOf(ctx).Fabric
 	if fabric == 0 {
 		return 0, spec.Errorf(im.StatusUnsupportedAccess, "core: ICDManagement command requires an accessing fabric")
 	}

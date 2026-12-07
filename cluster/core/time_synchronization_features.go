@@ -779,7 +779,7 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 	if req.TrustedTimeSource.Null {
 		p.event(func() { t.emit(timesyncdef.EventMissingTrustedTimeSource, timesyncdef.MissingTrustedTimeSourceEvent{}) })
 	} else {
-		_, fabricIndex := im.FabricFilterFromContext(ctx)
+		fabricIndex := contract.SubjectOf(ctx).Fabric
 		tts = &timesyncdef.TrustedTimeSourceStruct{FabricIndex: fabricIndex, NodeId: req.TrustedTimeSource.Value.NodeId, Endpoint: req.TrustedTimeSource.Value.Endpoint}
 	}
 	t.mu.Lock()

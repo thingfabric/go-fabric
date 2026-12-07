@@ -49,12 +49,13 @@ func (e servedEndpoint) version() datatype.DataVersion {
 	return e.ep.ClusterDataVersion(lvldef.ClusterID)
 }
 
-// write writes v (nil for null) to attr through the dispatcher and returns
+// write writes v (nil for null) to attr through the dispatcher as the node
+// itself ([contract.InternalSubject]) and returns
 // its verdict: whether the commit changed the attribute, or the status of
 // a refused write as an error.
 func (e servedEndpoint) write(ctx context.Context, attr datatype.AttributeID, v any) (changed bool, err error) {
 	value := im.AttributeValue{Value: v, IsNull: v == nil}
-	res := e.d.Write(ctx, im.ConcreteAttributePath{
+	res := e.d.Write(ctx, contract.InternalSubject(), im.ConcreteAttributePath{
 		Endpoint: e.ep.ID, Cluster: lvldef.ClusterID, Attribute: attr,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}, value)
@@ -98,6 +99,6 @@ func (c *changeReports) count() int {
 
 // currentLevel is CurrentLevel as srv serves it.
 func currentLevel(srv *levelcontrol.Server) any {
-	v, _ := srv.MatterRead(context.Background(), lvldef.AttrCurrentLevel)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel)
 	return v
 }

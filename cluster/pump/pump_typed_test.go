@@ -24,7 +24,7 @@ import (
 // OnWrite vetoes a controller write before the setter sees it.
 func TestTypedPumpServer(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{st: pumpdef.State{OperationMode: pumpdef.OperationModeNormal}}
 	srv := newFull(t, d)
 	srv.SetEndpoint(3)

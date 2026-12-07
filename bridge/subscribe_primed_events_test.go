@@ -54,7 +54,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 		}
 		// The event fires while the priming data is being collected.
 		b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
-		subCtx := im.WithAuthModePASE(im.WithFabricFilter(context.Background(), false, 0))
+		subCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 		primed, _ := b.buildInitialReport(subCtx, b.Dispatcher(), req)
 		if len(primed.EventReports) != 1 {
 			t.Fatalf("the priming report carries %d events, want the one fired", len(primed.EventReports))
@@ -149,7 +149,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 		}
 		// The priming report read the log after the event fired, under the
 		// subject the re-establishment reads for: the same read now returns it.
-		readCtx := im.WithSubject(im.WithFabricFilter(context.Background(), false, fabric), subject, nil)
+		readCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: subject})
 		primed, _ := b.buildInitialReport(readCtx, b.Dispatcher(), im.SubscribeRequest{EventRequests: rec.EventRequests})
 		if len(primed.EventReports) != 1 {
 			t.Fatalf("the event log holds %d events for the subscriber, want the one fired during the priming read", len(primed.EventReports))

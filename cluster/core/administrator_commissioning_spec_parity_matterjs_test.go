@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -30,7 +32,7 @@ func TestAdmCommMatchesTheGeneratedDefinition(t *testing.T) {
 // decodes.
 func TestAdmCommTakesTheGeneratedOpenWindowRequest(t *testing.T) {
 	t.Parallel()
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	ac := core.NewAdministratorCommissioning()
 	ac.SetController(&fakeWindowController{})
 	for _, fields := range []any{

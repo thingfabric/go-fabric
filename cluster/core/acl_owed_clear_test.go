@@ -9,8 +9,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -85,7 +86,7 @@ func TestDropFabricOwesAFailedClearOfAHeldExtension(t *testing.T) {
 		t.Parallel()
 		st, ac := heldExtensionStore(t)
 		failedDrop(t, st, ac)
-		ctx := im.WithFabricFilter(context.Background(), true, 2)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 		if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{}); err != nil {
 			t.Fatal(err)
 		}

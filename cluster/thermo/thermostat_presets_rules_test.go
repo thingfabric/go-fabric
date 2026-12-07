@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
@@ -80,7 +82,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	wantStatusCode(t, plain.SetPresets(ctx, nil), im.StatusUnsupportedAttribute, "")
 	wantStatusCode(t, plain.SetActivePresetHandle(ctx, nil), im.StatusUnsupportedAttribute, "")
 	plain.SetOccupied(false) // logged and ignored
-	if _, ok := plain.MatterRead(context.Background(), tdef.AttrOccupancy); ok {
+	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupancy); ok {
 		t.Error("Occupancy served without OCC")
 	}
 
@@ -230,7 +232,7 @@ func TestKeypadLockoutPersistsAControllersWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint8(3)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout, uint8(3)); err != nil {
 		t.Fatal(err)
 	}
 	if settings.values["ui.1"] != "3" {
@@ -238,7 +240,7 @@ func TestKeypadLockoutPersistsAControllersWrite(t *testing.T) {
 	}
 	settings.fail = errors.New("disk full")
 	wantStatusCode(t, func() error {
-		_, err := srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint8(4))
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout, uint8(4))
 		return err
 	}(), im.StatusFailure, "")
 	if err := srv.Set(tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout4); err == nil {

@@ -19,6 +19,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -26,7 +28,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -365,7 +366,7 @@ func TestCameraPeerLossWaitsForACommandInFlight(t *testing.T) {
 	g.port.hold, g.port.entered, g.port.release = true, make(chan struct{}), make(chan struct{})
 	answered := make(chan error, 1)
 	go func() {
-		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(pgFabric)), datatype.NodeID(pgPeerB), nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
 		_, err := g.prov.MatterInvoke(ctx, wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: 2, Sdp: "a"})
 		answered <- err
 	}()
@@ -406,7 +407,7 @@ func TestCameraNewSessionWhilePeerGoneWaitsCancels(t *testing.T) {
 	g.port.hold, g.port.entered, g.port.release = true, make(chan struct{}), make(chan struct{})
 	answered := make(chan error, 1)
 	go func() {
-		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(pgFabric)), datatype.NodeID(pgPeerB), nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
 		_, err := g.prov.MatterInvoke(ctx, wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: 2, Sdp: "a"})
 		answered <- err
 	}()

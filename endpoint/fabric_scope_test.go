@@ -66,7 +66,7 @@ func (s declaringServer) MatterDescribe() contract.ClusterDescription {
 // that is not fabric-scoped, carry none.
 func TestReadOneAttachesTheScopeOnARequest(t *testing.T) {
 	t.Parallel()
-	request := im.WithFabricFilter(context.Background(), true, 3)
+	request := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true})
 	path := func(srv contract.ClusterServer, attr datatype.AttributeID) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Endpoint: 1, Cluster: srv.MatterDescribe().ID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
@@ -85,7 +85,7 @@ func TestReadOneAttachesTheScopeOnARequest(t *testing.T) {
 		{"standard cluster, a manufacturer-specific attribute, undeclared", scopeServer{cluster: 0x0006, attr: 0xFFF10000}, request, nil},
 		{"vendor cluster, declared", declaringServer{scopeServer{0xFFF1FC01, 0x0001, &vendor}}, request, &im.FabricScope{Fabric: 3, Filtered: true, Sensitive: true, Fields: []uint32{4}}},
 		{"vendor cluster, undeclared", scopeServer{cluster: 0xFFF1FC01, attr: 0x0001}, request, nil},
-		{"no request behind the read", scopeServer{cluster: 0x0065, attr: 0x0000}, context.Background(), nil},
+		{"the node's own read", scopeServer{cluster: 0x0065, attr: 0x0000}, contract.WithSubject(context.Background(), contract.InternalSubject()), nil},
 	} {
 		var a uint32
 		switch s := c.srv.(type) {

@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/cover"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
@@ -92,7 +94,7 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, a := range []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercentage} {
-		if _, ok := srv.MatterRead(context.Background(), a); ok || slices.Contains(srv.MatterDescribe().Attributes, a) {
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); ok || slices.Contains(srv.MatterDescribe().Attributes, a) {
 			t.Errorf("attribute 0x%04X served", a)
 		}
 	}
@@ -102,14 +104,14 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 	if !slices.Contains(srv.MatterDescribe().AcceptedCommands, wcdef.CmdGoToLiftPercentage) {
 		t.Error("GoToLiftPercentage not accepted")
 	}
-	if st, _ := srv.MatterRead(context.Background(), wcdef.AttrConfigStatus); st.(uint8)&(1<<3) != 0 {
+	if st, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrConfigStatus); st.(uint8)&(1<<3) != 0 {
 		t.Errorf("ConfigStatus 0x%02X names LiftPositionAware", st)
 	}
 	status := func() uint8 {
-		v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrOperationalStatus)
 		return v.(uint8)
 	}
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, c := range []struct {
 		cmd  datatype.CommandID
 		want uint8
@@ -152,21 +154,21 @@ func TestGoToLiftPercentageTakesTheGeneratedRequest(t *testing.T) {
 	t.Parallel()
 	srv := cover.NewWindowCoveringServer(cover.Config{})
 	for _, req := range []any{wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 2500}, &wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 2500}} {
-		if _, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, req); err != nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, req); err != nil {
 			t.Fatalf("GoToLiftPercentage(%T): %v", req, err)
 		}
-		if v, _ := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(2500) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(2500) {
 			t.Errorf("TargetPositionLiftPercent100ths = %v, want 2500", v)
 		}
 	}
-	if _, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, (*wcdef.GoToLiftPercentageRequest)(nil)); err == nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, (*wcdef.GoToLiftPercentageRequest)(nil)); err == nil {
 		t.Error("GoToLiftPercentage(nil) accepted")
 	}
 	for attr, want := range map[uint32]im.StatusCode{
 		uint32(wcdef.AttrType):                          im.StatusUnsupportedWrite,
 		uint32(wcdef.AttrCurrentPositionTiltPercentage): im.StatusUnsupportedAttribute,
 	} {
-		_, err := srv.MatterWrite(context.Background(), datatype.AttributeID(attr), uint8(0))
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr), uint8(0))
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != want {
 			t.Errorf("write 0x%04X: %v, want status 0x%02X", attr, err, want)
 		}

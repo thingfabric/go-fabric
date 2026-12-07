@@ -79,7 +79,7 @@ func newMoverServer(t *testing.T, m *recordingMover, initial uint16) *cover.Wind
 
 func readU16(t *testing.T, srv *cover.WindowCoveringServer, attrID datatype.AttributeID) uint16 {
 	t.Helper()
-	v, ok := srv.MatterRead(context.Background(), attrID)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("MatterRead(0x%04X): ok=false", attrID)
 	}
@@ -96,7 +96,7 @@ func TestMoverGetsOneGoToPerCommand(t *testing.T) {
 	t.Parallel()
 	m := &recordingMover{}
 	srv := newMoverServer(t, m, 5000)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, step := range []struct {
 		cmd    datatype.CommandID
 		fields any
@@ -132,7 +132,7 @@ func TestMoverStopSetsTargetToCurrent(t *testing.T) {
 	t.Parallel()
 	m := &recordingMover{}
 	srv := newMoverServer(t, m, 2000)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, wcdef.CmdDownOrClose, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestMoverErrorAnswersFailureAndRestoresTheTarget(t *testing.T) {
 	t.Parallel()
 	m := &recordingMover{err: errors.New("device unreachable")}
 	srv := newMoverServer(t, m, 6000)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmd := range []datatype.CommandID{wcdef.CmdUpOrOpen, wcdef.CmdStopMotion} {
 		_, err := srv.MatterInvoke(ctx, cmd, nil)
 		var sc im.StatusCodeError
@@ -203,10 +203,10 @@ func TestInboundSettersReportWithoutTheMover(t *testing.T) {
 	if got := readU16(t, srv, wcdef.AttrCurrentPositionLiftPercent100ths); got != 10000 {
 		t.Errorf("current %d, want 10000", got)
 	}
-	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercentage); v != uint8(100) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionLiftPercentage); v != uint8(100) {
 		t.Errorf("CurrentPositionLiftPercentage %v, want 100", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != uint8(0b0000_1010) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrOperationalStatus); v != uint8(0b0000_1010) {
 		t.Errorf("OperationalStatus %v, want 0x0A", v)
 	}
 	if n := len(m.recorded()); n != 0 {
@@ -231,7 +231,7 @@ func TestMoverMayReportFromInsideGoTo(t *testing.T) {
 	m.mu.Lock()
 	m.srv = srv
 	m.mu.Unlock()
-	if _, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 7000}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 7000}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readU16(t, srv, wcdef.AttrCurrentPositionLiftPercent100ths); got != 7000 {
@@ -256,11 +256,11 @@ func TestMoverPathRefusesWhatTheServerRefuses(t *testing.T) {
 	t.Parallel()
 	m := &recordingMover{}
 	srv := newMoverServer(t, m, 0)
-	if _, err := srv.MatterInvoke(context.Background(), 0x7F, nil); err == nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x7F, nil); err == nil {
 		t.Error("unknown command accepted")
 	}
 	srv.SetOperationalStatus(0xC5)
-	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != uint8(0x05) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrOperationalStatus); v != uint8(0x05) {
 		t.Errorf("OperationalStatus %v, want 0x05", v)
 	}
 	if n := len(m.recorded()); n != 0 {
@@ -276,7 +276,7 @@ func TestMoverStatusErrorPassesThrough(t *testing.T) {
 	m := &recordingMover{err: spec.Errorf(im.StatusBusy, "motor busy")}
 	srv := newMoverServer(t, m, 3000)
 	for _, cmd := range []datatype.CommandID{wcdef.CmdDownOrClose, wcdef.CmdStopMotion} {
-		_, err := srv.MatterInvoke(context.Background(), cmd, nil)
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, nil)
 		var sc im.StatusCodeError
 		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusBusy {
 			t.Errorf("command 0x%02X: error %v, want BUSY", cmd, err)

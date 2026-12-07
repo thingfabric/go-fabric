@@ -8,6 +8,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -47,7 +49,7 @@ func TestThermostatDeclaresSuggestions(t *testing.T) {
 		t.Errorf("MaxThermostatSuggestions %d, want %d", got, limit)
 	}
 	add := func() (any, error) {
-		return srv.Underlying().MatterInvoke(context.Background(), thermostatdef.CmdAddThermostatSuggestion,
+		return srv.Underlying().MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), thermostatdef.CmdAddThermostatSuggestion,
 			thermostatdef.AddThermostatSuggestionRequest{PresetHandle: handle, EffectiveTime: spec.Nullable[uint32]{Null: true}, ExpirationInMinutes: 30})
 	}
 	if _, err := add(); specserver.StatusOf(err) != im.StatusInvalidInState {

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -20,7 +22,7 @@ import (
 // noResponseInvoker answers every command with im.NoResponse.
 type noResponseInvoker struct{ im.Dispatcher }
 
-func (noResponseInvoker) Invoke(_ context.Context, p im.ConcreteCommandPath, _ any) im.InvokeResult {
+func (noResponseInvoker) Invoke(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
 	return im.InvokeResult{Path: p, Status: im.StatusSuccess, Response: im.NoResponse{}}
 }
 
@@ -28,7 +30,7 @@ func (noResponseInvoker) Invoke(_ context.Context, p im.ConcreteCommandPath, _ a
 // endpoints 0 and 1 and answers each with im.NoResponse.
 type wildcardNoResponseInvoker struct{ noResponseInvoker }
 
-func (wildcardNoResponseInvoker) InvokeAuthorized(_ context.Context, p im.ConcreteCommandPath, _ any, _ im.CommandAuthorizer) []im.InvokeResult {
+func (wildcardNoResponseInvoker) InvokeAuthorized(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any, _ im.CommandAuthorizer) []im.InvokeResult {
 	out := make([]im.InvokeResult, 0, 2)
 	for _, ep := range []uint16{0, 1} {
 		q := p
@@ -59,7 +61,8 @@ func TestInvokeAnsweredWithNothingSendsNoResponse(t *testing.T) {
 					Endpoint: 0, Cluster: 0x0031, Command: 0x06, HasEndpoint: !tc.wildcard, HasCluster: true, HasCommand: true,
 				}}}}
 				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: 0x31, Initiator: true}
-				if err := b.dispatchInvokeRequest(im.WithAuthModePASE(context.Background()), peerAddr, &message.Header{MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: 0x1234}, proto, wildcardNoResponseInvoker{}, req); err != nil {
+				attachPASETestPeer(t, b)
+				if err := b.dispatchInvokeRequest(context.Background(), peerAddr, &message.Header{SessionID: paseTestSessionID, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: 0x1234}, proto, wildcardNoResponseInvoker{}, req); err != nil {
 					t.Fatal(err)
 				}
 				buf := make([]byte, 1500)
@@ -76,11 +79,12 @@ func TestInvokeAnsweredWithNothingSendsNoResponse(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					_, hl, err := message.UnmarshalHeader(buf[:n])
+					got := openTestReplyFor(t, b, buf[:n])
+					_, hl, err := message.UnmarshalHeader(got)
 					if err != nil {
 						t.Fatal(err)
 					}
-					p, pl, err := message.UnmarshalProtocolHeader(buf[hl:n])
+					p, pl, err := message.UnmarshalProtocolHeader(got[hl:])
 					if err != nil || p.ProtocolID != im.InteractionModelProtocolID {
 						continue
 					}
@@ -90,7 +94,7 @@ func TestInvokeAnsweredWithNothingSendsNoResponse(t *testing.T) {
 					if p.Opcode != im.OpcodeInvokeResponse {
 						t.Fatalf("wildcard: IM opcode 0x%02X, want InvokeResponse", p.Opcode)
 					}
-					resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(buf[hl+pl:n]), nil)
+					resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(got[hl+pl:]), nil)
 					if err != nil {
 						t.Fatal(err)
 					}

@@ -214,7 +214,7 @@ func (s *ScenesManagement) captureValues() []SceneClusterValues {
 		}
 		cv := SceneClusterValues{ClusterID: srv.MatterDescribe().ID}
 		for _, a := range attrs {
-			raw, ok := srv.MatterRead(context.Background(), a.id)
+			raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a.id)
 			if !ok {
 				continue
 			}

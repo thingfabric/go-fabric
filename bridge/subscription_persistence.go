@@ -297,7 +297,7 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 		return
 	}
 	target, ok := raw.(subTarget)
-	if !ok || target.pase || target.fabricIndex == 0 || target.fabricIndex == endpoint.FabricIndexUnresolvable || target.subjectNodeID == 0 {
+	if !ok || target.subject.IsPASE() || target.subject.Fabric == 0 || target.subject.Fabric == endpoint.FabricIndexUnresolvable || target.subject.NodeID == 0 {
 		return
 	}
 	if b.resumption.disabled {
@@ -310,9 +310,9 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 	if err != nil {
 		return
 	}
-	rec := sub.PeerSubscription(target.fabricFiltered)
-	rec.FabricIndex = target.fabricIndex
-	rec.PeerNodeID = target.subjectNodeID
+	rec := sub.PeerSubscription(target.subject.FabricFiltered)
+	rec.FabricIndex = target.subject.Fabric
+	rec.PeerNodeID = target.subject.NodeID
 	payload, err := subscription.MarshalPeerSubscription(rec)
 	if err != nil {
 		b.logger.Warn("matter.subscription.persist.encode", slog.Any("err", err))

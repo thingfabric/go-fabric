@@ -6,6 +6,8 @@ package jointfabric
 import (
 	"context"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -36,12 +38,13 @@ func handler[T any](name string, run func(ctx context.Context, req T) error) spe
 // fabric, or of any fabric while none is recorded, UNSUPPORTED_ACCESS
 // before the command runs (owner decision 129, R2-P6-sec-1103; ahead of
 // connectedhomeip, whose joint-fabric-datastore-server.cpp asks no
-// accessing fabric). A call with no request behind it — the host's — is
-// not fenced.
+// accessing fabric). The node's own call — the host's, under
+// [contract.InternalSubject] — is not fenced; a call whose subject was
+// never stated is.
 func (d *Datastore) anchorOnly(h specserver.CommandHandler) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
-		if _, fabric, request := im.LookupFabricFilter(ctx); request && !d.admits(ctx, fabric) {
-			return nil, spec.Errorf(im.StatusUnsupportedAccess, "JointFabricDatastore: fabric %d is not the anchor fabric", fabric)
+		if s := contract.SubjectOf(ctx); !s.IsInternal() && !d.admits(ctx, s.Fabric) {
+			return nil, spec.Errorf(im.StatusUnsupportedAccess, "JointFabricDatastore: fabric %d is not the anchor fabric", s.Fabric)
 		}
 		return h(ctx, fields)
 	}

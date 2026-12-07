@@ -134,7 +134,8 @@ func (e *EcosystemInformation) readPlain(attrID datatype.AttributeID) (any, bool
 
 // readScoped is MatterRead's read by its reader.
 func (e *EcosystemInformation) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabric, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	filtered, fabric, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
 	if !request {
 		return e.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}

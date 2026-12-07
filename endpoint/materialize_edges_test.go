@@ -61,10 +61,10 @@ func TestBridgedBasicInformationVendorAndProductIDs(t *testing.T) {
 	} {
 		ep := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, BridgeVendorID: tc.vendor, BridgeProductID: tc.product}
 		b := bridgedInfoOf(t, ep)
-		if v, _ := b.MatterRead(context.Background(), 0x0002); v != tc.wantVendor { // VendorID
+		if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); v != tc.wantVendor { // VendorID
 			t.Errorf("%s: VendorID = %v, want %#x", tc.name, v, tc.wantVendor)
 		}
-		if v, _ := b.MatterRead(context.Background(), 0x0004); v != tc.wantPr { // ProductID
+		if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); v != tc.wantPr { // ProductID
 			t.Errorf("%s: ProductID = %v, want %#x", tc.name, v, tc.wantPr)
 		}
 	}
@@ -76,11 +76,11 @@ func TestDescriptorTagListOnlyWithTags(t *testing.T) {
 	t.Parallel()
 	const tagListBit = uint32(1)
 	untagged := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}}
-	if v, _ := descriptorOf(t, untagged).MatterRead(context.Background(), 0xFFFC); v.(uint32)&tagListBit != 0 {
+	if v, _ := descriptorOf(t, untagged).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&tagListBit != 0 {
 		t.Errorf("FeatureMap of an untagged endpoint = %v, want TagList off", v)
 	}
 	tagged := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, Tags: []descdef.Semtag{{NamespaceId: 7, Tag: 1}}}
-	if v, _ := descriptorOf(t, tagged).MatterRead(context.Background(), 0xFFFC); v.(uint32)&tagListBit == 0 {
+	if v, _ := descriptorOf(t, tagged).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&tagListBit == 0 {
 		t.Errorf("FeatureMap of a tagged endpoint = %v, want TagList on", v)
 	}
 }
@@ -92,7 +92,7 @@ func TestServerListNamesEachClusterOnce(t *testing.T) {
 	ep := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{
 		fakeServer{id: 0x0003}, fakeServer{id: 0x0006},
 	}}}
-	v, _ := descriptorOf(t, ep).MatterRead(context.Background(), 0x0001) // ServerList
+	v, _ := descriptorOf(t, ep).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // ServerList
 	ids, _ := v.([]datatype.ClusterID)
 	seen := map[datatype.ClusterID]bool{}
 	for _, id := range ids {
@@ -139,7 +139,7 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 	if scenes == nil {
 		t.Fatal("no stack ScenesManagement server")
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	if _, err := scenes.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 	}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	path := im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: true, Cluster: 0x0102, HasCluster: true, Command: 0x00, HasCommand: true}
-	if res := d.InvokeAuthorized(ctx, path, nil, nil); len(res) != 1 || res[0].Status != im.StatusSuccess {
+	if res := d.InvokeAuthorized(ctx, contract.SubjectOf(ctx), path, nil, nil); len(res) != 1 || res[0].Status != im.StatusSuccess {
 		t.Fatalf("results %+v", res)
 	}
 	if !valid() {
@@ -195,7 +195,7 @@ func TestScenesOfAGroupNeedTheGroupKeyMapping(t *testing.T) {
 	if scenes == nil {
 		t.Fatal("no stack ScenesManagement server")
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	for _, tc := range []struct {
 		group datatype.GroupID
 		want  im.StatusCode

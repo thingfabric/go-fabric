@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
@@ -23,7 +25,7 @@ func TestBinding_EndpointAndClusterZeroArePresent(t *testing.T) {
 	b := sourcedBinding()
 	node, endpoint, cluster := datatype.NodeID(0x11), datatype.EndpointNumber(0), datatype.ClusterID(0)
 	write := []bindingdef.TargetStruct{{Node: &node, Endpoint: &endpoint, Cluster: &cluster, FabricIndex: 1}}
-	if _, err := b.MatterWrite(context.Background(), bindingdef.AttrBinding, write); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), bindingdef.AttrBinding, write); err != nil {
 		t.Fatal(err)
 	}
 	e := coreEntries(b)

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tnddef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -59,7 +61,7 @@ func TestThreadBorderRouterDeclaresTheThreadbrServers(t *testing.T) {
 	if _, ok := d.ThreadNetworkDiagnostics().Underlying().(*threadbr.DiagnosticsServer); !ok {
 		t.Fatalf("ThreadNetworkDiagnostics is %T", d.ThreadNetworkDiagnostics().Underlying())
 	}
-	if fm, _ := d.ThreadNetworkDiagnostics().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap); fm != uint32(threadbr.DiagnosticsFeatures) {
+	if fm, _ := d.ThreadNetworkDiagnostics().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(threadbr.DiagnosticsFeatures) {
 		t.Errorf("diagnostics FeatureMap %v", fm)
 	}
 

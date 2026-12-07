@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -26,7 +28,7 @@ func TestBinding_ClusterID(t *testing.T) {
 func TestBinding_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	v, ok := b.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -38,7 +40,7 @@ func TestBinding_ClusterRevision(t *testing.T) {
 func TestBinding_ReadInitiallyEmpty(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	v, ok := b.MatterRead(context.Background(), 0x0000)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("Binding attr: ok=false")
 	}
@@ -51,7 +53,7 @@ func TestBinding_ReadInitiallyEmpty(t *testing.T) {
 func TestBinding_WriteSetsList(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	targets := []core.TargetStruct{
 		{Node: 1, Endpoint: 2, Cluster: 0x0006, FabricIndex: 1},
 		{Node: 3, Group: 4, FabricIndex: 1},
@@ -59,7 +61,7 @@ func TestBinding_WriteSetsList(t *testing.T) {
 	if _, err := b.MatterWrite(ctx, 0x0000, targets); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}
-	v, ok := b.MatterRead(context.Background(), 0x0000)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("read after write: ok=false")
 	}
@@ -75,7 +77,7 @@ func TestBinding_WriteSetsList(t *testing.T) {
 func TestBinding_WriteWrongType(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	_, err := b.MatterWrite(context.Background(), 0x0000, "not-a-slice")
+	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, "not-a-slice")
 	if specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Fatalf("Binding of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
@@ -84,7 +86,7 @@ func TestBinding_WriteWrongType(t *testing.T) {
 func TestBinding_WriteUnknownAttribute(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	_, err := b.MatterWrite(context.Background(), 0xBEEF, []core.TargetStruct{})
+	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xBEEF, []core.TargetStruct{})
 	if specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
 		t.Fatalf("unknown attribute: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
 	}
@@ -93,15 +95,15 @@ func TestBinding_WriteUnknownAttribute(t *testing.T) {
 func TestBinding_ReadReturnsDefensiveCopy(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	targets := []core.TargetStruct{{Node: 99, FabricIndex: 1}}
 	if _, err := b.MatterWrite(ctx, 0x0000, targets); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}
-	v1, _ := b.MatterRead(context.Background(), 0x0000)
+	v1, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	list1 := v1.([]core.TargetStruct)
 	list1[0].Node = 0xDEAD
-	v2, _ := b.MatterRead(context.Background(), 0x0000)
+	v2, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	list2 := v2.([]core.TargetStruct)
 	if list2[0].Node == 0xDEAD {
 		t.Fatal("mutation of returned slice affected internal state")
@@ -111,7 +113,7 @@ func TestBinding_ReadReturnsDefensiveCopy(t *testing.T) {
 func TestBinding_InvokeReturnsError(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x00, 0x01} {
 		_, err := b.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
@@ -123,8 +125,7 @@ func TestBinding_InvokeReturnsError(t *testing.T) {
 func TestBinding_ConcurrentReadWrite(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	const goroutines = 20
 	var wg sync.WaitGroup
 	wg.Add(goroutines * 2)
@@ -137,7 +138,7 @@ func TestBinding_ConcurrentReadWrite(t *testing.T) {
 		}(i)
 		go func() {
 			defer wg.Done()
-			_, _ = b.MatterRead(context.Background(), 0x0000)
+			_, _ = b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 		}()
 	}
 	wg.Wait()

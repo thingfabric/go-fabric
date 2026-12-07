@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 )
@@ -33,7 +35,7 @@ func TestZeroPowerSettingStartsAtTheMaximum(t *testing.T) {
 			t.Errorf("%s: %v", tc.name, err)
 			continue
 		}
-		if v, _ := srv.MatterRead(context.Background(), mwo.AttrPowerSetting); v != tc.want {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.AttrPowerSetting); v != tc.want {
 			t.Errorf("%s: PowerSetting %v, want %d", tc.name, v, tc.want)
 		}
 	}

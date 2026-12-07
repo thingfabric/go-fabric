@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -94,27 +96,27 @@ func TestMoveToTakesTheGeneratedRequest(t *testing.T) {
 	h := &recordingHandlers{}
 	srv := ready(closure.NewControlServer(h.config()))
 	vent := closuredef.TargetPositionMoveToVentilationPosition
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &vent}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &vent}); err != nil {
 		t.Fatalf("MoveTo: %v", err)
 	}
 	if got := h.moved; len(got) != 1 || got[0] != closuredef.TargetPositionMoveToVentilationPosition {
 		t.Errorf("Mover got %v, want [MoveToVentilationPosition]", got)
 	}
 	ped := closuredef.TargetPositionMoveToPedestrianPosition
-	_, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, &closuredef.MoveToRequest{Position: &ped})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, &closuredef.MoveToRequest{Position: &ped})
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusConstraintError {
 		t.Errorf("MoveTo Pedestrian without PD: %v, want CONSTRAINT_ERROR", err)
 	}
 	undefined := closuredef.TargetPositionEnum(9)
-	_, err = srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &undefined})
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &undefined})
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusConstraintError {
 		t.Errorf("MoveTo position 9: %v, want CONSTRAINT_ERROR", err)
 	}
-	_, err = srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{})
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{})
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
 		t.Errorf("MoveTo with no field: %v, want INVALID_COMMAND", err)
 	}
-	_, err = srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, (*closuredef.MoveToRequest)(nil))
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, (*closuredef.MoveToRequest)(nil))
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
 		t.Errorf("MoveTo nil: %v, want INVALID_COMMAND", err)
 	}

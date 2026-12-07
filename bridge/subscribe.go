@@ -308,7 +308,7 @@ func (b *Bridge) releaseSubscriptionRouting(subID uint32) {
 // SourceNodeID on the original SubscribeRequest header — the bridge
 // echoes it as DestNodeID in every outbound report (Matter §4.4.1.2).
 // sessionID is the secure session under which the reports travel,
-// AES-CCM-sealed via [channel.Session] — a CASE or a PASE one ([subTarget.pase]
+// AES-CCM-sealed via [channel.Session] — a CASE or a PASE one ([subTarget.subject]
 // tells them apart). Session 0 is the unsecured session, which carries no
 // IM ([Bridge.resolveSessionPASE]); review II, R2-P6-doc-0515.
 type subTarget struct {
@@ -324,16 +324,12 @@ type subTarget struct {
 	// read (Matter §8.5 / §9.10; matter.js ServerSubscription re-applies
 	// the read-response authority on every update). Without these the
 	// engine tick would ship attribute/event data the subject is no
-	// longer (or never was) permitted to see. fabricIndex==0 means PASE.
-	fabricIndex    datatype.FabricIndex
-	subjectNodeID  datatype.NodeID
-	subjectCATs    []uint32
-	fabricFiltered bool
-	// pase records that the subscription was established over a PASE
-	// session, so ongoing reports keep the commissioning channel's
-	// implicit Administer grant even after AddNOC adopted the session
-	// onto a fabric and fabricIndex stopped being 0.
-	pase bool
+	// longer (or never was) permitted to see. A subscription established
+	// over a PASE session keeps the PASE auth mode, so ongoing reports keep
+	// the commissioning channel's implicit Administer grant even after
+	// AddNOC adopted the session onto a fabric. The zero subject is refused
+	// every report.
+	subject contract.Subject
 
 	// hasAck / ackCounter piggyback an acknowledgement on the next
 	// message sent for this target. Set only per chunk by the priming
@@ -385,16 +381,13 @@ func (b *Bridge) subscriptionTargetOf(sub *subscription.Subscription) (subTarget
 // the plain event read (receive_dispatch), the Subscribe-Initial priming report
 // (subscribe_dispatch), and the ongoing event fan-out (authorizedEventReports)
 // so all three enforce identical event authorization.
-func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, fabricIndex datatype.FabricIndex, pase bool, subjectNodeID datatype.NodeID, subjectCATs []uint32) im.EventReadAuthorizer {
+func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, subject contract.Subject) im.EventReadAuthorizer {
 	checker, _ := dispatcher.(im.ACLChecker)
 	paths, _ := dispatcher.(im.EventPathChecker)
 	return im.EventReadAuthorizer{
-		Checker:       checker,
-		Paths:         paths,
-		FabricIndex:   fabricIndex,
-		PASE:          pase,
-		SubjectNodeID: subjectNodeID,
-		SubjectCATs:   subjectCATs,
+		Checker: checker,
+		Paths:   paths,
+		Subject: subject,
 	}
 }
 
@@ -410,7 +403,7 @@ func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, fabricIndex datat
 // fabric: path-ACL alone does not stop cross-fabric disclosure of such a
 // record. Closes the event half of the subscribe-path ACL bypass.
 func (b *Bridge) authorizedEventReports(ctx context.Context, target subTarget, events []im.EventReport) []im.EventReport {
-	auth := b.eventReadAuthorizer(b.Dispatcher(), target.fabricIndex, target.pase, target.subjectNodeID, target.subjectCATs)
+	auth := b.eventReadAuthorizer(b.Dispatcher(), target.subject)
 	return im.AuthorizeEventReports(ctx, auth, events)
 }
 
@@ -590,13 +583,13 @@ func (b *Bridge) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datat
 }
 
 // readAuthorizedResults runs dispatcher.Read for path and returns only
-// the results the requesting subject (carried in ctx via
-// [im.WithFabricFilter] / [im.WithSubject] / [im.WithAuthModePASE]) is
-// authorized to read, mirroring the per-result ACL gate in
-// [im.HandleReadRequest]. A PASE session — fabricIndex==0 before AddNOC,
-// [im.IsPASEFromContext] after it adopted the session onto the new fabric
-// — returns every result; a dispatcher without an [im.ACLChecker] returns
-// none to any other session, as it denies a Read (owner decision 136).
+// the results the requesting subject (carried in ctx,
+// [contract.SubjectOf]) is authorized to read, mirroring the per-result
+// ACL gate in [im.HandleReadRequest]. A PASE session — fabricIndex==0
+// before AddNOC, [contract.AuthModePASE] after it adopted the session
+// onto the new fabric — returns every result; the zero subject none;
+// a dispatcher without an [im.ACLChecker] returns none to any other
+// session, as it denies a Read (owner decision 136).
 //
 // This closes the subscribe-path ACL bypass: unlike HandleReadRequest,
 // the subscription read paths (initial + ongoing) call dispatcher.Read
@@ -610,7 +603,8 @@ func (b *Bridge) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datat
 func (b *Bridge) readAuthorizedResults(ctx context.Context, dispatcher im.Dispatcher, path im.ConcreteAttributePath) []im.ReadResult {
 	// A wildcard path's WildcardPathFlags skip their paths in the
 	// subscription's reports as in a read (AttributeReadResponse.ts:149-197).
-	results := im.ApplyWildcardPathFlags(im.WithElementQualities(ctx, specElementQualities{}), dispatcher, path, dispatcher.Read(ctx, path))
+	subject := contract.SubjectOf(ctx)
+	results := im.ApplyWildcardPathFlags(im.WithElementQualities(ctx, specElementQualities{}), dispatcher, subject, path, dispatcher.Read(ctx, subject, path))
 	allow := readResultAuthorizer(ctx, dispatcher)
 	if allow == nil {
 		return results
@@ -625,21 +619,22 @@ func (b *Bridge) readAuthorizedResults(ctx context.Context, dispatcher im.Dispat
 }
 
 // readResultAuthorizer is the gate [Bridge.readAuthorizedResults] applies
-// to each result, for the subject ctx carries: nil when every result
-// passes (PASE), else a func reporting whether the subject may read the
-// result's attribute — one that refuses every result for a dispatcher
-// without an [im.ACLChecker] (owner decision 136).
+// to each result, for the subject ctx carries ([contract.SubjectOf]): nil
+// when every result passes (PASE), else a func reporting whether the
+// subject may read the result's attribute — one that refuses every result
+// for a dispatcher without an [im.ACLChecker] (owner decision 136) and for
+// a subject that is no peer, the zero subject above all.
 func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im.ReadResult) bool {
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
-	if im.IsPASEFromContext(ctx) {
+	subject := contract.SubjectOf(ctx)
+	if subject.IsPASE() {
 		return nil // PASE — commissioning channel, implicit Administer
 	}
 	aclChecker, hasACL := dispatcher.(im.ACLChecker)
 	if !hasACL {
 		return func(im.ReadResult) bool { return false }
 	}
-	if !im.HasAccessingFabric(fabricIndex) {
-		// No accessing fabric and not PASE: no subject the ACL could grant
+	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
+		// No subject, or no accessing fabric and not PASE: no subject the ACL could grant
 		// anything to (matter.js FabricAccessControl.ts:189-191 keys the
 		// implicit grant on the PASE auth mode only; review 2026-11
 		// W2-sec-03). An index the bridge could not resolve
@@ -649,7 +644,6 @@ func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im
 		// R2-P0-rv-A08).
 		return func(im.ReadResult) bool { return false }
 	}
-	subjectNodeID, subjectCATs := im.SubjectFromContext(ctx)
 	privProvider, hasPriv := dispatcher.(im.AttributeReadPrivilegeProvider)
 	return func(rr im.ReadResult) bool {
 		var priv uint8 = 1 // View default
@@ -657,17 +651,8 @@ func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im
 			priv = privProvider.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
 		}
 		// A subject not permitted to read this attribute — drop.
-		return aclChecker.CheckACL(ctx, fabricIndex, subjectNodeID, subjectCATs, rr.Path.Endpoint, rr.Path.Cluster, priv).IsSuccess()
+		return aclChecker.CheckACL(ctx, subject, rr.Path.Endpoint, rr.Path.Cluster, priv).IsSuccess()
 	}
-}
-
-// withSessionAuthMode stamps the PASE auth mode on ctx when sessionID was
-// established over PASE ([Bridge.resolveSessionPASE]).
-func (b *Bridge) withSessionAuthMode(ctx context.Context, sessionID datatype.SessionID) context.Context {
-	if b.resolveSessionPASE(sessionID) {
-		return im.WithAuthModePASE(ctx)
-	}
-	return ctx
 }
 
 // withReadAuthority stamps on ctx the subject's read check
@@ -677,12 +662,14 @@ func (b *Bridge) withSessionAuthMode(ctx context.Context, sessionID datatype.Ses
 // drives no server read in its priming report or its reports, as a
 // Read's subject drives none since R2-P6-bound-0405 (decision 162;
 // review II, wave 3, the gate's hand-over). The per-result filter stays
-// the gate of what is reported. A PASE session gets no stamp — nothing is
-// checked for it; a dispatcher without an [im.ACLChecker] and a session
-// without an accessing fabric get one that refuses every location, as the
-// filter refuses every result.
+// the gate of what is reported. The subject is the one ctx carries
+// ([contract.SubjectOf]). A PASE session gets no stamp — nothing is
+// checked for it; a dispatcher without an [im.ACLChecker], a subject that
+// is no peer and a session without an accessing fabric get one that
+// refuses every location, as the filter refuses every result.
 func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Context {
-	if im.IsPASEFromContext(ctx) {
+	subject := contract.SubjectOf(ctx)
+	if subject.IsPASE() {
 		return ctx
 	}
 	refuse := func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
@@ -692,14 +679,12 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 	if !hasACL {
 		return im.WithAuthority(ctx, refuse)
 	}
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
-	if !im.HasAccessingFabric(fabricIndex) {
+	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		return im.WithAuthority(ctx, refuse)
 	}
-	subjectNodeID, subjectCATs := im.SubjectFromContext(ctx)
 	base := ctx
 	return im.WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) im.StatusCode {
-		return aclChecker.CheckACL(base, fabricIndex, subjectNodeID, subjectCATs, endpoint, clusterID, privilege)
+		return aclChecker.CheckACL(base, subject, endpoint, clusterID, privilege)
 	})
 }
 
@@ -774,7 +759,7 @@ func (b *Bridge) endIfSubjectReadsNothing(ctx context.Context, dispatcher im.Dis
 	if b.logger != nil {
 		b.logger.Info("matter.subscribe.subject_reads_nothing",
 			slog.Int("subscription_id", int(sub.ID)),
-			slog.Int("fabric_index", int(target.fabricIndex)))
+			slog.Int("fabric_index", int(target.subject.Fabric)))
 	}
 	return true
 }
@@ -819,17 +804,17 @@ type subjectAccess struct {
 // subscription alone.
 func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatcher, target subTarget, sub *subscription.Subscription) bool {
 	checker, hasACL := dispatcher.(im.ACLChecker)
-	if target.pase || !hasACL || !im.HasAccessingFabric(target.fabricIndex) {
+	if target.subject.IsPASE() || !hasACL || !target.subject.IsPeer() || !im.HasAccessingFabric(target.subject.Fabric) {
 		return false
 	}
 	b.mu.RLock()
 	lister := b.aclLister
 	gen := b.servedGen
 	b.mu.RUnlock()
-	if lister == nil || b.aclWriteInProgress(target.fabricIndex) {
+	if lister == nil || b.aclWriteInProgress(target.subject.Fabric) {
 		return false
 	}
-	entries, err := lister.ListACL(ctx, target.fabricIndex)
+	entries, err := lister.ListACL(ctx, target.subject.Fabric)
 	if err != nil {
 		return false
 	}
@@ -850,7 +835,7 @@ func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatch
 	if st.passed && st.passedGen == gen && reflect.DeepEqual(st.passedACL, entries) {
 		return false
 	}
-	refused, served := b.subjectRefusedEveryPath(withPinnedACL(ctx, target.fabricIndex, entries), checker, dispatcher, target, sub)
+	refused, served := b.subjectRefusedEveryPath(withPinnedACL(ctx, target.subject.Fabric, entries), checker, dispatcher, target, sub)
 	if ctx.Err() != nil {
 		return false
 	}
@@ -859,7 +844,7 @@ func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatch
 		st.refused, st.refusedACL = false, nil
 		return false
 	}
-	if st.refused && st.refusedServed == served && reflect.DeepEqual(st.refusedACL, entries) && !b.aclWriteInProgress(target.fabricIndex) {
+	if st.refused && st.refusedServed == served && reflect.DeepEqual(st.refusedACL, entries) && !b.aclWriteInProgress(target.subject.Fabric) {
 		return true
 	}
 	st.passed, st.passedACL = false, nil
@@ -909,8 +894,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 		binary.BigEndian.PutUint32(rec[7:], detail)
 		digest.Write(rec[:])
 	}
-	readCtx := im.WithFabricFilter(ctx, target.fabricFiltered, target.fabricIndex)
-	readCtx = im.WithSubject(readCtx, target.subjectNodeID, target.subjectCATs)
+	readCtx := contract.WithSubject(ctx, target.subject)
 	granted, asked := false, false
 	attrCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) im.StatusCode {
 		asked = true
@@ -918,7 +902,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 			// The walk's answer is known; read nothing more.
 			return im.StatusUnsupportedAccess
 		}
-		st := checker.CheckACL(readCtx, target.fabricIndex, target.subjectNodeID, target.subjectCATs, endpoint, clusterID, privilege)
+		st := checker.CheckACL(readCtx, target.subject, endpoint, clusterID, privilege)
 		if st != im.StatusUnsupportedAccess {
 			granted = true
 			return st
@@ -927,7 +911,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 		refused = true
 		return st
 	})
-	exp := im.NewAttributeExpansion(im.WithElementQualities(attrCtx, specElementQualities{}), dispatcher, sub.AttributePaths)
+	exp := im.NewAttributeExpansion(im.WithElementQualities(attrCtx, specElementQualities{}), dispatcher, target.subject, sub.AttributePaths)
 	privProvider, hasPriv := dispatcher.(im.AttributeReadPrivilegeProvider)
 	for !granted {
 		_, rr, ok := exp.Next()
@@ -944,7 +928,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 		if hasPriv {
 			priv = privProvider.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
 		}
-		if checker.CheckACL(readCtx, target.fabricIndex, target.subjectNodeID, target.subjectCATs, rr.Path.Endpoint, rr.Path.Cluster, priv) != im.StatusUnsupportedAccess {
+		if checker.CheckACL(readCtx, target.subject, rr.Path.Endpoint, rr.Path.Cluster, priv) != im.StatusUnsupportedAccess {
 			return false, served
 		}
 		note('a', rr.Path.Endpoint, rr.Path.Cluster, uint32(rr.Path.Attribute))
@@ -953,7 +937,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 	if granted {
 		return false, served
 	}
-	auth := b.eventReadAuthorizer(dispatcher, target.fabricIndex, false, target.subjectNodeID, target.subjectCATs)
+	auth := b.eventReadAuthorizer(dispatcher, target.subject)
 	eventCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, _ uint8) im.StatusCode {
 		asked = true
 		if granted {
@@ -973,7 +957,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 			Cluster: p.Cluster, HasCluster: p.HasCluster,
 			Attribute: clusterRevisionAttributeID, HasAttribute: true,
 		}
-		for _, rr := range dispatcher.Read(eventCtx, probe) {
+		for _, rr := range dispatcher.Read(eventCtx, target.subject, probe) {
 			if granted {
 				return false, served
 			}
@@ -1055,12 +1039,7 @@ func (b *Bridge) subscriptionAttributeReports(ctx context.Context, dispatcher im
 	// keep receiving attributes it is not permitted to read (or another
 	// fabric's fabric-scoped rows). Mirrors the subCtx stamping the
 	// initial read applies in handleSubscribeRequest.
-	readCtx := im.WithFabricFilter(ctx, target.fabricFiltered, target.fabricIndex)
-	readCtx = im.WithSubject(readCtx, target.subjectNodeID, target.subjectCATs)
-	if target.pase {
-		readCtx = im.WithAuthModePASE(readCtx)
-	}
-	readCtx = withReadAuthority(readCtx, dispatcher)
+	readCtx := withReadAuthority(contract.WithSubject(ctx, target.subject), dispatcher)
 	var reports []im.AttributeReport
 	for _, path := range b.unskippedChangedPaths(readCtx, dispatcher, sub, paths) {
 		for _, rr := range b.readAuthorizedResults(readCtx, dispatcher, path) {
@@ -1664,8 +1643,6 @@ func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *messag
 	// Resolve the requesting fabric + subject the same way the initial
 	// read did (handleSubscribeRequest), so ongoing reports authorize
 	// against the exact identity that opened the subscription.
-	fabricIndex := b.resolveSessionFabric(requestHdr.SessionID)
-	subjectNodeID, subjectCATs := b.resolveSessionSubject(requestHdr.SessionID)
 	b.routing.subTargets.Store(subID, subTarget{
 		src:                 src,
 		hasPeerSourceNodeID: requestHdr.HasSourceNodeID,
@@ -1673,11 +1650,7 @@ func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *messag
 		exchangeID:          proto.ExchangeID,
 		sessionID:           requestHdr.SessionID,
 		peerInitiator:       proto.Initiator,
-		fabricIndex:         fabricIndex,
-		subjectNodeID:       subjectNodeID,
-		subjectCATs:         subjectCATs,
-		fabricFiltered:      fabricFiltered,
-		pase:                b.resolveSessionPASE(requestHdr.SessionID),
+		subject:             b.sessionSubject(requestHdr.SessionID, fabricFiltered),
 	})
 }
 
@@ -2161,15 +2134,11 @@ func (b *Bridge) subscribeWith(
 	// AccessControl.ACL) must project their lists accordingly.
 	// Mirrors matter.js InteractionServer.ts:startReadInteraction →
 	// OnlineContext.forFabricFilteredRead.
-	subFabricIndex := b.resolveSessionFabric(requestHdr.SessionID)
-	subSubjectNodeID, subSubjectCATs := b.resolveSessionSubject(requestHdr.SessionID)
-	subCtx := im.WithFabricFilter(ctx, req.FabricFiltered, subFabricIndex)
-	subCtx = im.WithSubject(subCtx, subSubjectNodeID, subSubjectCATs)
 	// A path naming a node is answered for this node's id on the
 	// session's fabric only (review II, R2-P2-alloc-07).
-	subLocalNodeID := b.localNodeIDFor(requestHdr.SessionID, subFabricIndex)
-	subCtx = im.WithLocalNodeID(subCtx, subLocalNodeID)
-	subCtx = withReadAuthority(b.withSessionAuthMode(subCtx, requestHdr.SessionID), dispatcher)
+	subSubject := b.sessionSubject(requestHdr.SessionID, req.FabricFiltered)
+	subFabricIndex, subSubjectNodeID, subLocalNodeID := subSubject.Fabric, subSubject.NodeID, subSubject.LocalNodeID
+	subCtx := withReadAuthority(contract.WithSubject(ctx, subSubject), dispatcher)
 
 	// A normal subscribe from this peer has begun: a re-establishment of
 	// its former subscriptions still in flight must leave it alone.
@@ -3243,7 +3212,7 @@ func (qp *quietPath) read() (attributeReading, bool) {
 		if srv == nil || srv.MatterDescribe().ID != qp.path.Cluster {
 			continue
 		}
-		v, ok := srv.MatterRead(context.Background(), qp.path.Attribute)
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), qp.path.Attribute)
 		if !ok {
 			return attributeReading{}, false
 		}
@@ -3453,7 +3422,7 @@ func (b *Bridge) localNodeIDFor(sessionID datatype.SessionID, fabricIndex dataty
 // resolveSessionPASE reports whether sessionID was established over
 // PASE, or false when the lookup does not implement
 // [SessionPASEResolver] or the session is unknown. The receive pipeline
-// stamps the answer via [im.WithAuthModePASE] so the IM ACL gates keep
+// carries the answer as [contract.AuthModePASE] so the IM ACL gates keep
 // the commissioning channel's implicit Administer grant after AddNOC
 // adopted the session onto the new fabric — matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:189-191 keys
@@ -3524,7 +3493,7 @@ func (e *booleanStateEvents) read() (value, ok bool) {
 			return s.ObservedStateValue()
 		}
 		if srv.MatterDescribe().ID == booleanstate.ClusterID {
-			v, ok := srv.MatterRead(context.Background(), 0x0000)
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 			bv, isBool := v.(bool)
 			return bv, ok && isBool
 		}
@@ -3680,7 +3649,7 @@ func (e *electricalEnergyEvents) read() (int64, bool) {
 		if !ok {
 			continue
 		}
-		v, _ := s.MatterRead(context.Background(), eemdef.AttrCumulativeEnergyImported)
+		v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), eemdef.AttrCumulativeEnergyImported)
 		m, isStruct := v.(eemdef.EnergyMeasurementStruct)
 		return m.Energy, isStruct
 	}
@@ -3808,7 +3777,7 @@ func (v *pathValues) read() map[im.ConcreteAttributePath]attributeReading {
 		if srv == nil {
 			continue
 		}
-		if val, ok := srv.MatterRead(context.Background(), p.Attribute); ok {
+		if val, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), p.Attribute); ok {
 			out[p] = readingOf(im.AttributeValue{Value: val})
 		}
 	}
@@ -3869,7 +3838,7 @@ func (b *Bridge) unskippedChangedPaths(ctx context.Context, dispatcher im.Dispat
 			continue
 		}
 		for _, sp := range sub.AttributePaths {
-			if subscribedPathCovers(sp, p) && !im.WildcardPathFlagsSkip(qctx, reads, sp, p) {
+			if subscribedPathCovers(sp, p) && !im.WildcardPathFlagsSkip(qctx, reads, contract.SubjectOf(ctx), sp, p) {
 				out = append(out, p)
 				break
 			}
@@ -3886,11 +3855,11 @@ type reportReads struct {
 	reads map[im.ConcreteAttributePath][]im.ReadResult
 }
 
-func (r *reportReads) Read(ctx context.Context, path im.ConcreteAttributePath) []im.ReadResult {
+func (r *reportReads) Read(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath) []im.ReadResult {
 	if res, ok := r.reads[path]; ok {
 		return res
 	}
-	res := r.Dispatcher.Read(ctx, path)
+	res := r.Dispatcher.Read(ctx, subject, path)
 	if r.reads == nil {
 		r.reads = make(map[im.ConcreteAttributePath][]im.ReadResult)
 	}

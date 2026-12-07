@@ -45,7 +45,7 @@ func TestSpecClientClustersReadBackInTheDescriptor(t *testing.T) {
 		t.Helper()
 		for _, srv := range ClusterServers(ep) {
 			if srv.MatterDescribe().ID == 0x001D {
-				v, _ := srv.MatterRead(context.Background(), 0x0002)
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 				l, _ := v.([]datatype.ClusterID)
 				return l
 			}

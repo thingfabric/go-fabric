@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -77,8 +76,8 @@ func TestAuxiliaryEventOfADeferredChangeNamesItsOwnNode(t *testing.T) {
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA, adminB = 0xA1, 0xB2
-	ctxA := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), adminA, nil)
-	ctxB := im.WithSubject(im.WithFabricFilter(context.Background(), false, 2), adminB, nil)
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
+	ctxB := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: adminB})
 	ac.BeginAuxiliaryBatch()
 	src.add(ctxB, 2, true)  // another source's change of fabric 2, deferred
 	src.add(ctxA, 1, false) // the batch's own change of fabric 1
@@ -108,7 +107,7 @@ func TestAuxiliaryChangeWithoutARequestKeepsTheBatchsNode(t *testing.T) {
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA = 0xA1
-	ctxA := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), adminA, nil)
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
 	ac.BeginAuxiliaryBatch()
 	src.add(ctxA, 1, true)                 // the command's own change
 	src.add(context.Background(), 1, true) // a retry's notification

@@ -8,8 +8,9 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -37,7 +38,7 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 	ctx := context.Background()
 	const f datatype.FabricIndex = 3
 	rows := []AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x1003}, FabricIndex: f}}
-	wctx := im.WithFabricFilter(ctx, true, f)
+	wctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})
 	setup := func(t *testing.T) (*AccessControl, *dropACLStore, *heardAttrs) {
 		t.Helper()
 		// Fabric 3 is listed but holds no rows at construction: unmarked.

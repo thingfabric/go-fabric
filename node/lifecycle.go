@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"slices"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -325,7 +327,7 @@ func tagsAndLabels(ep *endpoint.Endpoint) (tags []SemanticTag, labels []Label) {
 		}
 		switch srv.MatterDescribe().ID {
 		case descdef.ClusterID:
-			if v, ok := srv.MatterRead(context.Background(), descdef.AttrTagList); ok {
+			if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descdef.AttrTagList); ok {
 				spec.Assign(&tags, v)
 			}
 		case fixedlabeldef.ClusterID:

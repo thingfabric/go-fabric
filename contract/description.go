@@ -115,8 +115,8 @@ type ClusterDescription struct {
 	// — a datastore whose content is one fabric's, say. The dispatcher asks
 	// it as part of the access check of a read and of every subscription
 	// report, before [ClusterServer.MatterRead] runs, and only for a read a
-	// request is behind (ctx carries the accessing fabric,
-	// [AccessingFabric]; a local read without one is not asked).
+	// request is behind (ctx carries a peer's [Subject]; the node's own
+	// read, [InternalSubject], is not asked).
 	//
 	// A refusal is answered as the access control list's refusal is: a
 	// fully concrete path (endpoint, cluster and attribute named) is

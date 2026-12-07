@@ -25,6 +25,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
@@ -95,7 +97,7 @@ func (n *thermoNode) setAbs(t *testing.T, attr datatype.AttributeID, v int16) er
 func (n *thermoNode) want(t *testing.T, want map[uint32]int16) {
 	t.Helper()
 	for attr, v := range want {
-		if got, ok := n.srv.MatterRead(context.Background(), datatype.AttributeID(attr)); !ok || got != v {
+		if got, ok := n.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr)); !ok || got != v {
 			t.Errorf("attribute 0x%04X = %v, want %d", attr, got, v)
 		}
 	}
@@ -131,7 +133,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v, _ := srv.MatterRead(context.Background(), tdef.AttrMinSetpointDeadBand); v != int8(20) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrMinSetpointDeadBand); v != int8(20) {
 			t.Errorf("minSetpointDeadBand %v, want 20", v)
 		}
 	})
@@ -144,7 +146,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 			if slices.Contains(n.srv.MatterDescribe().Attributes, tdef.AttrThermostatRunningMode) {
 				t.Errorf("AttributeList %v includes ThermostatRunningMode (0x1E)", n.srv.MatterDescribe().Attributes)
 			}
-			if v, held := n.srv.MatterRead(context.Background(), tdef.AttrThermostatRunningMode); held {
+			if v, held := n.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatRunningMode); held {
 				t.Errorf("ThermostatRunningMode reads %v without Events", v)
 			}
 		})
@@ -152,7 +154,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 			cfg := thermo.DefaultThermostatConfig()
 			cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO | thermo.ThermostatFeatureTEVT
 			srv := mustNew(t, cfg)
-			if v, held := srv.MatterRead(context.Background(), tdef.AttrThermostatRunningMode); !held || v != uint8(tdef.ThermostatRunningModeOff) {
+			if v, held := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatRunningMode); !held || v != uint8(tdef.ThermostatRunningModeOff) {
 				t.Errorf("ThermostatRunningMode %v (held %v), want Off", v, held)
 			}
 		})
@@ -373,8 +375,8 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 			if err := n.set(t, maxCool, 1600); err != nil {
 				t.Fatal(err)
 			}
-			cool, _ := n.srv.MatterRead(context.Background(), occCool)
-			heat, _ := n.srv.MatterRead(context.Background(), occHeat)
+			cool, _ := n.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occCool)
+			heat, _ := n.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occHeat)
 			n.want(t, map[uint32]int16{uint32(maxCool): 1600})
 			if c, h := cool.(int16), heat.(int16); c > 1600 || c-h < 200 {
 				t.Errorf("occupied setpoints heat %d, cool %d: want cool <= 1600 and a 200 deadband", h, c)

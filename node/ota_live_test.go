@@ -23,6 +23,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/bdx"
@@ -286,7 +288,7 @@ func TestLiveOTAProvider(t *testing.T) {
 	if got := statuses.states(); !slices.Equal(got, want) {
 		t.Fatalf("provider states %v, want %v", got, want)
 	}
-	if v, _ := requestor.Root().BasicInformation.MatterRead(context.Background(), 0x0009); v != uint32(2) {
+	if v, _ := requestor.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
 		t.Errorf("requestor SoftwareVersion %v, want 2", v)
 	}
 	var transitions []otadef.UpdateStateEnum

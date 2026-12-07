@@ -335,7 +335,7 @@ type failingInvokerW625 struct {
 	kind string
 }
 
-func (d failingInvokerW625) Invoke(_ context.Context, p im.ConcreteCommandPath, _ any) im.InvokeResult {
+func (d failingInvokerW625) Invoke(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
 	resp := p
 	resp.Command = 0x80 + p.Command
 	if p.Command == 1 {
@@ -366,8 +366,9 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 				}
 				req := im.InvokeRequest{Invokes: []im.CommandInvocation{cmd(1, 7), cmd(2, 8)}}
 				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: datatype.ExchangeID(0x6270 + i), Initiator: true}
-				hdr := &message.Header{MessageCounter: datatype.MessageCounter(700 + i), HasSourceNodeID: true, SourceNodeID: 0x1234}
-				if err := b.dispatchInvokeRequest(im.WithAuthModePASE(context.Background()), peerAddr, hdr, proto, failingInvokerW625{kind: kind}, req); err != nil {
+				attachPASETestPeer(t, b)
+				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(700 + i), HasSourceNodeID: true, SourceNodeID: 0x1234}
+				if err := b.dispatchInvokeRequest(context.Background(), peerAddr, hdr, proto, failingInvokerW625{kind: kind}, req); err != nil {
 					t.Fatalf("dispatchInvokeRequest: %v", err)
 				}
 				buf := make([]byte, 1500)
@@ -377,18 +378,19 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 					if err != nil {
 						t.Fatalf("no InvokeResponse: %v", err)
 					}
-					_, hl, err := message.UnmarshalHeader(buf[:n])
+					got := openTestReplyFor(t, b, buf[:n])
+					_, hl, err := message.UnmarshalHeader(got)
 					if err != nil {
 						t.Fatal(err)
 					}
-					p, pl, err := message.UnmarshalProtocolHeader(buf[hl:n])
+					p, pl, err := message.UnmarshalProtocolHeader(got[hl:])
 					if err != nil || p.ProtocolID != im.InteractionModelProtocolID {
 						continue
 					}
 					if p.Opcode != im.OpcodeInvokeResponse {
 						t.Fatalf("IM opcode 0x%02X, want InvokeResponse", p.Opcode)
 					}
-					resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(buf[hl+pl:n]), nil)
+					resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(got[hl+pl:]), nil)
 					if err != nil {
 						t.Fatal(err)
 					}

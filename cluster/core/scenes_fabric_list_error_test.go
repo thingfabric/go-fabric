@@ -8,9 +8,10 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestFabricSceneInfoFailsOnAFabricListError (R2-C2-err-0455, decision
@@ -21,7 +22,7 @@ import (
 // that reads is served as before.
 func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 	t.Parallel()
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	failing, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       core.NewScenesState(nil),
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return nil, errors.New("store read fault") },

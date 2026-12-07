@@ -144,7 +144,7 @@ func TestScenesCaptureAndRecallLevelAndColor(t *testing.T) {
 	level := &sceneLevel{level: &lvl}
 	color := &sceneColor{mode: 2, mired: 300}
 	s, _ := scenesWith(t, &sceneOnOff{on: true}, level, color)
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	if r, _ := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("StoreScene: %+v", r)
 	}
@@ -191,7 +191,7 @@ type commandLevel struct {
 }
 
 func (s *commandLevel) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
-	return s.level.MatterRead(context.Background(), a)
+	return s.level.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a)
 }
 
 func (s *commandLevel) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -227,7 +227,7 @@ func TestScenesRecallDrivesAForeignLevelControlThroughMoveToLevel(t *testing.T) 
 		t.Fatal("commandLevel must not implement SceneValuesApplier")
 	}
 	s, _ := scenesWith(t, level)
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	if r, _ := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("StoreScene: %+v", r)
 	}
@@ -250,7 +250,7 @@ func TestScenesRecallDrivesAForeignLevelControlThroughMoveToLevel(t *testing.T) 
 func TestScenesRemoveAndCopy(t *testing.T) {
 	t.Parallel()
 	s, st := scenesWith(t, &sceneOnOff{on: true})
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	call := func(cmd datatype.CommandID, f any) any {
 		t.Helper()
 		r, err := s.MatterInvoke(ctx, cmd, f)
@@ -321,10 +321,10 @@ func TestScenesRemoveAndCopy(t *testing.T) {
 func TestScenesCommandGates(t *testing.T) {
 	t.Parallel()
 	s, _ := scenesWith(t)
-	if _, err := s.MatterInvoke(context.Background(), 0x01, scenesdef.ViewSceneRequest{}); scenesStatus(t, err) != im.StatusUnsupportedAccess {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x01, scenesdef.ViewSceneRequest{}); scenesStatus(t, err) != im.StatusUnsupportedAccess {
 		t.Errorf("without a fabric: %v", err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	for _, cmd := range []uint32{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x40} {
 		if _, err := s.MatterInvoke(ctx, datatype.CommandID(cmd), "wrong"); scenesStatus(t, err) != im.StatusInvalidCommand {
 			t.Errorf("command 0x%02X with wrong fields: %v", cmd, err)
@@ -375,7 +375,7 @@ func TestScenesRecallThroughTheServersApplier(t *testing.T) {
 	t.Parallel()
 	color := &sceneApplier{sceneColor: sceneColor{mode: 2, mired: 300}}
 	s, _ := scenesWith(t, color)
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1})
 	tt := uint32(1500)
 	if _, err := s.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 1, TransitionTime: new(spec.ValueOf(tt))}); err != nil {
@@ -400,8 +400,13 @@ func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 	t.Parallel()
 	light := &sceneOnOff{on: true}
 	s, _ := scenesWith(t, light)
-	unicast := im.WithFabricFilter(context.Background(), true, 1)
-	group := im.WithGroupSubject(unicast, im.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{1}})
+	unicast := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	group := contract.WithSubject(unicast, func() contract.Subject {
+		s := contract.SubjectOf(unicast)
+		s.AuthMode = contract.AuthModeGroup
+		s.Group = contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{1}}
+		return s
+	}())
 	if r, err := s.MatterInvoke(unicast, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); err != nil || r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("StoreScene on group 0 over unicast: %+v, %v", r, err)
 	}

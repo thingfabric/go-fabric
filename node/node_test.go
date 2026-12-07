@@ -461,7 +461,7 @@ func readAttr(t *testing.T, topo *endpoint.Topology, ep datatype.EndpointNumber,
 	}
 	for _, srv := range e.AttachedClusterServers() {
 		if srv.MatterDescribe().ID == cluster {
-			v, _ := srv.MatterRead(context.Background(), attr)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 			return v
 		}
 	}
@@ -537,7 +537,7 @@ func TestEmptyNodeLabelIsTheProductName(t *testing.T) {
 		t.Fatalf("Validate: %v", err)
 	}
 	n := newNode(t, cfg)
-	v, ok := n.Root().BasicInformation.MatterRead(context.Background(), 0x0005)
+	v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005)
 	if s, _ := v.(tlv.BoundedString); !ok || s.Value != cfg.BasicInformation.ProductName {
 		t.Errorf("NodeLabel (%#v, %v), want the ProductName %q", v, ok, cfg.BasicInformation.ProductName)
 	}
@@ -698,10 +698,10 @@ func TestLocales(t *testing.T) {
 				continue
 			}
 			found = true
-			if v, _ := srv.MatterRead(context.Background(), 0x0000); v != tc.active {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != tc.active {
 				t.Errorf("%s: ActiveLocale %v, want %s", name, v, tc.active)
 			}
-			if v, _ := srv.MatterRead(context.Background(), 0x0001); !slices.Equal(v.([]string), tc.supported) {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); !slices.Equal(v.([]string), tc.supported) {
 				t.Errorf("%s: SupportedLocales %v, want %v", name, v, tc.supported)
 			}
 		}
@@ -834,7 +834,7 @@ func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 	t.Parallel()
 	read := func(t *testing.T, n *node.Node) []mattercore.NetworkInterfaceStruct {
 		t.Helper()
-		v, ok := n.Root().GeneralDiagnostics.MatterRead(context.Background(), 0x0000)
+		v, ok := n.Root().GeneralDiagnostics.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 		if !ok {
 			t.Fatal("NetworkInterfaces is not served")
 		}

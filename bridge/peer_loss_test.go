@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -213,7 +215,7 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 		t.Fatal(err)
 	}
 	p.reportSub = sub.ID
-	p.target = subTarget{src: peerAddr, sessionID: p.reportSID, fabricIndex: resumeFabricIndex, subjectNodeID: datatype.NodeID(resumeCtrlNode)}
+	p.target = subTarget{src: peerAddr, sessionID: p.reportSID, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)}}
 	dev.br.routing.subTargets.Store(sub.ID, p.target)
 	dev.br.mu.RLock()
 	p.outbound = dev.br.outboundReliable

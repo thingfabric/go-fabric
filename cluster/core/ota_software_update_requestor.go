@@ -499,7 +499,8 @@ func (r *OTASoftwareUpdateRequestor) readPlain(attrID datatype.AttributeID) (any
 // entries, an unfiltered one every fabric's (ProviderLocation has no
 // fabric-sensitive field).
 func (r *OTASoftwareUpdateRequestor) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabric, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	filtered, fabric, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
 	if !request {
 		return r.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
@@ -579,7 +580,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 		_, err := r.ValidateWrite(attrID, value, nil)
 		return nil, refusedWrite{sentinel: fmt.Errorf("core: OtaSoftwareUpdateRequestor attribute 0x%04X is not writable", attrID), status: err}
 	}
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric := contract.SubjectOf(ctx).Fabric
 	if fabric == 0 {
 		return nil, otaStatusError{im.StatusUnsupportedAccess, "DefaultOTAProviders written without an accessing fabric"}
 	}
@@ -689,7 +690,7 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 	if !ok {
 		return nil, otaStatusError{im.StatusInvalidCommand, fmt.Sprintf("AnnounceOTAProvider fields %T", fields)}
 	}
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric := contract.SubjectOf(ctx).Fabric
 	if fabric == 0 {
 		return nil, r.announceOtaProvider(ctx, fabric, req)
 	}

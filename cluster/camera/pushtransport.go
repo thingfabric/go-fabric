@@ -1068,7 +1068,8 @@ func (p *PushTransport) eventFields(connectionID uint16) (padef.ContainerFormatE
 
 // accessingFabricOf is the invoking fabric; 0 without one.
 func accessingFabricOf(ctx context.Context) datatype.FabricIndex {
-	_, fabric, _ := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric := subject.Fabric
 	return fabric
 }
 
@@ -1086,14 +1087,15 @@ func (p *PushTransport) OnAttributeChange(cb func(change contract.Change)) (unsu
 //
 //nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (p *PushTransport) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return p.srv.MatterRead(context.Background(), attrID)
+	return p.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 // readScoped is MatterRead's read by its reader:
 // CurrentConnections is fabric-sensitive ("R S V"), so a peer's read sees
 // its own fabric's connections only.
 func (p *PushTransport) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	_, fabric, remote := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, remote := subject.Fabric, !subject.IsInternal()
 	if attrID != padef.AttrCurrentConnections || !remote {
 		return p.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}

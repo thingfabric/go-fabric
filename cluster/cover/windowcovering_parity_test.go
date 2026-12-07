@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 )
@@ -32,7 +34,7 @@ func TestParity_WindowCovering_ConfigStatus_Bitmap(t *testing.T) {
 		FeatureMap:     0x05, // LF (bit 0) + PA_LF (bit 2)
 	})
 
-	v, ok := srv.MatterRead(context.Background(), wcdef.AttrConfigStatus)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrConfigStatus)
 	if !ok {
 		t.Fatal("ConfigStatus: ok=false")
 	}

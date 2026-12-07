@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	airqualitydef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -144,7 +146,7 @@ func TestRequiredInitial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := d.Server(airqualitydef.ClusterID).MatterRead(context.Background(), airqualitydef.AttrAirQuality); !ok || v == nil {
+	if v, ok := d.Server(airqualitydef.ClusterID).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), airqualitydef.AttrAirQuality); !ok || v == nil {
 		t.Errorf("the declared AirQuality is not served: %v %v", v, ok)
 	}
 }

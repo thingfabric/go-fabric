@@ -16,6 +16,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -38,7 +40,7 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 		// interaction-layer invoke does (decision 339, endpoint
 		// requestHeld): the server's FeatureMap and attributes.
 		ctx, req := context.Background(), tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: 5}
-		fm, _ := srv.MatterRead(context.Background(), 0xFFFC)
+		fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC)
 		features, _ := fm.(uint32)
 		if err := specserver.CheckRequest(ctx, tdef.Definition, features, tdef.CmdSetpointRaiseLower, req, specserver.LocalRead(srv)); err != nil {
 			return specserver.StatusOf(err)

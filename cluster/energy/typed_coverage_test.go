@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -269,7 +271,7 @@ func TestWaterHeaterSetAttributes(t *testing.T) {
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{whm.AttrBoostState: uint8(whm.BoostStateInactive)}); err != nil {
 		t.Errorf("Inactive without a boost = %v", err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 60}}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 60}}); err != nil {
 		t.Fatal(err)
 	}
 	em.take()
@@ -309,7 +311,7 @@ func TestWaterHeaterBoostErrorMessage(t *testing.T) {
 	t.Parallel()
 
 	srv := newWaterHeater(t, 0, &booster{})
-	_, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, (*whm.BoostRequest)(nil))
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.CmdBoost, (*whm.BoostRequest)(nil))
 	if err == nil || !strings.Contains(err.Error(), "Boost without fields") {
 		t.Errorf("err = %v, want the Boost message", err)
 	}
@@ -328,14 +330,14 @@ func TestPreferenceDataVersionAndPriorityEncoding(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := srv.MatterDataVersion()
-	if _, err := srv.MatterWrite(context.Background(), ep.AttrCurrentEnergyBalance, uint8(2)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ep.AttrCurrentEnergyBalance, uint8(2)); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == before {
 		t.Error("DataVersion did not move on a stored write")
 	}
 
-	v, ok := srv.MatterRead(context.Background(), ep.AttrEnergyPriorities)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ep.AttrEnergyPriorities)
 	if !ok {
 		t.Fatal("EnergyPriorities not served")
 	}

@@ -86,7 +86,7 @@ func TestColorControlTypedSetGetOnChanged(t *testing.T) {
 
 func TestColorControlTypedHandleReplacesTheCommand(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedColorControl(t)
 	var got []ccdef.MoveToColorTemperatureRequest
 	if err := s.HandleMoveToColorTemperature(func(_ context.Context, req ccdef.MoveToColorTemperatureRequest) (struct{}, error) {
@@ -123,7 +123,7 @@ func TestColorControlTypedHandleReplacesTheCommand(t *testing.T) {
 
 func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedColorControl(t)
 	// ColorControl defines no event.
 	if err := s.Underlying().(specserver.EventEmitting).EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {

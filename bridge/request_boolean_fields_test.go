@@ -205,7 +205,7 @@ func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 			if got := im.StatusCode(statuses[0].mustChild(t, 1).mustChild(t, 0).El.Uint); got != im.StatusSuccess {
 				t.Fatalf("NodeLabel write status %v, want SUCCESS", got)
 			}
-			if v, _ := bi.MatterRead(context.Background(), bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != "test" {
+			if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != "test" {
 				t.Fatalf("NodeLabel = %v, want test", v)
 			}
 		})

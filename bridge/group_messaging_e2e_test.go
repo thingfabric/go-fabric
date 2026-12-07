@@ -225,7 +225,7 @@ func (gh *groupsHarness) identifyTime(t *testing.T, ep datatype.EndpointNumber) 
 	t.Helper()
 	for _, srv := range endpointClusterServers(gh.bridge, uint16(ep)) {
 		if srv.MatterDescribe().ID == 0x0003 {
-			v, _ := srv.MatterRead(context.Background(), 0x0000)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 			n, _ := v.(uint16)
 			return n
 		}

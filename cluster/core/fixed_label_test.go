@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -30,11 +32,11 @@ func TestParityMatterJS_FixedLabel(t *testing.T) {
 	spectest.CheckServer(t, srv, fixedlabeldef.Definition, 0)
 	want := slices.Clone(labels)
 	labels[0].Value = "changed"
-	got, ok := srv.MatterRead(context.Background(), fixedlabeldef.AttrLabelList)
+	got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fixedlabeldef.AttrLabelList)
 	if l, isList := got.(spec.List[fixedlabeldef.LabelStruct]); !ok || !isList || !slices.Equal(l, want) {
 		t.Errorf("LabelList %#v", got)
 	}
-	_, err = srv.MatterWrite(context.Background(), fixedlabeldef.AttrLabelList, spec.List[fixedlabeldef.LabelStruct]{})
+	_, err = srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), fixedlabeldef.AttrLabelList, spec.List[fixedlabeldef.LabelStruct]{})
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("write LabelList: %v", err)

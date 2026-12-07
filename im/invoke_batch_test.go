@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -144,7 +146,7 @@ func TestHandleInvokeRequest_ResponseSuppressResponseAlwaysFalse(t *testing.T) {
 		SuppressResponse: true,
 		Invokes:          []CommandInvocation{{Path: concretePath(1, 0x0006, 0x01)}},
 	}
-	ir := HandleInvokeRequest(context.Background(), d, req)
+	ir := HandleInvokeRequest(context.Background(), d, contract.InternalSubject(), req)
 	if ir.SuppressResponse {
 		t.Error("HandleInvokeRequest must not echo req.SuppressResponse into the response message")
 	}

@@ -296,7 +296,8 @@ func (b *Binding) readPlain(attrID datatype.AttributeID) (any, bool) {
 // struct carries no fabric-sensitive field). Mirrors matter.js's
 // fabric-filtered list view (ListManager.ts FabricFilteredListProxyHandler).
 func (b *Binding) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabric, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	filtered, fabric, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
 	if attrID != bindingAttrBinding || !request || !filtered {
 		return b.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
@@ -412,7 +413,8 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 		_, err := bindingInst.ValidateWrite(attrID, value, nil)
 		return false, refusedWrite{sentinel: fmt.Errorf("core: Binding has no writable attribute 0x%04X", attrID), status: err}
 	}
-	_, fabric, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, request := subject.Fabric, !subject.IsInternal()
 	if request && fabric == 0 {
 		return false, bindingStatusError{code: im.StatusUnsupportedAccess, msg: "core: Binding is fabric-scoped; the session has no fabric"}
 	}
@@ -501,9 +503,9 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 // CONSTRAINT_ERROR, as matter.js's schema decode answers it).
 //
 // The write is fabric-scoped. With a request behind it the accessing
-// fabric arrives on ctx ([im.LookupFabricFilter]; the bridge stamps the
-// session's fabric on every write, bridge/receive_dispatch.go
-// writeFabricIndex): the write replaces that fabric's entries only, each
+// fabric arrives on ctx ([contract.SubjectOf]; the bridge stamps the
+// session's subject on every write, bridge/receive_dispatch.go
+// writeSubject): the write replaces that fabric's entries only, each
 // stamped with the fabric index whatever it carried — matter.js injects
 // the session's fabric into every written struct
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:461-467)

@@ -380,9 +380,10 @@ func (p *Provider) generateSessionID() (uint16, error) {
 // peerOf is the invoker's node (chip's GetNodeIdFromCtx, :54-62: 0, the
 // undefined node, without a CASE session) and fabric.
 func peerOf(ctx context.Context) (node datatype.NodeID, fabric datatype.FabricIndex) {
-	_, fabric, _ = im.LookupFabricFilter(ctx)
-	if !im.IsPASEFromContext(ctx) {
-		node, _ = im.SubjectFromContext(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric = subject.Fabric
+	if !contract.SubjectOf(ctx).IsPASE() {
+		node = contract.SubjectOf(ctx).NodeID
 	}
 	return node, fabric
 }
@@ -861,7 +862,7 @@ func (p *Provider) OnAttributeChange(cb func(change contract.Change)) (unsubscri
 //
 //nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (p *Provider) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return p.srv.MatterRead(context.Background(), attrID)
+	return p.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 // readScoped is MatterRead's read by its reader:
@@ -869,7 +870,8 @@ func (p *Provider) readPlain(attrID datatype.AttributeID) (any, bool) {
 // own fabric's sessions only (matter.js ListManager.ts:461-478, as the
 // requestor's).
 func (p *Provider) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	_, fabric, remote := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, remote := subject.Fabric, !subject.IsInternal()
 	if attrID != wpdef.AttrCurrentSessions || !remote {
 		return p.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}

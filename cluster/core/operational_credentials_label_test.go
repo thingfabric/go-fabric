@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 )
@@ -19,7 +21,7 @@ import (
 // AddNOC stored for it.
 func addNOCLabel(t *testing.T, cfg core.OpcredsConfig) string {
 	t.Helper()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	store := newFakeStore()
 	oc, err := core.NewOperationalCredentials(store, cfg)
 	if err != nil {

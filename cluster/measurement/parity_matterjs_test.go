@@ -112,7 +112,7 @@ func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 	}
 	// Also verify MatterRead returns (_, true) for each mandatory attr.
 	for _, m := range mandatory {
-		_, ok := srv.MatterRead(context.Background(), datatype.AttributeID(m.id))
+		_, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(m.id))
 		if !ok {
 			t.Errorf("PowerSource MatterRead(0x%04X) returned ok=false for mandatory %s", m.id, m.name)
 		}
@@ -254,7 +254,7 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 			if !ok {
 				t.Fatalf("no pinned feature-bit table for cluster 0x%04X", c.srv.MatterDescribe().ID)
 			}
-			raw, ok := c.srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
+			raw, ok := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
 			if !ok {
 				t.Fatal("MatterRead(FeatureMap) ok = false")
 			}

@@ -21,7 +21,7 @@ import (
 // and is validated by neither.
 func wireInvoke(ctx context.Context, srv contract.ClusterServer, cmd datatype.CommandID, fields any) (any, error) {
 	var features uint32
-	if v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); ok {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); ok {
 		features, _ = v.(uint32)
 	}
 	def := spec.Lookup(srv.MatterDescribe().ID)

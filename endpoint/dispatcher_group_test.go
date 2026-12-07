@@ -27,7 +27,7 @@ func TestCheckACLForAGroupMessage(t *testing.T) {
 	ep3 := datatype.EndpointNumber(3)
 	onOff := datatype.ClusterID(0x0006)
 	group := func(id uint16, valid bool) context.Context {
-		return im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: datatype.GroupID(id), HasValidMapping: valid, Endpoints: []datatype.EndpointNumber{3}})
+		return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.GroupSubject{GroupID: datatype.GroupID(id), HasValidMapping: valid, Endpoints: []datatype.EndpointNumber{3}}})
 	}
 	cases := []struct {
 		name    string
@@ -42,9 +42,9 @@ func TestCheckACLForAGroupMessage(t *testing.T) {
 		{"Operate does not cover Manage", []store.ACLEntry{groupEntry(1, store.PrivilegeOperate, nil, nil)}, group(0x0101, true), privManage, im.StatusUnsupportedAccess},
 		{"a CASE entry does not apply to a group message", []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}, group(0x0101, true), privView, im.StatusUnsupportedAccess},
 		{"no valid key mapping matches nothing", []store.ACLEntry{groupEntry(1, store.PrivilegeOperate, nil, nil)}, group(0x0101, false), privView, im.StatusUnsupportedAccess},
-		// N4-w3gc-1: the zero value of the public im.GroupSubject denies,
+		// N4-w3gc-1: the zero value of the public contract.GroupSubject denies,
 		// even against an entry that matches every group.
-		{"the zero GroupSubject matches nothing", []store.ACLEntry{groupEntry(1, store.PrivilegeOperate, nil, nil)}, im.WithGroupSubject(context.Background(), im.GroupSubject{}), privView, im.StatusUnsupportedAccess},
+		{"the zero GroupSubject matches nothing", []store.ACLEntry{groupEntry(1, store.PrivilegeOperate, nil, nil)}, contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.GroupSubject{}}), privView, im.StatusUnsupportedAccess},
 		{"a Group entry may never grant Administer", []store.ACLEntry{groupEntry(1, store.PrivilegeAdminister, nil, nil)}, group(0x0101, true), privView, im.StatusUnsupportedAccess},
 		{"targets still apply", []store.ACLEntry{groupEntry(1, store.PrivilegeOperate, nil, []store.ACLTarget{{Endpoint: &ep3, Cluster: &onOff}})}, group(0x0101, true), privOperate, im.StatusSuccess},
 		{"a target elsewhere does not", []store.ACLEntry{groupEntry(1, store.PrivilegeOperate, nil, []store.ACLTarget{{Cluster: &onOff}})}, group(0x0101, true), privOperate, im.StatusUnsupportedAccess},
@@ -57,7 +57,12 @@ func TestCheckACLForAGroupMessage(t *testing.T) {
 		if tc.name == "targets still apply" {
 			cluster = uint32(onOff)
 		}
-		if got := d.CheckACL(tc.ctx, 1, 0x1B669, nil, 3, datatype.ClusterID(cluster), tc.priv); got != tc.want {
+		subject := contract.SubjectOf(tc.ctx)
+		if subject.AuthMode == contract.AuthModeNone {
+			subject.AuthMode = contract.AuthModeCASE // a unicast request
+		}
+		subject.Fabric, subject.NodeID = 1, 0x1B669
+		if got := d.CheckACL(tc.ctx, subject, 3, datatype.ClusterID(cluster), tc.priv); got != tc.want {
 			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
 	}
@@ -102,7 +107,7 @@ func TestInvokeAuthorizedExpandsToHostingEndpoints(t *testing.T) {
 	topo := &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}, mk(2, []datatype.CommandID{2}), mk(3, []datatype.CommandID{0}), mk(4, []datatype.CommandID{2}), mk(5, []datatype.CommandID{2})}}
 	d := NewTopologyDispatcher(topo)
 	path := im.ConcreteCommandPath{Cluster: 0x0006, Command: 2, HasCluster: true, HasCommand: true}
-	res := d.InvokeAuthorized(context.Background(), path, nil, func(ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.CommandID) im.StatusCode {
+	res := d.InvokeAuthorized(context.Background(), contract.InternalSubject(), path, nil, func(ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.CommandID) im.StatusCode {
 		if ep == 5 {
 			return im.StatusUnsupportedAccess
 		}
@@ -115,7 +120,7 @@ func TestInvokeAuthorizedExpandsToHostingEndpoints(t *testing.T) {
 	invoked = nil
 	concrete := path
 	concrete.Endpoint, concrete.HasEndpoint = 4, true
-	if res := d.InvokeAuthorized(context.Background(), concrete, nil, nil); len(res) != 1 || !slices.Equal(invoked, []uint16{4}) {
+	if res := d.InvokeAuthorized(context.Background(), contract.InternalSubject(), concrete, nil, nil); len(res) != 1 || !slices.Equal(invoked, []uint16{4}) {
 		t.Fatalf("concrete path: %+v / %v", res, invoked)
 	}
 }
@@ -130,7 +135,7 @@ func TestInvokeAuthorizedExpandsToHostingEndpoints(t *testing.T) {
 func TestCheckGroupACLIgnoresCASEEntries(t *testing.T) {
 	t.Parallel()
 	const groupID = 5
-	group := im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: groupID, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{3}})
+	group := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.GroupSubject{GroupID: groupID, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{3}}})
 	onOff := uint32(0x0006)
 	cases := []struct {
 		name    string
@@ -148,7 +153,7 @@ func TestCheckGroupACLIgnoresCASEEntries(t *testing.T) {
 	for _, tc := range cases {
 		d := NewTopologyDispatcher(&Topology{})
 		d.SetACLLister(fakeACLLister{entries: tc.entries})
-		if got := d.CheckACL(group, 1, 0, nil, 3, datatype.ClusterID(onOff), tc.priv); got != tc.want {
+		if got := d.CheckACL(group, func() contract.Subject { s := contract.SubjectOf(group); s.Fabric = 1; return s }(), 3, datatype.ClusterID(onOff), tc.priv); got != tc.want {
 			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
 	}

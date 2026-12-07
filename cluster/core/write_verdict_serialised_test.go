@@ -11,11 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -133,7 +134,7 @@ func TestACLWriteVerdictIsTheWritesOwnUnderAConcurrentWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	if _, err := ac.MatterWrite(ctx, 0, a); err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +191,7 @@ func TestGroupKeyMapWritesAreSerialised(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ctx := im.WithFabricFilter(context.Background(), true, 1)
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 			if _, err := gkm.MatterWrite(ctx, 0, held); err != nil {
 				t.Fatal(err)
 			}
@@ -304,13 +305,13 @@ func TestOTADefaultProvidersWriteOfTheHeldEntriesStoresNothing(t *testing.T) {
 	r, st := newGatedOtaRequestor(t)
 	attr := otadef.AttrDefaultOtaProviders
 	for f, node := range map[uint8]uint64{1: 0xAA, 2: 0xBB} {
-		if changedIDs, err := r.MatterWrite(im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(f)), attr, providers(datatype.NodeID(node))); err != nil || len(changedIDs) == 0 {
+		if changedIDs, err := r.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: true}), attr, providers(datatype.NodeID(node))); err != nil || len(changedIDs) == 0 {
 			t.Fatalf("fabric %d's first write: changed %v, %v", f, (len(changedIDs) > 0), err)
 		}
 	}
 	v0, calls := r.MatterDataVersion(), st.replaced()
 	for f, node := range map[uint8]uint64{1: 0xAA, 2: 0xBB} {
-		changedIDs, err := r.MatterWrite(im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(f)), attr, providers(datatype.NodeID(node)))
+		changedIDs, err := r.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: true}), attr, providers(datatype.NodeID(node)))
 		changed := len(changedIDs) > 0
 		if err != nil || changed {
 			t.Errorf("fabric %d's held entries again: changed %v, %v; want unchanged", f, changed, err)
@@ -330,8 +331,8 @@ func TestOTADefaultProvidersWritesAreSerialised(t *testing.T) {
 	t.Parallel()
 	r, st := newGatedOtaRequestor(t)
 	attr := otadef.AttrDefaultOtaProviders
-	ctx1 := im.WithFabricFilter(context.Background(), true, 1)
-	ctx2 := im.WithFabricFilter(context.Background(), true, 2)
+	ctx1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 	heldV, otherV := interleave(t, st.gate,
 		func() (bool, error) {
 			ids, err := r.MatterWrite(context.WithValue(ctx1, gateKey{}, true), attr, providers(0xAA))
@@ -344,7 +345,7 @@ func TestOTADefaultProvidersWritesAreSerialised(t *testing.T) {
 	if heldV.err != nil || otherV.err != nil || !heldV.changed || !otherV.changed {
 		t.Fatalf("writes: fabric 1 %+v, fabric 2 %+v; want both changed", heldV, otherV)
 	}
-	v, _ := r.MatterRead(im.WithFabricFilter(context.Background(), false, 1), attr)
+	v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), attr)
 	got, _ := v.(spec.List[otadef.ProviderLocation])
 	nodes := make([]uint64, 0, len(got))
 	for _, p := range got {
@@ -364,7 +365,7 @@ func TestOTADefaultProvidersWritesAreSerialised(t *testing.T) {
 // reaches the hook after it, so the host keeps the label the server holds.
 func TestBridgedNodeLabelHookHearsTheStoredChangesInOrder(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var mu sync.Mutex
 	var heard []string
 	gate := newStoreGate()
@@ -393,7 +394,7 @@ func TestBridgedNodeLabelHookHearsTheStoredChangesInOrder(t *testing.T) {
 			return len(ids) > 0, err
 		},
 	)
-	held, _ := b.MatterRead(context.Background(), nodeLabel)
+	held, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), nodeLabel)
 	if want := []string{"desk", "hall"}; !slices.Equal(heard, want) || held != "hall" {
 		t.Errorf("hook heard %q, the server holds %v; want %q and the last one held", heard, held, want)
 	}

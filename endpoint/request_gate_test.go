@@ -164,10 +164,10 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 			// Through the dispatcher: the refusal is the command's answer.
 			d := gateDispatcher(t, store.PrivilegeAdminister, srv)
 			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: srv.MatterDescribe().ID, Command: c.cmd}
-			if res := d.Invoke(caseCtx(false), path, c.fields); res.Status != c.status {
+			if res := d.Invoke(caseCtx(false), contract.SubjectOf(caseCtx(false)), path, c.fields); res.Status != c.status {
 				t.Errorf("Invoke: %v, want %v", res.Status, c.status)
 			}
-			if res := d.InvokeAuthorized(caseCtx(false), im.ConcreteCommandPath{Cluster: path.Cluster, Command: c.cmd}, c.fields, nil); len(res) != 1 || res[0].Status != c.status {
+			if res := d.InvokeAuthorized(caseCtx(false), contract.SubjectOf(caseCtx(false)), im.ConcreteCommandPath{Cluster: path.Cluster, Command: c.cmd}, c.fields, nil); len(res) != 1 || res[0].Status != c.status {
 				t.Errorf("InvokeAuthorized (wildcard, group): %+v, want one %v", res, c.status)
 			}
 		})

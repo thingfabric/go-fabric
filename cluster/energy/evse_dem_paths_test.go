@@ -33,7 +33,10 @@ func TestDEMRefusals(t *testing.T) {
 	changed := 0
 	unsub := srv.OnAttributeChange(func(contract.Change) { changed++ })
 	defer unsub()
-	demWantStatus(t, "write", func() error { _, err := srv.MatterWrite(context.Background(), dem.AttrEsaState, uint64(1)); return err }(), im.StatusUnsupportedWrite)
+	demWantStatus(t, "write", func() error {
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), dem.AttrEsaState, uint64(1))
+		return err
+	}(), im.StatusUnsupportedWrite)
 	now := demEpoch(time.Now())
 
 	// Null forecast.
@@ -272,10 +275,10 @@ func TestEvseTransitions(t *testing.T) {
 		demWantStatus(t, "malformed discharging", demInvoke(srv, evse.CmdEnableDischarging, 1), im.StatusInvalidCommand)
 		demWantStatus(t, "malformed targets", demInvoke(srv, evse.CmdSetTargets, 1), im.StatusInvalidCommand)
 		// A write to another writable attribute, and an unchanged user limit.
-		if _, err := srv.MatterWrite(context.Background(), evse.AttrRandomizationDelayWindow, uint64(60)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrRandomizationDelayWindow, uint64(60)); err != nil {
 			t.Error(err)
 		}
-		if _, err := srv.MatterWrite(context.Background(), evse.AttrUserMaximumChargeCurrent, int64(32000)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrUserMaximumChargeCurrent, int64(32000)); err != nil {
 			t.Error(err)
 		}
 		if err := srv.SetUserMaximumChargeCurrent(32000); err != nil {

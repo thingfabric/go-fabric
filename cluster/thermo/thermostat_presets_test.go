@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -30,8 +32,8 @@ import (
 // remoteCtx is a controller's request: node on fabric, granted every
 // privilege, on endpoint 1.
 func remoteCtx(fabric datatype.FabricIndex, node datatype.NodeID) context.Context {
-	ctx := im.WithFabricFilter(context.Background(), true, fabric)
-	ctx = im.WithSubject(ctx, node, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
+	ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = node; s.CATs = nil; return s }())
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
 }
@@ -139,7 +141,7 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 	srv := mustNew(t, cfg)
 	changes := recordThermostatChanges(srv)
 
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrOccupancy); v != uint8(0) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupancy); v != uint8(0) {
 		t.Errorf("Occupancy %v, want 0", v)
 	}
 	if h, c := readInt16(t, srv, tdef.AttrUnoccupiedHeatingSetpoint), readInt16(t, srv, tdef.AttrUnoccupiedCoolingSetpoint); h != 2000 || c != 2600 {
@@ -178,7 +180,7 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 	}
 
 	srv.SetOccupied(true)
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrOccupancy); v != uint8(1) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupancy); v != uint8(1) {
 		t.Errorf("Occupancy %v, want 1", v)
 	}
 	if changes.count(tdef.AttrOccupancy) != 1 {

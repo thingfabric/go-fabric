@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -57,14 +59,14 @@ func TestParity_Thermostat_SystemMode_ControlSequenceConsistency(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			v, ok := tc.srv.MatterRead(context.Background(), 0x001C) // SystemMode
+			v, ok := tc.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x001C) // SystemMode
 			if !ok {
 				t.Fatal("SystemMode: ok=false")
 			}
 			if got := v.(uint8); got != tc.wantMode {
 				t.Errorf("SystemMode = %d, want %d", got, tc.wantMode)
 			}
-			fv, ok := tc.srv.MatterRead(context.Background(), 0xFFFC) // FeatureMap
+			fv, ok := tc.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC) // FeatureMap
 			if !ok {
 				t.Fatal("FeatureMap: ok=false")
 			}
@@ -84,7 +86,7 @@ type statusCoder interface{ MatterStatusCode() im.StatusCode }
 func TestParityMatterJS_Thermostat_SetpointConstraintError(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	cases := []struct {
 		name   string
 		srv    *thermo.ThermostatServer
@@ -139,12 +141,12 @@ func TestParityMatterJS_Thermostat_SetpointConstraintError(t *testing.T) {
 // valid setpoints are accepted. Mirrors matter.js ThermostatServer.ts:727,890.
 func TestParityMatterJS_Thermostat_SetpointWithinLimitsAccepted(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv := newHeatOnly()
 	if _, err := srv.MatterWrite(ctx, 0x0012, int16(2500)); err != nil {
 		t.Fatalf("write within limits: %v", err)
 	}
-	v, _ := srv.MatterRead(context.Background(), 0x0012)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 	if v.(int16) != 2500 {
 		t.Errorf("OccupiedHeatingSetpoint = %d, want 2500", v.(int16))
 	}
@@ -156,7 +158,7 @@ func TestParityMatterJS_Thermostat_SetpointWithinLimitsAccepted(t *testing.T) {
 func TestParityMatterJS_Thermostat_SystemModeConstraintError(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	cases := []struct {
 		name string
 		srv  *thermo.ThermostatServer
@@ -195,7 +197,7 @@ func TestParityMatterJS_Thermostat_SystemModeConstraintError(t *testing.T) {
 func TestParityMatterJS_Thermostat_SetpointRaiseLowerInvalidCommand(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	// Mode values come from SetpointRaiseLowerModeEnum in matter.js
 	// packages/model/src/standard/elements/thermostat-cluster.element.ts:510-514:
 	// Heat 0x0, Cool 0x1, Both 0x2 — the generated constants of
@@ -233,7 +235,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerInvalidCommand(t *testing.T
 // matter.js ThermostatServer.ts:setpointRaiseLower line 169 (amount *= 10).
 func TestParityMatterJS_Thermostat_SetpointRaiseLowerAppliesDelta(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv := newHeatOnly() // initial occupHeat = 2000
 	// mode=Heat (0x0, thermostat-cluster.element.ts:511), amount=5 →
 	// delta = 5*10 = 50 → new = 2050.
@@ -241,7 +243,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerAppliesDelta(t *testing.T) 
 	if _, err := srv.MatterInvoke(ctx, 0x00, fields); err != nil {
 		t.Fatalf("SetpointRaiseLower: %v", err)
 	}
-	v, _ := srv.MatterRead(context.Background(), 0x0012)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 	if v.(int16) != 2050 {
 		t.Errorf("OccupiedHeatingSetpoint after raise = %d, want 2050", v.(int16))
 	}
@@ -252,7 +254,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerAppliesDelta(t *testing.T) 
 // Mirrors matter.js ThermostatServer.ts:#clampSetpointToLimits (lines 864-874).
 func TestParityMatterJS_Thermostat_SetpointRaiseLowerClampsToLimits(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv := newHeatOnly() // maxHeat = 3000, initial = 2000
 	// amount=100 → delta=1000 → 2000+1000=3000; with mode=Heat (0x0)
 	// this is the boundary, so drive further with a second call that
@@ -264,7 +266,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerClampsToLimits(t *testing.T
 	if _, err := srv.MatterInvoke(ctx, 0x00, fields); err != nil {
 		t.Fatalf("SetpointRaiseLower clamp: %v", err)
 	}
-	v, _ := srv.MatterRead(context.Background(), 0x0012)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 	if v.(int16) != 3000 {
 		t.Errorf("OccupiedHeatingSetpoint clamped = %d, want 3000", v.(int16))
 	}
@@ -279,8 +281,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerClampsToLimits(t *testing.T
 // setpoint, which no status code reveals.
 func TestParityMatterJS_Thermostat_SetpointRaiseLowerModeEnum(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	cases := []struct {
 		name     string
 		mode     tdef.SetpointRaiseLowerModeEnum
@@ -299,8 +300,8 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerModeEnum(t *testing.T) {
 			if _, err := srv.MatterInvoke(ctx, 0x00, fields); err != nil {
 				t.Fatalf("SetpointRaiseLower(mode=%d): %v", tc.mode, err)
 			}
-			heat, _ := srv.MatterRead(context.Background(), 0x0012)
-			cool, _ := srv.MatterRead(context.Background(), 0x0011)
+			heat, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
+			cool, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0011)
 			if heat.(int16) != tc.wantHeat || cool.(int16) != tc.wantCool {
 				t.Errorf("mode=%d: heat=%d cool=%d, want heat=%d cool=%d",
 					tc.mode, heat.(int16), cool.(int16), tc.wantHeat, tc.wantCool)
@@ -314,7 +315,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerModeEnum(t *testing.T) {
 // the bridge tag map land on the same setpoint.
 func TestParityMatterJS_Thermostat_SetpointRaiseLowerAcceptsEveryPayloadShape(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	shapes := []struct {
 		name   string
 		fields any
@@ -329,7 +330,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerAcceptsEveryPayloadShape(t 
 			if _, err := srv.MatterInvoke(ctx, 0x00, tc.fields); err != nil {
 				t.Fatalf("SetpointRaiseLower(%T): %v", tc.fields, err)
 			}
-			v, _ := srv.MatterRead(context.Background(), 0x0012)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 			if v.(int16) != 2050 {
 				t.Errorf("OccupiedHeatingSetpoint = %d, want 2050", v.(int16))
 			}
@@ -345,7 +346,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerWithoutModeIsRefused(t *tes
 	t.Parallel()
 	srv := newHeatOnly()
 	for _, fields := range []any{nil, map[uint8]any{}} {
-		if _, err := srv.MatterInvoke(context.Background(), 0x00, fields); err == nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields); err == nil {
 			t.Fatalf("SetpointRaiseLower(%T) = Success, want an error for the missing mandatory Mode", fields)
 		}
 	}

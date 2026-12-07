@@ -1184,7 +1184,7 @@ func validCredentials(c []byte) bool {
 // for the accessing fabric (FailSafeContext.h:76-79). Without the
 // FailSafe port it reads as disarmed.
 func (w *WiFiNetworkCommissioning) armedFor(ctx context.Context) bool {
-	_, accessing := im.FabricFilterFromContext(ctx)
+	accessing := contract.SubjectOf(ctx).Fabric
 	return FailSafeArmedFor(w.failSafe, accessing)
 }
 

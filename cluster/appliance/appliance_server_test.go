@@ -112,7 +112,7 @@ func TestMicrowaveDefaults(t *testing.T) {
 // in order (MicrowaveOvenControlCluster.cpp:195-318).
 func TestSetCookingParameters(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	f := appliance.MicrowaveFeaturePowerAsNumber | appliance.MicrowaveFeaturePowerNumberLimits
 	for _, c := range []struct {
 		name string
@@ -160,14 +160,14 @@ func TestSetCookingParameters(t *testing.T) {
 	if got := o.params[1]; got.mode != 1 || got.cookTime != 30 || !got.start || *got.power != 40 {
 		t.Errorf("host saw %+v", got)
 	}
-	if v, _ := srv.MatterRead(context.Background(), mwo.AttrPowerSetting); v != uint8(40) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.AttrPowerSetting); v != uint8(40) {
 		t.Errorf("PowerSetting %v", v)
 	}
 }
 
 func TestSetCookingParametersWatts(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	o := &oven{}
 	srv := newMicrowave(t, o, appliance.MicrowaveFeaturePowerInWatts)
 	if _, err := srv.MatterInvoke(ctx, mwo.CmdSetCookingParameters, mwo.SetCookingParametersRequest{PowerSetting: ptr(uint8(50))}); status(t, err) != im.StatusInvalidCommand {
@@ -179,14 +179,14 @@ func TestSetCookingParametersWatts(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, mwo.CmdSetCookingParameters, mwo.SetCookingParametersRequest{WattSettingIndex: ptr(uint8(0))}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), mwo.AttrSelectedWattIndex); v != uint8(0) || *o.params[0].watts != 0 {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.AttrSelectedWattIndex); v != uint8(0) || *o.params[0].watts != 0 {
 		t.Errorf("SelectedWattIndex %v", v)
 	}
 	// Default: the last index.
 	if _, err := srv.MatterInvoke(ctx, mwo.CmdSetCookingParameters, mwo.SetCookingParametersRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), mwo.AttrSelectedWattIndex); v != uint8(2) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.AttrSelectedWattIndex); v != uint8(2) {
 		t.Errorf("SelectedWattIndex %v", v)
 	}
 	if err := srv.SetSelectedWattIndex(3); err == nil {
@@ -196,7 +196,7 @@ func TestSetCookingParametersWatts(t *testing.T) {
 		t.Error("PowerSetting on WATTS set")
 	}
 	// SupportedWatts encodes as a list of unsigned integers.
-	v, _ := srv.MatterRead(context.Background(), mwo.AttrSupportedWatts)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.AttrSupportedWatts)
 	enc := tlv.NewEncoder()
 	v.(spec.Encodable).EncodeTLV(enc, tlv.AnonymousTag())
 	got, _ := enc.Bytes()
@@ -217,7 +217,7 @@ func (l wattsList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // (MicrowaveOvenControlCluster.cpp:320-339).
 func TestAddMoreTime(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	o := &oven{state: 1} // running is fine
 	srv := newMicrowave(t, o, appliance.MicrowaveFeaturePowerAsNumber)
 	if _, err := srv.MatterInvoke(ctx, mwo.CmdAddMoreTime, mwo.AddMoreTimeRequest{TimeToAdd: 60}); err != nil {
@@ -276,7 +276,7 @@ func (l *washerListener) NumberOfRinsesChanged(r lwc.NumberOfRinsesEnum) {
 
 func TestLaundryWasherControls(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	l := &washerListener{}
 	srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
 		Features: appliance.WasherFeatureSpin | appliance.WasherFeatureRinse, Listener: l,
@@ -330,7 +330,7 @@ func TestLaundryWasherControls(t *testing.T) {
 	if len(l.spins) != 2 {
 		t.Error("a device-side change reached the listener")
 	}
-	if v, _ := srv.MatterRead(context.Background(), lwc.AttrSpinSpeeds); len(v.([]string)) != 3 {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lwc.AttrSpinSpeeds); len(v.([]string)) != 3 {
 		t.Errorf("SpinSpeeds %v", v)
 	}
 
@@ -371,7 +371,7 @@ func (l *dryerListener) SelectedDrynessLevelChanged(level *ldc.DrynessLevelEnum)
 
 func TestLaundryDryerControls(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	l := &dryerListener{}
 	srv, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{
 		SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelNormal},
@@ -417,7 +417,7 @@ func TestLaundryDryerControls(t *testing.T) {
 // bump and a notification, through the generated server.
 func TestChangeReporting(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	type server interface {
 		MatterDataVersion() datatype.DataVersion
 		OnAttributeChange(func(contract.Change)) func()
@@ -476,7 +476,7 @@ func TestChangeReporting(t *testing.T) {
 // R2-P0-err-D01, the shape W6-doc-01 gave OnOff and ClosureDimension).
 func TestMicrowaveHostStatusPassesThrough(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	busy := contract.StatusError{Status: uint8(im.StatusBusy), Message: "door open"}
 	for name, refusal := range map[string]error{"value": busy, "pointer": &busy} {
 		srv := newMicrowave(t, &oven{refuse: refusal}, appliance.MicrowaveFeaturePowerAsNumber)
@@ -505,7 +505,7 @@ func TestMicrowaveHostStatusPassesThrough(t *testing.T) {
 // the written value rather than a None it fell back to.
 func TestLaundryWasherControlsCertificationStep(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
 		Features:        appliance.WasherFeatureRinse,
 		SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal}, NumberOfRinses: lwc.NumberOfRinsesNormal,

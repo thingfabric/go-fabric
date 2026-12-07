@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -214,7 +216,7 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	srv := engineServer(d, ct)
 	port := &scenesPort{}
 	srv.SetScenes(port)
-	if _, err := srv.MatterWrite(context.Background(), lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
 		t.Fatal(err)
 	}
 	for _, values := range []map[datatype.AttributeID]uint64{

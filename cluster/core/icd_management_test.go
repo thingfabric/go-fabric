@@ -13,6 +13,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -45,7 +47,7 @@ func icdStore(t *testing.T) *memstore.Store {
 
 // invokeCtx is a command's context on fabric, with privilege granted.
 func icdInvokeCtx(fabric datatype.FabricIndex, privilege uint8) context.Context {
-	ctx := im.WithFabricFilter(context.Background(), true, fabric)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: icddef.ClusterID})
 	return im.WithAuthority(ctx, func(_ datatype.EndpointNumber, _ datatype.ClusterID, want uint8) im.StatusCode {
 		if want <= privilege {
@@ -134,17 +136,17 @@ func TestICDManagementDefaults(t *testing.T) {
 		icddef.AttrIcdCounter:                uint32(0),
 		cluster.AttrGlobalFeatureMap:         uint32(icddef.FeatureCheckInProtocolSupport),
 	} {
-		if v, ok := s.MatterRead(context.Background(), attr); !ok || v != want {
+		if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", attr, v, ok, want)
 		}
 	}
-	if _, ok := s.MatterRead(context.Background(), icddef.AttrOperatingMode); ok {
+	if _, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), icddef.AttrOperatingMode); ok {
 		t.Error("OperatingMode served without LITS")
 	}
-	if _, err := s.MatterWrite(context.Background(), icddef.AttrIdleModeDuration, uint32(2)); err == nil {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), icddef.AttrIdleModeDuration, uint32(2)); err == nil {
 		t.Error("write accepted")
 	}
-	if _, err := s.MatterInvoke(context.Background(), 0xFF, nil); err == nil {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFF, nil); err == nil {
 		t.Error("unknown command accepted")
 	}
 	if !slices.Contains(s.MatterDescribe().AcceptedCommands, icddef.CmdStayActiveRequest) || !slices.Contains(s.MatterDescribe().GeneratedCommands, icddef.CmdRegisterClientResponse) {
@@ -253,16 +255,16 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		// fabric whole; on the wire the dispatcher reduces another fabric's
 		// entry to its index
 		// (TestParityMatterJS_RegisteredClientOfAnotherFabricWithoutSensitiveFields).
-		filtered, _ := s.MatterRead(im.WithFabricFilter(context.Background(), true, 2), icddef.AttrRegisteredClients)
+		filtered, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), icddef.AttrRegisteredClients)
 		if l := filtered.(spec.List[icddef.MonitoringRegistrationStruct]); len(l) != 1 || l[0].CheckInNodeId != 0x20 {
 			t.Fatalf("filtered %+v", l)
 		}
-		unfiltered, _ := s.MatterRead(im.WithFabricFilter(context.Background(), false, 2), icddef.AttrRegisteredClients)
+		unfiltered, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), icddef.AttrRegisteredClients)
 		l := unfiltered.(spec.List[icddef.MonitoringRegistrationStruct])
 		if len(l) != 3 || l[0].FabricIndex != 1 || l[2].CheckInNodeId != 0x20 {
 			t.Fatalf("unfiltered %+v", l)
 		}
-		wire := wireEntries(t, readWire(im.WithFabricFilter(context.Background(), false, 2), t, s, icddef.AttrRegisteredClients))
+		wire := wireEntries(t, readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), t, s, icddef.AttrRegisteredClients))
 		if len(wire) != 3 || !slices.Equal(wire[0].tags, []uint32{0xFE}) || wire[0].fabric != 1 || len(wire[2].tags) == 1 {
 			t.Fatalf("unfiltered on the wire %+v", wire)
 		}
@@ -485,7 +487,7 @@ func TestICDManagementInstructionServedOnlyWhenSet(t *testing.T) {
 		if got := slices.Contains(s.MatterDescribe().Attributes, icddef.AttrUserActiveModeTriggerInstruction); got != tc.served {
 			t.Errorf("instruction %q: AttributeList lists UserActiveModeTriggerInstruction %v, want %v", tc.instruction, got, tc.served)
 		}
-		v, ok := s.MatterRead(context.Background(), icddef.AttrUserActiveModeTriggerInstruction)
+		v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), icddef.AttrUserActiveModeTriggerInstruction)
 		if ok != tc.served || (ok && v != tc.instruction) {
 			t.Errorf("instruction %q: read (%v, %v), want served %v", tc.instruction, v, ok, tc.served)
 		}

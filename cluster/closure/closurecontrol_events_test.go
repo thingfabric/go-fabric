@@ -102,7 +102,7 @@ func TestClosureControlEvents(t *testing.T) {
 	srv.SetCurrentPosition(&closed)
 	srv.SetMainState(closuredef.MainStateStopped)
 	open := closuredef.TargetPositionMoveToFullyOpen
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open}); err != nil {
 		t.Fatal(err)
 	}
 	srv.SetCurrentPosition(&opened)
@@ -123,10 +123,10 @@ func TestClosureControlEvents(t *testing.T) {
 	if e := rec.events[3]; e.priority != contract.EventPriorityCritical || e.endpoint != 7 {
 		t.Errorf("OperationalError %+v, want critical on endpoint 7", e)
 	}
-	if raw, _ := srv.MatterRead(context.Background(), closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateError) {
+	if raw, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateError) {
 		t.Errorf("MainState after an error = %v, want Error", raw)
 	}
-	if raw, _ := srv.MatterRead(context.Background(), closuredef.AttrCurrentErrorList); len(raw.([]closuredef.ClosureErrorEnum)) != 1 {
+	if raw, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrCurrentErrorList); len(raw.([]closuredef.ClosureErrorEnum)) != 1 {
 		t.Errorf("CurrentErrorList = %v, want the reported error", raw)
 	}
 
@@ -148,7 +148,7 @@ func TestClosureControlEngageState(t *testing.T) {
 	if got := rec.ids(); !slices.Equal(got, []datatype.EventID{0x02, 0x02}) {
 		t.Fatalf("events %v, want two EngageStateChanged", got)
 	}
-	if raw, _ := srv.MatterRead(context.Background(), closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateStopped) {
+	if raw, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateStopped) {
 		t.Errorf("MainState after re-engaging = %v, want Stopped", raw)
 	}
 	plain, prec, _ := newEmittingServer(t, 0)
@@ -165,26 +165,26 @@ func TestClosureControlEngageState(t *testing.T) {
 func TestClosureControlMoveToAndStopRules(t *testing.T) {
 	t.Parallel()
 	srv, _, h := newEmittingServer(t, 0)
-	_, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, map[uint8]any{})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, map[uint8]any{})
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
 		t.Errorf("MoveTo with no field: %v, want INVALID_COMMAND", err)
 	}
 	vent := closuredef.TargetPositionMoveToVentilationPosition
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &vent}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &vent}); err != nil {
 		t.Fatal(err)
 	}
 	latch := true
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Latch: &latch}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Latch: &latch}); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(h.moved, []closuredef.TargetPositionEnum{vent, vent}) {
 		t.Errorf("moves %v, want the ventilation target twice (the second from the OverallTargetState fallback)", h.moved)
 	}
 	srv.SetMainState(closuredef.MainStateSetupRequired)
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, nil); err != nil || h.stopped != 0 {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil); err != nil || h.stopped != 0 {
 		t.Errorf("Stop in SetupRequired: err %v, stopped %d — want SUCCESS and no action", err, h.stopped)
 	}
-	if raw, _ := srv.MatterRead(context.Background(), closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateSetupRequired) {
+	if raw, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateSetupRequired) {
 		t.Errorf("MainState after Stop in SetupRequired = %v", raw)
 	}
 }
@@ -199,7 +199,7 @@ func TestClosureControlNotifiesChangedAttributes(t *testing.T) {
 	unsub := srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; got = append(got, slices.Clone(ids)) })
 	defer unsub()
 	open := closuredef.TargetPositionMoveToFullyOpen
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open}); err != nil {
 		t.Fatal(err)
 	}
 	opened := closuredef.CurrentPositionFullyOpened
@@ -263,15 +263,15 @@ func TestClosureControlReportErrorTruncates(t *testing.T) {
 		t.Errorf("event carries %d errors, want 10", len(v.ErrorState))
 	}
 	pd := closuredef.TargetPositionMoveToPedestrianPosition
-	_, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &pd})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &pd})
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusConstraintError || err.Error() == "" {
 		t.Errorf("MoveTo Pedestrian without PD: %v, want CONSTRAINT_ERROR", err)
 	}
-	_, err = srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, map[uint8]any{})
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, map[uint8]any{})
 	if err == nil || err.Error() == "" {
 		t.Error("an empty MoveTo carries no message")
 	}
-	_, err = srv.MatterInvoke(context.Background(), closuredef.CmdCalibrate, nil)
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdCalibrate, nil)
 	if err == nil || err.Error() == "" {
 		t.Error("Calibrate without CL carries no message")
 	}

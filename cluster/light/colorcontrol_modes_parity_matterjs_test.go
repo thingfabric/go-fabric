@@ -68,7 +68,7 @@ func watch(srv *light.ColorControlServer, attrs ...datatype.AttributeID) *report
 			if !slices.Contains(attrs, id) {
 				continue
 			}
-			v, _ := srv.MatterRead(context.Background(), id)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 			var n uint64
 			switch x := v.(type) {
 			case uint8:
@@ -112,7 +112,7 @@ func colorLight(t *testing.T, features ccdef.Feature, managed bool) *light.Color
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterWrite(context.Background(), ccdef.AttrOptions, uint64(1)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions, uint64(1)); err != nil {
 		t.Fatal(err)
 	}
 	return srv
@@ -127,7 +127,7 @@ func invoke(t *testing.T, srv *light.ColorControlServer, cmd datatype.CommandID,
 
 func read(t *testing.T, srv *light.ColorControlServer, attr datatype.AttributeID) uint64 {
 	t.Helper()
-	v, ok := srv.MatterRead(context.Background(), attr)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		t.Fatalf("0x%04X not served", attr)
 	}

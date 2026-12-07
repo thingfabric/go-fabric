@@ -52,7 +52,7 @@ func act(fn func(srv contract.ClusterServer) error) func(tb testing.TB, srv cont
 // invokeOK invokes cmdID with fields on srv.
 func invokeOK(cmdID datatype.CommandID, fields any) func(tb testing.TB, srv contract.ClusterServer) {
 	return act(func(srv contract.ClusterServer) error {
-		_, err := srv.MatterInvoke(context.Background(), cmdID, fields)
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmdID, fields)
 		return err
 	})
 }
@@ -62,7 +62,7 @@ func invokeOK(cmdID datatype.CommandID, fields any) func(tb testing.TB, srv cont
 func refusedWrite(attrID datatype.AttributeID, value any) spectest.OriginCase {
 	return spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 		tb.Helper()
-		if _, err := srv.MatterWrite(context.Background(), attrID, value); err == nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID, value); err == nil {
 			tb.Fatalf("a write of the read-only attribute 0x%04X succeeded", attrID)
 		}
 	}}
@@ -235,7 +235,7 @@ func TestChangesOrigin(t *testing.T) {
 			t.Parallel()
 			spectest.CheckOrigins(t, tc.srv, spectest.OriginCase{Name: "command", Act: func(tb testing.TB, srv contract.ClusterServer) {
 				tb.Helper()
-				_, _ = srv.MatterInvoke(context.Background(), tc.cmdID, tc.req)
+				_, _ = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmdID, tc.req)
 			}})
 		})
 	}
@@ -268,7 +268,7 @@ func TestTypedSetReachesCommands(t *testing.T) {
 	if err := targetdef.Wrap(srv).Set(targetdef.Patch{TargetList: &list}); err != nil {
 		t.Fatal(err)
 	}
-	resp, err := srv.MatterInvoke(context.Background(), targetdef.CmdNavigateTarget, targetdef.NavigateTargetRequest{Target: 3})
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), targetdef.CmdNavigateTarget, targetdef.NavigateTargetRequest{Target: 3})
 	if err != nil {
 		t.Fatal(err)
 	}

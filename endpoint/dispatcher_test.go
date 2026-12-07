@@ -211,7 +211,7 @@ func TestRead_ConcreteHit(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readVal: uint8(1), readOK: true}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Read(context.Background(), concreteAttrPath(2, 0x0006, 0x0000))
+	results := d.Read(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0000))
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -228,7 +228,7 @@ func TestRead_ConcreteHit(t *testing.T) {
 func TestRead_UnknownEndpoint(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(makeTopology())
-	results := d.Read(context.Background(), concreteAttrPath(99, 0x0006, 0x0000))
+	results := d.Read(context.Background(), contract.InternalSubject(), concreteAttrPath(99, 0x0006, 0x0000))
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -242,7 +242,7 @@ func TestRead_UnknownCluster(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Read(context.Background(), concreteAttrPath(2, 0x0008, 0x0000)) // cluster 0x0008 absent
+	results := d.Read(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0008, 0x0000)) // cluster 0x0008 absent
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -256,7 +256,7 @@ func TestRead_AttributeNotImplemented(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Read(context.Background(), concreteAttrPath(2, 0x0006, 0x0042))
+	results := d.Read(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0042))
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -270,7 +270,7 @@ func TestRead_NullValueSurfaces(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readVal: nil, readOK: true}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Read(context.Background(), concreteAttrPath(2, 0x0006, 0x0000))
+	results := d.Read(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0000))
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -303,7 +303,7 @@ func TestRead_WildcardEndpointFansOut(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: true,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 
 	// Wildcard endpoint expansion (Matter §4.5.4): the generator
 	// emits paths ONLY for endpoints where the requested cluster
@@ -338,7 +338,7 @@ func TestRead_WildcardClusterFansOut(t *testing.T) {
 		HasCluster:   false, // wildcard
 		HasAttribute: true,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	// The wildcard also reaches Identify, the Descriptor and
 	// BridgedDeviceBasicInformation of the bridged endpoint; the two
 	// source clusters each answer once.
@@ -372,7 +372,7 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: false, // wildcard
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	// Five global attributes the wildcard expansion advertises:
 	// GeneratedCommandList, AcceptedCommandList, AttributeList,
 	// FeatureMap, ClusterRevision. The Matter 1.4 EventList (0xFFFA)
@@ -437,7 +437,7 @@ func TestRead_WildcardAttribute_GlobalsOnlyInModelOrder(t *testing.T) {
 	for _, clusterID := range []uint32{0x0032, 0x0006} {
 		ep := &Endpoint{ID: 2, Source: singleServerSource{srv: &globalAttrServer{id: clusterID}}}
 		d := NewTopologyDispatcher(makeTopology(ep))
-		results := d.Read(context.Background(), im.ConcreteAttributePath{Endpoint: 2, Cluster: datatype.ClusterID(clusterID), HasEndpoint: true, HasCluster: true})
+		results := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: 2, Cluster: datatype.ClusterID(clusterID), HasEndpoint: true, HasCluster: true})
 		got := make([]uint32, len(results))
 		for i, r := range results {
 			got[i] = uint32(r.Path.Attribute)
@@ -477,7 +477,7 @@ func (s *listingAttrServer) MatterRead(ctx context.Context, attr datatype.Attrib
 	case 0x4001:
 		return uint16(0), true
 	}
-	return s.globalAttrServer.MatterRead(context.Background(), attr)
+	return s.globalAttrServer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 }
 
 // listingSource is a MatterEndpointSource backed by one listingAttrServer.
@@ -513,7 +513,7 @@ func TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem(t *testing.T) 
 		HasCluster:   true,
 		HasAttribute: false,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	byAttr := make(map[uint32]bool, len(results))
 	for _, r := range results {
 		byAttr[uint32(r.Path.Attribute)] = true
@@ -550,7 +550,7 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: false,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	// Two cluster attributes (OnOff 0x0000, OnTime 0x4001) plus the six
 	// universal globals per Matter §7.13.2 (FeatureMap supplied by the
 	// lister is deduped against the dispatcher-injected one). FeatureMap
@@ -599,7 +599,7 @@ func TestRead_WildcardEndpointSkipsEndpointsWithoutCluster(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: true,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	// Expected: only ep2 returns a result. Root + aggregator skipped.
 	if len(results) != 1 {
 		t.Fatalf("want 1 result (only ep2 with cluster), got %d", len(results))
@@ -628,7 +628,7 @@ func TestRead_ConcreteEndpointReturnsUnsupportedCluster(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: true,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -646,7 +646,7 @@ func TestWrite_Success(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: nil}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -661,7 +661,7 @@ func TestWrite_ReadOnlyMapsToUnsupportedWrite(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(im.StatusUnsupportedWrite, "foo: read-only error")}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -676,7 +676,7 @@ func TestWrite_UnknownAttributeMaps(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(im.StatusUnsupportedAttribute, "unknown attribute 0xFEED")}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0xFEED), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0xFEED), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -691,7 +691,7 @@ func TestWrite_ConstraintMaps(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(im.StatusConstraintError, "constraint violation: too small")}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -705,7 +705,7 @@ func TestWrite_GenericErrorMapsToFailure(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: errors.New("kaboom")}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -777,7 +777,7 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 				invokeErr:  tc.invokeErr,
 			}
 			d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-			result := d.Invoke(context.Background(), concreteCmdPath(2, 0x0006, 0x00), nil)
+			result := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0006, 0x00), nil)
 			if result.Status != tc.wantStatus {
 				t.Errorf("status = %v, want %v", result.Status, tc.wantStatus)
 			}
@@ -800,7 +800,7 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 			HasCluster:  true,
 			HasCommand:  true,
 		}
-		result := d.Invoke(context.Background(), path, nil)
+		result := d.Invoke(context.Background(), contract.InternalSubject(), path, nil)
 		if result.Status != im.StatusUnsupportedEndpoint {
 			t.Errorf("status = %v, want StatusUnsupportedEndpoint", result.Status)
 		}
@@ -808,7 +808,7 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 
 	t.Run("endpoint not found returns UnsupportedEndpoint", func(t *testing.T) {
 		t.Parallel()
-		result := d.Invoke(context.Background(), concreteCmdPath(99, 0x0006, 0x00), nil)
+		result := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(99, 0x0006, 0x00), nil)
 		if result.Status != im.StatusUnsupportedEndpoint {
 			t.Errorf("status = %v, want StatusUnsupportedEndpoint", result.Status)
 		}
@@ -816,7 +816,7 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 
 	t.Run("cluster not found returns UnsupportedCluster", func(t *testing.T) {
 		t.Parallel()
-		result := d.Invoke(context.Background(), concreteCmdPath(2, 0x0008, 0x00), nil) // cluster 0x0008 absent
+		result := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0008, 0x00), nil) // cluster 0x0008 absent
 		if result.Status != im.StatusUnsupportedCluster {
 			t.Errorf("status = %v, want StatusUnsupportedCluster", result.Status)
 		}
@@ -853,7 +853,7 @@ func TestWrite_TypedStatusCodeError_TakesPriority(t *testing.T) {
 	srv := &fakeServerFull{id: 0x0006, writeErr: typedErr}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -874,7 +874,7 @@ func TestInvoke_TypedStatusCodeError_TakesPriority(t *testing.T) {
 	srv := &fakeServerFull{id: 0x0006, invokeErr: typedErr}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 
-	result := d.Invoke(context.Background(), concreteCmdPath(2, 0x0006, 0x00), nil)
+	result := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0006, 0x00), nil)
 	if result.Status != im.StatusBusy {
 		t.Errorf("Invoke status = %v, want StatusBusy (typed error code)", result.Status)
 	}
@@ -893,7 +893,7 @@ func TestWrite_TypedStatusCodeError_WrappedInFmt(t *testing.T) {
 
 	srv := &fakeServerFull{id: 0x0006, writeErr: wrapped}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -913,7 +913,7 @@ func TestWrite_UnsupportedEndpoint(t *testing.T) {
 	srv := &fakeServerFull{id: 0x0006}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 	// Endpoint 99 does not exist.
-	results := d.Write(context.Background(), concreteAttrPath(99, 0x0006, 0x0001), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(99, 0x0006, 0x0001), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -929,7 +929,7 @@ func TestWrite_UnsupportedCluster(t *testing.T) {
 	srv := &fakeServerFull{id: 0x0006}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 	// Cluster 0xDEAD is not on endpoint 2.
-	results := d.Write(context.Background(), concreteAttrPath(2, 0xDEAD, 0x0001), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0xDEAD, 0x0001), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -949,7 +949,7 @@ func TestWrite_IsNull(t *testing.T) {
 	// returns nil, confirming the IsNull path ran without panic).
 	srv.writeErr = nil
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{IsNull: true, Value: gotVal})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{IsNull: true, Value: gotVal})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -977,7 +977,7 @@ func TestWriteErrorStatus_WordingIsNoStatus(t *testing.T) {
 	} {
 		srv := &fakeServerFull{id: 0x0006, writeErr: tc.err}
 		d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-		results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(0)})
+		results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(0)})
 		if len(results) != 1 {
 			t.Fatalf("want 1 result, got %d", len(results))
 		}
@@ -996,7 +996,7 @@ func TestInvokeErrorStatus_Nil(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, invokeErr: nil, invokeResp: struct{}{}}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	r := d.Invoke(context.Background(), concreteCmdPath(2, 0x0006, 0x00), nil)
+	r := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0006, 0x00), nil)
 	if r.Status != im.StatusSuccess {
 		t.Errorf("Invoke nil error: status = %v, want StatusSuccess", r.Status)
 	}
@@ -1011,7 +1011,7 @@ func TestInvokeErrorStatus_InvalidCommandArgument(t *testing.T) {
 		invokeErr: spec.Errorf(im.StatusInvalidCommand, "invalid command argument: key_set_id must not be 0"),
 	}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	r := d.Invoke(context.Background(), concreteCmdPath(2, 0x0006, 0x00), nil)
+	r := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0006, 0x00), nil)
 	if r.Status != im.StatusInvalidCommand {
 		t.Errorf("status = %v, want StatusInvalidCommand", r.Status)
 	}
@@ -1101,7 +1101,7 @@ func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 func TestReadOneListedWithoutValueFails(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0xFFF1_FC40, readOK: false}
-	for _, ctx := range []context.Context{context.Background(), im.WithFabricFilter(context.Background(), true, 1)} {
+	for _, ctx := range []context.Context{context.Background(), contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})} {
 		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0010)); r.Status != im.StatusFailure {
 			t.Errorf("listed attribute: status = %v, want FAILURE", r.Status)
 		}
@@ -1626,7 +1626,7 @@ func TestInvokeUnsupportedCommandMapsTo0x81(t *testing.T) {
 	} {
 		srv := &fakeServerFull{id: 0x0003, invokeErr: err}
 		d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-		r := d.Invoke(context.Background(), concreteCmdPath(2, 0x0003, 0x01), nil)
+		r := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0003, 0x01), nil)
 		if r.Status != im.StatusUnsupportedCommand {
 			t.Errorf("%s: status = %v, want StatusUnsupportedCommand (0x81)", name, r.Status)
 		}

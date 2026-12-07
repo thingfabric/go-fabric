@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -671,7 +673,7 @@ func TestCommissioningWindow_RevokeOverPaseDefersTheClose(t *testing.T) {
 	w.SetPaseSessionCloser(closer)
 
 	after := &im.AfterResponse{}
-	paseCtx := im.WithAfterResponse(im.WithAuthModePASE(context.Background()), after)
+	paseCtx := im.WithAfterResponse(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), after)
 	_ = w.RevokeWindow(paseCtx)
 	if n := closer.calls.Load(); n != 0 {
 		t.Fatalf("the PASE session closed before the response (%d calls)", n)
@@ -690,7 +692,7 @@ func TestCommissioningWindow_RevokeOverPaseDefersTheClose(t *testing.T) {
 	if n := closer.calls.Load(); n != 2 {
 		t.Fatalf("a revoke over CASE did not close at once (%d calls)", n)
 	}
-	_ = w.RevokeWindow(im.WithAuthModePASE(context.Background()))
+	_ = w.RevokeWindow(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}))
 	if n := closer.calls.Load(); n != 3 {
 		t.Fatalf("a PASE revoke with nothing to defer to did not close at once (%d calls)", n)
 	}

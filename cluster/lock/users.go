@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -58,7 +60,7 @@ func requestAs[T any](fields any) (T, error) {
 // requestFabric is matter.js #fabricIndex (DoorLockServer.ts:935-941):
 // the accessing fabric, UNSUPPORTED_ACCESS without one.
 func requestFabric(ctx context.Context) (datatype.FabricIndex, error) {
-	if _, fabricIndex := im.FabricFilterFromContext(ctx); fabricIndex != 0 {
+	if fabricIndex := contract.SubjectOf(ctx).Fabric; fabricIndex != 0 {
 		return fabricIndex, nil
 	}
 	return 0, spec.Errorf(im.StatusUnsupportedAccess, "lock: fabric required")

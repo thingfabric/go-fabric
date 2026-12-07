@@ -10,9 +10,10 @@ import (
 	"crypto/rand"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -38,7 +39,7 @@ func TestOpcreds_UpdateNOCSettlesTheOwedRevertBeforeItsRecord(t *testing.T) {
 			_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 			commitForTest(t, oc) // CommissioningComplete
 			before := readCredentials(ctx, t, inner, idx)
-			fabCtx := im.WithFabricFilter(ctx, true, idx)
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
 			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 				t.Fatalf("UpdateNOC: %+v, %v", resp, err)
@@ -84,7 +85,7 @@ func TestOpcreds_AddNOCSettlesTheOwedRevertBeforeItsChecks(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 			inner := restartStores["memstore"](t)
 			st := &removeFailingStore{rollbackFailingStore{restartStore: inner}}
 			oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: tc.supported, FailSafe: armedFailSafe(0)})
@@ -149,7 +150,7 @@ func TestOpcreds_OwedUpdateRevertOfARemovedFabricIsSettled(t *testing.T) {
 			commitForTest(t, oc) // CommissioningComplete
 			_, otherRootPriv, other := commissionTestFabric(ctx, t, oc)
 			commitForTest(t, oc) // CommissioningComplete
-			fabCtx := im.WithFabricFilter(ctx, true, idx)
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
 			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 				t.Fatalf("UpdateNOC: %+v, %v", resp, err)
@@ -167,7 +168,7 @@ func TestOpcreds_OwedUpdateRevertOfARemovedFabricIsSettled(t *testing.T) {
 			if _, err := inner.GetIdentity(ctx, idx); err == nil {
 				t.Fatalf("the retry wrote an identity for the removed fabric %d", idx)
 			}
-			otherCtx := im.WithFabricFilter(ctx, true, other)
+			otherCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: other, FabricFiltered: true})
 			nocOther := mintUpdateNOC(otherCtx, t, oc, otherRootPriv, testDefaultFabricID, testDefaultNodeID+9)
 			if resp, err := oc.MatterInvoke(otherCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocOther}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 				t.Fatalf("UpdateNOC on fabric %d after the removed fabric's revert: %+v, %v; want OK", other, resp, err)

@@ -27,6 +27,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -67,14 +69,14 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v, _ := srv.MatterRead(context.Background(), tfldef.AttrHourFormat); v != uint8(tfldef.HourFormatV24Hr) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tfldef.AttrHourFormat); v != uint8(tfldef.HourFormatV24Hr) {
 			t.Errorf("HourFormat %v, want 24Hr", v)
 		}
-		if v, _ := srv.MatterRead(context.Background(), 0xFFFC); v != uint32(0) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v != uint32(0) {
 			t.Errorf("FeatureMap %v (%T), want 0", v, v)
 		}
 		for _, attr := range []datatype.AttributeID{tfldef.AttrActiveCalendarType, tfldef.AttrSupportedCalendarTypes} {
-			if v, ok := srv.MatterRead(context.Background(), attr); ok {
+			if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); ok {
 				t.Errorf("attribute 0x%04X served without CalendarFormat: %v", attr, v)
 			}
 		}
@@ -84,10 +86,10 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 	t.Run("accepts valid date formats", func(t *testing.T) {
 		t.Parallel()
 		srv := create(t)
-		if _, err := srv.MatterWrite(context.Background(), tfldef.AttrActiveCalendarType, uint8(tfldef.CalendarTypeChinese)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tfldef.AttrActiveCalendarType, uint8(tfldef.CalendarTypeChinese)); err != nil {
 			t.Fatalf("ActiveCalendarType Chinese: %v", err)
 		}
-		if v, _ := srv.MatterRead(context.Background(), tfldef.AttrActiveCalendarType); v != tfldef.CalendarTypeChinese && v != uint8(tfldef.CalendarTypeChinese) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tfldef.AttrActiveCalendarType); v != tfldef.CalendarTypeChinese && v != uint8(tfldef.CalendarTypeChinese) {
 			t.Errorf("ActiveCalendarType %v, want Chinese", v)
 		}
 	})
@@ -96,12 +98,12 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 	t.Run("rejects invalid date formats", func(t *testing.T) {
 		t.Parallel()
 		srv := create(t)
-		_, err := srv.MatterWrite(context.Background(), tfldef.AttrActiveCalendarType, uint8(tfldef.CalendarTypeGregorian))
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tfldef.AttrActiveCalendarType, uint8(tfldef.CalendarTypeGregorian))
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
 			t.Fatalf("ActiveCalendarType Gregorian: %v, want CONSTRAINT_ERROR", err)
 		}
-		if v, _ := srv.MatterRead(context.Background(), tfldef.AttrActiveCalendarType); v != tfldef.CalendarTypeCoptic && v != uint8(tfldef.CalendarTypeCoptic) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tfldef.AttrActiveCalendarType); v != tfldef.CalendarTypeCoptic && v != uint8(tfldef.CalendarTypeCoptic) {
 			t.Errorf("ActiveCalendarType %v after the refusal, want Coptic", v)
 		}
 	})
@@ -120,7 +122,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 // override (:281-293), TypeScript mechanisms.
 func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	build := func(t *testing.T, cfg core.TimeFormatLocalizationConfig) *specserver.Server {
 		t.Helper()
 		srv, err := core.NewTimeFormatLocalization(cfg)
@@ -135,7 +137,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	}
 	read := func(t *testing.T, srv *specserver.Server, attr datatype.AttributeID) uint8 {
 		t.Helper()
-		v, ok := srv.MatterRead(context.Background(), attr)
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 		if !ok {
 			t.Fatalf("no attribute 0x%04X", attr)
 		}
@@ -143,7 +145,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	}
 	checkSupported := func(t *testing.T, srv *specserver.Server, want ...tfldef.CalendarTypeEnum) {
 		t.Helper()
-		v, _ := srv.MatterRead(context.Background(), tfldef.AttrSupportedCalendarTypes)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tfldef.AttrSupportedCalendarTypes)
 		if got, w := enum8ListTLV(t, v), wantEnum8List(want...); !slices.Equal(got, w) {
 			t.Errorf("SupportedCalendarTypes % X, want % X", got, w)
 		}

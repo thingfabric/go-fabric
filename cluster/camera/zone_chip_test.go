@@ -131,7 +131,7 @@ func createZoneRequest(name string, vertices []zmdef.TwoDCartesianVertexStruct) 
 }
 
 func invokeZones(z *camera.Zones, cmdID datatype.CommandID, req any) (any, im.StatusCode) {
-	resp, err := z.MatterInvoke(context.Background(), cmdID, req)
+	resp, err := z.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmdID, req)
 	return resp, statusOf(err)
 }
 
@@ -193,7 +193,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 	t.Run("FeatureMapAttributeEncodesConfiguredFeatures", func(t *testing.T) { // :257-265
 		f := zmdef.FeatureTwoDimensionalCartesianZone | zmdef.FeatureUserDefined | zmdef.FeatureFocusZones
 		z, _ := newChipZones(t, f)
-		if v, _ := z.MatterRead(context.Background(), 0xFFFC); v != uint32(f) {
+		if v, _ := z.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v != uint32(f) {
 			t.Fatalf("FeatureMap %v", v)
 		}
 	})
@@ -202,10 +202,10 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 		var persisted any
 		z.OnAttributeChange(func(c contract.Change) {
 			if slices.Contains(c.Attributes, zmdef.AttrSensitivity) {
-				persisted, _ = z.MatterRead(context.Background(), zmdef.AttrSensitivity)
+				persisted, _ = z.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), zmdef.AttrSensitivity)
 			}
 		})
-		if _, err := z.MatterWrite(context.Background(), zmdef.AttrSensitivity, uint64(3)); err != nil {
+		if _, err := z.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), zmdef.AttrSensitivity, uint64(3)); err != nil {
 			t.Fatal(err)
 		}
 		if z.Sensitivity() != 3 || persisted != uint8(3) {

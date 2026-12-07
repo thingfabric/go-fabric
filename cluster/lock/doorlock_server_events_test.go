@@ -78,8 +78,8 @@ func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
 	src := &eventTestSource{observed: true}
 	srv, emitter := newWiredServer(t, src, 7)
 
-	ctx := im.WithFabricFilter(context.Background(), false, 2)
-	ctx = im.WithSubject(ctx, 0xAABB, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
+	ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = 0xAABB; s.CATs = nil; return s }())
 
 	if _, err := srv.MatterInvoke(ctx, lockdef.CmdLockDoor, nil); err != nil {
 		t.Fatalf("MatterInvoke(LockDoor): %v", err)
@@ -129,7 +129,9 @@ func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
 
 // fabricCtx is the context of a CASE requester on fabric 1 without a
 // node subject.
-func fabricCtx() context.Context { return im.WithFabricFilter(context.Background(), false, 1) }
+func fabricCtx() context.Context {
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+}
 
 // TestDoorLockServer_EmitLockOperation_OperationTypeMapping verifies
 // the LockOperationType wire value per command: UnlockDoor→Unlock(1),
@@ -180,7 +182,7 @@ func TestDoorLockServer_NoFabricIsUnsupportedAccess(t *testing.T) {
 	for _, cmdID := range []uint32{uint32(lockdef.CmdLockDoor), uint32(lockdef.CmdUnlockDoor), uint32(lockdef.CmdUnboltDoor)} {
 		src := &eventTestSource{observed: true}
 		srv, emitter := newWiredServer(t, src, 3)
-		_, err := srv.MatterInvoke(context.Background(), datatype.CommandID(cmdID), nil)
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmdID), nil)
 		if got := statusOf(err); got != im.StatusUnsupportedAccess {
 			t.Errorf("0x%02X: status = %v (%v), want UnsupportedAccess", cmdID, got, err)
 		}
@@ -262,7 +264,7 @@ func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 		srv, emitter := newWiredServer(t, src, 4)
 		dvBefore := srv.MatterDataVersion()
 
-		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, 2), 0xAABB, nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0xAABB})
 		_, err := srv.MatterInvoke(ctx, lockdef.CmdUnboltDoor, nil)
 		if got := statusOf(err); got != tc.want {
 			t.Errorf("%v: status = %v (%v), want %v", tc.err, got, err, tc.want)
@@ -302,7 +304,7 @@ func TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations(t *testing.T) 
 	} {
 		src := &eventTestSource{observed: true}
 		srv, emitter := newWiredServer(t, src, 5)
-		if _, err := srv.MatterWrite(context.Background(), lockdef.AttrOperatingMode, uint8(3)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrOperatingMode, uint8(3)); err != nil {
 			t.Fatalf("write OperatingMode=3: %v", err)
 		}
 		_, err := srv.MatterInvoke(fabricCtx(), tc.cmdID, nil)

@@ -23,6 +23,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
@@ -88,13 +90,13 @@ func restart(t *testing.T, a *camera.AvSettings) *camera.AvSettings {
 }
 
 func invokeAv(a *camera.AvSettings, cmd datatype.CommandID, req any) error {
-	_, err := a.MatterInvoke(context.Background(), cmd, req)
+	_, err := a.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, req)
 	return err
 }
 
 func readAv[T any](t *testing.T, a *camera.AvSettings, attrID datatype.AttributeID) T {
 	t.Helper()
-	v, ok := a.MatterRead(context.Background(), attrID)
+	v, ok := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not readable", attrID)
 	}

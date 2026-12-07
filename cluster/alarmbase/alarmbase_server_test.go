@@ -87,13 +87,13 @@ func TestInitialValues(t *testing.T) {
 		dwa.AttrMask:      inflow | drain,
 		dwa.AttrState:     drain,
 	} {
-		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != want {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("attribute %d = %v (%v), want 0x%X", id, v, ok, want)
 		}
 	}
 	// Latch is served with Reset only.
 	plain, _ := newDishwasher(t, alarmbase.Config{Supported: inflow, Latch: inflow})
-	if _, ok := plain.MatterRead(context.Background(), dwa.AttrLatch); ok {
+	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.AttrLatch); ok {
 		t.Error("Latch served without Reset")
 	}
 }
@@ -185,7 +185,7 @@ func TestLatch(t *testing.T) {
 	if srv.State() != drain {
 		t.Fatalf("state 0x%X after clearing, want the latched 0x%X", srv.State(), drain)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), dwa.CmdReset, dwa.ResetRequest{Alarms: dwa.AlarmBitmap(drain)}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdReset, dwa.ResetRequest{Alarms: dwa.AlarmBitmap(drain)}); err != nil {
 		t.Fatal(err)
 	}
 	if srv.State() != 0 || !slices.Equal(d.resets, []uint32{drain}) {
@@ -200,7 +200,7 @@ func TestResetStatuses(t *testing.T) {
 	t.Parallel()
 	d := &delegate{}
 	srv, _ := newDishwasher(t, alarmbase.Config{Features: alarmbase.FeatureReset, Supported: inflow, Latch: inflow, Mask: inflow, State: inflow, Delegate: d})
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	// Outside Supported: INVALID_COMMAND, the delegate is not asked.
 	if _, err := srv.MatterInvoke(ctx, dwa.CmdReset, dwa.ResetRequest{Alarms: dwa.AlarmBitmap(drain)}); status(t, err) != im.StatusInvalidCommand {
 		t.Errorf("Reset outside Supported: %v", err)
@@ -229,7 +229,7 @@ func TestModifyEnabledAlarms(t *testing.T) {
 		Features: alarmbase.FeatureReset, ModifyEnabledAlarms: true, Delegate: d,
 		Supported: inflow | drain, Latch: drain, Mask: inflow | drain, State: inflow | drain,
 	})
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: dwa.AlarmBitmap(door)}); status(t, err) != im.StatusInvalidCommand {
 		t.Errorf("mask outside Supported: %v", err)
 	}
@@ -257,13 +257,13 @@ func TestModifyEnabledAlarms(t *testing.T) {
 func TestNilDelegateAccepts(t *testing.T) {
 	t.Parallel()
 	srv, _ := newDishwasher(t, alarmbase.Config{ModifyEnabledAlarms: true, Supported: inflow | drain, Mask: inflow})
-	if _, err := srv.MatterInvoke(context.Background(), dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: dwa.AlarmBitmap(drain)}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: dwa.AlarmBitmap(drain)}); err != nil {
 		t.Fatal(err)
 	}
 	if srv.Mask() != drain {
 		t.Errorf("mask 0x%X", srv.Mask())
 	}
-	if _, err := srv.MatterInvoke(context.Background(), dwa.CmdModifyEnabledAlarms, "junk"); status(t, err) != im.StatusInvalidCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdModifyEnabledAlarms, "junk"); status(t, err) != im.StatusInvalidCommand {
 		t.Errorf("junk fields: %v", err)
 	}
 }
@@ -303,7 +303,7 @@ func TestTemperatureThresholds(t *testing.T) {
 	if err := srv.SetThresholds(map[datatype.AttributeID]int16{tma.AttrMajorOverTemperatureThreshold: 6500}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), tma.AttrMajorOverTemperatureThreshold); v != int16(6500) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tma.AttrMajorOverTemperatureThreshold); v != int16(6500) {
 		t.Errorf("MajorOver = %v", v)
 	}
 	if err := srv.SetThresholds(map[datatype.AttributeID]int16{tma.AttrMinorOverTemperatureThreshold: 1}); !errors.Is(err, alarmbase.ErrThresholds) {
@@ -317,7 +317,7 @@ func TestTemperatureThresholds(t *testing.T) {
 func TestReadOnly(t *testing.T) {
 	t.Parallel()
 	srv, _ := newDishwasher(t, alarmbase.Config{Supported: inflow})
-	if _, err := srv.MatterWrite(context.Background(), dwa.AttrMask, uint32(0)); status(t, err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.AttrMask, uint32(0)); status(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("write Mask: %v", err)
 	}
 	var seen []datatype.AttributeID
@@ -344,14 +344,14 @@ func TestResetLatchedAlarms(t *testing.T) {
 	if srv.State() != drain || len(em.events) != 1 {
 		t.Errorf("state 0x%X, events %v", srv.State(), em.events)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), dwa.CmdReset, "junk"); status(t, err) != im.StatusInvalidCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdReset, "junk"); status(t, err) != im.StatusInvalidCommand {
 		t.Errorf("junk Reset: %v", err)
 	}
 	// An unchanged Mask changes nothing, State included.
 	if err := srv.SetMask(inflow | drain); err != nil || srv.State() != drain {
 		t.Errorf("same mask: %v, state 0x%X", err, srv.State())
 	}
-	_, err := srv.MatterInvoke(context.Background(), dwa.CmdReset, dwa.ResetRequest{Alarms: dwa.AlarmBitmap(door)})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdReset, dwa.ResetRequest{Alarms: dwa.AlarmBitmap(door)})
 	if err == nil || err.Error() == "" {
 		t.Errorf("status error %v", err)
 	}
@@ -382,7 +382,7 @@ func TestDelegateStatusPassesThrough(t *testing.T) {
 		Features: alarmbase.FeatureReset, ModifyEnabledAlarms: true, Delegate: d,
 		Supported: inflow | drain, Latch: drain, Mask: inflow | drain, State: inflow | drain,
 	})
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, dwa.CmdReset, dwa.ResetRequest{Alarms: dwa.AlarmBitmap(drain)}); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("Reset refused with a host status answered %v, want BUSY", err)
 	}

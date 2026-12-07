@@ -773,6 +773,6 @@ func asFloat(v any) (float64, bool) {
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func LocalRead(srv contract.ClusterServer) Siblings {
 	return func(attrID datatype.AttributeID) (any, bool) {
-		return srv.MatterRead(context.Background(), attrID)
+		return srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	}
 }

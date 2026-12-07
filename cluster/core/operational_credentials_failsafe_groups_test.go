@@ -11,11 +11,12 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut: a fail-safe that
@@ -29,7 +30,7 @@ import (
 // the reverted fabric's keys and group table loaded in the group state.
 func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := newFakeStore()
 	mgr, err := groups.NewManager(st, nil)
 	if err != nil {
@@ -71,7 +72,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fctx := im.WithFabricFilter(ctx, true, idx)
+	fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	if _, err := gkm.MatterInvoke(fctx, 0x00, keySetWrite(core.GroupKeySetStruct{
 		GroupKeySetID: 0x10, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
 	})); err != nil {

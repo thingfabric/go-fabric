@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/datatype"
@@ -25,7 +27,7 @@ func TestReadHoldsHostValuesToTheAttribute(t *testing.T) {
 		Source: h, Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel},
 	})
 	read := func(id uint32) any {
-		v, _ := srv.MatterRead(context.Background(), datatype.AttributeID(id))
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		return v
 	}
 	for id, want := range map[datatype.AttributeID]any{

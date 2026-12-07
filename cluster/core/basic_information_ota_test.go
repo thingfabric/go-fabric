@@ -36,10 +36,10 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 	if err := bi.SetSoftwareVersion(2, "2.0"); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := bi.MatterRead(context.Background(), 0x0009); v != uint32(2) {
+	if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
 		t.Fatalf("SoftwareVersion %v", v)
 	}
-	if v, _ := bi.MatterRead(context.Background(), 0x000A); v.(tlv.BoundedString).Value != "2.0" { //nolint:forcetypeassert // BasicInformation answers a BoundedString
+	if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000A); v.(tlv.BoundedString).Value != "2.0" { //nolint:forcetypeassert // BasicInformation answers a BoundedString
 		t.Fatalf("SoftwareVersionString %v", v)
 	}
 	if bi.MatterDataVersion() == before {

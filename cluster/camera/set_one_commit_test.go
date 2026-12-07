@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
@@ -31,8 +33,8 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Run("AvStream", func(t *testing.T) {
 		t.Parallel()
 		a, _ := newChipAvStream(t)
-		soft, _ := a.MatterRead(context.Background(), csdef.AttrSoftLivestreamPrivacyModeEnabled)
-		hard, _ := a.MatterRead(context.Background(), csdef.AttrHardPrivacyModeOn)
+		soft, _ := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), csdef.AttrSoftLivestreamPrivacyModeEnabled)
+		hard, _ := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), csdef.AttrHardPrivacyModeOn)
 		paritytest.SetIsOneCommit(t, "*camera.AvStream", a, map[datatype.AttributeID]any{
 			csdef.AttrSoftLivestreamPrivacyModeEnabled: !soft.(bool), csdef.AttrHardPrivacyModeOn: !hard.(bool),
 		})

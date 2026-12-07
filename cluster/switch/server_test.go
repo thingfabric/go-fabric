@@ -52,11 +52,11 @@ func TestDefaultsAreMatterJSs(t *testing.T) {
 		t.Errorf("delays = %v / %v / %v, want 2s / 300ms / none", s.longPressDelay, s.multiPressDelay, s.debounceDelay)
 	}
 	for id, want := range map[datatype.AttributeID]uint8{swdef.AttrNumberOfPositions: 2, swdef.AttrCurrentPosition: 0, swdef.AttrMultiPressMax: 2} {
-		if v, ok := s.MatterRead(context.Background(), id); !ok || v != want {
+		if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %d", id, v, ok, want)
 		}
 	}
-	if fm, _ := s.MatterRead(context.Background(), spec.AttrFeatureMap); fm != uint32(0x1E) {
+	if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(0x1E) {
 		t.Errorf("FeatureMap = %v, want 0x1E", fm)
 	}
 	s.SetLongPressDelay(0)
@@ -98,7 +98,7 @@ func TestWireWriteIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = s.MatterWrite(context.Background(), swdef.AttrCurrentPosition, uint64(1))
+	_, err = s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), swdef.AttrCurrentPosition, uint64(1))
 	var st interface{ MatterStatusCode() im.StatusCode }
 	if !errors.As(err, &st) || st.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Fatalf("write = %v, want UNSUPPORTED_WRITE", err)

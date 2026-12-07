@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
@@ -37,7 +39,7 @@ func unserved(t *testing.T) []string {
 		for _, srv := range d.Servers() {
 			def := spec.Lookup(srv.MatterDescribe().ID)
 			for _, a := range srv.MatterDescribe().Attributes {
-				if _, ok := srv.MatterRead(context.Background(), a); ok {
+				if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); ok {
 					continue
 				}
 				name, cname := fmt.Sprintf("0x%04X", a), fmt.Sprintf("0x%04X", srv.MatterDescribe().ID)

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -18,13 +20,13 @@ import (
 // is refused by it.
 func TestVetoHearsAChangeOnly(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv := newFull(t, &device{})
 	refusal := errors.New("the host says no")
 	calls := 0
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return refusal })
 	for _, id := range []datatype.AttributeID{fandef.AttrFanMode, fandef.AttrPercentSetting, fandef.AttrSpeedSetting, fandef.AttrRockSetting, fandef.AttrWindSetting, fandef.AttrAirflowDirection} {
-		v, ok := srv.MatterRead(context.Background(), id)
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 		if !ok {
 			t.Fatalf("0x%04X not served", id)
 		}

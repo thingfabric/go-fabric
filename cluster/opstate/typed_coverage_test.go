@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -97,7 +99,7 @@ func TestSetAttributesPhaseListWithoutAPhase(t *testing.T) {
 	if err := plain.SetAttributes(map[datatype.AttributeID]any{opdef.AttrPhaseList: []any{"a", "b"}, opdef.AttrCurrentPhase: uint8(1)}); err != nil {
 		t.Errorf("SetAttributes(any list) = %v", err)
 	}
-	if v, _ := plain.MatterRead(context.Background(), opdef.AttrCurrentPhase); v != uint8(1) {
+	if v, _ := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCurrentPhase); v != uint8(1) {
 		t.Errorf("CurrentPhase %v, want 1", v)
 	}
 }
@@ -169,7 +171,7 @@ func TestSetBeforeWriteAcceptsAVeto(t *testing.T) {
 	srv, _ := phasedWasher(t)
 	ran := false
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { ran = true; return nil })
-	if _, err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint8(opstate.StatePaused)); err == nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState, uint8(opstate.StatePaused)); err == nil {
 		t.Error("a write of the read-only OperationalState succeeded")
 	}
 	if ran {
@@ -185,7 +187,7 @@ func TestAHandlerReplyOutsideTheErrorStatesIsAFailure(t *testing.T) {
 
 	d := &device{reply: opstate.ErrorState{ID: 0x7F}}
 	srv := newWasher(t, d, nil)
-	_, err := srv.MatterInvoke(context.Background(), opdef.CmdStart, nil)
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil)
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure {
 		t.Fatalf("MatterInvoke = %v, want an IM Failure", err)
@@ -244,12 +246,12 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 					t.Errorf("%s is a %s, want a type of %s", what, got, c.want)
 				}
 			}
-			list, ok := srv.MatterRead(context.Background(), opdef.AttrOperationalStateList)
+			list, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalStateList)
 			if !ok {
 				t.Fatal("OperationalStateList unreadable")
 			}
 			typeOf("OperationalStateList", list)
-			resp, err := srv.MatterInvoke(context.Background(), c.cmd, nil)
+			resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), c.cmd, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

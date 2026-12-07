@@ -11,9 +11,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The node's own commissioning window, matter.js DeviceCommissioner.ts
@@ -136,7 +137,7 @@ func TestOwnWindow_RevokeCommissioningClosesIt(t *testing.T) {
 		ac := core.NewAdministratorCommissioning()
 		ac.SetController(w)
 		const revoke = 0x02
-		caseCtx := im.WithFabricFilter(context.Background(), true, 1)
+		caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 		if _, err := ac.MatterInvoke(caseCtx, revoke, nil); !errors.Is(err, core.ErrAdmCommWindowNotOpen) {
 			t.Fatalf("Revoke with no window = %v, want WindowNotOpen", err)
 		}

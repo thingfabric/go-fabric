@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
@@ -34,14 +36,14 @@ func TestSelectAreasDoesNotStoreAnAreaRemovedMeanwhile(t *testing.T) {
 	cfg.Selector = sel
 	srv := newServer(t, cfg)
 	sel.srv = srv
-	resp, err := srv.MatterInvoke(context.Background(), sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: []uint32{7, 9}})
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: []uint32{7, 9}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if r, _ := resp.(sa.SelectAreasResponse); r.Status != sa.SelectAreasStatusUnsupportedArea {
 		t.Errorf("response %+v, want UnsupportedArea", resp)
 	}
-	if v, _ := srv.MatterRead(context.Background(), sa.AttrSelectedAreas); len(v.([]uint32)) != 0 {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrSelectedAreas); len(v.([]uint32)) != 0 {
 		t.Errorf("SelectedAreas %v names an area that is no longer supported", v)
 	}
 }
@@ -74,14 +76,14 @@ func TestProgressIsCopiedDeep(t *testing.T) {
 			in[0].TotalOperationalTime.Value = 99
 			in[0].EstimatedTime.Value = 99
 			read := func() (uint32, uint32) {
-				v, _ := srv.MatterRead(context.Background(), sa.AttrProgress)
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrProgress)
 				p := v.(spec.List[sa.ProgressStruct])[0]
 				return p.TotalOperationalTime.Value, p.EstimatedTime.Value
 			}
 			if total, est := read(); total != 10 || est != 10 {
 				t.Errorf("Progress follows the caller's list after %s: %d, %d", tc.name, total, est)
 			}
-			v, _ := srv.MatterRead(context.Background(), sa.AttrProgress)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrProgress)
 			v.(spec.List[sa.ProgressStruct])[0].TotalOperationalTime.Value = 77
 			if total, _ := read(); total != 10 {
 				t.Errorf("Progress follows a list a read returned: %d", total)

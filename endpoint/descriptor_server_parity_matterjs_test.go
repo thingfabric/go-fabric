@@ -144,7 +144,7 @@ func idOf(t *testing.T, topo *endpoint.Topology, key string) datatype.EndpointNu
 // dispatcher, as a controller's read reaches it.
 func partsListOf(t *testing.T, topo *endpoint.Topology, ep datatype.EndpointNumber) []datatype.EndpointNumber {
 	t.Helper()
-	res := endpoint.NewTopologyDispatcher(topo).Read(context.Background(), im.ConcreteAttributePath{
+	res := endpoint.NewTopologyDispatcher(topo).Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 		Endpoint: ep, Cluster: 0x001D, Attribute: 0x0003, HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	})
 	if len(res) != 1 || res[0].Status != im.StatusSuccess {
@@ -215,7 +215,7 @@ type dsTagLabel struct {
 
 func tagsOf(t *testing.T, d *core.Descriptor) []dsTagLabel {
 	t.Helper()
-	v, ok := d.MatterRead(context.Background(), 0x0004)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if !ok {
 		t.Fatal("TagList not served")
 	}
@@ -297,7 +297,7 @@ func TestDescriptorServerAddTags(t *testing.T) {
 		if err := d.AddTags(dsTag(1)); !errors.Is(err, core.ErrTagListNotEnabled) {
 			t.Errorf("AddTags without the feature = %v, want ErrTagListNotEnabled", err)
 		}
-		if fm, _ := createTagged(t).MatterRead(context.Background(), 0xFFFC); fm != uint32(1) {
+		if fm, _ := createTagged(t).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(1) {
 			t.Errorf("FeatureMap with TagList = %v, want TAGLIST (1)", fm)
 		}
 	})

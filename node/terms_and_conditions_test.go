@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -143,7 +145,7 @@ func TestNodeTermsAndConditionsPersistence(t *testing.T) {
 	cfg.Surface = surface.Policies{Extensions: surface.NewExtensions(termsRow)}
 	n := newNode(t, cfg)
 	gc := n.Root().GeneralCommissioning
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	resp, err := gc.MatterInvoke(ctx, gencommdef.CmdSetTcAcknowledgements, gencommdef.SetTcAcknowledgementsRequest{TcVersion: 1, TcUserResponse: 1})
 	if err != nil || resp.(gencommdef.SetTcAcknowledgementsResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("SetTCAcknowledgements: %v %v", resp, err)
@@ -155,7 +157,7 @@ func TestNodeTermsAndConditionsPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := newNode(t, cfg)
-	if v, _ := again.Root().GeneralCommissioning.MatterRead(context.Background(), gencommdef.AttrTcAcceptedVersion); v.(uint16) != 1 {
+	if v, _ := again.Root().GeneralCommissioning.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gencommdef.AttrTcAcceptedVersion); v.(uint16) != 1 {
 		t.Fatalf("TcAcceptedVersion after restart = %v, want 1", v)
 	}
 }

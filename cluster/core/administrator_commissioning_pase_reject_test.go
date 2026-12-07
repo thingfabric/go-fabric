@@ -8,8 +8,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestPin_OpenWindow_PaseReject pins that OpenCommissioningWindow refuses a
@@ -51,7 +52,7 @@ func TestPin_OpenWindow_PaseReject(t *testing.T) {
 
 		// A bare context carries no fabric filter, so
 		// im.FabricFilterFromContext reports FabricIndex 0 — the PASE case.
-		_, err := ac.MatterInvoke(context.Background(), admCommCmdOpenWindow, params())
+		_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenWindow, params())
 		if !errors.Is(err, core.ErrAdmCommPakeParameter) {
 			t.Errorf("MatterInvoke(OpenWindow) over PASE: error = %v, want core.ErrAdmCommPakeParameter", err)
 		}
@@ -67,7 +68,7 @@ func TestPin_OpenWindow_PaseReject(t *testing.T) {
 		ctrl := &fakeWindowController{}
 		ac.SetController(ctrl)
 
-		caseCtx := im.WithFabricFilter(context.Background(), true, 1)
+		caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 		if _, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, params()); err != nil {
 			t.Fatalf("MatterInvoke(OpenWindow) over CASE: %v", err)
 		}

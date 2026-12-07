@@ -92,7 +92,7 @@ func TestEnableDisableAlarmStoresInTheOrderTheDelegateHeard(t *testing.T) {
 		if got := srv.State().AlarmsEnabled; got != last {
 			t.Errorf("AlarmsEnabled 0x%02X; the Delegate heard 0x%02X last (order %v)", got, last, d.heard)
 		}
-		if got, _ := srv.MatterRead(context.Background(), def.AttrAlarmsEnabled); fmt.Sprint(got) != strconv.FormatUint(uint64(last), 10) {
+		if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrAlarmsEnabled); fmt.Sprint(got) != strconv.FormatUint(uint64(last), 10) {
 			t.Errorf("AlarmsEnabled serves %v; the Delegate heard 0x%02X last", got, last)
 		}
 	})

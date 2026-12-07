@@ -65,7 +65,7 @@ func TestParityMatterJS_FlowMeasurementSurface(t *testing.T) {
 	js := loadFlowSnapshot(t)
 	srv := NewFlowServer(flowSrc{value: 1, observed: true})
 
-	if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != js.FeatureMap {
+	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != js.FeatureMap {
 		t.Errorf("FeatureMap = %v, want %d", fm, js.FeatureMap)
 	}
 
@@ -124,10 +124,10 @@ func TestParityMatterJS_FlowMeasurementConstraints(t *testing.T) {
 	}
 
 	srv := NewFlowServer(flowSrc{value: 1e9, observed: true})
-	minV, _ := srv.MatterRead(context.Background(), attrMinMeasuredValue)
-	maxV, _ := srv.MatterRead(context.Background(), attrMaxMeasuredValue)
-	tol, _ := srv.MatterRead(context.Background(), attrTolerance)
-	measured, _ := srv.MatterRead(context.Background(), attrMeasuredValue)
+	minV, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMinMeasuredValue)
+	maxV, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMaxMeasuredValue)
+	tol, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrTolerance)
+	measured, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue)
 	lo, _ := minV.(uint16)
 	hi, _ := maxV.(uint16)
 	if lo > 65533 {

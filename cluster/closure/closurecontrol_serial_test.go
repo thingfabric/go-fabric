@@ -9,6 +9,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 )
@@ -61,13 +63,13 @@ func TestClosureControlCommandsRunOneAtATime(t *testing.T) {
 		open, closed := closuredef.TargetPositionMoveToFullyOpen, closuredef.TargetPositionMoveToFullyClosed
 		first := make(chan error, 1)
 		go func() {
-			_, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open})
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open})
 			first <- err
 		}()
 		<-m.entered
 		second := make(chan error, 1)
 		go func() {
-			_, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &closed})
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &closed})
 			second <- err
 		}()
 		synctest.Wait()
@@ -87,7 +89,7 @@ func TestClosureControlCommandsRunOneAtATime(t *testing.T) {
 		if m.most != 1 {
 			t.Errorf("%d MoveTo calls inside the mover at once, want 1", m.most)
 		}
-		v, _ := srv.MatterRead(context.Background(), closuredef.AttrOverallTargetState)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrOverallTargetState)
 		if got := v.(*closuredef.OverallTargetStateStruct).Position; got == nil || got.Null || got.Value != closuredef.TargetPositionMoveToFullyClosed {
 			t.Errorf("OverallTargetState.Position %v, want the second MoveTo's FullyClosed", got)
 		}

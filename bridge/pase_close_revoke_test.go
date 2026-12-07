@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -156,7 +158,11 @@ func TestRevokeWindowSendsCloseSessionOnThePASESession(t *testing.T) {
 			// db91886c: the deferred close runs when the last exchange ends).
 			dev, w, sid, peerSID, peer := revokePASEDevice(t)
 			after := &im.AfterResponse{}
-			ctx := im.WithAfterResponse(im.WithAuthModePASE(core.WithInvokeSessionID(context.Background(), sid)), after)
+			ctx := im.WithAfterResponse(contract.WithSubject(core.WithInvokeSessionID(context.Background(), sid), func() contract.Subject {
+				s := contract.SubjectOf(core.WithInvokeSessionID(context.Background(), sid))
+				s.AuthMode = contract.AuthModePASE
+				return s
+			}()), after)
 			if err := w.RevokeWindow(ctx); err != nil {
 				t.Fatalf("RevokeWindow: %v", err)
 			}

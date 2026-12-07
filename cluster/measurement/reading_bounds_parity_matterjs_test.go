@@ -64,7 +64,7 @@ func TestReadingBoundsParity(t *testing.T) {
 		},
 	}
 	for name, build := range servers {
-		if v, ok := build(floatReading(math.NaN())).MatterRead(context.Background(), 0x0000); !ok || v != nil {
+		if v, ok := build(floatReading(math.NaN())).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); !ok || v != nil {
 			t.Errorf("%s: MeasuredValue of NaN = %v, %v; want null", name, v, ok)
 		}
 	}
@@ -87,7 +87,7 @@ func TestReadingBoundsParity(t *testing.T) {
 		} else {
 			srv = NewPressureServer(floatReading(c.reading))
 		}
-		if v, _ := srv.MatterRead(context.Background(), 0x0000); v != c.want {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != c.want {
 			t.Errorf("%s: MeasuredValue %v (%T), want %v", c.name, v, v, c.want)
 		}
 	}
@@ -170,7 +170,7 @@ func TestElectricalPowerReadingBoundsParity(t *testing.T) {
 		{"Frequency 50 Hz", attrElPwrFrequency, 50, int64(50000)},
 		{"Frequency 1000 Hz", attrElPwrFrequency, 1000, int64(1_000_000)},
 	} {
-		v, ok := NewElectricalPowerServerFromReadings(electricalReading(c.reading)).MatterRead(context.Background(), c.attr)
+		v, ok := NewElectricalPowerServerFromReadings(electricalReading(c.reading)).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr)
 		if !ok || v != c.want {
 			t.Errorf("%s: read %v (%T), %v; want %v", c.name, v, v, ok, c.want)
 		}

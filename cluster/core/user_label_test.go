@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
@@ -32,7 +34,7 @@ func statusOf(err error) im.StatusCode {
 // handed to the host and stored, a refused one is neither.
 func TestParityMatterJS_UserLabel(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var persisted [][]userlabeldef.LabelStruct
 	initial := []userlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
 	srv, err := NewUserLabel(UserLabelConfig{
@@ -46,7 +48,7 @@ func TestParityMatterJS_UserLabel(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, userlabeldef.Definition, 0)
-	if v, _ := srv.MatterRead(context.Background(), userlabeldef.AttrLabelList); !slices.Equal(v.(spec.List[userlabeldef.LabelStruct]), initial) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), userlabeldef.AttrLabelList); !slices.Equal(v.(spec.List[userlabeldef.LabelStruct]), initial) {
 		t.Errorf("initial LabelList %v", v)
 	}
 
@@ -74,7 +76,7 @@ func TestParityMatterJS_UserLabel(t *testing.T) {
 	if len(persisted) != 1 || len(persisted[0]) != DefaultUserLabelMaxLabels {
 		t.Errorf("persisted %d writes", len(persisted))
 	}
-	if v, _ := srv.MatterRead(context.Background(), userlabeldef.AttrLabelList); len(v.(spec.List[userlabeldef.LabelStruct])) != DefaultUserLabelMaxLabels {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), userlabeldef.AttrLabelList); len(v.(spec.List[userlabeldef.LabelStruct])) != DefaultUserLabelMaxLabels {
 		t.Error("a refused write changed LabelList")
 	}
 
@@ -91,7 +93,7 @@ func TestParityMatterJS_UserLabel(t *testing.T) {
 	if _, err := small.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(4)); err == nil {
 		t.Error("the host's refusal was not answered")
 	}
-	if v, _ := small.MatterRead(context.Background(), userlabeldef.AttrLabelList); len(v.(spec.List[userlabeldef.LabelStruct])) != 0 {
+	if v, _ := small.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), userlabeldef.AttrLabelList); len(v.(spec.List[userlabeldef.LabelStruct])) != 0 {
 		t.Error("a host-refused write was stored")
 	}
 	if _, err := NewUserLabel(UserLabelConfig{MaxLabels: 1, Labels: labels(2)}); !errors.Is(err, ErrUserLabelConfig) {

@@ -100,7 +100,7 @@ func fillSelectDefaults(ctx context.Context, def *spec.Cluster, srv contract.Clu
 		return
 	}
 	for _, id := range srv.MatterDescribe().Attributes {
-		if _, held := srv.MatterRead(ctx, id); held {
+		if _, held := srv.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), id); held {
 			continue
 		}
 		a := def.Attribute(id)

@@ -27,6 +27,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -75,7 +77,7 @@ type hardwareCall struct {
 }
 
 func (h *testHardware) HandleLockOperation(_ context.Context, op lock.LockOperation) error {
-	state, _ := h.srv.MatterRead(context.Background(), lockdef.AttrLockState)
+	state, _ := h.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState)
 	h.mu.Lock()
 	h.calls = append(h.calls, hardwareCall{op: op, lockState: state})
 	called, gate := h.called, h.gate
@@ -365,7 +367,7 @@ func (f *lockFixture) userStatus() lockdef.UserStatusEnum {
 
 // lockStateNow reads LockState.
 func (f *lockFixture) lockStateNow() any {
-	v, _ := f.srv.MatterRead(context.Background(), lockdef.AttrLockState)
+	v, _ := f.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState)
 	return v
 }
 
@@ -568,7 +570,7 @@ func nextIndex(n *spec.Nullable[uint16]) *uint16 {
 
 // withPairFabric is a local request context on the pair's fabric.
 func withPairFabric() context.Context {
-	return im.WithFabricFilter(context.Background(), false, pairFabric)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: pairFabric})
 }
 
 // nullFabric and nullNode are the null FabricIndex and SourceNode of an

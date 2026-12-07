@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -49,11 +51,11 @@ func TestScenesFabricSceneInfoWithoutFabrics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := srv.MatterRead(im.WithFabricFilter(context.Background(), true, 3), 0x0002)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true}), 0x0002)
 	if info := v.([]core.SceneInfoStruct); len(info) != 1 || info[0].FabricIndex != 3 {
 		t.Fatalf("FabricSceneInfo for fabric 3: %+v, want its own entry", info)
 	}
-	v, _ = srv.MatterRead(context.Background(), 0x0002)
+	v, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if info := v.([]core.SceneInfoStruct); len(info) != 0 {
 		t.Fatalf("FabricSceneInfo without an accessing fabric: %+v, want none", info)
 	}

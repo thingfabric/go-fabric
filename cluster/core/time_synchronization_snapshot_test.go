@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -23,7 +25,7 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
 	snap := func() TimeSnapshotResponse {
 		t.Helper()
-		v, err := g.MatterInvoke(context.Background(), gendiagCmdTimeSnapshot, nil)
+		v, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagCmdTimeSnapshot, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -43,7 +45,7 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	if r.PosixTimeMs == nil || int64(*r.PosixTimeMs) < before || int64(*r.PosixTimeMs) > time.Now().UnixMilli() {
 		t.Fatalf("PosixTimeMs = %v, want the UTC time now", r.PosixTimeMs)
 	}
-	utc, ok := ts.MatterRead(context.Background(), timeSyncAttrUTCTime)
+	utc, ok := ts.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), timeSyncAttrUTCTime)
 	if !ok || utc == nil {
 		t.Fatal("UTCTime is null on a host clock past the Matter epoch")
 	}
@@ -59,7 +61,7 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 // attribute the server serves is read-only.
 func TestTimeSynchronizationWriteIsUnsupported(t *testing.T) {
 	t.Parallel()
-	_, err := NewTimeSynchronization().MatterWrite(context.Background(), timeSyncAttrUTCTime, uint64(1))
+	_, err := NewTimeSynchronization().MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), timeSyncAttrUTCTime, uint64(1))
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("write: %v, want UNSUPPORTED_WRITE", err)
 	}

@@ -2012,8 +2012,8 @@ What stays:
 - **Per-attribute timed-write enforcement — retired in phase 30.** The
   write path now enforces it as matter.js does
   (`AttributeWriteResponse.ts:243-247`, wildcard skip `:343-345`): the
-  transport stamps the timed window on the write context
-  (`im.WithTimedInteraction`) and `endpoint.TopologyDispatcher` answers an
+  transport states the timed window in the write's subject
+  (`contract.Subject.Timed`) and `endpoint.TopologyDispatcher` answers an
   attribute `schema.IsTimedWrite` marks with NEEDS_TIMED_INTERACTION
   outside one, after the writability verdict and the access check
   (`endpoint/timed_write_parity_matterjs_test.go`, with a synthetic timed

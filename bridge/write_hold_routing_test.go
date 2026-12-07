@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -15,13 +17,15 @@ import (
 // holdDispatcher accepts every write.
 type holdDispatcher struct{}
 
-func (holdDispatcher) Read(context.Context, im.ConcreteAttributePath) []im.ReadResult { return nil }
+func (holdDispatcher) Read(context.Context, contract.Subject, im.ConcreteAttributePath) []im.ReadResult {
+	return nil
+}
 
-func (holdDispatcher) Write(_ context.Context, p im.ConcreteAttributePath, _ im.AttributeValue) []im.WriteResult {
+func (holdDispatcher) Write(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath, _ im.AttributeValue) []im.WriteResult {
 	return []im.WriteResult{{Path: p, Status: im.StatusSuccess}}
 }
 
-func (holdDispatcher) Invoke(context.Context, im.ConcreteCommandPath, any) im.InvokeResult {
+func (holdDispatcher) Invoke(context.Context, contract.Subject, im.ConcreteCommandPath, any) im.InvokeResult {
 	return im.InvokeResult{}
 }
 
@@ -35,7 +39,7 @@ func TestWriteTransactionsShareHolds(t *testing.T) {
 	var r exchangeRouting
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	write := func(tx *im.WriteTransaction, more bool) im.StatusCode {
-		resp := im.HandleWriteRequest(im.WithWriteTransaction(im.WithAuthModePASE(context.Background()), tx), holdDispatcher{}, im.WriteRequest{
+		resp := im.HandleWriteRequest(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
 			MoreChunkedMessages: more,
 			Writes:              []im.AttributeWrite{{Path: nodeLabel, Value: im.AttributeValue{Value: "x"}}},
 		})
@@ -69,7 +73,7 @@ func TestEndWriteChunkKeepsAnOpenWritesHolds(t *testing.T) {
 	var r exchangeRouting
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	write := func(tx *im.WriteTransaction, more bool) im.StatusCode {
-		resp := im.HandleWriteRequest(im.WithWriteTransaction(im.WithAuthModePASE(context.Background()), tx), holdDispatcher{}, im.WriteRequest{
+		resp := im.HandleWriteRequest(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
 			MoreChunkedMessages: more,
 			Writes:              []im.AttributeWrite{{Path: nodeLabel, Value: im.AttributeValue{Value: "x"}}},
 		})

@@ -6,6 +6,8 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -117,7 +119,7 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 					if tx == nil {
 						return 0, false
 					}
-					resp := im.HandleWriteRequest(im.WithWriteTransaction(im.WithAuthModePASE(t.Context()), tx), holdDispatcher{}, im.WriteRequest{
+					resp := im.HandleWriteRequest(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
 						MoreChunkedMessages: more,
 						Writes:              []im.AttributeWrite{{Path: p, Value: im.AttributeValue{Value: "x"}}},
 					})
@@ -138,7 +140,7 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 				late := mrp.ExchangeKey{SessionID: sid, ExchangeID: 1}
 				lateTx := b.routing.writeTransaction(late, true, monoOf(now))
 				tc.close(b, sid)
-				im.HandleWriteRequest(im.WithWriteTransaction(im.WithAuthModePASE(t.Context()), lateTx), holdDispatcher{}, im.WriteRequest{
+				im.HandleWriteRequest(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), lateTx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), lateTx)), im.WriteRequest{
 					MoreChunkedMessages: true,
 					Writes:              []im.AttributeWrite{{Path: attr(100), Value: im.AttributeValue{Value: "x"}}},
 				})

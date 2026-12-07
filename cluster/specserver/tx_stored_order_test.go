@@ -73,7 +73,7 @@ func TestTxDoesNotHoldTheCopyOrderInsideAnOpenWindow(t *testing.T) {
 	})()
 	writeDone := make(chan error, 1)
 	go func() {
-		_, err := srv.MatterWrite(context.Background(), hepa.AttrLastChangedTime, uint32(1000))
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint32(1000))
 		writeDone <- err
 	}()
 	<-windowOpen

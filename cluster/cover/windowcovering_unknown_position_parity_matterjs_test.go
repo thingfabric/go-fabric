@@ -79,9 +79,9 @@ func readPositions(srv *cover.WindowCoveringServer, tilt bool) (current, percent
 	if tilt {
 		ids = [3]uint32{uint32(wcdef.AttrCurrentPositionTiltPercent100ths), uint32(wcdef.AttrCurrentPositionTiltPercentage), uint32(wcdef.AttrTargetPositionTiltPercent100ths)}
 	}
-	current, _ = srv.MatterRead(context.Background(), datatype.AttributeID(ids[0]))
-	percentage, _ = srv.MatterRead(context.Background(), datatype.AttributeID(ids[1]))
-	target, _ = srv.MatterRead(context.Background(), datatype.AttributeID(ids[2]))
+	current, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(ids[0]))
+	percentage, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(ids[1]))
+	target, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(ids[2]))
 	return current, percentage, target
 }
 
@@ -101,8 +101,7 @@ func unknownCovering(t *testing.T, cfg cover.Config) *cover.WindowCoveringServer
 
 func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	t.Run("reads null until the host reports a position", func(t *testing.T) {
 		t.Parallel()
 		srv := unknownCovering(t, cover.Config{})
@@ -135,7 +134,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 		if _, _, g := readPositions(srv, false); g != nil {
 			t.Errorf("target after StopMotion %v, want null", g)
 		}
-		if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
 			t.Errorf("OperationalStatus %v, want Stopped", v)
 		}
 	})
@@ -166,7 +165,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 		if c, p, g := readPositions(srv, false); c != nil || p != nil || g != uint16(0) {
 			t.Errorf("after UpOrOpen: current %v, percentage %v, target %v, want null, null, 0", c, p, g)
 		}
-		if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
 			t.Errorf("OperationalStatus %v, want Stopped", v)
 		}
 	})

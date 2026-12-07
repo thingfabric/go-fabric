@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -50,7 +52,7 @@ func TestHostHandlersBehindInvokeHeldAdmitOnce(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
 	defer slog.SetDefault(prev)
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	misfit := handReq{Level: 101}
 	if _, err := wireInvokeHeld(ctx, srv, &held, 1, misfit); err != nil || field != 1 || own != 0 {
 		t.Errorf("behind InvokeHeld: %v, field handler %d, own logic %d; want the field's handler alone", err, field, own)

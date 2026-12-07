@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -259,7 +261,7 @@ func TestOTAPushFromTheController(t *testing.T) {
 	if !slices.Equal(statuses, wantPushStatuses) {
 		t.Errorf("statuses %v, want %v in this order", statuses, wantPushStatuses)
 	}
-	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(context.Background(), 0x0009); v != uint32(2) {
+	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
 		t.Errorf("device SoftwareVersion %v, want 2", v)
 	}
 	if q := mgr.QueuedUpdates(); len(q) != 0 {

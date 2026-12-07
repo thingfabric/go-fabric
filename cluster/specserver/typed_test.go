@@ -142,7 +142,7 @@ func TestTypedOnChanged(t *testing.T) {
 
 func TestTypedBeforeWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	sk := &sink{}
 	refusal := errors.New("the relay says constraint") // wording is no status: the dispatcher answers FAILURE
 	var veto error
@@ -207,7 +207,7 @@ func TestTypedBeforeWrite(t *testing.T) {
 
 func TestTypedHandler(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var got []hepa.ResetConditionRequest
 	srv := hepaServer(t, specserver.Config{})
 	srv.Handle(hepa.CmdResetCondition, specserver.HandlerOf(func(_ context.Context, req hepa.ResetConditionRequest) (struct{}, error) {
@@ -335,7 +335,7 @@ func TestTypedEmitAndHandleOn(t *testing.T) {
 	if err := specserver.Handle(srv, hepa.CmdResetCondition, func(context.Context, hepa.ResetConditionRequest) (struct{}, error) { return struct{}{}, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if resp, err := srv.MatterInvoke(context.Background(), hepa.CmdResetCondition, hepa.ResetConditionRequest{}); resp != nil || err != nil {
+	if resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.CmdResetCondition, hepa.ResetConditionRequest{}); resp != nil || err != nil {
 		t.Errorf("HandleOn: %v %v", resp, err)
 	}
 	var em specserver.EventEmitting = srv

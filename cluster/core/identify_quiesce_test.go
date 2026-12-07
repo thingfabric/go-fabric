@@ -42,14 +42,14 @@ func quiescedIdentify(t *testing.T, seconds uint16) (*core.Identify, *recordingI
 
 func identifyFor(t *testing.T, id *core.Identify, seconds uint16) {
 	t.Helper()
-	if _, err := id.MatterInvoke(context.Background(), 0x00, seconds); err != nil {
+	if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, seconds); err != nil {
 		t.Fatalf("MatterInvoke(Identify %d): %v", seconds, err)
 	}
 }
 
 func identifyTimeOf(t *testing.T, id *core.Identify) uint16 {
 	t.Helper()
-	v, ok := id.MatterRead(context.Background(), 0x0000)
+	v, ok := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("IdentifyTime not readable")
 	}
@@ -207,7 +207,7 @@ func TestIdentify_MatterCloseConcurrentWithRequests(t *testing.T) {
 			wg.Go(func() {
 				for range 20 {
 					_ = id.MatterClose(context.Background())
-					if _, err := id.MatterInvoke(context.Background(), 0x40, nil); err != nil {
+					if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x40, nil); err != nil {
 						t.Errorf("TriggerEffect: %v", err)
 					}
 				}

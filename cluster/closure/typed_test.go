@@ -40,13 +40,13 @@ func TestControlChangesOrigin(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open}); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if _, err := srv.MatterWrite(context.Background(), closuredef.AttrMainState, uint8(1)); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState, uint8(1)); err == nil {
 				tb.Fatal("a write of the read-only MainState succeeded")
 			}
 		}},
@@ -99,7 +99,7 @@ func TestControlTyped(t *testing.T) {
 	if err := typed.HandleStop(func(context.Context, closuredef.StopRequest) (struct{}, error) { return struct{}{}, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, closuredef.StopRequest{}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, closuredef.StopRequest{}); err != nil {
 		t.Errorf("Stop through the host handler: %v", err)
 	}
 	if err := typed.OnWrite(func(context.Context, closuredef.State, datatype.AttributeID) error { return nil }); err != nil {
@@ -155,13 +155,13 @@ func TestDimensionChangesOrigin(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if _, err := srv.MatterInvoke(context.Background(), cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](5000), Latch: ptr(false)}); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](5000), Latch: ptr(false)}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if _, err := srv.MatterWrite(context.Background(), cd.AttrResolution, uint16(1)); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrResolution, uint16(1)); err == nil {
 				tb.Fatal("a write of the read-only Resolution succeeded")
 			}
 		}},
@@ -198,7 +198,7 @@ func TestDimensionTyped(t *testing.T) {
 	if err := typed.HandleStep(func(context.Context, cd.StepRequest) (struct{}, error) { return struct{}{}, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), cd.CmdStep, cd.StepRequest{NumberOfSteps: 1}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.CmdStep, cd.StepRequest{NumberOfSteps: 1}); err != nil {
 		t.Errorf("Step through the host handler: %v", err)
 	}
 	if err := typed.OnWrite(func(context.Context, cd.State, datatype.AttributeID) error { return nil }); err != nil {

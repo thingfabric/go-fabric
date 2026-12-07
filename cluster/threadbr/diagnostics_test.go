@@ -10,6 +10,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -62,7 +64,7 @@ func newDiagnostics(t *testing.T, br *fakeBorderRouter, features tnd.Feature) *t
 
 func read(t *testing.T, s *threadbr.DiagnosticsServer, id uint32) any {
 	t.Helper()
-	v, ok := s.MatterRead(context.Background(), datatype.AttributeID(id))
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", id)
 	}
@@ -249,7 +251,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 	if got := read(t, s, uint32(tnd.AttrOverrunCount)); got != uint64(0) {
 		t.Errorf("OverrunCount = %v (%T), want chip's constant 0", got, got)
 	}
-	if _, err := s.MatterInvoke(context.Background(), tnd.CmdResetCounts, nil); err != nil {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tnd.CmdResetCounts, nil); err != nil {
 		t.Errorf("ResetCounts = %v", err)
 	}
 	if got := read(t, s, uint32(tnd.AttrOverrunCount)); got != uint64(0) {
@@ -259,7 +261,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 		t.Errorf("an unknown feature = %v, want ErrDiagnosticsFeature", err)
 	}
 	mle := newDiagnostics(t, br, tnd.FeatureMleCounts)
-	if _, err := mle.MatterInvoke(context.Background(), tnd.CmdResetCounts, nil); err == nil {
+	if _, err := mle.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tnd.CmdResetCounts, nil); err == nil {
 		t.Error("ResetCounts without ErrorCounts succeeded")
 	}
 	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{}); !errors.Is(err, threadbr.ErrNoBorderRouter) {
@@ -289,7 +291,7 @@ func TestDiagnosticsStartsUnconfiguredAndReports(t *testing.T) {
 	if _, err := s.MatterInvoke(caseCtx(), tnd.CmdResetCounts, tnd.ResetCountsRequest{}); err == nil {
 		t.Error("ResetCounts, ErrorCounts' command, was accepted")
 	}
-	if _, err := s.MatterWrite(context.Background(), tnd.AttrChannel, uint16(1)); err == nil {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tnd.AttrChannel, uint16(1)); err == nil {
 		t.Error("a write was accepted")
 	}
 	if s.MatterDataVersion() == 0 {

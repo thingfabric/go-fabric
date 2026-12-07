@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
@@ -63,7 +65,7 @@ func TestSupportedModesMatchMatterJS(t *testing.T) {
 				src.modes = append(src.modes, opt)
 			}
 			srv := modeselect.NewServer(modeselect.Config{Source: src})
-			v, ok := srv.MatterRead(context.Background(), msdef.AttrSupportedModes)
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrSupportedModes)
 			if !ok {
 				t.Fatal("SupportedModes not read")
 			}

@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/datatype"
@@ -33,7 +35,7 @@ func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 		smokedef.AttrContaminationState, smokedef.AttrSmokeSensitivityLevel,
 	}
 	read := func(id uint32) uint8 {
-		v, _ := srv.MatterRead(context.Background(), datatype.AttributeID(id))
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		return v.(uint8)
 	}
 	// Undefined before any defined value: the enum's first value.

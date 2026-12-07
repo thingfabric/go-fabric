@@ -21,6 +21,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -47,15 +49,15 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 			t.Fatal(err)
 		}
 		srv := d.LevelControl()
-		fm, _ := srv.Underlying().MatterRead(context.Background(), spec.AttrFeatureMap)
+		fm, _ := srv.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 		if fm != uint32(0) {
 			t.Errorf("FeatureMap %v, want 0", fm)
 		}
-		if _, ok := srv.Underlying().MatterRead(context.Background(), levelcontroldef.AttrCurrentLevel); !ok {
+		if _, ok := srv.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), levelcontroldef.AttrCurrentLevel); !ok {
 			t.Error("CurrentLevel not served")
 		}
 		for _, id := range []uint32{uint32(levelcontroldef.AttrRemainingTime), uint32(levelcontroldef.AttrStartUpCurrentLevel)} {
-			if _, ok := srv.Underlying().MatterRead(context.Background(), datatype.AttributeID(id)); ok {
+			if _, ok := srv.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id)); ok {
 				t.Errorf("Lighting attribute 0x%04X served without Lighting", id)
 			}
 		}
@@ -95,7 +97,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 			t.Fatal(err)
 		}
 		srv := d.BooleanState().Underlying()
-		fm, _ := srv.MatterRead(context.Background(), spec.AttrFeatureMap)
+		fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 		if fm != uint32(booleanstatedef.FeatureChangeEvent) {
 			t.Errorf("FeatureMap %v, want ChangeEvent (%d)", fm, booleanstatedef.FeatureChangeEvent)
 		}
@@ -114,7 +116,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fm, _ := d.Thermostat().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap)
+		fm, _ := d.Thermostat().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 		if fm != uint32(thermostatdef.FeatureHeating) {
 			t.Errorf("FeatureMap %v, want Heating alone: the kit adds none of the base server's features", fm)
 		}
@@ -145,7 +147,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 			}
 			srv := d.Thermostat().Underlying()
 			listed := slices.Contains(srv.MatterDescribe().Attributes, thermostatdef.AttrThermostatRunningMode)
-			v, held := srv.MatterRead(context.Background(), thermostatdef.AttrThermostatRunningMode)
+			v, held := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), thermostatdef.AttrThermostatRunningMode)
 			switch {
 			case listed != tc.served || held != tc.served:
 				t.Errorf("%s: ThermostatRunningMode listed %v, read %v; want served %v", tc.name, listed, held, tc.served)

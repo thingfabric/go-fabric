@@ -17,6 +17,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -38,7 +40,7 @@ type lmGateDispatcher struct {
 	timed      bool
 }
 
-func (d *lmGateDispatcher) CheckACL(context.Context, datatype.FabricIndex, datatype.NodeID, []uint32, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
+func (d *lmGateDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
 	if d.denyACL {
 		return StatusUnsupportedAccess
 	}
@@ -84,22 +86,21 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 	if schema.CommandLargeMessage(lmOnOffCluster, datatype.CommandID(lmToggle)) {
 		t.Fatal("precondition: OnOff.Toggle has the Large Message quality")
 	}
-	base := WithTimedInteraction(WithSubject(WithFabricFilter(context.Background(), false, 1), 0x77, nil), false)
+	base := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	sessions := []struct {
 		name  string
 		ctx   context.Context
 		large bool // the session carries large messages (or stated nothing)
 	}{
-		{"udp", WithLargeMessageSession(base, false), false},
-		{"ble", WithLargeMessageSession(base, false), false},
-		{"tcp", WithLargeMessageSession(base, true), true},
-		{"unstated", base, true},
+		{"udp", contract.WithSubject(base, func() contract.Subject { s := contract.SubjectOf(base); s.LargeMessage = false; return s }()), false},
+		{"ble", contract.WithSubject(base, func() contract.Subject { s := contract.SubjectOf(base); s.LargeMessage = false; return s }()), false},
+		{"tcp", contract.WithSubject(base, func() contract.Subject { s := contract.SubjectOf(base); s.LargeMessage = true; return s }()), true},
 	}
 	for _, s := range sessions {
 		t.Run(s.name+"/concrete", func(t *testing.T) {
 			t.Parallel()
 			d := &lmGateDispatcher{}
-			resp := HandleInvokeRequest(s.ctx, d, InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}})
+			resp := HandleInvokeRequest(s.ctx, d, contract.SubjectOf(s.ctx), InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}})
 			if len(resp.Responses) != 1 {
 				t.Fatalf("responses = %+v, want one", resp.Responses)
 			}
@@ -118,8 +119,8 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 			t.Parallel()
 			d := &lmGateDispatcher{}
 			req := InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}}
-			eps := DispatchEndpoints(s.ctx, d, req)
-			resp := HandleInvokeRequest(s.ctx, d, req)
+			eps := DispatchEndpoints(s.ctx, d, contract.SubjectOf(s.ctx), req)
+			resp := HandleInvokeRequest(s.ctx, d, contract.SubjectOf(s.ctx), req)
 			if s.large {
 				if len(d.invoked) != 2 || len(eps) != 2 {
 					t.Errorf("ran on %v (dispatch set %v), want endpoints 2 and 3", d.invoked, eps)
@@ -133,7 +134,7 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 		t.Run(s.name+"/plain command", func(t *testing.T) {
 			t.Parallel()
 			d := &lmGateDispatcher{}
-			HandleInvokeRequest(s.ctx, d, InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmOnOffCluster, datatype.CommandID(lmToggle)), wildcardInvoke(lmOnOffCluster, datatype.CommandID(lmToggle))}})
+			HandleInvokeRequest(s.ctx, d, contract.SubjectOf(s.ctx), InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmOnOffCluster, datatype.CommandID(lmToggle)), wildcardInvoke(lmOnOffCluster, datatype.CommandID(lmToggle))}})
 			if len(d.invoked) != 3 {
 				t.Errorf("a command without the quality ran on %v, want the concrete and both wildcard endpoints", d.invoked)
 			}
@@ -150,7 +151,7 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 // fabric-scoped, so that pair is not observable and not tested.
 func TestInvokeLargeMessageGateOrder(t *testing.T) {
 	t.Parallel()
-	udp := WithLargeMessageSession(WithTimedInteraction(WithSubject(WithFabricFilter(context.Background(), false, 1), 0x77, nil), false), false)
+	udp := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	cases := []struct {
 		name string
 		d    *lmGateDispatcher
@@ -163,7 +164,7 @@ func TestInvokeLargeMessageGateOrder(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			resp := HandleInvokeRequest(udp, tc.d, InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}})
+			resp := HandleInvokeRequest(udp, tc.d, contract.SubjectOf(udp), InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}})
 			if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != tc.want {
 				t.Errorf("answered %+v, want %s", resp.Responses, tc.want)
 			}
@@ -172,7 +173,7 @@ func TestInvokeLargeMessageGateOrder(t *testing.T) {
 	// The wildcard path: a refused authority leaves the endpoint out before
 	// the gate is asked, and so does the gate itself — no entry either way.
 	d := &lmGateDispatcher{denyACL: true}
-	if resp := HandleInvokeRequest(udp, d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}}); len(resp.Responses) != 0 {
+	if resp := HandleInvokeRequest(udp, d, contract.SubjectOf(udp), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}}); len(resp.Responses) != 0 {
 		t.Errorf("wildcard with access refused answered %+v, want nothing", resp.Responses)
 	}
 }
@@ -186,11 +187,11 @@ func TestInvokeLargeMessageGateOrder(t *testing.T) {
 func TestGroupInvokeLeavesALargeMessageCommandOut(t *testing.T) {
 	t.Parallel()
 	d := &lmGateDispatcher{}
-	HandleGroupInvoke(groupCtx(2, 3), d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}}, nil)
+	HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}}, nil)
 	if len(d.invoked) != 0 {
 		t.Fatalf("a Large Message command ran on %v over a group session", d.invoked)
 	}
-	HandleGroupInvoke(groupCtx(2, 3), d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmOnOffCluster, datatype.CommandID(lmToggle))}}, nil)
+	HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmOnOffCluster, datatype.CommandID(lmToggle))}}, nil)
 	if len(d.invoked) != 2 {
 		t.Fatalf("a plain command ran on %v, want both members", d.invoked)
 	}

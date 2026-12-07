@@ -218,14 +218,14 @@ func (b *Bridge) ActiveSubscriptionSubjects(fabricIndex datatype.FabricIndex) []
 	seen := map[datatype.SessionID]bool{}
 	b.routing.subTargets.Range(func(_, v any) bool {
 		t, ok := v.(subTarget)
-		if !ok || t.pase || t.fabricIndex != fabricIndex || seen[t.sessionID] {
+		if !ok || t.subject.IsPASE() || t.subject.Fabric != fabricIndex || seen[t.sessionID] {
 			return true
 		}
 		if b.resolveSessionFabric(t.sessionID) != fabricIndex {
 			return true // the session is gone, or closing
 		}
 		seen[t.sessionID] = true
-		out = append(out, icd.SubscriptionSubject{NodeID: t.subjectNodeID, CATs: append([]uint32(nil), t.subjectCATs...)})
+		out = append(out, icd.SubscriptionSubject{NodeID: t.subject.NodeID, CATs: append([]uint32(nil), t.subject.CATs...)})
 		return true
 	})
 	return out

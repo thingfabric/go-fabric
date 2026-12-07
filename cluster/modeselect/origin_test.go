@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -23,7 +25,7 @@ import (
 // CurrentMode is refused.
 func TestModeSelectOrigins(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	src := coffeeSource()
 	srv := modeselect.NewServer(modeselect.Config{Source: src})
 

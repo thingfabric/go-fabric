@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 type ecoDir struct {
@@ -61,7 +60,7 @@ func ecoRead(t *testing.T, e *EcosystemInformation, ctx context.Context, attrID 
 		ok bool
 	)
 	if ctx == nil {
-		v, ok = e.MatterRead(context.Background(), attrID)
+		v, ok = e.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	} else {
 		v, ok = e.MatterRead(ctx, attrID)
 	}
@@ -84,7 +83,7 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 	}
 	e := NewEcosystemInformation(dir)
 
-	filtered := im.WithFabricFilter(context.Background(), true, 1)
+	filtered := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	devs := ecoRead(t, e, filtered, ecodef.AttrDeviceDirectory)
 	if len(devs) != 1 || *devs[0].(ecodef.EcosystemDeviceStruct).DeviceName != "Lamp" {
 		t.Errorf("filtered DeviceDirectory = %#v", devs)
@@ -94,7 +93,7 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 		t.Errorf("filtered LocationDirectory = %#v", locs)
 	}
 
-	unfiltered := im.WithFabricFilter(context.Background(), false, 1)
+	unfiltered := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	devs = ecoRead(t, e, unfiltered, ecodef.AttrDeviceDirectory)
 	if len(devs) != 2 {
 		t.Fatalf("unfiltered DeviceDirectory = %#v", devs)
@@ -108,7 +107,7 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 	}
 
 	// A session without a fabric reads nothing filtered.
-	pase := im.WithFabricFilter(context.Background(), true, 0)
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, FabricFiltered: true})
 	if devs := ecoRead(t, e, pase, ecodef.AttrDeviceDirectory); len(devs) != 0 {
 		t.Errorf("fabric-0 filtered read = %#v", devs)
 	}
@@ -191,7 +190,7 @@ func TestEcosystemInformationDirectoryChanged(t *testing.T) {
 	if len(got) != 2 {
 		t.Errorf("changed attributes = %v", got)
 	}
-	if _, err := e.MatterWrite(context.Background(), ecodef.AttrDeviceDirectory, nil); err == nil {
+	if _, err := e.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ecodef.AttrDeviceDirectory, nil); err == nil {
 		t.Error("write accepted")
 	}
 }

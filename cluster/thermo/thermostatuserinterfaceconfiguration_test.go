@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
@@ -87,18 +89,18 @@ func TestParityMatterJS_ThermostatUIServer(t *testing.T) {
 func TestThermostatUIInitialValues(t *testing.T) {
 	t.Parallel()
 	srv := newTSUIC(t, thermo.ThermostatUIConfig{})
-	if v, _ := srv.MatterRead(context.Background(), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
 		t.Errorf("TemperatureDisplayMode = %v, want Celsius", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), tsuic.AttrKeypadLockout); v != uint8(tsuic.KeypadLockoutNoLockout) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout); v != uint8(tsuic.KeypadLockoutNoLockout) {
 		t.Errorf("KeypadLockout = %v, want NoLockout", v)
 	}
-	if _, ok := srv.MatterRead(context.Background(), tsuic.AttrScheduleProgrammingVisibility); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrScheduleProgrammingVisibility); ok {
 		t.Error("ScheduleProgrammingVisibility read without being served")
 	}
 	f := tsuic.TemperatureDisplayModeFahrenheit
 	srv = newTSUIC(t, thermo.ThermostatUIConfig{TemperatureDisplayMode: &f})
-	if v, _ := srv.MatterRead(context.Background(), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeFahrenheit) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeFahrenheit) {
 		t.Errorf("TemperatureDisplayMode = %v, want Fahrenheit", v)
 	}
 }
@@ -136,7 +138,7 @@ func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 	}
 	for _, tc := range cases {
 		srv := newTSUIC(t, tc.cfg)
-		if v, _ := srv.MatterRead(context.Background(), tsuic.AttrTemperatureDisplayMode); v != uint8(tc.want) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tc.want) {
 			t.Errorf("%s: TemperatureDisplayMode = %v, want %d", tc.name, v, tc.want)
 		}
 	}
@@ -148,7 +150,7 @@ func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 	if err := ul.Set(unitdef.AttrTemperatureUnit, unitdef.TempUnitFahrenheit); err != nil {
 		t.Fatalf("Set TemperatureUnit: %v", err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
 		t.Errorf("TemperatureDisplayMode followed a later unit change: %v", v)
 	}
 }
@@ -160,11 +162,11 @@ func TestThermostatUIWrites(t *testing.T) {
 	t.Parallel()
 	sink := &recordingSink{}
 	srv := newTSUIC(t, thermo.ThermostatUIConfig{Sink: sink})
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterWrite(ctx, tsuic.AttrKeypadLockout, uint64(tsuic.KeypadLockoutLockout3)); err != nil {
 		t.Fatalf("KeypadLockout write: %v", err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), tsuic.AttrKeypadLockout); v != uint8(tsuic.KeypadLockoutLockout3) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout); v != uint8(tsuic.KeypadLockoutLockout3) {
 		t.Errorf("KeypadLockout = %v after the write", v)
 	}
 	if sink.writes[tsuic.AttrKeypadLockout] != uint8(tsuic.KeypadLockoutLockout3) {
@@ -178,7 +180,7 @@ func TestThermostatUIWrites(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, tsuic.AttrTemperatureDisplayMode, uint64(1)); err == nil {
 		t.Error("a sink error did not refuse the write")
 	}
-	if v, _ := srv.MatterRead(context.Background(), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
 		t.Errorf("TemperatureDisplayMode = %v after a refused write", v)
 	}
 }

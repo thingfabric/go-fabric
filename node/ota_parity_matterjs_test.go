@@ -40,6 +40,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -312,7 +314,7 @@ func (s *otaSite) versionsApplied() []uint32 {
 
 // updateState is the requestor's UpdateState.
 func (s *otaSite) updateState() otadef.UpdateStateEnum {
-	v, _ := s.requestor().MatterRead(context.Background(), otadef.AttrUpdateState)
+	v, _ := s.requestor().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState)
 	if u, ok := v.(uint8); ok {
 		return otadef.UpdateStateEnum(u)
 	}
@@ -440,7 +442,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 	// :91-219.
 	t.Run("Successfully processes a software update", func(t *testing.T) {
 		s := newOTASite(t, otaSiteOptions{})
-		if v, _ := s.requestor().MatterRead(context.Background(), otadef.AttrDefaultOtaProviders); v == nil {
+		if v, _ := s.requestor().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrDefaultOtaProviders); v == nil {
 			t.Fatal("no DefaultOTAProviders")
 		}
 		if err := s.announce(t, otadef.AnnouncementReasonUpdateAvailable); err != nil {

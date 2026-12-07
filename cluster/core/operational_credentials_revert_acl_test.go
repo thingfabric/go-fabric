@@ -11,6 +11,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
@@ -55,8 +57,7 @@ func (s *aclRevertStore) UpsertIdentity(_ context.Context, _ mstore.IdentityReco
 func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	inner := newFakeStore()
 	wrapped := &aclRevertStore{
 		fakeStore:         inner,

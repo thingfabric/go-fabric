@@ -9,8 +9,9 @@ import (
 	"fmt"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -30,7 +31,7 @@ func failedUpdateThenAdd(ctx context.Context, t *testing.T, st *rowStore) (r *ro
 		t.Fatalf("UpdateNOC over a failing store answered OK")
 	}
 	st.setFault(nil)
-	_, _, added = commissionTestFabric(im.WithFabricFilter(ctx, true, first), t, r.oc)
+	_, _, added = commissionTestFabric(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: first, FabricFiltered: true}), t, r.oc)
 	return r, first, oldNOC, oldNode, added
 }
 

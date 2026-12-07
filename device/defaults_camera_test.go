@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -102,7 +104,7 @@ func TestZonesThroughTheFacadeContinueAfterThePortsLastID(t *testing.T) {
 	if !ok {
 		t.Fatalf("ZoneManagement is %T", d.Server(zmdef.ClusterID))
 	}
-	resp, err := z.MatterInvoke(context.Background(), zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: square(3)})
+	resp, err := z.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), zmdef.CmdCreateTwoDCartesianZone, zmdef.CreateTwoDCartesianZoneRequest{Zone: square(3)})
 	if r, _ := resp.(zmdef.CreateTwoDCartesianZoneResponse); err != nil || r.ZoneId != 3 {
 		t.Fatalf("CreateTwoDCartesianZone: %+v, %v; want zone 3", resp, err)
 	}
@@ -237,7 +239,7 @@ func TestProviderSessionBoundsThroughTheFacade(t *testing.T) {
 			VideoStreamPort: boundStreams{}, AudioStreamPort: boundStreams{}, SnapshotStreamPort: boundStreams{}, SnapshotCapturePort: boundStreams{},
 		}
 	}
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x77, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	offer := func(p *camera.Provider) error {
 		u, ep, null := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1), spec.NullOf[uint16]()
 		_, err := p.MatterInvoke(ctx, wpdef.CmdProvideOffer, wpdef.ProvideOfferRequest{

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/datatype"
@@ -113,7 +115,7 @@ func TestGarageReportsActUnderTheLockThatTookThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := d.Server(ccldef.ClusterID)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	invoke := func(cmd datatype.CommandID, req any) {
 		if _, err := srv.MatterInvoke(ctx, cmd, req); err != nil {
 			t.Error(err)

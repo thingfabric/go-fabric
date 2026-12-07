@@ -147,7 +147,7 @@ func newRvc(t *testing.T, d *device, st opstate.State) *opstate.Server {
 
 func invoke(t *testing.T, srv *opstate.Server, cmd datatype.CommandID) opstate.ErrorID {
 	t.Helper()
-	resp, err := srv.MatterInvoke(context.Background(), cmd, nil)
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, nil)
 	if err != nil {
 		t.Fatalf("invoke 0x%02X: %v", cmd, err)
 	}
@@ -165,7 +165,7 @@ func invoke(t *testing.T, srv *opstate.Server, cmd datatype.CommandID) opstate.E
 
 func state(t *testing.T, srv *opstate.Server) opstate.State {
 	t.Helper()
-	v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalState)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState)
 	return opstate.State(v.(uint8))
 }
 
@@ -231,31 +231,31 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 	if got := srv.MatterDescribe().Reportable; slices.Contains(got, opdef.AttrCountdownTime) {
 		t.Errorf("CountdownTime is reportable: %v", got)
 	}
-	if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != uint32(0) {
+	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(0) {
 		t.Errorf("FeatureMap = %v", fm)
 	}
-	if rev, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); rev != opstate.Revision() || opstate.Revision() == 0 {
+	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); rev != opstate.Revision() || opstate.Revision() == 0 {
 		t.Errorf("ClusterRevision = %v", rev)
 	}
-	if v, ok := srv.MatterRead(context.Background(), opdef.AttrCountdownTime); ok || v != nil {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime); ok || v != nil {
 		t.Errorf("CountdownTime read without the attribute: %v, %v", v, ok)
 	}
-	if _, ok := srv.MatterRead(context.Background(), 0x0F00); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0F00); ok {
 		t.Error("unknown attribute read")
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrPhaseList); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrPhaseList); v != nil {
 		t.Errorf("PhaseList = %v, want null", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrCurrentPhase); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCurrentPhase); v != nil {
 		t.Errorf("CurrentPhase = %v, want null", v)
 	}
-	v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalStateList)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalStateList)
 	list := v.([]opdef.OperationalStateStruct)
 	if len(list) != 5 || list[0].OperationalStateLabel != nil ||
 		!reflect.DeepEqual(list[4], opdef.OperationalStateStruct{OperationalStateId: 0x80, OperationalStateLabel: ptr("Pre-soak")}) {
 		t.Errorf("OperationalStateList = %+v", list)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalError); v != (opdef.ErrorStateStruct{}) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalError); v != (opdef.ErrorStateStruct{}) {
 		t.Errorf("OperationalError = %+v, want NoError", v)
 	}
 
@@ -279,7 +279,7 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 	if got := quiet.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0, 1}) {
 		t.Errorf("EventList for a LaundryWasher = %v", got)
 	}
-	if v, ok := quiet.MatterRead(context.Background(), opdef.AttrCountdownTime); !ok || v != nil {
+	if v, ok := quiet.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime); !ok || v != nil {
 		t.Errorf("CountdownTime = %v, %v, want null", v, ok)
 	}
 	if quiet.MatterDescribe().ID != opdef.ClusterID || quiet.MatterDataVersion() == 0 {
@@ -291,10 +291,10 @@ func TestWritesAreRefused(t *testing.T) {
 	t.Parallel()
 	srv := newWasher(t, &device{}, nil)
 	var sce im.StatusCodeError
-	if _, err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("OperationalState write: %v", err)
 	}
-	if _, err := srv.MatterWrite(context.Background(), opdef.AttrCountdownTime, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
 		t.Errorf("CountdownTime write without the attribute: %v", err)
 	}
 }
@@ -379,7 +379,7 @@ func TestRvcCommandsFollowOperationalStateUtils(t *testing.T) {
 	if srv.MatterDescribe().ID != rvcdef.ClusterID {
 		t.Error("RVC cluster id")
 	}
-	if rev, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); rev != opstate.RvcRevision() {
+	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); rev != opstate.RvcRevision() {
 		t.Errorf("RVC revision %v", rev)
 	}
 }
@@ -396,7 +396,7 @@ func TestDeviceRepliesAndFailures(t *testing.T) {
 	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
-	resp, err := srv.MatterInvoke(context.Background(), opdef.CmdStart, nil)
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil)
 	if err != nil || !reflect.DeepEqual(resp.(opdef.OperationalCommandResponse).CommandResponseState,
 		opdef.ErrorStateStruct{ErrorStateId: 1, ErrorStateDetails: ptr("door open")}) {
 		t.Fatalf("refused Start = %+v, %v", resp, err)
@@ -404,17 +404,17 @@ func TestDeviceRepliesAndFailures(t *testing.T) {
 	// An undefined error state is the host's bug: FAILURE.
 	d.reply = opstate.ErrorState{ID: opstate.ErrorStuck}
 	var sce im.StatusCodeError
-	if _, err := srv.MatterInvoke(context.Background(), opdef.CmdStart, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure {
 		t.Errorf("RVC error from a washer: %v", err)
 	}
 	// A device error fails the invoke.
 	d.reply, d.err = opstate.ErrorState{}, errors.New("offline")
-	if _, err := srv.MatterInvoke(context.Background(), opdef.CmdStart, nil); err == nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil); err == nil {
 		t.Error("a device error answered")
 	}
 	// Unknown and unsupported commands.
 	for _, cmd := range []uint32{uint32(rvcdef.CmdGoHome), uint32(opdef.CmdOperationalCommandResponse), 0x42} {
-		if _, err := srv.MatterInvoke(context.Background(), datatype.CommandID(cmd), nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmd), nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
 			t.Errorf("command 0x%02X: %v", cmd, err)
 		}
 	}
@@ -422,7 +422,7 @@ func TestDeviceRepliesAndFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := stopOnly.MatterInvoke(context.Background(), opdef.CmdStart, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+	if _, err := stopOnly.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
 		t.Errorf("Start on a Stop-only server: %v", err)
 	}
 }
@@ -474,7 +474,7 @@ func TestStateAndErrorReactors(t *testing.T) {
 	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalError); v != (opdef.ErrorStateStruct{}) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalError); v != (opdef.ErrorStateStruct{}) {
 		t.Errorf("OperationalError after leaving Error = %+v", v)
 	}
 	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opdef.AttrOperationalState, opdef.AttrOperationalError}) {
@@ -506,10 +506,10 @@ func TestPhases(t *testing.T) {
 	})
 	ch := &changes{}
 	srv.OnAttributeChange(ch.record)
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrPhaseList); !slices.Equal(v.([]string), []string{"pre-soak", "rinse"}) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrPhaseList); !slices.Equal(v.([]string), []string{"pre-soak", "rinse"}) {
 		t.Errorf("PhaseList = %v", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrCurrentPhase); v != uint8(1) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCurrentPhase); v != uint8(1) {
 		t.Errorf("CurrentPhase = %v", v)
 	}
 	if err := srv.SetCurrentPhase(ptr(uint8(2))); !errors.Is(err, opstate.ErrCurrentPhase) {
@@ -541,10 +541,10 @@ func TestPhases(t *testing.T) {
 	if err := srv.SetPhaseList([]string{}, ptr(uint8(0))); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrCurrentPhase); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCurrentPhase); v != nil {
 		t.Errorf("CurrentPhase with an empty list = %v", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrPhaseList); v == nil || len(v.([]string)) != 0 {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrPhaseList); v == nil || len(v.([]string)) != 0 {
 		t.Errorf("PhaseList = %#v, want an empty list", v)
 	}
 	if err := srv.SetCurrentPhase(ptr(uint8(0))); !errors.Is(err, opstate.ErrCurrentPhase) {
@@ -604,7 +604,7 @@ func TestCountdownTimeLimits(t *testing.T) {
 	if err := srv.SetCountdownTime(ptr(opstate.CountdownTimeMax)); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrCountdownTime); v != opstate.CountdownTimeMax {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime); v != opstate.CountdownTimeMax {
 		t.Errorf("CountdownTime = %v", v)
 	}
 }
@@ -614,7 +614,7 @@ func TestCountdownTimeLimits(t *testing.T) {
 func TestMatterWriteRefusesEveryWrite(t *testing.T) {
 	t.Parallel()
 	srv := newWasher(t, &device{}, nil)
-	changedIDs, err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint8(0))
+	changedIDs, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState, uint8(0))
 	changed := len(changedIDs) > 0
 	if changed || err == nil {
 		t.Errorf("MatterWrite = %v, %v; want false and a refusal", changed, err)

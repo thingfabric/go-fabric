@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	eem "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 	tm "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
@@ -139,7 +141,7 @@ func TestHostValuesAreHeldToFieldConformance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.MatterWrite(context.Background(), 2, disallowed); !errors.Is(err, specserver.ErrConformance) {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 2, disallowed); !errors.Is(err, specserver.ErrConformance) {
 		t.Errorf("controller write of C{A:1, B:2} with LT off: %v, want ErrConformance", err)
 	}
 	if err := s.Set(2, disallowed); !errors.Is(err, specserver.ErrConformance) || !errors.Is(err, specserver.ErrInvalidValue) {

@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -78,7 +80,7 @@ func assertFactoryState(t *testing.T, d *fabrictest.Device, s resetStores, wantR
 	if infos, err := n.FabricInfos(ctx); err != nil || len(infos) != 0 {
 		t.Fatalf("fabrics of the node after the factory reset %v (%v), want none", infos, err)
 	}
-	if v, ok := n.Root().BasicInformation.MatterRead(context.Background(), 0x0001); !ok || !strings.Contains(fmt.Sprint(v), "go-fabric") { // VendorName
+	if v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); !ok || !strings.Contains(fmt.Sprint(v), "go-fabric") { // VendorName
 		t.Fatalf("VendorName %v (%v), want go-fabric", v, ok)
 	}
 	payload, err := n.SetupPayload()

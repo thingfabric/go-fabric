@@ -48,7 +48,7 @@ func TestAccessControlUnfilteredReadsRedactOtherFabrics(t *testing.T) {
 			t.Fatal(err)
 		}
 		for fabric, data := range map[uint8][]byte{uint8(h.fabric): {0x17, 0x18}, uint8(other): {0x17, 0x24, 0x01, 0x07, 0x18}} {
-			fctx := im.WithFabricFilter(ctx, true, datatype.FabricIndex(fabric))
+			fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), FabricFiltered: true})
 			if _, err := acl.MatterWrite(fctx, 0x0001, []mattercore.AccessControlExtensionEntry{{Data: data}}); err != nil {
 				t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 			}

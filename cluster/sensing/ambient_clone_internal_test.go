@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	"thingfabric.dev/go-fabric/datatype"
@@ -39,7 +41,7 @@ func TestObjectCountConfigIsTheServers(t *testing.T) {
 	}
 	*got.ObjectCountThreshold = 77
 	got.CountingObject.Tag = 8
-	read, _ := c.MatterRead(context.Background(), def.AttrObjectCountConfig)
+	read, _ := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrObjectCountConfig)
 	occ, ok := read.(def.ObjectCountConfigStruct)
 	if !ok || *occ.ObjectCountThreshold != 5 || occ.CountingObject.Tag != 0 {
 		t.Errorf("after an edit of the getter's copy the wire reads %+v, want threshold 5, tag 0", read)

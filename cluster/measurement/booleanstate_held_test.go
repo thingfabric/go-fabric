@@ -87,7 +87,7 @@ func TestHeldBooleanStateOrigin(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if _, err := srv.MatterWrite(context.Background(), bsdef.AttrStateValue, true); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), bsdef.AttrStateValue, true); err == nil {
 				tb.Fatal("a write of the read-only StateValue succeeded")
 			}
 		}},

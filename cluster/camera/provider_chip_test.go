@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -142,7 +144,7 @@ func TestProviderSessionManagement(t *testing.T) {
 // TestProviderReadCurrentSessions (:179-197).
 func TestProviderReadCurrentSessions(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	v, ok := p.MatterRead(context.Background(), wpdef.AttrCurrentSessions)
+	v, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wpdef.AttrCurrentSessions)
 	var got []wpdef.WebRTCSessionStruct
 	if !ok || !spec.Assign(&got, v) || len(got) != 0 {
 		t.Fatalf("CurrentSessions %v %v", v, ok)
@@ -152,7 +154,7 @@ func TestProviderReadCurrentSessions(t *testing.T) {
 // TestProviderReadClusterRevision (:199-215).
 func TestProviderReadClusterRevision(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	v, ok := p.MatterRead(context.Background(), 0xFFFD)
+	v, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD)
 	var got uint16
 	if !ok || !spec.Assign(&got, v) || got != wpdef.Revision {
 		t.Fatalf("ClusterRevision %v", v)
@@ -162,7 +164,7 @@ func TestProviderReadClusterRevision(t *testing.T) {
 // TestProviderReadUnsupportedAttribute (:217-233).
 func TestProviderReadUnsupportedAttribute(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	if _, ok := p.MatterRead(context.Background(), 0xFFFF); ok {
+	if _, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFF); ok {
 		t.Fatal("attribute 0xFFFF read")
 	}
 }

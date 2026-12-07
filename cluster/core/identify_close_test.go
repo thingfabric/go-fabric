@@ -71,7 +71,7 @@ func armedIdentify(t *testing.T, h contract.IdentifyHandler, seconds uint16) (*c
 	id := core.NewIdentify()
 	id.SetClock(clk)
 	id.SetHandler(h)
-	if _, err := id.MatterInvoke(context.Background(), 0x00, seconds); err != nil {
+	if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, seconds); err != nil {
 		t.Fatalf("MatterInvoke(Identify %d): %v", seconds, err)
 	}
 	for range 10_000 { // the countdown arms its ticker on its own goroutine
@@ -105,7 +105,7 @@ func TestIdentify_CloseDoesNotWaitForTheHostsHandler(t *testing.T) {
 
 		requested := make(chan error, 1)
 		go func() {
-			_, err := id.MatterInvoke(context.Background(), 0x00, uint16(10))
+			_, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(10))
 			requested <- err
 		}()
 		await(ctx, t, h.entered, "the request reaching the host's handler")
@@ -140,7 +140,7 @@ func TestIdentify_CloseDoesNotWaitForTheHostsHandler(t *testing.T) {
 		// The tick that waited gave up with the Close: nothing counted
 		// the new time down. The countdown Close ended is reported once
 		// as a stop, after the request's handler (F-db021da0-9).
-		if v, _ := id.MatterRead(context.Background(), 0x0000); v != uint16(10) {
+		if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint16(10) {
 			t.Errorf("IdentifyTime %v after the request, want 10", v)
 		}
 		for len(h.handled()) < 3 && ctx.Err() == nil {
@@ -180,7 +180,7 @@ func TestIdentify_CloseDoesNotWaitForTheHostsHandler(t *testing.T) {
 		default:
 			t.Error("IdentifyTime reaching 0 was not reported while the host still handles the stop")
 		}
-		if v, _ := id.MatterRead(context.Background(), 0x0000); v != uint16(0) {
+		if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint16(0) {
 			t.Errorf("IdentifyTime %v while the host handles the stop, want 0", v)
 		}
 		close(h.release)
@@ -206,7 +206,7 @@ func TestIdentify_ARequestWaitsForTheCountdownsStop(t *testing.T) {
 
 	requested := make(chan error, 1)
 	go func() {
-		_, err := id.MatterInvoke(context.Background(), 0x00, uint16(7))
+		_, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(7))
 		requested <- err
 	}()
 	// Room for a request that did not wait to run its handler to the end;
@@ -229,7 +229,7 @@ func TestIdentify_ARequestWaitsForTheCountdownsStop(t *testing.T) {
 	if got := h.handled(); !slices.Equal(got, []uint16{1, 0, 7}) {
 		t.Fatalf("the host handled %v, want [1 0 7]", got)
 	}
-	if v, _ := id.MatterRead(context.Background(), 0x0000); v != uint16(7) {
+	if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint16(7) {
 		t.Errorf("IdentifyTime %v after the request, want 7", v)
 	}
 }
@@ -278,7 +278,7 @@ func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 	if got := h.handled(); !slices.Equal(got, []uint16{5, 0}) {
 		t.Fatalf("the host handled %v, want [5 0]: the removal's stop", got)
 	}
-	if v, _ := id.MatterRead(context.Background(), 0x0000); v != uint16(5) {
+	if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint16(5) {
 		t.Errorf("IdentifyTime %v after Close, want it unchanged (5)", v)
 	}
 	if id.MatterDataVersion() != before || reported.Load() {

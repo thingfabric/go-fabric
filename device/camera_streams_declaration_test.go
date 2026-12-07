@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
@@ -84,7 +86,7 @@ func TestCameraServesTheKitZones(t *testing.T) {
 	if !ok {
 		t.Fatalf("ZoneManagement is %T", d.Server(zmdef.ClusterID))
 	}
-	if v, _ := z.MatterRead(context.Background(), zmdef.AttrMaxZones); v != uint8(3) {
+	if v, _ := z.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), zmdef.AttrMaxZones); v != uint8(3) {
 		t.Fatalf("MaxZones %v", v)
 	}
 }

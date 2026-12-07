@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -18,7 +20,7 @@ type statusDispatcher struct {
 	status StatusCode
 }
 
-func (d *statusDispatcher) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
+func (d *statusDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: d.status}}
 }
 
@@ -46,7 +48,7 @@ func TestReachesWriteGates(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			d := &statusDispatcher{labelDispatcher: labelDispatcher{values: map[uint32]string{}}, status: tc.status}
-			if got := reachesWriteGates(context.Background(), d, path(tc.attr)); got != tc.want {
+			if got := reachesWriteGates(context.Background(), d, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}, path(tc.attr)); got != tc.want {
 				t.Fatalf("reachesWriteGates = %v, want %v", got, tc.want)
 			}
 		})
@@ -175,7 +177,7 @@ func TestWriteRequestWithoutClusterOrAttribute(t *testing.T) {
 	t.Parallel()
 	d := &labelDispatcher{values: map[uint32]string{}}
 	req := WriteRequest{Writes: []AttributeWrite{{Path: ConcreteAttributePath{Endpoint: 0, HasEndpoint: true}}}}
-	resp := HandleWriteRequest(context.Background(), d, req)
+	resp := HandleWriteRequest(context.Background(), d, contract.InternalSubject(), req)
 	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusInvalidAction {
 		t.Fatalf("responses %+v, want one INVALID_ACTION", resp.Responses)
 	}

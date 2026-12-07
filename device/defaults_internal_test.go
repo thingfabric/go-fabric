@@ -78,7 +78,7 @@ func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := tui.MatterRead(context.Background(), tuidef.AttrScheduleProgrammingVisibility); !ok || v == nil {
+	if v, ok := tui.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tuidef.AttrScheduleProgrammingVisibility); !ok || v == nil {
 		t.Errorf("ScheduleProgrammingVisibility %v, %t", v, ok)
 	}
 }

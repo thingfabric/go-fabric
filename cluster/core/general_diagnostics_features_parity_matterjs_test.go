@@ -30,6 +30,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
@@ -46,7 +48,7 @@ func maxPathsOf(t *testing.T, limit uint16) uint16 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := b.MatterRead(context.Background(), 0x0016) // MaxPathsPerInvoke
+	v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0016) // MaxPathsPerInvoke
 	n, ok := v.(uint16)
 	if !ok {
 		t.Fatalf("MaxPathsPerInvoke = %T", v)
@@ -82,16 +84,16 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 		if err := g.CheckDataModelTest(maxPathsOf(t, 1), nil); err != nil {
 			t.Fatalf("start with maxPathsPerInvoke 1: %v", err)
 		}
-		if v, _ := g.MatterRead(context.Background(), 0x0003); v != uint32(0) { // TotalOperationalHours
+		if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v != uint32(0) { // TotalOperationalHours
 			t.Errorf("TotalOperationalHours = %v, want 0", v)
 		}
-		if v, _ := g.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); v != uint32(0) {
+		if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); v != uint32(0) {
 			t.Errorf("FeatureMap = %v, want 0", v)
 		}
 		if slices.Contains(g.MatterDescribe().AcceptedCommands, 0x03) || slices.Contains(g.MatterDescribe().GeneratedCommands, 0x04) {
 			t.Errorf("PayloadTestRequest/Response listed without DataModelTest: %v / %v", g.MatterDescribe().AcceptedCommands, g.MatterDescribe().GeneratedCommands)
 		}
-		if _, err := g.MatterInvoke(t.Context(), 0x03, nil); !errors.Is(err, im.ErrUnsupportedCommand) {
+		if _, err := g.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), 0x03, nil); !errors.Is(err, im.ErrUnsupportedCommand) {
 			t.Errorf("PayloadTestRequest without DataModelTest: %v, want UNSUPPORTED_COMMAND", err)
 		}
 	})

@@ -787,7 +787,7 @@ func (o *OperationalCredentials) failSafeRequired(ctx context.Context) bool {
 	o.mu.RLock()
 	failSafe := o.failSafe
 	o.mu.RUnlock()
-	_, accessing := im.FabricFilterFromContext(ctx)
+	accessing := contract.SubjectOf(ctx).Fabric
 	return !FailSafeArmedFor(failSafe, accessing)
 }
 
@@ -949,7 +949,7 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 	if idx != 0 {
 		commit = append(commit, idx)
 	}
-	if _, accessing := im.FabricFilterFromContext(ctx); accessing != 0 && accessing != idx {
+	if accessing := contract.SubjectOf(ctx).Fabric; accessing != 0 && accessing != idx {
 		f, err := o.store.GetFabric(ctx, accessing)
 		switch {
 		case err == nil && f.Pending != store.FabricCommitted:
@@ -1122,7 +1122,7 @@ func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (add
 // commit that rolls back another fabric's orphan update runs in an invoke
 // of a session the update never touched (review II, R2-P2-rr-dev-06).
 func (o *OperationalCredentials) reportUpdateRolledBack(ctx context.Context, before *store.FabricRecord) {
-	if _, accessing := im.FabricFilterFromContext(ctx); accessing != before.FabricIndex && InvokeSessionIDFromContext(ctx) != 0 {
+	if accessing := contract.SubjectOf(ctx).Fabric; accessing != before.FabricIndex && InvokeSessionIDFromContext(ctx) != 0 {
 		ctx = WithInvokeSessionID(ctx, 0)
 	}
 	after, err := o.store.GetFabric(context.WithoutCancel(ctx), before.FabricIndex)
@@ -1443,11 +1443,13 @@ func (o *OperationalCredentials) readPlain(attrID datatype.AttributeID) (any, bo
 // FabricIndex.NO_FABRIC` (OperationalCredentialsServer.ts State
 // [Val.properties]) and serves nocs / fabrics as managed fabric-scoped
 // lists, which ListManager's FabricFilteredListProxyHandler filters to
-// `session.fabric` for a fabric-filtered session. A read with no request
-// behind it ([im.LookupFabricFilter] reports no filter) is a local one
-// and keeps [OperationalCredentials.MatterRead].
+// `session.fabric` for a fabric-filtered session. A read by the node
+// itself ([contract.InternalSubject] on ctx) is a local one and keeps
+// [OperationalCredentials.MatterRead]; every other read, one without a
+// subject included, is read as a request.
 func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabricIndex, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	filtered, fabricIndex, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
 	if !request {
 		return o.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
 	}
@@ -1997,7 +1999,7 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// `IsForUpdateNOC=true` with a PASE session is illegal; UpdateNOC
 	// is a CASE-only operation that re-keys an existing fabric. PASE
 	// is the bootstrap channel and only AddNOC is valid over it.
-	_, sessFabric := im.FabricFilterFromContext(ctx)
+	sessFabric := contract.SubjectOf(ctx).Fabric
 	if req.IsForUpdateNOC && sessFabric == 0 {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "core: CSRRequest: invalid command argument: IsForUpdateNOC requires CASE session (got PASE)")
 	}
@@ -2747,7 +2749,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// (`session.associatedFabric.fabricIndex !==
 	// timedOp.associatedFabric?.fabricIndex`).
 	if failSafe != nil {
-		_, sessionFabric := im.FabricFilterFromContext(ctx)
+		sessionFabric := contract.SubjectOf(ctx).Fabric
 		if armedFabric, _ := failSafe(); armedFabric != sessionFabric {
 			return nil, opcredsConstraintErr{msg: fmt.Sprintf("core: UpdateNOC: session fabric %d does not match the FailSafe context's fabric %d", sessionFabric, armedFabric)}
 		}
@@ -2763,7 +2765,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// in for the request's (review II, R2-P6-sec-1006). The IM gate
 	// refuses such a request before the server; this is the answer on a
 	// direct call.
-	_, idx := im.FabricFilterFromContext(ctx)
+	idx := contract.SubjectOf(ctx).Fabric
 	if idx == 0 {
 		return nil, opcredsUnsupportedAccessErr{"core: UpdateNOC needs an accessing fabric"}
 	}
@@ -2874,7 +2876,7 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 	// A request without an accessing fabric is refused with
 	// UnsupportedAccess: no server-wide fabric stands in for it (review II,
 	// R2-P6-sec-1006).
-	_, idx := im.FabricFilterFromContext(ctx)
+	idx := contract.SubjectOf(ctx).Fabric
 	o.logger().Debug("matter.opcreds.update_fabric_label",
 		slog.Int("fabric_index", int(idx)),
 		slog.String("label", req.Label))

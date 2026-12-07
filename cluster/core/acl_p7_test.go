@@ -9,6 +9,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -31,7 +33,7 @@ func TestAuxiliaryEventOfAnotherFabricsChangeNamesNoForeignNode(t *testing.T) {
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA = 0xA1
-	ctxA := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), adminA, nil)
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
 	ac.BeginAuxiliaryBatch()
 	src.add(ctxA, 2, true)
 	ac.EndAuxiliaryBatch(ctxA)
@@ -146,7 +148,7 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 7)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7, FabricFiltered: true})
 	_, err = ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}})
 	if err == nil {
 		t.Fatal("Extension write stored while the fabric listing failed")

@@ -13,6 +13,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
@@ -38,7 +40,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatalf("building the server: %v", err)
 		}
-		if v, ok := srv.MatterRead(context.Background(), fandef.AttrFanMode); !ok || v != uint8(fandef.FanModeOn) {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrFanMode); !ok || v != uint8(fandef.FanModeOn) {
 			t.Errorf("FanMode %v, %v, want On", v, ok)
 		}
 	})
@@ -61,7 +63,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, onoffdef.CmdOn) {
 			t.Errorf("AcceptedCommandList %v lacks On", srv.MatterDescribe().AcceptedCommands)
 		}
-		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOn, nil); err != nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.CmdOn, nil); err != nil {
 			t.Fatalf("On: %v", err)
 		}
 	})

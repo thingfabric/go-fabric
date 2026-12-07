@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -18,9 +20,11 @@ type lockoutACL struct {
 	writes  int
 }
 
-func (d *lockoutACL) Read(context.Context, ConcreteAttributePath) []ReadResult { return nil }
+func (d *lockoutACL) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
+	return nil
+}
 
-func (d *lockoutACL) Write(_ context.Context, p ConcreteAttributePath, v AttributeValue) []WriteResult {
+func (d *lockoutACL) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, v AttributeValue) []WriteResult {
 	d.writes++
 	if l, ok := v.Value.([]int); ok && len(l) == 0 && !p.ListAppend {
 		d.emptied = true
@@ -28,11 +32,11 @@ func (d *lockoutACL) Write(_ context.Context, p ConcreteAttributePath, v Attribu
 	return []WriteResult{{Path: p, Status: StatusSuccess}}
 }
 
-func (d *lockoutACL) Invoke(context.Context, ConcreteCommandPath, any) InvokeResult {
+func (d *lockoutACL) Invoke(context.Context, contract.Subject, ConcreteCommandPath, any) InvokeResult {
 	return InvokeResult{}
 }
 
-func (d *lockoutACL) CheckACL(context.Context, datatype.FabricIndex, datatype.NodeID, []uint32, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
+func (d *lockoutACL) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
 	if d.emptied {
 		return StatusUnsupportedAccess
 	}
@@ -53,10 +57,10 @@ func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 	appendPath := acl
 	appendPath.ListAppend = true
 	other := ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	ctx := WithSubject(WithFabricFilter(context.Background(), false, 1), 0x77, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 
 	d := &lockoutACL{}
-	resp := HandleWriteRequest(ctx, d, WriteRequest{Writes: []AttributeWrite{
+	resp := HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{
 		{Path: acl, Value: AttributeValue{Value: []int{}}},
 		{Path: appendPath, Value: AttributeValue{Value: 1}},
 		{Path: appendPath, Value: AttributeValue{Value: 2}},
@@ -75,7 +79,7 @@ func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 	if d.writes != 3 {
 		t.Errorf("%d writes reached the dispatcher, want the replace and its two appends", d.writes)
 	}
-	next := HandleWriteRequest(ctx, d, WriteRequest{Writes: []AttributeWrite{{Path: acl, Value: AttributeValue{Value: []int{4}}}}})
+	next := HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{{Path: acl, Value: AttributeValue{Value: []int{4}}}}})
 	if got := next.Responses[0].Status.Status; got != StatusUnsupportedAccess {
 		t.Errorf("a later request's replace: %v, want UnsupportedAccess (authorized afresh)", got)
 	}

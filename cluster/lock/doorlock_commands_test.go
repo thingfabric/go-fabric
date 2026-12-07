@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
@@ -63,7 +65,7 @@ func TestUserCommandStatuses(t *testing.T) {
 	t.Parallel()
 	srv, _ := newLocal(t, nil)
 	ctx := withPairFabric()
-	other := im.WithFabricFilter(context.Background(), false, 2)
+	other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 
 	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdSetUser, setUserReq(lockdef.DataOperationTypeAdd, 1)); st != im.StatusFailure {
 		t.Errorf("Add on an occupied slot: 0x%02X, want FAILURE (cluster status Occupied)", st)
@@ -159,7 +161,7 @@ func TestCredentialCommandStatuses(t *testing.T) {
 		c.NumberOfRfidUsersSupported, c.MinRfidCodeLength, c.MaxRfidCodeLength = 4, 2, 8
 	})
 	ctx := withPairFabric()
-	other := im.WithFabricFilter(context.Background(), false, 2)
+	other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	status := func(res any) lockdef.Status { return res.(lockdef.SetCredentialResponse).Status }
 
 	res, _ := invokeStatus(t, srv, ctx, lockdef.CmdGetCredentialStatus, lockdef.GetCredentialStatusRequest{Credential: credential(lockdef.CredentialTypePin, 1)})
@@ -375,14 +377,14 @@ func TestDoorStateAndAlarms(t *testing.T) {
 	if err := srv.SetDoorState(lockdef.DoorStateDoorJammed); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), lockdef.AttrDoorState); v != uint8(lockdef.DoorStateDoorJammed) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrDoorState); v != uint8(lockdef.DoorStateDoorJammed) {
 		t.Errorf("DoorState %v", v)
 	}
 	srv.ReportAlarm(lockdef.AlarmCodeLockJammed)
 	if err := srv.SetLockState(lockdef.LockStateNotFullyLocked); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), lockdef.AttrLockState); v != uint8(lockdef.LockStateNotFullyLocked) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState); v != uint8(lockdef.LockStateNotFullyLocked) {
 		t.Errorf("LockState %v", v)
 	}
 	ids := make([]uint32, 0, len(em.calls))
@@ -450,7 +452,7 @@ func TestDoorStateUnchangedIsNoChange(t *testing.T) {
 	if n != 1 {
 		t.Errorf("%d DoorStateChange events for one change, want 1", n)
 	}
-	if v, ok := srv.MatterRead(context.Background(), lockdef.AttrDoorOpenEvents); ok && v != uint32(1) {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrDoorOpenEvents); ok && v != uint32(1) {
 		t.Errorf("DoorOpenEvents %v, want 1", v)
 	}
 	_ = srv.MatterClose(context.Background())

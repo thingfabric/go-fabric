@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -83,7 +85,7 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no DataVersion", s.name)
 		}
-		out := im.HandleWrite(caseCtx(false), d, im.WriteRequest{Writes: s.writes})
+		out := im.HandleWrite(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: s.writes})
 		resp := out.Response
 		if len(resp.Responses) != len(s.writes) {
 			t.Fatalf("%s: %+v", s.name, resp.Responses)

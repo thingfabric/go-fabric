@@ -25,6 +25,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	airquality "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	booleanstate "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	carbondioxideconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
@@ -315,7 +317,7 @@ func readMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.Cluster
 		if srv == nil || srv.MatterDescribe().ID != clusterID {
 			continue
 		}
-		value, ok := srv.MatterRead(context.Background(), attrID)
+		value, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 		if !ok {
 			t.Fatalf("endpoint %d cluster 0x%04X does not serve attribute 0x%04X", ep.ID, clusterID, attrID)
 		}

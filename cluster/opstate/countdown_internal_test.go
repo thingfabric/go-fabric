@@ -51,7 +51,7 @@ func TestCountdownTimeIsReportedAsAQuieterAttribute(t *testing.T) {
 	version := srv.MatterDataVersion()
 	set(u(599)) // within the second: held
 	set(u(599)) // unchanged: nothing
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrCountdownTime); v != uint32(599) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime); v != uint32(599) {
 		t.Errorf("CountdownTime read %v, want 599 at once", v)
 	}
 	if got := srv.MatterDataVersion(); got != version+1 {

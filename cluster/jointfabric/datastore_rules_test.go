@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/datatype"
@@ -35,7 +37,7 @@ func statusOf(err error) im.StatusCode {
 
 func invoke(t *testing.T, d *Datastore, cmd datatype.CommandID, fields any) im.StatusCode {
 	t.Helper()
-	_, err := d.MatterInvoke(t.Context(), cmd, fields)
+	_, err := d.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), cmd, fields)
 	if err := d.Wait(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -456,14 +458,14 @@ func TestDatastoreAttributes(t *testing.T) {
 		dsdef.AttrAnchorRootCa, dsdef.AttrAnchorNodeId, dsdef.AttrAnchorVendorId, dsdef.AttrFriendlyName, dsdef.AttrGroupKeySetList, dsdef.AttrGroupList,
 		dsdef.AttrNodeList, dsdef.AttrAdminList, dsdef.AttrStatus, dsdef.AttrEndpointGroupIdList, dsdef.AttrEndpointBindingList, dsdef.AttrNodeKeySetList, dsdef.AttrNodeAclList, dsdef.AttrNodeEndpointList,
 	} {
-		if _, ok := d.MatterRead(context.Background(), id); !ok {
+		if _, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok {
 			t.Errorf("attribute %#x not served", id)
 		}
 	}
-	if v, _ := d.MatterRead(context.Background(), dsdef.AttrNodeList); len(v.(spec.List[dsdef.DatastoreNodeInformationEntryStruct])) != 1 {
+	if v, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), dsdef.AttrNodeList); len(v.(spec.List[dsdef.DatastoreNodeInformationEntryStruct])) != 1 {
 		t.Fatalf("NodeList = %v", v)
 	}
-	if v, _ := d.MatterRead(context.Background(), dsdef.AttrStatus); v.(dsdef.DatastoreStatusEntryStruct).UpdateTimestamp != 99 {
+	if v, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), dsdef.AttrStatus); v.(dsdef.DatastoreStatusEntryStruct).UpdateTimestamp != 99 {
 		t.Fatalf("Status = %v", v)
 	}
 }
@@ -512,7 +514,7 @@ func TestDatastoreCloseEndsTheCommandsPushes(t *testing.T) {
 	d := newStore(t, port)
 	mustOK(t, d.MatterStart(t.Context()))
 	mustOK(t, d.AddPendingNode(t.Context(), 1, "n"))
-	if _, err := d.MatterInvoke(t.Context(), dsdef.CmdAddAclToNode, dsdef.AddAclToNodeRequest{NodeId: 1, AclEntry: viewCASE}); err != nil {
+	if _, err := d.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), dsdef.CmdAddAclToNode, dsdef.AddAclToNodeRequest{NodeId: 1, AclEntry: viewCASE}); err != nil {
 		t.Fatalf("AddACLToNode: %v", err)
 	}
 	<-port.pushing

@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/datatype"
@@ -247,7 +249,7 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 				attr.Name, attr.ID)
 			continue
 		}
-		if _, ok := srv.MatterRead(context.Background(), datatype.AttributeID(attr.ID)); !ok {
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr.ID)); !ok {
 			t.Errorf("attribute %s (0x%04X) is listed in description Attributes but MatterRead declines it",
 				attr.Name, attr.ID)
 		}
@@ -262,12 +264,12 @@ func TestParityMatterJS_ControlServerListsOnlyServableAttributes(t *testing.T) {
 	t.Parallel()
 	srv := closure.NewControlServer(closure.Config{})
 	for _, id := range srv.MatterDescribe().Attributes {
-		if _, ok := srv.MatterRead(context.Background(), id); !ok {
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok {
 			t.Errorf("description Attributes lists 0x%04X but MatterRead declines it", id)
 		}
 	}
 	for _, id := range srv.MatterDescribe().Reportable {
-		if _, ok := srv.MatterRead(context.Background(), id); !ok {
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok {
 			t.Errorf("description Reportable lists 0x%04X but MatterRead declines it", id)
 		}
 	}

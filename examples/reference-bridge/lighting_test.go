@@ -9,6 +9,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -35,7 +37,7 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 		if lvl == nil || cc == nil {
 			t.Fatal("the ceiling light mounts no LevelControl or ColorControl server")
 		}
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		tenths := uint16(20)
 		if _, err := lvl.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 227, TransitionTime: nullable(&tenths)}); err != nil {
 			t.Fatal(err)
@@ -43,7 +45,7 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 		if !lamp.isOn() {
 			t.Fatal("MoveToLevelWithOnOff left the light off")
 		}
-		if v, _ := lvl.MatterRead(context.Background(), lvldef.AttrRemainingTime); v != uint16(20) {
+		if v, _ := lvl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrRemainingTime); v != uint16(20) {
 			t.Errorf("RemainingTime = %v, want 20", v)
 		}
 		time.Sleep(time.Second)
@@ -62,7 +64,7 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if v, _ := cc.MatterRead(context.Background(), ccdef.AttrColorTemperatureMireds); v.(uint16) <= 370 || v.(uint16) >= 500 {
+		if v, _ := cc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorTemperatureMireds); v.(uint16) <= 370 || v.(uint16) >= 500 {
 			t.Errorf("after 1 s the colour temperature is %v, want on its way from 370 to 500", v)
 		}
 		_ = cc.MatterClose(context.Background())

@@ -56,7 +56,7 @@ func messageID(b byte) []byte { return bytes.Repeat([]byte{b}, 16) }
 
 // fabricCtx is a request from fabric f.
 func msgCtx(f uint8, filtered bool) context.Context {
-	return im.WithFabricFilter(context.Background(), filtered, datatype.FabricIndex(f))
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: filtered})
 }
 
 func presentRequest(id []byte, text string) messagesdef.PresentMessagesRequestRequest {
@@ -153,7 +153,7 @@ func TestMessagesPerFabric(t *testing.T) {
 	if l := v.(spec.List[messagesdef.MessageStruct]); len(l) != 2 {
 		t.Errorf("unfiltered read %+v", l)
 	}
-	local, _ := m.MatterRead(context.Background(), messagesdef.AttrMessages)
+	local, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages)
 	if len(local.(spec.List[messagesdef.MessageStruct])) != 2 {
 		t.Errorf("local read %+v", local)
 	}
@@ -173,7 +173,7 @@ func TestMessagesPerFabric(t *testing.T) {
 	if err := m.MatterDropFabric(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := m.MatterRead(context.Background(), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 1 {
+	if v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 1 {
 		t.Errorf("after dropping fabric 1: %+v", v)
 	}
 	if got := m.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{2}) {
@@ -196,14 +196,14 @@ func TestMessagesLifecycle(t *testing.T) {
 	if !m.Presented(id) || m.Presented(id) || m.Presented(messageID(9)) {
 		t.Fatal("Presented: want true once for a queued id")
 	}
-	if v, _ := m.MatterRead(context.Background(), messagesdef.AttrActiveMessageIds); len(v.([][]byte)) != 1 {
+	if v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrActiveMessageIds); len(v.([][]byte)) != 1 {
 		t.Errorf("ActiveMessageIds %v", v)
 	}
 	// The same id again: the presented one completes, the new one queues.
 	if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(id, "hello again")); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := m.MatterRead(context.Background(), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 1 || v.(spec.List[messagesdef.MessageStruct])[0].MessageText != "hello again" {
+	if v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 1 || v.(spec.List[messagesdef.MessageStruct])[0].MessageText != "hello again" {
 		t.Errorf("Messages %+v", v)
 	}
 	want := []datatype.EventID{messagesdef.EventMessageQueued, messagesdef.EventMessagePresented, messagesdef.EventMessageComplete, messagesdef.EventMessageQueued}
@@ -216,7 +216,7 @@ func TestMessagesLifecycle(t *testing.T) {
 	if !m.Complete(id, mattercore.MessageOutcome{ResponseID: &resp, Reply: &reply, FutureMessagesPreference: &pref}) || m.Complete(id, mattercore.MessageOutcome{}) {
 		t.Fatal("Complete: want true once")
 	}
-	if v, _ := m.MatterRead(context.Background(), messagesdef.AttrActiveMessageIds); len(v.([][]byte)) != 0 {
+	if v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrActiveMessageIds); len(v.([][]byte)) != 0 {
 		t.Errorf("ActiveMessageIds %v after Complete", v)
 	}
 	// Cancel: a presented message completes, a queued one is dropped.
@@ -231,7 +231,7 @@ func TestMessagesLifecycle(t *testing.T) {
 	if len(d.cancelled) != 2 || !slices.Equal(ev.ids[n:], []datatype.EventID{messagesdef.EventMessageComplete}) {
 		t.Errorf("cancelled %v, events %v", d.cancelled, ev.ids[n:])
 	}
-	if v, _ := m.MatterRead(context.Background(), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 0 {
+	if v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 0 {
 		t.Errorf("Messages %+v after the cancel", v)
 	}
 }
@@ -280,7 +280,7 @@ func TestMessagesRefusals(t *testing.T) {
 	if _, err := mattercore.NewMessages(mattercore.MessagesConfig{}); !errors.Is(err, mattercore.ErrNilPresenter) {
 		t.Errorf("no presenter: %v", err)
 	}
-	if _, ok := m.MatterRead(context.Background(), 0x0042); ok {
+	if _, ok := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0042); ok {
 		t.Error("an undefined attribute read")
 	}
 }

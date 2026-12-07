@@ -245,12 +245,12 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 			t.Run(fmt.Sprintf("%s fabricFiltered=%v", tc.name, filtered), func(t *testing.T) {
 				t.Parallel()
 				path := im.ConcreteAttributePath{Endpoint: 0, Cluster: tc.cluster, Attribute: tc.attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-				ctx := im.WithFabricFilter(context.Background(), filtered, 1)
+				ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: filtered})
 				read := func(failAt int) (im.ReadResult, int) {
 					fs := &faultingReadStore{Store: st}
 					d := scopedReadDispatcher(t, fs)
 					fs.calls, fs.failAt = 0, failAt
-					res := d.Read(ctx, path)
+					res := d.Read(ctx, contract.SubjectOf(ctx), path)
 					if len(res) != 1 {
 						t.Fatalf("read answered %d results, want 1", len(res))
 					}
@@ -322,7 +322,7 @@ func TestFabricScopedReadNotOkOnARequest(t *testing.T) {
 		Endpoints: []*Endpoint{rootEndpointWith(hostScopedReader{}), {ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
-	request := im.WithFabricFilter(context.Background(), false, 1)
+	request := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	for _, tc := range []struct {
 		name      string
 		ctx       context.Context
@@ -332,10 +332,10 @@ func TestFabricScopedReadNotOkOnARequest(t *testing.T) {
 		{"served fabric-scoped attribute", request, 0x0001, im.StatusFailure},
 		{"unserved fabric-scoped attribute", request, 0x0000, im.StatusUnsupportedAttribute},
 		{"attribute that is not fabric-scoped", request, 0x0002, im.StatusSuccess},
-		{"fabric-scoped attribute without a request", context.Background(), 0x0001, im.StatusSuccess},
+		{"fabric-scoped attribute read by the node itself", contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001, im.StatusSuccess},
 	} {
 		path := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x003E, Attribute: tc.attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-		res := d.Read(tc.ctx, path)
+		res := d.Read(tc.ctx, contract.SubjectOf(tc.ctx), path)
 		if len(res) != 1 || res[0].Status != tc.want {
 			t.Errorf("%s: read answered %+v, want status %v", tc.name, res, tc.want)
 		}

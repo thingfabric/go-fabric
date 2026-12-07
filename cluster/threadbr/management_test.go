@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -160,7 +162,7 @@ func TestManagementRefresh(t *testing.T) {
 	v0 := s.MatterDataVersion()
 	br.set(func(f *fakeBorderRouter) { f.pending = timestamped(99) })
 	mustT(t, s.Refresh(context.Background()))
-	if v, _ := s.MatterRead(context.Background(), tbrm.AttrPendingDatasetTimestamp); v != uint64(99) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrPendingDatasetTimestamp); v != uint64(99) {
 		t.Errorf("PendingDatasetTimestamp = %v", v)
 	}
 	if !dirty.has(uint32(tbrm.AttrPendingDatasetTimestamp)) || s.MatterDataVersion() == v0 {
@@ -172,15 +174,15 @@ func TestManagementRefresh(t *testing.T) {
 	if err := s.Refresh(context.Background()); err == nil {
 		t.Error("Refresh of a silent border router reported no error")
 	}
-	if v, _ := s.MatterRead(context.Background(), tbrm.AttrInterfaceEnabled); v != false {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrInterfaceEnabled); v != false {
 		t.Errorf("InterfaceEnabled = %v, want false", v)
 	}
 	for _, id := range []datatype.AttributeID{tbrm.AttrActiveDatasetTimestamp, tbrm.AttrPendingDatasetTimestamp} {
-		if v, _ := s.MatterRead(context.Background(), id); v != nil {
+		if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != nil {
 			t.Errorf("attribute 0x%04X = %v, want null", id, v)
 		}
 	}
-	if v, _ := s.MatterRead(context.Background(), tbrm.AttrBorderAgentId); len(v.([]byte)) != threadbr.BorderAgentIDLen {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrBorderAgentId); len(v.([]byte)) != threadbr.BorderAgentIDLen {
 		t.Error("the agent id was dropped")
 	}
 	br.set(func(f *fakeBorderRouter) { f.agentErr, f.agentID = nil, make([]byte, 3) })
@@ -240,7 +242,7 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of bytes for a number = %v, want ErrNotHeld", err)
 	}
-	if _, err := s.MatterWrite(context.Background(), tbrm.AttrBorderRouterName, "x"); statusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrBorderRouterName, "x"); statusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("a controller's write = %v, want UNSUPPORTED_WRITE", err)
 	}
 }

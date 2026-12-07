@@ -469,7 +469,7 @@ func (s listedServer) MatterRead(ctx context.Context, attrID datatype.AttributeI
 	if attrID == cluster.AttrGlobalAttributeList {
 		return "not a list", true
 	}
-	return s.dtServer.MatterRead(context.Background(), attrID)
+	return s.dtServer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 func descriptorFor(t *testing.T, clients []datatype.ClusterID, deviceTypes ...datatype.DeviceTypeID) *mattercore.Descriptor {

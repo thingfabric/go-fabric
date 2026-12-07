@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 )
@@ -30,7 +32,7 @@ func TestWrittenSensitivityFollowsTheServersState(t *testing.T) {
 	boolcfg.HoldAfterSensitivitySink(s, entered, release)
 	done := make(chan error, 1)
 	go func() {
-		_, err := s.MatterWrite(context.Background(), def.AttrCurrentSensitivityLevel, uint64(1))
+		_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrCurrentSensitivityLevel, uint64(1))
 		done <- err
 	}()
 	<-entered
@@ -42,7 +44,7 @@ func TestWrittenSensitivityFollowsTheServersState(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := s.State().CurrentSensitivityLevel
-	served, _ := s.MatterRead(context.Background(), def.AttrCurrentSensitivityLevel)
+	served, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrCurrentSensitivityLevel)
 	if fmt.Sprintf("%d", served) != strconv.FormatUint(uint64(state), 10) {
 		t.Errorf("CurrentSensitivityLevel serves %v while the server's state is %d", served, state)
 	}

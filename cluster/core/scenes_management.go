@@ -848,7 +848,8 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		if !st.isLoaded() {
 			return nil, false
 		}
-		filtered, fabric, _ := im.LookupFabricFilter(ctx)
+		subject := contract.SubjectOf(ctx)
+		filtered, fabric := subject.FabricFiltered, subject.Fabric
 		// Every fabric of the node has an entry, created on read
 		// (infoFor), also one that never stored a scene. matter.js holds
 		// one for each fabric known when the server initialises and adds
@@ -1024,7 +1025,7 @@ func (e scenesStatusError) MatterStatusCode() im.StatusCode { return e.status }
 // MatterInvoke implements [contract.ClusterServer]. Every command is
 // fabric-scoped.
 func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric := contract.SubjectOf(ctx).Fabric
 	if fabric == 0 {
 		return nil, scenesStatusError{im.StatusUnsupportedAccess, "command requires an accessing fabric"}
 	}
@@ -1109,7 +1110,7 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 // which a group message, answered by no response, cannot tell apart —
 // either way nothing changes.
 func groupZeroInGroupMessage(ctx context.Context, fields any) error {
-	if _, group := im.GroupSubjectFromContext(ctx); !group {
+	if group := contract.SubjectOf(ctx).IsGroup(); !group {
 		return nil
 	}
 	var groupIDs []datatype.GroupID

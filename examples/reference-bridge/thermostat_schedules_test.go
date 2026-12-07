@@ -8,6 +8,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/device"
@@ -28,7 +30,7 @@ func TestDemoThermostatSchedulesAreGated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm, _ := plain.Thermostat().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap); fm.(uint32)&uint32(thermostatdef.FeatureMatterScheduleConfiguration) != 0 {
+	if fm, _ := plain.Thermostat().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm.(uint32)&uint32(thermostatdef.FeatureMatterScheduleConfiguration) != 0 {
 		t.Errorf("FeatureMap 0x%X serves MSCH without the flag", fm)
 	}
 

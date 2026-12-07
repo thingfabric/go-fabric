@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -19,7 +21,9 @@ type paseAdoptedACLDispatcher struct {
 	fakeDispatcher
 }
 
-func (d *paseAdoptedACLDispatcher) CheckACL(_ context.Context, fabricIndex datatype.FabricIndex, _ datatype.NodeID, _ []uint32, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+func (d *paseAdoptedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+	fabricIndex := subject.Fabric
+	_ = fabricIndex
 	if fabricIndex == 0 {
 		return StatusSuccess
 	}
@@ -41,17 +45,17 @@ const (
 // (operational.Manager.AdoptFabricIndex), so fabricIndex is N and the
 // subject is still node-id 0 — but the session's auth mode is PASE.
 func paseAdoptedCtx(fabricIndex datatype.FabricIndex) context.Context {
-	ctx := WithFabricFilter(context.Background(), false, fabricIndex)
-	ctx = WithSubject(ctx, 0, nil)
-	return WithAuthModePASE(ctx)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex})
+	ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = 0; s.CATs = nil; return s }())
+	return contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }())
 }
 
 // caseFabricCtx is the negative control: a CASE session on the same
 // fabric with subject node-id 0. It carries no PASE auth mode, so the
 // implicit Administer grant must NOT apply.
 func caseFabricCtx(fabricIndex datatype.FabricIndex) context.Context {
-	ctx := WithFabricFilter(context.Background(), false, fabricIndex)
-	return WithSubject(ctx, 0, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex})
+	return contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = 0; s.CATs = nil; return s }())
 }
 
 // TestPASEAdoptedSessionKeepsAdministerOnRead pins the matter.js rule that
@@ -66,7 +70,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnRead(t *testing.T) {
 		{Endpoint: 0, HasEndpoint: true, Cluster: aclClusterID, HasCluster: true, Attribute: aclAttributeI, HasAttribute: true},
 	}}
 
-	rd := HandleReadRequest(paseAdoptedCtx(2), d, req)
+	rd := HandleReadRequest(paseAdoptedCtx(2), d, contract.SubjectOf(paseAdoptedCtx(2)), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1", len(rd.Reports))
 	}
@@ -75,7 +79,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnRead(t *testing.T) {
 	}
 
 	// Negative control: same fabric, same node-id 0, but CASE.
-	rd = HandleReadRequest(caseFabricCtx(2), d, req)
+	rd = HandleReadRequest(caseFabricCtx(2), d, contract.SubjectOf(caseFabricCtx(2)), req)
 	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != StatusUnsupportedAccess {
 		t.Fatalf("CASE node-id 0 read = %+v, want UnsupportedAccess status", rd.Reports)
 	}
@@ -90,7 +94,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnWrite(t *testing.T) {
 		Value: AttributeValue{Value: uint32(1)},
 	}}}
 
-	wr := HandleWriteRequest(paseAdoptedCtx(2), d, req)
+	wr := HandleWriteRequest(paseAdoptedCtx(2), d, contract.SubjectOf(paseAdoptedCtx(2)), req)
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
@@ -98,7 +102,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnWrite(t *testing.T) {
 		t.Fatalf("adopted PASE write = %v, want Success", wr.Responses[0].Status.Status)
 	}
 
-	wr = HandleWriteRequest(caseFabricCtx(2), d, req)
+	wr = HandleWriteRequest(caseFabricCtx(2), d, contract.SubjectOf(caseFabricCtx(2)), req)
 	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess {
 		t.Fatalf("CASE node-id 0 write = %+v, want UnsupportedAccess", wr.Responses)
 	}
@@ -112,7 +116,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnInvoke(t *testing.T) {
 		Path: ConcreteCommandPath{Endpoint: 0, HasEndpoint: true, Cluster: 0x003F, HasCluster: true, Command: 0x0000, HasCommand: true},
 	}}}
 
-	ir := HandleInvokeRequest(paseAdoptedCtx(2), d, req)
+	ir := HandleInvokeRequest(paseAdoptedCtx(2), d, contract.SubjectOf(paseAdoptedCtx(2)), req)
 	if len(ir.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(ir.Responses))
 	}
@@ -120,7 +124,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnInvoke(t *testing.T) {
 		t.Fatalf("adopted PASE invoke = %v, want Success", ir.Responses[0].Status.Status)
 	}
 
-	ir = HandleInvokeRequest(caseFabricCtx(2), d, req)
+	ir = HandleInvokeRequest(caseFabricCtx(2), d, contract.SubjectOf(caseFabricCtx(2)), req)
 	if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != StatusUnsupportedAccess {
 		t.Fatalf("CASE node-id 0 invoke = %+v, want UnsupportedAccess", ir.Responses)
 	}
@@ -130,10 +134,10 @@ func TestPASEAdoptedSessionKeepsAdministerOnInvoke(t *testing.T) {
 // no auth-mode stamp is not PASE, so the implicit grant never applies to a
 // request whose session type could not be resolved.
 func TestIsPASEFromContextDefaultsFalse(t *testing.T) {
-	if IsPASEFromContext(context.Background()) {
-		t.Fatal("IsPASEFromContext(bare ctx) = true, want false")
+	if contract.InternalSubject().IsPASE() {
+		t.Fatal("contract.SubjectOf(bare ctx).IsPASE() = true, want false")
 	}
-	if !IsPASEFromContext(WithAuthModePASE(context.Background())) {
-		t.Fatal("IsPASEFromContext(stamped ctx) = false, want true")
+	if !contract.SubjectOf(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})).IsPASE() {
+		t.Fatal("contract.SubjectOf(stamped ctx).IsPASE() = false, want true")
 	}
 }

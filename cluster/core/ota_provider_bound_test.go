@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -67,7 +69,12 @@ func TestOTAProvider_InProgressBoundedPerFabric(t *testing.T) {
 func TestOTAProvider_GroupMessageIsNotCASE(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
-	ctx := im.WithGroupSubject(otaCtx(7), im.GroupSubject{GroupID: 1})
+	ctx := contract.WithSubject(otaCtx(7), func() contract.Subject {
+		s := contract.SubjectOf(otaCtx(7))
+		s.AuthMode = contract.AuthModeGroup
+		s.Group = contract.GroupSubject{GroupID: 1}
+		return s
+	}())
 	_, err := f.p.MatterInvoke(ctx, provdef.CmdQueryImage, bdxQuery())
 	var se interface{ MatterStatusCode() im.StatusCode }
 	if !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {

@@ -29,6 +29,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/datatype"
@@ -77,8 +79,8 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 // peerContext is the request context of node 1 on fabric 1 with every
 // privilege, invoking on endpoint 1 — matter.js invokeAs (:126-140).
 func peerContext() context.Context {
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	ctx = im.WithSubject(ctx, 1, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = 1; s.CATs = nil; return s }())
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
 }

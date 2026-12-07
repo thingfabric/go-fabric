@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
 	"thingfabric.dev/go-fabric/im"
@@ -20,12 +22,12 @@ import (
 // fail-safe at its stop (node.stopParts).
 func TestClosedGeneralCommissioningArmsNothing(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	gc := defaultGencomm(t)
 	if err := gc.Close(ctx); err != nil {
 		t.Fatal(err)
 	}
-	for name, c := range map[string]context.Context{"CASE": im.WithFabricFilter(ctx, false, 2), "PASE": ctx} {
+	for name, c := range map[string]context.Context{"CASE": contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), "PASE": ctx} {
 		// FAILURE: the error names no other status (this module's rule
 		// for a stopping node; no reference read for it).
 		if _, err := gc.MatterInvoke(c, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err == nil || errors.As(err, new(im.StatusCodeError)) {

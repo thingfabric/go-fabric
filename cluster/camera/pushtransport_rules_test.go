@@ -404,7 +404,7 @@ func TestPushEmptyStreamListIsStoredAbsent(t *testing.T) {
 	p, _ := newPush(t)
 	read := func(id uint16) padef.TransportOptionsStruct {
 		t.Helper()
-		v, _ := p.MatterRead(context.Background(), padef.AttrCurrentConnections)
+		v, _ := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), padef.AttrCurrentConnections)
 		var conns []padef.TransportConfigurationStruct
 		if !spec.Assign(&conns, v) {
 			t.Fatalf("CurrentConnections %v", v)

@@ -85,7 +85,7 @@ func newACS(t *testing.T, cfg sensing.AmbientContextConfig) *sensing.AmbientCont
 
 func read[T any](t *testing.T, c *sensing.AmbientContext, id uint32) T {
 	t.Helper()
-	v, ok := c.MatterRead(context.Background(), datatype.AttributeID(id))
+	v, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 	if !ok {
 		t.Fatalf("attribute 0x%04X not read", id)
 	}
@@ -164,7 +164,7 @@ func TestAttributes(t *testing.T) {
 	if l := read[spec.List[def.Semtag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
 		t.Errorf("AmbientContextTypeSupported %v", l)
 	}
-	if _, ok := c.MatterRead(context.Background(), def.AttrObjectCount); ok { // :306-307 UnsupportedAttribute
+	if _, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrObjectCount); ok { // :306-307 UnsupportedAttribute
 		t.Error("ObjectCount served without the optional attribute")
 	}
 	if got := read[uint8](t, c, uint32(def.AttrSimultaneousDetectionLimit)); got != sensing.DefaultSimultaneousDetectionLimit {
@@ -228,7 +228,7 @@ func TestHoldTimeAttribute(t *testing.T) {
 			t.Errorf("HoldTime %d: %v", h, err)
 		}
 	}
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := c.MatterWrite(ctx, def.AttrHoldTime, uint64(180)); err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestHoldTimePersistence(t *testing.T) {
 		t.Errorf("HoldTime %d, want the default 100", c.HoldTime())
 	}
 	c := build() // 2.
-	if _, err := c.MatterWrite(context.Background(), def.AttrHoldTime, uint64(150)); err != nil {
+	if _, err := c.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrHoldTime, uint64(150)); err != nil {
 		t.Fatal(err)
 	}
 	if c.HoldTime() != 150 {
@@ -388,7 +388,7 @@ func TestObjectCount(t *testing.T) {
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &sup}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
+	if _, err := c.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
 	got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig))
@@ -439,7 +439,7 @@ func TestObjCntThresholdPersistence(t *testing.T) {
 		t.Errorf("threshold %d, want the default", *got.ObjectCountThreshold)
 	}
 	cfg := def.ObjectCountConfigStruct{CountingObject: ptr(oiAdult), ObjectCountThreshold: ptr[uint16](10)}
-	if _, err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
+	if _, err := c.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
 	if got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig)); *got.ObjectCountThreshold != 10 {
@@ -499,7 +499,7 @@ func TestObjectCountConfigLabelOutlivesRequestBuffer(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	label := strings.Repeat("0123456789abcdef", 4)
 	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
-	if _, err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
+	if _, err := c.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
 	got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig))
@@ -568,7 +568,7 @@ func TestObjectCountConfigLabelOnlyChangeIsStored(t *testing.T) {
 // model at the pin, so the attribute is not served.
 func TestSensorFusionSupported(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
-	if _, ok := c.MatterRead(context.Background(), 0x000C); ok {
+	if _, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000C); ok {
 		t.Error("SensorFusionSupported served")
 	}
 	if slices.Contains(c.MatterDescribe().Attributes, 0x000C) {

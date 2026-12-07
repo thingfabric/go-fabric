@@ -231,7 +231,7 @@ func TestTopologyDispatcher_CheckACL(t *testing.T) {
 			t.Parallel()
 			d := &TopologyDispatcher{}
 			d.SetACLLister(tt.lister)
-			got := d.CheckACL(ctx, tt.fabric, tt.subjNodeID, tt.subjCATs, ep, tt.cluster, tt.required)
+			got := d.CheckACL(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: tt.fabric, NodeID: tt.subjNodeID, CATs: tt.subjCATs}, ep, tt.cluster, tt.required)
 			if got != tt.want {
 				t.Fatalf("CheckACL = 0x%02X, want 0x%02X", got, tt.want)
 			}

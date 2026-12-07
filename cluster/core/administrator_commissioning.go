@@ -162,7 +162,7 @@ type OpenWindowParams struct {
 	Iterations                  uint32
 	Salt                        []byte
 	// AdminFabricIndex is the FabricIndex of the admin that opened the
-	// window, derived from im.FabricFilterFromContext in MatterInvoke.
+	// window, derived from contract.SubjectOf(ctx).Fabric in MatterInvoke.
 	// Zero means "not set" (e.g. opened before commissioning).
 	AdminFabricIndex datatype.FabricIndex
 	// AdminVendorID is the vendor ID of the admin fabric, derived from
@@ -431,7 +431,7 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		// state — both INVALID_COMMAND, so the order between the two is not
 		// observable. A malformed-and-busy request surfaces Busy, not the
 		// parameter error.
-		_, fabIdx := im.FabricFilterFromContext(ctx)
+		fabIdx := contract.SubjectOf(ctx).Fabric
 		if fabIdx == 0 {
 			return nil, fmt.Errorf("%w: opening a commissioning window requires a session on a fabric", errAdmCommPakeParameter)
 		}
@@ -538,7 +538,7 @@ func (a *AdministratorCommissioning) openBasicWindow(ctx context.Context, fields
 	// (AdministratorCommissioningServer.ts:116-127, :164-177, :213-221
 	// at db021da0) and opens through DeviceCommissioner
 	// .allowBasicCommissioning with the node's own passcode.
-	_, fabIdx := im.FabricFilterFromContext(ctx)
+	fabIdx := contract.SubjectOf(ctx).Fabric
 	if fabIdx == 0 {
 		return nil, fmt.Errorf("%w: opening a commissioning window requires a session on a fabric", errAdmCommPakeParameter)
 	}

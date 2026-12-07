@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -78,7 +80,7 @@ func TestHostSetRefusesEveryAttribute(t *testing.T) {
 func TestHandleReplacesSelfTestRequest(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
 	d.set(func(s *smokedef.State) { s.SmokeState = smokedef.AlarmStateCritical })
@@ -147,7 +149,7 @@ func TestEmitServedAndUnservedEvents(t *testing.T) {
 func TestSetBeforeWriteVetoesTheSensitivityWrite(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
 	veto := errors.New("vetoed")

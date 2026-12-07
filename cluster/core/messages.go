@@ -247,7 +247,8 @@ func activeIDs(active [][]byte) [][]byte {
 // fabric-sensitive fields from the request, as it scopes every
 // fabric-scoped attribute of the model.
 func (m *Messages) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabric, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	filtered, fabric, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
 	if attrID != messagesdef.AttrMessages || !request {
 		return m.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
@@ -296,7 +297,8 @@ func (m *Messages) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 	if !m.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("core: Messages: command 0x%02X is not supported", cmdID)
 	}
-	_, fabric, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, request := subject.Fabric, !subject.IsInternal()
 	if request && fabric == 0 {
 		// The commands are fabric-scoped ("F O", messages.element.ts:67,
 		// :84), as Binding refuses a write without a fabric.

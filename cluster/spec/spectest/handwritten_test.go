@@ -26,7 +26,7 @@ func (s *featureMapOverride) MatterRead(ctx context.Context, id datatype.Attribu
 	if id == spec.AttrFeatureMap {
 		return s.features, true
 	}
-	return s.ClusterServer.MatterRead(context.Background(), id)
+	return s.ClusterServer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 }
 
 func newGenerated(tb testing.TB, features uint32) contract.ClusterServer {

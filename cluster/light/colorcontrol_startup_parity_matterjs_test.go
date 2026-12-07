@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 )
@@ -30,9 +32,9 @@ func TestStartUpColorTemperatureMiredsIsApplied(t *testing.T) {
 		MinMireds: 153, MaxMireds: 370, InitialMireds: 370, InitialColorMode: &xy,
 	}
 	read := func(srv *light.ColorControlServer) string {
-		mode, _ := srv.MatterRead(context.Background(), ccdef.AttrColorMode)
-		enhanced, _ := srv.MatterRead(context.Background(), ccdef.AttrEnhancedColorMode)
-		mireds, _ := srv.MatterRead(context.Background(), ccdef.AttrColorTemperatureMireds)
+		mode, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorMode)
+		enhanced, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrEnhancedColorMode)
+		mireds, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorTemperatureMireds)
 		return fmt.Sprintf("mode %v enhanced %v mireds %v", mode, enhanced, mireds)
 	}
 	const untouched = "mode 1 enhanced 1 mireds 370"
@@ -65,7 +67,7 @@ func TestStartUpColorTemperatureMiredsIsApplied(t *testing.T) {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
 		if c.name == "applied" {
-			if v, _ := srv.MatterRead(context.Background(), ccdef.AttrStartUpColorTemperatureMireds); v != uint16(250) {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrStartUpColorTemperatureMireds); v != uint16(250) {
 				t.Errorf("StartUpColorTemperatureMireds reads %v, want 250", v)
 			}
 		}
@@ -98,7 +100,7 @@ func TestInitialMiredsCropsToTheEffectiveRange(t *testing.T) {
 		if err != nil {
 			t.Fatalf("min %d max %d: %v", c.min, c.max, err)
 		}
-		if got, _ := srv.MatterRead(context.Background(), ccdef.AttrColorTemperatureMireds); got != c.want {
+		if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorTemperatureMireds); got != c.want {
 			t.Errorf("min %d max %d initial %d: ColorTemperatureMireds %v, want %d", c.min, c.max, c.initial, got, c.want)
 		}
 	}

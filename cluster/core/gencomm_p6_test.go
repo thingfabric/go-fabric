@@ -8,9 +8,10 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // ArmFailSafe with ExpiryLengthSeconds 0 on a fail-safe that is not armed
@@ -20,7 +21,7 @@ import (
 func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	v0 := gc.MatterDataVersion()
 	resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 4})
 	if err != nil {
@@ -49,7 +50,7 @@ func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
 		t.Fatal(err)
 	}
@@ -70,13 +71,13 @@ func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 func TestArmFailSafeForKeepsTheBreadcrumb(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
-	if _, err := gc.MatterWrite(context.Background(), 0x0000, uint64(5)); err != nil {
+	if _, err := gc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
 	if err := gc.ArmFailSafeFor(context.Background(), 60, 0); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := gc.MatterRead(context.Background(), 0x0000); v != uint64(5) {
+	if v, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint64(5) {
 		t.Errorf("Breadcrumb after ArmFailSafeFor's fresh arm = %v, want the written 5", v)
 	}
 }

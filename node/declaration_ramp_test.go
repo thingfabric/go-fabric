@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -278,7 +280,7 @@ func TestDeclaredRampWithoutOnOffFeature(t *testing.T) {
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{speaker}}})
 	ep, _ := speaker.EndpointNumber()
 	const attrFeatureMap = 0xFFFC
-	if v, _ := speaker.Server(levelcontroldef.ClusterID).MatterRead(context.Background(), attrFeatureMap); v.(uint32)&uint32(levelcontroldef.FeatureOnOff) != 0 {
+	if v, _ := speaker.Server(levelcontroldef.ClusterID).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrFeatureMap); v.(uint32)&uint32(levelcontroldef.FeatureOnOff) != 0 {
 		f := v
 		t.Fatalf("FeatureMap %#x selects OO; the test needs a selection without it", f)
 	}

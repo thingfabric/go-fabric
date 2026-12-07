@@ -113,7 +113,7 @@ func TestSelfHeldDefaults(t *testing.T) {
 			if req, listed := d.Type().Server(tc.cluster); listed {
 				def = req.Definition
 			}
-			fm, _ := srv.MatterRead(context.Background(), spec.AttrFeatureMap)
+			fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 			features, _ := fm.(uint32)
 			inst, err := specserver.NewElements(def, specserver.Selection{Features: features})
 			if err != nil {
@@ -195,7 +195,7 @@ func TestDimmableLightCouplesItsServers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	if _, err := d.Server(0x0008).MatterInvoke(ctx, 0x04, levelcontrolMoveWithOnOff(150)); err != nil {
 		t.Fatal(err)
 	}

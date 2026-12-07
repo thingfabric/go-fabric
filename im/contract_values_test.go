@@ -4,7 +4,6 @@
 package im_test
 
 import (
-	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -49,22 +48,5 @@ func TestContractStatusesAreTheEngines(t *testing.T) {
 		if c.contract != c.store {
 			t.Errorf("contract.Privilege%s = %d, the store's is %d", c.name, c.contract, c.store)
 		}
-	}
-}
-
-// TestFabricFilterIsContractsAccessingFabric (R2-P5-apidev-14): what the
-// engine stamps is what contract.AccessingFabric reads, and the reverse.
-func TestFabricFilterIsContractsAccessingFabric(t *testing.T) {
-	t.Parallel()
-	if _, _, ok := contract.AccessingFabric(context.Background()); ok {
-		t.Fatal("AccessingFabric found a request behind a bare context")
-	}
-	idx, filtered, ok := contract.AccessingFabric(im.WithFabricFilter(context.Background(), true, 3))
-	if !ok || idx != 3 || !filtered {
-		t.Fatalf("AccessingFabric of the engine's stamp = (%d, %v, %v), want (3, true, true)", idx, filtered, ok)
-	}
-	f, i, ok := im.LookupFabricFilter(contract.WithAccessingFabric(context.Background(), 0, false))
-	if !ok || i != 0 || f {
-		t.Fatalf("LookupFabricFilter of contract's stamp = (%v, %d, %v), want (false, 0, true)", f, i, ok)
 	}
 }

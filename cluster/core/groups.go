@@ -175,7 +175,7 @@ func (s *Groups) MatterDescribe() contract.ClusterDescription {
 // the status matter.js's invoke path gives a fabric-scoped command on a
 // session without one.
 func (s *Groups) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric := contract.SubjectOf(ctx).Fabric
 	if fabric == 0 {
 		return nil, groupsStatusError{im.StatusUnsupportedAccess, "command requires an accessing fabric"}
 	}

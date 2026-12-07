@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
@@ -22,7 +24,7 @@ import (
 // row: the cluster defines no command.
 func TestPumpOrigins(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{st: pumpdef.State{OperationMode: pumpdef.OperationModeNormal}}
 	srv := newFull(t, d)
 

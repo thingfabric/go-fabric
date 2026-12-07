@@ -34,6 +34,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -254,7 +256,7 @@ func (b *bqSwitch) writeBinding(t *testing.T, i int, entries ...core.TargetStruc
 		entries = []core.TargetStruct{}
 	}
 	if err := b.dev.Act(func(*node.Node) error {
-		_, err := b.switches[i].Binding().Underlying().MatterWrite(im.WithFabricFilter(parityCtx(t), false, b.fabric), bindingdef.AttrBinding, entries)
+		_, err := b.switches[i].Binding().Underlying().MatterWrite(contract.WithSubject(parityCtx(t), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: b.fabric}), bindingdef.AttrBinding, entries)
 		return err
 	}); err != nil {
 		t.Fatalf("Binding write: %v", err)

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -53,7 +55,7 @@ func TestSetpointRaiseLowerDeadbandRefusals(t *testing.T) {
 			s := NewThermostatServer(DefaultThermostatConfig())
 			c.spoil(s)
 			heat, cool := s.occupHeat, s.occupCool
-			_, err := s.MatterInvoke(context.Background(), tdef.CmdSetpointRaiseLower,
+			_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 				tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeEnum(c.mode), Amount: c.amt})
 			var sc im.StatusCodeError
 			if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusInvalidCommand {

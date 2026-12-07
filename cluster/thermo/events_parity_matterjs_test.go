@@ -344,13 +344,13 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, basicConfig(func(cfg *thermo.ThermostatConfig) { cfg.Sink = refusingSink{} }))
 			c.record()
-			if _, err := c.srv.MatterWrite(context.Background(), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); !isStatus(err, im.StatusFailure) {
+			if _, err := c.srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); !isStatus(err, im.StatusFailure) {
 				t.Fatalf("the refused write: %v, want FAILURE", err)
 			}
 			if got := c.rec.of(uint32(tdef.EventSystemModeChange)); len(got) != 0 {
 				t.Fatalf("SystemModeChange %+v, want none", got)
 			}
-			if v, _ := c.srv.MatterRead(context.Background(), tdef.AttrSystemMode); v != uint8(tdef.SystemModeAuto) {
+			if v, _ := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeAuto) {
 				t.Errorf("SystemMode %v, want Auto", v)
 			}
 		})
@@ -1015,7 +1015,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 				t.Errorf("EventList %v, want none", events)
 			}
 			wantIDs(t, c.rec.take())
-			if v, _ := c.srv.MatterRead(context.Background(), tdef.AttrOccupiedHeatingSetpoint); v != int16(2100) {
+			if v, _ := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint); v != int16(2100) {
 				t.Errorf("OccupiedHeatingSetpoint %v, want 2100", v)
 			}
 			if s := log.String(); s != "" {

@@ -34,13 +34,13 @@ func TestMicrowaveOvenControlOrigins(t *testing.T) {
 		spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			req := mwo.SetCookingParametersRequest{CookTime: ptr(uint32(100)), PowerSetting: ptr(uint8(60))}
-			if _, err := srv.MatterInvoke(context.Background(), mwo.CmdSetCookingParameters, req); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.CmdSetCookingParameters, req); err != nil {
 				tb.Fatal(err)
 			}
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if _, err := srv.MatterWrite(context.Background(), mwo.AttrCookTime, uint32(60)); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.AttrCookTime, uint32(60)); err == nil {
 				tb.Fatal("a write of the read-only CookTime succeeded")
 			}
 		}},

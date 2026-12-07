@@ -15,6 +15,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
@@ -40,7 +42,7 @@ func (f *lockFixture) writeOperatingMode(mode lockdef.OperatingModeEnum) error {
 
 // operatingModeNow reads OperatingMode.
 func (f *lockFixture) operatingModeNow() any {
-	v, _ := f.srv.MatterRead(context.Background(), lockdef.AttrOperatingMode)
+	v, _ := f.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrOperatingMode)
 	return v
 }
 

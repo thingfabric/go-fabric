@@ -17,6 +17,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -101,7 +103,7 @@ func TestAttributeValueReader_GroupKeyMap_DecodesAndClusterAccepts(t *testing.T)
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, fabric)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 	if _, err := g.MatterWrite(ctx, 0x0000, av.Value); err != nil {
 		t.Fatalf("GroupKeyManagement.MatterWrite rejected the wire-decoded value: %v", err)
 	}
@@ -156,7 +158,7 @@ func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, fabric)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 	if _, err := a.MatterWrite(ctx, 0x0001, av.Value); err != nil {
 		t.Fatalf("AccessControl.MatterWrite(Extension) rejected the wire-decoded value: %v", err)
 	}

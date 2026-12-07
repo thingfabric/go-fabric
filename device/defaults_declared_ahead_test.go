@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
@@ -88,7 +90,7 @@ func TestDeclaredClosureAndValveAheadFeatures(t *testing.T) {
 			t.Errorf("Valve AttributeList %v lacks 0x%X", vs.MatterDescribe().Attributes, id)
 		}
 	}
-	if got, _ := vs.MatterRead(context.Background(), valvedef.AttrLevelStep); got != step {
+	if got, _ := vs.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrLevelStep); got != step {
 		t.Errorf("LevelStep = %v, want %d from the declaration's Initial", got, step)
 	}
 }

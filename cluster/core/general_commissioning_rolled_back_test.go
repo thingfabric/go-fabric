@@ -11,6 +11,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -64,7 +66,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 	}
 	arm := func(t *testing.T, r *rig, seconds uint16) {
 		t.Helper()
-		resp, err := r.gc.MatterInvoke(context.Background(), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+		resp, err := r.gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 		if err != nil {
 			t.Fatalf("ArmFailSafe(%d): %v", seconds, err)
 		}

@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -63,7 +65,7 @@ func (s *dstRefusingSettings) setRefuse(v bool) {
 // read would.
 func TestTimeSyncRefusedDSTCutStillSettlesTheTimeZone(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := &dstRefusingSettings{}
 	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st})
 	at := epochUs(tsNow) + uint64(2*time.Hour/time.Microsecond)
@@ -99,7 +101,7 @@ func TestTimeSyncRefusedDSTCutStillSettlesTheTimeZone(t *testing.T) {
 // what the command set.
 func TestTimeSyncUsableWithoutMatterStart(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	h := uint64(time.Hour / time.Microsecond)
 	stored := `[{"offset":7200,"validAt":0,"name":"Stored"}]`
 	st := &dstRefusingSettings{m: map[string]string{"timesync.time_zone": stored}}

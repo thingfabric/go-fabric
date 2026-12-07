@@ -18,6 +18,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -305,7 +307,7 @@ func TestPushAllocateReadDeallocate(t *testing.T) {
 		}
 	}
 	check("response", conn)
-	v, _ := p.MatterRead(context.Background(), padef.AttrCurrentConnections)
+	v, _ := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), padef.AttrCurrentConnections)
 	var conns []padef.TransportConfigurationStruct
 	if !spec.Assign(&conns, v) || len(conns) != 1 || conns[0].ConnectionId != conn.ConnectionId {
 		t.Fatalf("CurrentConnections %v", v)

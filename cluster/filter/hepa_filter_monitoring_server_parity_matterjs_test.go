@@ -18,6 +18,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/filter"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 )
@@ -51,7 +53,7 @@ func TestHepaFilterMonitoringServerParityMatterJS(t *testing.T) {
 		if got := srv.State().Condition; got != 50 {
 			t.Errorf("condition %d, want 50", got)
 		}
-		if v, _ := srv.MatterRead(context.Background(), hepa.AttrCondition); v != uint8(50) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition); v != uint8(50) {
 			t.Errorf("Condition reads %v, want 50", v)
 		}
 	})

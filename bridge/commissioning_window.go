@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -921,7 +923,7 @@ func (w *CommissioningWindow) RevokeWindow(ctx context.Context) error {
 	}
 	if closer != nil {
 		hostClose := func() { _ = closer.ClosePaseSessions(context.WithoutCancel(ctx)) }
-		if !im.IsPASEFromContext(ctx) || !im.DeferAfterResponse(ctx, hostClose) {
+		if !contract.SubjectOf(ctx).IsPASE() || !im.DeferAfterResponse(ctx, hostClose) {
 			hostClose()
 		}
 	}

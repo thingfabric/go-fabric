@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -72,7 +74,7 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	}
 	var late im.StatusCode
 	st.onDelete = func() {
-		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, path, im.AttributeValue{Value: "late"})
+		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, contract.SubjectOf(ctx), path, im.AttributeValue{Value: "late"})
 		if len(res) == 1 {
 			late = res[0].Status
 		}

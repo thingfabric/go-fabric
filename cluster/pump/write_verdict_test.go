@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 
 	"thingfabric.dev/go-fabric/cluster/pump"
@@ -58,7 +60,7 @@ func (l *laterPump) SetLifetimeEnergyConsumed(context.Context, *uint32) error { 
 // PumpConfigurationAndControlServer.ts:18).
 func TestPumpWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	held := pumpdef.State{
 		OperationMode: pumpdef.OperationModeNormal, ControlMode: pumpdef.ControlModeConstantSpeed,
 		LifetimeRunningHours: u32(10), LifetimeEnergyConsumed: u32(10),

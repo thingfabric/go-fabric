@@ -382,7 +382,7 @@ func (a *Administrator) VIDVerifiedFabric() datatype.FabricIndex {
 //
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (a *Administrator) administratorFabricIndex() datatype.FabricIndex {
-	v, ok := a.srv.MatterRead(context.Background(), jfadef.AttrAdministratorFabricIndex)
+	v, ok := a.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), jfadef.AttrAdministratorFabricIndex)
 	if !ok || v == nil {
 		return invalidFabricByte
 	}
@@ -398,7 +398,7 @@ func (a *Administrator) administratorFabricIndex() datatype.FabricIndex {
 // handlers cite), the module's one rule ([caseauth.IsCASE]; R2-P6-sec-1111:
 // a group message has a fabric and is not PASE).
 func accessing(ctx context.Context) (fabricIndex datatype.FabricIndex, isCASE bool) {
-	_, fabricIndex = im.FabricFilterFromContext(ctx)
+	fabricIndex = contract.SubjectOf(ctx).Fabric
 	return fabricIndex, caseauth.IsCASE(ctx)
 }
 
@@ -508,7 +508,7 @@ func (a *Administrator) announceJointFabricAdministrator(ctx context.Context, fi
 	c := a.newCommissionee(fabricIndex, req.EndpointId)
 	// The invoking session names the commissioner (JCMCommissionee.cpp:
 	// 46-69 reads over it).
-	nodeID, _ := im.SubjectFromContext(ctx)
+	nodeID := contract.SubjectOf(ctx).NodeID
 	c.peer = jfadef.Peer{FabricIndex: fabricIndex, NodeID: nodeID}
 	result := c.run(run)
 	a.mu.Lock()

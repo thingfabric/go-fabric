@@ -11,6 +11,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
@@ -26,7 +28,7 @@ import (
 // one.
 func TestFailedAddNOCAcksOnlyItsOwnOwedEvent(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	inner := newFakeStore()
 	inner.owedID = 1
 	inner.owed = []mstore.OwedFabricEvent{{ID: 1, Kind: mstore.FabricPendingAdd, Fabric: mstore.FabricRecord{FabricIndex: 1}}}

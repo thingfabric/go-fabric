@@ -7,10 +7,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/ca"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -81,21 +82,21 @@ func TestEachPathClearsThePendingCredentialState(t *testing.T) {
 // AddNOC under it: MissingCsr when the CSR was cleared.
 func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
 	t.Helper()
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	const fabric = 1
 	if err := root.GeneralCommissioning.ArmFailSafeFor(ctx, 60, fabric); err != nil {
 		t.Fatalf("ArmFailSafeFor: %v", err)
 	}
 	// CSRRequest signs over the invoking session's attestation challenge,
 	// which the bridge stamps on a real invoke.
-	csrCtx := mattercore.WithInvokeAttestationChallenge(im.WithFabricFilter(ctx, false, fabric), make([]byte, 16))
+	csrCtx := mattercore.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric}), make([]byte, 16))
 	if _, err := root.OperationalCredentials.MatterInvoke(csrCtx, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 	if expire {
 		root.GeneralCommissioning.ExpireFailSafe(ctx)
 	} else {
-		raw, err := root.GeneralCommissioning.MatterInvoke(im.WithFabricFilter(ctx, false, fabric), 0x04, nil)
+		raw, err := root.GeneralCommissioning.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric}), 0x04, nil)
 		if err != nil {
 			t.Fatalf("CommissioningComplete: %v", err)
 		}

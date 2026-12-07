@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bscdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -122,7 +124,7 @@ func TestServerWriteHoldsAStructToItsFieldConformance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	one := any(uint64(1))
 	v0 := srv.MatterDataVersion()
 	changedIDs, err := srv.MatterWrite(ctx, 0, conformedRecord{B: &one})

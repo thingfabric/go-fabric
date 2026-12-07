@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/datatype"
@@ -39,7 +41,7 @@ func (p *genPort) Step(_ context.Context, req fandef.StepRequest) error {
 // request.
 func TestPortInTheGeneratedTypes(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	p := &genPort{state: fandef.State{FanMode: fandef.FanModeLow, PercentCurrent: 33}}
 	srv, err := fan.NewServer(fan.Config{
 		Source: p, Stepper: p,
@@ -50,7 +52,7 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), fandef.AttrPercentCurrent); v != uint8(33) && v != uint64(33) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrPercentCurrent); v != uint8(33) && v != uint64(33) {
 		t.Errorf("PercentCurrent %v, want the port's 33", v)
 	}
 	writes := []struct {

@@ -8,8 +8,9 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -37,7 +38,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 		otherFab uint8                = 1
 	)
 	rows := []GroupKeyMapStruct{{GroupID: groupID, GroupKeySetID: keySet, FabricIndex: f}}
-	wctx := im.WithFabricFilter(ctx, true, f)
+	wctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})
 	newStore := func(t *testing.T) *memstore.Store {
 		t.Helper()
 		st := memstore.New()

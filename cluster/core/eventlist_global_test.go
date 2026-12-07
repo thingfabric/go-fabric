@@ -37,10 +37,10 @@ func TestCoreServersDoNotServeEventList(t *testing.T) {
 	for name, srv := range servers {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalEventList); ok {
+			if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalEventList); ok {
 				t.Errorf("MatterRead(EventList) = %v, true; want unsupported", v)
 			}
-			list, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalAttributeList)
+			list, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalAttributeList)
 			if !ok {
 				t.Fatal("AttributeList not served")
 			}

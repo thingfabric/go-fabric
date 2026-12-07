@@ -11,6 +11,8 @@ import (
 	"sort"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	matterbridge "thingfabric.dev/go-fabric/bridge"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -83,7 +85,7 @@ func TestFleetWireShapes(t *testing.T) {
 	f, br := startFleetBridge(t)
 	nullable := schemaNullable(t)
 	check := func(pass string) {
-		results := br.Dispatcher().Read(context.Background(), im.ConcreteAttributePath{})
+		results := br.Dispatcher().Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{})
 		if len(results) == 0 {
 			t.Fatal("a wildcard read of the fleet returned nothing")
 		}

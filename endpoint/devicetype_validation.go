@@ -228,7 +228,7 @@ func (s *assembledSubject) EndpointNumber() datatype.EndpointNumber { return s.e
 // it; the endpoint's DeviceType when it serves no Descriptor.
 func (s *assembledSubject) DeviceTypeIDs() []datatype.DeviceTypeID {
 	if d := s.descriptor; d != nil {
-		if v, ok := d.MatterRead(context.Background(), 0x0000); ok {
+		if v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); ok {
 			if list, ok := v.([]descdef.DeviceTypeStruct); ok {
 				ids := make([]datatype.DeviceTypeID, 0, len(list))
 				for _, dt := range list {
@@ -257,7 +257,7 @@ func (s *assembledSubject) ServerClusterIDs() []datatype.ClusterID {
 // ClientClusterIDs: the Descriptor's ClientList.
 func (s *assembledSubject) ClientClusterIDs() []datatype.ClusterID {
 	if d := s.descriptor; d != nil {
-		if v, ok := d.MatterRead(context.Background(), 0x0002); ok {
+		if v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); ok {
 			if list, ok := v.([]datatype.ClusterID); ok {
 				return list
 			}
@@ -304,7 +304,7 @@ func (s *assembledSubject) PartNumbers() []datatype.EndpointNumber { return s.pa
 //
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func featureMapOf(srv contract.ClusterServer) uint32 {
-	v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
 	if !ok {
 		return 0
 	}

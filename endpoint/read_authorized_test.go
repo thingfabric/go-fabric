@@ -51,21 +51,21 @@ func TestDeniedReadDoesNotReadTheServer(t *testing.T) {
 	srv := &countingServer{}
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{0x1111}, nil)}})
-	denied := im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 0x2222, nil)
-	granted := im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 0x1111, nil)
+	denied := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x2222, FabricFiltered: true})
+	granted := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	paths := []im.ConcreteAttributePath{
 		concreteAttrPath(2, 0xFFF1FC06, 0),
 		{Endpoint: 2, Cluster: 0xFFF1FC06, HasEndpoint: true, HasCluster: true},
 		{Cluster: 0xFFF1FC06, HasCluster: true},
 	}
-	rd := im.HandleReadRequest(denied, d, im.ReadRequest{AttributeRequests: paths})
+	rd := im.HandleReadRequest(denied, d, contract.SubjectOf(denied), im.ReadRequest{AttributeRequests: paths})
 	if n := srv.reads.Load(); n != 0 {
 		t.Errorf("a denied subject drove %d reads of the server", n)
 	}
 	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != im.StatusUnsupportedAccess {
 		t.Errorf("denied: reports %+v, want one UnsupportedAccess (the concrete path)", rd.Reports)
 	}
-	rd = im.HandleReadRequest(granted, d, im.ReadRequest{AttributeRequests: paths[:1]})
+	rd = im.HandleReadRequest(granted, d, contract.SubjectOf(granted), im.ReadRequest{AttributeRequests: paths[:1]})
 	if srv.reads.Load() == 0 || len(rd.Reports) != 1 || rd.Reports[0].IsStatus {
 		t.Errorf("granted: reports %+v, server reads %d", rd.Reports, srv.reads.Load())
 	}

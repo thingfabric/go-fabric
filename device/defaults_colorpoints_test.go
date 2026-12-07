@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/datatype"
@@ -38,7 +40,7 @@ func TestColorControlDefaultServesColorPoints(t *testing.T) {
 		ccdef.AttrNumberOfPrimaries: uint8(2), ccdef.AttrPrimary1Intensity: in, ccdef.AttrPrimary2Intensity: nil,
 		ccdef.AttrPrimary2Y: y2, ccdef.AttrWhitePointY: wy, ccdef.AttrColorPointRIntensity: nil,
 	} {
-		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != want {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
 	}

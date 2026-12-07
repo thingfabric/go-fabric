@@ -80,7 +80,7 @@ func TestThermostatTypedSetGetOnChanged(t *testing.T) {
 
 func TestThermostatTypedHandleReplacesTheCommand(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedThermostat(t)
 	var got []tdef.SetpointRaiseLowerRequest
 	if err := s.HandleSetpointRaiseLower(func(_ context.Context, req tdef.SetpointRaiseLowerRequest) (struct{}, error) {
@@ -115,7 +115,7 @@ func TestThermostatTypedHandleReplacesTheCommand(t *testing.T) {
 
 func TestThermostatTypedEmitAndOnWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedThermostat(t)
 	// The server serves none of the event feature TEVT's events.
 	if err := s.RecordSystemModeChange(tdef.SystemModeChangeEvent{}); !errors.Is(err, specserver.ErrNotEmitted) {

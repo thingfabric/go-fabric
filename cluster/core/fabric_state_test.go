@@ -9,9 +9,10 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestBindingDropFabricReportsTheSaveError: the removal contract drops a
@@ -64,7 +65,7 @@ func TestScenesDropFabricForgetsTheSceneInfo(t *testing.T) {
 	}
 	srv.StoreGlobalScene(ctx, 1)
 	// A read creates both fabrics' scene info entries.
-	if _, ok := srv.MatterRead(im.WithFabricFilter(ctx, false, 2), 0x0002); !ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), 0x0002); !ok {
 		t.Fatal("FabricSceneInfo not read")
 	}
 	if got := srv.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {

@@ -879,7 +879,8 @@ type fabricLister interface {
 // session only the entries of `session.fabric`, and such a session has
 // none.
 func (g *GroupKeyManagement) readFabrics(ctx context.Context) ([]datatype.FabricIndex, error) {
-	filtered, fabric := im.FabricFilterFromContext(ctx)
+	subject := contract.SubjectOf(ctx)
+	filtered, fabric := subject.FabricFiltered, subject.Fabric
 	if filtered {
 		if fabric == 0 {
 			return nil, nil
@@ -924,7 +925,8 @@ func (g *GroupKeyManagement) readFabrics(ctx context.Context) ([]datatype.Fabric
 // (authorizeWrite: "Permission denied: No accessing fabric",
 // Status.UnsupportedAccess).
 func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIndex, error) {
-	_, fabric, _ := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric := subject.Fabric
 	if fabric == 0 {
 		return 0, gkmStatusError{im.StatusUnsupportedAccess, "GroupKeyMap is fabric-scoped; the write has no accessing fabric"}
 	}
@@ -1202,9 +1204,9 @@ type KeySetReadAllIndicesResponse struct {
 func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	g.reloadStale(ctx)
 	// The fabric is the request's accessing fabric
-	// (FabricFilterFromContext), never a server-wide value: a command
+	// ([contract.Subject.Fabric]), never a server-wide value: a command
 	// without one is refused (review II, R2-P6-sec-1006).
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric := contract.SubjectOf(ctx).Fabric
 	if fabric == 0 {
 		// A fabric-scoped operation without an accessing fabric is
 		// UNSUPPORTED_ACCESS, matter.js's AccessDeniedError

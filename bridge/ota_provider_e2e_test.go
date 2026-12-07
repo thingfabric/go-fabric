@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -225,7 +227,7 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 		if err := r.Start(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		ctx := im.WithFabricFilter(context.Background(), true, resumeFabricIndex)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: resumeFabricIndex, FabricFiltered: true})
 		if _, err := r.MatterInvoke(ctx, otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
 			ProviderNodeId: datatype.NodeID(resumeCtrlNode), VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: 0,
 		}); err != nil {
@@ -338,7 +340,7 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	if err := r.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, fabricIndex)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
 	if _, err := r.MatterInvoke(ctx, otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
 		ProviderNodeId: harnessControllerNodeID, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: 0,
 	}); err != nil {

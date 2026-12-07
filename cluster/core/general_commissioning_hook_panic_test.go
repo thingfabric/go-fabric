@@ -12,12 +12,13 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -42,7 +43,7 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 			_ = gc.ArmOnPaseSession(ctx, 0)
 		}},
 		{"starting hook, ArmFailSafe", false, func(ctx context.Context, gc *core.GeneralCommissioning) {
-			_, _ = gc.MatterInvoke(im.WithFabricFilter(ctx, true, fabric), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+			_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		}},
 		{"starting hook, ArmFailSafeFor", false, func(ctx context.Context, gc *core.GeneralCommissioning) {
 			_ = gc.ArmFailSafeFor(ctx, 60, fabric)
@@ -51,10 +52,10 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 			_ = gc.ArmOnPaseSession(ctx, 0)
 		}},
 		{"expiry hook, ArmFailSafe", true, func(ctx context.Context, gc *core.GeneralCommissioning) {
-			_, _ = gc.MatterInvoke(im.WithFabricFilter(ctx, true, fabric), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+			_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		}},
 		{"expiry hook, CommissioningComplete", true, func(ctx context.Context, gc *core.GeneralCommissioning) {
-			_, _ = gc.MatterInvoke(im.WithFabricFilter(ctx, true, fabric), 0x04, nil)
+			_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x04, nil)
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -131,7 +132,7 @@ func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) 
 
 	recovered := func() (p any) {
 		defer func() { p = recover() }()
-		_, _ = gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x04, nil)
+		_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x04, nil)
 		return nil
 	}()
 	if recovered != nil {

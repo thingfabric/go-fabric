@@ -10,13 +10,14 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/bdx"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The update attempts as the manager owns them, driven through the OTA
@@ -40,8 +41,13 @@ func (s attemptSource) Open(context.Context, string) (bdx.Blob, error) {
 
 // attemptCtx is an invoke of testPeer on its CASE session sessionID.
 func attemptCtx(sessionID datatype.SessionID) context.Context {
-	ctx := im.WithFabricFilter(context.Background(), false, testPeer.FabricIndex)
-	ctx = im.WithSubject(ctx, testPeer.NodeID, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: testPeer.FabricIndex})
+	ctx = contract.WithSubject(ctx, func() contract.Subject {
+		s := contract.SubjectOf(ctx)
+		s.NodeID = testPeer.NodeID
+		s.CATs = nil
+		return s
+	}())
 	return mattercore.WithInvokeSessionID(ctx, sessionID)
 }
 

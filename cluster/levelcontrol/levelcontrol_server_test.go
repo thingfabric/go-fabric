@@ -221,7 +221,7 @@ func TestAttributesReadBackWhatThePortReports(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, ok := srv.MatterRead(context.Background(), tc.attrID)
+			got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attrID)
 			if !ok {
 				t.Fatalf("MatterRead(0x%04X) returned ok=false", tc.attrID)
 			}
@@ -240,7 +240,7 @@ func TestUnobservedQualityXAttributesReadAsNull(t *testing.T) {
 
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: &fakeHost{}})
 	for _, attrID := range []datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrOnLevel} {
-		got, ok := srv.MatterRead(context.Background(), attrID)
+		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X) returned ok=false", attrID)
 		}
@@ -260,7 +260,7 @@ func TestUnservedAttributesAreNotResolved(t *testing.T) {
 	// DefaultMoveRate (O), StartUpCurrentLevel (LT). MinLevel / MaxLevel
 	// are served — see TestMinAndMaxLevelAreServed.
 	for _, attrID := range []uint32{0x0001, 0x0004, 0x0010, 0x0014, 0x4000} {
-		if _, ok := srv.MatterRead(context.Background(), datatype.AttributeID(attrID)); ok {
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID)); ok {
 			t.Errorf("MatterRead(0x%04X) resolved, but the attribute is not conformance M here", attrID)
 		}
 	}
@@ -273,10 +273,10 @@ func TestUnservedAttributesAreNotResolved(t *testing.T) {
 func TestMinAndMaxLevelAreServed(t *testing.T) {
 	t.Parallel()
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: observedHost()})
-	if v, ok := srv.MatterRead(context.Background(), lvldef.AttrMinLevel); !ok || v != lvldef.LevelMin {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrMinLevel); !ok || v != lvldef.LevelMin {
 		t.Errorf("MinLevel = %v, %v; want %d", v, ok, lvldef.LevelMin)
 	}
-	if v, ok := srv.MatterRead(context.Background(), lvldef.AttrMaxLevel); !ok || v != lvldef.LevelMax {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrMaxLevel); !ok || v != lvldef.LevelMax {
 		t.Errorf("MaxLevel = %v, %v; want %d", v, ok, lvldef.LevelMax)
 	}
 }
@@ -352,7 +352,7 @@ func TestEveryCommandReachesThePort(t *testing.T) {
 			reports := countChanges(t, srv)
 			before := currentLevel(srv)
 
-			resp, err := srv.MatterInvoke(context.Background(), tc.cmdID, forCommand(tc.cmdID, tc.fields))
+			resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmdID, forCommand(tc.cmdID, tc.fields))
 			if err != nil {
 				t.Fatalf("MatterInvoke(0x%02X): %v", tc.cmdID, err)
 			}
@@ -471,7 +471,7 @@ func TestRawPayloadGoesThroughTheWireDecoders(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-			if _, err := srv.MatterInvoke(context.Background(), tc.cmdID, decodeByDefinition(t, tc.cmdID, buildPayload(t, tc.build))); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmdID, decodeByDefinition(t, tc.cmdID, buildPayload(t, tc.build))); err != nil {
 				t.Fatalf("MatterInvoke: %v", err)
 			}
 			if len(host.payloads) != 1 {
@@ -522,7 +522,7 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 			reports := countChanges(t, srv)
 			before := currentLevel(srv)
 
-			_, err := srv.MatterInvoke(context.Background(), tc.cmdID, forCommand(tc.cmdID, tc.fields))
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmdID, forCommand(tc.cmdID, tc.fields))
 			if specserver.StatusOf(err) != im.StatusFailure {
 				t.Fatalf("%s although the host refused: status %v (%v), want %v", tc.name, specserver.StatusOf(err), err, im.StatusFailure)
 			}
@@ -547,7 +547,7 @@ func TestNoHostPortIsNotSuccess(t *testing.T) {
 	); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("MoveToLevel with no host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
-	if _, err := srv.MatterWrite(context.Background(), lvldef.AttrOnLevel, uint64(10)); specserver.StatusOf(err) != im.StatusFailure {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOnLevel, uint64(10)); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("OnLevel write with no host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
 }
@@ -627,7 +627,7 @@ func TestHandOffCommandReportsTheMoveOnce(t *testing.T) {
 				}
 				if scene {
 					srv.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{lvldef.AttrCurrentLevel: 60}, 0)
-				} else if _, err := srv.MatterInvoke(context.Background(), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: spec.NullOf[uint16]()}); err != nil {
+				} else if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 					t.Fatal(err)
 				}
 				if lvl, _ := host.CurrentLevel(); lvl != 60 {
@@ -721,7 +721,7 @@ func TestHandOffCommandReportsEveryLevelOnItsOwn(t *testing.T) {
 					reported = append(reported, currentLevel(srv))
 				}
 			})()
-			if _, err := srv.MatterInvoke(context.Background(), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: spec.NullOf[uint16]()}); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 				t.Fatal(err)
 			}
 			if got := currentLevel(srv); got != uint8(60) {
@@ -779,10 +779,10 @@ func TestWritesReachThePort(t *testing.T) {
 		t.Parallel()
 		host := observedHost()
 		srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-		if _, err := srv.MatterWrite(context.Background(), lvldef.AttrOnLevel, uint64(64)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOnLevel, uint64(64)); err != nil {
 			t.Fatalf("MatterWrite(OnLevel): %v", err)
 		}
-		if _, err := srv.MatterWrite(context.Background(), lvldef.AttrOnLevel, nil); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOnLevel, nil); err != nil {
 			t.Fatalf("MatterWrite(OnLevel, null): %v", err)
 		}
 		if len(host.onLevelSets) != 2 {
@@ -858,7 +858,7 @@ func TestRejectedPayloadsCarryTheRightStatus(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-			_, err := srv.MatterInvoke(context.Background(), tc.cmdID, forCommand(tc.cmdID, tc.fields))
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmdID, forCommand(tc.cmdID, tc.fields))
 			wantStatus(t, err, tc.want)
 			if len(host.calls) != 0 {
 				t.Errorf("the port saw %v, but the command should not have reached it", host.calls)
@@ -916,7 +916,10 @@ func TestWriteStatuses(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-			wantStatus(t, func() error { _, err := srv.MatterWrite(context.Background(), tc.attrID, tc.value); return err }(), tc.want)
+			wantStatus(t, func() error {
+				_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attrID, tc.value)
+				return err
+			}(), tc.want)
 			if len(host.optionSets) != 0 || len(host.onLevelSets) != 0 {
 				t.Error("a rejected write still reached the port")
 			}
@@ -931,7 +934,7 @@ func TestUnknownCommandIsUnsupported(t *testing.T) {
 
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: observedHost()})
 	// 0x8 is MoveToClosestFrequency, which carries conformance "FQ".
-	_, err := srv.MatterInvoke(context.Background(), 0x08, forCommand(0x08, nil))
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x08, forCommand(0x08, nil))
 	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 		t.Fatalf("MoveToClosestFrequency without FQ: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 	}
@@ -1011,7 +1014,7 @@ func TestSurfaceLists(t *testing.T) {
 // that changes an attribute advances it once.
 func TestReportsOnlyAChange(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	lvl := uint8(100)
 	srv, err := levelcontrol.New(levelcontrol.HeldConfig{
 		Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting, CurrentLevel: &lvl,

@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -51,7 +53,7 @@ func TestNewAccessControlWithJudgesTheLimitsA1(t *testing.T) {
 			continue
 		}
 		for i, attr := range []uint32{0x0002, 0x0003, 0x0004} {
-			if v, ok := ac.MatterRead(context.Background(), datatype.AttributeID(attr)); !ok || v.(uint16) != tc.want[i] {
+			if v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr)); !ok || v.(uint16) != tc.want[i] {
 				t.Errorf("%s: attribute %#x = %v (%v), want %d", name, attr, v, ok, tc.want[i])
 			}
 		}

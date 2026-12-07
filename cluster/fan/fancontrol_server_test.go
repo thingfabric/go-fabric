@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
@@ -234,7 +236,7 @@ func TestAttributeSurfaceFollowsFeatures(t *testing.T) {
 	if got := full.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Errorf("generated commands = %v", got)
 	}
-	if _, ok := basic.MatterRead(context.Background(), fandef.AttrSpeedMax); ok {
+	if _, ok := basic.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrSpeedMax); ok {
 		t.Error("SpeedMax readable without SPD")
 	}
 	if full.MatterDescribe().ID != fandef.ClusterID || full.MatterDataVersion() == 0 {
@@ -267,24 +269,24 @@ func TestReadsProjectAndClampTheHostState(t *testing.T) {
 		cluster.AttrGlobalClusterRevision: fan.Revision(),
 	}
 	for id, w := range want {
-		if got, ok := srv.MatterRead(context.Background(), id); !ok || got != w {
+		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || got != w {
 			t.Errorf("MatterRead(0x%04X) = (%v %T, %v), want %v %T", id, got, got, ok, w, w)
 		}
 	}
 	d.st.PercentSetting, d.st.SpeedSetting = nil, nil
 	for _, id := range []datatype.AttributeID{fandef.AttrPercentSetting, fandef.AttrSpeedSetting} {
-		if got, ok := srv.MatterRead(context.Background(), id); !ok || got != nil {
+		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || got != nil {
 			t.Errorf("null setting 0x%04X read (%v, %v)", id, got, ok)
 		}
 	}
-	if _, ok := srv.MatterRead(context.Background(), 0x0C); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0C); ok {
 		t.Error("undefined attribute readable")
 	}
 }
 
 func TestFanModeWriteCouplesPercentAndSpeed(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	// The fan starts at High: each write below differs from the FanMode
 	// the host holds, so each reaches it (a held value reaches no setter).
 	d := &device{st: fandef.State{FanMode: fandef.FanModeHigh}}
@@ -342,7 +344,7 @@ func TestFanModeWriteCouplesPercentAndSpeed(t *testing.T) {
 
 func TestFanModeMustBeOfferedByTheSequence(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	offered := map[fandef.FanModeSequenceEnum][]fandef.FanModeEnum{
 		fandef.FanModeSequenceOffLowMedHigh:     {fandef.FanModeOff, fandef.FanModeLow, fandef.FanModeMedium, fandef.FanModeHigh},
 		fandef.FanModeSequenceOffLowHigh:        {fandef.FanModeOff, fandef.FanModeLow, fandef.FanModeHigh},
@@ -372,7 +374,7 @@ func TestFanModeMustBeOfferedByTheSequence(t *testing.T) {
 
 func TestPercentAndSpeedWrites(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d) // SpeedMax 10
 
@@ -449,7 +451,7 @@ func TestPercentAndSpeedWrites(t *testing.T) {
 
 func TestBitmapAndDirectionWrites(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d) // RockSupport LR|UD, WindSupport Natural
 	if _, err := srv.MatterWrite(ctx, fandef.AttrRockSetting, uint64(fandef.RockRockUpDown)); err != nil || d.rock[0] != fandef.RockRockUpDown {
@@ -481,7 +483,7 @@ func TestBitmapAndDirectionWrites(t *testing.T) {
 
 func TestHostRefusalSurfaces(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{applyErr: fan.ErrInvalidInState}
 	srv := newFull(t, d)
 	_, err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeHigh))
@@ -504,7 +506,7 @@ func TestDataVersionMovesOnWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := srv.MatterDataVersion()
-	if _, err := srv.MatterWrite(context.Background(), fandef.AttrFanMode, uint64(fandef.FanModeHigh)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrFanMode, uint64(fandef.FanModeHigh)); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == before {
@@ -521,7 +523,7 @@ func TestDataVersionMovesOnWrites(t *testing.T) {
 // version advances only when the commit changed something).
 func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	// At the top: SpeedSetting SpeedMax and the PercentSetting it maps to.
 	d := &device{st: fandef.State{SpeedSetting: u8(10), PercentSetting: u8(100)}}
 	srv := newFull(t, d)
@@ -563,7 +565,7 @@ func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 // version advances only when the commit changed something).
 func TestWriteAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	d := &device{st: fandef.State{
 		FanMode: fandef.FanModeHigh, SpeedSetting: u8(10), PercentSetting: u8(100),
 		RockSetting: fandef.RockRockLeftRight, WindSetting: fandef.WindNaturalWind, AirflowDirection: fandef.AirflowDirectionReverse,
@@ -618,7 +620,7 @@ func invokeWire(ctx context.Context, srv *fan.Server, cmd datatype.CommandID, fi
 
 func TestDefaultStepAlongSpeed(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	cases := []struct {
 		name  string
 		from  *uint8
@@ -651,7 +653,7 @@ func TestDefaultStepAlongSpeed(t *testing.T) {
 
 func TestDefaultStepAlongModes(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	cases := []struct {
 		name string
 		seq  fandef.FanModeSequenceEnum
@@ -693,7 +695,7 @@ func TestDefaultStepAlongModes(t *testing.T) {
 
 func TestStepPayloadsAndStepper(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	st := &stepper{plainDevice: plainDevice{d}}
 	srv, err := fan.NewServer(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffHigh})

@@ -21,6 +21,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/device"
@@ -66,7 +68,7 @@ func rootBasicInformation(t *testing.T, d *fabrictest.Device) *core.BasicInforma
 // configVersion is node.stateOf(BasicInformationServer).configurationVersion.
 func configVersion(t *testing.T, d *fabrictest.Device) uint32 {
 	t.Helper()
-	v, ok := rootBasicInformation(t, d).MatterRead(context.Background(), 0x0018) // ConfigurationVersion
+	v, ok := rootBasicInformation(t, d).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018) // ConfigurationVersion
 	u, isU32 := v.(uint32)
 	if !ok || !isU32 {
 		t.Fatalf("ConfigurationVersion = %v (%T), %v", v, v, ok)

@@ -112,7 +112,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 		reports := func(name string) int {
 			t.Helper()
 			value := im.AttributeValue{Value: spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}}}
-			results := d.Write(context.Background(), labelList, value)
+			results := d.Write(context.Background(), contract.InternalSubject(), labelList, value)
 			if len(results) != 1 || results[0].Status != im.StatusSuccess {
 				t.Fatalf("%s: %+v", name, results)
 			}
@@ -172,7 +172,7 @@ type invokeChangeDispatcher struct {
 	breadcrumb uint64
 }
 
-func (d *invokeChangeDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
+func (d *invokeChangeDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	mk := func(attr datatype.AttributeID, v any) im.ReadResult {
 		return im.ReadResult{Path: im.ConcreteAttributePath{
 			Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: attr,
@@ -182,11 +182,11 @@ func (d *invokeChangeDispatcher) Read(_ context.Context, p im.ConcreteAttributeP
 	return []im.ReadResult{mk(0x0000, d.breadcrumb), mk(0x0002, uint8(0)), mk(0xFFFD, uint16(2))}
 }
 
-func (d *invokeChangeDispatcher) Write(context.Context, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
+func (d *invokeChangeDispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
 	return nil
 }
 
-func (d *invokeChangeDispatcher) Invoke(_ context.Context, p im.ConcreteCommandPath, _ any) im.InvokeResult {
+func (d *invokeChangeDispatcher) Invoke(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
 	d.breadcrumb++
 	return im.InvokeResult{Path: p, Status: im.StatusSuccess}
 }
@@ -219,7 +219,7 @@ func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 			Path: im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
 		}}}
 		before := b.snapshotInvokedClusters(context.Background(), d, req)
-		_ = im.HandleInvokeRequest(im.WithAuthModePASE(context.Background()), d, req)
+		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: contract.AuthModePASE}, req)
 		b.reportInvokeChanges(context.Background(), d, before)
 
 		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
@@ -322,7 +322,7 @@ func (s *conditionSink) MatterWriteAttribute(_ context.Context, attrID datatype.
 	if attrID != hepadef.AttrLastChangedTime {
 		return nil
 	}
-	v, _ := s.srv.MatterRead(context.Background(), hepadef.AttrCondition)
+	v, _ := s.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepadef.AttrCondition)
 	c, _ := v.(uint8)
 	err := s.srv.Set(hepadef.AttrCondition, c+1)
 	if s.after != nil {

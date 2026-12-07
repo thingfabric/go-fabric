@@ -59,10 +59,10 @@ func TestAMeasurementIsDeclaredAndSet(t *testing.T) {
 		if srv.MatterDescribe().ID != tmdef.ClusterID {
 			continue
 		}
-		if v, _ := srv.MatterRead(context.Background(), tmdef.AttrMeasuredValue); v != int16(2150) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tmdef.AttrMeasuredValue); v != int16(2150) {
 			t.Errorf("MeasuredValue %v (%T), want 2150", v, v)
 		}
-		if v, _ := srv.MatterRead(context.Background(), tmdef.AttrMinMeasuredValue); v != lo {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tmdef.AttrMinMeasuredValue); v != lo {
 			t.Errorf("MinMeasuredValue %v, want %d", v, lo)
 		}
 	}

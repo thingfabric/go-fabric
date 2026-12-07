@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/media"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
@@ -131,7 +133,7 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 	if err := d.MediaInput().Set(inputdef.Patch{InputList: &more}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Server(inputdef.ClusterID).MatterInvoke(context.Background(), inputdef.CmdSelectInput, inputdef.SelectInputRequest{Index: 3}); err != nil {
+	if _, err := d.Server(inputdef.ClusterID).MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), inputdef.CmdSelectInput, inputdef.SelectInputRequest{Index: 3}); err != nil {
 		t.Fatalf("SelectInput 3 after the typed Set: %v", err)
 	}
 	if st := d.MediaInput().Get(); st.CurrentInput != 3 || len(st.InputList) != 3 {

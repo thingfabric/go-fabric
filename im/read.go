@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"slices"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -586,16 +587,17 @@ func (rep AttributeReport) failure() AttributeReport {
 // AddNOC adopted the session onto the new fabric (matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:189-191 keys the
 // implicit Administer grant on the auth mode, not on the fabric), so the
-// bypass is keyed on [IsPASEFromContext] alone: a request without a fabric
-// that is not PASE is refused (checkSubjectACL). Mirrors matter.js
+// bypass is keyed on the subject's auth mode alone ([contract.AuthModePASE]):
+// a request without a fabric that is not PASE, and the zero subject, are
+// refused (checkSubjectACL). Mirrors matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts:238-274
 // (addConcrete → error status) and readAttributeForWildcard (bare return).
-func HandleReadRequest(ctx context.Context, d Dispatcher, req ReadRequest) ReportData {
+func HandleReadRequest(ctx context.Context, d Dispatcher, subject contract.Subject, req ReadRequest) ReportData {
 	// The gates run per result in [ReadReports]; this is its drained
 	// form. A responder that sends the reports chunk by chunk pulls them
 	// from [NewReadReports] instead (review II, decision 44).
 	var rd ReportData
-	reports := NewReadReports(ctx, d, req)
+	reports := NewReadReports(ctx, d, subject, req)
 	for rep, ok := reports.Next(); ok; rep, ok = reports.Next() {
 		rd.Reports = append(rd.Reports, rep)
 	}
@@ -791,25 +793,20 @@ func HandleReadEventRequest(req ReadRequest, log *EventLog) []EventReport {
 }
 
 // EventReadAuthorizer bundles the accessing subject + ACL checker used to gate
-// event reads and subscriptions, mirroring the (fabricIndex, subject, CATs)
-// tuple the attribute read path threads through [HandleReadRequest]. PASE
-// marks the commissioning channel, before AddNOC (FabricIndex 0) and after
-// it adopted the session onto the new fabric — the implicit Administer
-// grant is keyed on that auth mode
+// event reads and subscriptions, the subject the attribute read path hands
+// [HandleReadRequest]. A PASE subject is the commissioning channel, before
+// AddNOC (Fabric 0) and after it adopted the session onto the new fabric —
+// the implicit Administer grant is keyed on that auth mode
 // (matter.js packages/protocol/src/interaction/FabricAccessControl.ts:189-191),
-// never on the FabricIndex: a zero FabricIndex without PASE is no grant and
-// is refused (checkSubjectACL). A nil Checker denies every event to a
-// session that is not PASE, as a [Dispatcher] without an [ACLChecker]
+// never on the fabric: a zero Fabric without PASE is no grant and is refused,
+// as is the zero subject (checkSubjectACL). A nil Checker denies every event
+// to a subject that is not PASE, as a [Dispatcher] without an [ACLChecker]
 // denies its reads (review II, R2-P6-sec-0560, owner decision 136). PASE
-// does not lift the fabric-sensitive drop of
-// [AuthorizeEventReports], which compares a record's fabric with
-// FabricIndex for every session.
+// does not lift the fabric-sensitive drop of [AuthorizeEventReports], which
+// compares a record's fabric with Subject.Fabric for every session.
 type EventReadAuthorizer struct {
-	Checker       ACLChecker
-	FabricIndex   datatype.FabricIndex
-	PASE          bool
-	SubjectNodeID datatype.NodeID
-	SubjectCATs   []uint32
+	Checker ACLChecker
+	Subject contract.Subject
 	// Paths answers whether a concrete event path exists; nil takes every
 	// path to exist.
 	Paths EventPathChecker
@@ -845,21 +842,21 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191
 	// keys it on `authMode === Pase && isCommissioning`, never on a
 	// missing fabric (review 2026-11 W2-sec-03).
-	if a.PASE || IsPASEFromContext(ctx) {
+	if a.Subject.IsPASE() {
 		return true
 	}
 	if a.Checker == nil {
 		return false
 	}
-	return checkSubjectACL(ctx, a.Checker, a.FabricIndex, a.SubjectNodeID, a.SubjectCATs, endpoint, cluster, privilege).IsSuccess()
+	return checkSubjectACL(ctx, a.Checker, a.Subject, endpoint, cluster, privilege).IsSuccess()
 }
 
 // AuthorizeEventReports filters events down to those the accessing subject may
 // read and drops fabric-sensitive records that belong to another fabric.
 // Denied paths/records are SILENTLY OMITTED — a wildcard event read discloses
 // only authorized events (Matter §8.4.3.2), never an error status. A PASE
-// session (PASE / [IsPASEFromContext], also once AddNOC adopted it onto a
-// fabric) passes the ACL gate (a) for every event; a session that is not
+// subject ([contract.AuthModePASE], also once AddNOC adopted it onto a
+// fabric) passes the ACL gate (a) for every event; a subject that is not
 // PASE reads none without a Checker or an accessing fabric. The
 // fabric-sensitive drop (b) applies to every session.
 //
@@ -874,7 +871,7 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 //	fabric-sensitive ("S" in the model, [eventScope]) is disclosed only to the
 //
 //	fabric that owns it, independent of the read's FabricFiltered flag and of
-//	the auth mode: the accessing fabric is auth.FabricIndex — 0 for a PASE
+//	the auth mode: the accessing fabric is auth.Subject.Fabric — 0 for a PASE
 //	session before AddNOC, the adopted fabric after it. Fails closed — a
 //	record whose fabric cannot be positively matched to the accessing fabric
 //	is never disclosed. Mirrors matter.js
@@ -884,7 +881,7 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 //	#readAllowedEvents skips a record whose payload.fabricIndex differs; the
 //	file has no auth-mode exception.
 func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events []EventReport) []EventReport {
-	aclBypass := auth.PASE || IsPASEFromContext(ctx)
+	aclBypass := auth.Subject.IsPASE()
 	if !aclBypass && auth.Checker == nil {
 		return []EventReport{} // no access check: nothing is granted (decision 136)
 	}
@@ -892,13 +889,13 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 	for _, ev := range events {
 		if !aclBypass {
 			priv := eventScope(ev.Path.Cluster, ev.Path.Event).ReadPrivilege
-			if status := checkSubjectACL(ctx, auth.Checker, auth.FabricIndex, auth.SubjectNodeID, auth.SubjectCATs, ev.Path.Endpoint, ev.Path.Cluster, priv); !status.IsSuccess() {
+			if status := checkSubjectACL(ctx, auth.Checker, auth.Subject, ev.Path.Endpoint, ev.Path.Cluster, priv); !status.IsSuccess() {
 				continue // subject not permitted to read this event — omit
 			}
 		}
 		if eventScope(ev.Path.Cluster, ev.Path.Event).Sensitive {
 			recFabric, ok := eventPayloadFabricIndex(ev.Data.Value)
-			if !ok || recFabric != auth.FabricIndex {
+			if !ok || recFabric != auth.Subject.Fabric {
 				continue // fabric-sensitive record owned by another fabric — omit
 			}
 		}
@@ -1052,13 +1049,14 @@ func DedupAttributePaths(paths []ConcreteAttributePath) []ConcreteAttributePath 
 // db91886c (#addConcrete, core spec §8.4.3.2); such a path used to be
 // answered with nothing.
 //
-// With this node's id stamped ([WithLocalNodeID]), a concrete path naming
-// another node answers UNSUPPORTED_NODE before any other check, as
+// A concrete path naming a node other than this node's id on the subject's
+// fabric ([contract.Subject.LocalNodeID]) answers UNSUPPORTED_NODE before
+// any other check, as
 // matter.js's #addConcrete does (EventReadResponse.ts:159-162 at
 // db91886c); [EventPathsForNode] keeps its events out of the report.
 func DeniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, paths []ConcreteEventPath) []EventReport {
 	const privilegeView uint8 = 1
-	localNodeID, hasLocalNodeID := LocalNodeIDFromContext(ctx)
+	localNodeID := auth.Subject.LocalNodeID
 	var out []EventReport
 	for _, p := range paths {
 		if !p.HasEndpoint || !p.HasCluster || !p.HasEvent {
@@ -1066,7 +1064,7 @@ func DeniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, path
 		}
 		status := StatusSuccess
 		switch {
-		case p.HasNode && hasLocalNodeID && p.Node != localNodeID:
+		case p.HasNode && p.Node != localNodeID:
 			status = StatusUnsupportedNode
 		case !auth.allowsAt(ctx, p.Endpoint, p.Cluster, privilegeView):
 			status = StatusUnsupportedAccess

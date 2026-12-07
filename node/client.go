@@ -208,7 +208,6 @@ func (n *Node) clientServerConfig() interaction.ServerConfig {
 			// The session's identity, which no bridge session shares: the
 			// CSR of a fail-safe binds to it (review II, Fable R2-1).
 			ctx = mattercore.WithInvokeSession(ctx, s)
-			ctx = im.WithMaxPayloadSize(ctx, s.MaxPayloadSize())
 			if c := s.AttestationChallenge(); len(c) > 0 {
 				ctx = mattercore.WithInvokeAttestationChallenge(ctx, c)
 			}

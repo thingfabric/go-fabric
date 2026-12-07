@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -95,7 +97,7 @@ func TestIdentify_ReadAllAttributes(t *testing.T) {
 		{cluster.AttrGlobalClusterRevision, "ClusterRevision"},
 	}
 	for _, tc := range cases {
-		v, ok := id.MatterRead(context.Background(), tc.attrID)
+		v, ok := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attrID)
 		if !ok {
 			t.Errorf("MatterRead(0x%04X %s) = (_, false), want true", tc.attrID, tc.name)
 		}
@@ -106,7 +108,7 @@ func TestIdentify_ReadAllAttributes(t *testing.T) {
 func TestIdentify_ReadUnknownAttrReturnsFalse(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	if _, ok := id.MatterRead(context.Background(), 0xBEEF); ok {
+	if _, ok := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xBEEF); ok {
 		t.Fatal("MatterRead(0xBEEF) = true, want false for unknown attr")
 	}
 }
@@ -114,7 +116,7 @@ func TestIdentify_ReadUnknownAttrReturnsFalse(t *testing.T) {
 func TestIdentify_ReadIdentifyTimeDefaultZero(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	v, ok := id.MatterRead(context.Background(), 0x0000)
+	v, ok := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("IdentifyTime: ok=false")
 	}
@@ -126,7 +128,7 @@ func TestIdentify_ReadIdentifyTimeDefaultZero(t *testing.T) {
 func TestIdentify_ReadIdentifyTypeIsNone(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	v, ok := id.MatterRead(context.Background(), 0x0001)
+	v, ok := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("IdentifyType: ok=false")
 	}
@@ -138,11 +140,11 @@ func TestIdentify_ReadIdentifyTypeIsNone(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeUint16(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	_, err := id.MatterWrite(context.Background(), 0x0000, uint16(5))
+	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, uint16(5))
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime uint16: %v", err)
 	}
-	v, _ := id.MatterRead(context.Background(), 0x0000)
+	v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if v.(uint16) != 5 {
 		t.Fatalf("IdentifyTime = %v, want 5", v)
 	}
@@ -151,11 +153,11 @@ func TestIdentify_WriteIdentifyTimeUint16(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeUint32(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	_, err := id.MatterWrite(context.Background(), 0x0000, uint32(7))
+	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, uint32(7))
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime uint32: %v", err)
 	}
-	v, _ := id.MatterRead(context.Background(), 0x0000)
+	v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if v.(uint16) != 7 {
 		t.Fatalf("IdentifyTime = %v, want 7", v)
 	}
@@ -164,7 +166,7 @@ func TestIdentify_WriteIdentifyTimeUint32(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeUint64(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	_, err := id.MatterWrite(context.Background(), 0x0000, uint64(3))
+	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, uint64(3))
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime uint64: %v", err)
 	}
@@ -173,7 +175,7 @@ func TestIdentify_WriteIdentifyTimeUint64(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeInt(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	_, err := id.MatterWrite(context.Background(), 0x0000, int(9))
+	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, int(9))
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime int: %v", err)
 	}
@@ -182,7 +184,7 @@ func TestIdentify_WriteIdentifyTimeInt(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeInt64(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	_, err := id.MatterWrite(context.Background(), 0x0000, int64(2))
+	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, int64(2))
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime int64: %v", err)
 	}
@@ -191,11 +193,11 @@ func TestIdentify_WriteIdentifyTimeInt64(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeNilCoercesToZero(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	_, err := id.MatterWrite(context.Background(), 0x0000, nil)
+	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, nil)
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime nil: %v", err)
 	}
-	v, _ := id.MatterRead(context.Background(), 0x0000)
+	v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if v.(uint16) != 0 {
 		t.Fatalf("IdentifyTime after nil write = %v, want 0", v)
 	}
@@ -204,7 +206,7 @@ func TestIdentify_WriteIdentifyTimeNilCoercesToZero(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeUnsupportedTypeReturnsError(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	_, err := id.MatterWrite(context.Background(), 0x0000, "bad")
+	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, "bad")
 	if specserver.StatusOf(err) != im.StatusInvalidAction {
 		t.Fatalf("IdentifyTime of an unsupported type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidAction)
 	}
@@ -213,7 +215,7 @@ func TestIdentify_WriteIdentifyTimeUnsupportedTypeReturnsError(t *testing.T) {
 func TestIdentify_WriteReadOnlyAttrReturnsError(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	_, err := id.MatterWrite(context.Background(), 0x0001 /* IdentifyType, read-only */, uint8(0))
+	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001 /* IdentifyType, read-only */, uint8(0))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("read-only IdentifyType write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -223,7 +225,7 @@ func TestIdentify_DataVersionBumpsAfterWrite(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
 	v0 := id.MatterDataVersion()
-	if _, err := id.MatterWrite(context.Background(), 0x0000, uint16(5)); err != nil {
+	if _, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, uint16(5)); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}
 	v1 := id.MatterDataVersion()
@@ -235,7 +237,7 @@ func TestIdentify_DataVersionBumpsAfterWrite(t *testing.T) {
 func TestIdentify_InvokeIdentifyCommand(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	resp, err := id.MatterInvoke(context.Background(), 0x00, uint16(3))
+	resp, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(3))
 	if err != nil {
 		t.Fatalf("MatterInvoke Identify: %v", err)
 	}
@@ -247,7 +249,7 @@ func TestIdentify_InvokeIdentifyCommand(t *testing.T) {
 func TestIdentify_InvokeIdentifyCommandWithNilFields(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	_, err := id.MatterInvoke(context.Background(), 0x00, nil)
+	_, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke Identify(nil): %v", err)
 	}
@@ -257,7 +259,7 @@ func TestIdentify_DataVersionBumpsAfterInvoke(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
 	v0 := id.MatterDataVersion()
-	if _, err := id.MatterInvoke(context.Background(), 0x00, uint16(2)); err != nil {
+	if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(2)); err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}
 	v1 := id.MatterDataVersion()
@@ -270,7 +272,7 @@ func TestIdentify_InvokeTriggerEffect(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
 	// TriggerEffect (0x40) is a no-op for the bridge — must succeed.
-	resp, err := id.MatterInvoke(context.Background(), 0x40, nil)
+	resp, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x40, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke TriggerEffect: %v", err)
 	}
@@ -283,7 +285,7 @@ func TestIdentify_InvokeUnknownCmdReturnsError(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
 	for _, cmdID := range []uint32{0x01, 0x02, 0xFF} {
-		_, err := id.MatterInvoke(context.Background(), datatype.CommandID(cmdID), nil)
+		_, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmdID), nil)
 		if err == nil {
 			t.Errorf("MatterInvoke(0x%02X) expected error, got nil", cmdID)
 		}
@@ -325,7 +327,7 @@ func TestIdentify_MatterAttributesContainsBothAttrs(t *testing.T) {
 // packages/node/src/behaviors/identify/IdentifyServer.ts [Symbol.asyncDispose].
 func TestIdentify_CloseStopsTheCountdownAndIsIdempotent(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	id := core.NewIdentify()
 
 	if _, err := id.MatterInvoke(ctx, 0x00, uint16(600)); err != nil {
@@ -339,7 +341,7 @@ func TestIdentify_CloseStopsTheCountdownAndIsIdempotent(t *testing.T) {
 	if _, err := id.MatterWrite(ctx, 0x0000, uint16(5)); err != nil {
 		t.Fatalf("MatterWrite(IdentifyTime) after Close: %v", err)
 	}
-	got, ok := id.MatterRead(context.Background(), 0x0000)
+	got, ok := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(IdentifyTime) reported the attribute as absent after Close")
 	}
@@ -356,7 +358,7 @@ func TestIdentify_CloseStopsTheCountdownAndIsIdempotent(t *testing.T) {
 // what an unrecognised error string maps to — reads as a device fault.
 func TestCoreClustersRejectUnknownCommandsWithTypedStatus(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	ac := newAccessControl(t)
 	descriptor := defaultDescriptor(t)
 
@@ -397,10 +399,10 @@ func TestIdentify_InvokeIdentifyCommandWithBridgeTagMap(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
 	t.Cleanup(id.Close)
-	if _, err := id.MatterInvoke(context.Background(), 0x00, map[uint8]any{0: uint64(30)}); err != nil {
+	if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, map[uint8]any{0: uint64(30)}); err != nil {
 		t.Fatalf("MatterInvoke Identify(map[uint8]any): %v", err)
 	}
-	v, ok := id.MatterRead(context.Background(), 0x0000)
+	v, ok := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("IdentifyTime: ok=false")
 	}
@@ -434,7 +436,7 @@ func TestIdentifyTriggerEffectUndefinedValuesParityMatterJS(t *testing.T) {
 		id := core.NewIdentify()
 		rec := &effectRecorder{}
 		id.SetHandler(rec)
-		if _, err := id.MatterInvoke(context.Background(), identifydef.CmdTriggerEffect, req); err != nil {
+		if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), identifydef.CmdTriggerEffect, req); err != nil {
 			t.Fatalf("TriggerEffect %+v: %v, want SUCCESS", req, err)
 		}
 		return rec.effects

@@ -10,12 +10,13 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/cluster/jointfabric"
 	jfdsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -135,7 +136,7 @@ func TestNodeAttachesTheKitDatastore(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(fabric datatype.FabricIndex) any {
-		v, _ := ds.MatterRead(im.WithSubject(im.WithFabricFilter(ctx, true, fabric), 0x77, nil), jfdsdef.AttrFriendlyName)
+		v, _ := ds.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: 0x77, FabricFiltered: true}), jfdsdef.AttrFriendlyName)
 		return v
 	}
 	if v := read(fi); v != "jf" {

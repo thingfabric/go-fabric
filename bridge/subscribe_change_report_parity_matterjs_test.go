@@ -38,7 +38,7 @@ func TestSubscriptionAttributeReportsCarryNoStatus(t *testing.T) {
 			gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
 		}
 		sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{{}}}
-		reports := b.subscriptionAttributeReports(context.Background(), dispatcher, subTarget{pase: true}, sub, []im.ConcreteAttributePath{gone, served})
+		reports := b.subscriptionAttributeReports(context.Background(), dispatcher, subTarget{subject: contract.Subject{AuthMode: contract.AuthModePASE}}, sub, []im.ConcreteAttributePath{gone, served})
 		if len(reports) != 1 || reports[0].IsStatus || reports[0].Path != served {
 			t.Fatalf("reports %+v, want the value of %+v alone", reports, served)
 		}
@@ -61,7 +61,7 @@ func TestPrimingReportStatusesFirst(t *testing.T) {
 			served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: im.StatusSuccess}},
 			gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
 		}
-		report, matched := b.buildInitialReport(im.WithAuthModePASE(context.Background()), dispatcher, im.SubscribeRequest{
+		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), dispatcher, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{served, gone},
 		})
 		if matched != 1 || len(report.Reports) != 2 {
@@ -77,15 +77,15 @@ func TestPrimingReportStatusesFirst(t *testing.T) {
 // it, any other path with nothing.
 type pathDispatcher map[im.ConcreteAttributePath][]im.ReadResult
 
-func (d pathDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
+func (d pathDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	return d[p]
 }
 
-func (pathDispatcher) Write(context.Context, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
+func (pathDispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
 	return nil
 }
 
-func (pathDispatcher) Invoke(context.Context, im.ConcreteCommandPath, any) im.InvokeResult {
+func (pathDispatcher) Invoke(context.Context, contract.Subject, im.ConcreteCommandPath, any) im.InvokeResult {
 	return im.InvokeResult{}
 }
 
@@ -97,11 +97,11 @@ type countingTopology struct {
 	reads map[im.ConcreteAttributePath]int
 }
 
-func (d *countingTopology) Read(ctx context.Context, p im.ConcreteAttributePath) []im.ReadResult {
+func (d *countingTopology) Read(ctx context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	d.mu.Lock()
 	d.reads[p]++
 	d.mu.Unlock()
-	return d.TopologyDispatcher.Read(ctx, p)
+	return d.TopologyDispatcher.Read(ctx, subject, p)
 }
 
 // TestPrimingReportReadsEachPathOnce (review II, R2-P5-write-06): a
@@ -126,7 +126,7 @@ func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 		onOff, onTime := at(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnOff), at(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnTime)
 		noCluster, noEndpoint := at(datatype.EndpointNumber(epID), 0x0999, 0), at(99, onoffdef.ClusterID, onoffdef.AttrOnOff)
 		d := &countingTopology{TopologyDispatcher: endpointpkg.NewTopologyDispatcher(h.bridge.Topology()), reads: map[im.ConcreteAttributePath]int{}}
-		report, matched := h.bridge.buildInitialReport(im.WithAuthModePASE(context.Background()), d, im.SubscribeRequest{
+		report, matched := h.bridge.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), d, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{onOff, noCluster, onTime, noEndpoint},
 		})
 		if matched != 2 || len(report.Reports) != 4 {

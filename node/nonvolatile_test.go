@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
@@ -95,7 +97,7 @@ func nvRun(t *testing.T, cfg node.Config, tc nvCase) (n *node.Node, ep datatype.
 // dispatchWrite writes v over the dispatcher a controller's write reaches.
 func dispatchWrite(t *testing.T, n *node.Node, path im.ConcreteAttributePath, v any) im.StatusCode {
 	t.Helper()
-	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(t.Context(), path, im.AttributeValue{Value: v})
+	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(t.Context(), contract.InternalSubject(), path, im.AttributeValue{Value: v})
 	if len(res) != 1 {
 		t.Fatalf("write %v: %d results", path, len(res))
 	}
@@ -105,7 +107,7 @@ func dispatchWrite(t *testing.T, n *node.Node, path im.ConcreteAttributePath, v 
 // dispatchRead reads the attribute as a controller does, formatted.
 func dispatchRead(t *testing.T, n *node.Node, path im.ConcreteAttributePath) string {
 	t.Helper()
-	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Read(t.Context(), path)
+	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Read(t.Context(), contract.InternalSubject(), path)
 	if len(res) != 1 || res[0].Status != im.StatusSuccess {
 		t.Fatalf("read %v: %+v", path, res)
 	}

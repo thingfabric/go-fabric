@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -32,7 +34,7 @@ func (f *fakeColorTemperatureWriter) SetColorTemperatureMireds(_ context.Context
 // server and fails the test if the attribute is absent or has the wrong type.
 func currentMireds(t *testing.T, srv *light.ColorControlServer) uint16 {
 	t.Helper()
-	v, ok := srv.MatterRead(context.Background(), ccdef.AttrColorTemperatureMireds)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorTemperatureMireds)
 	if !ok {
 		t.Fatal("MatterRead(ColorTemperatureMireds) returned ok=false")
 	}
@@ -55,7 +57,7 @@ func TestColorControl_WriteThrough_WriterCalledOnce(t *testing.T) {
 	srv.SetWriter(w)
 
 	const target uint16 = 300
-	ret, err := srv.MatterInvoke(context.Background(), ccdef.CmdMoveToColorTemperature,
+	ret, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdMoveToColorTemperature,
 		ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: target})
 	if err != nil {
 		t.Fatalf("MatterInvoke returned error: %v", err)
@@ -91,7 +93,7 @@ func TestColorControl_WriteThrough_WriterError(t *testing.T) {
 		t.Fatalf("pre-condition failed: initial mireds = %d, want %d", before, initialMireds)
 	}
 
-	_, err := srv.MatterInvoke(context.Background(), ccdef.CmdMoveToColorTemperature,
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdMoveToColorTemperature,
 		ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 300})
 
 	if specserver.StatusOf(err) != im.StatusFailure {
@@ -131,7 +133,7 @@ func TestColorControl_WriteThrough_Clamping(t *testing.T) {
 			w := &fakeColorTemperatureWriter{}
 			srv.SetWriter(w)
 
-			_, err := srv.MatterInvoke(context.Background(), ccdef.CmdMoveToColorTemperature,
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdMoveToColorTemperature,
 				ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: tc.target})
 			if err != nil {
 				t.Fatalf("MatterInvoke returned error: %v", err)
@@ -161,7 +163,7 @@ func TestColorControl_WriteThrough_NoWriter(t *testing.T) {
 	// No SetWriter call — writer is nil.
 
 	const target uint16 = 250
-	ret, err := srv.MatterInvoke(context.Background(), ccdef.CmdMoveToColorTemperature,
+	ret, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdMoveToColorTemperature,
 		ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: target})
 	if err != nil {
 		t.Fatalf("MatterInvoke without writer returned error: %v", err)
@@ -186,7 +188,7 @@ func TestColorControl_WriteThrough_SetWriterNil(t *testing.T) {
 	srv.SetWriter(nil) // detach
 
 	const target uint16 = 200
-	_, err := srv.MatterInvoke(context.Background(), ccdef.CmdMoveToColorTemperature,
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdMoveToColorTemperature,
 		ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: target})
 	if err != nil {
 		t.Fatalf("MatterInvoke after SetWriter(nil) returned error: %v", err)
@@ -205,18 +207,18 @@ func TestColorControl_WriteThrough_SetWriterNil(t *testing.T) {
 func TestColorControlOptionsWritable(t *testing.T) {
 	t.Parallel()
 	s := light.NewColorControlServer(light.DefaultColorControlServerConfig())
-	if _, err := s.MatterWrite(context.Background(), ccdef.AttrOptions, uint8(1)); err != nil {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions, uint8(1)); err != nil {
 		t.Fatalf("write Options 1: %v", err)
 	}
-	if v, _ := s.MatterRead(context.Background(), ccdef.AttrOptions); v != uint8(1) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions); v != uint8(1) {
 		t.Fatalf("Options = %v, want 1", v)
 	}
-	_, err := s.MatterWrite(context.Background(), ccdef.AttrOptions, uint8(0x80))
+	_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions, uint8(0x80))
 	var sc interface{ MatterStatusCode() im.StatusCode }
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
 		t.Fatalf("an undefined bit: %v, want CONSTRAINT_ERROR", err)
 	}
-	if v, _ := s.MatterRead(context.Background(), ccdef.AttrOptions); v != uint8(1) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions); v != uint8(1) {
 		t.Fatalf("a refused write changed Options to %v", v)
 	}
 }

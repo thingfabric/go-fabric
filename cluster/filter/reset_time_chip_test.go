@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/filter"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -28,11 +30,11 @@ func TestResetConditionStampsLastChangedTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), hepa.CmdResetCondition, nil); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.CmdResetCondition, nil); err != nil {
 		t.Fatal(err)
 	}
 	want := uint32(clk.Now().Unix() - 946684800)
-	if v, _ := srv.MatterRead(context.Background(), hepa.AttrLastChangedTime); v != want {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime); v != want {
 		t.Errorf("LastChangedTime %v after the reset, want %d", v, want)
 	}
 	if st := srv.State(); st.LastChangedTime == nil || *st.LastChangedTime != want {

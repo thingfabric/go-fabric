@@ -75,8 +75,8 @@ func TestTimedCommandsFromTheModel(t *testing.T) {
 		for _, timed := range []bool{false, true} {
 			// Over PASE: the ACL gate fails closed for a request without a
 			// fabric, and the gates under test follow it.
-			ctx := im.WithAuthModePASE(im.WithTimedInteraction(context.Background(), timed))
-			resp := im.HandleInvokeRequest(ctx, d, req)
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Timed: timed})
+			resp := im.HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), req)
 			if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus {
 				t.Fatalf("%s timed=%v: responses %+v", tc.name, timed, resp.Responses)
 			}

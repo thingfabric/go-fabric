@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	launcherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
 	outputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/contentcontrol"
@@ -64,7 +66,7 @@ func TestRefusedCommandLeavesTheCommittedState(t *testing.T) {
 		t.Fatal(err)
 	}
 	v0 := s.MatterDataVersion()
-	if _, err := s.MatterInvoke(context.Background(), channeldef.CmdChangeChannelByNumber, channeldef.ChangeChannelByNumberRequest{MajorNumber: 7}); !errors.Is(err, errTunerRefused) {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), channeldef.CmdChangeChannelByNumber, channeldef.ChangeChannelByNumberRequest{MajorNumber: 7}); !errors.Is(err, errTunerRefused) {
 		t.Fatalf("err = %v, want the tuner's refusal", err)
 	}
 	check := func(when string) {
@@ -82,7 +84,7 @@ func TestRefusedCommandLeavesTheCommittedState(t *testing.T) {
 	if v := s.MatterDataVersion(); v != v0 {
 		t.Errorf("the refused command moved the data version %d → %d", v0, v)
 	}
-	if _, err := s.MatterInvoke(context.Background(), channeldef.CmdSkipChannel, channeldef.SkipChannelRequest{Count: 1}); err != nil {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), channeldef.CmdSkipChannel, channeldef.SkipChannelRequest{Count: 1}); err != nil {
 		t.Fatal(err)
 	}
 	check("after a successful SkipChannel")

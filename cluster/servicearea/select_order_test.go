@@ -10,6 +10,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 )
 
@@ -55,7 +57,7 @@ func TestSelectAreasStoresTheSelectionTheDeviceAcceptedLast(t *testing.T) {
 		invoke := func(areas ...uint32) <-chan error {
 			done := make(chan error, 1)
 			go func() {
-				_, err := srv.MatterInvoke(context.Background(), sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: areas})
+				_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: areas})
 				done <- err
 			}()
 			return done
@@ -77,7 +79,7 @@ func TestSelectAreasStoresTheSelectionTheDeviceAcceptedLast(t *testing.T) {
 		sel.mu.Lock()
 		last := sel.accepted[len(sel.accepted)-1]
 		sel.mu.Unlock()
-		v, _ := srv.MatterRead(context.Background(), sa.AttrSelectedAreas)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrSelectedAreas)
 		if got := v.([]uint32); !slices.Equal(got, last) {
 			t.Errorf("SelectedAreas %v, want %v, the selection the device accepted last", got, last)
 		}

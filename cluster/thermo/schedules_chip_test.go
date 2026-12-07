@@ -189,12 +189,12 @@ func TestChipReadNumberOfSchedulesAndTransitions(t *testing.T) {
 	for id, want := range map[datatype.AttributeID]any{
 		tdef.AttrNumberOfSchedules: uint8(2), tdef.AttrNumberOfScheduleTransitions: uint8(4), tdef.AttrNumberOfScheduleTransitionPerDay: uint8(2),
 	} {
-		if v, _ := srv.MatterRead(context.Background(), id); v != want {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != want {
 			t.Errorf("attribute 0x%04X = %v, want %v", id, v, want)
 		}
 	}
 	unlimited := newMSCH(t, mschConfig(func(cfg *thermo.ThermostatConfig) { cfg.NumberOfScheduleTransitionPerDay = nil }))
-	if v, ok := unlimited.MatterRead(context.Background(), tdef.AttrNumberOfScheduleTransitionPerDay); !ok || v != nil {
+	if v, ok := unlimited.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrNumberOfScheduleTransitionPerDay); !ok || v != nil {
 		t.Errorf("NumberOfScheduleTransitionPerDay = %v, %v; want null", v, ok)
 	}
 }
@@ -204,7 +204,7 @@ func TestChipReadNumberOfSchedulesAndTransitions(t *testing.T) {
 func TestChipActiveScheduleHandleDefaultsToNull(t *testing.T) {
 	t.Parallel()
 	srv := newMSCH(t, mschConfig())
-	if v, ok := srv.MatterRead(context.Background(), tdef.AttrActiveScheduleHandle); !ok || v != nil {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrActiveScheduleHandle); !ok || v != nil {
 		t.Errorf("ActiveScheduleHandle = %v, %v; want null", v, ok)
 	}
 }
@@ -226,7 +226,7 @@ func TestChipSetActiveScheduleRequestSucceedsAndGeneratesEvent(t *testing.T) {
 	if err := invokeSetActiveSchedule(srv, []byte{0x01}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrActiveScheduleHandle); !bytes.Equal(v.([]byte), []byte{0x01}) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrActiveScheduleHandle); !bytes.Equal(v.([]byte), []byte{0x01}) {
 		t.Errorf("ActiveScheduleHandle = %v, want 01", v)
 	}
 	if got := port.activeCalls(); len(got) != 1 || !bytes.Equal(got[0], []byte{0x01}) {
@@ -276,7 +276,7 @@ func TestChipSetActiveScheduleRequestPropagatesDelegateSetError(t *testing.T) {
 func TestChipReadScheduleTypesReturnsConfiguredTypes(t *testing.T) {
 	t.Parallel()
 	srv := newMSCH(t, mschConfig())
-	v, _ := srv.MatterRead(context.Background(), tdef.AttrScheduleTypes)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrScheduleTypes)
 	types, _ := v.(spec.List[tdef.ScheduleTypeStruct])
 	if len(types) != 1 || types[0].SystemMode != tdef.SystemModeHeat {
 		t.Errorf("ScheduleTypes = %+v, want one Heat type", v)

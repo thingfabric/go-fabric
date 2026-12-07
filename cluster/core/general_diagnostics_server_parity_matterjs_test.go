@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -65,13 +67,13 @@ func gdStatus(t *testing.T, err error) im.StatusCode {
 
 func gdTrigger(t *testing.T, g *core.GeneralDiagnostics, key []byte, trigger uint64) im.StatusCode {
 	t.Helper()
-	_, err := g.MatterInvoke(context.Background(), 0x00, gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: trigger})
+	_, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: trigger})
 	return gdStatus(t, err)
 }
 
 func gdPayload(t *testing.T, g *core.GeneralDiagnostics, key []byte, count uint16, value uint8) (status im.StatusCode, payload []byte) {
 	t.Helper()
-	resp, err := g.MatterInvoke(context.Background(), 0x03, map[uint8]any{0: key, 1: uint64(value), 2: uint64(count)})
+	resp, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x03, map[uint8]any{0: key, 1: uint64(value), 2: uint64(count)})
 	if err != nil {
 		return gdStatus(t, err), nil
 	}
@@ -80,7 +82,7 @@ func gdPayload(t *testing.T, g *core.GeneralDiagnostics, key []byte, count uint1
 
 func gdEnabled(t *testing.T, g *core.GeneralDiagnostics) bool {
 	t.Helper()
-	v, ok := g.MatterRead(context.Background(), 0x0008)
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0008)
 	if !ok {
 		t.Fatal("TestEventTriggersEnabled is not served")
 	}
@@ -305,10 +307,10 @@ func TestGeneralDiagnosticsServerPayloadTestRequestFitsTheExchange(t *testing.T)
 		count uint16
 		want  im.StatusCode
 	}{
-		{"UDP exchange, response fits", im.WithMaxPayloadSize(context.Background(), udp), 1120, im.StatusSuccess},
-		{"UDP exchange, payload alone fills the message", im.WithMaxPayloadSize(context.Background(), udp), udp, im.StatusResourceExhausted},
-		{"UDP exchange, Count 2048", im.WithMaxPayloadSize(context.Background(), udp), 2048, im.StatusResourceExhausted},
-		{"TCP exchange, Count 2048", im.WithMaxPayloadSize(context.Background(), tcp), 2048, im.StatusSuccess},
+		{"UDP exchange, response fits", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: udp}), 1120, im.StatusSuccess},
+		{"UDP exchange, payload alone fills the message", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: udp}), udp, im.StatusResourceExhausted},
+		{"UDP exchange, Count 2048", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: udp}), 2048, im.StatusResourceExhausted},
+		{"TCP exchange, Count 2048", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: tcp}), 2048, im.StatusSuccess},
 		{"no stamp, at the module's bound", context.Background(), 1100, im.StatusSuccess},
 		{"no stamp, above the module's bound", context.Background(), 1101, im.StatusResourceExhausted},
 	} {
@@ -327,7 +329,7 @@ func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 	t.Parallel()
 	snapshot := func(t *testing.T, g *core.GeneralDiagnostics) core.TimeSnapshotResponse {
 		t.Helper()
-		resp, err := g.MatterInvoke(context.Background(), 0x01, nil)
+		resp, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x01, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -368,7 +370,7 @@ func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 		agree := func(what string) {
 			t.Helper()
 			sys := snapshot(t, g).SystemTimeMs
-			up, _ := g.MatterRead(context.Background(), 0x0002)
+			up, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 			if d := int64(sys) - int64(up.(uint64))*1000; d < 0 || d >= 1000 {
 				t.Errorf("%s: SystemTimeMs %d, UpTime %d s", what, sys, up)
 			}

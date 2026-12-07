@@ -177,7 +177,7 @@ func TestAttributeSurfaceFollowsFeaturesAndOptionals(t *testing.T) {
 	if len(full.MatterDescribe().AcceptedCommands) != 0 || len(full.MatterDescribe().GeneratedCommands) != 0 {
 		t.Error("the cluster has no commands")
 	}
-	if _, err := full.MatterInvoke(context.Background(), 0, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
+	if _, err := full.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("invoke: %v", err)
 	}
 	if got := full.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{pumpdef.EventSupplyVoltageLow, pumpdef.EventDryRunning}) {
@@ -219,34 +219,34 @@ func TestReadsProjectLimitsAndState(t *testing.T) {
 		cluster.AttrGlobalClusterRevision:  pump.Revision(),
 	}
 	for id, w := range want {
-		if got, ok := srv.MatterRead(context.Background(), id); !ok || got != w {
+		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || got != w {
 			t.Errorf("MatterRead(0x%04X) = (%v %T, %v), want %v %T", id, got, got, ok, w, w)
 		}
 	}
 	d.st = pumpdef.State{}
 	for _, id := range []datatype.AttributeID{pumpdef.AttrCapacity, pumpdef.AttrSpeed, pumpdef.AttrLifetimeRunningHours, pumpdef.AttrPower, pumpdef.AttrLifetimeEnergyConsumed} {
-		if got, ok := srv.MatterRead(context.Background(), id); !ok || got != nil {
+		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || got != nil {
 			t.Errorf("unknown 0x%04X read (%v, %v), want null", id, got, ok)
 		}
 	}
-	if _, ok := srv.MatterRead(context.Background(), pumpdef.AttrMinConstFlow); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrMinConstFlow); ok {
 		t.Error("MinConstFlow served without FLW")
 	}
 	temp, err := pump.NewServer(pump.Config{Source: d, Features: pumpdef.FeatureConstantTemperature, Limits: pump.Limits{MinConstTemp: i16(-30000), MaxConstTemp: i16(4000)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := temp.MatterRead(context.Background(), pumpdef.AttrMinConstTemp); v != int16(-27315) {
+	if v, _ := temp.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrMinConstTemp); v != int16(-27315) {
 		t.Errorf("MinConstTemp = %v, want the min -27315 floor", v)
 	}
-	if v, _ := temp.MatterRead(context.Background(), pumpdef.AttrMaxConstTemp); v != int16(4000) {
+	if v, _ := temp.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrMaxConstTemp); v != int16(4000) {
 		t.Errorf("MaxConstTemp = %v", v)
 	}
 }
 
 func TestOperationAndControlModeWrites(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d) // PRSCONST, SPD, AUTO, LOCAL
 	for _, m := range []pumpdef.OperationModeEnum{pumpdef.OperationModeNormal, pumpdef.OperationModeMinimum, pumpdef.OperationModeMaximum, pumpdef.OperationModeLocal} {
@@ -290,7 +290,7 @@ func TestOperationAndControlModeWrites(t *testing.T) {
 
 func TestLifetimeCounterWrites(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
 	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil || *d.hours[0] != 0xFFFFFE {

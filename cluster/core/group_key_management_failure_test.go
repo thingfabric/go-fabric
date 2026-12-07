@@ -275,7 +275,7 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 	t.Run("GroupKeyMap read fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failListMappings: true})
-		if _, ok := gkm.MatterRead(im.WithFabricFilter(ctx, true, 1), 0x0000); ok {
+		if _, ok := gkm.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0000); ok {
 			t.Fatal("GroupKeyMap answered ok=true while the store was down")
 		}
 	})
@@ -338,7 +338,7 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := gkm.MatterDataVersion()
-	_, err = gkm.MatterWrite(im.WithFabricFilter(ctx, false, idx), 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
+	_, err = gkm.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx}), 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
 	if !errors.Is(err, errStoreDown) {
 		t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
 	}
@@ -362,7 +362,7 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	_, err := gkm.MatterWrite(context.Background(), 0x0000, "not a list")
+	_, err := gkm.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, "not a list")
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidDataType {
 		t.Fatalf("GroupKeyMap write of a string: %v, want INVALID_DATA_TYPE (owner decision 234; W6-test-17, R2-P6-err-3112)", err)
@@ -394,7 +394,7 @@ func TestGKMKeySetWriteEpochKeyLengthConstraint(t *testing.T) {
 		gkm := newGKM(t)
 		req := validKeySet(7)
 		req.GroupKeySet.EpochKey0 = spec.Nullable[[]byte]{Value: make([]byte, 8)}
-		if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, req); statusOf(err) != im.StatusConstraintError {
+		if _, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, req); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("an 8-byte EpochKey0: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 		}
 	})
@@ -404,7 +404,7 @@ func TestGKMKeySetWriteEpochKeyLengthConstraint(t *testing.T) {
 		req := validKeySet(7)
 		req.GroupKeySet.EpochKey1 = spec.Nullable[[]byte]{Value: make([]byte, 17)}
 		req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: 2000}
-		if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, req); statusOf(err) != im.StatusConstraintError {
+		if _, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, req); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("a 17-byte EpochKey1: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 		}
 	})
@@ -416,7 +416,7 @@ func TestGKMKeySetWriteEpochKeyLengthConstraint(t *testing.T) {
 		req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: 2000}
 		req.GroupKeySet.EpochKey2 = spec.Nullable[[]byte]{Value: make([]byte, 4)}
 		req.GroupKeySet.EpochStartTime2 = spec.Nullable[uint64]{Value: 3000}
-		if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, req); statusOf(err) != im.StatusConstraintError {
+		if _, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, req); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("a 4-byte EpochKey2: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 		}
 	})

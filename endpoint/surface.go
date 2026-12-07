@@ -33,7 +33,7 @@ const (
 //
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func GlobalList(srv contract.ClusterServer, attrID datatype.AttributeID) []uint32 {
-	v, ok := srv.MatterRead(context.Background(), attrID)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		v, ok = synthesizeGlobalRead(srv, attrID)
 	}
@@ -92,7 +92,7 @@ func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 		Generated:  sortedIDs(GlobalList(srv, cluster.AttrGlobalGeneratedCommandList)),
 		Events:     []uint32{},
 	}
-	if v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); ok {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); ok {
 		c.Revision = uint16(uintOf(v)) //nolint:gosec // a ClusterRevision is a uint16
 	}
 	if events := srv.MatterDescribe().Events; len(events) > 0 {
@@ -124,7 +124,7 @@ func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpo
 		if id != descriptorClusterID {
 			continue
 		}
-		if v, ok := srv.MatterRead(context.Background(), descriptorAttrDeviceTypeList); ok {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptorAttrDeviceTypeList); ok {
 			if list, ok := v.([]descdef.DeviceTypeStruct); ok {
 				for _, dt := range list {
 					ep.DeviceTypes = append(ep.DeviceTypes, surface.DeviceTypeRef{ID: uint32(dt.DeviceType), Revision: dt.Revision})

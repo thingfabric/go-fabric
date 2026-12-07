@@ -17,12 +17,12 @@ import (
 func TestServerBaseAnswersEveryWriteAndInvokeWithItsStatus(t *testing.T) {
 	t.Parallel()
 	var b contract.ServerBase
-	changed, err := b.MatterWrite(context.Background(), 0x0001, uint8(1))
+	changed, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001, uint8(1))
 	var se contract.StatusError
 	if changed != nil || !errors.As(err, &se) || se.Status != contract.StatusUnsupportedWrite {
 		t.Errorf("write: %v, %v; want no change and UNSUPPORTED_WRITE", changed, err)
 	}
-	resp, err := b.MatterInvoke(context.Background(), 0x02, nil)
+	resp, err := b.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02, nil)
 	if resp != nil || !errors.As(err, &se) || se.Status != contract.StatusUnsupportedCommand {
 		t.Errorf("invoke: %v, %v; want no response and UNSUPPORTED_COMMAND", resp, err)
 	}

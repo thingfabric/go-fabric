@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
@@ -127,7 +129,7 @@ func TestChunkerEmpty(t *testing.T) {
 // the read as the chunker asks.
 func TestReadsPullsLazily(t *testing.T) {
 	t.Parallel()
-	src := reportchunk.Reads(im.NewReadReports(t.Context(), nil, im.ReadRequest{}))
+	src := reportchunk.Reads(im.NewReadReports(t.Context(), nil, contract.InternalSubject(), im.ReadRequest{}))
 	if _, ok := src(); ok {
 		t.Fatal("a report from a read of no path")
 	}

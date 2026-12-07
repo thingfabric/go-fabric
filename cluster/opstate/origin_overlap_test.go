@@ -57,11 +57,11 @@ func TestACommandThatEndsKeepsAnotherCommandsOrigin(t *testing.T) {
 	})
 	paused := make(chan error, 1)
 	go func() {
-		_, err := srv.MatterInvoke(context.Background(), opdef.CmdPause, nil)
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdPause, nil)
 		paused <- err
 	}()
 	<-h.entered
-	if _, err := srv.MatterInvoke(context.Background(), opdef.CmdStop, nil); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStop, nil); err != nil {
 		t.Fatal(err)
 	}
 	close(h.release)

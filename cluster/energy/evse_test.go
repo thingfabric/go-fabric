@@ -11,6 +11,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
@@ -151,7 +153,7 @@ func TestEvseChargingSession(t *testing.T) {
 		if evs = ev.take(); len(evs) != 1 || evs[0].data.(evse.EnergyTransferStartedEvent).MaximumCurrent != 12000 {
 			t.Fatalf("step 8: events %+v", evs)
 		}
-		if _, err := srv.MatterWrite(context.Background(), evse.AttrUserMaximumChargeCurrent, int64(6000)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrUserMaximumChargeCurrent, int64(6000)); err != nil {
 			t.Fatal(err)
 		}
 		if srv.MaximumChargeCurrent() != 6000 {
@@ -269,7 +271,7 @@ func TestEvseCommandChecks(t *testing.T) {
 	}
 	demWantStatus(t, "negative discharge", demInvoke(srv, evse.CmdEnableDischarging, evse.EnableDischargingRequest{DischargingEnabledUntil: null, MaximumDischargeCurrent: -1}), im.StatusConstraintError)
 	demWantStatus(t, "negative user max", func() error {
-		_, err := srv.MatterWrite(context.Background(), evse.AttrUserMaximumChargeCurrent, int64(-1))
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrUserMaximumChargeCurrent, int64(-1))
 		return err
 	}(), im.StatusConstraintError)
 	demWantStatus(t, "malformed", demInvoke(srv, evse.CmdEnableCharging, 3), im.StatusInvalidCommand)
@@ -313,7 +315,7 @@ func TestEvseCommandChecks(t *testing.T) {
 	if err := srv.SetVehicleID("Test-Vehicle-ID-012345789-ABCDEF"); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), evse.AttrVehicleId); v != "Test-Vehicle-ID-012345789-ABCDEF" {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrVehicleId); v != "Test-Vehicle-ID-012345789-ABCDEF" {
 		t.Errorf("VehicleID %v", v)
 	}
 	demWantStatus(t, "long vehicle id", srv.SetVehicleID("Test-Vehicle-ID-012345789-ABCDEFG"), im.StatusFailure)
@@ -379,7 +381,7 @@ func TestEvseTargets(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	got, err := srv.MatterInvoke(context.Background(), evse.CmdGetTargets, evse.GetTargetsRequest{})
+	got, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.CmdGetTargets, evse.GetTargetsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -448,20 +450,20 @@ func TestEvseTargetsSevenDays(t *testing.T) {
 func TestEvseScheduleAndConfig(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newEvse(t, evse.FeatureChargingPreferences)
-	if v, _ := srv.MatterRead(context.Background(), evse.AttrMinimumChargeCurrent); v != int64(6000) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrMinimumChargeCurrent); v != int64(6000) {
 		t.Errorf("MinimumChargeCurrent %v", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), evse.AttrRandomizationDelayWindow); v != uint32(600) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrRandomizationDelayWindow); v != uint32(600) {
 		t.Errorf("RandomizationDelayWindow %v", v)
 	}
 	start, target, soc := uint32(100), uint32(200), uint8(100)
 	if err := srv.SetChargeSchedule(energy.ChargeSchedule{StartTime: &start, TargetTime: &target, TargetSoC: &soc}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), evse.AttrNextChargeTargetTime); v != uint32(200) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrNextChargeTargetTime); v != uint32(200) {
 		t.Errorf("NextChargeTargetTime %v", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), evse.AttrNextChargeRequiredEnergy); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrNextChargeRequiredEnergy); v != nil {
 		t.Errorf("NextChargeRequiredEnergy %v", v)
 	}
 	if err := srv.SetNominalMainsVoltage(230000); err != nil || srv.NominalMainsVoltage() != 230000 {

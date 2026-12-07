@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/datatype"
@@ -47,7 +49,7 @@ func (l *laterFan) ApplyFanSettings(context.Context, fandef.Patch) error {
 // (packages/node/src/behaviors/fan-control/FanControlServer.ts:13-19).
 func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	held := fandef.State{
 		FanMode: fandef.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4),
 		RockSetting: fandef.RockRockLeftRight, WindSetting: 0, AirflowDirection: fandef.AirflowDirectionForward,
@@ -95,7 +97,7 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 // (Datasource.ts:1476-1481, :1456-1457, :1319 at db021da0).
 func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, tc := range []struct {
 		name    string
 		held    fandef.State

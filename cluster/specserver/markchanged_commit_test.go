@@ -50,7 +50,7 @@ func TestMarkChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 		return nil
 	}
 	v0 := srv.MatterDataVersion()
-	changed, err := srv.MatterWrite(context.Background(), hepa.AttrLastChangedTime, uint32(1000))
+	changed, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint32(1000))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestMarkQuietChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 		}
 		return nil
 	}
-	if _, err := srv.MatterWrite(context.Background(), 0, uint8(5)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, uint8(5)); err != nil {
 		t.Fatal(err)
 	}
 	mu.Lock()

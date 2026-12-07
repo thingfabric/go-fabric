@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -419,7 +421,7 @@ func TestInvokeInFlightAtTheSwapCompletesOnTheOldInstance(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatalf("the On in flight at the swap: %v, want success", err)
 	}
-	if on, _ := srv.MatterRead(context.Background(), onoffdef.AttrOnOff); on != true {
+	if on, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnOff); on != true {
 		t.Errorf("the old instance's OnOff after its On: %v, want true", on)
 	}
 	n, attrs := r.since(ctx, t)

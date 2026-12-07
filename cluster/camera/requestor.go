@@ -395,7 +395,7 @@ func (r *Requestor) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 //
 //nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (r *Requestor) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return r.srv.MatterRead(context.Background(), attrID)
+	return r.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 // readScoped is MatterRead's read by its reader.
@@ -406,7 +406,8 @@ func (r *Requestor) readPlain(attrID datatype.AttributeID) (any, bool) {
 // (createProxy: a fabric-sensitive list is filtered for every read of a
 // remote actor).
 func (r *Requestor) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	_, fabric, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, request := subject.Fabric, !subject.IsInternal()
 	if attrID != wrdef.AttrCurrentSessions || !request {
 		return r.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}
@@ -621,11 +622,12 @@ func (r *Requestor) refuse(ctx context.Context, signal wrdef.Signal, key wrdef.S
 // session are not queued behind it. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:362-389 (#awaitRegistration).
 func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id uint16) (wrdef.SessionKey, error) {
-	_, fabric, remote := im.LookupFabricFilter(ctx)
-	if _, group := im.GroupSubjectFromContext(ctx); !remote || group {
+	subject := contract.SubjectOf(ctx)
+	fabric, remote := subject.Fabric, !subject.IsInternal()
+	if group := contract.SubjectOf(ctx).IsGroup(); !remote || group {
 		return wrdef.SessionKey{}, spec.Errorf(im.StatusFailure, "WebRtcTransportRequestor: %s needs a peer's node session", signal)
 	}
-	node, _ := im.SubjectFromContext(ctx)
+	node := contract.SubjectOf(ctx).NodeID
 	key := wrdef.SessionKey{ID: id, FabricIndex: fabric, PeerNodeID: node}
 	w := &signalWaiter{key: key}
 	r.mu.Lock()

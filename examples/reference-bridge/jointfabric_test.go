@@ -11,6 +11,8 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/jointfabric"
 	jfdsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -136,7 +138,7 @@ func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 		}
 	}
 	invoke := func(cmdID datatype.CommandID, req any) im.StatusCode {
-		_, err := ds.MatterInvoke(im.WithFabricFilter(ctx, true, 1), cmdID, req)
+		_, err := ds.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), cmdID, req)
 		return specserver.StatusOf(err)
 	}
 	if s := invoke(jfdsdef.CmdAddPendingNode, jfdsdef.AddPendingNodeRequest{NodeId: 7, FriendlyName: "member"}); s != im.StatusSuccess {

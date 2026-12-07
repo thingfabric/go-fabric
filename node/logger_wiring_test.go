@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // debugLog records the messages of every level.
@@ -63,11 +65,11 @@ func TestNodeLoggerReachesTheRootClusters(t *testing.T) {
 	}
 	// The two security servers log every command at its entry; an invoke
 	// without a session is refused, but the entry line is written first.
-	_, _ = n.Root().GeneralCommissioning.MatterInvoke(context.Background(), 0x00, map[uint8]any{})
+	_, _ = n.Root().GeneralCommissioning.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, map[uint8]any{})
 	if !log.contains("matter.gencomm.cmd") {
 		t.Error("GeneralCommissioning did not log through node.Config.Logger")
 	}
-	_, _ = n.Root().OperationalCredentials.MatterInvoke(context.Background(), 0x00, map[uint8]any{})
+	_, _ = n.Root().OperationalCredentials.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, map[uint8]any{})
 	if !log.contains("matter.opcreds.cmd") {
 		t.Error("OperationalCredentials did not log through node.Config.Logger")
 	}

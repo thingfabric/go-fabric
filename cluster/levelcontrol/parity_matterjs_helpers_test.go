@@ -117,7 +117,7 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 func (l *nodeLight) invoke(t *testing.T, cmd datatype.CommandID, fields any) {
 	t.Helper()
 	if err := l.dev.Act(func(*node.Node) error {
-		_, err := l.srv.MatterInvoke(context.Background(), cmd, forCommand(cmd, fields))
+		_, err := l.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, forCommand(cmd, fields))
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func (l *nodeLight) advance(n int, d time.Duration) {
 // mireds reads ColorTemperatureMireds.
 func (l *nodeLight) mireds(t *testing.T) uint16 {
 	t.Helper()
-	v, ok := l.color.MatterRead(context.Background(), datatype.AttributeID(colorTemperatureMireds))
+	v, ok := l.color.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(colorTemperatureMireds))
 	m, isU16 := v.(uint16)
 	if !ok || !isU16 {
 		t.Fatalf("ColorTemperatureMireds %v (%T)", v, v)

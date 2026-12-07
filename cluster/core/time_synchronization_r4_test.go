@@ -13,12 +13,11 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 func setTrustedOn(t *testing.T, srv *core.TimeSynchronization, fabric datatype.FabricIndex) error {
 	t.Helper()
-	ctx := im.WithFabricFilter(context.Background(), false, fabric)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric})
 	req := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 0x55, Endpoint: 0})}
 	_, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, req)
 	return err

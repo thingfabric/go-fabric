@@ -321,10 +321,10 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 	if srv.MatterDescribe().ID != def.ID {
 		tb.Errorf("cluster id 0x%04X, want 0x%04X", srv.MatterDescribe().ID, def.ID)
 	}
-	if v, ok := srv.MatterRead(context.Background(), spec.AttrFeatureMap); !ok || v != features {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); !ok || v != features {
 		tb.Errorf("%s: FeatureMap = %v (%v), want 0x%X", def.Name, v, ok, features)
 	}
-	if v, ok := srv.MatterRead(context.Background(), spec.AttrClusterRevision); !ok || v != def.Revision {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok || v != def.Revision {
 		tb.Errorf("%s: ClusterRevision = %v (%v), want %d", def.Name, v, ok, def.Revision)
 	}
 	ctx := spec.Context(def, features)
@@ -458,7 +458,7 @@ func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, a
 // matter.js's AttributeWriteResponse.ts:231-234 at db021da0 answers it.
 func CheckHandWrittenServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster) {
 	tb.Helper()
-	v, _ := srv.MatterRead(context.Background(), spec.AttrFeatureMap)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	features, ok := v.(uint32)
 	if !ok {
 		tb.Fatalf("%s: FeatureMap = %v, want a uint32", def.Name, v)

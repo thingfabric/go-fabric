@@ -82,7 +82,7 @@ func TestTypedSetGetOnChanged(t *testing.T) {
 
 func TestTypedHandleMoveToLevel(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedServer(t)
 	if s.Underlying().(*specserver.Server).Accepts(levelcontroldef.CmdMoveToLevel) {
 		t.Fatal("MoveToLevel accepted before its handler")
@@ -138,7 +138,7 @@ func TestTypedHandleMoveToLevel(t *testing.T) {
 
 func TestTypedOnWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedServer(t)
 	refusal := errors.New("the dimmer is locked")
 	var next []levelcontroldef.State

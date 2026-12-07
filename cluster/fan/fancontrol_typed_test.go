@@ -24,7 +24,7 @@ import (
 // event).
 func TestTypedFanServer(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{st: fandef.State{FanMode: fandef.FanModeLow, PercentSetting: u8(30), PercentCurrent: 30}}
 	srv := newFull(t, d)
 	s := fandef.Wrap(srv)
@@ -115,7 +115,7 @@ func TestTypedFanServer(t *testing.T) {
 // fan-control.element.ts:73, a present one is taken).
 func TestStepRequestForms(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := &stepper{plainDevice: plainDevice{d: &device{}}}
 	srv, err := fan.NewServer(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 	if err != nil {

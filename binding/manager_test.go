@@ -10,11 +10,12 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestDropReasons: every entry the manager cannot use is dropped with
@@ -315,7 +316,7 @@ func TestAttachDetachClose(t *testing.T) {
 	h.topo.setClients(3, 0x0006)
 	h.listen()
 	b := sourcedBinding()
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	a := mattercore.TargetStruct{Node: 100, Endpoint: 2}
 	if _, err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{a}); err != nil {
 		t.Fatal(err)
@@ -381,7 +382,7 @@ func TestReplaceAttachedServer(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
 	h.listen()
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	first, second := sourcedBinding(), sourcedBinding()
 	if _, err := first.MatterWrite(ctx, 0, []mattercore.TargetStruct{{Node: 100, Endpoint: 2}}); err != nil {
 		t.Fatal(err)

@@ -69,7 +69,7 @@ func TestSetInAWriteWindowIsToldAfterTheAdvance(t *testing.T) {
 			mu.Unlock()
 		}
 	})
-	if _, err := srv.MatterWrite(context.Background(), hepa.AttrLastChangedTime, uint64(1000)); err == nil || !strings.Contains(err.Error(), "refused") {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000)); err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Fatalf("write: %v, want the Sink's refusal", err)
 	}
 	if setErr != nil {

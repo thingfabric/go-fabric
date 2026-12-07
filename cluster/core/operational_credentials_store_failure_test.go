@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -111,7 +113,7 @@ func TestUpdateNOCStoreFailureIsFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, rootPriv, fabricIndex := commissionTestFabric(ctx, t, oc)
-			fabCtx := im.WithFabricFilter(ctx, true, fabricIndex)
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+1)
 			before, err := st.fakeStore.GetFabric(ctx, fabricIndex)
 			if err != nil {
@@ -150,7 +152,7 @@ func TestSignVIDVerificationRequestStoreFailureIsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, fabricIndex := commissionTestFabric(ctx, t, oc)
-	sctx := core.WithInvokeAttestationChallenge(im.WithFabricFilter(ctx, true, fabricIndex), make([]byte, 16))
+	sctx := core.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), make([]byte, 16))
 	challenge := make([]byte, 32)
 	st.failGetFabric.Store(true)
 	resp, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: challenge})

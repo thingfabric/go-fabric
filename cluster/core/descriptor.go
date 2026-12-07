@@ -71,9 +71,9 @@ type Descriptor struct {
 // every cluster's Datasource carries a version that advances when its
 // state changes (Datasource.ts).
 func (d *Descriptor) MatterDataVersion() datatype.DataVersion {
-	deviceTypes, _ := d.MatterRead(context.Background(), descriptorAttrDeviceTypeList)
-	server, _ := d.MatterRead(context.Background(), descriptorAttrServerList)
-	parts, _ := d.MatterRead(context.Background(), descriptorAttrPartsList)
+	deviceTypes, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptorAttrDeviceTypeList)
+	server, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptorAttrServerList)
+	parts, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptorAttrPartsList)
 	lists := fmt.Sprint(deviceTypes, server, parts, d.tagListDigest())
 	d.versionMu.Lock()
 	defer d.versionMu.Unlock()

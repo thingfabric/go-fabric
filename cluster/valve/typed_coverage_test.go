@@ -76,7 +76,7 @@ func TestSetAttributesRefusesEveryValue(t *testing.T) {
 func TestHandleReplacesTheCommands(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	host := fullyObservedHost()
 	srv := valve.NewServer(valve.Config{Source: host})
 	calls := 0
@@ -142,7 +142,7 @@ func TestEmitReachesTheEmitterOfADeclaredEvent(t *testing.T) {
 func TestSetBeforeWriteVetoesTheDefaultOpenDurationWrite(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	host := fullyObservedHost()
 	srv := valve.NewServer(valve.Config{Source: host})
 	veto := errors.New("vetoed")
@@ -168,7 +168,7 @@ func TestSetBeforeWriteVetoesTheDefaultOpenDurationWrite(t *testing.T) {
 func TestWriteNeedsAWorkingPort(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	none := valve.NewServer(valve.Config{})
 	before := none.MatterDataVersion()
 	if _, err := none.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(90)); err == nil || !strings.Contains(err.Error(), "no host port") {
@@ -191,7 +191,7 @@ func TestCommandsNeedAPort(t *testing.T) {
 
 	srv := valve.NewServer(valve.Config{})
 	for _, cmd := range []datatype.CommandID{valvedef.CmdOpen, valvedef.CmdClose} {
-		if _, err := srv.MatterInvoke(context.Background(), cmd, nil); err == nil || !strings.Contains(err.Error(), "no host port") {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, nil); err == nil || !strings.Contains(err.Error(), "no host port") {
 			t.Errorf("command 0x%02X without a port = %v", cmd, err)
 		}
 	}
@@ -206,7 +206,7 @@ func TestNoPortReadsNull(t *testing.T) {
 		valvedef.AttrOpenDuration, valvedef.AttrDefaultOpenDuration, valvedef.AttrRemainingDuration,
 		valvedef.AttrCurrentState, valvedef.AttrTargetState,
 	} {
-		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != nil {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != nil {
 			t.Errorf("MatterRead(0x%04X) = %v, %v; want null", id, v, ok)
 		}
 	}
@@ -220,7 +220,7 @@ func TestNoPortReadsNull(t *testing.T) {
 func TestOpenReadsTheTagMapsDurations(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, tc := range []struct {
 		name string
 		in   any
@@ -295,7 +295,7 @@ func TestCommandAdvancesTheDataVersion(t *testing.T) {
 
 	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
 	before := srv.MatterDataVersion()
-	if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdClose, nil); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdClose, nil); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == before {
@@ -352,7 +352,7 @@ func TestOpenWithAnUnservedTargetLevelNamesTheConstraint(t *testing.T) {
 	t.Parallel()
 	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
 	level := uint8(50)
-	_, err := srv.MatterInvoke(context.Background(), valvedef.CmdOpen, valvedef.OpenRequest{TargetLevel: &level})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, valvedef.OpenRequest{TargetLevel: &level})
 	if err == nil || statusOf(t, err) != im.StatusConstraintError || !strings.Contains(err.Error(), "TargetLevel") {
 		t.Errorf("Open TargetLevel without LVL = %v, want a CONSTRAINT_ERROR naming TargetLevel", err)
 	}

@@ -73,7 +73,7 @@ func TestWrite_ConcreteReadOnlyAttributeRejected(t *testing.T) {
 	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0000), im.AttributeValue{Value: true})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0000), im.AttributeValue{Value: true})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -94,7 +94,7 @@ func TestWrite_ConcreteWritableAttributeProceeds(t *testing.T) {
 	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x4001), im.AttributeValue{Value: uint16(5)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x4001), im.AttributeValue{Value: uint16(5)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -125,7 +125,7 @@ func TestWrite_WildcardSkipsReadOnlyAttribute(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: false, // wildcard attribute
 	}
-	results := d.Write(context.Background(), path, im.AttributeValue{Value: uint16(1)})
+	results := d.Write(context.Background(), contract.InternalSubject(), path, im.AttributeValue{Value: uint16(1)})
 
 	// The read-only attr is skipped silently: no result entry for it.
 	for _, r := range results {
@@ -169,7 +169,7 @@ func TestWrite_WildcardEndpointSkipsReadOnlyAttributeSilently(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: true,
 	}
-	results := d.Write(context.Background(), path, im.AttributeValue{Value: true})
+	results := d.Write(context.Background(), contract.InternalSubject(), path, im.AttributeValue{Value: true})
 
 	if len(results) != 0 {
 		t.Errorf("wildcard-endpoint write to a read-only attribute produced %d status(es) %+v; matter.js skips silently", len(results), results)
@@ -190,7 +190,7 @@ func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {
 	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000}}
 	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x4001), im.AttributeValue{Value: uint16(5)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x4001), im.AttributeValue{Value: uint16(5)})
 	if len(results) != 1 || results[0].Status != im.StatusUnsupportedAttribute {
 		t.Fatalf("results = %+v, want one UNSUPPORTED_ATTRIBUTE", results)
 	}
@@ -211,7 +211,7 @@ func TestWrite_GlobalAttributesAreNeverWritable(t *testing.T) {
 	ep := &Endpoint{ID: 4, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	for _, attr := range []uint32{0xFFF8, 0xFFF9, 0xFFFA, 0xFFFB, 0xFFFC, 0xFFFD} {
-		results := d.Write(context.Background(), concreteAttrPath(4, 0x0081, datatype.AttributeID(attr)), im.AttributeValue{Value: uint16(1)})
+		results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(4, 0x0081, datatype.AttributeID(attr)), im.AttributeValue{Value: uint16(1)})
 		if len(results) != 1 || results[0].Status != im.StatusUnsupportedWrite {
 			t.Errorf("write 0x%04X: %+v, want one UNSUPPORTED_WRITE", attr, results)
 		}
@@ -276,14 +276,14 @@ func TestWrite_ListAppendAppendsToTheCurrentList(t *testing.T) {
 	path := concreteAttrPath(3, srv.MatterDescribe().ID, 0)
 	path.HasListIndex, path.ListAppend = true, true
 
-	res := d.Write(context.Background(), path, im.AttributeValue{Value: []uint16{7}})
+	res := d.Write(context.Background(), contract.InternalSubject(), path, im.AttributeValue{Value: []uint16{7}})
 	if len(res) != 1 || res[0].Status != im.StatusSuccess {
 		t.Fatalf("append: %+v", res)
 	}
 	if !slices.Equal(srv.list, []uint16{1, 7}) {
 		t.Fatalf("list after append = %v, want [1 7]", srv.list)
 	}
-	res = d.Write(context.Background(), path, im.AttributeValue{Value: []string{"x"}})
+	res = d.Write(context.Background(), contract.InternalSubject(), path, im.AttributeValue{Value: []string{"x"}})
 	if len(res) != 1 || res[0].Status != im.StatusConstraintError {
 		t.Fatalf("append of a mistyped element: %+v, want CONSTRAINT_ERROR", res)
 	}
@@ -306,11 +306,11 @@ func TestWrite_GroupListAppendOnEveryMemberEndpoint(t *testing.T) {
 		&Endpoint{ID: 3, Source: gateSource{srvs: []contract.ClusterServer{b}}},
 	))
 	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{groupEntry(1, store.PrivilegeManage, nil, nil)}})
-	gctx := im.WithGroupSubject(im.WithFabricFilter(context.Background(), true, 1), im.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2, 3}})
+	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2, 3}}, FabricFiltered: true})
 	replace := im.ConcreteAttributePath{Cluster: datatype.ClusterID(cl), Attribute: datatype.AttributeID(listAttr), HasCluster: true, HasAttribute: true}
 	add := replace
 	add.HasListIndex, add.ListAppend = true, true
-	st := im.HandleGroupWriteRequest(gctx, d, im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{
+	st := im.HandleGroupWriteRequest(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{
 		{Path: replace, Value: im.AttributeValue{Value: []uint16{}}},
 		{Path: add, Value: im.AttributeValue{Value: []uint16{7}}},
 		{Path: add, Value: im.AttributeValue{Value: []uint16{8}}},

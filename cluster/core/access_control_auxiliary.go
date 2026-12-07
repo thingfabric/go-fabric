@@ -66,7 +66,7 @@ func (a *AccessControl) registerAuxiliaryProvider(ctx context.Context, src Auxil
 		// under the context of the command that runs the reload, and that
 		// command's node is no administrator of the changed fabric (review
 		// II, R2-P7-acl-01).
-		if _, f, request := im.LookupFabricFilter(changeCtx); batched && request && f == fabric {
+		if s := contract.SubjectOf(changeCtx); batched && !s.IsInternal() && s.Fabric == fabric {
 			if a.auxDeferred == nil {
 				a.auxDeferred = make(map[datatype.FabricIndex]context.Context)
 			}
@@ -236,7 +236,7 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	}
 	var accessing datatype.FabricIndex
 	if actor != nil {
-		_, accessing = im.FabricFilterFromContext(actor)
+		accessing = contract.SubjectOf(actor).Fabric
 	}
 	for _, fabric := range changed {
 		if !slices.Contains(known, fabric) {
@@ -285,7 +285,8 @@ func requestFabricOf(actor context.Context) (datatype.FabricIndex, bool) {
 	if actor == nil {
 		return 0, false
 	}
-	_, f, request := im.LookupFabricFilter(actor)
+	subject := contract.SubjectOf(actor)
+	f, request := subject.Fabric, !subject.IsInternal()
 	return f, request && f != 0
 }
 
@@ -356,10 +357,10 @@ func unionKeys(a, b map[datatype.FabricIndex][]store.ACLEntry) map[datatype.Fabr
 // subject of the CASE session is the node that acted, which this module
 // can name without persisting the fabric's CaseAdminSubject.
 func adminNodeIDOf(ctx context.Context) *datatype.NodeID {
-	if im.IsPASEFromContext(ctx) {
+	if contract.SubjectOf(ctx).IsPASE() {
 		return nil
 	}
-	nodeID, _ := im.SubjectFromContext(ctx)
+	nodeID := contract.SubjectOf(ctx).NodeID
 	if nodeID == 0 {
 		return nil
 	}

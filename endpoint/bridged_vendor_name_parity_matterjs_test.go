@@ -37,12 +37,12 @@ func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {
 		}
 		d := endpoint.NewTopologyDispatcher(topo)
 		ep := topo.Bridged()[0].ID
-		list := d.Read(context.Background(), im.ConcreteAttributePath{
+		list := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 			Endpoint: ep, Cluster: 0x0039, Attribute: 0xFFFB,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		})
 		ids, _ := idvalue.Plain(list[0].Value.Value).([]uint32)
-		res := d.Read(context.Background(), im.ConcreteAttributePath{
+		res := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 			Endpoint: ep, Cluster: 0x0039, Attribute: 0x0001,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		})

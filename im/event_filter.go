@@ -4,7 +4,6 @@
 package im
 
 import (
-	"context"
 	"errors"
 	"fmt"
 
@@ -17,16 +16,6 @@ import (
 // Returns (0, false) when no filter covers the (endpoint, cluster).
 func matchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) (datatype.DataVersion, bool) {
 	return MatchDataVersionFilter(filters, endpoint, cluster)
-}
-
-// dataVersionFiltersForContext is [DataVersionFiltersFor] for the local
-// node id ctx carries ([WithLocalNodeID]); without one a filter's node is
-// not looked at.
-func dataVersionFiltersForContext(ctx context.Context, filters []DataVersionFilter) []DataVersionFilter {
-	if localNodeID, ok := LocalNodeIDFromContext(ctx); ok {
-		return DataVersionFiltersFor(filters, localNodeID)
-	}
-	return filters
 }
 
 // MatchDataVersionFilter is the exported form of [matchDataVersionFilter]

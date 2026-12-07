@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -87,30 +89,30 @@ func TestWildcardInvokeSkipsTimedCommandWithoutTimedRequest(t *testing.T) {
 			return &timedWildcardDispatcher{timedCmd: &ConcreteCommandPath{Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(toggle)}}
 		}},
 	}
-	session := WithSubject(WithFabricFilter(context.Background(), false, 1), 0x77, nil)
+	session := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	for _, tc := range cases {
 		t.Run(tc.name+"/untimed", func(t *testing.T) {
 			t.Parallel()
-			ctx := WithTimedInteraction(session, false)
+			ctx := contract.WithSubject(session, func() contract.Subject { s := contract.SubjectOf(session); s.Timed = false; return s }())
 			d := tc.d()
 			req := InvokeRequest{Invokes: []CommandInvocation{tc.cmd}}
-			if got := DispatchEndpoints(ctx, d, req); len(got) != 0 {
+			if got := DispatchEndpoints(ctx, d, contract.SubjectOf(ctx), req); len(got) != 0 {
 				t.Errorf("DispatchEndpoints = %v, want none outside a timed interaction", got)
 			}
-			resp := HandleInvokeRequest(ctx, d, req)
+			resp := HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), req)
 			if len(resp.Responses) != 0 || len(d.ran()) != 0 {
 				t.Errorf("answered %+v and ran on %v, want no entry and no endpoint", resp.Responses, d.ran())
 			}
 		})
 		t.Run(tc.name+"/timed", func(t *testing.T) {
 			t.Parallel()
-			ctx := WithTimedInteraction(session, true)
+			ctx := contract.WithSubject(session, func() contract.Subject { s := contract.SubjectOf(session); s.Timed = true; return s }())
 			d := tc.d()
 			req := InvokeRequest{Invokes: []CommandInvocation{tc.cmd}}
-			if got := DispatchEndpoints(ctx, d, req); len(got) != 2 || !got[2] || !got[3] {
+			if got := DispatchEndpoints(ctx, d, contract.SubjectOf(ctx), req); len(got) != 2 || !got[2] || !got[3] {
 				t.Errorf("DispatchEndpoints = %v, want {2, 3}", got)
 			}
-			HandleInvokeRequest(ctx, d, req)
+			HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), req)
 			var eps []datatype.EndpointNumber
 			for _, p := range d.ran() {
 				eps = append(eps, p.Endpoint)

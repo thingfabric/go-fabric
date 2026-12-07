@@ -20,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -71,7 +73,7 @@ func TestChipSuggestionsAttributesAndAddRemoveCommands(t *testing.T) {
 	changes := recordChanges(srv)
 
 	// :180-183
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrMaxThermostatSuggestions); v != uint8(5) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrMaxThermostatSuggestions); v != uint8(5) {
 		t.Errorf("MaxThermostatSuggestions %v, want 5", v)
 	}
 	// 1. :185-192, no synced clock.
@@ -127,8 +129,8 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	t.Parallel()
 	clk := newSuggestClock()
 	srv := newTSUGGEST(t, tsuggestConfig(clk))
-	ctx := context.Background()
-	if v, _ := srv.MatterRead(context.Background(), 0xFFFC); v.(uint32)&thermo.ThermostatFeatureTSUGGEST == 0 { // 2a
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&thermo.ThermostatFeatureTSUGGEST == 0 { // 2a
 		t.Fatal("FeatureMap without ThermostatSuggestions")
 	}
 
@@ -156,7 +158,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	}
 	// The thermostat took the preset's heating setpoint, as
 	// SetActivePresetRequest does.
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrOccupiedHeatingSetpoint); v != int16(2200) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint); v != int16(2200) {
 		t.Errorf("step 6a: OccupiedHeatingSetpoint %v, want the preset's 2200", v)
 	}
 	// 6b

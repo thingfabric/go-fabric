@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
@@ -144,7 +146,7 @@ func TestDeclareOverTheWire(t *testing.T) {
 // cluster the type allows opts the endpoint in.
 func TestDeclareOnAnyServer(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, err := specserver.New(onoffdef.Definition, specserver.Selection{Features: uint32(onoffdef.FeatureLighting)}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)

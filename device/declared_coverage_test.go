@@ -125,7 +125,7 @@ func TestServiceAreaStartsInTheDeclaredArea(t *testing.T) {
 		if current == uint32(7) {
 			want = uint32(7)
 		}
-		if v, _ := srv.MatterRead(context.Background(), sadef.AttrCurrentArea); v != want {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sadef.AttrCurrentArea); v != want {
 			t.Errorf("CurrentArea %v: the server reads %v, want %v", current, v, want)
 		}
 	}
@@ -147,7 +147,7 @@ func TestMicrowaveModeStartsInTheDeclaredMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), mwomdef.AttrCurrentMode); v != uint8(1) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mwomdef.AttrCurrentMode); v != uint8(1) {
 		t.Errorf("CurrentMode %v, want 1", v)
 	}
 }
@@ -257,10 +257,10 @@ func TestOperationalStateStartsFromTheDeclaration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalState); v != uint8(opdef.OperationalStateRunning) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState); v != uint8(opdef.OperationalStateRunning) {
 		t.Errorf("OperationalState %v", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrCurrentPhase); v != uint8(1) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCurrentPhase); v != uint8(1) {
 		t.Errorf("CurrentPhase %v", v)
 	}
 

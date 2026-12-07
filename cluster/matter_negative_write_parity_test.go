@@ -29,6 +29,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
@@ -620,7 +622,7 @@ func TestNegativeWriteParity(t *testing.T) {
 		},
 	}
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -727,7 +729,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
 				srv := newWindowCoveringServer()
-				if _, err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(0x04)); err != nil {
+				if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrMode, uint8(0x04)); err != nil {
 					panic(err)
 				}
 				return srv
@@ -788,7 +790,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 		},
 	}
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -821,10 +823,10 @@ func TestPositiveWriteControl(t *testing.T) {
 		t.Parallel()
 		// maxHeat = 3000; write exactly 3000 → must succeed.
 		srv := newHeatOnlyServer()
-		if _, err := srv.MatterWrite(context.Background(), 0x0012, int16(3000)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012, int16(3000)); err != nil {
 			t.Fatalf("write at maxHeat boundary: %v", err)
 		}
-		v, ok := srv.MatterRead(context.Background(), 0x0012)
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 		if !ok {
 			t.Fatal("OccupiedHeatingSetpoint read after boundary write: ok=false")
 		}
@@ -836,7 +838,7 @@ func TestPositiveWriteControl(t *testing.T) {
 	t.Run("BooleanStateConfiguration/CurrentSensitivityLevel == SupportedSensitivityLevels - 1 accepted", func(t *testing.T) {
 		t.Parallel()
 		// "max supportedSensitivityLevels - 1" with 3 levels admits 2.
-		if _, err := newSensitivityServer().MatterWrite(context.Background(), boolcfgdef.AttrCurrentSensitivityLevel, uint64(2)); err != nil {
+		if _, err := newSensitivityServer().MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), boolcfgdef.AttrCurrentSensitivityLevel, uint64(2)); err != nil {
 			t.Fatalf("write at the computed bound: %v", err)
 		}
 	})
@@ -845,10 +847,10 @@ func TestPositiveWriteControl(t *testing.T) {
 		t.Parallel()
 		// Mode constraint max 15; write exactly 15 → must succeed.
 		srv := newWindowCoveringServer()
-		if _, err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(15)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrMode, uint8(15)); err != nil {
 			t.Fatalf("write Mode=15 (boundary): %v", err)
 		}
-		v, ok := srv.MatterRead(context.Background(), wcdef.AttrMode)
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrMode)
 		if !ok {
 			t.Fatal("Mode read after boundary write: ok=false")
 		}
@@ -868,13 +870,13 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 	t.Run("FanControl/PercentSetting == 100 and SpeedSetting == SpeedMax accepted", func(t *testing.T) {
 		t.Parallel()
 		srv := newFanServer()
-		if _, err := srv.MatterWrite(context.Background(), fandef.AttrPercentSetting, uint64(100)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrPercentSetting, uint64(100)); err != nil {
 			t.Fatalf("PercentSetting 100: %v", err)
 		}
-		if _, err := srv.MatterWrite(context.Background(), fandef.AttrSpeedSetting, uint64(4)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrSpeedSetting, uint64(4)); err != nil {
 			t.Fatalf("SpeedSetting 4 (SpeedMax): %v", err)
 		}
-		if v, _ := srv.MatterRead(context.Background(), fandef.AttrPercentSetting); v != uint8(100) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrPercentSetting); v != uint8(100) {
 			t.Errorf("PercentSetting after SpeedSetting=SpeedMax = %v, want 100 (speed rule)", v)
 		}
 	})
@@ -882,13 +884,13 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 	t.Run("PumpConfigurationAndControl/ControlMode == ConstantPressure and LifetimeRunningHours == 0xFFFFFE accepted", func(t *testing.T) {
 		t.Parallel()
 		srv := newPumpServer()
-		if _, err := srv.MatterWrite(context.Background(), pumpdef.AttrControlMode, uint64(pumpdef.ControlModeConstantPressure)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrControlMode, uint64(pumpdef.ControlModeConstantPressure)); err != nil {
 			t.Fatalf("ControlMode ConstantPressure: %v", err)
 		}
-		if _, err := srv.MatterWrite(context.Background(), pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil {
 			t.Fatalf("LifetimeRunningHours 0xFFFFFE: %v", err)
 		}
-		if v, _ := srv.MatterRead(context.Background(), pumpdef.AttrLifetimeRunningHours); v != uint32(0xFFFFFE) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrLifetimeRunningHours); v != uint32(0xFFFFFE) {
 			t.Errorf("LifetimeRunningHours = %v", v)
 		}
 	})
@@ -896,10 +898,10 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 	t.Run("SmokeCoAlarm/SmokeSensitivityLevel == Low(2) accepted", func(t *testing.T) {
 		t.Parallel()
 		srv := newSmokeAlarmServer()
-		if _, err := srv.MatterWrite(context.Background(), smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
 			t.Fatalf("write Low: %v", err)
 		}
-		if v, _ := srv.MatterRead(context.Background(), smokedef.AttrSmokeSensitivityLevel); v != uint8(smokedef.SensitivityLow) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.AttrSmokeSensitivityLevel); v != uint8(smokedef.SensitivityLow) {
 			t.Errorf("SmokeSensitivityLevel = %v, want 2", v)
 		}
 	})
@@ -913,18 +915,18 @@ func TestPositiveInvokeControl(t *testing.T) {
 	t.Run("DishwasherMode/ChangeToMode Heavy answered Success", func(t *testing.T) {
 		t.Parallel()
 		srv := newDishwasherModeServer()
-		resp, err := srv.MatterInvoke(context.Background(), rvcrundef.CmdChangeToMode, dishdef.ChangeToModeRequest{NewMode: 1})
+		resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrundef.CmdChangeToMode, dishdef.ChangeToModeRequest{NewMode: 1})
 		if err != nil || resp.(dishdef.ChangeToModeResponse).Status != 0 {
 			t.Fatalf("ChangeToMode 1: %+v, %v", resp, err)
 		}
-		if v, _ := srv.MatterRead(context.Background(), rvcrundef.AttrCurrentMode); v != uint8(1) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrundef.AttrCurrentMode); v != uint8(1) {
 			t.Errorf("CurrentMode = %v", v)
 		}
 	})
 
 	t.Run("RvcOperationalState/GoHome while Running answered NoError", func(t *testing.T) {
 		t.Parallel()
-		resp, err := newOpStateServer(true).MatterInvoke(context.Background(), rvcopdef.CmdGoHome, nil)
+		resp, err := newOpStateServer(true).MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcopdef.CmdGoHome, nil)
 		if err != nil {
 			t.Fatalf("GoHome: %v", err)
 		}
@@ -945,7 +947,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GoToLiftPercentage(10000) boundary: %v", err)
 		}
-		v, ok := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths)
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionLiftPercent100ths)
 		if !ok {
 			t.Fatal("CurrentPositionLiftPercent100ths read after invoke: ok=false")
 		}

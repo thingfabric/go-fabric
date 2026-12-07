@@ -22,7 +22,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -135,13 +134,13 @@ func TestRemoveFabricDropsTheExtensionEntry(t *testing.T) {
 	fi := c.FabricIndex()
 	ac := n.Root().AccessControl
 	data := []byte{0x17, 0x18} // an anonymous list, then its end
-	if _, err := ac.MatterWrite(im.WithFabricFilter(ctx, true, fi), 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
+	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fi, FabricFiltered: true}), 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
 		t.Fatalf("write Extension: %v", err)
 	}
 	if err := n.RemoveFabric(ctx, fi); err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
-	v, _ := ac.MatterRead(im.WithFabricFilter(ctx, false, fi+1), 0x0001)
+	v, _ := ac.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fi + 1}), 0x0001)
 	if got, _ := v.([]core.AccessControlExtensionEntry); len(got) != 0 {
 		t.Errorf("unfiltered Extension after RemoveFabric(%d) = %+v, want none", fi, got)
 	}

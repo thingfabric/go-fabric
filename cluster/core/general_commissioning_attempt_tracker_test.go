@@ -9,11 +9,12 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // trackerLog records the attempt tracker's calls and the closer's, in order.
@@ -75,7 +76,7 @@ func armOver(ctx context.Context, t *testing.T, gc *core.GeneralCommissioning, e
 // reaches the session closer, and the server's Close.
 func TestGeneralCommissioning_FailSafeAttemptTracker(t *testing.T) {
 	t.Parallel()
-	pase := im.WithAuthModePASE(context.Background())
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
@@ -126,7 +127,7 @@ func TestGeneralCommissioning_FailSafeAttemptTracker(t *testing.T) {
 		t.Parallel()
 		gc, log := newTrackedGC(t)
 		gc.SetIsCommissioningWindowOpen(func() bool { return true })
-		resp, err := gc.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+		resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		if err != nil {
 			t.Fatal(err)
 		}

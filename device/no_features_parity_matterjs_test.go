@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/device"
@@ -29,14 +31,14 @@ func TestDeclareSelectsNoFeatureParityMatterJS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm, _ := d.BooleanState().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap); fm != uint32(booleanstatedef.FeatureChangeEvent) {
+	if fm, _ := d.BooleanState().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(booleanstatedef.FeatureChangeEvent) {
 		t.Fatalf("default FeatureMap %v, want ChangeEvent: the case needs a default-enabled feature", fm)
 	}
 	d, err = device.NewContactSensor(context.Background(), opts("none"), booleanstatedef.Declare{NoFeatures: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm, _ := d.BooleanState().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap); fm != uint32(0) {
+	if fm, _ := d.BooleanState().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(0) {
 		t.Errorf("NoFeatures: FeatureMap %v, want 0", fm)
 	}
 	_, err = device.NewContactSensor(context.Background(), opts("both"), booleanstatedef.Declare{NoFeatures: true, Features: booleanstatedef.FeatureChangeEvent})

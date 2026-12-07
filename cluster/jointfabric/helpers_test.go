@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 
 	"thingfabric.dev/go-fabric/client/jcm"
@@ -21,7 +23,6 @@ import (
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -227,7 +228,7 @@ func (p *fakePort) IcacCsr(context.Context) ([]byte, error) { return p.csr, p.er
 
 // caseCtx is an invoke over CASE on the fabric.
 func caseCtx(ctx context.Context, fabricIndex datatype.FabricIndex) context.Context {
-	return im.WithSubject(im.WithFabricFilter(ctx, true, fabricIndex), 0x77, nil)
+	return contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, NodeID: 0x77, FabricFiltered: true})
 }
 
 // adminFixture is an Administrator on a node with fabric f, its window

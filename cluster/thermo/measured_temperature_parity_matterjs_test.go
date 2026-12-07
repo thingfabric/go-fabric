@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 )
@@ -22,14 +24,14 @@ import (
 func TestParityMatterJS_MeasuredTemperatureIsCalibrated(t *testing.T) {
 	t.Parallel()
 	read := func(srv *thermo.ThermostatServer) any {
-		v, ok := srv.MatterRead(context.Background(), tdef.AttrLocalTemperature)
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperature)
 		if !ok {
 			t.Fatal("LocalTemperature not served")
 		}
 		return v
 	}
 	srv := mustNew(t, thermo.DefaultThermostatConfig())
-	if _, err := srv.MatterWrite(context.Background(), tdef.AttrLocalTemperatureCalibration, int8(-5)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperatureCalibration, int8(-5)); err != nil {
 		t.Fatal(err)
 	}
 	m := int16(2150)

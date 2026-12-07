@@ -237,7 +237,7 @@ func answersRead(ctx context.Context, srv contract.ClusterServer, def *spec.Clus
 			return true
 		}
 	}
-	_, ok := srv.MatterRead(ctx, attr)
+	_, ok := srv.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), attr)
 	return ok
 }
 

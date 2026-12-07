@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -75,7 +77,7 @@ func wireRead(t *testing.T, topo *endpoint.Topology, id uint16) map[uint32]surfa
 	t.Helper()
 	d := endpoint.NewTopologyDispatcher(topo)
 	out := map[uint32]surface.Cluster{}
-	for _, r := range d.Read(context.Background(), im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(id), HasEndpoint: true}) {
+	for _, r := range d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(id), HasEndpoint: true}) {
 		if r.Status != im.StatusSuccess {
 			continue
 		}
@@ -450,7 +452,7 @@ func TestSurfaceNumberOnceAssembled(t *testing.T) {
 
 func featureMapOf(t *testing.T, d *Device) uint32 {
 	t.Helper()
-	v, ok := d.Server(datatype.ClusterID(onOffID)).MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
+	v, ok := d.Server(datatype.ClusterID(onOffID)).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
 	if !ok {
 		t.Fatal("no FeatureMap")
 	}
@@ -558,7 +560,7 @@ func TestEveryKitServerListsItsCommandsAscending(t *testing.T) {
 	d := endpoint.NewTopologyDispatcher(topo)
 	lists := 0
 	for _, ep := range topo.Bridged() {
-		for _, r := range d.Read(context.Background(), im.ConcreteAttributePath{Endpoint: ep.ID, HasEndpoint: true}) {
+		for _, r := range d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: ep.ID, HasEndpoint: true}) {
 			if r.Status != im.StatusSuccess || (r.Path.Attribute != cluster.AttrGlobalAcceptedCommandList && r.Path.Attribute != cluster.AttrGlobalGeneratedCommandList) {
 				continue
 			}

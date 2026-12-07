@@ -146,7 +146,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		display = *cfg.TemperatureDisplayMode
 	case cfg.UnitLocalization != nil:
 		// matter.js ThermostatUserInterfaceConfigurationServer.ts:20-24.
-		if v, ok := cfg.UnitLocalization.MatterRead(context.Background(), unitdef.AttrTemperatureUnit); ok && v == any(uint8(unitdef.TempUnitFahrenheit)) {
+		if v, ok := cfg.UnitLocalization.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), unitdef.AttrTemperatureUnit); ok && v == any(uint8(unitdef.TempUnitFahrenheit)) {
 			display = tsuic.TemperatureDisplayModeFahrenheit
 		}
 	}

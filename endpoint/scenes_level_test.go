@@ -71,14 +71,14 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	if !level.MatterInvalidatesScenes() {
 		t.Fatal("the LevelControl server has no scenes port after the mount")
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	valid := func() bool {
 		v, _ := scenes.MatterRead(ctx, 0x0002)
 		si, _ := v.([]mattercore.SceneInfoStruct)
 		return len(si) == 1 && si[0].SceneValid
 	}
 	currentLevel := func() any {
-		v, _ := level.MatterRead(context.Background(), lvldef.AttrCurrentLevel)
+		v, _ := level.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel)
 		return v
 	}
 	invoke := func(cmd datatype.CommandID) {
@@ -87,7 +87,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 		if cmd == lvldef.CmdMoveToLevelWithOnOff {
 			req = lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: spec.ValueOf(uint16(0))}
 		}
-		res := d.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: true, Cluster: 0x0008, Command: cmd}, req)
+		res := d.Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: true, Cluster: 0x0008, Command: cmd}, req)
 		if res.Status != im.StatusSuccess {
 			t.Fatalf("command 0x%02X: status 0x%02X", cmd, uint8(res.Status))
 		}

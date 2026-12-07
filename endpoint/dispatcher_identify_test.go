@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -47,12 +49,12 @@ func TestInvoke_IdentifyTimeSurvivesToTheNextDispatch(t *testing.T) {
 	ctx := context.Background()
 	d := NewTopologyDispatcher(makeTopology(makeIdentifiableEndpoint(2)))
 
-	res := d.Invoke(ctx, concreteCmdPath(2, identifyCluster, identifyCmd), identifyTestValue)
+	res := d.Invoke(ctx, contract.InternalSubject(), concreteCmdPath(2, identifyCluster, identifyCmd), identifyTestValue)
 	if res.Status != im.StatusSuccess {
 		t.Fatalf("Invoke(Identify) status = %v, want StatusSuccess", res.Status)
 	}
 
-	results := d.Read(ctx, concreteAttrPath(2, identifyCluster, identifyTimeAttr))
+	results := d.Read(ctx, contract.InternalSubject(), concreteAttrPath(2, identifyCluster, identifyTimeAttr))
 	if len(results) != 1 {
 		t.Fatalf("Read(IdentifyTime): want 1 result, got %d", len(results))
 	}
@@ -74,12 +76,12 @@ func TestWrite_IdentifyTimeSurvivesToTheNextDispatch(t *testing.T) {
 	ctx := context.Background()
 	d := NewTopologyDispatcher(makeTopology(makeIdentifiableEndpoint(2)))
 
-	writes := d.Write(ctx, concreteAttrPath(2, identifyCluster, identifyTimeAttr), im.AttributeValue{Value: identifyTestValue})
+	writes := d.Write(ctx, contract.InternalSubject(), concreteAttrPath(2, identifyCluster, identifyTimeAttr), im.AttributeValue{Value: identifyTestValue})
 	if len(writes) != 1 || writes[0].Status != im.StatusSuccess {
 		t.Fatalf("Write(IdentifyTime) = %+v, want one StatusSuccess", writes)
 	}
 
-	results := d.Read(ctx, concreteAttrPath(2, identifyCluster, identifyTimeAttr))
+	results := d.Read(ctx, contract.InternalSubject(), concreteAttrPath(2, identifyCluster, identifyTimeAttr))
 	if len(results) != 1 {
 		t.Fatalf("Read(IdentifyTime): want 1 result, got %d", len(results))
 	}

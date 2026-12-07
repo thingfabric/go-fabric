@@ -31,7 +31,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -71,10 +70,14 @@ func newAttemptRig(t *testing.T, b *Bridge) *attemptRig {
 }
 
 // paseCtx is the context of a command over the PASE session.
-func paseCtx() context.Context { return im.WithAuthModePASE(context.Background()) }
+func paseCtx() context.Context {
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+}
 
 // caseCtx is the context of a command over a CASE session of fabric 1.
-func caseCtx() context.Context { return im.WithFabricFilter(context.Background(), true, 1) }
+func caseCtx() context.Context {
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+}
 
 // arm invokes ArmFailSafe(expiry) on ctx and returns its error code.
 func (r *attemptRig) arm(ctx context.Context, t *testing.T, expiry uint16) uint8 {

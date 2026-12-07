@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -217,9 +219,9 @@ func wrapProviderCommands(p *mattercore.OTAProvider, cmds *updates.ProviderComma
 // requestorOf is the requestor a provider command came from: the
 // session's fabric and subject, which a CASE session carries.
 func requestorOf(ctx context.Context) (mattercore.OTAPeer, bool) {
-	_, fabric := im.FabricFilterFromContext(ctx)
-	nodeID, _ := im.SubjectFromContext(ctx)
-	if fabric == 0 || nodeID == 0 || im.IsPASEFromContext(ctx) {
+	fabric := contract.SubjectOf(ctx).Fabric
+	nodeID := contract.SubjectOf(ctx).NodeID
+	if fabric == 0 || nodeID == 0 || contract.SubjectOf(ctx).IsPASE() {
 		return mattercore.OTAPeer{}, false
 	}
 	return mattercore.OTAPeer{FabricIndex: fabric, NodeID: nodeID}, true

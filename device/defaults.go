@@ -583,7 +583,7 @@ func onOffOf(srv contract.ClusterServer) onOffPort { return onOffPort{srv: srv} 
 
 // OnOff implements [levelcontrol.OnOff] and [light.OnOffState].
 func (p onOffPort) OnOff() bool {
-	v, _ := p.srv.MatterRead(context.Background(), onoffdef.AttrOnOff)
+	v, _ := p.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnOff)
 	on, _ := v.(bool)
 	return on
 }

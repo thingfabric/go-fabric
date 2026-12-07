@@ -65,7 +65,7 @@ func managedCT(on bool) (*light.ColorControlServer, *ctReports, *onOff) {
 	srv.OnAttributeReport(func(change contract.Change) { // the wire's view
 		ids := change.Attributes
 		for _, id := range ids {
-			v, _ := srv.MatterRead(context.Background(), id)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 			r.mu.Lock()
 			switch id {
 			case ccdef.AttrColorTemperatureMireds:
@@ -99,7 +99,7 @@ func ctInvoke(t *testing.T, srv *light.ColorControlServer, cmd datatype.CommandI
 
 func remainingCT(t *testing.T, srv *light.ColorControlServer) uint16 {
 	t.Helper()
-	v, _ := srv.MatterRead(context.Background(), ccdef.AttrRemainingTime)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrRemainingTime)
 	return v.(uint16)
 }
 

@@ -69,7 +69,7 @@ func newAccessControl(t *testing.T) *core.AccessControl {
 
 // writeACL is a convenience wrapper for MatterWrite(ctx, 0x0000, entries).
 func writeACL(ac *core.AccessControl, entries []core.AccessControlEntryStruct) error {
-	_, err := ac.MatterWrite(context.Background(), 0x0000, entries)
+	_, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, entries)
 	return err
 }
 
@@ -289,9 +289,9 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ac := newAccessControl(t)
-			ctx := context.Background()
+			ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 			if tc.fabricIndex != 0 {
-				ctx = im.WithFabricFilter(ctx, false, tc.fabricIndex)
+				ctx = contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: tc.fabricIndex})
 			}
 
 			_, err := ac.MatterWrite(ctx, 0x0000, tc.entries)
@@ -593,9 +593,9 @@ func TestAccessControl_ACLWriteEmitsEntryChanged(t *testing.T) {
 				// position is a change (an identical rewrite emits nothing).
 				newEntries[i].Subjects = []uint64{uint64(100 + i)}
 			}
-			ctx := im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 112233, nil)
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 112233, FabricFiltered: true})
 			if tc.pase {
-				ctx = im.WithAuthModePASE(ctx)
+				ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }())
 			}
 			if _, err := ac.MatterWrite(ctx, 0x0000, newEntries); err != nil {
 				t.Fatalf("MatterWrite: %v", err)
@@ -660,7 +660,7 @@ func TestAccessControl_FabricScopedRead_ReturnsCallerFabricACL(t *testing.T) {
 
 	// Even with currentFabric never set (zero value), a CASE Subscribe
 	// on fabric=2 must produce the fabric-2 ACL entries.
-	ctx := im.WithFabricFilter(context.Background(), true, 2)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 	v, ok := ac.MatterRead(ctx, 0x0000)
 	if !ok {
 		t.Fatal("MatterReadFiltered(ACL): ok=false")
@@ -743,7 +743,7 @@ func TestAccessControl_ACLWrite_FabricFromContext(t *testing.T) {
 		},
 	}
 
-	ctx := im.WithFabricFilter(context.Background(), false, sessionFabric)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: sessionFabric})
 	if _, err := ac.MatterWrite(ctx, 0x0000, entries); err != nil {
 		t.Fatalf("MatterWrite: unexpected error: %v", err)
 	}
@@ -781,7 +781,7 @@ func TestAccessControl_ACLWrite_CtxFabricBeatsCurrentFabric(t *testing.T) {
 	entries := []core.AccessControlEntryStruct{
 		{Privilege: 5, AuthMode: 2, Subjects: []uint64{0xCAFE}, FabricIndex: 0},
 	}
-	ctx := im.WithFabricFilter(context.Background(), false, 4) // current CASE session
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 4}) // current CASE session
 	if _, err := ac.MatterWrite(ctx, 0x0000, entries); err != nil {
 		t.Fatalf("MatterWrite: unexpected error: %v", err)
 	}
@@ -882,7 +882,7 @@ func TestAccessControl_MatterRead_ACL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	v, ok := ac.MatterRead(context.Background(), 0x0000)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(ACL): ok=false, want true")
 	}
@@ -906,7 +906,7 @@ func TestAccessControl_MatterRead_UnknownAttr(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	v, ok := ac.MatterRead(context.Background(), 0xDEAD)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xDEAD)
 	if ok || v != nil {
 		t.Errorf("MatterRead(unknown): got (%v, %v), want (nil, false)", v, ok)
 	}
@@ -920,7 +920,7 @@ func TestAccessControl_MatterRead_ACL_StoreError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	v, ok := ac.MatterRead(context.Background(), 0x0000)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if ok || v != nil {
 		t.Errorf("MatterRead(ACL) with store error: got (%v, %v), want (nil, false)", v, ok)
 	}
@@ -950,7 +950,7 @@ func TestAccessControl_MatterReadFiltered_WithFabric(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	v, ok := ac.MatterRead(ctx, 0x0000)
 	if !ok {
 		t.Fatal("MatterReadFiltered(ACL, fabricIndex=1): ok=false")
@@ -972,7 +972,7 @@ func TestAccessControl_MatterReadFiltered_StoreError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	v, ok := ac.MatterRead(ctx, 0x0000)
 	if ok || v != nil {
 		t.Errorf("MatterReadFiltered with store error: got (%v, %v), want (nil, false)", v, ok)
@@ -999,7 +999,7 @@ func TestAccessControl_MatterWrite_WrongType(t *testing.T) {
 		{"Extension", 0x0001, im.StatusInvalidDataType},
 		{"SubjectsPerAccessControlEntry", 0x0002, im.StatusUnsupportedWrite},
 	} {
-		_, err := ac.MatterWrite(context.Background(), tc.attr, "not a slice")
+		_, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attr, "not a slice")
 		if got := specserver.StatusOf(err); got != tc.want {
 			t.Errorf("MatterWrite(%s, wrong type): status %v (%v), want %v", tc.name, got, err, tc.want)
 		}
@@ -1067,7 +1067,7 @@ func TestAccessControl_MatterWrite_NoAccessingFabricIsUnsupportedAccess(t *testi
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	noFabric := im.WithFabricFilter(context.Background(), false, 0)
+	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
 	for _, entries := range [][]core.AccessControlEntryStruct{
 		{},
 		{{Privilege: 5, AuthMode: 2, Subjects: []uint64{1}, FabricIndex: 2}},
@@ -1112,7 +1112,7 @@ func TestAccessControl_MatterWrite_UnknownAttr(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	_, err = ac.MatterWrite(context.Background(), 0xDEAD, "any")
+	_, err = ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xDEAD, "any")
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("MatterWrite(unknown attr): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -1152,15 +1152,15 @@ func TestAccessControl_MatterReadFiltered_ACL_FabricZero(t *testing.T) {
 	if entries := read(context.Background()); len(entries) != 1 || len(entries[0].Subjects) != 1 {
 		t.Errorf("local read: %+v, want the entry whole", entries)
 	}
-	if entries := read(im.WithFabricFilter(context.Background(), true, 0)); len(entries) != 0 {
+	if entries := read(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, FabricFiltered: true})); len(entries) != 0 {
 		t.Errorf("fabric-less filtered request: len(entries)=%d, want 0", len(entries))
 	}
 	// The server returns the entry whole; the dispatcher withholds its
 	// fabric-sensitive fields from the request.
-	if entries := read(im.WithFabricFilter(context.Background(), false, 0)); len(entries) != 1 || len(entries[0].Subjects) != 1 {
+	if entries := read(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})); len(entries) != 1 || len(entries[0].Subjects) != 1 {
 		t.Errorf("fabric-less unfiltered request: %+v, want the entry whole", entries)
 	}
-	if got := wireEntries(t, readWire(im.WithFabricFilter(context.Background(), false, 0), t, ac, 0x0000)); len(got) != 1 || !slices.Equal(got[0].tags, []uint32{0xFE}) {
+	if got := wireEntries(t, readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE}), t, ac, 0x0000)); len(got) != 1 || !slices.Equal(got[0].tags, []uint32{0xFE}) {
 		t.Errorf("fabric-less unfiltered request on the wire: %+v, want the entry as its FabricIndex alone", got)
 	}
 }
@@ -1208,7 +1208,7 @@ func TestAccessControl_MatterAttributes(t *testing.T) {
 func TestAccessControl_ReadSubjectsPerEntry(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(context.Background(), 0x0002) // SubjectsPerAccessControlEntry
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002) // SubjectsPerAccessControlEntry
 	if !ok {
 		t.Fatal("SubjectsPerAccessControlEntry: ok=false")
 	}
@@ -1222,7 +1222,7 @@ func TestAccessControl_ReadSubjectsPerEntry(t *testing.T) {
 func TestAccessControl_ReadTargetsPerEntry(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(context.Background(), 0x0003) // TargetsPerAccessControlEntry
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003) // TargetsPerAccessControlEntry
 	if !ok {
 		t.Fatal("TargetsPerAccessControlEntry: ok=false")
 	}
@@ -1236,7 +1236,7 @@ func TestAccessControl_ReadTargetsPerEntry(t *testing.T) {
 func TestAccessControl_ReadAccessControlEntriesPerFabric(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(context.Background(), 0x0004) // AccessControlEntriesPerFabric
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004) // AccessControlEntriesPerFabric
 	if !ok {
 		t.Fatal("AccessControlEntriesPerFabric: ok=false")
 	}
@@ -1250,7 +1250,7 @@ func TestAccessControl_ReadAccessControlEntriesPerFabric(t *testing.T) {
 func TestAccessControl_ReadFeatureMap(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(context.Background(), 0xFFFC) // FeatureMap
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC) // FeatureMap
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -1263,7 +1263,7 @@ func TestAccessControl_ReadFeatureMap(t *testing.T) {
 func TestAccessControl_ReadClusterRevision(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(context.Background(), 0xFFFD) // ClusterRevision
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD) // ClusterRevision
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -1276,7 +1276,7 @@ func TestAccessControl_ReadClusterRevision(t *testing.T) {
 func TestAccessControl_ReadExtension(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(context.Background(), 0x0001) // Extension
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // Extension
 	if !ok {
 		t.Fatal("Extension: ok=false")
 	}
@@ -1288,7 +1288,7 @@ func TestAccessControl_ReadExtension(t *testing.T) {
 func TestAccessControl_ReadUnknownAttrReturnsFalse(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	if _, ok := ac.MatterRead(context.Background(), 0xBEEF); ok {
+	if _, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xBEEF); ok {
 		t.Fatal("MatterRead(0xBEEF) = true, want false")
 	}
 }
@@ -1305,10 +1305,10 @@ func TestAccessControl_ACLAppendEmitsAddedOnly(t *testing.T) {
 	ac.SetEndpoint(0)
 	emitter := &fakeEmitter{}
 	ac.SetMatterEventEmitter(emitter)
-	cur, _ := ac.MatterRead(im.WithFabricFilter(context.Background(), true, 1), 0x0000)
+	cur, _ := ac.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0000)
 	list := append([]core.AccessControlEntryStruct(nil), cur.([]core.AccessControlEntryStruct)...)
 	list = append(list, core.AccessControlEntryStruct{Privilege: 3, AuthMode: 3, FabricIndex: 1})
-	ctx := im.WithListAppendWrite(im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 112233, nil))
+	ctx := im.WithListAppendWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 112233, FabricFiltered: true}))
 	if _, err := ac.MatterWrite(ctx, 0x0000, list); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}

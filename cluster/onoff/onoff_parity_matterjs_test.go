@@ -11,12 +11,13 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -90,13 +91,13 @@ func TestParityMatterJS_OnOffServerBehaviour(t *testing.T) {
 	f.want(lt{GSC: true})
 
 	// A plain Off with OffWaitTime enters the guard period (:131-137).
-	if _, err := f.srv.MatterWrite(context.Background(), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
+	if _, err := f.srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
 		t.Fatal(err)
 	}
 	f.mustInvoke(onoffdef.CmdOn, nil)
 	// On with OnTime 0 clears OffWaitTime (:105-110).
 	f.want(lt{OnOff: true, GSC: true})
-	if _, err := f.srv.MatterWrite(context.Background(), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
+	if _, err := f.srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
 		t.Fatal(err)
 	}
 	f.mustInvoke(onoffdef.CmdOff, nil)
@@ -140,7 +141,7 @@ func (r *recScenes) RecallGlobalScene(ctx context.Context, fabric datatype.Fabri
 // OnOff, :62).
 func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 	t.Parallel()
-	fabric1 := im.WithFabricFilter(context.Background(), true, 1)
+	fabric1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	type step struct {
 		ctx    context.Context //nolint:containedctx // a row's accessing fabric
 		cmd    datatype.CommandID

@@ -14,6 +14,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 
@@ -37,7 +39,7 @@ func gkmStatus(t *testing.T, err error) im.StatusCode {
 
 func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 	t.Parallel()
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	write := func(gkm *core.GroupKeyManagement, id uint16, policy uint8) error {
 		_, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(core.GroupKeySetStruct{
 			GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1, GroupKeyMulticastPolicy: policy,
@@ -162,7 +164,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 	t.Parallel()
 	keySet := func(t *testing.T, gkm *core.GroupKeyManagement, fabric datatype.FabricIndex) {
 		t.Helper()
-		if _, err := gkm.MatterInvoke(im.WithFabricFilter(context.Background(), true, fabric), 0x00, keySetWrite(core.GroupKeySetStruct{
+		if _, err := gkm.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, keySetWrite(core.GroupKeySetStruct{
 			GroupKeySetID: 1, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
 		})); err != nil {
 			t.Fatal(err)
@@ -186,7 +188,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		fs := newFakeStore()
 		gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{})
 		keySet(t, gkm, 1)
-		noFabric := im.WithFabricFilter(context.Background(), false, 0)
+		noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
 		for _, list := range [][]core.GroupKeyMapStruct{
 			{},
 			{{GroupID: 5, GroupKeySetID: 1}},
@@ -206,7 +208,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		fs := newFakeStore()
 		gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{})
 		if got := gkmStatus(t, func() error {
-			_, err := gkm.MatterWrite(context.Background(), 0x0000, []core.GroupKeyMapStruct{})
+			_, err := gkm.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, []core.GroupKeyMapStruct{})
 			return err
 		}()); got != im.StatusUnsupportedAccess {
 			t.Errorf("local GroupKeyMap write without a fabric: status %v, want UnsupportedAccess", got)
@@ -236,7 +238,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 func TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel(t *testing.T) {
 	t.Parallel()
 	const max64 = uint64(0xFFFFFFFFFFFFFFFF)
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 	t.Run("EpochStartTime0 at the sentinel with its key is FAILURE and stores nothing", func(t *testing.T) {
 		t.Parallel()

@@ -50,12 +50,12 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			// moves it onto the new fabric (RearmFailSafeForFabric), over whose
 			// CASE session CommissioningComplete arrives. An arm over CASE
 			// while the window is open is BusyWithOtherAdmin (#4602).
-			pase := im.WithAuthModePASE(im.WithFabricFilter(ctx, false, 0))
+			pase := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
 			if r, err := gc.MatterInvoke(pase, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || r.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("ArmFailSafe over PASE: %v %+v", err, r)
 			}
 			gc.SetCurrentFabric(1)
-			fabric := im.WithFabricFilter(ctx, false, 1)
+			fabric := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 			resp, err := gc.MatterInvoke(fabric, 0x04, nil)
 			if err != nil || resp.(core.CommissioningCompleteResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("CommissioningComplete: %v %+v", err, resp)

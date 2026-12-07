@@ -44,6 +44,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -335,9 +337,14 @@ func groupStateOf(t *testing.T, n *node.Node, fabric datatype.FabricIndex, ep da
 		gs.address = addr.String()
 	}
 	checker := n.Bridge().Dispatcher().(im.ACLChecker)
-	group := im.WithGroupSubject(ctx, im.GroupSubject{GroupID: updateNOCGroup, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{ep}})
-	gs.operate = checker.CheckACL(group, fabric, 0, nil, ep, 0x0006, 3) == im.StatusSuccess
-	gs.manage = checker.CheckACL(group, fabric, 0, nil, ep, 0x0006, 4) == im.StatusSuccess
+	group := contract.WithSubject(ctx, func() contract.Subject {
+		s := contract.SubjectOf(ctx)
+		s.AuthMode = contract.AuthModeGroup
+		s.Group = contract.GroupSubject{GroupID: updateNOCGroup, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{ep}}
+		return s
+	}())
+	gs.operate = checker.CheckACL(group, contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.SubjectOf(group).Group, Fabric: fabric}, ep, 0x0006, 3) == im.StatusSuccess
+	gs.manage = checker.CheckACL(group, contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.SubjectOf(group).Group, Fabric: fabric}, ep, 0x0006, 4) == im.StatusSuccess
 	return gs
 }
 
@@ -414,7 +421,7 @@ func newGroupDevice(t *testing.T) *groupDevice {
 
 // adminContext is a CASE request of the fabric's administrator.
 func adminContext(fabric datatype.FabricIndex) context.Context {
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), true, fabric), 112233, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true})
 	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 }
 

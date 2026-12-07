@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -63,7 +65,7 @@ func TestWriteResultCarriesTheCommit(t *testing.T) {
 	for _, s := range steps {
 		srv.names, srv.err = s.names, s.err
 		before, _ := d.CurrentDataVersion(context.Background(), 2, datatype.ClusterID(srv.id))
-		out := im.HandleWrite(caseCtx(false), d, im.WriteRequest{Writes: []im.AttributeWrite{writeOf(path, uint16(1))}})
+		out := im.HandleWrite(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: []im.AttributeWrite{writeOf(path, uint16(1))}})
 		if len(out.Results) != 1 || len(out.Response.Responses) != 1 {
 			t.Fatalf("%s: %+v", s.name, out)
 		}
@@ -106,8 +108,8 @@ func TestAttributePathStatusAnswersAsReadDoes(t *testing.T) {
 		{"an attribute neither listed nor read", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0001), im.StatusUnsupportedAttribute},
 		{"an attribute the server reads without listing it", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0005), im.StatusUnsupportedAttribute},
 	} {
-		got := d.AttributePathStatus(caseCtx(false), c.path)
-		read := d.Read(caseCtx(false), c.path)
+		got := d.AttributePathStatus(caseCtx(false), contract.SubjectOf(caseCtx(false)), c.path)
+		read := d.Read(caseCtx(false), contract.SubjectOf(caseCtx(false)), c.path)
 		if got != c.want || len(read) != 1 || read[0].Status != got {
 			t.Errorf("%s: status %v, Read %+v; want %v from both", c.name, got, read, c.want)
 		}
@@ -128,7 +130,7 @@ func TestTwoAttributeDataOfOneClusterAdvanceTwice(t *testing.T) {
 	}
 	d := gateDispatcher(t, store.PrivilegeAdminister, light)
 	before, _ := d.CurrentDataVersion(context.Background(), 2, onoffdef.ClusterID)
-	out := im.HandleWrite(caseCtx(false), d, im.WriteRequest{Writes: []im.AttributeWrite{
+	out := im.HandleWrite(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: []im.AttributeWrite{
 		writeOf(concreteAttrPath(2, onoffdef.ClusterID, onoffdef.AttrOnTime), uint16(7)),
 		writeOf(concreteAttrPath(2, onoffdef.ClusterID, onoffdef.AttrOffWaitTime), uint16(9)),
 	}})

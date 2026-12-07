@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
@@ -129,7 +131,7 @@ func TestValveReadLevelChip(t *testing.T) {
 		valvedef.AttrCurrentLevel: uint8(40), valvedef.AttrTargetLevel: nil,
 		valvedef.AttrDefaultOpenLevel: uint8(100), valvedef.AttrLevelStep: uint8(20),
 	} {
-		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != want {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("attribute 0x%X = %v, %v; want %v", id, v, ok, want)
 		}
 	}
@@ -137,7 +139,7 @@ func TestValveReadLevelChip(t *testing.T) {
 		t.Errorf("description Reportable = %v, want the levels", got)
 	}
 	plain := valve.NewServer(valve.Config{Source: fullyObservedHost()})
-	if _, ok := plain.MatterRead(context.Background(), valvedef.AttrCurrentLevel); ok {
+	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrCurrentLevel); ok {
 		t.Error("CurrentLevel answered without the Level feature")
 	}
 }
@@ -152,7 +154,7 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 		Source: h, Features: valve.FeatureLevel,
 		Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
 	})
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, c := range []struct {
 		value uint64
 		want  im.StatusCode
@@ -176,7 +178,7 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 // grid is CONSTRAINT_ERROR; without LVL a TargetLevel is refused.
 func TestValveOpenLevelChip(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	open := func(srv *valve.Server, req valvedef.OpenRequest) error {
 		_, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, req)
 		return err
@@ -228,13 +230,16 @@ func TestValveOpenLevelChip(t *testing.T) {
 // leaves it null; a Close clears it.
 func TestValveAutoCloseTimeChip(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	const now = uint32(1700000000 - 946684800)
 	synced := true
 	h := fullyObservedHost()
 	srv := valve.NewServer(valve.Config{Source: h, Features: valve.FeatureTimeSync})
 	srv.AttachMatterTime(func() (uint32, bool) { return now, synced })
-	read := func() any { v, _ := srv.MatterRead(context.Background(), valvedef.AttrAutoCloseTime); return v }
+	read := func() any {
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrAutoCloseTime)
+		return v
+	}
 	if v := read(); v != nil {
 		t.Errorf("AutoCloseTime before an Open = %v, want null", v)
 	}
@@ -284,13 +289,16 @@ func TestValveAutoCloseTimeChip(t *testing.T) {
 // a nil attach changes nothing.
 func TestValveTimeSyncTakesTheNodesTime(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	h := fullyObservedHost()
 	srv, err := valve.New(valve.Config{Source: h, Features: valve.FeatureTimeSync})
 	if err != nil {
 		t.Fatalf("TS without a time: %v, want a server", err)
 	}
-	read := func() any { v, _ := srv.MatterRead(context.Background(), valvedef.AttrAutoCloseTime); return v }
+	read := func() any {
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrAutoCloseTime)
+		return v
+	}
 	open := func() {
 		t.Helper()
 		if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 60}}); err != nil {
@@ -328,10 +336,13 @@ func TestValveTimeSyncTakesTheNodesTime(t *testing.T) {
 // or without TS.
 func TestValveAutoCloseTimeFollowsTheMatterTime(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	h := fullyObservedHost() // RemainingDuration 120
 	srv := valve.NewServer(valve.Config{Source: h, Features: valve.FeatureTimeSync})
-	read := func() any { v, _ := srv.MatterRead(context.Background(), valvedef.AttrAutoCloseTime); return v }
+	read := func() any {
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrAutoCloseTime)
+		return v
+	}
 	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 600}}); err != nil {
 		t.Fatal(err)
 	}
@@ -365,7 +376,7 @@ func TestValveAutoCloseTimeFollowsTheMatterTime(t *testing.T) {
 	plain := valve.NewServer(valve.Config{Source: fullyObservedHost()})
 	plain.AttachMatterTime(func() (uint32, bool) { return 1000, true })
 	plain.MatterTimeChanged()
-	if v, ok := plain.MatterRead(context.Background(), valvedef.AttrAutoCloseTime); ok && v != nil {
+	if v, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrAutoCloseTime); ok && v != nil {
 		t.Errorf("AutoCloseTime without TS = %v", v)
 	}
 }
@@ -376,7 +387,7 @@ func TestValveAutoCloseTimeFollowsTheMatterTime(t *testing.T) {
 // time.
 func TestValveAutoCloseTimeWritersAreSerialised(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv := valve.NewServer(valve.Config{Source: &lockedHost{h: fullyObservedHost()}, Features: valve.FeatureTimeSync})
 	var now atomic.Uint32
 	now.Store(1000)
@@ -402,7 +413,7 @@ func TestValveAutoCloseTimeWritersAreSerialised(t *testing.T) {
 	wg.Wait()
 	now.Store(7000)
 	srv.MatterTimeChanged()
-	if v, _ := srv.MatterRead(context.Background(), valvedef.AttrAutoCloseTime); v != uint64(7120)*1_000_000 {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrAutoCloseTime); v != uint64(7120)*1_000_000 {
 		t.Errorf("AutoCloseTime after the writers = %v, want %d", v, uint64(7120)*1_000_000)
 	}
 }

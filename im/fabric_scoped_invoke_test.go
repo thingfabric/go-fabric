@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -31,9 +33,11 @@ func TestPASERefusesEveryFabricScopedClusterFamily(t *testing.T) {
 		{"WebRtcTransportProvider.SolicitOffer", 0x0553, 0x00},
 		{"PushAvStreamTransport.AllocatePushTransport", 0x0555, 0x00},
 	} {
-		pase := WithAuthModePASE(WithFabricFilter(context.Background(), false, 0))
+		// The session carries large messages, so the Large Message gate
+		// before this one lets the WebRTC and push-transport commands by.
+		pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, LargeMessage: true})
 		d := &grantingDispatcher{}
-		resp := HandleInvokeRequest(pase, d, InvokeRequest{Invokes: []CommandInvocation{{
+		resp := HandleInvokeRequest(pase, d, contract.SubjectOf(pase), InvokeRequest{Invokes: []CommandInvocation{{
 			Path: ConcreteCommandPath{Endpoint: 1, Cluster: c.cluster, Command: c.command, HasEndpoint: true, HasCluster: true, HasCommand: true},
 		}}})
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.invoked) != 0 {

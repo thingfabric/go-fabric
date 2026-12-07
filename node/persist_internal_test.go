@@ -226,7 +226,7 @@ func TestRingLogsServeTheAccessingFabricsOwnSessions(t *testing.T) {
 		}
 		return string(b)
 	}
-	out := read(contract.WithAccessingFabric(context.Background(), 1, false))
+	out := read(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}))
 	for _, kept := range []string{"peer=" + own, "session_id=11"} {
 		if !strings.Contains(out, kept) {
 			t.Errorf("fabric 1's log lost its own %q:\n%s", kept, out)
@@ -239,8 +239,8 @@ func TestRingLogsServeTheAccessingFabricsOwnSessions(t *testing.T) {
 	}
 	for name, ctx := range map[string]context.Context{
 		"no accessing fabric": context.Background(),
-		"fabric 0":            contract.WithAccessingFabric(context.Background(), 0, false),
-		"fabric 3":            contract.WithAccessingFabric(context.Background(), 3, false),
+		"fabric 0":            contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE}),
+		"fabric 3":            contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3}),
 	} {
 		out := read(ctx)
 		for _, leak := range []string{"peer=", "session_id="} {

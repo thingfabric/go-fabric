@@ -8,6 +8,7 @@ import (
 	"context"
 	"slices"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -28,7 +29,7 @@ type EndpointExpander interface {
 	// endpoint alone, with path's wildcard semantics kept: a cluster or
 	// attribute the endpoint lacks is skipped, not reported. An endpoint
 	// that is gone returns nothing.
-	ReadAtEndpoint(ctx context.Context, path ConcreteAttributePath, endpoint datatype.EndpointNumber) []ReadResult
+	ReadAtEndpoint(ctx context.Context, subject contract.Subject, path ConcreteAttributePath, endpoint datatype.EndpointNumber) []ReadResult
 }
 
 // AttributePathChecker is the optional [Dispatcher] capability an
@@ -51,7 +52,7 @@ type EndpointExpander interface {
 // (:250, :272), without a value; the producer reads the value once
 // (:283-308), after every path is registered (:87-94, :96-100).
 type AttributePathChecker interface {
-	AttributePathStatus(ctx context.Context, path ConcreteAttributePath) StatusCode
+	AttributePathStatus(ctx context.Context, subject contract.Subject, path ConcreteAttributePath) StatusCode
 }
 
 // AttributeExpansion is the cursor over the attribute paths of one read
@@ -63,9 +64,10 @@ type AttributePathChecker interface {
 // [EndpointExpander], of the current path) until the last of them was
 // taken — the slice the dispatcher returned, which it reads and never
 // writes, or its sorted copy under [AttributeExpansion.Ascending]. A path's
-// WildcardPathFlags are applied as [ApplyWildcardPathFlags] does. When ctx
-// carries this node's id ([WithLocalNodeID]), a path naming another node
-// selects nothing, or, a concrete one, yields one UnsupportedNode result.
+// WildcardPathFlags are applied as [ApplyWildcardPathFlags] does. A path
+// naming a node other than this node's id on the subject's fabric
+// ([contract.Subject.LocalNodeID]) selects nothing, or, a concrete one,
+// yields one UnsupportedNode result.
 //
 // A status answers only a fully concrete request path (endpoint, cluster
 // and attribute named): a result that is not Success is handed out for
@@ -89,13 +91,11 @@ type AttributePathChecker interface {
 type AttributeExpansion struct {
 	ctx       context.Context
 	d         Dispatcher
+	subject   contract.Subject
 	expander  EndpointExpander
 	paths     []ConcreteAttributePath
 	nextPath  int
 	ascending bool
-
-	localNodeID    datatype.NodeID
-	hasLocalNodeID bool
 
 	path         ConcreteAttributePath
 	flags        uint32
@@ -120,17 +120,17 @@ type expandedResult struct {
 	result    ReadResult
 }
 
-// NewAttributeExpansion returns the expansion of paths against d under
-// ctx. A repeat of an identical path is read once ([DedupAttributePaths]).
-func NewAttributeExpansion(ctx context.Context, d Dispatcher, paths []ConcreteAttributePath) *AttributeExpansion {
+// NewAttributeExpansion returns the expansion of paths against d for
+// subject. A repeat of an identical path is read once ([DedupAttributePaths]).
+func NewAttributeExpansion(ctx context.Context, d Dispatcher, subject contract.Subject, paths []ConcreteAttributePath) *AttributeExpansion {
 	e := &AttributeExpansion{
 		ctx:       ctx,
 		d:         d,
+		subject:   subject,
 		paths:     DedupAttributePaths(paths),
 		qualities: elementQualitiesFrom(ctx),
 	}
 	e.expander, _ = d.(EndpointExpander)
-	e.localNodeID, e.hasLocalNodeID = LocalNodeIDFromContext(ctx)
 	return e
 }
 
@@ -181,10 +181,10 @@ func (e *AttributeExpansion) prepare() {
 		}
 		var results []ReadResult
 		switch {
-		case p.HasNode && e.hasLocalNodeID && p.Node != e.localNodeID, !hasChecker:
+		case e.otherNode(p), !hasChecker:
 			results = e.concreteResults(p)
 		default:
-			status := checker.AttributePathStatus(e.ctx, p)
+			status := checker.AttributePathStatus(e.ctx, e.subject, p)
 			if status != StatusSuccess {
 				results = []ReadResult{{Path: p, Status: status}}
 				break
@@ -221,10 +221,16 @@ func (e *AttributeExpansion) prepare() {
 // UnsupportedNode result for a path naming another node, else the
 // dispatcher's answer.
 func (e *AttributeExpansion) concreteResults(p ConcreteAttributePath) []ReadResult {
-	if p.HasNode && e.hasLocalNodeID && p.Node != e.localNodeID {
+	if e.otherNode(p) {
 		return []ReadResult{{Path: p, Status: StatusUnsupportedNode}}
 	}
-	return e.d.Read(e.ctx, p)
+	return e.d.Read(e.ctx, e.subject, p)
+}
+
+// otherNode reports whether p names a node other than this node's id on the
+// subject's fabric.
+func (e *AttributeExpansion) otherNode(p ConcreteAttributePath) bool {
+	return p.HasNode && p.Node != e.subject.LocalNodeID
 }
 
 // Next returns the next result and the request path it was expanded
@@ -267,7 +273,7 @@ func (e *AttributeExpansion) fill() bool {
 		if e.nextEndpoint < len(e.endpoints) {
 			ep := e.endpoints[e.nextEndpoint]
 			e.nextEndpoint++
-			e.setBatch(e.expander.ReadAtEndpoint(e.ctx, e.path, ep))
+			e.setBatch(e.expander.ReadAtEndpoint(e.ctx, e.subject, e.path, ep))
 			return true
 		}
 		e.endpoints, e.nextEndpoint = nil, 0
@@ -284,7 +290,7 @@ func (e *AttributeExpansion) fill() bool {
 			e.setBatch(rest)
 			return true
 		}
-		if e.path.HasNode && e.hasLocalNodeID && e.path.Node != e.localNodeID {
+		if e.otherNode(e.path) {
 			// A path naming another node: a concrete one is answered
 			// UnsupportedNode before any access check, a wildcard one
 			// selects nothing here. Mirrors matter.js
@@ -297,7 +303,7 @@ func (e *AttributeExpansion) fill() bool {
 			}
 			continue
 		}
-		e.flags = effectiveWildcardPathFlags(e.ctx, e.d, e.path)
+		e.flags = effectiveWildcardPathFlags(e.ctx, e.d, e.subject, e.path)
 		if !e.path.HasEndpoint && e.expander != nil {
 			// No endpoint to visit: Read answers the path whole (a status
 			// it returns is not handed out: the path is a wildcard).
@@ -310,7 +316,7 @@ func (e *AttributeExpansion) fill() bool {
 				continue
 			}
 		}
-		e.setBatch(e.d.Read(e.ctx, e.path))
+		e.setBatch(e.d.Read(e.ctx, e.subject, e.path))
 		return true
 	}
 }
@@ -388,31 +394,27 @@ type ReadReports struct {
 	exp *AttributeExpansion
 	ctx context.Context
 
-	filters       []DataVersionFilter
-	fabricIndex   datatype.FabricIndex
-	subjectNodeID datatype.NodeID
-	subjectCATs   []uint32
-	pase          bool
-	aclChecker    ACLChecker
-	hasACL        bool
-	privProvider  AttributeReadPrivilegeProvider
-	hasPriv       bool
+	filters      []DataVersionFilter
+	subject      contract.Subject
+	pase         bool
+	aclChecker   ACLChecker
+	hasACL       bool
+	privProvider AttributeReadPrivilegeProvider
+	hasPriv      bool
 }
 
 // NewReadReports returns the reports of req's attribute paths against d
-// under ctx, which carries the fabric filter, the subject and the auth
-// mode as for [HandleReadRequest].
-func NewReadReports(ctx context.Context, d Dispatcher, req ReadRequest) *ReadReports {
+// for subject, as for [HandleReadRequest].
+func NewReadReports(ctx context.Context, d Dispatcher, subject contract.Subject, req ReadRequest) *ReadReports {
 	r := &ReadReports{
-		filters: dataVersionFiltersForContext(ctx, req.DataVersionFilters),
+		filters: DataVersionFiltersFor(req.DataVersionFilters, subject.LocalNodeID),
+		subject: subject,
 		// A PASE session keeps its implicit Administer grant after AddNOC
 		// adopted it onto the new fabric, so the gate is keyed on the auth
 		// mode, not on the fabric: fabric 0 without PASE is checked, and
 		// refused.
-		pase: IsPASEFromContext(ctx),
+		pase: subject.IsPASE(),
 	}
-	_, r.fabricIndex = FabricFilterFromContext(ctx)
-	r.subjectNodeID, r.subjectCATs = SubjectFromContext(ctx)
 	r.aclChecker, r.hasACL = aclCheckerOf(d), true
 	r.privProvider, r.hasPriv = d.(AttributeReadPrivilegeProvider)
 	// The subject's access check rides with the request, so a dispatcher
@@ -422,7 +424,7 @@ func NewReadReports(ctx context.Context, d Dispatcher, req ReadRequest) *ReadRep
 	if r.hasACL && !r.pase {
 		base := ctx
 		ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
-			return checkSubjectACL(base, r.aclChecker, r.fabricIndex, r.subjectNodeID, r.subjectCATs, endpoint, clusterID, privilege)
+			return checkSubjectACL(base, r.aclChecker, r.subject, endpoint, clusterID, privilege)
 		})
 	}
 	r.ctx = ctx
@@ -432,7 +434,7 @@ func NewReadReports(ctx context.Context, d Dispatcher, req ReadRequest) *ReadRep
 		// (review II, R2-P6-sec-0560).
 		d = deniedReads{d}
 	}
-	r.exp = NewAttributeExpansion(ctx, d, req.AttributeRequests)
+	r.exp = NewAttributeExpansion(ctx, d, subject, req.AttributeRequests)
 	// Every status of a concrete path precedes the first value
 	// ([AttributeExpansion.StatusesFirst]).
 	r.exp.StatusesFirst(func(path ConcreteAttributePath, res ReadResult) bool {
@@ -498,7 +500,7 @@ func (r *ReadReports) report(path ConcreteAttributePath, res ReadResult) (rep At
 	// No fabric and not PASE fails closed (checkSubjectACL).
 	if r.hasACL && !r.pase {
 		priv := r.readPrivilege(res.Path.Endpoint, res.Path.Cluster, res.Path.Attribute)
-		if status := checkSubjectACL(r.ctx, r.aclChecker, r.fabricIndex, r.subjectNodeID, r.subjectCATs, res.Path.Endpoint, res.Path.Cluster, priv); !status.IsSuccess() {
+		if status := checkSubjectACL(r.ctx, r.aclChecker, r.subject, res.Path.Endpoint, res.Path.Cluster, priv); !status.IsSuccess() {
 			if concretePath {
 				return AttributeReport{
 					Path:     res.Path,

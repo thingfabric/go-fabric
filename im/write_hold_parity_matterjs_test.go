@@ -22,6 +22,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -38,9 +40,11 @@ type labelDispatcher struct {
 	onWrite func(attribute datatype.AttributeID, value string)
 }
 
-func (d *labelDispatcher) Read(context.Context, ConcreteAttributePath) []ReadResult { return nil }
+func (d *labelDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
+	return nil
+}
 
-func (d *labelDispatcher) Write(_ context.Context, p ConcreteAttributePath, v AttributeValue) []WriteResult {
+func (d *labelDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, v AttributeValue) []WriteResult {
 	s, _ := v.Value.(string)
 	d.values[uint32(p.Attribute)] = s
 	if d.onWrite != nil {
@@ -51,18 +55,18 @@ func (d *labelDispatcher) Write(_ context.Context, p ConcreteAttributePath, v At
 
 // WriteAuthorized expands a wildcard-endpoint path to endpoint 0 and skips
 // a location authorize denies, as endpoint.TopologyDispatcher does.
-func (d *labelDispatcher) WriteAuthorized(ctx context.Context, p ConcreteAttributePath, v AttributeValue, authorize WriteAuthorizer) []WriteResult {
+func (d *labelDispatcher) WriteAuthorized(ctx context.Context, subject contract.Subject, p ConcreteAttributePath, v AttributeValue, authorize WriteAuthorizer) []WriteResult {
 	if p.HasEndpoint {
-		return d.Write(ctx, p, v)
+		return d.Write(ctx, subject, p, v)
 	}
 	if authorize != nil && authorize(0, p.Cluster, p.Attribute) != StatusSuccess {
 		return nil
 	}
 	p.Endpoint, p.HasEndpoint = 0, true
-	return d.Write(ctx, p, v)
+	return d.Write(ctx, subject, p, v)
 }
 
-func (d *labelDispatcher) Invoke(context.Context, ConcreteCommandPath, any) InvokeResult {
+func (d *labelDispatcher) Invoke(context.Context, contract.Subject, ConcreteCommandPath, any) InvokeResult {
 	return InvokeResult{}
 }
 
@@ -86,7 +90,7 @@ func (x holdExchange) write(more bool, writes ...holdWrite) []StatusCode {
 	for _, w := range writes {
 		req.Writes = append(req.Writes, AttributeWrite{Path: w.path, Value: AttributeValue{Value: w.value}})
 	}
-	resp := HandleWriteRequest(WithWriteTransaction(unchecked(), x.tx), x.d, req)
+	resp := HandleWriteRequest(WithWriteTransaction(unchecked(), x.tx), x.d, contract.SubjectOf(WithWriteTransaction(unchecked(), x.tx)), req)
 	out := make([]StatusCode, 0, len(resp.Responses))
 	for _, r := range resp.Responses {
 		out = append(out, r.Status.Status)

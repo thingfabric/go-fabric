@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/datatype"
@@ -64,7 +66,7 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 		uint32(thermostatdef.AttrTemperatureSetpointHold), uint32(thermostatdef.AttrTemperatureSetpointHoldDuration),
 		uint32(thermostatdef.AttrThermostatRunningState),
 	} {
-		if _, ok := srv.Underlying().MatterRead(context.Background(), datatype.AttributeID(id)); !ok {
+		if _, ok := srv.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id)); !ok {
 			t.Errorf("attribute 0x%04X not served", id)
 		}
 	}
@@ -74,7 +76,7 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 			st.TemperatureSetpointHold, st.ThermostatRunningState, st.TemperatureSetpointHoldDuration, off, heating)
 	}
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.Underlying().MatterWrite(ctx, thermostatdef.AttrTemperatureSetpointHold, uint8(1)); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +97,7 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := plain.Thermostat().Underlying().MatterRead(context.Background(), thermostatdef.AttrTemperatureSetpointHold); ok {
+	if _, ok := plain.Thermostat().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), thermostatdef.AttrTemperatureSetpointHold); ok {
 		t.Error("TemperatureSetpointHold served without the declaration setting it")
 	}
 }

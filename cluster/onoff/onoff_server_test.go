@@ -62,7 +62,7 @@ func newFixture(t *testing.T, features onoffdef.Feature, initial map[datatype.At
 
 func (f *fixture) invoke(cmd datatype.CommandID, fields any) error {
 	f.t.Helper()
-	_, err := f.srv.MatterInvoke(context.Background(), cmd, fields)
+	_, err := f.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, fields)
 	return err
 }
 
@@ -82,7 +82,7 @@ func (f *fixture) mustInvokeCtx(ctx context.Context, cmd datatype.CommandID, fie
 
 func (f *fixture) read(attr datatype.AttributeID) any {
 	f.t.Helper()
-	v, ok := f.srv.MatterRead(context.Background(), attr)
+	v, ok := f.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		f.t.Fatalf("attribute 0x%04X absent", attr)
 	}
@@ -296,7 +296,7 @@ func TestDelayedOffCountdown(t *testing.T) {
 // write never starts a countdown (OnOffServer.ts:52-58, :71-84).
 func TestHeldTimers(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, v := range []uint64{0, 0xFFFF} {
 		f := newFixture(t, onoffdef.FeatureLighting, nil)
 		f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 0))
@@ -406,7 +406,7 @@ func TestFeatureGatedCommands(t *testing.T) {
 	if !plain.srv.OnOff() {
 		t.Error("Toggle did not turn on")
 	}
-	if _, ok := plain.srv.MatterRead(context.Background(), onoffdef.AttrGlobalSceneControl); ok {
+	if _, ok := plain.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrGlobalSceneControl); ok {
 		t.Error("GlobalSceneControl served without LT")
 	}
 	if _, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting | onoffdef.FeatureOffOnly}); !errors.Is(err, onoff.ErrInvalidConfig) {
@@ -469,7 +469,7 @@ func TestWallClock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOnWithTimedOff, timedOff(0, 1, 0)); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.CmdOnWithTimedOff, timedOff(0, 1, 0)); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -504,7 +504,7 @@ func TestSinkStatusPassesThrough(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOn, nil); specserver.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.CmdOn, nil); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("On refused with a host status answered %v, want BUSY", err)
 	}
 }

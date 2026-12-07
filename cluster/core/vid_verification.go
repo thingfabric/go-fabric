@@ -13,6 +13,8 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -46,7 +48,7 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 	if !ok {
 		return nil, fmt.Errorf("%w: SetVidVerificationStatementRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
+	fabricIndex := contract.SubjectOf(ctx).Fabric
 	if fabricIndex == 0 {
 		return nil, opcredsUnsupportedAccessErr{"core: SetVIDVerificationStatement needs an accessing fabric"}
 	}

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 )
 
@@ -34,8 +36,8 @@ func sameDevice(t *testing.T, name string, a, b *Device) {
 			t.Errorf("%s: server %d is 0x%04X %T and 0x%04X %T", name, i, x.MatterDescribe().ID, x, y.MatterDescribe().ID, y)
 			continue
 		}
-		fx, _ := x.MatterRead(context.Background(), spec.AttrFeatureMap)
-		fy, _ := y.MatterRead(context.Background(), spec.AttrFeatureMap)
+		fx, _ := x.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
+		fy, _ := y.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 		if fx != fy {
 			t.Errorf("%s: cluster 0x%04X FeatureMap %v and %v", name, x.MatterDescribe().ID, fx, fy)
 		}

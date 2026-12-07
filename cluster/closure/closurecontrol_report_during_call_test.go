@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/datatype"
@@ -90,17 +92,17 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			}
 			mainState := func(t *testing.T, srv *closure.ControlServer) closuredef.MainStateEnum {
 				t.Helper()
-				v, _ := srv.MatterRead(context.Background(), closuredef.AttrMainState)
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState)
 				return closuredef.MainStateEnum(v.(uint8))
 			}
 			target := func(t *testing.T, srv *closure.ControlServer) *closuredef.OverallTargetStateStruct {
 				t.Helper()
-				v, _ := srv.MatterRead(context.Background(), closuredef.AttrOverallTargetState)
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrOverallTargetState)
 				return v.(*closuredef.OverallTargetStateStruct)
 			}
 			invoke := func(t *testing.T, srv *closure.ControlServer, cmd datatype.CommandID, fields any) {
 				t.Helper()
-				if _, err := srv.MatterInvoke(context.Background(), cmd, fields); err != nil {
+				if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, fields); err != nil {
 					t.Fatalf("command 0x%02X: %v, want SUCCESS", cmd, err)
 				}
 			}

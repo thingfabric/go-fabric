@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -224,7 +226,7 @@ func TestHandleWriteRequest_ACLChecker(t *testing.T) {
 			},
 		},
 	}
-	resp := HandleWriteRequest(context.Background(), d, req)
+	resp := HandleWriteRequest(context.Background(), d, contract.InternalSubject(), req)
 	if len(resp.Responses) != 1 {
 		t.Fatalf("Responses: got %d, want 1", len(resp.Responses))
 	}

@@ -25,7 +25,7 @@ import (
 // reaches no observer.
 func TestSinkHearsNoWriteOfTheHeldValue(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	sk := &sink{}
 	srv := hepaServer(t, specserver.Config{Sink: sk})
 	for i, c := range []struct {
@@ -79,7 +79,7 @@ func TestSinkHearsNoWriteOfTheHeldValue(t *testing.T) {
 // when its value differs (Datasource.ts:1476-1484 at db021da0).
 func TestWriteCommitNamesTheChangedAttribute(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv := hepaServer(t, specserver.Config{})
 	for i, c := range []struct {
 		value any
@@ -107,7 +107,7 @@ func (k *siblingSink) MatterWriteAttribute(_ context.Context, attrID datatype.At
 	if attrID != hepa.AttrLastChangedTime {
 		return nil
 	}
-	v, _ := k.srv.MatterRead(context.Background(), hepa.AttrCondition)
+	v, _ := k.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition)
 	c, _ := v.(uint8)
 	return k.srv.Set(hepa.AttrCondition, c+1)
 }
@@ -124,7 +124,7 @@ func TestWriteCommitNamesTheSiblingItsSinkMoves(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{Sink: sk})
 	sk.srv = srv
 	v0 := srv.MatterDataVersion()
-	got, err := srv.MatterWrite(context.Background(), hepa.AttrLastChangedTime, uint64(1000))
+	got, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestWriteCommitSettlesWhenTheSinkPanics(t *testing.T) {
 	v0 := srv.MatterDataVersion()
 	func() {
 		defer func() { _ = recover() }()
-		_, _ = srv.MatterWrite(context.Background(), hepa.AttrLastChangedTime, uint64(1000))
+		_, _ = srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000))
 	}()
 	if d := srv.MatterDataVersion() - v0; d != 1 {
 		t.Errorf("the version advanced %d times, want once", d)

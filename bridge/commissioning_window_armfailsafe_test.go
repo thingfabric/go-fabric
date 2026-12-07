@@ -10,7 +10,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen mirrors matter.js
@@ -27,7 +26,7 @@ func TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen(t *testing.T) {
 	}
 	w := NewCommissioningWindow()
 	wireCommissioned([]contract.ClusterServer{gc}, w)
-	caseCtx := im.WithFabricFilter(context.Background(), false, 2)
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	arm := func() core.ArmFailSafeResponse {
 		t.Helper()
 		resp, err := gc.MatterInvoke(caseCtx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})

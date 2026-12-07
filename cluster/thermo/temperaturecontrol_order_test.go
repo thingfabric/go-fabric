@@ -52,7 +52,7 @@ func TestTemperatureControlCommandsStoreInTheOrderTheSetterHeard(t *testing.T) {
 			Setter:   g, MinTemperature: -2000, MaxTemperature: 500, Step: 100, TemperatureSetpoint: -1800,
 		})
 		invoke := func(target int16, done chan<- error) {
-			_, err := srv.MatterInvoke(context.Background(), tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr(target)})
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr(target)})
 			done <- err
 		}
 		doneA, doneB := make(chan error, 1), make(chan error, 1)
@@ -66,7 +66,7 @@ func TestTemperatureControlCommandsStoreInTheOrderTheSetterHeard(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		served, _ := srv.MatterRead(context.Background(), tc.AttrTemperatureSetpoint)
+		served, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint)
 		last := g.heard[len(g.heard)-1]
 		if fmt.Sprint(served) != strconv.Itoa(int(last)) {
 			t.Errorf("TemperatureSetpoint serves %v; the Setter heard %v last (order %v)", served, last, g.heard)
@@ -88,7 +88,7 @@ func TestTemperatureControlWaitingCommandEndsWithItsContext(t *testing.T) {
 		})
 		doneA := make(chan error, 1)
 		go func() {
-			_, err := srv.MatterInvoke(context.Background(), tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](-1000)})
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](-1000)})
 			doneA <- err
 		}()
 		<-g.entered
@@ -107,7 +107,7 @@ func TestTemperatureControlWaitingCommandEndsWithItsContext(t *testing.T) {
 		srv.OnAttributeChange(func(contract.Change) {
 			if again {
 				again = false
-				_, _ = srv.MatterInvoke(context.Background(), tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](0)})
+				_, _ = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](0)})
 			}
 		})
 		close(g.release)
@@ -115,7 +115,7 @@ func TestTemperatureControlWaitingCommandEndsWithItsContext(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if served, _ := srv.MatterRead(context.Background(), tc.AttrTemperatureSetpoint); fmt.Sprint(served) != "0" {
+		if served, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint); fmt.Sprint(served) != "0" {
 			t.Errorf("TemperatureSetpoint serves %v after the listener's SetTemperature(0)", served)
 		}
 	})

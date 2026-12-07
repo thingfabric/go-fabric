@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -26,16 +28,16 @@ func TestReadAtEndpointConcatenatesToRead(t *testing.T) {
 		{Cluster: 0x0006, Attribute: 0x0000, HasCluster: true, HasAttribute: true},
 		{Cluster: 0x0008, HasCluster: true},
 	} {
-		want := d.Read(context.Background(), path)
+		want := d.Read(context.Background(), contract.InternalSubject(), path)
 		got := make([]im.ReadResult, 0, len(want))
 		for _, ep := range d.ExpansionEndpoints(path) {
-			got = append(got, d.ReadAtEndpoint(context.Background(), path, ep)...)
+			got = append(got, d.ReadAtEndpoint(context.Background(), contract.InternalSubject(), path, ep)...)
 		}
 		if len(got) != len(want) || (len(want) > 0 && !reflect.DeepEqual(got, want)) {
 			t.Errorf("path %+v: per-endpoint expansion = %+v, Read = %+v", path, got, want)
 		}
 	}
-	if got := d.ReadAtEndpoint(context.Background(), im.ConcreteAttributePath{}, 99); got != nil {
+	if got := d.ReadAtEndpoint(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{}, 99); got != nil {
 		t.Errorf("ReadAtEndpoint(missing endpoint) = %+v, want nothing", got)
 	}
 }

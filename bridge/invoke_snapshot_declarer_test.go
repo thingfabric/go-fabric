@@ -45,7 +45,7 @@ func (s *fencedCounter) MatterInvoke(context.Context, datatype.CommandID, any) (
 }
 
 func (*fencedCounter) readAllowed(ctx context.Context, _ datatype.AttributeID) bool {
-	fabric, _, _ := contract.AccessingFabric(ctx)
+	fabric := contract.SubjectOf(ctx).Fabric
 	return fabric == 1
 }
 
@@ -86,11 +86,11 @@ func TestInvokeCommitSeesAChangeTheInvokerMayNotRead(t *testing.T) {
 		topoEP := b.Topology().FindByID(7)
 		v0 := topoEP.ClusterDataVersion(0xFFF1FC08)
 		d := endpointpkg.NewTopologyDispatcher(b.Topology())
-		refused := im.WithSubject(im.WithFabricFilter(context.Background(), false, 2), 0x2222, nil)
+		refused := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x2222})
 		path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0xFFF1FC08, Command: 0, HasEndpoint: true, HasCluster: true, HasCommand: true}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
 		before := b.snapshotInvokedClusters(refused, d, req)
-		if res := d.Invoke(refused, path, nil); res.Status != im.StatusSuccess {
+		if res := d.Invoke(refused, contract.SubjectOf(refused), path, nil); res.Status != im.StatusSuccess {
 			t.Fatalf("invoke: %+v", res)
 		}
 		b.reportInvokeChanges(refused, d, before)

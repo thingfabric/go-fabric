@@ -22,7 +22,6 @@ import (
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -227,7 +226,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	if err := r.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
+	if _, err := r.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
 		ProviderNodeId: 0xAA, VendorId: testVendorID, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable,
 	}); err != nil {
 		t.Fatal(err)
@@ -237,7 +236,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	var applyingSince time.Time
 	for applyingSince.IsZero() {
-		if v, _ := r.MatterRead(context.Background(), otadef.AttrUpdateState); v == uint8(otadef.UpdateStateApplying) {
+		if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState); v == uint8(otadef.UpdateStateApplying) {
 			applyingSince = time.Now()
 			break
 		}
@@ -247,7 +246,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	time.Sleep(otaHarnessApplyHold / 2)
-	if v, _ := r.MatterRead(context.Background(), otadef.AttrUpdateState); v != uint8(otadef.UpdateStateApplying) {
+	if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState); v != uint8(otadef.UpdateStateApplying) {
 		t.Fatalf("state %v %v after entering Applying, want still Applying", v, time.Since(applyingSince))
 	}
 	deadline = time.Now().Add(5 * time.Second)
@@ -272,7 +271,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if v, _ := r.MatterRead(context.Background(), otadef.AttrUpdateState); v != uint8(otadef.UpdateStateIdle) {
+	if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState); v != uint8(otadef.UpdateStateIdle) {
 		t.Fatalf("state %v", v)
 	}
 }

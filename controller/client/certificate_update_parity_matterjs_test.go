@@ -22,6 +22,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -66,7 +68,7 @@ func (cp *clientPair) storeFabricIndex(i uint8) {
 // {breadcrumb: 7}): the update refuses to arm.
 func (cp *clientPair) busyBreadcrumb(t *testing.T) {
 	t.Helper()
-	if _, err := cp.pair.Device.Node().Root().GeneralCommissioning.MatterWrite(context.Background(), gencomm.AttrBreadcrumb, uint64(7)); err != nil {
+	if _, err := cp.pair.Device.Node().Root().GeneralCommissioning.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), gencomm.AttrBreadcrumb, uint64(7)); err != nil {
 		t.Fatal(err)
 	}
 }

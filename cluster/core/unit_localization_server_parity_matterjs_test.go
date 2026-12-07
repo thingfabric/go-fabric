@@ -18,6 +18,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
@@ -60,10 +62,10 @@ func wantEnum8List[T ~uint8](values ...T) []byte {
 // (BD-Matter-Localization-ConfiguredStartValueRefused).
 func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	unitOf := func(t *testing.T, srv *specserver.Server) unitdef.TempUnitEnum {
 		t.Helper()
-		v, ok := srv.MatterRead(context.Background(), unitdef.AttrTemperatureUnit)
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), unitdef.AttrTemperatureUnit)
 		if !ok {
 			t.Fatal("no TemperatureUnit")
 		}
@@ -108,7 +110,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		if got := unitOf(t, srv); got != unitdef.TempUnitFahrenheit {
 			t.Errorf("TemperatureUnit %v, want Fahrenheit", got)
 		}
-		v, _ := srv.MatterRead(context.Background(), unitdef.AttrSupportedTemperatureUnits)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), unitdef.AttrSupportedTemperatureUnits)
 		if got, want := enum8ListTLV(t, v), wantEnum8List(unitdef.TempUnitFahrenheit, unitdef.TempUnitKelvin); !slices.Equal(got, want) {
 			t.Errorf("SupportedTemperatureUnits % X, want % X", got, want)
 		}
@@ -152,7 +154,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		if got := unitOf(t, srv); got != unitdef.TempUnitCelsius {
 			t.Errorf("TemperatureUnit %v, want Celsius", got)
 		}
-		v, _ := srv.MatterRead(context.Background(), unitdef.AttrSupportedTemperatureUnits)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), unitdef.AttrSupportedTemperatureUnits)
 		if got, want := enum8ListTLV(t, v), wantEnum8List(unitdef.TempUnitCelsius, unitdef.TempUnitFahrenheit); !slices.Equal(got, want) {
 			t.Errorf("SupportedTemperatureUnits % X, want % X", got, want)
 		}

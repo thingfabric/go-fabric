@@ -9,6 +9,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/device"
@@ -38,7 +40,7 @@ func TestGarageAheadFeatures(t *testing.T) {
 			t.Fatal(err)
 		}
 		srv := g.server()
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		latch := true
 		if _, err := d.Server(ccldef.ClusterID).MatterInvoke(ctx, ccldef.CmdMoveTo, ccldef.MoveToRequest{Latch: &latch}); err != nil {
 			t.Fatalf("MoveTo latch: %v", err)

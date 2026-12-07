@@ -209,7 +209,7 @@ func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 			if srv.MatterDescribe().ID != 0x001D {
 				continue
 			}
-			v, _ := srv.MatterRead(context.Background(), 0x0000)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 			list, _ := v.([]descdef.DeviceTypeStruct)
 			if len(list) != 1 || list[0].DeviceType != matterDeviceTypeBridgedNode {
 				t.Errorf("DeviceTypeList = %v, want BridgedNode once", list)

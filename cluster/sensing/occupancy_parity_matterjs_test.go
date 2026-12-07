@@ -12,6 +12,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 )
@@ -34,7 +36,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 		if slices.Contains(o.MatterDescribe().Attributes, occdef.AttrPirUnoccupiedToOccupiedThreshold) {
 			t.Error("AttributeList holds PirUnoccupiedToOccupiedThreshold without HoldTime")
 		}
-		if v, ok := o.MatterRead(context.Background(), occdef.AttrPirUnoccupiedToOccupiedThreshold); ok && v != nil {
+		if v, ok := o.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occdef.AttrPirUnoccupiedToOccupiedThreshold); ok && v != nil {
 			t.Errorf("PirUnoccupiedToOccupiedThreshold reads %v, want undefined", v)
 		}
 	})

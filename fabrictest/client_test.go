@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
@@ -69,7 +71,7 @@ func TestDeviceClientStackOnTheSite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("device A's Toggle on device B: %v", err)
 	}
-	if v, _ := light.OnOff().Underlying().MatterRead(context.Background(), onoffdef.AttrOnOff); v != true {
+	if v, _ := light.OnOff().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnOff); v != true {
 		t.Fatalf("B's light OnOff %v after A's Toggle", v)
 	}
 }

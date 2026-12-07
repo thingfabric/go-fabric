@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	matterbridge "thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
@@ -60,7 +62,7 @@ func invokeMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.Clust
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp, err := srv.MatterInvoke(context.Background(), cmdID, fields)
+		resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmdID, fields)
 		if err != nil {
 			t.Fatalf("endpoint %d cluster 0x%04X command 0x%02X: %v", ep.ID, clusterID, cmdID, err)
 		}

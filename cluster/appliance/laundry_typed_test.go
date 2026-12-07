@@ -57,7 +57,7 @@ func TestTypedLaundryWasherControls(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, lwc.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterWrite(context.Background(), lwc.AttrSpinSpeedCurrent, uint64(0)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lwc.AttrSpinSpeedCurrent, uint64(0)); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
 }

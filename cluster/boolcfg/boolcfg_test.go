@@ -121,7 +121,7 @@ func full(d def.Delegate) boolcfg.Config {
 
 func read(t *testing.T, srv *boolcfg.Server, attr datatype.AttributeID) any {
 	t.Helper()
-	v, ok := srv.MatterRead(context.Background(), attr)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attr)
 	}
@@ -160,7 +160,7 @@ func TestSensitivityLevels(t *testing.T) {
 
 	d := &delegate{}
 	srv, _ = newServer(t, full(d))
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if got := status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(3)); return err }()); got != im.StatusConstraintError {
 		t.Errorf("write 3 of 3 levels: %v, want CONSTRAINT_ERROR", got)
 	}
@@ -199,7 +199,7 @@ func TestSensitivityLevels(t *testing.T) {
 // TestEnableDisableAlarm follows chip .cpp:148-218.
 func TestEnableDisableAlarm(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &delegate{}
 	cfg := full(d)
 	cfg.AlarmsSupported = def.AlarmModeVisual
@@ -271,7 +271,7 @@ func TestEnableDisableAlarm(t *testing.T) {
 // and the suppressed change (chip .cpp:192-195, :204-207).
 func TestEnableDisableAlarmRefusals(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, refuseAt := range []string{"active", "suppressed"} {
 		d := &refuser{at: refuseAt}
 		cfg := full(d)
@@ -314,7 +314,7 @@ func (r *refuser) AlarmsSuppressedChanged(_ context.Context, m def.AlarmModeBitm
 // TestSuppressAlarm follows chip .cpp:403-429.
 func TestSuppressAlarm(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &delegate{}
 	cfg := full(d)
 	cfg.AlarmsSupported = def.AlarmModeVisual
@@ -480,7 +480,7 @@ func TestNotificationsAndVersion(t *testing.T) {
 // CurrentSensitivityLevel write, EnableDisableAlarm and SuppressAlarm.
 func TestDelegateStatusPassesThrough(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &delegate{}
 	srv, _ := newServer(t, full(d))
 	if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil {
@@ -505,7 +505,7 @@ func TestDelegateStatusPassesThrough(t *testing.T) {
 // MatterWrite's status, unchanged.
 func TestCurrentSensitivityLevelWriteVerdict(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &delegate{}
 	srv, _ := newServer(t, full(d))
 	changedIDs, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2))

@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
@@ -34,7 +36,7 @@ func TestManagementEdges(t *testing.T) {
 	br := newFake()
 	br.active = []byte{0x0e, 0x09, 0}
 	s := newManagement(t, failingBorderRouter{br}.fakeBorderRouter, 0, true, nil)
-	if v, _ := s.MatterRead(context.Background(), tbrm.AttrActiveDatasetTimestamp); v != nil {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrActiveDatasetTimestamp); v != nil {
 		t.Errorf("timestamp of an unframed dataset = %v", v)
 	}
 	if s.BorderRouter() == nil {

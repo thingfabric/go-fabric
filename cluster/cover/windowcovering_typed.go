@@ -55,7 +55,7 @@ func (s *WindowCoveringServer) SetAttributes(values map[datatype.AttributeID]any
 		case wcdef.AttrConfigStatus, wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrCurrentPositionTiltPercentage:
 			return fmt.Errorf("%w: windowcovering: attribute 0x%04X is derived", specserver.ErrNotHeld, id)
 		case wcdef.AttrType, wcdef.AttrEndProductType, wcdef.AttrSafetyStatus:
-			if cur, _ := s.MatterRead(context.Background(), id); v != cur {
+			if cur, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != cur {
 				return fmt.Errorf("%w: windowcovering: attribute 0x%04X is the configuration's (%v)", specserver.ErrNotHeld, id, cur)
 			}
 			continue

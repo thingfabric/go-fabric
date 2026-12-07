@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -20,9 +22,9 @@ type flagReadCounter struct {
 	reads atomic.Int32
 }
 
-func (c *flagReadCounter) Read(ctx context.Context, path im.ConcreteAttributePath) []im.ReadResult {
+func (c *flagReadCounter) Read(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath) []im.ReadResult {
 	c.reads.Add(1)
-	return c.Dispatcher.Read(ctx, path)
+	return c.Dispatcher.Read(ctx, subject, path)
 }
 
 // TestFlaggedReportReadsTheConfigurationVersionOnce (review II,

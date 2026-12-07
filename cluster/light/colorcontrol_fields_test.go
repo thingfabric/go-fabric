@@ -8,6 +8,8 @@ import (
 	"maps"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/datatype"
@@ -145,7 +147,7 @@ func TestColorControlFieldShapes(t *testing.T) {
 	}
 	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures})
 	for _, tc := range cases {
-		if _, err := srv.MatterInvoke(context.Background(), tc.cmd, tc.tagMap); !statusIs(err, im.StatusInvalidCommand) {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.tagMap); !statusIs(err, im.StatusInvalidCommand) {
 			t.Errorf("command 0x%02X with a tag map handed over: %v, want INVALID_COMMAND", tc.cmd, err)
 		}
 		for _, fields := range []any{tc.typed, tc.ptr, tc.tagMap} {
@@ -259,12 +261,12 @@ func TestColorControlRefusedModeSwitch(t *testing.T) {
 	for _, err := range []error{
 		func() error {
 			_, err := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures}).
-				MatterInvoke(context.Background(), ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Direction: 9})
+				MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Direction: 9})
 			return err
 		}(),
 		func() error {
 			_, err := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures}).
-				MatterInvoke(context.Background(), ccdef.CmdStepColor, ccdef.StepColorRequest{})
+				MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdStepColor, ccdef.StepColorRequest{})
 			return err
 		}(),
 	} {

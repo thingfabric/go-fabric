@@ -7,11 +7,12 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestReadsAreDeepCopies (review II, decision 142): a stateful server of
@@ -33,7 +34,7 @@ func TestReadsAreDeepCopies(t *testing.T) {
 		}
 		for _, read := range []func() spec.List[messagesdef.MessageStruct]{
 			func() spec.List[messagesdef.MessageStruct] {
-				v, _ := m.MatterRead(context.Background(), messagesdef.AttrMessages)
+				v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages)
 				return v.(spec.List[messagesdef.MessageStruct])
 			},
 			func() spec.List[messagesdef.MessageStruct] {
@@ -53,13 +54,13 @@ func TestReadsAreDeepCopies(t *testing.T) {
 	t.Run("TimeSynchronization", func(t *testing.T) {
 		t.Parallel()
 		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
-		ctx := im.WithFabricFilter(context.Background(), false, 1)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 		if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: name("Europe/Berlin")}}}); err != nil {
 			t.Fatal(err)
 		}
-		v, _ := srv.MatterRead(context.Background(), tsdef.AttrTimeZone)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeZone)
 		*v.(spec.List[tsdef.TimeZoneStruct])[0].Name = "changed"
-		again, _ := srv.MatterRead(context.Background(), tsdef.AttrTimeZone)
+		again, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeZone)
 		if n := again.(spec.List[tsdef.TimeZoneStruct])[0].Name; n == nil || *n != "Europe/Berlin" {
 			t.Errorf("a reader's change reached TimeZone: %v", n)
 		}

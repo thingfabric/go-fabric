@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 )
@@ -29,8 +31,8 @@ func TestReadServesOnlyAdmittedFanModeAndAirflow(t *testing.T) {
 		d.mu.Unlock()
 	}
 	read := func() (any, any) {
-		m, _ := srv.MatterRead(context.Background(), fandef.AttrFanMode)
-		a, _ := srv.MatterRead(context.Background(), fandef.AttrAirflowDirection)
+		m, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrFanMode)
+		a, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrAirflowDirection)
 		return m, a
 	}
 	report(9, 5)

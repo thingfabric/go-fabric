@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -56,7 +58,7 @@ func TestBinding_ListIsBounded(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	fabric := func(idx uint8) context.Context {
-		return im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(idx))
+		return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(idx), FabricFiltered: true})
 	}
 	for f := uint8(1); f <= 4; f++ {
 		if _, err := b.MatterWrite(fabric(f), 0x0000, groupTargets(1, bindingFabricShare)); err != nil {
@@ -66,7 +68,7 @@ func TestBinding_ListIsBounded(t *testing.T) {
 	if st := bindingWriteStatus(func() error { _, err := b.MatterWrite(fabric(5), 0x0000, groupTargets(1, 1)); return err }()); st != im.StatusResourceExhausted {
 		t.Fatalf("fabric 5 writes one entry past the table: status %v, want RESOURCE_EXHAUSTED", st)
 	}
-	if v, _ := b.MatterRead(context.Background(), 0x0000); len(v.([]core.TargetStruct)) != bindingTableSize {
+	if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); len(v.([]core.TargetStruct)) != bindingTableSize {
 		t.Fatalf("the refused write changed the list: %d entries", len(v.([]core.TargetStruct)))
 	}
 	if _, err := b.MatterWrite(fabric(1), 0x0000, groupTargets(1, bindingFabricShare-1)); err != nil {
@@ -76,7 +78,7 @@ func TestBinding_ListIsBounded(t *testing.T) {
 		t.Fatalf("fabric 5 writes the one entry the table has room for: %v", err)
 	}
 	if st := bindingWriteStatus(func() error {
-		_, err := b.MatterWrite(context.Background(), 0x0000, groupTargets(1, bindingTableSize+1))
+		_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, groupTargets(1, bindingTableSize+1))
 		return err
 	}()); st != im.StatusResourceExhausted {
 		t.Fatalf("a local writer's list past the table: status %v, want RESOURCE_EXHAUSTED", st)
@@ -90,7 +92,7 @@ func TestBinding_AFabricIsHeldToItsShare(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	fabric := func(idx uint8) context.Context {
-		return im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(idx))
+		return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(idx), FabricFiltered: true})
 	}
 	if st := bindingWriteStatus(func() error {
 		_, err := b.MatterWrite(fabric(1), 0x0000, groupTargets(1, bindingTableSize))

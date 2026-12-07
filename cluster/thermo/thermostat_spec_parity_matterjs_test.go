@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -90,12 +92,12 @@ func TestFeaturesTheServerDoesNotServeAreRefused(t *testing.T) {
 // generated request.
 func TestWritesThroughTheDefinition(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv := newHeatOnly()
 	if _, err := srv.MatterWrite(ctx, tdef.AttrLocalTemperatureCalibration, int8(-5)); err != nil {
 		t.Fatalf("LocalTemperatureCalibration: %v", err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrLocalTemperatureCalibration); v != int8(-5) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperatureCalibration); v != int8(-5) {
 		t.Errorf("LocalTemperatureCalibration = %v, want -5", v)
 	}
 	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeFanOnly)); err != nil {
@@ -124,7 +126,7 @@ func TestWritesThroughTheDefinition(t *testing.T) {
 			t.Fatalf("SetpointRaiseLower(%T): %v", req, err)
 		}
 	}
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrOccupiedHeatingSetpoint); v != int16(2100) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint); v != int16(2100) {
 		t.Errorf("OccupiedHeatingSetpoint = %v, want 2100 after two raises of 0.5 °C", v)
 	}
 	_, err := srv.MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, (*tdef.SetpointRaiseLowerRequest)(nil))

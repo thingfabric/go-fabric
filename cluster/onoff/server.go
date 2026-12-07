@@ -470,7 +470,7 @@ func (s *Server) onWithRecallGlobalScene(ctx context.Context, st *state, _ any) 
 // for none — matter.js's `hasRemoteActor(this.context) &&
 // this.context.session.fabric !== undefined` (:160, :176-177).
 func accessingFabric(ctx context.Context) uint8 {
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric := contract.SubjectOf(ctx).Fabric
 	return uint8(fabric)
 }
 

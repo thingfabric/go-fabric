@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/datatype"
@@ -33,10 +35,10 @@ func TestAFailedJoinKeepsTheReportedLinkConnected(t *testing.T) {
 	commissionHome(t, w, d, &armed)
 
 	armed.Store(true)
-	if _, err := w.MatterInvoke(t.Context(), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("away"), Credentials: []byte("secret12")}); err != nil {
+	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("away"), Credentials: []byte("secret12")}); err != nil {
 		t.Fatal(err)
 	}
-	r, err := w.MatterInvoke(t.Context(), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("away")})
+	r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("away")})
 	if err != nil || r.(netcommdef.ConnectNetworkResponse).NetworkingStatus == netcommdef.NetworkCommissioningStatusSuccess {
 		t.Fatalf("precondition: the join of away failed: %+v %v", r, err)
 	}

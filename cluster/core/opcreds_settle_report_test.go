@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -44,7 +46,7 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ctx := context.Background()
+			ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 			if _, err := st.AddFabric(ctx, mstore.FabricRecord{FabricID: 1, RootPublicKey: []byte{4, 1}}); err != nil {
 				t.Fatal(err)
 			}
@@ -58,7 +60,7 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 				free = oc.NOCLockFree()
 			})
 			if tc.fabric != 0 {
-				ctx = im.WithFabricFilter(ctx, false, tc.fabric)
+				ctx = contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: tc.fabric})
 			}
 			if _, err := oc.MatterInvoke(ctx, tc.cmd, tc.fields); err != nil {
 				t.Logf("%s: %v", tc.name, err)
@@ -79,7 +81,7 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 // II, R2-P6-conc-1005).
 func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +118,7 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-expired
-	v, _ := oc.MatterRead(context.Background(), 0x0004)
+	v, _ := oc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if roots := reflect.ValueOf(v); roots.Len() != 0 {
 		t.Errorf("TrustedRootCertificates after the window ended = %d entries, want none", roots.Len())
 	}
@@ -130,7 +132,7 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 // not match a fabric's fail-safe).
 func TestFabricScopedOpcredsCommandsWithoutFabricAreRefused(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := newFakeStore()
 	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {

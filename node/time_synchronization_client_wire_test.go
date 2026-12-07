@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
@@ -138,8 +140,8 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 
 	quality := func(d *fabrictest.Device) (any, any) {
 		srv := d.Node().Root().TimeSynchronization
-		g, _ := srv.MatterRead(context.Background(), tsdef.AttrGranularity)
-		s, _ := srv.MatterRead(context.Background(), tsdef.AttrTimeSource)
+		g, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrGranularity)
+		s, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeSource)
 		return g, s
 	}
 	if err := site.Eventually(ctx, "the reader adopts the source's time", func() bool {

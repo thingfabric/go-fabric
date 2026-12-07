@@ -257,14 +257,15 @@ func isOperationalNodeID(id uint64) bool { return id != 0 && id <= 0xFFFF_FFEF_F
 // caller (no Interaction Model request behind ctx), a group subject and a
 // PASE session (subject node id 0) have none.
 func atomicPeerOf(ctx context.Context) (atomicPeer, bool) {
-	_, fabric, remote := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, remote := subject.Fabric, !subject.IsInternal()
 	if !remote {
 		return atomicPeer{}, false
 	}
-	if _, group := im.GroupSubjectFromContext(ctx); group {
+	if group := contract.SubjectOf(ctx).IsGroup(); group {
 		return atomicPeer{}, false
 	}
-	nodeID, _ := im.SubjectFromContext(ctx)
+	nodeID := contract.SubjectOf(ctx).NodeID
 	if !isOperationalNodeID(uint64(nodeID)) {
 		return atomicPeer{}, false
 	}

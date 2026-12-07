@@ -800,7 +800,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	//
 	// sessFabric is the requesting fabric (0 == PASE / commissioning
 	// session). It gates the fail-safe ownership rules below.
-	_, sessFabric := im.FabricFilterFromContext(ctx)
+	sessFabric := contract.SubjectOf(ctx).Fabric
 	if req.ExpiryLengthSeconds != 0 {
 		if err := g.settleArmLocked(ctx, sessFabric, 0); err != nil {
 			return nil, err
@@ -935,7 +935,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	// (TC-CGEN-2.2 step 34).
 	extending := g.failSafeArmed
 	g.failSafeFabricAdded = g.failSafeFabricAdded && extending
-	g.failSafeOverPASE = extending && g.failSafeOverPASE || !extending && (sessFabric == 0 || im.IsPASEFromContext(ctx))
+	g.failSafeOverPASE = extending && g.failSafeOverPASE || !extending && (sessFabric == 0 || contract.SubjectOf(ctx).IsPASE())
 	g.failSafeArmed = true
 	g.failSafeExpiresAt = now.Add(time.Duration(req.ExpiryLengthSeconds) * time.Second)
 	// The cumulative limit is a timer of its own that expires the fail-safe,
@@ -1248,16 +1248,16 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	//   4. On success: clear fail-safe state, reset Breadcrumb to 0
 	//      (D-56), and report OK.
 	//
-	// The bridge stamps the active session's FabricIndex into the
-	// invoke context via `WithFabricFilter`; FabricIndex==0 signals a
+	// The bridge stamps the active session's subject into the invoke
+	// context ([contract.SubjectOf]); FabricIndex==0 signals a
 	// PASE session (or unsecured channel) — Apple Home, Google Home,
 	// and chip-tool always send CommissioningComplete over CASE, so
 	// the PASE branch is purely a defence-in-depth.
-	_, sessFabric := im.FabricFilterFromContext(ctx)
+	sessFabric := contract.SubjectOf(ctx).Fabric
 	g.mu.Lock()
 	// A PASE session adopted onto the fabric AddNOC installed has a
 	// fabric and is still PASE (TC-CGEN-2.4 step kSendNOC).
-	if sessFabric == 0 || im.IsPASEFromContext(ctx) {
+	if sessFabric == 0 || contract.SubjectOf(ctx).IsPASE() {
 		g.mu.Unlock()
 		return CommissioningCompleteResponse{
 			ErrorCode: CommissioningErrorInvalidAuthentication,

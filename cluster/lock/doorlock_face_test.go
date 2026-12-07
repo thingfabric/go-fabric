@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
@@ -36,7 +38,7 @@ func TestFaceLockMatchesTheDefinition(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, lockdef.Definition, uint32(cfg.Features))
-	if fm, ok := srv.MatterRead(context.Background(), 0xFFFC); !ok || fm != uint32(lockdef.FeatureUser|lockdef.FeatureFaceCredentials) {
+	if fm, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); !ok || fm != uint32(lockdef.FeatureUser|lockdef.FeatureFaceCredentials) {
 		t.Errorf("FeatureMap %v (%v), want USR|FACE 0x%X", fm, ok, uint32(lockdef.FeatureUser|lockdef.FeatureFaceCredentials))
 	}
 

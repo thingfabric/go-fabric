@@ -505,7 +505,7 @@ func (m *ClientManagement) OnAttributeChange(cb func(change contract.Change)) (u
 //
 //nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (m *ClientManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return m.srv.MatterRead(context.Background(), attrID)
+	return m.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 // readScoped is MatterRead's read by its reader: a peer's
@@ -513,7 +513,8 @@ func (m *ClientManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 // chip's EncodeProvisionedEndpoints (:141-146) iterates the accessing
 // fabric's.
 func (m *ClientManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	_, fabric, remote := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, remote := subject.Fabric, !subject.IsInternal()
 	if !remote || attrID != tcldef.AttrProvisionedEndpoints {
 		return m.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}

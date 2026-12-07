@@ -148,7 +148,7 @@ func (m *mockLight) wantTimers(t *testing.T, timedOn, delayedOff bool) {
 
 func u16(t *testing.T, srv *onoff.Server, attr datatype.AttributeID) uint16 {
 	t.Helper()
-	v, ok := srv.MatterRead(context.Background(), attr)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	u, isU16 := v.(uint16)
 	if !ok || !isU16 {
 		t.Fatalf("attribute 0x%04X: %v (%T)", attr, v, v)

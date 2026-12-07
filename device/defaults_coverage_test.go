@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/cover"
 	"thingfabric.dev/go-fabric/cluster/filter"
 	"thingfabric.dev/go-fabric/cluster/light"
@@ -169,10 +171,10 @@ func TestWindowCoveringDefaultTakesTheDeclaration(t *testing.T) {
 	if _, ok := srv.(*cover.WindowCoveringServer); !ok {
 		t.Errorf("WindowCovering is %T, want the module's server", srv)
 	}
-	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths); v != uint16(2500) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionLiftPercent100ths); v != uint16(2500) {
 		t.Errorf("lift %v, want 2500", v)
 	}
-	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionTiltPercent100ths); v != uint16(5000) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionTiltPercent100ths); v != uint16(5000) {
 		t.Errorf("tilt %v, want 5000", v)
 	}
 	for _, id := range []datatype.AttributeID{wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrTargetPositionTiltPercent100ths} {
@@ -227,7 +229,7 @@ func TestThermostatDefaultTakesTheDeclaration(t *testing.T) {
 		thermostatdef.AttrOccupiedHeatingSetpoint: 2100, thermostatdef.AttrOccupiedCoolingSetpoint: 2700,
 		thermostatdef.AttrUnoccupiedHeatingSetpoint: 1600, thermostatdef.AttrUnoccupiedCoolingSetpoint: 2900,
 	} {
-		if v, _ := srv.MatterRead(context.Background(), id); v != want {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != want {
 			t.Errorf("attribute 0x%04X = %v, want %d", id, v, want)
 		}
 		if _, ok := b.initial[id]; ok {
@@ -360,7 +362,7 @@ func TestFilterDefaultResetsAndReplacementProducts(t *testing.T) {
 	if _, ok := srv.(*filter.Server); !ok {
 		t.Errorf("HepaFilterMonitoring is %T, want the module's server", srv)
 	}
-	if v, ok := srv.MatterRead(context.Background(), hepadef.AttrReplacementProductList); !ok || reflect.ValueOf(v).Len() != 1 {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepadef.AttrReplacementProductList); !ok || reflect.ValueOf(v).Len() != 1 {
 		t.Errorf("ReplacementProductList %v, %t", v, ok)
 	}
 	if _, ok := b.initial[hepadef.AttrReplacementProductList]; ok {
@@ -417,7 +419,7 @@ func TestWindowCoveringDefaultUnknownPosition(t *testing.T) {
 		wcdef.AttrCurrentPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrTargetPositionLiftPercent100ths,
 		wcdef.AttrCurrentPositionTiltPercent100ths, wcdef.AttrCurrentPositionTiltPercentage, wcdef.AttrTargetPositionTiltPercent100ths,
 	} {
-		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != nil {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != nil {
 			t.Errorf("attribute 0x%04X reads %v (served %v), want null", id, v, ok)
 		}
 	}

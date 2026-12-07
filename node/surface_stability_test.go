@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	closurecontroldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -114,7 +116,7 @@ func (r stabilityRun) stop(t *testing.T) {
 // rootVersion is the root's BasicInformation ConfigurationVersion.
 func rootVersion(t *testing.T, n *node.Node) uint32 {
 	t.Helper()
-	v, ok := n.Root().BasicInformation.MatterRead(context.Background(), 0x0018)
+	v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018)
 	if !ok {
 		t.Fatal("BasicInformation serves no ConfigurationVersion")
 	}

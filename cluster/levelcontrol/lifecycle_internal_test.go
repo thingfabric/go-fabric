@@ -66,7 +66,7 @@ func TestNativeSourceQuiesceDropsTheOwedSwitchOff(t *testing.T) {
 	srv := NewServer(Config{Source: src})
 	ramp := func() {
 		t.Helper()
-		if _, err := srv.MatterInvoke(context.Background(), lvldef.CmdMoveToLevelWithOnOff,
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.CmdMoveToLevelWithOnOff,
 			lvldef.MoveToLevelWithOnOffRequest{Level: 0, TransitionTime: spec.ValueOf(uint16(10))}); err != nil {
 			t.Fatal(err)
 		}

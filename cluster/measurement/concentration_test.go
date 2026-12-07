@@ -55,32 +55,32 @@ func TestFurtherConcentrationServers(t *testing.T) {
 			if got := s.MatterDescribe().ID; got != datatype.ClusterID(tc.id) {
 				t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, tc.id)
 			}
-			if v, ok := s.MatterRead(context.Background(), 0x0000); !ok || v != float32(12.5) {
+			if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); !ok || v != float32(12.5) {
 				t.Errorf("MeasuredValue = %v (%v), want 12.5", v, ok)
 			}
-			if v, ok := s.MatterRead(context.Background(), 0x0008); !ok || v != tc.unit {
+			if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0008); !ok || v != tc.unit {
 				t.Errorf("MeasurementUnit = %v (%v), want %d", v, ok, tc.unit)
 			}
-			if v, ok := s.MatterRead(context.Background(), 0x0009); !ok || v != uint8(0) {
+			if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); !ok || v != uint8(0) {
 				t.Errorf("MeasurementMedium = %v (%v), want 0 (Air)", v, ok)
 			}
-			if v, ok := s.MatterRead(context.Background(), 0xFFFC); !ok || v != uint32(1) {
+			if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); !ok || v != uint32(1) {
 				t.Errorf("FeatureMap = %v (%v), want 1 (MEA)", v, ok)
 			}
-			if v, ok := s.MatterRead(context.Background(), attrClusterRevision); !ok || v != uint16(5) {
+			if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrClusterRevision); !ok || v != uint16(5) {
 				t.Errorf("ClusterRevision = %v (%v), want 5", v, ok)
 			}
-			if _, err := s.MatterWrite(context.Background(), 0x0000, float32(1)); err == nil {
+			if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, float32(1)); err == nil {
 				t.Error("MatterWrite succeeded on a read-only cluster")
 			}
-			if _, err := s.MatterInvoke(context.Background(), 0x00, nil); err == nil {
+			if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil); err == nil {
 				t.Error("MatterInvoke succeeded on a cluster without commands")
 			}
 			if _, ok := s.(contract.ClusterDataVersion); !ok {
 				t.Error("server does not track its DataVersion")
 			}
 			unobserved := tc.mk(fakeFloat{obs: false})
-			if v, ok := unobserved.MatterRead(context.Background(), 0x0000); !ok || v != nil {
+			if v, ok := unobserved.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); !ok || v != nil {
 				t.Errorf("unobserved MeasuredValue = %v (%v), want (nil, true)", v, ok)
 			}
 		})

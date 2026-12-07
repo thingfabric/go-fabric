@@ -92,8 +92,7 @@ func TestWindowCoveringModeWriteRules(t *testing.T) {
 	t.Parallel()
 	s := typedCovering(t)
 	srv := s.Underlying()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	_, err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeCalibrationMode))
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {

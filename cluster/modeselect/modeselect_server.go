@@ -112,7 +112,7 @@ type modeSource struct{ s *Server }
 func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case msdef.AttrDescription, msdef.AttrStandardNamespace, msdef.AttrSupportedModes, msdef.AttrCurrentMode:
-		return m.s.MatterRead(context.Background(), attrID)
+		return m.s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	}
 	return nil, false
 }

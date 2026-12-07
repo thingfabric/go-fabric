@@ -18,6 +18,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster"
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	"thingfabric.dev/go-fabric/device"
@@ -59,10 +61,10 @@ func TestChipAirQualityAttributesAndFeatureMap(t *testing.T) {
 	for _, f := range []aqdef.Feature{allAirQualityFeatures, 0} {
 		d := airQualitySensor(t, f)
 		srv := d.Server(aqdef.ClusterID)
-		if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != uint32(f) {
+		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(f) {
 			t.Errorf("FeatureMap %v, want 0x%X", fm, uint32(f))
 		}
-		if rev, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); rev != aqdef.Revision {
+		if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); rev != aqdef.Revision {
 			t.Errorf("ClusterRevision %v, want %d", rev, aqdef.Revision)
 		}
 		if attrs := srv.MatterDescribe().Attributes; len(attrs) != 1 || attrs[0] != aqdef.AttrAirQuality {

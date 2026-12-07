@@ -7,8 +7,9 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -52,7 +53,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 
 	t.Run("filtered_returns_own_fabric_only", func(t *testing.T) {
 		t.Parallel()
-		ctx2 := im.WithFabricFilter(context.Background(), true, idx2)
+		ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx2, FabricFiltered: true})
 		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics): ok=false")
@@ -74,7 +75,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 
 	t.Run("unfiltered_returns_all_fabrics", func(t *testing.T) {
 		t.Parallel()
-		ctx2 := im.WithFabricFilter(context.Background(), false, idx1)
+		ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx1})
 		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) unfiltered: ok=false")
@@ -94,7 +95,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		// AddNOC). matter.js ListManager FabricFilteredListProxyHandler
 		// filters a fabric-filtered read to `session.fabric`, which such a
 		// session does not have: the list is empty.
-		ctx2 := im.WithFabricFilter(context.Background(), true, 0)
+		ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, FabricFiltered: true})
 		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) pase: ok=false")
@@ -113,7 +114,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		// FabricDescriptorStruct carries no fabric-sensitive field, so
 		// an unfiltered read shows every fabric whole, to a fabric-less
 		// session too (matter.js ListManager createProxy).
-		ctx2 := im.WithFabricFilter(context.Background(), false, 0)
+		ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
 		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) pase unfiltered: ok=false")
@@ -131,7 +132,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		t.Parallel()
 		// SupportedFabrics (0x0002) is not fabric-scoped; it must still
 		// be readable via MatterReadFiltered.
-		ctx2 := im.WithFabricFilter(context.Background(), true, idx1)
+		ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx1, FabricFiltered: true})
 		v, ok := oc.MatterRead(ctx2, 0x0002 /* opcredsAttrSupportedFabrics */)
 		if !ok {
 			t.Fatal("MatterReadFiltered(SupportedFabrics): ok=false")

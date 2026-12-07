@@ -6,6 +6,8 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // wildcardPaths returns n copies of the all-wildcard attribute path.
@@ -54,9 +56,9 @@ type countingDispatcher struct {
 	reads int
 }
 
-func (d *countingDispatcher) Read(ctx context.Context, p ConcreteAttributePath) []ReadResult {
+func (d *countingDispatcher) Read(ctx context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	d.reads++
-	return d.fakeDispatcher.Read(ctx, p)
+	return d.fakeDispatcher.Read(ctx, subject, p)
 }
 
 // TestHandleReadRequest_IdenticalPathsAreReadOnce pins that a request
@@ -68,7 +70,7 @@ func TestHandleReadRequest_IdenticalPathsAreReadOnce(t *testing.T) {
 	t.Parallel()
 	d := &countingDispatcher{readVal: AttributeValue{Value: true}}
 	req := ReadRequest{AttributeRequests: wildcardPaths(50)}
-	rd := HandleReadRequest(unchecked(), d, req)
+	rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if d.reads != 1 {
 		t.Errorf("dispatcher.Read called %d times for 50 identical paths, want 1", d.reads)
 	}

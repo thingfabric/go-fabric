@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -64,10 +66,10 @@ func TestLimitsFieldsReachTheNode(t *testing.T) {
 	cfg.Limits.MaxPathsPerInvoke = 1
 	cfg.Advertiser = mdns.NewNoop()
 	n := newNode(t, cfg)
-	if v, ok := n.Root().OperationalCredentials.MatterRead(context.Background(), 0x0002); !ok || v != uint8(7) {
+	if v, ok := n.Root().OperationalCredentials.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); !ok || v != uint8(7) {
 		t.Errorf("SupportedFabrics = %v (%v), want 7", v, ok)
 	}
-	if v, ok := n.Root().BasicInformation.MatterRead(context.Background(), 0x0016); !ok || v != uint16(1) {
+	if v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0016); !ok || v != uint16(1) {
 		t.Errorf("MaxPathsPerInvoke = %v (%v), want 1", v, ok)
 	}
 }

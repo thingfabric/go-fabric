@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
@@ -22,7 +24,7 @@ func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 	srv, rec := tevtServer(t, featHeatTEVT|thermo.ThermostatFeatureLTNE)
 	v := int16(2150)
 	srv.SetLocalTemperature(&v)
-	if got, ok := srv.MatterRead(context.Background(), tdef.AttrLocalTemperature); !ok || got != nil {
+	if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperature); !ok || got != nil {
 		t.Fatalf("LocalTemperature %v, %v under LTNE; want null", got, ok)
 	}
 	if got := rec.take(); len(got) != 0 {
@@ -31,7 +33,7 @@ func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrLocalTemperature: int16(2200)}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := srv.MatterRead(context.Background(), tdef.AttrLocalTemperature); got != nil {
+	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperature); got != nil {
 		t.Fatalf("LocalTemperature %v after the host's set under LTNE; want null", got)
 	}
 }
@@ -47,11 +49,11 @@ func TestParityMatterJS_SetpointRaiseLowerDoesNotWrap(t *testing.T) {
 		c.AbsMaxHeatSetpointLimit = 32700
 		c.InitialHeatingSetpoint = 32000
 	})
-	if _, err := srv.MatterInvoke(context.Background(), tdef.CmdSetpointRaiseLower,
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 		tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 127}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), tdef.AttrOccupiedHeatingSetpoint); v != int16(32700) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint); v != int16(32700) {
 		t.Fatalf("OccupiedHeatingSetpoint %v after +12.7 °C from 320.00 °C, want the 327.00 °C limit", v)
 	}
 }

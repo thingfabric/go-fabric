@@ -51,6 +51,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -184,7 +186,7 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 		auxEntry(1, []datatype.EndpointNumber{1, 2, 3, 4}, 5),
 		auxEntry(1, []datatype.EndpointNumber{5, 6}, 5),
 	}
-	v, ok := acl.MatterRead(context.Background(), 0x0007)
+	v, ok := acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007)
 	if !ok {
 		t.Fatal("AuxiliaryAcl unreadable")
 	}
@@ -230,7 +232,7 @@ func TestAccessControlAuxiliarySplitsByTheConfiguredLimits(t *testing.T) {
 
 	src.emit(auxEntry(1, []datatype.EndpointNumber{1, 2, 3, 4, 5, 6}, 1, 2, 3, 4, 5, 6))
 
-	v, ok := acl.MatterRead(context.Background(), 0x0007)
+	v, ok := acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007)
 	if !ok {
 		t.Fatal("AuxiliaryAcl unreadable")
 	}
@@ -284,8 +286,8 @@ func auxAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex, ep
 	if !ok {
 		t.Fatal("the dispatcher checks no ACL")
 	}
-	ctx := im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: auxGroup, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{ep}})
-	return checker.CheckACL(ctx, fabric, 0, nil, ep, auxOnOff, 3) == im.StatusSuccess
+	subject := contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: auxGroup, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{ep}}}
+	return checker.CheckACL(contract.WithSubject(context.Background(), subject), subject, ep, auxOnOff, 3) == im.StatusSuccess
 }
 
 // viewAccess is the device's access check for the cases' CASE subject: View
@@ -293,7 +295,7 @@ func auxAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex, ep
 func viewAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) bool {
 	t.Helper()
 	checker := p.Device.Node().Bridge().Dispatcher().(im.ACLChecker)
-	return checker.CheckACL(context.Background(), fabric, auxViewSubject, nil, 0, 0x0028, 1) == im.StatusSuccess
+	return checker.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: auxViewSubject}, 0, 0x0028, 1) == im.StatusSuccess
 }
 
 // realACL is node.stateOf(AccessControlServer).acl of the fabric.
@@ -301,7 +303,7 @@ func realACL(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) []co
 	t.Helper()
 	var out []core.AccessControlEntryStruct
 	if err := p.Device.Act(func(n *node.Node) error {
-		v, ok := n.Root().AccessControl.MatterRead(im.WithFabricFilter(context.Background(), true, fabric), 0x0000)
+		v, ok := n.Root().AccessControl.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0000)
 		if !ok {
 			return errors.New("ACL unreadable")
 		}
@@ -318,7 +320,7 @@ func auxiliaryACL(t *testing.T, p *fabrictest.Pair) []core.AccessControlAuxiliar
 	t.Helper()
 	var out []core.AccessControlAuxiliaryEntryStruct
 	if err := p.Device.Act(func(n *node.Node) error {
-		v, ok := n.Root().AccessControl.MatterRead(context.Background(), 0x0007)
+		v, ok := n.Root().AccessControl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007)
 		if !ok {
 			return errors.New("AuxiliaryAcl unreadable")
 		}
@@ -389,7 +391,7 @@ func TestAccessControlAuxiliaryLocalWrite(t *testing.T) {
 
 		acl := append(realACL(t, p, fabric), viewEntry(fabric))
 		if err := p.Device.Act(func(n *node.Node) error {
-			_, err := n.Root().AccessControl.MatterWrite(context.Background(), 0x0000, acl)
+			_, err := n.Root().AccessControl.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, acl)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -417,7 +419,7 @@ func TestAccessControlAuxiliaryLocalWrite(t *testing.T) {
 		entry := viewEntry(fabric)
 		entry.AuxiliaryType = u8p(core.AccessControlAuxiliaryTypeGroupcast)
 		err := p.Device.Act(func(n *node.Node) error {
-			_, err := n.Root().AccessControl.MatterWrite(context.Background(), 0x0000, append(slices.Clone(before), entry))
+			_, err := n.Root().AccessControl.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, append(slices.Clone(before), entry))
 			return err
 		})
 

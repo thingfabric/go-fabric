@@ -70,17 +70,17 @@ func TestIdentifyMatchesTheGeneratedDefinition(t *testing.T) {
 	spectest.CheckServer(t, id, identifydef.Definition, 0)
 
 	for _, fields := range []any{identifydef.IdentifyRequest{IdentifyTime: 30}, &identifydef.IdentifyRequest{IdentifyTime: 30}} {
-		if _, err := id.MatterInvoke(context.Background(), identifydef.CmdIdentify, fields); err != nil {
+		if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), identifydef.CmdIdentify, fields); err != nil {
 			t.Fatalf("%T: %v", fields, err)
 		}
-		if v, _ := id.MatterRead(context.Background(), identifydef.AttrIdentifyTime); v.(uint16) < 29 {
+		if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), identifydef.AttrIdentifyTime); v.(uint16) < 29 {
 			t.Errorf("%T: IdentifyTime = %v, want 30", fields, v)
 		}
 	}
-	if _, err := id.MatterInvoke(context.Background(), identifydef.CmdIdentify, (*identifydef.IdentifyRequest)(nil)); err != nil {
+	if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), identifydef.CmdIdentify, (*identifydef.IdentifyRequest)(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := id.MatterInvoke(context.Background(), identifydef.CmdTriggerEffect, identifydef.TriggerEffectRequest{}); err != nil {
+	if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), identifydef.CmdTriggerEffect, identifydef.TriggerEffectRequest{}); err != nil {
 		t.Errorf("TriggerEffect: %v", err)
 	}
 }
@@ -105,12 +105,12 @@ func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	}
 	spectest.CheckServer(t, full, bidef.Definition, 0)
 
-	v, _ := full.MatterRead(context.Background(), bidef.AttrProductAppearance)
+	v, _ := full.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrProductAppearance)
 	pa, err := spec.DecodeStruct[bidef.ProductAppearanceStruct](spectest.Decode(t, spectest.Encode(t, v.(bidef.ProductAppearanceStruct))))
 	if err != nil || pa.Finish != 1 || !pa.PrimaryColor.Null {
 		t.Errorf("ProductAppearance decoded as %+v (%v)", pa, err)
 	}
-	v, _ = full.MatterRead(context.Background(), bidef.AttrCapabilityMinima)
+	v, _ = full.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrCapabilityMinima)
 	cm, err := spec.DecodeStruct[bidef.CapabilityMinimaStruct](spectest.Decode(t, spectest.Encode(t, v.(CapabilityMinimaStruct))))
 	if err != nil || cm.CaseSessionsPerFabric < 3 || cm.ReadPathsSupported == nil || *cm.ReadPathsSupported != 20 {
 		t.Errorf("CapabilityMinima decoded as %+v (%v)", cm, err)
@@ -156,17 +156,17 @@ func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 	if err := g.EnableTestEventTriggers(key, func(context.Context, uint64) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	resp, err := g.MatterInvoke(context.Background(), gendiagdef.CmdPayloadTestRequest,
+	resp, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.CmdPayloadTestRequest,
 		gendiagdef.PayloadTestRequestRequest{EnableKey: key, Value: 0xAB, Count: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
 	spectest.RoundTripCommand(t, gendiagdef.Definition, gendiagdef.CmdPayloadTestResponse, spec.Response, resp.(gendiagdef.PayloadTestResponse))
-	if _, err := g.MatterInvoke(context.Background(), gendiagdef.CmdTestEventTrigger,
+	if _, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.CmdTestEventTrigger,
 		gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: 1}); err != nil {
 		t.Errorf("TestEventTrigger: %v", err)
 	}
-	resp, err = g.MatterInvoke(context.Background(), gendiagdef.CmdTimeSnapshot, gendiagdef.TimeSnapshotRequest{})
+	resp, err = g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.CmdTimeSnapshot, gendiagdef.TimeSnapshotRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 	if r, _ := ts.(gendiagdef.TimeSnapshotResponse); err != nil || !r.PosixTimeMs.Null {
 		t.Errorf("TimeSnapshotResponse decoded as %+v (%v), want a null PosixTimeMs without a UTC clock", ts, err)
 	}
-	if v, _ := g.MatterRead(context.Background(), gendiagdef.AttrNetworkInterfaces); v != nil {
+	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.AttrNetworkInterfaces); v != nil {
 		if _, err := gendiagdef.Definition.Attribute(gendiagdef.AttrNetworkInterfaces).Decode(spectest.Decode(t, spectest.Encode(t, NetworkInterfaceList(v.([]NetworkInterfaceStruct))))); err != nil {
 			t.Errorf("NetworkInterfaces do not decode: %v", err)
 		}
@@ -207,7 +207,7 @@ func TestSmallSystemServersMatchTheGeneratedDefinitions(t *testing.T) {
 	d := NewDiagnosticLogs()
 	spectest.CheckServer(t, d, diaglogsdef.Definition, 0)
 
-	resp, err := d.MatterInvoke(context.Background(), diaglogsdef.CmdRetrieveLogsRequest,
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), diaglogsdef.CmdRetrieveLogsRequest,
 		diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentCrashLogs})
 	if err != nil {
 		t.Fatal(err)
@@ -263,13 +263,13 @@ func TestEcosystemInformationMatchesTheGeneratedDefinition(t *testing.T) {
 			t.Errorf("MinReadPrivilege(0x%04X) = %d, want Manage (4)", id, got)
 		}
 	}
-	if _, err := e.MatterInvoke(context.Background(), 0, nil); err == nil {
+	if _, err := e.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, nil); err == nil {
 		t.Error("invoke accepted")
 	}
-	if _, ok := e.MatterRead(context.Background(), 0x0005); ok {
+	if _, ok := e.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005); ok {
 		t.Error("unknown attribute read succeeded")
 	}
-	if v, ok := e.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); !ok || v != ecodef.Revision {
+	if v, ok := e.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); !ok || v != ecodef.Revision {
 		t.Errorf("ClusterRevision = %v", v)
 	}
 }
@@ -287,7 +287,7 @@ func TestActionsMatchesTheGeneratedDefinition(t *testing.T) {
 	if got := a.MatterDescribe().AcceptedCommands; len(got) != 12 {
 		t.Errorf("AcceptedCommandList = %v, want all twelve", got)
 	}
-	if v, ok := a.MatterRead(context.Background(), actionsdef.AttrSetupUrl); !ok || v != url {
+	if v, ok := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), actionsdef.AttrSetupUrl); !ok || v != url {
 		t.Errorf("SetupURL = %v (%v)", v, ok)
 	}
 	bare, err := NewActions(ActionsConfig{Host: newActionsStub()})

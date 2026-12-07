@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ecodef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
 	"thingfabric.dev/go-fabric/datatype"
@@ -26,7 +28,7 @@ func TestFabricScopedDefaults(t *testing.T) {
 	if bell.Binding() == nil {
 		t.Error("Doorbell mounts no default Binding")
 	}
-	if v, ok := bell.Binding().Underlying().MatterRead(context.Background(), 0x0000); !ok || v == nil {
+	if v, ok := bell.Binding().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); !ok || v == nil {
 		t.Errorf("Binding list %v, %v", v, ok)
 	}
 
@@ -39,7 +41,7 @@ func TestFabricScopedDefaults(t *testing.T) {
 		t.Fatal("BridgedNode mounts no EcosystemInformation when opted in")
 	}
 	for _, attr := range []datatype.AttributeID{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {
-		v, ok := eco.Underlying().MatterRead(context.Background(), attr)
+		v, ok := eco.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 		list, isList := v.(spec.List[spec.Encodable])
 		if !ok || !isList || len(list) != 0 {
 			t.Errorf("attribute 0x%04X = %v (%T), want an empty list", attr, v, v)

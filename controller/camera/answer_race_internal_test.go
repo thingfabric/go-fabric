@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	clustercamera "thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -85,7 +87,7 @@ func (p *racePort) refusals() []uint16 {
 // cameraAnswers invokes the camera's Answer on the requestor, as its CASE
 // session to this controller does (psCamera on psFabric).
 func cameraAnswers(r *clustercamera.Requestor, id uint16) error {
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(psFabric)), datatype.NodeID(psCamera), nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(psFabric), NodeID: datatype.NodeID(psCamera)})
 	_, err := r.MatterInvoke(ctx, wrdef.CmdAnswer, wrdef.AnswerRequest{WebRtcSessionId: id, Sdp: psAnswer})
 	return err
 }

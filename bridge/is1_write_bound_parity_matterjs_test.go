@@ -9,6 +9,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/im"
@@ -39,7 +41,7 @@ func TestNodeLabelWriteBoundsTheLengthBeforeIS1(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewBasicInformation: %v", err)
 		}
-		_, err = bi.MatterWrite(context.Background(), bidef.AttrNodeLabel, v.Value)
+		_, err = bi.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrNodeLabel, v.Value)
 		return err
 	}
 

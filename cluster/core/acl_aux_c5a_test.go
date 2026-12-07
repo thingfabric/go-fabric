@@ -8,9 +8,10 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -45,7 +46,7 @@ func TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1(t *testing.T) {
 	src := &failOnceAuxSourceA1{deferAuxSource: &deferAuxSource{}}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA, reader = 0xA1, 0xB2
-	ctxA := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), adminA, nil)
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
 	src.fail.Store(true)
 	src.add(ctxA, 1, true) // the change's synchronisation fails
 	ev.mu.Lock()
@@ -56,7 +57,7 @@ func TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1(t *testing.T) {
 	}
 	v0 := ac.MatterDataVersion()
 
-	readCtx := im.WithSubject(im.WithFabricFilter(context.Background(), true, 2), reader, nil)
+	readCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: reader, FabricFiltered: true})
 	if _, ok := ac.MatterRead(readCtx, 0x0000); !ok {
 		t.Fatal("the Acl read failed")
 	}

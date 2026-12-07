@@ -125,8 +125,7 @@ func TestParityMatterJS_WiFiNetworkDiagnosticsDefinition(t *testing.T) {
 // ERRCNT alone (:224-248).
 func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	bare, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Reporter: &wifiLink{}})
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +135,7 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 		t.Errorf("bare server serves %v, want the five mandatory %v", attrs, wifiMandatory)
 	}
 	for _, id := range slices.Concat(wifiPacketCounters, wifiErrorCounters, []datatype.AttributeID{wifidiagdef.AttrCurrentMaxRate}) {
-		if _, ok := bare.MatterRead(context.Background(), id); ok {
+		if _, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); ok {
 			t.Errorf("attribute 0x%04X served without its feature or opt-in", id)
 		}
 	}
@@ -147,7 +146,7 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 		t.Errorf("ResetCounts without ERRCNT: %v", err)
 	}
 	for _, id := range wifiMandatory {
-		if v, ok := bare.MatterRead(context.Background(), id); !ok || v != nil {
+		if v, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != nil {
 			t.Errorf("unknown attribute 0x%04X = %v (%v), want null", id, v, ok)
 		}
 	}
@@ -175,22 +174,22 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 		wifidiagdef.AttrCurrentMaxRate:         uint64(7),
 		wifidiagdef.AttrOverrunCount:           uint64(8),
 	} {
-		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != want {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%T, %v), want %v (%T)", id, v, v, ok, want, want)
 		}
 	}
-	if v, ok := srv.MatterRead(context.Background(), wifidiagdef.AttrBssid); !ok || !bytes.Equal(v.([]byte), wifiBSSID) {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wifidiagdef.AttrBssid); !ok || !bytes.Equal(v.([]byte), wifiBSSID) {
 		t.Errorf("Bssid = %v (%v)", v, ok)
 	}
 	// connectedhomeip encodes an empty BSSID the provider read without an
 	// error as null (ReadWiFiBssId :68-74).
 	link.bssid = nil
-	if v, ok := srv.MatterRead(context.Background(), wifidiagdef.AttrBssid); !ok || v != nil {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wifidiagdef.AttrBssid); !ok || v != nil {
 		t.Errorf("empty Bssid = %v (%v), want null", v, ok)
 	}
 	link.known = false
 	for _, id := range slices.Concat(wifiPacketCounters, wifiErrorCounters, []datatype.AttributeID{wifidiagdef.AttrCurrentMaxRate, wifidiagdef.AttrRssi}) {
-		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != nil {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != nil {
 			t.Errorf("unknown attribute 0x%04X = %v (%v), want null", id, v, ok)
 		}
 	}

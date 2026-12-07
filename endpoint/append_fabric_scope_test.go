@@ -88,7 +88,7 @@ func (r appendScopeReader) MatterDescribe() contract.ClusterDescription {
 }
 
 func (r appendScopeReader) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
-	filtered, fabric := im.FabricFilterFromContext(ctx)
+	filtered, fabric := contract.SubjectOf(ctx).FabricFiltered, contract.SubjectOf(ctx).Fabric
 	v, ok := r.appendScopeServer.MatterRead(ctx, attr)
 	if !ok || !filtered {
 		return v, ok
@@ -119,7 +119,7 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 	path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)
 	path.ListAppend = true
 	// The request comes from fabric 2.
-	ctx := im.WithSubject(im.WithTimedInteraction(im.WithFabricFilter(context.Background(), false, 2), false), 0x2222, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x2222})
 	// One interaction, as a controller chunks a list write: a REPLACE, then
 	// the ADD. The fake keeps its list as it is and records what each write
 	// hands it; the ADD's status and value are the ones looked at.
@@ -129,7 +129,7 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 		d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(2, store.PrivilegeAdminister, nil)}})
 		replace := path
 		replace.ListAppend = false
-		resp := im.HandleWriteRequest(ctx, d, im.WriteRequest{Writes: []im.AttributeWrite{writeOf(replace, item), writeOf(path, item)}})
+		resp := im.HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), im.WriteRequest{Writes: []im.AttributeWrite{writeOf(replace, item), writeOf(path, item)}})
 		if len(resp.Responses) != 2 || resp.Responses[0].Status.Status != im.StatusSuccess {
 			t.Fatalf("responses %+v, want the REPLACE applied and the ADD answered", resp.Responses)
 		}

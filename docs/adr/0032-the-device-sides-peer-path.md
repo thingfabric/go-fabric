@@ -43,7 +43,7 @@ InvalidTransportType:
   peer address is TCP (`src/transport/SecureSession.h:163`).
 
 Every WebRTC signal is such a command. With the gate in place — this module
-now has it too (`im.WithLargeMessageSession`) — a camera of this module
+now has it too (`contract.Subject.LargeMessage`) — a camera of this module
 signalling over UDP is refused by every conformant requestor, including one
 of this module.
 
@@ -160,7 +160,7 @@ note `peer`, Shape 2).
 ## Consequences
 
 - `im`: the Large Message gate in the invoke path and its session fact
-  (`WithLargeMessageSession`), stated by both servers — the bridge from the
+  (`contract.Subject.LargeMessage`), stated by both servers — the bridge from the
   route, the client stack's server from the session's transport.
 - `secure/operational`: `Entry.LastPeerActivity`,
   `Entry.LastPeerActivityMonotonic`, `Manager.NewestSessionForPeer`,

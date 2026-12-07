@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -41,7 +40,7 @@ import (
 // paseRequest is the context of a request on a PASE session that has no
 // fabric yet.
 func paseRequest(filtered bool) context.Context {
-	return im.WithAuthModePASE(im.WithSubject(im.WithFabricFilter(context.Background(), filtered, 0), 0, nil))
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, FabricFiltered: filtered})
 }
 
 // fabriclessFixture is two fabrics, each with an ACL entry, an Extension,
@@ -63,7 +62,7 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 		}}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.acl.MatterWrite(im.WithFabricFilter(ctx, true, datatype.FabricIndex(fabric)), 0x0001,
+		if _, err := f.acl.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), FabricFiltered: true}), 0x0001,
 			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 		}
@@ -186,7 +185,7 @@ func TestCurrentFabricIndexOnFabriclessSessionIsZero(t *testing.T) {
 			t.Errorf("fabric-less CurrentFabricIndex (filtered=%v) = %v, %v; want 0", filtered, v, ok)
 		}
 	}
-	if v, ok := f.oc.MatterRead(im.WithFabricFilter(context.Background(), true, 2), 0x0005); !ok || v != datatype.FabricIndex(2) {
+	if v, ok := f.oc.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0005); !ok || v != datatype.FabricIndex(2) {
 		t.Errorf("CASE CurrentFabricIndex = %v, %v; want the session's fabric 2", v, ok)
 	}
 }
@@ -210,7 +209,7 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 		MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 	}, attr datatype.AttributeID,
 	) any {
-		v, ok := r.MatterRead(context.Background(), attr)
+		v, ok := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X) unreadable", attr)
 		}

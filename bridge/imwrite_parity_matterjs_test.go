@@ -175,7 +175,7 @@ func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 		if got := p.status(); got != im.StatusInvalidAction {
 			t.Fatalf("status %v, want INVALID_ACTION", got)
 		}
-		if v, _ := srv.MatterRead(context.Background(), 0x4001); fmt.Sprint(v) != "7" || srv.writes() != 1 {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x4001); fmt.Sprint(v) != "7" || srv.writes() != 1 {
 			t.Fatalf("OnTime %v after %d writes, want 7 after one", v, srv.writes())
 		}
 	})
@@ -391,7 +391,7 @@ func TestWriteContinuationChunkParity(t *testing.T) {
 			if !p.silent(300 * time.Millisecond) {
 				t.Error("the bridge answered a suppressed continuation chunk")
 			}
-			if v, _ := srv.MatterRead(context.Background(), 0x4001); fmt.Sprint(v) != "5" || srv.writes() != 1 {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x4001); fmt.Sprint(v) != "5" || srv.writes() != 1 {
 				t.Fatalf("OnTime %v after %d writes, want 5 after one", v, srv.writes())
 			}
 		})
@@ -410,7 +410,7 @@ func TestWriteContinuationChunkParity(t *testing.T) {
 			if proto, _, ok := p.next(2 * time.Second); !ok || proto.Opcode != im.OpcodeWriteResponse {
 				t.Fatalf("chunk 2: reply %+v (ok %t), want a WriteResponse", proto, ok)
 			}
-			if v, _ := srv.MatterRead(context.Background(), 0x4001); fmt.Sprint(v) != "9" || srv.writes() != 2 {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x4001); fmt.Sprint(v) != "9" || srv.writes() != 2 {
 				t.Fatalf("OnTime %v after %d writes, want 9 after two", v, srv.writes())
 			}
 		})

@@ -35,15 +35,15 @@ func dispatched(t *testing.T, srv contract.ClusterServer, attrID datatype.Attrib
 	cluster := srv.MatterDescribe().ID
 	// A fabric's request: the Groups and ScenesManagement commands are
 	// fabric-scoped and are refused for no fabric before the command is.
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	results := d.Write(ctx, im.ConcreteAttributePath{
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	results := d.Write(ctx, contract.SubjectOf(ctx), im.ConcreteAttributePath{
 		Endpoint: 2, Cluster: cluster, Attribute: attrID,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}, im.AttributeValue{Value: uint8(1)})
 	if len(results) != 1 {
 		t.Fatalf("cluster 0x%04X: %d write results", cluster, len(results))
 	}
-	r := d.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 2, Cluster: cluster, Command: cmdID, HasEndpoint: true}, nil)
+	r := d.Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: 2, Cluster: cluster, Command: cmdID, HasEndpoint: true}, nil)
 	return results[0].Status, r.Status
 }
 

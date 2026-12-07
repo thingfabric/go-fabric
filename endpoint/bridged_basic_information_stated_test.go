@@ -51,7 +51,7 @@ func TestBridgedBasicInformationServesWhatTheHostStated(t *testing.T) {
 		ep := topo.Bridged()[0]
 		d := endpoint.NewTopologyDispatcher(topo)
 		for attr, want := range tc.want {
-			res := d.Read(context.Background(), im.ConcreteAttributePath{
+			res := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 				Endpoint: ep.ID, Cluster: bdbidef.ClusterID, Attribute: attr,
 				HasEndpoint: true, HasCluster: true, HasAttribute: true,
 			})

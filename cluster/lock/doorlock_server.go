@@ -898,7 +898,7 @@ func (r requester) userIndex() *uint16 {
 func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCode *[]byte) error {
 	// Events of a lock operation name the requesting fabric; without one
 	// the hardware must not move (:1016-1022).
-	if _, fabricIndex := im.FabricFilterFromContext(ctx); fabricIndex == 0 {
+	if fabricIndex := contract.SubjectOf(ctx).Fabric; fabricIndex == 0 {
 		return spec.Errorf(im.StatusUnsupportedAccess, "lock: lock commands need the fabric of a remote requester")
 	}
 	// UnboltDoor retracts the bolt without pulling the latch: the lock ends
@@ -982,7 +982,7 @@ func (s *DoorLockServer) setActuated(locked bool) error {
 //
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (s *DoorLockServer) isLocked() bool {
-	v, _ := s.MatterRead(context.Background(), lockdef.AttrLockState)
+	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState)
 	state, ok := v.(uint8)
 	return ok && lockdef.LockStateEnum(state) == lockdef.LockStateLocked
 }
@@ -1269,8 +1269,8 @@ func hardwareFailureReason(err error) lockdef.OperationErrorEnum {
 // (#emitLockOperation): source Remote, the requester's user and
 // credentials, FabricIndex and SourceNode from the session.
 func (s *DoorLockServer) emitLockOperationLocked(ctx context.Context, opType lockdef.LockOperationTypeEnum, req requester) {
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
-	nodeID, _ := im.SubjectFromContext(ctx)
+	fabricIndex := contract.SubjectOf(ctx).Fabric
+	nodeID := contract.SubjectOf(ctx).NodeID
 	s.queue = append(s.queue, queuedEvent{
 		lockdef.EventLockOperation,
 		s.lockOperationPayload(opType, lockdef.OperationSourceRemote, req.userIndex(), fabricIndex, &nodeID, req.credentials, true),
@@ -1314,10 +1314,10 @@ func (s *DoorLockServer) emitLockOperationErrorLocked(ctx context.Context, opTyp
 		FabricIndex:       spec.NullOf[datatype.FabricIndex](),
 		SourceNode:        spec.NullOf[datatype.NodeID](),
 	}
-	if _, fabricIndex := im.FabricFilterFromContext(ctx); fabricIndex != 0 {
+	if fabricIndex := contract.SubjectOf(ctx).Fabric; fabricIndex != 0 {
 		ev.FabricIndex = spec.ValueOf(fabricIndex)
 	}
-	if nodeID, _ := im.SubjectFromContext(ctx); nodeID != 0 {
+	if nodeID := contract.SubjectOf(ctx).NodeID; nodeID != 0 {
 		ev.SourceNode = spec.ValueOf(nodeID)
 	}
 	if s.usr {
@@ -1329,7 +1329,7 @@ func (s *DoorLockServer) emitLockOperationErrorLocked(ctx context.Context, opTyp
 // emitLockUserChangeLocked mirrors matter.js DoorLockServer.ts:1322-1341
 // (#emitLockUserChange).
 func (s *DoorLockServer) emitLockUserChangeLocked(ctx context.Context, dataType lockdef.LockDataTypeEnum, op lockdef.DataOperationTypeEnum, userIndex, dataIndex *uint16) {
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
+	fabricIndex := contract.SubjectOf(ctx).Fabric
 	ev := lockdef.LockUserChangeEvent{
 		LockDataType:      dataType,
 		DataOperationType: op,
@@ -1339,7 +1339,7 @@ func (s *DoorLockServer) emitLockUserChangeLocked(ctx context.Context, dataType 
 		SourceNode:        spec.NullOf[datatype.NodeID](),
 		DataIndex:         nullable(dataIndex),
 	}
-	if nodeID, _ := im.SubjectFromContext(ctx); nodeID != 0 {
+	if nodeID := contract.SubjectOf(ctx).NodeID; nodeID != 0 {
 		ev.SourceNode = spec.ValueOf(nodeID)
 	}
 	s.queue = append(s.queue, queuedEvent{lockdef.EventLockUserChange, ev})

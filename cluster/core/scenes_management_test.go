@@ -63,7 +63,7 @@ func newScenes(t *testing.T, onoff *sceneOnOff, persist func([]byte)) (*core.Sce
 	return srv, st
 }
 
-var fabric1 = im.WithFabricFilter(context.Background(), true, 1)
+var fabric1 = contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 func invoke(t *testing.T, s *core.ScenesManagement, cmd datatype.CommandID, fields any) any {
 	t.Helper()
@@ -230,7 +230,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 	})
 	defer unsub()
 	add := func(fabric datatype.FabricIndex, scene uint8) im.StatusCode {
-		ctx := im.WithFabricFilter(context.Background(), true, fabric)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 		resp, err := srv.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{SceneId: scene})
 		if err != nil {
 			t.Fatal(err)
@@ -238,7 +238,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 		return resp.(core.SceneStatusResponse).Status
 	}
 	remaining := func(fabric datatype.FabricIndex) uint8 {
-		v, _ := srv.MatterRead(im.WithFabricFilter(context.Background(), true, fabric), 0x0002)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0002)
 		return v.([]core.SceneInfoStruct)[0].RemainingCapacity
 	}
 	for f := uint8(1); f <= 2; f++ {
@@ -263,7 +263,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 		t.Fatalf("AddScene into a full table: %v, want RESOURCE_EXHAUSTED", s)
 	}
 	before := reports
-	ctx := im.WithFabricFilter(context.Background(), true, 3)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true})
 	if _, err := srv.MatterInvoke(ctx, 0x01, scenesdef.ViewSceneRequest{SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -282,10 +282,10 @@ func TestScenesParityWithSchema(t *testing.T) {
 	if !ok {
 		t.Fatal("ScenesManagement missing from the schema")
 	}
-	if got, _ := s.MatterRead(context.Background(), 0xFFFD); got != want {
+	if got, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD); got != want {
 		t.Fatalf("ClusterRevision %v, schema %d", got, want)
 	}
-	if got, _ := s.MatterRead(context.Background(), 0xFFFC); got != uint32(1) {
+	if got, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); got != uint32(1) {
 		t.Fatalf("FeatureMap %v, want SceneNames (1)", got)
 	}
 	if got := s.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 5, 6, 0x40}) {
@@ -415,7 +415,7 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 	if v, ok := s.MatterRead(fabric1, 0x0002); ok || v != nil {
 		t.Errorf("FabricSceneInfo with the table unloadable = %+v, %v; want (nil, false)", v, ok)
 	}
-	if _, ok := s.MatterRead(context.Background(), 0x0002); ok {
+	if _, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); ok {
 		t.Error("FabricSceneInfo without a request is served with the table unloadable")
 	}
 	if _, ok := s.MatterRead(fabric1, 0x0001); !ok {

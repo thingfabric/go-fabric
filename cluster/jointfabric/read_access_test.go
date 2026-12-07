@@ -6,6 +6,8 @@ package jointfabric
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -16,7 +18,7 @@ import (
 // none while no anchor is recorded — and the universal globals to every
 // request; a read without a request (the host) is admitted.
 func TestDatastoreDeclaresItsReadAccess(t *testing.T) {
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	d := newStore(t, nil)
 	decl := d
 	for id := range attrIDs() {

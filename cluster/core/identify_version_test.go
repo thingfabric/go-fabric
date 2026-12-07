@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 )
 
@@ -21,7 +23,7 @@ func TestIdentifyCommandAdvancesTheVersionOnChangeOnly(t *testing.T) {
 	t.Cleanup(i.Close)
 	// Without a running countdown the held value stays: 0 → 0.
 	before := i.MatterDataVersion()
-	if _, err := i.MatterInvoke(context.Background(), 0x00, uint16(0)); err != nil {
+	if _, err := i.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(0)); err != nil {
 		t.Fatal(err)
 	}
 	if after := i.MatterDataVersion(); after != before {
@@ -51,7 +53,9 @@ func TestIdentifyWaitForTheQueueHonoursTheContext(t *testing.T) {
 	h := &blockingIdentify{entered: make(chan struct{}, 1), release: make(chan struct{})}
 	i := core.NewIdentify()
 	i.SetHandler(h)
-	go func() { _, _ = i.MatterInvoke(context.Background(), 0x00, uint16(5)) }()
+	go func() {
+		_, _ = i.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(5))
+	}()
 	<-h.entered
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()

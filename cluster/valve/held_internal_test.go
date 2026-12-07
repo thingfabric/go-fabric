@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -29,7 +31,7 @@ func TestHeldServerReadsTheServersState(t *testing.T) {
 		if id >= 0xFFF8 {
 			continue // the globals are the instance's
 		}
-		if v, _ := srv.MatterRead(context.Background(), id); v != any(sentinel) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != any(sentinel) {
 			t.Errorf("attribute 0x%04X reads %v, want the server's own value", id, v)
 		}
 		read++

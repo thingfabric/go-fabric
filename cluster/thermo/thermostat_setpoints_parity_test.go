@@ -39,8 +39,7 @@ func isConstraintError(err error) bool {
 // deadband 2.0 °C, occupied 2000 / 2600 (TC-TSTAT-2.2).
 func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	t.Run("a limit inside the absolute range is accepted", func(t *testing.T) {
 		t.Parallel()
 		s := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
@@ -190,7 +189,7 @@ func TestParityMatterJS_Thermostat_ReconcileSequences(t *testing.T) {
 			}
 			s := thermo.NewThermostatServer(cfg)
 			for _, w := range c.writes {
-				if _, err := s.MatterWrite(context.Background(), datatype.AttributeID(w.id), w.v); err != nil {
+				if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(w.id), w.v); err != nil {
 					t.Fatalf("write 0x%04X=%d: %v", w.id, w.v, err)
 				}
 			}
@@ -213,10 +212,10 @@ func TestThermostat_SetpointWriteRefusals(t *testing.T) {
 	heatOnly := thermo.DefaultThermostatConfig()
 	heatOnly.Features = thermo.ThermostatFeatureHEAT
 	s := thermo.NewThermostatServer(heatOnly)
-	if _, err := s.MatterWrite(context.Background(), attrMinCoolLimit, int16(1700)); err == nil {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMinCoolLimit, int16(1700)); err == nil {
 		t.Error("a cool limit was written on a heat-only thermostat")
 	}
-	if _, err := s.MatterWrite(context.Background(), attrMinHeatLimit, "warm"); err == nil {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMinHeatLimit, "warm"); err == nil {
 		t.Error("a non-numeric limit was accepted")
 	}
 }
@@ -228,17 +227,17 @@ func TestThermostat_SetpointWriteRefusals(t *testing.T) {
 // still answer ConstraintError (TC-TSTAT-2.2 steps 11-12).
 func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
 	const csoo, deadband uint32 = 0x001B, 0x0019
-	before, _ := s.MatterRead(context.Background(), datatype.AttributeID(csoo))
+	before, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(csoo))
 	if _, err := s.MatterWrite(ctx, datatype.AttributeID(csoo), uint8(4)); err != nil {
 		t.Fatalf("write ControlSequenceOfOperation=4: %v", err)
 	}
 	if _, err := s.MatterWrite(ctx, datatype.AttributeID(csoo), uint8(2)); err != nil {
 		t.Fatalf("write ControlSequenceOfOperation=2: %v", err)
 	}
-	if after, _ := s.MatterRead(context.Background(), datatype.AttributeID(csoo)); after != before {
+	if after, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(csoo)); after != before {
 		t.Errorf("ControlSequenceOfOperation changed %v -> %v; the write must be ignored", before, after)
 	}
 	if _, err := s.MatterWrite(ctx, datatype.AttributeID(csoo), uint8(6)); !isConstraintError(err) {
@@ -247,7 +246,7 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 	if _, err := s.MatterWrite(ctx, datatype.AttributeID(deadband), int16(5)); err != nil {
 		t.Fatalf("write MinSetpointDeadBand=5: %v", err)
 	}
-	if v, _ := s.MatterRead(context.Background(), datatype.AttributeID(deadband)); v != int8(20) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(deadband)); v != int8(20) {
 		t.Errorf("MinSetpointDeadBand = %v after an ignored write, want 20", v)
 	}
 	for _, bad := range []int16{-1, 128} {
@@ -280,7 +279,7 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 	t.Parallel()
 	read := func(t *testing.T, s *thermo.ThermostatServer, attrID datatype.AttributeID) int16 {
 		t.Helper()
-		v, ok := s.MatterRead(context.Background(), attrID)
+		v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 		if !ok {
 			t.Fatalf("attribute 0x%04X not served", attrID)
 		}
@@ -329,7 +328,7 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 					t.Errorf("attribute 0x%04X = %d, want %d", attrID, got, want)
 				}
 			}
-			if _, err := s.MatterWrite(context.Background(), attrOccupiedHeating, int16(2200)); err != nil {
+			if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrOccupiedHeating, int16(2200)); err != nil {
 				t.Errorf("a setpoint write after the repair: %v", err)
 			}
 		})

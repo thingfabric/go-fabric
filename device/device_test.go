@@ -77,7 +77,7 @@ func TestFeatureSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := d.OnOff().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap); v != uint32(onoffdef.FeatureLighting|onoffdef.FeatureDeadFrontBehavior) {
+	if v, _ := d.OnOff().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); v != uint32(onoffdef.FeatureLighting|onoffdef.FeatureDeadFrontBehavior) {
 		t.Errorf("FeatureMap %v", v)
 	}
 	// The mandated features alone, by default.
@@ -85,7 +85,7 @@ func TestFeatureSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := d.LevelControl().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap); v != uint32(levelcontroldef.FeatureOnOff|levelcontroldef.FeatureLighting) {
+	if v, _ := d.LevelControl().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); v != uint32(levelcontroldef.FeatureOnOff|levelcontroldef.FeatureLighting) {
 		t.Errorf("LevelControl FeatureMap %v", v)
 	}
 	// A mandatory-with-extension cluster takes the host's selection.
@@ -183,7 +183,7 @@ func TestOptionalClusterWithItsAlterations(t *testing.T) {
 		levelcontroldef.AttrCurrentLevel: uint8(42),
 		spec.AttrFeatureMap:              uint32(levelcontroldef.FeatureOnOff | levelcontroldef.FeatureLighting),
 	} {
-		if v, _ := lc.Underlying().MatterRead(context.Background(), attr); v != want {
+		if v, _ := lc.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); v != want {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", attr, v, v, want)
 		}
 	}
@@ -198,7 +198,7 @@ func TestOptionalClusterWithItsAlterations(t *testing.T) {
 		if !slices.Contains(lc.Underlying().MatterDescribe().Attributes, attr) {
 			t.Errorf("attribute 0x%04X not served", attr)
 		}
-		if v, _ := lc.Underlying().MatterRead(context.Background(), attr); v != want {
+		if v, _ := lc.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); v != want {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", attr, v, v, want)
 		}
 	}
@@ -220,7 +220,7 @@ func TestDimmableLightServesMinAndMaxLevel(t *testing.T) {
 		levelcontroldef.AttrMinLevel: uint8(1),
 		levelcontroldef.AttrMaxLevel: uint8(254),
 	} {
-		if v, _ := lc.Underlying().MatterRead(context.Background(), attr); v != want {
+		if v, _ := lc.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); v != want {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", attr, v, v, want)
 		}
 	}
@@ -246,10 +246,10 @@ func TestElementAlterationsApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	lc := d.Server(levelcontroldef.ClusterID)
-	if v, _ := lc.MatterRead(context.Background(), levelcontroldef.AttrMinLevel); v != uint8(1) {
+	if v, _ := lc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), levelcontroldef.AttrMinLevel); v != uint8(1) {
 		t.Errorf("MinLevel %v (%T)", v, v)
 	}
-	if v, _ := lc.MatterRead(context.Background(), levelcontroldef.AttrMaxLevel); v != uint8(254) {
+	if v, _ := lc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), levelcontroldef.AttrMaxLevel); v != uint8(254) {
 		t.Errorf("MaxLevel %v", v)
 	}
 	// A mandated element the feature selection disallows is refused.
@@ -474,7 +474,7 @@ func descriptorClientList(t *testing.T, topo *endpoint.Topology, d *Device) []da
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
 			if srv.MatterDescribe().ID == 0x001D {
-				v, _ := srv.MatterRead(context.Background(), 0x0002)
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 				l, ok := v.([]datatype.ClusterID)
 				if !ok {
 					t.Fatalf("ClientList reads %T, want []datatype.ClusterID", v)
@@ -526,7 +526,7 @@ func TestDefaultSelectionKeepsTheClusterMandatedFeatures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := d.EnergyEvse().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap); v != uint32(evsedef.FeatureChargingPreferences) {
+	if v, _ := d.EnergyEvse().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); v != uint32(evsedef.FeatureChargingPreferences) {
 		t.Errorf("EnergyEvse FeatureMap %v", v)
 	}
 }

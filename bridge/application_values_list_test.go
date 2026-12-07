@@ -9,6 +9,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -33,7 +35,7 @@ func TestATypedPatchListIsStoredAsItsList(t *testing.T) {
 	if err := epmdef.Wrap(srv).Set(epmdef.Patch{Accuracy: &accuracy}); err != nil {
 		t.Fatal(err)
 	}
-	v, _ := srv.MatterRead(context.Background(), epmdef.AttrAccuracy)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrAccuracy)
 	list, ok := v.(spec.List[epmdef.MeasurementAccuracyStruct])
 	if !ok {
 		t.Fatalf("Accuracy is stored as %T, want its spec.List", v)

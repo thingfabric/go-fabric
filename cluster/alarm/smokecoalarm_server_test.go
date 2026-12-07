@@ -165,7 +165,7 @@ func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 	if got := smokeOnly.MatterDescribe().Attributes; !slices.Equal(got, want) {
 		t.Errorf("SMOKE-only attributes = %v, want %v", got, want)
 	}
-	if _, ok := smokeOnly.MatterRead(context.Background(), smokedef.AttrCoState); ok {
+	if _, ok := smokeOnly.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.AttrCoState); ok {
 		t.Error("CoState readable without CO")
 	}
 	full := newFull(t, &device{})
@@ -207,12 +207,12 @@ func TestReadsProjectTheHostState(t *testing.T) {
 		cluster.AttrGlobalClusterRevision:   alarm.Revision(),
 	}
 	for id, w := range want {
-		got, ok := srv.MatterRead(context.Background(), id)
+		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 		if !ok || got != w {
 			t.Errorf("MatterRead(0x%04X) = (%v %T, %v), want (%v %T, true)", id, got, got, ok, w, w)
 		}
 	}
-	if _, ok := srv.MatterRead(context.Background(), 0x0E); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0E); ok {
 		t.Error("an undefined attribute reads as supported")
 	}
 }
@@ -226,7 +226,7 @@ func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range srv.MatterDescribe().Attributes {
-		v, ok := srv.MatterRead(context.Background(), id)
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X) unsupported", id)
 		}
@@ -244,7 +244,7 @@ func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 	if got := srv.MatterDescribe().AcceptedCommands; len(got) != 0 {
 		t.Errorf("AcceptedCommandList without a SelfTester = %v, want empty", got)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), smokedef.CmdSelfTestRequest, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.CmdSelfTestRequest, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("SelfTestRequest without a SelfTester = %v", err)
 	}
 }
@@ -303,7 +303,7 @@ func TestExpressedStatePriority(t *testing.T) {
 
 func TestSmokeSensitivityLevelWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
 	before := srv.MatterDataVersion()
@@ -349,7 +349,7 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 
 func TestSelfTestRequest(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
 	rec := &recorder{}
@@ -388,7 +388,7 @@ func TestSelfTestRequest(t *testing.T) {
 	if d.selfTests != 1 {
 		t.Fatalf("self-tests = %d, want 1", d.selfTests)
 	}
-	if v, _ := srv.MatterRead(context.Background(), smokedef.AttrExpressedState); v != uint8(smokedef.ExpressedStateTesting) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.AttrExpressedState); v != uint8(smokedef.ExpressedStateTesting) {
 		t.Errorf("ExpressedState during the test = %v, want Testing", v)
 	}
 	// The test ends: SelfTestComplete.
@@ -509,7 +509,7 @@ func TestWriteAdvancesTheServersDataVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := srv.MatterDataVersion()
-	if _, err := srv.MatterWrite(context.Background(), smokedef.AttrSmokeSensitivityLevel, uint64(1)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.AttrSmokeSensitivityLevel, uint64(1)); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == before {

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
@@ -48,7 +50,7 @@ func TestServer_OpenTakesTheGeneratedRequest(t *testing.T) {
 	for _, tc := range cases {
 		host := fullyObservedHost()
 		srv := valve.NewServer(valve.Config{Source: host})
-		if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdOpen, tc.fields); err != nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, tc.fields); err != nil {
 			t.Fatalf("%s: Open: %v", tc.name, err)
 		}
 		got := host.openCalls[0]
@@ -66,7 +68,7 @@ func TestServer_OpenTakesTheGeneratedRequest(t *testing.T) {
 	level := uint8(50)
 	host := fullyObservedHost()
 	srv := valve.NewServer(valve.Config{Source: host})
-	_, err := srv.MatterInvoke(context.Background(), valvedef.CmdOpen, valvedef.OpenRequest{TargetLevel: &level})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, valvedef.OpenRequest{TargetLevel: &level})
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
 		t.Errorf("Open with TargetLevel = %v, want CONSTRAINT_ERROR", err)

@@ -39,8 +39,8 @@ func TestRefusedStoreWriteFailsOnlyItsPath(t *testing.T) {
 	topo.Persister = refusingPersister{refuse: onTime}
 	d := NewTopologyDispatcher(topo)
 
-	refused := d.Write(context.Background(), concreteAttrPath(2, 0x0006, onTime), im.AttributeValue{Value: uint64(10)})
-	stored := d.Write(context.Background(), concreteAttrPath(2, 0x0006, offWaitTime), im.AttributeValue{Value: uint64(20)})
+	refused := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, onTime), im.AttributeValue{Value: uint64(10)})
+	stored := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, offWaitTime), im.AttributeValue{Value: uint64(20)})
 	if len(refused) != 1 || refused[0].Status != im.StatusFailure {
 		t.Fatalf("the refused store write answered %+v, want one FAILURE", refused)
 	}

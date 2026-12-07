@@ -24,6 +24,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -52,7 +54,7 @@ func TestParityMatterJS_TempServer_ClusterID(t *testing.T) {
 func TestParityMatterJS_TempServer_Revision6(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 20.0, obs: true})
-	v, ok := s.MatterRead(context.Background(), 0xFFFD) // ClusterRevision
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD) // ClusterRevision
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -84,7 +86,7 @@ func TestParityMatterJS_TempServer_MeasuredValueEncoding(t *testing.T) {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
 			s := measurement.NewTemperatureServer(fakeFloat{val: tc.celsius, obs: true})
-			v, ok := s.MatterRead(context.Background(), 0x0000)
+			v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 			if !ok {
 				t.Fatal("MeasuredValue: ok=false")
 			}
@@ -105,7 +107,7 @@ func TestParityMatterJS_TempServer_MeasuredValueEncoding(t *testing.T) {
 func TestParityMatterJS_TempServer_NullOnUnavailable(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 0, obs: false}) // obs=false → unavailable
-	v, ok := s.MatterRead(context.Background(), 0x0000)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("MeasuredValue unavailable: ok=false, want true (null-capable attribute)")
 	}
@@ -123,7 +125,7 @@ func TestParityMatterJS_TempServer_NullOnUnavailable(t *testing.T) {
 func TestParityMatterJS_TempServer_SaturationHighAtSpecCeiling(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 5000.0, obs: true})
-	v, ok := s.MatterRead(context.Background(), 0x0000)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("ok=false for saturated high")
 	}
@@ -141,7 +143,7 @@ func TestParityMatterJS_TempServer_SaturationHighAtSpecCeiling(t *testing.T) {
 func TestParityMatterJS_TempServer_SaturationLowAtAbsoluteZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: -500.0, obs: true})
-	v, ok := s.MatterRead(context.Background(), 0x0000)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("ok=false for saturated low")
 	}
@@ -159,7 +161,7 @@ func TestParityMatterJS_TempServer_SaturationLowAtAbsoluteZero(t *testing.T) {
 func TestParityMatterJS_TempServer_MinMeasuredValue(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 20.0, obs: true})
-	v, ok := s.MatterRead(context.Background(), 0x0001)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("MinMeasuredValue: ok=false")
 	}
@@ -176,7 +178,7 @@ func TestParityMatterJS_TempServer_MinMeasuredValue(t *testing.T) {
 func TestParityMatterJS_TempServer_MaxMeasuredValue(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 20.0, obs: true})
-	v, ok := s.MatterRead(context.Background(), 0x0002)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if !ok {
 		t.Fatal("MaxMeasuredValue: ok=false")
 	}
@@ -193,7 +195,7 @@ func TestParityMatterJS_TempServer_MaxMeasuredValue(t *testing.T) {
 func TestParityMatterJS_TempServer_WriteAlwaysErrors(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 20.0, obs: true})
-	if _, err := s.MatterWrite(context.Background(), 0x0000, int16(2000)); err == nil {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, int16(2000)); err == nil {
 		t.Error("MatterWrite on read-only cluster: expected error, got nil")
 	}
 }
@@ -206,7 +208,7 @@ func TestParityMatterJS_TempServer_WriteAlwaysErrors(t *testing.T) {
 func TestParityMatterJS_TempServer_InvokeAlwaysErrors(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 20.0, obs: true})
-	if _, err := s.MatterInvoke(context.Background(), 0x00, nil); err == nil {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil); err == nil {
 		t.Error("MatterInvoke on cluster with no commands: expected error, got nil")
 	}
 }
@@ -220,7 +222,7 @@ func TestParityMatterJS_TempServer_InvokeAlwaysErrors(t *testing.T) {
 func TestParityMatterJS_TempServer_Tolerance(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 20.0, obs: true})
-	v, ok := s.MatterRead(context.Background(), 0x0003)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("Tolerance: ok=false")
 	}
@@ -257,7 +259,7 @@ func TestParityMatterJS_TempServer_NullableInt16_WireContract(t *testing.T) {
 	s := measurement.NewTemperatureServer(fakeFloat{val: 0, obs: false})
 
 	// Contract part 1: (nil, true) must be returned — not (nil, false).
-	v, ok := s.MatterRead(context.Background(), 0x0000)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("MeasuredValue unavailable: ok=false — nullable attribute must return (nil, true), not (nil, false); dispatcher encodes ok=false as UnsupportedAttribute which is incorrect for a null-capable attribute")
 	}

@@ -170,7 +170,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 	if flow == nil {
 		t.Fatalf("no cluster 0x%04X on the bridged endpoint; the registry advertised an exposure the assembler did not build", hostFlowClusterID)
 	}
-	got, ok := flow.MatterRead(context.Background(), hostFlowMeasuredValue)
+	got, ok := flow.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hostFlowMeasuredValue)
 	if !ok || got != uint16(42) {
 		t.Errorf("MeasuredValue = %v, %v; want 42, true — the mounted server is not reading the host source", got, ok)
 	}

@@ -260,7 +260,7 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 						if hostProvider {
 							want = []datatype.EndpointNumber{42}
 						}
-						v, ok := d.MatterRead(context.Background(), 0x0003)
+						v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 						got, _ := v.([]datatype.EndpointNumber)
 						if !ok || !slices.Equal(got, want) {
 							t.Errorf("PartsList = %v (ok %v), want %v", v, ok, want)

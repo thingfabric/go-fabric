@@ -26,11 +26,12 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -61,7 +62,7 @@ func newFabricManagerReplaceable(t *testing.T) *fabricManagerReplaceable {
 	}
 	r.oc = oc
 	_, r.rootPriv, r.idx = commissionTestFabric(ctx, t, r.oc)
-	r.fabCtx = im.WithFabricFilter(ctx, true, r.idx)
+	r.fabCtx = contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: r.idx, FabricFiltered: true})
 	epoch, err := hex.DecodeString("d0d1d2d3d4d5d6d7d8d9dadbdcdddedf") // FabricManagerTest.ts:36
 	if err != nil {
 		t.Fatal(err)

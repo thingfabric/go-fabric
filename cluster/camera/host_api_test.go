@@ -102,7 +102,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 		if err := w.Set(avdef.Patch{MaxPresets: &nine}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("MaxPresets: %v", err)
 		}
-		if _, err := a.MatterWrite(context.Background(), avdef.AttrPanMax, int16(10)); statusOf(err) == im.StatusSuccess {
+		if _, err := a.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), avdef.AttrPanMax, int16(10)); statusOf(err) == im.StatusSuccess {
 			t.Fatal("a write of PanMax succeeded")
 		}
 	})
@@ -157,17 +157,17 @@ func TestRequestorHostAPI(t *testing.T) {
 	if len(got) != 2 || got[1].VideoStreamId == nil || got[1].VideoStreamId.Value != 10 {
 		t.Fatalf("CurrentSessions %+v", got)
 	}
-	filtered, _ := r.MatterRead(im.WithFabricFilter(context.Background(), true, 2), wrdef.AttrCurrentSessions)
+	filtered, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), wrdef.AttrCurrentSessions)
 	if l := filtered.(spec.List[wrdef.WebRTCSessionStruct]); len(l) != 1 || l[0].FabricIndex != 2 {
 		t.Fatalf("fabric 2 reads %+v", l)
 	}
 	if err := r.UpsertSession(makeSession(withFabric(0))); err == nil {
 		t.Fatal("a session of fabric 0 was stored")
 	}
-	if _, err := r.MatterWrite(context.Background(), wrdef.AttrCurrentSessions, nil); statusOf(err) == im.StatusSuccess {
+	if _, err := r.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wrdef.AttrCurrentSessions, nil); statusOf(err) == im.StatusSuccess {
 		t.Fatal("a write of CurrentSessions succeeded")
 	}
-	if _, err := r.MatterInvoke(context.Background(), wrdef.CmdEnd, wrdef.EndRequest{WebRtcSessionId: 1}); statusOf(err) != im.StatusFailure {
+	if _, err := r.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wrdef.CmdEnd, wrdef.EndRequest{WebRtcSessionId: 1}); statusOf(err) != im.StatusFailure {
 		t.Fatalf("End without a peer: %v", err)
 	}
 }

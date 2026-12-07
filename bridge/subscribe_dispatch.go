@@ -11,6 +11,8 @@ import (
 	"net"
 	"slices"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -136,7 +138,7 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 		b: b,
 		// A wildcard path's WildcardPathFlags skip their paths as in a
 		// read (AttributeReadResponse.ts:149-197).
-		exp:     im.NewAttributeExpansion(im.WithElementQualities(subCtx, specElementQualities{}), dispatcher, req.AttributeRequests).Ascending(),
+		exp:     im.NewAttributeExpansion(im.WithElementQualities(subCtx, specElementQualities{}), dispatcher, contract.SubjectOf(subCtx), req.AttributeRequests).Ascending(),
 		allow:   allow,
 		denial:  func(rr im.ReadResult) im.StatusCode { return readDenialStatus(subCtx, dispatcher, rr) },
 		filters: primingDataVersionFilters(subCtx, req.DataVersionFilters),
@@ -154,31 +156,28 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 // :272-274, :462-484 at db021da0), as [im.ReadReports] answers it on a
 // Read (review II, R2-P4-nv-02).
 func readDenialStatus(ctx context.Context, dispatcher im.Dispatcher, rr im.ReadResult) im.StatusCode {
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
+	subject := contract.SubjectOf(ctx)
 	aclChecker, ok := dispatcher.(im.ACLChecker)
-	if !ok || !im.HasAccessingFabric(fabricIndex) {
+	if !ok || !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		return im.StatusUnsupportedAccess
 	}
 	var priv uint8 = 1 // View default, as readResultAuthorizer
 	if pp, ok := dispatcher.(im.AttributeReadPrivilegeProvider); ok {
 		priv = pp.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
 	}
-	subjectNodeID, subjectCATs := im.SubjectFromContext(ctx)
-	if status := aclChecker.CheckACL(ctx, fabricIndex, subjectNodeID, subjectCATs, rr.Path.Endpoint, rr.Path.Cluster, priv); !status.IsSuccess() {
+	if status := aclChecker.CheckACL(ctx, subject, rr.Path.Endpoint, rr.Path.Cluster, priv); !status.IsSuccess() {
 		return status
 	}
 	return im.StatusUnsupportedAccess
 }
 
 // primingDataVersionFilters returns the DataVersionFilters that apply to
-// this node: a filter addressed to another node is ignored
+// this node — its id on the fabric of the subject subCtx carries: a filter
+// addressed to another node is ignored
 // ([im.DataVersionFiltersFor]; matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts:73-77).
 func primingDataVersionFilters(subCtx context.Context, filters []im.DataVersionFilter) []im.DataVersionFilter {
-	if localNodeID, ok := im.LocalNodeIDFromContext(subCtx); ok {
-		return im.DataVersionFiltersFor(filters, localNodeID)
-	}
-	return filters
+	return im.DataVersionFiltersFor(filters, contract.SubjectOf(subCtx).LocalNodeID)
 }
 
 // result returns the next result the subject may read, or the denial
@@ -291,9 +290,7 @@ func (p *primingSource) log(r im.AttributeReport) {
 // primingEventAuthorizer authorizes the priming events for the subject
 // subCtx carries.
 func (b *Bridge) primingEventAuthorizer(subCtx context.Context, dispatcher im.Dispatcher) im.EventReadAuthorizer {
-	_, subFabricIndex := im.FabricFilterFromContext(subCtx)
-	subSubjectNodeID, subSubjectCATs := im.SubjectFromContext(subCtx)
-	return b.eventReadAuthorizer(dispatcher, subFabricIndex, im.IsPASEFromContext(subCtx), subSubjectNodeID, subSubjectCATs)
+	return b.eventReadAuthorizer(dispatcher, contract.SubjectOf(subCtx))
 }
 
 // primingEventPaths counts req's event paths that establish a
@@ -311,17 +308,14 @@ func (b *Bridge) primingEventPaths(subCtx context.Context, dispatcher im.Dispatc
 	return b.allowedEventPaths(subCtx, dispatcher, b.primingEventAuthorizer(subCtx, dispatcher), eventPathsForThisNode(subCtx, req.EventRequests))
 }
 
-// eventPathsForThisNode is [im.EventPathsForNode] for the node id ctx
-// carries ([im.WithLocalNodeID]); without one the paths' node is not
-// looked at. matter.js registers no path naming another node
+// eventPathsForThisNode is [im.EventPathsForNode] for this node's id on the
+// fabric of the subject ctx carries ([contract.Subject.LocalNodeID]).
+// matter.js registers no path naming another node
 // (packages/protocol/src/action/server/EventReadResponse.ts:138-140,
 // :159-162 at db021da0), so it selects no event and counts as no existent
 // path (:104-110; review II, R2-P4-imread-07).
 func eventPathsForThisNode(ctx context.Context, paths []im.ConcreteEventPath) []im.ConcreteEventPath {
-	if localNodeID, ok := im.LocalNodeIDFromContext(ctx); ok {
-		return im.EventPathsForNode(paths, localNodeID)
-	}
-	return paths
+	return im.EventPathsForNode(paths, contract.SubjectOf(ctx).LocalNodeID)
 }
 
 // primingEvents returns the EventReports of a priming report.
@@ -945,7 +939,7 @@ func eventPathAllowed(ctx context.Context, dispatcher im.Dispatcher, auth im.Eve
 		Cluster: p.Cluster, HasCluster: p.HasCluster,
 		Attribute: clusterRevisionAttributeID, HasAttribute: true,
 	}
-	for _, rr := range dispatcher.Read(ctx, probe) {
+	for _, rr := range dispatcher.Read(ctx, contract.SubjectOf(ctx), probe) {
 		if rr.Status != im.StatusSuccess || !auth.Allows(ctx, rr.Path.Endpoint, rr.Path.Cluster) {
 			continue
 		}

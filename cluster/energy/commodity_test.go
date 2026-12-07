@@ -31,7 +31,7 @@ func read(t *testing.T, srv interface {
 }, attr datatype.AttributeID,
 ) any {
 	t.Helper()
-	v, ok := srv.MatterRead(context.Background(), attr)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attr)
 	}
@@ -100,14 +100,14 @@ func TestCommodityPrice(t *testing.T) {
 	if e := events[0].data.(cp.PriceChangeEvent); e.CurrentPrice.Null || e.CurrentPrice.Value.Description != nil {
 		t.Errorf("PriceChange %+v", e)
 	}
-	resp, err := srv.MatterInvoke(context.Background(), cp.CmdGetDetailedPriceRequest, cp.GetDetailedPriceRequestRequest{Details: cp.CommodityPriceDetailDescription})
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.CmdGetDetailedPriceRequest, cp.GetDetailedPriceRequestRequest{Details: cp.CommodityPriceDetailDescription})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := resp.(cp.GetDetailedPriceResponse).CurrentPrice.Value; *got.Description != "Medium" || got.Components != nil {
 		t.Errorf("detailed price %+v", got)
 	}
-	_, err = srv.MatterInvoke(context.Background(), cp.CmdGetDetailedPriceRequest, &cp.GetDetailedPriceRequestRequest{Details: 4})
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.CmdGetDetailedPriceRequest, &cp.GetDetailedPriceRequestRequest{Details: 4})
 	wantStatus(t, err, im.StatusInvalidCommand)
 	if srv.CurrentPrice() == nil || *srv.CurrentPrice().Description != "Medium" {
 		t.Error("CurrentPrice() lost the description")
@@ -134,7 +134,7 @@ func TestCommodityPrice(t *testing.T) {
 	if err := srv.SetCurrentPrice(nil); err != nil || read(t, srv, cp.AttrCurrentPrice) != nil {
 		t.Errorf("SetCurrentPrice(nil): %v", err)
 	}
-	resp, _ = srv.MatterInvoke(context.Background(), cp.CmdGetDetailedPriceRequest, cp.GetDetailedPriceRequestRequest{})
+	resp, _ = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.CmdGetDetailedPriceRequest, cp.GetDetailedPriceRequestRequest{})
 	if !resp.(cp.GetDetailedPriceResponse).CurrentPrice.Null {
 		t.Error("detailed price of a null CurrentPrice")
 	}
@@ -147,7 +147,7 @@ func TestCommodityPrice(t *testing.T) {
 	if got := read(t, srv, cp.AttrPriceForecast).(spec.List[cp.CommodityPriceStruct]); len(got) != 2 || got[1].Components != nil {
 		t.Errorf("PriceForecast %+v", got)
 	}
-	resp, err = srv.MatterInvoke(context.Background(), cp.CmdGetDetailedForecastRequest,
+	resp, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.CmdGetDetailedForecastRequest,
 		cp.GetDetailedForecastRequestRequest{Details: cp.CommodityPriceDetailDescription | cp.CommodityPriceDetailComponents})
 	if err != nil {
 		t.Fatal(err)
@@ -155,9 +155,9 @@ func TestCommodityPrice(t *testing.T) {
 	if got := resp.(cp.GetDetailedForecastResponse).PriceForecast; len(got) != 2 || len(*got[0].Components) != 2 {
 		t.Errorf("detailed forecast %+v", got)
 	}
-	_, err = srv.MatterInvoke(context.Background(), cp.CmdGetDetailedForecastRequest, &cp.GetDetailedForecastRequestRequest{Details: 0x80})
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.CmdGetDetailedForecastRequest, &cp.GetDetailedForecastRequestRequest{Details: 0x80})
 	wantStatus(t, err, im.StatusInvalidCommand)
-	_, err = srv.MatterInvoke(context.Background(), cp.CmdGetDetailedForecastRequest, "junk")
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.CmdGetDetailedForecastRequest, "junk")
 	wantStatus(t, err, im.StatusInvalidCommand)
 	wantStatus(t, srv.SetForecast(make([]cp.CommodityPriceStruct, 57)), im.StatusConstraintError)
 	if err := srv.SetForecast([]cp.CommodityPriceStruct{{}}); specserver.StatusOf(err) != im.StatusConstraintError {
@@ -171,7 +171,7 @@ func TestCommodityPrice(t *testing.T) {
 	if err := plain.SetForecast(nil); err == nil {
 		t.Error("a forecast without FORE accepted")
 	}
-	_, err = plain.MatterInvoke(context.Background(), cp.CmdGetDetailedPriceRequest, cp.GetDetailedPriceRequestRequest{})
+	_, err = plain.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.CmdGetDetailedPriceRequest, cp.GetDetailedPriceRequestRequest{})
 	wantStatus(t, err, im.StatusUnsupportedCommand)
 	if plain.MatterDataVersion() == 0 {
 		t.Log("data version starts at 0")
@@ -179,7 +179,7 @@ func TestCommodityPrice(t *testing.T) {
 	unsub := plain.OnAttributeChange(func(contract.Change) {})
 	unsub()
 	wantStatus(t, func() error {
-		_, err := plain.MatterWrite(context.Background(), cp.AttrTariffUnit, uint64(1))
+		_, err := plain.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.AttrTariffUnit, uint64(1))
 		return err
 	}(), im.StatusUnsupportedWrite)
 }
@@ -199,7 +199,7 @@ func TestElectricalGridConditions(t *testing.T) {
 	if err := srv.SetLocalGenerationAvailable(nil); err != nil || read(t, srv, egc.AttrLocalGenerationAvailable) != nil {
 		t.Errorf("LocalGenerationAvailable null: %v", err)
 	}
-	if _, err := srv.MatterWrite(context.Background(), egc.AttrLocalGenerationAvailable, false); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), egc.AttrLocalGenerationAvailable, false); err != nil {
 		t.Errorf("write LocalGenerationAvailable: %v", err)
 	}
 	// The CurrentConditionsUpdate trigger's conditions
@@ -241,7 +241,7 @@ func TestElectricalGridConditions(t *testing.T) {
 	if err := plain.SetForecastConditions(nil); err == nil {
 		t.Error("ForecastConditions without FORE accepted")
 	}
-	_, err = plain.MatterInvoke(context.Background(), 0, nil)
+	_, err = plain.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, nil)
 	wantStatus(t, err, im.StatusUnsupportedCommand)
 	plain.OnAttributeChange(func(contract.Change) {})()
 	_ = plain.MatterDataVersion()
@@ -389,7 +389,7 @@ func newTariff(t *testing.T) (*energy.CommodityTariffServer, *clocktest.Fake) {
 func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	t.Parallel()
 	srv, clock := newTariff(t)
-	_, err := srv.MatterInvoke(context.Background(), ct.CmdGetDayEntry, ct.GetDayEntryRequest{DayEntryId: 10})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetDayEntry, ct.GetDayEntryRequest{DayEntryId: 10})
 	wantStatus(t, err, im.StatusFailure)
 	if err := srv.UpdateTariff(sample2()); err != nil {
 		t.Fatal(err)
@@ -442,7 +442,7 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	}
 
 	// GetTariffComponent and GetDayEntry (Server.cpp:1099-1241).
-	resp, err := srv.MatterInvoke(context.Background(), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,16 +450,16 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	if got.Label.Value != "Period 1" || !reflect.DeepEqual(got.DayEntryIds, []uint32{10, 13, 16}) || got.TariffComponent.TariffComponentId != 10 {
 		t.Errorf("GetTariffComponent %+v", got)
 	}
-	_, err = srv.MatterInvoke(context.Background(), ct.CmdGetTariffComponent, &ct.GetTariffComponentRequest{TariffComponentId: 99})
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetTariffComponent, &ct.GetTariffComponentRequest{TariffComponentId: 99})
 	wantStatus(t, err, im.StatusNotFound)
-	resp, err = srv.MatterInvoke(context.Background(), ct.CmdGetDayEntry, &ct.GetDayEntryRequest{DayEntryId: 16})
+	resp, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetDayEntry, &ct.GetDayEntryRequest{DayEntryId: 16})
 	if err != nil || resp.(ct.GetDayEntryResponse).DayEntry.StartTime != 1440 {
 		t.Errorf("GetDayEntry %v %v", resp, err)
 	}
-	_, err = srv.MatterInvoke(context.Background(), ct.CmdGetDayEntry, ct.GetDayEntryRequest{DayEntryId: 99})
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetDayEntry, ct.GetDayEntryRequest{DayEntryId: 99})
 	wantStatus(t, err, im.StatusNotFound)
 	for _, cmd := range []datatype.CommandID{ct.CmdGetDayEntry, ct.CmdGetTariffComponent} {
-		_, err = srv.MatterInvoke(context.Background(), cmd, 7)
+		_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, 7)
 		wantStatus(t, err, im.StatusInvalidCommand)
 	}
 
@@ -479,14 +479,14 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	if err := srv.ClearTariff(); err != nil {
 		t.Fatal(err)
 	}
-	_, err = srv.MatterInvoke(context.Background(), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
 	wantStatus(t, err, im.StatusFailure)
 	if err := srv.SyncTime(); err != nil {
 		t.Errorf("SyncTime without a tariff: %v", err)
 	}
 	srv.OnAttributeChange(func(contract.Change) {})()
 	wantStatus(t, func() error {
-		_, err := srv.MatterWrite(context.Background(), ct.AttrTariffUnit, uint64(0))
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.AttrTariffUnit, uint64(0))
 		return err
 	}(), im.StatusUnsupportedWrite)
 }

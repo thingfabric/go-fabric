@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -63,7 +65,7 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 				if a == nil || !a.Writable() || a.Access.Fabric == "F" {
 					continue
 				}
-				cur, ok := srv.MatterRead(context.Background(), id)
+				cur, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 				if !ok {
 					continue
 				}
@@ -73,7 +75,7 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 				}
 				calls := 0
 				setter.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return errors.New("veto") })
-				_, _ = srv.MatterWrite(context.Background(), id, w)
+				_, _ = srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), id, w)
 				setter.SetBeforeWrite(nil)
 				checked++
 				if calls != 0 {

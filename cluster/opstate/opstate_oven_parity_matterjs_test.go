@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
@@ -113,7 +115,7 @@ func TestOvenCavityPhaseList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrPhaseList); !slices.Equal(v.([]string), []string{"pre-heating", "pre-heated", "cooling down"}) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrPhaseList); !slices.Equal(v.([]string), []string{"pre-heating", "pre-heated", "cooling down"}) {
 		t.Errorf("PhaseList %v", v)
 	}
 	// The base cluster has no such rule.
@@ -137,26 +139,26 @@ func TestOvenCavityCommands(t *testing.T) {
 	d.srv = srv
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
-	resp, err := srv.MatterInvoke(context.Background(), opdef.CmdStart, nil)
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil)
 	if err != nil || resp.(ovendef.OperationalCommandResponse).CommandResponseState.ErrorStateId != 0 {
 		t.Fatalf("Start: %v %v", resp, err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalState); v != uint8(opstate.StateRunning) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState); v != uint8(opstate.StateRunning) {
 		t.Errorf("state %v", v)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), opdef.CmdPause, nil); err == nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdPause, nil); err == nil {
 		t.Error("Pause accepted")
 	}
 	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalState); v != uint8(opstate.StateError) || len(rec.all()) != 1 {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState); v != uint8(opstate.StateError) || len(rec.all()) != 1 {
 		t.Errorf("state %v, events %v", v, rec.all())
 	}
 	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalError); v.(ovendef.ErrorStateStruct).ErrorStateId != 0 {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalError); v.(ovendef.ErrorStateStruct).ErrorStateId != 0 {
 		t.Errorf("error %v not cleared", v)
 	}
 }

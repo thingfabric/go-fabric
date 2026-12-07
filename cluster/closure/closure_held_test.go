@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/datatype"
@@ -35,7 +37,7 @@ func TestClosureControlEventsAndHandlerAfterTheHooks(t *testing.T) {
 	if err := srv.Handle(closuredef.CmdStop, func(context.Context, any) (any, error) { called = true; return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, nil); err != nil || !called {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil); err != nil || !called {
 		t.Errorf("Stop with a host handler: %v, handler called %t", err, called)
 	}
 }
@@ -55,7 +57,7 @@ func TestSetTargetRoundedAboveTheTopAnswersFailureAfterTheHandler(t *testing.T) 
 	cfg.CurrentState = &cd.DimensionStateStruct{Position: pos(9000), Latch: latch(false)}
 	srv := newDimension(t, cfg)
 	before := srv.TargetState()
-	_, err := srv.MatterInvoke(context.Background(), cd.CmdSetTarget, cd.SetTargetRequest{Position: ptrTo(uint16(10000))})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.CmdSetTarget, cd.SetTargetRequest{Position: ptrTo(uint16(10000))})
 	var sc im.StatusCodeError
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusFailure {
 		t.Fatalf("SetTarget 10000 at Resolution 1500: %v, want FAILURE", err)
@@ -85,7 +87,7 @@ func TestClosureWritesAndTimedCommands(t *testing.T) {
 		}
 		attr datatype.AttributeID
 	}{{"ClosureControl", ctrl, closuredef.AttrMainState}, {"ClosureDimension", dim, cd.AttrCurrentState}} {
-		changedIDs, err := tc.w.MatterWrite(context.Background(), tc.attr, uint8(1))
+		changedIDs, err := tc.w.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attr, uint8(1))
 		changed := len(changedIDs) > 0
 		var sc im.StatusCodeError
 		if changed || !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedWrite {

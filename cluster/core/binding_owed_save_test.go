@@ -8,8 +8,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -131,14 +132,14 @@ func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 			return err
 		},
 		"request write of the remaining fabric": func(ctx context.Context, b *Binding) error {
-			_, err := b.MatterWrite(im.WithFabricFilter(ctx, true, 1), bindingAttrBinding, []TargetStruct{kept})
+			_, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), bindingAttrBinding, []TargetStruct{kept})
 			return err
 		},
 	}
 	for name, write := range routes {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 			s := &owedBindingStore{}
 			cfg := s.config()
 			cfg.Fabrics = owedFabrics{1}
@@ -204,7 +205,7 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 	if err := b.MatterDropFabric(ctx, 3); err == nil {
 		t.Fatal("the install's drop answered nil")
 	}
-	if _, err := b.MatterWrite(im.WithFabricFilter(ctx, true, 3), bindingAttrBinding, []TargetStruct{}); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true}), bindingAttrBinding, []TargetStruct{}); err != nil {
 		t.Fatal(err)
 	}
 	if held := persistedBinding(t, s).MatterHeldFabrics(); len(held) != 0 {

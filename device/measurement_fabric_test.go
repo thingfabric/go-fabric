@@ -240,7 +240,7 @@ func servedValue(t *testing.T, c measurementCase, ep datatype.EndpointNumber) an
 	t.Helper()
 	for _, srv := range measurement.FromMeasurementClass(c.src.MatterMeasurementClass(), c.src, contract.MeasurementContext{EndpointID: ep}) {
 		if srv.MatterDescribe().ID == c.cluster {
-			v, ok := srv.MatterRead(context.Background(), c.attr)
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr)
 			if !ok {
 				t.Fatalf("%s: the materialised server does not serve 0x%04X", c.name, c.attr)
 			}

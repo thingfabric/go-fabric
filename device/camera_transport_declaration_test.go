@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -76,7 +78,7 @@ func (transportPorts) UpdateTrigger(context.Context, zmdef.ZoneTriggerControlStr
 func (transportPorts) RemoveTrigger(context.Context, uint16) error { return nil }
 
 func peerContext() context.Context {
-	return im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x77, nil)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 }
 
 func codeOf(err error) im.StatusCode {

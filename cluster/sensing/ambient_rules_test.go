@@ -67,7 +67,7 @@ func TestAmbientContextConfigValues(t *testing.T) {
 	}
 	// No counting: neither the counting attributes nor ObjectCount.
 	for _, id := range []datatype.AttributeID{def.AttrObjectCountConfig, def.AttrObjectCount, def.AttrObjectIdentified, def.AttrPredictedActivity} {
-		if _, ok := c.MatterRead(context.Background(), id); ok {
+		if _, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); ok {
 			t.Errorf("0x%04X served", id)
 		}
 	}
@@ -113,7 +113,7 @@ func TestAmbientContextEvents(t *testing.T) {
 		t.Errorf("DetectEnded %d / %d", *end.EventStartTimePos, *end.EventStartTimeSys)
 	}
 
-	if _, err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig,
+	if _, err := c.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrObjectCountConfig,
 		def.ObjectCountConfigStruct{CountingObject: ptr(oiChild), ObjectCountThreshold: ptr[uint16](3)}); err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +300,7 @@ func TestAmbientContextServerHeld(t *testing.T) {
 	if c.HoldTime() != sensing.DefaultHoldTimeDefault {
 		t.Errorf("HoldTime %d stored beside a refused value", c.HoldTime())
 	}
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, id := range []datatype.AttributeID{def.AttrSimultaneousDetectionLimit, def.AttrHumanActivityDetected, def.AttrHoldTimeLimits} {
 		if _, err := c.MatterWrite(ctx, id, uint64(1)); statusOf(err) != im.StatusUnsupportedWrite {
 			t.Errorf("write 0x%04X: %v", id, err)

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/jcm"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -76,7 +78,7 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 		t.Fatalf("commission the target: %v", err)
 	}
 	if err := site.Eventually(ctx, "the announcer's administrator fabric", func() bool {
-		idx, _ := announcerAdmin.MatterRead(context.Background(), jfadef.AttrAdministratorFabricIndex)
+		idx, _ := announcerAdmin.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), jfadef.AttrAdministratorFabricIndex)
 		i, ok := idx.(datatype.FabricIndex)
 		return ok && i != 0
 	}); err != nil {

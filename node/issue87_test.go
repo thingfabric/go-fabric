@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 
@@ -129,7 +131,7 @@ func TestUniqueIDPinned(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
 	cfg := minimalConfig(db)
 	readUniqueID := func(n *node.Node) string {
-		v, ok := n.Root().BasicInformation.MatterRead(context.Background(), bidef.AttrUniqueId)
+		v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrUniqueId)
 		if !ok {
 			t.Fatal("UniqueID not served")
 		}
@@ -194,7 +196,7 @@ func TestLocationCapability(t *testing.T) {
 			cfg.Commissioning.LocationCapability, cfg.Commissioning.IndoorOnly = tc.set, tc.indoorOnly
 			n := newNode(t, cfg)
 			for _, attr := range []uint32{uint32(gencommdef.AttrLocationCapability), uint32(gencommdef.AttrRegulatoryConfig)} {
-				v, ok := n.Root().GeneralCommissioning.MatterRead(context.Background(), datatype.AttributeID(attr))
+				v, ok := n.Root().GeneralCommissioning.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr))
 				if got, _ := v.(uint8); !ok || got != tc.want {
 					t.Errorf("attribute 0x%04X %v (%v), want %d", attr, v, ok, tc.want)
 				}

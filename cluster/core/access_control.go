@@ -738,10 +738,11 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 //
 // A request from a session with no fabric yet — PASE before AddNOC,
 // FabricIndex 0 — owns no entry: its fabric-filtered read is empty.
-// A read with no request behind it ([im.LookupFabricFilter] reports no
-// filter) is a local one: every fabric's entries, whole
-// (localListRead). The two are not allowed to stand for one another,
-// because the local read sees what a session without a fabric may not.
+// A read by the node itself ([contract.InternalSubject] on ctx) is a
+// local one: every fabric's entries, whole (localListRead); a read
+// without a subject is read as a request. The two are not allowed to
+// stand for one another, because the local read sees what a session
+// without a fabric may not.
 //
 // Mirrors matter.js packages/node/src/behaviors/access-control/
 // AccessControlServer.ts: every read of `acl` and `extension` consults
@@ -756,13 +757,15 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 func (a *AccessControl) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	a.settleOwedAuxiliary(ctx)
 	if attrID == accessControlAttrAuxiliaryACL {
-		filtered, fabricIndex := im.FabricFilterFromContext(ctx)
+		subject := contract.SubjectOf(ctx)
+		filtered, fabricIndex := subject.FabricFiltered, subject.Fabric
 		return a.auxiliaryACLRead(ctx, filtered, fabricIndex, false)
 	}
 	if attrID != accessControlAttrACL && attrID != accessControlAttrExtension {
 		return a.readSettled(attrID) //nolint:contextcheck // MatterRead's body: the unfiltered cluster-interface read takes no ctx by the Matter cluster-server contract
 	}
-	filtered, fabricIndex, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	filtered, fabricIndex, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
 	if !request {
 		// No Interaction Model request behind the read: a local caller.
 		return a.localListRead(ctx, attrID)
@@ -952,7 +955,8 @@ func (a *AccessControl) fabricGone(ctx context.Context, fabric datatype.FabricIn
 // (authorizeWrite: "Permission denied: No accessing fabric",
 // Status.UnsupportedAccess); Binding.MatterWrite does the same.
 func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabric datatype.FabricIndex) (datatype.FabricIndex, error) {
-	_, fabric, request := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, request := subject.Fabric, !subject.IsInternal()
 	if !request {
 		fabric = entryFabric
 	}
@@ -1606,8 +1610,8 @@ func validateAccessControlExtensionData(data []byte) error {
 // PASE session (or a change without a session). Mirrors matter.js
 // AccessControlServer.ts #adminDataFromSession.
 func aclAdminFromContext(ctx context.Context) (adminNode *datatype.NodeID, adminPasscodeID *uint16) {
-	node, _ := im.SubjectFromContext(ctx)
-	if im.IsPASEFromContext(ctx) || node == 0 {
+	node := contract.SubjectOf(ctx).NodeID
+	if contract.SubjectOf(ctx).IsPASE() || node == 0 {
 		zero := uint16(0)
 		return nil, &zero
 	}

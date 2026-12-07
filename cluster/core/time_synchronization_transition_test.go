@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
@@ -21,7 +23,7 @@ import (
 // DSTTableEmpty and the cleared list — and MatterClose stops it.
 func TestTimeSyncReadChangesNothingTheTimerSettles(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
 	h := uint64(time.Hour / time.Microsecond)
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: []tsdef.DSTOffsetStruct{{Offset: 3600, ValidUntil: spec.ValueOf(epochUs(tsNow) + h)}}}); err != nil {
@@ -69,7 +71,7 @@ func TestTimeSyncReadChangesNothingTheTimerSettles(t *testing.T) {
 // its firing emits what the transition owes.
 func TestTimeSyncSetUTCTimeRearmsTheTransition(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
 	h := uint64(time.Hour / time.Microsecond)
 	start := epochUs(tsNow)

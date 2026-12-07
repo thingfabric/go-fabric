@@ -23,6 +23,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/camera"
@@ -139,7 +141,7 @@ func upsert(t *testing.T, r *camera.Requestor, sessions ...wrdef.WebRTCSessionSt
 // peer is withPeerContext (:85-97): a CASE invoke of fabricIndex's node
 // peerNodeID.
 func peer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) context.Context {
-	return im.WithSubject(im.WithFabricFilter(context.Background(), false, fabricIndex), peerNodeID, nil)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, NodeID: peerNodeID})
 }
 
 // The command cases of :371-401.

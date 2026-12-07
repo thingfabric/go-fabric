@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
@@ -153,7 +155,7 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 	})
 	t.Run("Sensitivity :207-284", func(t *testing.T) {
 		z, _ := newChipZones(t, 0)
-		if _, err := z.MatterWrite(context.Background(), zmdef.AttrSensitivity, uint64(5)); statusOf(err) != im.StatusConstraintError {
+		if _, err := z.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), zmdef.AttrSensitivity, uint64(5)); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("write 5 of 4: %v", err)
 		}
 		if err := z.SetSensitivity(0); !errors.Is(err, specserver.ErrInvalidValue) {

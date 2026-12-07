@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 )
@@ -45,7 +47,7 @@ func (l *laterAlarm) SetSmokeSensitivityLevel(context.Context, smokedef.Sensitiv
 // (packages/node/src/behaviors/smoke-co-alarm/SmokeCoAlarmServer.ts:18-42).
 func TestSmokeSensitivityWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	host := &laterAlarm{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}}
 	srv, err := alarm.NewServer(alarm.Config{
 		Source: host, Features: smokedef.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel,

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 
 	"thingfabric.dev/go-fabric/cluster/modeselect"
@@ -44,8 +46,7 @@ func TestHandleReplacesChangeToMode(t *testing.T) {
 
 	src := coffeeSource()
 	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var got any
 	if err := srv.Handle(msdef.CmdChangeToMode, func(_ context.Context, fields any) (any, error) {
 		got = fields
@@ -94,7 +95,7 @@ func TestSetBeforeWriteInstallsAVeto(t *testing.T) {
 		calls++
 		return errors.New("vetoed")
 	})
-	if _, err := srv.MatterWrite(context.Background(), msdef.AttrCurrentMode, uint8(1)); err == nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrCurrentMode, uint8(1)); err == nil {
 		t.Fatal("MatterWrite of a read-only attribute succeeded")
 	}
 	if calls != 0 {
@@ -123,7 +124,7 @@ func TestChangeToModeRejectsMalformedPayloads(t *testing.T) {
 			t.Parallel()
 			src := coffeeSource()
 			srv := modeselect.NewServer(modeselect.Config{Source: src})
-			_, err := srv.MatterInvoke(context.Background(), msdef.CmdChangeToMode, tt.fields)
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode, tt.fields)
 			if err == nil {
 				t.Fatal("MatterInvoke accepted a malformed payload")
 			}
@@ -143,7 +144,7 @@ func TestChangeToModeRejectsMalformedPayloads(t *testing.T) {
 	// A pointer to a request is accepted as the value.
 	src := coffeeSource()
 	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	if _, err := srv.MatterInvoke(context.Background(), msdef.CmdChangeToMode,
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode,
 		&msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Errorf("MatterInvoke with a request pointer = %v", err)
 	}

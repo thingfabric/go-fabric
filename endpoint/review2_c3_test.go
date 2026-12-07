@@ -232,7 +232,7 @@ func TestNilMeasurementServerIsDropped(t *testing.T) {
 				t.Errorf("a read of the endpoint panicked: %v", r)
 			}
 		}()
-		res := NewTopologyDispatcher(topo).Read(ctx, im.ConcreteAttributePath{Endpoint: ep.ID, Cluster: 0x001D, Attribute: 0x0001, HasEndpoint: true, HasCluster: true, HasAttribute: true})
+		res := NewTopologyDispatcher(topo).Read(ctx, contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: ep.ID, Cluster: 0x001D, Attribute: 0x0001, HasEndpoint: true, HasCluster: true, HasAttribute: true})
 		if len(res) != 1 || res[0].Status != im.StatusSuccess {
 			t.Errorf("ServerList read = %+v, want one Success", res)
 		}
@@ -293,7 +293,7 @@ func TestFabricSceneInfoOnAFabricListFault(t *testing.T) {
 	if scenes == nil {
 		t.Fatal("no stack ScenesManagement server")
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	if v, ok := scenes.MatterRead(ctx, 0x0002); ok {
 		t.Fatalf("FabricSceneInfo on a fabric-list fault = %+v, Success; want FAILURE", v)
 	}

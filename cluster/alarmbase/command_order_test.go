@@ -9,6 +9,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 )
@@ -57,7 +59,7 @@ func TestModifyEnabledAlarmsStoresInTheOrderTheDelegateHeard(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s, d := newGated(t)
 		invoke := func(mask uint32, done chan<- error) {
-			_, err := s.MatterInvoke(context.Background(), dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: dwa.AlarmBitmap(mask)})
+			_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: dwa.AlarmBitmap(mask)})
 			done <- err
 		}
 		doneA, doneB := make(chan error, 1), make(chan error, 1)
@@ -87,7 +89,7 @@ func TestWaitingAlarmCommandEndsWithItsContext(t *testing.T) {
 		s, d := newGated(t)
 		doneA := make(chan error, 1)
 		go func() {
-			_, err := s.MatterInvoke(context.Background(), dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: 0x1})
+			_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: 0x1})
 			doneA <- err
 		}()
 		<-d.entered

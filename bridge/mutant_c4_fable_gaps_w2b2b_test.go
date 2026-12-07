@@ -117,7 +117,7 @@ func TestStopBLEWithNothingToStopLogsNothingW2B2b(t *testing.T) {
 // restrict HasDataVersion to success.
 type versionedStatusDispatcherW2B2b struct{ im.Dispatcher }
 
-func (versionedStatusDispatcherW2B2b) Read(_ context.Context, path im.ConcreteAttributePath) []im.ReadResult {
+func (versionedStatusDispatcherW2B2b) Read(_ context.Context, subject contract.Subject, path im.ConcreteAttributePath) []im.ReadResult {
 	return []im.ReadResult{{Path: path, Status: im.StatusFailure, DataVersion: 42, HasDataVersion: true}}
 }
 
@@ -130,7 +130,7 @@ func TestPrimingReportsAStatusWhateverItsVersionW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
 	path := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: 6, HasAttribute: true, Attribute: 0}
-	src := b.newPrimingSource(im.WithAuthModePASE(context.Background()), versionedStatusDispatcherW2B2b{}, im.SubscribeRequest{
+	src := b.newPrimingSource(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), versionedStatusDispatcherW2B2b{}, im.SubscribeRequest{
 		AttributeRequests:  []im.ConcreteAttributePath{path},
 		DataVersionFilters: []im.DataVersionFilter{{Endpoint: 1, Cluster: 6, DataVersion: 42}},
 	})

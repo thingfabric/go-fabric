@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
@@ -46,7 +48,7 @@ func TestParityMatterJS_StartUpCurrentLevel(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		if v, _ := srv.MatterRead(context.Background(), lvldef.AttrCurrentLevel); v != c.want {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel); v != c.want {
 			t.Errorf("%s: CurrentLevel %v, want %v", c.name, v, c.want)
 		}
 		if c.features&levelcontrol.FeatureLighting != 0 {
@@ -54,7 +56,7 @@ func TestParityMatterJS_StartUpCurrentLevel(t *testing.T) {
 			if c.startUp != nil {
 				want = *c.startUp
 			}
-			if v, _ := srv.MatterRead(context.Background(), lvldef.AttrStartUpCurrentLevel); v != want {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrStartUpCurrentLevel); v != want {
 				t.Errorf("%s: StartUpCurrentLevel %v, want %v", c.name, v, want)
 			}
 		}

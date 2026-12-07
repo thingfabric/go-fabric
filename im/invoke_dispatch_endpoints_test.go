@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -15,12 +17,15 @@ import (
 // subject holds Operate.
 type gateDispatcher struct{ invoked []uint16 }
 
-func (*gateDispatcher) Read(context.Context, ConcreteAttributePath) []ReadResult { return nil }
-func (*gateDispatcher) Write(context.Context, ConcreteAttributePath, AttributeValue) []WriteResult {
+func (*gateDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil
 }
 
-func (d *gateDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (*gateDispatcher) Write(context.Context, contract.Subject, ConcreteAttributePath, AttributeValue) []WriteResult {
+	return nil
+}
+
+func (d *gateDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	d.invoked = append(d.invoked, uint16(p.Endpoint))
 	return InvokeResult{Path: p, Status: StatusSuccess}
 }
@@ -32,7 +37,7 @@ func (*gateDispatcher) CommandPathStatus(p ConcreteCommandPath) StatusCode {
 	return StatusUnsupportedCluster
 }
 
-func (*gateDispatcher) CheckACL(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID, _ []uint32, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege uint8) StatusCode {
+func (*gateDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege uint8) StatusCode {
 	if endpoint == 2 || privilege > 3 {
 		return StatusUnsupportedAccess
 	}
@@ -60,13 +65,13 @@ func (d *gateDispatcher) CommandTargets(p ConcreteCommandPath, authorize Command
 	return d.targets(p, authorize)
 }
 
-func (d *gateDispatcher) InvokeAuthorized(ctx context.Context, p ConcreteCommandPath, fields any, authorize CommandAuthorizer) []InvokeResult {
+func (d *gateDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, p ConcreteCommandPath, fields any, authorize CommandAuthorizer) []InvokeResult {
 	targets := d.targets(p, authorize)
 	out := make([]InvokeResult, 0, len(targets))
 	for _, ep := range targets {
 		at := p
 		at.Endpoint, at.HasEndpoint = ep, true
-		out = append(out, d.Invoke(ctx, at, fields))
+		out = append(out, d.Invoke(ctx, subject, at, fields))
 	}
 	return out
 }
@@ -85,12 +90,12 @@ func (*gateDispatcher) EventPathStatus(p ConcreteEventPath) StatusCode {
 // wildcard invoke runs on the targets only.
 func TestDispatchEndpoints(t *testing.T) {
 	t.Parallel()
-	ctx := WithSubject(WithFabricFilter(context.Background(), false, 1), 0x55, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x55})
 	d := &gateDispatcher{}
 	cmd := func(ep datatype.EndpointNumber, has bool, cluster datatype.ClusterID, command datatype.CommandID) CommandInvocation {
 		return CommandInvocation{Path: ConcreteCommandPath{Endpoint: ep, Cluster: cluster, Command: command, HasEndpoint: has, HasCluster: true, HasCommand: true}}
 	}
-	got := DispatchEndpoints(ctx, d, InvokeRequest{Invokes: []CommandInvocation{
+	got := DispatchEndpoints(ctx, d, contract.SubjectOf(ctx), InvokeRequest{Invokes: []CommandInvocation{
 		cmd(1, true, 0x0006, 1),  // dispatched
 		cmd(0, true, 0x0006, 1),  // no OnOff on 0
 		cmd(1, true, 0x0004, 0),  // Manage needed
@@ -99,7 +104,7 @@ func TestDispatchEndpoints(t *testing.T) {
 	if len(got) != 1 || !got[1] {
 		t.Fatalf("dispatch endpoints %v, want {1}", got)
 	}
-	resp := HandleInvokeRequest(ctx, d, InvokeRequest{Invokes: []CommandInvocation{cmd(0, false, 0x0006, 1)}})
+	resp := HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), InvokeRequest{Invokes: []CommandInvocation{cmd(0, false, 0x0006, 1)}})
 	if len(resp.Responses) != 1 || resp.Responses[0].Path.Endpoint != 1 || len(d.invoked) != 1 {
 		t.Fatalf("wildcard invoke %+v, invoked %v", resp.Responses, d.invoked)
 	}
@@ -116,7 +121,7 @@ func TestDispatchEndpoints(t *testing.T) {
 func TestDeniedEventPathStatusesExistence(t *testing.T) {
 	t.Parallel()
 	d := &gateDispatcher{}
-	auth := EventReadAuthorizer{Checker: d, FabricIndex: 1, SubjectNodeID: 0x55, Paths: d}
+	auth := EventReadAuthorizer{Checker: d, Paths: d, Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x55}}
 	got := DeniedEventPathStatuses(context.Background(), auth, []ConcreteEventPath{
 		{Endpoint: 3, Cluster: 0x0028, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true},
 		{Endpoint: 0, Cluster: 0x0028, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true},

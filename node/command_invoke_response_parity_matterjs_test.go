@@ -362,7 +362,7 @@ func requestorSpec(key string, ran *atomic.Bool, guarded bool) endpointSpec {
 			},
 			invoke: func(ctx context.Context, _ datatype.CommandID) error {
 				ran.Store(true)
-				if _, fabric := im.FabricFilterFromContext(ctx); guarded && fabric == 0 {
+				if fabric := contract.SubjectOf(ctx).Fabric; guarded && fabric == 0 {
 					return spec.Errorf(im.StatusUnsupportedAccess, "no fabric")
 				}
 				return nil

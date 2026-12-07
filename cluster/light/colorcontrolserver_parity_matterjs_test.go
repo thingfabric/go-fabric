@@ -80,7 +80,7 @@ func setupColorNode(t *testing.T) *colorNode {
 		if !slices.Contains(ids, ccdef.AttrRemainingTime) {
 			return
 		}
-		v, _ := srv.MatterRead(context.Background(), ccdef.AttrRemainingTime)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrRemainingTime)
 		rt, _ := v.(uint16)
 		c.mu.Lock()
 		c.reports = append(c.reports, rt)
@@ -94,7 +94,7 @@ func setupColorNode(t *testing.T) *colorNode {
 func (c *colorNode) invoke(t *testing.T, cmd datatype.CommandID, fields any) {
 	t.Helper()
 	if err := c.dev.Act(func(*node.Node) error {
-		_, err := c.srv.MatterInvoke(context.Background(), cmd, fields)
+		_, err := c.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, fields)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -112,7 +112,7 @@ func (c *colorNode) wantReports(t *testing.T, want ...uint16) {
 
 func (c *colorNode) read(t *testing.T, attr datatype.AttributeID) any {
 	t.Helper()
-	v, ok := c.srv.MatterRead(context.Background(), attr)
+	v, ok := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attr)
 	}

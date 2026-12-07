@@ -87,12 +87,15 @@ type ClusterServer interface {
 	// path, logged at ERROR; the rest of the read, the priming report or the
 	// subscription's report goes out, and the subscription stays.
 	//
-	// ctx is the reader's. On an Interaction Model request it carries the
-	// FabricFiltered flag and the accessing fabric ([AccessingFabric]),
-	// and the requester's subject; a read with no request behind it — the
-	// bridge comparing a value for change, a host's own read — carries no
-	// accessing fabric and sees what a local actor sees, every fabric's
-	// entries whole. A server whose value depends on its reader reads ctx:
+	// ctx is the reader's and carries its [Subject] ([SubjectOf]). On an
+	// Interaction Model request that is the requester: the FabricFiltered
+	// flag, the accessing fabric and the subject's node and CATs. The
+	// node's own read — the bridge comparing a value for change, a host
+	// reading its node — carries [InternalSubject] and sees what a local
+	// actor sees, every fabric's entries whole. A ctx without a subject
+	// is no local actor: it sees what a request without a fabric sees,
+	// so a host that reads a fabric-scoped attribute directly stamps
+	// [WithSubject] with [InternalSubject] first. A server whose value depends on its reader reads ctx:
 	// a fabric-filtered read of a fabric-scoped list returns the accessing
 	// fabric's entries alone — none for fabric 0, a session without a
 	// fabric — and an unfiltered one every fabric's
@@ -161,7 +164,7 @@ type ClusterServer interface {
 	// fabric's current entries and the new one). It replaces that
 	// fabric's entries; the other fabrics' entries are not in the value
 	// and stay as the server holds them. The accessing fabric is also in
-	// ctx ([AccessingFabric]).
+	// ctx ([SubjectOf]).
 	//
 	// The southbound urgency is not a parameter: every write reaching
 	// a cluster server comes from a controller acting on a user's

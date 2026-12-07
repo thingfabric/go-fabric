@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	bsc "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	tm "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -81,7 +83,7 @@ func TestWriteJudgedAgainstTheStateItEnters(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- func() error {
-			_, err := s.MatterWrite(context.Background(), bsc.AttrCurrentSensitivityLevel, uint8(4))
+			_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), bsc.AttrCurrentSensitivityLevel, uint8(4))
 			return err
 		}()
 	}()

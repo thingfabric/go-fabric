@@ -21,6 +21,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	lcfgdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -38,7 +40,7 @@ import (
 // mechanism.
 func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	build := func(t *testing.T, cfg core.LocalizationConfigurationConfig) *specserver.Server {
 		t.Helper()
 		srv, err := core.NewLocalizationConfiguration(cfg)
@@ -49,13 +51,13 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	}
 	check := func(t *testing.T, srv *specserver.Server, active string, supported []string) {
 		t.Helper()
-		if v, _ := srv.MatterRead(context.Background(), lcfgdef.AttrActiveLocale); v != active {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lcfgdef.AttrActiveLocale); v != active {
 			t.Errorf("ActiveLocale %v, want %q", v, active)
 		}
 		if supported == nil {
 			return
 		}
-		if v, _ := srv.MatterRead(context.Background(), lcfgdef.AttrSupportedLocales); !slices.Equal(v.([]string), supported) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lcfgdef.AttrSupportedLocales); !slices.Equal(v.([]string), supported) {
 			t.Errorf("SupportedLocales %v, want %q", v, supported)
 		}
 	}

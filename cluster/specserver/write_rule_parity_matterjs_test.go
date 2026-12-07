@@ -47,7 +47,7 @@ func identifyWithRule(t *testing.T, ruleCalls *int, snk *sink) *specserver.Serve
 // :1476-1481) — and a host veto, set or removed, never removes the rule
 // (R2-P5-apispec-01, -02).
 func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var ruleCalls, vetoCalls int
 	snk := &sink{}
 	srv := identifyWithRule(t, &ruleCalls, snk)

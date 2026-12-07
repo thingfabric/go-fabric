@@ -44,7 +44,7 @@ func TestTypedEvseServer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), evsedef.CmdDisable, nil); err != nil || disabled != 1 {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.CmdDisable, nil); err != nil || disabled != 1 {
 		t.Errorf("host Disable: %v, %d", err, disabled)
 	}
 	if err := s.RecordRfid(evsedef.RfidEvent{Uid: []byte{1}}); err == nil {
@@ -55,7 +55,7 @@ func TestTypedEvseServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, evsedef.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterWrite(context.Background(), evsedef.AttrUserMaximumChargeCurrent, int64(8000)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.AttrUserMaximumChargeCurrent, int64(8000)); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
 }

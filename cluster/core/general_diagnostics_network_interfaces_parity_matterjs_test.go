@@ -62,7 +62,7 @@ func networkInterfacesDevice(t *testing.T) (*GeneralDiagnostics, *fakeInterfaces
 
 func ipv6Count(t *testing.T, g *GeneralDiagnostics) int {
 	t.Helper()
-	v, ok := g.MatterRead(context.Background(), gendiagAttrNetworkInterfaces)
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagAttrNetworkInterfaces)
 	if !ok {
 		t.Fatal("NetworkInterfaces is not served")
 	}
@@ -170,7 +170,7 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 		t.Helper()
 		g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
 		g.interfaces = func() []NetworkInterfaceStruct { return candidates }
-		v, ok := g.MatterRead(context.Background(), gendiagAttrNetworkInterfaces)
+		v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagAttrNetworkInterfaces)
 		if !ok {
 			t.Fatal("NetworkInterfaces is not served")
 		}
@@ -267,7 +267,7 @@ func TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational(t *testing.T) {
 	t.Parallel()
 	read := func(t *testing.T, g *GeneralDiagnostics) []NetworkInterfaceStruct {
 		t.Helper()
-		v, ok := g.MatterRead(context.Background(), gendiagAttrNetworkInterfaces)
+		v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagAttrNetworkInterfaces)
 		if !ok {
 			t.Fatal("NetworkInterfaces is not served")
 		}
