@@ -641,8 +641,22 @@ func (c *Controller) openPeers(pctx peer.Context) (err error) {
 	})
 	c.peers.OnPeerAdded(c.peerAdded)
 	c.peers.OnPeerRemoved(c.peerRemoved)
+	c.peers.OnSessionMigrated(c.sessionMigrated)
 	c.live.peers.Store(c.peers)
 	return nil
+}
+
+// sessionMigrated closes the subscriptions of a peer whose session the
+// address monitor moved to another of its addresses, so they are
+// re-established, as matter.js's address monitor does after it moved the
+// session (PeerAddressMonitor.ts:243-246 at db91886c,
+// interaction.subscriptions.closeForPeer). It runs on the monitor's
+// goroutine, which Close does not wait for: it reads the registry from
+// live and does nothing once Close cleared it.
+func (c *Controller) sessionMigrated(addr handshake.PeerAddress) {
+	if subs := c.live.subs.Load(); subs != nil {
+		subs.CloseForPeer(addr)
+	}
 }
 
 // openSubscriptions builds the client subscriptions and publishes them to
