@@ -399,7 +399,7 @@ var floors = []packageFloor{
 	},
 	// Brief S1: measured 98.4 and 91.7.
 	{pkg: "thingfabric.dev/go-fabric/surface", min: 98},
-	{pkg: "thingfabric.dev/go-fabric/surface/surfacetest", min: 94},
+	{pkg: "thingfabric.dev/go-fabric/surface/surfacetest", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/tlv", min: 94, why: "review II 6b wave 3: measured 94.1"},
 	{pkg: "thingfabric.dev/go-fabric/transport", min: 0, unmeasurable: true, why: "the Conn interface only, no statements to cover"},
 	{pkg: "thingfabric.dev/go-fabric/transport/btp", min: 93},

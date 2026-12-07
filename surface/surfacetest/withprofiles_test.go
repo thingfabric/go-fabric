@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/internal/surfaceseam"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -20,16 +19,4 @@ func TestWithProfiles(t *testing.T) {
 	if (surface.Policies{Profiles: []string{"synthetic"}}).Validate() == nil {
 		t.Fatal("an injected profile leaked into the register")
 	}
-}
-
-func TestWithProfilesWithoutTheSeam(t *testing.T) {
-	saved := surfaceseam.WithProfiles
-	t.Cleanup(func() { surfaceseam.WithProfiles = saved })
-	surfaceseam.WithProfiles = func(any, any) (any, bool) { return nil, false }
-	defer func() {
-		if recover() == nil {
-			t.Fatal("no panic without the seam")
-		}
-	}()
-	WithProfiles(surface.Policies{})
 }

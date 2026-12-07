@@ -13,8 +13,10 @@
 // exported field of surface.Policies exists only to serve tests.
 package surfaceseam
 
-// WithProfiles returns policies (a surface.Policies, as any: surface
-// imports this package to install the hook) with profiles (a
-// []surface.Profile) known and selected. Reports false when either
-// argument has another type.
-var WithProfiles func(policies, profiles any) (any, bool)
+// WithProfiles is func(surface.Policies, []surface.Profile)
+// surface.Policies, in form V: held as any because surface imports this
+// package to install it, its function type asserted once by surfacetest at
+// its package initialisation. It returns the policies with the profiles
+// known and selected. Set by surface's init; nil until that package is
+// linked.
+var WithProfiles any

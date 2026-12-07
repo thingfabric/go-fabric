@@ -286,19 +286,14 @@ func (p Profile) describe() string {
 }
 
 func init() {
-	surfaceseam.WithProfiles = func(policies, profiles any) (any, bool) {
-		p, ok := policies.(Policies)
-		qs, ok2 := profiles.([]Profile)
-		if !ok || !ok2 {
-			return nil, false
-		}
+	surfaceseam.WithProfiles = func(p Policies, qs []Profile) Policies {
 		p.injected = slices.Clone(p.injected)
 		p.Profiles = slices.Clone(p.Profiles)
 		for _, q := range qs {
 			p.injected = append(p.injected, q.clone())
 			p.Profiles = append(p.Profiles, q.Name)
 		}
-		return p, true
+		return p
 	}
 }
 
