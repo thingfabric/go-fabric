@@ -347,3 +347,6 @@ Volle Begründungen im B6-Bericht; Fable-Gegenlesung `fact-w4-b6.md` (2, 3, 13, 
 - **Fable B6-Nachlese:** 1 medium (N2: Startabrechnung-Ereignisse — by_design-Satz unbelegt, Bridge setzt Emitter vor `MatterStart`), lows N1b, Wildcard, N4a–c → Fix-Worktree `bc-w4-fix`.
 - **A39 (Wildcard)** Nicht-konkreter Pfad (auch konkreter Endpoint + Wildcard-Attribut) überspringt Nicht-Erfolg wie matter.js (`AttributeReadResponse.ts:420-425`); chip kodiert den Status (`Engine.cpp:490-498`) — matter.js ist Maßstab — gering.
 - **W4 auf wave-bc2 grün** (0c699ad5a: ci, ci-net, race, surface).
+- **A40 (A39 präzisiert, Implementierer)** `readAt` bleibt; die Leitung überspringt schon wie matter.js (`im/read_expansion.go:248`, `!isConcreteAttributePath`; Reports `bridge/subscribe.go:1067`). FAILURE erreicht nur die Host-API `node.Node.ReadCluster` (dokumentiert). by_design `BD-chip-WildcardReadSkipsFailedAttribute` (Fable liest) — Umkehr: eine Zeile.
+- **N2 belegt:** `bridge/timesync_start_events_test.go` — Startabrechnung emittiert (Emitter vor `MatterStart`); by_design-Satz berichtigt, alter Satz „no DSTTableEmpty at startup" gestrichen.
+- **A41 (TimeSync, Beobachtung des Implementierers)** `MatterHeldFabrics`/`MatterDropFabric` laden bei Bedarf, damit ein Drop vor dem ersten Start die TTS der entfernten Fabric entfernt — gering.
