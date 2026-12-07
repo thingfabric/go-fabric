@@ -293,3 +293,17 @@ statt je Paket ein Warm-up.
 - **Host-Migration C2:** go-fabric-ui (`client.Hooks` 15, `HooksFor` 6, `.SoftwareUpdates()` 7, `softwareupdate.*` 7,
   `topology.Changes` 2), go-fabric-server (`client.Hooks` 2, `HooksFor` 11, `.SoftwareUpdates()` 6, `camera.Reports` 2,
   `softwareupdate.*` 1, `topology.Changes` 7).
+
+### Angenommene Entscheidungen (Owner-Regel 2026-12-07: nur Kritisches fragen, alles dokumentieren)
+
+Je Zeile: Frage — Wahl — Grund — Umkehrkosten.
+
+- **A1 (C2)** `internal/controllerseam` top-level statt unter `controller/internal` — chiptool muss importieren; B8 prüft die Form — Umkehr: Paketumzug, nur intern.
+- **A2 (C2)** `UpdateExistsFor`/`TransferOptionsFor` nicht in der `controller.SoftwareUpdates`-Fassade — kein Host-Bedarf, kleinere Oberfläche — Umkehr: additive Methode, kein Bruch.
+- **A3 (C3, Fable M1)** Pflicht-Ports ab `Start` fest: `Attach…` liefert `ErrRequiredPortFixed`, Attach-Methoden geben `error` zurück — Anwendung von C-O9 auf die Bridge; ein Detach war fail-open (PASE behielt Administer) — Umkehr: Bruch der Attach-Signaturen.
+- **A4 (C3, Fable L1)** Close-Beobachter im `establishMu`-Fall (nur `sessionseam.OpenAt`) bleiben dort, Doc nennt es — ein Verschieben kehrt Beleger-Close → Supersession um — Umkehr: intern.
+- **A5 (C3, Fable L7)** `bridgetest.AttachRequiredPorts` → `AttachRequiredPortsUnenforcedACL` — der Name zeigt die abgeschaltete ACL — Umkehr: Umbenennung (neu in diesem Release, kein veröffentlichter Name).
+- **A6 (Floors)** cover-floor `examples/host-view` 35→33 (B5, degradierter Start-Zweig ungetestet), `bridge/bridgetest` 92→89 (C3, Lookup-Closures nur mit lebender Session) — Begründung je `why` in `floors.go` — Fix-Runde prüft Tests statt Senkung.
+- **A7 (C1/C2-Fix M1)** Controller schließt nach Adressmigration die Subscriptions des Peers (Mirror `PeerAddressMonitor.ts:243-246`), obwohl Go-seitig nichts an der Adresse hängt — der Grund liegt auf der Geräteseite (Reports an die gehaltene Adresse) — Umkehr: intern.
+- **A8 (C3-Rest)** `CloseFabric`/`CloseFabricExcept` werden Pflichtmethoden von `bridge.SessionRegistry` — ohne sie blieben die Sessions einer entfernten Fabric offen (fail-open); Verschärfung, keine Lockerung — Umkehr: Interface-Bruch für Host-Registries.
+- **A9 (Fable C1/C2 L8)** Nach `Close` des Update-Managers geben `AddUpdateConsent`/`RemoveConsent`/`ForceUpdate` einen Fehler zurück statt still Erfolg — sichtbares Scheitern statt verlorener Zustimmung; die Zustellung bereits eingereihter Ereignisse nach `Close` bleibt wie dokumentiert — Umkehr: Fehlerrückgabe entfernen.

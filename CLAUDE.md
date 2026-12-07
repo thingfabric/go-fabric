@@ -439,6 +439,21 @@ its family (go-fabric-ui, go-fabric-server, the hosts) is held to:
   "questions for the owner" list; it ends with the wizard. Agents' reports
   may list questions; the assistant turns them into the wizard before it
   ends its turn.
+- **Only critical decisions are asked; every decision is recorded.** Set
+  2026-12-07 ("Frage nur bei kritischen Entscheidungen. Dokumentiere aber
+  trotzdem alle Entscheidungen, auch die bei denen du meine Zustimmung
+  angenommen hast"). Critical, and so put as a wizard: loosening a security
+  property on purpose (fail-open on ACL or sessions), a divergence from
+  matter.js on a security path, reopening a scope boundary, a new
+  dependency or licence, anything outward-facing (release, tag, merge to
+  `main`), a choice that contradicts an earlier owner decision, or effort
+  that breaks the wave plan. Every other decision the assistant takes
+  itself — the best and most forward-looking architecture, not the
+  cheapest — and records it under "Angenommene Entscheidungen" in the
+  running wave's plan: the question, the options, the choice, the reason,
+  what reversing it costs. The pull request points at that section, so the
+  owner reviews before the merge; before `v1.0.0` a reversal after a
+  release is a break.
 
 ## Which model does which work
 
