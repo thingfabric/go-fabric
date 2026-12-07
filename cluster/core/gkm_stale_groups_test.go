@@ -208,7 +208,7 @@ func TestGKMGroupKeyMapReorderIsAChange(t *testing.T) {
 				t.Fatalf("held mappings = %v, %v", held, err)
 			}
 			first := []core.GroupKeyMapStruct{{GroupID: 3, GroupKeySetID: 7}, {GroupID: 5, GroupKeySetID: 7}}
-			if changedIDs, err := gkm.MatterWrite(fabricCtx(1), 0x0000, first); err != nil || !(len(changedIDs) > 0) {
+			if changedIDs, err := gkm.MatterWrite(fabricCtx(1), 0x0000, first); err != nil || len(changedIDs) == 0 {
 				t.Fatalf("first write: changed %v, %v", (len(changedIDs) > 0), err)
 			}
 			v := gkm.MatterDataVersion()
@@ -216,7 +216,7 @@ func TestGKMGroupKeyMapReorderIsAChange(t *testing.T) {
 				t.Errorf("the held list again, in its order: changed %v, %v; want unchanged", (len(changedIDs) > 0), err)
 			}
 			reordered := []core.GroupKeyMapStruct{{GroupID: 5, GroupKeySetID: 7}, {GroupID: 3, GroupKeySetID: 7}}
-			if changedIDs, err := gkm.MatterWrite(fabricCtx(1), 0x0000, reordered); err != nil || !(len(changedIDs) > 0) {
+			if changedIDs, err := gkm.MatterWrite(fabricCtx(1), 0x0000, reordered); err != nil || len(changedIDs) == 0 {
 				t.Errorf("a reorder-only write: changed %v, %v; want stored", (len(changedIDs) > 0), err)
 			}
 			if gkm.MatterDataVersion() == v {

@@ -58,7 +58,7 @@ func TestSmokeSensitivityWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testi
 		t.Errorf("the held level: changed %v, %v, setter calls %d, DataVersion %d → %d; want unchanged, no call, no advance",
 			(len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 	}
-	if changedIDs, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil || !(len(changedIDs) > 0) || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
+	if changedIDs, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil || len(changedIDs) == 0 || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
 		t.Errorf("Low over Standard: changed %v, %v, setter calls %d, DataVersion %d → %d; want changed, one call, one advance",
 			(len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 	}

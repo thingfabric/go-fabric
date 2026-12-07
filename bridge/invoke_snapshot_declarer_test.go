@@ -50,11 +50,11 @@ func (*fencedCounter) readAllowed(ctx context.Context, _ datatype.AttributeID) b
 }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (f *fencedCounter) MatterDescribe() contract.ClusterDescription {
+func (s *fencedCounter) MatterDescribe() contract.ClusterDescription {
 	d := paritytest.Describe(0xFFF1FC08)
 	d.Attributes = []datatype.AttributeID{0}
 	d.AcceptedCommands = []datatype.CommandID{0}
-	d.ReadAccess = f.readAllowed
+	d.ReadAccess = s.readAllowed
 	return d
 }
 

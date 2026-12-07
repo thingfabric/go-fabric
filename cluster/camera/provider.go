@@ -858,6 +858,8 @@ func (p *Provider) OnAttributeChange(cb func(change contract.Change)) (unsubscri
 
 // readPlain resolves an attribute for a local caller: CurrentSessions
 // holds every fabric's sessions.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (p *Provider) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return p.srv.MatterRead(context.Background(), attrID)
 }

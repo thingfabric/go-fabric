@@ -1245,6 +1245,8 @@ type NOCStruct struct {
 }
 
 // readPlain is MatterRead's read with no request behind it.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (o *OperationalCredentials) readPlain(attrID datatype.AttributeID) (any, bool) { //nolint:funlen // wire/dispatch table over many attribute/opcode cases
 	ctx := context.Background()
 	switch attrID {

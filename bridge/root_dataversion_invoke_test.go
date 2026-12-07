@@ -36,7 +36,7 @@ func (s *counterServer) MatterInvoke(context.Context, datatype.CommandID, any) (
 }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (c *counterServer) MatterDescribe() contract.ClusterDescription {
+func (s *counterServer) MatterDescribe() contract.ClusterDescription {
 	d := paritytest.Describe(0xFFF1_FC02, []datatype.AttributeID{0}...)
 	d.AcceptedCommands = []datatype.CommandID{0}
 	d.Reportable = []datatype.AttributeID{0}

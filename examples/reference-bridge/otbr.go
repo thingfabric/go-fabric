@@ -68,7 +68,7 @@ func parseOTBRURL(raw string) (host string, port int, err error) {
 // newDemoBorderRouter builds the ThreadBorderRouter endpoint on the
 // border router at raw under the daemon's surface policies; the border
 // router must answer (its agent id and name are read at construction).
-func newDemoBorderRouter(raw string, policies surface.Policies, logger *slog.Logger) (*demoBorderRouter, error) {
+func newDemoBorderRouter(ctx context.Context, raw string, policies surface.Policies, logger *slog.Logger) (*demoBorderRouter, error) {
 	host, port, err := parseOTBRURL(raw)
 	if err != nil {
 		return nil, err
@@ -81,7 +81,7 @@ func newDemoBorderRouter(raw string, policies surface.Policies, logger *slog.Log
 	if err != nil {
 		return nil, err
 	}
-	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey("otbr"), Name: "Thread Border Router", Surface: policies},
+	d, err := device.NewThreadBorderRouter(ctx, device.Options{StableKey: device.StringKey("otbr"), Name: "Thread Border Router", Surface: policies},
 		tbrmdef.Declare{BorderRouter: br, Features: tbrmdef.FeaturePanChange},
 		tnddef.Declare{Features: threadbr.DiagnosticsFeatures},
 		// ThreadNetworkDirectory (optional on the device type) over the

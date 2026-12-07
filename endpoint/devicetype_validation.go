@@ -301,6 +301,8 @@ func (s *assembledSubject) PartNumbers() []datatype.EndpointNumber { return s.pa
 
 // featureMapOf reads the server's FeatureMap; 0 when it answers none or a
 // value that is not one.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func featureMapOf(srv contract.ClusterServer) uint32 {
 	v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
 	if !ok {

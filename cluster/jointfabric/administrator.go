@@ -379,6 +379,8 @@ func (a *Administrator) VIDVerifiedFabric() datatype.FabricIndex {
 // administratorFabricIndex is the attribute, 0 when null — and 0 for a
 // value that is no fabric index (a type or a number the attribute cannot
 // hold), so a stored value of an unexpected form never matches a fabric.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (a *Administrator) administratorFabricIndex() datatype.FabricIndex {
 	v, ok := a.srv.MatterRead(context.Background(), jfadef.AttrAdministratorFabricIndex)
 	if !ok || v == nil {

@@ -515,6 +515,8 @@ func renderSourceKey(key any) string {
 // server sits first in the returned slice, right after Identify in the
 // endpoint's cluster order. Without group state the source's set is
 // returned unchanged.
+//
+//nolint:contextcheck // the Groups server's IdentifyTime getter is a local read with no request behind it: no accessing fabric may filter what it sees
 func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.ClusterServer) []contract.ClusterServer {
 	if ep.groups == nil {
 		return inner

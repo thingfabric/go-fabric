@@ -315,6 +315,8 @@ func mountedClusters(ep *endpoint.Endpoint) []ClusterInfo {
 // while the feature is off: MatterRead answers no value) and the
 // LabelLists of its FixedLabel and UserLabel servers, read as a
 // controller would.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func tagsAndLabels(ep *endpoint.Endpoint) (tags []SemanticTag, labels []Label) {
 	var fixed, user []Label
 	for _, srv := range endpoint.ClusterServers(ep) {

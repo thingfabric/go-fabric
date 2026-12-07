@@ -40,12 +40,12 @@ func (*fencedServer) readAllowed(ctx context.Context, attr datatype.AttributeID)
 }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (f *fencedServer) MatterDescribe() contract.ClusterDescription {
+func (s *fencedServer) MatterDescribe() contract.ClusterDescription {
 	return contract.ClusterDescription{
 		ID:         0xFFF1FC05,
 		Attributes: []datatype.AttributeID{0, 1},
 		Reportable: nil,
-		ReadAccess: f.readAllowed,
+		ReadAccess: s.readAllowed,
 	}
 }
 

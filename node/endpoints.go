@@ -106,6 +106,8 @@ func endpointInfos(topo *endpoint.Topology) []EndpointInfo {
 
 // descriptorLists are the DeviceTypeList and PartsList ep's Descriptor
 // serves, read as a controller would (MatterRead).
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func descriptorLists(ep *endpoint.Endpoint) (types []DeviceTypeInfo, parts []datatype.EndpointNumber) {
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if srv == nil || srv.MatterDescribe().ID != descdef.ClusterID {

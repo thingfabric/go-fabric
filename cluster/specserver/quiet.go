@@ -83,6 +83,8 @@ func (s *Server) MarkQuietChanged(attrID datatype.AttributeID) error {
 // collects for this server (a [Tx]'s): the change listeners learn of the
 // change when the host set commits, and the throttle runs after them
 // ([Tx.MarkQuietChanged]).
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (s *Server) markQuietChanged(tx *changetx.Tx, attrID datatype.AttributeID) error {
 	if !s.Serves(attrID) {
 		return fmt.Errorf("%w: %s cannot report 0x%04X, which is not an attribute it supports", ErrNotServed, s.def.Name, attrID)

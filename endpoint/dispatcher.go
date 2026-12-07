@@ -1729,6 +1729,8 @@ const accessControlFeatureAuxiliary = 1 << 2
 
 // auxiliaryAdvertised reports whether the root endpoint's AccessControl
 // server advertises the Auxiliary feature.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (d *TopologyDispatcher) auxiliaryAdvertised() bool {
 	if d.topology == nil {
 		return false
@@ -1928,6 +1930,8 @@ func endpointHasDeviceType(ep *Endpoint, deviceType datatype.DeviceTypeID) bool 
 
 // attachedDescriptorDeviceTypes returns the DeviceTypeList of the
 // Descriptor published on ep, false when none is published.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func attachedDescriptorDeviceTypes(ep *Endpoint) ([]descdef.DeviceTypeStruct, bool) {
 	for _, srv := range ep.AttachedClusterServers() {
 		desc, ok := srv.(*mattercore.Descriptor)

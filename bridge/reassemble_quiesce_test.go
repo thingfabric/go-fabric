@@ -41,7 +41,7 @@ func (*rearmingServer) MatterInvoke(context.Context, datatype.CommandID, any) (a
 }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (r *rearmingServer) MatterDescribe() contract.ClusterDescription {
+func (s *rearmingServer) MatterDescribe() contract.ClusterDescription {
 	d := paritytest.Describe(0x0099)
 	return d
 }

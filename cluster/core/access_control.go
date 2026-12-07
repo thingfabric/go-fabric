@@ -678,6 +678,8 @@ func (a *AccessControl) MatterHeldFabrics() []datatype.FabricIndex {
 // readPlain is MatterRead's read with no request behind it: Acl and
 // Extension carry every fabric's entries whole, as a local read is
 // served.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (a *AccessControl) readPlain(attrID datatype.AttributeID) (any, bool) {
 	a.settleOwedAuxiliary(context.Background())
 	return a.readSettled(attrID)

@@ -685,8 +685,8 @@ func (s *DoorLockServer) MatterWriteAttribute(_ context.Context, attrID datatype
 // The description's ID returns 0x0101 (DoorLock).
 //
 // The description's Reportable returns the attribute IDs that change on wire events.
-func (d *DoorLockServer) MatterDescribe() contract.ClusterDescription {
-	desc := d.Server.MatterDescribe()
+func (s *DoorLockServer) MatterDescribe() contract.ClusterDescription {
+	desc := s.Server.MatterDescribe()
 	desc.ID = lockdef.ClusterID
 	desc.Reportable = []datatype.AttributeID{lockdef.AttrLockState}
 	return desc
@@ -979,6 +979,8 @@ func (s *DoorLockServer) setActuated(locked bool) error {
 }
 
 // isLocked reports whether LockState is Locked.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (s *DoorLockServer) isLocked() bool {
 	v, _ := s.MatterRead(context.Background(), lockdef.AttrLockState)
 	state, ok := v.(uint8)

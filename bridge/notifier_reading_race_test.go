@@ -50,7 +50,7 @@ func (*heldReadServer) MatterInvoke(context.Context, datatype.CommandID, any) (a
 }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (h *heldReadServer) MatterDescribe() contract.ClusterDescription {
+func (s *heldReadServer) MatterDescribe() contract.ClusterDescription {
 	d := paritytest.Describe(0x0045, []datatype.AttributeID{0}...)
 	d.Reportable = []datatype.AttributeID{0}
 	return d

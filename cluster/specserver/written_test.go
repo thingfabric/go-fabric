@@ -136,7 +136,7 @@ func TestServerWriteHoldsAStructToItsFieldConformance(t *testing.T) {
 	if v, ok := srv.Value(0); ok || srv.MatterDataVersion() != v0 {
 		t.Errorf("after the refused writes: stored %v (%v), version moved %v; want nothing stored", v, ok, srv.MatterDataVersion() != v0)
 	}
-	if changedIDs, err := srv.MatterWrite(ctx, 0, conformedRecord{A: &one}); !(len(changedIDs) > 0) || err != nil {
+	if changedIDs, err := srv.MatterWrite(ctx, 0, conformedRecord{A: &one}); len(changedIDs) == 0 || err != nil {
 		t.Errorf("a Record with A: changed %v, %v; want changed", (len(changedIDs) > 0), err)
 	}
 	if v, ok := srv.Value(0); !ok || !reflect.DeepEqual(v, conformedRecord{A: &one}) {

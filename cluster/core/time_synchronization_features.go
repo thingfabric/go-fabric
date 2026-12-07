@@ -421,6 +421,8 @@ func (t *TimeSynchronization) dstStatusEvent(p *pending, active bool) {
 // localTime is chip's GetLocalTime (:874-911): UTC with the active time
 // zone's offset and, when the first DST offset has started, its offset;
 // null without a DST list. It may emit TimeZoneStatus and DSTStatus.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (t *TimeSynchronization) localTime() (uint64, bool) {
 	ctx := context.Background()
 	var p pending

@@ -133,7 +133,7 @@ func (l listingServer) MatterDescribe() contract.ClusterDescription {
 func TestCheckSelection(t *testing.T) {
 	t.Parallel()
 	srv := listingServer{bareServer: bareServer{read: map[datatype.AttributeID]any{0xFFFC: uint32(1)}}, attrs: []datatype.AttributeID{1}, cmds: []datatype.CommandID{2}, events: []datatype.EventID{3}}
-	if err := checkSelection("X", srv, specserver.Selection{Features: 1, Attributes: []datatype.AttributeID{1}, Commands: []datatype.CommandID{2}, Events: []datatype.EventID{3}}); err != nil {
+	if err := checkSelection(t.Context(), "X", srv, specserver.Selection{Features: 1, Attributes: []datatype.AttributeID{1}, Commands: []datatype.CommandID{2}, Events: []datatype.EventID{3}}); err != nil {
 		t.Errorf("a served selection: %v", err)
 	}
 	for name, opts := range map[string]specserver.Selection{
@@ -142,7 +142,7 @@ func TestCheckSelection(t *testing.T) {
 		"command":   {Features: 1, Commands: []datatype.CommandID{9}},
 		"event":     {Features: 1, Events: []datatype.EventID{9}},
 	} {
-		if err := checkSelection("X", srv, opts); !errors.Is(err, ErrSelectionNotServed) {
+		if err := checkSelection(t.Context(), "X", srv, opts); !errors.Is(err, ErrSelectionNotServed) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

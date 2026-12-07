@@ -3029,34 +3029,7 @@ func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.To
 				}
 				done[srv] = true
 				id, serves := at[srv]
-				recv, receives := srv.(contract.EventReceiver)
-				life, lives := srv.(contract.Lifecycle)
-				if !serves {
-					if lives {
-						if err := life.MatterClose(ctx); err != nil {
-							errs = append(errs, fmt.Errorf("bridge: close the cluster 0x%04X server of endpoint %d: %w", uint32(srv.MatterDescribe().ID), r.endpoint, err))
-						}
-					}
-					if receives {
-						recv.SetMatterEventEmitter(nil)
-					}
-					continue
-				}
-				if lives {
-					if err := life.MatterStart(ctx); err != nil {
-						errs = append(errs, fmt.Errorf("bridge: start the cluster 0x%04X server of endpoint %d: %w", uint32(srv.MatterDescribe().ID), r.endpoint, err))
-					}
-				}
-				if !receives {
-					continue
-				}
-				recv.SetMatterEventEmitter(b)
-				if !lives {
-					continue
-				}
-				if r, ok := srv.(matterEndpointReceiver); ok {
-					r.SetEndpoint(datatype.EndpointNumber(id))
-				}
+				errs = append(errs, b.reconcileServer(ctx, r, id, serves)...)
 			}
 		}
 		b.mu.RLock()
@@ -3066,6 +3039,44 @@ func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.To
 			return errors.Join(errs...)
 		}
 	}
+}
+
+// reconcileServer is [Bridge.reconcileQuiescers]' step for one server
+// r: closed and cut from the event log when the served topology does not
+// carry it (serves false), else started, given the emitter back and, with
+// a lifecycle, its endpoint id. It returns the start's or close's error.
+func (b *Bridge) reconcileServer(ctx context.Context, r reconciledServer, id uint16, serves bool) []error {
+	srv := r.server
+	recv, receives := srv.(contract.EventReceiver)
+	life, lives := srv.(contract.Lifecycle)
+	var errs []error
+	if !serves {
+		if lives {
+			if err := life.MatterClose(ctx); err != nil {
+				errs = append(errs, fmt.Errorf("bridge: close the cluster 0x%04X server of endpoint %d: %w", uint32(srv.MatterDescribe().ID), r.endpoint, err))
+			}
+		}
+		if receives {
+			recv.SetMatterEventEmitter(nil)
+		}
+		return errs
+	}
+	if lives {
+		if err := life.MatterStart(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("bridge: start the cluster 0x%04X server of endpoint %d: %w", uint32(srv.MatterDescribe().ID), r.endpoint, err))
+		}
+	}
+	if !receives {
+		return errs
+	}
+	recv.SetMatterEventEmitter(b)
+	if !lives {
+		return errs
+	}
+	if e, ok := srv.(matterEndpointReceiver); ok {
+		e.SetEndpoint(datatype.EndpointNumber(id))
+	}
+	return errs
 }
 
 // reconciledServer is one server [Bridge.reconcileQuiescers] keeps in

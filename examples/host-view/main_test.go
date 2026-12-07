@@ -30,7 +30,7 @@ func TestHostViewOverTheWire(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	var mu sync.Mutex
 	var switched []bool
-	b, err := newBridge(func(on bool) {
+	b, err := newBridge(ctx, func(on bool) {
 		mu.Lock()
 		switched = append(switched, on)
 		mu.Unlock()
@@ -72,7 +72,7 @@ func TestHostViewOverTheWire(t *testing.T) {
 func TestHostViewNode(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	b, err := newBridge(func(bool) {})
+	b, err := newBridge(ctx, func(bool) {})
 	if err != nil {
 		t.Fatal(err)
 	}

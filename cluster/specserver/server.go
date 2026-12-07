@@ -395,6 +395,8 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 }
 
 // peers resolves a sibling attribute a constraint names.
+//
+//nolint:contextcheck // a local read: no request's fabric may filter what a constraint resolves against
 func (s *Server) peers(attrID datatype.AttributeID) (any, bool) {
 	return s.MatterRead(context.Background(), attrID)
 }

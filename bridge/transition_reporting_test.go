@@ -38,7 +38,7 @@ func (*transitioningServer) MatterInvoke(context.Context, datatype.CommandID, an
 }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (t *transitioningServer) MatterDescribe() contract.ClusterDescription {
+func (s *transitioningServer) MatterDescribe() contract.ClusterDescription {
 	d := paritytest.Describe(0x0008)
 	d.SelfReported = []datatype.AttributeID{0x0000}
 	return d

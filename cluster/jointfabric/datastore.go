@@ -1113,6 +1113,8 @@ func (d *Datastore) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 }
 
 // readPlain resolves an attribute.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (d *Datastore) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return d.srv.MatterRead(context.Background(), attrID)
 }

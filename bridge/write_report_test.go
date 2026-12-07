@@ -400,7 +400,7 @@ func (s *rootNotifyingServer) MatterRead(ctx context.Context, attrID datatype.At
 }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (r *rootNotifyingServer) MatterDescribe() contract.ClusterDescription {
+func (s *rootNotifyingServer) MatterDescribe() contract.ClusterDescription {
 	d := paritytest.Describe(datatype.ClusterID(rootNotifyingCluster))
 	d.Attributes = []datatype.AttributeID{0, 1}
 	d.Reportable = []datatype.AttributeID{0, 1}

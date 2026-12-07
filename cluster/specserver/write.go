@@ -769,6 +769,8 @@ func asFloat(v any) (float64, bool) {
 // LocalRead is srv's read with no request behind it — a local actor's,
 // which sees every fabric's entries whole: the read a sibling attribute,
 // a constraint or a conformance resolves against.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func LocalRead(srv contract.ClusterServer) Siblings {
 	return func(attrID datatype.AttributeID) (any, bool) {
 		return srv.MatterRead(context.Background(), attrID)

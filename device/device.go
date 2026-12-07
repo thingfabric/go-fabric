@@ -480,14 +480,14 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 			bind: func(subscribe func() func()) { bindings = append(bindings, subscribe) },
 		})
 		if err == nil {
-			err = checkSelection(r.Name, srv, opts)
+			err = checkSelection(ctx, r.Name, srv, opts)
 		}
 		if err == nil {
 			err = applyInitial(r.Name, srv, heldInitial)
 		}
 		switch {
 		case err == nil:
-			fillSelectDefaults(def, srv)
+			fillSelectDefaults(ctx, def, srv)
 			s.bindings = append(s.bindings, bindings...)
 			return srv, nil
 		case !errors.Is(err, ErrSelectionNotServed):
@@ -518,7 +518,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 	case err != nil:
 		return nil, fmt.Errorf("%w: %s %s: %w", ErrConfiguration, t.Name, r.Name, err)
 	}
-	fillSelectDefaults(def, srv)
+	fillSelectDefaults(ctx, def, srv)
 	s.generated[r.ID] = srv
 	return srv, nil
 }

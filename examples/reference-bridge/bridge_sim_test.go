@@ -46,7 +46,7 @@ func TestBridgeSimFlag(t *testing.T) {
 	}
 
 	f := newFleet()
-	sim, err := newDemoBridgeSim(f)
+	sim, err := newDemoBridgeSim(t.Context(), f)
 	if err != nil {
 		t.Fatal(err)
 	}

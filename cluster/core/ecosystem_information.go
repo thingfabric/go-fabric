@@ -126,6 +126,8 @@ func (e *EcosystemInformation) MatterDataVersion() datatype.DataVersion { return
 
 // readPlain answers a read with no Interaction Model request behind it:
 // every fabric's entries in full.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (e *EcosystemInformation) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return e.read(context.Background(), attrID, false, 0, false)
 }

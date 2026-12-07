@@ -93,7 +93,7 @@ func (s *failingServerW625) MatterRead(ctx context.Context, attrID datatype.Attr
 func (s *failingServerW625) set(kind string) { s.kind.Store(&kind) }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (f *failingServerW625) MatterDescribe() contract.ClusterDescription {
+func (s *failingServerW625) MatterDescribe() contract.ClusterDescription {
 	d := paritytest.Describe(0x0006, []datatype.AttributeID{0, 1}...)
 	d.Reportable = []datatype.AttributeID{0, 1}
 	return d

@@ -727,6 +727,8 @@ const GroupKeyMulticastPolicyPerGroupID uint8 = 0
 //
 // A read without an IM request behind it is a local one: GroupKeyMap and
 // GroupTable cover every fabric (see readFabrics).
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (g *GroupKeyManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return g.matterReadWithCtx(context.Background(), attrID)
 }

@@ -30,6 +30,8 @@ const (
 // the command lists a []datatype.CommandID, as the dispatcher synthesizes
 // them and the generated servers answer them. Nil when neither answers
 // that form.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func GlobalList(srv contract.ClusterServer, attrID datatype.AttributeID) []uint32 {
 	v, ok := srv.MatterRead(context.Background(), attrID)
 	if !ok {
@@ -79,6 +81,8 @@ func typedIDs[T ~uint32](ids []uint32) []T {
 // accepts an event path for ([contract.ClusterDescription]). Every list is
 // a sorted copy. The surface snapshot and the wire read the same function,
 // so they cannot disagree.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 	c := surface.Cluster{
 		ID:         uint32(srv.MatterDescribe().ID),
@@ -102,6 +106,8 @@ func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 // id, as the dispatcher routes a path — ordered by id, and the device
 // types the endpoint's Descriptor lists, in its order; none without a
 // Descriptor among servers.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpoint {
 	ep := surface.Endpoint{Key: key}
 	seen := map[datatype.ClusterID]bool{}

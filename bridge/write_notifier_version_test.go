@@ -174,7 +174,7 @@ func (*hostTemperature) MatterInvoke(context.Context, datatype.CommandID, any) (
 }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (h *hostTemperature) MatterDescribe() contract.ClusterDescription {
+func (s *hostTemperature) MatterDescribe() contract.ClusterDescription {
 	d := contract.ClusterDescription{}
 	d.ID = tempdef.ClusterID
 	d.Reportable = []datatype.AttributeID{tempdef.AttrMeasuredValue}

@@ -34,7 +34,7 @@ func (*countingServer) MatterInvoke(context.Context, datatype.CommandID, any) (a
 }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (c *countingServer) MatterDescribe() contract.ClusterDescription {
+func (s *countingServer) MatterDescribe() contract.ClusterDescription {
 	return contract.ClusterDescription{
 		ID:         0xFFF1FC06,
 		Attributes: []datatype.AttributeID{0, 1},

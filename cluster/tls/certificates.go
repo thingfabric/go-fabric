@@ -862,6 +862,8 @@ func (c *CertificateManagement) OnAttributeChange(cb func(change contract.Change
 
 // readPlain resolves an attribute for a local caller: the lists hold
 // every fabric's entries.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (c *CertificateManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return c.srv.MatterRead(context.Background(), attrID)
 }

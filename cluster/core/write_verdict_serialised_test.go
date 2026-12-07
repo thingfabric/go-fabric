@@ -304,7 +304,7 @@ func TestOTADefaultProvidersWriteOfTheHeldEntriesStoresNothing(t *testing.T) {
 	r, st := newGatedOtaRequestor(t)
 	attr := otadef.AttrDefaultOtaProviders
 	for f, node := range map[uint8]uint64{1: 0xAA, 2: 0xBB} {
-		if changedIDs, err := r.MatterWrite(im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(f)), attr, providers(datatype.NodeID(node))); err != nil || !(len(changedIDs) > 0) {
+		if changedIDs, err := r.MatterWrite(im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(f)), attr, providers(datatype.NodeID(node))); err != nil || len(changedIDs) == 0 {
 			t.Fatalf("fabric %d's first write: changed %v, %v", f, (len(changedIDs) > 0), err)
 		}
 	}

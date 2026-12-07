@@ -643,8 +643,8 @@ func applyInitial(name string, srv contract.ClusterServer, initial map[datatype.
 // checkSelection reports a self-held default that does not advertise the
 // selection the device type and the host made: its FeatureMap, the
 // attributes, commands and events the selection mandates.
-func checkSelection(name string, srv contract.ClusterServer, opts specserver.Selection) error {
-	if fm, ok := srv.MatterRead(context.Background(), spec.AttrFeatureMap); ok {
+func checkSelection(ctx context.Context, name string, srv contract.ClusterServer, opts specserver.Selection) error {
+	if fm, ok := srv.MatterRead(ctx, spec.AttrFeatureMap); ok {
 		if got, _ := fm.(uint32); got != opts.Features {
 			return notServed(fmt.Errorf("device: %s: the server advertises FeatureMap 0x%X, the selection is 0x%X", name, got, opts.Features))
 		}

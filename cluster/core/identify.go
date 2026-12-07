@@ -298,14 +298,16 @@ func (i *Identify) MatterClose(ctx context.Context) error {
 	op := i.opQueue()
 	// Not waited for: MatterClose does not wait for the host. A request
 	// that took the queue first and set a new IdentifyTime has told the
-	// host that time, and it stands.
+	// host that time, and it stands. The call carries ctx's values, not
+	// its end: it runs after MatterClose returned.
+	hctx := context.WithoutCancel(ctx)
 	go func() {
 		op <- struct{}{}
 		defer func() { <-op }()
 		if i.identifyTime.Load() != 0 {
 			return
 		}
-		_ = h.MatterIdentify(context.Background(), 0) //nolint:errcheck // nothing to refuse: the countdown has ended
+		_ = h.MatterIdentify(hctx, 0) //nolint:errcheck // nothing to refuse: the countdown has ended
 	}()
 	return nil
 }

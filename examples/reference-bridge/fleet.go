@@ -105,6 +105,8 @@ func newDemoLight(name string) *demoLight { return &demoLight{name: name} }
 // (TC_FLABEL_2_1.py `--endpoint 1`) at the daemon's first bridged light,
 // and that app serves FixedLabel there. Base allows the cluster on any
 // endpoint, so the light declares it as it declares OnOff.
+//
+//nolint:contextcheck // the demo fleet builds its devices before any request: no caller's context applies
 func (d *demoLight) device(opts device.Options) (*device.OnOffLight, error) {
 	labels := []fixedlabeldef.LabelStruct{{Label: "room", Value: "demo"}}
 	dev, err := device.NewOnOffLight(context.Background(), opts,

@@ -49,7 +49,7 @@ func (s *turningBadW2B10) MatterRead(ctx context.Context, attrID datatype.Attrib
 }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (t *turningBadW2B10) MatterDescribe() contract.ClusterDescription {
+func (s *turningBadW2B10) MatterDescribe() contract.ClusterDescription {
 	d := paritytest.Describe(0x0006, []datatype.AttributeID{0}...)
 	d.Reportable = []datatype.AttributeID{0}
 	return d

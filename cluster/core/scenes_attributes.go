@@ -199,6 +199,8 @@ func sceneAttrDef(clusterID datatype.ClusterID, attrID datatype.AttributeID) (sc
 
 // captureValues is matter.js #collectSceneAttributeValues: the current
 // value of every scene-able attribute of the endpoint.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (s *ScenesManagement) captureValues() []SceneClusterValues {
 	if s.cfg.Siblings == nil {
 		return nil

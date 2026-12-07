@@ -79,7 +79,7 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 				t.Errorf("the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want unchanged, no call, no advance",
 					tc.held, (len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 			}
-			if changedIDs, err := srv.MatterWrite(ctx, tc.attr, tc.written); err != nil || !(len(changedIDs) > 0) || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
+			if changedIDs, err := srv.MatterWrite(ctx, tc.attr, tc.written); err != nil || len(changedIDs) == 0 || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
 				t.Errorf("%v over the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want changed, one call, one advance",
 					tc.written, tc.held, (len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 			}

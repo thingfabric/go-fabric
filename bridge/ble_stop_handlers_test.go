@@ -36,10 +36,10 @@ func (b *blockingOnOffServer) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-func (s *blockingOnOffServer) MatterInvoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
-	close(s.entered)
-	s.block(ctx)
-	s.finished.Store(true)
+func (b *blockingOnOffServer) MatterInvoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
+	close(b.entered)
+	b.block(ctx)
+	b.finished.Store(true)
 	return nil, nil
 }
 

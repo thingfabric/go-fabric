@@ -384,7 +384,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	}
 	if f.media {
 		// The video player and content app (media.go), TESTING ONLY.
-		if devices.media, err = newDemoMedia(policies, logger, f.mediaMessages); err != nil {
+		if devices.media, err = newDemoMedia(ctx, policies, logger, f.mediaMessages); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -397,14 +397,14 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	if f.lightSwitch {
 		// The light switch and its client stack (light_switch.go), TESTING
 		// ONLY.
-		if devices.lightSwitch, err = newDemoLightSwitch(devices, logger); err != nil {
+		if devices.lightSwitch, err = newDemoLightSwitch(ctx, devices, logger); err != nil {
 			return nil, nil, err
 		}
 		cfg.Client = &node.ClientConfig{}
 	}
 	if f.bridgeSim {
 		// The simulated bridge (bridge_sim.go), TESTING ONLY.
-		if devices.bridgeSim, err = newDemoBridgeSim(devices); err != nil {
+		if devices.bridgeSim, err = newDemoBridgeSim(ctx, devices); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -425,7 +425,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	}
 	if f.otbr != "" {
 		// The ThreadBorderRouter endpoint (otbr.go), off by default.
-		if devices.otbr, err = newDemoBorderRouter(f.otbr, policies, logger); err != nil {
+		if devices.otbr, err = newDemoBorderRouter(ctx, f.otbr, policies, logger); err != nil {
 			return nil, nil, err
 		}
 		if dump == nil {

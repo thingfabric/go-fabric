@@ -812,6 +812,8 @@ func (s *ScenesManagement) MatterHeldFabrics() []datatype.FabricIndex { return s
 
 // readPlain is MatterRead's read with no request behind it, which sees
 // every fabric's entry whole.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (s *ScenesManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return s.readScoped(context.Background(), attrID)
 }

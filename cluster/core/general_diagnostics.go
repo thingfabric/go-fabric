@@ -540,6 +540,8 @@ func (g *GeneralDiagnostics) MatterDataVersion() datatype.DataVersion {
 }
 
 // readPlain is MatterRead's read with no request behind it.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) {
 	if attrID == gendiagAttrDeviceLoadStatus {
 		// Without an accessing fabric; the provider runs outside g.mu.

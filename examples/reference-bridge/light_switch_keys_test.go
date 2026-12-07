@@ -61,7 +61,7 @@ func TestLightSwitchEntryKeys(t *testing.T) {
 // manager, and sends to no resolution of a kind it does not know.
 func TestLightSwitchSendRefusals(t *testing.T) {
 	t.Parallel()
-	sw, err := newDemoLightSwitch(newFleet(), slog.New(slog.DiscardHandler))
+	sw, err := newDemoLightSwitch(t.Context(), newFleet(), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

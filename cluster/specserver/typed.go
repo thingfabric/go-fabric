@@ -104,6 +104,8 @@ func SetPatch(srv contract.ClusterServer, patch Patch) error {
 // value the field's type cannot hold, leaves the field at its zero value.
 // It reads as a local actor does, with no request behind the read: every
 // fabric's entries whole.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func StateOf[S any, P interface {
 	*S
 	spec.StateReader

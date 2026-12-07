@@ -68,7 +68,7 @@ func (*appendScopeServer) MatterInvoke(context.Context, datatype.CommandID, any)
 }
 
 // MatterDescribe implements [contract.ClusterServer].
-func (a *appendScopeServer) MatterDescribe() contract.ClusterDescription {
+func (s *appendScopeServer) MatterDescribe() contract.ClusterDescription {
 	return contract.ClusterDescription{
 		ID:           appendScopeCluster,
 		Attributes:   []datatype.AttributeID{appendScopeAttr},

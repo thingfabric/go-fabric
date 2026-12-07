@@ -3236,6 +3236,8 @@ func (b *Bridge) dropParkedQuietPaths() {
 }
 
 // read is the path's current value; false when no server answers it.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (qp *quietPath) read() (attributeReading, bool) {
 	for _, srv := range endpointpkg.ClusterServers(qp.ep) {
 		if srv == nil || srv.MatterDescribe().ID != qp.path.Cluster {
@@ -3514,6 +3516,8 @@ func newBooleanStateEvents(b *Bridge, ep *endpointpkg.Endpoint, pathSet []im.Con
 // false on the wire, has taken none and is neither emitted nor remembered
 // (measurement.BooleanStateServer.ObservedStateValue). A BooleanState
 // server of another type is read as it answers on the wire.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (e *booleanStateEvents) read() (value, ok bool) {
 	for _, srv := range endpointpkg.ClusterServers(e.ep) {
 		if s, projected := srv.(*measurement.BooleanStateServer); projected {
@@ -3668,6 +3672,8 @@ func newElectricalEnergyEvents(b *Bridge, ep *endpointpkg.Endpoint, notifier con
 
 // read is the endpoint's current CumulativeEnergyImported in mWh; false
 // while the source has no reading (the attribute is null).
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (e *electricalEnergyEvents) read() (int64, bool) {
 	for _, srv := range endpointpkg.ClusterServers(e.ep) {
 		s, ok := srv.(*measurement.ElectricalEnergyServer)
@@ -3787,6 +3793,8 @@ func newPathValuesIn(mem *pathMemory, ep *endpointpkg.Endpoint, paths []im.Concr
 
 // read captures every path's current value; a path no server answers is
 // left out, so it counts as changed on every notification.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (v *pathValues) read() map[im.ConcreteAttributePath]attributeReading {
 	servers := map[datatype.ClusterID]contract.ClusterServer{}
 	for _, srv := range endpointpkg.ClusterServers(v.ep) {

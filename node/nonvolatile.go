@@ -339,6 +339,8 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 // heldForm is the stored form (hex of its TLV) of the value k's server
 // holds; false without a server, for an attribute it serves no value of,
 // and for a value the codec does not take (logged).
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (v *nonVolatile) heldForm(k *nvKey) (string, bool) {
 	if k.srv == nil {
 		return "", false

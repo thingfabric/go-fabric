@@ -350,6 +350,8 @@ func (*Groupcast) featureMap() uint32 {
 
 // readPlain is MatterRead's read with no request behind it, a local one,
 // which sees Membership whole.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (g *Groupcast) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return g.read(context.Background(), attrID, false, 0, true)
 }

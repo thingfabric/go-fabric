@@ -1083,6 +1083,8 @@ func (p *PushTransport) OnAttributeChange(cb func(change contract.Change)) (unsu
 
 // readPlain resolves an attribute for a local caller: CurrentConnections
 // holds every fabric's connections.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (p *PushTransport) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return p.srv.MatterRead(context.Background(), attrID)
 }

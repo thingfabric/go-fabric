@@ -34,7 +34,7 @@ import (
 func startMediaFleet(t *testing.T) (f *fleet, player, app *endpoint.Endpoint, br *matterbridge.Bridge) {
 	t.Helper()
 	f = newFleet()
-	m, err := newDemoMedia(surface.Policies{}, slog.New(slog.DiscardHandler), true)
+	m, err := newDemoMedia(t.Context(), surface.Policies{}, slog.New(slog.DiscardHandler), true)
 	if err != nil {
 		t.Fatal(err)
 	}

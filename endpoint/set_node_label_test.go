@@ -113,7 +113,7 @@ func TestNodeLabelWritesOnTwoServerInstances(t *testing.T) {
 	p := &labelStore{}
 	ep := labelEndpoint(p)
 	a, b := bdbiOf(t, ep), bdbiOf(t, ep)
-	if changedIDs, err := a.MatterWrite(ctx, bdbidef.AttrNodeLabel, "A"); err != nil || !(len(changedIDs) > 0) {
+	if changedIDs, err := a.MatterWrite(ctx, bdbidef.AttrNodeLabel, "A"); err != nil || len(changedIDs) == 0 {
 		t.Fatalf("first write: changed %v, %v", (len(changedIDs) > 0), err)
 	}
 	if changedIDs, err := b.MatterWrite(ctx, bdbidef.AttrNodeLabel, "A"); err != nil || (len(changedIDs) > 0) {
@@ -122,7 +122,7 @@ func TestNodeLabelWritesOnTwoServerInstances(t *testing.T) {
 	if _, saves := p.stored(); saves != 1 {
 		t.Errorf("%d saves for two writes of one label, want 1", saves)
 	}
-	if changedIDs, err := b.MatterWrite(ctx, bdbidef.AttrNodeLabel, "spec"); err != nil || !(len(changedIDs) > 0) {
+	if changedIDs, err := b.MatterWrite(ctx, bdbidef.AttrNodeLabel, "spec"); err != nil || len(changedIDs) == 0 {
 		t.Errorf("a write back to the built-with label: changed %v, %v; want changed", (len(changedIDs) > 0), err)
 	}
 	if last, _ := p.stored(); last != "spec" || ep.NodeLabel() != "spec" {

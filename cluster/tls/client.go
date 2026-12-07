@@ -502,6 +502,8 @@ func (m *ClientManagement) OnAttributeChange(cb func(change contract.Change)) (u
 
 // readPlain resolves an attribute for a local caller: ProvisionedEndpoints
 // holds every fabric's endpoints.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (m *ClientManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return m.srv.MatterRead(context.Background(), attrID)
 }
