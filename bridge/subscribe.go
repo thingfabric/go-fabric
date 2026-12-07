@@ -184,7 +184,8 @@ func maxScheduleTime(idle, active, threshold time.Duration, isActive bool, pad t
 // subscription.NewManager(cfg, logger) and attached here reports
 // everything (review II, R2-P6-api-0508, owner decision 138).
 //
-// Pass nil to revert to noop. The initial ReportData is still built
+// [Bridge.Start] requires a manager ([ErrSubscriptionManagerMissing]).
+// Pass nil to detach on a running bridge: the initial ReportData is still built
 // and streamed in full — buildInitialReport runs off the dispatcher and
 // never consults the manager — but it carries HasSubscription=false and
 // SubscriptionID=0, and no report ever follows. The controller reads a

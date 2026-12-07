@@ -241,7 +241,8 @@ type CaseHandlerProvider interface {
 	OnEvict(fn func(key HandshakeKey)) (stop func())
 }
 
-// AttachCaseHandlerProvider wires a per-exchange CASE provider and
+// AttachCaseHandlerProvider wires a per-exchange CASE provider, a port
+// [Bridge.Start] requires ([ErrCaseHandlerProviderMissing]), and
 // registers [Bridge.ForgetSigma1Replied] as its eviction observer
 // ([CaseHandlerProvider.OnEvict]). When set, the provider answers every
 // inbound CASE opcode. Pass nil to clear: every CASE opcode then reaches
@@ -2879,7 +2880,8 @@ type ReannounceTriggerSetter interface {
 }
 
 // AttachSessionRegistry wires the operational session manager into the
-// bridge's Secure-Channel path. Beyond storing the registry for the
+// bridge's Secure-Channel path, a port [Bridge.Start] requires
+// ([ErrSessionRegistryMissing]). Beyond storing the registry for the
 // inbound-CloseSession and shutdown paths, it registers
 // [Bridge.SessionClosed] as an observer of every session close
 // ([SessionCloseObservable]) and self-wires the reverse hooks when the

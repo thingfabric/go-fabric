@@ -93,7 +93,7 @@ above); the bridge's `Topology` stays for the whole endpoint tree with its
 cluster servers, `NotifyDeviceReachable` for a host that assembles its own
 endpoints behind `Config.Snapshotter`. The facade's own ports are listed in
 [Host ports](ports.md); the bridge's package doc lists every port in call
-order with what a skip costs
+order, required or optional, with what a skip of an optional one costs
 ([`bridge/bridge.go`](https://github.com/thingfabric/go-fabric/blob/main/bridge/bridge.go)).
 
 **Costs.** The facade attaches every port in the documented order. An
@@ -104,12 +104,17 @@ the exception: `OperationalCredentials.OnFabricRemoved` and
 `OnFabricUpdated`, `GeneralCommissioning.OnCommissioningComplete` and the
 window's `OnTransition` take any number of callbacks, in registration
 order; the facade registers its own at construction, so a host's
-callback runs after it and can neither remove nor replace it. A
-host that drives
-`bridge.New` itself instead of `node.New` takes over the whole order, and
-`bridge.New` answers every unattached port with a no-op.
+callback runs after it and can neither remove nor replace it. The
+session closes and the CASE evictions are observed the same way: the
+session registry's `OnSessionClose` and the CASE provider's `OnEvict`
+take any number of observers, the bridge registers its own when the port
+is attached, and a host's observer registered after the facade's
+construction runs after the bridge's. A host that drives `bridge.New`
+itself instead of `node.New` takes over the whole order: `Bridge.Start`
+refuses to run until every required port is attached (the error names
+each missing one, and wraps `bridge.ErrPortMissing`).
 
-*Source: `node/node.go` (`Node.Bridge`), `bridge/bridge.go` (`AttachACLLister` replaces, on a running bridge at once; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/receive.go` (`NotifyDeviceReachable`).*
+*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge.go` (`AttachACLLister` replaces, on a running bridge at once; `Start`, `missingRequiredPorts`; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachSessionRegistry`, `AttachCaseHandlerProvider`), `bridge/receive.go` (`NotifyDeviceReachable`).*
 
 ## `endpoint`
 

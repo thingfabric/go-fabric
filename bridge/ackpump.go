@@ -62,6 +62,8 @@ const pumpStopGrace = 500 * time.Millisecond
 // bridge is already started — the daemon is expected to wire the
 // tracker before Start). For tests that wire post-Start, schedule
 // pump exercises via direct [Bridge.RunAckPumpOnce] calls instead.
+//
+// [Bridge.Start] requires a tracker ([ErrAckTrackerMissing]).
 func (b *Bridge) AttachAckTracker(t *mrp.AckTracker) {
 	b.mu.Lock()
 	b.ackTracker = t

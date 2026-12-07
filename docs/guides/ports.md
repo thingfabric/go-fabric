@@ -151,24 +151,28 @@ scanners told to forget a device once it is commissioned; nil is none.
 ## `bridge`: the `Attach…` and `Set…` ports
 
 The facade attaches all of these. A host that drives `bridge/` directly
-attaches them itself, in this order. `bridge.New` installs a no-op for each
-port that is not attached.
+attaches them itself, in this order. Each port is **required** — `Start`
+fails without it, before it assembles the topology or binds a socket, with
+the port's own error (each wraps `bridge.ErrPortMissing`, and every missing
+port is named) — or **optional**, and then the table says what a skip
+costs. `bridgetest.AttachRequiredPorts` attaches the required ones for a
+test.
 
 ### Before `Start`
 
 These are read once at `Start`, or feed a component `Start` builds.
 
-| Port | Failure mode | What a skip costs |
+| Port | Required | What it does, or what a skip costs |
 | --- | --- | --- |
-| `AttachACLLister` | fails closed | every operational (CASE) request is denied with UnsupportedAccess. `endpoint.UnenforcedACL` is the explicit way to run without an ACL |
-| `AttachSessionLookup` | silent | every encrypted datagram is dropped. CASE completes and carries no traffic |
-| `AttachPaseHandlerProvider` | fails closed | commissioning cannot begin |
-| `AttachCaseHandlerProvider` | fails closed | no CASE. The provider gives each exchange its own handler, so the parallel CASE sessions Apple Home opens and their resumptions do not share one |
-| `AttachAckTracker` | silent | no standalone ACKs and no retransmission of the bridge's own messages; every reply is best-effort. A peer's acknowledgement never discharges an acknowledgement the bridge owes; `AttachAckHandler` is a separate port that is only told of the peer's acknowledgements |
-| `AttachSubscriptionManager` | silent | a Subscribe returns its initial report with no subscription id, and no report follows. The attach is the manager's whole report wiring: it installs the bridge's report sender (`subscription.Manager.SetReportSender`), and a manager without a sender refuses every subscription (`subscription.ErrNoReportSender`), which the bridge answers FAILURE |
-| `AttachSessionRegistry` | silent | CloseSession closes nothing, `Stop` sends no farewell, the re-announce trigger is not installed, and the PASE sessions are not cleared when a commissioning ends. The bridge clears them itself: when the root's GeneralCommissioning completes a CommissioningComplete and when that server's fail-safe ends without one (`AttachRootClusters` wires the bridge's two closers into it through `contract.GeneralCommissioningServer`, beside the host's `SetOnFailSafeExpired` hook), and when the attached commissioning window is revoked. A host's own GeneralCommissioning server implements `contract.GeneralCommissioningServer` and calls the closers at their step the same way; `AttachRootClusters` refuses a GeneralCommissioning server without the capability, and attaches nothing |
-| a session table without `AttestationChallengeFor(sessionID uint16) ([]byte, bool)` | fails closed | AttestationRequest, CSRRequest and SignVIDVerificationRequest answer FAILURE: the bridge reads the invoking session's attestation challenge from the registry or, failing that, the session lookup, and the server signs over nothing else. `operational.Manager` has the method |
-| `AttachSubscriptionStore` | silent | nothing survives a restart; controllers wait out their liveness timeout. `SetSubscriptionPersistence(false)` switches persistence off on purpose |
+| `AttachACLLister` | yes, `ErrACLListerMissing` | the ACL the dispatcher grants operational (CASE) requests from. `endpoint.UnenforcedACL` is the explicit way to run without an ACL |
+| `AttachSessionLookup` | yes, `ErrSessionLookupMissing` | turns a datagram's session id into its keys; detached on a running bridge, every encrypted datagram is dropped |
+| `AttachCaseHandlerProvider` | yes, `ErrCaseHandlerProviderMissing` | a `bridge.CaseHandlerProvider` (`Resolve`, `OnEvict`): each exchange gets its own handler, so the parallel CASE sessions Apple Home opens and their resumptions do not share one. The attach registers `Bridge.ForgetSigma1Replied` as the provider's eviction observer; a detach, a replacing attach and `Stop` remove it |
+| `AttachAckTracker` | yes, `ErrAckTrackerMissing` | standalone ACKs and the retransmission of the bridge's own messages. A peer's acknowledgement never discharges an acknowledgement the bridge owes; `AttachAckHandler` is a separate port that is only told of the peer's acknowledgements |
+| `AttachSubscriptionManager` | yes, `ErrSubscriptionManagerMissing` | the attach is the manager's whole report wiring: it installs the bridge's report sender (`subscription.Manager.SetReportSender`); a manager without a sender refuses every subscription (`subscription.ErrNoReportSender`), which the bridge answers FAILURE |
+| `AttachSessionRegistry` | yes, `ErrSessionRegistryMissing` | closes a session on CloseSession and sends the farewell at `Stop`. The attach registers `Bridge.SessionClosed` as an observer of every session close (`bridge.SessionCloseObservable`, in the registry's registration order: register the subscription manager's `CloseSession` before the attach) and installs the reverse hooks the registry has. Three of its methods are commissioning's: `AttestationChallengeFor` (without a challenge AttestationRequest, CSRRequest and SignVIDVerificationRequest answer FAILURE), `AdoptFabricIndex` (moves the PASE session an AddNOC succeeded on onto its fabric) and `Sessions` (the PASE sessions the bridge clears when the root's GeneralCommissioning completes a CommissioningComplete, when that server's fail-safe ends without one — `AttachRootClusters` wires the two closers into it through `contract.GeneralCommissioningServer`, beside the host's `SetOnFailSafeExpired` hook, and refuses a GeneralCommissioning server without the capability — and when the attached commissioning window is revoked). `operational.Manager` is one |
+| `AttachAckHandler` | no | told of every inbound piggybacked ACK on the Secure Channel; the bridge acknowledges through the AckTracker either way |
+| `AttachPaseHandlerProvider` | no, on purpose | accepts PASE: attached while a commissioning window is open, detached when it closes (the facade does so). Without it no commissioning begins |
+| `AttachSubscriptionStore` | no | nothing survives a restart; controllers wait out their liveness timeout. `SetSubscriptionPersistence(false)` switches persistence off on purpose |
 
 ### Cluster surface
 
@@ -185,7 +189,7 @@ the next `Reassemble`.
 
 | Port | Failure mode | What a skip costs |
 | --- | --- | --- |
-| `AttachGroupMessaging` | fails closed, silently | every group message is dropped and no multicast group is joined |
+| `AttachGroupMessaging` | required once the assembled topology serves a Groups cluster (`ErrGroupMessagingMissing` from `Start`) | every group message is dropped and no multicast group is joined |
 | `AttachAuxiliaryACL` | fails closed, silently | auxiliary ACL entries are listed but not enforced, and group commands relying on them are dropped |
 
 ### Optional
@@ -221,30 +225,34 @@ derives the condition (`ServerEndpointFacts.ts:135-144` at `db021da0`).
 
 ### Capabilities the bridge looks for on what is attached
 
-Beside the ports, the bridge asks the session registry, a cluster server
-and an endpoint's measurement source for optional methods. It finds them
-by type assertion — against the contract's switch-source ports, and for
-the rest against interfaces that are not exported: a host with its own
-registry or source implements the method with exactly this signature, or
-the bridge silently does without.
-`secure/operational.Manager` has every registry method.
+Beside the ports, the bridge asks the session registry, a handshake
+handler, a cluster server and an endpoint's measurement source for
+optional methods. It finds them by type assertion against exported
+interfaces — `bridge.FabricSessionCloser`, `bridge.FabricSessionExceptCloser`,
+`bridge.PeerSessionLister`, `bridge.NewestPeerSessionFinder`,
+`bridge.PeerActivityReader`, `bridge.PeerLossOrder`,
+`bridge.PASESessionIDLister`, `bridge.SessionCounter`,
+`bridge.GracefulCloseNotifierSetter`, `bridge.ReannounceTriggerSetter`,
+`bridge.PASECloseNotifierSetter`, `bridge.ReapExemptionSetter`,
+`bridge.PeerSessionParamsSource` and the contract's switch-source ports —
+so a host with its own registry or source can assert its type against
+them at compile time; without one the bridge does without, as the table
+says. `secure/operational.Manager` has every registry method.
 
 | On | Method | Without it |
 | --- | --- | --- |
-| the `AttachSessionRegistry` registry | `SetGracefulCloseNotifier(fn func(sessionID uint16, sess *channel.Session))` | the registry is not handed the bridge's CloseSession sender; a session it closes gracefully ends without the report to its peer |
+| the `AttachSessionRegistry` registry | `SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session))` | the registry is not handed the bridge's CloseSession sender; a session it closes gracefully ends without the report to its peer |
 | the registry | `SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex))` | the registry cannot ask for the operational record to be announced again when a peer's last session is gone |
-| the registry | `SetOnPaseSessionClose(fn func(sessionID uint16))` | the commissionable record is not announced again when a PASE session closes |
+| the registry | `SetOnPaseSessionClose(fn func(sessionID datatype.SessionID))` | the commissionable record is not announced again when a PASE session closes |
 | the registry | `Active() int` | the `sessions.open` gauge of `AttachMetrics` is not recorded |
-| the registry | `SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []uint16` | the bridge finds no live session to a peer it wants to reach and establishes a new one each time |
-| the registry | `Sessions() []operational.SessionInfo` | the bridge cannot tell which sessions are PASE: none is cleared after CommissioningComplete, when the fail-safe expires or when the window is revoked |
+| the registry | `SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []datatype.SessionID` | the bridge finds no live session to a peer it wants to reach and establishes a new one each time |
 | the registry | `CloseFabric(fabricIndex datatype.FabricIndex)` | a removed fabric's sessions are not closed by the bridge |
-| the registry | `CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID uint16)` | a fabric's other sessions are not closed while the session that carries the command stays open to answer it |
-| the registry | `PASESessionIDs() []uint16` | the bridge sees no established PASE session, so a new PASE is accepted while one is established (fails open) |
-| the registry | `SetReapExemption(fn func(sessionID uint16) bool)` | a session that carries a live subscription can be reaped as idle (silent) |
-| the registry, or the `AttachSessionLookup` table | `AdoptFabricIndex(sessionID uint16, fabricIndex datatype.FabricIndex) error` | the PASE session an AddNOC succeeded on stays without a fabric, so a CommissioningComplete sent over it is refused with UnsupportedAccess (fails closed) |
+| the registry | `CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID)` | a fabric's other sessions are not closed while the session that carries the command stays open to answer it |
+| the registry | `PASESessionIDs() []datatype.SessionID` | the bridge sees no established PASE session, so a new PASE is accepted while one is established (fails open) |
+| the registry | `SetReapExemption(fn func(sessionID datatype.SessionID) bool)` | a session that carries a live subscription can be reaped as idle (silent) |
 | the registry | `RegistrationCount() uint64` and `ClosePeerLostBefore(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, registeredBefore uint64) int` | when the bridge gives up on a message of an exchange it opened, only that session is closed, not the lost peer's other sessions (silent) |
 | a host's own PASE or CASE handler | `PeerSessionParams() *sessionparams.Parameters` | the handshake's replies retransmit at the default MRP intervals, not at the ones the initiator stated |
-| a PASE or CASE handler | `establishedSession() (sessionID uint16, ok bool)` — unexported, so only the module's `PaseAdapter` and `CaseAdapter` have it | the session the handshake established is bound to the connection or address it came over only with its first message, and the `sessions.open` gauge is not updated when the handshake ends |
+| a PASE or CASE handler | `establishedSession() (sessionID datatype.SessionID, ok bool)` — unexported, so only the module's `PaseAdapter` and `CaseAdapter` have it | the session the handshake established is bound to the connection or address it came over only with its first message, and the `sessions.open` gauge is not updated when the handshake ends |
 | a cluster server that is a `contract.EventReceiver` | `SetEndpoint(datatype.EndpointNumber)` | the server is not told the endpoint it is mounted on, which its events carry |
 | an endpoint's `Measurement` | `contract.SwitchGestureSource` (`WireMatterSwitchHandler(contract.SwitchEventEmitter) func()`) | the source's press gestures do not reach the Switch server |
 | an endpoint's `Measurement` | `contract.SwitchPositionSource` (`WireMatterSwitchPositions(contract.SwitchPositionSink) func()`) | the source's positions do not reach the Switch server |
@@ -260,7 +268,7 @@ absent at the removal, and the drop before a reused fabric index is
 announced again are the node's (`node/fabric_state.go`); without the node
 they are the host's.
 
-*Source: `bridge/securechannel.go` (`gracefulCloseNotifierSetter`, `reannounceTriggerSetter`, `paseCloseNotifierSetter`, `AttachSessionRegistry`, `paseSessionIDLister`, `peerSessionParamsSource`), `bridge/conn.go` (`reapExemptionSetter`, `establishedSessionReporter`), `bridge/receive_dispatch.go` (`sessionFabricAdopter`), `bridge/metrics.go` (`sessionCounter`), `bridge/case_initiator.go` (`peerSessionLister`), `bridge/pase_close.go` (`sessionLister`), `bridge/bridge.go` (`fabricSessionCloser`, `fabricSessionExceptCloser`, `matterEndpointReceiver`, `matterSwitchSubscribable`, `matterSwitchPositionReporter`).*
+*Source: `bridge/securechannel.go` (`SessionRegistry`, `GracefulCloseNotifierSetter`, `ReannounceTriggerSetter`, `PASECloseNotifierSetter`, `AttachSessionRegistry`, `PASESessionIDLister`, `PeerSessionParamsSource`), `bridge/conn.go` (`ReapExemptionSetter`, `establishedSessionReporter`), `bridge/metrics.go` (`SessionCounter`), `bridge/case_initiator.go` (`PeerSessionLister`, `NewestPeerSessionFinder`), `bridge/ota_provider_link.go` (`PeerActivityReader`, `PeerLossOrder`), `bridge/bridge.go` (`FabricSessionCloser`, `FabricSessionExceptCloser`, `matterEndpointReceiver`, `matterSwitchSubscribable`, `matterSwitchPositionReporter`).*
 
 ## `<cluster>def.Host`: the kit server's host methods
 

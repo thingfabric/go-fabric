@@ -8,10 +8,14 @@ the summary an architect needs.
 
 Two facts govern everything below:
 
-1. **It is a library.** Several controls are ports the host wires. Where a
-   port is left unwired the module does something defined — usually a
-   no-op — and the [host ports guide](guides/ports.md) says which. "The
-   host will wire it" is an assumption, not a control.
+1. **It is a library.** Several controls are ports the host wires. The
+   bridge refuses to start without the ones it cannot serve correctly
+   without (the ACL lister, the session lookup and registry, the ACK
+   tracker, the subscription manager, the CASE provider, and group
+   messaging with a Groups server); where an optional port is left
+   unwired the module does something defined — usually a no-op — and the
+   [host ports guide](guides/ports.md) says which. "The host will wire it"
+   is an assumption, not a control.
 2. **The store is handed in.** `store.New` takes an open `*sql.DB`.
    Fabric keys, operational keys, group keys and the controller's CA key
    live in that database **unencrypted**, and so do the CASE resumption

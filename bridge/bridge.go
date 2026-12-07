@@ -47,109 +47,101 @@
 // [Config]; every other collaborator arrives through an Attach / Set
 // call afterwards. That keeps the constructor free of the daemon's
 // chicken-and-egg cycles (the operational session manager needs the
-// bridge's listener, the bridge needs the manager), at the cost of a
-// bridge that compiles, starts and serves while wired to nothing.
+// bridge's listener, the bridge needs the manager).
 //
-// It does not fail loudly when a collaborator is missing. [New] installs
-// a noop for each unattached port, so a half-wired bridge binds its UDP
-// socket, publishes its mDNS record and answers datagrams — it simply
-// answers them wrongly. The list below is therefore the actual
-// requirement, ordered as a host should call it, each entry stating what
-// a skip costs. Two failure modes recur and are not interchangeable:
-// *fails closed* means requests are refused, which is at least visible
-// as a denial on the controller; *silent* means the reply looks
-// well-formed and the missing behaviour never shows up as an error
-// anywhere.
+// Each port below is either required — [Start] fails without it, before
+// it assembles the topology or binds a socket, with the port's own error
+// (all of them wrap [ErrPortMissing], every missing one is named) — or
+// optional, and then the entry says what a skip costs. node.New wires
+// every required port;
+// [thingfabric.dev/go-fabric/bridge/bridgetest.AttachRequiredPorts] wires
+// them for a test. The list is ordered as a host should call it.
 //
-// Before [Start] — these are read once at Start, or feed a component
-// Start constructs, so attaching them later has no effect until the
-// next [Reassemble] (or, for the ACK tracker, not at all on a bridge
-// that is already running):
+// Required — read at Start, or feeding a component Start constructs, so
+// they are attached before it:
 //
-//   - AttachACLLister — FAILS CLOSED. Attached before Start so the
-//     first dispatcher carries it; a later call replaces the lister on
-//     the running dispatcher at once (the one port of this group that
-//     does). Without one, TopologyDispatcher.CheckACL denies every
-//     operational (CASE) request with UnsupportedAccess: a bridge that pairs
-//     normally and then answers nothing. A deployment that
-//     means to run unguarded passes [endpoint.UnenforcedACL] — the
-//     explicit spelling of the same effect.
-//   - AttachSessionLookup — silent. The default noopSessionLookup misses
-//     on every id, so each encrypted datagram is dropped as
-//     ErrSessionMissing. CASE can complete and still carry no traffic.
-//   - AttachPaseHandlerProvider — fails closed. The noop returns
-//     ErrPaseHandlerMissing for all three PASE opcodes, so commissioning
-//     cannot begin.
-//   - AttachCaseHandlerProvider — fails closed via ErrCaseHandlerMissing.
-//     The provider gives each exchange its own CaseAdapter, so the
-//     parallel CASE sessions Apple Home opens from two addresses at once
-//     do not share one.
-//   - AttachAckTracker — silent, and wider than its name suggests. It
-//     also constructs the outbound reliability tracker, so without it
-//     sendReply never sets NeedsAck (reply.go, sendReply's
-//     `needsAck := reliable && tracker != nil && usesMRP`): the bridge
-//     neither emits standalone ACKs nor retransmits its own reliable
-//     messages, and every reply degrades to best-effort UDP.
-//   - AttachAckHandler — silent and narrow: a port told of every
-//     inbound piggybacked ACK on the Secure Channel (securechannel.go);
-//     the bridge acknowledges through the AckTracker whether or not one
-//     is wired.
-//   - AttachSubscriptionManager — silent, and the most deceptive of the
-//     set. A Subscribe still returns the complete initial ReportData,
-//     but with HasSubscription=false and SubscriptionID=0, and no report
-//     ever follows; EmitEvent still appends to the event log and fans
-//     out to nobody. The controller sees a successful subscribe and a
-//     device that never changes. The attach is the manager's whole
+//   - AttachACLLister — required ([ErrACLListerMissing]). A later call
+//     replaces the lister on the running dispatcher at once. The lister is
+//     what TopologyDispatcher.CheckACL grants an operational (CASE) request
+//     from; a deployment that means to run unguarded passes
+//     [endpoint.UnenforcedACL] — the explicit spelling of no enforcement.
+//   - AttachSessionLookup — required ([ErrSessionLookupMissing]). It turns
+//     a datagram's session id into its keys; detached from a running
+//     bridge (nil), every encrypted datagram is dropped as
+//     ErrSessionMissing.
+//   - AttachCaseHandlerProvider — required
+//     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
+//     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
+//     from two addresses at once do not share one; the attach registers
+//     [Bridge.ForgetSigma1Replied] as its eviction observer, and a
+//     detach, a replacing attach and [Bridge.Stop] remove it. Detached
+//     from a running bridge, every CASE opcode is refused
+//     (ErrCaseHandlerMissing).
+//   - AttachAckTracker — required ([ErrAckTrackerMissing]). It also
+//     constructs the outbound reliability tracker: the bridge emits
+//     standalone ACKs and retransmits its own reliable messages through
+//     it (reply.go, sendReply's `needsAck := reliable && tracker != nil &&
+//     usesMRP`). Attached after Start, the pump goroutine starts only at
+//     the next Start.
+//   - AttachSubscriptionManager — required
+//     ([ErrSubscriptionManagerMissing]). The attach is the manager's whole
 //     report wiring: it installs the bridge's report sender
 //     (subscription.Manager.SetReportSender), through which the ongoing
 //     reports, their events, the keep-alives and the flush before a
-//     fabric leaves go out. A manager without a sender refuses every
-//     subscription (subscription.ErrNoReportSender) — fails closed.
-//   - AttachSessionRegistry — silent. Inbound CloseSession stops closing
-//     anything, [Stop] tears sessions down without the CloseSession
-//     farewell (leaving controllers on stale sessions after a restart),
-//     and the two reverse hooks this call self-wires — the graceful-close
-//     notifier and the mDNS reannounce trigger — are never installed.
-//     The registry's close hook is wired by the host and calls
-//     [Bridge.SessionClosed] besides the subscription manager's
-//     CloseSession; without it a TCP connection whose sessions were
-//     reaped or removed with their fabric stays open until the peer
-//     closes it. One capability of the session table FAILS CLOSED: the
-//     registry (or, failing that, the session lookup) names a session's
-//     attestation challenge through AttestationChallengeFor, as
-//     operational.Manager does. Without it AttestationRequest, CSRRequest
-//     and SignVIDVerificationRequest answer FAILURE, so commissioning
-//     stops at the attestation step.
-//     One is silent: the registry (or the session lookup) moves a PASE
-//     session onto the fabric an AddNOC on it installed (AdoptFabricIndex,
-//     as operational.Manager does), through the contract.CommissioningSession
-//     the dispatcher hands a command of OperationalCredentials on endpoint
-//     0 — addressed by a concrete path or by a wildcard endpoint that
-//     resolves to endpoint 0, and no other command. Without it the PASE
-//     session stays on no fabric after AddNOC.
-//     Another is silent: the registry lists its sessions (Sessions, as
-//     operational.Manager does), which is how the bridge clears the PASE
-//     sessions when a commissioning ends — when the root's
-//     GeneralCommissioning completes a CommissioningComplete and when
-//     that server's fail-safe ends without one (the two closers
-//     AttachRootClusters wires into it through
-//     contract.GeneralCommissioningServer, refusing a server without the
-//     capability), and when the attached commissioning window is revoked.
-//     The bridge does the last by itself; the first two are the server's
-//     calls — a host's own GeneralCommissioning server that has the
-//     capability but does not call a closer leaves the PASE session open
-//     after the commissioning ends (silent). Without the capability a PASE
-//     session keeps the commissioning channel's implicit Administer after
-//     the commissioning it served is over, until it is reaped.
-//   - AttachSubscriptionStore — silent. Start loads the previous run's
-//     subscriptions from it and clears it; each subscription of a CASE
-//     session is written when it becomes active and deleted when it is
-//     terminated (docs/adr/0008). Without one nothing survives a restart:
-//     every controller waits out its own subscription liveness timeout
-//     before it re-subscribes, and the device looks unresponsive for that
-//     long. Every store.Port satisfies the port. SetSubscriptionPersistence
-//     (false) switches recording and re-establishment off altogether —
-//     matter.js's `persistenceEnabled`; on by default.
+//     fabric leaves go out. Detached from a running bridge, a Subscribe
+//     still returns the complete initial ReportData, but with
+//     HasSubscription=false and SubscriptionID=0, and no report follows.
+//   - AttachSessionRegistry — required ([ErrSessionRegistryMissing]). The
+//     registry closes a session on an inbound CloseSession, and [Stop]
+//     tears the sessions down with the CloseSession farewell through it.
+//     The attach registers [Bridge.SessionClosed] as an observer of every
+//     session close ([SessionCloseObservable]) — in the registry's
+//     registration order, so a host registers the subscription manager's
+//     CloseSession before the attach — and self-wires the optional reverse
+//     hooks a registry has: the graceful-close notifier, the mDNS
+//     reannounce trigger, the PASE close hook and the idle reaper's
+//     exemption ([GracefulCloseNotifierSetter], [ReannounceTriggerSetter],
+//     [PASECloseNotifierSetter], [ReapExemptionSetter]). Commissioning
+//     needs three of its methods: AttestationChallengeFor (without a
+//     challenge AttestationRequest, CSRRequest and
+//     SignVIDVerificationRequest answer FAILURE), AdoptFabricIndex (moves
+//     a PASE session onto the fabric an AddNOC on it installed, through
+//     the contract.CommissioningSession the dispatcher hands a command of
+//     OperationalCredentials on endpoint 0 — addressed by a concrete path
+//     or by a wildcard endpoint that resolves to endpoint 0, and no other
+//     command) and Sessions (how the bridge clears the PASE sessions when
+//     a commissioning ends — when the root's GeneralCommissioning
+//     completes a CommissioningComplete and when that server's fail-safe
+//     ends without one, the two closers AttachRootClusters wires into it
+//     through contract.GeneralCommissioningServer, refusing a server
+//     without the capability, and when the attached commissioning window
+//     is revoked). The bridge does the last by itself; the first two are
+//     the server's calls — a host's own GeneralCommissioning server that
+//     has the capability but does not call a closer leaves the PASE
+//     session open after the commissioning ends (silent). The optional
+//     capabilities a registry may add are listed at [SessionRegistry].
+//
+// Optional, before [Start]:
+//
+//   - AttachAckHandler — optional, silent and narrow: a port told of every
+//     inbound piggybacked ACK on the Secure Channel (securechannel.go);
+//     the bridge acknowledges through the AckTracker whether or not one
+//     is wired.
+//   - AttachSubscriptionStore — optional, silent. Start loads the previous
+//     run's subscriptions from it and clears it; each subscription of a
+//     CASE session is written when it becomes active and deleted when it
+//     is terminated (docs/adr/0008). Without one nothing survives a
+//     restart: every controller waits out its own subscription liveness
+//     timeout before it re-subscribes, and the device looks unresponsive
+//     for that long. Every store.Port satisfies the port.
+//     SetSubscriptionPersistence (false) switches recording and
+//     re-establishment off altogether — matter.js's `persistenceEnabled`;
+//     on by default.
+//   - AttachPaseHandlerProvider — optional on purpose: it accepts PASE,
+//     so a host attaches it while a commissioning window is open and
+//     detaches it when the window closes; node does so. Without one the
+//     noop returns ErrPaseHandlerMissing for all three PASE opcodes, so
+//     no commissioning begins.
 //
 // Cluster surface — order matters within this group, but not relative
 // to [Start]: attaching clusters republishes them onto the live
@@ -180,7 +172,7 @@
 //     check the bool. Once installed, the override holds: a later
 //     AttachRootClusters / AttachAggregatorClusters hands its new
 //     Descriptor the host's provider again.
-//   - AttachCommissioningWindow — silent, and fails open on one check.
+//   - AttachCommissioningWindow — optional, silent, and fails open on one check.
 //     The window is wired into the root's GeneralCommissioning by
 //     whichever of this call and AttachRootClusters comes second: a
 //     CommissioningComplete ends the window, and ArmFailSafe over CASE
@@ -203,17 +195,18 @@
 // Group communication — needed by any node with a Groups server, which
 // a node with lights or plugs has:
 //
-//   - AttachGroupMessaging — fails closed, silently. Pass the
-//     *groups.Manager GroupKeyManagement and the assembler
-//     (endpoint.Config.Groups) were given. Without it every group message
-//     is dropped, no multicast group is joined, a fabric removal leaves
-//     the group state behind and GroupTable changes reach no subscriber;
-//     since a group message is never answered, a controller sees a group
-//     command that did nothing. Attach before or after Start; the
-//     memberships are joined once both the port and the socket exist.
-//     The same port carries each group message's outcome to the
-//     Groupcast server's GroupcastTesting.
-//   - AttachAuxiliaryACL — fails closed, silently; needed once the root
+//   - AttachGroupMessaging — required once the topology Start assembles
+//     serves a Groups cluster ([ErrGroupMessagingMissing]); optional
+//     without one. Pass the *groups.Manager GroupKeyManagement and the
+//     assembler (endpoint.Config.Groups) were given. Without it every
+//     group message is dropped, no multicast group is joined, a fabric
+//     removal leaves the group state behind and GroupTable changes reach
+//     no subscriber; since a group message is never answered, a
+//     controller sees a group command that did nothing. The memberships
+//     are joined once both the port and the socket exist. The same port
+//     carries each group message's outcome to the Groupcast server's
+//     GroupcastTesting.
+//   - AttachAuxiliaryACL — optional, fails closed, silently; needed once the root
 //     mounts the Groupcast server (core.NewGroupcast), which turns on
 //     AccessControl's Auxiliary feature. Pass the same *groups.Manager.
 //     Without it the dispatcher keeps the feature off: the auxiliary
@@ -222,7 +215,7 @@
 //     but not enforced, so a group command relying on one is dropped
 //     like any other unauthorised group message — unanswered.
 //
-// Genuinely optional — a skip costs exactly the named feature:
+// Optional — a skip costs exactly the named feature:
 //
 //   - AttachCaseInitiatorProvider and AttachOperationalResolver, then a
 //     call to [Bridge.ReestablishFormerSubscriptions] once the host's CASE
@@ -2317,7 +2310,8 @@ func (b *Bridge) dropFabricState(ctx context.Context, ep *endpoint.Endpoint, fab
 }
 
 // AttachACLLister wires the Matter ACL source the IM dispatcher enforces
-// against (Matter §9.10). Production daemons MUST pass a
+// against (Matter §9.10), a port [Bridge.Start] requires
+// ([ErrACLListerMissing]). Production daemons MUST pass a
 // `matter/store.Store`-backed lister so operational (CASE) reads / writes /
 // invokes are gated by the AccessControl cluster's stored entries; without
 // one the dispatcher's CheckACL denies every operational request, so a
