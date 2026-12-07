@@ -468,3 +468,43 @@ Je Zeile: Frage — Optionen — Wahl — Grund — Umkehrkosten.
 **Erledigt (aus W10, Fable 2026-12-07, `notes/review/fact-bd-candidates.md`):** by_design-Kandidaten B2 → `BD-Matter-DCL-LookupFailureIsAnError` (fail-closed bei ctx steht in `BD-Matter-DCL-MirroredScope`), B3 → Reannounce Gleichstand (kein Eintrag), `advertiser_failed` → `BD-Matter-MdnsAdvertiserFailureReported` mit Ahead-Zeile, B5 → `BD-Matter-NodeStartIncompleteRuns`; Nebenbefunde: `BD-Matter-Attestation-RevocationsOptional` an E7 angepasst, Zitate in `controller/dcl/revocation.go` und `dcl/ota.go` auf db91886c gehoben. Die übrigen W10-Punkte sind mit dem Fable-Read eingearbeitet (`f866c7f2f`, `bcd2416f1`): keine `[FABLE]`-Marke mehr in `by_design.md` und `matter_behaviour_findings.md`, `contract/description.go:98-99` zitiert `CommandInvokeResponse.ts:292-295` at db91886c.
 
 **Fable W10 (`fact-w10.md`, eingearbeitet 743c1adc5):** kein high; M1 `BD-Matter-ArmStartsBeforeItIsJudged` — ein abgewiesener Arm mit hängender Zeile rollt den Fabric vor BusyWithOtherAdmin zurück, aus der Sitzung dieses Fabrics FAILURE → Code-Fix „Urteil vor Start" in der Fix-Runde von PR 2 (Eintrag bleibt bis dahin); M2 Panic-Eintrag je Ereignis präzisiert. A85 entschieden: `BD-Matter-CaseInitiatorPeerCATs` zurückgezogen (Retired-Tabelle), Kommentar `secure/sigma/initiator.go` nachgezogen; kein Skript hält BD-IDs in Go-Kommentaren gegen die Tabelle (grep). `description.go:98-99` und `FabricManager.ts:61-68` auf db91886c; citecheck Off-Pin 3171.
+
+## Fix-Runde PR 2 (2026-12-07) — Angenommene Entscheidungen
+
+Opus-Review in drei Bereichen (`review-pr2-{A,B,C}`, Scratchpad), Fable bestätigte die neun mediums
+(`notes/review/fact-pr2-mediums.md`: A-2, C-2, C-3, C-5 auf low), W10-Read (`fact-w10.md`), Kandidaten
+(`fact-bd-candidates.md`), F1/F3-Read (`fact-f1-f3.md`), Session-Befund (`fact-f5.md`, `fact-f5-read.md`).
+Kein high. Integriert auf wave-bc2.
+
+- **F1** (bridge, cluster/core, endpoint): A-1 `Start` verlangt Fabric- und PASE-Resolver
+  (`ErrSessionFabricResolverMissing`, `ErrSessionPASEResolverMissing`, je `ErrPortMissing`; je Port ein Fehler wie
+  `ErrSessionSubjectResolverMissing` — Umkehr: zusammenlegen, Bruch); Fabric 255 → Null-Subject auch für PASE (nicht 0:
+  „unbekannt“ ist nicht „vor AddNOC“); A-2 `life.Close` unter `t.mu` (mit F2-serverlife weiter nötig, deterministischer
+  Test); M1 Urteil vor Start wie matter.js `GeneralCommissioningServer.ts:82-88` vor `:101-107`, zweites Urteil in der
+  Haltung der Verbuchung (Restfenster: nur fällige Nachsorge) → `BD-Matter-ArmStartsBeforeItIsJudged` zurückgezogen;
+  A-3 GC aus dem Snapshot abgelehnt (`ErrRootGeneralCommissioningUnattached`) statt Port anhängen; A-4 Gruppen halten
+  keinen Fail-Safe, CommissioningComplete nur CASE (strenger als chip `FailSafeContext.h:76-79`); A-5
+  `refusesSubject` = `!IsPeer() && !IsInternal()`; A-6 Reconcile nach `AttachRootClusters` auf laufender Bridge
+  (`WithoutCancel(handlerCtx)`, kein Signaturbruch, `nolint:contextcheck` in node); A-7 nicht umgesetzt (neue
+  Fähigkeit; kein fail-open) → Folge-Issue. Floor bridgetest 92 (Ratchet erzwingt ≤3 Punkte Abstand).
+  `subscribe.go`: `!ok` des Fabric-Resolvers → unresolvable (Fable low).
+- **F2** (specserver, serverlife, levelcontrol, archcheck): `AroundStore(ctx, StoreCall{Path,Origin,Values},
+  store func(keep func(Siblings)) error)`; `ErrNotStored` exportiert (Refusal-Ratchet); Reaktionsfehler + store-Fehler
+  per `errors.Join`; Thermo entscheidet nach `StoreWrite`, nicht nach Origin; `HeldBooleanState` ordnet Events über
+  `keep` + Warteschlange, kein Lock über store; `serverlife` je Generation Zähler + idle-Kanal, nach `Close` geschlossen
+  bis `Start`, `Go` → `ErrClosed`; levelcontrol Null-`Features` = keine (matter.js `LevelControlServer.ts:864-865`),
+  `PortConfig.NoFeatures` entfernt, FQ auf beiden Pfaden `ErrSelectionNotServed`; archcheck typbasiert, linux+chiptool,
+  darwin, windows. Umkehr jeweils gering (alles neu in dieser Welle).
+- **F3** (OTA-Fortschritt): `newUpdateLocked` für Retarget und erneute Zustimmung nach Fehlschlag (matter.js
+  `#storeConsent` `:1604-1611`); in `phaseProgress` kein `queued`; `progressEnded` bei applying behalten; Fortschritt nur
+  aus der aktuellen Session, Endwert auch bei `cur == nil` (`finished` beendet die Session vor den Hooks).
+- **F4** (Flakes): drei Testfehler deterministisch gemacht (camera, controller, client/peer: 500-ms-Abstand im
+  Live-Test statt matter.js' 45 s); `TestReusedFabricIndexDoesNotInheritTheAnchor` nicht reproduzierbar → offen, kein
+  geratener Fix.
+- **F5** (Session, L2): `addExchange` lehnt peer-verlorene Session ab (chip `NewContext`; strenger als matter.js auf
+  Exchange-Ebene → `BD-Matter-InitiateRefusedOnPeerLostSession`); kein `IsClosing`-Check in `Initiate` (CloseSession,
+  Rollover); bridgetest wertet closing/peer-lost als geschlossen; L2 nicht blockierend: Session sofort im Zustand,
+  Ereignis bis zur Ankündigung gepuffert (wie matter.js `PeerSet.added` vor `sessions.add`, `PeerSet.ts:121-124`).
+
+Offen nach der Fix-Runde: A-7 (ein Descriptor-Lookup in `sessionSubject`), `TestReusedFabricIndexDoesNotInheritTheAnchor`,
+Wert-Re-Exporte außerhalb der Fassade (C7, 12 Stück), typisiertes `contract.Privilege` (#713 I713-3) — Folge-Issues.
