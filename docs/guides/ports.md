@@ -158,8 +158,9 @@ port is named) — or **optional**, and then the table says what a skip
 costs. From the moment `Start` begins the required ports are fixed: their
 `Attach…` returns `bridge.ErrRequiredPortFixed` and changes nothing — a
 replacement and a removal (nil) alike; a `Start` that failed gives them
-back. `bridgetest.AttachRequiredPorts` attaches the required ones for a
-test.
+back. `bridgetest.AttachRequiredPortsUnenforcedACL` attaches the required ones for a
+test — with `endpoint.UnenforcedACL` as the ACL lister, as its name says, so
+never as production wiring.
 
 ### Before `Start`
 

@@ -78,7 +78,7 @@ func TestRefusedReassemblyKeepsTheRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := bridgetest.AttachRequiredPorts(b); err != nil {
+	if _, err := bridgetest.AttachRequiredPortsUnenforcedACL(b); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

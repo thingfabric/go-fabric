@@ -20,7 +20,7 @@ import (
 )
 
 // portRig is a bridge with every required port attached
-// (bridgetest.AttachRequiredPorts) whose UDP listener comes from a factory
+// (bridgetest.AttachRequiredPortsUnenforcedACL) whose UDP listener comes from a factory
 // that counts its calls: a Start that binds no socket never calls it.
 type portRig struct {
 	b      *bridge.Bridge
@@ -39,7 +39,7 @@ func newPortRig(t *testing.T) *portRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := bridgetest.AttachRequiredPorts(b); err != nil {
+	if _, err := bridgetest.AttachRequiredPortsUnenforcedACL(b); err != nil {
 		t.Fatal(err)
 	}
 	r.b = b

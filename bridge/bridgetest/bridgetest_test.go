@@ -16,13 +16,13 @@ import (
 )
 
 // newBridge starts a bridge on the loopback interface with an empty fleet,
-// every port Start requires attached (bridgetest.AttachRequiredPorts). Everything here is public API plus
+// every port Start requires attached (bridgetest.AttachRequiredPortsUnenforcedACL). Everything here is public API plus
 // endpointtest — the same construction a consumer outside this module
 // writes.
 func newBridge(t *testing.T) *bridge.Bridge {
 	t.Helper()
 	b := newUnstartedBridge(t)
-	if _, err := bridgetest.AttachRequiredPorts(b); err != nil {
+	if _, err := bridgetest.AttachRequiredPortsUnenforcedACL(b); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.Start(t.Context()); err != nil {

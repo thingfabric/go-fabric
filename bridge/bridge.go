@@ -54,8 +54,8 @@
 // (all of them wrap [ErrPortMissing], every missing one is named) — or
 // optional, and then the entry says what a skip costs. node.New wires
 // every required port;
-// [thingfabric.dev/go-fabric/bridge/bridgetest.AttachRequiredPorts] wires
-// them for a test. The list is ordered as a host should call it.
+// [thingfabric.dev/go-fabric/bridge/bridgetest.AttachRequiredPortsUnenforcedACL]
+// wires them for a test, with access control off. The list is ordered as a host should call it.
 //
 // Required — read at Start, or feeding a component Start constructs, so
 // they are attached before it. From the moment Start begins they are
