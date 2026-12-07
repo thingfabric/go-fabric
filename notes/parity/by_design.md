@@ -6980,7 +6980,9 @@ set at `MatterStart` to the next `validAt`, `validStarting` or
 change of the node's UTC (`SetUTCTime`, the time client), re-evaluated
 when it fires, and stopped by `MatterClose`. The difference from chip is
 the moment only: the events come at the transition, never later than
-chip's read would bring them. Transitions passed while the server did not
+chip's read would bring them while the clock runs steadily; a step of the
+host clock that is no change of the node's UTC is seen when the timer next
+fires, at most 24 h later. Transitions passed while the server did not
 run are settled at `MatterStart`. The bridge attaches the event emitter
 while it assembles the topology, before it starts the servers, so their
 events are emitted then (`bridge/timesync_start_events_test.go`); chip
