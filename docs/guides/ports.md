@@ -175,9 +175,9 @@ the next `Reassemble`.
 
 | Port | Failure mode | What a skip costs |
 | --- | --- | --- |
-| `AttachRootClusters`, then `AttachAggregatorClusters` | silent for wildcards; `AttachRootClusters` fails closed | a wildcard read skips the empty endpoint, so the bridge looks present and empty. `AttachRootClusters` returns an error and attaches and wires nothing when a GeneralCommissioning server lacks `contract.GeneralCommissioningServer`, or when OperationalCredentials and AccessControl are both served and either lacks `bridge.AdminEntrySource` / `bridge.AdminEntryReporter` |
+| `AttachRootClusters`, then `AttachAggregatorClusters` | silent for wildcards; `AttachRootClusters` fails closed | a wildcard read skips the empty endpoint, so the bridge looks present and empty. `AttachRootClusters` returns an error and attaches nothing when a GeneralCommissioning server lacks `contract.GeneralCommissioningServer` or already holds another bridge's `contract.CommissioningSessions` port (`contract.ErrCommissioningSessionsAttached`), or when OperationalCredentials and AccessControl are both served and either lacks `bridge.AdminEntrySource` / `bridge.AdminEntryReporter` |
 | `AttachRootPartsListProvider`, `AttachAggregatorPartsListProvider` | silent | must follow their cluster call. They return false when no Descriptor is mounted, and PartsList stays frozen |
-| `AttachCommissioningWindow` | silent; fails open on ArmFailSafe | wired into the root's GeneralCommissioning whichever of it and `AttachRootClusters` comes second. Without it the window stays open after a commissioning completes, until its timeout; ArmFailSafe over CASE is not answered BusyWithOtherAdmin while a window is open; a revoke closes the PASE sessions only through a host-wired `PaseSessionCloser`; WindowStatus, AdminFabricIndex and AdminVendorId changes reach no subscriber |
+| `AttachCommissioningWindow` | silent; fails open on ArmFailSafe | read live by the `contract.CommissioningSessions` port the bridge attaches to the root's GeneralCommissioning, whichever of it and `AttachRootClusters` comes second. Without it the window stays open after a commissioning completes, until its timeout; ArmFailSafe over CASE is not answered BusyWithOtherAdmin while a window is open; a revoke closes the PASE sessions only through a host-wired `PaseSessionCloser`; WindowStatus, AdminFabricIndex and AdminVendorId changes reach no subscriber |
 
 ### Group communication
 
@@ -215,7 +215,7 @@ fails `node.New`. A node that commissions over BLE (`node.Network.BLE`,
 condition, so its RootNode requires NetworkCommissioning, as matter.js
 derives the condition (`ServerEndpointFacts.ts:135-144` at `db021da0`).
 
-*Source: the `bridge` package doc (`bridge/bridge.go`), `bridge/bridge.go` (`AttachCommissioningWindow`, `wireCommissioned`), `bridge/securechannel.go` (`AttachSessionRegistry`), `bridge/ackpump.go`, `endpoint/devicetype_validation.go` (`assembledNodeConditions`).*
+*Source: the `bridge` package doc (`bridge/bridge.go`), `bridge/bridge.go` (`AttachCommissioningWindow`), `bridge/pase_close.go` (`commissioningSessions`), `bridge/securechannel.go` (`AttachSessionRegistry`), `bridge/ackpump.go`, `endpoint/devicetype_validation.go` (`assembledNodeConditions`).*
 
 ### Capabilities the bridge looks for on what is attached
 
