@@ -11,6 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
@@ -71,7 +73,7 @@ type OTAConfig struct {
 	// consent needs consent for; nil answers Unknown, which declines. The
 	// manager's events — an update available, applying, done or failed,
 	// each status the provider reports — reach [SoftwareUpdates.Observe].
-	RequestConsent func(ctx context.Context, p softwareupdate.Peer, req softwareupdate.QueryImageRequest, d softwareupdate.AvailableDetails) (softwareupdate.ConsentState, time.Duration)
+	RequestConsent func(ctx context.Context, p exchange.PeerAddress, req otasoftwareupdateprovider.QueryImageRequest, d softwareupdate.AvailableDetails) (core.OTAConsentState, time.Duration)
 }
 
 // openOTA builds the update manager and the provider server, which
@@ -85,7 +87,7 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 	mgr, err := updates.New(updates.Config{
 		Registry: c.reg, Images: images, FabricIndex: c.fabricIndex(), ProviderNodeID: c.fabric.RootNodeID, ProviderEndpoint: OTAProviderEndpoint,
 		VendorID: c.fabric.RootVendorID, Armer: c.armer,
-		SessionID: func(p softwareupdate.Peer) (datatype.SessionID, bool) {
+		SessionID: func(p exchange.PeerAddress) (datatype.SessionID, bool) {
 			peers := c.live.peers.Load()
 			if peers == nil {
 				return 0, false
@@ -164,7 +166,7 @@ func (c *Controller) BDX() *bdx.Responder {
 // otaNodeDeleted hands the update manager's NodeDeleted for p to a
 // goroutine Close waits for, within its ctx (otaHandoffs); nothing once
 // Close began to close the manager.
-func (c *Controller) otaNodeDeleted(p softwareupdate.Peer) {
+func (c *Controller) otaNodeDeleted(p exchange.PeerAddress) {
 	m := c.ota.Load()
 	if m == nil {
 		return

@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -78,19 +79,19 @@ func (m *Manager) loadConsents() (out []restoredConsent, ok bool) {
 // version) as removed while the stored consents are not restored yet —
 // before Start, with a store — so Start does not bring it back. m.mu is
 // held.
-func (m *Manager) rememberRemovedLocked(p softwareupdate.Peer, version uint32) {
+func (m *Manager) rememberRemovedLocked(p exchange.PeerAddress, version uint32) {
 	if m.cfg.Consents == nil || m.consentsLoaded || m.closed || !m.suppress {
 		return
 	}
 	if m.removedBeforeStart == nil {
-		m.removedBeforeStart = map[softwareupdate.Peer][]uint32{}
+		m.removedBeforeStart = map[exchange.PeerAddress][]uint32{}
 	}
 	m.removedBeforeStart[p] = append(m.removedBeforeStart[p], version)
 }
 
 // removedBeforeStartLocked reports whether the consent of p to version was
 // removed before Start. m.mu is held.
-func (m *Manager) removedBeforeStartLocked(p softwareupdate.Peer, version uint32) bool {
+func (m *Manager) removedBeforeStartLocked(p exchange.PeerAddress, version uint32) bool {
 	for _, v := range m.removedBeforeStart[p] {
 		if v == 0 || v == version {
 			return true
@@ -145,7 +146,7 @@ func (m *Manager) takeConsentSaveLocked() func() {
 	m.consentSeq++
 	seq := m.consentSeq
 	snap := make([]softwareupdate.StoredConsent, 0, len(m.consents))
-	for _, p := range slices.SortedFunc(maps.Keys(m.consents), func(a, b softwareupdate.Peer) int {
+	for _, p := range slices.SortedFunc(maps.Keys(m.consents), func(a, b exchange.PeerAddress) int {
 		return cmp.Or(cmp.Compare(a.FabricIndex, b.FabricIndex), cmp.Compare(a.NodeID, b.NodeID))
 	}) {
 		c := m.consents[p]

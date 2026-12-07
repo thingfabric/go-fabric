@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
@@ -28,16 +30,16 @@ func TestOTAForgetsANodeTheRegistryDeleted(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	var hold sync.Once
 	var reg *client.Registry
-	failed := make(chan softwareupdate.Peer, 4)
+	failed := make(chan exchange.PeerAddress, 4)
 	r := newOTARig(t, func(o *controller.OTAConfig) {
-		hooksOf(o).Script.QueryImage = func(softwareupdate.Peer, softwareupdate.QueryImageRequest) (controllerseam.QueryImageScript, bool) {
+		hooksOf(o).Script.QueryImage = func(exchange.PeerAddress, otasoftwareupdateprovider.QueryImageRequest) (controllerseam.QueryImageScript, bool) {
 			hold.Do(func() {
 				close(entered)
 				<-release
 			})
 			return controllerseam.QueryImageScript{}, false
 		}
-		hooksOf(o).OnUpdateFailed = func(p softwareupdate.Peer) {
+		hooksOf(o).OnUpdateFailed = func(p exchange.PeerAddress) {
 			// ForDevice takes the registry's fabric-operation lock: inside
 			// the operation this call would wait for itself (the synchronous
 			// wiring hung here to the test's timeout).

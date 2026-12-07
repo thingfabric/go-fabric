@@ -147,7 +147,7 @@ func (p *attemptPipe) Receive(ctx context.Context) (bdx.Message, error) {
 func (p *attemptPipe) MaxPayloadSize() int { return 1178 }
 func (p *attemptPipe) Close() error        { return nil }
 
-func (r *attemptRig) entryStatus() (*softwareupdate.Status, bool) {
+func (r *attemptRig) entryStatus() (*mattercore.OTAUpdateStatus, bool) {
 	q := r.m.QueuedUpdates()
 	if len(q) == 0 {
 		return nil, false

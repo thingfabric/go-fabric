@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
@@ -73,7 +74,7 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 		t.Fatal(err)
 	}
 	var paired interface{ SubscriptionActive() bool }
-	var peer softwareupdate.Peer
+	var peer exchange.PeerAddress
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		cn, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
 		if err != nil {

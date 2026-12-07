@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
@@ -29,22 +30,22 @@ import (
 // own fields. The cases that run a device are the controller's
 // (controller/ota_parity_matterjs_test.go).
 
-var testPeer = softwareupdate.Peer{FabricIndex: 1, NodeID: 0x11}
+var testPeer = exchange.PeerAddress{FabricIndex: 1, NodeID: 0x11}
 
 type managerRig struct {
 	m     *Manager
 	clock *clocktest.Fake
 
 	mu     sync.Mutex
-	failed []softwareupdate.Peer
-	done   []softwareupdate.Peer
+	failed []exchange.PeerAddress
+	done   []exchange.PeerAddress
 	// on, when set, is told each event the manager emits (onEvent).
 	on func(softwareupdate.UpdateEvent)
 	// gone and basic are testPeer's node (nodeOf).
 	gone  bool
 	basic basicinfo.State
 	// extra are further present peers with testPeer's node.
-	extra map[softwareupdate.Peer]bool
+	extra map[exchange.PeerAddress]bool
 	// notApplicable has the nodes present but not applicable for updates.
 	notApplicable bool
 }
@@ -81,7 +82,7 @@ func newManagerRig(t *testing.T, edit func(*Config)) *managerRig {
 }
 
 // nodeOf is the rig's node seam: testPeer's node unless gone.
-func (r *managerRig) nodeOf(p softwareupdate.Peer) (nodeView, bool) {
+func (r *managerRig) nodeOf(p exchange.PeerAddress) (nodeView, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if (p != testPeer || r.gone) && !r.extra[p] {
@@ -109,7 +110,7 @@ func (r *managerRig) setNode(gone bool, edit func(*basicinfo.State)) {
 // without the queue run; with status, the entry is in progress following
 // an answered attempt that offers target and reports status at the current
 // time, as matter.js's cases set su.internal.updateQueue directly.
-func (r *managerRig) queue(target uint32, status *softwareupdate.Status) *queueEntry {
+func (r *managerRig) queue(target uint32, status *mattercore.OTAUpdateStatus) *queueEntry {
 	t := softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: target}
 	e := &queueEntry{Target: t, peer: testPeer, phase: &updatePhase{state: phaseQueued}}
 	r.m.mu.Lock()
@@ -134,7 +135,7 @@ func (r *managerRig) counts() (failed, done int) {
 	return len(r.failed), len(r.done)
 }
 
-func statusPtr(s softwareupdate.Status) *softwareupdate.Status { return &s }
+func statusPtr(s mattercore.OTAUpdateStatus) *mattercore.OTAUpdateStatus { return &s }
 
 // TestManagerCancelledResetsForRetryParity: a Cancelled status (a BDX
 // interruption) resets the entry for a retry and reports no failure —
@@ -209,7 +210,7 @@ func TestManagerSuppressNextStartUpParity(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name              string
-		status            softwareupdate.Status
+		status            mattercore.OTAUpdateStatus
 		session, suppress uint16
 		wantFailed        int
 	}{
@@ -219,7 +220,7 @@ func TestManagerSuppressNextStartUpParity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			r := newManagerRig(t, func(c *Config) {
-				c.SessionID = func(p softwareupdate.Peer) (datatype.SessionID, bool) {
+				c.SessionID = func(p exchange.PeerAddress) (datatype.SessionID, bool) {
 					return datatype.SessionID(tc.session), p == testPeer
 				}
 			})
@@ -253,7 +254,7 @@ func TestManagerAppliedUpdateAfterResubscriptionParity(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name       string
-		status     softwareupdate.Status
+		status     mattercore.OTAUpdateStatus
 		target     uint32
 		applyDelay time.Duration
 		after      time.Duration

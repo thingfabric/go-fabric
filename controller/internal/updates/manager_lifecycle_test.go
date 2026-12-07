@@ -126,10 +126,10 @@ func TestManagerInitialCheckReportsItsFailures(t *testing.T) {
 func TestManagerForgetsNodesThatLeft(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
-	gone := softwareupdate.Peer{FabricIndex: 1, NodeID: 0x22}
+	gone := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x22}
 	r.queue(2, nil) // testPeer: queued
 	r.m.mu.Lock()
-	for _, p := range []softwareupdate.Peer{gone, testPeer} {
+	for _, p := range []exchange.PeerAddress{gone, testPeer} {
 		r.m.observed[p] = 1
 		r.m.known[p] = softwareupdate.SoftwareUpdateInfo{}
 		r.m.startUpSuppress[p] = 7
@@ -259,10 +259,10 @@ func TestQueryUpdatesReturnsTheProductFailures(t *testing.T) {
 func TestManagerNodeDeleted(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
-	other := softwareupdate.Peer{FabricIndex: 1, NodeID: 0x22}
+	other := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x22}
 	r.queue(2, statusPtr(mattercore.OTAUpdateDownloading))
 	r.m.mu.Lock()
-	for _, p := range []softwareupdate.Peer{testPeer, other} {
+	for _, p := range []exchange.PeerAddress{testPeer, other} {
 		r.m.observed[p] = 1
 		r.m.known[p] = softwareupdate.SoftwareUpdateInfo{}
 		r.m.startUpSuppress[p] = 7
@@ -290,7 +290,7 @@ func TestManagerNodeDeleted(t *testing.T) {
 	if !otherKept || !r.m.HasConsent(other, 3) {
 		t.Fatal("another node's state went with it")
 	}
-	r.m.NodeDeleted(softwareupdate.Peer{FabricIndex: 9, NodeID: 9}) // never seen: no effect, no panic
+	r.m.NodeDeleted(exchange.PeerAddress{FabricIndex: 9, NodeID: 9}) // never seen: no effect, no panic
 }
 
 // TestManagerNodeDeletedDisarmsWithoutAQueuedUpdate (review II,

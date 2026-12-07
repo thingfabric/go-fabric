@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
@@ -72,7 +73,7 @@ func (s *SoftwareUpdates) Observe(fn func(softwareupdate.UpdateEvent)) (stop fun
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1538-1567 at db91886c
 // (addUpdateConsent).
-func (s *SoftwareUpdates) AddUpdateConsent(ctx context.Context, p softwareupdate.Peer, t softwareupdate.Target) (bool, error) {
+func (s *SoftwareUpdates) AddUpdateConsent(ctx context.Context, p exchange.PeerAddress, t softwareupdate.Target) (bool, error) {
 	queued, err := s.m.AddUpdateConsent(ctx, p, t)
 	return queued, closed(err)
 }
@@ -96,7 +97,7 @@ func (s *SoftwareUpdates) AddUpdateConsent(ctx context.Context, p softwareupdate
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1455-1524 at db91886c
 // (forceUpdate).
-func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p softwareupdate.Peer, t softwareupdate.Target) error {
+func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p exchange.PeerAddress, t softwareupdate.Target) error {
 	return closed(s.m.ForceUpdate(ctx, p, t))
 }
 
@@ -121,7 +122,7 @@ func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p softwareupdate.Peer
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1639-1723 at db91886c
 // (removeConsent).
-func (s *SoftwareUpdates) RemoveConsent(p softwareupdate.Peer, version uint32) error {
+func (s *SoftwareUpdates) RemoveConsent(p exchange.PeerAddress, version uint32) error {
 	return closed(s.m.RemoveConsent(p, version))
 }
 
@@ -130,7 +131,7 @@ func (s *SoftwareUpdates) RemoveConsent(p softwareupdate.Peer, version uint32) e
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1627-1637 at db91886c
 // (hasConsent).
-func (s *SoftwareUpdates) HasConsent(p softwareupdate.Peer, version uint32) bool {
+func (s *SoftwareUpdates) HasConsent(p exchange.PeerAddress, version uint32) bool {
 	return s.m.HasConsent(p, version)
 }
 

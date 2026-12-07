@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
@@ -150,8 +151,8 @@ func TestTraceConnectionStates(t *testing.T) {
 func TestTraceOTAStatus(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()
-	p := softwareupdate.Peer{FabricIndex: 1, NodeID: 0x55}
-	on := func(p softwareupdate.Peer, s softwareupdate.Status, v uint32) {
+	p := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x55}
+	on := func(p exchange.PeerAddress, s mattercore.OTAUpdateStatus, v uint32) {
 		c.traceOTAStatus(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateStatus, Peer: p, Status: s, Version: v})
 	}
 	on(p, mattercore.OTAUpdateDownloading, 2)

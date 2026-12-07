@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/controllerseam"
@@ -95,7 +96,7 @@ func deliverOffer(t *testing.T, r *managerRig, version uint32) *mattercore.OTAUp
 
 // reportStatus delivers an offer of version as deliverOffer does and
 // reports status for it (OtaTest.ts:111-123 at db91886c).
-func reportStatus(t *testing.T, r *managerRig, version uint32, status softwareupdate.Status) *mattercore.OTAUpdateAttempt {
+func reportStatus(t *testing.T, r *managerRig, version uint32, status mattercore.OTAUpdateStatus) *mattercore.OTAUpdateAttempt {
 	t.Helper()
 	a := deliverOffer(t, r, version)
 	providerPorts{r.m}.ReportAttemptStatus(a, status)
@@ -478,7 +479,7 @@ func TestManagerCloseAbortsTheAnnouncement(t *testing.T) {
 	r := newManagerRig(t, nil)
 	release := make(chan struct{})
 	entered := make(chan struct{}, 1)
-	r.m.announce = func(ctx context.Context, _ softwareupdate.Peer, _ datatype.EndpointNumber) error {
+	r.m.announce = func(ctx context.Context, _ exchange.PeerAddress, _ datatype.EndpointNumber) error {
 		entered <- struct{}{}
 		select {
 		case <-ctx.Done():
@@ -523,7 +524,7 @@ type announceLog struct {
 // node's answer; call it before the first consent.
 func (r *managerRig) interceptAnnouncements(reply func(n int) (hang bool, err error)) *announceLog {
 	l := &announceLog{}
-	r.m.announce = func(ctx context.Context, _ softwareupdate.Peer, _ datatype.EndpointNumber) error {
+	r.m.announce = func(ctx context.Context, _ exchange.PeerAddress, _ datatype.EndpointNumber) error {
 		l.mu.Lock()
 		n := len(l.ctxs) + 1
 		hang, err := reply(n)
@@ -784,7 +785,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		r.consentTo(t, 1)
 		r.settle(t, l)
 		cancels := 0
-		r.m.disableTransfer = func(softwareupdate.Peer) error { cancels++; return nil }
+		r.m.disableTransfer = func(exchange.PeerAddress) error { cancels++; return nil }
 		a := reportStatus(t, r, 1, mattercore.OTAUpdateDownloading)
 		r.consentTo(t, 2) // the update underway keeps its version
 		r.m.RemoveConsent(testPeer, 1)
@@ -1095,14 +1096,14 @@ func TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity(t *testing.T) {
 			if tc.transfer != nil {
 				transfer = tc.transfer(r.clock.Now())
 			}
-			r.m.admitTransfer = func(softwareupdate.Peer) admissionTransfer {
+			r.m.admitTransfer = func(exchange.PeerAddress) admissionTransfer {
 				if transfer == nil {
 					return nil
 				}
 				return *transfer
 			}
 			var got outcome
-			r.m.disableTransfer = func(softwareupdate.Peer) error {
+			r.m.disableTransfer = func(exchange.PeerAddress) error {
 				got.cancels++
 				if tc.cancelFail {
 					return errors.New("simulated BDX cancel failure")
@@ -1149,8 +1150,8 @@ func TestManagerBDXCancelOfRemovedConsentsParity(t *testing.T) {
 			case "applying":
 				reportStatus(t, r, 1, mattercore.OTAUpdateApplying)
 			}
-			var disabled []softwareupdate.Peer
-			r.m.disableTransfer = func(p softwareupdate.Peer) error { disabled = append(disabled, p); return nil }
+			var disabled []exchange.PeerAddress
+			r.m.disableTransfer = func(p exchange.PeerAddress) error { disabled = append(disabled, p); return nil }
 			r.m.RemoveConsent(testPeer, 0)
 			if got := len(disabled) == 1 && disabled[0] == testPeer; got != tc.cancels || (!tc.cancels && len(disabled) != 0) {
 				t.Fatalf("disabled %v, want cancelled %v", disabled, tc.cancels)
@@ -1292,7 +1293,7 @@ func TestManagerConsentRequiredOverrideParity(t *testing.T) {
 		t.Parallel()
 		asked := 0
 		r := servingRig(t, func(c *Config) {
-			c.RequestConsent = func(context.Context, softwareupdate.Peer, softwareupdate.QueryImageRequest, softwareupdate.AvailableDetails) (softwareupdate.ConsentState, time.Duration) {
+			c.RequestConsent = func(context.Context, exchange.PeerAddress, provdef.QueryImageRequest, softwareupdate.AvailableDetails) (mattercore.OTAConsentState, time.Duration) {
 				asked++
 				return mattercore.OTAConsentGranted, 0
 			}
@@ -1320,14 +1321,14 @@ func TestManagerConsentRequiredOverrideParity(t *testing.T) {
 // for that read, as the registry read leaves it (review-a M1).
 func (r *managerRig) staleOnce(during func()) {
 	var used atomic.Bool
-	r.m.presenceOf = func() func(softwareupdate.Peer) bool {
+	r.m.presenceOf = func() func(exchange.PeerAddress) bool {
 		r.mu.Lock()
 		gone := r.gone
 		r.mu.Unlock()
 		if used.CompareAndSwap(false, true) {
 			during() // a nested read during it answers from its own, live snapshot
 		}
-		return func(p softwareupdate.Peer) bool { return p == testPeer && !gone }
+		return func(p exchange.PeerAddress) bool { return p == testPeer && !gone }
 	}
 }
 
@@ -1470,9 +1471,9 @@ func TestManagerProductCheckQueuesParity(t *testing.T) {
 func TestManagerForceRunsTheQueueFirstParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
-	other := softwareupdate.Peer{FabricIndex: 1, NodeID: 0x22}
+	other := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x22}
 	r.mu.Lock()
-	r.extra = map[softwareupdate.Peer]bool{other: true}
+	r.extra = map[exchange.PeerAddress]bool{other: true}
 	r.mu.Unlock()
 	if _, err := r.m.AddUpdateConsent(context.Background(), other, testTarget(2)); err != nil {
 		t.Fatal(err) // no announcements yet: it waits as queued

@@ -9,7 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/client/exchange"
 )
 
 // TestOTAHandoffReleasedOnlyWhenItsNodeDeletedReturned holds
@@ -21,8 +21,8 @@ func TestOTAHandoffReleasedOnlyWhenItsNodeDeletedReturned(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		c := &Controller{}
-		p := softwareupdate.Peer{FabricIndex: 1, NodeID: 1}
-		q := softwareupdate.Peer{FabricIndex: 1, NodeID: 2}
+		p := exchange.PeerAddress{FabricIndex: 1, NodeID: 1}
+		q := exchange.PeerAddress{FabricIndex: 1, NodeID: 2}
 		op := c.otaHandoffs.start(p)
 		oq := c.otaHandoffs.start(q)
 		// q's run reported p failed to the host, then returned.

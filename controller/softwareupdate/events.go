@@ -3,7 +3,12 @@
 
 package softwareupdate
 
-import "errors"
+import (
+	"errors"
+
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/cluster/core"
+)
 
 // UpdateEventKind is what an [UpdateEvent] reports.
 type UpdateEventKind uint8
@@ -132,7 +137,7 @@ var ErrUpdateCancelled = errors.New("softwareupdate: the update was cancelled")
 type UpdateEvent struct {
 	Kind UpdateEventKind
 	// Peer is the node; zero for an [UpdateCheckFinished] of every node.
-	Peer Peer
+	Peer exchange.PeerAddress
 	// Target is the update: the found version of UpdateAvailable, the
 	// consent's of UpdateConsentChanged, the queued entry's otherwise.
 	Target Target
@@ -147,7 +152,7 @@ type UpdateEvent struct {
 	Err error
 	// Status and Version are the status an UpdateStatus reports and the
 	// version of the attempt it belongs to.
-	Status  Status
+	Status  core.OTAUpdateStatus
 	Version uint32
 	// Transferred and Length, for UpdateTransferProgress, are the bytes
 	// the transfer sent and its length, nil while unknown — the values of

@@ -61,7 +61,7 @@ func (f *fakeTransfer) add(v uint64) {
 
 // withTransfer makes f the running transfer of testPeer.
 func (r *managerRig) withTransfer(f *fakeTransfer) {
-	r.m.bdxSession = func(p softwareupdate.Peer) bdxTransfer {
+	r.m.bdxSession = func(p exchange.PeerAddress) bdxTransfer {
 		if p == testPeer {
 			return f
 		}
@@ -80,7 +80,7 @@ func (r *managerRig) downloading(t *testing.T) {
 
 // attemptActiveAt is an attempt of testPeer with status whose last activity
 // is at.
-func attemptActiveAt(at time.Time, status softwareupdate.Status) *mattercore.OTAUpdateAttempt {
+func attemptActiveAt(at time.Time, status mattercore.OTAUpdateStatus) *mattercore.OTAUpdateAttempt {
 	set := mustNew(mattercore.NewOTAUpdateAttempts(mattercore.OTAUpdateAttemptsConfig{Clock: clocktest.New(at)}))
 	a := set.Begin(testOTAPeer)
 	set.SetStatus(a, status, 0)
@@ -103,7 +103,7 @@ func (r *managerRig) only(t *testing.T) softwareupdate.PendingUpdate {
 	return q[0]
 }
 
-func wantStatus(t *testing.T, u softwareupdate.PendingUpdate, status softwareupdate.PendingStatus, last softwareupdate.Status) {
+func wantStatus(t *testing.T, u softwareupdate.PendingUpdate, status softwareupdate.PendingStatus, last mattercore.OTAUpdateStatus) {
 	t.Helper()
 	if u.Status != status || u.LastProgressStatus == nil || *u.LastProgressStatus != last {
 		t.Fatalf("entry %+v, want %s with last status %v", u, status, last)

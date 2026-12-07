@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
@@ -74,7 +75,7 @@ func (m *Manager) bdxSessionStarted(s *bdx.ServerSession, scope string) {
 		return
 	}
 	sp := s.Peer()
-	p := softwareupdate.Peer{FabricIndex: sp.FabricIndex, NodeID: sp.NodeID}
+	p := exchange.PeerAddress{FabricIndex: sp.FabricIndex, NodeID: sp.NodeID}
 	// Both run on the session's goroutine or on the exchange's receive
 	// goroutine (bdx ServerSession.OnProgress) and must not block.
 	s.OnProgress(func(transferred uint64, _ *uint64) { m.transferProgress(p, s, transferred, false) })
@@ -96,7 +97,7 @@ func (m *Manager) bdxSessionStarted(s *bdx.ServerSession, scope string) {
 // runs but the entry lookup, the throttle check and emit's append to the
 // observers' queue, which takes their own lock and never blocks; the
 // session's length is read before.
-func (m *Manager) transferProgress(p softwareupdate.Peer, t bdxTransfer, transferred uint64, final bool) {
+func (m *Manager) transferProgress(p exchange.PeerAddress, t bdxTransfer, transferred uint64, final bool) {
 	if m.obs.count.Load() == 0 {
 		return
 	}

@@ -12,6 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
@@ -236,7 +237,7 @@ func TestObserveCheckFinished(t *testing.T) {
 			t.Fatal(err)
 		}
 		evs := l.await(t, 1)
-		if evs[0].Kind != softwareupdate.UpdateCheckFinished || len(evs[0].Updates) != 0 || evs[0].Err != nil || evs[0].Peer != (softwareupdate.Peer{}) {
+		if evs[0].Kind != softwareupdate.UpdateCheckFinished || len(evs[0].Updates) != 0 || evs[0].Err != nil || evs[0].Peer != (exchange.PeerAddress{}) {
 			t.Fatalf("event %+v", evs[0])
 		}
 	})
