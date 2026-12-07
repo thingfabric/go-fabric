@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	mstore "thingfabric.dev/go-fabric/store"
 )
 
 // TestAdminEntryClearsAnExtensionThatFailedToLoadA1 (R3-store-3001): a
@@ -30,7 +30,7 @@ func TestAdminEntryClearsAnExtensionThatFailedToLoadA1(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.getErr = nil
-	ac.NotifyAdminEntryInstalled(mstore.ACLEntry{FabricIndex: f, Privilege: mstore.PrivilegeAdminister, AuthMode: mstore.AuthModeCASE, Subjects: []uint64{0x1002}})
+	ac.NotifyAdminEntryInstalled(contract.ACLEntry{FabricIndex: f, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE, Subjects: []uint64{0x1002}})
 	if v := st.settings[key]; v != "" {
 		t.Errorf("after the new fabric's admin entry the setting still holds %q", v)
 	}

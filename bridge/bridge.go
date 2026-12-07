@@ -157,7 +157,8 @@
 //     GeneralCommissioning server lacks contract.GeneralCommissioningServer
 //     (its fail-safe and its CommissioningComplete could not close the
 //     PASE sessions), or when OperationalCredentials and AccessControl are
-//     both served and either lacks AdminEntrySource / AdminEntryReporter
+//     both served and either lacks contract.AdminEntrySource /
+//     contract.AdminEntryReporter
 //     (the Administer entry AddNOC installs would never be reported). A
 //     GeneralCommissioning server the snapshot puts on the root comes
 //     through it too: Start and a Reassemble refuse a root that serves one
@@ -2650,7 +2651,7 @@ func (b *Bridge) CommissioningWindow() *CommissioningWindow {
 // bridge is a no-op, and a server that holds another bridge's port is
 // refused with [contract.ErrCommissioningSessionsAttached]. With
 // OperationalCredentials and AccessControl both among servers, they must
-// implement [AdminEntrySource] and [AdminEntryReporter], which the bridge
+// implement [contract.AdminEntrySource] and [contract.AdminEntryReporter], which the bridge
 // connects so the Administer entry AddNOC installs is reported as an ACL
 // change — one registration of the bridge's, replaced by a later attach;
 // one that does not is an error too. On an error no server is published:

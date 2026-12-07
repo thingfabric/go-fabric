@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // bareGeneralCommissioning serves GeneralCommissioning without
@@ -67,7 +66,7 @@ func (g *ownGeneralCommissioning) AttachCommissioningSessions(s contract.Commiss
 }
 
 // bareOperationalCredentials serves OperationalCredentials without
-// [AdminEntrySource].
+// [contract.AdminEntrySource].
 type bareOperationalCredentials struct{ bareGeneralCommissioning }
 
 // MatterDescribe implements [contract.ClusterServer].
@@ -77,7 +76,7 @@ func (b bareOperationalCredentials) MatterDescribe() contract.ClusterDescription
 	return d
 }
 
-// bareAccessControl serves AccessControl with [AdminEntryReporter].
+// bareAccessControl serves AccessControl with [contract.AdminEntryReporter].
 type bareAccessControl struct{ bareGeneralCommissioning }
 
 // MatterDescribe implements [contract.ClusterServer].
@@ -87,22 +86,22 @@ func (b bareAccessControl) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-func (bareAccessControl) NotifyAdminEntryInstalled(store.ACLEntry) {}
+func (bareAccessControl) NotifyAdminEntryInstalled(contract.ACLEntry) {}
 
 // sourceOperationalCredentials serves OperationalCredentials with
-// [AdminEntrySource].
+// [contract.AdminEntrySource].
 type sourceOperationalCredentials struct {
 	bareOperationalCredentials
-	hook func(store.ACLEntry)
+	hook func(contract.ACLEntry)
 }
 
-func (o *sourceOperationalCredentials) OnAdminEntryInstalled(fn func(store.ACLEntry)) (stop func()) {
+func (o *sourceOperationalCredentials) OnAdminEntryInstalled(fn func(contract.ACLEntry)) (stop func()) {
 	o.hook = fn
 	return func() { o.hook = nil }
 }
 
 // reporterlessAccessControl serves AccessControl without
-// [AdminEntryReporter].
+// [contract.AdminEntryReporter].
 type reporterlessAccessControl struct{ bareGeneralCommissioning }
 
 // MatterDescribe implements [contract.ClusterServer].

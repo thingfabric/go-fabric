@@ -79,7 +79,7 @@ func TestDropFabricOwesAFailedClearOfAHeldExtension(t *testing.T) {
 		t.Parallel()
 		st, ac := heldExtensionStore(t)
 		failedDrop(t, st, ac)
-		ac.NotifyAdminEntryInstalled(mstore.ACLEntry{FabricIndex: 2, Privilege: mstore.PrivilegeAdminister, AuthMode: mstore.AuthModeCASE, Subjects: []uint64{1}})
+		ac.NotifyAdminEntryInstalled(contract.ACLEntry{FabricIndex: 2, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE, Subjects: []uint64{1}})
 		afterRestart(t, st)
 	})
 	t.Run("the new fabric's empty Extension write", func(t *testing.T) {
@@ -96,7 +96,7 @@ func TestDropFabricOwesAFailedClearOfAHeldExtension(t *testing.T) {
 		t.Parallel()
 		st, ac := heldExtensionStore(t)
 		failedDrop(t, st, ac)
-		ac.NotifyAdminEntryInstalled(mstore.ACLEntry{FabricIndex: 3, Privilege: mstore.PrivilegeAdminister, AuthMode: mstore.AuthModeCASE, Subjects: []uint64{1}})
+		ac.NotifyAdminEntryInstalled(contract.ACLEntry{FabricIndex: 3, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE, Subjects: []uint64{1}})
 		if v := st.settings[key]; v == "" {
 			t.Error("an admin entry of fabric 3 cleared fabric 2's setting")
 		}

@@ -90,7 +90,7 @@ type OperationalCredentials struct {
 	facadeOwedFabricEvent func(ctx context.Context, hooks, ack func(context.Context))
 	// adminEntryInstalled are the callbacks of the default Administer
 	// entry AddNOC installed ([OperationalCredentials.OnAdminEntryInstalled]).
-	adminEntryInstalled observe.Listeners[store.ACLEntry]
+	adminEntryInstalled observe.Listeners[contract.ACLEntry]
 
 	// pendingCSRSession is the session that issued the pending
 	// CSRRequest ([invokeSessionBinding]): set in handleCSRRequest,
@@ -261,12 +261,12 @@ func (o *OperationalCredentials) OnFabricLeaving(fn func(ctx context.Context, fa
 // entry AddNOC installed for CaseAdminSubject, and returns the function
 // that removes it — where the AccessControl cluster reports the change
 // ([AccessControl.NotifyAdminEntryInstalled]). The bridge registers one
-// when both servers are attached to the root (bridge.AdminEntrySource)
+// when both servers are attached to the root ([contract.AdminEntrySource])
 // and keeps it; a host's registration adds to it. The callbacks run
 // inline in AddNOC, after the entry is stored and before the fail-safe is
 // re-stamped, in registration order; a callback that panics is logged and
 // the next one still runs. A nil fn registers nothing; stop is idempotent.
-func (o *OperationalCredentials) OnAdminEntryInstalled(fn func(entry store.ACLEntry)) (stop func()) {
+func (o *OperationalCredentials) OnAdminEntryInstalled(fn func(entry contract.ACLEntry)) (stop func()) {
 	if fn == nil {
 		return func() {}
 	}
@@ -2495,7 +2495,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 		return NOCResponse{StatusCode: NOCStatusInvalidNOC, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode
 	}
 
-	o.adminEntryInstalled.Emit(o.logger(), observerPanic, "admin_entry_installed", defaultACL[0])
+	o.adminEntryInstalled.Emit(o.logger(), observerPanic, "admin_entry_installed", contractACLEntry(defaultACL[0]))
 
 	o.mu.Lock()
 	// The fail-safe context's subject: the row CommissioningComplete

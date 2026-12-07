@@ -134,7 +134,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		// A new fabric at index 2: its admin entry, then the node's drop.
 		st.fabrics = append(st.fabrics, 2)
 		st.acl[2] = []store.ACLEntry{dropAdmin(2)}
-		a.NotifyAdminEntryInstalled(dropAdmin(2))
+		a.NotifyAdminEntryInstalled(contractACLEntry(dropAdmin(2)))
 		if err := a.MatterDropFabric(ctx, 2); err != nil {
 			t.Fatal(err)
 		}

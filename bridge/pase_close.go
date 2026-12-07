@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // generalCommissioningClusterID is the GeneralCommissioning cluster.
@@ -168,31 +167,12 @@ func (b *Bridge) attachGeneralCommissioning(servers []contract.GeneralCommission
 	return nil
 }
 
-// AdminEntrySource is the capability of an OperationalCredentials server
-// the bridge wires on the root: AddNOC runs the registered callbacks with
-// the default Administer entry it installed for CaseAdminSubject. A
-// registration adds to the others and is removed only by its stop.
-type AdminEntrySource interface {
-	OnAdminEntryInstalled(fn func(entry store.ACLEntry)) (stop func())
-}
-
-// AdminEntryReporter is the capability of an AccessControl server the
-// bridge wires on the root: it reports the entry AddNOC installed as an
-// ACL change (DataVersion and AccessControlEntryChanged), as matter.js's
-// AccessControlServer does for the entry it adds on fabric creation, and
-// settles what the fabric index owes before the new fabric uses it.
-//
-// Both capabilities name store.ACLEntry, which package contract cannot
-// import, so they are the bridge's ports rather than contract's.
-type AdminEntryReporter interface {
-	NotifyAdminEntryInstalled(entry store.ACLEntry)
-}
-
 // rootAdminEntryLink finds the root's OperationalCredentials and
-// AccessControl through [AdminEntrySource] and [AdminEntryReporter] — the
-// root's servers or a host's own alike — and returns what connects them
-// ([AdminEntrySource.OnAdminEntryInstalled] with
-// [AdminEntryReporter.NotifyAdminEntryInstalled]) and returns the
+// AccessControl through [contract.AdminEntrySource] and
+// [contract.AdminEntryReporter] — the root's servers or a host's own
+// alike — and returns what connects them
+// ([contract.AdminEntrySource.OnAdminEntryInstalled] with
+// [contract.AdminEntryReporter.NotifyAdminEntryInstalled]) and returns the
 // registration's stop, wiring nothing itself.
 // It fails closed: with both clusters served, a server lacking its
 // capability is an error, because without the link the ACL change is
@@ -213,13 +193,13 @@ func rootAdminEntryLink(servers []contract.ClusterServer) (connect func() (stop 
 	if source == nil || reporter == nil {
 		return nil, nil
 	}
-	src, ok := source.(AdminEntrySource)
+	src, ok := source.(contract.AdminEntrySource)
 	if !ok {
-		return nil, fmt.Errorf("bridge: the root's OperationalCredentials server %T lacks bridge.AdminEntrySource: the Administer entry AddNOC installs would never be reported", source)
+		return nil, fmt.Errorf("bridge: the root's OperationalCredentials server %T lacks contract.AdminEntrySource: the Administer entry AddNOC installs would never be reported", source)
 	}
-	rep, ok := reporter.(AdminEntryReporter)
+	rep, ok := reporter.(contract.AdminEntryReporter)
 	if !ok {
-		return nil, fmt.Errorf("bridge: the root's AccessControl server %T lacks bridge.AdminEntryReporter: the Administer entry AddNOC installs would never be reported", reporter)
+		return nil, fmt.Errorf("bridge: the root's AccessControl server %T lacks contract.AdminEntryReporter: the Administer entry AddNOC installs would never be reported", reporter)
 	}
 	return func() func() { return src.OnAdminEntryInstalled(rep.NotifyAdminEntryInstalled) }, nil
 }

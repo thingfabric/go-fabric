@@ -1635,7 +1635,7 @@ func aclAdminFromContext(ctx context.Context) (adminNode *datatype.NodeID, admin
 // not read at construction (extLoadErr) is owed the same clear: a new
 // fabric at the index owns nothing stored there (review II,
 // R3-store-3001). A clear that fails again stays owed and is logged.
-func (a *AccessControl) NotifyAdminEntryInstalled(entry store.ACLEntry) {
+func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 	a.writeMu.Lock()
 	a.mu.Lock()
 	if a.extLoadErr[entry.FabricIndex] != nil {
@@ -1658,7 +1658,7 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry store.ACLEntry) {
 	if emitter == nil {
 		return
 	}
-	v := aclEntryStruct(entry)
+	v := aclEntryStruct(storeACLEntry(entry))
 	zero := uint16(0)
 	emitter.MatterEmitEvent(endpoint, accessControlClusterID, accessControlEventEntryChanged,
 		AccessControlEntryChangedEvent{
