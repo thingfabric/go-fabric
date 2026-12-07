@@ -58,7 +58,7 @@ func signal(fn func()) func(struct{}) {
 }
 
 // OnSessionAdded registers fn for every session the peer takes — the
-// peer's session set's added event (Peer.ts:68, :259-261, a BasicSet),
+// peer's session set's added event (Peer.ts:68, :264-266, a BasicSet),
 // which matter.js's node layer observes per peer (NetworkClient.ts:85-87
 // at db021da0).
 func (p *Peer) OnSessionAdded(fn func(s *exchange.Session)) (stop func()) {
