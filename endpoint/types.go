@@ -372,7 +372,11 @@ func (e *Endpoint) endpointState() *endpointState {
 	defer e.stateMu.Unlock()
 	if e.state == nil {
 		e.state = newEndpointState(nil) // not the registry's: the system clock
-		e.state.setIdentifyType(e.IdentifyType)
+		// A fresh state has no Identify server yet: its type is set, the
+		// server is built of it on its first request.
+		if e.IdentifyType <= identifydef.IdentifyTypeActuator {
+			e.state.identifyType = e.IdentifyType
+		}
 	}
 	return e.state
 }
