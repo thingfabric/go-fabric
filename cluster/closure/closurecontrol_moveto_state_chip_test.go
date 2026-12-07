@@ -38,7 +38,7 @@ func TestClosureControlMoveToMainStateChip(t *testing.T) {
 		{closuredef.MainStateSetupRequired, false},
 	} {
 		h := &recordingHandlers{}
-		s := closure.NewControlServer(h.config())
+		s := mustServer(closure.NewControl(h.config()))
 		s.SetMainState(c.state)
 		target := closuredef.TargetPositionMoveToFullyOpen
 		_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &target})

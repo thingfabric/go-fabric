@@ -31,7 +31,7 @@ var _ closuredef.StopObserver = (*observingMover)(nil)
 // reports counted.
 func stopServer(t *testing.T, m closuredef.Mover, state closuredef.MainStateEnum) (srv *closure.ControlServer, changes *int) {
 	t.Helper()
-	srv = closure.NewControlServer(closure.Config{Mover: m})
+	srv = mustServer(closure.NewControl(closure.ControlConfig{Mover: m}))
 	srv.SetMainState(state)
 	n, ok := any(srv).(contract.AttributeChangeNotifier)
 	if !ok {

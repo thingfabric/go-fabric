@@ -47,7 +47,7 @@ func closureMoveToPayload(t *testing.T, fields func(e *tlv.Encoder)) []byte {
 // advertised without Positioning.
 func TestClosureControlAdvertisesItsClusterIDAndFeatureMap(t *testing.T) {
 	t.Parallel()
-	srv := closure.NewControlServer((&recordingHandlers{}).config())
+	srv := mustServer(closure.NewControl((&recordingHandlers{}).config()))
 
 	if got := srv.MatterDescribe().ID; got != closuredef.ClusterID {
 		t.Errorf("description ID = 0x%04X, want 0x%04X", got, closuredef.ClusterID)
@@ -86,7 +86,7 @@ func TestClosureControlMoveToAcceptsEveryPayloadShape(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h := &recordingHandlers{}
-			srv := ready(closure.NewControlServer(h.config()))
+			srv := ready(mustServer(closure.NewControl(h.config())))
 			if _, err := invokeWire(context.Background(), srv, closuredef.CmdMoveTo, fields); err != nil {
 				t.Fatalf("MoveTo: %v", err)
 			}
@@ -134,7 +134,7 @@ func TestClosureControlMoveToRejectsAPayloadItCannotRead(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h := &recordingHandlers{}
-			srv := ready(closure.NewControlServer(h.config()))
+			srv := ready(mustServer(closure.NewControl(h.config())))
 			_, err := invokeWire(context.Background(), srv, closuredef.CmdMoveTo, fields)
 			if err == nil {
 				t.Fatal("MoveTo accepted a payload it cannot read")
@@ -160,7 +160,7 @@ func TestClosureControlMoveToRejectsAPayloadItCannotRead(t *testing.T) {
 func TestClosureControlMoveToTagMapCarriesLatchAndSpeed(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
-	srv := ready(closure.NewControlServer(h.config()))
+	srv := ready(mustServer(closure.NewControl(h.config())))
 
 	_, err := invokeWire(context.Background(), srv, closuredef.CmdMoveTo, map[uint8]any{
 		1: true,
@@ -180,7 +180,7 @@ func TestClosureControlMoveToTagMapCarriesLatchAndSpeed(t *testing.T) {
 // when nothing was wired to move it.
 func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 	t.Parallel()
-	srv := closure.NewControlServer(closure.Config{})
+	srv := mustServer(closure.NewControl(closure.ControlConfig{}))
 	pos := closuredef.TargetPositionMoveToFullyOpen
 
 	if _, err := srv.MatterInvoke(
@@ -215,7 +215,7 @@ func TestClosureControlStopReportsADeviceRefusal(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("drive is jammed")
 	h := &recordingHandlers{stopErr: sentinel}
-	srv := ready(closure.NewControlServer(h.config()))
+	srv := ready(mustServer(closure.NewControl(h.config())))
 	srv.SetMainState(closuredef.MainStateMoving) // Stop acts on a closure in motion only
 
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil)
@@ -235,7 +235,7 @@ func TestClosureControlStopReportsADeviceRefusal(t *testing.T) {
 func TestClosureControlUnknownCommandIsRefused(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
-	srv := ready(closure.NewControlServer(h.config()))
+	srv := ready(mustServer(closure.NewControl(h.config())))
 
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x7F, nil); err == nil {
 		t.Fatal("an unknown command reported success")

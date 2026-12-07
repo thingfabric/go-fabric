@@ -67,7 +67,7 @@ func (r *recordingThermoSink) recorded() []sinkCall {
 func newSinkHeatCool(sink thermo.Sink) *thermo.ThermostatServer {
 	cfg := thermo.DefaultThermostatConfig() // HEAT+COOL+AUTO, heat 2000, cool 2600, deadband 2.0 °C
 	cfg.Sink = sink
-	return thermo.NewThermostatServer(cfg)
+	return mustServer(thermo.NewThermostat(cfg))
 }
 
 func sinkStatus(t *testing.T, err error) im.StatusCode {
@@ -251,7 +251,7 @@ func TestUnchangedValueDoesNotCallTheSink(t *testing.T) {
 		InitialCoolingSetpoint:  2600,
 		Sink:                    coolSink,
 	}
-	cool := thermo.NewThermostatServer(cfg)
+	cool := mustServer(thermo.NewThermostat(cfg))
 	invokeSetpointRaiseLower(t, cool, tdef.SetpointRaiseLowerModeBoth, 1)
 	want := []sinkCall{{attrID: tdef.AttrOccupiedCoolingSetpoint, value: 2610}}
 	if got := coolSink.recorded(); !reflect.DeepEqual(got, want) {

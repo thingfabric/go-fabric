@@ -135,7 +135,7 @@ func decodeUintHex(t *testing.T, s string) uint64 {
 func newFullColorServer(t *testing.T) *light.ColorControlServer {
 	t.Helper()
 	mode := light.ColorModeEnhancedHueSaturation
-	srv, err := light.NewColorControl(light.ColorControlServerConfig{
+	srv, err := light.New(light.Config{
 		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
 			ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 500, InitialMireds: 250, InitialColorMode: &mode,

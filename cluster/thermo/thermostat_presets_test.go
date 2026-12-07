@@ -61,7 +61,7 @@ func mustNew(t *testing.T, cfg thermo.ThermostatConfig) *thermo.ThermostatServer
 	if cfg.Clock == nil {
 		cfg.Clock = clocktest.New(time.Unix(0, 0))
 	}
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,14 +319,14 @@ func TestPresetConfigurationRefused(t *testing.T) {
 	} {
 		cfg := thermostatConfig(5, nil)
 		edit(&cfg)
-		if _, err := thermo.New(cfg); !errors.Is(err, thermo.ErrPresets) {
+		if _, err := thermo.NewThermostat(cfg); !errors.Is(err, thermo.ErrPresets) {
 			t.Errorf("%s: New error %v, want ErrPresets", name, err)
 		}
 	}
 	negative := int8(-1)
 	cfg := thermo.DefaultThermostatConfig()
 	cfg.MinSetpointDeadBand = &negative
-	if _, err := thermo.New(cfg); !errors.Is(err, thermo.ErrSetpoints) {
+	if _, err := thermo.NewThermostat(cfg); !errors.Is(err, thermo.ErrSetpoints) {
 		t.Errorf("negative deadband: New error %v, want ErrSetpoints", err)
 	}
 }

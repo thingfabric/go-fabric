@@ -63,7 +63,7 @@ type nodeLightOptions struct {
 	options uint8
 	// color, when set, adds the ColorControl server of a colour
 	// temperature light; its OnOff and Clock are filled in.
-	color *light.ColorControlServerConfig
+	color *light.Config
 	// clock, when set, paces the LevelControl server instead of the
 	// site's clock — a test that counts the server's own timers.
 	clock clock.Clock
@@ -98,7 +98,7 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 	if o.color != nil {
 		cfg := *o.color
 		cfg.OnOff, cfg.Clock = l.lamp, site.Clock()
-		color, err := light.NewColorControl(cfg)
+		color, err := light.New(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}

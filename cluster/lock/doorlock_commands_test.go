@@ -21,7 +21,7 @@ import (
 // reaches it ([wireInvoke]: the request gate, then the server; the
 // matter.js sources each case mirrors are cited on the server's code).
 
-func newLocal(t *testing.T, edit func(*lock.DoorLockConfig)) (*lock.DoorLockServer, *fakeEventEmitter) {
+func newLocal(t *testing.T, edit func(*lock.Config)) (*lock.DoorLockServer, *fakeEventEmitter) {
 	t.Helper()
 	cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 	cfg.Features |= lockdef.FeatureDoorPositionSensor
@@ -156,7 +156,7 @@ func TestUserCommandStatuses(t *testing.T) {
 
 func TestCredentialCommandStatuses(t *testing.T) {
 	t.Parallel()
-	srv, _ := newLocal(t, func(c *lock.DoorLockConfig) {
+	srv, _ := newLocal(t, func(c *lock.Config) {
 		c.Features |= lockdef.FeatureRfidCredential
 		c.NumberOfRfidUsersSupported, c.MinRfidCodeLength, c.MaxRfidCodeLength = 4, 2, 8
 	})

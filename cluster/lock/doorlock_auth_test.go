@@ -140,7 +140,7 @@ func TestRecordsPersistEncrypted(t *testing.T) {
 // served Unbolting without UnlockWithTimeout).
 func TestEmptySelectionIsNone(t *testing.T) {
 	t.Parallel()
-	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Source: &stubSourceFull{}})
+	srv := mustServer(lock.New(lock.Config{Source: &stubSourceFull{}}))
 	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0", fm)
 	}
@@ -169,7 +169,7 @@ func (stubSourceFull) LockInvoke(context.Context, datatype.CommandID) error { re
 // matter.js's base fixture carries no COTA either (DoorLockServerTest.ts:62).
 func TestLockCommandPinIsCheckedWithoutCOTA(t *testing.T) {
 	t.Parallel()
-	f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) { c.Features &^= lockdef.FeatureCredentialOverTheAirAccess },
+	f := setUpScheduledLock(t, func(c *lock.Config) { c.Features &^= lockdef.FeatureCredentialOverTheAirAccess },
 		scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 
 	f.markEvents()

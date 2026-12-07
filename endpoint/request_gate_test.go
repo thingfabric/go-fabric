@@ -82,7 +82,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		return srv
 	}
 	thermostat := func() contract.ClusterServer {
-		return newOr(thermo.New(thermo.ThermostatConfig{Features: thermo.ThermostatFeatureHEAT}))
+		return newOr(thermo.NewThermostat(thermo.ThermostatConfig{Features: thermo.ThermostatFeatureHEAT}))
 	}
 	covering := func() contract.ClusterServer {
 		return newOr(cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)}))
@@ -95,7 +95,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		return newOr(levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting, CurrentLevel: &lvl}))
 	}
 	color := func() contract.ClusterServer {
-		return newOr(cclight.NewColorControl(cclight.ColorControlServerConfig{Features: ccdef.FeatureHueSaturation}))
+		return newOr(cclight.New(cclight.Config{Features: ccdef.FeatureHueSaturation}))
 	}
 	icd := func() contract.ClusterServer {
 		return newOr(mattercore.NewICDManagement(mattercore.ICDManagementConfig{}))

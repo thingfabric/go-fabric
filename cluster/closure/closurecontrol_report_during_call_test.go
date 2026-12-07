@@ -83,7 +83,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			newServer := func(t *testing.T, features uint32) (*closure.ControlServer, *reportingMover) {
 				t.Helper()
 				m := &reportingMover{async: async}
-				srv, err := closure.New(closure.Config{FeatureMap: uint32(closuredef.FeaturePositioning) | features, Mover: m})
+				srv, err := closure.NewControl(closure.ControlConfig{FeatureMap: uint32(closuredef.FeaturePositioning) | features, Mover: m})
 				if err != nil {
 					t.Fatal(err)
 				}

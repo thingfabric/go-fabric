@@ -5,7 +5,7 @@
 // at db91886c and the fabrictest scaffolding the three Schedules ports
 // share. matter.js serves MatterScheduleConfiguration without a forward
 // gate since #5044, and the device layer without an extension since the
-// lift to db91886c; thermo.New never had a gate.
+// lift to db91886c; thermo.NewThermostat never had a gate.
 package thermo_test
 
 import (
@@ -170,7 +170,7 @@ func heatingOnlySchedulesConfig(presets []tdef.PresetStruct) thermo.ThermostatCo
 // MockServerNode of the local-write and configuration ports.
 func newSchedulesServer(t *testing.T, cfg thermo.ThermostatConfig) *thermo.ThermostatServer {
 	t.Helper()
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

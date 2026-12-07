@@ -77,21 +77,21 @@ func newSensitivityServer() *boolcfg.Server {
 }
 
 func newHeatOnlyServer() *thermo.ThermostatServer {
-	return thermo.NewThermostatServer(thermo.ThermostatConfig{
+	return mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
 		Features:                thermo.ThermostatFeatureHEAT,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		InitialHeatingSetpoint:  2000,
-	})
+	}))
 }
 
 func newCoolOnlyServer() *thermo.ThermostatServer {
-	return thermo.NewThermostatServer(thermo.ThermostatConfig{
+	return mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
 		Features:                thermo.ThermostatFeatureCOOL,
 		AbsMinCoolSetpointLimit: 1600,
 		AbsMaxCoolSetpointLimit: 3200,
 		InitialCoolingSetpoint:  2600,
-	})
+	}))
 }
 
 // refusingThermostatSink is a Thermostat host that refuses every change,
@@ -114,7 +114,7 @@ func (refusingThermostatSink) SetTemperatureSetpointHold(context.Context, uint8)
 func newRefusingThermostatServer() *thermo.ThermostatServer {
 	cfg := thermo.DefaultThermostatConfig()
 	cfg.Sink = refusingThermostatSink{}
-	return thermo.NewThermostatServer(cfg)
+	return mustServer(thermo.NewThermostat(cfg))
 }
 
 // refusingMover is a WindowCovering host whose device refuses every
@@ -128,11 +128,11 @@ func (refusingMover) GoTo(context.Context, *uint16, *uint16) error {
 func (refusingMover) Stop(context.Context) error { return errors.New("device refused") }
 
 func newWindowCoveringServer() *cover.WindowCoveringServer {
-	return cover.NewWindowCoveringServer(cover.Config{
+	return mustServer(cover.New(cover.Config{
 		Type:           0,
 		EndProductType: 0,
 		FeatureMap:     0x05, // LF (bit 0) + PA_LF (bit 2)
-	})
+	}))
 }
 
 // smokeAlarmSource is a SmokeCoAlarm host that accepts every sensitivity
@@ -746,7 +746,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
-				return cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0x05, Mover: refusingMover{}})
+				return mustServer(cover.New(cover.Config{FeatureMap: 0x05, Mover: refusingMover{}}))
 			},
 			cmdID:      wcdef.CmdUpOrOpen,
 			wantStatus: im.StatusFailure,

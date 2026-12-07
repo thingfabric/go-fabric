@@ -23,7 +23,7 @@ func TestDefaultOpenDurationUnchangedIsNoOp(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	host := fullyObservedHost()
-	srv := valve.NewServer(valve.Config{Source: host})
+	srv := mustServer(valve.New(valve.Config{Source: host}))
 	version := srv.MatterDataVersion()
 	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(300)); err != nil {
 		t.Fatal(err)

@@ -82,9 +82,9 @@ const bothLatchModes = closuredef.LatchControlModesRemoteLatching | closuredef.L
 
 func newFeatured(t *testing.T, fm uint32, m *fullMover) *closure.ControlServer {
 	t.Helper()
-	s, err := closure.New(closure.Config{FeatureMap: fm, Mover: m})
+	s, err := closure.NewControl(closure.ControlConfig{FeatureMap: fm, Mover: m})
 	if err != nil {
-		t.Fatalf("New(0x%X): %v", fm, err)
+		t.Fatalf("NewControl(0x%X): %v", fm, err)
 	}
 	return ready(s)
 }
@@ -117,15 +117,15 @@ func TestClosureControlCapabilityRefusalNamesTheInterface(t *testing.T) {
 		fPS | fSP: "closurecontrol.SpeedMover",
 		fPS | fCL: "closurecontrol.Calibrator",
 	} {
-		_, err := closure.New(closure.Config{FeatureMap: fm, Mover: &recordingHandlers{}})
+		_, err := closure.NewControl(closure.ControlConfig{FeatureMap: fm, Mover: &recordingHandlers{}})
 		if !errors.Is(err, closure.ErrFeatureMap) || !strings.Contains(err.Error(), iface) {
 			t.Errorf("FeatureMap 0x%X on a plain Mover: %v, want ErrFeatureMap naming %s", fm, err, iface)
 		}
 	}
-	if _, err := closure.New(closure.Config{FeatureMap: fPS | fSP | fIS, Mover: &fullMover{}}); err == nil {
+	if _, err := closure.NewControl(closure.ControlConfig{FeatureMap: fPS | fSP | fIS, Mover: &fullMover{}}); err == nil {
 		t.Error("Speed with Instantaneous accepted, want the conformance refusal")
 	}
-	s, err := closure.New(closure.Config{FeatureMap: fPS | fLT | fSP | fCL, Mover: &fullMover{}})
+	s, err := closure.NewControl(closure.ControlConfig{FeatureMap: fPS | fLT | fSP | fCL, Mover: &fullMover{}})
 	if err != nil || s.FeatureMap() != fPS|fLT|fSP|fCL {
 		t.Fatalf("PS|LT|SP|CL on a full mover: %v, FeatureMap %v", err, s)
 	}
@@ -186,7 +186,7 @@ func TestClosureControlHandleCalibrateChip(t *testing.T) {
 	}
 	// SetupRequired is a starting state too (chip :655).
 	sr := &fullMover{}
-	s2, _ := closure.New(closure.Config{FeatureMap: fPS | fCL, Mover: sr})
+	s2, _ := closure.NewControl(closure.ControlConfig{FeatureMap: fPS | fCL, Mover: sr})
 	if got := invokeStatus(t, s2, closuredef.CmdCalibrate, nil); got != im.StatusSuccess {
 		t.Errorf("Calibrate in SetupRequired = %v", got)
 	}

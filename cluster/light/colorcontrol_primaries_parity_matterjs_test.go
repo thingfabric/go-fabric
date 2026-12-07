@@ -26,12 +26,12 @@ import (
 // does (BD-chip-ColorControl-NumberOfPrimaries).
 func TestParityMatterJS_ColorControlPrimaries(t *testing.T) {
 	t.Parallel()
-	cfg := light.DefaultColorControlServerConfig()
+	cfg := light.DefaultConfig()
 	cfg.Features = ccdef.FeatureXy | ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorTemperature
 	cfg.Primaries = []light.Chromaticity{{X: 100}}
-	srv, err := light.NewColorControl(cfg)
+	srv, err := light.New(cfg)
 	if err != nil {
-		t.Fatalf("NewColorControl: %v", err)
+		t.Fatalf("New: %v", err)
 	}
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrPrimary1X); !ok || v != uint16(100) {
 		t.Errorf("Primary1X = %v (%v), want 100", v, ok)
@@ -54,13 +54,13 @@ func TestParityMatterJS_ColorControlPrimaries(t *testing.T) {
 func TestColorControlPrimaries(t *testing.T) {
 	t.Parallel()
 	intensity := uint8(200)
-	cfg := light.DefaultColorControlServerConfig()
+	cfg := light.DefaultConfig()
 	cfg.Primaries = []light.Chromaticity{{X: 45000, Y: 19000, Intensity: &intensity}, {X: 11000, Y: 48000}}
 	cfg.WhitePoint = &light.CIEPoint{X: 20542, Y: 21562}
 	cfg.ColorPointR = &light.Chromaticity{X: 45000, Y: 19000}
-	srv, err := light.NewColorControl(cfg)
+	srv, err := light.New(cfg)
 	if err != nil {
-		t.Fatalf("NewColorControl: %v", err)
+		t.Fatalf("New: %v", err)
 	}
 	for id, want := range map[datatype.AttributeID]any{
 		ccdef.AttrNumberOfPrimaries: uint8(2),
@@ -101,14 +101,14 @@ func TestColorControlPrimaries(t *testing.T) {
 		t.Errorf("setting Primary1X to another value: %v, want ErrNotHeld", err)
 	}
 
-	tooMany := light.DefaultColorControlServerConfig()
+	tooMany := light.DefaultConfig()
 	tooMany.Primaries = make([]light.Chromaticity, 7)
-	if _, err := light.NewColorControl(tooMany); err == nil {
+	if _, err := light.New(tooMany); err == nil {
 		t.Error("seven primaries accepted")
 	}
-	outOfRange := light.DefaultColorControlServerConfig()
+	outOfRange := light.DefaultConfig()
 	outOfRange.WhitePoint = &light.CIEPoint{X: 0xFF00}
-	if _, err := light.NewColorControl(outOfRange); err == nil {
+	if _, err := light.New(outOfRange); err == nil {
 		t.Error("a white point beyond 0xFEFF accepted")
 	}
 }

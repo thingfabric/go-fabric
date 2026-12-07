@@ -129,7 +129,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 	})
 
 	t.Run("correctly specifies Thermostat-specific value in defaults", func(t *testing.T) {
-		srv, err := thermo.New(thermo.DefaultThermostatConfig())
+		srv, err := thermo.NewThermostat(thermo.DefaultThermostatConfig())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -191,7 +191,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		})
 
 		t.Run("fails startup with the violated condition when the absolute limits leave no room for the deadband", func(t *testing.T) {
-			_, err := thermo.New(autoThermo(false, func(c *thermo.ThermostatConfig) {
+			_, err := thermo.NewThermostat(autoThermo(false, func(c *thermo.ThermostatConfig) {
 				c.AbsMinHeatSetpointLimit, c.AbsMaxCoolSetpointLimit = 2900, 3000
 				c.InitialHeatingSetpoint, c.InitialCoolingSetpoint = 2900, 3000
 			}))
@@ -225,7 +225,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		})
 
 		t.Run("fails startup with an ImplementationError for unordered absolute limits", func(t *testing.T) {
-			_, err := thermo.New(autoThermo(true, func(c *thermo.ThermostatConfig) {
+			_, err := thermo.NewThermostat(autoThermo(true, func(c *thermo.ThermostatConfig) {
 				c.AbsMinHeatSetpointLimit, c.AbsMaxHeatSetpointLimit = 2500, 2000
 			}))
 			if !errors.Is(err, thermo.ErrSetpoints) {

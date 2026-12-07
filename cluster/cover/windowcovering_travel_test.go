@@ -26,7 +26,7 @@ func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const step = 950 * time.Millisecond
-		s := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step})
+		s := mustServer(cover.New(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
 		var mu sync.Mutex
 		var reported [][]datatype.AttributeID
 		s.OnAttributeChange(func(change contract.Change) {
@@ -104,7 +104,7 @@ func TestTravelFromAPositionTheHostMadeUnknown(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const step = 950 * time.Millisecond
-		srv := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step})
+		srv := mustServer(cover.New(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
 		typed := wcdef.Wrap(srv)
 		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil); err != nil {

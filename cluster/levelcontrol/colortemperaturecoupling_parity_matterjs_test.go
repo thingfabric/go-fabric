@@ -68,7 +68,7 @@ const coupleOption = levelcontrol.OptionCoupleColorTempToLevel
 func coupledColorLight(t *testing.T, options uint8) *nodeLight {
 	t.Helper()
 	ct := light.ColorModeColorTemperature
-	return newNodeLight(t, nodeLightOptions{level: 254, on: true, options: options, color: &light.ColorControlServerConfig{
+	return newNodeLight(t, nodeLightOptions{level: 254, on: true, options: options, color: &light.Config{
 		Features:  ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 370, InitialMireds: miredsUncoupled,
 		CoupleColorTempToLevelMinMireds: miredsAtMaxLevel,

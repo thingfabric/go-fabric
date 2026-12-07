@@ -87,7 +87,7 @@ func (c *suggestClock) epoch() uint32 { v, _ := c.matterTime(); return v }
 // suggestClock, as a node attaches its own.
 func newTSUGGEST(t *testing.T, cfg thermo.ThermostatConfig) *thermo.ThermostatServer {
 	t.Helper()
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1193,7 +1193,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 
 		t.Run("refuses to start with fewer than 5", func(t *testing.T) {
 			cfg := suggestionsConfig(newSuggestClock(), func(cfg *thermo.ThermostatConfig) { cfg.MaxThermostatSuggestions = 4 })
-			if _, err := thermo.New(cfg); err == nil {
+			if _, err := thermo.NewThermostat(cfg); err == nil {
 				t.Error("New accepted MaxThermostatSuggestions 4")
 			}
 		})

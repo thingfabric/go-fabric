@@ -156,7 +156,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 				cfg.Clock = site.Clock()
 				cfg.PresetStore = store.NewThermostatPresetStore(n.Store(), "thermostat")
 				var err error
-				if srv, err = thermo.New(cfg); err != nil {
+				if srv, err = thermo.NewThermostat(cfg); err != nil {
 					return err
 				}
 				return n.Aggregator().Add(context.Background(), thermostatEndpoint(srv))

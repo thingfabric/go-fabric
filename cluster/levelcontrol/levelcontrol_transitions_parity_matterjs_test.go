@@ -665,7 +665,7 @@ func TestExecuteIfOff(t *testing.T) {
 // transition couples.
 func TestColorTemperatureCoupling(t *testing.T) {
 	newCT := func() *light.ColorControlServer {
-		return light.NewColorControlServer(light.ColorControlServerConfig{MinMireds: 153, MaxMireds: 370, InitialMireds: 300})
+		return mustServer(light.New(light.Config{MinMireds: 153, MaxMireds: 370, InitialMireds: 300}))
 	}
 	mireds := func(t *testing.T, ct *light.ColorControlServer) uint16 {
 		t.Helper()

@@ -41,7 +41,7 @@ func (a *failingAuth) SaveDoorLockAuth(ctx context.Context, key string, d store.
 // door stays disabled, and the auto-relock locks the door again.
 func TestUnlockWhoseRecordsAreNotSavedKeepsThePhysicalOutcome(t *testing.T) {
 	auth := &failingAuth{memoryAuth: newMemoryAuth()}
-	f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) {
+	f := setUpScheduledLock(t, func(c *lock.Config) {
 		autoRelockTime(5)(c)
 		c.Auth, c.AuthKey = auth, "lock"
 	}, scheduledUser(lockdef.UserTypeDisposableUser, nil))
@@ -73,7 +73,7 @@ func TestUnlockWhoseRecordsAreNotSavedKeepsThePhysicalOutcome(t *testing.T) {
 // DisposableUser, and a restart cannot enable it again.
 func TestRecordsNotSavedAreSavedByTheNextCommit(t *testing.T) {
 	auth := &failingAuth{memoryAuth: newMemoryAuth()}
-	f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) {
+	f := setUpScheduledLock(t, func(c *lock.Config) {
 		c.Auth, c.AuthKey = auth, "lock"
 	}, scheduledUser(lockdef.UserTypeDisposableUser, nil))
 	auth.mu.Lock()

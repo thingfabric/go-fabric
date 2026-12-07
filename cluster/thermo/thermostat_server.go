@@ -98,7 +98,7 @@ const servedFeatures = ThermostatFeatureHEAT | ThermostatFeatureCOOL | Thermosta
 var ErrFeatures = errors.New("thermo: feature selection not served")
 
 // ErrSetpoints reports a ThermostatConfig whose setpoint limits and
-// initial setpoints violate the setpoint rules in a way [New] cannot
+// initial setpoints violate the setpoint rules in a way [NewThermostat] cannot
 // repair — an absolute minimum above its maximum, or an AUTO deadband the
 // absolute limits leave no room for.
 var ErrSetpoints = errors.New("thermo: setpoint configuration cannot be fixed")
@@ -142,7 +142,7 @@ type ThermostatConfig struct {
 	// ThermostatFeature* constants: HEAT, COOL or both (matter.js's
 	// "AUTO, O.a+" — at least one), optionally AUTO (cleared without
 	// HEAT+COOL), LTNE, OCC, PRES, MSCH, TEVT and TSUGGEST (TSUGGEST with
-	// PRES). [New] refuses any other selection — Setback and
+	// PRES). [NewThermostat] refuses any other selection — Setback and
 	// ScheduleConfiguration — with [ErrFeatures].
 	Features uint32
 	// AbsMinHeatSetpointLimit is the absolute minimum heating setpoint
@@ -166,7 +166,7 @@ type ThermostatConfig struct {
 	// MinHeatSetpointLimit, MaxHeatSetpointLimit, MinCoolSetpointLimit and
 	// MaxCoolSetpointLimit are the initial user setpoint limits; nil takes
 	// the absolute limit (matter.js #userLimit: an unset user limit is its
-	// absolute bound, ThermostatServer.ts:1379-1383 at b25ed960). [New] reconciles them
+	// absolute bound, ThermostatServer.ts:1379-1383 at b25ed960). [NewThermostat] reconciles them
 	// with the rest.
 	MinHeatSetpointLimit, MaxHeatSetpointLimit *int16
 	MinCoolSetpointLimit, MaxCoolSetpointLimit *int16
@@ -254,7 +254,7 @@ type ThermostatConfig struct {
 	// LocalTemperatureChangeThreshold is the smallest change of
 	// LocalTemperature, in 0.01 °C as LocalTemperature, that the
 	// LocalTemperatureChange event reports; nil is the default, 50
-	// (0.5 °C). With the event (TEVT without LTNE) [New] refuses a value
+	// (0.5 °C). With the event (TEVT without LTNE) [NewThermostat] refuses a value
 	// of 0 or below; [ThermostatServer.SetLocalTemperatureChangeThreshold]
 	// changes it later.
 	LocalTemperatureChangeThreshold *int16
@@ -520,7 +520,7 @@ func resolveFeatures(features uint32) (uint32, error) {
 // run from #setupValidations at :582-583, after the deadband is captured
 // at :154-164); here the deadband is [ThermostatConfig.MinSetpointDeadBand]
 // (the default without it), set before the reconcile.
-func New(cfg ThermostatConfig) (*ThermostatServer, error) {
+func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 	features, err := resolveFeatures(cfg.Features)
 	if err != nil {
 		return nil, err
@@ -712,17 +712,6 @@ func (s *ThermostatServer) initOptional(cfg ThermostatConfig) error {
 		s.runningState = *r
 	}
 	return nil
-}
-
-// NewThermostatServer constructs the cluster as [New] does; it panics on a
-// selection or setpoint configuration [New] refuses — a wiring error, not
-// a runtime condition.
-func NewThermostatServer(cfg ThermostatConfig) *ThermostatServer {
-	s, err := New(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
 }
 
 // servedOptional lists the optional attributes the server serves for a

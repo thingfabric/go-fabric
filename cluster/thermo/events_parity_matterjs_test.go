@@ -741,7 +741,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 		t.Run("refuses to start with a threshold that is not greater than 0", func(t *testing.T) {
 			t.Parallel()
 			for _, threshold := range []int16{0, -1} {
-				_, err := thermo.New(basicConfig(func(cfg *thermo.ThermostatConfig) { cfg.LocalTemperatureChangeThreshold = &threshold }))
+				_, err := thermo.NewThermostat(basicConfig(func(cfg *thermo.ThermostatConfig) { cfg.LocalTemperatureChangeThreshold = &threshold }))
 				if err == nil || !strings.Contains(err.Error(), "is "+strconv.Itoa(int(threshold))+" but must be a finite number greater than 0") {
 					t.Errorf("threshold %d: %v, want the refusal", threshold, err)
 				}

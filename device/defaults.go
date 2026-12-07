@@ -315,7 +315,7 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 }
 
 // newColorControlServer is the module's ColorControl server
-// ([light.NewColorControl]), gated on the endpoint's OnOff for the
+// ([light.New]), gated on the endpoint's OnOff for the
 // ExecuteIfOff option (ColorControlServer.ts #optionsAllowExecution). Its
 // commands apply their target at once, matter.js's default
 // (managedTransitionTimeHandling false). Bridged as onoff.Config and
@@ -324,7 +324,7 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // StartUpColorTemperatureMireds (ColorControlServer.ts:378-381 at
 // db91886c, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := light.ColorControlServerConfig{Features: ccdef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
+	cfg := light.Config{Features: ccdef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
 	if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 		cfg.OnOff = onOffOf(srv)
 	}
@@ -332,7 +332,7 @@ func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	if err := colorPointsFrom(&cfg, b.initial); err != nil {
 		return nil, err
 	}
-	srv, err := light.NewColorControl(cfg)
+	srv, err := light.New(cfg)
 	if errors.Is(err, light.ErrColorFeatures) {
 		return nil, notServed(err)
 	}
@@ -354,7 +354,7 @@ func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // Initial states — the physical colour-temperature range, the coupling
 // floor, the colour the light starts with and its mode — into cfg, whose
 // fields name them otherwise.
-func colorConfigFrom(cfg *light.ColorControlServerConfig, initial map[datatype.AttributeID]any) {
+func colorConfigFrom(cfg *light.Config, initial map[datatype.AttributeID]any) {
 	for id, dst := range map[datatype.AttributeID]*uint16{
 		ccdef.AttrColorTempPhysicalMinMireds: &cfg.MinMireds, ccdef.AttrColorTempPhysicalMaxMireds: &cfg.MaxMireds,
 		ccdef.AttrColorTemperatureMireds: &cfg.InitialMireds, ccdef.AttrCoupleColorTempToLevelMinMireds: &cfg.CoupleColorTempToLevelMinMireds,
@@ -386,7 +386,7 @@ func colorConfigFrom(cfg *light.ColorControlServerConfig, initial map[datatype.A
 // Intensity null unless stated; the primaries are numbered without a gap,
 // so NumberOfPrimaries counts exactly the PrimaryN the server lists. The
 // white point and the colour points follow the same rule.
-func colorPointsFrom(cfg *light.ColorControlServerConfig, initial map[datatype.AttributeID]any) error {
+func colorPointsFrom(cfg *light.Config, initial map[datatype.AttributeID]any) error {
 	primaries := [][3]datatype.AttributeID{
 		{ccdef.AttrPrimary1X, ccdef.AttrPrimary1Y, ccdef.AttrPrimary1Intensity},
 		{ccdef.AttrPrimary2X, ccdef.AttrPrimary2Y, ccdef.AttrPrimary2Intensity},
@@ -479,7 +479,7 @@ func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
 // TestWindowCoveringServer.ts).
 const coverMoveStep = 950 * time.Millisecond
 
-// newThermostatServer is the module's Thermostat server ([thermo.New]),
+// newThermostatServer is the module's Thermostat server ([thermo.NewThermostat]),
 // at its default limits and setpoints; a declared Sink
 // (thermostatdef.Declare) is told every change it admits. An Initial that
 // sets TemperatureSetpointHold or ThermostatRunningState serves it
@@ -529,7 +529,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 			delete(b.initial, id)
 		}
 	}
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if errors.Is(err, thermo.ErrFeatures) {
 		return nil, notServed(err)
 	}
@@ -542,7 +542,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 // matter.js's DoorLockServer, whose default handleLockOperation moves
 // nothing. An empty selection is none, as matter.js's.
 func newDoorLockServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := lock.DoorLockConfig{Features: doorlockdef.Feature(b.opts.Features), Clock: b.clock}
+	cfg := lock.Config{Features: doorlockdef.Feature(b.opts.Features), Clock: b.clock}
 	if d, ok := b.ports.(doorlockdef.Declare); ok {
 		if d.StateSource != nil {
 			cfg.Source = d.StateSource

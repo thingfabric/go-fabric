@@ -196,13 +196,13 @@ func newServiceAreaServer(b defaultBuild) (contract.ClusterServer, error) {
 }
 
 // newClosureControlServer is the module's ClosureControl server
-// ([closure.New]) on the declared Mover.
+// ([closure.NewControl]) on the declared Mover.
 func newClosureControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	d, _ := b.ports.(ccldef.Declare)
 	if d.Mover == nil {
 		return nil, notServed(fmt.Errorf("closurecontrol: %w", errNoPort))
 	}
-	srv, err := closure.New(closure.Config{FeatureMap: b.opts.Features, Mover: d.Mover})
+	srv, err := closure.NewControl(closure.ControlConfig{FeatureMap: b.opts.Features, Mover: d.Mover})
 	if errors.Is(err, closure.ErrFeatureMap) {
 		return nil, notServed(err)
 	}

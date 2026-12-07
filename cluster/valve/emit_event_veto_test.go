@@ -21,7 +21,7 @@ import (
 // server its emitter and endpoint, then emits there.
 func TestEmitEventOnTheMountedEndpoint(t *testing.T) {
 	t.Parallel()
-	srv := valve.NewServer(valve.Config{Source: fullyObservedHost(), Events: []datatype.EventID{valvedef.EventValveFault}})
+	srv := mustServer(valve.New(valve.Config{Source: fullyObservedHost(), Events: []datatype.EventID{valvedef.EventValveFault}}))
 	if err := srv.EmitEvent(valvedef.EventValveFault, valvedef.ValveFaultEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Fatalf("EmitEvent before mounting: %v, want ErrNotMounted", err)
 	}
@@ -41,7 +41,7 @@ func TestEmitEventOnTheMountedEndpoint(t *testing.T) {
 func TestDefaultOpenLevelVetoHearsAChangeOnly(t *testing.T) {
 	t.Parallel()
 	host := newLevelHost()
-	srv := valve.NewServer(valve.Config{Source: host, Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}})
+	srv := mustServer(valve.New(valve.Config{Source: host, Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}}))
 	refusal := errors.New("no")
 	calls := 0
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return refusal })

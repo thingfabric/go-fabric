@@ -56,7 +56,7 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			hs := ColorModeHueSaturation
-			s, err := NewColorControl(ColorControlServerConfig{
+			s, err := New(Config{
 				Features:         ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop | ccdef.FeatureXy,
 				InitialColorMode: &hs,
 			})
@@ -90,7 +90,7 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 	fc := clocktest.New(time.Unix(1000, 0))
 	hs := ColorModeHueSaturation
-	s, err := NewColorControl(ColorControlServerConfig{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
+	s, err := New(Config{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 // step of a running transition may have moved since.
 func TestHueTransitionRateFromTheEngineRead(t *testing.T) {
 	hs := ColorModeHueSaturation
-	s, err := NewColorControl(ColorControlServerConfig{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs})
+	s, err := New(Config{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs})
 	if err != nil {
 		t.Fatal(err)
 	}

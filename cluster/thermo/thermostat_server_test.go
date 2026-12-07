@@ -15,7 +15,7 @@ import (
 )
 
 func newHeatCool() *thermo.ThermostatServer {
-	return thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
+	return mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
 }
 
 func newHeatOnly() *thermo.ThermostatServer {
@@ -25,7 +25,7 @@ func newHeatOnly() *thermo.ThermostatServer {
 		AbsMaxHeatSetpointLimit: 3000,
 		InitialHeatingSetpoint:  2000,
 	}
-	return thermo.NewThermostatServer(cfg)
+	return mustServer(thermo.NewThermostat(cfg))
 }
 
 func newCoolOnly() *thermo.ThermostatServer {
@@ -35,7 +35,7 @@ func newCoolOnly() *thermo.ThermostatServer {
 		AbsMaxCoolSetpointLimit: 3200,
 		InitialCoolingSetpoint:  2600,
 	}
-	return thermo.NewThermostatServer(cfg)
+	return mustServer(thermo.NewThermostat(cfg))
 }
 
 func TestThermostatServer_ClusterID(t *testing.T) {
@@ -57,7 +57,7 @@ func TestThermostatServer_AUTO_ClearedWithoutHeatCool(t *testing.T) {
 		AbsMaxHeatSetpointLimit: 3000,
 		InitialHeatingSetpoint:  2000,
 	}
-	srv := thermo.NewThermostatServer(cfg)
+	srv := mustServer(thermo.NewThermostat(cfg))
 	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC) // FeatureMap
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
@@ -150,7 +150,7 @@ func TestThermostatServer_LTNE_HidesLocalTemperatureCalibration(t *testing.T) {
 		AbsMaxHeatSetpointLimit: 3000,
 		InitialHeatingSetpoint:  2000,
 	}
-	srv := thermo.NewThermostatServer(cfg)
+	srv := mustServer(thermo.NewThermostat(cfg))
 	_, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0010) // LocalTemperatureCalibration
 	if ok {
 		t.Error("MatterRead(LocalTemperatureCalibration 0x0010) returned ok=true when LTNE feature is set")
@@ -238,7 +238,7 @@ func TestSetpointRaiseLower_Both_HeatingLimited(t *testing.T) {
 		InitialHeatingSetpoint:  2000,
 		InitialCoolingSetpoint:  2600,
 	}
-	srv := thermo.NewThermostatServer(cfg)
+	srv := mustServer(thermo.NewThermostat(cfg))
 
 	// amount=+12 → delta=+120; heating overshoots by 20, cooling has room
 	invokeSetpointRaiseLower(t, srv, tdef.SetpointRaiseLowerModeBoth, 12)
@@ -288,7 +288,7 @@ func TestSetpointRaiseLower_Both_CoolingLimited(t *testing.T) {
 		InitialHeatingSetpoint:  2000,
 		InitialCoolingSetpoint:  2600,
 	}
-	srv := thermo.NewThermostatServer(cfg)
+	srv := mustServer(thermo.NewThermostat(cfg))
 
 	// amount=+12 → delta=+120; cooling overshoots by 20, heating has room
 	invokeSetpointRaiseLower(t, srv, tdef.SetpointRaiseLowerModeBoth, 12)

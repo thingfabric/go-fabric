@@ -24,7 +24,7 @@ import (
 // attribute.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckServer(t, valve.NewServer(valve.Config{Source: fullyObservedHost()}), valvedef.Definition, 0)
+	spectest.CheckServer(t, mustServer(valve.New(valve.Config{Source: fullyObservedHost()})), valvedef.Definition, 0)
 }
 
 // TestServer_OpenTakesTheGeneratedRequest pins the shape the bridge hands
@@ -49,7 +49,7 @@ func TestServer_OpenTakesTheGeneratedRequest(t *testing.T) {
 	}
 	for _, tc := range cases {
 		host := fullyObservedHost()
-		srv := valve.NewServer(valve.Config{Source: host})
+		srv := mustServer(valve.New(valve.Config{Source: host}))
 		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, tc.fields); err != nil {
 			t.Fatalf("%s: Open: %v", tc.name, err)
 		}
@@ -67,7 +67,7 @@ func TestServer_OpenTakesTheGeneratedRequest(t *testing.T) {
 
 	level := uint8(50)
 	host := fullyObservedHost()
-	srv := valve.NewServer(valve.Config{Source: host})
+	srv := mustServer(valve.New(valve.Config{Source: host}))
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, valvedef.OpenRequest{TargetLevel: &level})
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {

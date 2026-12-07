@@ -42,8 +42,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // server serves — every combination of Lift and Tilt, each with or
 // without its position-aware feature, as matter.js's WindowCoveringServer
 // branches per feature (WindowCoveringServer.ts:123-141 at db91886c) —
-// and the refusal of the rest, New with ErrFeatureMap,
-// NewWindowCoveringServer with a panic: AbsolutePosition, a position-aware
+// and the refusal of the rest with ErrFeatureMap: AbsolutePosition, a position-aware
 // feature without its axis, no axis.
 func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 	t.Parallel()
@@ -72,12 +71,6 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatureMap", fm, err)
 		}
 	}
-	defer func() {
-		if r := recover(); r == nil {
-			t.Error("NewWindowCoveringServer accepted a FeatureMap New refuses")
-		}
-	}()
-	cover.NewWindowCoveringServer(cover.Config{FeatureMap: palf})
 }
 
 // TestLiftWithoutPositionAwareness: a Lift-only covering (FeatureMap 0x1)
@@ -152,7 +145,7 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 // UNSUPPORTED_ATTRIBUTE.
 func TestGoToLiftPercentageTakesTheGeneratedRequest(t *testing.T) {
 	t.Parallel()
-	srv := cover.NewWindowCoveringServer(cover.Config{})
+	srv := mustServer(cover.New(cover.Config{}))
 	for _, req := range []any{wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 2500}, &wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 2500}} {
 		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, req); err != nil {
 			t.Fatalf("GoToLiftPercentage(%T): %v", req, err)

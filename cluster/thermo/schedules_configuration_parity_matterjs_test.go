@@ -7,7 +7,7 @@
 //
 // matter.js refuses a configuration when the node starts (an
 // ImplementationError, "Configured schedules are invalid"); the Go server
-// refuses it in thermo.New with thermo.ErrSchedules. A local write is
+// refuses it in thermo.NewThermostat with thermo.ErrSchedules. A local write is
 // SetSchedules, a remote one the write of a fabrictest pair.
 //
 // Not ported here: js-runtime-only: "serves schedules a
@@ -33,10 +33,10 @@ import (
 )
 
 // startupRefusal is SchedulesConfigurationTest.ts:30-43: the reason
-// thermo.New refuses cfg, "" when it accepts it.
+// thermo.NewThermostat refuses cfg, "" when it accepts it.
 func startupRefusal(t *testing.T, cfg thermo.ThermostatConfig) string {
 	t.Helper()
-	_, err := thermo.New(cfg)
+	_, err := thermo.NewThermostat(cfg)
 	if err == nil {
 		return ""
 	}

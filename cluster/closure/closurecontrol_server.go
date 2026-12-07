@@ -104,18 +104,18 @@ func servable(m closuredef.Mover) uint32 {
 	return fm
 }
 
-// ErrFeatureMap reports a Config.FeatureMap the server does not serve.
+// ErrFeatureMap reports a ControlConfig.FeatureMap the server does not serve.
 var ErrFeatureMap = errors.New("closure: FeatureMap names features this server does not serve")
 
-// Config carries the handlers and initial state for a
+// ControlConfig carries the handlers and initial state for a
 // [ControlServer].
-type Config struct {
+type ControlConfig struct {
 	// FeatureMap is the advertised feature set. Zero selects
 	// [PositioningVentilationFeatureMap]. Any other value must be the one
 	// [DerivedFeatureMap] derives from it — Positioning plus a choice of
 	// Ventilation, Pedestrian, Protection, ManuallyOperable and
 	// Instantaneous, and MotionLatching, Speed and Calibration where the
-	// Mover implements their interface — or [New] refuses it. The
+	// Mover implements their interface — or [NewControl] refuses it. The
 	// conformance between them (Speed "[PS & !IS]") is the definition's.
 	FeatureMap uint32
 	// Mover carries out MoveTo and Stop, and through its optional
@@ -130,7 +130,7 @@ type Config struct {
 // for the Matter ClosureControl cluster (0x0104).
 //
 // The server holds the state a controller reads and forwards commands to
-// the handlers in [Config]; the mapping between a Matter position and the
+// the handlers in [ControlConfig]; the mapping between a Matter position and the
 // device's own vocabulary lives in the rich-model projection, not here.
 type ControlServer struct {
 	// AttributeChanges tells the bridge which attributes moved, so a
@@ -202,7 +202,7 @@ type ControlServer struct {
 // capabilityFeatures). It differs from a non-zero cfg.FeatureMap exactly
 // when that one names a feature the server does not serve — or whose
 // interface the Mover lacks — or leaves out Positioning.
-func DerivedFeatureMap(cfg Config) uint32 {
+func DerivedFeatureMap(cfg ControlConfig) uint32 {
 	if cfg.FeatureMap == 0 {
 		return PositioningVentilationFeatureMap
 	}
@@ -216,7 +216,7 @@ func DerivedFeatureMap(cfg Config) uint32 {
 // the server does not serve. A derived selection the definition's
 // conformance refuses (Speed with Instantaneous) is refused with the
 // definition's error.
-func New(cfg Config) (*ControlServer, error) {
+func NewControl(cfg ControlConfig) (*ControlServer, error) {
 	fm := DerivedFeatureMap(cfg)
 	if cfg.FeatureMap != 0 && cfg.FeatureMap != fm {
 		var msg strings.Builder
@@ -277,17 +277,6 @@ func (s *ControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID datat
 // has reports whether the advertised FeatureMap carries feature.
 func (s *ControlServer) has(feature closuredef.Feature) bool {
 	return s.inst.FeatureMap()&uint32(feature) != 0
-}
-
-// NewControlServer constructs a [ControlServer] from cfg, as [New] does; it
-// panics on a cfg.FeatureMap [New] refuses — a wiring error, not a runtime
-// condition. A host that builds its FeatureMap at run time calls [New].
-func NewControlServer(cfg Config) *ControlServer {
-	s, err := New(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
 }
 
 // MatterRead resolves the mandatory ClosureControl attributes and the two

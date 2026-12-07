@@ -98,7 +98,7 @@ func thermostatConfig(numberOfPresets uint8, presets []tdef.PresetStruct) thermo
 func newServer(t *testing.T, site *fabrictest.Site, cfg thermo.ThermostatConfig) *thermo.ThermostatServer {
 	t.Helper()
 	cfg.Clock = site.Clock()
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

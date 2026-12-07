@@ -84,7 +84,7 @@ func withSchedules(list ...tdef.ScheduleStruct) func(*thermo.ThermostatConfig) {
 
 func newMSCH(t *testing.T, cfg thermo.ThermostatConfig) *thermo.ThermostatServer {
 	t.Helper()
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

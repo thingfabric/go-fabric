@@ -69,7 +69,7 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 	for _, e := range extra {
 		e(&cfg)
 	}
-	s, err := New(cfg)
+	s, err := NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

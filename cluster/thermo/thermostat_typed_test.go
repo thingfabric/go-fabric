@@ -24,7 +24,7 @@ func ptrOf[T any](v T) *T { return &v }
 // server.
 func typedThermostat(t *testing.T) *tdef.Server {
 	t.Helper()
-	srv, err := thermo.New(thermo.DefaultThermostatConfig())
+	srv, err := thermo.NewThermostat(thermo.DefaultThermostatConfig())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestThermostatTypedEmitAndOnWrite(t *testing.T) {
 // preset list leaves the other attributes of the patch unset.
 func TestThermostatTypedSetPresets(t *testing.T) {
 	t.Parallel()
-	srv, err := thermo.New(unconfiguredPresets())
+	srv, err := thermo.NewThermostat(unconfiguredPresets())
 	if err != nil {
 		t.Fatal(err)
 	}

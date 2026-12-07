@@ -49,8 +49,8 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 		if fm&uint32(closuredef.FeatureSpeed) != 0 && fm&uint32(closuredef.FeatureInstantaneous) != 0 {
 			continue
 		}
-		cfg := closure.Config{FeatureMap: fm, Mover: &fullMover{modes: bothLatchModes}}
-		srv, err := closure.New(cfg)
+		cfg := closure.ControlConfig{FeatureMap: fm, Mover: &fullMover{modes: bothLatchModes}}
+		srv, err := closure.NewControl(cfg)
 		if err != nil {
 			t.Fatalf("FeatureMap 0x%X: %v", fm, err)
 		}
@@ -59,15 +59,14 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 		}
 		spectest.CheckServer(t, srv, closuredef.Definition, fm)
 	}
-	spectest.CheckServer(t, closure.NewControlServer(closure.Config{}), closuredef.Definition, closure.PositioningVentilationFeatureMap)
+	spectest.CheckServer(t, mustServer(closure.NewControl(closure.ControlConfig{})), closuredef.Definition, closure.PositioningVentilationFeatureMap)
 }
 
 // TestFeatureMapIsDerivedFromWhatTheServerServes pins the refusal: a
 // FeatureMap naming a feature whose elements the server does not serve —
 // LT, SP and CL on a mover without their interface — or leaving out
-// Positioning, fails construction — New with ErrFeatureMap,
-// NewControlServer with a panic — instead of advertising attributes,
-// commands or events nobody answers.
+// Positioning, fails construction with ErrFeatureMap instead of
+// advertising attributes, commands or events nobody answers.
 func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 	t.Parallel()
 	for _, fm := range []uint32{
@@ -77,16 +76,10 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 		uint32(closuredef.FeaturePositioning) | uint32(closuredef.FeatureCalibration),
 		uint32(closuredef.FeaturePositioning) | 1<<9, // undefined
 	} {
-		if _, err := closure.New(closure.Config{FeatureMap: fm}); !errors.Is(err, closure.ErrFeatureMap) {
+		if _, err := closure.NewControl(closure.ControlConfig{FeatureMap: fm}); !errors.Is(err, closure.ErrFeatureMap) {
 			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatureMap", fm, err)
 		}
 	}
-	defer func() {
-		if r := recover(); r == nil {
-			t.Error("NewControlServer accepted a FeatureMap New refuses")
-		}
-	}()
-	closure.NewControlServer(closure.Config{FeatureMap: uint32(closuredef.FeatureMotionLatching)})
 }
 
 // TestMoveToTakesTheGeneratedRequest pins the shape the bridge now hands
@@ -94,7 +87,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 func TestMoveToTakesTheGeneratedRequest(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
-	srv := ready(closure.NewControlServer(h.config()))
+	srv := ready(mustServer(closure.NewControl(h.config())))
 	vent := closuredef.TargetPositionMoveToVentilationPosition
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &vent}); err != nil {
 		t.Fatalf("MoveTo: %v", err)

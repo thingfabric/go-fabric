@@ -401,7 +401,7 @@ func TestThermostatCoolOnlySystemModeGuard(t *testing.T) {
 func TestThermostatWithoutHeatOrCoolIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, f := range []uint32{0, thermo.ThermostatFeatureLTNE, thermo.ThermostatFeatureAUTO} {
-		if _, err := thermo.New(thermo.ThermostatConfig{Features: f}); !errors.Is(err, thermo.ErrFeatures) {
+		if _, err := thermo.NewThermostat(thermo.ThermostatConfig{Features: f}); !errors.Is(err, thermo.ErrFeatures) {
 			t.Errorf("Features 0x%X: New error %v, want ErrFeatures", f, err)
 		}
 	}

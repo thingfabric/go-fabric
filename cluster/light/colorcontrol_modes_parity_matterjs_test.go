@@ -105,7 +105,7 @@ func colorLight(t *testing.T, features ccdef.Feature, managed bool) *light.Color
 	if features&ccdef.FeatureHueSaturation == 0 {
 		mode = light.ColorModeXY
 	}
-	srv, err := light.NewColorControl(light.ColorControlServerConfig{
+	srv, err := light.New(light.Config{
 		Features: features, MinMireds: 153, MaxMireds: 370, InitialMireds: 250,
 		InitialColorMode: &mode, ManageTransitions: managed, OnOff: &onOff{on: true},
 	})
@@ -580,7 +580,7 @@ func TestColorWriterRefusal(t *testing.T) {
 func TestNewCommandsExecuteIfOff(t *testing.T) {
 	t.Parallel()
 	o := &onOff{}
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures, OnOff: o})
+	srv := mustServer(light.New(light.Config{Features: allColorFeatures, OnOff: o}))
 	before := srv.Color()
 	for cmd, fields := range map[datatype.CommandID]any{
 		ccdef.CmdMoveToHue:                      ccdef.MoveToHueRequest{Hue: 9},
@@ -649,7 +649,7 @@ func TestSceneRecall(t *testing.T) {
 	if read(t, srv, ccdef.AttrColorLoopActive) != 1 || read(t, srv, ccdef.AttrColorLoopTime) != 5 || read(t, srv, ccdef.AttrEnhancedColorMode) != 3 {
 		t.Error("loop scene did not start the colour loop")
 	}
-	ct := light.NewColorControlServer(light.DefaultColorControlServerConfig())
+	ct := mustServer(light.New(light.DefaultConfig()))
 	ct.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrColorTemperatureMireds: 200}, 0)
 	if read(t, ct, ccdef.AttrColorTemperatureMireds) != 200 {
 		t.Error("a CT-only light did not recall a scene stored without its mode")
@@ -672,10 +672,10 @@ func TestXYToHueSaturationConvertsTheColour(t *testing.T) {
 	t.Parallel()
 	gx, gy := ccdef.HSVToXY(120, 1)
 	mode := light.ColorModeXY
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{
+	srv := mustServer(light.New(light.Config{
 		Features: allColorFeatures, InitialColorMode: &mode,
 		InitialX: uint16(jsRound(gx * 65536)), InitialY: uint16(jsRound(gy * 65536)),
-	})
+	}))
 	invoke(t, srv, ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: ccdef.MoveModeStop})
 	if h := read(t, srv, ccdef.AttrCurrentHue); h < 84 || h > 86 {
 		t.Errorf("green x/y switched to CurrentHue %d, want 85", h)
@@ -696,10 +696,10 @@ func TestXYToHueSaturationConvertsTheColour(t *testing.T) {
 func TestRemainingTimeReportsAtCommandTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mode := light.ColorModeColorTemperature
-		srv := light.NewColorControlServer(light.ColorControlServerConfig{
+		srv := mustServer(light.New(light.Config{
 			Features: allColorFeatures, MinMireds: 153, MaxMireds: 500, InitialMireds: 153,
 			InitialColorMode: &mode, ManageTransitions: true,
-		})
+		}))
 		r := watch(srv, ccdef.AttrRemainingTime)
 		invoke(t, srv, ccdef.CmdMoveToColorTemperature, ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 250, TransitionTime: 100})
 		time.Sleep(5 * time.Second)

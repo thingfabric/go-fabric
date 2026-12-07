@@ -25,7 +25,7 @@ type recordingHandlers struct {
 	stopErr error
 }
 
-func (h *recordingHandlers) config() closure.Config { return closure.Config{Mover: h} }
+func (h *recordingHandlers) config() closure.ControlConfig { return closure.ControlConfig{Mover: h} }
 
 // MoveTo implements [closuredef.Mover].
 func (h *recordingHandlers) MoveTo(_ context.Context, target closuredef.TargetPositionEnum) error {
@@ -123,7 +123,7 @@ func readOverallTarget(t *testing.T, s *closure.ControlServer) targetView {
 // a reading, not a placeholder, and the controller cannot tell them apart.
 func TestClosureControlReportsNullPositionBeforeTheDriveHasSpoken(t *testing.T) {
 	t.Parallel()
-	s := closure.NewControlServer(closure.Config{})
+	s := mustServer(closure.NewControl(closure.ControlConfig{}))
 
 	if got := readOverallCurrent(t, s); got.Position != nil {
 		t.Errorf("Position = %v before any observation, want null", *got.Position)
@@ -157,7 +157,7 @@ func TestClosureControlMoveToForwardsAndRecordsTheTarget(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			h := &recordingHandlers{}
-			s := ready(closure.NewControlServer(h.config()))
+			s := ready(mustServer(closure.NewControl(h.config())))
 
 			_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
 				closuredef.MoveToRequest{Position: new(tc.target)})
@@ -184,7 +184,7 @@ func TestClosureControlMoveToForwardsAndRecordsTheTarget(t *testing.T) {
 func TestClosureControlMoveToRejectsAPositionOutsideTheFeatureSet(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
-	s := ready(closure.NewControlServer(h.config()))
+	s := ready(mustServer(closure.NewControl(h.config())))
 
 	_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
 		closuredef.MoveToRequest{Position: new(closuredef.TargetPositionMoveToPedestrianPosition)})
@@ -208,7 +208,7 @@ func TestClosureControlMoveToRejectsAPositionOutsideTheFeatureSet(t *testing.T) 
 func TestClosureControlMoveToKeepsTheTargetUnchangedWhenTheDeviceRefuses(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{moveErr: errors.New("ccu unreachable")}
-	s := ready(closure.NewControlServer(h.config()))
+	s := ready(mustServer(closure.NewControl(h.config())))
 
 	_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
 		closuredef.MoveToRequest{Position: new(closuredef.TargetPositionMoveToFullyOpen)})
@@ -226,7 +226,7 @@ func TestClosureControlMoveToKeepsTheTargetUnchangedWhenTheDeviceRefuses(t *test
 func TestClosureControlMoveToWithoutAPositionIsRefused(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
-	s := ready(closure.NewControlServer(h.config()))
+	s := ready(mustServer(closure.NewControl(h.config())))
 
 	_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
 		closuredef.MoveToRequest{})
@@ -245,7 +245,7 @@ func TestClosureControlMoveToWithoutAPositionIsRefused(t *testing.T) {
 func TestClosureControlStopKeepsTheTarget(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
-	s := ready(closure.NewControlServer(h.config()))
+	s := ready(mustServer(closure.NewControl(h.config())))
 
 	if _, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo,
 		closuredef.MoveToRequest{Position: new(closuredef.TargetPositionMoveToFullyOpen)}); err != nil {
@@ -281,7 +281,7 @@ func TestClosureControlStopKeepsTheTarget(t *testing.T) {
 // succeeding silently.
 func TestClosureControlCalibrateIsUnsupported(t *testing.T) {
 	t.Parallel()
-	s := closure.NewControlServer(closure.Config{})
+	s := mustServer(closure.NewControl(closure.ControlConfig{}))
 
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdCalibrate,
 		nil)
@@ -311,7 +311,7 @@ func TestClosureControlSecureStateTracksFullyClosed(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			s := closure.NewControlServer(closure.Config{})
+			s := mustServer(closure.NewControl(closure.ControlConfig{}))
 			s.SetCurrentPosition(tc.pos)
 			got := readOverallCurrent(t, s).SecureState
 			switch {
@@ -339,7 +339,7 @@ func TestClosureControlSecureStateTracksFullyClosed(t *testing.T) {
 // Home, with nothing able to correct it.
 func TestClosureControlUnknownPositionIsNotMotion(t *testing.T) {
 	t.Parallel()
-	s := closure.NewControlServer(closure.Config{})
+	s := mustServer(closure.NewControl(closure.ControlConfig{}))
 
 	s.SetCurrentPosition(new(closuredef.CurrentPositionFullyClosed))
 	s.SetMainState(closuredef.MainStateStopped)
@@ -365,7 +365,7 @@ func TestClosureControlUnknownPositionIsNotMotion(t *testing.T) {
 // constraint-violating list may reject the whole report.
 func TestClosureControlErrorListHonoursTheSpecConstraint(t *testing.T) {
 	t.Parallel()
-	s := closure.NewControlServer(closure.Config{})
+	s := mustServer(closure.NewControl(closure.ControlConfig{}))
 
 	long := make([]closuredef.ClosureErrorEnum, 0, 15)
 	for range 15 {
@@ -393,7 +393,7 @@ func TestClosureControlErrorListHonoursTheSpecConstraint(t *testing.T) {
 // cluster state through a value it read.
 func TestClosureControlErrorListReadIsACopy(t *testing.T) {
 	t.Parallel()
-	s := closure.NewControlServer(closure.Config{})
+	s := mustServer(closure.NewControl(closure.ControlConfig{}))
 	s.SetErrorList([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorPhysicallyBlocked})
 
 	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrCurrentErrorList)
@@ -411,7 +411,7 @@ func TestClosureControlErrorListReadIsACopy(t *testing.T) {
 // carries access "R V": state travels through the commands.
 func TestClosureControlNoAttributeIsWritable(t *testing.T) {
 	t.Parallel()
-	s := closure.NewControlServer(closure.Config{})
+	s := mustServer(closure.NewControl(closure.ControlConfig{}))
 	for _, id := range s.MatterDescribe().Attributes {
 		_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), id, uint8(0))
 		if err == nil {
@@ -454,7 +454,7 @@ func TestClosureControlMoveToAcceptsTheBridgeTagMap(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			h := &recordingHandlers{}
-			s := ready(closure.NewControlServer(h.config()))
+			s := ready(mustServer(closure.NewControl(h.config())))
 
 			_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo, tc.fields)
 			if err != nil {
@@ -474,7 +474,7 @@ func TestClosureControlMoveToAcceptsTheBridgeTagMap(t *testing.T) {
 func TestClosureControlMoveToTagMapWithoutAnyFieldIsMalformed(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
-	s := ready(closure.NewControlServer(h.config()))
+	s := ready(mustServer(closure.NewControl(h.config())))
 
 	for _, fields := range []any{map[uint8]any{}, closuredef.MoveToRequest{}} {
 		_, err := invokeWire(context.Background(), s, closuredef.CmdMoveTo, fields)

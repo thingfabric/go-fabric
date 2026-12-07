@@ -65,7 +65,7 @@ func setupColorNode(t *testing.T) *colorNode {
 		t.Fatal(err)
 	}
 	hs := light.ColorModeHueSaturation
-	srv, err := light.NewColorControl(light.ColorControlServerConfig{
+	srv, err := light.New(light.Config{
 		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
 			ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 370, CoupleColorTempToLevelMinMireds: 153,

@@ -21,7 +21,7 @@ import (
 // has no primary colours so the spec-correct encoding is null.
 func TestColorControlServer_NumberOfPrimaries_Null(t *testing.T) {
 	t.Parallel()
-	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
+	srv := mustServer(light.New(light.DefaultConfig()))
 
 	val, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrNumberOfPrimaries)
 	if !ok {
@@ -37,7 +37,7 @@ func TestColorControlServer_NumberOfPrimaries_Null(t *testing.T) {
 // AttributeList (0xFFFB) enumeration include it.
 func TestColorControlServer_NumberOfPrimaries_InAttributeList(t *testing.T) {
 	t.Parallel()
-	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
+	srv := mustServer(light.New(light.DefaultConfig()))
 
 	found := slices.Contains(srv.MatterDescribe().Attributes, ccdef.AttrNumberOfPrimaries)
 	if !found {

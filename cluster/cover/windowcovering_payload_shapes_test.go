@@ -18,12 +18,12 @@ import (
 )
 
 func newLiftServer() *cover.WindowCoveringServer {
-	return cover.NewWindowCoveringServer(cover.Config{
+	return mustServer(cover.New(cover.Config{
 		Type:                         0,
 		EndProductType:               0,
 		FeatureMap:                   0b101, // Lift + PositionAwareLift
 		InitialPositionPercent100ths: 0,
-	})
+	}))
 }
 
 // readPercent100ths reads CurrentPositionLiftPercent100ths (id 0xe,
@@ -91,10 +91,10 @@ func TestWindowCoveringGoToLiftPercentageRejectsAPayloadItCannotRead(t *testing.
 	for name, fields := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			srv := cover.NewWindowCoveringServer(cover.Config{
+			srv := mustServer(cover.New(cover.Config{
 				FeatureMap:                   0b101,
 				InitialPositionPercent100ths: 2500,
-			})
+			}))
 			if _, err := srv.MatterInvoke(
 				context.Background(), wcdef.CmdGoToLiftPercentage, fields,
 			); err == nil {

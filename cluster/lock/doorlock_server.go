@@ -8,7 +8,7 @@
 //
 // The cluster's identity is the generated definition (cluster/spec/
 // doorlock, ADR 0013): ids, revision, the enums, the attribute, command
-// and event lists of the feature selection ([DoorLockConfig].Features,
+// and event lists of the feature selection ([Config].Features,
 // matter.js DoorLockServer.with(...)), the event priorities, the write
 // statuses and checks and the privileges. The behaviour is matter.js's,
 // each part behind its feature bit:
@@ -30,7 +30,7 @@
 // [lockdef.StateSource] projects the host's lock (IsLocked, IsJammed) and moves it
 // through LockInvoke, as the module's server did before it grew users; a
 // server without one keeps LockState itself, as matter.js does, and moves
-// the lock through [DoorLockConfig].Hardware.
+// the lock through [Config].Hardware.
 package lock
 
 import (
@@ -157,11 +157,11 @@ func (e *LockOperationFailedError) Error() string {
 	return fmt.Sprintf("lock: lock operation failed: operation error %d", uint8(e.Reason))
 }
 
-// DoorLockConfig holds the construction parameters for [New]. The zero
+// Config holds the construction parameters for [New]. The zero
 // value of a field is the default its comment names; a count or a length
 // the feature selection serves is the attribute's value, which the model
 // gives no default.
-type DoorLockConfig struct {
+type Config struct {
 	// Source provides live lock state and command dispatch. nil makes the
 	// server keep LockState itself and move the lock through Hardware.
 	Source lockdef.StateSource
@@ -356,16 +356,6 @@ var (
 	_ contract.Lifecycle          = (*DoorLockServer)(nil)
 )
 
-// NewDoorLockServer is [New] for a configuration it cannot refuse — the
-// former server's: a Source and no feature selection. It panics on a configuration New refuses.
-func NewDoorLockServer(cfg DoorLockConfig) *DoorLockServer {
-	s, err := New(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
-
 // New builds a DoorLock server. The feature selection is held to the
 // definition's conformance and to the features this server serves, each
 // attribute to its model, SupportedOperatingModes to matter.js's rules.
@@ -375,7 +365,7 @@ func NewDoorLockServer(cfg DoorLockConfig) *DoorLockServer {
 // credential key refuses the start with ErrConfig. Mirrors matter.js
 // DoorLockServer.ts:114-180 (initialize), but for that refusal, which is
 // this module's (by_design.md).
-func New(cfg DoorLockConfig) (*DoorLockServer, error) {
+func New(cfg Config) (*DoorLockServer, error) {
 	features := cfg.Features
 	if features&^servedFeatures != 0 {
 		return nil, fmt.Errorf("%w: features 0x%X are not served", ErrConfig, uint32(features&^servedFeatures))
@@ -454,7 +444,7 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 
 // initialAttributes are the values the server starts with, and the
 // optional attributes the configuration serves.
-func (s *DoorLockServer) initialAttributes(cfg DoorLockConfig, mode lockdef.OperatingModeEnum,
+func (s *DoorLockServer) initialAttributes(cfg Config, mode lockdef.OperatingModeEnum,
 	supported lockdef.OperatingModesBitmap, opts *specserver.Selection,
 ) map[datatype.AttributeID]any {
 	initial := map[datatype.AttributeID]any{
@@ -1414,7 +1404,7 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 	return err
 }
 
-// logger is the server's logger: the process default (DoorLockConfig
+// logger is the server's logger: the process default (Config
 // carries none).
 func (*DoorLockServer) logger() *slog.Logger { return slog.Default() }
 

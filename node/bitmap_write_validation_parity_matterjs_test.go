@@ -56,7 +56,7 @@ func TestBitmapWriteValidationParity(t *testing.T) {
 			t.Parallel()
 			site := quietSite(t)
 			wc, err := device.NewWindowCovering(context.Background(), device.Options{StableKey: endpoint.StringKey("cover:1"), Name: "cover"},
-				wcdef.Declare{HostServer: cover.NewWindowCoveringServer(c.cfg)})
+				wcdef.Declare{HostServer: mustServer(cover.New(c.cfg))})
 			if err != nil {
 				t.Fatal(err)
 			}

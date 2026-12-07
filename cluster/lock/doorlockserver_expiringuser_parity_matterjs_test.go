@@ -29,8 +29,8 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-func expiringUserTimeout(minutes uint16) func(*lock.DoorLockConfig) {
-	return func(c *lock.DoorLockConfig) { c.ExpiringUserTimeout = &minutes }
+func expiringUserTimeout(minutes uint16) func(*lock.Config) {
+	return func(c *lock.Config) { c.ExpiringUserTimeout = &minutes }
 }
 
 // startMs is Time.nowMs when a case starts: every site's clock starts at
@@ -253,7 +253,7 @@ func TestDoorLockServerExpiringUserTimeoutParity(t *testing.T) {
 		external.saved["lock"] = store.DoorLockAuth{
 			Users: []store.DoorLockUser{scheduledUser(lockdef.UserTypeExpiringUser, startMs(-time.Minute))},
 		}
-		f := createLock(t, func(c *lock.DoorLockConfig) {
+		f := createLock(t, func(c *lock.Config) {
 			c.Initial = store.DoorLockAuth{}
 			c.ExpiringUserTimeout = ptr[uint16](1)
 			c.Auth, c.AuthKey = external, "lock"

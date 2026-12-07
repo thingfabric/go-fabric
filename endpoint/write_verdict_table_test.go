@@ -152,10 +152,10 @@ func verdictCases() []verdictCase {
 			return must(t, s, err)
 		}, boolcfgdef.AttrCurrentSensitivityLevel, uint8(2)},
 		{"cover.WindowCoveringServer", false, func(*testing.T) contract.ClusterServer {
-			return cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0b101})
+			return mustServer(cover.New(cover.Config{FeatureMap: 0b101}))
 		}, wcdef.AttrMode, uint8(1)},
 		{"light.ColorControlServer", false, func(*testing.T) contract.ClusterServer {
-			return lightpkg.NewColorControlServer(lightpkg.ColorControlServerConfig{})
+			return mustServer(lightpkg.New(lightpkg.Config{}))
 		}, ccdef.AttrOptions, uint8(1)},
 		{"levelcontrol.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
@@ -163,9 +163,9 @@ func verdictCases() []verdictCase {
 			return must(t, s, err)
 		}, levelcontroldef.AttrOptions, uint8(1)},
 		{"thermo.ThermostatServer", false, func(*testing.T) contract.ClusterServer {
-			return thermo.NewThermostatServer(thermo.ThermostatConfig{
+			return mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
 				Features: thermo.ThermostatFeatureHEAT, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000,
-			})
+			}))
 		}, tdef.AttrOccupiedHeatingSetpoint, int16(2100)},
 		{"thermo.ThermostatUIServer", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
@@ -173,7 +173,7 @@ func verdictCases() []verdictCase {
 			return must(t, s, err)
 		}, tsuicdef.AttrKeypadLockout, uint8(1)},
 		{"valve.Server", false, func(*testing.T) contract.ClusterServer {
-			return valve.NewServer(valve.Config{Source: &heldValve{}})
+			return mustServer(valve.New(valve.Config{Source: &heldValve{}}))
 		}, valvedef.AttrDefaultOpenDuration, uint32(30)},
 		{"fan.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()

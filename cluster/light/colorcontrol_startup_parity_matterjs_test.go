@@ -27,7 +27,7 @@ func TestStartUpColorTemperatureMiredsIsApplied(t *testing.T) {
 	t.Parallel()
 	xy := light.ColorModeXY
 	u16 := func(v uint16) *uint16 { return &v }
-	base := light.ColorControlServerConfig{
+	base := light.Config{
 		Features:  ccdef.FeatureColorTemperature | ccdef.FeatureXy,
 		MinMireds: 153, MaxMireds: 370, InitialMireds: 370, InitialColorMode: &xy,
 	}
@@ -40,26 +40,26 @@ func TestStartUpColorTemperatureMiredsIsApplied(t *testing.T) {
 	const untouched = "mode 1 enhanced 1 mireds 370"
 	for _, c := range []struct {
 		name string
-		edit func(*light.ColorControlServerConfig)
+		edit func(*light.Config)
 		want string
 	}{
-		{"applied", func(c *light.ColorControlServerConfig) { c.StartUpColorTemperatureMireds = u16(250) }, "mode 2 enhanced 2 mireds 250"},
-		{"cropped to the physical range", func(c *light.ColorControlServerConfig) { c.StartUpColorTemperatureMireds = u16(100) }, "mode 2 enhanced 2 mireds 153"},
-		{"null", func(*light.ColorControlServerConfig) {}, untouched},
-		{"equal to the current value", func(c *light.ColorControlServerConfig) { c.StartUpColorTemperatureMireds = u16(400) }, untouched},
-		{"bridged", func(c *light.ColorControlServerConfig) {
+		{"applied", func(c *light.Config) { c.StartUpColorTemperatureMireds = u16(250) }, "mode 2 enhanced 2 mireds 250"},
+		{"cropped to the physical range", func(c *light.Config) { c.StartUpColorTemperatureMireds = u16(100) }, "mode 2 enhanced 2 mireds 153"},
+		{"null", func(*light.Config) {}, untouched},
+		{"equal to the current value", func(c *light.Config) { c.StartUpColorTemperatureMireds = u16(400) }, untouched},
+		{"bridged", func(c *light.Config) {
 			c.StartUpColorTemperatureMireds, c.Bridged = u16(250), true
 		}, untouched},
-		{"after a software update", func(c *light.ColorControlServerConfig) {
+		{"after a software update", func(c *light.Config) {
 			c.StartUpColorTemperatureMireds, c.BootReason = u16(250), func() uint8 { return uint8(5) }
 		}, untouched},
-		{"another boot reason", func(c *light.ColorControlServerConfig) {
+		{"another boot reason", func(c *light.Config) {
 			c.StartUpColorTemperatureMireds, c.BootReason = u16(250), func() uint8 { return uint8(1) }
 		}, "mode 2 enhanced 2 mireds 250"},
 	} {
 		cfg := base
 		c.edit(&cfg)
-		srv, err := light.NewColorControl(cfg)
+		srv, err := light.New(cfg)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -93,7 +93,7 @@ func TestInitialMiredsCropsToTheEffectiveRange(t *testing.T) {
 		{153, 500, 600, 500},
 		{153, 0, 100, 153},
 	} {
-		srv, err := light.NewColorControl(light.ColorControlServerConfig{
+		srv, err := light.New(light.Config{
 			Features:  ccdef.FeatureColorTemperature,
 			MinMireds: c.min, MaxMireds: c.max, InitialMireds: c.initial,
 		})

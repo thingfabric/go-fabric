@@ -43,7 +43,7 @@ func newEmittingServer(t *testing.T, featureMap uint32) (*closure.ControlServer,
 	h := &recordingHandlers{}
 	cfg := h.config()
 	cfg.FeatureMap = featureMap
-	srv := ready(closure.NewControlServer(cfg))
+	srv := ready(mustServer(closure.NewControl(cfg)))
 	rec := &recordingEmitter{}
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(7)
@@ -56,7 +56,7 @@ func newEmittingServer(t *testing.T, featureMap uint32) (*closure.ControlServer,
 // M, Calibrate CL.
 func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 	t.Parallel()
-	pv := closure.NewControlServer(closure.Config{})
+	pv := mustServer(closure.NewControl(closure.ControlConfig{}))
 	if got := pv.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x03}) {
 		t.Errorf("PS+VT events = %v", got)
 	}
@@ -67,8 +67,8 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 		t.Errorf("generated commands = %v, want none", got)
 	}
 	// ManuallyOperable adds EngageStateChanged and nothing else.
-	mo := closure.NewControlServer(closure.Config{FeatureMap: uint32(closuredef.FeaturePositioning) |
-		uint32(closuredef.FeatureManuallyOperable)})
+	mo := mustServer(closure.NewControl(closure.ControlConfig{FeatureMap: uint32(closuredef.FeaturePositioning) |
+		uint32(closuredef.FeatureManuallyOperable)}))
 	if got := mo.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x02, 0x03}) {
 		t.Errorf("PS+MO events = %v", got)
 	}
@@ -84,7 +84,7 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 		uint32(closuredef.FeaturePositioning) | uint32(closuredef.FeatureCalibration) | uint32(closuredef.FeatureManuallyOperable),
 		uint32(closuredef.FeatureMotionLatching) | uint32(closuredef.FeatureInstantaneous),
 	} {
-		if _, err := closure.New(closure.Config{FeatureMap: fm}); !errors.Is(err, closure.ErrFeatureMap) {
+		if _, err := closure.NewControl(closure.ControlConfig{FeatureMap: fm}); !errors.Is(err, closure.ErrFeatureMap) {
 			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatureMap", fm, err)
 		}
 	}

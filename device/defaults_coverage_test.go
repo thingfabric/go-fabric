@@ -119,7 +119,7 @@ func TestColorConfigFromTheInitialState(t *testing.T) {
 		ccdef.AttrRemainingTime:                    uint16(5),
 		ccdef.AttrColorTempPhysicalMinMireds + 100: uint16(1),
 	}
-	var cfg light.ColorControlServerConfig
+	var cfg light.Config
 	colorConfigFrom(&cfg, initial)
 	if cfg.MinMireds != 100 || cfg.MaxMireds != 400 || cfg.InitialMireds != 250 || cfg.CoupleColorTempToLevelMinMireds != 120 ||
 		cfg.InitialX != 300 || cfg.InitialY != 310 || cfg.InitialEnhancedHue != 1000 || cfg.InitialHue != 10 || cfg.InitialSaturation != 20 {
@@ -141,7 +141,7 @@ func TestColorConfigFromTheInitialState(t *testing.T) {
 		ccdef.AttrEnhancedColorMode: uint8(light.ColorModeXY), ccdef.AttrColorMode: uint8(light.ColorModeColorTemperature),
 		ccdef.AttrCurrentX: uint32(70000),
 	}
-	var cfg2 light.ColorControlServerConfig
+	var cfg2 light.Config
 	colorConfigFrom(&cfg2, both)
 	if cfg2.InitialColorMode == nil || *cfg2.InitialColorMode != light.ColorModeXY || cfg2.InitialX != 0 {
 		t.Errorf("mode %v, InitialX %d", cfg2.InitialColorMode, cfg2.InitialX)

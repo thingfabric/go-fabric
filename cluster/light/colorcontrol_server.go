@@ -12,7 +12,7 @@
 // (packages/node/src/behaviors/color-control/ColorControlServer.ts) built on
 // the generated ColorControl definition (cluster/spec/colorcontrol, ADR
 // 0013). The host declares the features it serves at construction
-// ([ColorControlServerConfig.Features]); the attribute and command lists
+// ([Config.Features]); the attribute and command lists
 // follow from them by the element file's conformance, as matter.js's
 // ValidatedElements derives them. It serves every feature matter.js
 // implements:
@@ -33,7 +33,7 @@
 //
 // StopMoveStep, the Options / ExecuteIfOff gate, the colour mode switching
 // with its colour-space conversions (ported in colorconversion.go) and —
-// with [ColorControlServerConfig.ManageTransitions] — gradual transitions on
+// with [Config.ManageTransitions] — gradual transitions on
 // the module's transition engine (cluster/transition, matter.js
 // behavior/Transitions.ts) with a live RemainingTime apply to every
 // feature. endpoint.ValidateDeviceTypes accepts a ColorControlServer with
@@ -81,10 +81,10 @@ const (
 	ColorModeEnhancedHueSaturation ccdef.EnhancedColorModeEnum = 3
 )
 
-// ColorControlServerConfig holds the static configuration injected at
+// Config holds the static configuration injected at
 // construction time. The colour temperature fields are in mired units and
 // apply with the CT feature.
-type ColorControlServerConfig struct {
+type Config struct {
 	// Features is the FeatureMap. Zero is CT only, which is what every
 	// configuration written before the other features meant.
 	Features ccdef.Feature
@@ -206,7 +206,7 @@ var primaryAttrs = [maxPrimaries][3]datatype.AttributeID{
 
 // colorPoints maps the primaries, the white point and the colour points
 // cfg supplies onto their attributes, a null intensity onto nil.
-func colorPoints(cfg ColorControlServerConfig) (map[datatype.AttributeID]any, error) {
+func colorPoints(cfg Config) (map[datatype.AttributeID]any, error) {
 	if len(cfg.Primaries) > maxPrimaries {
 		return nil, fmt.Errorf("%w: colorcontrol: %d primaries, at most %d", specserver.ErrInvalidValue, len(cfg.Primaries), maxPrimaries)
 	}
@@ -243,13 +243,13 @@ type OnOffState interface {
 	OnOff() bool
 }
 
-// DefaultColorControlServerConfig returns a sensible default: warm-cool
+// DefaultConfig returns a sensible default: warm-cool
 // LED range (153–500 mireds, corresponding to ~6535 K–2000 K), CT only.
 // Device profiles that expose narrower Kelvin ranges should compute their
 // own config from their Min/MaxKelvin fields before calling
-// [NewColorControlServer].
-func DefaultColorControlServerConfig() ColorControlServerConfig {
-	return ColorControlServerConfig{
+// [New].
+func DefaultConfig() Config {
+	return Config{
 		MinMireds:     153, // ≈ 6535 K
 		MaxMireds:     500, // ≈ 2000 K
 		InitialMireds: 370, // ≈ 2700 K, warm white default
@@ -289,7 +289,7 @@ func (st colorState) color() ccdef.Color {
 // server updates in-process state only and answers Success — the
 // chip-tool conformance / test path that needs no live device.
 type ColorControlServer struct {
-	cfg    ColorControlServerConfig
+	cfg    Config
 	inst   *specserver.Elements
 	engine *transition.Engine
 	// points are the primaries, white point and colour points the
@@ -368,22 +368,10 @@ const (
 	colorLoopActiveActive   = 1
 )
 
-// NewColorControlServer constructs a ColorControlServer with the given
-// configuration. cfg.InitialMireds is clamped to [cfg.MinMireds,
-// cfg.MaxMireds]. It panics on a feature selection [NewColorControl]
-// refuses; a configuration without Features never does.
-func NewColorControlServer(cfg ColorControlServerConfig) *ColorControlServer {
-	s, err := NewColorControl(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
-
-// NewColorControl constructs a ColorControlServer, refusing a feature
+// New constructs a ColorControlServer, refusing a feature
 // selection the cluster's conformance does not allow with
 // [ErrColorFeatures].
-func NewColorControl(cfg ColorControlServerConfig) (*ColorControlServer, error) {
+func New(cfg Config) (*ColorControlServer, error) {
 	if cfg.Features == 0 {
 		cfg.Features = ccdef.FeatureColorTemperature
 	}
@@ -739,7 +727,7 @@ func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.A
 // value with an undefined bit included, TC-CC-6.5 step 0a).
 //
 // A written StartUpColorTemperatureMireds takes effect at the next
-// start-up, where [ColorControlServerConfig.StartUpColorTemperatureMireds]
+// start-up, where [Config.StartUpColorTemperatureMireds]
 // carries it back — not on a Bridged endpoint, where matter.js does not
 // apply it (ColorControlServer.ts:376-393 initializeColorTemperature:
 // `!this.endpoint.ownerOfType(AggregatorEndpoint)`).

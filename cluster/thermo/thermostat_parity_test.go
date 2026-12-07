@@ -359,7 +359,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerWithoutModeIsRefused(t *tes
 // command lister.
 func TestParityMatterJS_ThermostatAcceptedCommands(t *testing.T) {
 	t.Parallel()
-	srv := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
+	srv := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
 	if got, want := srv.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00}; !slices.Equal(got, want) {
 		t.Errorf("AcceptedCommandList = %v, want %v", got, want)
 	}

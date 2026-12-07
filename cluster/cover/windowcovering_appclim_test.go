@@ -24,7 +24,7 @@ func TestTravelStaysInsideTheRangeAfterAHostPosition(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const step = time.Second
-		s := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step})
+		s := mustServer(cover.New(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
 		if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdUpOrOpen, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +53,7 @@ func TestMatterCloseEndsATravel(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const step = time.Second
-		s := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step})
+		s := mustServer(cover.New(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
 		q, ok := any(s).(contract.Lifecycle)
 		if !ok {
 			t.Fatal("WindowCoveringServer has no MatterClose: its step timer outlives the bridge's use of it")

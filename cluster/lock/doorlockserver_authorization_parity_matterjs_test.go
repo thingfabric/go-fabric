@@ -31,8 +31,8 @@ func credentialsOf(c *spec.Nullable[[]lockdef.CredentialStruct]) []lockdef.Crede
 	return c.Value
 }
 
-func withLockState(state lockdef.LockStateEnum) func(*lock.DoorLockConfig) {
-	return func(c *lock.DoorLockConfig) { c.LockState = &state }
+func withLockState(state lockdef.LockStateEnum) func(*lock.Config) {
+	return func(c *lock.Config) { c.LockState = &state }
 }
 
 func TestDoorLockServerAuthorizationParity(t *testing.T) {
@@ -56,7 +56,7 @@ func TestDoorLockServerAuthorizationParity(t *testing.T) {
 				if a.name == "lockDoor" {
 					initial = lockdef.LockStateUnlocked
 				}
-				f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) {
+				f := setUpScheduledLock(t, func(c *lock.Config) {
 					c.LockState = &initial
 					c.OperatingMode = mode
 					c.SupportedOperatingModes = privacySupported

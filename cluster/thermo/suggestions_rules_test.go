@@ -310,7 +310,7 @@ func TestRefusedPresetLeavesTheActivePreset(t *testing.T) {
 func TestSuggestionConfiguration(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()
-	if _, err := thermo.New(tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) { cfg.MaxThermostatSuggestions = 4 })); !errors.Is(err, thermo.ErrFeatures) {
+	if _, err := thermo.NewThermostat(tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) { cfg.MaxThermostatSuggestions = 4 })); !errors.Is(err, thermo.ErrFeatures) {
 		t.Errorf("MaxThermostatSuggestions 4: %v, want ErrFeatures", err)
 	}
 	srv := newTSUGGEST(t, tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) { cfg.MaxThermostatSuggestions = 7 }))
@@ -346,7 +346,7 @@ func TestSuggestionConfiguration(t *testing.T) {
 		t.Error("the removed suggestion is current")
 	}
 
-	never, err := thermo.New(tsuggestConfig(clk)) // no Matter time attached
+	never, err := thermo.NewThermostat(tsuggestConfig(clk)) // no Matter time attached
 	if err != nil {
 		t.Fatal(err)
 	}

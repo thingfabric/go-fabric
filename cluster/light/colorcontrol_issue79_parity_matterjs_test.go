@@ -69,9 +69,9 @@ func TestIssue79_MoveToColorOnAnHSDevice(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			start := light.ColorModeHueSaturation
-			srv := light.NewColorControlServer(light.ColorControlServerConfig{
+			srv := mustServer(light.New(light.Config{
 				Features: ccdef.FeatureHueSaturation | ccdef.FeatureXy, InitialColorMode: &start,
-			})
+			}))
 			dev := &hsDevice{srv: srv}
 			srv.SetColorWriter(dev)
 			if tc.observed != nil {
@@ -104,9 +104,9 @@ func TestIssue79_ConfirmationWithinQuantisation(t *testing.T) {
 	t.Parallel()
 	start := light.ColorModeHueSaturation
 	var inflightHue, inflightSat uint8
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{
+	srv := mustServer(light.New(light.Config{
 		Features: ccdef.FeatureHueSaturation | ccdef.FeatureXy, InitialColorMode: &start,
-	})
+	}))
 	w := &hookWriter{onCol: func(c ccdef.Color) {
 		deg, sat := ccdef.XYToHSV(float64(c.X)/65536, float64(c.Y)/65536)
 		inflightHue, inflightSat = uint8(deg*254/360+0.5), uint8(sat*254+0.5)

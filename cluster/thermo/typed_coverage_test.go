@@ -124,7 +124,7 @@ func thermostatServer(tb testing.TB, mutate func(*thermo.ThermostatConfig)) *the
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
 		tb.Fatal(err)
 	}

@@ -30,12 +30,12 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 	// Cooling feature alone, CoolingOnly and SystemMode Cool.
 	raiseLowerOnCoolingThermostat := func(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum) im.StatusCode {
 		t.Helper()
-		srv := thermo.NewThermostatServer(thermo.ThermostatConfig{
+		srv := mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
 			Features:                thermo.ThermostatFeatureCOOL,
 			AbsMinCoolSetpointLimit: 1600,
 			AbsMaxCoolSetpointLimit: 3200,
 			InitialCoolingSetpoint:  2600,
-		})
+		}))
 		// The request passes the endpoint dispatcher's gate first, as an
 		// interaction-layer invoke does (decision 339, endpoint
 		// requestHeld): the server's FeatureMap and attributes.

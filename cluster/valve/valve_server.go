@@ -184,17 +184,6 @@ func New(cfg Config) (*Server, error) {
 	return s, nil
 }
 
-// NewServer constructs a [Server] from cfg, as [New] does; it panics on a
-// selection [New] refuses — a wiring error, not a runtime condition. A
-// host that builds its selection at run time calls [New].
-func NewServer(cfg Config) *Server {
-	s, err := New(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
-
 // tracker returns the server's DataVersion counter.
 func (s *Server) tracker() *cluster.DataVersionTracker {
 	return &s.embedded

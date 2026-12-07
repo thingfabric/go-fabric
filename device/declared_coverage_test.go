@@ -330,7 +330,7 @@ func TestReflectedFieldsOfAGeneratedStruct(t *testing.T) {
 func TestLevelControlPortCouplesTheColorTemperature(t *testing.T) {
 	t.Parallel()
 
-	cc, err := light.NewColorControl(light.ColorControlServerConfig{Features: ccdef.FeatureColorTemperature})
+	cc, err := light.New(light.Config{Features: ccdef.FeatureColorTemperature})
 	if err != nil {
 		t.Fatal(err)
 	}

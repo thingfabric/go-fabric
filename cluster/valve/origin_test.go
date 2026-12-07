@@ -27,7 +27,7 @@ func TestValveOrigins(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	host := fullyObservedHost()
-	srv := valve.NewServer(valve.Config{Source: host})
+	srv := mustServer(valve.New(valve.Config{Source: host}))
 
 	seconds := uint32(60)
 	if err := valvedef.Wrap(srv).Set(valvedef.Patch{DefaultOpenDuration: &seconds}); !errors.Is(err, specserver.ErrNotHeld) {

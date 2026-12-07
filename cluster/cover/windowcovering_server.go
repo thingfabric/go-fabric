@@ -439,17 +439,6 @@ func New(cfg Config) (*WindowCoveringServer, error) {
 	return s, nil
 }
 
-// NewWindowCoveringServer constructs a [WindowCoveringServer] from cfg, as
-// [New] does; it panics on a cfg.FeatureMap [New] refuses — a wiring
-// error, not a runtime condition.
-func NewWindowCoveringServer(cfg Config) *WindowCoveringServer {
-	s, err := New(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
-
 // MatterRead resolves the served WindowCovering attributes and the two
 // globals. The dispatcher synthesises only the list-valued globals; a
 // server that leaves FeatureMap and ClusterRevision to it answers

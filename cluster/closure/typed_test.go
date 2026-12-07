@@ -27,7 +27,7 @@ func TestControlChangesOrigin(t *testing.T) {
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 
-		s := closure.NewControlServer((&recordingHandlers{}).config())
+		s := mustServer(closure.NewControl((&recordingHandlers{}).config()))
 		s.SetMainState(0) // Stopped: MoveTo is the drive's
 		return s
 	},
@@ -57,7 +57,7 @@ func TestControlChangesOrigin(t *testing.T) {
 // typed form: the drive's position and state, an error, the events.
 func TestControlTyped(t *testing.T) {
 	t.Parallel()
-	srv := closure.NewControlServer((&recordingHandlers{}).config())
+	srv := mustServer(closure.NewControl((&recordingHandlers{}).config()))
 	rec := &eventLog{}
 	srv.SetMatterEventEmitter(rec)
 	typed := closuredef.Wrap(srv)
@@ -111,7 +111,7 @@ func TestControlTyped(t *testing.T) {
 // Disengaged and back moves the engage state and emits EngageStateChanged.
 func TestControlEngage(t *testing.T) {
 	t.Parallel()
-	srv, err := closure.New(closure.Config{FeatureMap: closure.PositioningVentilationFeatureMap | uint32(closuredef.FeatureManuallyOperable)})
+	srv, err := closure.NewControl(closure.ControlConfig{FeatureMap: closure.PositioningVentilationFeatureMap | uint32(closuredef.FeatureManuallyOperable)})
 	if err != nil {
 		t.Fatal(err)
 	}

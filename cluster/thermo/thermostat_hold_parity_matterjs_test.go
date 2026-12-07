@@ -40,7 +40,7 @@ func newHoldThermostat(t *testing.T, sink thermo.Sink) *thermo.ThermostatServer 
 	cfg.Sink = sink
 	hold, running := uint8(tdef.TemperatureSetpointHoldSetpointHoldOff), uint16(0)
 	cfg.TemperatureSetpointHold, cfg.ThermostatRunningState = &hold, &running
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 		tdef.AttrThermostatRunningState, tdef.AttrSetpointHoldExpiryTimestamp,
 	}
 
-	plain := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
+	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
 	for _, id := range optional {
 		if slices.Contains(plain.MatterDescribe().Attributes, id) {
 			t.Errorf("attribute 0x%04X served without the configuration", id)
@@ -134,13 +134,13 @@ func TestNewRefusesAnInitialHoldOutsideItsType(t *testing.T) {
 	cfg := thermo.DefaultThermostatConfig()
 	bad := uint8(2)
 	cfg.TemperatureSetpointHold = &bad
-	if _, err := thermo.New(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
+	if _, err := thermo.NewThermostat(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("hold 2: %v, want specserver.ErrInvalidValue", err)
 	}
 	cfg = thermo.DefaultThermostatConfig()
 	reserved := uint16(1 << 7)
 	cfg.ThermostatRunningState = &reserved
-	if _, err := thermo.New(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
+	if _, err := thermo.NewThermostat(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("running state 0x0080: %v, want specserver.ErrInvalidValue", err)
 	}
 }
@@ -300,7 +300,7 @@ func TestInboundHoldAndRunningState(t *testing.T) {
 		t.Errorf("reported %v, want %v", got, want)
 	}
 
-	plain := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
+	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
 	plain.SetTemperatureSetpointHold(1)
 	plain.SetThermostatRunningState(1)
 	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrTemperatureSetpointHold); ok {

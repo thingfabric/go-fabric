@@ -233,7 +233,7 @@ func TestParityMatterJS_ClosureControlVentilationRequiresPositioning(t *testing.
 func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T) {
 	t.Parallel()
 	js := closureSchema(t)
-	srv := closure.NewControlServer(closure.Config{})
+	srv := mustServer(closure.NewControl(closure.ControlConfig{}))
 
 	served := make(map[uint32]bool)
 	for _, id := range srv.MatterDescribe().Attributes {
@@ -262,7 +262,7 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 // has nothing to do with what MatterRead answers.
 func TestParityMatterJS_ControlServerListsOnlyServableAttributes(t *testing.T) {
 	t.Parallel()
-	srv := closure.NewControlServer(closure.Config{})
+	srv := mustServer(closure.NewControl(closure.ControlConfig{}))
 	for _, id := range srv.MatterDescribe().Attributes {
 		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok {
 			t.Errorf("description Attributes lists 0x%04X but MatterRead declines it", id)

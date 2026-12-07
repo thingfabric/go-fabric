@@ -59,7 +59,7 @@ func TestParityMatterJS_ColorControlInvalidatesScenes(t *testing.T) {
 	}
 	for _, on := range []bool{true, false} {
 		sc := &countingScenes{}
-		srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures, OnOff: &onOff{on: on}})
+		srv := mustServer(light.New(light.Config{Features: allColorFeatures, OnOff: &onOff{on: on}}))
 		if srv.MatterInvalidatesScenes() {
 			t.Fatal("invalidates scenes without a scenes port")
 		}

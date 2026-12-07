@@ -18,7 +18,7 @@ import (
 // its typed server.
 func fullColorControl(t *testing.T) (*ccdef.Server, *light.ColorControlServer) {
 	t.Helper()
-	srv, err := light.NewColorControl(light.ColorControlServerConfig{
+	srv, err := light.New(light.Config{
 		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
 			ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 500, InitialMireds: 250,

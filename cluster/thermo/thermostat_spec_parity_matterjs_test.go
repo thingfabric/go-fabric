@@ -50,7 +50,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 			}
 			cfg.ScheduleTypes = []tdef.ScheduleTypeStruct{{SystemMode: mode, NumberOfSchedules: 1, ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsSetpoints}}
 			cfg.NumberOfSchedules, cfg.NumberOfScheduleTransitions = 1, 1
-			srv, err := thermo.New(cfg)
+			srv, err := thermo.NewThermostat(cfg)
 			if err != nil {
 				t.Fatalf("features 0x%X: %v", f, err)
 			}
@@ -63,7 +63,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // feature whose elements the server does not serve — Setback, which
 // matter.js refuses — and of the suggestions without Presets ("[PRES]",
 // connectedhomeip's ThermostatCluster.h:80 static_assert at 6170af84) —
-// New with ErrFeatures, NewThermostatServer with a panic.
+// with ErrFeatures.
 // MatterScheduleConfiguration (released in matter.js since #5044), the events
 // (which matter.js does not emit) and the suggestions (which it does not
 // implement) are served (schedules.go, events.go, suggestions.go).
@@ -72,16 +72,13 @@ func TestFeaturesTheServerDoesNotServeAreRefused(t *testing.T) {
 	for _, f := range []tdef.Feature{tdef.FeatureSetback, tdef.FeatureThermostatSuggestions} {
 		cfg := thermo.DefaultThermostatConfig()
 		cfg.Features |= uint32(f)
-		if _, err := thermo.New(cfg); !errors.Is(err, thermo.ErrFeatures) {
+		if _, err := thermo.NewThermostat(cfg); !errors.Is(err, thermo.ErrFeatures) {
 			t.Errorf("feature 0x%X: New error %v, want ErrFeatures", uint32(f), err)
 		}
 	}
-	defer func() {
-		if r := recover(); r == nil {
-			t.Error("NewThermostatServer accepted a selection New refuses")
-		}
-	}()
-	thermo.NewThermostatServer(thermo.ThermostatConfig{})
+	if _, err := thermo.NewThermostat(thermo.ThermostatConfig{}); err == nil {
+		t.Error("NewThermostat accepted an empty configuration")
+	}
 }
 
 // TestWritesThroughTheDefinition pins what the definition answers ahead of
