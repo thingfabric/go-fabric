@@ -159,10 +159,10 @@ func wifiNetworksOf(t *testing.T, w *WiFiNetworkCommissioning) spec.List[netcomm
 func commissionHome(t *testing.T, w *WiFiNetworkCommissioning, d *linkDriver, armed *atomic.Bool) {
 	t.Helper()
 	armed.Store(true)
-	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
+	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
 		t.Fatal(err)
 	}
-	r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")})
+	r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")})
 	if err != nil || r.(netcommdef.ConnectNetworkResponse).NetworkingStatus != netcommdef.NetworkCommissioningStatusSuccess {
 		t.Fatalf("join of home: %+v %v", r, err)
 	}
@@ -182,11 +182,11 @@ func moveTo(t *testing.T, w *WiFiNetworkCommissioning, d *linkDriver, armed *ato
 		{netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: []byte("home")}},
 		{netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte(ssid), Credentials: []byte("secret12")}},
 	} {
-		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), c.cmd, c.fields); err != nil {
+		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), c.cmd, c.fields); err != nil {
 			t.Fatal(err)
 		}
 	}
-	r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte(ssid)})
+	r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte(ssid)})
 	if err != nil {
 		t.Fatal(err)
 	}

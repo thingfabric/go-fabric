@@ -43,8 +43,9 @@ func handler[T any](name string, run func(ctx context.Context, req T) error) spe
 // never stated is.
 func (d *Datastore) anchorOnly(h specserver.CommandHandler) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
-		if s := contract.SubjectOf(ctx); !s.IsInternal() && !d.admits(ctx, s.Fabric) {
-			return nil, spec.Errorf(im.StatusUnsupportedAccess, "JointFabricDatastore: fabric %d is not the anchor fabric", s.Fabric)
+		s := contract.SubjectOf(ctx)
+		if fabric, _ := s.AccessingFabric(); !s.IsInternal() && !d.admits(ctx, fabric) {
+			return nil, spec.Errorf(im.StatusUnsupportedAccess, "JointFabricDatastore: fabric %d is not the anchor fabric", fabric)
 		}
 		return h(ctx, fields)
 	}

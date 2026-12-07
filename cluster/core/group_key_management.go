@@ -930,7 +930,7 @@ func (g *GroupKeyManagement) readFabrics(ctx context.Context) ([]datatype.Fabric
 // Status.UnsupportedAccess).
 func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIndex, error) {
 	subject := contract.SubjectOf(ctx)
-	fabric := subject.Fabric
+	fabric, _ := subject.AccessingFabric()
 	if fabric == 0 {
 		return 0, gkmStatusError{im.StatusUnsupportedAccess, "GroupKeyMap is fabric-scoped; the write has no accessing fabric"}
 	}
@@ -1208,9 +1208,9 @@ type KeySetReadAllIndicesResponse struct {
 func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	g.reloadStale(ctx)
 	// The fabric is the request's accessing fabric
-	// ([contract.Subject.Fabric]), never a server-wide value: a command
+	// ([contract.Subject.AccessingFabric]), never a server-wide value: a command
 	// without one is refused (review II, R2-P6-sec-1006).
-	fabric := contract.SubjectOf(ctx).Fabric
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
 		// A fabric-scoped operation without an accessing fabric is
 		// UNSUPPORTED_ACCESS, matter.js's AccessDeniedError

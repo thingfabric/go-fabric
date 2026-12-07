@@ -55,7 +55,7 @@ func (s *upsertIdentityFailStore) UpsertIdentity(_ context.Context, _ mstore.Ide
 func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 	t.Parallel()
 
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	inner := newFakeStore()
 	wrapped := &replaceACLFailStore{
 		fakeStore:     inner,
@@ -147,7 +147,7 @@ func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 func TestAddNOC_UpsertIdentityFailure_RevertsViaCanonicalHelper(t *testing.T) {
 	t.Parallel()
 
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	inner := newFakeStore()
 	wrapped := &upsertIdentityFailStore{
 		fakeStore:         inner,
@@ -237,7 +237,7 @@ func TestAddNOC_InvalidCaseAdminSubject_PersistsNothing(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 			store := newFakeStore()
 			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: store, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 			if err != nil {
@@ -303,7 +303,7 @@ func TestAddNOC_InvalidCaseAdminSubject_PersistsNothing(t *testing.T) {
 // write it again.
 func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	const catSubject uint64 = 0xFFFF_FFFD_0001_0001 // CAT id 0x0001, version 1
 
 	store := newFakeStore()
@@ -364,7 +364,8 @@ func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 			FabricIndex: e.FabricIndex,
 		})
 	}
-	if _, err := ac.MatterWrite(ctx, 0x0000, wire); err != nil {
+	local := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := ac.MatterWrite(local, 0x0000, wire); err != nil {
 		t.Fatalf("ACL write-back of the AddNOC default entry: %v", err)
 	}
 }
@@ -384,7 +385,7 @@ func (s *upsertGroupKeySetFailStore) UpsertGroupKeySet(context.Context, mstore.G
 // II, R2-P6-err-1004).
 func TestAddNOC_IPKKeySetWriteFailure_FailsAndRollsBack(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	inner := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: &upsertGroupKeySetFailStore{fakeStore: inner}, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {

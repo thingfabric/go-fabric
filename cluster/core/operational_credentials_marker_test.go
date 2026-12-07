@@ -58,7 +58,7 @@ func TestOpcreds_RefusedAddNOCMarkerNeverRemovesACommittedFabric(t *testing.T) {
 
 func testRefusedAddNOCKeepsCommitted(t *testing.T, inner restartStore, crashAfter int) {
 	t.Helper()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	cs := &crashingStore{restartStore: inner, crashAfter: -1}
 	st := &listFailingStore{restartStore: cs}
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})

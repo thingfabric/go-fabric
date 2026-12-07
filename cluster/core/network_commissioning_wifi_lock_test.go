@@ -23,7 +23,7 @@ import (
 // cluster without deadlocking it.
 func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	var w *WiFiNetworkCommissioning
 	blocked := 0
 	// The write runs on the command's goroutine: the cluster's lock is
@@ -90,7 +90,7 @@ func (d *stallingWiFiDriver) ConnectNetwork(_ context.Context, _, _ []byte) (sta
 // on a null handle (:850-857).
 func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	armed := true
 	var crumbs []uint64
 	d := &stallingWiFiDriver{entered: make(chan struct{}), release: make(chan struct{})}

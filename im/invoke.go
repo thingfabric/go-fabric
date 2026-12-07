@@ -863,7 +863,8 @@ type invokeGate struct {
 }
 
 func newInvokeGate(ctx context.Context, d Dispatcher, subject contract.Subject) *invokeGate {
-	g := &invokeGate{ctx: ctx, subject: subject, fabricIndex: subject.Fabric, pase: subject.IsPASE()}
+	fabric, _ := subject.AccessingFabric()
+	g := &invokeGate{ctx: ctx, subject: subject, fabricIndex: fabric, pase: subject.IsPASE()}
 	g.aclChecker, g.privProvider, g.pathChecker, g.timedProvider = d, d, d, d
 	g.timed, g.largeMessage = subject.Timed, subject.LargeMessage
 	return g

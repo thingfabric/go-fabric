@@ -85,7 +85,7 @@ func TestOpcreds_AddNOCSettlesTheOwedRevertBeforeItsChecks(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 			inner := restartStores["memstore"](t)
 			st := &removeFailingStore{rollbackFailingStore{restartStore: inner}}
 			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: tc.supported, FailSafe: armedFailSafe(0)})

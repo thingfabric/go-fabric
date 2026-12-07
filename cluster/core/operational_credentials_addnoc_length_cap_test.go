@@ -66,7 +66,7 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 			// handler's in-band answer (Matter §11.18.6.8).
 			oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
-			resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, opcredsdef.AddNocRequest{
+			resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 				NocValue:         tc.noc,
 				IcacValue:        new(tc.icac),
 				IpkValue:         make([]byte, 16),

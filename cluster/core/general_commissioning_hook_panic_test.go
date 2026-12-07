@@ -105,7 +105,7 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 // logged instead of reaching the caller (ADR 0025 principle 10).
 func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := overPASE(context.Background())
 	st := memstore.New()
 	var logged bytes.Buffer
 	gc := newGencomm(t, core.GeneralCommissioningConfig{

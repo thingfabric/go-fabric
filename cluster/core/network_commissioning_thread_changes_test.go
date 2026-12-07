@@ -66,7 +66,7 @@ func hasAll(got []datatype.AttributeID, want ...datatype.AttributeID) bool {
 // re-attach after an abandoned ConnectNetwork move Networks' Connected.
 func TestThreadNetworkCommissioningReportsChangesOutsideACommand(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	t.Run("fail-safe expiry", func(t *testing.T) {
 		t.Parallel()
 		br := &simBorderRouter{}

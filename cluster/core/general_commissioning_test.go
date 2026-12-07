@@ -258,7 +258,7 @@ func TestGencomm_WriteReadOnlyAttr(t *testing.T) {
 func TestGencomm_ArmFailSafe_Disarm(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00,
+	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 0})
 	if err != nil {
 		t.Fatalf("ArmFailSafe disarm: %v", err)
@@ -278,7 +278,7 @@ func TestGencomm_ArmFailSafe_Arms(t *testing.T) {
 		LocationCapability: core.RegulatoryIndoor,
 		FailSafeMaxSeconds: 600,
 	})
-	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00,
+	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 0})
 	if err != nil {
 		t.Fatalf("ArmFailSafe arm: %v", err)
@@ -308,7 +308,7 @@ func TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit(t *testing.T) {
 		CumulativeFailSafeMaxSeconds: 1000,
 		Clock:                        clk,
 	})
-	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00,
+	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 2000, Breadcrumb: 0})
 	if err != nil {
 		t.Fatalf("ArmFailSafe above max: unexpected error: %v", err)
@@ -332,7 +332,7 @@ func TestGencomm_ArmFailSafe_SetsBreadcrumb(t *testing.T) {
 		LocationCapability: core.RegulatoryIndoor,
 		FailSafeMaxSeconds: 600,
 	})
-	_, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00,
+	_, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 77})
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
@@ -436,7 +436,7 @@ func TestGencomm_ArmFailSafe_DisarmUnarmedDoesNotFireHook(t *testing.T) {
 			called <- uint8(idx)
 		}),
 	})
-	if _, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00,
+	if _, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 0}); err != nil {
 		t.Fatalf("ArmFailSafe disarm: %v", err)
 	}
@@ -523,7 +523,7 @@ func TestGencomm_ArmFailSafe_ReArm_ExtendsWindow(t *testing.T) {
 		LocationCapability: core.RegulatoryIndoor,
 		FailSafeMaxSeconds: 600,
 	})
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	// First arm.
 	_, err := gc.MatterInvoke(ctx, 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
@@ -583,7 +583,7 @@ func TestGencomm_FailSafeArmed_ReturnsFalseAfterWindowExpired(t *testing.T) {
 			FailSafeMaxSeconds: 600,
 		})
 		// Arm with a 1-second window.
-		_, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00,
+		_, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00,
 			gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1})
 		if err != nil {
 			t.Fatalf("ArmFailSafe: %v", err)
@@ -1262,7 +1262,7 @@ func TestGencomm_ArmFailSafe_HookRunsUnlocked(t *testing.T) {
 	gc.SetOnFailSafeStartingForTest(func(context.Context) []datatype.FabricIndex { done <- gc.FailSafeArmed(); return nil })
 	result := make(chan error, 1)
 	go func() {
-		_, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+		_, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		result <- err
 	}()
 	select {
@@ -1292,7 +1292,7 @@ func TestGencomm_ArmFailSafeZeroLeavesTheBreadcrumb(t *testing.T) {
 	}
 	arm := func(seconds uint16, crumb uint64) {
 		t.Helper()
-		resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds, Breadcrumb: crumb})
+		resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds, Breadcrumb: crumb})
 		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 			t.Fatalf("ArmFailSafe(%d, %d) = %+v, %v", seconds, crumb, resp, err)
 		}

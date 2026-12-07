@@ -22,7 +22,7 @@ import (
 // fail-safe at its stop (node.stopParts).
 func TestClosedGeneralCommissioningArmsNothing(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	gc := defaultGencomm(t)
 	if err := gc.Close(ctx); err != nil {
 		t.Fatal(err)

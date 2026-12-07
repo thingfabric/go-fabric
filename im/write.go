@@ -367,7 +367,7 @@ type WriteOutcome struct {
 // against the write, reads which attributes changed from
 // [WriteResult.Commit].
 func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) WriteOutcome { //nolint:gocyclo,gocognit,funlen // the write interaction's per-path gates in matter.js order
-	fabricIndex := subject.Fabric
+	fabricIndex, _ := subject.AccessingFabric()
 	pase := subject.IsPASE()
 	var aclChecker ACLChecker = d
 	authWriter, hasAuthWriter := d.(AuthorizingWriter)

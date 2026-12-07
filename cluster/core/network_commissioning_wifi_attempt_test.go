@@ -94,7 +94,7 @@ func awaitStarted(t *testing.T, d *heldDriver) string {
 func rejoinRunning(t *testing.T, w *WiFiNetworkCommissioning, d *heldDriver, clk *clocktest.Fake, armed *atomic.Bool) <-chan struct{} {
 	t.Helper()
 	armed.Store(true)
-	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
+	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
 		t.Fatal(err)
 	}
 	w.OnCommissioningComplete(t.Context())
@@ -140,7 +140,7 @@ func TestAFailSafeExpiryLeavesARunningRejoinTheDriver(t *testing.T) {
 	w.OnFailSafeExpired() // ArmFailSafe(0) while the attempt runs
 	answered := make(chan error, 1)
 	go func() {
-		_, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")})
+		_, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")})
 		answered <- err
 	}()
 	// The command either answers at once or reaches the driver; either way
@@ -178,7 +178,7 @@ func TestACommandCancelsARunningRejoinAndTakesItsTurn(t *testing.T) {
 	_, _, errBefore := wifiLast(w)
 
 	armed.Store(true) // the commissioner's PASE armed a fail-safe
-	r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{})
+	r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{})
 	if err != nil {
 		t.Fatalf("ScanNetworks during a rejoin attempt = %v, want it run", err)
 	}
@@ -290,7 +290,7 @@ func TestAScanEndingLeavesARejoinStartedMeanwhileTheDriver(t *testing.T) {
 	}
 	// "home" committed and not joined; its rejoin armed, not yet run.
 	armed.Store(true)
-	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
+	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
 		t.Fatal(err)
 	}
 	w.OnCommissioningComplete(t.Context())
@@ -298,7 +298,7 @@ func TestAScanEndingLeavesARejoinStartedMeanwhileTheDriver(t *testing.T) {
 
 	scanned := make(chan error, 1)
 	go func() {
-		_, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{})
+		_, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{})
 		scanned <- err
 	}()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -331,7 +331,7 @@ func TestAScanEndingLeavesARejoinStartedMeanwhileTheDriver(t *testing.T) {
 	armed.Store(true) // a commissioner's fail-safe
 	answered := make(chan error, 1)
 	go func() {
-		_, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")})
+		_, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")})
 		answered <- err
 	}()
 	if got := awaitStarted(t, d.heldDriver); got != "home" {

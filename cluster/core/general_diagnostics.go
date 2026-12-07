@@ -728,7 +728,7 @@ func (g *GeneralDiagnostics) readScoped(ctx context.Context, attrID datatype.Att
 	if attrID != gendiagAttrDeviceLoadStatus {
 		return g.readPlain(attrID) //nolint:contextcheck // MatterRead is the contract's context-free read; no request state applies
 	}
-	fabricIndex := contract.SubjectOf(ctx).Fabric
+	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	g.mu.RLock()
 	fn := g.deviceLoad
 	g.mu.RUnlock()

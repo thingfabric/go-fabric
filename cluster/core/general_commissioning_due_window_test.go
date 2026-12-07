@@ -56,7 +56,7 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 			clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 			st := memstore.New()
 			r := newFailSafeRig(t, st, st, clk, nil)
@@ -89,7 +89,7 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 // arms a fresh fail-safe for that fabric.
 func TestGencomm_ArmOverADueWindowFromASurvivingSessionArms(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 	st := memstore.New()
 	r := newFailSafeRig(t, st, st, clk, nil)
@@ -119,7 +119,7 @@ func TestGencomm_ArmOverADueWindowFromASurvivingSessionArms(t *testing.T) {
 // NoFailSafe and the window's AddNOC is rolled back.
 func TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := overPASE(context.Background())
 	clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 	st := memstore.New()
 	r := newFailSafeRig(t, st, st, clk, nil)

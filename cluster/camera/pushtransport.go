@@ -1070,7 +1070,7 @@ func (p *PushTransport) eventFields(connectionID uint16) (padef.ContainerFormatE
 // accessingFabricOf is the invoking fabric; 0 without one.
 func accessingFabricOf(ctx context.Context) datatype.FabricIndex {
 	subject := contract.SubjectOf(ctx)
-	fabric := subject.Fabric
+	fabric, _ := subject.AccessingFabric()
 	return fabric
 }
 

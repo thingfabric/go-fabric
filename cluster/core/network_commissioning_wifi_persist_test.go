@@ -57,7 +57,7 @@ func wifiLast(w *WiFiNetworkCommissioning) (status, id, connectErr any) {
 }
 
 func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := memstore.New()
 	first := wifiOn(t, st, &simDriver{})
 	if _, err := first.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12")}); err != nil {
@@ -185,7 +185,7 @@ func TestWiFiNetworkCommissioningStoredValueRules(t *testing.T) {
 // failed, writes the committed list back; after a commit that landed,
 // OnCommissioningComplete commits the stored list in memory.
 func TestWiFiStoreNetworksAheadOfTheCommit(t *testing.T) {
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := memstore.New()
 	w := wifiOn(t, st, &simDriver{})
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12")}); err != nil {

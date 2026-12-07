@@ -28,7 +28,7 @@ import (
 // which then joins nothing.
 func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
+	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE})
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
 		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
@@ -107,7 +107,7 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 // the earlier write does not outlive it across a restart.
 func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
+	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE})
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
 		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},

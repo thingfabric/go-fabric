@@ -775,8 +775,7 @@ func (o *OperationalCredentials) RolledBackUpdates() []store.FabricRecord {
 // is unconditional, and the control is required at construction (review
 // II, W2-sec-06; #64).
 func (o *OperationalCredentials) failSafeRequired(ctx context.Context) bool {
-	accessing := contract.SubjectOf(ctx).Fabric
-	return !FailSafeArmedFor(o.failSafe.FailSafeFabric, accessing)
+	return !FailSafeArmedFor(o.failSafe.FailSafeFabric, contract.SubjectOf(ctx))
 }
 
 // OnFabricUpdated registers fn to run after a successful UpdateNOC has
@@ -921,7 +920,7 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 	if idx != 0 {
 		commit = append(commit, idx)
 	}
-	if accessing := contract.SubjectOf(ctx).Fabric; accessing != 0 && accessing != idx {
+	if accessing, _ := contract.SubjectOf(ctx).AccessingFabric(); accessing != 0 && accessing != idx {
 		f, err := o.store.GetFabric(ctx, accessing)
 		switch {
 		case err == nil && f.Pending != store.FabricCommitted:
@@ -1088,7 +1087,7 @@ func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (add
 // commit that rolls back another fabric's orphan update runs in an invoke
 // of a session the update never touched (review II, R2-P2-rr-dev-06).
 func (o *OperationalCredentials) reportUpdateRolledBack(ctx context.Context, before *store.FabricRecord) {
-	if accessing := contract.SubjectOf(ctx).Fabric; accessing != before.FabricIndex && InvokeSessionIDFromContext(ctx) != 0 {
+	if accessing, _ := contract.SubjectOf(ctx).AccessingFabric(); accessing != before.FabricIndex && InvokeSessionIDFromContext(ctx) != 0 {
 		ctx = WithInvokeSessionID(ctx, 0)
 	}
 	after, err := o.store.GetFabric(context.WithoutCancel(ctx), before.FabricIndex)
@@ -1965,8 +1964,15 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// `IsForUpdateNOC=true` with a PASE session is illegal; UpdateNOC
 	// is a CASE-only operation that re-keys an existing fabric. PASE
 	// is the bootstrap channel and only AddNOC is valid over it.
-	sessFabric := contract.SubjectOf(ctx).Fabric
-	if req.IsForUpdateNOC && sessFabric == 0 {
+	//
+	// PASE is the subject's AuthMode, never fabric 0 alone: a subject that
+	// is not a peer is no PASE session and goes on to the fail-safe check,
+	// which refuses it (failSafeRequired, Fable W7 C6 A60-R). A PASE
+	// session AddNOC adopted carries its fabric and is judged here as
+	// before, by it, where matter.js asks `session.isPase`.
+	subject := contract.SubjectOf(ctx)
+	sessFabric, _ := subject.AccessingFabric()
+	if req.IsForUpdateNOC && subject.IsPASE() && sessFabric == 0 {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "core: CSRRequest: invalid command argument: IsForUpdateNOC requires CASE session (got PASE)")
 	}
 	// A CSRRequest requires an armed FailSafe window — the generated CSR is a
@@ -2702,7 +2708,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// OperationalCredentialsServer.ts:355-360
 	// (`session.associatedFabric.fabricIndex !==
 	// timedOp.associatedFabric?.fabricIndex`).
-	sessionFabric := contract.SubjectOf(ctx).Fabric
+	sessionFabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if armedFabric, _ := failSafe.FailSafeFabric(); armedFabric != sessionFabric {
 		return nil, opcredsConstraintErr{msg: fmt.Sprintf("core: UpdateNOC: session fabric %d does not match the FailSafe context's fabric %d", sessionFabric, armedFabric)}
 	}
@@ -2717,7 +2723,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// in for the request's (review II, R2-P6-sec-1006). The IM gate
 	// refuses such a request before the server; this is the answer on a
 	// direct call.
-	idx := contract.SubjectOf(ctx).Fabric
+	idx, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if idx == 0 {
 		return nil, opcredsUnsupportedAccessErr{"core: UpdateNOC needs an accessing fabric"}
 	}
@@ -2828,7 +2834,7 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 	// A request without an accessing fabric is refused with
 	// UnsupportedAccess: no server-wide fabric stands in for it (review II,
 	// R2-P6-sec-1006).
-	idx := contract.SubjectOf(ctx).Fabric
+	idx, _ := contract.SubjectOf(ctx).AccessingFabric()
 	o.logger().Debug("matter.opcreds.update_fabric_label",
 		slog.Int("fabric_index", int(idx)),
 		slog.String("label", req.Label))

@@ -39,7 +39,7 @@ import (
 func TestPin_ValidateRCAC_SubjectVsIssuer(t *testing.T) {
 	t.Parallel()
 
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("GenerateKey root: %v", err)

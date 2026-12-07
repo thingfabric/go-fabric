@@ -484,7 +484,7 @@ func TestParityOpcreds_PendingRootAppearsInTrustedRoots(t *testing.T) {
 	}
 
 	// One installed fabric, then a second commissioner's pending root.
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	installed := newFabricForTest(1)
 	installed.RootCert = []byte("root of fabric 1")
 	if _, err := s.AddFabric(ctx, installed); err != nil {
@@ -533,7 +533,7 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 		if err != nil {
 			t.Fatalf("NewOperationalCredentials: %v", err)
 		}
-		resp, invokeErr := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, opcredsdef.AddNocRequest{
+		resp, invokeErr := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 			IpkValue:      make([]byte, 16),
 			AdminVendorId: datatype.VendorID(vid),
 		})
@@ -547,7 +547,7 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 	}
 	for _, vid := range []uint16{0x0001, 0xFFF1, 0xFFF4} {
 		oc, _ := opcredsWithFakeStore(t)
-		resp, invokeErr := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, opcredsdef.AddNocRequest{
+		resp, invokeErr := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 			IpkValue:      make([]byte, 16),
 			AdminVendorId: datatype.VendorID(vid),
 		})
@@ -575,7 +575,7 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 	t.Parallel()
 	for _, nodeID := range []uint64{0, 0xFFFF_FFF0_0000_0000, 0xFFFF_FFFD_0001_0001, 0xFFFF_FFFF_FFFF_FFFF} {
-		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 		oc, s := opcredsWithFakeStore(t)
 		rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		if err != nil {
@@ -606,7 +606,7 @@ func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 		}
 	}
 
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	oc, _ := opcredsWithFakeStore(t)
 	_, rootPriv, fabricIndex := commissionTestFabric(ctx, t, oc)
 	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
@@ -850,7 +850,7 @@ func TestParityOpcreds_CSRRequestKeepsTheFailSafeKeyPair(t *testing.T) {
 // then compares the public key, :614-616, before it verifies the chain).
 func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	addNOC := func(t *testing.T, oc *core.OperationalCredentials, noc []byte, subject uint64) core.NOCResponse {
 		t.Helper()
 		resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{

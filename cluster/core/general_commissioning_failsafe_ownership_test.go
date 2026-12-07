@@ -53,7 +53,7 @@ func TestGencomm_ArmFailSafe_PASEArmWhileWindowOpen_OK(t *testing.T) {
 	gc := defaultGencomm(t)
 	gc.SetIsCommissioningWindowOpenForTest(func() bool { return true })
 
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	resp, err := gc.MatterInvoke(ctx, 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 0})
 	if err != nil {

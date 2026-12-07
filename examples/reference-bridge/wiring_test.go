@@ -108,15 +108,17 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 
 	// A root for the new context, so that AddNOC's root check passes and
 	// its CSR check is the one that answers.
+	// The root and the NOC come over the PASE session that armed.
+	pase := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
 	authority, err := ca.New(ca.Config{})
 	if err != nil {
 		t.Fatalf("ca.New: %v", err)
 	}
-	if _, err := root.OperationalCredentials.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: authority.RootCert()}); err != nil {
+	if _, err := root.OperationalCredentials.MatterInvoke(pase, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: authority.RootCert()}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 
-	raw, err = root.OperationalCredentials.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{NocValue: []byte{0x15}, IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1})
+	raw, err = root.OperationalCredentials.MatterInvoke(pase, 0x06, opcredsdef.AddNocRequest{NocValue: []byte{0x15}, IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1})
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}

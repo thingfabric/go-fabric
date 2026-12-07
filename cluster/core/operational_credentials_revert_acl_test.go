@@ -57,7 +57,7 @@ func (s *aclRevertStore) UpsertIdentity(_ context.Context, _ mstore.IdentityReco
 func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	t.Parallel()
 
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	inner := newFakeStore()
 	wrapped := &aclRevertStore{
 		fakeStore:         inner,

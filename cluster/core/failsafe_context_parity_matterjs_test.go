@@ -31,7 +31,7 @@ import (
 // and caseAdminSubject, and returns the response status.
 func failsafeContextBuildFabric(t *testing.T, caseAdminSubject uint64) uint8 {
 	t.Helper()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)

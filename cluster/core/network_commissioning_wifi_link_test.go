@@ -35,10 +35,10 @@ func TestAFailedJoinKeepsTheReportedLinkConnected(t *testing.T) {
 	commissionHome(t, w, d, &armed)
 
 	armed.Store(true)
-	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("away"), Credentials: []byte("secret12")}); err != nil {
+	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("away"), Credentials: []byte("secret12")}); err != nil {
 		t.Fatal(err)
 	}
-	r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("away")})
+	r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("away")})
 	if err != nil || r.(netcommdef.ConnectNetworkResponse).NetworkingStatus == netcommdef.NetworkCommissioningStatusSuccess {
 		t.Fatalf("precondition: the join of away failed: %+v %v", r, err)
 	}

@@ -149,6 +149,25 @@ func (s Subject) IsPeer() bool {
 	}
 }
 
+// AccessingFabric reports the fabric s accesses the node from — chip's
+// accessing fabric index (src/app/CommandHandler.h:182 at 6170af84,
+// GetAccessingFabricIndex) — and whether s is a peer ([Subject.IsPeer]) that has one
+// to report. A CASE or group subject reports its fabric; a PASE subject
+// reports 0 until AddNOC adopts its session onto the new fabric, then
+// that fabric, with ok true either way: whether the subject is PASE is
+// [Subject.IsPASE]'s answer, never fabric 0's. The node itself, the zero
+// value and any other subject that is not a peer report (0, false),
+// whatever their Fabric field holds, so a server that keys a command on
+// the accessing fabric reads the same fabric for them as for a subject
+// without one. Where [Subject.FabricView] reads a fabric-scoped list,
+// AccessingFabric is what a command, a write or a fail-safe check keys on.
+func (s Subject) AccessingFabric() (fabric datatype.FabricIndex, ok bool) {
+	if !s.IsPeer() {
+		return 0, false
+	}
+	return s.Fabric, true
+}
+
 // FabricView reports how a server reads a fabric-scoped list for s, the
 // one reading every server applies: request is false for the node itself
 // ([AuthModeInternal]), which reads every fabric's entries whole; a peer

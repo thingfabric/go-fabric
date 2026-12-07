@@ -282,7 +282,7 @@ func cloneRecord(r certificateRecord) certificateRecord {
 // kUndefinedFabricIndex).
 func accessingFabric(ctx context.Context) datatype.FabricIndex {
 	subject := contract.SubjectOf(ctx)
-	fabric := subject.Fabric
+	fabric, _ := subject.AccessingFabric()
 	return fabric
 }
 

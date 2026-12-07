@@ -60,7 +60,7 @@ func TestGencomm_CommissioningCompleteCommitsTheRowOrNothing(t *testing.T) {
 	for _, fault := range []bool{false, true} {
 		t.Run(fmt.Sprintf("fault %v", fault), func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := overPASE(context.Background())
 			st := newRowStore(memstore.New())
 			r, first, oldNOC, oldNode, added := failedUpdateThenAdd(ctx, t, st)
 			if fault {
@@ -86,7 +86,7 @@ func TestGencomm_CommissioningCompleteCrashPoints(t *testing.T) {
 	for landed := range 3 {
 		t.Run(fmt.Sprintf("down after %d writes", landed), func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := overPASE(context.Background())
 			st := newRowStore(memstore.New())
 			r, first, oldNOC, oldNode, added := failedUpdateThenAdd(ctx, t, st)
 			st.crashAfterWrites(landed)

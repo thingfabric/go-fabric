@@ -32,7 +32,7 @@ import (
 // and SignVIDVerificationRequest fail; with one they verify against it.
 func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 	t.Parallel()
-	bg := contract.WithSubject(context.Background(), contract.InternalSubject())
+	bg := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	challenge := bytes.Repeat([]byte{0xA7}, 16)
 	stamped := core.WithInvokeAttestationChallenge(bg, challenge)
 

@@ -240,6 +240,7 @@ func testRestartRevertsAddNOC(t *testing.T, open func(*testing.T) restartStore) 
 // commissionTestFabricTolerant runs commissionTestFabric's sequence but
 // accepts any AddNOC answer: a crash inside AddNOC fails it.
 func commissionTestFabricTolerant(ctx context.Context, t *testing.T, oc *core.OperationalCredentials) {
+	ctx = overPASE(ctx)
 	t.Helper()
 	_, _ = oc.MatterInvoke(ctx, 0x06, prepareAddNOC(ctx, t, oc))
 }
@@ -247,6 +248,7 @@ func commissionTestFabricTolerant(ctx context.Context, t *testing.T, oc *core.Op
 // prepareAddNOC runs AddTrustedRootCertificate and CSRRequest on oc and
 // returns the AddNOC request for a NOC minted over the pending key.
 func prepareAddNOC(ctx context.Context, t *testing.T, oc *core.OperationalCredentials) opcredsdef.AddNocRequest {
+	ctx = overPASE(ctx)
 	t.Helper()
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {

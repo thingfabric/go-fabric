@@ -86,7 +86,7 @@ func expireDuringStall(t *testing.T, st *stallingStore, oc *core.OperationalCred
 // expiry waits for the command instead of finding nothing to revert.
 func TestOpcreds_ExpiryDuringAddNOC_RevertsTheFabric(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := &stallingStore{restartStore: memstore.New(), armed: "AddFabric", entered: make(chan struct{}), release: make(chan struct{})}
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {

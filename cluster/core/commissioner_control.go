@@ -294,7 +294,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 			slog.String("message", "Commissioning approval request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(im.StatusUnsupportedAccess, "CommissionerControl: RequestCommissioningApproval needs a CASE session")
 	}
-	fabricIndex := contract.SubjectOf(ctx).Fabric
+	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	request := CommissioningApprovalRequest{
 		RequestID: req.RequestId, VendorID: req.VendorId, ProductID: req.ProductId,
 		ClientNodeID: clientNodeID, FabricIndex: fabricIndex, Label: req.Label,
@@ -387,7 +387,7 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 			slog.String("message", "Commission node request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(im.StatusUnsupportedAccess, "CommissionerControl: CommissionNode needs a CASE session")
 	}
-	fabricIndex := contract.SubjectOf(ctx).Fabric
+	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	request, err := c.validateCommissionNode(clientNodeID, fabricIndex, req.RequestId)
 	if err != nil {
 		return nil, err

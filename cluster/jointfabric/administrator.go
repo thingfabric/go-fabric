@@ -399,7 +399,7 @@ func (a *Administrator) administratorFabricIndex() datatype.FabricIndex {
 // handlers cite), the module's one rule ([caseauth.IsCASE]; R2-P6-sec-1111:
 // a group message has a fabric and is not PASE).
 func accessing(ctx context.Context) (fabricIndex datatype.FabricIndex, isCASE bool) {
-	fabricIndex = contract.SubjectOf(ctx).Fabric
+	fabricIndex, _ = contract.SubjectOf(ctx).AccessingFabric()
 	return fabricIndex, caseauth.IsCASE(ctx)
 }
 

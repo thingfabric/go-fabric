@@ -381,7 +381,7 @@ func (p *Provider) generateSessionID() (uint16, error) {
 // undefined node, without a CASE session) and fabric.
 func peerOf(ctx context.Context) (node datatype.NodeID, fabric datatype.FabricIndex) {
 	subject := contract.SubjectOf(ctx)
-	fabric = subject.Fabric
+	fabric, _ = subject.AccessingFabric()
 	if !contract.SubjectOf(ctx).IsPASE() {
 		node = contract.SubjectOf(ctx).NodeID
 	}

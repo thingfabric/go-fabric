@@ -80,7 +80,7 @@ func TestCSRRequest_AttestationChallengeBound(t *testing.T) {
 	csrNonce := bytes.Repeat([]byte{0x42}, 32)
 
 	resp, err := oc.MatterInvoke(
-		core.WithInvokeAttestationChallenge(context.Background(), knownChallenge),
+		core.WithInvokeAttestationChallenge(overPASE(context.Background()), knownChallenge),
 		0x04, // opcredsCmdCSRRequest
 		opcredsdef.CsrRequestRequest{CsrNonce: csrNonce},
 	)
@@ -136,7 +136,7 @@ func TestCSRRequest_AttestationChallenge_NilDACKey(t *testing.T) {
 
 	csrNonce := bytes.Repeat([]byte{0x11}, 32)
 	resp, err := oc.MatterInvoke(
-		core.WithInvokeAttestationChallenge(context.Background(), bytes.Repeat([]byte{0x55}, 16)),
+		core.WithInvokeAttestationChallenge(overPASE(context.Background()), bytes.Repeat([]byte{0x55}, 16)),
 		0x04,
 		opcredsdef.CsrRequestRequest{CsrNonce: csrNonce},
 	)
@@ -168,7 +168,7 @@ func TestCSRRequest_AttestationChallenge_DefensiveCopy(t *testing.T) {
 		0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
 	}
 	snapshot := append([]byte(nil), challenge...)
-	ctx := core.WithInvokeAttestationChallenge(context.Background(), challenge)
+	ctx := core.WithInvokeAttestationChallenge(overPASE(context.Background()), challenge)
 
 	// Mutate the original slice — must not affect the stamped challenge.
 	for i := range challenge {

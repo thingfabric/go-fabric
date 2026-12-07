@@ -60,7 +60,7 @@ func requestAs[T any](fields any) (T, error) {
 // requestFabric is matter.js #fabricIndex (DoorLockServer.ts:935-941):
 // the accessing fabric, UNSUPPORTED_ACCESS without one.
 func requestFabric(ctx context.Context) (datatype.FabricIndex, error) {
-	if fabricIndex := contract.SubjectOf(ctx).Fabric; fabricIndex != 0 {
+	if fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric(); fabricIndex != 0 {
 		return fabricIndex, nil
 	}
 	return 0, spec.Errorf(im.StatusUnsupportedAccess, "lock: fabric required")

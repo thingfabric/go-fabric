@@ -1028,7 +1028,8 @@ func (d *Datastore) MatterDescribe() contract.ClusterDescription {
 // No attribute of the cluster is nullable. Owner decision 129,
 // R2-P6-sec-1103.
 func (d *Datastore) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	if s := contract.SubjectOf(ctx); !s.IsInternal() && !d.admits(ctx, s.Fabric) {
+	s := contract.SubjectOf(ctx)
+	if fabric, _ := s.AccessingFabric(); !s.IsInternal() && !d.admits(ctx, fabric) {
 		if v, ok := withheld(attrID); ok {
 			return v, true
 		}

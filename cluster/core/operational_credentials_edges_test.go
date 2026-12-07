@@ -155,7 +155,7 @@ func TestOpcredsCSRForUpdateNeedsAFabric(t *testing.T) {
 // FabricConflict when the store does not take the fabric.
 func TestOpcredsAddNOCOnAStoreThatRefusesTheFabric(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: addFailingStore{newFakeStore()}, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)

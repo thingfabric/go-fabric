@@ -13,6 +13,7 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -286,12 +287,7 @@ func (s *ManagementServer) failSafeArmedFor(ctx context.Context) bool {
 	s.mu.Lock()
 	failSafe := s.failSafe
 	s.mu.Unlock()
-	if failSafe == nil {
-		return false
-	}
-	accessing := contract.SubjectOf(ctx).Fabric
-	fabric, armed := failSafe()
-	return armed && fabric == accessing
+	return core.FailSafeArmedFor(failSafe, contract.SubjectOf(ctx))
 }
 
 // statusOf is chip's StatusIB(error).mStatus for a port's error: Success

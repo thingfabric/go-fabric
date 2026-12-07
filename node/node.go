@@ -2076,7 +2076,7 @@ func (r ringLogs) Logs(ctx context.Context, intent uint8) ([]byte, error) {
 		return nil, nil
 	}
 	accessing := ""
-	if idx := contract.SubjectOf(ctx).Fabric; idx != 0 {
+	if idx, _ := contract.SubjectOf(ctx).AccessingFabric(); idx != 0 {
 		accessing = strconv.Itoa(int(idx))
 	}
 	var b strings.Builder

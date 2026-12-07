@@ -38,7 +38,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsPendingTrustRoot(t *testing.T) {
 
 	// Install the trusted root.
 	_, err := oc.MatterInvoke(
-		context.Background(),
+		overPASE(context.Background()),
 		0x0B, // AddTrustedRootCertificate
 		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw},
 	)
@@ -82,7 +82,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsAllPendingFields(t *testing.T) {
 	oc, _ := opcredsWithFakeStore(t)
 	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	// CSRRequest populates pendingPrivKey + pendingCSRNonce + pendingCSRSessionID.
 	csrNonce := make([]byte, 32)
 	for i := range csrNonce {
@@ -164,7 +164,7 @@ func TestOpcreds_OnFailSafeExpiry_WiredViaGeneralCommissioning(t *testing.T) {
 			oc.OnFailSafeExpiry(ctx, fabricIndex)
 		})
 
-		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 		// Arm with a 1-second window.
 		_, armErr := gc.MatterInvoke(ctx, 0x00,
 			gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1})
@@ -213,7 +213,7 @@ func TestOpcreds_OnFailSafeExpiry_AllowsNocCycleAfterExpiry(t *testing.T) {
 
 	oc, _ := opcredsWithFakeStore(t)
 	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
-	ctx := core.WithInvokeSessionID(context.Background(), 0) // PASE / session-0 path
+	ctx := core.WithInvokeSessionID(overPASE(context.Background()), 0) // PASE / session-0 path
 
 	csrNonce := make([]byte, 32)
 	for i := range csrNonce {

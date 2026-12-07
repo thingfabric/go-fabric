@@ -48,7 +48,7 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 	if !ok {
 		return nil, fmt.Errorf("%w: SetVidVerificationStatementRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
-	fabricIndex := contract.SubjectOf(ctx).Fabric
+	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabricIndex == 0 {
 		return nil, opcredsUnsupportedAccessErr{"core: SetVIDVerificationStatement needs an accessing fabric"}
 	}

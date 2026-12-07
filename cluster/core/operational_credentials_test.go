@@ -264,7 +264,7 @@ func TestOpcreds_CSRRequest_SetsPendingKey(t *testing.T) {
 	}
 	// After CSRRequest, AddNOC without trusted root should return MissingCsr=false
 	// (the CSR was issued), but without trusted root → NOCStatusInvalidNOC.
-	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, opcredsdef.AddNocRequest{
+	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 		IpkValue:      make([]byte, 16),
 		AdminVendorId: 0xFFF1,
 	})
@@ -285,7 +285,7 @@ func newOpcredsWithRoot(t *testing.T) *core.OperationalCredentials {
 	t.Helper()
 	oc := newOpcreds(t)
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
-	if _, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
+	if _, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 	return oc
@@ -294,7 +294,7 @@ func newOpcredsWithRoot(t *testing.T) *core.OperationalCredentials {
 func TestOpcreds_AddNOC_WithoutCSR(t *testing.T) {
 	t.Parallel()
 	oc := newOpcredsWithRoot(t)
-	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, opcredsdef.AddNocRequest{
+	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 		IpkValue:      make([]byte, 16),
 		AdminVendorId: 0xFFF1,
 	})
@@ -315,7 +315,7 @@ func TestOpcreds_AddNOC_WithoutTrustedRoot(t *testing.T) {
 	_, _ = oc.MatterInvoke(sessionChallengeCtx(context.Background()), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)})
 
 	// No trusted root → NOCStatusInvalidNOC.
-	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, opcredsdef.AddNocRequest{
+	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 		IpkValue:      make([]byte, 16),
 		AdminVendorId: 0xFFF1,
 	})
@@ -356,7 +356,7 @@ func TestOpcreds_AddNOC_BadIPK(t *testing.T) {
 func TestOpcreds_AddNOC_CSRSessionBindsEvenWhenAddNOCNamesNoSession(t *testing.T) {
 	t.Parallel()
 	oc := newOpcredsWithRoot(t)
-	csrCtx := core.WithInvokeSessionID(context.Background(), 7)
+	csrCtx := core.WithInvokeSessionID(overPASE(context.Background()), 7)
 	if _, err := oc.MatterInvoke(sessionChallengeCtx(csrCtx), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
@@ -366,8 +366,8 @@ func TestOpcreds_AddNOC_CSRSessionBindsEvenWhenAddNOCNamesNoSession(t *testing.T
 		ctx  context.Context
 		want bool // MissingCsr
 	}{
-		{"no session named", context.Background(), true},
-		{"another session", core.WithInvokeSessionID(context.Background(), 8), true},
+		{"no session named", overPASE(context.Background()), true},
+		{"another session", core.WithInvokeSessionID(overPASE(context.Background()), 8), true},
 		{"the CSR's session", csrCtx, false},
 	} {
 		resp, err := oc.MatterInvoke(tc.ctx, 0x06, add)
@@ -401,8 +401,8 @@ func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
 		name string
 		ctx  context.Context
 	}{
-		{"client-stack session", core.WithInvokeSession(context.Background(), own)},
-		{"bridge session", core.WithInvokeSession(core.WithInvokeSessionID(context.Background(), 7), bridgeA)},
+		{"client-stack session", core.WithInvokeSession(overPASE(context.Background()), own)},
+		{"bridge session", core.WithInvokeSession(core.WithInvokeSessionID(overPASE(context.Background()), 7), bridgeA)},
 	} {
 		t.Run(csr.name, func(t *testing.T) {
 			t.Parallel()
@@ -415,10 +415,10 @@ func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
 				ctx  context.Context
 				want bool // MissingCsr
 			}{
-				{"no session named", context.Background(), true},
-				{"another client-stack session", core.WithInvokeSession(context.Background(), other), true},
-				{"a bridge session by id only", core.WithInvokeSessionID(context.Background(), 7), true},
-				{"another bridge session", core.WithInvokeSession(core.WithInvokeSessionID(context.Background(), 8), &bridgeSession{2}), true},
+				{"no session named", overPASE(context.Background()), true},
+				{"another client-stack session", core.WithInvokeSession(overPASE(context.Background()), other), true},
+				{"a bridge session by id only", core.WithInvokeSessionID(overPASE(context.Background()), 7), true},
+				{"another bridge session", core.WithInvokeSession(core.WithInvokeSessionID(overPASE(context.Background()), 8), &bridgeSession{2}), true},
 				{"the CSR's session", csr.ctx, false},
 			} {
 				resp, err := oc.MatterInvoke(tc.ctx, 0x06, add)
@@ -496,27 +496,27 @@ func TestWithInvokeSessionTakesPointersOnly(t *testing.T) {
 	type session struct{ n int }
 	var nilSession *session
 	for name, key := range map[string]any{"a slice": []byte{1}, "a struct value": session{1}, "a string": "s", "a nil pointer": nilSession} {
-		if got := core.InvokeSessionFromContext(core.WithInvokeSession(context.Background(), key)); got != nil {
+		if got := core.InvokeSessionFromContext(core.WithInvokeSession(overPASE(context.Background()), key)); got != nil {
 			t.Errorf("%s stamped as %v", name, got)
 		}
 	}
 	p := &session{1}
-	if got := core.InvokeSessionFromContext(core.WithInvokeSession(context.Background(), p)); got != p {
+	if got := core.InvokeSessionFromContext(core.WithInvokeSession(overPASE(context.Background()), p)); got != p {
 		t.Errorf("a pointer stamped as %v", got)
 	}
 	// The CSR binds by the id when the key was dropped: no panic, its own
 	// id consumes it, another does not.
 	oc := newOpcredsWithRoot(t)
-	csrCtx := core.WithInvokeSession(core.WithInvokeSessionID(context.Background(), 9), []byte{1})
+	csrCtx := core.WithInvokeSession(core.WithInvokeSessionID(overPASE(context.Background()), 9), []byte{1})
 	if _, err := oc.MatterInvoke(sessionChallengeCtx(csrCtx), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 	add := opcredsdef.AddNocRequest{IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1}
-	resp, err := oc.MatterInvoke(core.WithInvokeSession(core.WithInvokeSessionID(context.Background(), 8), []byte{2}), 0x06, add)
+	resp, err := oc.MatterInvoke(core.WithInvokeSession(core.WithInvokeSessionID(overPASE(context.Background()), 8), []byte{2}), 0x06, add)
 	if err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusMissingCsr {
 		t.Errorf("AddNOC from another id: %v, %v; want MissingCsr", resp, err)
 	}
-	resp, err = oc.MatterInvoke(core.WithInvokeSessionID(context.Background(), 9), 0x06, add)
+	resp, err = oc.MatterInvoke(core.WithInvokeSessionID(overPASE(context.Background()), 9), 0x06, add)
 	if err != nil || resp.(core.NOCResponse).StatusCode == core.NOCStatusMissingCsr {
 		t.Errorf("AddNOC from the CSR's id: %v, %v; want past the session check", resp, err)
 	}
@@ -525,7 +525,7 @@ func TestWithInvokeSessionTakesPointersOnly(t *testing.T) {
 func TestOpcreds_AddTrustedRoot_MalformedCert(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
+	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
 		RootCaCertificate: []byte{0xDE, 0xAD},
 	})
 	if specserver.StatusOf(err) != im.StatusInvalidCommand {
@@ -572,7 +572,7 @@ func TestOpcreds_Invoke_UnknownCmd(t *testing.T) {
 func TestOpcreds_AddTrustedRoot_Accepts(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
@@ -591,7 +591,7 @@ func TestOpcreds_AddTrustedRoot_Accepts(t *testing.T) {
 func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	rootRaw, nocRaw, _ := buildTestNOCAndRoot(t)
 
 	// AddNOC before root and CSR → NOCStatusInvalidNOC.
@@ -649,7 +649,7 @@ func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 // can check the stored key without hitting the DB.
 func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
@@ -719,7 +719,7 @@ func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 // OperationalCredentialsServer.ts:240-245 at db021da0.
 func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
@@ -848,7 +848,7 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 func TestAddTrustedRoot_DuplicateRootInSameFailSafe(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	// First call succeeds.
@@ -875,7 +875,7 @@ func TestAddTrustedRoot_DuplicateRootInSameFailSafe(t *testing.T) {
 // and matter.js OperationalCredentialsServer.ts:449 fabricIndex check .
 func TestAddTrustedRoot_AfterNOCCommandRejected(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
@@ -905,7 +905,7 @@ func TestAddTrustedRoot_AfterNOCCommandRejected(t *testing.T) {
 func TestTrustedRootCertificates_IncludesPendingRoot(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	// Before AddTrustedRootCertificate: attribute returns empty list.
@@ -1530,7 +1530,7 @@ func TestOpcreds_CSRRequestAfterNOCRejected(t *testing.T) {
 // adds on fabric creation. TC-ACL-2.5/2.6/2.9 read it back.
 func TestAddNOC_ReportsTheAdminEntryToAccessControl(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {

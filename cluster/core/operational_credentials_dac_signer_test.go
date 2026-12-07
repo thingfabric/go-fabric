@@ -49,7 +49,7 @@ func TestOpcredsDACSigner_OpaqueSignerAttests(t *testing.T) {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
 	challenge := bytes.Repeat([]byte{0xA7}, 16)
-	ctx := core.WithInvokeAttestationChallenge(context.Background(), challenge)
+	ctx := core.WithInvokeAttestationChallenge(overPASE(context.Background()), challenge)
 	verify := func(t *testing.T, elements, sig []byte) {
 		t.Helper()
 		if len(sig) != 64 {
@@ -97,7 +97,7 @@ func TestOpcredsDACSigner_RefusesANonP256Signer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	ctx := core.WithInvokeAttestationChallenge(context.Background(), bytes.Repeat([]byte{0xA7}, 16))
+	ctx := core.WithInvokeAttestationChallenge(overPASE(context.Background()), bytes.Repeat([]byte{0xA7}, 16))
 	if resp, err := oc.MatterInvoke(ctx, 0x00, opcredsdef.AttestationRequestRequest{AttestationNonce: bytes.Repeat([]byte{0x42}, 32)}); specserver.StatusOf(err) != im.StatusFailure {
 		t.Fatalf("AttestationRequest with a P-384 provider signer answered %T, %v; want FAILURE", resp, err)
 	}

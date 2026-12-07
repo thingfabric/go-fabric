@@ -303,7 +303,7 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 // TestWiFiNetworkCommissioningCommands follows a commissioning: add,
 // connect, the list, the breadcrumbs, and the refusals of chip's handlers.
 func TestWiFiNetworkCommissioningCommands(t *testing.T) {
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	armed := false
 	var crumbs []uint64
 	w, d := newWiFiNC(t, &armed, &crumbs)

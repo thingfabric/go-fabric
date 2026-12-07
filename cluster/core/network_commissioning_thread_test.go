@@ -228,7 +228,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	br := &simBorderRouter{}
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	invoke := func(cmd datatype.CommandID, req any) (any, im.StatusCode) {
 		resp, err := n.MatterInvoke(ctx, cmd, req)
 		return resp, threadStatusOf(t, err)
@@ -351,7 +351,7 @@ func TestThreadNetworkCommissioningInterfaceEnabled(t *testing.T) {
 	br := &simBorderRouter{enabled: true}
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, true); err != nil {
 		t.Errorf("write of the served value = %v", err)
 	}

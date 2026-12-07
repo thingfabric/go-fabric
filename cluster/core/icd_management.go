@@ -1058,7 +1058,7 @@ func (s *ICDManagement) MatterInvoke(ctx context.Context, cmdID datatype.Command
 // without one is refused, as matter.js's assertRemoteActor and
 // session.associatedFabric refuse it (IcdManagementServer.ts:554-555).
 func accessingFabric(ctx context.Context) (datatype.FabricIndex, error) {
-	fabric := contract.SubjectOf(ctx).Fabric
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
 		return 0, spec.Errorf(im.StatusUnsupportedAccess, "core: ICDManagement command requires an accessing fabric")
 	}

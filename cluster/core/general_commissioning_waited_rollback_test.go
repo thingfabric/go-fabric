@@ -56,7 +56,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *test
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+				ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 				clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 				st := memstore.New()
 				atRollback, release := make(chan struct{}), make(chan struct{})
@@ -108,7 +108,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *test
 func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 		clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 		st := memstore.New()
 		var hold atomic.Bool

@@ -403,8 +403,7 @@ func (n *ThreadNetworkCommissioning) armedFor(ctx context.Context) bool {
 	n.mu.Lock()
 	failSafe := n.failSafe
 	n.mu.Unlock()
-	accessing := contract.SubjectOf(ctx).Fabric
-	return FailSafeArmedFor(failSafe, accessing)
+	return FailSafeArmedFor(failSafe, contract.SubjectOf(ctx))
 }
 
 // expiryWindow is the count of fail-safe expiries, read before the gate

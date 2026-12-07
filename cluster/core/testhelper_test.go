@@ -835,11 +835,28 @@ func extractPendingCSRPubKey(t *testing.T, nocsrElements []byte) (raw []byte, pu
 // SignVIDVerificationRequest sign over the challenge of the session the
 // invoke arrived on and refuse a request that carries none (the bridge
 // stamps it, [core.WithInvokeAttestationChallenge]).
+//
+// The challenge is a session's: a ctx whose subject is not a peer is
+// sent over PASE ([overPASE]).
 func sessionChallengeCtx(ctx context.Context) context.Context {
+	ctx = overPASE(ctx)
 	if core.InvokeAttestationChallengeFromContext(ctx) != nil {
 		return ctx
 	}
 	return core.WithInvokeAttestationChallenge(ctx, bytes.Repeat([]byte{0xA5}, 16))
+}
+
+// overPASE is ctx as a commissioner's PASE session sends it: a ctx whose
+// subject is not a peer gets a PASE subject (no fabric yet), a peer's
+// subject stays. The fail-safe commands count only a PASE subject as the
+// session without a fabric (core.FailSafeArmedFor, Fable W7 C6 A60-R); a
+// test that commissions from context.Background() or the node's own
+// subject states the session here.
+func overPASE(ctx context.Context) context.Context {
+	if contract.SubjectOf(ctx).IsPeer() {
+		return ctx
+	}
+	return contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
 }
 
 func issueCSRPendingPubKey(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, forUpdate bool) []byte {
@@ -869,6 +886,7 @@ func issueCSRPendingPubKey(ctx context.Context, t *testing.T, oc *core.Operation
 // values as a successfully committed fabric.
 func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.OperationalCredentials) (rootRaw []byte, rootPriv *ecdsa.PrivateKey, fabricIndex datatype.FabricIndex) {
 	t.Helper()
+	ctx = overPASE(ctx)
 
 	var err error
 	rootPriv, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

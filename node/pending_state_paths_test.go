@@ -110,14 +110,16 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
 	// AddNOC checks the trusted root before the CSR (matter.js's order):
 	// without one it answers "no trusted root" whether or not the CSR
 	// survived.
+	// The root and the NOC come over the PASE session that armed.
+	pase := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
 	authority, err := ca.New(ca.Config{})
 	if err != nil {
 		t.Fatalf("ca.New: %v", err)
 	}
-	if _, err := root.OperationalCredentials.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: authority.RootCert()}); err != nil {
+	if _, err := root.OperationalCredentials.MatterInvoke(pase, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: authority.RootCert()}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
-	raw, err := root.OperationalCredentials.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{NocValue: []byte{0x15}, IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1})
+	raw, err := root.OperationalCredentials.MatterInvoke(pase, 0x06, opcredsdef.AddNocRequest{NocValue: []byte{0x15}, IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1})
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}

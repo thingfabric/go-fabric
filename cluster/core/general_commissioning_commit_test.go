@@ -75,6 +75,7 @@ func newFailSafeRig(t *testing.T, st core.StoreFacade, settings mstore.Settings,
 // AddNOC sequence; it returns the new fabric's index.
 func (r failSafeRig) armAndAddNOC(ctx context.Context, t *testing.T) datatype.FabricIndex {
 	t.Helper()
+	ctx = overPASE(ctx)
 	resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
@@ -114,7 +115,7 @@ func TestGencomm_CommissioningCompleteCommitsThePendingNOCOrFails(t *testing.T) 
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := overPASE(context.Background())
 			st := &clearFailingStore{Store: memstore.New()}
 			r := newFailSafeRig(t, st, st, nil, nil)
 			idx := r.armAndAddNOC(ctx, t)
@@ -158,7 +159,7 @@ func TestGencomm_CommissioningCompleteCommitsThePendingNOCOrFails(t *testing.T) 
 func TestGencomm_ArmInTheExpiryGapWaitsForTheRollback(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		ctx := context.Background()
+		ctx := overPASE(context.Background())
 		clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 		st := memstore.New()
 		atGap, release := make(chan struct{}), make(chan struct{})
@@ -203,7 +204,7 @@ func TestGencomm_ArmInTheExpiryGapWaitsForTheRollback(t *testing.T) {
 // is armed for (the session it ends: general_commissioning_due_window_test.go).
 func TestGencomm_ArmOverADueWindowRollsItBack(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := overPASE(context.Background())
 	clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 	st := memstore.New()
 	r := newFailSafeRig(t, st, st, clk, nil)

@@ -47,7 +47,7 @@ func TestGencomm_ReArmKeepsOneExpiryWatcher(t *testing.T) {
 
 		arm := func(seconds uint16) {
 			t.Helper()
-			resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+			resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 			if err != nil {
 				t.Fatalf("ArmFailSafe: %v", err)
 			}

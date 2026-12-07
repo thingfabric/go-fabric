@@ -489,7 +489,7 @@ var groupcastDescription = contract.ClusterDescription{
 // MatterInvoke implements [contract.ClusterServer]. Every command is
 // fabric-scoped; without an accessing fabric it answers UnsupportedAccess.
 func (g *Groupcast) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	fabric := contract.SubjectOf(ctx).Fabric
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
 		return nil, groupcastErr(im.StatusUnsupportedAccess, "command requires an accessing fabric")
 	}

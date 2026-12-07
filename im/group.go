@@ -266,7 +266,8 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 	subject.Timed = false
 	authorize := groupAuthorizer(ctx, d, subject)
 	tx := writeTransactionFromContext(ctx)
-	fabricIndex, localNodeID := subject.Fabric, subject.LocalNodeID
+	fabricIndex, _ := subject.AccessingFabric()
+	localNodeID := subject.LocalNodeID
 	for _, w := range req.Writes {
 		// WildcardPathFlags belong to Read and Subscribe: the element
 		// ends the interaction with InvalidAction, after the writes

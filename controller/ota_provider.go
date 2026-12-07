@@ -219,7 +219,7 @@ func wrapProviderCommands(p *mattercore.OTAProvider, cmds *updates.ProviderComma
 // requestorOf is the requestor a provider command came from: the
 // session's fabric and subject, which a CASE session carries.
 func requestorOf(ctx context.Context) (mattercore.OTAPeer, bool) {
-	fabric := contract.SubjectOf(ctx).Fabric
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	nodeID := contract.SubjectOf(ctx).NodeID
 	if fabric == 0 || nodeID == 0 || contract.SubjectOf(ctx).IsPASE() {
 		return mattercore.OTAPeer{}, false
