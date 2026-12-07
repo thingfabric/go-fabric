@@ -55,7 +55,7 @@ func surfacePolicies(f flags) (surface.Policies, error) {
 	}
 	// --spec-level: an operator's setting (concept v11 §C.5); "" is the
 	// pin's level. An unknown level stops the daemon with the list.
-	p.Level = surface.Level(strings.TrimSpace(f.specLevel))
+	p.Level = schema.Level(strings.TrimSpace(f.specLevel))
 	if err := (surface.Policies{Level: p.Level}).Validate(); err != nil {
 		return surface.Policies{}, fmt.Errorf("--spec-level: %w", err)
 	}

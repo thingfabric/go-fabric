@@ -12,6 +12,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Verdict is a policy's judgement of one element.
@@ -83,13 +85,13 @@ type Policies struct {
 	// ([ErrExtensionNotEnabled]). node.AheadRows lists every row the
 	// module's servers declare.
 	Extensions Extensions
-	// Level is the specification level the node composes at ([Level]):
+	// Level is the specification level the node composes at ([schema.Level]):
 	// the built-in level policy, judged after the reference policy,
 	// removes the optional surface the level does not know, keeps what
 	// the pin mandates and withholds a device whose type or mandated
 	// cluster it does not know ([ErrWithheld]). "" is the pin's level,
 	// which changes nothing.
-	Level Level
+	Level schema.Level
 	// Profiles are the controller profiles the operator selects, by name
 	// ([Profiles], [ProfileByName]): one built-in policy "profile:<name>"
 	// per profile, judged after the level policy, removes what a
@@ -295,7 +297,7 @@ type Report struct {
 	Policies [32]byte
 	// Level is the specification level the surface was composed at: the
 	// pin's when neither [Policies].Level nor a selected profile sets one.
-	Level Level
+	Level schema.Level
 	// LevelOrigin names where Level comes from ([Policies.LevelOrigin]):
 	// "explicit", "profile <name>[, <name>…]" or "pin".
 	LevelOrigin string
@@ -444,7 +446,7 @@ func (r *Report) UnmarshalJSON(b []byte) error {
 		return fmt.Errorf("surface: report policies %q is no SHA-256 digest", w.Policies)
 	}
 	out := Report{
-		Level: Level(w.Level), LevelOrigin: w.LevelOrigin, Profiles: w.Profiles, Extensions: w.Extensions,
+		Level: schema.Level(w.Level), LevelOrigin: w.LevelOrigin, Profiles: w.Profiles, Extensions: w.Extensions,
 		Effective: w.Effective.value(), Assembled: w.Assembled,
 	}
 	copy(out.Policies[:], digest)

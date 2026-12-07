@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
@@ -96,7 +97,7 @@ func TestJointWindowIsCommissioningMode3(t *testing.T) {
 func TestTLSRefusedBelowItsLevel(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		level surface.Level
+		level schema.Level
 		ok    bool
 	}{
 		{"1.4", false},

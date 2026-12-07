@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	closurecontroldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -394,7 +395,7 @@ func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 // the pin there is no such decision (the control).
 func TestSurfaceBridgedConfigurationVersionAtAnOlderLevel(t *testing.T) {
 	const bdbi, configurationVersion = mattercore.BridgedDeviceBasicInformationClusterID, uint32(0x0018)
-	for _, level := range []surface.Level{"1.4.1", ""} {
+	for _, level := range []schema.Level{"1.4.1", ""} {
 		p := surface.Policies{Level: level}
 		run := startRun(t, openDB(t, filepath.Join(t.TempDir(), "d9.db")), p, nil, light(t, "light", &p))
 		rep := run.n.Surface()
