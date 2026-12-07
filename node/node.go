@@ -61,7 +61,7 @@ var ErrStartIncomplete = errors.New("node: start incomplete: the node runs, but 
 // ErrStopIncomplete is wrapped by a [Node.Stop] whose bridge stopped
 // with a bounded wait cut short (bridge.ErrStopIncomplete): a handler of
 // the run may still be running. The node is stopped; a store it opened
-// for [Store].Path stays open, which the error says, and the next Stop
+// for [StorePath].Path stays open, which the error says, and the next Stop
 // closes it (review #109).
 var ErrStopIncomplete = bridge.ErrStopIncomplete
 
@@ -95,7 +95,7 @@ type Node struct {
 	ownedDB     *sql.DB
 	keepOwnedDB bool
 	// builtCredentials and builtEndpoints are set when New built the
-	// credential or the endpoint store on Store.DB or Store.Path itself,
+	// credential or the endpoint store on StoreDB.DB or StorePath.Path itself,
 	// not taken from a host override: a FactoryReset after Stop rebuilds
 	// exactly those on the reopened file and erases the overrides as they
 	// are.
@@ -704,7 +704,7 @@ func (n *Node) abandon() {
 	n.closeOwnedDB()
 }
 
-// closeOwnedDB closes the handle the node opened for Store.Path; a no-op
+// closeOwnedDB closes the handle the node opened for StorePath.Path; a no-op
 // for a host's own handle.
 func (n *Node) closeOwnedDB() {
 	if n.ownedDB == nil || n.keepOwnedDB {
@@ -1423,7 +1423,7 @@ func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex datatype.Fab
 // leaves the node startable, as matter.js's Node.start does — it sets the
 // target state back to "offline" and rethrows (Node.ts:124-126 at
 // db91886c): the node is not started, a later Start runs the whole start
-// path again, and what New opened (the store file of Store.Path) stays
+// path again, and what New opened (the store file of StorePath.Path) stays
 // open until Stop.
 // Every step that can fail — the DataModelTest check, the PartsList
 // providers, the bridge's start (topology, sockets) — runs before
@@ -1641,7 +1641,7 @@ func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) 
 // operational time stored once more, BasicInformation ShutDown (when the
 // node was started), the PASE providers, the CASE reaper, the session
 // table's idle reaper, the subscription engine, the re-announce loop, the health probe, the
-// bridge, the advertiser and the store the node opened for Store.Path.
+// bridge, the advertiser and the store the node opened for StorePath.Path.
 // Stop is idempotent
 // (matter.js Node.stop, Node.ts:193) and safe without Start. A context
 // already done cuts short only Stop's waits; Stop returns an error only
@@ -1650,7 +1650,7 @@ func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) 
 // running when ctx ended), and then the node is not stopped yet: it keeps
 // its store and the next Stop finishes the work; or when the bridge
 // stopped with a bounded wait cut short ([ErrStopIncomplete]), and then
-// the node is stopped, but a store it opened for [Store].Path stays open —
+// the node is stopped, but a store it opened for [StorePath].Path stays open —
 // a handler of the run may still write to it — which the error says, and
 // the next Stop closes it (review #109). Start is refused from the first
 // Stop on.
