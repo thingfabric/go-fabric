@@ -123,7 +123,7 @@ func TestOnSessionClosePanickingObserverLeavesTheCloseComplete(t *testing.T) {
 // TestOnSessionCloseObserverMayCallBackIntoTheManager pins that observers
 // run outside the manager's locks: an observer that reads the table and
 // closes another session does not deadlock, and the second close reaches
-// the observers too.
+// the observers too (a deadlock shows as the test's timeout).
 func TestOnSessionCloseObserverMayCallBackIntoTheManager(t *testing.T) {
 	t.Parallel()
 	keys := testKeys()
@@ -147,16 +147,8 @@ func TestOnSessionCloseObserverMayCallBackIntoTheManager(t *testing.T) {
 			_ = m.Close(e2.SessionID)
 		}
 	})
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_ = m.Close(e1.SessionID)
-	}()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("a close observer calling back into the manager deadlocked")
-	}
+	// A deadlock here hangs the test until the package's -timeout.
+	_ = m.Close(e1.SessionID)
 	mu.Lock()
 	defer mu.Unlock()
 	if want := []datatype.SessionID{e1.SessionID, e2.SessionID}; !slices.Equal(closed, want) {
