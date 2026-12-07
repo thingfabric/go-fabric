@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
 	commissionercontroldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"

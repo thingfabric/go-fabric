@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	windowcoveringdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"

@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	meteridentificationdef "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"

@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	laundrydryercontrolsdef "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	laundrywashermodedef "thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"

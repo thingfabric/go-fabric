@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"

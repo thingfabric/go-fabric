@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	cameraavsettingsuserlevelmanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	cameraavstreammanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"

@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	rvccleanmodedef "thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	rvcoperationalstatedef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"

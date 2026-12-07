@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	cameraavstreammanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"

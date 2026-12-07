@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"

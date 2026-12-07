@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	threadborderroutermanagementdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	threadnetworkdiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	threadnetworkdirectorydef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"

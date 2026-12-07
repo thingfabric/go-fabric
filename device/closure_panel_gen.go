@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	closuredimensiondef "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/datatype"

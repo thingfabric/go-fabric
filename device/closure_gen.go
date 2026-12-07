@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	closurecontroldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"

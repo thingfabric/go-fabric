@@ -36,7 +36,7 @@ type Transitions struct {
 	// it for the ExecuteIfOff gate and drives it for the "with On/Off"
 	// commands. Nil means the endpoint has none: every command executes
 	// and none couples (matter.js `!this.agent.has(OnOffServer)`). A
-	// server whose features lack OO does not use it ([NewServer]).
+	// server whose features lack OO does not use it ([New]).
 	OnOff OnOff
 	// ColorTemperature is the ColorControl cluster on the same endpoint,
 	// which follows the level while the CoupleColorTempToLevel option is

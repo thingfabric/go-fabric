@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	accountlogindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	applicationlauncherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
 	audiooutputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"

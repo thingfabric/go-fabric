@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	illuminancemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/illuminancemeasurement"
 	"thingfabric.dev/go-fabric/datatype"

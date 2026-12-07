@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	ovencavityoperationalstatedef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	ovenmodedef "thingfabric.dev/go-fabric/cluster/spec/ovenmode"
 	refrigeratorandtemperaturecontrolledcabinetmodedef "thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"

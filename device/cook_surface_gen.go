@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	temperaturecontroldef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"

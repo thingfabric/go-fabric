@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	dishwasheralarmdef "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	dishwashermodedef "thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"

@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	otasoftwareupdateproviderdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"

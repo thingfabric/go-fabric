@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	audiooutputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"
 	channeldef "thingfabric.dev/go-fabric/cluster/spec/channel"
 	contentcontroldef "thingfabric.dev/go-fabric/cluster/spec/contentcontrol"

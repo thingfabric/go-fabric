@@ -8,7 +8,6 @@ package device
 import (
 	"context"
 	"fmt"
-
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )

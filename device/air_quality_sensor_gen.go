@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	airqualitydef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	carbondioxideconcentrationmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
 	carbonmonoxideconcentrationmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/carbonmonoxideconcentrationmeasurement"

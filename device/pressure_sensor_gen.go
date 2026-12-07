@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	pressuremeasurementdef "thingfabric.dev/go-fabric/cluster/spec/pressuremeasurement"
 	"thingfabric.dev/go-fabric/datatype"

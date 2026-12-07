@@ -7,7 +7,6 @@ package device
 
 import (
 	"context"
-
 	activatedcarbonfiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	refrigeratoralarmdef "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
