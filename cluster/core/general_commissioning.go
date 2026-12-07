@@ -289,13 +289,6 @@ type GeneralCommissioningConfig struct {
 	// detailed action depends on what the commissioner had written.
 	// May be nil for tests or stub setups.
 	OnFailSafeExpired func(ctx context.Context, fabricIndex datatype.FabricIndex)
-	// OnCommissioningComplete fires on a successful
-	// CommissioningComplete invoke. The bridge wires this to
-	// `CommissioningWindow.RevokeWindow` so a successful pair-completion
-	// auto-closes the open commissioning window. It is the first callback
-	// of [GeneralCommissioning.OnCommissioningComplete], registered at
-	// construction. May be nil.
-	OnCommissioningComplete func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// OnFailSafeArmed fires after an arm from the disarmed state is
 	// recorded. The node starts the new fail-safe context before the arm
 	// instead ([GeneralCommissioning.SetOnFailSafeStarting] with
@@ -366,7 +359,6 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 		onFailSafeArmed:              cfg.OnFailSafeArmed,
 		isCommissioningWindowOpen:    cfg.IsCommissioningWindowOpen,
 	}
-	g.commissioningComplete.add(cfg.OnCommissioningComplete)
 	return g, nil
 }
 
@@ -545,7 +537,8 @@ func (g *GeneralCommissioning) SetCommissioningCompleteSessionCloser(fn func()) 
 }
 
 // OnCommissioningComplete registers fn to run after a successful
-// CommissioningComplete has committed ([GeneralCommissioning.SetFailSafeCommit])
+// CommissioningComplete — the bridge's wiring ends the open commissioning
+// window there, so a pair-completion closes it — has committed ([GeneralCommissioning.SetFailSafeCommit])
 // and disarmed the fail-safe, and returns the function that removes it.
 // Mirrors chip's CommissioningComplete handler, which commits the pending
 // fabric, disarms the fail-safe and then posts the commissioning-complete

@@ -108,12 +108,12 @@ func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) 
 	st := memstore.New()
 	var logged bytes.Buffer
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability:      core.RegulatoryIndoor,
-		FailSafeMaxSeconds:      900,
-		Settings:                st,
-		Logger:                  slog.New(slog.NewTextHandler(&logged, nil)),
-		OnCommissioningComplete: func(context.Context, datatype.FabricIndex) { panic("complete hook") },
+		LocationCapability: core.RegulatoryIndoor,
+		FailSafeMaxSeconds: 900,
+		Settings:           st,
+		Logger:             slog.New(slog.NewTextHandler(&logged, nil)),
 	})
+	gc.OnCommissioningComplete(func(context.Context, datatype.FabricIndex) { panic("complete hook") })
 	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
 		SupportedFabrics:       5,
 		FailSafe:               gc.FailSafeFabric,

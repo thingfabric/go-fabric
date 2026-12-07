@@ -797,14 +797,14 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
-		OnFabricRemoved: func(_ context.Context, fi datatype.FabricIndex) {
-			hookFired = true
-			hookedFabric = uint8(fi)
-		},
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
+	oc.OnFabricRemoved(func(_ context.Context, fi datatype.FabricIndex) {
+		hookFired = true
+		hookedFabric = uint8(fi)
+	})
 
 	// Drive a full commissioning sequence to install a fabric — a NOC
 	// signed over an unrelated key (the old fixture behaviour) is
@@ -1018,14 +1018,14 @@ func TestUpdateNOC_FiresOnFabricUpdatedHook(t *testing.T) {
 	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
-		OnFabricUpdated: func(_ context.Context, fi datatype.FabricIndex) {
-			hookFired = true
-			hookedFabric = uint8(fi)
-		},
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
+	oc.OnFabricUpdated(func(_ context.Context, fi datatype.FabricIndex) {
+		hookFired = true
+		hookedFabric = uint8(fi)
+	})
 
 	// Install a fabric via the real commissioning flow first.
 	_, rootPriv, installedFabric := commissionTestFabric(ctx, t, oc)
