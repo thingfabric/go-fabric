@@ -76,7 +76,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 		t.Parallel()
 		m, _ := newEstablishingManager(t)
 		var registeredDuringLoss *Entry
-		m.SetOnSessionClose(func(datatype.SessionID) {
+		m.OnSessionClose(func(datatype.SessionID) {
 			if registeredDuringLoss == nil {
 				registeredDuringLoss = sessionManagerOpen(t, m, 0x0200, registrationPeer, 0x0200, false)
 			}

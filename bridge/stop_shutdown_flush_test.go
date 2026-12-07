@@ -45,7 +45,7 @@ func TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd(t *testing.T) {
 			steps = append(steps, step)
 			mu.Unlock()
 		}
-		opMgr.SetOnSessionClose(func(sessionID datatype.SessionID) {
+		opMgr.OnSessionClose(func(sessionID datatype.SessionID) {
 			record("session closed")
 			mgr.CloseSession(sessionID)
 		})

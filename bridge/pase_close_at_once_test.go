@@ -142,7 +142,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		// The session table, wired as a host wires it (node/security.go).
 		mgr := operational.NewManager(nil)
 		mgr.SetClock(clk)
-		mgr.SetOnSessionClose(b.SessionClosed)
+		mgr.OnSessionClose(b.SessionClosed)
 		b.AttachSessionRegistry(mgr)
 		get := func(id uint16) (*operational.Entry, bool) {
 			e, err := mgr.Get(datatype.SessionID(id))

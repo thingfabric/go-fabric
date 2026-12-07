@@ -42,7 +42,7 @@ func TestManagerCloseEntryClosesOnlyThatEntry(t *testing.T) {
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())
 	var closed closedIDs
-	m.SetOnSessionClose(closed.add)
+	m.OnSessionClose(closed.add)
 	s, err := m.AllocateStake()
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)

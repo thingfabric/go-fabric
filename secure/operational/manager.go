@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/clockvar"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/store"
@@ -56,11 +57,15 @@ type Manager struct {
 	// (:764-768). Lock order: establishMu, then mu; never the reverse.
 	establishMu sync.Mutex
 
+	// closeObservers are the [Manager.OnSessionClose] observers, run in
+	// registration order once per closed session. Guarded by its own
+	// mutex, not by mu: they run outside every manager lock.
+	closeObservers observe.Listeners[datatype.SessionID]
+
 	// mu guards the session table (sessions, nextID) and the hooks below.
-	mu             sync.RWMutex
-	sessions       map[datatype.SessionID]*Entry
-	nextID         datatype.SessionID
-	onSessionClose func(sessionID datatype.SessionID)
+	mu       sync.RWMutex
+	sessions map[datatype.SessionID]*Entry
+	nextID   datatype.SessionID
 	// placeholders are the ids [Manager.AllocateStake] staked, oldest first,
 	// each with the entry it staked: at a full table the allocator takes
 	// the oldest that still stakes its id from the front instead of
@@ -68,7 +73,7 @@ type Manager struct {
 	// table, or holds another entry now, is skipped there and dropped by
 	// [Manager.compactPlaceholdersLocked].
 	placeholders []placeholderRef
-	// onPaseSessionClose fires after onSessionClose for a session
+	// onPaseSessionClose fires after the close observers for a session
 	// established via PASE (SetOnPaseSessionClose).
 	onPaseSessionClose func(sessionID datatype.SessionID)
 	// onSessionSuperseded fires once per older session a newly
@@ -335,29 +340,30 @@ func (m *Manager) fireReannounceIfPeerGone(victims []*Entry, cause PeerGoneCause
 	}
 }
 
-// SetOnSessionClose registers a callback invoked once per session
-// after its slot is removed from the manager. Used by the bridge to
-// cascade cleanup into the Interaction-Model subscription manager so
-// in-flight subscriptions tied to a now-defunct CASE session are
-// terminated together with the session. Mirrors matter.js's
-// `packages/protocol/src/session/SessionManager.ts` close-callback
-// chain — without the cascade, subscriptions linger and the engine
-// keeps shipping reports to a peer whose decryption keys are gone,
-// which from Apple's side looks like duplicate noise and disables
-// the HMOutlet UI update.
+// OnSessionClose registers fn as an observer of every closed session and
+// returns the function that removes it. fn runs once per session after its
+// slot is removed from the manager, whatever closed it: an inbound
+// CloseSession ([Manager.Close]), a fabric's removal, a NOC rotation, the
+// idle reaper, a per-peer or table-full eviction, the shutdown
+// ([Manager.CloseAllGraceful]). The subscription manager observes it to
+// end a session's subscriptions with the session, and the bridge to drop
+// its route and per-session state (the bridge's AttachSessionRegistry
+// registers it).
 //
-// Passing nil clears any prior hook. The callback fires outside the
-// manager's lock; it MUST be re-entrant-safe with respect to its own
-// state but may call back into other manager APIs safely.
-func (m *Manager) SetOnSessionClose(fn func(sessionID datatype.SessionID)) {
-	m.mu.Lock()
-	m.onSessionClose = fn
-	m.mu.Unlock()
+// Every observer sees every close, in the order the observers were
+// registered; for a session established via PASE they all run before the
+// [Manager.SetOnPaseSessionClose] hook. They run outside the manager's
+// locks, so an observer may call back into the manager. An observer that
+// panics is logged and contained: the session is already closed, and the
+// observers after it, and the closes after it, still run. A nil fn
+// registers nothing; calling stop more than once is safe.
+func (m *Manager) OnSessionClose(fn func(sessionID datatype.SessionID)) (stop func()) {
+	return m.closeObservers.Add(fn)
 }
 
 // SetOnPaseSessionClose installs a hook that fires once per closed
-// session that was established via PASE — after the [Manager.SetOnSessionClose]
-// hook, with the same session id — whatever closed it: the peer's
+// session that was established via PASE — after the [Manager.OnSessionClose]
+// observers, with the same session id — whatever closed it: the peer's
 // CloseSession, the fail-safe expiry and CommissioningComplete
 // ([Manager.ClosePASESessions]), a revoked window, an eviction. A session
 // adopted onto a fabric by [Manager.AdoptFabricIndex] stays a PASE
@@ -540,25 +546,25 @@ func (m *Manager) fireOnSessionSuperseded(older []*Entry, newer *Entry) {
 	}
 }
 
-// fireOnSessionClose dispatches the close hooks for every entry in
-// entries. Caller MUST hold no manager locks. nil entries / nil hooks
-// are no-ops.
+// fireOnSessionClose dispatches the close observers for every entry in
+// entries, in order: for each entry every [Manager.OnSessionClose]
+// observer in registration order, then the PASE close hook for a PASE
+// session. Caller MUST hold no manager locks. A panic in one observer or
+// in the PASE hook is contained ([observe.Contain]), so it neither stops
+// the observers after it nor the entries after it. nil entries are
+// skipped.
 func (m *Manager) fireOnSessionClose(entries []*Entry) {
 	m.mu.RLock()
-	hook, paseHook := m.onSessionClose, m.onPaseSessionClose
+	paseHook := m.onPaseSessionClose
 	m.mu.RUnlock()
-	if hook == nil && paseHook == nil {
-		return
-	}
 	for _, e := range entries {
 		if e == nil {
 			continue
 		}
-		if hook != nil {
-			hook(e.SessionID)
-		}
+		m.closeObservers.Emit(nil, "operational.session_close.observer_panic", "session_closed", e.SessionID)
 		if paseHook != nil && e.IsPASE() {
-			paseHook(e.SessionID)
+			id := e.SessionID
+			observe.Contain(nil, "operational.session_close.observer_panic", "pase_session_closed", func() { paseHook(id) })
 		}
 	}
 }

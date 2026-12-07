@@ -211,7 +211,7 @@ func TestSessionManagerSupersession(t *testing.T) {
 		older := supersessionOpen(t, m, next, supersessionOpts{})
 		// older never carried traffic and has the lowest id: the least
 		// recently used session (lessRecentlyActive).
-		m.SetOnSessionClose(func(id datatype.SessionID) {
+		m.OnSessionClose(func(id datatype.SessionID) {
 			if id != older.SessionID {
 				return
 			}

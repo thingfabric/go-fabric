@@ -31,7 +31,7 @@ func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *tes
 		mu     sync.Mutex
 		closed []uint16
 	)
-	m.SetOnSessionClose(func(id datatype.SessionID) {
+	m.OnSessionClose(func(id datatype.SessionID) {
 		mu.Lock()
 		closed = append(closed, uint16(id))
 		mu.Unlock()
@@ -85,7 +85,7 @@ func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T)
 		mu     sync.Mutex
 		closed []uint16
 	)
-	m.SetOnSessionClose(func(id datatype.SessionID) {
+	m.OnSessionClose(func(id datatype.SessionID) {
 		mu.Lock()
 		closed = append(closed, uint16(id))
 		mu.Unlock()

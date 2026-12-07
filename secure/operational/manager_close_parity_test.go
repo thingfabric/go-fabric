@@ -55,7 +55,7 @@ func (r *closeRecorder) wire(m *Manager) {
 		r.encryptOK = append(r.encryptOK, err == nil)
 		r.mu.Unlock()
 	})
-	m.SetOnSessionClose(func(sessionID datatype.SessionID) {
+	m.OnSessionClose(func(sessionID datatype.SessionID) {
 		r.mu.Lock()
 		r.closed = append(r.closed, sessionID)
 		r.mu.Unlock()

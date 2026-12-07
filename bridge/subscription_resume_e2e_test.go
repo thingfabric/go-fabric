@@ -601,7 +601,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	}))
 	subs := subscription.NewManager(subscription.Config{TickInterval: 20 * time.Millisecond}, nil)
 	br.AttachSubscriptionManager(subs)
-	sessions.SetOnSessionClose(subs.CloseSession)
+	sessions.OnSessionClose(subs.CloseSession)
 	br.AttachSessionRegistry(sessions)
 	br.AttachSubscriptionStore(st)
 	serveOn(t, br, n)
