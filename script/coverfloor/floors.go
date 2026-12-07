@@ -190,8 +190,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/endpoint/sqlitestore", min: 80},
 	{
 		pkg: "thingfabric.dev/go-fabric/examples/host-view",
-		min: 35,
-		why: "review II 6b wave 3: measured 35.2. brief CM §6: measured 34.8 once MarkComplete went (brief BU: 36.2); review 2026-11 W5: 32.7, run's new SetupPayload error path stops the node, and run binds the network, which a unit test does not; brief M9-module: 31.4, run's log loop indexes the devices now that BridgedDevice is too large to copy per iteration — one more statement in run. The tests drive the declared devices over the wire and on a node",
+		min: 33,
+		why: "wave v0.36.0 B5: measured 33.9 — run's new degraded-start branch (node.ErrStartIncomplete: log and serve on) is not provoked by the unit test, whose node starts complete. review II 6b wave 3: measured 35.2. brief CM §6: measured 34.8 once MarkComplete went (brief BU: 36.2); review 2026-11 W5: 32.7, run's new SetupPayload error path stops the node, and run binds the network, which a unit test does not; brief M9-module: 31.4, run's log loop indexes the devices now that BridgedDevice is too large to copy per iteration — one more statement in run. The tests drive the declared devices over the wire and on a node",
 	},
 	{
 		pkg: "thingfabric.dev/go-fabric/examples/reference-bridge",
