@@ -183,3 +183,36 @@ func TestValidateWrite(t *testing.T) {
 		t.Error("StatusError")
 	}
 }
+
+// TestValidateWriteGlobalIsUnsupportedWrite holds the direct write on a
+// global attribute to UNSUPPORTED_WRITE, the status the dispatcher answers
+// on the wire (endpoint/dispatcher.go, WriteAuthorized) — the generated
+// definitions do not list the globals, so without the early answer a
+// direct MatterWrite reported UNSUPPORTED_ATTRIBUTE (fact-w6-c4 P1). The
+// IDs either side of the range stay UNSUPPORTED_ATTRIBUTE.
+func TestValidateWriteGlobalIsUnsupportedWrite(t *testing.T) {
+	t.Parallel()
+	inst, err := specserver.NewElements(writeCluster, specserver.Selection{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		attr   datatype.AttributeID
+		value  any
+		status im.StatusCode
+	}{
+		{"GeneratedCommandList", spec.AttrGeneratedCommandList, []any{}, im.StatusUnsupportedWrite},
+		{"AcceptedCommandList", spec.AttrAcceptedCommandList, []any{}, im.StatusUnsupportedWrite},
+		{"EventList", spec.AttrEventList, []any{}, im.StatusUnsupportedWrite},
+		{"AttributeList", spec.AttrAttributeList, []any{}, im.StatusUnsupportedWrite},
+		{"FeatureMap", spec.AttrFeatureMap, uint32(1), im.StatusUnsupportedWrite},
+		{"ClusterRevision", spec.AttrClusterRevision, uint16(1), im.StatusUnsupportedWrite},
+		{"below the range", 0xFFF7, uint8(1), im.StatusUnsupportedAttribute},
+		{"above the range", 0xFFFE, uint8(1), im.StatusUnsupportedAttribute},
+	} {
+		if _, err := inst.ValidateWrite(tc.attr, tc.value, nil); statusOf(err) != tc.status {
+			t.Errorf("%s (0x%04X): %v, want status 0x%02X", tc.name, uint32(tc.attr), err, uint8(tc.status))
+		}
+	}
+}

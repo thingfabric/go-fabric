@@ -41,14 +41,21 @@ type Siblings func(attrID datatype.AttributeID) (any, bool)
 // constraint ("max 5") and each entry against the entry type and entry
 // constraint; a struct's fields against their types and constraints.
 //
-// The statuses: an attribute the server does not serve is
-// UNSUPPORTED_ATTRIBUTE; one that is not writable (access "R", or quality
+// The statuses: a global attribute (GeneratedCommandList 0xFFF8 through
+// ClusterRevision 0xFFFD) is UNSUPPORTED_WRITE, before the definition is
+// consulted — the generated definitions do not list the globals, yet every
+// cluster serves them read-only, as the dispatcher answers a write on the
+// wire (endpoint/dispatcher.go, WriteAuthorized); an attribute the server
+// does not serve is UNSUPPORTED_ATTRIBUTE; one that is not writable (access "R", or quality
 // "F") UNSUPPORTED_WRITE; a value outside its type, its nullable range, its
 // constraint, its enum's conformant values or its bitmap's defined bits
 // CONSTRAINT_ERROR. A value of the wrong Go type is CONSTRAINT_ERROR as
 // well — the convention every server in this module follows for a value
 // the bridge decoded into a type the attribute does not hold.
 func (i *Elements) ValidateWrite(attrID datatype.AttributeID, value any, peers Siblings) (any, error) {
+	if attrID >= spec.AttrGeneratedCommandList && attrID <= spec.AttrClusterRevision {
+		return nil, spec.Errorf(im.StatusUnsupportedWrite, "%s: global attribute 0x%04X is read-only", i.def.Name, attrID)
+	}
 	a := i.def.Attribute(attrID)
 	if a == nil || !i.Serves(attrID) {
 		return nil, spec.Errorf(im.StatusUnsupportedAttribute, "%s: attribute 0x%04X is not served", i.def.Name, attrID)
