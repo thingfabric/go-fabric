@@ -430,7 +430,7 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 		return false, fmt.Errorf("core: Identify.IdentifyTime: %w", err)
 	}
 	// Mirrors matter.js packages/node/src/behaviors/identify/
-	// IdentifyServer.ts:57-58, :108-114 at db021da0: the attribute and the
+	// IdentifyServer.ts:58-59, :109-115 at db91886c: the attribute and the
 	// command reach one reactor (#identifyTimeChangedHandler).
 	changed, err := i.setIdentifyTime(ctx, t)
 	if err != nil {

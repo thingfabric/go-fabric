@@ -16,7 +16,7 @@ import "context"
 // matter.js's IdentifyServer runs the application's override of identify
 // and triggerEffect (packages/node/src/behaviors/identify/IdentifyServer.ts:130-139
 // at db91886c) and emits startIdentifying, stopIdentifying and
-// effectTriggered (:91-105, :133-135 at db021da0); here the assembler's server keeps
+// effectTriggered (:93-107, :134-139 at db91886c); here the assembler's server keeps
 // the IdentifyTime countdown and the host's handler runs first.
 //
 // MatterIdentify runs with the server's IdentifyTime queue held: a request
