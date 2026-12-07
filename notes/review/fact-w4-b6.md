@@ -61,7 +61,7 @@ ist aber jetzt ein Feld des Werts und geht bei Einbettung nicht mehr still verlo
 - matter.js: ein Attribut des Cluster-Typs wird ohne weitere Existenzprüfung gelesen
   (`packages/protocol/src/action/server/AttributeReadResponse.ts:264-267`, Wert `:300-308`); ein Read, der wirft, endet
   als `Status.Failure` für die ganze Interaktion (`packages/protocol/src/interaction/InteractionMessenger.ts:426-459`).
-  Unter Wildcard wird ein Attribut ohne Wert übersprungen (`AttributeReadResponse.ts:419-423`). Dass ein
+  Unter Wildcard wird ein Attribut ohne Wert übersprungen (`AttributeReadResponse.ts:420-425`). Dass ein
   `undefined`-Wert im konkreten Read beim Kodieren wirft, ist **abgeleitet** (z. B. `packages/types/src/tlv/TlvArray.ts:68`
   `value.forEach`), nicht ausgeführt.
 - Keine der beiden antwortet UNSUPPORTED_ATTRIBUTE für ein vorhandenes Attribut. Granularität wie chip (Pfad), nicht wie
@@ -134,9 +134,96 @@ Keiner.
 - Entscheidung 3: matter.js `AttributeReadResponse.ts:264-267` (`db91886c`); chip `Engine.cpp:147-148`, `:163-166`,
   `:92-99` (`6170af84`). Kein Eintrag nötig — Gleichstand.
 - Entscheidung 13: chip `Engine.cpp:184`, `:498`, `StatusCode.cpp:62`; matter.js `InteractionMessenger.ts:426-459`,
-  `AttributeReadResponse.ts:419-423`. Abweichung von matter.js nur in der Granularität (Pfad statt Interaktion).
+  `AttributeReadResponse.ts:420-425`. Abweichung von matter.js nur in der Granularität (Pfad statt Interaktion).
 - #116: matter.js `TimeSynchronizationServer.ts:14`; chip `TimeSynchronizationCluster.cpp:306-315`, `:874-911`,
   `:913-949` (Store `:944`), `:951-1007` (Store `:988`, `:1002`), `:824-828`, Startup `:333-353`. Neuer Satz in
   `BD-chip-TimeSynchronization-Features`, sobald der Timer umgesetzt ist: Übergänge per Timer statt im Read.
 - `IsTimedCommand`: Go ist jetzt Tabelle ODER Liste (`dispatcher.go:1592-1604`); der matter.js-Beleg in
   `description.go:98-99` ist am Pin noch zu lesen (L4).
+
+## Nachlese (HEAD `3d2e4f674`: A34 `b893cd975`, A37 `0c6bca0a2`)
+
+Gelesen, nichts ausgeführt. Korrektur an dieser Notiz: die matter.js-Zeilen des Wildcard-Überspringens sind
+`AttributeReadResponse.ts:420-425` (oben berichtigt; im ersten Bericht stand `:419-423`).
+
+### N1 — by_design `BD-chip-TimeSynchronization-Features` (A37-Absatz) und R2-P6-store-1266
+
+- **chip-Fakten: halten.** `:306-315`, `:874-911`, `:951-1007`, `:1002`, `:988`, `:824-828`, `:913-949`, `:944`, `:889`,
+  `:908`, `:333-353` stimmen am `6170af84`; „kein Timer, außerhalb des Reads nur die Kommandos" stimmt (Aufrufer von
+  `UpdateDSTOffsetState`/`UpdateTimeZoneState`: `:637`, `:708`, `:883`, `:887`, `:1189-1239`).
+- **R2-P6-store-1266: hält.** `:936` (validAt = 0 vor dem Store), `:940-945`, `:998-1004`, `:944`, `:1002` stimmen.
+- **Befund N1a, medium — letzter Satz („settled at `MatterStart`, before the bridge attaches the event emitter, so they
+  store but emit nothing").** Nach dem Code nicht belegt, siehe N2: der Emitter wird beim Zusammenbau gesetzt, vor dem
+  Start. Ersatztext, **erst nach dem Test aus N2 einsetzen**: „Transitions passed while the server did not run are
+  settled at `MatterStart`. The bridge attaches the event emitter while it assembles the topology, before it starts
+  the servers, so their events are emitted then; chip emits them at the first LocalTime read after its start."
+- **Befund N1b, low — „never later than chip's read would bring them".** Gilt nur bei stetig laufender Uhr: der Timer
+  wartet eine Dauer; ein Sprung der Host-Uhr, der keine Änderung der Knoten-UTC ist (`adoptLocked` läuft nicht), wird
+  erst beim nächsten Feuern gesehen. Ersatz: „…never later than chip's read would bring them while the clock runs
+  steadily; a step of the host clock that is no change of the node's UTC is seen when the timer next fires, at most
+  24 h later."
+
+### N2 — Ereignisse der Abrechnung beim Start
+
+**Die Prämisse hält nach dem Code nicht; kein Verlust durch die Reihenfolge.** `reassembleLocked` setzt den Emitter für
+jeden Server der neuen Topologie beim Zusammenbau (`bridge/bridge.go:1711-1730`, `SetMatterEventEmitter` `:1728`), danach
+kommt der Tausch (`:1768-1769`) und erst dann `reconcileQuiescers` (`:1824`) mit `MatterStart` (`:3065`); das
+`SetMatterEventEmitter(b)` in `reconcileQuiescers` (`:3072`) ist ein Wiedersetzen. `TimeSynchronization.emit` braucht nur
+den Emitter (`specserver.Events.Emit`, `cluster/specserver/selfheld.go:131-143`, Endpoint fest 0). Einziger
+`MatterStart`-Aufrufer in Produktion ist `bridge.go:3065`. **Nicht ausgeführt** — ob `Bridge.MatterEmitEvent` zu diesem
+Zeitpunkt aufzeichnet, habe ich nicht gelesen.
+
+- Gegen chip: chip hat den Events-Generator schon im `Startup` (`TimeSynchronizationCluster.h:251-254`) und sendet dort
+  selbst (`ClearDSTOffset` im Startup `:348-351` → `:824-828`); verpasste Übergänge meldet es beim ersten LocalTime-Read
+  nach dem Start (`:874-911`). Ein Server, der beim Start nichts senden kann, wäre also ein Verlust gegenüber chip.
+- Die `TC_TIMESYNC_*`-Fälle enthalten keinen Neustart-Schritt (grep `reboot|restart` ohne die Kopfzeilen der Runner:
+  kein Treffer) — die Fälle bemerken es nicht, ein Controller nach einem echten Neustart schon.
+- **Fix (medium, weil eine Register-Aussage daran hängt):** ein In-Prozess-Test über die Bridge — gespeicherte DST-Liste
+  mit abgelaufenem `validUntil`, Knoten-UTC bekannt, Start, erwartet DSTTableEmpty bzw. DSTStatus im Ereignisprotokoll.
+  Besteht er: N1a-Ersatztext einsetzen. Fällt er: in `reconcileQuiescers` Emitter (und `SetEndpoint`) **vor**
+  `MatterStart` setzen — das ist chips Vertrag (`:251-254`) —, nicht die Startabrechnung aufschieben.
+- Der ältere Satz davor (`by_design.md:6962-6963`, „no DSTTableEmpty at startup, since the emitter attaches after
+  construction") beschrieb das Laden im Konstruktor; mit dem Laden in `MatterStart` neu prüfen (nicht gelesen).
+
+### N3 — A34 bei Wildcard-Reads
+
+- matter.js: jeder Pfad mit fehlendem Endpoint, Cluster **oder** Attribut ist ein Wildcard
+  (`AttributeReadResponse.ts:89-90`), auch mit konkretem Endpoint (`:192-198` → `readEndpointForWildcard`); ein
+  gelistetes Attribut ohne Wert wird dort **übersprungen** (`:420-425`).
+- chip: der fehlgeschlagene `ReadAttribute` wird auch für einen expandierten Pfad als Status kodiert
+  (`Engine.cpp:490-498`); `mExpanded` wird nur bei der ACL-Ablehnung gelesen (`:82-85`).
+- Go: übersprungen nur bei Wildcard-**Endpoint** (`endpoint/dispatcher.go`, `readAt`:
+  `if wildcardEndpoint && res.Status != im.StatusSuccess`); mit konkretem Endpoint und Wildcard-Cluster/-Attribut geht
+  der Status hinaus. Diese Form bestand schon bei `433723880` (`:470`, damals UNSUPPORTED_ATTRIBUTE bzw. FAILURE des
+  Scoped-Reads); A34 ändert dort nur den Code. Der Satz der Commit-Nachricht „wildcard reads still skip both" stimmt
+  für diese Pfade nicht.
+- **Verdikt: überspringen** — matter.js modelliert den Fall und ist die erste Autorität; chips FAILURE ist die
+  Abweichung, die ein `by_design`-Satz nennt. **Schwere low** (vorbestehende Form). Fix: die Bedingung auf
+  „Pfad nicht voll konkret" stellen (`!concrete` statt `wildcardEndpoint`), ein Testfall konkreter Endpoint +
+  Wildcard-Attribut, CHANGELOG-Zeile von A34 prüfen.
+
+### N4 — Stichprobe Timer (`cluster/core/time_synchronization_features.go`)
+
+**Doppelt: nein.** `settleLocked` ist zustandsbasiert und nach dem ersten Lauf wirkungslos (nach dem Schnitt `Active`,
+nach dem Nullen des Offsets `Stopped`, nach dem Leeren `Invalid`, `validAt` = 0); `armTransitionLocked` hält den alten
+Timer an, bevor es einen setzt; `onTransition` und `adoptLocked`/die Kommandos laufen unter `t.mu`, ein schon gefeuerter
+Timer nach `SetUTCTime` rechnet nur noch einmal wirkungslos ab und stellt neu. Zu frühes Feuern rechnet nichts ab und
+stellt auf den Rest. Die 24-h-Grenze gilt nur, solange ein Übergang aussteht; ohne ausstehenden Übergang gibt es
+keinen Timer (richtig so).
+
+**Nie: drei Kanten, alle low.**
+
+- **N4a.** Scheitert der DST-Store (`updateDSTOffsetStateLocked` → `Invalid`), kehrt `settleLocked` vor der
+  Zeitzonen-Abrechnung zurück, hat aber `settledAt = now` gesetzt: ein Zeitzonen-Übergang bis dahin wird vom Timer nicht
+  mehr angefasst, bis eine Liste oder die UTC sich ändert. chip holt ihn beim nächsten Read nach (DST ist dann
+  `kActive`). Fix: `settledAt` nur setzen, wenn der Lauf nicht an einem Store-Fehler endete, oder nach einem
+  Store-Fehler mit kurzer Frist neu stellen.
+- **N4b.** Sprung der Host-Uhr ohne `adoptLocked`: die Abrechnung kommt bis zur gestellten Dauer (höchstens 24 h) zu
+  spät; der Read stimmt sofort. Siehe N1b.
+- **N4c.** Ohne `MatterStart` (Host oder Test ohne Bridge) lädt der Server den Speicher nicht und stellt nie einen
+  Timer; `contract.Lifecycle` sagt „usable before MatterStart … arms itself on first use". Ein Kommando vor dem Start
+  schreibt außerdem in einen Zustand, den `loadLocked` beim Start überschreibt. Fix: in den Kommandos und in
+  `adoptLocked` bei `!loaded` laden und bei `!started` starten, oder den Satz im Vertrag für diesen Server einschränken.
+
+Mit leerer DST-Liste bleibt die Zeitzone unabgerechnet (`settleLocked` kehrt bei `Invalid` zurück) — das ist chips
+Verhalten (`:883-884` vor `:887`), kein Befund.
