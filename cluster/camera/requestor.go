@@ -624,12 +624,16 @@ func (r *Requestor) refuse(ctx context.Context, signal wrdef.Signal, key wrdef.S
 // session are not queued behind it. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:362-389 (#awaitRegistration).
 func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id uint16) (wrdef.SessionKey, error) {
+	// Only a peer has a node session behind it, and its fabric is the one
+	// Subject.FabricView reads: a subject nobody stated — or one built by
+	// hand without a peer's auth mode — is no peer and has no fabric, the
+	// node itself is no request, and a group message has no session.
 	subject := contract.SubjectOf(ctx)
-	fabric, remote := subject.Fabric, !subject.IsInternal()
-	if group := contract.SubjectOf(ctx).IsGroup(); !remote || group {
+	if !subject.IsPeer() || subject.IsGroup() {
 		return wrdef.SessionKey{}, spec.Errorf(im.StatusFailure, "WebRtcTransportRequestor: %s needs a peer's node session", signal)
 	}
-	node := contract.SubjectOf(ctx).NodeID
+	fabric, _, _ := subject.FabricView()
+	node := subject.NodeID
 	key := wrdef.SessionKey{ID: id, FabricIndex: fabric, PeerNodeID: node}
 	w := &signalWaiter{key: key}
 	r.mu.Lock()

@@ -254,22 +254,20 @@ func isOperationalNodeID(id uint64) bool { return id != 0 && id <= 0xFFFF_FFEF_F
 // atomicPeerOf derives the Atomic Writer of the request ctx belongs to —
 // matter.js #derivePeerAddress (AtomicWriteHandler.ts:474-482): a remote
 // actor whose subject is an operational node, on its fabric. A local
-// caller (no Interaction Model request behind ctx), a group subject and a
-// PASE session (subject node id 0) have none.
+// caller (no Interaction Model request behind ctx), a subject that is no
+// peer (one nobody stated, or built by hand without a peer's auth mode), a
+// group subject and a PASE session (subject node id 0) have none; the
+// fabric is the one Subject.FabricView reads.
 func atomicPeerOf(ctx context.Context) (atomicPeer, bool) {
 	subject := contract.SubjectOf(ctx)
-	fabric, remote := subject.Fabric, !subject.IsInternal()
-	if !remote {
+	if !subject.IsPeer() || subject.IsGroup() {
 		return atomicPeer{}, false
 	}
-	if group := contract.SubjectOf(ctx).IsGroup(); group {
+	if !isOperationalNodeID(uint64(subject.NodeID)) {
 		return atomicPeer{}, false
 	}
-	nodeID := contract.SubjectOf(ctx).NodeID
-	if !isOperationalNodeID(uint64(nodeID)) {
-		return atomicPeer{}, false
-	}
-	return atomicPeer{fabricIndex: fabric, nodeID: nodeID}, true
+	fabric, _, _ := subject.FabricView()
+	return atomicPeer{fabricIndex: fabric, nodeID: subject.NodeID}, true
 }
 
 // atomicRequest normalises the AtomicRequest payload: the bridge decodes it
