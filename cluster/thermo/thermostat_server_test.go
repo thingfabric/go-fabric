@@ -39,8 +39,8 @@ func newCoolOnly() *thermo.ThermostatServer {
 func TestThermostatServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	srv := newHeatCool()
-	if got := srv.MatterClusterID(); got != 0x0201 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0201", got)
+	if got := srv.MatterDescribe().ID; got != 0x0201 {
+		t.Fatalf("description ID = 0x%04X, want 0x0201", got)
 	}
 }
 
@@ -73,7 +73,7 @@ func TestThermostatServer_COOL_AttributesGatedByCOOLFeature(t *testing.T) {
 	srv := newHeatOnly()
 
 	attrList := make(map[uint32]bool)
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		attrList[uint32(id)] = true
 	}
 	coolAttrs := []uint32{
@@ -85,7 +85,7 @@ func TestThermostatServer_COOL_AttributesGatedByCOOLFeature(t *testing.T) {
 	}
 	for _, id := range coolAttrs {
 		if attrList[id] {
-			t.Errorf("MatterAttributes() contains COOL attr 0x%04X in HEAT-only mode", id)
+			t.Errorf("description Attributes contains COOL attr 0x%04X in HEAT-only mode", id)
 		}
 		_, ok := srv.MatterRead(datatype.AttributeID(id))
 		if ok {
@@ -101,7 +101,7 @@ func TestThermostatServer_HEAT_AttributesGatedByHEATFeature(t *testing.T) {
 	srv := newCoolOnly()
 
 	attrList := make(map[uint32]bool)
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		attrList[uint32(id)] = true
 	}
 	heatAttrs := []uint32{
@@ -113,7 +113,7 @@ func TestThermostatServer_HEAT_AttributesGatedByHEATFeature(t *testing.T) {
 	}
 	for _, id := range heatAttrs {
 		if attrList[id] {
-			t.Errorf("MatterAttributes() contains HEAT attr 0x%04X in COOL-only mode", id)
+			t.Errorf("description Attributes contains HEAT attr 0x%04X in COOL-only mode", id)
 		}
 		_, ok := srv.MatterRead(datatype.AttributeID(id))
 		if ok {
@@ -131,9 +131,9 @@ func TestThermostatServer_MinSetpointDeadBand_RequiresAUTO(t *testing.T) {
 	if ok {
 		t.Error("MatterRead(MinSetpointDeadBand 0x0019) returned ok=true in HEAT-only (no AUTO feature)")
 	}
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		if id == 0x0019 {
-			t.Error("MatterAttributes() contains MinSetpointDeadBand (0x0019) without AUTO feature")
+			t.Error("description Attributes contains MinSetpointDeadBand (0x0019) without AUTO feature")
 		}
 	}
 }

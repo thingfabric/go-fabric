@@ -668,13 +668,10 @@ func NewScenesManagement(cfg ScenesConfig) (*ScenesManagement, error) {
 }
 
 var (
-	_ contract.ClusterServer                 = (*ScenesManagement)(nil)
-	_ contract.ClusterAttributeLister        = (*ScenesManagement)(nil)
-	_ contract.ClusterCommandLister          = (*ScenesManagement)(nil)
-	_ contract.FabricScopedReader            = (*ScenesManagement)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*ScenesManagement)(nil)
-	_ contract.AttributeChangeNotifier       = (*ScenesManagement)(nil)
-	_ contract.FabricScopedState             = (*ScenesManagement)(nil)
+	_ contract.ClusterServer           = (*ScenesManagement)(nil)
+	_ contract.FabricScopedReader      = (*ScenesManagement)(nil)
+	_ contract.AttributeChangeNotifier = (*ScenesManagement)(nil)
+	_ contract.FabricScopedState       = (*ScenesManagement)(nil)
 )
 
 // The global scene: matter.js GLOBAL_SCENE_ID in UNDEFINED_GROUP
@@ -772,9 +769,6 @@ func (s *ScenesManagement) RecallGlobalScene(ctx context.Context, fabricIndex da
 func (s *ScenesManagement) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
 	return s.cfg.State.changes.OnAttributeChange(cb)
 }
-
-// MatterClusterID implements [contract.ClusterServer].
-func (s *ScenesManagement) MatterClusterID() datatype.ClusterID { return scenesdef.ClusterID }
 
 // MatterDropFabric implements [contract.FabricScopedState]: the endpoint's
 // table forgets the fabric ([ScenesState.ForgetFabric]); a removal the
@@ -877,32 +871,12 @@ func (s *ScenesManagement) MatterWrite(_ context.Context, attrID datatype.Attrib
 	return nil, refusedWrite{sentinel: fmt.Errorf("core: ScenesManagement attribute 0x%04X is read-only", attrID), status: err}
 }
 
-// MatterReportable implements [contract.ClusterServer].
-func (s *ScenesManagement) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{scenesAttrSceneTableSize, scenesAttrFabricSceneInfo}
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *ScenesManagement) MatterAttributes() []datatype.AttributeID {
-	return scenesInst.MatterAttributes()
-}
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *ScenesManagement) MatterAcceptedCommands() []datatype.CommandID {
-	return scenesInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
-// every request but RecallScene has a response of its own id.
-func (s *ScenesManagement) MatterGeneratedCommands() []datatype.CommandID {
-	return scenesInst.MatterGeneratedCommands()
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// the definition's — Manage for the table-changing commands, Operate
-// otherwise ("F M" / "F O").
-func (s *ScenesManagement) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return scenesInst.MinInvokePrivilege(cmdID)
+// MatterDescribe implements [contract.ClusterServer].
+func (s *ScenesManagement) MatterDescribe() contract.ClusterDescription {
+	d := scenesInst.MatterDescribe()
+	d.ID = scenesdef.ClusterID
+	d.Reportable = []datatype.AttributeID{scenesAttrSceneTableSize, scenesAttrFabricSceneInfo}
+	return d
 }
 
 // Command payloads (scenes-management.element.ts field ids).

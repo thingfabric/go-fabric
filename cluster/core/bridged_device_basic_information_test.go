@@ -75,8 +75,8 @@ func TestBridgedBasicInfo_EmptyNodeLabelAccepted(t *testing.T) {
 func TestBridgedBasicInfo_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	if got := b.MatterClusterID(); got != 0x0039 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0039", got)
+	if got := b.MatterDescribe().ID; got != 0x0039 {
+		t.Fatalf("description ID = 0x%04X, want 0x0039", got)
 	}
 }
 
@@ -399,31 +399,31 @@ func TestBridgedBasicInfo_InvokeReturnsError(t *testing.T) {
 	}
 }
 
-// TestBridgedBasicInfo_MatterEvents verifies that MatterEvents returns
+// TestBridgedBasicInfo_MatterEvents verifies that the description's Events returns
 // exactly the ReachableChanged event ID (0x0003) and that the cluster
 // satisfies the MatterClusterEventLister interface at compile time.
 func TestBridgedBasicInfo_MatterEvents(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	var lister contract.ClusterEventLister = b
-	events := lister.MatterEvents()
+	lister := b
+	events := lister.MatterDescribe().Events
 	if len(events) != 1 {
-		t.Fatalf("MatterEvents() len = %d, want 1", len(events))
+		t.Fatalf("description Events len = %d, want 1", len(events))
 	}
 	if events[0] != 0x0003 {
-		t.Fatalf("MatterEvents()[0] = 0x%04X, want 0x0003 (ReachableChanged)", events[0])
+		t.Fatalf("description Events[0] = 0x%04X, want 0x0003 (ReachableChanged)", events[0])
 	}
 }
 
 // TestBridgedBasicInfo_MatterEventsNotEmpty is a belt-and-suspenders
-// guard: MatterEvents must always return a non-nil, non-empty slice so
+// guard: the description's Events must always return a non-nil, non-empty slice so
 // the dispatcher's EventList synthesis produces a valid TLV list.
 func TestBridgedBasicInfo_MatterEventsNotEmpty(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	events := b.MatterEvents()
+	events := b.MatterDescribe().Events
 	if len(events) == 0 {
-		t.Fatal("MatterEvents() returned empty slice — ReachableChanged must be present")
+		t.Fatal("description Events returned empty slice — ReachableChanged must be present")
 	}
 }
 
@@ -490,7 +490,7 @@ func TestBridgedBasicInfo_MatterRead_UnknownAttr(t *testing.T) {
 }
 
 // TestBridgedBasicInfo_MatterAttributes_WithProductAppearance verifies that
-// MatterAttributes includes ProductAppearance when the field is non-zero.
+// The description's Attributes includes ProductAppearance when the field is non-zero.
 func TestBridgedBasicInfo_MatterAttributes_WithProductAppearance(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{
@@ -502,10 +502,10 @@ func TestBridgedBasicInfo_MatterAttributes_WithProductAppearance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
 	}
-	attrs := b.MatterAttributes()
+	attrs := b.MatterDescribe().Attributes
 	found := slices.Contains(attrs, 0x0014)
 	if !found {
-		t.Error("MatterAttributes: ProductAppearance (0x0014) missing when ProductAppearance is non-zero")
+		t.Error("description Attributes: ProductAppearance (0x0014) missing when ProductAppearance is non-zero")
 	}
 }
 
@@ -545,18 +545,18 @@ func TestBridgedBasicInfo_MatterReportable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
 	}
-	list := b.MatterReportable()
+	list := b.MatterDescribe().Reportable
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	if !have[0x0011] {
-		t.Errorf("MatterReportable() missing Reachable (0x0011); list = %v", list)
+		t.Errorf("description Reportable missing Reachable (0x0011); list = %v", list)
 	}
 }
 
 // TestBridgedBasicInfo_MatterAttributesFullSurface verifies all configured
-// optional attributes appear in MatterAttributes.
+// optional attributes appear in the description's Attributes.
 func TestBridgedBasicInfo_MatterAttributesFullSurface(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()
@@ -578,7 +578,7 @@ func TestBridgedBasicInfo_MatterAttributesFullSurface(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
 	}
-	list := b.MatterAttributes()
+	list := b.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
@@ -602,7 +602,7 @@ func TestBridgedBasicInfo_MatterAttributesFullSurface(t *testing.T) {
 	}
 	for id, name := range optionals {
 		if !have[id] {
-			t.Errorf("MatterAttributes() missing %s (0x%04X)", name, id)
+			t.Errorf("description Attributes missing %s (0x%04X)", name, id)
 		}
 	}
 }

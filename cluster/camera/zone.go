@@ -106,17 +106,12 @@ type Zones struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Zones)(nil)
-	_ contract.ClusterDataVersion             = (*Zones)(nil)
-	_ contract.ClusterAttributeLister         = (*Zones)(nil)
-	_ contract.ClusterCommandLister           = (*Zones)(nil)
-	_ contract.ClusterEventLister             = (*Zones)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Zones)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Zones)(nil)
-	_ contract.AttributeChangeNotifier        = (*Zones)(nil)
-	_ contract.EventReceiver                  = (*Zones)(nil)
-	_ specserver.AttributeSetter              = (*Zones)(nil)
-	_ specserver.CommandRegistrar             = (*Zones)(nil)
+	_ contract.ClusterServer           = (*Zones)(nil)
+	_ contract.ClusterDataVersion      = (*Zones)(nil)
+	_ contract.AttributeChangeNotifier = (*Zones)(nil)
+	_ contract.EventReceiver           = (*Zones)(nil)
+	_ specserver.AttributeSetter       = (*Zones)(nil)
+	_ specserver.CommandRegistrar      = (*Zones)(nil)
 )
 
 // NewZones builds a ZoneManagement server on cfg.Port. The configuration

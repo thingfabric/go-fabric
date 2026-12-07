@@ -151,8 +151,8 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 	}
 	t.Run("AcceptedCommandsAppendElementsGrowsBeyondInitialCapacity", func(t *testing.T) { // :198-221
 		z, _ := newChipZones(t, twoDUser)
-		if !sortedEqual(z.MatterAcceptedCommands(), allCommands) {
-			t.Fatalf("accepted %v", z.MatterAcceptedCommands())
+		if !sortedEqual(z.MatterDescribe().AcceptedCommands, allCommands) {
+			t.Fatalf("accepted %v", z.MatterDescribe().AcceptedCommands)
 		}
 	})
 	t.Run("AcceptedCommandsFollowFeatureGates", func(t *testing.T) { // :223-239
@@ -166,18 +166,18 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 			t.Fatalf("USERDEFINED without TWODCART: %v", err)
 		}
 		z, _ := newChipZones(t, zmdef.FeatureTwoDimensionalCartesianZone)
-		if !sortedEqual(z.MatterAcceptedCommands(), []datatype.CommandID{zmdef.CmdCreateOrUpdateTrigger, zmdef.CmdRemoveTrigger}) {
-			t.Fatalf("TWODCART accepted %v", z.MatterAcceptedCommands())
+		if !sortedEqual(z.MatterDescribe().AcceptedCommands, []datatype.CommandID{zmdef.CmdCreateOrUpdateTrigger, zmdef.CmdRemoveTrigger}) {
+			t.Fatalf("TWODCART accepted %v", z.MatterDescribe().AcceptedCommands)
 		}
 		none, _ := newChipZones(t, 0)
-		if !sortedEqual(none.MatterAcceptedCommands(), []datatype.CommandID{zmdef.CmdCreateOrUpdateTrigger, zmdef.CmdRemoveTrigger}) {
-			t.Fatalf("no features: accepted %v", none.MatterAcceptedCommands())
+		if !sortedEqual(none.MatterDescribe().AcceptedCommands, []datatype.CommandID{zmdef.CmdCreateOrUpdateTrigger, zmdef.CmdRemoveTrigger}) {
+			t.Fatalf("no features: accepted %v", none.MatterDescribe().AcceptedCommands)
 		}
 	})
 	t.Run("AttributeListFollowsFeatureGates", func(t *testing.T) { // :241-255
 		z, _ := newChipZones(t, twoDUser)
 		var got []datatype.AttributeID
-		for _, id := range z.MatterAttributes() {
+		for _, id := range z.MatterDescribe().Attributes {
 			if id < 0xFFF0 {
 				got = append(got, id)
 			}
@@ -218,14 +218,14 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 	})
 	t.Run("GeneratedCommandsAppendElementsGrowsBeyondInitialCapacity", func(t *testing.T) { // :289-306
 		z, _ := newChipZones(t, twoDUser)
-		if !slices.Equal(z.MatterGeneratedCommands(), []datatype.CommandID{zmdef.CmdCreateTwoDCartesianZoneResponse}) {
-			t.Fatalf("generated %v", z.MatterGeneratedCommands())
+		if !slices.Equal(z.MatterDescribe().GeneratedCommands, []datatype.CommandID{zmdef.CmdCreateTwoDCartesianZoneResponse}) {
+			t.Fatalf("generated %v", z.MatterDescribe().GeneratedCommands)
 		}
 	})
 	t.Run("GeneratedCommandsEmptyWhenCreateIsNotSupported", func(t *testing.T) { // :308-315
 		z, _ := newChipZones(t, zmdef.FeatureTwoDimensionalCartesianZone)
-		if len(z.MatterGeneratedCommands()) != 0 {
-			t.Fatalf("TWODCART generated %v", z.MatterGeneratedCommands())
+		if len(z.MatterDescribe().GeneratedCommands) != 0 {
+			t.Fatalf("TWODCART generated %v", z.MatterDescribe().GeneratedCommands)
 		}
 	})
 	t.Run("StartupLoadsPersistedZonesAndTriggersFromDelegate", func(t *testing.T) { // :317-347

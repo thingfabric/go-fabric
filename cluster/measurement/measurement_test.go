@@ -109,7 +109,7 @@ func TestTemperatureServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementTemperature, val: 21.5, obs: true}
 	s := measurement.NewTemperatureServer(src)
 
-	if got := s.MatterClusterID(); got != tmpdef.ClusterID {
+	if got := s.MatterDescribe().ID; got != tmpdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, tmpdef.ClusterID)
 	}
 
@@ -203,15 +203,15 @@ func TestTemperatureServerInvokeRejected(t *testing.T) {
 	}
 }
 
-// TestTemperatureServerReportable verifies that MatterReportable contains attr 0x0000.
+// TestTemperatureServerReportable verifies that the description's Reportable contains attr 0x0000.
 func TestTemperatureServerReportable(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 21.5, obs: true})
-	attrs := s.MatterReportable()
+	attrs := s.MatterDescribe().Reportable
 	if slices.Contains(attrs, 0x0000) {
 		return
 	}
-	t.Errorf("MatterReportable = %v, want to contain 0x0000", attrs)
+	t.Errorf("description Reportable = %v, want to contain 0x0000", attrs)
 }
 
 // --- TemperatureServer DataVersion ---
@@ -262,7 +262,7 @@ func TestHumidityServerHappyPath(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewHumidityServer(fakeFloat{val: 42.5, obs: true})
 
-	if got := s.MatterClusterID(); got != rhdef.ClusterID {
+	if got := s.MatterDescribe().ID; got != rhdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, rhdef.ClusterID)
 	}
 
@@ -316,7 +316,7 @@ func TestIlluminanceServerHappyPath(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{val: 100.0, obs: true})
 
-	if got := s.MatterClusterID(); got != illdef.ClusterID {
+	if got := s.MatterDescribe().ID; got != illdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, illdef.ClusterID)
 	}
 
@@ -387,7 +387,7 @@ func TestPressureServerHappyPath(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPressureServer(fakeFloat{val: 1013.0, obs: true})
 
-	if got := s.MatterClusterID(); got != prsdef.ClusterID {
+	if got := s.MatterDescribe().ID; got != prsdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, prsdef.ClusterID)
 	}
 
@@ -477,7 +477,7 @@ func TestBooleanStateServerTrue(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewBooleanStateServer(fakeBool{val: true, obs: true})
 
-	if got := s.MatterClusterID(); got != booldef.ClusterID {
+	if got := s.MatterDescribe().ID; got != booldef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, booldef.ClusterID)
 	}
 
@@ -531,7 +531,7 @@ func TestOccupancyServerOccupied(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{val: true, obs: true})
 
-	if got := s.MatterClusterID(); got != occdef.ClusterID {
+	if got := s.MatterDescribe().ID; got != occdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, occdef.ClusterID)
 	}
 
@@ -601,9 +601,9 @@ func TestOccupancyServerPIRDelayNotAdvertised(t *testing.T) {
 	if _, ok := s.MatterRead(0x0010); ok {
 		t.Error("0x0010 must not be served — it is deprecated + HoldTime-gated, and HoldTime is not implemented")
 	}
-	for _, a := range s.MatterAttributes() {
+	for _, a := range s.MatterDescribe().Attributes {
 		if a == 0x0010 {
-			t.Error("MatterAttributes() must not include the deprecated 0x0010")
+			t.Error("description Attributes must not include the deprecated 0x0010")
 		}
 	}
 }
@@ -618,7 +618,7 @@ func TestFromMeasurementClassTemperature(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != tmpdef.ClusterID {
+	if got := servers[0].MatterDescribe().ID; got != tmpdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, tmpdef.ClusterID)
 	}
 }
@@ -631,7 +631,7 @@ func TestFromMeasurementClassHumidity(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != rhdef.ClusterID {
+	if got := servers[0].MatterDescribe().ID; got != rhdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, rhdef.ClusterID)
 	}
 }
@@ -644,7 +644,7 @@ func TestFromMeasurementClassIlluminance(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != illdef.ClusterID {
+	if got := servers[0].MatterDescribe().ID; got != illdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, illdef.ClusterID)
 	}
 }
@@ -657,7 +657,7 @@ func TestFromMeasurementClassPressure(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != prsdef.ClusterID {
+	if got := servers[0].MatterDescribe().ID; got != prsdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, prsdef.ClusterID)
 	}
 }
@@ -670,7 +670,7 @@ func TestFromMeasurementClassContact(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != booldef.ClusterID {
+	if got := servers[0].MatterDescribe().ID; got != booldef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, booldef.ClusterID)
 	}
 }
@@ -683,7 +683,7 @@ func TestFromMeasurementClassLeak(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != booldef.ClusterID {
+	if got := servers[0].MatterDescribe().ID; got != booldef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, booldef.ClusterID)
 	}
 }
@@ -696,7 +696,7 @@ func TestFromMeasurementClassOccupancy(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != occdef.ClusterID {
+	if got := servers[0].MatterDescribe().ID; got != occdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, occdef.ClusterID)
 	}
 }
@@ -717,7 +717,7 @@ func TestFromMeasurementClassBattery_FloatSource(t *testing.T) {
 	if len(servers) != 1 {
 		t.Fatalf("want 1 server for Battery class with a float source, got %d", len(servers))
 	}
-	if got := servers[0].MatterClusterID(); got != psdef.ClusterID {
+	if got := servers[0].MatterDescribe().ID; got != psdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X (PowerSource)", got, psdef.ClusterID)
 	}
 	v, ok := servers[0].MatterRead(0x000C) // BatPercentRemaining
@@ -789,7 +789,7 @@ func TestFromMeasurementClassAirQualityMountsMandatoryCluster(t *testing.T) {
 
 			got := make(map[uint32]bool, len(servers))
 			for _, s := range servers {
-				got[uint32(s.MatterClusterID())] = true
+				got[uint32(s.MatterDescribe().ID)] = true
 			}
 			if !got[uint32(aqdef.ClusterID)] {
 				t.Errorf("AirQuality (0x%04X) not materialised; got %v", aqdef.ClusterID, got)
@@ -857,7 +857,7 @@ func TestAirQualityServerGlobalAttributes(t *testing.T) {
 		fakeFloat{class: contract.MeasurementCO2, val: 425, obs: true},
 	)
 
-	if got, want := s.MatterClusterID(), uint32(0x005B); got != datatype.ClusterID(want) {
+	if got, want := s.MatterDescribe().ID, uint32(0x005B); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 	rev, ok := s.MatterRead(attrClusterRevision)
@@ -890,8 +890,8 @@ func TestAirQualityServerIsReadOnly(t *testing.T) {
 	if _, err := s.MatterInvoke(context.Background(), 0x00, nil); err == nil {
 		t.Error("MatterInvoke: want error, got nil")
 	}
-	if got := s.MatterReportable(); !slices.Contains(got, 0x0000) {
-		t.Errorf("MatterReportable = %v, want it to contain the AirQuality attribute", got)
+	if got := s.MatterDescribe().Reportable; !slices.Contains(got, 0x0000) {
+		t.Errorf("description Reportable = %v, want it to contain the AirQuality attribute", got)
 	}
 }
 
@@ -903,7 +903,7 @@ func TestCO2ConcentrationServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementCO2, val: 425.0, obs: true}
 	s := measurement.NewCO2ConcentrationServer(src)
 
-	if got, want := s.MatterClusterID(), uint32(0x040D); got != datatype.ClusterID(want) {
+	if got, want := s.MatterDescribe().ID, uint32(0x040D); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -995,11 +995,11 @@ func TestCO2ConcentrationServerInvokeRejected(t *testing.T) {
 func TestCO2ConcentrationServerReportable(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewCO2ConcentrationServer(fakeFloat{val: 425.0, obs: true})
-	attrs := s.MatterReportable()
+	attrs := s.MatterDescribe().Reportable
 	if slices.Contains(attrs, 0x0000) {
 		return
 	}
-	t.Errorf("MatterReportable = %v, want to contain 0x0000", attrs)
+	t.Errorf("description Reportable = %v, want to contain 0x0000", attrs)
 }
 
 // --- PM25ConcentrationServer ---
@@ -1010,7 +1010,7 @@ func TestPM25ConcentrationServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementPM25, val: 42.5, obs: true}
 	s := measurement.NewPM25ConcentrationServer(src)
 
-	if got, want := s.MatterClusterID(), uint32(0x042A); got != datatype.ClusterID(want) {
+	if got, want := s.MatterDescribe().ID, uint32(0x042A); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -1061,7 +1061,7 @@ func TestPM10ConcentrationServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementPM10, val: 65.0, obs: true}
 	s := measurement.NewPM10ConcentrationServer(src)
 
-	if got, want := s.MatterClusterID(), uint32(0x042D); got != datatype.ClusterID(want) {
+	if got, want := s.MatterDescribe().ID, uint32(0x042D); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -1092,7 +1092,7 @@ func TestPowerSourceServerStatusActive(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
 
-	if got, want := s.MatterClusterID(), uint32(0x002F); got != datatype.ClusterID(want) {
+	if got, want := s.MatterDescribe().ID, uint32(0x002F); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -1257,7 +1257,7 @@ func TestPowerSourceServerInvokeRejected(t *testing.T) {
 func TestPowerSourceServerReportable(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
-	attrs := s.MatterReportable()
+	attrs := s.MatterDescribe().Reportable
 
 	var hasCharge, hasReplacement bool
 	for _, a := range attrs {
@@ -1269,17 +1269,17 @@ func TestPowerSourceServerReportable(t *testing.T) {
 		}
 	}
 	if !hasCharge {
-		t.Errorf("MatterReportable = %v, want to contain 0x000E (BatChargeLevel)", attrs)
+		t.Errorf("description Reportable = %v, want to contain 0x000E (BatChargeLevel)", attrs)
 	}
 	if !hasReplacement {
-		t.Errorf("MatterReportable = %v, want to contain 0x000F (BatReplacementNeeded)", attrs)
+		t.Errorf("description Reportable = %v, want to contain 0x000F (BatReplacementNeeded)", attrs)
 	}
 }
 
 // TestPowerSourceServerFromBool_BatPercentRemainingNotSupported verifies
 // that a bool-constructed PowerSourceServer neither reports
 // BatPercentRemaining (0x000C) via MatterRead nor lists it in
-// MatterAttributes/MatterReportable — the optional conformance [BAT]
+// The description's Attributes/the description's Reportable — the optional conformance [BAT]
 // attribute is genuinely absent, not reported as null.
 func TestPowerSourceServerFromBool_BatPercentRemainingNotSupported(t *testing.T) {
 	t.Parallel()
@@ -1288,14 +1288,14 @@ func TestPowerSourceServerFromBool_BatPercentRemainingNotSupported(t *testing.T)
 	if v, ok := s.MatterRead(0x000C); ok || v != nil {
 		t.Errorf("MatterRead(BatPercentRemaining) = (%v, %v), want (nil, false)", v, ok)
 	}
-	for _, a := range s.MatterAttributes() {
+	for _, a := range s.MatterDescribe().Attributes {
 		if a == 0x000C {
-			t.Error("MatterAttributes lists BatPercentRemaining for a bool-constructed instance")
+			t.Error("description Attributes lists BatPercentRemaining for a bool-constructed instance")
 		}
 	}
-	for _, a := range s.MatterReportable() {
+	for _, a := range s.MatterDescribe().Reportable {
 		if a == 0x000C {
-			t.Error("MatterReportable lists BatPercentRemaining for a bool-constructed instance")
+			t.Error("description Reportable lists BatPercentRemaining for a bool-constructed instance")
 		}
 	}
 }
@@ -1369,7 +1369,7 @@ func TestPowerSourceServerFromFloat_BatPercentRemaining_Clamped(t *testing.T) {
 
 // TestPowerSourceServerFromFloat_MatterAttributesIncludesBatPercentRemaining
 // verifies that a float-constructed instance lists BatPercentRemaining
-// in both MatterAttributes (wildcard reads) and MatterReportable
+// in both the description's Attributes (wildcard reads) and the description's Reportable
 // (subscription surface) — the mirror image of
 // TestPowerSourceServerFromBool_BatPercentRemainingNotSupported.
 func TestPowerSourceServerFromFloat_MatterAttributesIncludesBatPercentRemaining(t *testing.T) {
@@ -1377,21 +1377,21 @@ func TestPowerSourceServerFromFloat_MatterAttributesIncludesBatPercentRemaining(
 	s := measurement.NewPowerSourceServerFromFloat(fakeFloat{class: contract.MeasurementBattery, val: 50, obs: true})
 
 	var inAttrs, inReportable bool
-	for _, a := range s.MatterAttributes() {
+	for _, a := range s.MatterDescribe().Attributes {
 		if a == 0x000C {
 			inAttrs = true
 		}
 	}
-	for _, a := range s.MatterReportable() {
+	for _, a := range s.MatterDescribe().Reportable {
 		if a == 0x000C {
 			inReportable = true
 		}
 	}
 	if !inAttrs {
-		t.Error("MatterAttributes does not list BatPercentRemaining for a float-constructed instance")
+		t.Error("description Attributes does not list BatPercentRemaining for a float-constructed instance")
 	}
 	if !inReportable {
-		t.Error("MatterReportable does not list BatPercentRemaining for a float-constructed instance")
+		t.Error("description Reportable does not list BatPercentRemaining for a float-constructed instance")
 	}
 }
 
@@ -1468,7 +1468,7 @@ func TestFromMeasurementClassP2Coverage(t *testing.T) {
 			}
 			got := make([]uint32, 0, len(servers))
 			for _, s := range servers {
-				got = append(got, uint32(s.MatterClusterID()))
+				got = append(got, uint32(s.MatterDescribe().ID))
 			}
 			if !slices.Equal(got, r.wantIDs) {
 				t.Errorf("cluster IDs = %#04x, want %#04x", got, r.wantIDs)
@@ -1486,7 +1486,7 @@ func TestElectricalPowerServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementPower, val: 1500.0, obs: true}
 	s := measurement.NewElectricalPowerServer(src)
 
-	if got := s.MatterClusterID(); got != epmdef.ClusterID {
+	if got := s.MatterDescribe().ID; got != epmdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, epmdef.ClusterID)
 	}
 
@@ -1581,7 +1581,7 @@ func TestElectricalEnergyServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementEnergy, val: 12345.0, obs: true}
 	s := measurement.NewElectricalEnergyServer(src)
 
-	if got := s.MatterClusterID(); got != eemdef.ClusterID {
+	if got := s.MatterDescribe().ID; got != eemdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, eemdef.ClusterID)
 	}
 
@@ -1642,9 +1642,9 @@ func TestElectricalEnergyServerExportedIsUnsupported(t *testing.T) {
 	if ok {
 		t.Errorf("MatterRead(0x0002 CumulativeExported) = (%v, true), want ok = false (unsupported attribute)", v)
 	}
-	for _, id := range s.MatterAttributes() {
+	for _, id := range s.MatterDescribe().Attributes {
 		if id == 0x0002 {
-			t.Error("MatterAttributes() advertises CumulativeEnergyExported (0x0002) while EXPE is not in the FeatureMap")
+			t.Error("description Attributes advertises CumulativeEnergyExported (0x0002) while EXPE is not in the FeatureMap")
 		}
 	}
 }
@@ -1937,17 +1937,17 @@ func TestHumidityServer_MatterInvoke_Rejected(t *testing.T) {
 func TestHumidityServer_MatterReportable_ContainsMeasuredValue(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewHumidityServer(fakeFloat{val: 50, obs: true})
-	if slices.Contains(s.MatterReportable(), 0x0000) {
+	if slices.Contains(s.MatterDescribe().Reportable, 0x0000) {
 		return
 	}
-	t.Error("MatterReportable: missing 0x0000")
+	t.Error("description Reportable: missing 0x0000")
 }
 
 func TestHumidityServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewHumidityServer(fakeFloat{val: 50, obs: true})
-	if len(s.MatterAttributes()) == 0 {
-		t.Error("MatterAttributes: want non-empty")
+	if len(s.MatterDescribe().Attributes) == 0 {
+		t.Error("description Attributes: want non-empty")
 	}
 }
 
@@ -1991,17 +1991,17 @@ func TestIlluminanceServer_MatterInvoke_Rejected(t *testing.T) {
 func TestIlluminanceServer_MatterReportable_ContainsMeasuredValue(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{val: 500, obs: true})
-	if slices.Contains(s.MatterReportable(), 0x0000) {
+	if slices.Contains(s.MatterDescribe().Reportable, 0x0000) {
 		return
 	}
-	t.Error("MatterReportable: missing 0x0000")
+	t.Error("description Reportable: missing 0x0000")
 }
 
 func TestIlluminanceServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{val: 500, obs: true})
-	if len(s.MatterAttributes()) == 0 {
-		t.Error("MatterAttributes: want non-empty")
+	if len(s.MatterDescribe().Attributes) == 0 {
+		t.Error("description Attributes: want non-empty")
 	}
 }
 
@@ -2045,17 +2045,17 @@ func TestPressureServer_MatterInvoke_Rejected(t *testing.T) {
 func TestPressureServer_MatterReportable_ContainsMeasuredValue(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPressureServer(fakeFloat{val: 1013.25, obs: true})
-	if slices.Contains(s.MatterReportable(), 0x0000) {
+	if slices.Contains(s.MatterDescribe().Reportable, 0x0000) {
 		return
 	}
-	t.Error("MatterReportable: missing 0x0000")
+	t.Error("description Reportable: missing 0x0000")
 }
 
 func TestPressureServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPressureServer(fakeFloat{val: 1013.25, obs: true})
-	if len(s.MatterAttributes()) == 0 {
-		t.Error("MatterAttributes: want non-empty")
+	if len(s.MatterDescribe().Attributes) == 0 {
+		t.Error("description Attributes: want non-empty")
 	}
 }
 
@@ -2082,21 +2082,21 @@ func TestBooleanStateServer_MatterReportable_ContainsStateValue(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewBooleanStateServer(fakeBool{val: true, obs: true})
 	found := false
-	for _, id := range s.MatterReportable() {
+	for _, id := range s.MatterDescribe().Reportable {
 		if id == 0x0000 {
 			found = true
 		}
 	}
 	if !found {
-		t.Error("MatterReportable: missing 0x0000 (StateValue)")
+		t.Error("description Reportable: missing 0x0000 (StateValue)")
 	}
 }
 
 func TestBooleanStateServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewBooleanStateServer(fakeBool{val: true, obs: true})
-	if len(s.MatterAttributes()) == 0 {
-		t.Error("MatterAttributes: want non-empty")
+	if len(s.MatterDescribe().Attributes) == 0 {
+		t.Error("description Attributes: want non-empty")
 	}
 }
 
@@ -2122,16 +2122,16 @@ func TestElectricalPowerServer_MatterInvoke_Rejected(t *testing.T) {
 func TestElectricalPowerServer_MatterReportable_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500, obs: true})
-	if len(s.MatterReportable()) == 0 {
-		t.Error("MatterReportable: want non-empty")
+	if len(s.MatterDescribe().Reportable) == 0 {
+		t.Error("description Reportable: want non-empty")
 	}
 }
 
 func TestElectricalPowerServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500, obs: true})
-	if len(s.MatterAttributes()) == 0 {
-		t.Error("MatterAttributes: want non-empty")
+	if len(s.MatterDescribe().Attributes) == 0 {
+		t.Error("description Attributes: want non-empty")
 	}
 }
 
@@ -2157,27 +2157,27 @@ func TestElectricalEnergyServer_MatterInvoke_Rejected(t *testing.T) {
 func TestElectricalEnergyServer_MatterReportable_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalEnergyServer(fakeFloat{val: 100, obs: true})
-	if len(s.MatterReportable()) == 0 {
-		t.Error("MatterReportable: want non-empty")
+	if len(s.MatterDescribe().Reportable) == 0 {
+		t.Error("description Reportable: want non-empty")
 	}
 }
 
 func TestElectricalEnergyServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalEnergyServer(fakeFloat{val: 100, obs: true})
-	if len(s.MatterAttributes()) == 0 {
-		t.Error("MatterAttributes: want non-empty")
+	if len(s.MatterDescribe().Attributes) == 0 {
+		t.Error("description Attributes: want non-empty")
 	}
 }
 
-// ─── TemperatureServer MatterAttributes ────────────────────────────────────
+// ─── TemperatureServer the description's Attributes ────────────────────────────────────
 
 func TestTemperatureServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 21.5, obs: true})
-	attrs := s.MatterAttributes()
+	attrs := s.MatterDescribe().Attributes
 	if len(attrs) == 0 {
-		t.Error("MatterAttributes: want non-empty")
+		t.Error("description Attributes: want non-empty")
 	}
 }
 
@@ -2297,7 +2297,7 @@ func TestFromMeasurementClass_MomentarySwitch_MountsTheSwitchCluster(t *testing.
 	} else {
 		t.Fatalf("server type %T, want *switchserver.Server", got[0])
 	}
-	if id := got[0].MatterClusterID(); id != 0x003B {
+	if id := got[0].MatterDescribe().ID; id != 0x003B {
 		t.Errorf("cluster = 0x%04X, want 0x003B (Switch)", id)
 	}
 }

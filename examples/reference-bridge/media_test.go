@@ -53,7 +53,7 @@ func startMediaFleet(t *testing.T) (f *fleet, player, app *endpoint.Endpoint, br
 func invokeMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.ClusterID, cmdID datatype.CommandID, req spec.Encodable) any {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != clusterID {
+		if srv == nil || srv.MatterDescribe().ID != clusterID {
 			continue
 		}
 		fields, err := spec.Lookup(clusterID).Command(cmdID, spec.Request).Decode(spectest.Decode(t, spectest.Encode(t, req)))

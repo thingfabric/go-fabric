@@ -69,7 +69,7 @@ func TestBridgedEndpointWithoutNameServesDescriptor(t *testing.T) {
 
 func hasCluster(servers []contract.ClusterServer, id uint32) bool {
 	for _, s := range servers {
-		if s.MatterClusterID() == datatype.ClusterID(id) {
+		if s.MatterDescribe().ID == datatype.ClusterID(id) {
 			return true
 		}
 	}

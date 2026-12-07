@@ -146,7 +146,7 @@ func parityCases() []parityCase {
 			// parity with matter.js
 			// bridged-device-basic-information.element.ts:48 (conformance
 			// "P, [Rev >= v5]"). Production code in MatterRead and
-			// MatterAttributes already serves uint32(1) for this attribute.
+			// The description's Attributes already serves uint32(1) for this attribute.
 			codeAttrIDs: []datatype.AttributeID{
 				bridgedBasicInfoAttrVendorName, bridgedBasicInfoAttrVendorID,
 				bridgedBasicInfoAttrProductName, bridgedBasicInfoAttrProductID,

@@ -191,15 +191,13 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*Server)(nil)
-	_ contract.ClusterDataVersion     = (*Server)(nil)
-	_ contract.ClusterAttributeLister = (*Server)(nil)
-	_ contract.ClusterCommandLister   = (*Server)(nil)
-	_ contract.EventReceiver          = (*Server)(nil)
-	_ specserver.AttributeSetter      = (*Server)(nil)
-	_ specserver.CommandRegistrar     = (*Server)(nil)
-	_ specserver.EventEmitting        = (*Server)(nil)
-	_ specserver.BeforeWriteSetter    = (*Server)(nil)
+	_ contract.ClusterServer       = (*Server)(nil)
+	_ contract.ClusterDataVersion  = (*Server)(nil)
+	_ contract.EventReceiver       = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
 // NewServer validates cfg against the cluster's conformance and
@@ -247,36 +245,16 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 
 func (s *Server) has(f fandef.Feature) bool { return s.cfg.Features&f != 0 }
 
-// MatterClusterID returns 0x0202.
-func (*Server) MatterClusterID() datatype.ClusterID { return fandef.ClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
-// MatterAttributes implements [contract.ClusterAttributeLister]: the four
-// mandatory attributes and those of each advertised feature, in id order.
-func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterReportable lists the served attributes that move; the fixed ones
-// (FanModeSequence, SpeedMax, RockSupport, WindSupport — quality F) are
-// left out.
-func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]; Step
-// answers with a status.
-func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// every writable attribute is "RW VO".
-func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0202.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = fandef.ClusterID
+	return d
 }
 
 // MatterRead resolves an attribute. Host values are held to the
@@ -318,7 +296,7 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 		return uint8(s.cfg.WindSupport), true
 	case fandef.AttrWindSetting:
 		return uint8(st.WindSetting & s.cfg.WindSupport), true
-	default: // AttrAirflowDirection, the last one MatterAttributes can list
+	default: // AttrAirflowDirection, the last one description Attributes can list
 		return s.admitted(fandef.AttrAirflowDirection, uint8(st.AirflowDirection), &s.airflow), true
 	}
 }

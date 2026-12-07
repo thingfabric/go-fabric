@@ -126,18 +126,13 @@ type PushTransport struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*PushTransport)(nil)
-	_ contract.ClusterDataVersion             = (*PushTransport)(nil)
-	_ contract.ClusterAttributeLister         = (*PushTransport)(nil)
-	_ contract.ClusterCommandLister           = (*PushTransport)(nil)
-	_ contract.ClusterEventLister             = (*PushTransport)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*PushTransport)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*PushTransport)(nil)
-	_ contract.AttributeChangeNotifier        = (*PushTransport)(nil)
-	_ contract.EventReceiver                  = (*PushTransport)(nil)
-	_ contract.FabricScopedReader             = (*PushTransport)(nil)
-	_ specserver.CommandRegistrar             = (*PushTransport)(nil)
-	_ padef.Host                              = (*PushTransport)(nil)
+	_ contract.ClusterServer           = (*PushTransport)(nil)
+	_ contract.ClusterDataVersion      = (*PushTransport)(nil)
+	_ contract.AttributeChangeNotifier = (*PushTransport)(nil)
+	_ contract.EventReceiver           = (*PushTransport)(nil)
+	_ contract.FabricScopedReader      = (*PushTransport)(nil)
+	_ specserver.CommandRegistrar      = (*PushTransport)(nil)
+	_ padef.Host                       = (*PushTransport)(nil)
 )
 
 // NewPushTransport builds a PushAvStreamTransport server on cfg.Port with

@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -37,8 +38,6 @@ type recordingOnOff struct {
 	// blocking: a full channel drops it).
 	invoked chan uint32
 }
-
-func (s *recordingOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
 
 func (s *recordingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
@@ -76,16 +75,12 @@ func (s *recordingOnOff) MatterInvoke(_ context.Context, cmdID datatype.CommandI
 	return nil, nil
 }
 
-func (s *recordingOnOff) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{0x0000}
-}
-
-func (s *recordingOnOff) MatterAcceptedCommands() []datatype.CommandID {
-	return []datatype.CommandID{0x00, 0x01, 0x02}
-}
-
-func (s *recordingOnOff) MatterGeneratedCommands() []datatype.CommandID {
-	return nil
+// MatterDescribe implements [contract.ClusterServer].
+func (s *recordingOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0x0000}...)
+	d.AcceptedCommands = []datatype.CommandID{0x00, 0x01, 0x02}
+	d.Reportable = []datatype.AttributeID{0x0000}
+	return d
 }
 
 func (s *recordingOnOff) received() []uint32 {

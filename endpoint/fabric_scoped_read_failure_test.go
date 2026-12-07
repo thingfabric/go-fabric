@@ -283,8 +283,6 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 // false) for every attribute, and its MatterRead answers every one.
 type hostScopedReader struct{}
 
-func (hostScopedReader) MatterClusterID() datatype.ClusterID { return 0x003E }
-
 func (hostScopedReader) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return []uint8{1, 2}, true
 }
@@ -301,18 +299,19 @@ func (hostScopedReader) MatterInvoke(context.Context, datatype.CommandID, any) (
 	return nil, nil
 }
 
-func (hostScopedReader) MatterReportable() []datatype.AttributeID { return nil }
-
-// MatterAttributes lists Fabrics (0x0001, fabric-scoped) and
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Attributes lists Fabrics (0x0001, fabric-scoped) and
 // SupportedFabrics (0x0002), not NOCs (0x0000, fabric-scoped).
-func (hostScopedReader) MatterAttributes() []datatype.AttributeID {
-	return []datatype.AttributeID{0x0001, 0x0002}
+func (h hostScopedReader) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x003E,
+		Attributes: []datatype.AttributeID{0x0001, 0x0002},
+		Reportable: nil,
+	}
 }
 
-var (
-	_ contract.FabricScopedReader     = hostScopedReader{}
-	_ contract.ClusterAttributeLister = hostScopedReader{}
-)
+var _ contract.FabricScopedReader = hostScopedReader{}
 
 // TestFabricScopedReaderNotOkOnARequest holds the rule for every
 // FabricScopedReader, a host's included: on a request, (nil, false) for a

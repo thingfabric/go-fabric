@@ -58,7 +58,7 @@ func TestRootNodeAccessorsWrapTheMountedServers(t *testing.T) {
 		"GeneralDiagnostics":         {root.GeneralDiagnostics().Underlying(), uint32(gddef.ClusterID)},
 		"AdministratorCommissioning": {root.AdministratorCommissioning().Underlying(), uint32(acdef.ClusterID)},
 	} {
-		if got.underlying == nil || got.underlying.MatterClusterID() != datatype.ClusterID(got.id) {
+		if got.underlying == nil || got.underlying.MatterDescribe().ID != datatype.ClusterID(got.id) {
 			t.Errorf("%s: wraps %v, want the mounted server of 0x%04X", name, got.underlying, got.id)
 		}
 	}
@@ -91,7 +91,7 @@ func TestOtaRequestorAccessorWrapsTheHostsServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewOtaRequestor: %v", err)
 	}
-	if got := ota.OtaSoftwareUpdateRequestor().Underlying(); got == nil || got.MatterClusterID() != otardef.ClusterID {
+	if got := ota.OtaSoftwareUpdateRequestor().Underlying(); got == nil || got.MatterDescribe().ID != otardef.ClusterID {
 		t.Errorf("OtaSoftwareUpdateRequestor wraps %v", got)
 	}
 }

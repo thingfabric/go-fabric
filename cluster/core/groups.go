@@ -126,14 +126,8 @@ var groupsInst = mustInstance(groupsdef.Definition, specserver.Selection{Feature
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*Groups)(nil)
-	_ contract.ClusterAttributeLister        = (*Groups)(nil)
-	_ contract.ClusterCommandLister          = (*Groups)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*Groups)(nil)
+	_ contract.ClusterServer = (*Groups)(nil)
 )
-
-// MatterClusterID implements [contract.ClusterServer].
-func (s *Groups) MatterClusterID() datatype.ClusterID { return groupsdef.ClusterID }
 
 // MatterRead implements [contract.ClusterServer].
 func (s *Groups) MatterRead(attrID datatype.AttributeID) (any, bool) {
@@ -145,12 +139,12 @@ func (s *Groups) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
 		return groupsInst.ReadGlobal(attrID)
 	case cluster.AttrGlobalAcceptedCommandList:
-		return s.MatterAcceptedCommands(), true
+		return s.MatterDescribe().AcceptedCommands, true
 	case cluster.AttrGlobalGeneratedCommandList:
-		return s.MatterGeneratedCommands(), true
+		return s.MatterDescribe().GeneratedCommands, true
 	case cluster.AttrGlobalAttributeList:
 		return append(
-			groupsInst.MatterAttributes(),
+			groupsInst.MatterDescribe().Attributes,
 			cluster.AttrGlobalGeneratedCommandList,
 			cluster.AttrGlobalAcceptedCommandList,
 			cluster.AttrGlobalAttributeList,
@@ -168,31 +162,12 @@ func (s *Groups) MatterWrite(_ context.Context, attrID datatype.AttributeID, val
 	return nil, refusedWrite{sentinel: fmt.Errorf("core: Groups attribute 0x%04X is read-only", attrID), status: err}
 }
 
-// MatterReportable implements [contract.ClusterServer].
-func (s *Groups) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{groupsAttrNameSupport}
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *Groups) MatterAttributes() []datatype.AttributeID { return groupsInst.MatterAttributes() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Groups) MatterAcceptedCommands() []datatype.CommandID {
-	return groupsInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
-// four responses share their request's id.
-func (s *Groups) MatterGeneratedCommands() []datatype.CommandID {
-	return groupsInst.MatterGeneratedCommands()
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// the definition's — AddGroup, RemoveGroup, RemoveAllGroups and
-// AddGroupIfIdentifying need Manage, ViewGroup and GetGroupMembership
-// Operate (access "F M" / "F O").
-func (s *Groups) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return groupsInst.MinInvokePrivilege(cmdID)
+// MatterDescribe implements [contract.ClusterServer].
+func (s *Groups) MatterDescribe() contract.ClusterDescription {
+	d := groupsInst.MatterDescribe()
+	d.ID = groupsdef.ClusterID
+	d.Reportable = []datatype.AttributeID{groupsAttrNameSupport}
+	return d
 }
 
 // MatterInvoke implements [contract.ClusterServer]. Every command is

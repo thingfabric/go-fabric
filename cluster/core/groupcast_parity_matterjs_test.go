@@ -720,13 +720,13 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 	if v, _ := f.acl.MatterRead(cluster.AttrGlobalFeatureMap); v != uint32(0x5) {
 		t.Errorf("AccessControl FeatureMap = %v, want Extension|Auxiliary", v)
 	}
-	if !slices.Contains(f.acl.MatterAttributes(), 0x0007) || !slices.Contains(f.acl.MatterEvents(), 0x0003) {
+	if !slices.Contains(f.acl.MatterDescribe().Attributes, 0x0007) || !slices.Contains(f.acl.MatterDescribe().Events, 0x0003) {
 		t.Error("AuxiliaryAcl / AuxiliaryAccessUpdated not advertised")
 	}
-	if f.acl.MinReadPrivilege(0x0007) != 5 {
+	if max(uint8(contract.PrivilegeView), f.acl.MatterDescribe().ReadPrivilege[0x0007]) != 5 {
 		t.Error("AuxiliaryAcl is not Administer-read")
 	}
-	if slices.Contains(f.acl.MatterReportable(), 0x0007) {
+	if slices.Contains(f.acl.MatterDescribe().Reportable, 0x0007) {
 		t.Error("AuxiliaryAcl (quality C) is reported on change")
 	}
 
@@ -836,14 +836,14 @@ func TestGroupcastMembershipReadsAndSurfaceParityMatterJS(t *testing.T) {
 	if _, ok := f.gc.MatterRead(0x0005); ok {
 		t.Error("an unknown attribute read succeeded")
 	}
-	if !slices.Equal(f.gc.MatterAttributes(), []datatype.AttributeID{0, 1, 2, 3, 4}) ||
-		!slices.Equal(f.gc.MatterAcceptedCommands(), []datatype.CommandID{0, 1, 3, 4, 5}) ||
-		!slices.Equal(f.gc.MatterGeneratedCommands(), []datatype.CommandID{2}) ||
-		!slices.Equal(f.gc.MatterEvents(), []datatype.EventID{0}) {
+	if !slices.Equal(f.gc.MatterDescribe().Attributes, []datatype.AttributeID{0, 1, 2, 3, 4}) ||
+		!slices.Equal(f.gc.MatterDescribe().AcceptedCommands, []datatype.CommandID{0, 1, 3, 4, 5}) ||
+		!slices.Equal(f.gc.MatterDescribe().GeneratedCommands, []datatype.CommandID{2}) ||
+		!slices.Equal(f.gc.MatterDescribe().Events, []datatype.EventID{0}) {
 		t.Error("attribute / command / event lists differ from groupcast.element.ts")
 	}
 	for cmd, want := range map[uint32]uint8{0: 4, 1: 4, 3: 4, 4: 5, 5: 5} {
-		if got := f.gc.MinInvokePrivilege(datatype.CommandID(cmd)); got != want {
+		if got := max(uint8(contract.PrivilegeOperate), f.gc.MatterDescribe().InvokePrivilege[datatype.CommandID(cmd)]); got != want {
 			t.Errorf("command %d privilege %d, want %d", cmd, got, want)
 		}
 	}
@@ -891,7 +891,7 @@ func TestNewGroupcastRequiresItsCollaborators(t *testing.T) {
 	}
 	gc.SetEndpoint(0)
 	gc.Close()
-	if gc.MatterClusterID() != 0x0065 || gc.MatterDataVersion() == 0 {
+	if gc.MatterDescribe().ID != 0x0065 || gc.MatterDataVersion() == 0 {
 		t.Error("identity")
 	}
 }
@@ -981,17 +981,17 @@ func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
 	f := newGCFixture(t, 1)
 	gc := surfaceFromSchema(t, 0x0065, "LN", "SD", "PGA")
 	fm, _ := f.gc.MatterRead(cluster.AttrGlobalFeatureMap)
-	if !slices.Equal(f.gc.MatterAttributes(), gc.attrs) || !slices.Equal(f.gc.MatterAcceptedCommands(), gc.accepted) ||
-		!slices.Equal(f.gc.MatterGeneratedCommands(), gc.generated) || !slices.Equal(f.gc.MatterEvents(), gc.events) || fm != gc.featureMap {
+	if !slices.Equal(f.gc.MatterDescribe().Attributes, gc.attrs) || !slices.Equal(f.gc.MatterDescribe().AcceptedCommands, gc.accepted) ||
+		!slices.Equal(f.gc.MatterDescribe().GeneratedCommands, gc.generated) || !slices.Equal(f.gc.MatterDescribe().Events, gc.events) || fm != gc.featureMap {
 		t.Errorf("Groupcast surface (%v %v %v %v %#x) != schema (%v %v %v %v %#x)",
-			f.gc.MatterAttributes(), f.gc.MatterAcceptedCommands(), f.gc.MatterGeneratedCommands(), f.gc.MatterEvents(), fm,
+			f.gc.MatterDescribe().Attributes, f.gc.MatterDescribe().AcceptedCommands, f.gc.MatterDescribe().GeneratedCommands, f.gc.MatterDescribe().Events, fm,
 			gc.attrs, gc.accepted, gc.generated, gc.events, gc.featureMap)
 	}
 	ac := surfaceFromSchema(t, 0x001F, "EXTS", "AUX")
 	afm, _ := f.acl.MatterRead(cluster.AttrGlobalFeatureMap)
-	if !slices.Equal(f.acl.MatterAttributes(), ac.attrs) || !slices.Equal(f.acl.MatterEvents(), ac.events) || afm != ac.featureMap {
+	if !slices.Equal(f.acl.MatterDescribe().Attributes, ac.attrs) || !slices.Equal(f.acl.MatterDescribe().Events, ac.events) || afm != ac.featureMap {
 		t.Errorf("AccessControl surface (%v %v %#x) != schema (%v %v %#x)",
-			f.acl.MatterAttributes(), f.acl.MatterEvents(), afm, ac.attrs, ac.events, ac.featureMap)
+			f.acl.MatterDescribe().Attributes, f.acl.MatterDescribe().Events, afm, ac.attrs, ac.events, ac.featureMap)
 	}
 	// Without Groupcast the AccessControl surface stays Extension-only.
 	plain, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
@@ -1000,8 +1000,8 @@ func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
 	}
 	ext := surfaceFromSchema(t, 0x001F, "EXTS")
 	pfm, _ := plain.MatterRead(cluster.AttrGlobalFeatureMap)
-	if !slices.Equal(plain.MatterAttributes(), ext.attrs) || !slices.Equal(plain.MatterEvents(), ext.events) || pfm != ext.featureMap {
-		t.Errorf("AccessControl without AUX: (%v %v %#x) != schema (%v %v %#x)", plain.MatterAttributes(), plain.MatterEvents(), pfm, ext.attrs, ext.events, ext.featureMap)
+	if !slices.Equal(plain.MatterDescribe().Attributes, ext.attrs) || !slices.Equal(plain.MatterDescribe().Events, ext.events) || pfm != ext.featureMap {
+		t.Errorf("AccessControl without AUX: (%v %v %#x) != schema (%v %v %#x)", plain.MatterDescribe().Attributes, plain.MatterDescribe().Events, pfm, ext.attrs, ext.events, ext.featureMap)
 	}
 	if _, ok := plain.MatterRead(0x0007); ok {
 		t.Error("AuxiliaryAcl readable without the Auxiliary feature")

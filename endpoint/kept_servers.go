@@ -31,7 +31,7 @@ type keptServer struct {
 	srv contract.ClusterServer
 }
 
-// keepStateful replaces every [contract.StatefulServer] in built — what the
+// keepStateful replaces every [contract.ClusterDescription] in built — what the
 // materialiser of slot just built from src — by the instance the endpoint
 // keeps for that slot and cluster when it was built from the same source,
 // and keeps the new one otherwise. A kept server of the slot whose cluster
@@ -43,10 +43,10 @@ func (e *Endpoint) keepStateful(slot keptSlot, src any, built []contract.Cluster
 	defer st.instMu.Unlock()
 	seen := map[datatype.ClusterID]struct{}{}
 	for i, s := range built {
-		if _, ok := s.(contract.StatefulServer); !ok {
+		if s == nil || !s.MatterDescribe().KeepInstance {
 			continue
 		}
-		key := keptKey{slot: slot, cluster: s.MatterClusterID()}
+		key := keptKey{slot: slot, cluster: s.MatterDescribe().ID}
 		seen[key.cluster] = struct{}{}
 		if k, ok := st.kept[key]; ok && sameSource(k.src, src) {
 			built[i] = k.srv

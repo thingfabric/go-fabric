@@ -154,7 +154,7 @@ func Changes(srv contract.ClusterServer, fn func(contract.Change)) (unsubscribe 
 		return n.OnAttributeChange(fn)
 	case contract.ChangeNotifier:
 		return n.OnMatterValueChanged(func() {
-			fn(contract.Change{Attributes: srv.MatterReportable(), Origin: contract.OriginUnknown})
+			fn(contract.Change{Attributes: srv.MatterDescribe().Reportable, Origin: contract.OriginUnknown})
 		})
 	default:
 		return func() {}

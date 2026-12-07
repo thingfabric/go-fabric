@@ -13,13 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // TestIdentify_MatterAcceptedCommands_IncludesTriggerEffect verifies that
-// Identify.MatterAcceptedCommands() lists both the mandatory Identify command
+// Identify.MatterDescribe().AcceptedCommands lists both the mandatory Identify command
 // (0x00) and the optional TriggerEffect command (0x40). Strict controllers
 // cross-check AcceptedCommandList against the commands they plan to invoke;
 // omitting TriggerEffect causes a commissioning warning on iOS 18.4+ devices.
@@ -28,11 +27,10 @@ func TestIdentify_MatterAcceptedCommands_IncludesTriggerEffect(t *testing.T) {
 	id := core.NewIdentify()
 
 	// Ensure Identify satisfies MatterClusterCommandLister at compile time.
-	var _ contract.ClusterCommandLister = id
 
-	cmds := id.MatterAcceptedCommands()
+	cmds := id.MatterDescribe().AcceptedCommands
 	if len(cmds) == 0 {
-		t.Fatal("MatterAcceptedCommands() returned empty slice")
+		t.Fatal("description AcceptedCommands returned empty slice")
 	}
 
 	const (
@@ -44,28 +42,28 @@ func TestIdentify_MatterAcceptedCommands_IncludesTriggerEffect(t *testing.T) {
 		has[uint32(c)] = true
 	}
 	if !has[cmdIdentify] {
-		t.Errorf("MatterAcceptedCommands() missing Identify (0x00)")
+		t.Errorf("description AcceptedCommands missing Identify (0x00)")
 	}
 	if !has[cmdTriggerEffect] {
-		t.Errorf("MatterAcceptedCommands() missing TriggerEffect (0x40)")
+		t.Errorf("description AcceptedCommands missing TriggerEffect (0x40)")
 	}
 }
 
 // TestIdentify_MatterGeneratedCommands_Nil verifies that
-// MatterGeneratedCommands returns nil (Identify carries no response payload).
+// The description's GeneratedCommands returns nil (Identify carries no response payload).
 func TestIdentify_MatterGeneratedCommands_Nil(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	if got := id.MatterGeneratedCommands(); got != nil {
-		t.Errorf("MatterGeneratedCommands() = %v, want nil", got)
+	if got := id.MatterDescribe().GeneratedCommands; got != nil {
+		t.Errorf("description GeneratedCommands = %v, want nil", got)
 	}
 }
 
 func TestIdentify_ClusterID(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	if got := id.MatterClusterID(); got != 0x0003 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0003", got)
+	if got := id.MatterDescribe().ID; got != 0x0003 {
+		t.Fatalf("description ID = 0x%04X, want 0x0003", got)
 	}
 }
 
@@ -295,24 +293,24 @@ func TestIdentify_InvokeUnknownCmdReturnsError(t *testing.T) {
 func TestIdentify_MatterReportableContainsIdentifyTime(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	list := id.MatterReportable()
+	list := id.MatterDescribe().Reportable
 	if slices.Contains(list, 0x0000) {
 		return
 	}
-	t.Fatalf("MatterReportable() = %v — missing IdentifyTime (0x0000)", list)
+	t.Fatalf("description Reportable = %v — missing IdentifyTime (0x0000)", list)
 }
 
 func TestIdentify_MatterAttributesContainsBothAttrs(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	list := id.MatterAttributes()
+	list := id.MatterDescribe().Attributes
 	have := make(map[uint32]bool, len(list))
 	for _, attrID := range list {
 		have[uint32(attrID)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X", want)
+			t.Errorf("description Attributes missing attr 0x%04X", want)
 		}
 	}
 }

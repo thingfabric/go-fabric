@@ -141,16 +141,13 @@ var errHoldTimeKept = errors.New("sensing: OccupancySensing: HoldTime unchanged"
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Occupancy)(nil)
-	_ contract.ClusterQuiescer                = (*Occupancy)(nil)
-	_ contract.ClusterDataVersion             = (*Occupancy)(nil)
-	_ contract.ClusterAttributeLister         = (*Occupancy)(nil)
-	_ contract.ClusterEventLister             = (*Occupancy)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Occupancy)(nil)
-	_ contract.AttributeChangeNotifier        = (*Occupancy)(nil)
-	_ contract.EventReceiver                  = (*Occupancy)(nil)
-	_ specserver.AttributeSetter              = (*Occupancy)(nil)
-	_ specserver.EventEmitting                = (*Occupancy)(nil)
+	_ contract.ClusterServer           = (*Occupancy)(nil)
+	_ contract.ClusterQuiescer         = (*Occupancy)(nil)
+	_ contract.ClusterDataVersion      = (*Occupancy)(nil)
+	_ contract.AttributeChangeNotifier = (*Occupancy)(nil)
+	_ contract.EventReceiver           = (*Occupancy)(nil)
+	_ specserver.AttributeSetter       = (*Occupancy)(nil)
+	_ specserver.EventEmitting         = (*Occupancy)(nil)
 )
 
 // holdTimeAliases are the deprecated attributes chip reads and writes as

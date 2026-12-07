@@ -32,7 +32,7 @@ func readWire(ctx context.Context, t *testing.T, srv contract.ClusterServer, att
 	t.Helper()
 	ep := &endpoint.Endpoint{ID: 1, DeviceType: 0x0100, SourceKey: endpoint.StringKey("wire"), Scope: "s", DeviceAddress: "d", Source: wireSource{srv}}
 	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Endpoints: []*endpoint.Endpoint{ep}})
-	results := d.Read(ctx, im.ConcreteAttributePath{Endpoint: 1, Cluster: srv.MatterClusterID(), Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true})
+	results := d.Read(ctx, im.ConcreteAttributePath{Endpoint: 1, Cluster: srv.MatterDescribe().ID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true})
 	if len(results) != 1 || results[0].Status != im.StatusSuccess {
 		t.Fatalf("read of 0x%04X: %+v", attr, results)
 	}

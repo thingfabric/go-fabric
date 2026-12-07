@@ -524,14 +524,10 @@ func (e BootReasonEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // event-receiver (emitter wiring) capability, the command-lister capability,
 // and MatterClusterDataVersion.
 var (
-	_ contract.ClusterServer                 = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterAttributeLister        = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterEventLister            = (*GeneralDiagnostics)(nil)
-	_ contract.EventReceiver                 = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterCommandLister          = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterDataVersion            = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*GeneralDiagnostics)(nil)
-	_ contract.AttributeChangeNotifier       = (*GeneralDiagnostics)(nil)
+	_ contract.ClusterServer           = (*GeneralDiagnostics)(nil)
+	_ contract.EventReceiver           = (*GeneralDiagnostics)(nil)
+	_ contract.ClusterDataVersion      = (*GeneralDiagnostics)(nil)
+	_ contract.AttributeChangeNotifier = (*GeneralDiagnostics)(nil)
 )
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -541,16 +537,6 @@ var (
 // layer auto-tracking.
 func (g *GeneralDiagnostics) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
-}
-
-// MatterClusterID implements [contract.ClusterServer].
-func (g *GeneralDiagnostics) MatterClusterID() datatype.ClusterID { return gendiagClusterID }
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// the definition's — TestEventTrigger and PayloadTestRequest require
-// Manage (access "M"), TimeSnapshot Operate.
-func (g *GeneralDiagnostics) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return g.def().MinInvokePrivilege(cmdID)
 }
 
 // MatterRead implements [contract.ClusterServer].
@@ -1015,52 +1001,17 @@ func (l NetworkInterfaceList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	out.EncodeTLV(enc, tag)
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-// Lists the command IDs the server handles via MatterInvoke.
-// Mirrors matter.js packages/model/src/standard/elements/
-// general-diagnostics.element.ts accepted commands.
+// MatterDescribe implements [contract.ClusterServer].
 //
-// TestEventTrigger (0x00) is mandatory (conformance M) and is enumerated;
-// it is refused unless [GeneralDiagnostics.EnableTestEventTriggers] set an
-// enable key. PayloadTestRequest (0x03) is listed when the server selects
-// DataModelTest (DMTEST), the default.
-func (g *GeneralDiagnostics) MatterAcceptedCommands() []datatype.CommandID {
-	return g.def().MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
-// responses of the accepted requests, TimeSnapshotResponse and (DMTEST)
-// gendiagdef.PayloadTestResponse.
-func (g *GeneralDiagnostics) MatterGeneratedCommands() []datatype.CommandID {
-	return g.def().MatterGeneratedCommands()
-}
-
-// MatterReportable returns the attributes that move: UpTime,
+// The description's Reportable returns the attributes that move: UpTime,
 // RebootCount and TotalOperationalHours. BootReason was listed although
 // MatterRead does not serve it (W3-clucore-11).
-func (g *GeneralDiagnostics) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{gendiagAttrRebootCount, gendiagAttrUpTime, gendiagAttrTotalOperationalHours}
+func (g *GeneralDiagnostics) MatterDescribe() contract.ClusterDescription {
+	d := g.def().MatterDescribe()
+	d.ID = gendiagClusterID
+	d.Reportable = []datatype.AttributeID{gendiagAttrRebootCount, gendiagAttrUpTime, gendiagAttrTotalOperationalHours}
+	return d
 }
-
-// MatterAttributes lists every GeneralDiagnostics (0x0033) attribute
-// the server implements via MatterRead. Apple Home's HAP service
-// rebuild reads the full attribute set; without this the dispatcher
-// falls back to MatterReportable's smaller set.
-func (g *GeneralDiagnostics) MatterAttributes() []datatype.AttributeID {
-	// BootReason is not listed, and the three fault lists are listed
-	// only with a fault port ([GeneralDiagnostics.SetFaultSource]): all
-	// four are OPTIONAL per Matter Core §11.12.6. BootReason
-	// surfaces via the §11.12.8.1 BootReason *event* which we emit on
-	// Subscribe-Initial via EmitBootReason() — Apple parses that event
-	// into the `estimated start time` log line and the BootReason
-	// attribute on the wire is redundant.
-	return g.def().MatterAttributes()
-}
-
-// MatterEvents implements [contract.ClusterEventLister] so the
-// dispatcher synthesises the global EventList (0xFFFA) attribute
-// correctly for this cluster.
-func (g *GeneralDiagnostics) MatterEvents() []datatype.EventID { return g.def().MatterEvents() }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 // Called by the bridge during topology assembly so [EmitBootReason]

@@ -36,7 +36,7 @@ const (
 )
 
 // appendScopeServer serves one fabric-scoped vendor list, declared with
-// contract.FabricScopeDeclarer, and records the value MatterWrite is handed.
+// contract.ClusterDescription, and records the value MatterWrite is handed.
 // Its MatterRead returns every fabric's entries.
 type appendScopeServer struct {
 	mu      sync.Mutex
@@ -45,7 +45,6 @@ type appendScopeServer struct {
 	written any // the ADD's value, when it reached MatterWrite
 }
 
-func (*appendScopeServer) MatterClusterID() datatype.ClusterID { return appendScopeCluster }
 func (s *appendScopeServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	if attr != appendScopeAttr {
 		return nil, false
@@ -68,10 +67,13 @@ func (*appendScopeServer) MatterInvoke(context.Context, datatype.CommandID, any)
 	return nil, nil
 }
 
-func (*appendScopeServer) MatterReportable() []datatype.AttributeID { return nil }
-
-func (*appendScopeServer) MatterFabricScope(attr datatype.AttributeID) (contract.FabricScope, bool) {
-	return contract.FabricScope{}, attr == appendScopeAttr
+// MatterDescribe implements [contract.ClusterServer].
+func (a *appendScopeServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:           appendScopeCluster,
+		Attributes:   []datatype.AttributeID{appendScopeAttr},
+		FabricScopes: map[datatype.AttributeID]contract.FabricScope{appendScopeAttr: {}},
+	}
 }
 
 // appendScopeReader is an appendScopeServer that is also a

@@ -15,9 +15,9 @@ import (
 
 // AssertClusterServerContract holds srv to [contract.ClusterServer]'s read
 // contract — the check the module runs over its own servers, offered to a
-// host for its own: every attribute srv lists ([contract.ClusterAttributeLister])
+// host for its own: every attribute srv lists ([contract.ClusterDescription])
 // answers a read ok (MatterRead, or MatterReadFiltered for a
-// [contract.FabricScopedReader]); every attribute MatterReportable names is
+// [contract.FabricScopedReader]); every attribute the description's Reportable names is
 // one it lists; FeatureMap, when answered, is a uint32 and ClusterRevision a
 // uint16. The three global lists the dispatcher answers itself
 // (AttributeList, AcceptedCommandList, GeneratedCommandList) are not read;
@@ -31,15 +31,17 @@ import (
 // tolerated ones included.
 func AssertClusterServerContract(tb testing.TB, srv contract.ClusterServer, tolerate ...datatype.AttributeID) []datatype.AttributeID {
 	tb.Helper()
-	id := srv.MatterClusterID()
-	reportable := srv.MatterReportable()
-	listed := reportable
-	if lister, ok := srv.(contract.ClusterAttributeLister); ok {
-		listed = lister.MatterAttributes()
-		for _, attr := range reportable {
-			if !slices.Contains(listed, attr) {
-				tb.Errorf("cluster 0x%04X reports attribute 0x%04X, which MatterAttributes does not list", id, attr)
-			}
+	id := srv.MatterDescribe().ID
+	desc := srv.MatterDescribe()
+	listed := desc.Attributes
+	for _, attr := range desc.Reportable {
+		if !slices.Contains(listed, attr) {
+			tb.Errorf("cluster 0x%04X reports attribute 0x%04X, which its description does not list", id, attr)
+		}
+	}
+	for _, attr := range desc.SelfReported {
+		if !slices.Contains(listed, attr) {
+			tb.Errorf("cluster 0x%04X reports attribute 0x%04X itself, which its description does not list", id, attr)
 		}
 	}
 	if v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap); ok {

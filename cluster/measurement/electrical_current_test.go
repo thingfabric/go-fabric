@@ -48,7 +48,7 @@ func TestElectricalPowerCurrentKind(t *testing.T) {
 			if m, _ := s.MatterRead(epmdef.AttrPowerMode); m != c.mode {
 				t.Errorf("%s: PowerMode %v, want %d", c.name, m, c.mode)
 			}
-			if got := slices.Contains(s.MatterAttributes(), epmdef.AttrFrequency); got != c.frequency {
+			if got := slices.Contains(s.MatterDescribe().Attributes, epmdef.AttrFrequency); got != c.frequency {
 				t.Errorf("%s: Frequency served %v, want %v", c.name, got, c.frequency)
 			}
 			if _, ok := s.MatterRead(epmdef.AttrFrequency); ok != c.frequency {

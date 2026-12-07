@@ -165,16 +165,11 @@ type EvseServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*EvseServer)(nil)
-	_ contract.ClusterDataVersion             = (*EvseServer)(nil)
-	_ contract.ClusterAttributeLister         = (*EvseServer)(nil)
-	_ contract.ClusterCommandLister           = (*EvseServer)(nil)
-	_ contract.ClusterEventLister             = (*EvseServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*EvseServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*EvseServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*EvseServer)(nil)
-	_ contract.EventReceiver                  = (*EvseServer)(nil)
-	_ specserver.Sink                         = (*EvseServer)(nil)
+	_ contract.ClusterServer           = (*EvseServer)(nil)
+	_ contract.ClusterDataVersion      = (*EvseServer)(nil)
+	_ contract.AttributeChangeNotifier = (*EvseServer)(nil)
+	_ contract.EventReceiver           = (*EvseServer)(nil)
+	_ specserver.Sink                  = (*EvseServer)(nil)
 )
 
 // NewEnergyEvse builds an EnergyEvse server. The attributes start as

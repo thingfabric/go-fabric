@@ -31,7 +31,7 @@ func descriptorOf(t *testing.T, topo *endpoint.Topology, d *Device) contract.Clu
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterClusterID() == descriptordef.ClusterID {
+			if srv.MatterDescribe().ID == descriptordef.ClusterID {
 				return srv
 			}
 		}

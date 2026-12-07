@@ -343,11 +343,11 @@ func TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported(t *testing.T)
 }
 
 // TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals pins
-// that MatterAttributes() explicitly enumerates FeatureMap (0xFFFC) and
+// that the description's Attributes() explicitly enumerates FeatureMap (0xFFFC) and
 // ClusterRevision (0xFFFD) alongside the four descriptor-specific
 // attributes. This is the regression guard for the wildcard-Subscribe
 // path: Apple Home and chip-tool both perform wildcard Subscribe on the Descriptor
-// cluster; if the global attribute IDs are missing from the MatterAttributes
+// cluster; if the global attribute IDs are missing from the the description's Attributes
 // list the dispatcher's wildcard expansion may omit them and Apple logs
 // "could not find cached attribute values" for EP14/EP28
 // Descriptor.FeatureMap / ClusterRevision.
@@ -366,7 +366,7 @@ func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *test
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	attrs := d.MatterAttributes()
+	attrs := d.MatterDescribe().Attributes
 	attrSet := make(map[uint32]bool, len(attrs))
 	for _, id := range attrs {
 		attrSet[uint32(id)] = true
@@ -384,13 +384,13 @@ func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *test
 	}
 	for _, r := range required {
 		if !attrSet[r.id] {
-			t.Errorf("MatterAttributes() missing %s (0x%04X) — L2-D06 regression guard", r.name, r.id)
+			t.Errorf("description Attributes missing %s (0x%04X) — L2-D06 regression guard", r.name, r.id)
 		}
 	}
 }
 
 // TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap verifies
-// that TagList (0x0004) is not included in MatterAttributes() and that
+// that TagList (0x0004) is not included in the description's Attributes() and that
 // reading it returns (nil, false) when FeatureMap=0 (no TAGLIST bit).
 // Advertising TagList without the TAGLIST feature bit causes Apple's iOS
 // Matter SDK to reject the whole Descriptor cluster (Apple's `semtag`
@@ -426,10 +426,10 @@ func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) 
 		t.Errorf("TagList present = %v, want absent (conformance [TAGLIST] requires FeatureMap TAGLIST bit)", v)
 	}
 
-	// MatterAttributes must not enumerate TagList.
-	for _, id := range d.MatterAttributes() {
+	// The description's Attributes must not enumerate TagList.
+	for _, id := range d.MatterDescribe().Attributes {
 		if id == 0x0004 {
-			t.Error("MatterAttributes() includes TagList (0x0004) — must be gated behind TAGLIST feature bit")
+			t.Error("description Attributes includes TagList (0x0004) — must be gated behind TAGLIST feature bit")
 		}
 	}
 }

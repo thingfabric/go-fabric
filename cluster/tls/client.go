@@ -106,19 +106,15 @@ func (m *ClientManagement) locked(f func()) {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*ClientManagement)(nil)
-	_ contract.ClusterDataVersion             = (*ClientManagement)(nil)
-	_ contract.ClusterAttributeLister         = (*ClientManagement)(nil)
-	_ contract.ClusterCommandLister           = (*ClientManagement)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*ClientManagement)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*ClientManagement)(nil)
-	_ contract.AttributeChangeNotifier        = (*ClientManagement)(nil)
-	_ contract.FabricScopedReader             = (*ClientManagement)(nil)
-	_ specserver.CommandRegistrar             = (*ClientManagement)(nil)
-	_ tcldef.Host                             = (*ClientManagement)(nil)
-	_ tcmdef.DependencyChecker                = (*ClientManagement)(nil)
-	_ contract.FabricScopedState              = (*ClientManagement)(nil)
-	_ CertificateLookup                       = (*CertificateManagement)(nil)
+	_ contract.ClusterServer           = (*ClientManagement)(nil)
+	_ contract.ClusterDataVersion      = (*ClientManagement)(nil)
+	_ contract.AttributeChangeNotifier = (*ClientManagement)(nil)
+	_ contract.FabricScopedReader      = (*ClientManagement)(nil)
+	_ specserver.CommandRegistrar      = (*ClientManagement)(nil)
+	_ tcldef.Host                      = (*ClientManagement)(nil)
+	_ tcmdef.DependencyChecker         = (*ClientManagement)(nil)
+	_ contract.FabricScopedState       = (*ClientManagement)(nil)
+	_ CertificateLookup                = (*CertificateManagement)(nil)
 )
 
 // NewClientManagement builds a TlsClientManagement server with the

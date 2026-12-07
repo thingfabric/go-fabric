@@ -145,15 +145,10 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterEventLister             = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Server)(nil)
-	_ contract.AttributeChangeNotifier        = (*Server)(nil)
-	_ contract.EventReceiver                  = (*Server)(nil)
+	_ contract.ClusterServer           = (*Server)(nil)
+	_ contract.ClusterDataVersion      = (*Server)(nil)
+	_ contract.AttributeChangeNotifier = (*Server)(nil)
+	_ contract.EventReceiver           = (*Server)(nil)
 )
 
 // New builds a BooleanStateConfiguration server.

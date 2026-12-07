@@ -40,36 +40,6 @@ func (e OperationalErrorEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
-// MatterEvents implements [contract.ClusterEventLister]: the events the
-// advertised feature set carries — OperationalError and SecureStateChanged
-// (M), MovementCompleted (!IS), EngageStateChanged (MO).
-func (s *ControlServer) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// MoveTo (M) and Stop (!IS); Calibrate (CL) is never served. Without it the
-// dispatcher answered an empty AcceptedCommandList.
-func (s *ControlServer) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]: every
-// ClosureControl command answers with a status.
-func (s *ControlServer) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// Stop and MoveTo are Operate (MoveTo timed), Calibrate Manage.
-func (s *ControlServer) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return s.inst.MinInvokePrivilege(cmdID)
-}
-
-// IsTimedCommand implements [contract.TimedCommander] from the generated
-// definition: MoveTo and Calibrate carry "T", Stop does not.
-func (s *ControlServer) IsTimedCommand(cmdID datatype.CommandID) bool {
-	return s.inst.IsTimedCommand(cmdID)
-}
-
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *ControlServer) SetMatterEventEmitter(emitter contract.EventEmitter) {
 	s.mu.Lock()

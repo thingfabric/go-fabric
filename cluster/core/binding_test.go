@@ -18,8 +18,8 @@ import (
 func TestBinding_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	if got := b.MatterClusterID(); got != 0x001E {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x001E", got)
+	if got := b.MatterDescribe().ID; got != 0x001E {
+		t.Fatalf("description ID = 0x%04X, want 0x001E", got)
 	}
 }
 
@@ -146,29 +146,29 @@ func TestBinding_ConcurrentReadWrite(t *testing.T) {
 func TestBinding_MatterReportable(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	list := b.MatterReportable()
+	list := b.MatterDescribe().Reportable
 	// Binding (0x0000) must be listed per Matter §9.6.
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	if !have[0x0000] {
-		t.Errorf("MatterReportable() missing Binding attr (0x0000); list = %v", list)
+		t.Errorf("description Reportable missing Binding attr (0x0000); list = %v", list)
 	}
 }
 
 func TestBinding_MatterAttributes(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	list := b.MatterAttributes()
+	list := b.MatterDescribe().Attributes
 	if len(list) == 0 {
-		t.Fatal("MatterAttributes() is empty — dispatcher falls back to reportable-only surface")
+		t.Fatal("description Attributes is empty — dispatcher falls back to reportable-only surface")
 	}
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	if !have[0x0000] {
-		t.Errorf("MatterAttributes() missing Binding attr (0x0000); list = %v", list)
+		t.Errorf("description Attributes missing Binding attr (0x0000); list = %v", list)
 	}
 }

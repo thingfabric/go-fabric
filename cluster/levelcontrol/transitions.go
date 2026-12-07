@@ -278,10 +278,10 @@ func (s *Server) listen(unsub func()) (unsubscribe func()) {
 	}
 }
 
-// MatterSelfReportedAttributes implements
-// [contract.SelfReportedAttributeLister]: under the engine the server
+// The description's SelfReported implements
+// [contract.ClusterDescription]: under the engine the server
 // reports CurrentLevel and RemainingTime itself.
-func (s *Server) MatterSelfReportedAttributes() []datatype.AttributeID {
+func (s *Server) describeSelfReported() []datatype.AttributeID {
 	if s.engine == nil {
 		return nil
 	}

@@ -359,7 +359,7 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 // source's own, and the device's battery — riding on this endpoint when
 // attachPowerSource picked it — follows them, so the primary function
 // stays first in the ServerList. Nil entries are left in; the caller drops
-// them. A [contract.StatefulServer] among them is the instance the endpoint keeps
+// them. A [contract.ClusterDescription] among them is the instance the endpoint keeps
 // ([Endpoint.keepStateful], R2-C2-store-1453).
 func (ep *Endpoint) materializedServers() []contract.ClusterServer {
 	measured, battery := ep.materialize()
@@ -426,7 +426,7 @@ func installServerList(descriptor *mattercore.Descriptor, mounted []contract.Clu
 			if srv == nil {
 				continue
 			}
-			id := srv.MatterClusterID()
+			id := srv.MatterDescribe().ID
 			if _, dup := seen[id]; dup {
 				continue
 			}
@@ -522,7 +522,7 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 	supplied := false
 	kept := make([]contract.ClusterServer, 0, len(inner)+1)
 	for _, srv := range inner {
-		if srv != nil && srv.MatterClusterID() == groupsdef.ClusterID {
+		if srv != nil && srv.MatterDescribe().ID == groupsdef.ClusterID {
 			supplied = true
 			continue
 		}
@@ -575,7 +575,7 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 	supplied := false
 	kept := make([]contract.ClusterServer, 0, len(inner)+1)
 	for _, srv := range inner {
-		if srv != nil && srv.MatterClusterID() == scenesdef.ClusterID {
+		if srv != nil && srv.MatterDescribe().ID == scenesdef.ClusterID {
 			supplied = true
 			continue
 		}

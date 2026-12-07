@@ -163,15 +163,10 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterQuiescer                = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterEventLister             = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Server)(nil)
-	_ contract.AttributeChangeNotifier        = (*Server)(nil)
+	_ contract.ClusterServer           = (*Server)(nil)
+	_ contract.ClusterQuiescer         = (*Server)(nil)
+	_ contract.ClusterDataVersion      = (*Server)(nil)
+	_ contract.AttributeChangeNotifier = (*Server)(nil)
 )
 
 // New builds a ServiceArea server and holds its initial state to the
@@ -470,17 +465,28 @@ func (s *Server) origin() contract.Origin {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
-// MatterReportable lists the attributes whose change is reported at once:
+// The description's Reportable lists the attributes whose change is reported at once:
 // every served one but EstimatedEndTime, whose quality is Q and whose
 // reports go through the quiet throttle.
-func (s *Server) MatterReportable() []datatype.AttributeID {
+func (s *Server) describeReportable() []datatype.AttributeID {
 	out := make([]datatype.AttributeID, 0, 6)
-	for _, id := range s.MatterAttributes() {
+	for _, id := range s.Elements.MatterDescribe().Attributes {
 		if id != sa.AttrEstimatedEndTime {
 			out = append(out, id)
 		}
 	}
 	return out
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the attributes whose change is reported at once:
+// every served one but EstimatedEndTime, whose quality is Q and whose
+// reports go through the quiet throttle.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.Elements.MatterDescribe()
+	d.Reportable = s.describeReportable()
+	return d
 }
 
 // MatterRead resolves an attribute.

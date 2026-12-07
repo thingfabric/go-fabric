@@ -33,7 +33,7 @@ func TestParityMatterJS_ColorControlPrimaries(t *testing.T) {
 	if v, ok := srv.MatterRead(ccdef.AttrPrimary1X); !ok || v != uint16(100) {
 		t.Errorf("Primary1X = %v (%v), want 100", v, ok)
 	}
-	if !slices.Contains(srv.MatterAttributes(), ccdef.AttrPrimary1X) {
+	if !slices.Contains(srv.MatterDescribe().Attributes, ccdef.AttrPrimary1X) {
 		t.Error("Primary1X is not in the AttributeList")
 	}
 	if v, _ := srv.MatterRead(ccdef.AttrNumberOfPrimaries); v != uint8(1) {
@@ -69,7 +69,7 @@ func TestColorControlPrimaries(t *testing.T) {
 		if v, ok := srv.MatterRead(id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
-		if id != ccdef.AttrNumberOfPrimaries && !slices.Contains(srv.MatterAttributes(), id) {
+		if id != ccdef.AttrNumberOfPrimaries && !slices.Contains(srv.MatterDescribe().Attributes, id) {
 			t.Errorf("attribute 0x%04X is not in the AttributeList", id)
 		}
 	}
@@ -78,7 +78,7 @@ func TestColorControlPrimaries(t *testing.T) {
 		ccdef.AttrPrimary1X, ccdef.AttrPrimary2X, ccdef.AttrPrimary3X,
 		ccdef.AttrPrimary4X, ccdef.AttrPrimary5X, ccdef.AttrPrimary6X,
 	} {
-		if slices.Contains(srv.MatterAttributes(), id) {
+		if slices.Contains(srv.MatterDescribe().Attributes, id) {
 			listed++
 		}
 	}

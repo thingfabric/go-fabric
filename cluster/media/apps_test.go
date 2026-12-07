@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -159,8 +160,8 @@ func TestApplicationBasic(t *testing.T) {
 	if v := read(t, app, basicdef.AttrVendorName); v != "Example" {
 		t.Errorf("VendorName %v", v)
 	}
-	if app.MinReadPrivilege(basicdef.AttrAllowedVendorList) != 5 {
-		t.Errorf("AllowedVendorList read privilege %d", app.MinReadPrivilege(basicdef.AttrAllowedVendorList))
+	if max(uint8(contract.PrivilegeView), app.MatterDescribe().ReadPrivilege[basicdef.AttrAllowedVendorList]) != 5 {
+		t.Errorf("AllowedVendorList read privilege %d", max(uint8(contract.PrivilegeView), app.MatterDescribe().ReadPrivilege[basicdef.AttrAllowedVendorList]))
 	}
 	if _, err := media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{AllowedVendorList: []datatype.VendorID{}}}); !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("no Application: %v", err)
@@ -445,7 +446,7 @@ func TestContentControl(t *testing.T) {
 	if st := srv.State(); st.Enabled || st.BlockUnrated || len(st.BlockChannelList) != 0 {
 		t.Errorf("state %+v", st)
 	}
-	if !srv.IsTimedCommand(ccdef.CmdUpdatePin) || !srv.IsTimedCommand(ccdef.CmdResetPin) || !srv.IsTimedCommand(ccdef.CmdEnable) {
+	if !slices.Contains(srv.MatterDescribe().TimedCommands, ccdef.CmdUpdatePin) || !slices.Contains(srv.MatterDescribe().TimedCommands, ccdef.CmdResetPin) || !slices.Contains(srv.MatterDescribe().TimedCommands, ccdef.CmdEnable) {
 		t.Error("the PIN and enable commands are not timed")
 	}
 	ev := &emitted{}
@@ -481,7 +482,7 @@ func TestContentControlConstruction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{ccdef.CmdEnable, ccdef.CmdDisable}) {
+	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{ccdef.CmdEnable, ccdef.CmdDisable}) {
 		t.Errorf("AcceptedCommandList %v", got)
 	}
 	if _, err := media.NewContentControl(media.ContentControlConfig{}); !errors.Is(err, media.ErrNilPort) {

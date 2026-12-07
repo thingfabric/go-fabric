@@ -141,8 +141,8 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 	t.Run("ThermostatRunningMode", func(t *testing.T) {
 		t.Run("is not exposed with AutoMode and without Events", func(t *testing.T) {
 			n := createThermo(t, autoThermo(true))
-			if slices.Contains(n.srv.MatterAttributes(), tdef.AttrThermostatRunningMode) {
-				t.Errorf("AttributeList %v includes ThermostatRunningMode (0x1E)", n.srv.MatterAttributes())
+			if slices.Contains(n.srv.MatterDescribe().Attributes, tdef.AttrThermostatRunningMode) {
+				t.Errorf("AttributeList %v includes ThermostatRunningMode (0x1E)", n.srv.MatterDescribe().Attributes)
 			}
 			if v, held := n.srv.MatterRead(tdef.AttrThermostatRunningMode); held {
 				t.Errorf("ThermostatRunningMode reads %v without Events", v)

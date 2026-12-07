@@ -110,8 +110,6 @@ type recordingServer struct {
 	src any
 }
 
-func (s *recordingServer) MatterClusterID() datatype.ClusterID { return 0x0404 }
-
 func (s *recordingServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
 func (s *recordingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -122,7 +120,13 @@ func (s *recordingServer) MatterInvoke(context.Context, datatype.CommandID, any)
 	return nil, nil //nolint:nilnil // command-less cluster
 }
 
-func (s *recordingServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *recordingServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x0404,
+		Reportable: nil,
+	}
+}
 
 // TestEveryMeasurementDeviceTypeHasASchemaName: every device type a
 // built-in measurement class advertises is named by schema.DeviceTypeName,
@@ -150,10 +154,10 @@ func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
 func TestAirQualityServersOrder(t *testing.T) {
 	t.Parallel()
 	srvs := measurement.FromMeasurementClass(contract.MeasurementCO2, fakeFloat{class: contract.MeasurementCO2, val: 400, obs: true}, contract.MeasurementContext{})
-	if len(srvs) != 2 || srvs[0].MatterClusterID() != aqdef.ClusterID || srvs[1].MatterClusterID() != co2def.ClusterID {
+	if len(srvs) != 2 || srvs[0].MatterDescribe().ID != aqdef.ClusterID || srvs[1].MatterDescribe().ID != co2def.ClusterID {
 		ids := make([]uint32, len(srvs))
 		for i, s := range srvs {
-			ids[i] = uint32(s.MatterClusterID())
+			ids[i] = uint32(s.MatterDescribe().ID)
 		}
 		t.Errorf("CO2 materialises clusters %#x, want AirQuality then CO2Concentration", ids)
 	}

@@ -445,7 +445,7 @@ type endpointState struct {
 	// instMu guards trackers and kept.
 	instMu   sync.Mutex
 	trackers map[datatype.ClusterID]*contract.DataVersionTracker
-	// kept holds the [contract.StatefulServer] instances the endpoint's
+	// kept holds the [contract.ClusterDescription] instances the endpoint's
 	// materialisers built, kept across materialisations
 	// ([Endpoint.keepStateful]); it goes with the instance.
 	kept map[keptKey]keptServer
@@ -797,7 +797,7 @@ func (e *Endpoint) BumpClusterDataVersion(clusterID datatype.ClusterID) {
 func (e *Endpoint) BumpDataVersionOf(clusterID datatype.ClusterID) {
 	if e.IsRoot() || e.IsAggregator() {
 		for _, srv := range ClusterServers(e) {
-			if srv.MatterClusterID() != clusterID {
+			if srv.MatterDescribe().ID != clusterID {
 				continue
 			}
 			if _, own := ownDataVersion(e, srv); own {

@@ -108,8 +108,8 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 			if c.def.ID != datatype.ClusterID(c.id) || c.def.Revision != c.revision {
 				t.Errorf("definition 0x%04X revision %d, want 0x%04X revision %d", c.def.ID, c.def.Revision, c.id, c.revision)
 			}
-			if c.srv.MatterClusterID() != datatype.ClusterID(c.id) {
-				t.Errorf("server cluster 0x%04X", c.srv.MatterClusterID())
+			if c.srv.MatterDescribe().ID != datatype.ClusterID(c.id) {
+				t.Errorf("server cluster 0x%04X", c.srv.MatterDescribe().ID)
 			}
 			if v, ok := c.srv.MatterRead(cluster.AttrGlobalClusterRevision); !ok || v != c.revision {
 				t.Errorf("ClusterRevision %v", v)

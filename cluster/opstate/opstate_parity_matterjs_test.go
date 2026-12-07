@@ -145,13 +145,13 @@ func TestParityMatterJS_OperationalStateCommandConformance(t *testing.T) {
 				}
 			}
 			slices.Sort(accepted)
-			if got := srv.MatterAcceptedCommands(); !slices.Equal(got, accepted) && len(got)+len(accepted) > 0 {
+			if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, accepted) && len(got)+len(accepted) > 0 {
 				t.Errorf("0x%04X commands %05b: AcceptedCommandList %v, want %v", c.id, set, got, accepted)
 			}
 			response := conformanceOf("OperationalCommandResponse")
 			required, _ := paritytest.Conformance(t, response, names)
-			if got := len(srv.MatterGeneratedCommands()) == 1; got != (required || set&opstate.CommandGoHome != 0) {
-				t.Errorf("0x%04X commands %05b: GeneratedCommandList %v (%q)", c.id, set, srv.MatterGeneratedCommands(), response)
+			if got := len(srv.MatterDescribe().GeneratedCommands) == 1; got != (required || set&opstate.CommandGoHome != 0) {
+				t.Errorf("0x%04X commands %05b: GeneratedCommandList %v (%q)", c.id, set, srv.MatterDescribe().GeneratedCommands, response)
 			}
 		}
 	}
@@ -173,7 +173,7 @@ func TestParityMatterJS_OperationalStateAttributeConformance(t *testing.T) {
 				continue
 			}
 			required, allowed := paritytest.Conformance(t, a.Conformance, nil)
-			has := slices.Contains(srv.MatterAttributes(), datatype.AttributeID(a.ID))
+			has := slices.Contains(srv.MatterDescribe().Attributes, datatype.AttributeID(a.ID))
 			if required && !has || has && !allowed {
 				t.Errorf("countdown=%v: %s (%q) served=%v", countdown, a.Name, a.Conformance, has)
 			}
@@ -207,11 +207,11 @@ func TestParityMatterJS_OperationalStateEventsAndPriorities(t *testing.T) {
 				t.Errorf("%s priority %d, matter.js %q", e.Name, got.priority, e.Priority)
 			}
 		}
-		if required, _ := paritytest.Conformance(t, e.Conformance, nil); required && !slices.Contains(newWasher(t, &device{}, nil).MatterEvents(), datatype.EventID(e.ID)) {
+		if required, _ := paritytest.Conformance(t, e.Conformance, nil); required && !slices.Contains(newWasher(t, &device{}, nil).MatterDescribe().Events, datatype.EventID(e.ID)) {
 			t.Errorf("mandatory event %s missing from EventList", e.Name)
 		}
 	}
-	if got := srv.MatterEvents(); !slices.Equal(got, ids) {
+	if got := srv.MatterDescribe().Events; !slices.Equal(got, ids) {
 		t.Errorf("EventList %v, want %v", got, ids)
 	}
 }
@@ -249,7 +249,7 @@ func TestParityMatterJS_OperationalStateDeviceTypes(t *testing.T) {
 			continue
 		}
 		// <device>.element.ts: Requirement OperationCompletion "M".
-		if !slices.Contains(srv.MatterEvents(), opdef.EventOperationCompletion) {
+		if !slices.Contains(srv.MatterDescribe().Events, opdef.EventOperationCompletion) {
 			t.Errorf("%s: OperationCompletion is mandatory for the device type", tc.name)
 		}
 	}

@@ -38,7 +38,7 @@ func TestBridgedUserLabelHostChangeOwedUntilTheStop(t *testing.T) {
 	n, ep := nvRun(t, cfg, tc)
 	var setter specserver.AttributeSetter
 	for _, srv := range endpoint.ClusterServers(n.Bridge().Topology().FindByID(ep)) {
-		if srv.MatterClusterID() == userlabeldef.ClusterID {
+		if srv.MatterDescribe().ID == userlabeldef.ClusterID {
 			setter, _ = srv.(specserver.AttributeSetter)
 		}
 	}

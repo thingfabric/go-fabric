@@ -25,7 +25,7 @@ import (
 func TestEventsNeedTEVT(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, thermo.ThermostatFeatureHEAT|thermo.ThermostatFeatureCOOL|thermo.ThermostatFeatureAUTO)
-	if got := srv.MatterEvents(); len(got) != 0 {
+	if got := srv.MatterDescribe().Events; len(got) != 0 {
 		t.Fatalf("EventList %v without TEVT", got)
 	}
 	v := int16(2100)
@@ -56,7 +56,7 @@ func TestEventListFollowsTheSelection(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			srv, _ := tevtServer(t, tc.features)
-			got := srv.MatterEvents()
+			got := srv.MatterDescribe().Events
 			slices.Sort(got)
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("EventList %v, want %v", got, tc.want)

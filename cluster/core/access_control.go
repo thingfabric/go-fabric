@@ -495,14 +495,12 @@ func (a *AccessControl) persistExtension(ctx context.Context, fabric datatype.Fa
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*AccessControl)(nil)
-	_ contract.FabricScopedReader             = (*AccessControl)(nil)
-	_ contract.EventReceiver                  = (*AccessControl)(nil)
-	_ contract.ClusterDataVersion             = (*AccessControl)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*AccessControl)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*AccessControl)(nil)
-	_ contract.FabricScopedState              = (*AccessControl)(nil)
-	_ contract.AttributeChangeNotifier        = (*AccessControl)(nil)
+	_ contract.ClusterServer           = (*AccessControl)(nil)
+	_ contract.FabricScopedReader      = (*AccessControl)(nil)
+	_ contract.EventReceiver           = (*AccessControl)(nil)
+	_ contract.ClusterDataVersion      = (*AccessControl)(nil)
+	_ contract.FabricScopedState       = (*AccessControl)(nil)
+	_ contract.AttributeChangeNotifier = (*AccessControl)(nil)
 )
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: a
@@ -516,43 +514,11 @@ func (a *AccessControl) OnAttributeChange(cb func(change contract.Change)) (unsu
 	return a.changes.OnAttributeChange(cb)
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (a *AccessControl) MatterClusterID() datatype.ClusterID { return accessControlClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped on every
 // successful ACL replace. Mirrors matter.js AccessControlServer.ts
 // DataVersion tracking on ACL attribute mutations.
 func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.dataVersion.Current() }
-
-// MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-// ACL (0x0000) and Extension (0x0001) require Administer (5) per Matter
-// §9.10.5.3. Mirrors chip
-// src/app/clusters/access-control-server/access-control-server.cpp
-// AttributeReadAclRequired guard, and matter.js
-// packages/model/src/standard/elements/access-control.element.ts
-// access: "administer" on acl + extension attributes.
-func (*AccessControl) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
-	switch attrID {
-	case accessControlAttrACL, accessControlAttrExtension, accessControlAttrAuxiliaryACL:
-		return accessControlPrivilegeAdminister // 5
-	default:
-		return 1 // View — standard default
-	}
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-// ACL (0x0000) and Extension (0x0001) require Administer (5) per Matter
-// §9.10.5.3 (access "RW … A"). Mirrors matter.js
-// packages/model/src/standard/elements/access-control.element.ts:28,32.
-func (*AccessControl) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	switch attrID {
-	case accessControlAttrACL, accessControlAttrExtension:
-		return accessControlPrivilegeAdminister // 5
-	default:
-		return 3 // Operate — standard default
-	}
-}
 
 // RemoveFabricExtension purges fabricIndex's entry from the in-memory
 // Extension map (attribute 0x0001) and bumps DataVersion when an entry
@@ -1393,19 +1359,11 @@ func (a *AccessControl) MatterInvoke(_ context.Context, cmdID datatype.CommandID
 	return nil, im.UnsupportedCommandf("core: AccessControl has no command 0x%X", cmdID)
 }
 
-// MatterReportable returns the attributes that emit reports on
-// change. The ACL list and Extension list are reportable per
-// §9.10.4 so subscribers see entries appearing immediately after
-// AddNOC.
-func (a *AccessControl) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{accessControlAttrACL, accessControlAttrExtension}
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister]
+// The description's Attributes ([contract.ClusterDescription])
 // so wildcard reads expand correctly. Returns the full attribute set
 // EXCLUDING the universal globals (FeatureMap, ClusterRevision) —
 // the dispatcher merges those automatically.
-func (a *AccessControl) MatterAttributes() []datatype.AttributeID {
+func (a *AccessControl) describeAttributes() []datatype.AttributeID {
 	attrs := []datatype.AttributeID{
 		accessControlAttrACL,
 		accessControlAttrExtension,
@@ -1419,19 +1377,67 @@ func (a *AccessControl) MatterAttributes() []datatype.AttributeID {
 	return attrs
 }
 
-// MatterEvents implements [contract.ClusterEventLister] so the
+// The description's Events ([contract.ClusterDescription]) so the
 // dispatcher synthesises the global EventList (0xFFFA) attribute
 // correctly for this cluster. Includes AccessControlExtensionChanged
 // (0x0001) per matter.js
 // packages/model/src/standard/elements/access-control.element.ts:77-88
 // and chip's AccessControl cluster server (spec §9.10.7). The Extension
 // write emits it ([AccessControl.MatterWrite]).
-func (a *AccessControl) MatterEvents() []datatype.EventID {
+func (a *AccessControl) describeEvents() []datatype.EventID {
 	events := []datatype.EventID{accessControlEventEntryChanged, accessControlEventExtensionChanged}
 	if a.auxiliaryEnabled() {
 		events = append(events, accessControlEventAuxiliaryAccessUpd)
 	}
 	return events
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Attributes ([contract.ClusterDescription])
+// so wildcard reads expand correctly. Returns the full attribute set
+// EXCLUDING the universal globals (FeatureMap, ClusterRevision) —
+// the dispatcher merges those automatically.
+//
+// The description's Events ([contract.ClusterDescription]) so the
+// dispatcher synthesises the global EventList (0xFFFA) attribute
+// correctly for this cluster. Includes AccessControlExtensionChanged
+// (0x0001) per matter.js
+// packages/model/src/standard/elements/access-control.element.ts:77-88
+// and chip's AccessControl cluster server (spec §9.10.7). The Extension
+// write emits it ([AccessControl.MatterWrite]).
+//
+// The description's Reportable returns the attributes that emit reports on
+// change. The ACL list and Extension list are reportable per
+// §9.10.4 so subscribers see entries appearing immediately after
+// AddNOC.
+//
+// ReadPrivilege: ACL (0x0000), Extension (0x0001) and AuxiliaryACL
+// require Administer (5) per Matter §9.10.5.3. Mirrors chip
+// src/app/clusters/access-control-server/access-control-server.cpp
+// AttributeReadAclRequired guard, and matter.js
+// packages/model/src/standard/elements/access-control.element.ts
+// access: "administer" on acl + extension attributes.
+//
+// WritePrivilege: ACL (0x0000) and Extension (0x0001) require Administer (5) per Matter
+// §9.10.5.3 (access "RW … A"). Mirrors matter.js
+// packages/model/src/standard/elements/access-control.element.ts:28,32.
+func (a *AccessControl) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         accessControlClusterID,
+		Attributes: a.describeAttributes(),
+		Events:     a.describeEvents(),
+		Reportable: []datatype.AttributeID{accessControlAttrACL, accessControlAttrExtension},
+		ReadPrivilege: map[datatype.AttributeID]uint8{
+			accessControlAttrACL:          accessControlPrivilegeAdminister,
+			accessControlAttrExtension:    accessControlPrivilegeAdminister,
+			accessControlAttrAuxiliaryACL: accessControlPrivilegeAdminister,
+		},
+		WritePrivilege: map[datatype.AttributeID]uint8{
+			accessControlAttrACL:       accessControlPrivilegeAdminister,
+			accessControlAttrExtension: accessControlPrivilegeAdminister,
+		},
+	}
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

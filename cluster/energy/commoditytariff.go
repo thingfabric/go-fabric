@@ -216,12 +216,9 @@ type CommodityTariffServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*CommodityTariffServer)(nil)
-	_ contract.ClusterDataVersion            = (*CommodityTariffServer)(nil)
-	_ contract.ClusterAttributeLister        = (*CommodityTariffServer)(nil)
-	_ contract.ClusterCommandLister          = (*CommodityTariffServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*CommodityTariffServer)(nil)
-	_ contract.AttributeChangeNotifier       = (*CommodityTariffServer)(nil)
+	_ contract.ClusterServer           = (*CommodityTariffServer)(nil)
+	_ contract.ClusterDataVersion      = (*CommodityTariffServer)(nil)
+	_ contract.AttributeChangeNotifier = (*CommodityTariffServer)(nil)
 )
 
 // NewCommodityTariff builds a CommodityTariff server. Every attribute

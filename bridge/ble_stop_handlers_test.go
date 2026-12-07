@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // blockingOnOffServer is an OnOff server on the root endpoint whose
@@ -21,14 +22,17 @@ type blockingOnOffServer struct {
 	finished atomic.Bool
 }
 
-func (*blockingOnOffServer) MatterClusterID() datatype.ClusterID         { return 0x0006 }
 func (*blockingOnOffServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
 func (*blockingOnOffServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
 }
 
-func (*blockingOnOffServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (b *blockingOnOffServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006)
+	return d
+}
 
 func (s *blockingOnOffServer) MatterInvoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
 	close(s.entered)

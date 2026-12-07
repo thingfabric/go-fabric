@@ -128,15 +128,11 @@ type AvSettings struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*AvSettings)(nil)
-	_ contract.ClusterDataVersion             = (*AvSettings)(nil)
-	_ contract.ClusterAttributeLister         = (*AvSettings)(nil)
-	_ contract.ClusterCommandLister           = (*AvSettings)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*AvSettings)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*AvSettings)(nil)
-	_ contract.AttributeChangeNotifier        = (*AvSettings)(nil)
-	_ specserver.AttributeSetter              = (*AvSettings)(nil)
-	_ specserver.CommandRegistrar             = (*AvSettings)(nil)
+	_ contract.ClusterServer           = (*AvSettings)(nil)
+	_ contract.ClusterDataVersion      = (*AvSettings)(nil)
+	_ contract.AttributeChangeNotifier = (*AvSettings)(nil)
+	_ specserver.AttributeSetter       = (*AvSettings)(nil)
+	_ specserver.CommandRegistrar      = (*AvSettings)(nil)
 )
 
 const mechanicalFeatures = avdef.FeatureMechanicalPan | avdef.FeatureMechanicalTilt | avdef.FeatureMechanicalZoom

@@ -29,13 +29,20 @@ type heldStub struct {
 	writes int
 }
 
-func (s *heldStub) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 func (s *heldStub) MatterRead(a datatype.AttributeID) (any, bool) {
 	v, ok := s.values[a]
 	return v, ok
 }
-func (s *heldStub) MatterReportable() []datatype.AttributeID { return s.attrs }
-func (s *heldStub) MatterAttributes() []datatype.AttributeID { return s.attrs }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *heldStub) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Attributes: s.attrs,
+		Reportable: s.attrs,
+	}
+}
+
 func (s *heldStub) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	s.writes++
 	return []datatype.AttributeID{attrID}, nil
@@ -44,8 +51,6 @@ func (s *heldStub) MatterWrite(_ context.Context, attrID datatype.AttributeID, _
 func (s *heldStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
-
-var _ contract.ClusterAttributeLister = (*heldStub)(nil)
 
 // TestWrittenValueIsHeldByTheDefinition: a controller's written value is
 // held to the cluster's definition before any server runs — an enum

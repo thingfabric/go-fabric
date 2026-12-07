@@ -88,10 +88,8 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*Server)(nil)
-	_ contract.ClusterAttributeLister = (*Server)(nil)
-	_ contract.ClusterCommandLister   = (*Server)(nil)
-	_ contract.ChangeNotifier         = (*Server)(nil)
+	_ contract.ClusterServer  = (*Server)(nil)
+	_ contract.ChangeNotifier = (*Server)(nil)
 )
 
 // NewServer constructs a ModeSelect server over cfg.Source.
@@ -178,9 +176,6 @@ func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 // Reading it rather than restating it is the point: a regeneration moves
 // this value, and a hand-written copy would not follow.
 func Revision() uint16 { return msdef.Revision }
-
-// MatterClusterID returns 0x0050 (ModeSelect).
-func (*Server) MatterClusterID() datatype.ClusterID { return msdef.ClusterID }
 
 // MatterRead resolves the four conformance-M attributes plus the two
 // universal globals every cluster server answers itself.
@@ -340,24 +335,22 @@ func changeToModeRequest(fields any) (msdef.ChangeToModeRequest, error) {
 	}
 }
 
-// MatterReportable lists the attributes that change at runtime.
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0050 (ModeSelect).
+//
+// The description's GeneratedCommands ([contract.ClusterDescription]).
+// ChangeToMode has response "status", so the server emits no command of
+// its own.
+//
+// The description's Reportable lists the attributes that change at runtime.
 // Description, StandardNamespace and SupportedModes all carry quality F
 // (fixed, element :25-40) and never report; CurrentMode carries quality
 // N (:42) and does.
-func (*Server) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{msdef.AttrCurrentMode}
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := instance.MatterDescribe()
+	d.ID = msdef.ClusterID
+	d.GeneratedCommands = nil
+	d.Reportable = []datatype.AttributeID{msdef.AttrCurrentMode}
+	return d
 }
-
-// MatterAttributes implements [contract.ClusterAttributeLister], in
-// attribute-ID order.
-func (*Server) MatterAttributes() []datatype.AttributeID { return instance.MatterAttributes() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (*Server) MatterAcceptedCommands() []datatype.CommandID {
-	return instance.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-// ChangeToMode has response "status", so the server emits no command of
-// its own.
-func (*Server) MatterGeneratedCommands() []datatype.CommandID { return nil }

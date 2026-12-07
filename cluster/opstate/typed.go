@@ -209,7 +209,7 @@ func (s *Server) emit(endpoint datatype.EndpointNumber, eventID datatype.EventID
 	emitter := s.emitter
 	s.mu.Unlock()
 	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), eventID, data, s.inst.EventPriority(eventID))
+		emitter.MatterEmitEvent(endpoint, s.inst.MatterDescribe().ID, eventID, data, s.inst.EventPriority(eventID))
 	}
 	return nil
 }

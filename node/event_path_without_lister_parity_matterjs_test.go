@@ -18,7 +18,7 @@ import (
 // TestSubscribeToEventsOfAClusterWithoutEventsIsRefused (review II,
 // R2-P4-nw-05): a subscription whose only path is an event path on a
 // cluster whose server lists no event — GeneralCommissioning's on the root
-// endpoint, which implements no contract.ClusterEventLister — selects
+// endpoint, which implements no contract.ClusterDescription — selects
 // nothing, whether the path names an event or not, and is refused with
 // INVALID_ACTION; the same path on BasicInformation, which has events,
 // establishes. Mirrors matter.js

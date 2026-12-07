@@ -237,7 +237,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", id, got, got, want)
 		}
 	}
-	if slices.Contains(s.MatterAttributes(), tnd.AttrTxTotalCount) {
+	if slices.Contains(s.MatterDescribe().Attributes, tnd.AttrTxTotalCount) {
 		t.Error("TxTotalCount, which the record does not carry, is served")
 	}
 	// A record without counters reads 0, as chip's fallback (:733-736).

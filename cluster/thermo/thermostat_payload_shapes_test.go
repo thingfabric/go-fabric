@@ -249,7 +249,7 @@ func TestThermostatLocalTemperatureIsNullableAndSettable(t *testing.T) {
 	}
 }
 
-// TestThermostatReadsEveryAdvertisedAttribute walks MatterAttributes on
+// TestThermostatReadsEveryAdvertisedAttribute walks the description's Attributes on
 // each feature profile and requires MatterRead to answer every entry. A
 // listed attribute the server cannot read answers UnsupportedAttribute on
 // a wildcard read, which chip-tool and Apple Home treat as a conformance
@@ -264,7 +264,7 @@ func TestThermostatReadsEveryAdvertisedAttribute(t *testing.T) {
 	for name, srv := range servers {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			for _, attrID := range srv.MatterAttributes() {
+			for _, attrID := range srv.MatterDescribe().Attributes {
 				if _, ok := srv.MatterRead(attrID); !ok {
 					t.Errorf("MatterRead(0x%04X): ok = false, but the attribute is advertised", attrID)
 				}
@@ -292,9 +292,9 @@ func TestThermostatReadsEveryAdvertisedAttribute(t *testing.T) {
 func TestThermostatReportableAttributesAreReadable(t *testing.T) {
 	t.Parallel()
 	srv := newHeatCool()
-	reportable := srv.MatterReportable()
+	reportable := srv.MatterDescribe().Reportable
 	if len(reportable) == 0 {
-		t.Fatal("MatterReportable is empty; LocalTemperature and SystemMode change at runtime")
+		t.Fatal("description Reportable is empty; LocalTemperature and SystemMode change at runtime")
 	}
 	for _, attrID := range reportable {
 		if _, ok := srv.MatterRead(attrID); !ok {

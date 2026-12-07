@@ -139,28 +139,14 @@ func (t *TimeSynchronization) MatterEpochSeconds() (epochS uint32, synced bool) 
 	return uint32(s), true //nolint:gosec // bounded: 0 ≤ s ≤ MaxUint32
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// SetUTCTime (0x00, conformance M). Without it the dispatcher answered an
-// empty AcceptedCommandList for a mandatory command (TC-IDM-10.x).
-// The features add SetTrustedTimeSource (TSC), SetTimeZone and
-// SetDSTOffset (TZ) and SetDefaultNTP (NTPC), as chip's AcceptedCommands
-// does (TimeSynchronizationCluster.cpp:1066-1094 at 6170af84).
-func (t *TimeSynchronization) MatterAcceptedCommands() []datatype.CommandID {
-	return t.instance().MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
+// The description's GeneratedCommands ([contract.ClusterDescription]):
 // SetTimeZoneResponse with TZ (:1096-1107), none otherwise.
-func (t *TimeSynchronization) MatterGeneratedCommands() []datatype.CommandID {
-	if g := t.instance().MatterGeneratedCommands(); len(g) > 0 {
+func (t *TimeSynchronization) describeGeneratedCommands() []datatype.CommandID {
+	if g := t.instance().MatterDescribe().GeneratedCommands; len(g) > 0 {
 		return g
 	}
 	return []datatype.CommandID{}
 }
-
-// MatterEvents implements [contract.ClusterEventLister]: TimeFailure, and
-// the events of the selection's features.
-func (t *TimeSynchronization) MatterEvents() []datatype.EventID { return t.instance().MatterEvents() }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (t *TimeSynchronization) SetMatterEventEmitter(emitter contract.EventEmitter) {
@@ -188,16 +174,10 @@ func NewTimeSynchronization() *TimeSynchronization { return &TimeSynchronization
 
 var (
 	_ contract.ClusterServer           = (*TimeSynchronization)(nil)
-	_ contract.ClusterAttributeLister  = (*TimeSynchronization)(nil)
-	_ contract.ClusterCommandLister    = (*TimeSynchronization)(nil)
-	_ contract.ClusterEventLister      = (*TimeSynchronization)(nil)
 	_ contract.EventReceiver           = (*TimeSynchronization)(nil)
 	_ contract.AttributeChangeNotifier = (*TimeSynchronization)(nil)
 	_ contract.FabricScopedState       = (*TimeSynchronization)(nil)
 )
-
-// MatterClusterID implements [contract.ClusterServer].
-func (t *TimeSynchronization) MatterClusterID() datatype.ClusterID { return timeSyncClusterID }
 
 // MatterRead implements [contract.ClusterServer]. UTCTime is
 // reported as Matter's epoch_us (microseconds since 2000-01-01 UTC,
@@ -288,11 +268,11 @@ func (t *TimeSynchronization) MatterInvoke(ctx context.Context, cmdID datatype.C
 	return nil, im.UnsupportedCommandf("core: TimeSynchronization command 0x%02X not supported", cmdID)
 }
 
-// MatterReportable lists subscribe-able attributes: UTCTime, Granularity,
+// The description's Reportable lists subscribe-able attributes: UTCTime, Granularity,
 // TimeSource and the features' attributes but the fixed ones.
-func (t *TimeSynchronization) MatterReportable() []datatype.AttributeID {
+func (t *TimeSynchronization) describeReportable() []datatype.AttributeID {
 	out := []datatype.AttributeID{timeSyncAttrUTCTime, timeSyncAttrGranularity}
-	for _, id := range t.instance().MatterAttributes() {
+	for _, id := range t.instance().MatterDescribe().Attributes {
 		switch id {
 		case timesyncdef.AttrTimeSource, timesyncdef.AttrTrustedTimeSource, timesyncdef.AttrDefaultNtp, timesyncdef.AttrTimeZone,
 			timesyncdef.AttrDstOffset, timesyncdef.AttrLocalTime, timesyncdef.AttrNtpServerAvailable:
@@ -302,10 +282,17 @@ func (t *TimeSynchronization) MatterReportable() []datatype.AttributeID {
 	return out
 }
 
-// MatterAttributes lists every TimeSynchronization (0x0038) attribute
-// the server implements via MatterRead. Apple Home's HAP service
-// rebuild reads the full attribute set; without this the dispatcher
-// falls back to MatterReportable's smaller set.
-func (t *TimeSynchronization) MatterAttributes() []datatype.AttributeID {
-	return t.instance().MatterAttributes()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's GeneratedCommands ([contract.ClusterDescription]):
+// SetTimeZoneResponse with TZ (:1096-1107), none otherwise.
+//
+// The description's Reportable lists subscribe-able attributes: UTCTime, Granularity,
+// TimeSource and the features' attributes but the fixed ones.
+func (t *TimeSynchronization) MatterDescribe() contract.ClusterDescription {
+	d := t.instance().MatterDescribe()
+	d.ID = timeSyncClusterID
+	d.GeneratedCommands = t.describeGeneratedCommands()
+	d.Reportable = t.describeReportable()
+	return d
 }

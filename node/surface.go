@@ -243,11 +243,11 @@ func (n *Node) buildLevelledRoot(ctx context.Context, d rootDeps) error {
 func (n *Node) levelRootClusters() error {
 	configured := map[datatype.ClusterID]bool{}
 	for _, s := range n.root.configured() {
-		configured[s.MatterClusterID()] = true
+		configured[s.MatterDescribe().ID] = true
 	}
 	cands := make([]surface.Element, 0, len(n.root.servers))
 	for _, s := range n.root.servers {
-		id := s.MatterClusterID()
+		id := s.MatterDescribe().ID
 		cands = append(cands, rootClusterElement(id, configured[id]))
 	}
 	kept, decisions, err := surface.Evaluate(cands, n.cfg.Surface)
@@ -258,7 +258,7 @@ func (n *Node) levelRootClusters() error {
 	for _, e := range kept {
 		keep[datatype.ClusterID(e.ID)] = true
 	}
-	servers := slices.DeleteFunc(slices.Clone(n.root.servers), func(s contract.ClusterServer) bool { return !keep[s.MatterClusterID()] })
+	servers := slices.DeleteFunc(slices.Clone(n.root.servers), func(s contract.ClusterServer) bool { return !keep[s.MatterDescribe().ID] })
 	if len(servers) != len(n.root.servers) {
 		n.root.servers = servers
 		n.root.Descriptor.SetServerListProvider(clusterIDsOf(servers))

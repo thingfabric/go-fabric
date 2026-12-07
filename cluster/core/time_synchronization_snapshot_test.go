@@ -47,10 +47,10 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	if !ok || utc == nil {
 		t.Fatal("UTCTime is null on a host clock past the Matter epoch")
 	}
-	if got := ts.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{timeSyncCmdSetUTCTime}) {
+	if got := ts.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{timeSyncCmdSetUTCTime}) {
 		t.Errorf("AcceptedCommandList = %v, want SetUTCTime", got)
 	}
-	if got := ts.MatterGeneratedCommands(); len(got) != 0 {
+	if got := ts.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Errorf("GeneratedCommandList = %v, want empty", got)
 	}
 }

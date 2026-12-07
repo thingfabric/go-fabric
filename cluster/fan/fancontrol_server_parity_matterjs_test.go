@@ -58,8 +58,8 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 		if srv == nil {
 			t.Fatal("the air purifier mounted no OnOff")
 		}
-		if !slices.Contains(srv.MatterAcceptedCommands(), onoffdef.CmdOn) {
-			t.Errorf("AcceptedCommandList %v lacks On", srv.MatterAcceptedCommands())
+		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, onoffdef.CmdOn) {
+			t.Errorf("AcceptedCommandList %v lacks On", srv.MatterDescribe().AcceptedCommands)
 		}
 		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOn, nil); err != nil {
 			t.Fatalf("On: %v", err)

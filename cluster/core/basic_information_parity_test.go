@@ -46,7 +46,7 @@ func TestParityMatterJS_BasicInfoServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	const wantID datatype.ClusterID = 0x0028
-	if got := b.MatterClusterID(); got != wantID {
+	if got := b.MatterDescribe().ID; got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
 	}
 }
@@ -396,7 +396,7 @@ func TestParityMatterJS_BasicInfoServer_SoftwareVersionStringFallback(t *testing
 func TestParityMatterJS_BasicInfoServer_StartUpShutDownLeaveEvents(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	events := b.MatterEvents()
+	events := b.MatterDescribe().Events
 	want := map[uint32]string{
 		0x0000: "StartUp",
 		0x0001: "ShutDown",
@@ -409,11 +409,11 @@ func TestParityMatterJS_BasicInfoServer_StartUpShutDownLeaveEvents(t *testing.T)
 	}
 	for id, name := range want {
 		if !got[id] {
-			t.Errorf("MatterEvents() missing %s (0x%04X)", name, id)
+			t.Errorf("description Events missing %s (0x%04X)", name, id)
 		}
 	}
 	if len(events) != 4 {
-		t.Errorf("MatterEvents() len=%d, want 4 (StartUp/ShutDown/Leave/ReachableChanged)", len(events))
+		t.Errorf("description Events len=%d, want 4 (StartUp/ShutDown/Leave/ReachableChanged)", len(events))
 	}
 }
 
@@ -453,7 +453,7 @@ func TestParityMatterJS_BasicInfoServer_ConfigurationVersionDefaultsToOne(t *tes
 	if v, ok := b.MatterRead(0x0018); !ok || v != uint32(1) {
 		t.Fatalf("ConfigurationVersion = %v (%v), want 1", v, ok)
 	}
-	if !slices.Contains(b.MatterAttributes(), 0x0018) {
+	if !slices.Contains(b.MatterDescribe().Attributes, 0x0018) {
 		t.Error("ConfigurationVersion missing from the attribute list")
 	}
 	dv := b.MatterDataVersion()
@@ -514,7 +514,7 @@ func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T)
 	if v, ok := b.MatterRead(0x000F); ok {
 		t.Errorf("SerialNumber = %v served although the host stated none", v)
 	}
-	if slices.Contains(b.MatterAttributes(), datatype.AttributeID(0x000F)) {
+	if slices.Contains(b.MatterDescribe().Attributes, datatype.AttributeID(0x000F)) {
 		t.Error("SerialNumber listed although the host stated none")
 	}
 	cfg.SerialNumber = "SN-ROOT"
@@ -525,7 +525,7 @@ func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T)
 	if v, ok := b.MatterRead(0x000F); !ok || v != "SN-ROOT" {
 		t.Errorf("stated SerialNumber = %v, %v", v, ok)
 	}
-	if !slices.Contains(b.MatterAttributes(), datatype.AttributeID(0x000F)) {
+	if !slices.Contains(b.MatterDescribe().Attributes, datatype.AttributeID(0x000F)) {
 		t.Error("stated SerialNumber not listed")
 	}
 }
@@ -605,7 +605,7 @@ func TestParityMatterJS_BasicInfoServer_InitializeDefaults(t *testing.T) {
 	if v, ok := b.MatterRead(0x000E); !ok || v != validBasicInfoConfig().ProductName {
 		t.Errorf("ProductLabel (%v, %v), want the ProductName %q", v, ok, validBasicInfoConfig().ProductName)
 	}
-	if !slices.Contains(b.MatterAttributes(), 0x000E) {
+	if !slices.Contains(b.MatterDescribe().Attributes, 0x000E) {
 		t.Error("AttributeList lacks ProductLabel (0x000E)")
 	}
 	// A host's own label stays its own.

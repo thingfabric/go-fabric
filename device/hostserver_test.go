@@ -45,8 +45,8 @@ func TestHostServerMountsAListOfServers(t *testing.T) {
 		t.Fatalf("newRootNode over HostServer: %v", err)
 	}
 	for _, srv := range servers {
-		if got := root.Server(srv.MatterClusterID()); got != srv {
-			t.Errorf("cluster 0x%04X: mounted %v, want the host's server", srv.MatterClusterID(), got)
+		if got := root.Server(srv.MatterDescribe().ID); got != srv {
+			t.Errorf("cluster 0x%04X: mounted %v, want the host's server", srv.MatterDescribe().ID, got)
 		}
 	}
 	if u := root.BasicInformation().Underlying(); u != servers[0] {

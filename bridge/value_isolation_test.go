@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
@@ -75,8 +76,6 @@ func (v failingValueW625) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // [failingValueW625] of the kind it holds and whose attribute 1 is true.
 type failingServerW625 struct{ kind atomic.Pointer[string] }
 
-func (*failingServerW625) MatterClusterID() datatype.ClusterID { return 0x0006 }
-
 func (s *failingServerW625) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case 0:
@@ -93,8 +92,11 @@ func (s *failingServerW625) MatterRead(attrID datatype.AttributeID) (any, bool) 
 
 func (s *failingServerW625) set(kind string) { s.kind.Store(&kind) }
 
-func (*failingServerW625) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{0, 1}
+// MatterDescribe implements [contract.ClusterServer].
+func (f *failingServerW625) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0, 1}...)
+	d.Reportable = []datatype.AttributeID{0, 1}
+	return d
 }
 
 func (*failingServerW625) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {

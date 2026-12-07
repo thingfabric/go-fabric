@@ -17,7 +17,12 @@ type eventListingServer struct {
 	events []datatype.EventID
 }
 
-func (s *eventListingServer) MatterEvents() []datatype.EventID { return s.events }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *eventListingServer) MatterDescribe() contract.ClusterDescription {
+	d := s.gateServer.MatterDescribe()
+	d.Events = s.events
+	return d
+}
 
 // TestEventPathStatusWithoutEvent: a path that names no event exists where
 // the cluster has an event a wildcard event path selects. matter.js
@@ -26,7 +31,7 @@ func (s *eventListingServer) MatterEvents() []datatype.EventID { return s.events
 // db021da0, `for (const event of cluster.type.events)` at :279), so a
 // cluster without events registers nothing and counts as no existent path
 // (:104-110). A server without an event lister lists no event
-// ([contract.ClusterEventLister]): neither shape of path exists on it, as a
+// ([contract.ClusterDescription]): neither shape of path exists on it, as a
 // concrete event the cluster type lacks is UnsupportedEvent (:216-218;
 // review II, R2-P4-nw-05).
 func TestEventPathStatusWithoutEvent(t *testing.T) {

@@ -95,7 +95,7 @@ func TestTilt_ConfigStatusAndAttributes(t *testing.T) {
 				t.Errorf("0x%X: tilt percentage %v, want 20", c.fm, v)
 			}
 		}
-		accepted := srv.MatterAcceptedCommands()
+		accepted := srv.MatterDescribe().AcceptedCommands
 		hasTiltCmd := false
 		for _, id := range accepted {
 			if id == wcdef.CmdGoToTiltPercentage {

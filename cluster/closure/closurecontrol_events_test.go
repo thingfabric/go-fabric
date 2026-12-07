@@ -57,22 +57,22 @@ func newEmittingServer(t *testing.T, featureMap uint32) (*closure.ControlServer,
 func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 	t.Parallel()
 	pv := closure.NewControlServer(closure.Config{})
-	if got := pv.MatterEvents(); !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x03}) {
+	if got := pv.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x03}) {
 		t.Errorf("PS+VT events = %v", got)
 	}
-	if got := pv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x00, 0x01}) {
+	if got := pv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0x00, 0x01}) {
 		t.Errorf("PS+VT accepted commands = %v", got)
 	}
-	if got := pv.MatterGeneratedCommands(); len(got) != 0 {
+	if got := pv.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Errorf("generated commands = %v, want none", got)
 	}
 	// ManuallyOperable adds EngageStateChanged and nothing else.
 	mo := closure.NewControlServer(closure.Config{FeatureMap: uint32(closuredef.FeaturePositioning) |
 		uint32(closuredef.FeatureManuallyOperable)})
-	if got := mo.MatterEvents(); !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x02, 0x03}) {
+	if got := mo.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x02, 0x03}) {
 		t.Errorf("PS+MO events = %v", got)
 	}
-	if got := mo.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x00, 0x01}) {
+	if got := mo.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0x00, 0x01}) {
 		t.Errorf("PS+MO accepted commands = %v", got)
 	}
 	// Calibration (Calibrate), MotionLatching (LatchControlModes) and

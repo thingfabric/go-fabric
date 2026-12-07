@@ -26,7 +26,6 @@ import (
 // vetoedServer is a self-held server whose writes run the host's veto.
 type vetoedServer interface {
 	contract.ClusterServer
-	contract.ClusterAttributeLister
 	SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error)
 }
 
@@ -119,8 +118,8 @@ func TestEverySelfHeldVetoHearsTheStoredForm(t *testing.T) {
 		t.Run(sc.name, func(t *testing.T) {
 			t.Parallel()
 			probe := sc.build()
-			def := spec.Lookup(probe.MatterClusterID())
-			for _, id := range probe.MatterAttributes() {
+			def := spec.Lookup(probe.MatterDescribe().ID)
+			for _, id := range probe.MatterDescribe().Attributes {
 				a := def.Attribute(id)
 				if a == nil || !a.Access.Writable() || a.Type.Kind == spec.KindList || a.Type.Kind == spec.KindStruct {
 					continue

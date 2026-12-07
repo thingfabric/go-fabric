@@ -75,8 +75,6 @@ type hostFlowServer struct {
 	endpoint datatype.EndpointNumber
 }
 
-func (s *hostFlowServer) MatterClusterID() datatype.ClusterID { return hostFlowClusterID }
-
 func (s *hostFlowServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != hostFlowMeasuredValue {
 		return nil, false
@@ -97,8 +95,12 @@ func (s *hostFlowServer) MatterInvoke(context.Context, datatype.CommandID, any) 
 	return nil, nil //nolint:nilnil // command-less cluster
 }
 
-func (s *hostFlowServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{hostFlowMeasuredValue}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *hostFlowServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         hostFlowClusterID,
+		Reportable: []datatype.AttributeID{hostFlowMeasuredValue},
+	}
 }
 
 // TestHostRegisteredMeasurementKindMaterialisesAnEndpoint is the
@@ -160,7 +162,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 
 	var flow contract.ClusterServer
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv != nil && srv.MatterClusterID() == hostFlowClusterID {
+		if srv != nil && srv.MatterDescribe().ID == hostFlowClusterID {
 			flow = srv
 			break
 		}

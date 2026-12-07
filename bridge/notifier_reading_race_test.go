@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // heldReadServer answers attribute 0 with a boolean: once armed, its first
@@ -23,8 +24,6 @@ type heldReadServer struct {
 	armed, held      bool
 	entered, release chan struct{}
 }
-
-func (*heldReadServer) MatterClusterID() datatype.ClusterID { return 0x0045 }
 
 func (s *heldReadServer) MatterRead(datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
@@ -50,7 +49,12 @@ func (*heldReadServer) MatterInvoke(context.Context, datatype.CommandID, any) (a
 	return nil, nil
 }
 
-func (*heldReadServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (h *heldReadServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0045, []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
 // TestPathValuesKeepTheLatestReading (review II, R2-P1-req2-10): two
 // notifications that overlap around a change false → true leave the

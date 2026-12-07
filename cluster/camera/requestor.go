@@ -127,17 +127,13 @@ type signalHold struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Requestor)(nil)
-	_ contract.ClusterDataVersion             = (*Requestor)(nil)
-	_ contract.ClusterAttributeLister         = (*Requestor)(nil)
-	_ contract.ClusterCommandLister           = (*Requestor)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Requestor)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Requestor)(nil)
-	_ contract.AttributeChangeNotifier        = (*Requestor)(nil)
-	_ contract.FabricScopedReader             = (*Requestor)(nil)
-	_ contract.ClusterQuiescer                = (*Requestor)(nil)
-	_ specserver.AttributeSetter              = (*Requestor)(nil)
-	_ specserver.CommandRegistrar             = (*Requestor)(nil)
+	_ contract.ClusterServer           = (*Requestor)(nil)
+	_ contract.ClusterDataVersion      = (*Requestor)(nil)
+	_ contract.AttributeChangeNotifier = (*Requestor)(nil)
+	_ contract.FabricScopedReader      = (*Requestor)(nil)
+	_ contract.ClusterQuiescer         = (*Requestor)(nil)
+	_ specserver.AttributeSetter       = (*Requestor)(nil)
+	_ specserver.CommandRegistrar      = (*Requestor)(nil)
 )
 
 // NewRequestor builds a WebRtcTransportRequestor server with no session.

@@ -14,7 +14,7 @@ import (
 // into Manager.OnAttributeChanged.
 //
 // The set is built by walking [ClusterServers] for ep and asking each
-// cluster server for its MatterReportable() attribute list (the same
+// cluster server for its the description's Reportable() attribute list (the same
 // list the dispatcher already uses to advertise subscribable
 // attributes). Returns an empty slice for the root and aggregator
 // endpoints — those carry their own change-emission paths (e.g.
@@ -34,10 +34,10 @@ func ReportablePaths(ep *Endpoint) []im.ConcreteAttributePath {
 		if srv == nil {
 			continue
 		}
-		for _, attrID := range srv.MatterReportable() {
+		for _, attrID := range srv.MatterDescribe().Reportable {
 			paths = append(paths, im.ConcreteAttributePath{
 				Endpoint:     ep.ID,
-				Cluster:      srv.MatterClusterID(),
+				Cluster:      srv.MatterDescribe().ID,
 				Attribute:    attrID,
 				HasEndpoint:  true,
 				HasCluster:   true,

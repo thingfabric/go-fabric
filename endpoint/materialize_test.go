@@ -34,7 +34,6 @@ func (fakeBoolMeasurement) MatterBoolValue() (value, observed bool) { return tru
 
 type fakeServer struct{ id uint32 }
 
-func (s fakeServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 func (s fakeServer) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
@@ -46,7 +45,14 @@ func (s fakeServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, 
 func (s fakeServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, errors.New("no commands")
 }
-func (s fakeServer) MatterReportable() []datatype.AttributeID { return nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s fakeServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Reportable: nil,
+	}
+}
 
 // --- tests ---
 
@@ -200,7 +206,7 @@ func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 			continue
 		}
 		for _, srv := range ClusterServers(ep) {
-			if srv.MatterClusterID() != 0x001D {
+			if srv.MatterDescribe().ID != 0x001D {
 				continue
 			}
 			v, _ := srv.MatterRead(0x0000)
@@ -219,7 +225,7 @@ func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 func clusterIDsOf(servers []contract.ClusterServer) []datatype.ClusterID {
 	ids := make([]datatype.ClusterID, 0, len(servers))
 	for _, s := range servers {
-		ids = append(ids, s.MatterClusterID())
+		ids = append(ids, s.MatterDescribe().ID)
 	}
 	return ids
 }

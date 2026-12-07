@@ -68,11 +68,9 @@ type PreferenceServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*PreferenceServer)(nil)
-	_ contract.ClusterDataVersion             = (*PreferenceServer)(nil)
-	_ contract.ClusterAttributeLister         = (*PreferenceServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*PreferenceServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*PreferenceServer)(nil)
+	_ contract.ClusterServer           = (*PreferenceServer)(nil)
+	_ contract.ClusterDataVersion      = (*PreferenceServer)(nil)
+	_ contract.AttributeChangeNotifier = (*PreferenceServer)(nil)
 )
 
 // NewEnergyPreference builds an EnergyPreference server.

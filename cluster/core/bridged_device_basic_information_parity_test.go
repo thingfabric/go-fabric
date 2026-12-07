@@ -42,7 +42,7 @@ func TestParityMatterJS_BridgedServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
 	const wantID datatype.ClusterID = 0x0039
-	if got := b.MatterClusterID(); got != wantID {
+	if got := b.MatterDescribe().ID; got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
 	}
 }
@@ -294,7 +294,7 @@ func TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead(t *testi
 }
 
 // TestParityMatterJS_BridgedServer_MatterAttributesContainsMandatory
-// asserts that MatterAttributes() returns all mandatory attribute IDs
+// asserts that the description's Attributes() returns all mandatory attribute IDs
 // for BridgedDeviceBasicInformation. Apple Home's HAP service mapper
 // reads the full attribute set; missing mandatory attrs trigger the
 // "no cluster information" abort path.
@@ -305,7 +305,7 @@ func TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead(t *testi
 func TestParityMatterJS_BridgedServer_MatterAttributesContainsMandatory(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	attrs := b.MatterAttributes()
+	attrs := b.MatterDescribe().Attributes
 	attrSet := make(map[uint32]bool, len(attrs))
 	for _, id := range attrs {
 		attrSet[uint32(id)] = true
@@ -320,7 +320,7 @@ func TestParityMatterJS_BridgedServer_MatterAttributesContainsMandatory(t *testi
 	}
 	for _, m := range mandatory {
 		if !attrSet[m.id] {
-			t.Errorf("MatterAttributes() missing mandatory %s (0x%04X) — matter.js bridged-device-basic-information.element.ts conformance M", m.name, m.id)
+			t.Errorf("description Attributes missing mandatory %s (0x%04X) — matter.js bridged-device-basic-information.element.ts conformance M", m.name, m.id)
 		}
 	}
 }

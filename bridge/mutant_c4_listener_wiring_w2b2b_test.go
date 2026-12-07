@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -32,8 +33,6 @@ type plainServerW2B2b struct {
 	id         uint32
 	reportable []datatype.AttributeID
 }
-
-func (s plainServerW2B2b) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 
 func (plainServerW2B2b) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return uint8(1), attrID == 0
@@ -47,7 +46,12 @@ func (plainServerW2B2b) MatterInvoke(context.Context, datatype.CommandID, any) (
 	return nil, nil
 }
 
-func (s plainServerW2B2b) MatterReportable() []datatype.AttributeID { return s.reportable }
+// MatterDescribe implements [contract.ClusterServer].
+func (s plainServerW2B2b) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id), s.reportable...)
+	d.Reportable = s.reportable
+	return d
+}
 
 // registrationsW2B2b counts the live OnMatterValueChanged and
 // OnAttributeChange registrations made on it.

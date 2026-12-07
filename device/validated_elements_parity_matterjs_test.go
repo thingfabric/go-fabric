@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -18,7 +19,12 @@ type illegalIDServer struct {
 	attrs []datatype.AttributeID
 }
 
-func (l *illegalIDServer) MatterAttributes() []datatype.AttributeID { return l.attrs }
+// MatterDescribe implements [contract.ClusterServer].
+func (l *illegalIDServer) MatterDescribe() contract.ClusterDescription {
+	d := l.hostServer.MatterDescribe()
+	d.Attributes = l.attrs
+	return d
+}
 
 // TestValidatedElementsHostedParityMatterJS ports matter.js
 // packages/node/test/behavior/cluster/ValidatedElementsTest.ts:655-668 at

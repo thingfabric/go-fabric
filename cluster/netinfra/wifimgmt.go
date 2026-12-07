@@ -76,14 +76,9 @@ type WiFiManagementServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*WiFiManagementServer)(nil)
-	_ contract.ClusterDataVersion             = (*WiFiManagementServer)(nil)
-	_ contract.ClusterAttributeLister         = (*WiFiManagementServer)(nil)
-	_ contract.ClusterCommandLister           = (*WiFiManagementServer)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*WiFiManagementServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*WiFiManagementServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*WiFiManagementServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*WiFiManagementServer)(nil)
+	_ contract.ClusterServer           = (*WiFiManagementServer)(nil)
+	_ contract.ClusterDataVersion      = (*WiFiManagementServer)(nil)
+	_ contract.AttributeChangeNotifier = (*WiFiManagementServer)(nil)
 )
 
 // NewWiFiManagement builds a WiFiNetworkManagement server without
@@ -295,14 +290,10 @@ func (s *WiFiManagementServer) MatterInvoke(ctx context.Context, cmdID datatype.
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *WiFiManagementServer) MatterAcceptedCommands() []datatype.CommandID {
-	return s.srv.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *WiFiManagementServer) MatterGeneratedCommands() []datatype.CommandID {
-	return s.srv.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (s *WiFiManagementServer) MatterDescribe() contract.ClusterDescription {
+	d := s.srv.MatterDescribe()
+	return d
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

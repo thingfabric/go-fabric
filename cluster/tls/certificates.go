@@ -121,17 +121,13 @@ func (c *CertificateManagement) locked(f func()) {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*CertificateManagement)(nil)
-	_ contract.ClusterDataVersion             = (*CertificateManagement)(nil)
-	_ contract.ClusterAttributeLister         = (*CertificateManagement)(nil)
-	_ contract.ClusterCommandLister           = (*CertificateManagement)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*CertificateManagement)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*CertificateManagement)(nil)
-	_ contract.AttributeChangeNotifier        = (*CertificateManagement)(nil)
-	_ contract.FabricScopedReader             = (*CertificateManagement)(nil)
-	_ specserver.CommandRegistrar             = (*CertificateManagement)(nil)
-	_ tcmdef.Host                             = (*CertificateManagement)(nil)
-	_ contract.FabricScopedState              = (*CertificateManagement)(nil)
+	_ contract.ClusterServer           = (*CertificateManagement)(nil)
+	_ contract.ClusterDataVersion      = (*CertificateManagement)(nil)
+	_ contract.AttributeChangeNotifier = (*CertificateManagement)(nil)
+	_ contract.FabricScopedReader      = (*CertificateManagement)(nil)
+	_ specserver.CommandRegistrar      = (*CertificateManagement)(nil)
+	_ tcmdef.Host                      = (*CertificateManagement)(nil)
+	_ contract.FabricScopedState       = (*CertificateManagement)(nil)
 )
 
 // NewCertificateManagement builds a TlsCertificateManagement server on

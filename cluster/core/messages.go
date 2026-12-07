@@ -186,9 +186,6 @@ type messagesEvent struct {
 var (
 	_ contract.ClusterServer           = (*Messages)(nil)
 	_ contract.ClusterDataVersion      = (*Messages)(nil)
-	_ contract.ClusterAttributeLister  = (*Messages)(nil)
-	_ contract.ClusterCommandLister    = (*Messages)(nil)
-	_ contract.ClusterEventLister      = (*Messages)(nil)
 	_ contract.FabricScopedReader      = (*Messages)(nil)
 	_ contract.AttributeChangeNotifier = (*Messages)(nil)
 	_ contract.EventReceiver           = (*Messages)(nil)

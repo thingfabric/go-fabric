@@ -29,7 +29,7 @@ func TestRootMountsLabelsLocalizationAndDiagnostics(t *testing.T) {
 	servers, _ := testRootClusters(t)
 	ids := make([]uint32, 0, len(servers))
 	for _, s := range servers {
-		ids = append(ids, uint32(s.MatterClusterID()))
+		ids = append(ids, uint32(s.MatterDescribe().ID))
 	}
 	for _, id := range []uint32{
 		uint32(fixedlabeldef.ClusterID), uint32(userlabeldef.ClusterID), uint32(lcfgdef.ClusterID), uint32(tfldef.ClusterID),
@@ -47,7 +47,7 @@ func TestRootMountsLabelsLocalizationAndDiagnostics(t *testing.T) {
 	userLabel := func(n *node.Node) contract.ClusterServer {
 		t.Helper()
 		for _, s := range n.Root().Servers() {
-			if s.MatterClusterID() == userlabeldef.ClusterID {
+			if s.MatterDescribe().ID == userlabeldef.ClusterID {
 				return s
 			}
 		}

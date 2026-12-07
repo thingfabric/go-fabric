@@ -159,7 +159,13 @@ type reportSetter struct {
 	rls     []func(contract.Change)
 }
 
-func (r *reportSetter) MatterClusterID() datatype.ClusterID { return r.cluster }
+// MatterDescribe implements [contract.ClusterServer].
+func (r *reportSetter) MatterDescribe() contract.ClusterDescription {
+	d := contract.ClusterDescription{}
+	d.ID = r.cluster
+	return d
+}
+
 func (r *reportSetter) MatterDataVersion() datatype.DataVersion {
 	return datatype.DataVersion(r.version)
 }

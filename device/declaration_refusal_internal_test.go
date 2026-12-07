@@ -12,6 +12,7 @@ import (
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -79,4 +80,9 @@ type attrListingServer struct {
 	attrs []datatype.AttributeID
 }
 
-func (l *attrListingServer) MatterAttributes() []datatype.AttributeID { return l.attrs }
+// MatterDescribe implements [contract.ClusterServer].
+func (l *attrListingServer) MatterDescribe() contract.ClusterDescription {
+	d := l.hostServer.MatterDescribe()
+	d.Attributes = l.attrs
+	return d
+}

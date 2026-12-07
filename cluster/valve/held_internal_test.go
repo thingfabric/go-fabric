@@ -25,7 +25,7 @@ func TestHeldServerReadsTheServersState(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := 0
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		if id >= 0xFFF8 {
 			continue // the globals are the instance's
 		}

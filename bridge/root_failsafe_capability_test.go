@@ -11,6 +11,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -18,17 +19,17 @@ import (
 // [contract.GeneralCommissioningServer].
 type bareGeneralCommissioning struct{}
 
-func (bareGeneralCommissioning) MatterClusterID() datatype.ClusterID {
-	return generalCommissioningClusterID
-}
-
 func (bareGeneralCommissioning) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
 func (bareGeneralCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
 }
 
-func (bareGeneralCommissioning) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (b bareGeneralCommissioning) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(generalCommissioningClusterID)
+	return d
+}
 
 func (bareGeneralCommissioning) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
@@ -70,12 +71,22 @@ func (g *ownGeneralCommissioning) SetCommissioningCompleteSessionCloser(fn func(
 // [AdminEntrySource].
 type bareOperationalCredentials struct{ bareGeneralCommissioning }
 
-func (bareOperationalCredentials) MatterClusterID() datatype.ClusterID { return opcredsdef.ClusterID }
+// MatterDescribe implements [contract.ClusterServer].
+func (b bareOperationalCredentials) MatterDescribe() contract.ClusterDescription {
+	d := b.bareGeneralCommissioning.MatterDescribe()
+	d.ID = opcredsdef.ClusterID
+	return d
+}
 
 // bareAccessControl serves AccessControl with [AdminEntryReporter].
 type bareAccessControl struct{ bareGeneralCommissioning }
 
-func (bareAccessControl) MatterClusterID() datatype.ClusterID { return acdef.ClusterID }
+// MatterDescribe implements [contract.ClusterServer].
+func (b bareAccessControl) MatterDescribe() contract.ClusterDescription {
+	d := b.bareGeneralCommissioning.MatterDescribe()
+	d.ID = acdef.ClusterID
+	return d
+}
 
 func (bareAccessControl) NotifyAdminEntryInstalled(store.ACLEntry) {}
 
@@ -94,7 +105,12 @@ func (o *sourceOperationalCredentials) SetOnAdminEntryInstalled(hook func(store.
 // [AdminEntryReporter].
 type reporterlessAccessControl struct{ bareGeneralCommissioning }
 
-func (reporterlessAccessControl) MatterClusterID() datatype.ClusterID { return acdef.ClusterID }
+// MatterDescribe implements [contract.ClusterServer].
+func (r reporterlessAccessControl) MatterDescribe() contract.ClusterDescription {
+	d := r.bareGeneralCommissioning.MatterDescribe()
+	d.ID = acdef.ClusterID
+	return d
+}
 
 // TestRootGeneralCommissioningNeedsTheCapability (#131, review of PR A R2):
 // the bridge wires the root's GeneralCommissioning through

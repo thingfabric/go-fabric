@@ -246,15 +246,11 @@ type Groupcast struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*Groupcast)(nil)
-	_ contract.FabricScopedReader            = (*Groupcast)(nil)
-	_ contract.ClusterAttributeLister        = (*Groupcast)(nil)
-	_ contract.ClusterCommandLister          = (*Groupcast)(nil)
-	_ contract.ClusterEventLister            = (*Groupcast)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*Groupcast)(nil)
-	_ contract.ClusterDataVersion            = (*Groupcast)(nil)
-	_ contract.EventReceiver                 = (*Groupcast)(nil)
-	_ contract.ChangeNotifier                = (*Groupcast)(nil)
+	_ contract.ClusterServer      = (*Groupcast)(nil)
+	_ contract.FabricScopedReader = (*Groupcast)(nil)
+	_ contract.ClusterDataVersion = (*Groupcast)(nil)
+	_ contract.EventReceiver      = (*Groupcast)(nil)
+	_ contract.ChangeNotifier     = (*Groupcast)(nil)
 )
 
 // NewGroupcast returns the Groupcast server and registers the group state as
@@ -328,9 +324,6 @@ func (g *Groupcast) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 		g.mu.Unlock()
 	}
 }
-
-// MatterClusterID implements [contract.ClusterServer].
-func (g *Groupcast) MatterClusterID() datatype.ClusterID { return GroupcastClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (g *Groupcast) MatterDataVersion() datatype.DataVersion { return g.dataVersion.Current() }
@@ -441,45 +434,37 @@ func (g *Groupcast) MatterWrite(_ context.Context, attrID datatype.AttributeID, 
 	return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: Groupcast attribute 0x%04X is read-only", attrID)
 }
 
-// MatterReportable implements [contract.ClusterServer].
-func (g *Groupcast) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{
-		groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
-		groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
-	}
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (g *Groupcast) MatterAttributes() []datatype.AttributeID { return g.MatterReportable() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's AcceptedCommands ([contract.ClusterDescription]):
 // ConfigureAuxiliaryAcl has conformance LN.
-func (g *Groupcast) MatterAcceptedCommands() []datatype.CommandID {
-	return []datatype.CommandID{
-		groupcastCmdJoinGroup, groupcastCmdLeaveGroup, groupcastCmdUpdateGroupKey,
-		groupcastCmdConfigureAuxiliaryACL, groupcastCmdGroupcastTesting,
-	}
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (g *Groupcast) MatterGeneratedCommands() []datatype.CommandID {
-	return []datatype.CommandID{groupcastCmdLeaveGroupResponse}
-}
-
-// MatterEvents implements [contract.ClusterEventLister].
-func (g *Groupcast) MatterEvents() []datatype.EventID {
-	return []datatype.EventID{groupcastEventGroupcastTesting}
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// JoinGroup, LeaveGroup and UpdateGroupKey need Manage ("F M"),
+//
+// InvokePrivilege: JoinGroup, LeaveGroup and UpdateGroupKey need Manage ("F M"),
 // ConfigureAuxiliaryAcl and GroupcastTesting Administer ("F A").
-func (g *Groupcast) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	switch cmdID {
-	case groupcastCmdConfigureAuxiliaryACL, groupcastCmdGroupcastTesting:
-		return 5
-	default:
-		return 4
+func (g *Groupcast) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID: GroupcastClusterID,
+		Attributes: []datatype.AttributeID{
+			groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
+			groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
+		},
+		AcceptedCommands: []datatype.CommandID{
+			groupcastCmdJoinGroup, groupcastCmdLeaveGroup, groupcastCmdUpdateGroupKey,
+			groupcastCmdConfigureAuxiliaryACL, groupcastCmdGroupcastTesting,
+		},
+		GeneratedCommands: []datatype.CommandID{groupcastCmdLeaveGroupResponse},
+		Events:            []datatype.EventID{groupcastEventGroupcastTesting},
+		Reportable: []datatype.AttributeID{
+			groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
+			groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
+		},
+		InvokePrivilege: map[datatype.CommandID]uint8{
+			groupcastCmdJoinGroup:             contract.PrivilegeManage,
+			groupcastCmdLeaveGroup:            contract.PrivilegeManage,
+			groupcastCmdUpdateGroupKey:        contract.PrivilegeManage,
+			groupcastCmdConfigureAuxiliaryACL: contract.PrivilegeAdminister,
+			groupcastCmdGroupcastTesting:      contract.PrivilegeAdminister,
+		},
 	}
 }
 

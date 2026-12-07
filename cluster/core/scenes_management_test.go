@@ -21,7 +21,6 @@ import (
 // sceneOnOff is an OnOff server whose On/Off commands set its state.
 type sceneOnOff struct{ on bool }
 
-func (s *sceneOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
 func (s *sceneOnOff) MatterRead(a datatype.AttributeID) (any, bool) {
 	if a == 0 {
 		return s.on, true
@@ -32,9 +31,15 @@ func (s *sceneOnOff) MatterRead(a datatype.AttributeID) (any, bool) {
 func (s *sceneOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
 }
-func (s *sceneOnOff) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
 
-func (s *sceneOnOff) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *sceneOnOff) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x0006,
+		Attributes: []datatype.AttributeID{0},
+		Reportable: []datatype.AttributeID{0},
+	}
+}
 
 func (s *sceneOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ any) (any, error) {
 	s.on = cmd == 0x01
@@ -283,10 +288,10 @@ func TestScenesParityWithSchema(t *testing.T) {
 	if got, _ := s.MatterRead(0xFFFC); got != uint32(1) {
 		t.Fatalf("FeatureMap %v, want SceneNames (1)", got)
 	}
-	if got := s.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 5, 6, 0x40}) {
+	if got := s.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 5, 6, 0x40}) {
 		t.Errorf("AcceptedCommandList %v", got)
 	}
-	if got := s.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 6, 0x40}) {
+	if got := s.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 6, 0x40}) {
 		t.Errorf("GeneratedCommandList %v", got)
 	}
 }

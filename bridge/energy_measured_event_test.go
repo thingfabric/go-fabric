@@ -126,13 +126,13 @@ func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 		for _, e := range b.Topology().Bridged() {
 			ep = e.ID
 		}
-		var lister contract.ClusterEventLister
+		var listed []datatype.EventID
 		for _, srv := range endpoint.ClusterServers(b.Topology().FindByID(ep)) {
-			if srv.MatterClusterID() == electricalenergymeasurement.ClusterID {
-				lister, _ = srv.(contract.ClusterEventLister)
+			if srv.MatterDescribe().ID == electricalenergymeasurement.ClusterID {
+				listed = srv.MatterDescribe().Events
 			}
 		}
-		if lister == nil || !slices.Contains(lister.MatterEvents(), electricalenergymeasurement.EventCumulativeEnergyMeasured) {
+		if !slices.Contains(listed, electricalenergymeasurement.EventCumulativeEnergyMeasured) {
 			t.Fatal("the ElectricalEnergyMeasurement server does not list CumulativeEnergyMeasured")
 		}
 		events := func() int { return len(b.EventLog().Query(ep, electricalenergymeasurement.ClusterID, 0x00, 0)) }

@@ -269,7 +269,6 @@ func (b *Binding) OnAttributeChange(fn func(contract.Change)) (unsubscribe func(
 // attribute-lister and the fabric-scoped-reader capabilities.
 var (
 	_ contract.ClusterServer           = (*Binding)(nil)
-	_ contract.ClusterAttributeLister  = (*Binding)(nil)
 	_ contract.FabricScopedReader      = (*Binding)(nil)
 	_ contract.EventReceiver           = (*Binding)(nil)
 	_ contract.AttributeChangeNotifier = (*Binding)(nil)
@@ -279,9 +278,6 @@ var (
 	_ specserver.EventEmitting         = (*Binding)(nil)
 	_ specserver.BeforeWriteSetter     = (*Binding)(nil)
 )
-
-// MatterClusterID implements [contract.ClusterServer].
-func (b *Binding) MatterClusterID() datatype.ClusterID { return bindingClusterID }
 
 // MatterRead returns the bindings list under a copy: every fabric's
 // entries, as a read without a request behind it sees them.
@@ -869,17 +865,14 @@ func (b *Binding) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ an
 	return nil, im.UnsupportedCommandf("core: Binding has no commands (got 0x%02X)", cmdID)
 }
 
-// MatterReportable lists the subscribe-able attributes.
-func (b *Binding) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{bindingAttrBinding}
-}
-
-// MatterAttributes lists every Binding (0x001E) attribute the server
-// implements via MatterRead. Apple Home's HAP service rebuild reads
-// the full attribute set; without this the dispatcher falls back to
-// MatterReportable's single attribute.
-func (b *Binding) MatterAttributes() []datatype.AttributeID {
-	return bindingInst.MatterAttributes()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the subscribe-able attributes.
+func (b *Binding) MatterDescribe() contract.ClusterDescription {
+	d := bindingInst.MatterDescribe()
+	d.ID = bindingClusterID
+	d.Reportable = []datatype.AttributeID{bindingAttrBinding}
+	return d
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

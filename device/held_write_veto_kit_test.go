@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
@@ -55,12 +54,11 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 		built++
 		for _, srv := range dev.Servers() {
 			setter, ok := srv.(specserver.BeforeWriteSetter)
-			def := spec.Lookup(srv.MatterClusterID())
-			lister, lists := srv.(contract.ClusterAttributeLister)
-			if !ok || def == nil || !lists {
+			def := spec.Lookup(srv.MatterDescribe().ID)
+			if !ok || def == nil {
 				continue
 			}
-			for _, id := range lister.MatterAttributes() {
+			for _, id := range srv.MatterDescribe().Attributes {
 				a := def.Attribute(id)
 				if a == nil || !a.Writable() || a.Access.Fabric == "F" {
 					continue

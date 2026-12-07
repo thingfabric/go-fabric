@@ -81,7 +81,7 @@ func TestStoredOverlongUserLabelStartsShortened(t *testing.T) {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterClusterID() != userlabeldef.ClusterID {
+			if srv.MatterDescribe().ID != userlabeldef.ClusterID {
 				continue
 			}
 			v, _ := srv.MatterRead(userlabeldef.AttrLabelList)

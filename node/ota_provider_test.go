@@ -48,7 +48,7 @@ func providerEndpoint(t *testing.T, n *node.Node) *endpoint.Endpoint {
 	t.Helper()
 	for _, ep := range n.Bridge().Topology().Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterClusterID() == provdef.ClusterID {
+			if srv.MatterDescribe().ID == provdef.ClusterID {
 				return ep
 			}
 		}

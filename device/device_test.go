@@ -29,8 +29,6 @@ type hostServer struct {
 	changed func()
 }
 
-func (h *hostServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(h.id) }
-
 func (*hostServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
 func (*hostServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -41,7 +39,13 @@ func (*hostServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, 
 	return nil, nil
 }
 
-func (*hostServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0, 1} }
+// MatterDescribe implements [contract.ClusterServer].
+func (h *hostServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(h.id),
+		Reportable: []datatype.AttributeID{0, 1},
+	}
+}
 
 func (h *hostServer) OnMatterValueChanged(cb func()) func() {
 	h.changed = cb
@@ -117,7 +121,7 @@ func TestWithServerReplacesTheDefault(t *testing.T) {
 func serverIDs(servers []contract.ClusterServer) []datatype.ClusterID {
 	out := make([]datatype.ClusterID, 0, len(servers))
 	for _, s := range servers {
-		out = append(out, s.MatterClusterID())
+		out = append(out, s.MatterDescribe().ID)
 	}
 	return out
 }
@@ -189,7 +193,7 @@ func TestOptionalClusterWithItsAlterations(t *testing.T) {
 		levelcontroldef.AttrMinLevel: uint8(1),
 		levelcontroldef.AttrMaxLevel: uint8(254),
 	} {
-		if !slices.Contains(lc.Underlying().(contract.ClusterAttributeLister).MatterAttributes(), attr) {
+		if !slices.Contains(lc.Underlying().MatterDescribe().Attributes, attr) {
 			t.Errorf("attribute 0x%04X not served", attr)
 		}
 		if v, _ := lc.Underlying().MatterRead(attr); v != want {
@@ -467,7 +471,7 @@ func descriptorClientList(t *testing.T, topo *endpoint.Topology, d *Device) []da
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterClusterID() == 0x001D {
+			if srv.MatterDescribe().ID == 0x001D {
 				v, _ := srv.MatterRead(0x0002)
 				l, ok := v.([]datatype.ClusterID)
 				if !ok {

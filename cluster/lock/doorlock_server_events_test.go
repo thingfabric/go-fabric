@@ -335,29 +335,29 @@ func TestDoorLockServer_EmitLockOperation_NoEmitterWired(t *testing.T) {
 }
 
 // TestDoorLockServer_MatterEvents_AdvertisesThreeEvents verifies that
-// MatterEvents() returns exactly the three conformance-M DoorLock
+// The description's Events() returns exactly the three conformance-M DoorLock
 // event IDs (DoorLockAlarm 0x00, LockOperation 0x02,
 // LockOperationError 0x03).
 func TestDoorLockServer_MatterEvents_AdvertisesThreeEvents(t *testing.T) {
 	t.Parallel()
 	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: &eventTestSource{observed: true}})
 
-	got := srv.MatterEvents()
+	got := srv.MatterDescribe().Events
 	want := map[uint32]bool{
 		uint32(lockdef.EventDoorLockAlarm):      true,
 		uint32(lockdef.EventLockOperation):      true,
 		uint32(lockdef.EventLockOperationError): true,
 	}
 	if len(got) != len(want) {
-		t.Fatalf("MatterEvents() = %v (len %d), want %d distinct ids", got, len(got), len(want))
+		t.Fatalf("description Events = %v (len %d), want %d distinct ids", got, len(got), len(want))
 	}
 	for _, id := range got {
 		if !want[uint32(id)] {
-			t.Errorf("MatterEvents() contains unexpected id 0x%02X", id)
+			t.Errorf("description Events contains unexpected id 0x%02X", id)
 		}
 		delete(want, uint32(id))
 	}
 	if len(want) != 0 {
-		t.Errorf("MatterEvents() missing ids: %v", want)
+		t.Errorf("description Events missing ids: %v", want)
 	}
 }

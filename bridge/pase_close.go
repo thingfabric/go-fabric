@@ -98,7 +98,7 @@ func (b *Bridge) trackFailSafeAttempt(_ context.Context, started bool) {
 func rootGeneralCommissioning(servers []contract.ClusterServer) ([]contract.GeneralCommissioningServer, error) {
 	var out []contract.GeneralCommissioningServer
 	for _, s := range servers {
-		if s.MatterClusterID() != generalCommissioningClusterID {
+		if s.MatterDescribe().ID != generalCommissioningClusterID {
 			continue
 		}
 		gc, ok := s.(contract.GeneralCommissioningServer)
@@ -157,7 +157,7 @@ func rootAdminEntryLink(servers []contract.ClusterServer) (connect func(), err e
 	var source contract.ClusterServer
 	var reporter contract.ClusterServer
 	for _, s := range servers {
-		switch s.MatterClusterID() {
+		switch s.MatterDescribe().ID {
 		case opcredsdef.ClusterID:
 			source = s
 		case acdef.ClusterID:

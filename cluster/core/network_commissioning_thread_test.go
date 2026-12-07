@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
@@ -164,16 +165,16 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	if len(nets) != 1 || !bytes.Equal(nets[0].NetworkId, threadExtPANID) || !nets[0].Connected {
 		t.Errorf("Networks = %+v", nets)
 	}
-	if !slices.Contains(n.MatterAttributes(), netcommdef.AttrThreadVersion) || slices.Contains(n.MatterAttributes(), netcommdef.AttrSupportedWiFiBands) {
-		t.Errorf("attribute list %v", n.MatterAttributes())
+	if !slices.Contains(n.MatterDescribe().Attributes, netcommdef.AttrThreadVersion) || slices.Contains(n.MatterDescribe().Attributes, netcommdef.AttrSupportedWiFiBands) {
+		t.Errorf("attribute list %v", n.MatterDescribe().Attributes)
 	}
 	if _, ok := n.MatterRead(0x7777); ok {
 		t.Error("an unknown attribute was served")
 	}
-	if n.MatterClusterID() != netcommClusterID || n.MatterDataVersion() == 0 || len(n.MatterReportable()) == 0 ||
-		len(n.MatterAcceptedCommands()) != 5 || len(n.MatterGeneratedCommands()) == 0 ||
-		n.MinInvokePrivilege(netcommdef.CmdConnectNetwork) == 0 || n.MinReadPrivilege(netcommAttrNetworks) == 0 ||
-		n.MinWritePrivilege(netcommAttrInterfaceEnabled) == 0 {
+	if n.MatterDescribe().ID != netcommClusterID || n.MatterDataVersion() == 0 || len(n.MatterDescribe().Reportable) == 0 ||
+		len(n.MatterDescribe().AcceptedCommands) != 5 || len(n.MatterDescribe().GeneratedCommands) == 0 ||
+		max(uint8(contract.PrivilegeOperate), n.MatterDescribe().InvokePrivilege[netcommdef.CmdConnectNetwork]) == 0 || max(uint8(contract.PrivilegeView), n.MatterDescribe().ReadPrivilege[netcommAttrNetworks]) == 0 ||
+		max(uint8(contract.PrivilegeOperate), n.MatterDescribe().WritePrivilege[netcommAttrInterfaceEnabled]) == 0 {
 		t.Error("the plumbing does not answer")
 	}
 	if _, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{}); err == nil {

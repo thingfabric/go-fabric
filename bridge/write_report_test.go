@@ -10,6 +10,7 @@ import (
 	"time"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	core "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -238,8 +239,6 @@ type siblingMovingOnOff struct {
 	offWaitTime uint16
 }
 
-func (*siblingMovingOnOff) MatterClusterID() datatype.ClusterID { return onoffdef.ClusterID }
-
 func (s *siblingMovingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -272,8 +271,11 @@ func (*siblingMovingOnOff) MatterInvoke(context.Context, datatype.CommandID, any
 	return nil, nil
 }
 
-func (*siblingMovingOnOff) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{onoffdef.AttrOnOff, onoffdef.AttrOnTime, onoffdef.AttrOffWaitTime}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *siblingMovingOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(onoffdef.ClusterID, []datatype.AttributeID{onoffdef.AttrOnOff, onoffdef.AttrOnTime, onoffdef.AttrOffWaitTime}...)
+	d.Reportable = []datatype.AttributeID{onoffdef.AttrOnOff, onoffdef.AttrOnTime, onoffdef.AttrOffWaitTime}
+	return d
 }
 
 // TestWriteReportsTheAttributesItsCommitNames: a write that leaves the
@@ -388,10 +390,6 @@ type rootNotifyingServer struct {
 
 const rootNotifyingCluster = uint32(0xFFF1FC03)
 
-func (*rootNotifyingServer) MatterClusterID() datatype.ClusterID {
-	return datatype.ClusterID(rootNotifyingCluster)
-}
-
 func (s *rootNotifyingServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID > 1 {
 		return nil, false
@@ -401,12 +399,12 @@ func (s *rootNotifyingServer) MatterRead(attrID datatype.AttributeID) (any, bool
 	return s.vals[attrID], true
 }
 
-func (*rootNotifyingServer) MatterAttributes() []datatype.AttributeID {
-	return []datatype.AttributeID{0, 1}
-}
-
-func (*rootNotifyingServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{0, 1}
+// MatterDescribe implements [contract.ClusterServer].
+func (r *rootNotifyingServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(rootNotifyingCluster))
+	d.Attributes = []datatype.AttributeID{0, 1}
+	d.Reportable = []datatype.AttributeID{0, 1}
+	return d
 }
 
 func (s *rootNotifyingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -34,8 +35,8 @@ func newOpcreds(t *testing.T) *core.OperationalCredentials {
 func TestOpcreds_ClusterID(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	if got := oc.MatterClusterID(); got != 0x003E {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x003E", got)
+	if got := oc.MatterDescribe().ID; got != 0x003E {
+		t.Fatalf("description ID = 0x%04X, want 0x003E", got)
 	}
 }
 
@@ -60,7 +61,7 @@ func TestOpcreds_ClusterRevision(t *testing.T) {
 func TestOpcreds_MinReadPrivilege_NOCsRequiresAdminister(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	if got := oc.MinReadPrivilege(0x0000); got != 5 {
+	if got := max(uint8(contract.PrivilegeView), oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
 		t.Fatalf("MinReadPrivilege(NOCs) = %d, want 5 (Administer)", got)
 	}
 }
@@ -72,7 +73,7 @@ func TestOpcreds_MinReadPrivilege_OtherAttributesAreView(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	for _, attrID := range []uint32{0x0001, 0x0002, 0x0004} {
-		if got := oc.MinReadPrivilege(datatype.AttributeID(attrID)); got != 1 {
+		if got := max(uint8(contract.PrivilegeView), oc.MatterDescribe().ReadPrivilege[datatype.AttributeID(attrID)]); got != 1 {
 			t.Errorf("MinReadPrivilege(0x%04X) = %d, want 1 (View)", attrID, got)
 		}
 	}
@@ -85,10 +86,10 @@ func TestOpcreds_MinReadPrivilege_OtherAttributesAreView(t *testing.T) {
 func TestOpcreds_MinReadPrivilege_NilReceiver(t *testing.T) {
 	t.Parallel()
 	var oc *core.OperationalCredentials
-	if got := oc.MinReadPrivilege(0x0000); got != 5 {
+	if got := max(uint8(contract.PrivilegeView), oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
 		t.Fatalf("MinReadPrivilege(NOCs) on nil receiver = %d, want 5", got)
 	}
-	if got := oc.MinReadPrivilege(0x0001); got != 1 {
+	if got := max(uint8(contract.PrivilegeView), oc.MatterDescribe().ReadPrivilege[0x0001]); got != 1 {
 		t.Fatalf("MinReadPrivilege(Fabrics) on nil receiver = %d, want 1", got)
 	}
 }
@@ -978,13 +979,13 @@ func TestOpcreds_GlobalAttributes_Served(t *testing.T) {
 	}
 }
 
-// TestOpcreds_MatterAttributes_IncludesGlobals verifies that MatterAttributes()
+// TestOpcreds_MatterAttributes_IncludesGlobals verifies that the description's Attributes()
 // includes all four global attributes so they are included in wildcard subscribe
 // enumerations.
 func TestOpcreds_MatterAttributes_IncludesGlobals(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	attrs := oc.MatterAttributes()
+	attrs := oc.MatterDescribe().Attributes
 	wantIDs := []uint32{0xFFF8, 0xFFF9, 0xFFFB}
 	attrSet := make(map[uint32]bool, len(attrs))
 	for _, a := range attrs {
@@ -992,7 +993,7 @@ func TestOpcreds_MatterAttributes_IncludesGlobals(t *testing.T) {
 	}
 	for _, id := range wantIDs {
 		if !attrSet[id] {
-			t.Errorf("MatterAttributes missing 0x%04X ", id)
+			t.Errorf("description Attributes missing 0x%04X ", id)
 		}
 	}
 }
@@ -1128,26 +1129,26 @@ func TestOpcreds_MatterDataVersion(t *testing.T) {
 	_ = v
 }
 
-// TestOpcreds_MatterReportable verifies MatterReportable returns a non-empty
+// TestOpcreds_MatterReportable verifies the description's Reportable returns a non-empty
 // slice of attribute IDs that includes Fabrics and CommissionedFabrics.
 func TestOpcreds_MatterReportable(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	attrs := oc.MatterReportable()
+	attrs := oc.MatterDescribe().Reportable
 	if len(attrs) == 0 {
-		t.Fatal("MatterReportable() returned empty slice")
+		t.Fatal("description Reportable returned empty slice")
 	}
 }
 
-// TestOpcreds_MatterAcceptedCommands verifies that MatterAcceptedCommands
+// TestOpcreds_MatterAcceptedCommands verifies that the description's AcceptedCommands
 // returns the expected set of command IDs (at minimum AttestationRequest=0x00
 // and AddNOC=0x06).
 func TestOpcreds_MatterAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	cmds := oc.MatterAcceptedCommands()
+	cmds := oc.MatterDescribe().AcceptedCommands
 	if len(cmds) == 0 {
-		t.Fatal("MatterAcceptedCommands() returned empty slice")
+		t.Fatal("description AcceptedCommands returned empty slice")
 	}
 	// Spot-check two well-known IDs.
 	var hasAttest, hasAddNOC bool
@@ -1160,21 +1161,21 @@ func TestOpcreds_MatterAcceptedCommands(t *testing.T) {
 		}
 	}
 	if !hasAttest {
-		t.Error("MatterAcceptedCommands missing AttestationRequest (0x00)")
+		t.Error("description AcceptedCommands missing AttestationRequest (0x00)")
 	}
 	if !hasAddNOC {
-		t.Error("MatterAcceptedCommands missing AddNOC (0x06)")
+		t.Error("description AcceptedCommands missing AddNOC (0x06)")
 	}
 }
 
-// TestOpcreds_MatterGeneratedCommands verifies MatterGeneratedCommands
+// TestOpcreds_MatterGeneratedCommands verifies the description's GeneratedCommands
 // returns non-empty (must include at least AttestationResponse=0x01).
 func TestOpcreds_MatterGeneratedCommands(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	cmds := oc.MatterGeneratedCommands()
+	cmds := oc.MatterDescribe().GeneratedCommands
 	if len(cmds) == 0 {
-		t.Fatal("MatterGeneratedCommands() returned empty slice")
+		t.Fatal("description GeneratedCommands returned empty slice")
 	}
 	// Must include AttestationResponse=0x01.
 	var hasAttestation bool
@@ -1184,7 +1185,7 @@ func TestOpcreds_MatterGeneratedCommands(t *testing.T) {
 		}
 	}
 	if !hasAttestation {
-		t.Error("MatterGeneratedCommands missing AttestationResponse (0x01)")
+		t.Error("description GeneratedCommands missing AttestationResponse (0x01)")
 	}
 }
 
@@ -1250,16 +1251,16 @@ func TestOpcreds_VidVerificationCommandsInAcceptedList(t *testing.T) {
 		t.Error("GeneratedCommandList missing SignVidVerificationResponse (0x0E)")
 	}
 
-	// MatterAcceptedCommands and MatterGeneratedCommands must match.
+	// The description's AcceptedCommands and the description's GeneratedCommands must match.
 	for id, name := range wantAccepted {
-		found := slices.Contains(oc.MatterAcceptedCommands(), id)
+		found := slices.Contains(oc.MatterDescribe().AcceptedCommands, id)
 		if !found {
-			t.Errorf("MatterAcceptedCommands missing %s (0x%02X)", name, id)
+			t.Errorf("description AcceptedCommands missing %s (0x%02X)", name, id)
 		}
 	}
-	foundGen := slices.Contains(oc.MatterGeneratedCommands(), 0x0E)
+	foundGen := slices.Contains(oc.MatterDescribe().GeneratedCommands, 0x0E)
 	if !foundGen {
-		t.Error("MatterGeneratedCommands missing SignVidVerificationResponse (0x0E)")
+		t.Error("description GeneratedCommands missing SignVidVerificationResponse (0x0E)")
 	}
 }
 

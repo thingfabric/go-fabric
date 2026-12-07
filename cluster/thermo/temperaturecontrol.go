@@ -120,14 +120,9 @@ type TemperatureControlServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*TemperatureControlServer)(nil)
-	_ contract.ClusterDataVersion             = (*TemperatureControlServer)(nil)
-	_ contract.ClusterAttributeLister         = (*TemperatureControlServer)(nil)
-	_ contract.ClusterCommandLister           = (*TemperatureControlServer)(nil)
-	_ contract.ClusterEventLister             = (*TemperatureControlServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*TemperatureControlServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*TemperatureControlServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*TemperatureControlServer)(nil)
+	_ contract.ClusterServer           = (*TemperatureControlServer)(nil)
+	_ contract.ClusterDataVersion      = (*TemperatureControlServer)(nil)
+	_ contract.AttributeChangeNotifier = (*TemperatureControlServer)(nil)
 )
 
 // NewTemperatureControl builds a TemperatureControl server.

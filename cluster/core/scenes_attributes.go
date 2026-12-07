@@ -57,14 +57,14 @@ func (s *ScenesManagement) endpointSceneAttributes() map[datatype.ClusterID][]sc
 		return out
 	}
 	for _, srv := range s.cfg.Siblings() {
-		attrs, ok := sceneableAttributes[srv.MatterClusterID()]
+		attrs, ok := sceneableAttributes[srv.MatterDescribe().ID]
 		if !ok {
 			continue
 		}
 		listed := listedAttributes(srv)
 		for _, a := range attrs {
 			if listed[a.id] {
-				out[srv.MatterClusterID()] = append(out[srv.MatterClusterID()], a)
+				out[srv.MatterDescribe().ID] = append(out[srv.MatterDescribe().ID], a)
 			}
 		}
 	}
@@ -73,13 +73,7 @@ func (s *ScenesManagement) endpointSceneAttributes() map[datatype.ClusterID][]sc
 
 func listedAttributes(srv contract.ClusterServer) map[datatype.AttributeID]bool {
 	out := map[datatype.AttributeID]bool{}
-	var ids []datatype.AttributeID
-	if l, ok := srv.(contract.ClusterAttributeLister); ok {
-		ids = l.MatterAttributes()
-	} else {
-		ids = srv.MatterReportable()
-	}
-	for _, id := range ids {
+	for _, id := range srv.MatterDescribe().Attributes {
 		out[id] = true
 	}
 	return out
@@ -212,11 +206,11 @@ func (s *ScenesManagement) captureValues() []SceneClusterValues {
 	known := s.endpointSceneAttributes()
 	var out []SceneClusterValues
 	for _, srv := range s.cfg.Siblings() {
-		attrs := known[srv.MatterClusterID()]
+		attrs := known[srv.MatterDescribe().ID]
 		if len(attrs) == 0 {
 			continue
 		}
-		cv := SceneClusterValues{ClusterID: srv.MatterClusterID()}
+		cv := SceneClusterValues{ClusterID: srv.MatterDescribe().ID}
 		for _, a := range attrs {
 			raw, ok := srv.MatterRead(a.id)
 			if !ok {
@@ -323,7 +317,7 @@ func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneCluste
 	}
 	servers := map[datatype.ClusterID]contract.ClusterServer{}
 	for _, srv := range s.cfg.Siblings() {
-		servers[srv.MatterClusterID()] = srv
+		servers[srv.MatterDescribe().ID] = srv
 	}
 	tenths := uint16(min(transitionMs/100, 0xFFFE)) //nolint:gosec // clamped
 	get := func(cv SceneClusterValues, id datatype.AttributeID) (SceneAttributeValue, bool) {

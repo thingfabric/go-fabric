@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -143,10 +144,6 @@ type fakeMatterClusterServer struct {
 	id datatype.ClusterID
 }
 
-func (f *fakeMatterClusterServer) MatterClusterID() datatype.ClusterID {
-	return f.id
-}
-
 func (f *fakeMatterClusterServer) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
@@ -159,7 +156,11 @@ func (f *fakeMatterClusterServer) MatterInvoke(_ context.Context, _ datatype.Com
 	return nil, nil
 }
 
-func (f *fakeMatterClusterServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (f *fakeMatterClusterServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(f.id)
+	return d
+}
 
 // fakeDescriptor adds SetPartsListProvider to satisfy PartsListProviderSetter.
 type fakeDescriptor struct {

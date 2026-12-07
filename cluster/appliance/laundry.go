@@ -105,14 +105,12 @@ type DryerServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*WasherServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*WasherServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*WasherServer)(nil)
-	_ contract.ClusterDataVersion             = (*WasherServer)(nil)
-	_ contract.ClusterServer                  = (*DryerServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*DryerServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*DryerServer)(nil)
-	_ contract.ClusterDataVersion             = (*DryerServer)(nil)
+	_ contract.ClusterServer           = (*WasherServer)(nil)
+	_ contract.AttributeChangeNotifier = (*WasherServer)(nil)
+	_ contract.ClusterDataVersion      = (*WasherServer)(nil)
+	_ contract.ClusterServer           = (*DryerServer)(nil)
+	_ contract.AttributeChangeNotifier = (*DryerServer)(nil)
+	_ contract.ClusterDataVersion      = (*DryerServer)(nil)
 )
 
 // NewLaundryWasherControls builds a LaundryWasherControls server.

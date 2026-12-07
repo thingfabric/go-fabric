@@ -115,8 +115,8 @@ func newMediaServers(t *testing.T) mediaServers {
 func wantServers(t *testing.T, d *Device, servers ...contract.ClusterServer) {
 	t.Helper()
 	for _, srv := range servers {
-		if got := d.Server(srv.MatterClusterID()); got != srv {
-			t.Errorf("cluster 0x%04X: %T, want the media server %T", srv.MatterClusterID(), got, srv)
+		if got := d.Server(srv.MatterDescribe().ID); got != srv {
+			t.Errorf("cluster 0x%04X: %T, want the media server %T", srv.MatterDescribe().ID, got, srv)
 		}
 	}
 }

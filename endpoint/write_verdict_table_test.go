@@ -267,7 +267,7 @@ func TestKitWriteVerdictParity(t *testing.T) {
 			}
 			d := NewTopologyDispatcher(&Topology{Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000})
 			d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}})
-			path := concreteAttrPath(datatype.EndpointNumber(ep), srv.MatterClusterID(), c.attr)
+			path := concreteAttrPath(datatype.EndpointNumber(ep), srv.MatterDescribe().ID, c.attr)
 			for i, want := range []bool{true, false} {
 				before, ok := d.CurrentDataVersion(context.Background(), datatype.EndpointNumber(ep), path.Cluster)
 				if !ok {

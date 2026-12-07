@@ -336,10 +336,9 @@ func (i *Identify) endRun() (ended bool) {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer        = (*Identify)(nil)
-	_ contract.ClusterDataVersion   = (*Identify)(nil)
-	_ contract.ClusterCommandLister = (*Identify)(nil)
-	_ contract.ClusterQuiescer      = (*Identify)(nil)
+	_ contract.ClusterServer      = (*Identify)(nil)
+	_ contract.ClusterDataVersion = (*Identify)(nil)
+	_ contract.ClusterQuiescer    = (*Identify)(nil)
 
 	_ contract.AttributeChangeNotifier = (*Identify)(nil)
 )
@@ -363,9 +362,6 @@ func (i *Identify) attributeChanges() *cluster.AttributeChanges {
 	i.changes.CompareAndSwap(nil, &cluster.AttributeChanges{})
 	return i.changes.Load()
 }
-
-// MatterClusterID implements [contract.ClusterServer].
-func (i *Identify) MatterClusterID() datatype.ClusterID { return identifyClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped after every
@@ -505,32 +501,22 @@ func (i *Identify) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 	return nil, im.UnsupportedCommandf("core: Identify command 0x%02X not supported", cmdID)
 }
 
-// MatterReportable returns the attributes that change over the
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's GeneratedCommands returns nil; Identify commands carry no
+// response payload (the definition generates none).
+//
+// The description's Reportable returns the attributes that change over the
 // subscription's lifetime. IdentifyTime ticks down once per second
 // while a software-driven identify is in progress; clients subscribe
 // to it to render the remaining-time indicator.
-func (i *Identify) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{identifyAttrTime}
+func (i *Identify) MatterDescribe() contract.ClusterDescription {
+	d := identifyInst.MatterDescribe()
+	d.ID = identifyClusterID
+	d.GeneratedCommands = nil
+	d.Reportable = []datatype.AttributeID{identifyAttrTime}
+	return d
 }
-
-// MatterAttributes implements
-// [contract.ClusterAttributeLister] so wildcard subscribe /
-// read enumerates the full Identify surface.
-func (i *Identify) MatterAttributes() []datatype.AttributeID { return identifyInst.MatterAttributes() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-// Returns the command IDs handled by MatterInvoke so the dispatcher
-// populates AcceptedCommandList (0xFFF9) correctly. TriggerEffect (0x40)
-// is optional per spec but accepted as a visual no-op; including it here
-// prevents strict commissioners from flagging an AcceptedCommandList
-// mismatch against the Identify element.ts command table.
-func (i *Identify) MatterAcceptedCommands() []datatype.CommandID {
-	return identifyInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands returns nil; Identify commands carry no
-// response payload (the definition generates none).
-func (i *Identify) MatterGeneratedCommands() []datatype.CommandID { return nil }
 
 // maybeStartCountdown starts a background goroutine that decrements
 // IdentifyTime once per second per Matter §1.2.5.1, if one is not

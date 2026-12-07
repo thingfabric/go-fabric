@@ -13,6 +13,7 @@ import (
 	"time"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	"thingfabric.dev/go-fabric/bridge"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -26,7 +27,6 @@ import (
 // singletonServer is a BasicInformation-id server: a RootNode singleton.
 type singletonServer struct{}
 
-func (singletonServer) MatterClusterID() datatype.ClusterID         { return 0x0028 }
 func (singletonServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
 func (singletonServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -37,7 +37,11 @@ func (singletonServer) MatterInvoke(context.Context, datatype.CommandID, any) (a
 	return nil, nil
 }
 
-func (singletonServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s singletonServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0028)
+	return d
+}
 
 func stopBridge(t *testing.T, b *bridge.Bridge) {
 	t.Helper()

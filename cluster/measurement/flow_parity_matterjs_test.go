@@ -96,8 +96,8 @@ func TestParityMatterJS_FlowMeasurementSurface(t *testing.T) {
 		want = append(want, datatype.AttributeID(a.ID))
 	}
 	slices.Sort(want)
-	if got := srv.MatterAttributes(); !slices.Equal(got, want) {
-		t.Errorf("MatterAttributes = %v, want %v (matter.js)", got, want)
+	if got := srv.MatterDescribe().Attributes; !slices.Equal(got, want) {
+		t.Errorf("description Attributes = %v, want %v (matter.js)", got, want)
 	}
 	if len(js.Commands) != 0 || len(js.Events) != 0 {
 		t.Errorf("matter.js FlowMeasurement has %d commands / %d events; the server serves none", len(js.Commands), len(js.Events))

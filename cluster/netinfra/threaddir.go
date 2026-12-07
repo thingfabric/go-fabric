@@ -187,13 +187,9 @@ type ThreadDirectoryServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*ThreadDirectoryServer)(nil)
-	_ contract.ClusterDataVersion             = (*ThreadDirectoryServer)(nil)
-	_ contract.ClusterAttributeLister         = (*ThreadDirectoryServer)(nil)
-	_ contract.ClusterCommandLister           = (*ThreadDirectoryServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*ThreadDirectoryServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*ThreadDirectoryServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*ThreadDirectoryServer)(nil)
+	_ contract.ClusterServer           = (*ThreadDirectoryServer)(nil)
+	_ contract.ClusterDataVersion      = (*ThreadDirectoryServer)(nil)
+	_ contract.AttributeChangeNotifier = (*ThreadDirectoryServer)(nil)
 )
 
 // NewThreadDirectory builds a ThreadNetworkDirectory server over the
@@ -675,14 +671,10 @@ func (s *ThreadDirectoryServer) MatterInvoke(ctx context.Context, cmdID datatype
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *ThreadDirectoryServer) MatterAcceptedCommands() []datatype.CommandID {
-	return s.srv.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *ThreadDirectoryServer) MatterGeneratedCommands() []datatype.CommandID {
-	return s.srv.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (s *ThreadDirectoryServer) MatterDescribe() contract.ClusterDescription {
+	d := s.srv.MatterDescribe()
+	return d
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

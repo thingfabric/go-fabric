@@ -29,15 +29,22 @@ type storingServer struct {
 	written []uint32
 }
 
-func (s *storingServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 func (s *storingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	if !slices.Contains(s.attrs, attr) {
 		return nil, false
 	}
 	return uint8(0), true
 }
-func (s *storingServer) MatterReportable() []datatype.AttributeID { return s.attrs }
-func (s *storingServer) MatterAttributes() []datatype.AttributeID { return s.attrs }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *storingServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Attributes: s.attrs,
+		Reportable: s.attrs,
+	}
+}
+
 func (s *storingServer) MatterDataVersion() datatype.DataVersion {
 	return datatype.DataVersion(s.version)
 }
@@ -52,9 +59,8 @@ func (s *storingServer) MatterInvoke(context.Context, datatype.CommandID, any) (
 }
 
 var (
-	_ contract.ClusterServer          = (*storingServer)(nil)
-	_ contract.ClusterAttributeLister = (*storingServer)(nil)
-	_ contract.ClusterDataVersion     = (*storingServer)(nil)
+	_ contract.ClusterServer      = (*storingServer)(nil)
+	_ contract.ClusterDataVersion = (*storingServer)(nil)
 )
 
 // readOnlyRig mounts one storingServer on the root endpoint and a second

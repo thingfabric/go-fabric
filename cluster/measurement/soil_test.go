@@ -58,8 +58,8 @@ func TestSoilMeasurementReadsLimitsAsGiven(t *testing.T) {
 	if _, err := soildef.Definition.Attribute(soildef.AttrSoilMoistureMeasurementLimits).Decode(spectest.Decode(t, spectest.Encode(t, got))); err != nil {
 		t.Errorf("limits do not decode: %v", err)
 	}
-	if srv.MatterClusterID() != 0x0430 {
-		t.Errorf("cluster id = 0x%04X", srv.MatterClusterID())
+	if srv.MatterDescribe().ID != 0x0430 {
+		t.Errorf("cluster id = 0x%04X", srv.MatterDescribe().ID)
 	}
 	if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != soildef.Revision {
 		t.Errorf("ClusterRevision = %v", rev)
@@ -121,10 +121,10 @@ func TestSoilMeasurementIsReadOnlyAndHasNoCommands(t *testing.T) {
 	if _, err := srv.MatterInvoke(context.Background(), 0, nil); !errors.Is(err, errNoCommands) {
 		t.Errorf("invoke = %v, want errNoCommands", err)
 	}
-	if got := srv.MatterReportable(); len(got) != 1 || got[0] != soildef.AttrSoilMoistureMeasuredValue {
+	if got := srv.MatterDescribe().Reportable; len(got) != 1 || got[0] != soildef.AttrSoilMoistureMeasuredValue {
 		t.Errorf("reportable = %v", got)
 	}
-	if got := srv.MatterAttributes(); len(got) != 2 {
+	if got := srv.MatterDescribe().Attributes; len(got) != 2 {
 		t.Errorf("attributes = %v", got)
 	}
 	if srv.MatterDataVersion() != srv.Current() {
@@ -141,7 +141,7 @@ func TestSoilMoistureMaterializes(t *testing.T) {
 		t.Fatal("no materialiser for MeasurementSoilMoisture")
 	}
 	got := m(&soilStub{limits: demoSoilLimits()}, contract.MeasurementContext{EndpointID: 3})
-	if len(got) != 1 || got[0].MatterClusterID() != soildef.ClusterID {
+	if len(got) != 1 || got[0].MatterDescribe().ID != soildef.ClusterID {
 		t.Errorf("materialised %v", got)
 	}
 	if got := m(stubFloatSrc(1), contract.MeasurementContext{}); got != nil {
@@ -175,12 +175,10 @@ func TestSoilMaterializedReadKeepsNoPreviousReading(t *testing.T) {
 	if v := read(kept); v != uint8(40) {
 		t.Errorf("out of limits through the kept instance: %v, want 40", v)
 	}
-	stateful, ok := kept.(contract.StatefulServer)
-	if !ok {
-		t.Fatal("SoilMeasurementServer does not opt into the endpoint's kept servers (contract.StatefulServer)")
+	if !kept.MatterDescribe().KeepInstance {
+		t.Fatal("SoilMeasurementServer does not opt into the endpoint's kept servers (ClusterDescription.KeepInstance)")
 	}
-	stateful.MatterKeepInstance() // the marker is a no-op: the reading stands
 	if v := read(kept); v != uint8(40) {
-		t.Errorf("after MatterKeepInstance: %v, want 40", v)
+		t.Errorf("after MatterDescribe: %v, want 40", v)
 	}
 }

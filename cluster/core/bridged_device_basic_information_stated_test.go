@@ -26,7 +26,7 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	attrs := b.MatterAttributes()
+	attrs := b.MatterDescribe().Attributes
 	for _, a := range []datatype.AttributeID{bdbidef.AttrSerialNumber, bdbidef.AttrNodeLabel} {
 		if slices.Contains(attrs, a) {
 			t.Errorf("attribute 0x%04X listed although the host stated none", a)
@@ -35,7 +35,7 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 			t.Errorf("attribute 0x%04X read although the host stated none", a)
 		}
 	}
-	if slices.Contains(b.MatterReportable(), bdbidef.AttrNodeLabel) {
+	if slices.Contains(b.MatterDescribe().Reportable, bdbidef.AttrNodeLabel) {
 		t.Error("NodeLabel reportable although not served")
 	}
 	_, err = b.MatterWrite(im.WithFabricFilter(context.Background(), false, 1), bdbidef.AttrNodeLabel, "kitchen")

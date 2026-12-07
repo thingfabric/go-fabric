@@ -180,7 +180,7 @@ func TestChipTimeSyncAttributeTest(t *testing.T) {
 	} {
 		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tc.features})
 		var got []datatype.AttributeID
-		for _, id := range srv.MatterAttributes() {
+		for _, id := range srv.MatterDescribe().Attributes {
 			if id < 0xF000 {
 				got = append(got, id)
 			}
@@ -204,7 +204,7 @@ func TestChipTimeSyncReadAttributeTest(t *testing.T) {
 		if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(f) {
 			t.Errorf("features 0x%X: FeatureMap %v", uint32(f), fm)
 		}
-		for _, id := range srv.MatterAttributes() {
+		for _, id := range srv.MatterDescribe().Attributes {
 			if _, ok := srv.MatterRead(id); !ok {
 				t.Errorf("features 0x%X: attribute 0x%04X does not read", uint32(f), id)
 			}

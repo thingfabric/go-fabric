@@ -67,8 +67,8 @@ func newAdmComm() *core.AdministratorCommissioning {
 func TestAdmComm_ClusterID(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	if got := ac.MatterClusterID(); got != admCommClusterID {
-		t.Errorf("MatterClusterID() = 0x%04X, want 0x%04X", got, admCommClusterID)
+	if got := ac.MatterDescribe().ID; got != admCommClusterID {
+		t.Errorf("description ID = 0x%04X, want 0x%04X", got, admCommClusterID)
 	}
 }
 
@@ -510,13 +510,13 @@ func TestAdmComm_PakeParameterError_ClusterStatus(t *testing.T) {
 func TestAdmComm_Reportable_ContainsRequiredAttributes(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	reportable := ac.MatterReportable()
+	reportable := ac.MatterDescribe().Reportable
 
 	want := []uint32{uint32(admCommAttrWindow), uint32(admCommAttrFabric), uint32(admCommAttrVendor)}
 	for _, id := range want {
 		found := slices.Contains(reportable, datatype.AttributeID(id))
 		if !found {
-			t.Errorf("MatterReportable() = %v; missing attr 0x%04X", reportable, id)
+			t.Errorf("description Reportable = %v; missing attr 0x%04X", reportable, id)
 		}
 	}
 }
@@ -584,28 +584,28 @@ func TestAdmComm_MatterAttributes_NonEmpty(t *testing.T) {
 	ctrl := &fakeWindowController{}
 	a := core.NewAdministratorCommissioning()
 	a.SetController(ctrl)
-	attrs := a.MatterAttributes()
+	attrs := a.MatterDescribe().Attributes
 	if len(attrs) == 0 {
-		t.Error("MatterAttributes: want non-empty")
+		t.Error("description Attributes: want non-empty")
 	}
 }
 
 func TestAdmComm_MatterAcceptedCommands_NonEmpty(t *testing.T) {
 	t.Parallel()
 	a := core.NewAdministratorCommissioning()
-	cmds := a.MatterAcceptedCommands()
+	cmds := a.MatterDescribe().AcceptedCommands
 	if len(cmds) == 0 {
-		t.Error("MatterAcceptedCommands: want non-empty")
+		t.Error("description AcceptedCommands: want non-empty")
 	}
 }
 
 func TestAdmComm_MatterGeneratedCommands_IsNilOrEmpty(t *testing.T) {
 	t.Parallel()
 	a := core.NewAdministratorCommissioning()
-	cmds := a.MatterGeneratedCommands()
+	cmds := a.MatterDescribe().GeneratedCommands
 	// AdministratorCommissioning has no generated response commands.
 	if len(cmds) != 0 {
-		t.Errorf("MatterGeneratedCommands: want empty, got %v", cmds)
+		t.Errorf("description GeneratedCommands: want empty, got %v", cmds)
 	}
 }
 

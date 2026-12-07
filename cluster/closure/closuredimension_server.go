@@ -171,14 +171,9 @@ type DimensionServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*DimensionServer)(nil)
-	_ contract.ClusterDataVersion             = (*DimensionServer)(nil)
-	_ contract.ClusterAttributeLister         = (*DimensionServer)(nil)
-	_ contract.ClusterCommandLister           = (*DimensionServer)(nil)
-	_ contract.ClusterEventLister             = (*DimensionServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*DimensionServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*DimensionServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*DimensionServer)(nil)
+	_ contract.ClusterServer           = (*DimensionServer)(nil)
+	_ contract.ClusterDataVersion      = (*DimensionServer)(nil)
+	_ contract.AttributeChangeNotifier = (*DimensionServer)(nil)
 )
 
 // NewDimension builds a ClosureDimension server.
@@ -391,17 +386,28 @@ func (s *DimensionServer) SetBeforeWrite(fn func(ctx context.Context, attrID dat
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *DimensionServer) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
-// MatterReportable lists the attributes whose change is reported at once:
+// The description's Reportable lists the attributes whose change is reported at once:
 // every served one but CurrentState, whose quality is Q and whose reports
 // follow chip's rules (see [DimensionServer.SetCurrentState]).
-func (s *DimensionServer) MatterReportable() []datatype.AttributeID {
+func (s *DimensionServer) describeReportable() []datatype.AttributeID {
 	out := make([]datatype.AttributeID, 0, 8)
-	for _, id := range s.MatterAttributes() {
+	for _, id := range s.Elements.MatterDescribe().Attributes {
 		if id != cd.AttrCurrentState {
 			out = append(out, id)
 		}
 	}
 	return out
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the attributes whose change is reported at once:
+// every served one but CurrentState, whose quality is Q and whose reports
+// follow chip's rules (see [DimensionServer.SetCurrentState]).
+func (s *DimensionServer) MatterDescribe() contract.ClusterDescription {
+	d := s.Elements.MatterDescribe()
+	d.Reportable = s.describeReportable()
+	return d
 }
 
 // MatterRead resolves an attribute.

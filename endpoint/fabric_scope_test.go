@@ -23,7 +23,6 @@ type scopeServer struct {
 	declared *contract.FabricScope
 }
 
-func (s scopeServer) MatterClusterID() datatype.ClusterID { return s.cluster }
 func (s scopeServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	if attr == s.attr {
 		return []uint8{}, true
@@ -39,16 +38,24 @@ func (scopeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, 
 	return nil, nil
 }
 
-func (scopeServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s scopeServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         s.cluster,
+		Attributes: []datatype.AttributeID{s.attr},
+	}
+}
 
-// declaringServer is a scopeServer that is a contract.FabricScopeDeclarer.
+// declaringServer is a scopeServer that is a contract.ClusterDescription.
 type declaringServer struct{ scopeServer }
 
-func (s declaringServer) MatterFabricScope(attr datatype.AttributeID) (contract.FabricScope, bool) {
-	if attr != s.attr || s.declared == nil {
-		return contract.FabricScope{}, false
+// MatterDescribe implements [contract.ClusterServer].
+func (s declaringServer) MatterDescribe() contract.ClusterDescription {
+	d := s.scopeServer.MatterDescribe()
+	if s.declared != nil {
+		d.FabricScopes = map[datatype.AttributeID]contract.FabricScope{s.attr: *s.declared}
 	}
-	return *s.declared, true
+	return d
 }
 
 // TestReadOneAttachesTheScopeOnARequest: a request's read of a
@@ -61,7 +68,7 @@ func TestReadOneAttachesTheScopeOnARequest(t *testing.T) {
 	t.Parallel()
 	request := im.WithFabricFilter(context.Background(), true, 3)
 	path := func(srv contract.ClusterServer, attr datatype.AttributeID) im.ConcreteAttributePath {
-		return im.ConcreteAttributePath{Endpoint: 1, Cluster: srv.MatterClusterID(), Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		return im.ConcreteAttributePath{Endpoint: 1, Cluster: srv.MatterDescribe().ID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
 	ep := &Endpoint{ID: 1}
 	vendor := contract.FabricScope{Sensitive: true, Fields: []uint32{4}}
@@ -127,14 +134,14 @@ func TestSpecInstanceDeclaresItsDefinitionsScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s, ok := inst.MatterFabricScope(0x0000); !ok || s.Sensitive || !slices.Equal(s.Fields, []uint32{1}) {
+	if s, ok := inst.MatterDescribe().FabricScopes[0x0000]; !ok || s.Sensitive || !slices.Equal(s.Fields, []uint32{1}) {
 		t.Errorf("Scoped: %+v %v", s, ok)
 	}
-	if s, ok := inst.MatterFabricScope(0x0001); !ok || !s.Sensitive || !slices.Equal(s.Fields, []uint32{1}) {
+	if s, ok := inst.MatterDescribe().FabricScopes[0x0001]; !ok || !s.Sensitive || !slices.Equal(s.Fields, []uint32{1}) {
 		t.Errorf("Sensitive: %+v %v", s, ok)
 	}
 	for _, attr := range []uint32{0x0002, 0x0009} {
-		if s, ok := inst.MatterFabricScope(datatype.AttributeID(attr)); ok {
+		if s, ok := inst.MatterDescribe().FabricScopes[datatype.AttributeID(attr)]; ok {
 			t.Errorf("0x%04X: declared %+v", attr, s)
 		}
 	}

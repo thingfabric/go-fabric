@@ -156,7 +156,6 @@ type hostTemperature struct {
 	value int16
 }
 
-func (*hostTemperature) MatterClusterID() datatype.ClusterID { return tempdef.ClusterID }
 func (s *hostTemperature) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != tempdef.AttrMeasuredValue {
 		return nil, false
@@ -174,8 +173,12 @@ func (*hostTemperature) MatterInvoke(context.Context, datatype.CommandID, any) (
 	return nil, nil
 }
 
-func (*hostTemperature) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{tempdef.AttrMeasuredValue}
+// MatterDescribe implements [contract.ClusterServer].
+func (h *hostTemperature) MatterDescribe() contract.ClusterDescription {
+	d := contract.ClusterDescription{}
+	d.ID = tempdef.ClusterID
+	d.Reportable = []datatype.AttributeID{tempdef.AttrMeasuredValue}
+	return d
 }
 
 // move changes MeasuredValue and notifies, as a host does.

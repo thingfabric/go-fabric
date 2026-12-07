@@ -322,7 +322,7 @@ func TestChipAvStreamAttributes(t *testing.T) { //nolint:funlen // one subtest p
 			uint32(csdef.AttrImageFlipVertical), uint32(csdef.AttrStatusLightEnabled), uint32(csdef.AttrStatusLightBrightness),
 		}
 		var got []uint32
-		for _, id := range a.MatterAttributes() {
+		for _, id := range a.MatterDescribe().Attributes {
 			if id < 0xFFF0 {
 				got = append(got, uint32(id))
 			}
@@ -340,7 +340,7 @@ func TestChipAvStreamAttributes(t *testing.T) { //nolint:funlen // one subtest p
 			csdef.CmdAudioStreamAllocate, csdef.CmdAudioStreamDeallocate, csdef.CmdSnapshotStreamAllocate,
 			csdef.CmdSnapshotStreamDeallocate, csdef.CmdSnapshotStreamModify, csdef.CmdSetStreamPriorities, csdef.CmdCaptureSnapshot,
 		}
-		got := slices.Clone(a.MatterAcceptedCommands())
+		got := slices.Clone(a.MatterDescribe().AcceptedCommands)
 		slices.Sort(got)
 		slices.Sort(want)
 		if !slices.Equal(got, want) {

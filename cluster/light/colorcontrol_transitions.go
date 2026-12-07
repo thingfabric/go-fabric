@@ -273,11 +273,11 @@ func (s *ColorControlServer) OnAttributeReport(cb func(change contract.Change)) 
 	return s.changes.OnAttributeReport(cb)
 }
 
-// MatterSelfReportedAttributes implements
-// [contract.SelfReportedAttributeLister]: every attribute the server
+// The description's SelfReported implements
+// [contract.ClusterDescription]: every attribute the server
 // changes is reported by the server — the "Q" ones, RemainingTime, the
 // colour modes where the server has more than one, and the colour loop's.
-func (s *ColorControlServer) MatterSelfReportedAttributes() []datatype.AttributeID {
+func (s *ColorControlServer) describeSelfReported() []datatype.AttributeID {
 	ids := append(slices.Clone(quietAttributes), ccdef.AttrRemainingTime)
 	modes := 0
 	for _, m := range []ccdef.EnhancedColorModeEnum{ColorModeHueSaturation, ColorModeXY, ColorModeColorTemperature, ColorModeEnhancedHueSaturation} {

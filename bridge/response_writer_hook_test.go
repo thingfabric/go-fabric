@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/tlv"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -24,15 +25,17 @@ type answering struct {
 	resp any
 }
 
-func (s answering) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
 func (answering) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
 func (answering) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
 }
 
-func (answering) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s answering) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id))
+	return d
+}
 
 func (s answering) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return s.resp, nil

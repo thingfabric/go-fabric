@@ -450,9 +450,6 @@ func NewWindowCoveringServer(cfg Config) *WindowCoveringServer {
 	return s
 }
 
-// MatterClusterID returns the WindowCovering cluster ID (0x0102).
-func (s *WindowCoveringServer) MatterClusterID() datatype.ClusterID { return wcdef.ClusterID }
-
 // MatterRead resolves the served WindowCovering attributes and the two
 // globals. The dispatcher synthesises only the list-valued globals; a
 // server that leaves FeatureMap and ClusterRevision to it answers
@@ -641,12 +638,6 @@ type maintenanceErr struct{}
 
 func (maintenanceErr) Error() string                   { return "cover: device is in maintenance mode" }
 func (maintenanceErr) MatterStatusCode() im.StatusCode { return im.StatusBusy }
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// Mode is "RW VM".
-func (s *WindowCoveringServer) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
-}
 
 // command is a validated movement command: the target of each served
 // axis it moves (nil = axis untouched), or a stop. For an axis that is not
@@ -1047,39 +1038,13 @@ func (s *WindowCoveringServer) tick(a *axis, m *movement) {
 	s.changes.NotifyFrom(contract.OriginCommand, changed...)
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// UpOrOpen, DownOrClose and StopMotion (conformance M), GoToLiftPercentage
-// ("LF & PA_LF, [LF]") and GoToTiltPercentage ("TL & PA_TL, [TL]") for
-// the served axes. Without the lister the
-// dispatcher synthesised an empty AcceptedCommandList — a covering that,
-// read by the book, accepts no command at all. Found by the chip-tool
-// data-model sweep.
-func (s *WindowCoveringServer) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]: every
-// command answers with a status only.
-func (s *WindowCoveringServer) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege].
-func (s *WindowCoveringServer) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return s.inst.MinInvokePrivilege(cmdID)
-}
-
-// MatterReportable lists the served attributes that move: all but the
-// fixed Type and EndProductType.
-func (s *WindowCoveringServer) MatterReportable() []datatype.AttributeID {
-	return s.inst.MatterReportable()
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister]: the
-// attributes the served features make mandatory and the optional ones
-// served.
-func (s *WindowCoveringServer) MatterAttributes() []datatype.AttributeID {
-	return s.inst.MatterAttributes()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns the WindowCovering cluster ID (0x0102).
+func (s *WindowCoveringServer) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = wcdef.ClusterID
+	return d
 }
 
 // liftPercent100ths and tiltPercent100ths read LiftPercent100thsValue /

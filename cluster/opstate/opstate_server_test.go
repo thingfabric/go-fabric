@@ -216,19 +216,19 @@ func ptr[T any](v T) *T { return &v }
 func TestAttributesListsAndGlobals(t *testing.T) {
 	t.Parallel()
 	srv := newWasher(t, &device{}, nil)
-	if got := srv.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 3, 4, 5}) {
+	if got := srv.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{0, 1, 3, 4, 5}) {
 		t.Errorf("AttributeList without CountdownTime = %v", got)
 	}
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3}) {
+	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3}) {
 		t.Errorf("AcceptedCommandList = %v", got)
 	}
-	if got := srv.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{4}) {
+	if got := srv.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{4}) {
 		t.Errorf("GeneratedCommandList = %v", got)
 	}
-	if got := srv.MatterEvents(); !slices.Equal(got, []datatype.EventID{0}) {
+	if got := srv.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0}) {
 		t.Errorf("EventList = %v", got)
 	}
-	if got := srv.MatterReportable(); slices.Contains(got, opdef.AttrCountdownTime) {
+	if got := srv.MatterDescribe().Reportable; slices.Contains(got, opdef.AttrCountdownTime) {
 		t.Errorf("CountdownTime is reportable: %v", got)
 	}
 	if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(0) {
@@ -267,22 +267,22 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := quiet.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 5}) {
+	if got := quiet.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 5}) {
 		t.Errorf("AttributeList with CountdownTime = %v", got)
 	}
-	if got := quiet.MatterAcceptedCommands(); len(got) != 0 {
+	if got := quiet.MatterDescribe().AcceptedCommands; len(got) != 0 {
 		t.Errorf("AcceptedCommandList = %v", got)
 	}
-	if got := quiet.MatterGeneratedCommands(); len(got) != 0 {
+	if got := quiet.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Errorf("GeneratedCommandList = %v", got)
 	}
-	if got := quiet.MatterEvents(); !slices.Equal(got, []datatype.EventID{0, 1}) {
+	if got := quiet.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0, 1}) {
 		t.Errorf("EventList for a LaundryWasher = %v", got)
 	}
 	if v, ok := quiet.MatterRead(opdef.AttrCountdownTime); !ok || v != nil {
 		t.Errorf("CountdownTime = %v, %v, want null", v, ok)
 	}
-	if quiet.MatterClusterID() != opdef.ClusterID || quiet.MatterDataVersion() == 0 {
+	if quiet.MatterDescribe().ID != opdef.ClusterID || quiet.MatterDataVersion() == 0 {
 		t.Error("cluster id or data version")
 	}
 }
@@ -370,13 +370,13 @@ func TestRvcCommandsFollowOperationalStateUtils(t *testing.T) {
 		}
 	}
 	srv := newRvc(t, &device{}, opstate.StateRunning)
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x00, 0x03, 0x80}) {
+	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0x00, 0x03, 0x80}) {
 		t.Errorf("RVC AcceptedCommandList = %v", got)
 	}
-	if got := srv.MatterEvents(); !slices.Equal(got, []datatype.EventID{0, 1}) {
+	if got := srv.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0, 1}) {
 		t.Errorf("RVC EventList = %v, want OperationCompletion mandatory", got)
 	}
-	if srv.MatterClusterID() != rvcdef.ClusterID {
+	if srv.MatterDescribe().ID != rvcdef.ClusterID {
 		t.Error("RVC cluster id")
 	}
 	if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != opstate.RvcRevision() {

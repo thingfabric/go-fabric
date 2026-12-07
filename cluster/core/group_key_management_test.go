@@ -34,8 +34,8 @@ func newGKM(t *testing.T) *core.GroupKeyManagement {
 func TestGKM_ClusterID(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	if got := gkm.MatterClusterID(); got != 0x003F {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x003F", got)
+	if got := gkm.MatterDescribe().ID; got != 0x003F {
+		t.Fatalf("description ID = 0x%04X, want 0x003F", got)
 	}
 }
 
@@ -834,28 +834,28 @@ func TestGroupKeyMgmt_MatterDataVersion(t *testing.T) {
 func TestGroupKeyMgmt_MatterReportable(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	list := gkm.MatterReportable()
+	list := gkm.MatterDescribe().Reportable
 	if !slices.Contains(list, datatype.AttributeID(0x0001)) {
-		t.Errorf("MatterReportable() = %v, missing GroupTable (0x0001)", list)
+		t.Errorf("description Reportable = %v, missing GroupTable (0x0001)", list)
 	}
 	// GroupKeyMap carries quality "N C" since cluster revision 4 (Matter
 	// 1.6.1): changesOmitted, so matter.js never reports its changes.
 	if slices.Contains(list, datatype.AttributeID(0x0000)) {
-		t.Errorf("MatterReportable() = %v, lists GroupKeyMap (0x0000), a changesOmitted attribute", list)
+		t.Errorf("description Reportable = %v, lists GroupKeyMap (0x0000), a changesOmitted attribute", list)
 	}
 }
 
 func TestGroupKeyMgmt_MatterAttributes(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	list := gkm.MatterAttributes()
+	list := gkm.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X", want)
+			t.Errorf("description Attributes missing attr 0x%04X", want)
 		}
 	}
 }
@@ -863,18 +863,18 @@ func TestGroupKeyMgmt_MatterAttributes(t *testing.T) {
 func TestGroupKeyMgmt_MatterAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	list := gkm.MatterAcceptedCommands()
+	list := gkm.MatterDescribe().AcceptedCommands
 	if len(list) == 0 {
-		t.Fatal("MatterAcceptedCommands() is empty")
+		t.Fatal("description AcceptedCommands is empty")
 	}
 }
 
 func TestGroupKeyMgmt_MatterGeneratedCommands(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	list := gkm.MatterGeneratedCommands()
+	list := gkm.MatterDescribe().GeneratedCommands
 	if len(list) == 0 {
-		t.Fatal("MatterGeneratedCommands() is empty")
+		t.Fatal("description GeneratedCommands is empty")
 	}
 }
 

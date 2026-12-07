@@ -183,9 +183,6 @@ next:
 // Compile-time assertion: Descriptor satisfies MatterClusterServer.
 var _ contract.ClusterServer = (*Descriptor)(nil)
 
-// MatterClusterID implements [contract.ClusterServer].
-func (d *Descriptor) MatterClusterID() datatype.ClusterID { return descriptorClusterID }
-
 // MatterRead returns the static lists. PartsList is mutable when the
 // topology changes — callers update it via [Descriptor.SetPartsList].
 func (d *Descriptor) MatterRead(attrID datatype.AttributeID) (any, bool) {
@@ -278,7 +275,7 @@ func (d *Descriptor) def() *specserver.Elements {
 // matter.js DescriptorServer.with("TagList") with a tagList state. FeatureMap
 // then carries TAGLIST and TagList is served. Without it neither is (the
 // default: Apple's Matter stack rejects a Descriptor serving TagList, see
-// MatterAttributes).
+// The description's Attributes).
 func (d *Descriptor) EnableTagList(tags ...descdef.Semtag) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -336,13 +333,13 @@ func (d *Descriptor) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _
 	return nil, im.UnsupportedCommandf("core: Descriptor has no commands (got 0x%02X)", cmdID)
 }
 
-// MatterReportable returns the lists MatterDataVersion digests: PartsList
+// The description's Reportable returns the lists MatterDataVersion digests: PartsList
 // moves when the bridge adds or removes a bridged endpoint, ServerList with
 // the mounted cluster set, and TagList — listed only with the feature,
 // since an unserved attribute cannot be read back — with
 // [Descriptor.AddTags]. DeviceTypeList is fixed at construction and listed
 // with them.
-func (d *Descriptor) MatterReportable() []datatype.AttributeID {
+func (d *Descriptor) describeReportable() []datatype.AttributeID {
 	out := []datatype.AttributeID{descriptorAttrDeviceTypeList, descriptorAttrServerList, descriptorAttrPartsList}
 	d.mu.RLock()
 	defer d.mu.RUnlock()
@@ -352,7 +349,9 @@ func (d *Descriptor) MatterReportable() []datatype.AttributeID {
 	return out
 }
 
-// MatterAttributes implements [contract.ClusterAttributeLister]
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Attributes ([contract.ClusterDescription])
 // so wildcard subscribe / read enumerates the full Descriptor surface.
 // Apple Home reads DeviceTypeList + ServerList + PartsList on every
 // endpoint to build the HAP topology — missing entries trigger
@@ -368,14 +367,19 @@ func (d *Descriptor) MatterReportable() []datatype.AttributeID {
 // Mirrors chip src/app/clusters/descriptor/DescriptorCluster.cpp:191-205 (DescriptorCluster::ReadAttribute):
 // FeatureMap carries the TagList bit only when the endpoint has semantic tags, 0 otherwise, and
 // ClusterRevision is Descriptor::kRevision.
-func (d *Descriptor) MatterAttributes() []datatype.AttributeID {
-	// TagList (0x0004) intentionally omitted: it is gated behind the
-	// TAGLIST FeatureMap bit (Matter 1.4 §9.5.4.1) which we do not
-	// advertise. Apple's iOS Matter SDK does not yet ship the
-	// `semtag` struct schema and rejects the whole Descriptor cluster
-	// when TagList shows up in the wildcard expansion → HAP build
-	// fails with Code=14.
-	return append(d.def().MatterAttributes(), cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision)
+//
+// The description's Reportable returns the lists MatterDataVersion digests: PartsList
+// moves when the bridge adds or removes a bridged endpoint, ServerList with
+// the mounted cluster set, and TagList — listed only with the feature,
+// since an unserved attribute cannot be read back — with
+// [Descriptor.AddTags]. DeviceTypeList is fixed at construction and listed
+// with them.
+func (d *Descriptor) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         descriptorClusterID,
+		Attributes: append(d.def().MatterDescribe().Attributes, cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision),
+		Reportable: d.describeReportable(),
+	}
 }
 
 // SetPartsList replaces the parts list under a copy. Used by the

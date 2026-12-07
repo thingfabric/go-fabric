@@ -95,8 +95,8 @@ func fullyObservedHost() *fakeHost {
 func TestServer_ClusterIdentity(t *testing.T) {
 	t.Parallel()
 	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
-	if got := srv.MatterClusterID(); got != 0x0081 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0081", got)
+	if got := srv.MatterDescribe().ID; got != 0x0081 {
+		t.Fatalf("description ID = 0x%04X, want 0x0081", got)
 	}
 	rev, ok := srv.MatterRead(cluster.AttrGlobalClusterRevision)
 	if !ok {
@@ -417,13 +417,13 @@ func TestServer_AdvertisedSurface(t *testing.T) {
 		valvedef.AttrCurrentState,
 		valvedef.AttrTargetState,
 	}
-	gotAttrs := srv.MatterAttributes()
+	gotAttrs := srv.MatterDescribe().Attributes
 	if len(gotAttrs) != len(wantAttrs) {
-		t.Fatalf("MatterAttributes = %v, want %v", gotAttrs, wantAttrs)
+		t.Fatalf("description Attributes = %v, want %v", gotAttrs, wantAttrs)
 	}
 	for i, want := range wantAttrs {
 		if gotAttrs[i] != want {
-			t.Fatalf("MatterAttributes[%d] = 0x%04X, want 0x%04X", i, gotAttrs[i], want)
+			t.Fatalf("description Attributes[%d] = 0x%04X, want 0x%04X", i, gotAttrs[i], want)
 		}
 	}
 	// Every advertised attribute must be answerable, or a wildcard read
@@ -433,12 +433,12 @@ func TestServer_AdvertisedSurface(t *testing.T) {
 			t.Fatalf("advertised attribute 0x%04X is not readable", attrID)
 		}
 	}
-	gotCmds := srv.MatterAcceptedCommands()
+	gotCmds := srv.MatterDescribe().AcceptedCommands
 	if len(gotCmds) != 2 || gotCmds[0] != valvedef.CmdOpen || gotCmds[1] != valvedef.CmdClose {
-		t.Fatalf("MatterAcceptedCommands = %v, want [Open Close]", gotCmds)
+		t.Fatalf("description AcceptedCommands = %v, want [Open Close]", gotCmds)
 	}
-	if got := srv.MatterGeneratedCommands(); len(got) != 0 {
-		t.Fatalf("MatterGeneratedCommands = %v, want none", got)
+	if got := srv.MatterDescribe().GeneratedCommands; len(got) != 0 {
+		t.Fatalf("description GeneratedCommands = %v, want none", got)
 	}
 }
 

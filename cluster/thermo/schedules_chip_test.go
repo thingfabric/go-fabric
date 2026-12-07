@@ -163,7 +163,7 @@ func statusOfErr(t *testing.T, err error) im.StatusCode {
 func TestChipSchedulesAttributePresentWhenFeatureEnabled(t *testing.T) {
 	t.Parallel()
 	srv := newMSCH(t, mschConfig())
-	attrs := srv.MatterAttributes()
+	attrs := srv.MatterDescribe().Attributes
 	for _, id := range []datatype.AttributeID{
 		tdef.AttrScheduleTypes, tdef.AttrNumberOfSchedules, tdef.AttrNumberOfScheduleTransitions,
 		tdef.AttrNumberOfScheduleTransitionPerDay, tdef.AttrActiveScheduleHandle, tdef.AttrSchedules,
@@ -172,7 +172,7 @@ func TestChipSchedulesAttributePresentWhenFeatureEnabled(t *testing.T) {
 			t.Errorf("attribute 0x%04X not in AttributeList", id)
 		}
 	}
-	accepted := srv.MatterAcceptedCommands()
+	accepted := srv.MatterDescribe().AcceptedCommands
 	for _, id := range []datatype.CommandID{tdef.CmdSetActiveScheduleRequest, tdef.CmdAtomicRequest} {
 		if !slices.Contains(accepted, id) {
 			t.Errorf("command 0x%02X not accepted: %v", id, accepted)

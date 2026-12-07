@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/datatype"
@@ -489,7 +490,6 @@ func (d *pumpDevice) SetOperationMode(_ context.Context, m pumpdef.OperationMode
 // servers are host-side in this module.
 type hostOnOff struct{}
 
-func (hostOnOff) MatterClusterID() datatype.ClusterID                { return 0x0006 }
 func (hostOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) { return false, attrID == 0 }
 
 func (hostOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -498,7 +498,12 @@ func (hostOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ a
 
 func (hostOnOff) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (hostOnOff) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (h hostOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
 func TestPumpOverTheWire(t *testing.T) {
 	t.Parallel()

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
@@ -97,7 +98,6 @@ func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 // every mode (as aggregator_refused_p10_test.go's p10Singleton).
 type healableSingleton struct{}
 
-func (healableSingleton) MatterClusterID() datatype.ClusterID         { return 0x0028 }
 func (healableSingleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
 func (healableSingleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -108,7 +108,11 @@ func (healableSingleton) MatterInvoke(context.Context, datatype.CommandID, any) 
 	return nil, nil
 }
 
-func (healableSingleton) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (h healableSingleton) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0028)
+	return d
+}
 
 // healablePlug is an OnOff plug whose source serves the misplaced
 // singleton until heal.

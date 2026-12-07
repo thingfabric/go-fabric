@@ -55,9 +55,8 @@ type FlowServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*FlowServer)(nil)
-	_ contract.ClusterDataVersion     = (*FlowServer)(nil)
-	_ contract.ClusterAttributeLister = (*FlowServer)(nil)
+	_ contract.ClusterServer      = (*FlowServer)(nil)
+	_ contract.ClusterDataVersion = (*FlowServer)(nil)
 )
 
 // NewFlowServer constructs a FlowServer backed by src.
@@ -71,9 +70,6 @@ func FlowRevision() uint16 { return schema.ClusterRevisions[flowdef.ClusterID] }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *FlowServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
-
-// MatterClusterID returns the FlowMeasurement cluster ID (0x0404).
-func (*FlowServer) MatterClusterID() datatype.ClusterID { return flowdef.ClusterID }
 
 // MatterRead resolves an attribute by ID against the underlying source.
 func (s *FlowServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
@@ -114,14 +110,17 @@ func (*FlowServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ a
 	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
 }
 
-// MatterReportable returns the attribute that moves with the reading.
-func (*FlowServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{attrMeasuredValue}
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns the FlowMeasurement cluster ID (0x0404).
+//
+// The description's Reportable returns the attribute that moves with the reading.
+func (s *FlowServer) MatterDescribe() contract.ClusterDescription {
+	d := flowInst.MatterDescribe()
+	d.ID = flowdef.ClusterID
+	d.Reportable = []datatype.AttributeID{attrMeasuredValue}
+	return d
 }
-
-// MatterAttributes lists every FlowMeasurement attribute the server
-// answers, in id order and without the globals.
-func (s *FlowServer) MatterAttributes() []datatype.AttributeID { return flowInst.MatterAttributes() }
 
 // flowToMatter converts m³/h to the wire's 0.1 m³/h unit, rounded and
 // clamped to the representable non-null range.

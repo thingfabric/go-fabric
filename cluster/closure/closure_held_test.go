@@ -6,6 +6,7 @@ package closure_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -92,7 +93,7 @@ func TestClosureWritesAndTimedCommands(t *testing.T) {
 		}
 	}
 	for cmd, timed := range map[datatype.CommandID]bool{closuredef.CmdMoveTo: true, closuredef.CmdCalibrate: true, closuredef.CmdStop: false} {
-		if got := ctrl.IsTimedCommand(cmd); got != timed {
+		if got := slices.Contains(ctrl.MatterDescribe().TimedCommands, cmd); got != timed {
 			t.Errorf("IsTimedCommand(0x%02X) = %t, want %t", cmd, got, timed)
 		}
 	}

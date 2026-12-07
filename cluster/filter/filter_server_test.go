@@ -100,23 +100,23 @@ func TestListsAndReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := minimal.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{hepa.AttrChangeIndication}) {
+	if got := minimal.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{hepa.AttrChangeIndication}) {
 		t.Errorf("minimal attributes %v", got)
 	}
-	if minimal.MatterClusterID() != carbon.ClusterID || len(minimal.MatterAcceptedCommands()) != 0 {
+	if minimal.MatterDescribe().ID != carbon.ClusterID || len(minimal.MatterDescribe().AcceptedCommands) != 0 {
 		t.Error("minimal identity")
 	}
 	srv := full(t, &host{})
-	if got := srv.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 5}) {
+	if got := srv.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 5}) {
 		t.Errorf("attributes %v", got)
 	}
-	if got := srv.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0, 2, 3, 4}) {
+	if got := srv.MatterDescribe().Reportable; !slices.Equal(got, []datatype.AttributeID{0, 2, 3, 4}) {
 		t.Errorf("reportable %v: DegradationDirection and the product list are fixed", got)
 	}
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{hepa.CmdResetCondition}) {
+	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{hepa.CmdResetCondition}) {
 		t.Errorf("accepted %v", got)
 	}
-	if got := srv.MatterGeneratedCommands(); len(got) != 0 {
+	if got := srv.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Errorf("ResetCondition answers with a status: %v", got)
 	}
 	want := map[datatype.AttributeID]any{

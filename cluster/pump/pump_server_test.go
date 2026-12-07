@@ -157,33 +157,33 @@ func TestAttributeSurfaceFollowsFeaturesAndOptionals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := minimal.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 9, 10, 0x11, 0x12, 0x13, 0x20}) {
+	if got := minimal.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 9, 10, 0x11, 0x12, 0x13, 0x20}) {
 		t.Errorf("minimal attributes = %v", got)
 	}
-	if got := minimal.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0x11, 0x12, 0x13, 0x20}) {
+	if got := minimal.MatterDescribe().Reportable; !slices.Equal(got, []datatype.AttributeID{0x11, 0x12, 0x13, 0x20}) {
 		t.Errorf("minimal reportable = %v", got)
 	}
 	full := newFull(t, d)
-	if got := full.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 7, 8, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x20, 0x21}) {
+	if got := full.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 7, 8, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x20, 0x21}) {
 		t.Errorf("full attributes = %v", got)
 	}
 	auto, err := pump.NewServer(pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic, Optional: pump.OptionalAutomaticLimits})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := auto.MatterAttributes(); !slices.Equal(got[:13], []datatype.AttributeID{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) {
+	if got := auto.MatterDescribe().Attributes; !slices.Equal(got[:13], []datatype.AttributeID{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) {
 		t.Errorf("AUTO limits = %v, want every pair", got)
 	}
-	if len(full.MatterAcceptedCommands()) != 0 || len(full.MatterGeneratedCommands()) != 0 {
+	if len(full.MatterDescribe().AcceptedCommands) != 0 || len(full.MatterDescribe().GeneratedCommands) != 0 {
 		t.Error("the cluster has no commands")
 	}
 	if _, err := full.MatterInvoke(context.Background(), 0, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("invoke: %v", err)
 	}
-	if got := full.MatterEvents(); !slices.Equal(got, []datatype.EventID{pumpdef.EventSupplyVoltageLow, pumpdef.EventDryRunning}) {
+	if got := full.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{pumpdef.EventSupplyVoltageLow, pumpdef.EventDryRunning}) {
 		t.Errorf("events = %v, want the declared set sorted and deduplicated", got)
 	}
-	if full.MatterClusterID() != pumpdef.ClusterID || full.MatterDataVersion() == 0 {
+	if full.MatterDescribe().ID != pumpdef.ClusterID || full.MatterDataVersion() == 0 {
 		t.Error("identity")
 	}
 }
@@ -281,9 +281,9 @@ func TestOperationAndControlModeWrites(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0)); !errors.Is(err, d.setErr) {
 		t.Errorf("host failure: %v", err)
 	}
-	if srv.MinWritePrivilege(pumpdef.AttrOperationMode) != 4 || srv.MinWritePrivilege(pumpdef.AttrControlMode) != 4 ||
-		srv.MinWritePrivilege(pumpdef.AttrLifetimeRunningHours) != 4 || srv.MinWritePrivilege(pumpdef.AttrLifetimeEnergyConsumed) != 4 ||
-		srv.MinWritePrivilege(pumpdef.AttrCapacity) != 3 {
+	if max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[pumpdef.AttrOperationMode]) != 4 || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[pumpdef.AttrControlMode]) != 4 ||
+		max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[pumpdef.AttrLifetimeRunningHours]) != 4 || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[pumpdef.AttrLifetimeEnergyConsumed]) != 4 ||
+		max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[pumpdef.AttrCapacity]) != 3 {
 		t.Error("the four writable attributes are written with Manage")
 	}
 }

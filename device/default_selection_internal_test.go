@@ -47,7 +47,7 @@ func TestBareDevicesServeTheDefaultSelection(t *testing.T) {
 			continue // refused bare: TestEveryTypeConstructsAndConforms lists why
 		}
 		for _, srv := range d.Servers() {
-			id := srv.MatterClusterID()
+			id := srv.MatterDescribe().ID
 			r, ok := ty.Server(id)
 			if !ok || r.Definition == nil || d.hosted[id] {
 				continue

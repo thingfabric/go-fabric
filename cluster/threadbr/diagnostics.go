@@ -100,7 +100,6 @@ type DiagnosticsServer struct {
 var (
 	_ contract.ClusterServer           = (*DiagnosticsServer)(nil)
 	_ contract.ClusterDataVersion      = (*DiagnosticsServer)(nil)
-	_ contract.ClusterAttributeLister  = (*DiagnosticsServer)(nil)
 	_ contract.AttributeChangeNotifier = (*DiagnosticsServer)(nil)
 )
 

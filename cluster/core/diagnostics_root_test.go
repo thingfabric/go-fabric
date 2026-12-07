@@ -44,8 +44,8 @@ func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, bare, swdiagdef.Definition, 0)
-	if len(bare.MatterAttributes()) != 0 || len(bare.MatterAcceptedCommands()) != 0 {
-		t.Errorf("bare server lists %v / %v", bare.MatterAttributes(), bare.MatterAcceptedCommands())
+	if len(bare.MatterDescribe().Attributes) != 0 || len(bare.MatterDescribe().AcceptedCommands) != 0 {
+		t.Errorf("bare server lists %v / %v", bare.MatterDescribe().Attributes, bare.MatterDescribe().AcceptedCommands)
 	}
 
 	h := &heap{free: 100, used: 200, mark: 300, known: true}
@@ -68,8 +68,8 @@ func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 	if _, ok := srv.MatterRead(swdiagdef.AttrThreadMetrics); ok {
 		t.Error("ThreadMetrics served")
 	}
-	if !slices.Equal(srv.MatterAcceptedCommands(), []datatype.CommandID{swdiagdef.CmdResetWatermarks}) {
-		t.Errorf("accepted %v", srv.MatterAcceptedCommands())
+	if !slices.Equal(srv.MatterDescribe().AcceptedCommands, []datatype.CommandID{swdiagdef.CmdResetWatermarks}) {
+		t.Errorf("accepted %v", srv.MatterDescribe().AcceptedCommands)
 	}
 	if _, err := srv.MatterInvoke(ctx, swdiagdef.CmdResetWatermarks, nil); err != nil || h.resets != 1 {
 		t.Errorf("ResetWatermarks: %v, %d resets", err, h.resets)
@@ -103,8 +103,8 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, ethdiagdef.Definition, 0)
-	if len(srv.MatterAcceptedCommands()) != 0 {
-		t.Errorf("accepted %v", srv.MatterAcceptedCommands())
+	if len(srv.MatterDescribe().AcceptedCommands) != 0 {
+		t.Errorf("accepted %v", srv.MatterDescribe().AcceptedCommands)
 	}
 	for id, want := range map[datatype.AttributeID]any{
 		ethdiagdef.AttrPhyRate: uint8(ethdiagdef.PHYRateRate1G), ethdiagdef.AttrFullDuplex: true,

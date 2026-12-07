@@ -295,28 +295,28 @@ func TestGeneralDiagnosticsFaultsAbsentWithoutPort(t *testing.T) {
 	t.Parallel()
 	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
 	for _, a := range gendiagFaultAttrs {
-		if _, ok := g.MatterRead(a); ok || slices.Contains(g.MatterAttributes(), a) {
+		if _, ok := g.MatterRead(a); ok || slices.Contains(g.MatterDescribe().Attributes, a) {
 			t.Fatalf("attribute 0x%04X served without a fault port", a)
 		}
 	}
 	for _, e := range gendiagFaultEvents {
-		if slices.Contains(g.MatterEvents(), e) {
+		if slices.Contains(g.MatterDescribe().Events, e) {
 			t.Fatalf("event 0x%02X listed without a fault port", e)
 		}
 	}
 	g.SetFaultSource(&faultHost{})
 	for _, a := range gendiagFaultAttrs {
-		if _, ok := g.MatterRead(a); !ok || !slices.Contains(g.MatterAttributes(), a) {
+		if _, ok := g.MatterRead(a); !ok || !slices.Contains(g.MatterDescribe().Attributes, a) {
 			t.Fatalf("attribute 0x%04X not served with a fault port", a)
 		}
 	}
 	for _, e := range gendiagFaultEvents {
-		if !slices.Contains(g.MatterEvents(), e) {
+		if !slices.Contains(g.MatterDescribe().Events, e) {
 			t.Fatalf("event 0x%02X not listed with a fault port", e)
 		}
 	}
 	g.SetFaultSource(nil)
-	if slices.Contains(g.MatterAttributes(), gendiagdef.AttrActiveHardwareFaults) {
+	if slices.Contains(g.MatterDescribe().Attributes, gendiagdef.AttrActiveHardwareFaults) {
 		t.Fatal("the lists stay after the port is detached")
 	}
 }

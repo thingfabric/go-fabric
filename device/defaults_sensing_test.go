@@ -112,7 +112,7 @@ func TestOccupancyKit(t *testing.T) {
 		t.Fatalf("server %T, HoldTime from Initial", d.Server(occdef.ClusterID))
 	}
 	for _, id := range []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrHoldTimeLimits, occdef.AttrPirOccupiedToUnoccupiedDelay} {
-		if !slices.Contains(srv.MatterAttributes(), id) {
+		if !slices.Contains(srv.MatterDescribe().Attributes, id) {
 			t.Errorf("attribute 0x%04X not served", id)
 		}
 	}
@@ -120,8 +120,8 @@ func TestOccupancyKit(t *testing.T) {
 	if st.HoldTimeLimits != limits || st.PirOccupiedToUnoccupiedDelay != 10 || st.OccupancySensorType != occdef.OccupancySensorTypeEnumPir {
 		t.Errorf("state %+v", st)
 	}
-	if !slices.Contains(srv.MatterEvents(), occdef.EventOccupancyChanged) {
-		t.Errorf("events %v lack OccupancyChanged", srv.MatterEvents())
+	if !slices.Contains(srv.MatterDescribe().Events, occdef.EventOccupancyChanged) {
+		t.Errorf("events %v lack OccupancyChanged", srv.MatterDescribe().Events)
 	}
 	if _, err := New(OccupancySensorType(), testOptions("occ-none"), occdef.Declare{Features: occdef.FeatureOccupancyEvent}); err == nil {
 		t.Error("OccupancyEvent alone accepted")

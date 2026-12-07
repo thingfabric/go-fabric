@@ -90,7 +90,7 @@ func resolveMeasurements(t *Type, s *settings) (measured, error) {
 			m.ids = map[datatype.ClusterID]bool{}
 		}
 		for _, srv := range servers {
-			m.ids[srv.MatterClusterID()] = true
+			m.ids[srv.MatterDescribe().ID] = true
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(m.ids)) {

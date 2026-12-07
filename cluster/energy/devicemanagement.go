@@ -172,16 +172,12 @@ type DeviceEnergyManagementServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterDataVersion            = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterAttributeLister        = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterCommandLister          = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterEventLister            = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*DeviceEnergyManagementServer)(nil)
-	_ contract.AttributeChangeNotifier       = (*DeviceEnergyManagementServer)(nil)
-	_ contract.AttributeReportNotifier       = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterQuiescer               = (*DeviceEnergyManagementServer)(nil)
-	_ contract.EventReceiver                 = (*DeviceEnergyManagementServer)(nil)
+	_ contract.ClusterServer           = (*DeviceEnergyManagementServer)(nil)
+	_ contract.ClusterDataVersion      = (*DeviceEnergyManagementServer)(nil)
+	_ contract.AttributeChangeNotifier = (*DeviceEnergyManagementServer)(nil)
+	_ contract.AttributeReportNotifier = (*DeviceEnergyManagementServer)(nil)
+	_ contract.ClusterQuiescer         = (*DeviceEnergyManagementServer)(nil)
+	_ contract.EventReceiver           = (*DeviceEnergyManagementServer)(nil)
 )
 
 // NewDeviceEnergyManagement builds a DeviceEnergyManagement server.

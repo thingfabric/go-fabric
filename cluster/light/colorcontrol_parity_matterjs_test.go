@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	matterparity "thingfabric.dev/go-fabric/parity"
@@ -67,7 +68,7 @@ func TestParityMatterJS_ColorControlMandatoryAttributes(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
 	present := make(map[uint32]bool, 16)
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		present[uint32(id)] = true
 	}
 	mandatory := []struct {
@@ -88,7 +89,7 @@ func TestParityMatterJS_ColorControlMandatoryAttributes(t *testing.T) {
 	}
 	for _, m := range mandatory {
 		if !present[m.id] {
-			t.Errorf("MatterAttributes() missing mandatory %s", m.name)
+			t.Errorf("description Attributes missing mandatory %s", m.name)
 		}
 		_, ok := srv.MatterRead(datatype.AttributeID(m.id))
 		if !ok {
@@ -162,12 +163,8 @@ func TestParityMatterJS_ColorControlColorModeDefault(t *testing.T) {
 func TestParityMatterJS_ColorControlAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
-	lister, ok := any(srv).(interface{ MatterAcceptedCommands() []datatype.CommandID })
-	if !ok {
-		t.Fatal("ColorControlServer does not implement MatterClusterCommandLister")
-	}
 	got := make(map[uint32]bool)
-	for _, id := range lister.MatterAcceptedCommands() {
+	for _, id := range srv.MatterDescribe().AcceptedCommands {
 		got[uint32(id)] = true
 	}
 	want := []struct {
@@ -181,7 +178,7 @@ func TestParityMatterJS_ColorControlAcceptedCommands(t *testing.T) {
 	}
 	for _, w := range want {
 		if !got[w.id] {
-			t.Errorf("MatterAcceptedCommands() missing %s", w.name)
+			t.Errorf("description AcceptedCommands missing %s", w.name)
 		}
 	}
 }
@@ -281,14 +278,14 @@ func TestParityMatterJS_ColorControl_MoveToColorTemperatureTagMapPayload(t *test
 }
 
 // TestColorControl_NoHSXYAttributes verifies that CurrentHue, CurrentSaturation,
-// CurrentX, CurrentY are absent from both MatterAttributes() and MatterRead() in
+// CurrentX, CurrentY are absent from both the description's Attributes() and MatterRead() in
 // CT-only mode — they have HS and XY conformance respectively.
 func TestColorControl_NoHSXYAttributes(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
 
 	haveAttrs := make(map[uint32]bool)
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		haveAttrs[uint32(id)] = true
 	}
 	hsXY := []struct {
@@ -302,7 +299,7 @@ func TestColorControl_NoHSXYAttributes(t *testing.T) {
 	}
 	for _, a := range hsXY {
 		if haveAttrs[a.id] {
-			t.Errorf("MatterAttributes() contains %s but neither HS nor XY feature is set", a.name)
+			t.Errorf("description Attributes contains %s but neither HS nor XY feature is set", a.name)
 		}
 		_, ok := srv.MatterRead(datatype.AttributeID(a.id))
 		if ok {
@@ -321,7 +318,7 @@ func TestParityMatterJS_ColorControlStartUpColorTemperatureMireds(t *testing.T) 
 	if v, ok := srv.MatterRead(attr); !ok || v != nil {
 		t.Fatalf("initial read = %v, %v; want null", v, ok)
 	}
-	if got := srv.MinWritePrivilege(attr); got != 4 {
+	if got := max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[attr]); got != 4 {
 		t.Errorf("MinWritePrivilege = %d, want 4 (Manage, access RW VM)", got)
 	}
 	if _, err := srv.MatterWrite(context.Background(), attr, uint64(250)); err != nil {

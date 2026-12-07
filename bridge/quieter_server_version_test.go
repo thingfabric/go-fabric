@@ -27,8 +27,6 @@ type colourServer struct {
 	cluster.AttributeChanges
 }
 
-func (*colourServer) MatterClusterID() datatype.ClusterID { return ccdef.ClusterID }
-
 func (*colourServer) MatterRead(datatype.AttributeID) (any, bool) { return uint8(0), true }
 
 func (*colourServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -39,7 +37,13 @@ func (*colourServer) MatterInvoke(context.Context, datatype.CommandID, any) (any
 	return nil, nil
 }
 
-func (*colourServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (c *colourServer) MatterDescribe() contract.ClusterDescription {
+	d := contract.ClusterDescription{}
+	d.ID = ccdef.ClusterID
+	d.Reportable = nil
+	return d
+}
 
 // TestQuieterServerAttributeAdvancesAtTheChange: on a bridged endpoint the
 // DataVersion of a cluster whose server throttles a quieter attribute's
@@ -76,10 +80,10 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 			h := newAppHarness(t, appDevice{deviceType: 0x0073, servers: []contract.ClusterServer{srv}})
 			h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
 			ep := h.bridge.Topology().FindByID(datatype.EndpointNumber(h.endpoints[0x0073]))
-			v0 := ep.ClusterDataVersion(srv.MatterClusterID())
+			v0 := ep.ClusterDataVersion(srv.MatterDescribe().ID)
 			step := func(when string, advance uint32) {
 				t.Helper()
-				if got := ep.ClusterDataVersion(srv.MatterClusterID()); got != v0+datatype.DataVersion(advance) {
+				if got := ep.ClusterDataVersion(srv.MatterDescribe().ID); got != v0+datatype.DataVersion(advance) {
 					t.Fatalf("%s: DataVersion %d, want %d", when, got, v0+datatype.DataVersion(advance))
 				}
 			}

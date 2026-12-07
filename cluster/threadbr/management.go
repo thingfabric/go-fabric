@@ -107,13 +107,9 @@ type ManagementServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*ManagementServer)(nil)
-	_ contract.ClusterDataVersion             = (*ManagementServer)(nil)
-	_ contract.ClusterAttributeLister         = (*ManagementServer)(nil)
-	_ contract.ClusterCommandLister           = (*ManagementServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*ManagementServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*ManagementServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*ManagementServer)(nil)
+	_ contract.ClusterServer           = (*ManagementServer)(nil)
+	_ contract.ClusterDataVersion      = (*ManagementServer)(nil)
+	_ contract.AttributeChangeNotifier = (*ManagementServer)(nil)
 )
 
 // NewManagement builds the ThreadBorderRouterManagement server over
@@ -521,17 +517,10 @@ func (s *ManagementServer) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]: the
-// three mandatory requests, SetPendingDatasetRequest with PanChange
-// (:93-107).
-func (s *ManagementServer) MatterAcceptedCommands() []datatype.CommandID {
-	return s.srv.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
-// DatasetResponse (:109-115).
-func (s *ManagementServer) MatterGeneratedCommands() []datatype.CommandID {
-	return s.srv.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (s *ManagementServer) MatterDescribe() contract.ClusterDescription {
+	d := s.srv.MatterDescribe()
+	return d
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

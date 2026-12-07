@@ -52,8 +52,8 @@ func TestEnergyEvseModeServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Contains(srv.MatterAcceptedCommands(), rvcrunmode.CmdChangeToMode) {
-			t.Fatalf("AcceptedCommandList %v lacks ChangeToMode", srv.MatterAcceptedCommands())
+		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, rvcrunmode.CmdChangeToMode) {
+			t.Fatalf("AcceptedCommandList %v lacks ChangeToMode", srv.MatterDescribe().AcceptedCommands)
 		}
 		if resp := change(t, srv, 1); resp.Status != 0 || current(srv) != 1 {
 			t.Errorf("ChangeToMode 1: status %d, CurrentMode %d", resp.Status, current(srv))

@@ -367,18 +367,12 @@ var otaRequestorInst = mustInstance(otadef.Definition, specserver.Selection{Comm
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterDataVersion             = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterAttributeLister         = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterCommandLister           = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterEventLister             = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.FabricScopedReader             = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.AttributeChangeNotifier        = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.EventReceiver                  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.FabricScopedState              = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.ClusterServer           = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.ClusterDataVersion      = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.FabricScopedReader      = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.AttributeChangeNotifier = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.EventReceiver           = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.FabricScopedState       = (*OTASoftwareUpdateRequestor)(nil)
 )
 
 // OtaRequestorDeviceType is the OtaRequestor device type the requestor's

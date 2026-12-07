@@ -31,7 +31,6 @@ func (g10Flow) MatterFloatValue() (float64, bool)                 { return 1, tr
 // misplaced RootNode singleton, which refuses the assembly in every mode.
 type g10Singleton struct{}
 
-func (g10Singleton) MatterClusterID() datatype.ClusterID         { return 0x0028 }
 func (g10Singleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
 func (g10Singleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -42,7 +41,13 @@ func (g10Singleton) MatterInvoke(context.Context, datatype.CommandID, any) (any,
 	return nil, nil
 }
 
-func (g10Singleton) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (g g10Singleton) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x0028,
+		Reportable: nil,
+	}
+}
 
 func g10EndpointA(t *testing.T, topo *endpoint.Topology) *endpoint.Endpoint {
 	t.Helper()

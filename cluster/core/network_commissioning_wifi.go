@@ -715,14 +715,9 @@ func (w *WiFiNetworkCommissioning) anyFailSafeArmed() bool {
 }
 
 var (
-	_ contract.ClusterServer                  = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeLister         = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterDataVersion             = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterCommandLister           = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*WiFiNetworkCommissioning)(nil)
-	_ contract.AttributeChangeNotifier        = (*WiFiNetworkCommissioning)(nil)
+	_ contract.ClusterServer           = (*WiFiNetworkCommissioning)(nil)
+	_ contract.ClusterDataVersion      = (*WiFiNetworkCommissioning)(nil)
+	_ contract.AttributeChangeNotifier = (*WiFiNetworkCommissioning)(nil)
 )
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: the
@@ -738,51 +733,19 @@ func (w *WiFiNetworkCommissioning) OnAttributeChange(cb func(change contract.Cha
 	return w.changes.OnAttributeChange(cb)
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (w *WiFiNetworkCommissioning) MatterClusterID() datatype.ClusterID { return netcommClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (w *WiFiNetworkCommissioning) MatterDataVersion() datatype.DataVersion {
 	return w.dataVersion.Current()
 }
 
-// MatterAttributes implements [contract.ClusterAttributeLister]: the
-// Wi-Fi feature's attributes.
-func (w *WiFiNetworkCommissioning) MatterAttributes() []datatype.AttributeID {
-	return wifiNetcommInst.MatterAttributes()
-}
-
-// MatterReportable lists the subscribe-able attributes.
-func (w *WiFiNetworkCommissioning) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
-}
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// ScanNetworks, AddOrUpdateWiFiNetwork, RemoveNetwork, ConnectNetwork,
-// ReorderNetwork.
-func (w *WiFiNetworkCommissioning) MatterAcceptedCommands() []datatype.CommandID {
-	return wifiNetcommInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (w *WiFiNetworkCommissioning) MatterGeneratedCommands() []datatype.CommandID {
-	return wifiNetcommInst.MatterGeneratedCommands()
-}
-
-// MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-func (w *WiFiNetworkCommissioning) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
-	return wifiNetcommInst.MinReadPrivilege(attrID)
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-func (w *WiFiNetworkCommissioning) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return wifiNetcommInst.MinWritePrivilege(attrID)
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// Administer for every command.
-func (w *WiFiNetworkCommissioning) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return wifiNetcommInst.MinInvokePrivilege(cmdID)
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the subscribe-able attributes.
+func (w *WiFiNetworkCommissioning) MatterDescribe() contract.ClusterDescription {
+	d := wifiNetcommInst.MatterDescribe()
+	d.ID = netcommClusterID
+	d.Reportable = []datatype.AttributeID{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
+	return d
 }
 
 // wifiBands is SupportedWiFiBands: 2.4 GHz.

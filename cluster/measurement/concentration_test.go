@@ -52,7 +52,7 @@ func TestFurtherConcentrationServers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			s := tc.mk(fakeFloat{val: 12.5, obs: true})
-			if got := s.MatterClusterID(); got != datatype.ClusterID(tc.id) {
+			if got := s.MatterDescribe().ID; got != datatype.ClusterID(tc.id) {
 				t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, tc.id)
 			}
 			if v, ok := s.MatterRead(0x0000); !ok || v != float32(12.5) {

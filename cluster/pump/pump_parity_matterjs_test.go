@@ -68,7 +68,7 @@ func TestParityMatterJS_PumpRevisionIDsAndAccess(t *testing.T) {
 		if strings.HasPrefix(a.Access, "RW") != slices.Contains(writable, datatype.AttributeID(a.ID)) {
 			t.Errorf("%s access %q disagrees with the server's writable set", a.Name, a.Access)
 		}
-		if strings.HasPrefix(a.Access, "RW") && (!strings.Contains(a.Access, "VM") || srv.MinWritePrivilege(datatype.AttributeID(a.ID)) != 4) {
+		if strings.HasPrefix(a.Access, "RW") && (!strings.Contains(a.Access, "VM") || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[datatype.AttributeID(a.ID)]) != 4) {
 			t.Errorf("%s access %q: the server asks for Manage", a.Name, a.Access)
 		}
 	}
@@ -105,7 +105,7 @@ func TestParityMatterJS_PumpWireTypes(t *testing.T) {
 		"OperationModeEnum": "uint8", "ControlModeEnum": "uint8", "PumpStatusBitmap": "uint16",
 	}
 	for _, a := range js.Attributes {
-		if !slices.Contains(srv.MatterAttributes(), datatype.AttributeID(a.ID)) {
+		if !slices.Contains(srv.MatterDescribe().Attributes, datatype.AttributeID(a.ID)) {
 			continue
 		}
 		v, ok := srv.MatterRead(datatype.AttributeID(a.ID))
@@ -142,7 +142,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 					continue
 				}
 				required, allowed := conformance(t, a.Conformance, names)
-				has := slices.Contains(srv.MatterAttributes(), datatype.AttributeID(a.ID))
+				has := slices.Contains(srv.MatterDescribe().Attributes, datatype.AttributeID(a.ID))
 				if required && !has {
 					t.Errorf("features 0x%02X opt 0x%X: mandatory %s (%q) missing", f, opt, a.Name, a.Conformance)
 				}
@@ -185,7 +185,7 @@ func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.MatterEvents(); !slices.Equal(got, all) {
+	if got := srv.MatterDescribe().Events; !slices.Equal(got, all) {
 		t.Errorf("EventList = %v, want %v", got, all)
 	}
 	rec := &recorder{}

@@ -733,7 +733,7 @@ func allConcreteInvokes(invokes []im.CommandInvocation) bool {
 // compares the request's own Timed flag with the exchange's timed window
 // (a mismatch either way is TIMED_REQUEST_MISMATCH, an expired window
 // TIMEOUT — InteractionServer.ts:993-1004 at db021da0), and a command marked "T" in the
-// matter.js model (the resolved server's contract.TimedCommander, else
+// matter.js model (the resolved server's contract.ClusterDescription, else
 // schema.IsTimedInvoke) invoked outside a timed interaction answers
 // NEEDS_TIMED_INTERACTION for its own path in the InvokeResponse
 // (CommandInvokeResponse.ts:292-295), via [im.WithTimedInteraction].
@@ -1288,7 +1288,7 @@ func reportCommandChange(topo *endpointpkg.Topology, mgr *subscription.Manager, 
 }
 
 // selfReportedAttributes lists the attributes the invoked cluster's server
-// reports by itself ([contract.SelfReportedAttributeLister]): a quieter
+// reports by itself ([contract.ClusterDescription]): a quieter
 // attribute a transition moves, or RemainingTime. Their reports follow
 // the server's own rules, as matter.js reports a quieter property only
 // when its QuietEvent emits, so the before/after comparison leaves them
@@ -1302,15 +1302,15 @@ func selfReportedAttributes(topo *endpointpkg.Topology, key invokedCluster) map[
 		return nil
 	}
 	for _, srv := range endpointpkg.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != key.cluster {
+		if srv == nil || srv.MatterDescribe().ID != key.cluster {
 			continue
 		}
-		lister, ok := srv.(contract.SelfReportedAttributeLister)
-		if !ok {
+		self := srv.MatterDescribe().SelfReported
+		if len(self) == 0 {
 			return nil
 		}
 		out := map[datatype.AttributeID]bool{}
-		for _, attr := range lister.MatterSelfReportedAttributes() {
+		for _, attr := range self {
 			out[attr] = true
 		}
 		return out
@@ -1544,7 +1544,7 @@ func (b *Bridge) rootHoldsFabric(fabric datatype.FabricIndex) bool {
 	servers := b.rootClusters
 	b.mu.RUnlock()
 	for _, s := range servers {
-		if s.MatterClusterID() != opcredsdef.ClusterID {
+		if s.MatterDescribe().ID != opcredsdef.ClusterID {
 			continue
 		}
 		v, ok := s.MatterRead(opcredsdef.AttrFabrics)

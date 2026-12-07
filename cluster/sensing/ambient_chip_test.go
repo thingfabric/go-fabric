@@ -153,7 +153,7 @@ func TestAttributes(t *testing.T) {
 		uint32(def.AttrSimultaneousDetectionLimit), uint32(def.AttrHoldTime), uint32(def.AttrHoldTimeLimits), uint32(def.AttrPredictedActivity),
 	}
 	var got []uint32
-	for _, id := range c.MatterAttributes() {
+	for _, id := range c.MatterDescribe().Attributes {
 		if id < 0xF000 {
 			got = append(got, uint32(id))
 		}
@@ -571,7 +571,7 @@ func TestSensorFusionSupported(t *testing.T) {
 	if _, ok := c.MatterRead(0x000C); ok {
 		t.Error("SensorFusionSupported served")
 	}
-	if slices.Contains(c.MatterAttributes(), 0x000C) {
+	if slices.Contains(c.MatterDescribe().Attributes, 0x000C) {
 		t.Error("SensorFusionSupported listed")
 	}
 }

@@ -87,8 +87,8 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 		if v, _ := g.MatterRead(cluster.AttrGlobalFeatureMap); v != uint32(0) {
 			t.Errorf("FeatureMap = %v, want 0", v)
 		}
-		if slices.Contains(g.MatterAcceptedCommands(), 0x03) || slices.Contains(g.MatterGeneratedCommands(), 0x04) {
-			t.Errorf("PayloadTestRequest/Response listed without DataModelTest: %v / %v", g.MatterAcceptedCommands(), g.MatterGeneratedCommands())
+		if slices.Contains(g.MatterDescribe().AcceptedCommands, 0x03) || slices.Contains(g.MatterDescribe().GeneratedCommands, 0x04) {
+			t.Errorf("PayloadTestRequest/Response listed without DataModelTest: %v / %v", g.MatterDescribe().AcceptedCommands, g.MatterDescribe().GeneratedCommands)
 		}
 		if _, err := g.MatterInvoke(t.Context(), 0x03, nil); !errors.Is(err, im.ErrUnsupportedCommand) {
 			t.Errorf("PayloadTestRequest without DataModelTest: %v, want UNSUPPORTED_COMMAND", err)

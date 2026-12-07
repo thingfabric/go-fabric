@@ -16,6 +16,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // freshStructServer answers attribute 0 with a struct allocated per read,
@@ -25,8 +26,6 @@ type freshStructServer struct {
 	mu    sync.Mutex
 	latch bool
 }
-
-func (s *freshStructServer) MatterClusterID() datatype.ClusterID { return 0x0104 }
 
 func (s *freshStructServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
@@ -51,8 +50,11 @@ func (s *freshStructServer) MatterInvoke(_ context.Context, cmdID datatype.Comma
 	return nil, nil
 }
 
-func (s *freshStructServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{0}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *freshStructServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0104, []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
 }
 
 var _ contract.ClusterServer = (*freshStructServer)(nil)

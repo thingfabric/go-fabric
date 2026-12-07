@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	cctl "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -23,7 +24,7 @@ import (
 // interaction and passes the gate inside one, as matter.js reads
 // `limits.timed` from the command's model
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295).
-// Each server answers the question itself (contract.TimedCommander); the
+// Each server answers the question itself (contract.ClusterDescription); the
 // untimed ClosureControl.Stop stays ungated.
 func TestTimedCommandsFromTheModel(t *testing.T) {
 	_, br := startFleetBridge(t)
@@ -36,7 +37,7 @@ func TestTimedCommandsFromTheModel(t *testing.T) {
 				continue
 			}
 			for _, srv := range endpoint.ClusterServers(ep) {
-				if srv != nil && srv.MatterClusterID() == clusterID {
+				if srv != nil && srv.MatterDescribe().ID == clusterID {
 					return ep.ID, srv
 				}
 			}
@@ -58,12 +59,8 @@ func TestTimedCommandsFromTheModel(t *testing.T) {
 	}
 	for _, tc := range cases {
 		epID, srv := find(tc.cluster)
-		tcSrv, ok := srv.(contract.TimedCommander)
-		if !ok {
-			t.Fatalf("%s: server %T does not implement contract.TimedCommander", tc.name, srv)
-		}
-		if got := tcSrv.IsTimedCommand(tc.command); got != tc.timed {
-			t.Errorf("%s: server IsTimedCommand = %v, want %v", tc.name, got, tc.timed)
+		if got := slices.Contains(srv.MatterDescribe().TimedCommands, tc.command); got != tc.timed {
+			t.Errorf("%s: the description's TimedCommands names it: %v, want %v", tc.name, got, tc.timed)
 		}
 		// The decode status stops the command right after the gates, so a
 		// passed gate is visible without driving the device.

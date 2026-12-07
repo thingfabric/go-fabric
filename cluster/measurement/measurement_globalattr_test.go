@@ -3,7 +3,7 @@
 
 // Tests for global attribute (FeatureMap 0xFFFC, ClusterRevision 0xFFFD),
 // OccupancySensing server, Pressure/BooleanState extras, luxToMatter edge cases,
-// concentration server MatterAttributes, and PowerSourceServer unobserved path.
+// concentration server the description's Attributes, and PowerSourceServer unobserved path.
 
 package measurement_test
 
@@ -264,8 +264,8 @@ func TestBooleanStateServer_MatterRead_FeatureMap(t *testing.T) {
 func TestBooleanStateServer_MatterEvents(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewBooleanStateServer(fakeBool{class: contract.MeasurementContact, val: true, obs: true})
-	if got := s.MatterEvents(); len(got) != 1 || got[0] != booldef.EventStateChange {
-		t.Fatalf("MatterEvents = %v, want [StateChange]", got)
+	if got := s.MatterDescribe().Events; len(got) != 1 || got[0] != booldef.EventStateChange {
+		t.Fatalf("description Events = %v, want [StateChange]", got)
 	}
 }
 
@@ -345,34 +345,34 @@ func TestOccupancySensingServer_MatterInvoke_Rejected(t *testing.T) {
 func TestOccupancySensingServer_MatterReportable_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
-	if len(s.MatterReportable()) == 0 {
-		t.Error("MatterReportable: want non-empty")
+	if len(s.MatterDescribe().Reportable) == 0 {
+		t.Error("description Reportable: want non-empty")
 	}
 }
 
 func TestOccupancySensingServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
-	if len(s.MatterAttributes()) == 0 {
-		t.Error("MatterAttributes: want non-empty")
+	if len(s.MatterDescribe().Attributes) == 0 {
+		t.Error("description Attributes: want non-empty")
 	}
 }
 
-// ── concentrationServer MatterAttributes ─────────────────────────────────────
+// ── concentrationServer the description's Attributes ─────────────────────────────────────
 
 func TestCO2ConcentrationServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewCO2ConcentrationServer(fakeFloat{val: 400, obs: true})
-	if len(s.MatterAttributes()) == 0 {
-		t.Error("CO2ConcentrationServer.MatterAttributes: want non-empty")
+	if len(s.MatterDescribe().Attributes) == 0 {
+		t.Error("CO2ConcentrationServer.description Attributes: want non-empty")
 	}
 }
 
 func TestPM25ConcentrationServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPM25ConcentrationServer(fakeFloat{val: 10, obs: true})
-	if len(s.MatterAttributes()) == 0 {
-		t.Error("PM25ConcentrationServer.MatterAttributes: want non-empty")
+	if len(s.MatterDescribe().Attributes) == 0 {
+		t.Error("PM25ConcentrationServer.description Attributes: want non-empty")
 	}
 }
 

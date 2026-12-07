@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -43,7 +44,6 @@ type fakeServerFull struct {
 	reportable []datatype.AttributeID
 }
 
-func (s *fakeServerFull) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 func (s *fakeServerFull) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return s.readVal, s.readOK
 }
@@ -58,7 +58,15 @@ func (s *fakeServerFull) MatterWrite(_ context.Context, attrID datatype.Attribut
 func (s *fakeServerFull) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return s.invokeResp, s.invokeErr
 }
-func (s *fakeServerFull) MatterReportable() []datatype.AttributeID { return s.reportable }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *fakeServerFull) MatterDescribe() contract.ClusterDescription {
+	// It serves attributes 0x0000, 0x0001 and 0x0010 whatever the cluster, and the
+	// ones it reports.
+	d := paritytest.Describe(datatype.ClusterID(s.id), append([]datatype.AttributeID{0x0000, 0x0001, 0x0010}, s.reportable...)...)
+	d.Reportable = s.reportable
+	return d
+}
 
 // Compile-time assertion: fakeServerFull satisfies contract.ClusterServer.
 var _ contract.ClusterServer = (*fakeServerFull)(nil)
@@ -86,7 +94,6 @@ var _ contract.EndpointSource = fullSource{}
 // FeatureMap vs ClusterRevision so wildcard-attribute expansion can be verified.
 type globalAttrServer struct{ id uint32 }
 
-func (s *globalAttrServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 func (s *globalAttrServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	switch attr {
 	case cluster.AttrGlobalFeatureMap:
@@ -104,7 +111,14 @@ func (s *globalAttrServer) MatterWrite(_ context.Context, attrID datatype.Attrib
 func (s *globalAttrServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, errors.New("no commands")
 }
-func (s *globalAttrServer) MatterReportable() []datatype.AttributeID { return nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *globalAttrServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Reportable: nil,
+	}
+}
 
 // Compile-time assertion: globalAttrServer satisfies contract.ClusterServer.
 var _ contract.ClusterServer = (*globalAttrServer)(nil)
@@ -440,7 +454,7 @@ func TestRead_WildcardAttribute_GlobalsOnlyInModelOrder(t *testing.T) {
 }
 
 // listingAttrServer is a globalAttrServer extended with a
-// MatterAttributes() lister that advertises two cluster-specific
+// The description's Attributes() lister that advertises two cluster-specific
 // attributes (0x0000 OnOff, 0x4001 OnTime). Used to verify that a
 // wildcard-attribute Read fans out to the lister output plus the
 // universal globals — sorted, no duplicates.
@@ -449,7 +463,13 @@ type listingAttrServer struct {
 	attrs []datatype.AttributeID
 }
 
-func (s *listingAttrServer) MatterAttributes() []datatype.AttributeID { return s.attrs }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *listingAttrServer) MatterDescribe() contract.ClusterDescription {
+	d := s.globalAttrServer.MatterDescribe()
+	d.Attributes = s.attrs
+	return d
+}
+
 func (s *listingAttrServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	switch attr {
 	case 0x0000:
@@ -459,8 +479,6 @@ func (s *listingAttrServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	}
 	return s.globalAttrServer.MatterRead(attr)
 }
-
-var _ contract.ClusterAttributeLister = (*listingAttrServer)(nil)
 
 // listingSource is a MatterEndpointSource backed by one listingAttrServer.
 type listingSource struct{ srv *listingAttrServer }
@@ -472,10 +490,10 @@ func (f listingSource) MatterClusterServers() []contract.ClusterServer {
 
 // TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem locks the
 // dispatcher's responsibility for synthesising the Matter §7.13.2 global
-// attributes on every cluster, even when the per-cluster MatterAttributes
+// attributes on every cluster, even when the per-cluster the description's Attributes
 // lister enumerates only its cluster-specific surface. Per-cluster servers
 // do NOT need to list FeatureMap (0xFFFC) and ClusterRevision (0xFFFD)
-// in their own MatterAttributes() — the dispatcher does it for them.
+// in their own the description's Attributes() — the dispatcher does it for them.
 // A new cluster server that omits the globals is therefore not a parity
 // bug; this test fails if a future refactor accidentally drops the
 // universal seed.
@@ -1012,10 +1030,13 @@ type commandListerServer struct {
 	generated []datatype.CommandID
 }
 
-func (s *commandListerServer) MatterAcceptedCommands() []datatype.CommandID  { return s.accepted }
-func (s *commandListerServer) MatterGeneratedCommands() []datatype.CommandID { return s.generated }
-
-var _ contract.ClusterCommandLister = (*commandListerServer)(nil)
+// MatterDescribe implements [contract.ClusterServer].
+func (s *commandListerServer) MatterDescribe() contract.ClusterDescription {
+	d := s.fakeServerFull.MatterDescribe()
+	d.AcceptedCommands = s.accepted
+	d.GeneratedCommands = s.generated
+	return d
+}
 
 // TestSynthesizeGlobalRead_AcceptedCommandList_WithLister verifies that a
 // server implementing MatterClusterCommandLister returns its accepted-commands
@@ -1094,7 +1115,6 @@ type dvServer struct {
 	ver uint32
 }
 
-func (s *dvServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 func (s *dvServer) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
@@ -1106,8 +1126,16 @@ func (s *dvServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _
 func (s *dvServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
-func (s *dvServer) MatterReportable() []datatype.AttributeID { return nil }
-func (s *dvServer) MatterDataVersion() datatype.DataVersion  { return datatype.DataVersion(s.ver) }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *dvServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Reportable: nil,
+	}
+}
+
+func (s *dvServer) MatterDataVersion() datatype.DataVersion { return datatype.DataVersion(s.ver) }
 
 var (
 	_ contract.ClusterServer      = (*dvServer)(nil)
@@ -1158,8 +1186,6 @@ type fabricScopedServer struct {
 	readOK  bool
 }
 
-func (s *fabricScopedServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
 func (s *fabricScopedServer) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return s.readVal, s.readOK
 }
@@ -1171,7 +1197,12 @@ func (s *fabricScopedServer) MatterWrite(_ context.Context, attrID datatype.Attr
 func (s *fabricScopedServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
-func (s *fabricScopedServer) MatterReportable() []datatype.AttributeID { return nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *fabricScopedServer) MatterDescribe() contract.ClusterDescription {
+	return paritytest.Describe(datatype.ClusterID(s.id))
+}
+
 func (s *fabricScopedServer) MatterReadFiltered(_ context.Context, _ datatype.AttributeID) (any, bool) {
 	return s.fVal, s.fOK
 }
@@ -1577,8 +1608,11 @@ func TestInvokeUnsupportedCommandMapsTo0x81(t *testing.T) {
 // id order.
 type unsortedCommands struct{ dtServer }
 
-func (unsortedCommands) MatterGeneratedCommands() []datatype.CommandID {
-	return []datatype.CommandID{0x0B, 0x01, 0x05}
+// MatterDescribe implements [contract.ClusterServer].
+func (u unsortedCommands) MatterDescribe() contract.ClusterDescription {
+	d := u.dtServer.MatterDescribe()
+	d.GeneratedCommands = []datatype.CommandID{0x0B, 0x01, 0x05}
+	return d
 }
 
 // TestCommandListsReadAscending: AcceptedCommandList and

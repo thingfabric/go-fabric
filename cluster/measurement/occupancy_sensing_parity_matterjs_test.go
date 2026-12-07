@@ -49,7 +49,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	t.Run("chooses correct defaults", func(t *testing.T) {
 		t.Parallel()
 		s := measurement.NewOccupancySensingServer(src)
-		if slices.Contains(s.MatterAttributes(), occdef.AttrPirUnoccupiedToOccupiedThreshold) {
+		if slices.Contains(s.MatterDescribe().Attributes, occdef.AttrPirUnoccupiedToOccupiedThreshold) {
 			t.Error("AttributeList holds PirUnoccupiedToOccupiedThreshold without HoldTime")
 		}
 		if v, ok := s.MatterRead(occdef.AttrPirUnoccupiedToOccupiedThreshold); ok {
@@ -67,8 +67,8 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 		if fm != uint32(occdef.FeaturePassiveInfrared|occdef.FeatureOccupancyEvent) {
 			t.Errorf("FeatureMap %v, want PassiveInfrared|OccupancyEvent", fm)
 		}
-		if !slices.Contains(s.MatterEvents(), occdef.EventOccupancyChanged) {
-			t.Errorf("EventList %v lacks OccupancyChanged", s.MatterEvents())
+		if !slices.Contains(s.MatterDescribe().Events, occdef.EventOccupancyChanged) {
+			t.Errorf("EventList %v lacks OccupancyChanged", s.MatterDescribe().Events)
 		}
 	})
 }

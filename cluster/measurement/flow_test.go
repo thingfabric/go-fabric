@@ -88,11 +88,11 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 	if _, ok := srv.MatterRead(0x0004); ok {
 		t.Error("MatterRead(0x0004) ok = true for an attribute the cluster does not define")
 	}
-	if srv.MatterClusterID() != flowdef.ClusterID {
-		t.Errorf("MatterClusterID = 0x%04X", srv.MatterClusterID())
+	if srv.MatterDescribe().ID != flowdef.ClusterID {
+		t.Errorf("description ID = 0x%04X", srv.MatterDescribe().ID)
 	}
-	if !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{attrMeasuredValue}) {
-		t.Errorf("MatterReportable = %v", srv.MatterReportable())
+	if !slices.Equal(srv.MatterDescribe().Reportable, []datatype.AttributeID{attrMeasuredValue}) {
+		t.Errorf("description Reportable = %v", srv.MatterDescribe().Reportable)
 	}
 	if srv.MatterDataVersion() == 0 {
 		t.Error("MatterDataVersion = 0; a DataVersion of zero is reserved")

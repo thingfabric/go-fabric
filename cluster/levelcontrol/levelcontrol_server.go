@@ -361,15 +361,11 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ contract.ChangeNotifier                 = (*Server)(nil)
-	_ contract.AttributeChangeNotifier        = (*Server)(nil)
-	_ contract.AttributeReportNotifier        = (*Server)(nil)
-	_ contract.SelfReportedAttributeLister    = (*Server)(nil)
-	_ contract.ClusterQuiescer                = (*Server)(nil)
+	_ contract.ClusterServer           = (*Server)(nil)
+	_ contract.ChangeNotifier          = (*Server)(nil)
+	_ contract.AttributeChangeNotifier = (*Server)(nil)
+	_ contract.AttributeReportNotifier = (*Server)(nil)
+	_ contract.ClusterQuiescer         = (*Server)(nil)
 )
 
 // NewServer constructs a LevelControl server over the host port in cfg.
@@ -540,9 +536,6 @@ func (s *Server) reconcileHost() {
 // Reading it rather than restating it is the point: a regeneration moves
 // this value, and a hand-written copy would not follow.
 func Revision() uint16 { return lvldef.Revision }
-
-// MatterClusterID returns 0x0008.
-func (*Server) MatterClusterID() datatype.ClusterID { return lvldef.ClusterID }
 
 // MatterRead resolves the three conformance-M attributes plus the two
 // universal globals every cluster server answers itself.
@@ -757,12 +750,6 @@ func (s *Server) writeOnLevel(ctx context.Context, level *uint8) (changed bool, 
 	}
 	s.changes.NotifyFrom(contract.OriginControllerWrite, lvldef.AttrOnLevel)
 	return true, nil
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// StartUpCurrentLevel is "RW VM", Options and OnLevel "RW VO".
-func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
 }
 
 // MatterInvoke dispatches the eight conformance-M commands. Forwarded,
@@ -1074,33 +1061,45 @@ func errNoSource(what string) error {
 	return fmt.Errorf("levelcontrol: %s has no host port", what)
 }
 
-// MatterReportable lists the attributes that move while the device runs
+// The description's Reportable lists the attributes that move while the device runs
 // and that the host's change notification reports. Options and OnLevel
 // are absent: both change only through a write, which already bumps the
 // DataVersion the dispatcher reports. Under the engine the list is
 // empty: the server reports CurrentLevel and RemainingTime itself
-// ([Server.MatterSelfReportedAttributes]).
-func (s *Server) MatterReportable() []datatype.AttributeID {
+// ([Server.MatterDescribe]).
+func (s *Server) describeReportable() []datatype.AttributeID {
 	if s.engine != nil {
 		return []datatype.AttributeID{}
 	}
 	return []datatype.AttributeID{lvldef.AttrCurrentLevel}
 }
 
-// MatterAttributes implements [contract.ClusterAttributeLister], in id
-// order and without the universal globals — the dispatcher merges those.
-func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister], in
-// command-id order.
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0008.
+//
+// The description's GeneratedCommands ([contract.ClusterDescription]).
 // All eight commands declare response "status", so the server emits no
 // command payloads.
-func (*Server) MatterGeneratedCommands() []datatype.CommandID { return nil }
+//
+// The description's Reportable lists the attributes that move while the device runs
+// and that the host's change notification reports. Options and OnLevel
+// are absent: both change only through a write, which already bumps the
+// DataVersion the dispatcher reports. Under the engine the list is
+// empty: the server reports CurrentLevel and RemainingTime itself
+// ([Server.MatterDescribe]).
+//
+// The description's SelfReported implements
+// [contract.ClusterDescription]: under the engine the server
+// reports CurrentLevel and RemainingTime itself.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = lvldef.ClusterID
+	d.GeneratedCommands = nil
+	d.Reportable = s.describeReportable()
+	d.SelfReported = s.describeSelfReported()
+	return d
+}
 
 // constraintErr maps onto the Matter ConstraintError status.
 type constraintErr struct{ msg string }

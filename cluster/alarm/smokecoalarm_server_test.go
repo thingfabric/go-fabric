@@ -162,7 +162,7 @@ func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []datatype.AttributeID{0x0, 0x1, 0x3, 0x5, 0x6, 0x7}
-	if got := smokeOnly.MatterAttributes(); !slices.Equal(got, want) {
+	if got := smokeOnly.MatterDescribe().Attributes; !slices.Equal(got, want) {
 		t.Errorf("SMOKE-only attributes = %v, want %v", got, want)
 	}
 	if _, ok := smokeOnly.MatterRead(smokedef.AttrCoState); ok {
@@ -170,10 +170,10 @@ func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 	}
 	full := newFull(t, &device{})
 	want = []datatype.AttributeID{0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB, 0xC, 0xD}
-	if got := full.MatterAttributes(); !slices.Equal(got, want) {
+	if got := full.MatterDescribe().Attributes; !slices.Equal(got, want) {
 		t.Errorf("full attributes = %v, want %v", got, want)
 	}
-	if got := full.MatterReportable(); slices.Contains(got, smokedef.AttrExpiryDate) || len(got) != len(want)-1 {
+	if got := full.MatterDescribe().Reportable; slices.Contains(got, smokedef.AttrExpiryDate) || len(got) != len(want)-1 {
 		t.Errorf("reportable = %v, want every attribute but the fixed ExpiryDate", got)
 	}
 }
@@ -225,7 +225,7 @@ func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		v, ok := srv.MatterRead(id)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X) unsupported", id)
@@ -241,7 +241,7 @@ func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 			}
 		}
 	}
-	if got := srv.MatterAcceptedCommands(); len(got) != 0 {
+	if got := srv.MatterDescribe().AcceptedCommands; len(got) != 0 {
 		t.Errorf("AcceptedCommandList without a SelfTester = %v, want empty", got)
 	}
 	if _, err := srv.MatterInvoke(context.Background(), smokedef.CmdSelfTestRequest, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
@@ -342,7 +342,7 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 	if _, err := plain.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write without the attribute: %v, want UnsupportedAttribute", err)
 	}
-	if srv.MinWritePrivilege(smokedef.AttrSmokeSensitivityLevel) != 4 || srv.MinWritePrivilege(smokedef.AttrExpressedState) != 3 {
+	if max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[smokedef.AttrSmokeSensitivityLevel]) != 4 || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[smokedef.AttrExpressedState]) != 3 {
 		t.Error("SmokeSensitivityLevel is written with Manage, the rest with the Operate default")
 	}
 }
@@ -354,10 +354,10 @@ func TestSelfTestRequest(t *testing.T) {
 	srv := newFull(t, d)
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{smokedef.CmdSelfTestRequest}) {
+	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{smokedef.CmdSelfTestRequest}) {
 		t.Fatalf("AcceptedCommandList = %v", got)
 	}
-	if got := srv.MatterGeneratedCommands(); len(got) != 0 {
+	if got := srv.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Errorf("GeneratedCommandList = %v, want empty (status response)", got)
 	}
 
@@ -493,11 +493,11 @@ func TestEventsNotServedAreNeverEmitted(t *testing.T) {
 		t.Errorf("events outside the configuration were emitted: %v", ids(got))
 	}
 	want := []datatype.EventID{smokedef.EventCoAlarm, smokedef.EventLowBattery, smokedef.EventHardwareFault, smokedef.EventEndOfService, smokedef.EventSelfTestComplete, smokedef.EventAllClear}
-	if got := srv.MatterEvents(); !slices.Equal(got, want) {
+	if got := srv.MatterDescribe().Events; !slices.Equal(got, want) {
 		t.Errorf("EventList = %v, want %v", got, want)
 	}
 	full := newFull(t, &device{})
-	if got := full.MatterEvents(); len(got) != 11 {
+	if got := full.MatterDescribe().Events; len(got) != 11 {
 		t.Errorf("full EventList = %v, want all eleven events", got)
 	}
 }
@@ -515,7 +515,7 @@ func TestWriteAdvancesTheServersDataVersion(t *testing.T) {
 	if srv.MatterDataVersion() == before {
 		t.Error("the server's data version did not carry the write")
 	}
-	if srv.MatterClusterID() != smokedef.ClusterID {
+	if srv.MatterDescribe().ID != smokedef.ClusterID {
 		t.Error("cluster id")
 	}
 }

@@ -103,8 +103,8 @@ func newProvider(t *testing.T, streams camera.StreamSource, edit ...func(*camera
 // TestProviderAttributes (:131-137): CurrentSessions and the globals.
 func TestProviderAttributes(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	if !slices.Contains(p.MatterAttributes(), wpdef.AttrCurrentSessions) {
-		t.Fatalf("AttributeList %v", p.MatterAttributes())
+	if !slices.Contains(p.MatterDescribe().Attributes, wpdef.AttrCurrentSessions) {
+		t.Fatalf("AttributeList %v", p.MatterDescribe().Attributes)
 	}
 }
 
@@ -113,10 +113,10 @@ func TestProviderAttributes(t *testing.T) {
 func TestProviderCommands(t *testing.T) {
 	p, _ := newProvider(t, nil)
 	want := []datatype.CommandID{wpdef.CmdSolicitOffer, wpdef.CmdProvideOffer, wpdef.CmdProvideAnswer, wpdef.CmdProvideIceCandidates, wpdef.CmdEndSession}
-	if got := slices.Sorted(slices.Values(p.MatterAcceptedCommands())); !slices.Equal(got, want) {
+	if got := slices.Sorted(slices.Values(p.MatterDescribe().AcceptedCommands)); !slices.Equal(got, want) {
 		t.Fatalf("AcceptedCommandList %v", got)
 	}
-	if got := slices.Sorted(slices.Values(p.MatterGeneratedCommands())); !slices.Equal(got, []datatype.CommandID{wpdef.CmdSolicitOfferResponse, wpdef.CmdProvideOfferResponse}) {
+	if got := slices.Sorted(slices.Values(p.MatterDescribe().GeneratedCommands)); !slices.Equal(got, []datatype.CommandID{wpdef.CmdSolicitOfferResponse, wpdef.CmdProvideOfferResponse}) {
 		t.Fatalf("GeneratedCommandList %v", got)
 	}
 }

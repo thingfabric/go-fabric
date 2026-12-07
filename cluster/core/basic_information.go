@@ -575,24 +575,12 @@ const capabilityMinimaRev6Default uint16 = 20
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*BasicInformation)(nil)
-	_ contract.ConfigurationVersionServer     = (*BasicInformation)(nil)
-	_ contract.ClusterEventLister             = (*BasicInformation)(nil)
-	_ contract.EventReceiver                  = (*BasicInformation)(nil)
-	_ contract.ClusterDataVersion             = (*BasicInformation)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*BasicInformation)(nil)
-	_ contract.AttributeChangeNotifier        = (*BasicInformation)(nil)
+	_ contract.ClusterServer              = (*BasicInformation)(nil)
+	_ contract.ConfigurationVersionServer = (*BasicInformation)(nil)
+	_ contract.EventReceiver              = (*BasicInformation)(nil)
+	_ contract.ClusterDataVersion         = (*BasicInformation)(nil)
+	_ contract.AttributeChangeNotifier    = (*BasicInformation)(nil)
 )
-
-// MatterClusterID implements [contract.ClusterServer].
-func (b *BasicInformation) MatterClusterID() datatype.ClusterID { return basicInfoClusterID }
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// the definition's — NodeLabel and LocalConfigDisabled "RW VM" (Manage),
-// Location "RW VA" (Administer).
-func (b *BasicInformation) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return b.inst().MinWritePrivilege(attrID)
-}
 
 // MatterRead implements [contract.ClusterServer].
 func (b *BasicInformation) MatterRead(attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
@@ -878,27 +866,6 @@ func (b *BasicInformation) MatterInvoke(_ context.Context, cmdID datatype.Comman
 	return nil, im.UnsupportedCommandf("core: BasicInformation has no commands (got 0x%02X)", cmdID)
 }
 
-// MatterReportable lists the subscribe-able attributes.
-func (b *BasicInformation) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{
-		basicInfoAttrNodeLabel,
-		basicInfoAttrLocation,
-		basicInfoAttrReachable,
-	}
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister]
-// so wildcard subscribe / read enumerates the full attribute surface.
-// Apple Home builds its HAP service map from the post-CASE wildcard
-// subscribe — without VendorID / ProductID / NodeLabel / UniqueID
-// arriving in the initial-report stream Apple aborts at
-// HMMTRAccessoryPairingStep_BuildingHAPServicesAndCharacteristicsFromCHIP
-// with HAPErrorDomain Code 24. Globals (FeatureMap + ClusterRevision)
-// are merged in by the dispatcher.
-func (b *BasicInformation) MatterAttributes() []datatype.AttributeID {
-	return b.inst().MatterAttributes()
-}
-
 // SetNodeLabel is the host's write of NodeLabel at run time — a rename
 // that reaches controllers without a restart. It has a controller's write
 // semantics, through [BasicInformation.MatterWrite]: the value is held to
@@ -1054,14 +1021,19 @@ func (b *BasicInformation) SetOnPersistentWrite(fn func(nodeLabel, location stri
 	b.mu.Unlock()
 }
 
-// MatterEvents implements [contract.ClusterEventLister] so the
-// dispatcher synthesises the global EventList (0xFFFA) attribute
-// correctly for this cluster.
-// ReachableChanged (0x0003) is always included because the Reachable
-// attribute is always exposed on Root BasicInformation and BDBI, and the
-// event's conformance is "Reachable" — present exactly when the attribute
-// is present.
-func (b *BasicInformation) MatterEvents() []datatype.EventID { return b.inst().MatterEvents() }
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the subscribe-able attributes.
+func (b *BasicInformation) MatterDescribe() contract.ClusterDescription {
+	d := b.inst().MatterDescribe()
+	d.ID = basicInfoClusterID
+	d.Reportable = []datatype.AttributeID{
+		basicInfoAttrNodeLabel,
+		basicInfoAttrLocation,
+		basicInfoAttrReachable,
+	}
+	return d
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: a
 // NodeLabel or Location write, a controller's or the host's

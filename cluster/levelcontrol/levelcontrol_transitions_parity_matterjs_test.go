@@ -752,8 +752,8 @@ func TestLightingSurface(t *testing.T) {
 	if v, _ := srv.MatterRead(lvldef.AttrRemainingTime); v != uint16(0) {
 		t.Errorf("RemainingTime on the hand-off path = %v, want 0", v)
 	}
-	if !slices.Contains(srv.MatterAttributes(), lvldef.AttrRemainingTime) || !slices.Contains(srv.MatterAttributes(), lvldef.AttrStartUpCurrentLevel) {
-		t.Errorf("attributes %v lack the LT ones", srv.MatterAttributes())
+	if !slices.Contains(srv.MatterDescribe().Attributes, lvldef.AttrRemainingTime) || !slices.Contains(srv.MatterDescribe().Attributes, lvldef.AttrStartUpCurrentLevel) {
+		t.Errorf("attributes %v lack the LT ones", srv.MatterDescribe().Attributes)
 	}
 	if v, ok := srv.MatterRead(lvldef.AttrStartUpCurrentLevel); !ok || v != nil {
 		t.Errorf("StartUpCurrentLevel = %v, %v; want null", v, ok)
@@ -770,7 +770,7 @@ func TestLightingSurface(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, nil); err != nil {
 		t.Error(err)
 	}
-	if srv.MinWritePrivilege(lvldef.AttrStartUpCurrentLevel) != 4 || srv.MinWritePrivilege(lvldef.AttrOnLevel) != 3 {
+	if max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[lvldef.AttrStartUpCurrentLevel]) != 4 || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[lvldef.AttrOnLevel]) != 3 {
 		t.Error("StartUpCurrentLevel is RW VM, OnLevel RW VO")
 	}
 	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
@@ -782,7 +782,7 @@ func TestLightingSurface(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint8(0)); err == nil {
 		t.Error("OnLevel 0 accepted under LT (constraint minLevel to maxLevel)")
 	}
-	if len(srv.MatterSelfReportedAttributes()) != 0 || !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{lvldef.AttrCurrentLevel}) {
+	if len(srv.MatterDescribe().SelfReported) != 0 || !slices.Equal(srv.MatterDescribe().Reportable, []datatype.AttributeID{lvldef.AttrCurrentLevel}) {
 		t.Error("the hand-off path reports CurrentLevel through the host notifier")
 	}
 
@@ -795,9 +795,9 @@ func TestLightingSurface(t *testing.T) {
 	}
 
 	eng := engineServer(d, nil)
-	if !slices.Equal(eng.MatterSelfReportedAttributes(), []datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrRemainingTime}) || len(eng.MatterReportable()) != 0 {
+	if !slices.Equal(eng.MatterDescribe().SelfReported, []datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrRemainingTime}) || len(eng.MatterDescribe().Reportable) != 0 {
 		t.Errorf("under the engine the server reports CurrentLevel and RemainingTime itself: %v / %v",
-			eng.MatterSelfReportedAttributes(), eng.MatterReportable())
+			eng.MatterDescribe().SelfReported, eng.MatterDescribe().Reportable)
 	}
 	called := false
 	eng.OnMatterValueChanged(func() { called = true })()

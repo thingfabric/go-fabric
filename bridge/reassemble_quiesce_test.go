@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // rearmingServer is an EVSE-shaped server: MatterQuiesce stops its timer,
@@ -27,7 +28,6 @@ type rearmingServer struct {
 	afterSetEndpoint func()
 }
 
-func (*rearmingServer) MatterClusterID() datatype.ClusterID         { return 0x0099 }
 func (*rearmingServer) MatterRead(datatype.AttributeID) (any, bool) { return uint8(0), true }
 
 func (*rearmingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -38,7 +38,12 @@ func (*rearmingServer) MatterInvoke(context.Context, datatype.CommandID, any) (a
 	return nil, nil
 }
 
-func (*rearmingServer) MatterReportable() []datatype.AttributeID    { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (r *rearmingServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0099)
+	return d
+}
+
 func (*rearmingServer) SetMatterEventEmitter(contract.EventEmitter) {}
 func (s *rearmingServer) setAfterSetEndpoint(fn func()) {
 	s.mu.Lock()

@@ -178,7 +178,7 @@ func TestAccessControl_Extension_Write_MoreThanOneEntryPerFabric(t *testing.T) {
 // per-fabric list-length delta — mirroring
 // TestAccessControl_ACLWriteEmitsEntryChanged for the sibling
 // AccessControlEntryChanged event. Before this fix the event was
-// declared in MatterEvents() but never emitted (the write path itself
+// declared in the description's Events() but never emitted (the write path itself
 // was unreachable — see TestAccessControl_Extension_Write_TooLarge's
 // history).
 func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {

@@ -13,13 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // sceneableOnOff is an OnOff server whose OnOff attribute a scene stores.
 type sceneableOnOff struct{ on bool }
-
-func (s *sceneableOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
 
 func (s *sceneableOnOff) MatterRead(a datatype.AttributeID) (any, bool) {
 	if a == 0 {
@@ -32,9 +31,13 @@ func (s *sceneableOnOff) MatterWrite(_ context.Context, attrID datatype.Attribut
 	return []datatype.AttributeID{attrID}, nil
 }
 
-func (s *sceneableOnOff) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
-
-func (s *sceneableOnOff) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *sceneableOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006)
+	d.Attributes = []datatype.AttributeID{0}
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
 func (s *sceneableOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ any) (any, error) {
 	s.on = cmd == 0x01

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -144,39 +145,46 @@ func (f *fake) MatterWrite(_ context.Context, id datatype.AttributeID, v any) ([
 
 func (*fake) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (f *fake) MatterAttributes() []datatype.AttributeID {
+func (f *fake) describeAttributes() []datatype.AttributeID {
 	if f.attrs != nil {
 		return f.attrs
 	}
-	return f.Elements.MatterAttributes()
+	return f.Elements.MatterDescribe().Attributes
 }
 
-func (f *fake) MatterGeneratedCommands() []datatype.CommandID {
+func (f *fake) describeGeneratedCommands() []datatype.CommandID {
 	if f.generated != nil {
 		return f.generated
 	}
-	return f.Elements.MatterGeneratedCommands()
+	return f.Elements.MatterDescribe().GeneratedCommands
 }
 
-func (f *fake) MatterEvents() []datatype.EventID {
+func (f *fake) describeEvents() []datatype.EventID {
 	if f.events != nil {
 		return f.events
 	}
-	return f.Elements.MatterEvents()
+	return f.Elements.MatterDescribe().Events
 }
 
-func (f *fake) MinWritePrivilege(id datatype.AttributeID) uint8 {
+// MatterDescribe implements [contract.ClusterServer].
+func (f *fake) MatterDescribe() contract.ClusterDescription {
+	d := f.Elements.MatterDescribe()
+	d.Attributes = f.describeAttributes()
+	d.GeneratedCommands = f.describeGeneratedCommands()
+	d.Events = f.describeEvents()
 	if f.writePriv != 0 {
-		return f.writePriv
+		d.WritePrivilege = map[datatype.AttributeID]uint8{}
+		for _, id := range d.Attributes {
+			d.WritePrivilege[id] = f.writePriv
+		}
 	}
-	return f.Elements.MinWritePrivilege(id)
-}
-
-func (f *fake) MinInvokePrivilege(id datatype.CommandID) uint8 {
 	if f.invokePriv != 0 {
-		return f.invokePriv
+		d.InvokePrivilege = map[datatype.CommandID]uint8{}
+		for _, id := range d.AcceptedCommands {
+			d.InvokePrivilege[id] = f.invokePriv
+		}
 	}
-	return f.Elements.MinInvokePrivilege(id)
+	return d
 }
 
 var serverDef = &spec.Cluster{

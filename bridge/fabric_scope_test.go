@@ -19,6 +19,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -31,7 +32,6 @@ type hostListServer struct {
 	value     any
 }
 
-func (s hostListServer) MatterClusterID() datatype.ClusterID { return s.cluster }
 func (s hostListServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID == s.attribute {
 		return s.value, true
@@ -46,7 +46,12 @@ func (hostListServer) MatterWrite(_ context.Context, attrID datatype.AttributeID
 func (hostListServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
-func (hostListServer) MatterReportable() []datatype.AttributeID { return nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s hostListServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(s.cluster)
+	return d
+}
 
 // scopeSource serves its servers on one endpoint.
 type scopeSource struct{ servers []contract.ClusterServer }

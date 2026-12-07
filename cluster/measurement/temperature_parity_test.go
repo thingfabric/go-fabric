@@ -40,7 +40,7 @@ func TestParityMatterJS_TempServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 20.0, obs: true})
 	const wantID datatype.ClusterID = 0x0402
-	if got := s.MatterClusterID(); got != wantID {
+	if got := s.MatterDescribe().ID; got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
 	}
 }

@@ -35,6 +35,7 @@ import (
 	tvocdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // specReadings is a consolidated electrical group for the parity check.
@@ -117,12 +118,8 @@ func TestServersMatchTheGeneratedDefinitions(t *testing.T) {
 // second time.
 func writeChangesNothing(t *testing.T, srv contract.ClusterServer) {
 	t.Helper()
-	lister, ok := srv.(contract.ClusterAttributeLister)
-	if !ok {
-		t.Fatalf("%T lists no attributes", srv)
-	}
 	ctx := context.Background()
-	for _, id := range append(lister.MatterAttributes(), 0x7FF0) {
+	for _, id := range slices.Concat(srv.MatterDescribe().Attributes, []datatype.AttributeID{0x7FF0}) {
 		changed, err := srv.MatterWrite(ctx, id, uint64(0))
 		_, werr := srv.MatterWrite(ctx, id, uint64(0))
 		if len(changed) > 0 || err == nil || werr == nil || err.Error() != werr.Error() || specserver.StatusOf(err) != specserver.StatusOf(werr) {
@@ -228,11 +225,7 @@ func TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			lister, ok := tc.srv.(contract.ClusterAttributeLister)
-			if !ok {
-				t.Fatalf("%T lists no attributes", tc.srv)
-			}
-			for _, id := range lister.MatterAttributes() {
+			for _, id := range tc.srv.MatterDescribe().Attributes {
 				v, ok := tc.srv.MatterRead(id)
 				if !ok || v != nil {
 					continue
@@ -262,8 +255,8 @@ func TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows(t *testing.T) {
 func TestElectricalPowerReportsItsServedReadings(t *testing.T) {
 	t.Parallel()
 	srv := NewElectricalPowerServerFromReadings(specReadings{})
-	reportable := srv.MatterReportable()
-	for _, id := range srv.MatterAttributes() {
+	reportable := srv.MatterDescribe().Reportable
+	for _, id := range srv.MatterDescribe().Attributes {
 		a := epmdef.Definition.Attribute(id)
 		if a == nil || !a.Quality.Quieter {
 			continue

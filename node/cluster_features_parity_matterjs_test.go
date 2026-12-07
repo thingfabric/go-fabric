@@ -64,10 +64,10 @@ func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 			v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
 			fm, isUint32 := v.(uint32)
 			if !ok || !isUint32 {
-				t.Errorf("endpoint %d cluster 0x%04X answers FeatureMap %v (%v)", ep.ID, srv.MatterClusterID(), v, ok)
+				t.Errorf("endpoint %d cluster 0x%04X answers FeatureMap %v (%v)", ep.ID, srv.MatterDescribe().ID, v, ok)
 				continue
 			}
-			featureMaps[uint32(srv.MatterClusterID())] = append(featureMaps[uint32(srv.MatterClusterID())], fm)
+			featureMaps[uint32(srv.MatterDescribe().ID)] = append(featureMaps[uint32(srv.MatterDescribe().ID)], fm)
 		}
 	}
 	for _, row := range []struct {

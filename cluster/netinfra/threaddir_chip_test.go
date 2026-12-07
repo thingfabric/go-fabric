@@ -98,10 +98,10 @@ func TestThreadNetworkDirectoryCluster_TestMetadata(t *testing.T) {
 	if got, want := clusterAttributes(s), []datatype.AttributeID{tdir.AttrPreferredExtendedPanId, tdir.AttrThreadNetworks, tdir.AttrThreadNetworkTableSize}; !slices.Equal(got, want) {
 		t.Errorf("attributes %v, want %v", got, want)
 	}
-	if got, want := s.MatterAcceptedCommands(), []datatype.CommandID{tdir.CmdAddNetwork, tdir.CmdRemoveNetwork, tdir.CmdGetOperationalDataset}; !slices.Equal(got, want) {
+	if got, want := s.MatterDescribe().AcceptedCommands, []datatype.CommandID{tdir.CmdAddNetwork, tdir.CmdRemoveNetwork, tdir.CmdGetOperationalDataset}; !slices.Equal(got, want) {
 		t.Errorf("AcceptedCommandList %v, want %v", got, want)
 	}
-	if got := s.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{tdir.CmdOperationalDatasetResponse}) {
+	if got := s.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{tdir.CmdOperationalDatasetResponse}) {
 		t.Errorf("GeneratedCommandList %v", got)
 	}
 	if fm, _ := s.MatterRead(0xFFFC); fm != uint32(0) {

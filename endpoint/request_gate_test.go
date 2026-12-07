@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -38,13 +39,16 @@ import (
 // read by the gate.
 type handFormServer struct{ id uint32 }
 
-func (s handFormServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
 func (handFormServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 func (handFormServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
 }
-func (handFormServer) MatterReportable() []datatype.AttributeID { return nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s handFormServer) MatterDescribe() contract.ClusterDescription {
+	return paritytest.Describe(datatype.ClusterID(s.id))
+}
+
 func (handFormServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
@@ -156,7 +160,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 			}
 			// Through the dispatcher: the refusal is the command's answer.
 			d := gateDispatcher(t, store.PrivilegeAdminister, srv)
-			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: srv.MatterClusterID(), Command: c.cmd}
+			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: srv.MatterDescribe().ID, Command: c.cmd}
 			if res := d.Invoke(caseCtx(false), path, c.fields); res.Status != c.status {
 				t.Errorf("Invoke: %v, want %v", res.Status, c.status)
 			}

@@ -100,14 +100,14 @@ func TestParityMatterJS_MessagesDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckDefinition(t, messagesdef.Definition)
 	m, _, _ := newMessages(t, messagesdef.FeatureReceivedConfirmation|messagesdef.FeatureConfirmationResponse)
-	if m.MatterClusterID() != 0x0097 || messagesdef.Revision != 3 {
-		t.Fatalf("cluster 0x%04X revision %d", m.MatterClusterID(), messagesdef.Revision)
+	if m.MatterDescribe().ID != 0x0097 || messagesdef.Revision != 3 {
+		t.Fatalf("cluster 0x%04X revision %d", m.MatterDescribe().ID, messagesdef.Revision)
 	}
 	spectest.CheckServer(t, m, messagesdef.Definition, uint32(messagesdef.FeatureReceivedConfirmation|messagesdef.FeatureConfirmationResponse))
 	if a := messagesdef.Definition.Attribute(messagesdef.AttrMessages); a.Access.Fabric != "F" {
 		t.Errorf("Messages access %+v, want fabric-scoped", a.Access)
 	}
-	if got := m.MatterEvents(); !slices.Equal(got, []datatype.EventID{0, 1, 2}) {
+	if got := m.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0, 1, 2}) {
 		t.Errorf("EventList %v", got)
 	}
 	// The generated server refuses the fabric-scoped list, which is why

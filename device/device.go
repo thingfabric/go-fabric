@@ -736,7 +736,7 @@ func (d *Device) Type() *Type { return d.typ.clone() }
 // servers the assembler builds.
 func (d *Device) Server(clusterID datatype.ClusterID) contract.ClusterServer {
 	for _, srv := range d.servers {
-		if srv.MatterClusterID() == clusterID {
+		if srv.MatterDescribe().ID == clusterID {
 			return srv
 		}
 	}

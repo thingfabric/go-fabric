@@ -18,7 +18,6 @@ import (
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
@@ -47,16 +46,12 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 	}
 	for _, ep := range []*endpoint.Endpoint{tariff, meter} {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			switch srv.MatterClusterID() {
+			switch srv.MatterDescribe().ID {
 			case cp.ClusterID, egc.ClusterID, ct.ClusterID, commtr.ClusterID:
 			default:
 				continue
 			}
-			lister, ok := srv.(contract.ClusterAttributeLister)
-			if !ok {
-				t.Fatalf("cluster 0x%04X lists no attributes", srv.MatterClusterID())
-			}
-			for _, id := range lister.MatterAttributes() {
+			for _, id := range srv.MatterDescribe().Attributes {
 				if id >= 0xFFF8 {
 					continue // the globals, written by the bridge itself
 				}
@@ -64,7 +59,7 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 				switch v.(type) {
 				case nil, bool, uint8, uint16, uint32, uint64, int8, int16, int32, int64, string, spec.Encodable:
 				default:
-					t.Errorf("endpoint %d cluster 0x%04X attribute 0x%04X reads as %T, which the bridge writes as null", ep.ID, srv.MatterClusterID(), id, v)
+					t.Errorf("endpoint %d cluster 0x%04X attribute 0x%04X reads as %T, which the bridge writes as null", ep.ID, srv.MatterDescribe().ID, id, v)
 				}
 			}
 		}

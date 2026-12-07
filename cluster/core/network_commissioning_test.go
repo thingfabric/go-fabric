@@ -33,8 +33,8 @@ func defaultNetcomm() *core.NetworkCommissioning {
 func TestNetcomm_ClusterID(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	if got := nc.MatterClusterID(); got != 0x0031 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0031", got)
+	if got := nc.MatterDescribe().ID; got != 0x0031 {
+		t.Fatalf("description ID = 0x%04X, want 0x0031", got)
 	}
 }
 
@@ -302,15 +302,15 @@ func TestNetcomm_Invoke_AllRejected(t *testing.T) {
 	}
 }
 
-// ---- MatterReportable ----
+// ---- the description's Reportable ----
 
 func TestNetcomm_Reportable_ContainsExpected(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	attrs := nc.MatterReportable()
+	attrs := nc.MatterDescribe().Reportable
 	for _, want := range []uint32{0x0001, 0x0004, 0x0005} { // Networks, InterfaceEnabled, LastNetworkingStatus
 		if !slices.Contains(attrs, datatype.AttributeID(want)) {
-			t.Errorf("MatterReportable missing attr 0x%04X", want)
+			t.Errorf("description Reportable missing attr 0x%04X", want)
 		}
 	}
 }
@@ -376,7 +376,7 @@ func TestNetcomm_MatterDataVersionNonZero(t *testing.T) {
 func TestNetcomm_MatterAttributesSurface(t *testing.T) {
 	t.Parallel()
 	n := core.NewNetworkCommissioning(core.NetworkCommissioningConfig{})
-	list := n.MatterAttributes()
+	list := n.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
@@ -384,7 +384,7 @@ func TestNetcomm_MatterAttributesSurface(t *testing.T) {
 	// MaxNetworks (0x0000) and Networks (0x0001) must be present.
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X", want)
+			t.Errorf("description Attributes missing attr 0x%04X", want)
 		}
 	}
 }
@@ -418,7 +418,7 @@ func TestNetcomm_ReadPrivileges(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := n.MinReadPrivilege(tc.attr); got != tc.want {
+			if got := max(uint8(contract.PrivilegeView), n.MatterDescribe().ReadPrivilege[tc.attr]); got != tc.want {
 				t.Errorf("MinReadPrivilege(0x%04X %s) = %d, want %d", tc.attr, tc.name, got, tc.want)
 			}
 		})

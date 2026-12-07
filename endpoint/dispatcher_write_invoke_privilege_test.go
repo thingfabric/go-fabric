@@ -129,8 +129,8 @@ var _ mattercore.StoreFacade = stubOpCredsStore{}
 // plainClusterID is an arbitrary cluster ID distinct from AccessControl
 // (0x001F), OperationalCredentials (0x003E) and GeneralCommissioning
 // (0x0030). It stands in for an ordinary cluster that implements neither
-// [contract.ClusterAttributeWritePrivilege] nor
-// [contract.ClusterCommandInvokePrivilege], so the dispatcher
+// [contract.ClusterDescription] nor
+// [contract.ClusterDescription], so the dispatcher
 // falls back to the Matter §9.10.4.4 default (Operate, 3) for every
 // attribute/command on it.
 const plainClusterID datatype.ClusterID = 0x0201

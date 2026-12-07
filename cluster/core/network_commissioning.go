@@ -154,12 +154,9 @@ func NewNetworkCommissioning(cfg NetworkCommissioningConfig) *NetworkCommissioni
 // MatterClusterServer, the attribute-lister capability, and
 // MatterClusterDataVersion.
 var (
-	_ contract.ClusterServer                  = (*NetworkCommissioning)(nil)
-	_ contract.ClusterAttributeLister         = (*NetworkCommissioning)(nil)
-	_ contract.ClusterDataVersion             = (*NetworkCommissioning)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*NetworkCommissioning)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*NetworkCommissioning)(nil)
-	_ contract.AttributeChangeNotifier        = (*NetworkCommissioning)(nil)
+	_ contract.ClusterServer           = (*NetworkCommissioning)(nil)
+	_ contract.ClusterDataVersion      = (*NetworkCommissioning)(nil)
+	_ contract.AttributeChangeNotifier = (*NetworkCommissioning)(nil)
 )
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: a
@@ -177,29 +174,6 @@ func (n *NetworkCommissioning) OnAttributeChange(cb func(change contract.Change)
 // (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp).
 func (n *NetworkCommissioning) MatterDataVersion() datatype.DataVersion {
 	return n.dataVersion.Current()
-}
-
-// MatterClusterID implements [contract.ClusterServer].
-func (n *NetworkCommissioning) MatterClusterID() datatype.ClusterID { return netcommClusterID }
-
-// MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-// MaxNetworks / Networks / LastNetworkingStatus / LastNetworkId /
-// LastConnectErrorValue are all read-access "R A" (Administer) per Matter
-// §11.9 — a merely-View subject must not read them, nor have them streamed
-// via a wildcard subscribe. InterfaceEnabled is "RW VA" (View read); the
-// WiFi/Thread-only ScanMaxTimeSeconds / ConnectMaxTimeSeconds are "R V".
-// Mirrors matter.js
-// packages/model/src/standard/elements/network-commissioning.element.ts:29-59.
-func (n *NetworkCommissioning) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
-	return netcommInst.MinReadPrivilege(attrID)
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-// InterfaceEnabled (0x0004) requires Administer (5) per Matter §11.9
-// (access "RW VA"). Mirrors matter.js
-// packages/model/src/standard/elements/network-commissioning.element.ts:47.
-func (n *NetworkCommissioning) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return netcommInst.MinWritePrivilege(attrID)
 }
 
 // MatterRead implements [contract.ClusterServer].
@@ -321,24 +295,16 @@ func (n *NetworkCommissioning) MatterInvoke(_ context.Context, cmdID datatype.Co
 	return nil, im.UnsupportedCommandf("core: NetworkCommissioning command 0x%02X not supported (Ethernet-only)", cmdID)
 }
 
-// MatterReportable lists the subscribe-able attributes.
-func (n *NetworkCommissioning) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the subscribe-able attributes.
+func (n *NetworkCommissioning) MatterDescribe() contract.ClusterDescription {
+	d := netcommInst.MatterDescribe()
+	d.ID = netcommClusterID
+	d.Reportable = []datatype.AttributeID{
 		netcommAttrNetworks,
 		netcommAttrInterfaceEnabled,
 		netcommAttrLastNetworkingStatus,
 	}
-}
-
-// MatterAttributes lists the NetworkCommissioning (0x0031) attributes
-// the server implements via MatterRead. Apple Home's HAP service rebuild
-// reads the full attribute set; without this the dispatcher falls back
-// to MatterReportable's three-attribute surface.
-//
-// ScanMaxTimeSeconds (0x0002) and ConnectMaxTimeSeconds (0x0003) have
-// conformance WI|TH in Matter §11.9 — they apply only to Wi-Fi and
-// Thread interfaces. go-fabric is Ethernet-only (FeatureMap=ETH)
-// so these two attributes are excluded from the advertised set.
-func (n *NetworkCommissioning) MatterAttributes() []datatype.AttributeID {
-	return netcommInst.MatterAttributes()
+	return d
 }

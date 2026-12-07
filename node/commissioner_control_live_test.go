@@ -216,7 +216,7 @@ func commissionerControlEndpoint(t *testing.T, n *node.Node) datatype.EndpointNu
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterClusterID() == commctrldef.ClusterID {
+			if srv.MatterDescribe().ID == commctrldef.ClusterID {
 				return ep.ID
 			}
 		}

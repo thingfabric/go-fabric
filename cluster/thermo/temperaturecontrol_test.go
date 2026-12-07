@@ -119,11 +119,11 @@ func TestTemperatureControlConstruction(t *testing.T) {
 func TestTemperatureControlReadsAndLists(t *testing.T) {
 	t.Parallel()
 	num := newTC(t, numberConfig(&setter{}))
-	if num.MatterClusterID() != tc.ClusterID || num.Revision() != tc.Revision || num.MatterDataVersion() == 0 {
+	if num.MatterDescribe().ID != tc.ClusterID || num.Revision() != tc.Revision || num.MatterDataVersion() == 0 {
 		t.Errorf("identity")
 	}
-	if !slices.Equal(num.MatterAttributes()[:4], []datatype.AttributeID{tc.AttrTemperatureSetpoint, tc.AttrMinTemperature, tc.AttrMaxTemperature, tc.AttrStep}) {
-		t.Errorf("TN attributes %v", num.MatterAttributes())
+	if !slices.Equal(num.MatterDescribe().Attributes[:4], []datatype.AttributeID{tc.AttrTemperatureSetpoint, tc.AttrMinTemperature, tc.AttrMaxTemperature, tc.AttrStep}) {
+		t.Errorf("TN attributes %v", num.MatterDescribe().Attributes)
 	}
 	for attr, want := range map[datatype.AttributeID]any{
 		tc.AttrTemperatureSetpoint: int16(-1800), tc.AttrMinTemperature: int16(-2000), tc.AttrMaxTemperature: int16(500), tc.AttrStep: int16(100),
@@ -298,13 +298,13 @@ func TestParityMatterJS_TemperatureControl(t *testing.T) {
 				continue
 			}
 			required, allowed := paritytest.Conformance(t, a.Conformance, sel.features)
-			has := slices.Contains(sel.srv.MatterAttributes(), datatype.AttributeID(a.ID))
+			has := slices.Contains(sel.srv.MatterDescribe().Attributes, datatype.AttributeID(a.ID))
 			if required && !has || has && !allowed {
 				t.Errorf("%v: %s (%q) served=%v", sel.features, a.Name, a.Conformance, has)
 			}
 		}
 		cmd := js.Command(t, "SetTemperature")
-		if !slices.Equal(sel.srv.MatterAcceptedCommands(), []datatype.CommandID{datatype.CommandID(cmd.ID)}) || len(sel.srv.MatterGeneratedCommands()) != 0 {
+		if !slices.Equal(sel.srv.MatterDescribe().AcceptedCommands, []datatype.CommandID{datatype.CommandID(cmd.ID)}) || len(sel.srv.MatterDescribe().GeneratedCommands) != 0 {
 			t.Errorf("%v command lists", sel.features)
 		}
 	}

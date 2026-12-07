@@ -57,10 +57,10 @@ func TestOptionalCommandListedOnlyWithHandler(t *testing.T) {
 	}
 	lists := func(wantAccepted, wantGenerated []datatype.CommandID) {
 		t.Helper()
-		if got := srv.MatterAcceptedCommands(); !slices.Equal(got, wantAccepted) {
+		if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, wantAccepted) {
 			t.Errorf("AcceptedCommandList %v, want %v", got, wantAccepted)
 		}
-		if got := srv.MatterGeneratedCommands(); !slices.Equal(got, wantGenerated) {
+		if got := srv.MatterDescribe().GeneratedCommands; !slices.Equal(got, wantGenerated) {
 			t.Errorf("GeneratedCommandList %v, want %v", got, wantGenerated)
 		}
 	}

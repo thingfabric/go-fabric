@@ -979,22 +979,22 @@ func TestSurfaceLists(t *testing.T) {
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: observedHost()})
 
 	wantAttrs := []datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrMinLevel, lvldef.AttrMaxLevel, lvldef.AttrOptions, lvldef.AttrOnLevel}
-	if got := srv.MatterAttributes(); !reflect.DeepEqual(got, wantAttrs) {
-		t.Errorf("MatterAttributes() = %v, want %v", got, wantAttrs)
+	if got := srv.MatterDescribe().Attributes; !reflect.DeepEqual(got, wantAttrs) {
+		t.Errorf("description Attributes = %v, want %v", got, wantAttrs)
 	}
 
 	wantCmds := []datatype.CommandID{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}
-	if got := srv.MatterAcceptedCommands(); !reflect.DeepEqual(got, wantCmds) {
-		t.Errorf("MatterAcceptedCommands() = %v, want %v", got, wantCmds)
+	if got := srv.MatterDescribe().AcceptedCommands; !reflect.DeepEqual(got, wantCmds) {
+		t.Errorf("description AcceptedCommands = %v, want %v", got, wantCmds)
 	}
-	if got := srv.MatterGeneratedCommands(); got != nil {
-		t.Errorf("MatterGeneratedCommands() = %v, want nil — every command is status-only", got)
+	if got := srv.MatterDescribe().GeneratedCommands; got != nil {
+		t.Errorf("description GeneratedCommands = %v, want nil — every command is status-only", got)
 	}
-	if got := srv.MatterReportable(); !reflect.DeepEqual(got, []datatype.AttributeID{lvldef.AttrCurrentLevel}) {
-		t.Errorf("MatterReportable() = %v, want [CurrentLevel]", got)
+	if got := srv.MatterDescribe().Reportable; !reflect.DeepEqual(got, []datatype.AttributeID{lvldef.AttrCurrentLevel}) {
+		t.Errorf("description Reportable = %v, want [CurrentLevel]", got)
 	}
-	if got := srv.MatterClusterID(); got != 0x0008 {
-		t.Errorf("MatterClusterID() = 0x%04X, want 0x0008", got)
+	if got := srv.MatterDescribe().ID; got != 0x0008 {
+		t.Errorf("description ID = 0x%04X, want 0x0008", got)
 	}
 	if got := levelcontrol.Revision(); got != schema.ClusterRevisions[lvldef.ClusterID] {
 		t.Errorf("Revision() = %d, want the snapshot's %d", got, schema.ClusterRevisions[lvldef.ClusterID])

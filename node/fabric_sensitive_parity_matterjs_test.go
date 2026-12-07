@@ -12,6 +12,7 @@ import (
 	"time"
 
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -126,7 +127,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 	stubDispatcher := endpoint.NewTopologyDispatcher(stubs)
 	for _, ep := range stubs.Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			for _, l := range spectest.FabricSensitiveLists(spec.Lookup(srv.MatterClusterID())) {
+			for _, l := range spectest.FabricSensitiveLists(spec.Lookup(srv.MatterDescribe().ID)) {
 				if answersRead(srv, l.Attribute.ID) {
 					targets = append(targets, target{stubDispatcher, ep.ID, srv, l})
 				}
@@ -135,7 +136,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 	}
 	for _, ep := range topo.Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			def := spec.Lookup(srv.MatterClusterID())
+			def := spec.Lookup(srv.MatterDescribe().ID)
 			if def == nil {
 				continue // no generated definition: no field marks to read
 			}
@@ -297,7 +298,7 @@ func joinGroupcast(ep datatype.EndpointNumber, srv contract.ClusterServer) error
 func readAs(t *testing.T, d im.Dispatcher, ep datatype.EndpointNumber, srv contract.ClusterServer, attr datatype.AttributeID, filtered bool, fabric datatype.FabricIndex) []byte {
 	t.Helper()
 	ctx := im.WithFabricFilter(context.Background(), filtered, fabric)
-	path := im.ConcreteAttributePath{Endpoint: ep, Cluster: srv.MatterClusterID(), Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	path := im.ConcreteAttributePath{Endpoint: ep, Cluster: srv.MatterDescribe().ID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	results := d.Read(ctx, path)
 	if len(results) != 1 || results[0].Status != im.StatusSuccess {
 		t.Fatalf("endpoint %d 0x%04X/0x%04X: read %+v", ep, path.Cluster, attr, results)
@@ -324,7 +325,6 @@ type scopeStub struct {
 	attrs   []datatype.AttributeID
 }
 
-func (s scopeStub) MatterClusterID() datatype.ClusterID { return s.cluster }
 func (s scopeStub) MatterRead(attr datatype.AttributeID) (any, bool) {
 	switch {
 	case slices.Contains(s.attrs, attr):
@@ -344,7 +344,11 @@ func (scopeStub) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ a
 
 func (scopeStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (scopeStub) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s scopeStub) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(s.cluster)
+	return d
+}
 
 // scopeStubEntry is an entry of its fabric: fields 0 to 2 and FabricIndex.
 type scopeStubEntry uint8

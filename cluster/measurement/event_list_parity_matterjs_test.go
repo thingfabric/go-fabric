@@ -37,12 +37,7 @@ func TestPowerServersListNoEvent(t *testing.T) {
 		{"PowerSource, wired", measurement.NewWiredPowerSourceServer(contract.WiredCurrentAC)},
 		{"ElectricalPowerMeasurement", measurement.NewElectricalPowerServer(fakeFloat{class: contract.MeasurementPower, val: 1500, obs: true})},
 	} {
-		lister, ok := tc.srv.(contract.ClusterEventLister)
-		if !ok {
-			t.Errorf("%s: the server does not list its events", tc.name)
-			continue
-		}
-		if got := lister.MatterEvents(); len(got) != 0 {
+		if got := tc.srv.MatterDescribe().Events; len(got) != 0 {
 			t.Errorf("%s: lists events %v, want none — the server emits none", tc.name, got)
 		}
 	}

@@ -133,8 +133,8 @@ func TestValveReadLevelChip(t *testing.T) {
 			t.Errorf("attribute 0x%X = %v, %v; want %v", id, v, ok, want)
 		}
 	}
-	if got := srv.MatterReportable(); !slices.Contains(got, valvedef.AttrCurrentLevel) || !slices.Contains(got, valvedef.AttrTargetLevel) {
-		t.Errorf("MatterReportable = %v, want the levels", got)
+	if got := srv.MatterDescribe().Reportable; !slices.Contains(got, valvedef.AttrCurrentLevel) || !slices.Contains(got, valvedef.AttrTargetLevel) {
+		t.Errorf("description Reportable = %v, want the levels", got)
 	}
 	plain := valve.NewServer(valve.Config{Source: fullyObservedHost()})
 	if _, ok := plain.MatterRead(valvedef.AttrCurrentLevel); ok {
@@ -271,8 +271,8 @@ func TestValveAutoCloseTimeChip(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{OpenDuration: &spec.Nullable[uint32]{Value: 60}}); err == nil || read() != nil {
 		t.Errorf("a refused Open set AutoCloseTime %v", read())
 	}
-	if got := srv.MatterReportable(); !slices.Contains(got, valvedef.AttrAutoCloseTime) {
-		t.Errorf("MatterReportable = %v, want AutoCloseTime", got)
+	if got := srv.MatterDescribe().Reportable; !slices.Contains(got, valvedef.AttrAutoCloseTime) {
+		t.Errorf("description Reportable = %v, want AutoCloseTime", got)
 	}
 }
 

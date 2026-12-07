@@ -975,7 +975,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 		t.Run("has no events for features that are not selected", func(t *testing.T) {
 			t.Parallel()
 			c := onlineEvents(t, basicConfig())
-			events := c.srv.MatterEvents()
+			events := c.srv.MatterDescribe().Events
 			for _, id := range []datatype.EventID{tdef.EventSystemModeChange, tdef.EventLocalTemperatureChange, tdef.EventSetpointChange, tdef.EventRunningStateChange, tdef.EventRunningModeChange} {
 				if !slices.Contains(events, id) {
 					t.Errorf("EventList %v lacks 0x%02X", events, id)
@@ -991,7 +991,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 		t.Run("has no LocalTemperatureChange with LocalTemperatureNotExposed", func(t *testing.T) {
 			t.Parallel()
 			c := onlineEvents(t, configBase(featAutoTEVT|thermo.ThermostatFeatureLTNE))
-			events := c.srv.MatterEvents()
+			events := c.srv.MatterDescribe().Events
 			if !slices.Contains(events, tdef.EventSystemModeChange) || slices.Contains(events, tdef.EventLocalTemperatureChange) {
 				t.Errorf("EventList %v, want SystemModeChange without LocalTemperatureChange", events)
 			}
@@ -1011,7 +1011,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 				t.Fatal(err)
 			}
 			c.clk.Advance(120 * time.Second)
-			if events := c.srv.MatterEvents(); len(events) != 0 {
+			if events := c.srv.MatterDescribe().Events; len(events) != 0 {
 				t.Errorf("EventList %v, want none", events)
 			}
 			wantIDs(t, c.rec.take())

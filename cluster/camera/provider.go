@@ -201,16 +201,12 @@ type Provider struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Provider)(nil)
-	_ contract.ClusterDataVersion             = (*Provider)(nil)
-	_ contract.ClusterAttributeLister         = (*Provider)(nil)
-	_ contract.ClusterCommandLister           = (*Provider)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Provider)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Provider)(nil)
-	_ contract.AttributeChangeNotifier        = (*Provider)(nil)
-	_ contract.FabricScopedReader             = (*Provider)(nil)
-	_ specserver.CommandRegistrar             = (*Provider)(nil)
-	_ wpdef.Host                              = (*Provider)(nil)
+	_ contract.ClusterServer           = (*Provider)(nil)
+	_ contract.ClusterDataVersion      = (*Provider)(nil)
+	_ contract.AttributeChangeNotifier = (*Provider)(nil)
+	_ contract.FabricScopedReader      = (*Provider)(nil)
+	_ specserver.CommandRegistrar      = (*Provider)(nil)
+	_ wpdef.Host                       = (*Provider)(nil)
 )
 
 // NewProvider builds a WebRtcTransportProvider server with no session

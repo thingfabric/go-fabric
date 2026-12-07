@@ -39,7 +39,7 @@ func TestParityMatterJS_AccessControl_ClusterID(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
 	const wantID datatype.ClusterID = 0x001F
-	if got := ac.MatterClusterID(); got != wantID {
+	if got := ac.MatterDescribe().ID; got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
 	}
 }
@@ -369,10 +369,10 @@ func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 }
 
 // TestParityMatterJS_AccessControl_MatterEventsContainsBothEvents pins
-// MatterEvents() returning both the AccessControlEntryChanged (0x0000)
+// The description's Events() returning both the AccessControlEntryChanged (0x0000)
 // and AccessControlExtensionChanged (0x0001) event IDs. The
 // ExtensionChanged event is required for clusters that advertise the EXTS
-// feature; go-fabric must list both in MatterEvents() so that the
+// feature; go-fabric must list both in the description's Events() so that the
 // dispatcher's EventList attribute synthesis (0xFFFA) is accurate.
 // Apple Home and chip-tool both enforce that EventList is a superset of
 // the events the cluster may emit.
@@ -384,7 +384,7 @@ func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 func TestParityMatterJS_AccessControl_MatterEventsContainsBothEvents(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	events := ac.MatterEvents()
+	events := ac.MatterDescribe().Events
 	want := map[uint32]string{
 		0x0000: "AccessControlEntryChanged",
 		0x0001: "AccessControlExtensionChanged",
@@ -395,10 +395,10 @@ func TestParityMatterJS_AccessControl_MatterEventsContainsBothEvents(t *testing.
 	}
 	for id, name := range want {
 		if !got[id] {
-			t.Errorf("MatterEvents() missing %s (0x%04X) — access-control.element.ts events section", name, id)
+			t.Errorf("description Events missing %s (0x%04X) — access-control.element.ts events section", name, id)
 		}
 	}
 	if len(events) < 2 {
-		t.Errorf("MatterEvents() len=%d, want ≥ 2 (EntryChanged + ExtensionChanged)", len(events))
+		t.Errorf("description Events len=%d, want ≥ 2 (EntryChanged + ExtensionChanged)", len(events))
 	}
 }

@@ -24,7 +24,12 @@ type sessionSeeingServer struct {
 	saw     *bool
 }
 
-func (s sessionSeeingServer) MatterClusterID() datatype.ClusterID { return s.cluster }
+// MatterDescribe implements [contract.ClusterServer].
+func (s sessionSeeingServer) MatterDescribe() contract.ClusterDescription {
+	d := s.bareGeneralCommissioning.MatterDescribe()
+	d.ID = s.cluster
+	return d
+}
 
 func (s sessionSeeingServer) MatterInvoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
 	*s.saw = contract.CommissioningSessionFromContext(ctx) != nil

@@ -99,7 +99,7 @@ func (n *Node) persistUserLabels(ctx context.Context, t *endpoint.Topology) erro
 		for _, srv := range endpoint.ClusterServers(ep) {
 			// A server that is a value that cannot be compared keeps its list in memory
 			// only (comparableServer).
-			if srv.MatterClusterID() != userlabeldef.ClusterID || !comparableServer(srv) {
+			if srv.MatterDescribe().ID != userlabeldef.ClusterID || !comparableServer(srv) {
 				continue
 			}
 			if sub, met := n.userLabels.persisted[srv]; met {

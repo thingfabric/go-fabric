@@ -133,15 +133,11 @@ type AvStream struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*AvStream)(nil)
-	_ contract.ClusterDataVersion             = (*AvStream)(nil)
-	_ contract.ClusterAttributeLister         = (*AvStream)(nil)
-	_ contract.ClusterCommandLister           = (*AvStream)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*AvStream)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*AvStream)(nil)
-	_ contract.AttributeChangeNotifier        = (*AvStream)(nil)
-	_ specserver.AttributeSetter              = (*AvStream)(nil)
-	_ specserver.CommandRegistrar             = (*AvStream)(nil)
+	_ contract.ClusterServer           = (*AvStream)(nil)
+	_ contract.ClusterDataVersion      = (*AvStream)(nil)
+	_ contract.AttributeChangeNotifier = (*AvStream)(nil)
+	_ specserver.AttributeSetter       = (*AvStream)(nil)
+	_ specserver.CommandRegistrar      = (*AvStream)(nil)
 )
 
 // NewAvStream builds a CameraAvStreamManagement server. The feature and

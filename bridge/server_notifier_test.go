@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -35,8 +36,6 @@ func newNotifyingServer(id uint32) *notifyingServer {
 	return &notifyingServer{id: id, cbs: map[int]func(){}}
 }
 
-func (s *notifyingServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
 func (s *notifyingServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
@@ -54,7 +53,12 @@ func (*notifyingServer) MatterInvoke(context.Context, datatype.CommandID, any) (
 	return nil, nil
 }
 
-func (*notifyingServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *notifyingServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id), []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
 func (s *notifyingServer) OnMatterValueChanged(cb func()) func() {
 	s.mu.Lock()

@@ -233,7 +233,7 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 	srv := closure.NewControlServer(closure.Config{})
 
 	served := make(map[uint32]bool)
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		served[uint32(id)] = true
 	}
 
@@ -247,7 +247,7 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 			continue
 		}
 		if _, ok := srv.MatterRead(datatype.AttributeID(attr.ID)); !ok {
-			t.Errorf("attribute %s (0x%04X) is listed in MatterAttributes but MatterRead declines it",
+			t.Errorf("attribute %s (0x%04X) is listed in description Attributes but MatterRead declines it",
 				attr.Name, attr.ID)
 		}
 	}
@@ -260,14 +260,14 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 func TestParityMatterJS_ControlServerListsOnlyServableAttributes(t *testing.T) {
 	t.Parallel()
 	srv := closure.NewControlServer(closure.Config{})
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		if _, ok := srv.MatterRead(id); !ok {
-			t.Errorf("MatterAttributes lists 0x%04X but MatterRead declines it", id)
+			t.Errorf("description Attributes lists 0x%04X but MatterRead declines it", id)
 		}
 	}
-	for _, id := range srv.MatterReportable() {
+	for _, id := range srv.MatterDescribe().Reportable {
 		if _, ok := srv.MatterRead(id); !ok {
-			t.Errorf("MatterReportable lists 0x%04X but MatterRead declines it", id)
+			t.Errorf("description Reportable lists 0x%04X but MatterRead declines it", id)
 		}
 	}
 }

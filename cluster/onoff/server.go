@@ -189,19 +189,15 @@ type pendingSceneApply struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Server)(nil)
-	_ contract.AttributeChangeNotifier        = (*Server)(nil)
-	_ contract.ClusterQuiescer                = (*Server)(nil)
-	_ contract.EventReceiver                  = (*Server)(nil)
-	_ specserver.AttributeSetter              = (*Server)(nil)
-	_ specserver.CommandRegistrar             = (*Server)(nil)
-	_ specserver.EventEmitting                = (*Server)(nil)
-	_ specserver.BeforeWriteSetter            = (*Server)(nil)
+	_ contract.ClusterServer           = (*Server)(nil)
+	_ contract.ClusterDataVersion      = (*Server)(nil)
+	_ contract.AttributeChangeNotifier = (*Server)(nil)
+	_ contract.ClusterQuiescer         = (*Server)(nil)
+	_ contract.EventReceiver           = (*Server)(nil)
+	_ specserver.AttributeSetter       = (*Server)(nil)
+	_ specserver.CommandRegistrar      = (*Server)(nil)
+	_ specserver.EventEmitting         = (*Server)(nil)
+	_ specserver.BeforeWriteSetter     = (*Server)(nil)
 )
 
 // New builds an OnOff server. With LT, StartUpOnOff is applied to OnOff

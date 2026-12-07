@@ -72,8 +72,8 @@ func defaultGencomm(t *testing.T) *core.GeneralCommissioning {
 func TestGencomm_ClusterID(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	if got := gc.MatterClusterID(); got != 0x0030 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0030", got)
+	if got := gc.MatterDescribe().ID; got != 0x0030 {
+		t.Fatalf("description ID = 0x%04X, want 0x0030", got)
 	}
 }
 
@@ -914,15 +914,15 @@ func TestGencomm_Invoke_UnknownCmd(t *testing.T) {
 	}
 }
 
-// ---- MatterReportable ----
+// ---- the description's Reportable ----
 
 func TestGencomm_Reportable(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	attrs := gc.MatterReportable()
+	attrs := gc.MatterDescribe().Reportable
 	for _, want := range []uint32{0x0000, 0x0002} {
 		if !slices.Contains(attrs, datatype.AttributeID(want)) {
-			t.Errorf("MatterReportable missing attr 0x%04X", want)
+			t.Errorf("description Reportable missing attr 0x%04X", want)
 		}
 	}
 }
@@ -1026,7 +1026,7 @@ func TestGenComm_MatterDataVersion(t *testing.T) {
 func TestGenComm_MatterAttributes(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	list := gc.MatterAttributes()
+	list := gc.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
@@ -1034,7 +1034,7 @@ func TestGenComm_MatterAttributes(t *testing.T) {
 	// Breadcrumb (0x0000) and BasicCommissioningInfo (0x0001) are mandatory.
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X", want)
+			t.Errorf("description Attributes missing attr 0x%04X", want)
 		}
 	}
 }
@@ -1042,18 +1042,18 @@ func TestGenComm_MatterAttributes(t *testing.T) {
 func TestGenComm_MatterAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	list := gc.MatterAcceptedCommands()
+	list := gc.MatterDescribe().AcceptedCommands
 	if len(list) == 0 {
-		t.Fatal("MatterAcceptedCommands() is empty")
+		t.Fatal("description AcceptedCommands is empty")
 	}
 }
 
 func TestGenComm_MatterGeneratedCommands(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	list := gc.MatterGeneratedCommands()
+	list := gc.MatterDescribe().GeneratedCommands
 	if len(list) == 0 {
-		t.Fatal("MatterGeneratedCommands() is empty")
+		t.Fatal("description GeneratedCommands is empty")
 	}
 }
 

@@ -34,22 +34,22 @@ func name(s string) *string { return &s }
 func TestTimeSyncCommandLists(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{})
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetUtcTime}) {
+	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetUtcTime}) {
 		t.Errorf("accepted %v without features", got)
 	}
 	if _, err := srv.MatterInvoke(context.Background(), tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{}); tsStatus(err) != im.StatusUnsupportedCommand {
 		t.Errorf("SetTimeZone without TZ: %v, want UnsupportedCommand", err)
 	}
 	all, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tzAll})
-	got := all.MatterAcceptedCommands()
+	got := all.MatterDescribe().AcceptedCommands
 	slices.Sort(got)
 	if want := []datatype.CommandID{tsdef.CmdSetUtcTime, tsdef.CmdSetTrustedTimeSource, tsdef.CmdSetTimeZone, tsdef.CmdSetDstOffset, tsdef.CmdSetDefaultNtp}; !slices.Equal(got, want) {
 		t.Errorf("accepted %v, want %v", got, want)
 	}
-	if got := all.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetTimeZoneResponse}) {
+	if got := all.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetTimeZoneResponse}) {
 		t.Errorf("generated %v", got)
 	}
-	ev := all.MatterEvents()
+	ev := all.MatterDescribe().Events
 	slices.Sort(ev)
 	if want := []datatype.EventID{0, 1, 2, 3, 4}; !slices.Equal(ev, want) {
 		t.Errorf("events %v, want %v", ev, want)

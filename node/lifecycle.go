@@ -297,7 +297,7 @@ func mountedClusters(ep *endpoint.Endpoint) []ClusterInfo {
 		if srv == nil {
 			continue
 		}
-		id := srv.MatterClusterID()
+		id := srv.MatterDescribe().ID
 		if seen[id] {
 			continue
 		}
@@ -320,7 +320,7 @@ func tagsAndLabels(ep *endpoint.Endpoint) (tags []SemanticTag, labels []Label) {
 		if srv == nil {
 			continue
 		}
-		switch srv.MatterClusterID() {
+		switch srv.MatterDescribe().ID {
 		case descdef.ClusterID:
 			if v, ok := srv.MatterRead(descdef.AttrTagList); ok {
 				spec.Assign(&tags, v)

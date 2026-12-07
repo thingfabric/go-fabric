@@ -26,7 +26,7 @@ func TestConfigFaultsServedByRootGeneralDiagnostics(t *testing.T) {
 	served := func(n *Node) contract.ClusterServer {
 		t.Helper()
 		for _, s := range n.Root().Servers() {
-			if s.MatterClusterID() == gendiagdef.ClusterID {
+			if s.MatterDescribe().ID == gendiagdef.ClusterID {
 				return s
 			}
 		}
@@ -34,7 +34,7 @@ func TestConfigFaultsServedByRootGeneralDiagnostics(t *testing.T) {
 		return nil
 	}
 	attrs := func(s contract.ClusterServer) []datatype.AttributeID {
-		return s.(contract.ClusterAttributeLister).MatterAttributes()
+		return s.MatterDescribe().Attributes
 	}
 
 	off := served(newMDNSTestNode(t, mdnsTestConfig(t)))

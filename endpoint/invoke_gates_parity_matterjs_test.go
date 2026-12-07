@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -30,13 +31,19 @@ type gateServer struct {
 	invokes int
 }
 
-func (s *gateServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 func (s *gateServer) MatterRead(a datatype.AttributeID) (any, bool) {
 	v, ok := s.vals[a]
 	return v, ok
 }
-func (s *gateServer) MatterReportable() []datatype.AttributeID { return s.attrs }
-func (s *gateServer) MatterAttributes() []datatype.AttributeID { return s.attrs }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *gateServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id))
+	d.Attributes = s.attrs
+	d.Reportable = s.attrs
+	return d
+}
+
 func (s *gateServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
 	s.writes++
 	s.vals[a] = v

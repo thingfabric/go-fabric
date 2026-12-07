@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	tndef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
@@ -22,11 +21,7 @@ func threadDiagAttributes(t *testing.T, key string, decl tndef.Declare) []dataty
 	if err != nil {
 		t.Fatal(err)
 	}
-	lister, ok := d.Server(tndef.ClusterID).(contract.ClusterAttributeLister)
-	if !ok {
-		t.Fatal("the ThreadNetworkDiagnostics server lists no attributes")
-	}
-	return lister.MatterAttributes()
+	return d.Server(tndef.ClusterID).MatterDescribe().Attributes
 }
 
 // TestParityMatterJS_ThreadNetworkDiagnosticsProvisional ports

@@ -132,5 +132,5 @@ func withOptional(clusterID datatype.ClusterID) Declaration {
 
 // withServer states the host's own server of a cluster.
 func withServer(srv contract.ClusterServer) Declaration {
-	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: srv.MatterClusterID(), Server: srv}}
+	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: srv.MatterDescribe().ID, Server: srv}}
 }

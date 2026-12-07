@@ -1224,7 +1224,7 @@ func (b *Bridge) missingGroupMessaging(topo *endpoint.Topology) error {
 	}
 	for _, ep := range topo.Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv != nil && srv.MatterClusterID() == groupsdef.ClusterID {
+			if srv != nil && srv.MatterDescribe().ID == groupsdef.ClusterID {
 				return ErrGroupMessagingMissing
 			}
 		}
@@ -2331,7 +2331,7 @@ func (b *Bridge) dropFabricState(ctx context.Context, ep *endpoint.Endpoint, fab
 		if s, ok := srv.(contract.FabricScopedState); ok {
 			if err := s.MatterDropFabric(ctx, fabricIndex); err != nil {
 				b.logger.Warn("matter.fabric.drop_state",
-					slog.Int("endpoint", int(ep.ID)), slog.Uint64("cluster", uint64(srv.MatterClusterID())),
+					slog.Int("endpoint", int(ep.ID)), slog.Uint64("cluster", uint64(srv.MatterDescribe().ID)),
 					slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 			}
 		}
@@ -2561,7 +2561,7 @@ func (b *Bridge) AttachRootPartsListProvider(provider func() []datatype.Endpoint
 // servers; false when none is mounted.
 func setPartsListProvider(servers []contract.ClusterServer, provider func() []datatype.EndpointNumber) bool {
 	for _, s := range servers {
-		if s.MatterClusterID() == 0x001D {
+		if s.MatterDescribe().ID == 0x001D {
 			if setter, ok := s.(PartsListProviderSetter); ok {
 				setter.SetPartsListProvider(provider)
 				return true

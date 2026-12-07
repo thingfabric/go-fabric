@@ -417,7 +417,7 @@ func TestOTARequestor_Initialize(t *testing.T) {
 	if dt := OtaRequestorDeviceType(); dt.DeviceType != 0x0012 || dt.Revision != 1 {
 		t.Fatalf("device type %+v", dt)
 	}
-	if !slices.Contains(h.r.MatterAcceptedCommands(), otadef.CmdAnnounceOtaProvider) || len(h.r.MatterEvents()) != 3 {
+	if !slices.Contains(h.r.MatterDescribe().AcceptedCommands, otadef.CmdAnnounceOtaProvider) || len(h.r.MatterDescribe().Events) != 3 {
 		t.Fatal("AnnounceOTAProvider accepted and the three events listed")
 	}
 	if _, err := NewOTASoftwareUpdateRequestor(OTARequestorConfig{DownloadDir: "x"}); err == nil {

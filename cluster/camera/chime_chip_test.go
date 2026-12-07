@@ -108,14 +108,14 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 	t.Run("TestAttributesList", func(t *testing.T) { // :99-104
 		c := newChime(t, newMockChime())
 		for _, id := range []datatype.AttributeID{chimedef.AttrInstalledChimeSounds, chimedef.AttrSelectedChime, chimedef.AttrEnabled} {
-			if !slices.Contains(c.MatterAttributes(), id) {
+			if !slices.Contains(c.MatterDescribe().Attributes, id) {
 				t.Errorf("attribute 0x%04X not listed", id)
 			}
 		}
 	})
 	t.Run("TestAcceptedCommands", func(t *testing.T) { // :106-112
 		c := newChime(t, newMockChime())
-		if got := c.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{chimedef.CmdPlayChimeSound}) {
+		if got := c.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{chimedef.CmdPlayChimeSound}) {
 			t.Fatalf("accepted %v", got)
 		}
 	})

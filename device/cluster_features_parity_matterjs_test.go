@@ -98,8 +98,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 		if fm != uint32(booleanstatedef.FeatureChangeEvent) {
 			t.Errorf("FeatureMap %v, want ChangeEvent (%d)", fm, booleanstatedef.FeatureChangeEvent)
 		}
-		lister, ok := srv.(interface{ MatterEvents() []datatype.EventID })
-		if !ok || !slices.Contains(lister.MatterEvents(), booleanstatedef.EventStateChange) {
+		if !slices.Contains(srv.MatterDescribe().Events, booleanstatedef.EventStateChange) {
 			t.Error("StateChange is not among the server's events")
 		}
 	})
@@ -144,11 +143,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 				t.Fatalf("%s: %v", tc.name, err)
 			}
 			srv := d.Thermostat().Underlying()
-			lister, ok := srv.(interface{ MatterAttributes() []datatype.AttributeID })
-			if !ok {
-				t.Fatalf("%s: the server lists no attributes", tc.name)
-			}
-			listed := slices.Contains(lister.MatterAttributes(), thermostatdef.AttrThermostatRunningMode)
+			listed := slices.Contains(srv.MatterDescribe().Attributes, thermostatdef.AttrThermostatRunningMode)
 			v, held := srv.MatterRead(thermostatdef.AttrThermostatRunningMode)
 			switch {
 			case listed != tc.served || held != tc.served:

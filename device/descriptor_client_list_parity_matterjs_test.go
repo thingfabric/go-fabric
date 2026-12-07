@@ -33,7 +33,7 @@ func descriptorList(t *testing.T, topo *endpoint.Topology, d *Device, attr datat
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterClusterID() == 0x001D {
+			if srv.MatterDescribe().ID == 0x001D {
 				v, _ := srv.MatterRead(attr)
 				l, ok := v.([]datatype.ClusterID)
 				if !ok {

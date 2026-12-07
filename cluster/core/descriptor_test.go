@@ -53,8 +53,8 @@ func TestDescriptor_NewEmptySliceDeviceTypes(t *testing.T) {
 func TestDescriptor_ClusterID(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	if got := d.MatterClusterID(); got != 0x001D {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x001D", got)
+	if got := d.MatterDescribe().ID; got != 0x001D {
+		t.Fatalf("description ID = 0x%04X, want 0x001D", got)
 	}
 }
 
@@ -204,10 +204,10 @@ func TestDescriptor_SetPartsList(t *testing.T) {
 func TestDescriptor_MatterReportableContainsPartsList(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	reportable := d.MatterReportable()
+	reportable := d.MatterDescribe().Reportable
 	found := slices.Contains(reportable, 0x0003)
 	if !found {
-		t.Fatalf("MatterReportable = %v, expected PartsList (0x0003)", reportable)
+		t.Fatalf("description Reportable = %v, expected PartsList (0x0003)", reportable)
 	}
 }
 
@@ -489,8 +489,8 @@ func TestDescriptorDataVersionFollowsItsLists(t *testing.T) {
 func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	if got, want := d.MatterReportable(), []datatype.AttributeID{0x0000, 0x0001, 0x0003}; !slices.Equal(got, want) {
-		t.Errorf("MatterReportable without TagList = %#x, want %#x", got, want)
+	if got, want := d.MatterDescribe().Reportable, []datatype.AttributeID{0x0000, 0x0001, 0x0003}; !slices.Equal(got, want) {
+		t.Errorf("description Reportable without TagList = %#x, want %#x", got, want)
 	}
 	v0 := d.MatterDataVersion()
 
@@ -500,8 +500,8 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 	if v1 == v0 {
 		t.Error("selecting the TagList feature kept the version")
 	}
-	if got, want := d.MatterReportable(), []datatype.AttributeID{0x0000, 0x0001, 0x0003, 0x0004}; !slices.Equal(got, want) {
-		t.Errorf("MatterReportable with TagList = %#x, want %#x", got, want)
+	if got, want := d.MatterDescribe().Reportable, []datatype.AttributeID{0x0000, 0x0001, 0x0003, 0x0004}; !slices.Equal(got, want) {
+		t.Errorf("description Reportable with TagList = %#x, want %#x", got, want)
 	}
 	if v := d.MatterDataVersion(); v != v1 {
 		t.Fatalf("an unchanged TagList moved the version %d → %d", v1, v)

@@ -396,8 +396,12 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 	for _, attr := range req.AttributeRequests {
 		status := tdef.StatusSuccess
 		a := tdef.Definition.Attribute(attr)
+		writePrivilege := uint8(spec.PrivilegeOperate)
+		if a != nil {
+			writePrivilege = uint8(a.Access.WritePrivilege())
+		}
 		switch {
-		case !im.AuthorityAt(ctx, path.Endpoint, tdef.ClusterID, s.inst.MinWritePrivilege(attr)).IsSuccess():
+		case !im.AuthorityAt(ctx, path.Endpoint, tdef.ClusterID, writePrivilege).IsSuccess():
 			status = tdef.StatusUnsupportedAccess
 		case a == nil || !a.Quality.Atomic:
 			status = tdef.StatusInvalidCommand

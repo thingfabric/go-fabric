@@ -53,7 +53,7 @@ func TestReadServedFabricScopedListsWhole(t *testing.T) {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			switch srv.MatterClusterID() {
+			switch srv.MatterDescribe().ID {
 			case 0x001F:
 				acl = srv
 			case 0x003F:

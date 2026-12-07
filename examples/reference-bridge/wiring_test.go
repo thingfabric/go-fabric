@@ -169,7 +169,7 @@ func partsList(t *testing.T, ep *endpoint.Endpoint) []datatype.EndpointNumber {
 		t.Fatal("endpoint is not in the topology")
 	}
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != 0x001D {
+		if srv == nil || srv.MatterDescribe().ID != 0x001D {
 			continue
 		}
 		raw, ok := srv.MatterRead(0x0003)
@@ -199,7 +199,7 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 	for _, srv := range servers {
 		if v, ok := srv.MatterRead(0xFFFC); ok {
 			if fm, isU32 := v.(uint32); isU32 {
-				features[uint32(srv.MatterClusterID())] = fm
+				features[uint32(srv.MatterDescribe().ID)] = fm
 			}
 		}
 	}
@@ -210,7 +210,7 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 		t.Errorf("AccessControl FeatureMap = %#x, want Extension|Auxiliary 0x5", fm)
 	}
 	for _, srv := range servers {
-		if srv.MatterClusterID() != 0x001D {
+		if srv.MatterDescribe().ID != 0x001D {
 			continue
 		}
 		raw, _ := srv.MatterRead(0x0001)

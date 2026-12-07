@@ -208,16 +208,12 @@ func excludesZero(c spec.Constraint) bool {
 func (d *Device) missingInitial() []InitialRequirement {
 	var out []InitialRequirement
 	for _, srv := range d.servers {
-		id := srv.MatterClusterID()
+		id := srv.MatterDescribe().ID
 		if d.hosted[id] {
 			continue
 		}
-		lister, ok := srv.(contract.ClusterAttributeLister)
-		if !ok {
-			continue
-		}
 		def := spec.Lookup(id)
-		for _, attr := range lister.MatterAttributes() {
+		for _, attr := range srv.MatterDescribe().Attributes {
 			if attr >= cluster.AttrGlobalGeneratedCommandList || answersRead(srv, def, attr) {
 				continue
 			}

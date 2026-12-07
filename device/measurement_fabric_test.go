@@ -239,7 +239,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 func servedValue(t *testing.T, c measurementCase, ep datatype.EndpointNumber) any {
 	t.Helper()
 	for _, srv := range measurement.FromMeasurementClass(c.src.MatterMeasurementClass(), c.src, contract.MeasurementContext{EndpointID: ep}) {
-		if srv.MatterClusterID() == c.cluster {
+		if srv.MatterDescribe().ID == c.cluster {
 			v, ok := srv.MatterRead(c.attr)
 			if !ok {
 				t.Fatalf("%s: the materialised server does not serve 0x%04X", c.name, c.attr)

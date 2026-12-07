@@ -13,6 +13,7 @@ import (
 	"time"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -37,7 +38,6 @@ func (a *closeCountingAdvertiser) Close() error {
 // quiesceCounter is a root cluster server that counts its quiesces.
 type quiesceCounter struct{ quiesced atomic.Int32 }
 
-func (*quiesceCounter) MatterClusterID() datatype.ClusterID         { return 0xFFF1FC10 }
 func (*quiesceCounter) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
 func (*quiesceCounter) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -48,10 +48,13 @@ func (*quiesceCounter) MatterInvoke(context.Context, datatype.CommandID, any) (a
 	return nil, nil
 }
 
-func (*quiesceCounter) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (q *quiesceCounter) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0xFFF1FC10)
+	return d
+}
 
-func (*quiesceCounter) MatterAttributes() []datatype.AttributeID { return nil }
-func (q *quiesceCounter) MatterQuiesce()                         { q.quiesced.Add(1) }
+func (q *quiesceCounter) MatterQuiesce() { q.quiesced.Add(1) }
 
 // doneWatchingContext closes asked the first time its Done channel is
 // asked for: a wait on the context has begun.

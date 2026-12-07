@@ -438,8 +438,8 @@ func TestEstimatedEndTime(t *testing.T) {
 	if v, _ := srv.MatterRead(sa.AttrEstimatedEndTime); v != nil {
 		t.Errorf("a null CurrentArea left EstimatedEndTime %v", v)
 	}
-	if got := srv.MatterReportable(); slices.Contains(got, sa.AttrEstimatedEndTime) || !slices.Contains(got, sa.AttrCurrentArea) {
-		t.Errorf("MatterReportable %v", got)
+	if got := srv.MatterDescribe().Reportable; slices.Contains(got, sa.AttrEstimatedEndTime) || !slices.Contains(got, sa.AttrCurrentArea) {
+		t.Errorf("description Reportable %v", got)
 	}
 }
 

@@ -131,7 +131,7 @@ func TestDeviceRequirementsParityMatterJS(t *testing.T) {
 		}
 		mounted := map[string]bool{}
 		for _, srv := range d.Servers() {
-			r, _ := ty.Server(srv.MatterClusterID())
+			r, _ := ty.Server(srv.MatterDescribe().ID)
 			mounted[r.Name] = true
 		}
 		for _, name := range want.defaults {

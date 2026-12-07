@@ -132,13 +132,13 @@ func TestParityMatterJS_WindowCoveringCmdConstants(t *testing.T) {
 	}
 }
 
-// TestWindowCoveringServer_ClusterID verifies MatterClusterID returns 0x0102.
+// TestWindowCoveringServer_ClusterID verifies the description's ID returns 0x0102.
 func TestWindowCoveringServer_ClusterID(t *testing.T) {
 	t.Parallel()
 
 	srv := cover.NewWindowCoveringServer(cover.Config{})
-	if got := srv.MatterClusterID(); got != wcdef.ClusterID {
-		t.Errorf("MatterClusterID = 0x%04X, want 0x%04X", got, wcdef.ClusterID)
+	if got := srv.MatterDescribe().ID; got != wcdef.ClusterID {
+		t.Errorf("description ID = 0x%04X, want 0x%04X", got, wcdef.ClusterID)
 	}
 }
 
@@ -370,9 +370,9 @@ func TestWindowCoveringServer_MatterAttributes(t *testing.T) {
 	t.Parallel()
 
 	srv := cover.NewWindowCoveringServer(cover.Config{})
-	attrs := srv.MatterAttributes()
+	attrs := srv.MatterDescribe().Attributes
 	if len(attrs) == 0 {
-		t.Fatal("MatterAttributes returned empty slice")
+		t.Fatal("description Attributes returned empty slice")
 	}
 
 	seen := make(map[uint32]int, len(attrs))
@@ -382,7 +382,7 @@ func TestWindowCoveringServer_MatterAttributes(t *testing.T) {
 
 	for id, count := range seen {
 		if count > 1 {
-			t.Errorf("attribute 0x%04X appears %d times in MatterAttributes", id, count)
+			t.Errorf("attribute 0x%04X appears %d times in description Attributes", id, count)
 		}
 	}
 }
@@ -393,18 +393,18 @@ func TestWindowCoveringServer_MatterReportable(t *testing.T) {
 	t.Parallel()
 
 	srv := cover.NewWindowCoveringServer(cover.Config{})
-	reportable := srv.MatterReportable()
+	reportable := srv.MatterDescribe().Reportable
 
 	has := func(id uint32) bool {
 		return slices.Contains(reportable, datatype.AttributeID(id))
 	}
 
 	if !has(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)) {
-		t.Error("MatterReportable missing CurrentPositionLiftPercent100ths (0x000E)")
+		t.Error("description Reportable missing CurrentPositionLiftPercent100ths (0x000E)")
 	}
 
 	if !has(uint32(wcdef.AttrOperationalStatus)) {
-		t.Error("MatterReportable missing OperationalStatus (0x000A)")
+		t.Error("description Reportable missing OperationalStatus (0x000A)")
 	}
 }
 
@@ -507,7 +507,7 @@ func TestParityMatterJS_WindowCoveringGoToLiftPercentageAcceptsTheBridgeTagMap(t
 func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	lift := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 1 | 1<<2})
-	if got, want := lift.MatterAcceptedCommands(), []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
+	if got, want := lift.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
 		t.Errorf("LF|PA_LF AcceptedCommandList = %v, want %v", got, want)
 	}
 	// Lift without position awareness accepts GoToLiftPercentage too: it is
@@ -515,14 +515,14 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	// it for every axis (WindowCoveringServer.ts:576-596 at db91886c;
 	// W3-club1-04).
 	plain := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 1})
-	if got, want := plain.MatterAcceptedCommands(), []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
+	if got, want := plain.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
 		t.Errorf("LF AcceptedCommandList = %v, want %v", got, want)
 	}
-	if got := lift.MatterGeneratedCommands(); len(got) != 0 {
+	if got := lift.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Errorf("GeneratedCommandList = %v, want empty (every command answers with a status)", got)
 	}
 	// Every listed command is one MatterInvoke handles.
-	for _, cmd := range lift.MatterAcceptedCommands() {
+	for _, cmd := range lift.MatterDescribe().AcceptedCommands {
 		var fields any
 		if cmd == 0x05 {
 			fields = wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 5000}

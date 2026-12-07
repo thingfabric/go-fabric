@@ -93,7 +93,7 @@ func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 
 	plain := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
 	for _, id := range optional {
-		if slices.Contains(plain.MatterAttributes(), id) {
+		if slices.Contains(plain.MatterDescribe().Attributes, id) {
 			t.Errorf("attribute 0x%04X served without the configuration", id)
 		}
 		if _, ok := plain.MatterRead(id); ok {
@@ -106,7 +106,7 @@ func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 	}
 
 	srv := newHoldThermostat(t, nil)
-	attrs := srv.MatterAttributes()
+	attrs := srv.MatterDescribe().Attributes
 	for _, id := range optional[:3] {
 		if !slices.Contains(attrs, id) {
 			t.Errorf("attribute 0x%04X not in AttributeList %v", id, attrs)

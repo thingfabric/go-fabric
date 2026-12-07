@@ -21,7 +21,7 @@ import (
 // it from every synthesised AttributeList and every wildcard expansion
 // (endpoint/dispatcher.go, synthesizeGlobalRead / attributesFor). These three
 // servers answered it and named it in their AttributeList anyway — Groups
-// even named it in AttributeList while leaving it out of MatterAttributes,
+// even named it in AttributeList while leaving it out of the description's Attributes,
 // so a wildcard read did not return an attribute AttributeList promised.
 // Found by the chip-tool data-model sweep (internal/chiptool,
 // testDataModelSweep), which holds every AttributeList against what a
@@ -46,8 +46,8 @@ func TestCoreServersDoNotServeEventList(t *testing.T) {
 			if ids, _ := list.([]datatype.AttributeID); slices.Contains(ids, cluster.AttrGlobalEventList) {
 				t.Errorf("AttributeList %v names EventList", ids)
 			}
-			if lister, ok := srv.(contract.ClusterAttributeLister); ok && slices.Contains(lister.MatterAttributes(), cluster.AttrGlobalEventList) {
-				t.Errorf("MatterAttributes %v names EventList", lister.MatterAttributes())
+			if slices.Contains(srv.MatterDescribe().Attributes, cluster.AttrGlobalEventList) {
+				t.Errorf("the description's Attributes %v name EventList", srv.MatterDescribe().Attributes)
 			}
 		})
 	}

@@ -52,7 +52,12 @@ func (o *recordingOpcreds) SetOnAdminEntryInstalled(hook func(entry store.ACLEnt
 // [AdminEntrySource].
 type opcredsWithoutHook struct{ bareGeneralCommissioning }
 
-func (opcredsWithoutHook) MatterClusterID() datatype.ClusterID { return 0x003E }
+// MatterDescribe implements [contract.ClusterServer].
+func (o opcredsWithoutHook) MatterDescribe() contract.ClusterDescription {
+	d := o.bareGeneralCommissioning.MatterDescribe()
+	d.ID = 0x003E
+	return d
+}
 
 // TestAttachRootClustersConnectsTheAdminEntry: on a bridge without the
 // node facade, the root's core OperationalCredentials and AccessControl

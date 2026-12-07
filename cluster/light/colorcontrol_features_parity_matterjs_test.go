@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
@@ -57,7 +58,7 @@ func TestParityMatterJS_ColorControlEveryFeatureSelection(t *testing.T) {
 		if v, _ := srv.MatterRead(ccdef.AttrColorCapabilities); v != uint16(want) {
 			t.Errorf("features 0b%05b: ColorCapabilities %v, want the FeatureMap (matter.js initialize)", f, v)
 		}
-		if !slices.Contains(srv.MatterAttributes(), ccdef.AttrRemainingTime) {
+		if !slices.Contains(srv.MatterDescribe().Attributes, ccdef.AttrRemainingTime) {
 			t.Errorf("features 0b%05b: RemainingTime not served", f)
 		}
 	}
@@ -90,12 +91,12 @@ func TestParityMatterJS_ExtendedColorLightFeatures(t *testing.T) {
 	}
 	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: ccdef.FeatureXy | ccdef.FeatureColorTemperature})
 	for _, id := range []datatype.AttributeID{ccdef.AttrCurrentX, ccdef.AttrCurrentY, ccdef.AttrRemainingTime, ccdef.AttrColorTemperatureMireds} {
-		if !slices.Contains(srv.MatterAttributes(), id) {
+		if !slices.Contains(srv.MatterDescribe().Attributes, id) {
 			t.Errorf("XY+CT server lacks 0x%04X", id)
 		}
 	}
 	for _, id := range []datatype.CommandID{ccdef.CmdMoveToColor, ccdef.CmdMoveColor, ccdef.CmdStepColor, ccdef.CmdStopMoveStep, ccdef.CmdMoveToColorTemperature} {
-		if !slices.Contains(srv.MatterAcceptedCommands(), id) {
+		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, id) {
 			t.Errorf("XY+CT server does not accept 0x%02X", id)
 		}
 	}
@@ -167,10 +168,10 @@ func TestColorControlNegativeWrites(t *testing.T) {
 	if _, err := srv.MatterWrite(context.Background(), ccdef.AttrOptions, uint64(2)); !statusIs(err, im.StatusConstraintError) {
 		t.Errorf("Options 0x02: %v, want CONSTRAINT_ERROR", err)
 	}
-	if got := srv.MinWritePrivilege(ccdef.AttrOptions); got != 3 {
+	if got := max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[ccdef.AttrOptions]); got != 3 {
 		t.Errorf("Options write privilege %d, want Operate", got)
 	}
-	if got := srv.MinWritePrivilege(ccdef.AttrStartUpColorTemperatureMireds); got != 4 {
+	if got := max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[ccdef.AttrStartUpColorTemperatureMireds]); got != 4 {
 		t.Errorf("StartUpColorTemperatureMireds write privilege %d, want Manage", got)
 	}
 	xyOnly := light.NewColorControlServer(light.ColorControlServerConfig{Features: ccdef.FeatureXy})

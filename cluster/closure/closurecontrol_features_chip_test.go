@@ -136,18 +136,18 @@ func TestClosureControlCapabilityRefusalNamesTheInterface(t *testing.T) {
 func TestClosureControlFeatureLists(t *testing.T) {
 	t.Parallel()
 	cl := newFeatured(t, fPS|fCL, &fullMover{})
-	if got := cl.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x00, 0x01, 0x02}) {
+	if got := cl.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0x00, 0x01, 0x02}) {
 		t.Errorf("PS|CL accepted = %v, want Stop, MoveTo, Calibrate", got)
 	}
 	is := newFeatured(t, fPS|fIS, &fullMover{})
-	if got := is.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x01}) {
+	if got := is.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0x01}) {
 		t.Errorf("PS|IS accepted = %v, want MoveTo alone", got)
 	}
-	if slices.Contains(is.MatterEvents(), closuredef.EventMovementCompleted) {
+	if slices.Contains(is.MatterDescribe().Events, closuredef.EventMovementCompleted) {
 		t.Error("PS|IS lists MovementCompleted")
 	}
 	lt := newFeatured(t, fPS|fLT, &fullMover{modes: closuredef.LatchControlModesRemoteLatching})
-	if !slices.Contains(lt.MatterAttributes(), closuredef.AttrLatchControlModes) {
+	if !slices.Contains(lt.MatterDescribe().Attributes, closuredef.AttrLatchControlModes) {
 		t.Error("PS|LT does not list LatchControlModes")
 	}
 	if v, ok := lt.MatterRead(closuredef.AttrLatchControlModes); !ok || v != uint8(1) {

@@ -79,7 +79,7 @@ func TestGroupKeyManagementProvisionalGroupcast(t *testing.T) {
 			t.Errorf("GroupcastAdoption served: %v", v)
 		}
 		list, _ := gkm.MatterRead(cluster.AttrGlobalAttributeList)
-		if slices.Contains(list.([]datatype.AttributeID), 0x0004) || slices.Contains(gkm.MatterAttributes(), 0x0004) {
+		if slices.Contains(list.([]datatype.AttributeID), 0x0004) || slices.Contains(gkm.MatterDescribe().Attributes, 0x0004) {
 			t.Error("GroupcastAdoption listed")
 		}
 	})

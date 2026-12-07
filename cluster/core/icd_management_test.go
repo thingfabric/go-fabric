@@ -147,10 +147,10 @@ func TestICDManagementDefaults(t *testing.T) {
 	if _, err := s.MatterInvoke(context.Background(), 0xFF, nil); err == nil {
 		t.Error("unknown command accepted")
 	}
-	if !slices.Contains(s.MatterAcceptedCommands(), icddef.CmdStayActiveRequest) || !slices.Contains(s.MatterGeneratedCommands(), icddef.CmdRegisterClientResponse) {
-		t.Errorf("commands %v / %v", s.MatterAcceptedCommands(), s.MatterGeneratedCommands())
+	if !slices.Contains(s.MatterDescribe().AcceptedCommands, icddef.CmdStayActiveRequest) || !slices.Contains(s.MatterDescribe().GeneratedCommands, icddef.CmdRegisterClientResponse) {
+		t.Errorf("commands %v / %v", s.MatterDescribe().AcceptedCommands, s.MatterDescribe().GeneratedCommands)
 	}
-	if len(s.MatterAttributes()) == 0 || len(s.MatterReportable()) == 0 {
+	if len(s.MatterDescribe().Attributes) == 0 || len(s.MatterDescribe().Reportable) == 0 {
 		t.Error("no attributes listed")
 	}
 }
@@ -482,7 +482,7 @@ func TestICDManagementInstructionServedOnlyWhenSet(t *testing.T) {
 			UserActiveModeTriggerHint:        icddef.UserActiveModeTriggerPowerCycle,
 			UserActiveModeTriggerInstruction: tc.instruction,
 		})
-		if got := slices.Contains(s.MatterAttributes(), icddef.AttrUserActiveModeTriggerInstruction); got != tc.served {
+		if got := slices.Contains(s.MatterDescribe().Attributes, icddef.AttrUserActiveModeTriggerInstruction); got != tc.served {
 			t.Errorf("instruction %q: AttributeList lists UserActiveModeTriggerInstruction %v, want %v", tc.instruction, got, tc.served)
 		}
 		v, ok := s.MatterRead(icddef.AttrUserActiveModeTriggerInstruction)

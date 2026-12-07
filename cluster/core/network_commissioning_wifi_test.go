@@ -114,10 +114,10 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 			t.Errorf("Wi-Fi attribute 0x%04X not served", id)
 		}
 	}
-	if len(w.MatterAcceptedCommands()) != 5 || len(w.MatterGeneratedCommands()) != 3 {
-		t.Fatalf("commands %v / %v", w.MatterAcceptedCommands(), w.MatterGeneratedCommands())
+	if len(w.MatterDescribe().AcceptedCommands) != 5 || len(w.MatterDescribe().GeneratedCommands) != 3 {
+		t.Fatalf("commands %v / %v", w.MatterDescribe().AcceptedCommands, w.MatterDescribe().GeneratedCommands)
 	}
-	if w.MinInvokePrivilege(netcommdef.CmdConnectNetwork) != 5 || w.MatterClusterID() != netcommClusterID || w.MatterDataVersion() == 0 || len(w.MatterAttributes()) == 0 || len(w.MatterReportable()) == 0 {
+	if max(uint8(contract.PrivilegeOperate), w.MatterDescribe().InvokePrivilege[netcommdef.CmdConnectNetwork]) != 5 || w.MatterDescribe().ID != netcommClusterID || w.MatterDataVersion() == 0 || len(w.MatterDescribe().Attributes) == 0 || len(w.MatterDescribe().Reportable) == 0 {
 		t.Fatal("privileges or identity")
 	}
 	if _, err := w.MatterWrite(context.Background(), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
@@ -134,7 +134,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	if got := (refusedWrite{sentinel: errors.New("core: read-only")}).MatterStatusCode(); got != im.StatusUnsupportedWrite {
 		t.Fatalf("an unjudged refusal answers %v, want UNSUPPORTED_WRITE", got)
 	}
-	if w.MinReadPrivilege(netcommAttrNetworks) != 5 || w.MinWritePrivilege(netcommAttrInterfaceEnabled) != 5 {
+	if max(uint8(contract.PrivilegeView), w.MatterDescribe().ReadPrivilege[netcommAttrNetworks]) != 5 || max(uint8(contract.PrivilegeOperate), w.MatterDescribe().WritePrivilege[netcommAttrInterfaceEnabled]) != 5 {
 		t.Fatal("attribute privileges")
 	}
 }

@@ -75,14 +75,14 @@ func (d deviceTypeSource) MatterClusterServers() []contract.ClusterServer { retu
 func clusterIDs(servers []contract.ClusterServer) []datatype.ClusterID {
 	ids := make([]datatype.ClusterID, 0, len(servers))
 	for _, s := range servers {
-		ids = append(ids, s.MatterClusterID())
+		ids = append(ids, s.MatterDescribe().ID)
 	}
 	return ids
 }
 
 func countCluster(servers []contract.ClusterServer, id uint32) (n int, stack bool) {
 	for _, s := range servers {
-		if s.MatterClusterID() == datatype.ClusterID(id) {
+		if s.MatterDescribe().ID == datatype.ClusterID(id) {
 			n++
 			_, stack = s.(*mattercore.Groups)
 		}
@@ -230,7 +230,7 @@ func TestScenesServerReplacesTheStub(t *testing.T) {
 	var scenes contract.ClusterServer
 	n := 0
 	for _, s := range servers {
-		if s.MatterClusterID() == 0x0062 {
+		if s.MatterDescribe().ID == 0x0062 {
 			scenes = s
 			n++
 		}

@@ -41,7 +41,7 @@ func TestFaceLockMatchesTheDefinition(t *testing.T) {
 
 	with, _ := newLocal(t, func(c *lock.DoorLockConfig) { c.Features |= lockdef.FeatureFaceCredentials })
 	without, _ := newLocal(t, nil)
-	if a, b := with.MatterAttributes(), without.MatterAttributes(); !slices.Equal(a, b) {
+	if a, b := with.MatterDescribe().Attributes, without.MatterDescribe().Attributes; !slices.Equal(a, b) {
 		t.Errorf("FACE moved the attribute list:\n with    %v\n without %v", a, b)
 	}
 }

@@ -290,9 +290,6 @@ func NewControlServer(cfg Config) *ControlServer {
 	return s
 }
 
-// MatterClusterID returns the ClosureControl cluster ID (0x0104).
-func (s *ControlServer) MatterClusterID() datatype.ClusterID { return closuredef.ClusterID }
-
 // MatterRead resolves the mandatory ClosureControl attributes and the two
 // globals.
 //
@@ -714,17 +711,14 @@ func moveToRequest(fields any) (closuredef.MoveToRequest, error) {
 	return req, nil
 }
 
-// MatterReportable lists the served attributes (none is fixed). The
-// dispatcher reports CurrentErrorList like the others now: it moves with
-// [ControlServer.SetErrorList] and [ControlServer.ReportError].
-func (s *ControlServer) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister]: the
-// attributes the derived feature set makes mandatory. The dispatcher adds
-// the globals, FeatureMap and ClusterRevision among them, to AttributeList
-// (Core §7.13; matter.js lists them as every cluster's), and answers a
-// write to one with UNSUPPORTED_WRITE before it reaches the server.
-func (s *ControlServer) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns the ClosureControl cluster ID (0x0104).
+func (s *ControlServer) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = closuredef.ClusterID
+	return d
+}
 
 // FeatureMap reports the advertised (derived) feature set.
 func (s *ControlServer) FeatureMap() uint32 { return s.inst.FeatureMap() }

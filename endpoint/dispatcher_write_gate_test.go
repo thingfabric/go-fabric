@@ -24,10 +24,16 @@ type recordingServer struct {
 	writeCalls []datatype.AttributeID
 }
 
-func (s *recordingServer) MatterClusterID() datatype.ClusterID           { return datatype.ClusterID(s.id) }
 func (s *recordingServer) MatterRead(_ datatype.AttributeID) (any, bool) { return nil, false }
-func (s *recordingServer) MatterReportable() []datatype.AttributeID      { return s.attrs }
-func (s *recordingServer) MatterAttributes() []datatype.AttributeID      { return s.attrs }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *recordingServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Attributes: s.attrs,
+		Reportable: s.attrs,
+	}
+}
 
 func (s *recordingServer) MatterWrite(_ context.Context, attr datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	s.writeCalls = append(s.writeCalls, attr)
@@ -38,10 +44,7 @@ func (s *recordingServer) MatterInvoke(_ context.Context, _ datatype.CommandID, 
 	return nil, nil
 }
 
-var (
-	_ contract.ClusterServer          = (*recordingServer)(nil)
-	_ contract.ClusterAttributeLister = (*recordingServer)(nil)
-)
+var _ contract.ClusterServer = (*recordingServer)(nil)
 
 // recordingSource is a MatterEndpointSource backed by one recordingServer.
 type recordingSource struct{ srv *recordingServer }
@@ -223,15 +226,22 @@ type listServer struct {
 	written [][]uint16
 }
 
-func (s *listServer) MatterClusterID() datatype.ClusterID { return 0xFFF1FC01 }
 func (s *listServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	if attr == 0 {
 		return append([]uint16(nil), s.list...), true
 	}
 	return nil, false
 }
-func (s *listServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
-func (s *listServer) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0} }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *listServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0xFFF1FC01,
+		Attributes: []datatype.AttributeID{0},
+		Reportable: []datatype.AttributeID{0},
+	}
+}
+
 func (s *listServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
 	l, _ := v.([]uint16)
 	s.list = l
@@ -261,7 +271,7 @@ func TestWrite_ListAppendAppendsToTheCurrentList(t *testing.T) {
 	srv := &listServer{list: []uint16{1}}
 	ep := &Endpoint{ID: 3, Source: listSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
-	path := concreteAttrPath(3, srv.MatterClusterID(), 0)
+	path := concreteAttrPath(3, srv.MatterDescribe().ID, 0)
 	path.HasListIndex, path.ListAppend = true, true
 
 	res := d.Write(context.Background(), path, im.AttributeValue{Value: []uint16{7}})

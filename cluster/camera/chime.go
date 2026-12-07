@@ -56,18 +56,13 @@ type Chime struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Chime)(nil)
-	_ contract.ClusterDataVersion             = (*Chime)(nil)
-	_ contract.ClusterAttributeLister         = (*Chime)(nil)
-	_ contract.ClusterCommandLister           = (*Chime)(nil)
-	_ contract.ClusterEventLister             = (*Chime)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Chime)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Chime)(nil)
-	_ contract.AttributeChangeNotifier        = (*Chime)(nil)
-	_ contract.EventReceiver                  = (*Chime)(nil)
-	_ specserver.AttributeSetter              = (*Chime)(nil)
-	_ specserver.CommandRegistrar             = (*Chime)(nil)
-	_ specserver.EventEmitting                = (*Chime)(nil)
+	_ contract.ClusterServer           = (*Chime)(nil)
+	_ contract.ClusterDataVersion      = (*Chime)(nil)
+	_ contract.AttributeChangeNotifier = (*Chime)(nil)
+	_ contract.EventReceiver           = (*Chime)(nil)
+	_ specserver.AttributeSetter       = (*Chime)(nil)
+	_ specserver.CommandRegistrar      = (*Chime)(nil)
+	_ specserver.EventEmitting         = (*Chime)(nil)
 )
 
 // NewChime builds a Chime server on cfg.Port. FeatureMap is 0 and the

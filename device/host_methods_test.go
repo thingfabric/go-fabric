@@ -298,14 +298,7 @@ var (
 var typedLayer = []reflect.Type{
 	reflect.TypeFor[contract.ClusterServer](),
 	reflect.TypeFor[contract.FabricScopedReader](),
-	reflect.TypeFor[contract.ClusterAttributeLister](),
-	reflect.TypeFor[contract.ClusterCommandLister](),
 	reflect.TypeFor[contract.ClusterDataVersion](),
-	reflect.TypeFor[contract.ClusterEventLister](),
-	reflect.TypeFor[contract.ClusterAttributeReadPrivilege](),
-	reflect.TypeFor[contract.ClusterAttributeWritePrivilege](),
-	reflect.TypeFor[contract.ClusterCommandInvokePrivilege](),
-	reflect.TypeFor[contract.TimedCommander](),
 	reflect.TypeFor[contract.ElectricalReadings](),
 	reflect.TypeFor[contract.MeasurementSource](),
 	reflect.TypeFor[contract.FloatMeasurementSource](),
@@ -313,7 +306,6 @@ var typedLayer = []reflect.Type{
 	reflect.TypeFor[contract.ChangeNotifier](),
 	reflect.TypeFor[contract.AttributeChangeNotifier](),
 	reflect.TypeFor[contract.AttributeReportNotifier](),
-	reflect.TypeFor[contract.SelfReportedAttributeLister](),
 	reflect.TypeFor[contract.ClusterQuiescer](),
 	reflect.TypeFor[contract.EventEmitter](),
 	reflect.TypeFor[contract.EventReceiver](),
@@ -437,8 +429,6 @@ func TestHostIsTheKitServer(t *testing.T) {
 // else.
 type ownServer struct{ id uint32 }
 
-func (s ownServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
 func (ownServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
 func (ownServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -447,4 +437,10 @@ func (ownServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ a
 
 func (ownServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (ownServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s ownServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Reportable: nil,
+	}
+}

@@ -414,10 +414,10 @@ func TestColorTransitionWriterAndQuiesce(t *testing.T) {
 		if remainingCT(t, srv) != 0 || currentMireds(t, srv) != at {
 			t.Error("a refused step changed the value or left the transition running")
 		}
-		if got := srv.MatterSelfReportedAttributes(); !slices.Equal(got, []datatype.AttributeID{ccdef.AttrColorTemperatureMireds, ccdef.AttrRemainingTime}) {
+		if got := srv.MatterDescribe().SelfReported; !slices.Equal(got, []datatype.AttributeID{ccdef.AttrColorTemperatureMireds, ccdef.AttrRemainingTime}) {
 			t.Errorf("self-reported %v", got)
 		}
-		if len(srv.MatterReportable()) != 0 {
+		if len(srv.MatterDescribe().Reportable) != 0 {
 			t.Error("ColorTemperatureMireds is reported by the server, not by a source notifier")
 		}
 	})

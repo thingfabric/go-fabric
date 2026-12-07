@@ -151,8 +151,8 @@ func TestParityMatterJS_SmokeCoAlarmConformance(t *testing.T) {
 					}
 				}
 			}
-			check("attribute", js.Attributes, paritytest.Uint32s(srv.MatterAttributes()))
-			check("event", js.Events, paritytest.Uint32s(srv.MatterEvents()))
+			check("attribute", js.Attributes, paritytest.Uint32s(srv.MatterDescribe().Attributes))
+			check("event", js.Events, paritytest.Uint32s(srv.MatterDescribe().Events))
 		}
 	}
 	if built == 0 {
@@ -201,7 +201,7 @@ func TestParityMatterJS_SmokeCoAlarmEventPriorities(t *testing.T) {
 			t.Errorf("event 0x%02X priority %d, want %d (matter.js)", e.event, e.priority, want[uint32(e.event)])
 		}
 	}
-	for _, id := range srv.MatterEvents() {
+	for _, id := range srv.MatterDescribe().Events {
 		if !seen[uint32(id)] {
 			t.Errorf("event 0x%02X is listed but no transition emitted it", id)
 		}

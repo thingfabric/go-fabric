@@ -132,7 +132,7 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, bare, wifidiagdef.Definition, 0)
-	if attrs := bare.MatterAttributes(); !slices.Equal(attrs, wifiMandatory) {
+	if attrs := bare.MatterDescribe().Attributes; !slices.Equal(attrs, wifiMandatory) {
 		t.Errorf("bare server serves %v, want the five mandatory %v", attrs, wifiMandatory)
 	}
 	for _, id := range slices.Concat(wifiPacketCounters, wifiErrorCounters, []datatype.AttributeID{wifidiagdef.AttrCurrentMaxRate}) {
@@ -140,8 +140,8 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 			t.Errorf("attribute 0x%04X served without its feature or opt-in", id)
 		}
 	}
-	if len(bare.MatterAcceptedCommands()) != 0 {
-		t.Errorf("bare server accepts %v", bare.MatterAcceptedCommands())
+	if len(bare.MatterDescribe().AcceptedCommands) != 0 {
+		t.Errorf("bare server accepts %v", bare.MatterDescribe().AcceptedCommands)
 	}
 	if _, err := bare.MatterInvoke(ctx, wifidiagdef.CmdResetCounts, wifidiagdef.ResetCountsRequest{}); statusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("ResetCounts without ERRCNT: %v", err)
@@ -195,8 +195,8 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 		}
 	}
 
-	if !slices.Equal(srv.MatterAcceptedCommands(), []datatype.CommandID{wifidiagdef.CmdResetCounts}) {
-		t.Errorf("accepted %v, want ResetCounts", srv.MatterAcceptedCommands())
+	if !slices.Equal(srv.MatterDescribe().AcceptedCommands, []datatype.CommandID{wifidiagdef.CmdResetCounts}) {
+		t.Errorf("accepted %v, want ResetCounts", srv.MatterDescribe().AcceptedCommands)
 	}
 	if res, err := srv.MatterInvoke(ctx, wifidiagdef.CmdResetCounts, wifidiagdef.ResetCountsRequest{}); err != nil || res != nil || link.resets != 1 {
 		t.Errorf("ResetCounts: %v %v, %d resets", res, err, link.resets)
@@ -210,8 +210,8 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	if want := slices.Concat(wifiMandatory, []datatype.AttributeID{
 		wifidiagdef.AttrBeaconRxCount, wifidiagdef.AttrPacketMulticastRxCount,
 		wifidiagdef.AttrPacketMulticastTxCount, wifidiagdef.AttrPacketUnicastRxCount, wifidiagdef.AttrPacketUnicastTxCount,
-	}); !slices.Equal(pkt.MatterAttributes(), want) {
-		t.Errorf("PKTCNT server serves %v, want %v", pkt.MatterAttributes(), want)
+	}); !slices.Equal(pkt.MatterDescribe().Attributes, want) {
+		t.Errorf("PKTCNT server serves %v, want %v", pkt.MatterDescribe().Attributes, want)
 	}
 	if _, err := pkt.MatterInvoke(ctx, wifidiagdef.CmdResetCounts, nil); statusOf(err) != im.StatusUnsupportedCommand || link.resets != 1 {
 		t.Errorf("ResetCounts without ERRCNT: %v, %d resets", err, link.resets)
@@ -259,8 +259,8 @@ func TestParityMatterJS_WiFiNetworkDiagnosticsEvents(t *testing.T) {
 	if err := srv.OnDisconnectionDetected(1); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(srv.MatterEvents(), []datatype.EventID{0, 1, 2}) {
-		t.Errorf("events %v, want the three", srv.MatterEvents())
+	if !slices.Equal(srv.MatterDescribe().Events, []datatype.EventID{0, 1, 2}) {
+		t.Errorf("events %v, want the three", srv.MatterDescribe().Events)
 	}
 	rec := &wifiEvents{}
 	srv.SetMatterEventEmitter(rec)

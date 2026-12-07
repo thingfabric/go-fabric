@@ -24,7 +24,7 @@ func wireInvoke(ctx context.Context, srv contract.ClusterServer, cmd datatype.Co
 	if v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap); ok {
 		features, _ = v.(uint32)
 	}
-	def := spec.Lookup(srv.MatterClusterID())
+	def := spec.Lookup(srv.MatterDescribe().ID)
 	if err := specserver.CheckRequest(ctx, def, features, cmd, fields, srv.MatterRead); err != nil {
 		return nil, err
 	}

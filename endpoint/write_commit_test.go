@@ -104,7 +104,7 @@ func TestAttributePathStatusAnswersAsReadDoes(t *testing.T) {
 		{"a listed attribute", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0000), im.StatusSuccess},
 		{"AttributeList", concreteAttrPath(2, datatype.ClusterID(srv.id), 0xFFFB), im.StatusSuccess},
 		{"an attribute neither listed nor read", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0001), im.StatusUnsupportedAttribute},
-		{"an attribute the server reads without listing it", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0005), im.StatusSuccess},
+		{"an attribute the server reads without listing it", concreteAttrPath(2, datatype.ClusterID(srv.id), 0x0005), im.StatusUnsupportedAttribute},
 	} {
 		got := d.AttributePathStatus(caseCtx(false), c.path)
 		read := d.Read(caseCtx(false), c.path)

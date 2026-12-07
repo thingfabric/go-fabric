@@ -31,8 +31,8 @@ func TestBooleanStateServerParityMatterJS(t *testing.T) {
 		if v, isU32 := fm.(uint32); !ok || !isU32 || v&uint32(booldef.FeatureChangeEvent) == 0 {
 			t.Errorf("FeatureMap %v, want ChangeEvent set", fm)
 		}
-		if !slices.Contains(s.MatterEvents(), booldef.EventStateChange) {
-			t.Errorf("EventList %v lacks StateChange", s.MatterEvents())
+		if !slices.Contains(s.MatterDescribe().Events, booldef.EventStateChange) {
+			t.Errorf("EventList %v lacks StateChange", s.MatterDescribe().Events)
 		}
 	})
 }

@@ -46,13 +46,10 @@ type GridConditionsServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*GridConditionsServer)(nil)
-	_ contract.ClusterDataVersion             = (*GridConditionsServer)(nil)
-	_ contract.ClusterAttributeLister         = (*GridConditionsServer)(nil)
-	_ contract.ClusterEventLister             = (*GridConditionsServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*GridConditionsServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*GridConditionsServer)(nil)
-	_ contract.EventReceiver                  = (*GridConditionsServer)(nil)
+	_ contract.ClusterServer           = (*GridConditionsServer)(nil)
+	_ contract.ClusterDataVersion      = (*GridConditionsServer)(nil)
+	_ contract.AttributeChangeNotifier = (*GridConditionsServer)(nil)
+	_ contract.EventReceiver           = (*GridConditionsServer)(nil)
 )
 
 // NewElectricalGridConditions builds an ElectricalGridConditions server.

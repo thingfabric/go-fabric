@@ -173,17 +173,14 @@ type AmbientContext struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*AmbientContext)(nil)
-	_ contract.ClusterQuiescer                = (*AmbientContext)(nil)
-	_ contract.ClusterDataVersion             = (*AmbientContext)(nil)
-	_ contract.ClusterAttributeLister         = (*AmbientContext)(nil)
-	_ contract.ClusterEventLister             = (*AmbientContext)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*AmbientContext)(nil)
-	_ contract.AttributeChangeNotifier        = (*AmbientContext)(nil)
-	_ contract.EventReceiver                  = (*AmbientContext)(nil)
-	_ specserver.AttributeSetter              = (*AmbientContext)(nil)
-	_ specserver.EventEmitting                = (*AmbientContext)(nil)
-	_ def.Host                                = (*AmbientContext)(nil)
+	_ contract.ClusterServer           = (*AmbientContext)(nil)
+	_ contract.ClusterQuiescer         = (*AmbientContext)(nil)
+	_ contract.ClusterDataVersion      = (*AmbientContext)(nil)
+	_ contract.AttributeChangeNotifier = (*AmbientContext)(nil)
+	_ contract.EventReceiver           = (*AmbientContext)(nil)
+	_ specserver.AttributeSetter       = (*AmbientContext)(nil)
+	_ specserver.EventEmitting         = (*AmbientContext)(nil)
+	_ def.Host                         = (*AmbientContext)(nil)
 )
 
 // sourced are the attributes the server answers from its state; HoldTime

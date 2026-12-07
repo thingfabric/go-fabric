@@ -350,13 +350,10 @@ func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func()) {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*DoorLockServer)(nil)
-	_ contract.ClusterDataVersion     = (*DoorLockServer)(nil)
-	_ contract.ClusterAttributeLister = (*DoorLockServer)(nil)
-	_ contract.ClusterCommandLister   = (*DoorLockServer)(nil)
-	_ contract.ClusterEventLister     = (*DoorLockServer)(nil)
-	_ contract.EventReceiver          = (*DoorLockServer)(nil)
-	_ contract.ClusterQuiescer        = (*DoorLockServer)(nil)
+	_ contract.ClusterServer      = (*DoorLockServer)(nil)
+	_ contract.ClusterDataVersion = (*DoorLockServer)(nil)
+	_ contract.EventReceiver      = (*DoorLockServer)(nil)
+	_ contract.ClusterQuiescer    = (*DoorLockServer)(nil)
 )
 
 // NewDoorLockServer is [New] for a configuration it cannot refuse — the
@@ -659,9 +656,6 @@ func (s *DoorLockServer) handlers() map[datatype.CommandID]specserver.CommandHan
 	}
 }
 
-// MatterClusterID returns 0x0101 (DoorLock).
-func (*DoorLockServer) MatterClusterID() datatype.ClusterID { return lockdef.ClusterID }
-
 // MatterInvoke implements [contract.ClusterServer]: an accepted command
 // goes to its handler, an unknown one is refused.
 func (s *DoorLockServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
@@ -686,9 +680,16 @@ func (s *DoorLockServer) MatterWriteAttribute(_ context.Context, attrID datatype
 	return nil
 }
 
-// MatterReportable returns the attribute IDs that change on wire events.
-func (*DoorLockServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{lockdef.AttrLockState}
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0101 (DoorLock).
+//
+// The description's Reportable returns the attribute IDs that change on wire events.
+func (d *DoorLockServer) MatterDescribe() contract.ClusterDescription {
+	desc := d.Server.MatterDescribe()
+	desc.ID = lockdef.ClusterID
+	desc.Reportable = []datatype.AttributeID{lockdef.AttrLockState}
+	return desc
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

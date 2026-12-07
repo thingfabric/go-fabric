@@ -345,14 +345,10 @@ type ColorControlServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*ColorControlServer)(nil)
-	_ contract.ClusterAttributeLister         = (*ColorControlServer)(nil)
-	_ contract.ClusterCommandLister           = (*ColorControlServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*ColorControlServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*ColorControlServer)(nil)
-	_ contract.SelfReportedAttributeLister    = (*ColorControlServer)(nil)
-	_ contract.AttributeReportNotifier        = (*ColorControlServer)(nil)
-	_ contract.ClusterQuiescer                = (*ColorControlServer)(nil)
+	_ contract.ClusterServer           = (*ColorControlServer)(nil)
+	_ contract.AttributeChangeNotifier = (*ColorControlServer)(nil)
+	_ contract.AttributeReportNotifier = (*ColorControlServer)(nil)
+	_ contract.ClusterQuiescer         = (*ColorControlServer)(nil)
 )
 
 // ErrColorFeatures reports a feature selection the ColorControl
@@ -577,9 +573,6 @@ func (s *ColorControlServer) Color() ccdef.Color {
 	return s.st.color()
 }
 
-// MatterClusterID returns the ColorControl cluster ID (0x0300).
-func (s *ColorControlServer) MatterClusterID() datatype.ClusterID { return ccdef.ClusterID }
-
 // MatterRead returns the value of a served attribute. Returns (nil, false)
 // for an attribute the feature selection does not serve, so the IM
 // dispatcher can fall back to the global attribute path.
@@ -760,13 +753,6 @@ func (s *ColorControlServer) MatterWrite(ctx context.Context, attrID datatype.At
 	return []datatype.AttributeID{attrID}, nil
 }
 
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// Options is "RW VO" (Operate), StartUpColorTemperatureMireds "RW VM"
-// (Manage).
-func (s *ColorControlServer) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
-}
-
 // colorControlConstraintErr answers a command with CONSTRAINT_ERROR.
 type colorControlConstraintErr string
 
@@ -779,31 +765,31 @@ type colorControlInvalidCommandErr string
 func (e colorControlInvalidCommandErr) Error() string                 { return string(e) }
 func (colorControlInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
 
-// MatterReportable implements [contract.ClusterServer]. It is empty: the
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns the ColorControl cluster ID (0x0300).
+//
+// The description's GeneratedCommands returns nil; ColorControl commands carry no
+// response payload.
+//
+// The description's Reportable implements [contract.ClusterServer]. It is empty: the
 // server reports every attribute it changes itself
 // ([ColorControlServer.OnAttributeChange]), the "Q" ones by their
 // quieter rules, so a change notification of the endpoint's source must
 // not report them as well.
-func (s *ColorControlServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{}
+//
+// The description's SelfReported implements
+// [contract.ClusterDescription]: every attribute the server
+// changes is reported by the server — the "Q" ones, RemainingTime, the
+// colour modes where the server has more than one, and the colour loop's.
+func (s *ColorControlServer) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = ccdef.ClusterID
+	d.GeneratedCommands = nil
+	d.Reportable = []datatype.AttributeID{}
+	d.SelfReported = s.describeSelfReported()
+	return d
 }
-
-// MatterAttributes lists the attributes the feature selection serves, by
-// the element file's conformance (the generated definition), with
-// RemainingTime.
-func (s *ColorControlServer) MatterAttributes() []datatype.AttributeID {
-	return s.inst.MatterAttributes()
-}
-
-// MatterAcceptedCommands lists the commands the feature selection serves
-// (AcceptedCommandList, 0xFFF9).
-func (s *ColorControlServer) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands returns nil; ColorControl commands carry no
-// response payload.
-func (s *ColorControlServer) MatterGeneratedCommands() []datatype.CommandID { return nil }
 
 // logger is the ColorControlServer's logger; a value built without its constructor
 // logs through slog.Default().

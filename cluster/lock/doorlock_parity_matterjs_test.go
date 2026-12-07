@@ -90,7 +90,7 @@ func TestParityMatterJS_DoorLockClusterRevision(t *testing.T) {
 }
 
 // TestParityMatterJS_DoorLockMandatoryAttributes verifies that
-// DoorLockServer.MatterAttributes() covers all five mandatory attributes and
+// DoorLockServer.MatterDescribe().Attributes covers all five mandatory attributes and
 // that MatterRead returns a valid value for each.
 func TestParityMatterJS_DoorLockMandatoryAttributes(t *testing.T) {
 	t.Parallel()
@@ -101,7 +101,7 @@ func TestParityMatterJS_DoorLockMandatoryAttributes(t *testing.T) {
 	})
 
 	attrs := make(map[uint32]bool)
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		attrs[uint32(id)] = true
 	}
 
@@ -118,7 +118,7 @@ func TestParityMatterJS_DoorLockMandatoryAttributes(t *testing.T) {
 
 	for _, m := range mandatory {
 		if !attrs[m.id] {
-			t.Errorf("DoorLockServer.MatterAttributes() missing %s", m.name)
+			t.Errorf("DoorLockServer.MatterDescribe().Attributes missing %s", m.name)
 		}
 		_, ok := srv.MatterRead(datatype.AttributeID(m.id))
 		if !ok {
@@ -218,7 +218,7 @@ func TestParityMatterJS_DoorLockCommandDispatch(t *testing.T) {
 }
 
 // TestParityMatterJS_DoorLockAcceptedCommands verifies that
-// MatterAcceptedCommands advertises LockDoor / UnlockDoor / UnboltDoor.
+// The description's AcceptedCommands advertises LockDoor / UnlockDoor / UnboltDoor.
 func TestParityMatterJS_DoorLockAcceptedCommands(t *testing.T) {
 	t.Parallel()
 
@@ -227,7 +227,7 @@ func TestParityMatterJS_DoorLockAcceptedCommands(t *testing.T) {
 		Source:   &stubSource{},
 	})
 	accepted := make(map[uint32]bool)
-	for _, id := range srv.MatterAcceptedCommands() {
+	for _, id := range srv.MatterDescribe().AcceptedCommands {
 		accepted[uint32(id)] = true
 	}
 
@@ -241,7 +241,7 @@ func TestParityMatterJS_DoorLockAcceptedCommands(t *testing.T) {
 	}
 	for _, r := range required {
 		if !accepted[r.id] {
-			t.Errorf("MatterAcceptedCommands missing %s", r.name)
+			t.Errorf("description AcceptedCommands missing %s", r.name)
 		}
 	}
 }

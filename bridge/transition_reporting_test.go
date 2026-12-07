@@ -14,17 +14,16 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // transitioningServer is a LevelControl-shaped server that reports
-// CurrentLevel itself (contract.SelfReportedAttributeLister) and runs a
+// CurrentLevel itself (contract.ClusterDescription) and runs a
 // timer of its own (contract.ClusterQuiescer).
 type transitioningServer struct {
 	mu       sync.Mutex
 	quiesced int
 }
-
-func (*transitioningServer) MatterClusterID() datatype.ClusterID { return 0x0008 }
 
 func (*transitioningServer) MatterRead(datatype.AttributeID) (any, bool) { return uint8(0), true }
 
@@ -36,10 +35,11 @@ func (*transitioningServer) MatterInvoke(context.Context, datatype.CommandID, an
 	return nil, nil
 }
 
-func (*transitioningServer) MatterReportable() []datatype.AttributeID { return nil }
-
-func (*transitioningServer) MatterSelfReportedAttributes() []datatype.AttributeID {
-	return []datatype.AttributeID{0x0000}
+// MatterDescribe implements [contract.ClusterServer].
+func (t *transitioningServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0008)
+	d.SelfReported = []datatype.AttributeID{0x0000}
+	return d
 }
 
 func (s *transitioningServer) MatterQuiesce() {

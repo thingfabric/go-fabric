@@ -14,6 +14,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // fencedCounter serves attribute 0, which its command 0 advances without
@@ -23,7 +24,6 @@ type fencedCounter struct {
 	n  uint8
 }
 
-func (*fencedCounter) MatterClusterID() datatype.ClusterID { return 0xFFF1FC08 }
 func (s *fencedCounter) MatterRead(attr datatype.AttributeID) (any, bool) {
 	if attr != 0 {
 		return nil, false
@@ -33,7 +33,6 @@ func (s *fencedCounter) MatterRead(attr datatype.AttributeID) (any, bool) {
 	return s.n, true
 }
 
-func (*fencedCounter) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0} }
 func (*fencedCounter) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
 }
@@ -44,10 +43,19 @@ func (s *fencedCounter) MatterInvoke(context.Context, datatype.CommandID, any) (
 	s.mu.Unlock()
 	return nil, nil
 }
-func (*fencedCounter) MatterReportable() []datatype.AttributeID { return nil }
-func (*fencedCounter) MatterReadAllowed(ctx context.Context, _ datatype.AttributeID) bool {
+
+func (*fencedCounter) readAllowed(ctx context.Context, _ datatype.AttributeID) bool {
 	fabric, _, _ := contract.AccessingFabric(ctx)
 	return fabric == 1
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (f *fencedCounter) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0xFFF1FC08)
+	d.Attributes = []datatype.AttributeID{0}
+	d.AcceptedCommands = []datatype.CommandID{0}
+	d.ReadAccess = f.readAllowed
+	return d
 }
 
 type fencedSource struct{ srv contract.ClusterServer }

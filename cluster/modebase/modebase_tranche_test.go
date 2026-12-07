@@ -163,12 +163,12 @@ func TestChangeToModeAcceptsGeneratedRequests(t *testing.T) {
 		}
 		resp, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, tc.req)
 		if err != nil || !isResponse(srv, resp, modeResponse{Status: uint8(modebase.Status(rvcrunmode.ModeChangeStatusSuccess))}) || current(srv) == tc.modes[0].Mode || len(c.asked) != 1 {
-			t.Errorf("0x%04X %T: %+v, %v, current %d", srv.MatterClusterID(), tc.req, resp, err, current(srv))
+			t.Errorf("0x%04X %T: %+v, %v, current %d", srv.MatterDescribe().ID, tc.req, resp, err, current(srv))
 		}
 		// An unsupported mode through a generated request: UnsupportedMode.
 		resp, err = srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, ovenmode.ChangeToModeRequest{NewMode: 200})
 		if r, ok := responseOf(srv, resp); err != nil || !ok || r.Status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode)) {
-			t.Errorf("0x%04X unsupported mode: %+v, %v", srv.MatterClusterID(), resp, err)
+			t.Errorf("0x%04X unsupported mode: %+v, %v", srv.MatterDescribe().ID, resp, err)
 		}
 	}
 }
@@ -181,8 +181,8 @@ func TestMicrowaveOvenModeAcceptsNoCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(srv.MatterAcceptedCommands()) != 0 || len(srv.MatterGeneratedCommands()) != 0 {
-		t.Errorf("command lists %v / %v", srv.MatterAcceptedCommands(), srv.MatterGeneratedCommands())
+	if len(srv.MatterDescribe().AcceptedCommands) != 0 || len(srv.MatterDescribe().GeneratedCommands) != 0 {
+		t.Errorf("command lists %v / %v", srv.MatterDescribe().AcceptedCommands, srv.MatterDescribe().GeneratedCommands)
 	}
 	var sce im.StatusCodeError
 	for _, req := range []any{microwaveovenmode.ChangeToModeRequest{NewMode: 1}} {

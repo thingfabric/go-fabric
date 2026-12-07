@@ -121,7 +121,7 @@ func clusterIDs(servers []contract.ClusterServer) []datatype.ClusterID {
 		if s == nil {
 			continue
 		}
-		out = append(out, s.MatterClusterID())
+		out = append(out, s.MatterDescribe().ID)
 	}
 	return out
 }

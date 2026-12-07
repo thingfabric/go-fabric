@@ -37,10 +37,13 @@ type listedGlobals struct {
 	contract.ClusterServer
 }
 
-func (l listedGlobals) MatterAttributes() []datatype.AttributeID {
-	return slices.DeleteFunc(l.ClusterServer.(contract.ClusterAttributeLister).MatterAttributes(), func(id datatype.AttributeID) bool {
+// MatterDescribe implements [contract.ClusterServer].
+func (l listedGlobals) MatterDescribe() contract.ClusterDescription {
+	d := l.ClusterServer.MatterDescribe()
+	d.Attributes = slices.DeleteFunc(slices.Clone(d.Attributes), func(id datatype.AttributeID) bool {
 		return id >= spec.AttrGeneratedCommandList
 	})
+	return d
 }
 
 // TestDescriptorMatchesTheGeneratedDefinition holds Descriptor against
@@ -256,7 +259,7 @@ func TestEcosystemInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	spectest.CheckServer(t, e, ecodef.Definition, 0)
 	// Both lists need Manage to read ("R F M").
 	for _, id := range []datatype.AttributeID{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {
-		if got := e.MinReadPrivilege(id); got != 4 {
+		if got := max(uint8(contract.PrivilegeView), e.MatterDescribe().ReadPrivilege[id]); got != 4 {
 			t.Errorf("MinReadPrivilege(0x%04X) = %d, want Manage (4)", id, got)
 		}
 	}
@@ -281,7 +284,7 @@ func TestActionsMatchesTheGeneratedDefinition(t *testing.T) {
 	spectest.CheckServer(t, a, actionsdef.Definition, 0)
 	// All twelve commands are accepted, as connectedhomeip lists them
 	// (ActionsCluster.cpp AcceptedCommands :231-252).
-	if got := a.MatterAcceptedCommands(); len(got) != 12 {
+	if got := a.MatterDescribe().AcceptedCommands; len(got) != 12 {
 		t.Errorf("AcceptedCommandList = %v, want all twelve", got)
 	}
 	if v, ok := a.MatterRead(actionsdef.AttrSetupUrl); !ok || v != url {
@@ -291,7 +294,7 @@ func TestActionsMatchesTheGeneratedDefinition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range bare.MatterAttributes() {
+	for _, id := range bare.MatterDescribe().Attributes {
 		if id == actionsdef.AttrSetupUrl {
 			t.Error("SetupURL served without a URL")
 		}

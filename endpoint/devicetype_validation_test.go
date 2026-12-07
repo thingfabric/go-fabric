@@ -436,8 +436,6 @@ type dtServer struct {
 	events   []datatype.EventID
 }
 
-func (s dtServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
 func (s dtServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID == cluster.AttrGlobalFeatureMap && s.features != nil {
 		return s.features, true
@@ -451,13 +449,17 @@ func (dtServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ an
 
 func (dtServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (s dtServer) MatterReportable() []datatype.AttributeID { return s.attrs }
-
-func (s dtServer) MatterAttributes() []datatype.AttributeID { return s.attrs }
-
-func (s dtServer) MatterAcceptedCommands() []datatype.CommandID { return s.cmds }
-func (dtServer) MatterGeneratedCommands() []datatype.CommandID  { return nil }
-func (s dtServer) MatterEvents() []datatype.EventID             { return s.events }
+// MatterDescribe implements [contract.ClusterServer].
+func (s dtServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:                datatype.ClusterID(s.id),
+		Attributes:        s.attrs,
+		AcceptedCommands:  s.cmds,
+		GeneratedCommands: nil,
+		Events:            s.events,
+		Reportable:        s.attrs,
+	}
+}
 
 // listedServer answers its AttributeList itself, in a shape the facts
 // cannot read.

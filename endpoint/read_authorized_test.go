@@ -17,7 +17,6 @@ import (
 // countingServer counts its reads.
 type countingServer struct{ reads atomic.Int32 }
 
-func (*countingServer) MatterClusterID() datatype.ClusterID { return 0xFFF1FC06 }
 func (s *countingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	s.reads.Add(1)
 	if attr <= 1 {
@@ -25,8 +24,6 @@ func (s *countingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	}
 	return nil, false
 }
-
-func (*countingServer) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0, 1} }
 
 func (*countingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
@@ -36,7 +33,14 @@ func (*countingServer) MatterInvoke(context.Context, datatype.CommandID, any) (a
 	return nil, nil
 }
 
-func (*countingServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (c *countingServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0xFFF1FC06,
+		Attributes: []datatype.AttributeID{0, 1},
+		Reportable: nil,
+	}
+}
 
 // TestDeniedReadDoesNotReadTheServer (owner decision 162,
 // R2-P6-bound-0405): a subject without a grant drives no read of a server —

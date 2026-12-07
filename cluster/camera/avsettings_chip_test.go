@@ -168,7 +168,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			avdef.AttrMptzPosition, avdef.AttrMaxPresets, avdef.AttrMptzPresets, avdef.AttrDptzStreams, avdef.AttrZoomMax,
 			avdef.AttrTiltMin, avdef.AttrTiltMax, avdef.AttrPanMin, avdef.AttrPanMax, avdef.AttrMovementState,
 		} {
-			if !slices.Contains(a.MatterAttributes(), id) {
+			if !slices.Contains(a.MatterDescribe().Attributes, id) {
 				t.Errorf("attribute 0x%04X not listed", id)
 			}
 		}
@@ -178,7 +178,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			avdef.CmdMptzSetPosition, avdef.CmdMptzRelativeMove, avdef.CmdMptzMoveToPreset, avdef.CmdMptzSavePreset,
 			avdef.CmdMptzRemovePreset, avdef.CmdDptzSetViewport, avdef.CmdDptzRelativeMove,
 		}
-		if got := newAvSettings(t).MatterAcceptedCommands(); !slices.Equal(got, want) {
+		if got := newAvSettings(t).MatterDescribe().AcceptedCommands; !slices.Equal(got, want) {
 			t.Fatalf("accepted %v, want %v", got, want)
 		}
 	})

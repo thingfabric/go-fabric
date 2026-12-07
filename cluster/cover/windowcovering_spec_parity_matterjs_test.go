@@ -92,14 +92,14 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, a := range []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercentage} {
-		if _, ok := srv.MatterRead(a); ok || slices.Contains(srv.MatterAttributes(), a) {
+		if _, ok := srv.MatterRead(a); ok || slices.Contains(srv.MatterDescribe().Attributes, a) {
 			t.Errorf("attribute 0x%04X served", a)
 		}
 	}
 	// GoToLiftPercentage is served without position awareness, as
 	// matter.js's server implements it for every axis
 	// (WindowCoveringServer.ts:576-596; W3-club1-04).
-	if !slices.Contains(srv.MatterAcceptedCommands(), wcdef.CmdGoToLiftPercentage) {
+	if !slices.Contains(srv.MatterDescribe().AcceptedCommands, wcdef.CmdGoToLiftPercentage) {
 		t.Error("GoToLiftPercentage not accepted")
 	}
 	if st, _ := srv.MatterRead(wcdef.AttrConfigStatus); st.(uint8)&(1<<3) != 0 {

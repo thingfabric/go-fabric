@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -37,8 +38,6 @@ type scriptedOnOff struct {
 	on       bool
 	dataRuns int // cmdData invocations: the effect a response command had
 }
-
-func (s *scriptedOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
 
 func (s *scriptedOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
@@ -92,16 +91,13 @@ func (s *scriptedOnOff) MatterInvoke(_ context.Context, cmdID datatype.CommandID
 	return nil, nil
 }
 
-func (s *scriptedOnOff) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{0x0000}
-}
-
-func (s *scriptedOnOff) MatterAcceptedCommands() []datatype.CommandID {
-	return []datatype.CommandID{0x00, 0x01, cmdThrows, cmdData, cmdBusy}
-}
-
-func (s *scriptedOnOff) MatterGeneratedCommands() []datatype.CommandID {
-	return []datatype.CommandID{datatype.CommandID(cmdDataResponse)}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *scriptedOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0x0000}...)
+	d.AcceptedCommands = []datatype.CommandID{0x00, 0x01, cmdThrows, cmdData, cmdBusy}
+	d.GeneratedCommands = []datatype.CommandID{datatype.CommandID(cmdDataResponse)}
+	d.Reportable = []datatype.AttributeID{0x0000}
+	return d
 }
 
 func (s *scriptedOnOff) isOn() bool {

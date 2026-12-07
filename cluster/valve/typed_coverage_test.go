@@ -107,8 +107,8 @@ func TestEmitReachesTheEmitterOfADeclaredEvent(t *testing.T) {
 	t.Parallel()
 
 	srv := valve.NewServer(valve.Config{Source: fullyObservedHost(), Events: []datatype.EventID{valvedef.EventValveFault}})
-	if got := srv.MatterEvents(); !slices.Equal(got, []datatype.EventID{valvedef.EventValveFault}) {
-		t.Fatalf("MatterEvents = %v, want [ValveFault]", got)
+	if got := srv.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{valvedef.EventValveFault}) {
+		t.Fatalf("description Events = %v, want [ValveFault]", got)
 	}
 	// Without an emitter a declared event is not emitted: the server is not
 	// in the topology.
@@ -307,10 +307,10 @@ func TestCommandAdvancesTheDataVersion(t *testing.T) {
 func TestReportableAttributes(t *testing.T) {
 	t.Parallel()
 
-	got := valve.NewServer(valve.Config{}).MatterReportable()
+	got := valve.NewServer(valve.Config{}).MatterDescribe().Reportable
 	want := []datatype.AttributeID{valvedef.AttrOpenDuration, valvedef.AttrRemainingDuration, valvedef.AttrCurrentState, valvedef.AttrTargetState}
 	if !slices.Equal(got, want) {
-		t.Errorf("MatterReportable = %v, want %v", got, want)
+		t.Errorf("description Reportable = %v, want %v", got, want)
 	}
 }
 

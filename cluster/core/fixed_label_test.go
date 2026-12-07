@@ -39,7 +39,7 @@ func TestParityMatterJS_FixedLabel(t *testing.T) {
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("write LabelList: %v", err)
 	}
-	if empty, err := NewFixedLabel(nil); err != nil || len(empty.MatterAttributes()) != 1 {
+	if empty, err := NewFixedLabel(nil); err != nil || len(empty.MatterDescribe().Attributes) != 1 {
 		t.Errorf("no labels: %v", err)
 	}
 	// LabelStruct's Label and Value are "max 16".

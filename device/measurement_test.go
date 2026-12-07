@@ -16,7 +16,7 @@ import (
 func clusterIDs(servers []contract.ClusterServer) []datatype.ClusterID {
 	out := make([]datatype.ClusterID, 0, len(servers))
 	for _, srv := range servers {
-		out = append(out, srv.MatterClusterID())
+		out = append(out, srv.MatterDescribe().ID)
 	}
 	return out
 }
@@ -55,7 +55,7 @@ func TestAMeasurementIsDeclaredAndSet(t *testing.T) {
 		}
 	}
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv.MatterClusterID() != tmdef.ClusterID {
+		if srv.MatterDescribe().ID != tmdef.ClusterID {
 			continue
 		}
 		if v, _ := srv.MatterRead(tmdef.AttrMeasuredValue); v != int16(2150) {

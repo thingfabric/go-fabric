@@ -307,8 +307,6 @@ type ICDManagement struct {
 
 var (
 	_ contract.ClusterServer           = (*ICDManagement)(nil)
-	_ contract.ClusterAttributeLister  = (*ICDManagement)(nil)
-	_ contract.ClusterCommandLister    = (*ICDManagement)(nil)
 	_ contract.FabricScopedReader      = (*ICDManagement)(nil)
 	_ contract.AttributeChangeNotifier = (*ICDManagement)(nil)
 	_ contract.ClusterDataVersion      = (*ICDManagement)(nil)
@@ -930,9 +928,6 @@ func (s *ICDManagement) MatterHeldFabrics() []datatype.FabricIndex {
 	return out
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (s *ICDManagement) MatterClusterID() datatype.ClusterID { return icddef.ClusterID }
-
 // MatterRead implements [contract.ClusterServer]: a read without a request
 // behind it sees every fabric's registrations whole.
 func (s *ICDManagement) MatterRead(attrID datatype.AttributeID) (any, bool) {
@@ -1270,20 +1265,11 @@ func verificationKeyMatches(presented, stored []byte) bool {
 	return subtle.ConstantTimeCompare(presented, stored) == 1
 }
 
-// MatterReportable implements [contract.ClusterServer].
-func (s *ICDManagement) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *ICDManagement) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *ICDManagement) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *ICDManagement) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (s *ICDManagement) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = icddef.ClusterID
+	return d
 }
 
 // notify advances the DataVersion and reports the attributes changed.

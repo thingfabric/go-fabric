@@ -553,9 +553,6 @@ type Server struct {
 var (
 	_ contract.ClusterServer           = (*Server)(nil)
 	_ contract.ClusterDataVersion      = (*Server)(nil)
-	_ contract.ClusterAttributeLister  = (*Server)(nil)
-	_ contract.ClusterCommandLister    = (*Server)(nil)
-	_ contract.ClusterEventLister      = (*Server)(nil)
 	_ contract.EventReceiver           = (*Server)(nil)
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
 	_ contract.ClusterQuiescer         = (*Server)(nil)
@@ -790,23 +787,8 @@ func (s *Server) origin() contract.Origin {
 	return contract.OriginHostSet
 }
 
-// MatterClusterID returns 0x0060, 0x0061 or 0x0048.
-func (s *Server) MatterClusterID() datatype.ClusterID { return s.inst.MatterClusterID() }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterReportable lists the attributes whose change is reported at once.
-// CountdownTime is not among them: its quality is Q, and it is reported
-// only when its quiet throttle lets a change through, as matter.js
-// ServerBehaviorBacking keeps a quieter attribute out of bulk change
-// reporting. OperationalStateList is fixed at construction.
-func (*Server) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{opdef.AttrPhaseList, opdef.AttrCurrentPhase, opdef.AttrOperationalState, opdef.AttrOperationalError}
-}
 
 // commandIDs pairs each Command with its id.
 var commandIDs = []struct {
@@ -814,19 +796,18 @@ var commandIDs = []struct {
 	id  datatype.CommandID
 }{{CommandPause, opdef.CmdPause}, {CommandStop, opdef.CmdStop}, {CommandStart, opdef.CmdStart}, {CommandResume, opdef.CmdResume}, {CommandGoHome, rvcdef.CmdGoHome}}
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the attributes whose change is reported at once.
+// CountdownTime is not among them: its quality is Q, and it is reported
+// only when its quiet throttle lets a change through, as matter.js
+// ServerBehaviorBacking keeps a quieter attribute out of bulk change
+// reporting. OperationalStateList is fixed at construction.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.Reportable = []datatype.AttributeID{opdef.AttrPhaseList, opdef.AttrCurrentPhase, opdef.AttrOperationalState, opdef.AttrOperationalError}
+	return d
 }
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
-// OperationalCommandResponse, the response of every accepted command.
-func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MatterEvents implements [contract.ClusterEventLister].
-func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterRead resolves an attribute.
 func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
@@ -1010,7 +991,7 @@ func (s *Server) setOperationalError(tx *changetx.Tx, e ErrorState) error {
 	s.mu.Unlock()
 	s.changed(tx, changed...)
 	if e.ID != ErrorNoError && emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), opdef.EventOperationalError,
+		emitter.MatterEmitEvent(endpoint, s.inst.MatterDescribe().ID, opdef.EventOperationalError,
 			s.v.gen.errorEvent(e), s.inst.EventPriority(opdef.EventOperationalError))
 	}
 	return nil
@@ -1131,7 +1112,7 @@ func (s *Server) EmitOperationCompletion(ev OperationCompletion) error {
 	emitter, endpoint := s.emitter, s.endpoint
 	s.mu.Unlock()
 	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), opdef.EventOperationCompletion, s.v.gen.completion(ev), s.inst.EventPriority(opdef.EventOperationCompletion))
+		emitter.MatterEmitEvent(endpoint, s.inst.MatterDescribe().ID, opdef.EventOperationCompletion, s.v.gen.completion(ev), s.inst.EventPriority(opdef.EventOperationCompletion))
 	}
 	return nil
 }

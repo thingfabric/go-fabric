@@ -93,12 +93,11 @@ func setUnset(initial map[datatype.AttributeID]any, id datatype.AttributeID, v a
 // its constraint refuses stays out, as matter.js's validation would refuse
 // it). An enum, a string, bytes and a struct get none.
 func fillSelectDefaults(def *spec.Cluster, srv contract.ClusterServer) {
-	l, ok := srv.(contract.ClusterAttributeLister)
 	setter, settable := srv.(specserver.AttributeSetter)
-	if !ok || !settable {
+	if !settable {
 		return
 	}
-	for _, id := range l.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		if _, held := srv.MatterRead(id); held {
 			continue
 		}

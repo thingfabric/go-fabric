@@ -251,8 +251,6 @@ func TestTypedHandler(t *testing.T) {
 // bare is a server with none of the optional interfaces.
 type bare struct{ values map[datatype.AttributeID]any }
 
-func (b bare) MatterClusterID() datatype.ClusterID { return 0xFFF1FC7E }
-
 func (b bare) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	v, ok := b.values[attrID]
 	return v, ok
@@ -264,7 +262,13 @@ func (bare) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) (
 
 func (bare) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (bare) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0, 2} }
+// MatterDescribe implements [contract.ClusterServer].
+func (b bare) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0xFFF1FC7E,
+		Reportable: []datatype.AttributeID{0, 2},
+	}
+}
 
 // valueNotifier reports its changes through contract.ChangeNotifier only.
 type valueNotifier struct {

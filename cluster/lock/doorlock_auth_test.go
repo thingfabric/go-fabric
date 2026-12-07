@@ -142,10 +142,10 @@ func TestEmptySelectionIsNone(t *testing.T) {
 	if fm, _ := srv.MatterRead(0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0", fm)
 	}
-	if !slices.Contains(srv.MatterAcceptedCommands(), lockdef.CmdUnlockWithTimeout) {
+	if !slices.Contains(srv.MatterDescribe().AcceptedCommands, lockdef.CmdUnlockWithTimeout) {
 		t.Error("UnlockWithTimeout not accepted by the empty selection")
 	}
-	if slices.Contains(srv.MatterAcceptedCommands(), lockdef.CmdUnboltDoor) {
+	if slices.Contains(srv.MatterDescribe().AcceptedCommands, lockdef.CmdUnboltDoor) {
 		t.Error("UnboltDoor accepted without Unbolting")
 	}
 }

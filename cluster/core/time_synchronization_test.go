@@ -18,8 +18,8 @@ import (
 func TestTimeSync_ClusterID(t *testing.T) {
 	t.Parallel()
 	ts := core.NewTimeSynchronization()
-	if got := ts.MatterClusterID(); got != 0x0038 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0038", got)
+	if got := ts.MatterDescribe().ID; got != 0x0038 {
+		t.Fatalf("description ID = 0x%04X, want 0x0038", got)
 	}
 }
 
@@ -120,14 +120,14 @@ func TestTimeSync_InvokeUnknownCmdReturnsError(t *testing.T) {
 func TestTimeSync_MatterReportable(t *testing.T) {
 	t.Parallel()
 	ts := core.NewTimeSynchronization()
-	list := ts.MatterReportable()
+	list := ts.MatterDescribe().Reportable
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {
-			t.Errorf("MatterReportable() missing attr 0x%04X", want)
+			t.Errorf("description Reportable missing attr 0x%04X", want)
 		}
 	}
 }
@@ -135,14 +135,14 @@ func TestTimeSync_MatterReportable(t *testing.T) {
 func TestTimeSync_MatterAttributes(t *testing.T) {
 	t.Parallel()
 	ts := core.NewTimeSynchronization()
-	list := ts.MatterAttributes()
+	list := ts.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X", want)
+			t.Errorf("description Attributes missing attr 0x%04X", want)
 		}
 	}
 }

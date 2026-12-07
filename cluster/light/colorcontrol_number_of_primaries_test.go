@@ -30,14 +30,14 @@ func TestColorControlServer_NumberOfPrimaries_Null(t *testing.T) {
 }
 
 // TestColorControlServer_NumberOfPrimaries_InAttributeList verifies that
-// NumberOfPrimaries appears in MatterAttributes() so wildcard-reads and
+// NumberOfPrimaries appears in the description's Attributes() so wildcard-reads and
 // AttributeList (0xFFFB) enumeration include it.
 func TestColorControlServer_NumberOfPrimaries_InAttributeList(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
 
-	found := slices.Contains(srv.MatterAttributes(), ccdef.AttrNumberOfPrimaries)
+	found := slices.Contains(srv.MatterDescribe().Attributes, ccdef.AttrNumberOfPrimaries)
 	if !found {
-		t.Errorf("MatterAttributes() missing NumberOfPrimaries (0x%04X)", ccdef.AttrNumberOfPrimaries)
+		t.Errorf("description Attributes missing NumberOfPrimaries (0x%04X)", ccdef.AttrNumberOfPrimaries)
 	}
 }

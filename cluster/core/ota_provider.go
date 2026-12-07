@@ -739,12 +739,8 @@ func (p *OTAProvider) MatterHeldFabrics() []datatype.FabricIndex {
 	return slices.Compact(out)
 }
 
-// MatterAcceptedCommands implements contract.ClusterCommandLister.
-func (p *OTAProvider) MatterAcceptedCommands() []datatype.CommandID {
-	return otaProviderInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements contract.ClusterCommandLister.
-func (p *OTAProvider) MatterGeneratedCommands() []datatype.CommandID {
-	return otaProviderInst.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (p *OTAProvider) MatterDescribe() contract.ClusterDescription {
+	d := otaProviderInst.MatterDescribe()
+	return d
 }

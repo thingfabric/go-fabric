@@ -589,9 +589,6 @@ func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer           = (*Server)(nil)
-	_ contract.ClusterAttributeLister  = (*Server)(nil)
-	_ contract.ClusterCommandLister    = (*Server)(nil)
-	_ contract.ClusterEventLister      = (*Server)(nil)
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
 )
 
@@ -786,28 +783,11 @@ func (s *Server) supports(mode uint8) bool {
 // Revision returns the cluster revision of the generated definition.
 func (s *Server) Revision() uint16 { return s.inst.Revision() }
 
-// MatterClusterID returns the derivation's cluster id.
-func (s *Server) MatterClusterID() datatype.ClusterID { return s.inst.MatterClusterID() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterReportable lists CurrentMode; SupportedModes is fixed.
-func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	return d
 }
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MatterEvents implements [contract.ClusterEventLister]: ModeBase defines
-// no event.
-func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterRead resolves an attribute.
 func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {

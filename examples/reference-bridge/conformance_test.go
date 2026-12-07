@@ -73,7 +73,7 @@ func TestBridgedEndpointsMeetTheirDeviceTypeConformance(t *testing.T) {
 		servers := endpoint.ClusterServers(ep)
 		mounted := make([]uint32, 0, len(servers))
 		for _, srv := range servers {
-			mounted = append(mounted, uint32(srv.MatterClusterID()))
+			mounted = append(mounted, uint32(srv.MatterDescribe().ID))
 		}
 		deviceType := uint32(ep.DeviceType)
 		name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(deviceType))
@@ -103,7 +103,7 @@ func TestBridgedEndpointsMeetTheirDeviceTypeConformance(t *testing.T) {
 func assertOnOffLighting(t *testing.T, ep *endpoint.Endpoint, servers []contract.ClusterServer) {
 	t.Helper()
 	for _, srv := range servers {
-		if srv.MatterClusterID() != onoffdef.ClusterID {
+		if srv.MatterDescribe().ID != onoffdef.ClusterID {
 			continue
 		}
 		raw, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
@@ -112,22 +112,18 @@ func assertOnOffLighting(t *testing.T, ep *endpoint.Endpoint, servers []contract
 			t.Errorf("%s (endpoint %d): OnOff FeatureMap = %v, want the LT bit (%#x) set — the device type mandates the LIGHTING feature",
 				ep.DeviceAddress, ep.ID, raw, uint32(onoffdef.FeatureLighting))
 		}
-		lister, ok := srv.(contract.ClusterAttributeLister)
-		if !ok {
-			t.Errorf("%s (endpoint %d): OnOff server does not enumerate its attributes", ep.DeviceAddress, ep.ID)
-		} else {
+		{
+			lister := srv
 			for _, id := range onoff.LightingAttributes() {
-				if !slices.Contains(lister.MatterAttributes(), id) {
+				if !slices.Contains(lister.MatterDescribe().Attributes, id) {
 					t.Errorf("%s (endpoint %d): OnOff attribute %#06x is missing from the attribute list (LT)", ep.DeviceAddress, ep.ID, id)
 				}
 			}
 		}
-		cmds, ok := srv.(contract.ClusterCommandLister)
-		if !ok {
-			t.Errorf("%s (endpoint %d): OnOff server does not enumerate its commands", ep.DeviceAddress, ep.ID)
-		} else {
+		{
+			cmds := srv
 			for _, id := range onoff.LightingCommands() {
-				if !slices.Contains(cmds.MatterAcceptedCommands(), id) {
+				if !slices.Contains(cmds.MatterDescribe().AcceptedCommands, id) {
 					t.Errorf("%s (endpoint %d): OnOff command %#04x is missing from AcceptedCommandList (LT)", ep.DeviceAddress, ep.ID, id)
 				}
 			}
@@ -426,7 +422,7 @@ func TestFridgeHasItsCoolingCabinetPart(t *testing.T) {
 
 	// SetTemperature through the mounted server moves the setpoint.
 	for _, srv := range endpoint.ClusterServers(cabinet) {
-		if srv.MatterClusterID() != tcdef.ClusterID {
+		if srv.MatterDescribe().ID != tcdef.ClusterID {
 			continue
 		}
 		target := cabinetSetpoint + cabinetStep

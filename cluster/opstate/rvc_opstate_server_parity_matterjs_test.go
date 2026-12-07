@@ -38,8 +38,8 @@ func TestRvcOperationalStateServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if slices.Contains(srv.MatterAcceptedCommands(), opdef.CmdPause) {
-			t.Errorf("AcceptedCommandList %v holds Pause the device does not implement", srv.MatterAcceptedCommands())
+		if slices.Contains(srv.MatterDescribe().AcceptedCommands, opdef.CmdPause) {
+			t.Errorf("AcceptedCommandList %v holds Pause the device does not implement", srv.MatterDescribe().AcceptedCommands)
 		}
 		_, err = srv.MatterInvoke(context.Background(), opdef.CmdPause, nil)
 		var sce im.StatusCodeError

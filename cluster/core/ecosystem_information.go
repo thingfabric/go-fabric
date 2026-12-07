@@ -73,7 +73,7 @@ type EcosystemDirectory interface {
 //     the accessing fabric otherwise.
 //
 // Reading needs Manage ("R F M"), which the embedded definition instance
-// answers through [contract.ClusterAttributeReadPrivilege].
+// answers through [contract.ClusterDescription].
 type EcosystemInformation struct {
 	*specserver.Elements
 	cluster.AttributeChanges
@@ -88,17 +88,15 @@ type EcosystemInformation struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*EcosystemInformation)(nil)
-	_ contract.ClusterDataVersion            = (*EcosystemInformation)(nil)
-	_ contract.ClusterAttributeLister        = (*EcosystemInformation)(nil)
-	_ contract.ClusterAttributeReadPrivilege = (*EcosystemInformation)(nil)
-	_ contract.FabricScopedReader            = (*EcosystemInformation)(nil)
-	_ contract.AttributeChangeNotifier       = (*EcosystemInformation)(nil)
-	_ contract.EventReceiver                 = (*EcosystemInformation)(nil)
-	_ specserver.AttributeSetter             = (*EcosystemInformation)(nil)
-	_ specserver.CommandRegistrar            = (*EcosystemInformation)(nil)
-	_ specserver.EventEmitting               = (*EcosystemInformation)(nil)
-	_ specserver.BeforeWriteSetter           = (*EcosystemInformation)(nil)
+	_ contract.ClusterServer           = (*EcosystemInformation)(nil)
+	_ contract.ClusterDataVersion      = (*EcosystemInformation)(nil)
+	_ contract.FabricScopedReader      = (*EcosystemInformation)(nil)
+	_ contract.AttributeChangeNotifier = (*EcosystemInformation)(nil)
+	_ contract.EventReceiver           = (*EcosystemInformation)(nil)
+	_ specserver.AttributeSetter       = (*EcosystemInformation)(nil)
+	_ specserver.CommandRegistrar      = (*EcosystemInformation)(nil)
+	_ specserver.EventEmitting         = (*EcosystemInformation)(nil)
+	_ specserver.BeforeWriteSetter     = (*EcosystemInformation)(nil)
 )
 
 // ecoInst is the definition bound: no features, both attributes

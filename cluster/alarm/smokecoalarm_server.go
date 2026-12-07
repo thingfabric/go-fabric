@@ -241,13 +241,9 @@ var enumAttrs = []datatype.AttributeID{
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterEventLister             = (*Server)(nil)
-	_ contract.EventReceiver                  = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
+	_ contract.ClusterServer      = (*Server)(nil)
+	_ contract.ClusterDataVersion = (*Server)(nil)
+	_ contract.EventReceiver      = (*Server)(nil)
 )
 
 // Configuration errors.
@@ -488,9 +484,6 @@ func (s *Server) expressedOf(st snapshot) sdef.ExpressedStateEnum {
 	return sdef.ExpressedStateNormal
 }
 
-// MatterClusterID returns 0x005C.
-func (*Server) MatterClusterID() datatype.ClusterID { return sdef.ClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
@@ -533,7 +526,7 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 		return s.admit(attrID, uint8(st.SmokeSensitivityLevel)), true
 	case sdef.AttrExpiryDate:
 		return st.ExpiryDate, true
-	default: // AttrUnmounted, the last one MatterAttributes can list
+	default: // AttrUnmounted, the last one description Attributes can list
 		return st.Unmounted, true
 	}
 }
@@ -596,12 +589,6 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	return []datatype.AttributeID{attrID}, nil
 }
 
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// SmokeSensitivityLevel is written with Manage ("RW VM").
-func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
-}
-
 // selfTestBusy lists the ExpressedState values under which a self-test
 // is refused with BUSY (resource :201-204).
 var selfTestBusy = []sdef.ExpressedStateEnum{
@@ -639,30 +626,14 @@ func (s *Server) invoke(ctx context.Context, _ datatype.CommandID, _ any) (any, 
 	return nil, nil
 }
 
-// MatterReportable lists every served attribute except the fixed
-// ExpiryDate (quality F).
-func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister]: the
-// mandatory attributes, the feature-gated ones for the advertised
-// features, and the declared optional ones, in id order.
-func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// SelfTestRequest when the source can run one.
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x005C.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = sdef.ClusterID
+	return d
 }
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister];
-// SelfTestRequest answers with a status.
-func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MatterEvents implements [contract.ClusterEventLister] — the events
-// whose conformance this configuration satisfies, in id order.
-func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -37,8 +38,6 @@ type turningBadW2B10 struct {
 	bad atomic.Bool
 }
 
-func (*turningBadW2B10) MatterClusterID() datatype.ClusterID { return 0x0006 }
-
 func (s *turningBadW2B10) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
@@ -49,7 +48,12 @@ func (s *turningBadW2B10) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return false, true
 }
 
-func (*turningBadW2B10) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (t *turningBadW2B10) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
 func (*turningBadW2B10) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil

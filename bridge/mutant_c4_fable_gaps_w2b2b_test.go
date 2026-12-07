@@ -12,7 +12,9 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"maps"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -152,8 +155,6 @@ type valuesServerW2B2b struct {
 	values map[datatype.AttributeID]any
 }
 
-func (s valuesServerW2B2b) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
 func (s valuesServerW2B2b) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	v, ok := s.values[attrID]
 	return v, ok
@@ -167,7 +168,10 @@ func (valuesServerW2B2b) MatterInvoke(context.Context, datatype.CommandID, any) 
 	return nil, nil
 }
 
-func (valuesServerW2B2b) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s valuesServerW2B2b) MatterDescribe() contract.ClusterDescription {
+	return paritytest.Describe(datatype.ClusterID(s.id), slices.Collect(maps.Keys(s.values))...)
+}
 
 // udpLikeConnW2B2b is a connection with a UDP peer address — the priming
 // report is cut at the UDP budget — that answers every send with the

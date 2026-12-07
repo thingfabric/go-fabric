@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 )
@@ -19,8 +20,6 @@ type listingServer struct {
 	answers, reportable []datatype.AttributeID
 	featureMap          any
 }
-
-func (s listingServer) MatterClusterID() datatype.ClusterID { return 0xFFF1FC01 }
 
 func (s listingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	switch {
@@ -42,9 +41,14 @@ func (listingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any
 	return nil, nil
 }
 
-func (s listingServer) MatterReportable() []datatype.AttributeID { return s.reportable }
-
-func (s listingServer) MatterAttributes() []datatype.AttributeID { return s.attrs }
+// MatterDescribe implements [contract.ClusterServer].
+func (s listingServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0xFFF1FC01,
+		Attributes: s.attrs,
+		Reportable: s.reportable,
+	}
+}
 
 // TestAssertClusterServerContract (R2-P5-apidev-01): the helper fails a
 // listed attribute that answers no read, a reported attribute that is not

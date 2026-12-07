@@ -246,8 +246,8 @@ func (s *assembledSubject) DeviceTypeIDs() []datatype.DeviceTypeID {
 func (s *assembledSubject) ServerClusterIDs() []datatype.ClusterID {
 	var ids []datatype.ClusterID
 	for _, srv := range s.servers {
-		if srv != nil && !slices.Contains(ids, srv.MatterClusterID()) {
-			ids = append(ids, srv.MatterClusterID())
+		if srv != nil && !slices.Contains(ids, srv.MatterDescribe().ID) {
+			ids = append(ids, srv.MatterDescribe().ID)
 		}
 	}
 	return ids
@@ -267,7 +267,7 @@ func (s *assembledSubject) ClientClusterIDs() []datatype.ClusterID {
 
 func (s *assembledSubject) server(clusterID datatype.ClusterID) contract.ClusterServer {
 	for _, srv := range s.servers {
-		if srv != nil && srv.MatterClusterID() == clusterID {
+		if srv != nil && srv.MatterDescribe().ID == clusterID {
 			return srv
 		}
 	}
@@ -287,9 +287,7 @@ func (s *assembledSubject) ServerClusterShape(clusterID datatype.ClusterID) (Clu
 		AcceptedCommands: typedIDs[datatype.CommandID](GlobalList(srv, cluster.AttrGlobalAcceptedCommandList)),
 	}
 	sh.FeatureMap = featureMapOf(srv)
-	if lister, ok := srv.(contract.ClusterEventLister); ok {
-		sh.Events = lister.MatterEvents()
-	}
+	sh.Events = srv.MatterDescribe().Events
 	if u, ok := srv.(interface{ UnimplementedMandatoryCommands() []datatype.CommandID }); ok {
 		sh.UnimplementedCommands = u.UnimplementedMandatoryCommands()
 	}

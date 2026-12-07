@@ -43,6 +43,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -382,8 +383,6 @@ type fakeServer struct {
 	invoke   func(ctx context.Context, cmd datatype.CommandID) error
 }
 
-func (f *fakeServer) MatterClusterID() datatype.ClusterID { return f.cluster }
-
 func (f *fakeServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	v, ok := f.attrs[attrID]
 	return v, ok
@@ -400,7 +399,7 @@ func (f *fakeServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID,
 	return nil, f.invoke(ctx, cmdID)
 }
 
-func (f *fakeServer) MatterReportable() []datatype.AttributeID {
+func (f *fakeServer) describeReportable() []datatype.AttributeID {
 	ids := make([]datatype.AttributeID, 0, len(f.attrs))
 	for id := range f.attrs {
 		ids = append(ids, id)
@@ -408,11 +407,14 @@ func (f *fakeServer) MatterReportable() []datatype.AttributeID {
 	return ids
 }
 
-func (f *fakeServer) MatterAcceptedCommands() []datatype.CommandID {
-	return append([]datatype.CommandID{}, f.accepted...)
+// MatterDescribe implements [contract.ClusterServer].
+func (f *fakeServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(f.cluster, f.describeReportable()...)
+	d.AcceptedCommands = append([]datatype.CommandID{}, f.accepted...)
+	d.GeneratedCommands = []datatype.CommandID{}
+	d.Reportable = f.describeReportable()
+	return d
 }
-
-func (f *fakeServer) MatterGeneratedCommands() []datatype.CommandID { return []datatype.CommandID{} }
 
 // customEndpoint is a bridged endpoint of the given servers.
 type customEndpoint struct {

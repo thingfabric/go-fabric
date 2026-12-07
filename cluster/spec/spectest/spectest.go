@@ -318,8 +318,8 @@ func CheckServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 // one leaves them to the dispatcher).
 func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, features uint32, write func(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error), globalsListed bool) {
 	tb.Helper()
-	if srv.MatterClusterID() != def.ID {
-		tb.Errorf("cluster id 0x%04X, want 0x%04X", srv.MatterClusterID(), def.ID)
+	if srv.MatterDescribe().ID != def.ID {
+		tb.Errorf("cluster id 0x%04X, want 0x%04X", srv.MatterDescribe().ID, def.ID)
 	}
 	if v, ok := srv.MatterRead(spec.AttrFeatureMap); !ok || v != features {
 		tb.Errorf("%s: FeatureMap = %v (%v), want 0x%X", def.Name, v, ok, features)
@@ -329,14 +329,15 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 	}
 	ctx := spec.Context(def, features)
 
-	if l, ok := srv.(contract.ClusterAttributeLister); ok {
-		attrs := l.MatterAttributes()
+	desc := srv.MatterDescribe()
+	{
+		attrs := desc.Attributes
 		checkAttributeList(tb, def, ctx, attrs, globalsListed)
 		checkWrites(tb, srv, def, attrs, write)
 	}
 
-	if l, ok := srv.(contract.ClusterCommandLister); ok {
-		accepted, generated := l.MatterAcceptedCommands(), l.MatterGeneratedCommands()
+	{
+		accepted, generated := desc.AcceptedCommands, desc.GeneratedCommands
 		var want []datatype.CommandID
 		for ci := range def.Commands {
 			c := &def.Commands[ci]
@@ -373,17 +374,17 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 		if !slices.Equal(got, want) {
 			tb.Errorf("%s: GeneratedCommandList %v, want %v", def.Name, got, want)
 		}
-		if p, ok := srv.(contract.ClusterCommandInvokePrivilege); ok {
-			for _, id := range accepted {
-				if c := def.Command(id, spec.Request); c != nil && p.MinInvokePrivilege(id) != uint8(c.Access.WritePrivilege()) {
-					tb.Errorf("%s.%s: invoke privilege %d, want %d", def.Name, c.Name, p.MinInvokePrivilege(id), c.Access.WritePrivilege())
+		for _, id := range accepted {
+			if c := def.Command(id, spec.Request); c != nil {
+				if got := max(uint8(spec.PrivilegeOperate), desc.InvokePrivilege[id]); got != uint8(c.Access.WritePrivilege()) {
+					tb.Errorf("%s.%s: invoke privilege %d, want %d", def.Name, c.Name, got, c.Access.WritePrivilege())
 				}
 			}
 		}
 	}
 
-	if l, ok := srv.(contract.ClusterEventLister); ok {
-		events := l.MatterEvents()
+	{
+		events := desc.Events
 		for ei := range def.Events {
 			e := &def.Events[ei]
 			checkPresence(tb, def.Name, "event", e.Name, e.Conformance.Applicability(ctx), slices.Contains(events, e.ID))
@@ -427,15 +428,15 @@ func checkPresence(tb testing.TB, cluster, kind, name string, a spec.Applicabili
 
 func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, attrs []datatype.AttributeID, write func(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)) {
 	tb.Helper()
-	wp, hasPriv := srv.(contract.ClusterAttributeWritePrivilege)
+	wp := srv.MatterDescribe().WritePrivilege
 	for _, id := range attrs {
 		a := def.Attribute(id)
 		if a == nil {
 			continue
 		}
 		if a.Writable() {
-			if hasPriv && wp.MinWritePrivilege(id) != uint8(a.Access.WritePrivilege()) {
-				tb.Errorf("%s.%s: write privilege %d, want %d", def.Name, a.Name, wp.MinWritePrivilege(id), a.Access.WritePrivilege())
+			if got := max(uint8(spec.PrivilegeOperate), wp[id]); got != uint8(a.Access.WritePrivilege()) {
+				tb.Errorf("%s.%s: write privilege %d, want %d", def.Name, a.Name, got, a.Access.WritePrivilege())
 			}
 			continue
 		}

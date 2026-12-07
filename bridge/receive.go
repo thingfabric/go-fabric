@@ -1326,7 +1326,7 @@ func (b *Bridge) IncreaseNodeConfigurationVersion() uint32 {
 		return 0
 	}
 	for _, srv := range endpoint.ClusterServers(root) {
-		if bi, ok := srv.(contract.ConfigurationVersionServer); ok && srv.MatterClusterID() == bidef.ClusterID {
+		if bi, ok := srv.(contract.ConfigurationVersionServer); ok && srv.MatterDescribe().ID == bidef.ClusterID {
 			v := bi.IncreaseConfigurationVersion()
 			markConfigurationVersionDirty(b.subscriptionManagerLocked(), 0, bidef.ClusterID)
 			return v
@@ -1356,7 +1356,7 @@ func wireCommissioned(servers []contract.ClusterServer, w *CommissioningWindow) 
 		return
 	}
 	for _, s := range servers {
-		if s.MatterClusterID() != generalCommissioningClusterID {
+		if s.MatterDescribe().ID != generalCommissioningClusterID {
 			continue
 		}
 		if gc, ok := s.(contract.GeneralCommissioningServer); ok {

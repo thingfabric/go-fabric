@@ -460,7 +460,7 @@ func readAttr(t *testing.T, topo *endpoint.Topology, ep datatype.EndpointNumber,
 		t.Fatalf("endpoint %d missing", ep)
 	}
 	for _, srv := range e.AttachedClusterServers() {
-		if srv.MatterClusterID() == cluster {
+		if srv.MatterDescribe().ID == cluster {
 			v, _ := srv.MatterRead(attr)
 			return v
 		}
@@ -694,7 +694,7 @@ func TestLocales(t *testing.T) {
 		n := newNode(t, cfg)
 		var found bool
 		for _, srv := range n.Root().Servers() {
-			if srv.MatterClusterID() != 0x002B {
+			if srv.MatterDescribe().ID != 0x002B {
 				continue
 			}
 			found = true

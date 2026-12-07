@@ -212,32 +212,32 @@ func TestAttributeSurfaceFollowsFeatures(t *testing.T) {
 	t.Parallel()
 	d := &device{}
 	basic := newBasic(t, d, fandef.FanModeSequenceOffLowHigh, 0)
-	if got := basic.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3}) {
+	if got := basic.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3}) {
 		t.Errorf("basic attributes = %v", got)
 	}
-	if got := basic.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0, 2, 3}) {
+	if got := basic.MatterDescribe().Reportable; !slices.Equal(got, []datatype.AttributeID{0, 2, 3}) {
 		t.Errorf("basic reportable = %v", got)
 	}
-	if got := basic.MatterAcceptedCommands(); len(got) != 0 {
+	if got := basic.MatterDescribe().AcceptedCommands; len(got) != 0 {
 		t.Errorf("basic accepted commands = %v", got)
 	}
 	full := newFull(t, d)
-	if got := full.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}) {
+	if got := full.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}) {
 		t.Errorf("full attributes = %v", got)
 	}
-	if got := full.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0, 2, 3, 5, 6, 8, 10, 11}) {
+	if got := full.MatterDescribe().Reportable; !slices.Equal(got, []datatype.AttributeID{0, 2, 3, 5, 6, 8, 10, 11}) {
 		t.Errorf("full reportable = %v", got)
 	}
-	if got := full.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{fandef.CmdStep}) {
+	if got := full.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{fandef.CmdStep}) {
 		t.Errorf("full accepted commands = %v", got)
 	}
-	if got := full.MatterGeneratedCommands(); len(got) != 0 {
+	if got := full.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Errorf("generated commands = %v", got)
 	}
 	if _, ok := basic.MatterRead(fandef.AttrSpeedMax); ok {
 		t.Error("SpeedMax readable without SPD")
 	}
-	if full.MatterClusterID() != fandef.ClusterID || full.MatterDataVersion() == 0 {
+	if full.MatterDescribe().ID != fandef.ClusterID || full.MatterDataVersion() == 0 {
 		t.Error("identity")
 	}
 }

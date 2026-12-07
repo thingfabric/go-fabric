@@ -135,8 +135,8 @@ func TestServerRead(t *testing.T) {
 	if v, ok := srv.MatterRead(hepa.AttrInPlaceIndicator); ok {
 		t.Errorf("an attribute not served is absent, got %#v", v)
 	}
-	if !slices.Equal(srv.MatterAttributes(), []datatype.AttributeID{0, 1, 2, 4, 5}) {
-		t.Errorf("attributes %v", srv.MatterAttributes())
+	if !slices.Equal(srv.MatterDescribe().Attributes, []datatype.AttributeID{0, 1, 2, 4, 5}) {
+		t.Errorf("attributes %v", srv.MatterDescribe().Attributes)
 	}
 }
 
@@ -365,7 +365,7 @@ func TestServerEvents(t *testing.T) {
 	if v, _ := srv.MatterRead(smokecoalarm.AttrTestInProgress); v != true {
 		t.Errorf("TestInProgress %#v", v)
 	}
-	if !slices.Equal(srv.MatterEvents(), []datatype.EventID{0, 2, 3, 4, 5, 10}) {
-		t.Errorf("EventList %v", srv.MatterEvents())
+	if !slices.Equal(srv.MatterDescribe().Events, []datatype.EventID{0, 2, 3, 4, 5, 10}) {
+		t.Errorf("EventList %v", srv.MatterDescribe().Events)
 	}
 }

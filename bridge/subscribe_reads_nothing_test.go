@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -33,8 +34,6 @@ const readsNothingSubject uint64 = 0x1111
 // reads of its OnOff attribute.
 type countingOnOff struct{ reads atomic.Int64 }
 
-func (*countingOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
-
 func (c *countingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
@@ -43,7 +42,12 @@ func (c *countingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return false, true
 }
 
-func (*countingOnOff) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (c *countingOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
 func (*countingOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
@@ -226,7 +230,12 @@ func TestSubjectReadsNothingWalksOnlyAfterAChange(t *testing.T) {
 // countingLevel is countingOnOff served as LevelControl.
 type countingLevel struct{ countingOnOff }
 
-func (*countingLevel) MatterClusterID() datatype.ClusterID { return 0x0008 }
+// MatterDescribe implements [contract.ClusterServer].
+func (c *countingLevel) MatterDescribe() contract.ClusterDescription {
+	d := c.countingOnOff.MatterDescribe()
+	d.ID = 0x0008
+	return d
+}
 
 // TestSubjectReadsNothingIsDecidedAcrossAnUnchangedReassembly: what the
 // refusal is judged by is the fabric's ACL and which of the subscription's

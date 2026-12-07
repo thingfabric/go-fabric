@@ -21,8 +21,8 @@ import (
 func TestDiagLogs_ClusterID(t *testing.T) {
 	t.Parallel()
 	d := core.NewDiagnosticLogs()
-	if got := d.MatterClusterID(); got != 0x0032 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0032", got)
+	if got := d.MatterDescribe().ID; got != 0x0032 {
+		t.Fatalf("description ID = 0x%04X, want 0x0032", got)
 	}
 }
 
@@ -275,46 +275,46 @@ func TestDiagLogs_InvokeIntentDecoding_UnknownFieldsDefaultToEndUser(t *testing.
 func TestDiagLogs_MatterAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	d := core.NewDiagnosticLogs()
-	list := d.MatterAcceptedCommands()
+	list := d.MatterDescribe().AcceptedCommands
 	if len(list) == 0 {
-		t.Fatal("MatterAcceptedCommands() is empty")
+		t.Fatal("description AcceptedCommands is empty")
 	}
 	// RetrieveLogsRequest = 0x00 must be listed.
 	if slices.Contains(list, 0x00) {
 		return
 	}
-	t.Fatalf("MatterAcceptedCommands() = %v — missing RetrieveLogsRequest (0x00)", list)
+	t.Fatalf("description AcceptedCommands = %v — missing RetrieveLogsRequest (0x00)", list)
 }
 
 func TestDiagLogs_MatterGeneratedCommands(t *testing.T) {
 	t.Parallel()
 	d := core.NewDiagnosticLogs()
-	list := d.MatterGeneratedCommands()
+	list := d.MatterDescribe().GeneratedCommands
 	if len(list) == 0 {
-		t.Fatal("MatterGeneratedCommands() is empty")
+		t.Fatal("description GeneratedCommands is empty")
 	}
 	// RetrieveLogsResponse = 0x01 must be listed.
 	if slices.Contains(list, 0x01) {
 		return
 	}
-	t.Fatalf("MatterGeneratedCommands() = %v — missing RetrieveLogsResponse (0x01)", list)
+	t.Fatalf("description GeneratedCommands = %v — missing RetrieveLogsResponse (0x01)", list)
 }
 
 func TestDiagLogs_MatterReportableIsEmpty(t *testing.T) {
 	t.Parallel()
 	d := core.NewDiagnosticLogs()
-	list := d.MatterReportable()
+	list := d.MatterDescribe().Reportable
 	if len(list) != 0 {
-		t.Fatalf("MatterReportable() = %v, want nil/empty (no push-able attrs)", list)
+		t.Fatalf("description Reportable = %v, want nil/empty (no push-able attrs)", list)
 	}
 }
 
 func TestDiagLogs_MatterAttributesIsEmpty(t *testing.T) {
 	t.Parallel()
 	d := core.NewDiagnosticLogs()
-	list := d.MatterAttributes()
+	list := d.MatterDescribe().Attributes
 	if len(list) != 0 {
-		t.Fatalf("MatterAttributes() = %v, want nil/empty (globals only)", list)
+		t.Fatalf("description Attributes = %v, want nil/empty (globals only)", list)
 	}
 }
 

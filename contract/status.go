@@ -40,6 +40,8 @@ const (
 	// StatusFailure is FAILURE (0x01); with a ClusterStatus it carries a
 	// cluster-specific status.
 	StatusFailure = 0x01
+	// StatusUnsupportedCommand is UNSUPPORTED_COMMAND (0x81).
+	StatusUnsupportedCommand = 0x81
 	// StatusInvalidCommand is INVALID_COMMAND (0x85).
 	StatusInvalidCommand = 0x85
 	// StatusConstraintError is CONSTRAINT_ERROR (0x87): a value outside

@@ -224,7 +224,7 @@ func (gh *groupsHarness) counts() map[uint16]int {
 func (gh *groupsHarness) identifyTime(t *testing.T, ep datatype.EndpointNumber) uint16 {
 	t.Helper()
 	for _, srv := range endpointClusterServers(gh.bridge, uint16(ep)) {
-		if srv.MatterClusterID() == 0x0003 {
+		if srv.MatterDescribe().ID == 0x0003 {
 			v, _ := srv.MatterRead(0x0000)
 			n, _ := v.(uint16)
 			return n

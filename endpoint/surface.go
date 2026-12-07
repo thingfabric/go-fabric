@@ -75,12 +75,12 @@ func typedIDs[T ~uint32](ids []uint32) []T {
 // its ClusterRevision and FeatureMap as the server answers them (0 when it
 // answers none), its AttributeList, AcceptedCommandList and
 // GeneratedCommandList through [GlobalList], and the events the dispatcher
-// accepts an event path for ([contract.ClusterEventLister]). Every list is
+// accepts an event path for ([contract.ClusterDescription]). Every list is
 // a sorted copy. The surface snapshot and the wire read the same function,
 // so they cannot disagree.
 func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 	c := surface.Cluster{
-		ID:         uint32(srv.MatterClusterID()),
+		ID:         uint32(srv.MatterDescribe().ID),
 		FeatureMap: featureMapOf(srv),
 		Attributes: sortedIDs(GlobalList(srv, cluster.AttrGlobalAttributeList)),
 		Accepted:   sortedIDs(GlobalList(srv, cluster.AttrGlobalAcceptedCommandList)),
@@ -90,8 +90,8 @@ func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 	if v, ok := srv.MatterRead(cluster.AttrGlobalClusterRevision); ok {
 		c.Revision = uint16(uintOf(v)) //nolint:gosec // a ClusterRevision is a uint16
 	}
-	if lister, ok := srv.(contract.ClusterEventLister); ok {
-		c.Events = sortedIDs(plainIDs(lister.MatterEvents()))
+	if events := srv.MatterDescribe().Events; len(events) > 0 {
+		c.Events = sortedIDs(plainIDs(events))
 	}
 	return c
 }
@@ -108,7 +108,7 @@ func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpo
 		if srv == nil {
 			continue
 		}
-		id := srv.MatterClusterID()
+		id := srv.MatterDescribe().ID
 		if seen[id] {
 			continue
 		}

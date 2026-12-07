@@ -40,7 +40,7 @@ func TestTermsAndConditionsFlag(t *testing.T) {
 	read := func(n *node.Node, attr datatype.AttributeID) any {
 		t.Helper()
 		for _, s := range n.Root().Servers() {
-			if s.MatterClusterID() != gencommdef.ClusterID {
+			if s.MatterDescribe().ID != gencommdef.ClusterID {
 				continue
 			}
 			v, ok := s.MatterRead(attr)

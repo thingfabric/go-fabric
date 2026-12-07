@@ -615,8 +615,8 @@ func withRootServers(servers, extra []contract.ClusterServer) ([]contract.Cluste
 // per cluster.
 func withHostServers(servers, extra []contract.ClusterServer, where, field string) ([]contract.ClusterServer, error) {
 	for _, srv := range extra {
-		id := srv.MatterClusterID()
-		if slices.ContainsFunc(servers, func(s contract.ClusterServer) bool { return s.MatterClusterID() == id }) {
+		id := srv.MatterDescribe().ID
+		if slices.ContainsFunc(servers, func(s contract.ClusterServer) bool { return s.MatterDescribe().ID == id }) {
 			return nil, fmt.Errorf("node: %s: %s names cluster 0x%04x, which the %s serves already", where, field, id, where)
 		}
 		servers = append(servers, srv)
@@ -631,7 +631,7 @@ func clusterIDsOf(servers []contract.ClusterServer) func() []datatype.ClusterID 
 		ids := make([]datatype.ClusterID, 0, len(servers))
 		seen := make(map[datatype.ClusterID]struct{}, len(servers))
 		for _, srv := range servers {
-			id := srv.MatterClusterID()
+			id := srv.MatterDescribe().ID
 			if _, dup := seen[id]; dup {
 				continue
 			}

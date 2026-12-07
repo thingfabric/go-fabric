@@ -95,7 +95,7 @@ func TestThreadBorderRouterManagementCluster_TestAttributesList(t *testing.T) {
 		tbrm.AttrInterfaceEnabled, tbrm.AttrActiveDatasetTimestamp, tbrm.AttrPendingDatasetTimestamp,
 	}
 	for _, id := range want {
-		if !slices.Contains(s.MatterAttributes(), id) {
+		if !slices.Contains(s.MatterDescribe().Attributes, id) {
 			t.Errorf("attribute 0x%04X not listed", id)
 		}
 	}
@@ -105,7 +105,7 @@ func TestThreadBorderRouterManagementCluster_TestAttributesList(t *testing.T) {
 func TestThreadBorderRouterManagementCluster_TestGeneratedCommandsList(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
-	if got := s.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{tbrm.CmdDatasetResponse}) {
+	if got := s.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{tbrm.CmdDatasetResponse}) {
 		t.Errorf("GeneratedCommandList = %v", got)
 	}
 }
@@ -237,7 +237,7 @@ func TestThreadBorderRouterManagementCluster_TestAcceptedCommandsList_PanChangeS
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
 	want := []datatype.CommandID{tbrm.CmdGetActiveDatasetRequest, tbrm.CmdGetPendingDatasetRequest, tbrm.CmdSetActiveDatasetRequest, tbrm.CmdSetPendingDatasetRequest}
-	if got := s.MatterAcceptedCommands(); !slices.Equal(got, want) {
+	if got := s.MatterDescribe().AcceptedCommands; !slices.Equal(got, want) {
 		t.Errorf("AcceptedCommandList = %v, want %v", got, want)
 	}
 }
@@ -247,7 +247,7 @@ func TestThreadBorderRouterManagementCluster_TestAcceptedCommandsList_PanChangeN
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
 	want := []datatype.CommandID{tbrm.CmdGetActiveDatasetRequest, tbrm.CmdGetPendingDatasetRequest, tbrm.CmdSetActiveDatasetRequest}
-	if got := s.MatterAcceptedCommands(); !slices.Equal(got, want) {
+	if got := s.MatterDescribe().AcceptedCommands; !slices.Equal(got, want) {
 		t.Errorf("AcceptedCommandList = %v, want %v", got, want)
 	}
 }

@@ -110,10 +110,10 @@ func TestParityMatterJS_ModeBaseTrancheTags(t *testing.T) {
 func TestParityMatterJS_ModeChangeStatusAgainstSnapshot(t *testing.T) {
 	t.Parallel()
 	for _, d := range derivations(t) {
-		if len(d.srv.MatterAcceptedCommands()) == 0 {
+		if len(d.srv.MatterDescribe().AcceptedCommands) == 0 {
 			continue
 		}
-		js := snapshotEnums(t, d.srv.MatterClusterID())["ModeChangeStatus"]
+		js := snapshotEnums(t, d.srv.MatterDescribe().ID)["ModeChangeStatus"]
 		listed := map[uint64]bool{}
 		for _, v := range js {
 			listed[v] = true

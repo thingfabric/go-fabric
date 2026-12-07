@@ -454,8 +454,8 @@ func TestCurrentStateReporting(t *testing.T) {
 	if err := srv.SetCurrentState(&cd.DimensionStateStruct{Position: pos(10001)}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("position above 100 %%: %v", err)
 	}
-	if got := srv.MatterReportable(); slices.Contains(got, cd.AttrCurrentState) || !slices.Contains(got, cd.AttrTargetState) {
-		t.Errorf("MatterReportable %v", got)
+	if got := srv.MatterDescribe().Reportable; slices.Contains(got, cd.AttrCurrentState) || !slices.Contains(got, cd.AttrTargetState) {
+		t.Errorf("description Reportable %v", got)
 	}
 }
 

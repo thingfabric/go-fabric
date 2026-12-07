@@ -89,7 +89,7 @@ func mountBinding(ep *Endpoint, inner []contract.ClusterServer) []contract.Clust
 	out := slices.Clone(inner)
 	mounted := false
 	for _, srv := range inner {
-		if srv != nil && srv.MatterClusterID() == bindingClusterID {
+		if srv != nil && srv.MatterDescribe().ID == bindingClusterID {
 			mounted = true
 			break
 		}

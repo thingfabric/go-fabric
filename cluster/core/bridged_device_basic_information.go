@@ -356,13 +356,7 @@ func validateBridgedBasicInfoAttributes(cfg BridgedConfig, log *slog.Logger) {
 var (
 	_ contract.ClusterServer      = (*BridgedDeviceBasicInformation)(nil)
 	_ contract.ClusterDataVersion = (*BridgedDeviceBasicInformation)(nil)
-	_ contract.ClusterEventLister = (*BridgedDeviceBasicInformation)(nil)
 )
-
-// MatterClusterID implements [contract.ClusterServer].
-func (b *BridgedDeviceBasicInformation) MatterClusterID() datatype.ClusterID {
-	return bridgedBasicInfoClusterID
-}
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped after every
@@ -566,29 +560,24 @@ func (b *BridgedDeviceBasicInformation) MatterInvoke(_ context.Context, cmdID da
 	return nil, im.UnsupportedCommandf("core: BridgedDeviceBasicInformation has no commands (got 0x%02X)", cmdID)
 }
 
-// MatterReportable returns the list of subscribe-able attributes.
+// The description's Reportable returns the list of subscribe-able attributes.
 // Reachable is the primary one — controllers watch it to gate UX.
-func (b *BridgedDeviceBasicInformation) MatterReportable() []datatype.AttributeID {
+func (b *BridgedDeviceBasicInformation) describeReportable() []datatype.AttributeID {
 	if !b.nodeLabelServed {
 		return []datatype.AttributeID{bridgedBasicInfoAttrReachable}
 	}
 	return []datatype.AttributeID{bridgedBasicInfoAttrReachable, bridgedBasicInfoAttrNodeLabel}
 }
 
-// MatterEvents implements [contract.ClusterEventLister] so the
-// dispatcher synthesises the global EventList (0xFFFA) attribute correctly
-// for this cluster. ReachableChanged (0x0003) is the only event in this cluster.
-func (b *BridgedDeviceBasicInformation) MatterEvents() []datatype.EventID {
-	return b.inst().MatterEvents()
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister]
-// so wildcard subscribe / read enumerates every attribute the cluster
-// exposes (see instanceOptions). Apple Home reads this set on every
-// bridged endpoint to build its HAP service map; missing attributes leave
-// Apple's MTRDevice with VID/PID Unknown and abort pairing.
-func (b *BridgedDeviceBasicInformation) MatterAttributes() []datatype.AttributeID {
-	return b.inst().MatterAttributes()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable returns the list of subscribe-able attributes.
+// Reachable is the primary one — controllers watch it to gate UX.
+func (b *BridgedDeviceBasicInformation) MatterDescribe() contract.ClusterDescription {
+	d := b.inst().MatterDescribe()
+	d.ID = bridgedBasicInfoClusterID
+	d.Reportable = b.describeReportable()
+	return d
 }
 
 // SetReachable updates the reachable flag. Returns true when the

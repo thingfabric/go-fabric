@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -23,8 +24,6 @@ type statefulServer struct {
 	mu  sync.Mutex
 	cbs []func(contract.Change)
 }
-
-func (*statefulServer) MatterClusterID() datatype.ClusterID { return 0xFFF1_FC01 }
 
 func (*statefulServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return uint8(attrID), attrID < 3
@@ -38,8 +37,11 @@ func (*statefulServer) MatterInvoke(context.Context, datatype.CommandID, any) (a
 	return nil, nil
 }
 
-func (*statefulServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{0, 1, 2}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *statefulServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0xFFF1_FC01, []datatype.AttributeID{0, 1, 2}...)
+	d.Reportable = []datatype.AttributeID{0, 1, 2}
+	return d
 }
 
 func (s *statefulServer) OnAttributeChange(cb func(contract.Change)) func() {
@@ -74,20 +76,20 @@ func TestAttributeChangeNotifierMarksOnlyTheNamedAttributes(t *testing.T) {
 		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
-			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: datatype.EndpointNumber(ep), Cluster: srv.MatterClusterID()}},
+			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: datatype.EndpointNumber(ep), Cluster: srv.MatterDescribe().ID}},
 		}); err != nil {
 			t.Fatal(err)
 		}
 		attachSpied(h.bridge, mgr)
 		endpoint := h.bridge.Topology().FindByID(datatype.EndpointNumber(ep))
-		before := endpoint.ClusterDataVersion(srv.MatterClusterID())
+		before := endpoint.ClusterDataVersion(srv.MatterDescribe().ID)
 
 		srv.fire()
-		if endpoint.ClusterDataVersion(srv.MatterClusterID()) != before {
+		if endpoint.ClusterDataVersion(srv.MatterDescribe().ID) != before {
 			t.Error("an empty fire advanced the DataVersion")
 		}
 		srv.fire(1)
-		if endpoint.ClusterDataVersion(srv.MatterClusterID()) == before {
+		if endpoint.ClusterDataVersion(srv.MatterDescribe().ID) == before {
 			t.Error("a fire did not advance the DataVersion")
 		}
 		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
@@ -96,7 +98,7 @@ func TestAttributeChangeNotifierMarksOnlyTheNamedAttributes(t *testing.T) {
 		var dirty []uint32
 		for _, call := range spy.calls {
 			for _, p := range call {
-				if p.Cluster == srv.MatterClusterID() {
+				if p.Cluster == srv.MatterDescribe().ID {
 					dirty = append(dirty, uint32(p.Attribute))
 				}
 			}
@@ -124,19 +126,19 @@ func TestAttributeChangeNotifierOnRootIsReported(t *testing.T) {
 		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
-			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: srv.MatterClusterID(), Attribute: 2}},
+			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: srv.MatterDescribe().ID, Attribute: 2}},
 		}); err != nil {
 			t.Fatal(err)
 		}
 		attachSpied(h.bridge, mgr)
 		root := h.bridge.Topology().FindByID(0)
-		before := root.ClusterDataVersion(srv.MatterClusterID())
+		before := root.ClusterDataVersion(srv.MatterDescribe().ID)
 
 		srv.fire(2)
 		// The server keeps no tracker of its own, so the root's endpoint-held
 		// version is its version and advances with the change (review II,
 		// decision 46).
-		if after := root.ClusterDataVersion(srv.MatterClusterID()); after == before {
+		if after := root.ClusterDataVersion(srv.MatterDescribe().ID); after == before {
 			t.Error("a root fire left the endpoint-held DataVersion of a server without a tracker of its own unchanged")
 		}
 		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
@@ -145,7 +147,7 @@ func TestAttributeChangeNotifierOnRootIsReported(t *testing.T) {
 		var dirty []im.ConcreteAttributePath
 		for _, call := range spy.calls {
 			for _, p := range call {
-				if p.Cluster == srv.MatterClusterID() {
+				if p.Cluster == srv.MatterDescribe().ID {
 					dirty = append(dirty, p)
 				}
 			}

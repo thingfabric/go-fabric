@@ -410,7 +410,7 @@ func TestClosureControlErrorListReadIsACopy(t *testing.T) {
 func TestClosureControlNoAttributeIsWritable(t *testing.T) {
 	t.Parallel()
 	s := closure.NewControlServer(closure.Config{})
-	for _, id := range s.MatterAttributes() {
+	for _, id := range s.MatterDescribe().Attributes {
 		_, err := s.MatterWrite(context.Background(), id, uint8(0))
 		if err == nil {
 			t.Errorf("attribute 0x%04X accepted a write; every ClosureControl attribute is R V", id)

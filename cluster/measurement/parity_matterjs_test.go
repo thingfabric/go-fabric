@@ -82,14 +82,14 @@ func clusterByID(s *matterSchema, id uint32) (matterCluster, bool) {
 }
 
 // TestParityMatterJS_PowerSourceMandatoryAttributes asserts that
-// PowerSourceServer.MatterAttributes() covers every mandatory attribute
+// PowerSourceServer.MatterDescribe().Attributes covers every mandatory attribute
 // required by matter.js HEAD (packages/model/src/standard/elements/
 // power-source.element.ts), including EndpointList (0x001F).
 func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 	t.Parallel()
 	srv := NewPowerSourceServer(stubBoolSrc(false))
-	attrs := make(map[uint32]bool, len(srv.MatterAttributes()))
-	for _, id := range srv.MatterAttributes() {
+	attrs := make(map[uint32]bool, len(srv.MatterDescribe().Attributes))
+	for _, id := range srv.MatterDescribe().Attributes {
 		attrs[uint32(id)] = true
 	}
 	mandatory := []struct {
@@ -106,7 +106,7 @@ func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 	}
 	for _, m := range mandatory {
 		if !attrs[m.id] {
-			t.Errorf("PowerSource MatterAttributes() missing mandatory %s", m.name)
+			t.Errorf("PowerSource description Attributes missing mandatory %s", m.name)
 		}
 	}
 	// Also verify MatterRead returns (_, true) for each mandatory attr.
@@ -223,7 +223,6 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 	// the dispatcher reads when it answers a wildcard read.
 	type listingServer interface {
 		contract.ClusterServer
-		contract.ClusterAttributeLister
 	}
 	cases := []struct {
 		name string
@@ -246,13 +245,13 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			js, ok := clusterByID(schema, uint32(c.srv.MatterClusterID()))
+			js, ok := clusterByID(schema, uint32(c.srv.MatterDescribe().ID))
 			if !ok {
-				t.Fatalf("matter.js schema has no cluster 0x%04X", c.srv.MatterClusterID())
+				t.Fatalf("matter.js schema has no cluster 0x%04X", c.srv.MatterDescribe().ID)
 			}
-			bits, ok := featureBitsByCluster[uint32(c.srv.MatterClusterID())]
+			bits, ok := featureBitsByCluster[uint32(c.srv.MatterDescribe().ID)]
 			if !ok {
-				t.Fatalf("no pinned feature-bit table for cluster 0x%04X", c.srv.MatterClusterID())
+				t.Fatalf("no pinned feature-bit table for cluster 0x%04X", c.srv.MatterDescribe().ID)
 			}
 			raw, ok := c.srv.MatterRead(cluster.AttrGlobalFeatureMap)
 			if !ok {
@@ -262,8 +261,8 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 			if !ok {
 				t.Fatalf("FeatureMap is %T, want uint32", raw)
 			}
-			advertised := make(map[uint32]bool, len(c.srv.MatterAttributes()))
-			for _, id := range c.srv.MatterAttributes() {
+			advertised := make(map[uint32]bool, len(c.srv.MatterDescribe().Attributes))
+			for _, id := range c.srv.MatterDescribe().Attributes {
 				advertised[uint32(id)] = true
 			}
 			for _, a := range js.Attributes {

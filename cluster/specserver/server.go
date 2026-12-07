@@ -208,20 +208,13 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterEventLister             = (*Server)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Server)(nil)
-	_ contract.TimedCommander                 = (*Server)(nil)
-	_ contract.AttributeChangeNotifier        = (*Server)(nil)
-	_ contract.EventReceiver                  = (*Server)(nil)
-	_ contract.EndpointReceiver               = (*Server)(nil)
-	_ contract.AttributeReportNotifier        = (*Server)(nil)
-	_ contract.ClusterQuiescer                = (*Server)(nil)
+	_ contract.ClusterServer           = (*Server)(nil)
+	_ contract.ClusterDataVersion      = (*Server)(nil)
+	_ contract.AttributeChangeNotifier = (*Server)(nil)
+	_ contract.EventReceiver           = (*Server)(nil)
+	_ contract.EndpointReceiver        = (*Server)(nil)
+	_ contract.AttributeReportNotifier = (*Server)(nil)
+	_ contract.ClusterQuiescer         = (*Server)(nil)
 )
 
 // New binds def to opts as [NewElements] does and returns a server holding
@@ -1032,32 +1025,29 @@ func (s *Server) Accepts(cmdID datatype.CommandID) bool {
 	return s.Elements.Accepts(cmdID) && !s.unimplementedLocked(cmdID)
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]: the
-// instance's accepted commands that have a handler
-// (ServerBehaviorBacking.ts:119-135 at db021da0 lists the implemented
-// commands only).
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
+// MatterDescribe implements [contract.ClusterServer]: the instance's
+// description ([Elements.MatterDescribe]) with the accepted commands that
+// have a handler (ServerBehaviorBacking.ts:119-135 at db021da0 lists the
+// implemented commands only) and the responses of those
+// (ServerBehaviorBacking.ts:137-148). A command a host installs a handler
+// for later ([Server.Handle]) is listed from then on.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.Elements.MatterDescribe()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return slices.DeleteFunc(s.Elements.MatterAcceptedCommands(), s.unimplementedLocked)
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
-// responses of the listed accepted commands (ServerBehaviorBacking.ts:137-148).
-func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := []datatype.CommandID{}
-	for _, id := range s.Elements.MatterAcceptedCommands() {
-		if s.unimplementedLocked(id) {
-			continue
-		}
-		if r := s.def.ResponseOf(s.def.Command(id, spec.Request)); r != nil && !slices.Contains(out, r.ID) {
-			out = append(out, r.ID)
+	if !slices.ContainsFunc(d.AcceptedCommands, s.unimplementedLocked) {
+		return d
+	}
+	d.AcceptedCommands = slices.DeleteFunc(slices.Clone(d.AcceptedCommands), s.unimplementedLocked)
+	generated := []datatype.CommandID{}
+	for _, id := range d.AcceptedCommands {
+		if r := s.def.ResponseOf(s.def.Command(id, spec.Request)); r != nil && !slices.Contains(generated, r.ID) {
+			generated = append(generated, r.ID)
 		}
 	}
-	slices.Sort(out) // ascending, as the instance lists it
-	return out
+	slices.Sort(generated) // ascending, as the instance lists it
+	d.GeneratedCommands = generated
+	return d
 }
 
 // MatterInvoke implements [contract.ClusterServer]: an accepted command

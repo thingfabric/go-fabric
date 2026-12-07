@@ -236,13 +236,11 @@ func (e statusError) MatterStatusCode() im.StatusCode { return e.code }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*Server)(nil)
-	_ contract.ClusterQuiescer        = (*Server)(nil)
-	_ contract.EventReceiver          = (*Server)(nil)
-	_ contract.ClusterAttributeLister = (*Server)(nil)
-	_ contract.ClusterEventLister     = (*Server)(nil)
-	_ contract.SwitchEventEmitter     = (*Server)(nil)
-	_ contract.SwitchPositionSink     = (*Server)(nil)
+	_ contract.ClusterServer      = (*Server)(nil)
+	_ contract.ClusterQuiescer    = (*Server)(nil)
+	_ contract.EventReceiver      = (*Server)(nil)
+	_ contract.SwitchEventEmitter = (*Server)(nil)
+	_ contract.SwitchPositionSink = (*Server)(nil)
 )
 
 // New builds a Switch server. The feature selection is held to the

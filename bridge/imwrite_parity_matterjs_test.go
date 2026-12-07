@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -110,7 +111,6 @@ type storeServer struct {
 	write int
 }
 
-func (s *storeServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 func (s *storeServer) MatterRead(a datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -130,7 +130,11 @@ func (s *storeServer) MatterInvoke(context.Context, datatype.CommandID, any) (an
 	return nil, nil
 }
 
-func (s *storeServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *storeServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id))
+	return d
+}
 
 func (s *storeServer) writes() int {
 	s.mu.Lock()
@@ -448,15 +452,17 @@ type countingInvokeServer struct {
 	invokes atomic.Int32
 }
 
-func (s *countingInvokeServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
 func (s *countingInvokeServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
 func (s *countingInvokeServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
 }
 
-func (s *countingInvokeServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *countingInvokeServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id))
+	return d
+}
 
 func (s *countingInvokeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.invokes.Add(1)

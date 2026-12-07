@@ -71,8 +71,14 @@ type commandServer struct {
 	ep       datatype.EndpointNumber
 }
 
-func (c commandServer) MatterAcceptedCommands() []datatype.CommandID  { return c.accepted }
-func (c commandServer) MatterGeneratedCommands() []datatype.CommandID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (c commandServer) MatterDescribe() contract.ClusterDescription {
+	d := c.fakeServer.MatterDescribe()
+	d.AcceptedCommands = c.accepted
+	d.GeneratedCommands = nil
+	return d
+}
+
 func (c commandServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	*c.invoked = append(*c.invoked, uint16(c.ep))
 	return nil, nil

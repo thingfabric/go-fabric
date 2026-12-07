@@ -308,7 +308,7 @@ func TestIdentifyOnEveryBridgedEndpointNotOnEveryPart(t *testing.T) {
 	t.Parallel()
 	serves := func(ep *Endpoint) bool {
 		for _, srv := range ClusterServers(ep) {
-			if srv.MatterClusterID() == identifyClusterID {
+			if srv.MatterDescribe().ID == identifyClusterID {
 				return true
 			}
 		}

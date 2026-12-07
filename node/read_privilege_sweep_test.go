@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -69,7 +68,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 	checked, elevated := 0, map[string]bool{}
 	for _, ep := range topo.Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			id := srv.MatterClusterID()
+			id := srv.MatterDescribe().ID
 			js := paritytest.ClusterSnapshot(t, id)
 			want := map[uint32]uint8{}
 			for _, a := range js.Attributes {
@@ -82,10 +81,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 				}
 				want[a.ID] = p
 			}
-			listed := srv.MatterReportable()
-			if lister, ok := srv.(contract.ClusterAttributeLister); ok {
-				listed = lister.MatterAttributes()
-			}
+			listed := srv.MatterDescribe().Attributes
 			for _, attr := range listed {
 				p, known := want[uint32(attr)]
 				if !known {

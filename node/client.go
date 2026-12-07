@@ -749,7 +749,7 @@ func (t nodeTopology) HasServer(id datatype.EndpointNumber, cluster datatype.Clu
 		return false
 	}
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv != nil && srv.MatterClusterID() == cluster {
+		if srv != nil && srv.MatterDescribe().ID == cluster {
 			return true
 		}
 	}

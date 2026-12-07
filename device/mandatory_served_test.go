@@ -16,7 +16,6 @@ import (
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	tempdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -36,16 +35,12 @@ func unserved(t *testing.T) []string {
 			continue // a type whose default selection the host must make
 		}
 		for _, srv := range d.Servers() {
-			l, ok := srv.(contract.ClusterAttributeLister)
-			if !ok {
-				continue
-			}
-			def := spec.Lookup(srv.MatterClusterID())
-			for _, a := range l.MatterAttributes() {
+			def := spec.Lookup(srv.MatterDescribe().ID)
+			for _, a := range srv.MatterDescribe().Attributes {
 				if _, ok := srv.MatterRead(a); ok {
 					continue
 				}
-				name, cname := fmt.Sprintf("0x%04X", a), fmt.Sprintf("0x%04X", srv.MatterClusterID())
+				name, cname := fmt.Sprintf("0x%04X", a), fmt.Sprintf("0x%04X", srv.MatterDescribe().ID)
 				if def != nil {
 					cname = def.Name
 					if at := def.Attribute(a); at != nil {

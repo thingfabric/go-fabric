@@ -32,7 +32,6 @@ func (s *sceneLevel) MatterApplySceneValues(_ context.Context, values map[dataty
 	s.ms = append(s.ms, transitionMs)
 }
 
-func (s *sceneLevel) MatterClusterID() datatype.ClusterID { return 0x0008 }
 func (s *sceneLevel) MatterRead(a datatype.AttributeID) (any, bool) {
 	switch a {
 	case 0:
@@ -50,9 +49,14 @@ func (s *sceneLevel) MatterWrite(_ context.Context, attrID datatype.AttributeID,
 	return []datatype.AttributeID{attrID}, nil
 }
 
-func (s *sceneLevel) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0, 4} }
-
-func (s *sceneLevel) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0, 4} }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *sceneLevel) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x0008,
+		Attributes: []datatype.AttributeID{0, 4},
+		Reportable: []datatype.AttributeID{0, 4},
+	}
+}
 
 func (s *sceneLevel) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
@@ -65,7 +69,6 @@ type sceneColor struct {
 	mired uint16
 }
 
-func (s *sceneColor) MatterClusterID() datatype.ClusterID { return 0x0300 }
 func (s *sceneColor) MatterRead(a datatype.AttributeID) (any, bool) {
 	switch a {
 	case 0x0007:
@@ -84,12 +87,13 @@ func (s *sceneColor) MatterWrite(_ context.Context, attrID datatype.AttributeID,
 	return []datatype.AttributeID{attrID}, nil
 }
 
-func (s *sceneColor) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{0x0001, 0x0007, 0x4000, 0x4001}
-}
-
-func (s *sceneColor) MatterAttributes() []datatype.AttributeID {
-	return []datatype.AttributeID{0x0001, 0x0007, 0x4000, 0x4001}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *sceneColor) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x0300,
+		Attributes: []datatype.AttributeID{0x0001, 0x0007, 0x4000, 0x4001},
+		Reportable: []datatype.AttributeID{0x0001, 0x0007, 0x4000, 0x4001},
+	}
 }
 
 func (s *sceneColor) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ any) (any, error) {
@@ -186,17 +190,18 @@ type commandLevel struct {
 	fields []any
 }
 
-func (s *commandLevel) MatterClusterID() datatype.ClusterID { return 0x0008 }
-
 func (s *commandLevel) MatterRead(a datatype.AttributeID) (any, bool) { return s.level.MatterRead(a) }
 
 func (s *commandLevel) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
 }
 
-func (s *commandLevel) MatterReportable() []datatype.AttributeID { return s.level.MatterReportable() }
-
-func (s *commandLevel) MatterAttributes() []datatype.AttributeID { return s.level.MatterAttributes() }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *commandLevel) MatterDescribe() contract.ClusterDescription {
+	d := s.level.MatterDescribe()
+	d.ID = 0x0008
+	return d
+}
 
 func (s *commandLevel) MatterInvoke(_ context.Context, cmd datatype.CommandID, fields any) (any, error) {
 	s.cmds = append(s.cmds, uint32(cmd))
@@ -335,10 +340,10 @@ func TestScenesCommandGates(t *testing.T) {
 	if _, err := s.MatterWrite(ctx, 0x0001, uint16(1)); err == nil {
 		t.Error("SceneTableSize was writable")
 	}
-	if s.MatterClusterID() != 0x0062 || len(s.MatterAttributes()) == 0 || len(s.MatterReportable()) == 0 {
+	if s.MatterDescribe().ID != 0x0062 || len(s.MatterDescribe().Attributes) == 0 || len(s.MatterDescribe().Reportable) == 0 {
 		t.Error("cluster identity or attribute lists missing")
 	}
-	if s.MinInvokePrivilege(0x00) != 4 || s.MinInvokePrivilege(0x01) != 3 {
+	if max(uint8(contract.PrivilegeOperate), s.MatterDescribe().InvokePrivilege[0x00]) != 4 || max(uint8(contract.PrivilegeOperate), s.MatterDescribe().InvokePrivilege[0x01]) != 3 {
 		t.Error("AddScene needs Manage, ViewScene Operate")
 	}
 	if _, err := core.NewScenesManagement(core.ScenesConfig{}); err == nil {

@@ -300,7 +300,7 @@ func TestPlaybackOptionalCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{mpdef.CmdPlay, mpdef.CmdPause, mpdef.CmdStop}) {
+	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{mpdef.CmdPlay, mpdef.CmdPause, mpdef.CmdStop}) {
 		t.Errorf("AcceptedCommandList %v", got)
 	}
 	_, err = invoke(t, srv, mpdef.Definition, mpdef.CmdNext, mpdef.NextRequest{})

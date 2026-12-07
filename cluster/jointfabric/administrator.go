@@ -139,14 +139,11 @@ type announcement struct{ cancel context.CancelFunc }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*Administrator)(nil)
-	_ contract.ClusterDataVersion            = (*Administrator)(nil)
-	_ contract.ClusterAttributeLister        = (*Administrator)(nil)
-	_ contract.ClusterCommandLister          = (*Administrator)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*Administrator)(nil)
-	_ contract.AttributeChangeNotifier       = (*Administrator)(nil)
-	_ specserver.AttributeSetter             = (*Administrator)(nil)
-	_ specserver.CommandRegistrar            = (*Administrator)(nil)
+	_ contract.ClusterServer           = (*Administrator)(nil)
+	_ contract.ClusterDataVersion      = (*Administrator)(nil)
+	_ contract.AttributeChangeNotifier = (*Administrator)(nil)
+	_ specserver.AttributeSetter       = (*Administrator)(nil)
+	_ specserver.CommandRegistrar      = (*Administrator)(nil)
 )
 
 // NewAdministrator builds a JointFabricAdministrator server.

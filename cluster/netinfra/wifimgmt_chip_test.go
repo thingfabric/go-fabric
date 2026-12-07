@@ -64,11 +64,11 @@ func TestWiFiNetworkManagementCluster_ReadGlobalAttributesTest(t *testing.T) {
 	if fm, _ := s.MatterRead(0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0", fm)
 	}
-	cmds := s.MatterAcceptedCommands()
+	cmds := s.MatterDescribe().AcceptedCommands
 	if !slices.Equal(cmds, []datatype.CommandID{wdef.CmdNetworkPassphraseRequest}) {
 		t.Errorf("AcceptedCommandList %v", cmds)
 	}
-	if gen := s.MatterGeneratedCommands(); !slices.Equal(gen, []datatype.CommandID{wdef.CmdNetworkPassphraseResponse}) {
+	if gen := s.MatterDescribe().GeneratedCommands; !slices.Equal(gen, []datatype.CommandID{wdef.CmdNetworkPassphraseResponse}) {
 		t.Errorf("GeneratedCommandList %v", gen)
 	}
 }

@@ -104,12 +104,9 @@ type MicrowaveServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*MicrowaveServer)(nil)
-	_ contract.ClusterDataVersion            = (*MicrowaveServer)(nil)
-	_ contract.ClusterAttributeLister        = (*MicrowaveServer)(nil)
-	_ contract.ClusterCommandLister          = (*MicrowaveServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*MicrowaveServer)(nil)
-	_ contract.AttributeChangeNotifier       = (*MicrowaveServer)(nil)
+	_ contract.ClusterServer           = (*MicrowaveServer)(nil)
+	_ contract.ClusterDataVersion      = (*MicrowaveServer)(nil)
+	_ contract.AttributeChangeNotifier = (*MicrowaveServer)(nil)
 )
 
 // NewMicrowaveOvenControl builds a MicrowaveOvenControl server.

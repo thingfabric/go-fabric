@@ -745,16 +745,13 @@ func servedOptional(features uint32) []datatype.AttributeID {
 	return out
 }
 
-// MatterClusterID returns 0x0201.
-func (s *ThermostatServer) MatterClusterID() datatype.ClusterID { return tdef.ClusterID }
-
 // SetLocalTemperature updates the LocalTemperature attribute (quality X —
 // nullable). Pass nil to set null (sensor unavailable). With LTNE the
 // value is kept for the server's own use and the attribute reads null
 // (ThermostatServer.ts:516-519 at db021da0). The value is
 // stored as given — no calibration, no range check, no log — and not
 // announced through the change notifier: LocalTemperature is in
-// [ThermostatServer.MatterReportable]. With TEVT a changed value emits
+// [ThermostatServer.MatterDescribe]. With TEVT a changed value emits
 // LocalTemperatureChange (events.go). A host that reports what its sensor
 // measured calls [ThermostatServer.SetMeasuredTemperature], which applies
 // LocalTemperatureCalibration.
@@ -1037,7 +1034,7 @@ func (s *ThermostatServer) readLocked(attrID datatype.AttributeID) (any, bool) {
 		// follows the device's immutable HEAT/COOL capability; a write is
 		// accepted and ignored, as the specification and matter.js have it
 		// (see MatterWrite). Being immutable it is (correctly) not in
-		// MatterReportable.
+		// The description's Reportable.
 		return controlSequenceOfOperation(s.features), true
 	default: // thermoAttrSystemMode, the last served attribute
 		return s.systemMode, true
@@ -1927,54 +1924,21 @@ func controlSequenceOfOperation(features uint32) uint8 {
 	}
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// SetpointRaiseLower, the only mandatory command, with PRES
-// SetActivePresetRequest, with MSCH SetActiveScheduleRequest, and with
-// either AtomicRequest. Without the lister the dispatcher synthesised an empty
-// AcceptedCommandList, and a controller that reads the list before
-// invoking — Apple Home and Google Home both do — saw a thermostat that
-// accepts nothing. Found by the chip-tool data-model sweep.
-func (s *ThermostatServer) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
-// AtomicResponse with PRES; SetpointRaiseLower and SetActivePresetRequest
-// answer with a status only.
-func (s *ThermostatServer) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// the occupied setpoints are "RW VO", the rest "RW VM".
-func (s *ThermostatServer) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege].
-func (s *ThermostatServer) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return s.inst.MinInvokePrivilege(cmdID)
-}
-
-// MatterReportable returns attributes that emit reports on change outside
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0201.
+//
+// The description's Reportable returns attributes that emit reports on change outside
 // a write: the room temperature and SystemMode.
-func (s *ThermostatServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{
+func (s *ThermostatServer) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = tdef.ClusterID
+	d.Reportable = []datatype.AttributeID{
 		thermoAttrLocalTemperature,
 		thermoAttrSystemMode,
 	}
+	return d
 }
-
-// MatterAttributes returns the attributes the selection makes mandatory
-// and the optional ones the server serves for it (servedOptional) —
-// chip-tool and Apple Home validate AttributeList conformance.
-func (s *ThermostatServer) MatterAttributes() []datatype.AttributeID {
-	return s.inst.MatterAttributes()
-}
-
-// MatterEvents implements [contract.ClusterEventLister]: the TEVT events
-// the selection emits (servedEvents), none without TEVT.
-func (s *ThermostatServer) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
 // when the server leaves the topology or stops. It stops the
@@ -2024,12 +1988,11 @@ func (thermoInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.Stat
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*ThermostatServer)(nil)
-	_ contract.ClusterAttributeLister = (*ThermostatServer)(nil)
-	_ contract.FabricScopedReader     = (*ThermostatServer)(nil)
-	_ contract.FabricScopedState      = (*ThermostatServer)(nil) // found by type assertion (node/fabric_state.go)
-	_ im.StatusCodeError              = thermoConstraintErr{}
-	_ im.StatusCodeError              = thermoInvalidCommandErr{}
+	_ contract.ClusterServer      = (*ThermostatServer)(nil)
+	_ contract.FabricScopedReader = (*ThermostatServer)(nil)
+	_ contract.FabricScopedState  = (*ThermostatServer)(nil) // found by type assertion (node/fabric_state.go)
+	_ im.StatusCodeError          = thermoConstraintErr{}
+	_ im.StatusCodeError          = thermoInvalidCommandErr{}
 )
 
 // logger is the ThermostatServer's logger; a value built without its constructor

@@ -60,7 +60,7 @@ func (n *Node) servesGroups() bool {
 	}
 	for _, ep := range topo.Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv != nil && srv.MatterClusterID() == groupsdef.ClusterID {
+			if srv != nil && srv.MatterDescribe().ID == groupsdef.ClusterID {
 				return true
 			}
 		}

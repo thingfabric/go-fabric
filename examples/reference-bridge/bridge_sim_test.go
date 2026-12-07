@@ -110,7 +110,7 @@ func TestBridgeSimFlag(t *testing.T) {
 			t.Errorf("composed part %d: part %v, device type 0x%04X", no, part.Part, part.DeviceType)
 		}
 		for _, srv := range endpoint.ClusterServers(part) {
-			if srv.MatterClusterID() == bdbidef.ClusterID {
+			if srv.MatterDescribe().ID == bdbidef.ClusterID {
 				t.Errorf("composed part %d serves BridgedDeviceBasicInformation (:159-161)", no)
 			}
 		}

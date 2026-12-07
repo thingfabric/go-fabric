@@ -40,8 +40,8 @@ func TestParityMatterJS_OvenCavityServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		spectest.CheckServer(t, srv, ovendef.Definition, 0)
-		if srv.MatterClusterID() != ovendef.ClusterID || opstate.OvenCavityRevision() != ovendef.Revision {
-			t.Errorf("cluster 0x%04X revision %d", srv.MatterClusterID(), opstate.OvenCavityRevision())
+		if srv.MatterDescribe().ID != ovendef.ClusterID || opstate.OvenCavityRevision() != ovendef.Revision {
+			t.Errorf("cluster 0x%04X revision %d", srv.MatterDescribe().ID, opstate.OvenCavityRevision())
 		}
 	}
 }
@@ -85,14 +85,14 @@ func TestParityMatterJS_OvenCavitySnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	// microwave-oven.element.ts: CountdownTime and OperationCompletion "M".
-	if !slices.Contains(srv.MatterAttributes(), opdef.AttrCountdownTime) || !slices.Contains(srv.MatterEvents(), opdef.EventOperationCompletion) {
-		t.Errorf("microwave OperationalState attributes %v events %v", srv.MatterAttributes(), srv.MatterEvents())
+	if !slices.Contains(srv.MatterDescribe().Attributes, opdef.AttrCountdownTime) || !slices.Contains(srv.MatterDescribe().Events, opdef.EventOperationCompletion) {
+		t.Errorf("microwave OperationalState attributes %v events %v", srv.MatterDescribe().Attributes, srv.MatterDescribe().Events)
 	}
 	cab, err := opstate.NewOvenCavityServer(opstate.Config{States: ovenStates, DeviceType: opstate.DeviceTypeTemperatureControlledCabinet})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(cab.MatterEvents(), opdef.EventOperationCompletion) {
+	if !slices.Contains(cab.MatterDescribe().Events, opdef.EventOperationCompletion) {
 		t.Error("OperationCompletion is mandatory on the cabinet")
 	}
 	if _, err := opstate.NewOvenCavityServer(opstate.Config{States: ovenStates, DeviceType: opstate.DeviceTypeLaundryWasher}); !errors.Is(err, opstate.ErrDeviceType) {

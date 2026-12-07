@@ -18,7 +18,6 @@ import (
 // attribute 1 only from fabric 1; it counts its reads.
 type fencedServer struct{ reads atomic.Int32 }
 
-func (*fencedServer) MatterClusterID() datatype.ClusterID { return 0xFFF1FC05 }
 func (s *fencedServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	s.reads.Add(1)
 	if attr <= 1 {
@@ -26,8 +25,6 @@ func (s *fencedServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	}
 	return nil, false
 }
-
-func (*fencedServer) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0, 1} }
 
 func (*fencedServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
@@ -37,15 +34,23 @@ func (*fencedServer) MatterInvoke(context.Context, datatype.CommandID, any) (any
 	return nil, nil
 }
 
-func (*fencedServer) MatterReportable() []datatype.AttributeID { return nil }
-
-func (*fencedServer) MatterReadAllowed(ctx context.Context, attr datatype.AttributeID) bool {
+func (*fencedServer) readAllowed(ctx context.Context, attr datatype.AttributeID) bool {
 	fabric, _, _ := contract.AccessingFabric(ctx)
 	return attr != 1 || fabric == 1
 }
 
+// MatterDescribe implements [contract.ClusterServer].
+func (f *fencedServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0xFFF1FC05,
+		Attributes: []datatype.AttributeID{0, 1},
+		Reportable: nil,
+		ReadAccess: f.readAllowed,
+	}
+}
+
 // TestReadAccessDeclarerIsAskedBeforeTheRead (decision 152): the
-// dispatcher asks a contract.ReadAccessDeclarer before the server's read;
+// dispatcher asks a contract.ClusterDescription before the server's read;
 // a refused concrete path is answered UNSUPPORTED_ACCESS, a refused
 // attribute under a wildcard is left out without a status, and the
 // server's read is not called for it. A local read is not asked.

@@ -31,13 +31,13 @@ func TestDefaultServerCommandsUnimplementedUntilHandled(t *testing.T) {
 	if !ok {
 		t.Fatalf("ModeSelect's default is %T, want the generated server", d.ModeSelect().Underlying())
 	}
-	if got := ms.MatterAcceptedCommands(); len(got) != 0 {
+	if got := ms.MatterDescribe().AcceptedCommands; len(got) != 0 {
 		t.Fatalf("AcceptedCommandList %v before any handler", got)
 	}
 	if err := ms.Handle(modeselectdef.CmdChangeToMode, func(context.Context, any) (any, error) { return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if got := ms.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{modeselectdef.CmdChangeToMode}) {
+	if got := ms.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{modeselectdef.CmdChangeToMode}) {
 		t.Fatalf("AcceptedCommandList %v after Handle", got)
 	}
 }

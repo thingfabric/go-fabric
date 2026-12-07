@@ -57,8 +57,6 @@ type dial struct {
 	cbs   []func()
 }
 
-func (*dial) MatterClusterID() datatype.ClusterID { return 0xFFF1_FC04 }
-
 func (d *dial) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -69,7 +67,14 @@ func (*dial) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) 
 	return []datatype.AttributeID{attrID}, nil
 }
 func (*dial) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
-func (*dial) MatterReportable() []datatype.AttributeID                           { return []datatype.AttributeID{0} }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (d *dial) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0xFFF1_FC04,
+		Reportable: []datatype.AttributeID{0},
+	}
+}
 
 func (d *dial) OnMatterValueChanged(cb func()) func() {
 	d.mu.Lock()
@@ -151,7 +156,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 	}
 
 	onOffPath := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: ep, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnOff}
-	knobPath := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: ep, Cluster: knob.MatterClusterID(), Attribute: 0}
+	knobPath := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: ep, Cluster: knob.MatterDescribe().ID, Attribute: 0}
 	for name, c := range map[string]struct {
 		path   im.ConcreteAttributePath
 		change func()

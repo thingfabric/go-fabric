@@ -61,7 +61,7 @@ func (pushPort) CMAFSessionNumber(uint16) (uint64, bool) { return 0, false }
 // serverOn returns the cluster's server on ep.
 func serverOn(ep *endpoint.Endpoint, clusterID datatype.ClusterID) contract.ClusterServer {
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv.MatterClusterID() == clusterID {
+		if srv.MatterDescribe().ID == clusterID {
 			return srv
 		}
 	}

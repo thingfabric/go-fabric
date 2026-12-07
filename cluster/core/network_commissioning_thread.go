@@ -149,14 +149,9 @@ func NewThreadNetworkCommissioning(ctx context.Context, cfg ThreadNetworkCommiss
 }
 
 var (
-	_ contract.ClusterServer                  = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeLister         = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterDataVersion             = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterCommandLister           = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*ThreadNetworkCommissioning)(nil)
-	_ contract.AttributeChangeNotifier        = (*ThreadNetworkCommissioning)(nil)
+	_ contract.ClusterServer           = (*ThreadNetworkCommissioning)(nil)
+	_ contract.ClusterDataVersion      = (*ThreadNetworkCommissioning)(nil)
+	_ contract.AttributeChangeNotifier = (*ThreadNetworkCommissioning)(nil)
 )
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: the
@@ -255,51 +250,19 @@ func extPANIDOf(ds []byte) ([]byte, bool) {
 	return xp, err == nil
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (n *ThreadNetworkCommissioning) MatterClusterID() datatype.ClusterID { return netcommClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (n *ThreadNetworkCommissioning) MatterDataVersion() datatype.DataVersion {
 	return n.dataVersion.Current()
 }
 
-// MatterAttributes implements [contract.ClusterAttributeLister]: the
-// Thread feature's attributes.
-func (n *ThreadNetworkCommissioning) MatterAttributes() []datatype.AttributeID {
-	return threadNetcommInst.MatterAttributes()
-}
-
-// MatterReportable lists the subscribe-able attributes.
-func (n *ThreadNetworkCommissioning) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
-}
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// ScanNetworks, AddOrUpdateThreadNetwork, RemoveNetwork, ConnectNetwork,
-// ReorderNetwork.
-func (n *ThreadNetworkCommissioning) MatterAcceptedCommands() []datatype.CommandID {
-	return threadNetcommInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (n *ThreadNetworkCommissioning) MatterGeneratedCommands() []datatype.CommandID {
-	return threadNetcommInst.MatterGeneratedCommands()
-}
-
-// MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-func (n *ThreadNetworkCommissioning) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
-	return threadNetcommInst.MinReadPrivilege(attrID)
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-func (n *ThreadNetworkCommissioning) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return threadNetcommInst.MinWritePrivilege(attrID)
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// Administer for every command.
-func (n *ThreadNetworkCommissioning) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return threadNetcommInst.MinInvokePrivilege(cmdID)
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the subscribe-able attributes.
+func (n *ThreadNetworkCommissioning) MatterDescribe() contract.ClusterDescription {
+	d := threadNetcommInst.MatterDescribe()
+	d.ID = netcommClusterID
+	d.Reportable = []datatype.AttributeID{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
+	return d
 }
 
 // MatterRead implements [contract.ClusterServer] (ReadAttribute,

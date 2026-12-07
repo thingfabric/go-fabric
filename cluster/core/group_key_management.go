@@ -647,14 +647,11 @@ func (g *GroupKeyManagement) reloadStale(ctx context.Context) {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*GroupKeyManagement)(nil)
-	_ contract.ClusterCommandLister           = (*GroupKeyManagement)(nil)
-	_ contract.ClusterDataVersion             = (*GroupKeyManagement)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*GroupKeyManagement)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*GroupKeyManagement)(nil)
-	_ contract.ClusterQuiescer                = (*GroupKeyManagement)(nil)
-	_ contract.FabricScopedState              = (*GroupKeyManagement)(nil)
-	_ contract.AttributeChangeNotifier        = (*GroupKeyManagement)(nil)
+	_ contract.ClusterServer           = (*GroupKeyManagement)(nil)
+	_ contract.ClusterDataVersion      = (*GroupKeyManagement)(nil)
+	_ contract.ClusterQuiescer         = (*GroupKeyManagement)(nil)
+	_ contract.FabricScopedState       = (*GroupKeyManagement)(nil)
+	_ contract.AttributeChangeNotifier = (*GroupKeyManagement)(nil)
 )
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -664,35 +661,6 @@ var (
 // src/app/clusters/group-key-mgmt-server/.
 func (g *GroupKeyManagement) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
-}
-
-// MatterClusterID implements [contract.ClusterServer].
-func (g *GroupKeyManagement) MatterClusterID() datatype.ClusterID { return groupKeyMgmtClusterID }
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege].
-// Every GroupKeyManagement command requires Administer (5) per Matter
-// §11.2.10 (access "F A"). Mirrors matter.js
-// packages/model/src/standard/elements/group-key-management.element.ts:48,54,65,71.
-func (g *GroupKeyManagement) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	switch cmdID {
-	case groupKeyMgmtCmdKeySetWrite, groupKeyMgmtCmdKeySetRead, groupKeyMgmtCmdKeySetRemove, groupKeyMgmtCmdKeySetReadAllIndices:
-		return 5 // Administer
-	default:
-		return 3 // Operate — standard default
-	}
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-// GroupKeyMap (0x0000) requires Manage (4) per Matter §11.2.10 (access
-// "RW F VM"). Mirrors matter.js packages/model/src/standard/elements/
-// group-key-management.element.ts:28.
-func (g *GroupKeyManagement) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	switch attrID {
-	case groupKeyMgmtAttrGroupKeyMap:
-		return 4 // Manage
-	default:
-		return 3 // Operate — standard default
-	}
 }
 
 // GroupKeyMapStruct mirrors Matter §11.2.10.4.1.
@@ -1239,7 +1207,30 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 	return nil, im.UnsupportedCommandf("core: GroupKeyManagement command 0x%02X not supported", cmdID)
 }
 
-// MatterReportable lists subscribe-able attributes.
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Attributes ([contract.ClusterDescription])
+// so wildcard subscribe enumerates the full cluster surface.
+//
+// The globals are included so Apple's initial subscribe sweep can cache
+// GeneratedCommandList, AcceptedCommandList and AttributeList for cluster
+// 0x3F. EventList (0xFFFA) is not: matter.js marks it deprecated
+// (event-list.element.ts conformance "D") and the dispatcher leaves it out
+// of every synthesised AttributeList (endpoint/dispatcher.go
+// synthesizeGlobalRead), so listing it here made this one cluster disagree
+// with every other — the chip-tool data-model sweep is what noticed.
+//
+// The description's AcceptedCommands ([contract.ClusterDescription]).
+// Lists the command IDs the server handles via MatterInvoke.
+// Mirrors matter.js packages/model/src/standard/elements/
+// group-key-management.element.ts accepted commands.
+//
+// The description's GeneratedCommands ([contract.ClusterDescription]).
+// Lists the response command IDs this server may emit.
+// Mirrors matter.js packages/model/src/standard/elements/
+// group-key-management.element.ts generated commands.
+//
+// The description's Reportable lists subscribe-able attributes.
 //
 // GroupKeyMap is absent: since cluster revision 4 (Matter 1.6.1) it
 // carries quality "N C" (group-key-management.element.ts GroupKeyMap),
@@ -1250,55 +1241,46 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 // packages/node/src/node/integration/ProtocolService.ts:addCluster, which
 // leaves such attributes out of the attrsChanged set. The attribute stays
 // readable; a controller sees a new value on its next read.
-func (g *GroupKeyManagement) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{groupKeyMgmtAttrGroupTable}
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister]
-// so wildcard subscribe enumerates the full cluster surface.
 //
-// The globals are included so Apple's initial subscribe sweep can cache
-// GeneratedCommandList, AcceptedCommandList and AttributeList for cluster
-// 0x3F. EventList (0xFFFA) is not: matter.js marks it deprecated
-// (event-list.element.ts conformance "D") and the dispatcher leaves it out
-// of every synthesised AttributeList (endpoint/dispatcher.go
-// synthesizeGlobalRead), so listing it here made this one cluster disagree
-// with every other — the chip-tool data-model sweep is what noticed.
-func (g *GroupKeyManagement) MatterAttributes() []datatype.AttributeID {
-	return []datatype.AttributeID{
-		groupKeyMgmtAttrGroupKeyMap,
-		groupKeyMgmtAttrGroupTable,
-		groupKeyMgmtAttrMaxGroupsPerFabric,
-		groupKeyMgmtAttrMaxGroupKeysPerFabric,
-		cluster.AttrGlobalFeatureMap,
-		cluster.AttrGlobalClusterRevision,
-		cluster.AttrGlobalGeneratedCommandList,
-		cluster.AttrGlobalAcceptedCommandList,
-		cluster.AttrGlobalAttributeList,
-	}
-}
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-// Lists the command IDs the server handles via MatterInvoke.
-// Mirrors matter.js packages/model/src/standard/elements/
-// group-key-management.element.ts accepted commands.
-func (g *GroupKeyManagement) MatterAcceptedCommands() []datatype.CommandID {
-	return []datatype.CommandID{
-		groupKeyMgmtCmdKeySetWrite,          // 0x00
-		groupKeyMgmtCmdKeySetRead,           // 0x01
-		groupKeyMgmtCmdKeySetRemove,         // 0x03
-		groupKeyMgmtCmdKeySetReadAllIndices, // 0x04
-	}
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-// Lists the response command IDs this server may emit.
-// Mirrors matter.js packages/model/src/standard/elements/
-// group-key-management.element.ts generated commands.
-func (g *GroupKeyManagement) MatterGeneratedCommands() []datatype.CommandID {
-	return []datatype.CommandID{
-		groupKeyMgmtCmdKeySetReadResponse,       // 0x02
-		groupKeyMgmtCmdKeySetReadAllIndicesResp, // 0x05
+// WritePrivilege: GroupKeyMap (0x0000) requires Manage (4) per Matter §11.2.10 (access
+// "RW F VM"). Mirrors matter.js packages/model/src/standard/elements/
+// group-key-management.element.ts:28.
+//
+// InvokePrivilege: every GroupKeyManagement command requires Administer (5) per Matter
+// §11.2.10 (access "F A"). Mirrors matter.js
+// packages/model/src/standard/elements/group-key-management.element.ts:48,54,65,71.
+func (g *GroupKeyManagement) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID: groupKeyMgmtClusterID,
+		Attributes: []datatype.AttributeID{
+			groupKeyMgmtAttrGroupKeyMap,
+			groupKeyMgmtAttrGroupTable,
+			groupKeyMgmtAttrMaxGroupsPerFabric,
+			groupKeyMgmtAttrMaxGroupKeysPerFabric,
+			cluster.AttrGlobalFeatureMap,
+			cluster.AttrGlobalClusterRevision,
+			cluster.AttrGlobalGeneratedCommandList,
+			cluster.AttrGlobalAcceptedCommandList,
+			cluster.AttrGlobalAttributeList,
+		},
+		AcceptedCommands: []datatype.CommandID{
+			groupKeyMgmtCmdKeySetWrite,          // 0x00
+			groupKeyMgmtCmdKeySetRead,           // 0x01
+			groupKeyMgmtCmdKeySetRemove,         // 0x03
+			groupKeyMgmtCmdKeySetReadAllIndices, // 0x04
+		},
+		GeneratedCommands: []datatype.CommandID{
+			groupKeyMgmtCmdKeySetReadResponse,       // 0x02
+			groupKeyMgmtCmdKeySetReadAllIndicesResp, // 0x05
+		},
+		Reportable:     []datatype.AttributeID{groupKeyMgmtAttrGroupTable},
+		WritePrivilege: map[datatype.AttributeID]uint8{groupKeyMgmtAttrGroupKeyMap: contract.PrivilegeManage},
+		InvokePrivilege: map[datatype.CommandID]uint8{
+			groupKeyMgmtCmdKeySetWrite:          contract.PrivilegeAdminister,
+			groupKeyMgmtCmdKeySetRead:           contract.PrivilegeAdminister,
+			groupKeyMgmtCmdKeySetRemove:         contract.PrivilegeAdminister,
+			groupKeyMgmtCmdKeySetReadAllIndices: contract.PrivilegeAdminister,
+		},
 	}
 }
 

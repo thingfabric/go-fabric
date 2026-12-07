@@ -36,14 +36,14 @@ func (routeEcosystem) EcosystemLocations(context.Context) []ecodef.EcosystemLoca
 func TestNodeFeatureRoutes(t *testing.T) {
 	t.Parallel()
 	actions, err := node.NewActions(node.ActionsConfig{Host: routeActions{}})
-	if err != nil || actions.MatterClusterID() != actionsdef.ClusterID {
+	if err != nil || actions.MatterDescribe().ID != actionsdef.ClusterID {
 		t.Fatalf("NewActions: %v", err)
 	}
 	if _, err := node.NewActions(node.ActionsConfig{}); err == nil {
 		t.Error("NewActions without a host built")
 	}
-	if eco := node.NewEcosystemInformation(routeEcosystem{}); eco.MatterClusterID() != ecodef.ClusterID {
-		t.Errorf("NewEcosystemInformation: cluster 0x%04X", eco.MatterClusterID())
+	if eco := node.NewEcosystemInformation(routeEcosystem{}); eco.MatterDescribe().ID != ecodef.ClusterID {
+		t.Errorf("NewEcosystemInformation: cluster 0x%04X", eco.MatterDescribe().ID)
 	}
 	payload := []byte("firmware")
 	img, err := node.CreateOTAImage(node.OTAImageOptions{

@@ -40,17 +40,15 @@ func TestQuieterServersReportAndQuiesce(t *testing.T) {
 		}
 		built++
 		for _, srv := range dev.Servers() {
-			def := spec.Lookup(srv.MatterClusterID())
+			def := spec.Lookup(srv.MatterDescribe().ID)
 			if def == nil {
 				continue
 			}
 			quiet := ""
-			if l, ok := srv.(contract.ClusterAttributeLister); ok {
-				for _, id := range l.MatterAttributes() {
-					if a := def.Attribute(id); a != nil && a.Quality.Quieter {
-						quiet = a.Name
-						break
-					}
+			for _, id := range srv.MatterDescribe().Attributes {
+				if a := def.Attribute(id); a != nil && a.Quality.Quieter {
+					quiet = a.Name
+					break
 				}
 			}
 			if quiet == "" {

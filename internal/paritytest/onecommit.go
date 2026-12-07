@@ -42,7 +42,7 @@ type OneCommitSetter interface {
 //     quieter ("Q"): the set's own report. A quieter attribute's report is
 //     its throttle's, one each when it lets the change out at once; which
 //     attributes are quieter is read from the cluster's registered
-//     definition ([spec.Lookup] of MatterClusterID), and a second report
+//     definition ([spec.Lookup] of the description's ID), and a second report
 //     the definition cannot classify fails as not measurable;
 //   - when srv keeps a data version of its own (MatterDataVersion), the
 //     set advanced it at most once.
@@ -139,8 +139,10 @@ func checkReports(tb testing.TB, name string, srv OneCommitSetter, reports []con
 		return
 	}
 	var def *spec.Cluster
-	if c, ok := srv.(interface{ MatterClusterID() datatype.ClusterID }); ok {
-		def = spec.Lookup(c.MatterClusterID())
+	if c, ok := srv.(interface {
+		MatterDescribe() contract.ClusterDescription
+	}); ok {
+		def = spec.Lookup(c.MatterDescribe().ID)
 	}
 	if def == nil {
 		tb.Errorf("%s: %d reports for one SetAttributes (%v) and no registered definition to tell the quieter attributes: not measurable", name, len(reports), reports)

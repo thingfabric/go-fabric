@@ -94,7 +94,7 @@ func TestBooleanStateChangeEvent(t *testing.T) {
 func readFeatureMap(t *testing.T, b *Bridge, ep datatype.EndpointNumber) (uint32, bool) {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(b.Topology().FindByID(ep)) {
-		if srv.MatterClusterID() == 0x0045 {
+		if srv.MatterDescribe().ID == 0x0045 {
 			v, ok := srv.MatterRead(0xFFFC)
 			u, _ := v.(uint32)
 			return u, ok

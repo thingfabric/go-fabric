@@ -22,7 +22,6 @@ type fakeClusterServer struct {
 	clusterID datatype.ClusterID
 }
 
-func (f *fakeClusterServer) MatterClusterID() datatype.ClusterID { return f.clusterID }
 func (f *fakeClusterServer) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
@@ -34,7 +33,14 @@ func (f *fakeClusterServer) MatterWrite(_ context.Context, attrID datatype.Attri
 func (f *fakeClusterServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
-func (f *fakeClusterServer) MatterReportable() []datatype.AttributeID { return nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (f *fakeClusterServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         f.clusterID,
+		Reportable: nil,
+	}
+}
 
 // fakeEndpointSource implements contract.EndpointSource.
 type fakeEndpointSource struct {

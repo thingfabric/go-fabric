@@ -293,15 +293,12 @@ func (d *Datastore) lockNodeBindings(ctx context.Context, nodeID datatype.NodeID
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*Datastore)(nil)
-	_ contract.ClusterDataVersion            = (*Datastore)(nil)
-	_ contract.ClusterAttributeLister        = (*Datastore)(nil)
-	_ contract.ClusterCommandLister          = (*Datastore)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*Datastore)(nil)
-	_ contract.AttributeChangeNotifier       = (*Datastore)(nil)
-	_ contract.FabricScopedState             = (*Datastore)(nil)
-	_ contract.FabricScopedReader            = (*Datastore)(nil)
-	_ specserver.CommandRegistrar            = (*Datastore)(nil)
+	_ contract.ClusterServer           = (*Datastore)(nil)
+	_ contract.ClusterDataVersion      = (*Datastore)(nil)
+	_ contract.AttributeChangeNotifier = (*Datastore)(nil)
+	_ contract.FabricScopedState       = (*Datastore)(nil)
+	_ contract.FabricScopedReader      = (*Datastore)(nil)
+	_ specserver.CommandRegistrar      = (*Datastore)(nil)
 )
 
 // NewDatastore builds a JointFabricDatastore server; with a Store the
@@ -966,7 +963,7 @@ func (d *Datastore) admits(ctx context.Context, fabric datatype.FabricIndex) boo
 	return ok
 }
 
-// MatterReadAllowed implements [contract.ReadAccessDeclarer]: a request
+// The description's ReadAccess ([contract.ClusterDescription]): a request
 // reads the cluster's attributes only from the fabric the datastore
 // admits ([Datastore.admits]); the universal globals (0xFFF8-0xFFFD) are
 // every request's. The endpoint dispatcher asks it before the read and
@@ -974,7 +971,7 @@ func (d *Datastore) admits(ctx context.Context, fabric datatype.FabricIndex) boo
 // UNSUPPORTED_ACCESS and leaves the attribute out of a wildcard (decision
 // 152, R2-P6-sec-1103). A read without a request — the host's — is
 // admitted.
-func (d *Datastore) MatterReadAllowed(ctx context.Context, attrID datatype.AttributeID) bool {
+func (d *Datastore) readAllowed(ctx context.Context, attrID datatype.AttributeID) bool {
 	_, fabric, request := im.LookupFabricFilter(ctx)
 	if !request || (attrID >= 0xFFF8 && attrID <= 0xFFFD) {
 		return true
@@ -982,13 +979,29 @@ func (d *Datastore) MatterReadAllowed(ctx context.Context, attrID datatype.Attri
 	return d.admits(ctx, fabric)
 }
 
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ReadAccess ([contract.ClusterDescription]): a request
+// reads the cluster's attributes only from the fabric the datastore
+// admits ([Datastore.admits]); the universal globals (0xFFF8-0xFFFD) are
+// every request's. The endpoint dispatcher asks it before the read and
+// every subscription report, and answers a refused concrete path
+// UNSUPPORTED_ACCESS and leaves the attribute out of a wildcard (decision
+// 152, R2-P6-sec-1103). A read without a request — the host's — is
+// admitted.
+func (d *Datastore) MatterDescribe() contract.ClusterDescription {
+	desc := d.Elements.MatterDescribe()
+	desc.ReadAccess = d.readAllowed
+	return desc
+}
+
 // MatterReadFiltered implements [contract.FabricScopedReader]: a request
 // of a fabric the datastore does not admit ([Datastore.admits]) reads
 // every list empty and every other attribute at its zero value. Behind the
 // endpoint dispatcher such a request never gets here
-// ([Datastore.MatterReadAllowed] refuses it first); the empty values are
+// ([Datastore.MatterDescribe] refuses it first); the empty values are
 // the fallback for a dispatcher that does not ask a
-// [contract.ReadAccessDeclarer] — no attribute content leaves either way.
+// [contract.ClusterDescription] — no attribute content leaves either way.
 // No attribute of the cluster is nullable. Owner decision 129,
 // R2-P6-sec-1103.
 func (d *Datastore) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {

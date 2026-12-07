@@ -1208,51 +1208,11 @@ var errOpcredsFailsafeRequired error = opcredsFailsafeRequiredErr{}
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*OperationalCredentials)(nil)
-	_ contract.FabricScopedReader            = (*OperationalCredentials)(nil)
-	_ contract.ChangeNotifier                = (*OperationalCredentials)(nil)
-	_ contract.ClusterDataVersion            = (*OperationalCredentials)(nil)
-	_ contract.ClusterCommandLister          = (*OperationalCredentials)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*OperationalCredentials)(nil)
+	_ contract.ClusterServer      = (*OperationalCredentials)(nil)
+	_ contract.FabricScopedReader = (*OperationalCredentials)(nil)
+	_ contract.ChangeNotifier     = (*OperationalCredentials)(nil)
+	_ contract.ClusterDataVersion = (*OperationalCredentials)(nil)
 )
-
-// MatterClusterID implements [contract.ClusterServer].
-func (o *OperationalCredentials) MatterClusterID() datatype.ClusterID { return opcredsClusterID }
-
-// MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-// NOCs (0x0000) requires Administer (5) per Matter §11.18.5.7 (access
-// "R F A") — the NOC / ICAC certificate bytes must not be readable by a
-// merely-View subject (nor streamed to one via a wildcard subscribe). Every
-// other OperationalCredentials attribute is View. Mirrors matter.js
-// packages/model/src/standard/elements/operational-credentials.element.ts:24.
-func (*OperationalCredentials) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
-	if attrID == opcredsAttrNOCs {
-		return 5 // Administer
-	}
-	return 1 // View
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege].
-// Every OperationalCredentials command requires Administer (5) per
-// Matter §11.18 (access "A" / "F A"). Mirrors matter.js
-// packages/model/src/standard/elements/operational-credentials.element.ts.
-func (o *OperationalCredentials) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	switch cmdID {
-	case opcredsCmdAttestationRequest,
-		opcredsCmdCertificateChainRequest,
-		opcredsCmdCSRRequest,
-		opcredsCmdAddNOC,
-		opcredsCmdUpdateNOC,
-		opcredsCmdUpdateFabricLabel,
-		opcredsCmdRemoveFabric,
-		opcredsCmdAddTrustedRootCertificate,
-		opcredsCmdSetVidVerificationStatement,
-		opcredsCmdSignVidVerificationRequest:
-		return 5 // Administer
-	default:
-		return 3 // Operate — standard default
-	}
-}
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped after every
@@ -1760,12 +1720,9 @@ func opcredsCmdName(cmdID datatype.CommandID) string {
 	}
 }
 
-// MatterReportable lists subscribe-able attributes.
-func (o *OperationalCredentials) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex}
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister]
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Attributes ([contract.ClusterDescription])
 // so wildcard subscribe enumerates every attribute. Apple Home reads
 // the full set during HAP-service construction — without NOCs +
 // SupportedFabrics + TrustedRootCertificates Apple cannot validate
@@ -1774,24 +1731,9 @@ func (o *OperationalCredentials) MatterReportable() []datatype.AttributeID {
 // The globals are included so Apple's initial subscribe sweep can cache
 // GeneratedCommandList, AcceptedCommandList and AttributeList for cluster
 // 0x3E. EventList (0xFFFA) is not, for the reason
-// [GroupKeyManagement.MatterAttributes] gives.
-func (o *OperationalCredentials) MatterAttributes() []datatype.AttributeID {
-	return []datatype.AttributeID{
-		opcredsAttrNOCs,
-		opcredsAttrFabrics,
-		opcredsAttrSupportedFabrics,
-		opcredsAttrCommissionedFabrics,
-		opcredsAttrTrustedRootCertificates,
-		opcredsAttrCurrentFabricIndex,
-		cluster.AttrGlobalFeatureMap,
-		cluster.AttrGlobalClusterRevision,
-		cluster.AttrGlobalGeneratedCommandList,
-		cluster.AttrGlobalAcceptedCommandList,
-		cluster.AttrGlobalAttributeList,
-	}
-}
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
+// [GroupKeyManagement.MatterDescribe] gives.
+//
+// The description's AcceptedCommands ([contract.ClusterDescription]).
 // Lists the command IDs the server handles via MatterInvoke. Only commands
 // whose handlers are implemented in dispatchCmd are included.
 //
@@ -1799,30 +1741,70 @@ func (o *OperationalCredentials) MatterAttributes() []datatype.AttributeID {
 // SetVidVerificationStatement (0x0C) and SignVidVerificationRequest (0x0D)
 // are mandatory per the cluster schema and return InvalidCommand when
 // VID-Verification mode is not supported.
-func (o *OperationalCredentials) MatterAcceptedCommands() []datatype.CommandID {
-	return []datatype.CommandID{
-		opcredsCmdAttestationRequest,          // 0x00
-		opcredsCmdCertificateChainRequest,     // 0x02
-		opcredsCmdCSRRequest,                  // 0x04
-		opcredsCmdAddNOC,                      // 0x06
-		opcredsCmdUpdateNOC,                   // 0x07
-		opcredsCmdUpdateFabricLabel,           // 0x09
-		opcredsCmdRemoveFabric,                // 0x0A
-		opcredsCmdAddTrustedRootCertificate,   // 0x0B
-		opcredsCmdSetVidVerificationStatement, // 0x0C
-		opcredsCmdSignVidVerificationRequest,  // 0x0D
-	}
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
+//
+// The description's GeneratedCommands ([contract.ClusterDescription]).
 // Lists the response command IDs this server may emit.
-func (o *OperationalCredentials) MatterGeneratedCommands() []datatype.CommandID {
-	return []datatype.CommandID{
-		opcredsCmdAttestationResponse,         // 0x01
-		opcredsCmdCertificateChainResponse,    // 0x03
-		opcredsCmdCSRResponse,                 // 0x05
-		opcredsCmdNOCResponse,                 // 0x08
-		opcredsCmdSignVidVerificationResponse, // 0x0E
+//
+// The description's Reportable lists subscribe-able attributes.
+//
+// ReadPrivilege: NOCs (0x0000) requires Administer (5) per Matter §11.18.5.7 (access
+// "R F A") — the NOC / ICAC certificate bytes must not be readable by a
+// merely-View subject (nor streamed to one via a wildcard subscribe). Every
+// other OperationalCredentials attribute is View. Mirrors matter.js
+// packages/model/src/standard/elements/operational-credentials.element.ts:24.
+//
+// InvokePrivilege: every OperationalCredentials command requires Administer (5) per
+// Matter §11.18 (access "A" / "F A"). Mirrors matter.js
+// packages/model/src/standard/elements/operational-credentials.element.ts.
+func (o *OperationalCredentials) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID: opcredsClusterID,
+		Attributes: []datatype.AttributeID{
+			opcredsAttrNOCs,
+			opcredsAttrFabrics,
+			opcredsAttrSupportedFabrics,
+			opcredsAttrCommissionedFabrics,
+			opcredsAttrTrustedRootCertificates,
+			opcredsAttrCurrentFabricIndex,
+			cluster.AttrGlobalFeatureMap,
+			cluster.AttrGlobalClusterRevision,
+			cluster.AttrGlobalGeneratedCommandList,
+			cluster.AttrGlobalAcceptedCommandList,
+			cluster.AttrGlobalAttributeList,
+		},
+		AcceptedCommands: []datatype.CommandID{
+			opcredsCmdAttestationRequest,          // 0x00
+			opcredsCmdCertificateChainRequest,     // 0x02
+			opcredsCmdCSRRequest,                  // 0x04
+			opcredsCmdAddNOC,                      // 0x06
+			opcredsCmdUpdateNOC,                   // 0x07
+			opcredsCmdUpdateFabricLabel,           // 0x09
+			opcredsCmdRemoveFabric,                // 0x0A
+			opcredsCmdAddTrustedRootCertificate,   // 0x0B
+			opcredsCmdSetVidVerificationStatement, // 0x0C
+			opcredsCmdSignVidVerificationRequest,  // 0x0D
+		},
+		GeneratedCommands: []datatype.CommandID{
+			opcredsCmdAttestationResponse,         // 0x01
+			opcredsCmdCertificateChainResponse,    // 0x03
+			opcredsCmdCSRResponse,                 // 0x05
+			opcredsCmdNOCResponse,                 // 0x08
+			opcredsCmdSignVidVerificationResponse, // 0x0E
+		},
+		Reportable:    []datatype.AttributeID{opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex},
+		ReadPrivilege: map[datatype.AttributeID]uint8{opcredsAttrNOCs: contract.PrivilegeAdminister},
+		InvokePrivilege: map[datatype.CommandID]uint8{
+			opcredsCmdAttestationRequest:          contract.PrivilegeAdminister,
+			opcredsCmdCertificateChainRequest:     contract.PrivilegeAdminister,
+			opcredsCmdCSRRequest:                  contract.PrivilegeAdminister,
+			opcredsCmdAddNOC:                      contract.PrivilegeAdminister,
+			opcredsCmdUpdateNOC:                   contract.PrivilegeAdminister,
+			opcredsCmdUpdateFabricLabel:           contract.PrivilegeAdminister,
+			opcredsCmdRemoveFabric:                contract.PrivilegeAdminister,
+			opcredsCmdAddTrustedRootCertificate:   contract.PrivilegeAdminister,
+			opcredsCmdSetVidVerificationStatement: contract.PrivilegeAdminister,
+			opcredsCmdSignVidVerificationRequest:  contract.PrivilegeAdminister,
+		},
 	}
 }
 

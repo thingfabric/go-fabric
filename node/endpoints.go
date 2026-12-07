@@ -107,7 +107,7 @@ func endpointInfos(topo *endpoint.Topology) []EndpointInfo {
 // serves, read as a controller would (MatterRead).
 func descriptorLists(ep *endpoint.Endpoint) (types []DeviceTypeInfo, parts []datatype.EndpointNumber) {
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != descdef.ClusterID {
+		if srv == nil || srv.MatterDescribe().ID != descdef.ClusterID {
 			continue
 		}
 		if v, ok := srv.MatterRead(descdef.AttrDeviceTypeList); ok {

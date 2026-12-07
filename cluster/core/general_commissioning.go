@@ -570,13 +570,10 @@ func (g *GeneralCommissioning) SetIsCommissioningWindowOpen(fn func() bool) {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*GeneralCommissioning)(nil)
-	_ contract.GeneralCommissioningServer     = (*GeneralCommissioning)(nil)
-	_ contract.ClusterCommandLister           = (*GeneralCommissioning)(nil)
-	_ contract.ClusterDataVersion             = (*GeneralCommissioning)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*GeneralCommissioning)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*GeneralCommissioning)(nil)
-	_ contract.AttributeChangeNotifier        = (*GeneralCommissioning)(nil)
+	_ contract.ClusterServer              = (*GeneralCommissioning)(nil)
+	_ contract.GeneralCommissioningServer = (*GeneralCommissioning)(nil)
+	_ contract.ClusterDataVersion         = (*GeneralCommissioning)(nil)
+	_ contract.AttributeChangeNotifier    = (*GeneralCommissioning)(nil)
 )
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -587,22 +584,6 @@ var (
 // mutations that bump the cluster-level DataVersion automatically.
 func (g *GeneralCommissioning) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
-}
-
-// MatterClusterID implements [contract.ClusterServer].
-func (g *GeneralCommissioning) MatterClusterID() datatype.ClusterID { return gencommClusterID }
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// the definition's — ArmFailSafe, SetRegulatoryConfig and
-// CommissioningComplete require Administer (access "A").
-func (g *GeneralCommissioning) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return g.inst.MinInvokePrivilege(cmdID)
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// the definition's — Breadcrumb requires Administer ("RW VA").
-func (g *GeneralCommissioning) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return g.inst.MinWritePrivilege(attrID)
 }
 
 // BasicCommissioningInfoStruct mirrors Matter §11.10.5.3.
@@ -776,32 +757,22 @@ func gencommCmdName(cmdID datatype.CommandID) string {
 	}
 }
 
-// MatterReportable lists the subscribe-able attributes.
-func (g *GeneralCommissioning) MatterReportable() []datatype.AttributeID {
+// The description's Reportable lists the subscribe-able attributes.
+func (g *GeneralCommissioning) describeReportable() []datatype.AttributeID {
 	if g.tc != nil {
 		return append([]datatype.AttributeID{gencommAttrBreadcrumb, gencommAttrRegulatoryConfig}, gencommTCAttrs...)
 	}
 	return []datatype.AttributeID{gencommAttrBreadcrumb, gencommAttrRegulatoryConfig}
 }
 
-// MatterAttributes implements [contract.ClusterAttributeLister]
-// so wildcard subscribe enumerates the full cluster surface.
-func (g *GeneralCommissioning) MatterAttributes() []datatype.AttributeID {
-	return g.inst.MatterAttributes()
-}
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// ArmFailSafe, SetRegulatoryConfig and CommissioningComplete.
-// SetTCAcknowledgements (0x06) joins them with the TC feature
-// (general_commissioning_tc.go).
-func (g *GeneralCommissioning) MatterAcceptedCommands() []datatype.CommandID {
-	return g.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
-// three responses.
-func (g *GeneralCommissioning) MatterGeneratedCommands() []datatype.CommandID {
-	return g.inst.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the subscribe-able attributes.
+func (g *GeneralCommissioning) MatterDescribe() contract.ClusterDescription {
+	d := g.inst.MatterDescribe()
+	d.ID = gencommClusterID
+	d.Reportable = g.describeReportable()
+	return d
 }
 
 func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any) (any, error) {

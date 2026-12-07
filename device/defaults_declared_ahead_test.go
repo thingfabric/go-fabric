@@ -84,8 +84,8 @@ func TestDeclaredClosureAndValveAheadFeatures(t *testing.T) {
 		t.Fatalf("Valve server %T", v.Server(valvedef.ClusterID))
 	}
 	for _, id := range []datatype.AttributeID{valvedef.AttrAutoCloseTime, valvedef.AttrCurrentLevel, valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep} {
-		if !slices.Contains(vs.MatterAttributes(), id) {
-			t.Errorf("Valve AttributeList %v lacks 0x%X", vs.MatterAttributes(), id)
+		if !slices.Contains(vs.MatterDescribe().Attributes, id) {
+			t.Errorf("Valve AttributeList %v lacks 0x%X", vs.MatterDescribe().Attributes, id)
 		}
 	}
 	if got, _ := vs.MatterRead(valvedef.AttrLevelStep); got != step {

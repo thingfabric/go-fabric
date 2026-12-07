@@ -74,15 +74,10 @@ type WaterHeaterManagementServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterDataVersion             = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterAttributeLister         = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterCommandLister           = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterEventLister             = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*WaterHeaterManagementServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*WaterHeaterManagementServer)(nil)
-	_ contract.EventReceiver                  = (*WaterHeaterManagementServer)(nil)
+	_ contract.ClusterServer           = (*WaterHeaterManagementServer)(nil)
+	_ contract.ClusterDataVersion      = (*WaterHeaterManagementServer)(nil)
+	_ contract.AttributeChangeNotifier = (*WaterHeaterManagementServer)(nil)
+	_ contract.EventReceiver           = (*WaterHeaterManagementServer)(nil)
 )
 
 // NewWaterHeaterManagement builds a WaterHeaterManagement server. BoostState

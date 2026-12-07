@@ -80,9 +80,9 @@ func (d *dirtyList) clear() {
 
 // clusterAttributes is the cluster's own attributes of its AttributeList:
 // chip's IsAttributesListEqualTo adds the globals itself.
-func clusterAttributes(srv contract.ClusterAttributeLister) []datatype.AttributeID {
+func clusterAttributes(srv contract.ClusterServer) []datatype.AttributeID {
 	var out []datatype.AttributeID
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		if id < 0xF000 {
 			out = append(out, id)
 		}

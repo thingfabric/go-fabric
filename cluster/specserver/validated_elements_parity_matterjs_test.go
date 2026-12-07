@@ -132,7 +132,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{1, 2, 3, 4}) {
+		if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{1, 2, 3, 4}) {
 			t.Errorf("AcceptedCommandList %v", got)
 		}
 	})
@@ -243,7 +243,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{cmdA, cmdB, cmdD}) {
+		if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{cmdA, cmdB, cmdD}) {
 			t.Errorf("AcceptedCommandList %v", got)
 		}
 	})

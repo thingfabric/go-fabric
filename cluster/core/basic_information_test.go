@@ -118,8 +118,8 @@ func TestBasicInfo_DefaultMaxPathsPerInvoke(t *testing.T) {
 func TestBasicInfo_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	if got := b.MatterClusterID(); got != 0x0028 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0028", got)
+	if got := b.MatterDescribe().ID; got != 0x0028 {
+		t.Fatalf("description ID = 0x%04X, want 0x0028", got)
 	}
 }
 
@@ -485,8 +485,8 @@ func TestBasicInfo_ProductAppearanceOtherBlackIsServed(t *testing.T) {
 	if pa := v.(bidef.ProductAppearanceStruct); pa.Finish != 0 || pa.PrimaryColor != spec.ValueOf(bidef.ColorEnum(0)) {
 		t.Fatalf("ProductAppearance = %+v, want {Other, Black}", pa)
 	}
-	if !slices.Contains(b.MatterAttributes(), bidef.AttrProductAppearance) {
-		t.Error("MatterAttributes: ProductAppearance {Other, Black} not listed")
+	if !slices.Contains(b.MatterDescribe().Attributes, bidef.AttrProductAppearance) {
+		t.Error("description Attributes: ProductAppearance {Other, Black} not listed")
 	}
 	cfg.ProductAppearance = nil
 	bare, err := core.NewBasicInformation(cfg)
@@ -510,13 +510,13 @@ func TestBasicInfo_InvokeReturnsError(t *testing.T) {
 	}
 }
 
-// TestBasicInfo_MatterEventsContainsAllThree asserts that MatterEvents()
+// TestBasicInfo_MatterEventsContainsAllThree asserts that the description's Events()
 // returns all three event ids (StartUp=0x0000, ShutDown=0x0001,
 // Leave=0x0002), satisfying the MatterClusterEventLister contract.
 func TestBasicInfo_MatterEventsContainsAllThree(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	events := b.MatterEvents()
+	events := b.MatterDescribe().Events
 	want := map[uint32]string{
 		0x0000: "StartUp",
 		0x0001: "ShutDown",
@@ -528,7 +528,7 @@ func TestBasicInfo_MatterEventsContainsAllThree(t *testing.T) {
 	}
 	for id, name := range want {
 		if !got[id] {
-			t.Errorf("MatterEvents() missing %s (0x%04X)", name, id)
+			t.Errorf("description Events missing %s (0x%04X)", name, id)
 		}
 	}
 }
@@ -945,7 +945,7 @@ func (f *fakeEventEmitter) MatterEmitEvent(ep datatype.EndpointNumber, clID data
 }
 
 // TestBasicInfo_MatterEventsIncludesReachableChanged verifies that
-// MatterEvents() includes the ReachableChanged event (0x0003) so the IM
+// The description's Events() includes the ReachableChanged event (0x0003) so the IM
 // dispatcher synthesises the correct EventList attribute for the cluster.
 func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 	t.Parallel()
@@ -958,11 +958,11 @@ func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
 
-	events := bi.MatterEvents()
+	events := bi.MatterDescribe().Events
 	const wantID datatype.EventID = 0x0003
 	found := slices.Contains(events, wantID)
 	if !found {
-		t.Errorf("MatterEvents() = %v, want to contain 0x%04X (ReachableChanged)", events, wantID)
+		t.Errorf("description Events = %v, want to contain 0x%04X (ReachableChanged)", events, wantID)
 	}
 }
 
@@ -1083,14 +1083,14 @@ func TestBasicInfo_MatterWrite_LocationTypeMismatch(t *testing.T) {
 	}
 }
 
-// TestBasicInfo_MatterReportable verifies MatterReportable returns a non-empty
+// TestBasicInfo_MatterReportable verifies the description's Reportable returns a non-empty
 // slice of subscribable attributes.
 func TestBasicInfo_MatterReportable(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	list := b.MatterReportable()
+	list := b.MatterDescribe().Reportable
 	if len(list) == 0 {
-		t.Fatal("MatterReportable() is empty — subscribe-path broken")
+		t.Fatal("description Reportable is empty — subscribe-path broken")
 	}
 }
 
@@ -1098,14 +1098,14 @@ func TestBasicInfo_MatterReportable(t *testing.T) {
 func TestBasicInfo_MatterAttributes(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	list := b.MatterAttributes()
+	list := b.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0001, 0x0002, 0x0003, 0x0004} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X", want)
+			t.Errorf("description Attributes missing attr 0x%04X", want)
 		}
 	}
 }
@@ -1118,7 +1118,7 @@ func TestBasicInfo_MatterDataVersion(t *testing.T) {
 }
 
 // TestBasicInfo_MatterAttributesWithOptionals verifies that optional fields
-// populated in the config appear in MatterAttributes.
+// populated in the config appear in the description's Attributes.
 func TestBasicInfo_MatterAttributesWithOptionals(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -1133,7 +1133,7 @@ func TestBasicInfo_MatterAttributesWithOptionals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	list := b.MatterAttributes()
+	list := b.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
@@ -1148,7 +1148,7 @@ func TestBasicInfo_MatterAttributesWithOptionals(t *testing.T) {
 	}
 	for id, name := range optionals {
 		if !have[id] {
-			t.Errorf("MatterAttributes() missing %s (0x%04X) when set", name, id)
+			t.Errorf("description Attributes missing %s (0x%04X) when set", name, id)
 		}
 	}
 }

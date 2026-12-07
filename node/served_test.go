@@ -209,7 +209,12 @@ type listedServer struct {
 	listed []datatype.AttributeID
 }
 
-func (l *listedServer) MatterAttributes() []datatype.AttributeID { return l.listed }
+// MatterDescribe implements [contract.ClusterServer].
+func (l *listedServer) MatterDescribe() contract.ClusterDescription {
+	d := l.fakeServer.MatterDescribe()
+	d.Attributes = l.listed
+	return d
+}
 
 // TestReadClusterReportsFailedAttributes (issue #396): ReadCluster returns
 // every attribute the wildcard read reports, in its order, and a failed

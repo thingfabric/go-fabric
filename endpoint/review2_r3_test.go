@@ -52,7 +52,7 @@ func TestClusterServersLeavesTheSourceSliceAlone(t *testing.T) {
 	wg.Wait()
 	for i, srv := range backing[1:cap(backing)] {
 		if srv != nil {
-			t.Fatalf("the source's spare capacity at %d holds cluster %#x after ClusterServers", i+1, srv.MatterClusterID())
+			t.Fatalf("the source's spare capacity at %d holds cluster %#x after ClusterServers", i+1, srv.MatterDescribe().ID)
 		}
 	}
 	if got := len(ClusterServers(ep)); got < 2 {

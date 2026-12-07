@@ -32,7 +32,7 @@ func dispatched(t *testing.T, srv contract.ClusterServer, attrID datatype.Attrib
 		{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, {ID: 2, Source: oneServer{srv}},
 	}}
 	d := endpoint.NewTopologyDispatcher(topo)
-	cluster := srv.MatterClusterID()
+	cluster := srv.MatterDescribe().ID
 	// A fabric's request: the Groups and ScenesManagement commands are
 	// fabric-scoped and are refused for no fabric before the command is.
 	ctx := im.WithFabricFilter(context.Background(), true, 1)

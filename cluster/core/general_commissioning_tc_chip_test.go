@@ -178,7 +178,7 @@ func TestGencommTerms_OffWithoutRequirement(t *testing.T) {
 	if _, ok := gc.MatterRead(gencommdef.AttrTcAcceptedVersion); ok {
 		t.Fatal("TcAcceptedVersion served without the feature")
 	}
-	if slices.Contains(gc.MatterAcceptedCommands(), gencommdef.CmdSetTcAcknowledgements) {
+	if slices.Contains(gc.MatterDescribe().AcceptedCommands, gencommdef.CmdSetTcAcknowledgements) {
 		t.Fatal("SetTCAcknowledgements accepted without the feature")
 	}
 	_, err := gc.MatterInvoke(caseCtx(), gencommdef.CmdSetTcAcknowledgements, gencommdef.SetTcAcknowledgementsRequest{TcVersion: 1, TcUserResponse: 1})
@@ -203,15 +203,15 @@ func TestGencommTerms_SurfaceAndInitialReads(t *testing.T) {
 		gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcMinRequiredVersion, gencommdef.AttrTcAcknowledgements,
 		gencommdef.AttrTcAcknowledgementsRequired, gencommdef.AttrTcUpdateDeadline,
 	} {
-		if !slices.Contains(gc.MatterAttributes(), attr) {
+		if !slices.Contains(gc.MatterDescribe().Attributes, attr) {
 			t.Errorf("attribute 0x%04X not listed", attr)
 		}
-		if !slices.Contains(gc.MatterReportable(), attr) {
+		if !slices.Contains(gc.MatterDescribe().Reportable, attr) {
 			t.Errorf("attribute 0x%04X not reportable", attr)
 		}
 	}
-	if !slices.Contains(gc.MatterAcceptedCommands(), gencommdef.CmdSetTcAcknowledgements) ||
-		!slices.Contains(gc.MatterGeneratedCommands(), gencommdef.CmdSetTcAcknowledgementsResponse) {
+	if !slices.Contains(gc.MatterDescribe().AcceptedCommands, gencommdef.CmdSetTcAcknowledgements) ||
+		!slices.Contains(gc.MatterDescribe().GeneratedCommands, gencommdef.CmdSetTcAcknowledgementsResponse) {
 		t.Fatal("SetTCAcknowledgements and its response not listed")
 	}
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 0 {

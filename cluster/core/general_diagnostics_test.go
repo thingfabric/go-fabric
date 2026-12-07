@@ -27,8 +27,8 @@ import (
 func TestGenDiag_ClusterID(t *testing.T) {
 	t.Parallel()
 	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	if got := g.MatterClusterID(); got != 0x0033 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0033", got)
+	if got := g.MatterDescribe().ID; got != 0x0033 {
+		t.Fatalf("description ID = 0x%04X, want 0x0033", got)
 	}
 }
 
@@ -83,9 +83,9 @@ func TestGenDiag_ReadRebootCount(t *testing.T) {
 		t.Fatalf("RebootCount = %v, want 0", v)
 	}
 	// The reportable attributes are served ones.
-	for _, id := range g.MatterReportable() {
+	for _, id := range g.MatterDescribe().Reportable {
 		if _, ok := g.MatterRead(id); !ok {
-			t.Errorf("MatterReportable lists 0x%04X, which MatterRead does not serve", id)
+			t.Errorf("description Reportable lists 0x%04X, which MatterRead does not serve", id)
 		}
 	}
 }
@@ -222,15 +222,15 @@ func TestGenDiag_TestEventTrigger_ReturnsConstraintError(t *testing.T) {
 
 // TestGenDiag_MatterAcceptedCommands_IncludesTestEventTrigger asserts that
 // TestEventTrigger (0x00, conformance M) is enumerated in
-// MatterAcceptedCommands alongside TimeSnapshot (0x01) — the mandatory
+// The description's AcceptedCommands alongside TimeSnapshot (0x01) — the mandatory
 // command must be advertised even though the handler always rejects it.
 func TestGenDiag_MatterAcceptedCommands_IncludesTestEventTrigger(t *testing.T) {
 	t.Parallel()
 	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	list := g.MatterAcceptedCommands()
+	list := g.MatterDescribe().AcceptedCommands
 	for _, want := range []uint32{0x00, 0x01} {
 		if !slices.Contains(list, datatype.CommandID(want)) {
-			t.Errorf("MatterAcceptedCommands() = %v — missing 0x%02X", list, want)
+			t.Errorf("description AcceptedCommands = %v — missing 0x%02X", list, want)
 		}
 	}
 }
@@ -271,9 +271,9 @@ func TestGenDiag_DataModelTest(t *testing.T) {
 	if fm, _ := g.MatterRead(0xFFFC); fm != uint32(1) {
 		t.Errorf("FeatureMap = %v, want DMTEST (1)", fm)
 	}
-	if !slices.Contains(g.MatterAcceptedCommands(), 0x03) || !slices.Contains(g.MatterGeneratedCommands(), 0x04) {
+	if !slices.Contains(g.MatterDescribe().AcceptedCommands, 0x03) || !slices.Contains(g.MatterDescribe().GeneratedCommands, 0x04) {
 		t.Errorf("command lists %v / %v lack PayloadTestRequest / PayloadTestResponse",
-			g.MatterAcceptedCommands(), g.MatterGeneratedCommands())
+			g.MatterDescribe().AcceptedCommands, g.MatterDescribe().GeneratedCommands)
 	}
 	key := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
 	req := func(count uint64) map[uint8]any { return map[uint8]any{0: key, 1: uint64(0x5A), 2: count} }
@@ -315,16 +315,16 @@ func TestGenDiag_DataModelTest(t *testing.T) {
 }
 
 // TestGenDiag_MatterEventsContainsBootReason asserts that
-// MatterEvents() returns event-id 0x0003 (BootReason), satisfying the
+// The description's Events() returns event-id 0x0003 (BootReason), satisfying the
 // MatterClusterEventLister contract for the EventList attribute.
 func TestGenDiag_MatterEventsContainsBootReason(t *testing.T) {
 	t.Parallel()
 	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	events := g.MatterEvents()
+	events := g.MatterDescribe().Events
 	if slices.Contains(events, 0x0003) {
 		return
 	}
-	t.Fatalf("MatterEvents() = %v — missing BootReason (0x0003)", events)
+	t.Fatalf("description Events = %v — missing BootReason (0x0003)", events)
 }
 
 // TestGenDiag_EmitBootReason_FiresEvent asserts that EmitBootReason
@@ -442,28 +442,28 @@ func TestGenDiag_SetPersistedCountersBumpsDataVersion(t *testing.T) {
 func TestGenDiag_MatterReportable(t *testing.T) {
 	t.Parallel()
 	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	list := g.MatterReportable()
+	list := g.MatterDescribe().Reportable
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	// UpTime (0x0002) is always reportable.
 	if !have[0x0002] {
-		t.Errorf("MatterReportable() missing UpTime (0x0002)")
+		t.Errorf("description Reportable missing UpTime (0x0002)")
 	}
 }
 
 func TestGenDiag_MatterAttributes(t *testing.T) {
 	t.Parallel()
 	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	list := g.MatterAttributes()
+	list := g.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001, 0x0002, 0x0008} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X", want)
+			t.Errorf("description Attributes missing attr 0x%04X", want)
 		}
 	}
 }
@@ -471,21 +471,21 @@ func TestGenDiag_MatterAttributes(t *testing.T) {
 func TestGenDiag_MatterAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	list := g.MatterAcceptedCommands()
+	list := g.MatterDescribe().AcceptedCommands
 	if slices.Contains(list, 0x01) {
 		return
 	}
-	t.Fatalf("MatterAcceptedCommands() = %v — missing TimeSnapshot (0x01)", list)
+	t.Fatalf("description AcceptedCommands = %v — missing TimeSnapshot (0x01)", list)
 }
 
 func TestGenDiag_MatterGeneratedCommands(t *testing.T) {
 	t.Parallel()
 	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	list := g.MatterGeneratedCommands()
+	list := g.MatterDescribe().GeneratedCommands
 	if slices.Contains(list, 0x02) {
 		return
 	}
-	t.Fatalf("MatterGeneratedCommands() = %v — missing TimeSnapshotResponse (0x02)", list)
+	t.Fatalf("description GeneratedCommands = %v — missing TimeSnapshotResponse (0x02)", list)
 }
 
 func TestGenDiag_NetworkInterfacesHardwareAddressConstraint(t *testing.T) {

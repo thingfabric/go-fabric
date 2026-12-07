@@ -193,7 +193,7 @@ func TestOccupancyHoldTimeLimitsConstraints(t *testing.T) {
 func TestOccupancyAttributeList(t *testing.T) {
 	ids := func(o *sensing.Occupancy) []uint32 {
 		var out []uint32
-		for _, id := range o.MatterAttributes() {
+		for _, id := range o.MatterDescribe().Attributes {
 			if id < 0xF000 {
 				out = append(out, uint32(id))
 			}

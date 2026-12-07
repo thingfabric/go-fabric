@@ -65,7 +65,7 @@ func clusterCode(err error) (uint8, bool) {
 // TestClientAttributesList (:317-327): the mandatory attributes only.
 func TestClientAttributesList(t *testing.T) {
 	m, _, _ := newClient(t)
-	got := m.MatterAttributes()
+	got := m.MatterDescribe().Attributes
 	for _, id := range []datatype.AttributeID{tcldef.AttrMaxProvisioned, tcldef.AttrProvisionedEndpoints} {
 		if !slices.Contains(got, id) {
 			t.Fatalf("AttributeList %v lacks 0x%04X", got, id)
@@ -76,7 +76,7 @@ func TestClientAttributesList(t *testing.T) {
 // TestClientAcceptedCommands (:329-344).
 func TestClientAcceptedCommands(t *testing.T) {
 	m, _, _ := newClient(t)
-	got := slices.Sorted(slices.Values(m.MatterAcceptedCommands()))
+	got := slices.Sorted(slices.Values(m.MatterDescribe().AcceptedCommands))
 	want := []datatype.CommandID{tcldef.CmdProvisionEndpoint, tcldef.CmdFindEndpoint, tcldef.CmdRemoveEndpoint}
 	if !slices.Equal(got, want) {
 		t.Fatalf("AcceptedCommandList %v, want %v", got, want)

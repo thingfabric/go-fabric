@@ -33,8 +33,8 @@ import (
 // are read the same way, as a controller reads them.
 //
 // The same walk holds each server's attribute surface together (review II,
-// W3-clucore-13): every attribute it lists — MatterAttributes, or
-// MatterReportable where the dispatcher falls back to it — answers a read
+// W3-clucore-13): every attribute it lists — the description's Attributes, or
+// The description's Reportable where the dispatcher falls back to it — answers a read
 // the way the dispatcher reads it (endpoint/dispatcher.go readOne:
 // MatterReadFiltered first, then MatterRead), and every reportable
 // attribute is a listed one. A listed attribute without an answer reads
@@ -85,7 +85,7 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 	clusters := map[uint32]bool{}
 	unanswered := map[string]bool{}
 	for _, s := range all {
-		id := s.srv.MatterClusterID()
+		id := s.srv.MatterDescribe().ID
 		clusters[uint32(id)] = true
 		js := paritytest.ClusterSnapshot(t, id)
 		rev, ok := readUint(s.srv, cluster.AttrGlobalClusterRevision)
@@ -104,14 +104,11 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 		if extra := fm &^ defined; extra != 0 {
 			t.Errorf("%s: %s (0x%04X) FeatureMap 0x%X sets bits 0x%X matter.js does not define", s.where, js.Name, id, fm, extra)
 		}
-		reportable := s.srv.MatterReportable()
-		listed := reportable
-		if lister, ok := s.srv.(contract.ClusterAttributeLister); ok {
-			listed = lister.MatterAttributes()
-			for _, attr := range reportable {
-				if !slices.Contains(listed, attr) {
-					t.Errorf("%s: %s (0x%04X) reports attribute 0x%04X, which MatterAttributes does not list", s.where, js.Name, id, attr)
-				}
+		reportable := s.srv.MatterDescribe().Reportable
+		listed := s.srv.MatterDescribe().Attributes
+		for _, attr := range reportable {
+			if !slices.Contains(listed, attr) {
+				t.Errorf("%s: %s (0x%04X) reports attribute 0x%04X, which the description does not list", s.where, js.Name, id, attr)
 			}
 		}
 		for _, attr := range listed {

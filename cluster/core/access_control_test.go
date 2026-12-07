@@ -1172,17 +1172,17 @@ func TestAccessControl_MatterDataVersion(t *testing.T) {
 	_ = ac.MatterDataVersion()
 }
 
-// TestAccessControl_MatterReportable verifies ACL (0x0000) is in MatterReportable.
+// TestAccessControl_MatterReportable verifies ACL (0x0000) is in the description's Reportable.
 func TestAccessControl_MatterReportable(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	list := ac.MatterReportable()
+	list := ac.MatterDescribe().Reportable
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	if !have[0x0000] {
-		t.Errorf("MatterReportable() missing ACL (0x0000); list = %v", list)
+		t.Errorf("description Reportable missing ACL (0x0000); list = %v", list)
 	}
 }
 
@@ -1191,14 +1191,14 @@ func TestAccessControl_MatterReportable(t *testing.T) {
 func TestAccessControl_MatterAttributes(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	list := ac.MatterAttributes()
+	list := ac.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X; list = %v", want, list)
+			t.Errorf("description Attributes missing attr 0x%04X; list = %v", want, list)
 		}
 	}
 }

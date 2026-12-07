@@ -379,14 +379,9 @@ func (s *sliceSession) EndLogCollection(error) {}
 // Compile-time assertions: DiagnosticLogs satisfies MatterClusterServer,
 // the attribute-lister capability, and the command-lister capability.
 var (
-	_ contract.ClusterServer          = (*DiagnosticLogs)(nil)
-	_ contract.ClusterAttributeLister = (*DiagnosticLogs)(nil)
-	_ contract.ClusterCommandLister   = (*DiagnosticLogs)(nil)
-	_ contract.ClusterQuiescer        = (*DiagnosticLogs)(nil)
+	_ contract.ClusterServer   = (*DiagnosticLogs)(nil)
+	_ contract.ClusterQuiescer = (*DiagnosticLogs)(nil)
 )
-
-// MatterClusterID implements [contract.ClusterServer].
-func (d *DiagnosticLogs) MatterClusterID() datatype.ClusterID { return diaglogsClusterID }
 
 // MatterRead implements [contract.ClusterServer]. The cluster
 // has no readable attributes other than the global ones (DLC:166-179).
@@ -689,27 +684,20 @@ func decodeRetrieveLogsRequest(fields any) diaglogsdef.RetrieveLogsRequestReques
 	return diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEndUserSupport}
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-// Lists the command IDs the server handles via MatterInvoke.
-// Mirrors matter.js packages/model/src/standard/elements/
-// diagnostic-logs.element.ts accepted commands.
-func (d *DiagnosticLogs) MatterAcceptedCommands() []datatype.CommandID {
-	return diaglogsInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
-// RetrieveLogsResponse.
-func (d *DiagnosticLogs) MatterGeneratedCommands() []datatype.CommandID {
-	return diaglogsInst.MatterGeneratedCommands()
-}
-
-// MatterReportable returns no attributes — nothing on this cluster
-// changes outside command flow.
-func (d *DiagnosticLogs) MatterReportable() []datatype.AttributeID { return nil }
-
-// MatterAttributes lists every DiagnosticLogs (0x0032) attribute the
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Attributes lists every DiagnosticLogs (0x0032) attribute the
 // server implements via MatterRead. The cluster exposes no attributes
 // beyond the globals (FeatureMap + ClusterRevision); Apple Home's HAP
 // service rebuild is satisfied by an empty list here since globals are
 // always injected by the dispatcher.
-func (d *DiagnosticLogs) MatterAttributes() []datatype.AttributeID { return nil }
+//
+// The description's Reportable returns no attributes — nothing on this cluster
+// changes outside command flow.
+func (d *DiagnosticLogs) MatterDescribe() contract.ClusterDescription {
+	desc := diaglogsInst.MatterDescribe()
+	desc.ID = diaglogsClusterID
+	desc.Attributes = nil
+	desc.Reportable = nil
+	return desc
+}

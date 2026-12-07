@@ -77,14 +77,10 @@ type CommodityPriceServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*CommodityPriceServer)(nil)
-	_ contract.ClusterDataVersion            = (*CommodityPriceServer)(nil)
-	_ contract.ClusterAttributeLister        = (*CommodityPriceServer)(nil)
-	_ contract.ClusterCommandLister          = (*CommodityPriceServer)(nil)
-	_ contract.ClusterEventLister            = (*CommodityPriceServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*CommodityPriceServer)(nil)
-	_ contract.AttributeChangeNotifier       = (*CommodityPriceServer)(nil)
-	_ contract.EventReceiver                 = (*CommodityPriceServer)(nil)
+	_ contract.ClusterServer           = (*CommodityPriceServer)(nil)
+	_ contract.ClusterDataVersion      = (*CommodityPriceServer)(nil)
+	_ contract.AttributeChangeNotifier = (*CommodityPriceServer)(nil)
+	_ contract.EventReceiver           = (*CommodityPriceServer)(nil)
 )
 
 // NewCommodityPrice builds a CommodityPrice server. TariffUnit starts kWh,

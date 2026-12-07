@@ -293,23 +293,23 @@ func TestAdvertisedSurface(t *testing.T) {
 	t.Parallel()
 
 	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
-	if got := srv.MatterClusterID(); got != 0x0050 {
-		t.Errorf("MatterClusterID() = %#04x, want 0x0050", got)
+	if got := srv.MatterDescribe().ID; got != 0x0050 {
+		t.Errorf("description ID = %#04x, want 0x0050", got)
 	}
 	wantAttrs := []datatype.AttributeID{0x0000, 0x0001, 0x0002, 0x0003}
-	if got := srv.MatterAttributes(); !reflect.DeepEqual(got, wantAttrs) {
-		t.Errorf("MatterAttributes() = %#v, want %#v", got, wantAttrs)
+	if got := srv.MatterDescribe().Attributes; !reflect.DeepEqual(got, wantAttrs) {
+		t.Errorf("description Attributes = %#v, want %#v", got, wantAttrs)
 	}
-	if got := srv.MatterAcceptedCommands(); !reflect.DeepEqual(got, []datatype.CommandID{0x00}) {
-		t.Errorf("MatterAcceptedCommands() = %#v, want [0x00]", got)
+	if got := srv.MatterDescribe().AcceptedCommands; !reflect.DeepEqual(got, []datatype.CommandID{0x00}) {
+		t.Errorf("description AcceptedCommands = %#v, want [0x00]", got)
 	}
-	if got := srv.MatterGeneratedCommands(); got != nil {
-		t.Errorf("MatterGeneratedCommands() = %#v, want nil — ChangeToMode responds with a status", got)
+	if got := srv.MatterDescribe().GeneratedCommands; got != nil {
+		t.Errorf("description GeneratedCommands = %#v, want nil — ChangeToMode responds with a status", got)
 	}
 	// Only CurrentMode carries quality N; the other three are quality F
 	// and never report.
-	if got := srv.MatterReportable(); !reflect.DeepEqual(got, []datatype.AttributeID{msdef.AttrCurrentMode}) {
-		t.Errorf("MatterReportable() = %#v, want [CurrentMode]", got)
+	if got := srv.MatterDescribe().Reportable; !reflect.DeepEqual(got, []datatype.AttributeID{msdef.AttrCurrentMode}) {
+		t.Errorf("description Reportable = %#v, want [CurrentMode]", got)
 	}
 }
 
@@ -527,7 +527,7 @@ func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 	t.Parallel()
 
 	srv := modeselect.NewServer(modeselect.Config{})
-	for _, attrID := range srv.MatterAttributes() {
+	for _, attrID := range srv.MatterDescribe().Attributes {
 		got, ok := srv.MatterRead(attrID)
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=false, want a null value", attrID)

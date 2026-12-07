@@ -25,7 +25,7 @@ import (
 func mountedServer(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.ClusterID) contract.ClusterServer {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv != nil && srv.MatterClusterID() == clusterID {
+		if srv != nil && srv.MatterDescribe().ID == clusterID {
 			return srv
 		}
 	}

@@ -173,7 +173,7 @@ type CommandInvokePrivilegeProvider interface {
 // TimedCommandProvider is the optional [Dispatcher] capability
 // [HandleInvokeRequest] consults for whether a concrete command needs a
 // timed interaction: the dispatcher asks the cluster server it resolves
-// (contract.TimedCommander, answered from a generated definition's model)
+// (contract.ClusterDescription, answered from a generated definition's model)
 // and falls back to schema.IsTimedInvoke for a hand-written server or a
 // path it does not resolve. A dispatcher without it is answered by
 // schema.IsTimedInvoke alone. Mirrors matter.js

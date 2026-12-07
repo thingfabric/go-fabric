@@ -2335,7 +2335,7 @@ func (b *Bridge) subscriptionManagerLocked() *subscription.Manager {
 // hook. On a value push
 // from the CCU the notifier fires, the bridge marks every
 // (endpoint, cluster, attribute) path advertised by the cluster
-// server's MatterReportable() set dirty, and the manager's next tick
+// server's the description's Reportable() set dirty, and the manager's next tick
 // ships a fresh ReportData via [Bridge.reportSubscription]. Without
 // this hop the Subscribe pipeline emits only empty heartbeats and
 // Apple Home flags bridged sensors as "not responding" once the
@@ -2409,7 +2409,7 @@ func (b *Bridge) wireMeasurementListeners(mgr *subscription.Manager, topology *e
 				b.wireMeasurementNotifier(set, mgr, ep, notifier, pathSet)
 			}
 			if srv, isSrv := notifier.(contract.ClusterServer); isSrv {
-				primaryCluster = srv.MatterClusterID()
+				primaryCluster = srv.MatterDescribe().ID
 			}
 		}
 
@@ -2427,7 +2427,7 @@ func (b *Bridge) wireMeasurementListeners(mgr *subscription.Manager, topology *e
 		// source's notifier itself, or serves the source's own cluster, is
 		// subscribed once, above.
 		for _, srv := range endpointpkg.ClusterServers(ep) {
-			if srv == nil || srv.MatterClusterID() == primaryCluster {
+			if srv == nil || srv.MatterDescribe().ID == primaryCluster {
 				continue
 			}
 			subNotifier, isNotifier := srv.(contract.ChangeNotifier)
@@ -2631,15 +2631,15 @@ func (b *Bridge) wireRootNotifiers(set *listenerSet, mgr *subscription.Manager, 
 		if !ok {
 			continue
 		}
-		paths := make([]im.ConcreteAttributePath, 0, len(srv.MatterReportable()))
-		for _, attr := range srv.MatterReportable() {
+		paths := make([]im.ConcreteAttributePath, 0, len(srv.MatterDescribe().Reportable))
+		for _, attr := range srv.MatterDescribe().Reportable {
 			paths = append(paths, im.ConcreteAttributePath{
-				Endpoint: root.ID, Cluster: srv.MatterClusterID(), Attribute: attr,
+				Endpoint: root.ID, Cluster: srv.MatterDescribe().ID, Attribute: attr,
 				HasEndpoint: true, HasCluster: true, HasAttribute: true,
 			})
 		}
-		clusterID := srv.MatterClusterID()
-		attrs := srv.MatterReportable()
+		clusterID := srv.MatterDescribe().ID
+		attrs := srv.MatterDescribe().Reportable
 		set.add(notifier.OnMatterValueChanged(func() {
 			// A command running against the cluster advances the
 			// version once when it ends (invokeCommitTable).
@@ -2707,7 +2707,7 @@ func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Mana
 			if _, wired := srv.(contract.ChangeNotifier); wired && ep.IsRoot() {
 				continue
 			}
-			clusterID := srv.MatterClusterID()
+			clusterID := srv.MatterDescribe().ID
 			r, reports := srv.(contract.AttributeReportNotifier)
 			if !reports {
 				set.add(notifier.OnAttributeChange(func(change contract.Change) {
@@ -3238,7 +3238,7 @@ func (b *Bridge) dropParkedQuietPaths() {
 // read is the path's current value; false when no server answers it.
 func (qp *quietPath) read() (attributeReading, bool) {
 	for _, srv := range endpointpkg.ClusterServers(qp.ep) {
-		if srv == nil || srv.MatterClusterID() != qp.path.Cluster {
+		if srv == nil || srv.MatterDescribe().ID != qp.path.Cluster {
 			continue
 		}
 		v, ok := srv.MatterRead(qp.path.Attribute)
@@ -3334,7 +3334,7 @@ func comparableValue(x any) bool {
 // whose cluster is owned by the notifier. A source typically also
 // implements [contract.ClusterServer] (e.g. *switchdev.Switch
 // is both the endpoint source and the OnOff cluster server), in which
-// case its `MatterClusterID()` identifies the cluster whose attributes
+// case its `the description's ID()` identifies the cluster whose attributes
 // it can actually change. Paths on other clusters of the same
 // endpoint (Identify, Descriptor, BridgedDeviceBasicInformation, …)
 // are skipped because the notifier-fire signals a value change on the
@@ -3356,7 +3356,7 @@ func filterPathsByNotifierCluster(notifier contract.ChangeNotifier, paths []im.C
 	if !ok {
 		return append([]im.ConcreteAttributePath(nil), paths...)
 	}
-	clusterID := srv.MatterClusterID()
+	clusterID := srv.MatterDescribe().ID
 	out := make([]im.ConcreteAttributePath, 0, 1)
 	for _, p := range paths {
 		if p.Cluster == clusterID {
@@ -3519,7 +3519,7 @@ func (e *booleanStateEvents) read() (value, ok bool) {
 		if s, projected := srv.(*measurement.BooleanStateServer); projected {
 			return s.ObservedStateValue()
 		}
-		if srv.MatterClusterID() == booleanstate.ClusterID {
+		if srv.MatterDescribe().ID == booleanstate.ClusterID {
 			v, ok := srv.MatterRead(0x0000)
 			bv, isBool := v.(bool)
 			return bv, ok && isBool
@@ -3572,7 +3572,7 @@ type occupancyEvents struct {
 // list OccupancyChanged.
 func newOccupancyEvents(b *Bridge, ep *endpointpkg.Endpoint, pathSet []im.ConcreteAttributePath) *occupancyEvents {
 	srv := projectedOccupancy(ep)
-	if srv == nil || !slices.Contains(srv.MatterEvents(), occdef.EventOccupancyChanged) {
+	if srv == nil || !slices.Contains(srv.MatterDescribe().Events, occdef.EventOccupancyChanged) {
 		return nil
 	}
 	for _, p := range pathSet {
@@ -3656,7 +3656,7 @@ type electricalEnergyEvents struct {
 // the server, one change emits one event.
 func newElectricalEnergyEvents(b *Bridge, ep *endpointpkg.Endpoint, notifier contract.ChangeNotifier) *electricalEnergyEvents {
 	srv, ok := notifier.(*measurement.ElectricalEnergyServer)
-	if !ok || !slices.Contains(srv.MatterEvents(), eemdef.EventCumulativeEnergyMeasured) {
+	if !ok || !slices.Contains(srv.MatterDescribe().Events, eemdef.EventCumulativeEnergyMeasured) {
 		return nil
 	}
 	e := &electricalEnergyEvents{b: b, ep: ep}
@@ -3791,7 +3791,7 @@ func (v *pathValues) read() map[im.ConcreteAttributePath]attributeReading {
 	servers := map[datatype.ClusterID]contract.ClusterServer{}
 	for _, srv := range endpointpkg.ClusterServers(v.ep) {
 		if srv != nil {
-			servers[srv.MatterClusterID()] = srv
+			servers[srv.MatterDescribe().ID] = srv
 		}
 	}
 	out := make(map[im.ConcreteAttributePath]attributeReading, len(v.paths))

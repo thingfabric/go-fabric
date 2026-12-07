@@ -15,6 +15,7 @@ import (
 	keypaddef "thingfabric.dev/go-fabric/cluster/spec/keypadinput"
 	lowpowerdef "thingfabric.dev/go-fabric/cluster/spec/lowpower"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -177,12 +178,12 @@ func TestAccountLogin(t *testing.T) {
 		t.Errorf("logins %+v, logouts %d", port.logins, port.outs)
 	}
 	for _, cmd := range []datatype.CommandID{logindef.CmdGetSetupPin, logindef.CmdLogin, logindef.CmdLogout} {
-		if !srv.IsTimedCommand(cmd) {
+		if !slices.Contains(srv.MatterDescribe().TimedCommands, cmd) {
 			t.Errorf("command 0x%02X is not timed", cmd)
 		}
 	}
-	if srv.MinInvokePrivilege(logindef.CmdGetSetupPin) != 5 || srv.MinInvokePrivilege(logindef.CmdLogout) != 3 {
-		t.Errorf("privileges %d %d", srv.MinInvokePrivilege(logindef.CmdGetSetupPin), srv.MinInvokePrivilege(logindef.CmdLogout))
+	if max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().InvokePrivilege[logindef.CmdGetSetupPin]) != 5 || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().InvokePrivilege[logindef.CmdLogout]) != 3 {
+		t.Errorf("privileges %d %d", max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().InvokePrivilege[logindef.CmdGetSetupPin]), max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().InvokePrivilege[logindef.CmdLogout]))
 	}
 	ev := &emitted{}
 	srv.SetMatterEventEmitter(ev)

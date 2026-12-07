@@ -170,7 +170,7 @@ func TestWindowCoveringModeWriteRejectsANonNumericValue(t *testing.T) {
 	}
 }
 
-// TestWindowCoveringReadsEveryAdvertisedAttribute walks MatterAttributes
+// TestWindowCoveringReadsEveryAdvertisedAttribute walks the description's Attributes
 // and requires MatterRead to answer each one. A server that lists an
 // attribute it cannot read answers UnsupportedAttribute on a wildcard
 // read, which Apple Home and chip-tool both treat as a conformance
@@ -178,7 +178,7 @@ func TestWindowCoveringModeWriteRejectsANonNumericValue(t *testing.T) {
 func TestWindowCoveringReadsEveryAdvertisedAttribute(t *testing.T) {
 	t.Parallel()
 	srv := newLiftServer()
-	for _, attrID := range srv.MatterAttributes() {
+	for _, attrID := range srv.MatterDescribe().Attributes {
 		if _, ok := srv.MatterRead(attrID); !ok {
 			t.Errorf("MatterRead(0x%04X): ok = false, but the attribute is advertised", attrID)
 		}

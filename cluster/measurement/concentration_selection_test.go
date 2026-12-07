@@ -97,8 +97,8 @@ func TestConcentrationSelectionReadings(t *testing.T) {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", tc.id, v, ok, tc.want)
 		}
 	}
-	if got := s.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0x0000, concPeak, concAverage, concLevelValue}) {
-		t.Errorf("MatterReportable = %v, want MeasuredValue, Peak, Average, LevelValue", got)
+	if got := s.MatterDescribe().Reportable; !slices.Equal(got, []datatype.AttributeID{0x0000, concPeak, concAverage, concLevelValue}) {
+		t.Errorf("description Reportable = %v, want MeasuredValue, Peak, Average, LevelValue", got)
 	}
 
 	// Medium and Critical need their features; an out-of-enum level reads
@@ -145,7 +145,7 @@ func TestConcentrationSelectionWithoutReadings(t *testing.T) {
 		if _, ok := s.MatterRead(datatype.AttributeID(id)); ok {
 			t.Errorf("attribute 0x%04X served without AverageMeasurement", id)
 		}
-		if slices.Contains(s.MatterAttributes(), datatype.AttributeID(id)) {
+		if slices.Contains(s.MatterDescribe().Attributes, datatype.AttributeID(id)) {
 			t.Errorf("attribute 0x%04X listed without AverageMeasurement", id)
 		}
 	}

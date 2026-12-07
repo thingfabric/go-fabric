@@ -118,11 +118,8 @@ func TestSelfHeldDefaults(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var got []datatype.CommandID // a server without a lister accepts no command
-			if l, ok := srv.(contract.ClusterCommandLister); ok {
-				got = l.MatterAcceptedCommands()
-			}
-			for _, id := range inst.MatterAcceptedCommands() {
+			got := srv.MatterDescribe().AcceptedCommands
+			for _, id := range inst.MatterDescribe().AcceptedCommands {
 				if !slices.Contains(got, id) {
 					t.Errorf("AcceptedCommandList %v lacks command 0x%02X the selection 0x%X accepts", got, id, features)
 				}

@@ -329,18 +329,6 @@ func (a *AdministratorCommissioning) SetIsFailSafeArmed(fn func() bool) {
 	a.mu.Unlock()
 }
 
-// MatterClusterID identifies the cluster.
-func (a *AdministratorCommissioning) MatterClusterID() datatype.ClusterID {
-	return matterClusterAdminCommissioning
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// every command carries access "A T" (Administer) in the definition;
-// any other id answers Operate.
-func (a *AdministratorCommissioning) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return a.instance().MinInvokePrivilege(cmdID)
-}
-
 // MatterRead resolves attribute reads.
 func (a *AdministratorCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	a.mu.RLock()
@@ -523,24 +511,6 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 	default:
 		return nil, fmt.Errorf("%w: 0x%02X", errAdmCommUnsupportedCommand, cmdID)
 	}
-}
-
-// MatterReportable lists the attributes that emit Matter reports.
-// WindowStatus changes whenever a commissioning window opens / closes;
-// AdminFabricIndex + AdminVendorId track the active commissioner.
-func (a *AdministratorCommissioning) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{
-		matterAttrAdmCommWindowStatus,
-		matterAttrAdmCommAdminFabric,
-		matterAttrAdmCommAdminVendorID,
-	}
-}
-
-// MatterAttributes lists the AdministratorCommissioning (0x003C)
-// attributes, all mandatory: WindowStatus, AdminFabricIndex,
-// AdminVendorId. The globals are the dispatcher's.
-func (a *AdministratorCommissioning) MatterAttributes() []datatype.AttributeID {
-	return a.instance().MatterAttributes()
 }
 
 // openBasicWindow is OpenBasicCommissioningWindow (BC), MatterInvoke's
@@ -763,26 +733,27 @@ const (
 	pakeVerifierBytes        = 97     // spec §3.10.5 — fixed length
 )
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// OpenCommissioningWindow and RevokeCommissioning, and
-// OpenBasicCommissioningWindow (0x01, conformance BC) when the Basic
-// feature is selected; without it the command answers UnsupportedCommand.
-func (a *AdministratorCommissioning) MatterAcceptedCommands() []datatype.CommandID {
-	return a.instance().MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
-// none — every command answers with a status.
-func (a *AdministratorCommissioning) MatterGeneratedCommands() []datatype.CommandID {
-	return a.instance().MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID identifies the cluster.
+//
+// The description's Reportable lists the attributes that emit Matter reports.
+// WindowStatus changes whenever a commissioning window opens / closes;
+// AdminFabricIndex + AdminVendorId track the active commissioner.
+func (a *AdministratorCommissioning) MatterDescribe() contract.ClusterDescription {
+	d := a.instance().MatterDescribe()
+	d.ID = matterClusterAdminCommissioning
+	d.Reportable = []datatype.AttributeID{
+		matterAttrAdmCommWindowStatus,
+		matterAttrAdmCommAdminFabric,
+		matterAttrAdmCommAdminVendorID,
+	}
+	return d
 }
 
 // Compile-time assertions: [AdministratorCommissioning] satisfies the
 // bridge's cluster-server contract, the attribute-lister capability,
 // and the command-lister capability.
 var (
-	_ contract.ClusterServer                 = (*AdministratorCommissioning)(nil)
-	_ contract.ClusterAttributeLister        = (*AdministratorCommissioning)(nil)
-	_ contract.ClusterCommandLister          = (*AdministratorCommissioning)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*AdministratorCommissioning)(nil)
+	_ contract.ClusterServer = (*AdministratorCommissioning)(nil)
 )

@@ -168,17 +168,13 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterEventLister             = (*Server)(nil)
-	_ contract.EventReceiver                  = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ specserver.AttributeSetter              = (*Server)(nil)
-	_ specserver.CommandRegistrar             = (*Server)(nil)
-	_ specserver.EventEmitting                = (*Server)(nil)
-	_ specserver.BeforeWriteSetter            = (*Server)(nil)
+	_ contract.ClusterServer       = (*Server)(nil)
+	_ contract.ClusterDataVersion  = (*Server)(nil)
+	_ contract.EventReceiver       = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
 // NewServer validates cfg against the cluster's conformance and returns
@@ -250,34 +246,8 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 	return &s.embedded
 }
 
-// MatterClusterID returns 0x0200.
-func (*Server) MatterClusterID() datatype.ClusterID { return pumpdef.ClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister], in id
-// order.
-func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterReportable lists the served attributes that move: everything
-// but the fixed limits (0x0000-0x000C).
-func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]; the
-// cluster has no commands.
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MatterEvents implements [contract.ClusterEventLister]: the declared
-// events, in id order.
-func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterInvoke rejects every command: the cluster defines none.
 func (*Server) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
@@ -354,7 +324,7 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 		return nullableUint32(st.LifetimeEnergyConsumed, maxUint32), true
 	case pumpdef.AttrOperationMode:
 		return s.admit(attrID, uint8(st.OperationMode)), true
-	default: // AttrControlMode, the last one MatterAttributes can list
+	default: // AttrControlMode, the last one description Attributes can list
 		return s.admit(attrID, uint8(st.ControlMode)), true
 	}
 }
@@ -539,11 +509,13 @@ func counter(v any) *uint32 {
 	return &c
 }
 
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// every writable attribute of the cluster is "RW VM", written with
-// Manage.
-func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0200.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = pumpdef.ClusterID
+	return d
 }
 
 // SupportsOperationMode reports whether the configuration offers m:

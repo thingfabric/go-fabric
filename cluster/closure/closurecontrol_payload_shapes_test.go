@@ -47,8 +47,8 @@ func TestClosureControlAdvertisesItsClusterIDAndFeatureMap(t *testing.T) {
 	t.Parallel()
 	srv := closure.NewControlServer((&recordingHandlers{}).config())
 
-	if got := srv.MatterClusterID(); got != closuredef.ClusterID {
-		t.Errorf("MatterClusterID = 0x%04X, want 0x%04X", got, closuredef.ClusterID)
+	if got := srv.MatterDescribe().ID; got != closuredef.ClusterID {
+		t.Errorf("description ID = 0x%04X, want 0x%04X", got, closuredef.ClusterID)
 	}
 	if got := srv.FeatureMap(); got != closure.PositioningVentilationFeatureMap {
 		t.Errorf("FeatureMap = 0x%X, want 0x%X", got, closure.PositioningVentilationFeatureMap)
