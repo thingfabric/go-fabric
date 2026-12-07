@@ -37,7 +37,7 @@ func main() {
 
 func run(ctx context.Context) error {
 	// The zero Network listens on :5540 and advertises over DNS-SD: a nil
-	// Config.Advertiser is the node's own mDNS responder, which answers
+	// Network.MDNS is the node's own mDNS responder, which answers
 	// every commissioner's discriminator browse.
 	n, err := newNode(ctx, "quickstart-device.db", node.Network{})
 	if err != nil {
@@ -76,7 +76,7 @@ func newNode(ctx context.Context, path string, network node.Network) (*node.Node
 			VendorName: "quickstart", ProductName: "quickstart-device",
 			NodeLabel: "Quickstart bridge", SerialNumber: "QUICKSTART-0001",
 		},
-		Store: node.Store{Path: path},
+		Store: node.StorePath{Path: path},
 	})
 	if err != nil {
 		return nil, err

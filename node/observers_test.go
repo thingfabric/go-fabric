@@ -63,7 +63,7 @@ func TestObserversOnCommissioning(t *testing.T) {
 	t.Parallel()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 
 	var (
 		mu     sync.Mutex
@@ -126,7 +126,7 @@ func TestObserverOnFabricRemoved(t *testing.T) {
 	t.Parallel()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 
 	var ref atomic.Pointer[node.Node]
 	type seen struct {
@@ -189,7 +189,7 @@ func TestObserverOnWindowTransition(t *testing.T) {
 	t.Parallel()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 
 	type seen struct {
 		snap   node.WindowSnapshot

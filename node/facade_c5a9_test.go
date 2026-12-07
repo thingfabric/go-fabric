@@ -25,7 +25,7 @@ import (
 var (
 	_ node.Sealer  = (*store.AESGCMSealer)(nil)
 	_ store.Sealer = node.Sealer(nil)
-	_              = node.Store{Sealer: node.Sealer(nil)}
+	_              = node.StoreDB{Sealer: node.Sealer(nil)}
 )
 
 // TestOpenOwnWindowRefusesNegativeTimeout (review II, R4-api-4752): a

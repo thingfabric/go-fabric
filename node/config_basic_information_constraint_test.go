@@ -35,7 +35,7 @@ func TestValidateRefusesBasicInformationBeyondItsConstraint(t *testing.T) {
 		t.Run(a.Name, func(t *testing.T) {
 			t.Parallel()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Path: t.TempDir() + "/n.db"}
+			cfg.Store = node.StorePath{Path: t.TempDir() + "/n.db"}
 			set(&cfg.BasicInformation, strings.Repeat("x", limit))
 			if a.ID == basicdef.AttrNodeLabel || a.ID == basicdef.AttrProductName {
 				cfg.ProductDescription.Name = "short" // the advertised name has its own bound

@@ -52,8 +52,8 @@
 // it) and removes a fabric without a commissioner through
 // [Node.RemoveFabric] (issue #87).
 //
-// Left to the configuration on purpose: a nil Config.Advertiser is the
-// node's own Zeroconf with the subtype responder (Network.MDNS.Off
+// Left to the configuration on purpose: a nil Network.MDNS is the
+// node's own Zeroconf with the subtype responder (MDNSOff
 // publishes nothing), a nil Config.OTA mounts no OTA requestor, a nil
 // Config.OTAProvider no OTA provider, a nil Config.CommissionerControl no
 // CommissionerControl server. Left to the host:

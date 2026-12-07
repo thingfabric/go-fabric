@@ -57,7 +57,7 @@ func sceneStatus(r im.InvokeResult) im.StatusCode {
 func lightNode(t *testing.T, st *refusingKeys) (n *node.Node, ep datatype.EndpointNumber) {
 	t.Helper()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n = newNode(t, cfg)
 	if err := n.Aggregator().Add(t.Context(), light(t, "lamp", nil)); err != nil {
 		t.Fatal(err)

@@ -109,7 +109,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	n, err := node.New(context.Background(), node.Config{
-		Network:       node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNS{Off: true}},
+		Network:       node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}},
 		Commissioning: node.Commissioning{Passcode: 20202021, Discriminator: 3840, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{
 			VendorID: 0xFFF1, ProductID: 0x8001,
@@ -118,7 +118,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 			VendorName: "go-fabric test", ProductName: "device test", NodeLabel: "device test", SerialNumber: "DEVICE-TEST-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:  node.Store{DB: db},
+		Store:  node.StoreDB{DB: db},
 		Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

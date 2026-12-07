@@ -34,7 +34,7 @@ func TestStoredNodeLabelParityMatterJS(t *testing.T) {
 			t.Fatal(err)
 		}
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 		n := newNode(t, cfg)
 		bi := n.Root().BasicInformation
 		if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != strings.Repeat("日", 10) {
@@ -66,7 +66,7 @@ func TestStoredOverlongUserLabelStartsShortened(t *testing.T) {
 		}
 	}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, err := node.New(ctx, cfg)
 	if err != nil {
 		t.Fatalf("New with a stored 18-byte UserLabel: %v", err)

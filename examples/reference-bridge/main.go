@@ -22,8 +22,8 @@
 // rules need a host port (fleet*.go), the out-of-band test controls
 // (control.go), the OTA applier (ota.go) and the operator's banner. The
 // node opens its SQLite file (node.Store.Path), builds its DNS-SD
-// advertiser (a nil node.Config.Advertiser, shaped by Network.MDNS),
-// loads a vendor attestation chain (node.Attestation.Files) and runs the
+// advertiser (shaped by Network.MDNS),
+// loads a vendor attestation chain (node.AttestationFromFiles) and runs the
 // health probe (node.Config.Health); it names none of mdns, secure/* or
 // bridge for them, and it lists its endpoints through the facade too
 // (Node.Topology for the banner's count of bridged devices, Node.Endpoints
@@ -352,8 +352,8 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		// assembles before it opens its listener, and no other public
 		// path installs a topology), on a loopback port the system
 		// assigns.
-		cfg.Store = node.Store{DB: dump.db}
-		cfg.Network.MDNS = node.MDNS{Off: true}
+		cfg.Store = node.StoreDB{DB: dump.db}
+		cfg.Network.MDNS = node.MDNSOff{}
 		cfg.Network.Listen, cfg.Network.PreferIPv4 = "127.0.0.1:0", true
 	}
 	if f.otaProvider {
@@ -558,7 +558,7 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 		},
 		// The node opens the SQLite file and applies both schemas
 		// (persist.go has the daemon's own settings).
-		Store: node.Store{Path: f.dbPath},
+		Store: node.StorePath{Path: f.dbPath},
 		// The OTA Software Update Requestor (ADR 0019) on the root, with
 		// the daemon's applier (ota.go) and --ota-harness's settings.
 		OTA: otaConfig(applier),
@@ -614,7 +614,10 @@ func commissioningFlow(v uint) node.CommissioningFlow {
 // --advertise=false, the OS host name as SRV target under
 // --mdns-os-hostname.
 func mdnsConfig(f flags) node.MDNS {
-	m := node.MDNS{Off: !f.advertise}
+	if !f.advertise {
+		return node.MDNSOff{}
+	}
+	var m node.MDNSResponder
 	if f.osHostName {
 		if h, err := os.Hostname(); err == nil && h != "" {
 			m.HostName = strings.TrimSuffix(h, ".local")

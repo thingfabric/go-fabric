@@ -46,7 +46,7 @@ func TestTreeHoldingOneKeyTwiceIsRefused(t *testing.T) {
 			t.Run(fmt.Sprint(in.name, "/started=", started), func(t *testing.T) {
 				ctx := t.Context()
 				cfg := minimalConfig(nil)
-				cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+				cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 				n := newNode(t, cfg)
 				agg := n.Aggregator()
 				x := bridgedWithParts(t, "x", "xp")
@@ -95,7 +95,7 @@ func TestBatchTakeGrowingOneKeyTwiceIsUndone(t *testing.T) {
 		t.Run(fmt.Sprint("started=", started), func(t *testing.T) {
 			ctx := t.Context()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 			n := newNode(t, cfg)
 			agg := n.Aggregator()
 			if started {
@@ -140,7 +140,7 @@ func TestBatchTakeGrowingOneKeyTwiceIsUndone(t *testing.T) {
 	t.Run("Replace", func(t *testing.T) {
 		ctx := t.Context()
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		n := newNode(t, cfg)
 		agg := n.Aggregator()
 		if err := agg.Add(ctx, bridgedWithParts(t, "x", "xp")); err != nil {

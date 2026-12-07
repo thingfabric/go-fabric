@@ -101,7 +101,7 @@ func startNode(t *testing.T, adv mdns.Advertiser, listen string) (*node.Node, *n
 	d := site.AddDevice(fabrictest.Topology{Configure: func(c *node.Config) {
 		c.Network = node.Network{Listen: listen, PreferIPv4: listen == "127.0.0.1:0"}
 		if adv != nil {
-			c.Advertiser = adv
+			c.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 		}
 		c.Commissioning.Passcode = nodePasscode
 		c.BasicInformation = node.BasicInformation{

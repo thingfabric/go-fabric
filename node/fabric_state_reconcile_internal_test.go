@@ -76,7 +76,7 @@ func TestReconcileCatchesARemovalBeforeThePublish(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	n := newMDNSTestNode(t, cfg)
 	fi, err := n.st.AddFabric(ctx, store.FabricRecord{FabricID: 0x0D03, NodeID: 0x0D04, VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{3}})
 	if err != nil {
@@ -121,7 +121,7 @@ func TestRemovalReachesTheServedTopologyAfterARefusedSnapshot(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.DeviceTypeValidation = endpoint.DeviceTypeValidationOff
 	newPlug := func() *joiningOnOff {
 		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})

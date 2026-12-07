@@ -95,7 +95,7 @@ func advertisedDeviceType(t *testing.T, adv *mdns.Noop) uint64 {
 func startAdvertising(t *testing.T, cfg node.Config, devices ...node.Endpoint) (*node.Node, *mdns.Noop) {
 	t.Helper()
 	adv := mdns.NewNoop()
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n := newNode(t, cfg)
 	for _, d := range devices {
 		if err := n.Aggregator().Add(context.Background(), d); err != nil {

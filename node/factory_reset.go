@@ -105,9 +105,9 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 // file whose credential store is a host override get the scrub on their
 // own (TestFactoryResetLeavesNoEndpointRecordResidue).
 func (n *Node) eraseStores(ctx context.Context) error {
-	st, endpoints, db := n.st, n.cfg.Store.Endpoints, n.cfg.Store.DB
-	if n.ownedDB == nil && n.cfg.Store.Path != "" && (n.builtCredentials || n.builtEndpoints) {
-		reopened, err := openStorePath(n.cfg.Store.Path)
+	st, endpoints, db := n.st, n.store.Endpoints, n.store.DB
+	if n.ownedDB == nil && n.store.Path != "" && (n.builtCredentials || n.builtEndpoints) {
+		reopened, err := openStorePath(n.store.Path)
 		if err != nil {
 			return fmt.Errorf("node: factory reset: %w", err)
 		}

@@ -31,7 +31,7 @@ gate for these paths.
 `node.New` starts no goroutine of its own (only the opt-in client stack
 opens its socket there): a node built and dropped leaks nothing it began.
 Call `Stop` on every node `New` returned all the same, even one you never
-started — it closes the store file `Store.Path` opened.
+started — it closes the store file a `StorePath` opened.
 
 Every cadence in the table runs on one clock: `node.Config.Clock`
 (`bridge.Config.Clock` for a host that builds the bridge itself), a

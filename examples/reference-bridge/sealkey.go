@@ -62,7 +62,16 @@ func applySealKey(cfg *node.Config, f flags, dump *dumpEnv) error {
 	if err != nil {
 		return err
 	}
-	cfg.Store.Sealer = s
+	switch st := cfg.Store.(type) {
+	case node.StorePath:
+		st.Sealer = s
+		cfg.Store = st
+	case node.StoreDB:
+		st.Sealer = s
+		cfg.Store = st
+	default:
+		return fmt.Errorf("--seal-key seals the store on --db; the store is %T", cfg.Store)
+	}
 	return nil
 }
 

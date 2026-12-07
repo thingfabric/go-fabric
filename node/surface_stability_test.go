@@ -89,7 +89,7 @@ func startRun(t *testing.T, db *sql.DB, p surface.Policies, configure func(*node
 	ctx := context.Background()
 	counter := &countingStore{Port: store.New(db)}
 	cfg := minimalConfig(db)
-	cfg.Store.Credentials = counter
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counter })
 	cfg.Surface = p
 	if configure != nil {
 		configure(&cfg)
@@ -316,7 +316,7 @@ func TestSurfaceRootChangeRaisesTheRootAlone(t *testing.T) {
 	startRun(t, db, surface.Policies{}, nil, light(t, "light", nil)).stop(t)
 	p := surface.Policies{Extensions: surface.NewExtensions(timeSyncRow)}
 	run := startRun(t, db, p, func(c *node.Config) {
-		c.TimeSynchronization.Config = &node.TimeSynchronizationConfig{Features: timeSyncFeatures}
+		c.TimeSynchronization = node.TimeSynchronizationFeatures{Features: timeSyncFeatures}
 	}, light(t, "light", &p))
 	if got := rootVersion(t, run.n); got != 2 {
 		t.Errorf("root ConfigurationVersion %d, want 2", got)
@@ -356,7 +356,8 @@ func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 	ctx := context.Background()
 	counter := &countingStore{Port: store.New(db)}
 	cfg := minimalConfig(db)
-	cfg.Store.Credentials, cfg.Surface = counter, low
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counter })
+	cfg.Surface = low
 	n := newNode(t, cfg)
 	if err := n.Aggregator().Add(ctx, light(t, "light", &low)); err != nil {
 		t.Fatal(err)

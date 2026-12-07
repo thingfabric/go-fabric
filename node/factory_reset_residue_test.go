@@ -37,9 +37,9 @@ func TestFactoryResetLeavesNoEndpointRecordResidue(t *testing.T) {
 				ctx := t.Context()
 				dir := t.TempDir()
 				cfg := minimalConfig(nil)
-				cfg.Store = node.Store{Path: filepath.Join(dir, "node.db")}
+				cfg.Store = node.StorePath{Path: filepath.Join(dir, "node.db")}
 				if creds.override {
-					cfg.Store.Credentials = memstore.New()
+					cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = memstore.New() })
 				}
 				n, err := node.New(ctx, cfg)
 				if err != nil {

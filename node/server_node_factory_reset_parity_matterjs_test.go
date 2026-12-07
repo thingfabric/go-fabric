@@ -47,7 +47,7 @@ func newResetStores(t *testing.T) resetStores {
 }
 
 func (s resetStores) configure(cfg *node.Config) {
-	cfg.Store = node.Store{Credentials: s.credentials, Endpoints: s.endpoints}
+	cfg.Store = node.StorePorts{Credentials: s.credentials, Endpoints: s.endpoints}
 }
 
 // assertFactoryState holds testFactoryReset's checks (matter.js

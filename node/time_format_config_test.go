@@ -173,7 +173,7 @@ func TestTimeFormatConfigStoredParityMatterJS(t *testing.T) {
 		st, eps := &settingsRecorder{Port: memstore.New()}, epmem.New()
 		run := func(list []tfldef.CalendarTypeEnum, log *restoreWarnings) *node.Node {
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: st, Endpoints: eps}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: eps}
 			cfg.TimeFormat = &node.TimeFormatConfig{HourFormat: new(tfldef.HourFormatV24Hr), SupportedCalendarTypes: list}
 			if log != nil {
 				cfg.Logger = slog.New(log)

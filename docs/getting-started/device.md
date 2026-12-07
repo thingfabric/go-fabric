@@ -79,7 +79,7 @@ func main() {
 
 func run(ctx context.Context) error {
 	// The zero Network listens on :5540 and advertises over DNS-SD: a nil
-	// Config.Advertiser is the node's own mDNS responder, which answers
+	// Network.MDNS is the node's own mDNS responder, which answers
 	// every commissioner's discriminator browse.
 	n, err := newNode(ctx, "quickstart-device.db", node.Network{})
 	if err != nil {
@@ -118,7 +118,7 @@ func newNode(ctx context.Context, path string, network node.Network) (*node.Node
 			VendorName: "quickstart", ProductName: "quickstart-device",
 			NodeLabel: "Quickstart bridge", SerialNumber: "QUICKSTART-0001",
 		},
-		Store: node.Store{Path: path},
+		Store: node.StorePath{Path: path},
 	})
 	if err != nil {
 		return nil, err
@@ -152,10 +152,10 @@ any Matter device. A commissioner that filters by discriminator, which is
 what Apple Home, Google Home and chip-tool do for a QR or manual code, finds
 the device through the `_L<discriminator>._sub` subtype record, which the
 node's own mDNS responder publishes with the rest of the record set when
-`Config.Advertiser` is nil. A host's advertiser without subtype records
+`Network.MDNS` is nil. A host's advertiser without subtype records
 lists the instance under `_matterc._udp`, but the discriminator subtype
 query gets no answer. The program names no package below the facade: the node
-opens the SQLite file (`Store.Path`), the key is `device.StringKey`, and
+opens the SQLite file (`node.StorePath`), the key is `device.StringKey`, and
 the light's changes arrive typed through `OnOff().OnChanged`.
 
 *Source: `examples/quickstart-device/main.go`, `examples/quickstart-device/main_test.go`, `node/mdns.go` (`defaultAdvertiser`), `node/store_path.go`.*
@@ -170,11 +170,15 @@ with `node.ErrInvalidConfig` when any check fails. It checks:
 - the PBKDF iteration count and salt length are what SPAKE2+ accepts;
 - `VendorID` and `ProductID` are set, and `ProductDescription.DeviceType`,
   when set, is a device type of the schema;
-- a store is given — `Store.Path`, `Store.DB`, or both `Store.Credentials`
-  and `Store.Endpoints` (see below) — and not both `Store.Path` and `Store.DB`;
-- `Attestation.Provider` is not combined with `Files`, `Chain` or the CD,
-  `Attestation.Files` is not combined with `Chain` or the CD, and
-  `BlockCommissioningOnError` comes with `Files`;
+- a store is given — `node.StorePath`, `node.StoreDB`, or `node.StorePorts`
+  with both its stores (see below) — and its `Sealer` is not combined with a
+  `Credentials` override;
+- `Store`, `Attestation`, `Network.MDNS` and `TimeSynchronization` each hold
+  one of their variants (`AttestationFromFiles`, `AttestationMaterial`,
+  `AttestationProvider`; `MDNSResponder`, `MDNSOff`, `MDNSAdvertiser` with
+  its advertiser; `TimeSynchronizationOff`, `TimeSynchronizationFeatures`)
+  or nil, never a pointer to one — the alternatives exclude each other by
+  type;
 - `BootReason` is a BootReasonEnum value;
 - `Health.Interval` and `Network.InterfaceCheck` are not below 1 s when
   positive (`Health.Interval` not negative; a negative `InterfaceCheck` turns
@@ -201,7 +205,6 @@ with `node.ErrInvalidConfig` when any check fails. It checks:
 - `DeviceTypeValidation` is one of warn, strict and off;
 - every `Limits` field is inside its bound and the `Sessions` intervals
   are valid;
-- `TimeSynchronization.Config` is not combined with `TimeSynchronization.Off`;
 - `ICD`, when set, is a valid ICD configuration.
 
 `Config.Validate` in `node/config.go` is the authority; this list follows
@@ -218,10 +221,9 @@ Defaults worth knowing:
 | Field | Zero value means |
 | --- | --- |
 | `Network.Listen` | `:5540` |
-| `Advertiser` | the node's own `mdns.Responder` (`mdns.NewResponder`); `Network.MDNS.Off` makes it `mdns.NewNoop()`, and nothing can discover the node |
-| `Network.MDNS` | the mDNS responder, SRV target from the interface's MAC (on macOS the OS host name instead when mDNSResponder serves it for this host, otherwise the MAC-derived name as everywhere — [`by_design.md`](https://github.com/thingfabric/go-fabric/blob/main/notes/parity/by_design.md) L7-D03), every record 120 s, announced on matter.js's broadcast schedule (1 s doubling to 90 s, until a CASE connection or two days); `Off` publishes nothing, `HostName` sets an SRV target whose address records the OS responder publishes, `Interfaces` restricts it to the named host interfaces (the container filter still applies) |
-| `Store.Path` | unused; set, the node opens that SQLite file (modernc.org/sqlite, foreign keys on, 5 s busy timeout) and `Stop` closes it |
-| `Attestation.Files` | unused; set, `New` loads the vendor chain and fails when it does not load (files naming nothing keep the test chain); with `BlockCommissioningOnError` it runs on the test chain instead, commissioning refused, the error in `Node.AttestationError` |
+| `Network.MDNS` | the node's own `mdns.Responder` (`mdns.NewResponder`), SRV target from the interface's MAC (on macOS the OS host name instead when mDNSResponder serves it for this host, otherwise the MAC-derived name as everywhere — [`by_design.md`](https://github.com/thingfabric/go-fabric/blob/main/notes/parity/by_design.md) L7-D03), every record 120 s, announced on matter.js's broadcast schedule (1 s doubling to 90 s, until a CASE connection or two days); `MDNSOff` publishes nothing (`mdns.NewNoop()`, nothing can discover the node), `MDNSAdvertiser` publishes through the host's, `MDNSResponder.HostName` sets an SRV target whose address records the OS responder publishes, `Interfaces` restricts it to the named host interfaces (the container filter still applies) |
+| `Store` | required; `StorePath` makes the node open that SQLite file (modernc.org/sqlite, foreign keys on, 5 s busy timeout) and `Stop` closes it |
+| `Attestation` | nil is the CSA test chain; `AttestationFromFiles` makes `New` load the vendor chain and fails when it does not load (files naming nothing keep the test chain); with `BlockCommissioningOnError` it runs on the test chain instead, commissioning refused, the error in `Node.AttestationError` |
 | `Health` | nil runs no probe; set, it runs from `Start` to `Stop` every `Interval` (0 is 30 s), `Node.OnHealthSample` receives every verdict, `Node.Health` returns the last one |
 | `DeviceTypeValidation` | matter.js's warn mode |
 | `Limits.SupportedFabrics` | 5 (matter.js defaults to 254) |
@@ -520,7 +522,7 @@ its configured attestation chain.
 ## Time synchronization
 
 The root's TimeSynchronization serves the node's UTC: UTCTime,
-Granularity and TimeSource. `Config.TimeSynchronization.Config` adds the
+Granularity and TimeSource. `node.TimeSynchronizationFeatures` adds the
 features after connectedhomeip (`TimeSynchronizationCluster.cpp` at
 `6170af84`; matter.js's server is the generated behaviour):
 
@@ -565,7 +567,7 @@ The node's UTC is also the Matter time of the Thermostat's suggestions
 as their endpoints join the topology (`AttachMatterTime`) and tells them
 whenever it adopts a time — a valve still counting down sets AutoCloseTime
 anew, the Thermostat re-evaluates its suggestions. A move of the host clock
-or of `PlatformTime` tells nobody. With `TimeSynchronization.Off` the node
+or of `PlatformTime` tells nobody. With `TimeSynchronizationOff` the node
 has no UTC: suggestions answer INVALID_IN_STATE, and `Aggregator.Add` and
 `Replace` refuse a Valve with TimeSync, naming the endpoint and the
 cluster, as connectedhomeip's valve refuses TimeSync without the cluster.
@@ -575,9 +577,9 @@ clock ([issue 445](https://github.com/thingfabric/go-fabric/issues/445)).
 
 ## Persistence
 
-`Config.Store.Path` names a SQLite file the node opens itself with
+`node.StorePath` names a SQLite file the node opens itself with
 `modernc.org/sqlite`, the pure-Go driver the module already depends on, and
-closes on `Stop` — what the reference daemon does. `Config.Store.DB` is a
+closes on `Stop` — what the reference daemon does. `node.StoreDB` takes a
 `*sql.DB` that you open instead, with a driver of your choice; the store
 packages import none. `node.New` applies both schemas (fabrics,
 credentials, ACL, groups, subscriptions, settings, and endpoint numbers) to
@@ -609,7 +611,7 @@ settings key.
    CloseSession to each peer, then the socket closes and the mDNS
    records are withdrawn);
 7. the advertiser closes, and the store the node opened for
-   `Store.Path`.
+   `StorePath`.
 
 `Stop` is idempotent and safe without `Start`. A stopped node does not
 restart: `Start` after `Stop` returns `node.ErrStopped`, and so do
@@ -635,7 +637,7 @@ of which is something a product would also decide:
   parameters, label and log level. Each flag is checked before the node is
   built.
 - **A vendor attestation chain** read from a directory instead of the test
-  chain (`Attestation.Files`).
+  chain (`AttestationFromFiles`).
 - **The OTA requestor** with an applier that validates and keeps the image.
   This is the host's `OtaApplier`.
 - **An Actions server** on the Aggregator, root FixedLabels and two

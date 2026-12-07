@@ -71,7 +71,7 @@ func (c *sessionEventCounts) list() []string {
 func sessionEventsNode(t *testing.T) (*Node, *nowHookClock, uint16) {
 	t.Helper()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	clk := &nowHookClock{}
 	cfg.Clock = clk
 	n := newMDNSTestNode(t, cfg)

@@ -129,7 +129,7 @@ func startWithFabric(t *testing.T) *fabricBeforeStart {
 		f.mu.Lock()
 		f.spy = spy
 		f.mu.Unlock()
-		cfg.Advertiser = spy
+		cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: spy}
 		cfg.Observers.OnFabricAdded = func(node.FabricInfo) { record("added") }
 		cfg.Observers.OnFabricRemoved = func(node.FabricInfo) { record("deleted") }
 		cfg.Observers.OnFabricUpdated = func(node.FabricInfo) { record("updated") }

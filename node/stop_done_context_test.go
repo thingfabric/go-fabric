@@ -74,7 +74,7 @@ func TestStopWithDoneContextReleasesThePort(t *testing.T) {
 	nodeOn := func(listen string) func() *node.Node {
 		return func() *node.Node {
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Path: filepath.Join(t.TempDir(), "n.db")}
+			cfg.Store = node.StorePath{Path: filepath.Join(t.TempDir(), "n.db")}
 			cfg.Network.Listen = listen
 			return newNode(t, cfg)
 		}
@@ -142,7 +142,7 @@ func TestStopThatDidNotStopTheBridgeLeavesTheNodeStoppable(t *testing.T) {
 	// ephemeral range, and under parallel load another socket on the host
 	// can be assigned it the moment the node closed it.
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Path: filepath.Join(t.TempDir(), "n.db")}
+	cfg.Store = node.StorePath{Path: filepath.Join(t.TempDir(), "n.db")}
 	var (
 		listenerMu sync.Mutex
 		listeners  []*udp.Listener

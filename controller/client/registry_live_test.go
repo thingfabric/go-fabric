@@ -480,16 +480,15 @@ func liveNodeAt(t *testing.T, path string, controllerAddr func() *net.UDPAddr) (
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	n, err := node.New(context.Background(), node.Config{
-		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true},
+		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 		Commissioning:      node.Commissioning{Passcode: testPasscode, Discriminator: liveDiscriminate, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},
 		BasicInformation: node.BasicInformation{
 			VendorName: "go-fabric test", ProductName: "client live test", NodeLabel: "live node", SerialNumber: "CL-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:      node.Store{DB: db},
-		Advertiser: mdns.NewNoop(),
-		Logger:     discardLog(),
+		Store:  node.StoreDB{DB: db},
+		Logger: discardLog(),
 	})
 	if err != nil {
 		t.Fatal(err)

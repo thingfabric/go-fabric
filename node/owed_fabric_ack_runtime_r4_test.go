@@ -30,7 +30,7 @@ func startWithAnnouncedPendingAdd(t *testing.T, register func(*node.Node)) (n *n
 	}
 	cfg := minimalConfig(db)
 	counting = &ackCountingStore{Port: store.New(db)}
-	cfg.Store.Credentials = counting
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counting })
 	n = newNode(t, cfg)
 	register(n)
 	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.

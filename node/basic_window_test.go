@@ -59,7 +59,7 @@ func waitRecord(t *testing.T, adv *mdns.Noop, what string, want func(discriminat
 func startedNode(t *testing.T, adv *mdns.Noop) *node.Node {
 	t.Helper()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n := newNode(t, cfg)
 	if err := n.Start(context.Background()); err != nil {
 		t.Fatalf("Start: %v", err)
@@ -139,7 +139,7 @@ func TestOpenBasicWindowOnCommissionedNode(t *testing.T) {
 	t.Parallel()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	var (
 		mu          sync.Mutex
 		transitions []node.WindowSnapshot

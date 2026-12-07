@@ -29,10 +29,10 @@ func TestServerNodeAttestationProviderParityMatterJS(t *testing.T) {
 	site := quietSite(t)
 	var calls atomic.Int32
 	u := site.UncommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Configure: func(cfg *node.Config) {
-		cfg.Attestation.Provider = func(context.Context) (*node.AttestationChain, []byte, error) {
+		cfg.Attestation = node.AttestationProvider(func(context.Context) (*node.AttestationChain, []byte, error) {
 			calls.Add(1)
 			return nil, nil, nil
-		}
+		})
 	}}})
 	if err := site.Settle(parityCtx(t)); err != nil {
 		t.Fatal(err)

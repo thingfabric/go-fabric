@@ -142,7 +142,7 @@ func localizationRun(t *testing.T, st store.Port, eps *epmem.Store, locales []st
 	t.Helper()
 	cfg := minimalConfig(nil)
 	cfg.Locales = locales
-	cfg.Store = node.Store{Credentials: st, Endpoints: eps}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: eps}
 	if logger != nil {
 		cfg.Logger = slog.New(logger)
 	}

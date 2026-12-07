@@ -124,7 +124,7 @@ func TestNonVolatileWriteSurvivesARestart(t *testing.T) {
 			t.Parallel()
 			cfg := minimalConfig(nil)
 			cfg.Locales = []string{"en-US", "de-DE"}
-			cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 			n, ep := nvRun(t, cfg, tc)
 			path := attrPath(ep, tc.cluster, tc.attr)
 			before := dispatchRead(t, n, path)
@@ -155,7 +155,7 @@ func TestNonVolatileWriteRefusedByTheStore(t *testing.T) {
 			st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
 			cfg := minimalConfig(nil)
 			cfg.Locales = []string{"en-US", "de-DE"}
-			cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 			n, ep := nvRun(t, cfg, tc)
 			path := attrPath(ep, tc.cluster, tc.attr)
 			before := dispatchRead(t, n, path)
@@ -176,7 +176,7 @@ func TestNonVolatileWriteRefusedByTheServer(t *testing.T) {
 	t.Parallel()
 	tc := nvCases["LevelControl.StartUpCurrentLevel"]
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, tc)
 	path := attrPath(ep, tc.cluster, tc.attr)
 	if st := dispatchWrite(t, n, path, tc.write); st != im.StatusSuccess {
@@ -202,7 +202,7 @@ func TestBridgedUserLabelStoredBeforeTheWriteAnswers(t *testing.T) {
 	ctx := t.Context()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"bridged_user_label."}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	tc := nvCase{key: "light", build: func(t *testing.T, key string) node.Endpoint {
 		t.Helper()
 		d, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
@@ -238,7 +238,7 @@ func TestNonVolatileStoresTheCommittedValue(t *testing.T) {
 	t.Parallel()
 	tc := nvCases["WindowCovering.Mode"]
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, tc)
 	path := attrPath(ep, tc.cluster, tc.attr)
 	if st := dispatchWrite(t, n, path, uint64(6)); st != im.StatusSuccess {
@@ -262,7 +262,7 @@ func TestBridgedUserLabelRollbackOwedUntilTheStop(t *testing.T) {
 	t.Parallel()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"bridged_user_label."}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	var veto atomic.Bool
 	tc := nvCase{key: "light", build: func(t *testing.T, key string) node.Endpoint {
 		t.Helper()

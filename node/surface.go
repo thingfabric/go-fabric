@@ -77,9 +77,9 @@ func AheadRows() []string {
 // the Wi-Fi commissioning seam, Ethernet otherwise.
 func rootFeatures(cfg *Config) map[datatype.ClusterID]uint32 {
 	out := map[datatype.ClusterID]uint32{}
-	if !cfg.TimeSynchronization.Off {
+	if off, tc := timeSynchronizationOf(cfg.TimeSynchronization); !off {
 		var f uint32
-		if tc := cfg.TimeSynchronization.Config; tc != nil {
+		if tc != nil {
 			f = uint32(tc.Features)
 		}
 		out[tsdef.ClusterID] = f
@@ -157,9 +157,9 @@ func composeRoot(cfg *Config) ([]surface.Decision, []surface.Element, error) {
 		}
 		switch datatype.ClusterID(e.Cluster) {
 		case tsdef.ClusterID:
-			ts := *cfg.TimeSynchronization.Config
+			ts := cfg.TimeSynchronization.(TimeSynchronizationFeatures)
 			ts.Features &^= tsdef.Feature(e.ID)
-			cfg.TimeSynchronization.Config = &ts
+			cfg.TimeSynchronization = ts
 		case gencommdef.ClusterID:
 			// The one selectable bit is the feature itself.
 			cfg.Commissioning.TermsAndConditions = nil

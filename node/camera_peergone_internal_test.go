@@ -122,7 +122,7 @@ func newPGNodeLoggedA9(t *testing.T, logger *slog.Logger) *pgNode {
 	if logger != nil {
 		cfg.Logger = logger
 	}
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.DeviceTypeValidation = endpoint.DeviceTypeValidationOff
 	n := newMDNSTestNode(t, cfg)
 	g := &pgNode{n: n, port: &pgPort{}, done: make(chan pgDone, 16), next: 0x0100}

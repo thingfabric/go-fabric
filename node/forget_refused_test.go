@@ -38,7 +38,7 @@ func TestForgetRefusesAPartKeyAnotherEndpointServes(t *testing.T) {
 			creds := &keyRecorder{Port: memstore.New()}
 			eps := epmem.New()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+			cfg.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 			n := newNode(t, cfg)
 			if err := n.Aggregator().Partition(tc.owner).Add(ctx, bridgedWithParts(t, "owner", partKey)); err != nil {
 				t.Fatal(err)
@@ -129,7 +129,7 @@ func TestForgetLetsANewDeviceTakeAFormerKeyNoEndpointServes(t *testing.T) {
 			ctx := t.Context()
 			eps := epmem.New()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: eps}
+			cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: eps}
 			n := newNode(t, cfg)
 			if err := n.Aggregator().Add(ctx, bridgedWithParts(t, "owner", partKey)); err != nil {
 				t.Fatal(err)

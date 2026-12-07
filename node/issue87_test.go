@@ -228,7 +228,7 @@ func TestRemoveFabricFromHost(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	var (
 		mu       sync.Mutex
 		removed  []node.FabricInfo
@@ -427,7 +427,7 @@ func TestLastFabricReopenWaitsForTheFailSafe(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n, c, _ := commissioned(t, cfg)
 	if err := node.FailSafeOf(n.Root()).ArmFailSafeFor(ctx, 60, 0); err != nil {
 		t.Fatalf("arm the fail-safe over PASE: %v", err)
@@ -474,7 +474,7 @@ func TestFailSafeOfTheLastFabricEndsWithIt(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n, c, s := commissioned(t, cfg)
 	if _, err := s.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: gencommdef.ClusterID, Command: gencommdef.CmdArmFailSafe, HasEndpoint: true, HasCluster: true, HasCommand: true},
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}.EncodeTLV); err != nil {

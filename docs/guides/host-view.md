@@ -115,7 +115,7 @@ func config(path string) node.Config {
 			VendorName: "host-view", ProductName: "host-view",
 			NodeLabel: "Host view bridge", SerialNumber: "HOSTVIEW-0001",
 		},
-		Store: node.Store{Path: path},
+		Store: node.StorePath{Path: path},
 	}
 }
 
@@ -313,7 +313,7 @@ none of this.
 
 The node's identity. The passcode, discriminator, PBKDF parameters,
 vendor and product are the CSA test values; a product sets its own and
-its attestation chain (`Config.Attestation`). `Store.Path` makes the node
+its attestation chain (`Config.Attestation`). `node.StorePath` makes the node
 open the SQLite file itself and close it on `Stop`. The
 [configuration section](../getting-started/device.md#configuration) lists
 what `Config.Validate` checks and what each zero value means.

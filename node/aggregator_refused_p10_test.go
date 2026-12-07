@@ -90,7 +90,7 @@ func TestRefusedReassemblyKeepsTheServedInstance(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.DeviceTypeValidation = endpoint.DeviceTypeValidationOff
 	n := newMDNSTestNode(t, cfg)
 	k, bad := newP10Plug(t, "k", false), newP10Plug(t, "bad", true)

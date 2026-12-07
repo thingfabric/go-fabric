@@ -60,7 +60,7 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 	timeClient := func(ntp node.NTPClient) func(cfg *node.Config) {
 		return func(cfg *node.Config) {
 			cfg.Client = &node.ClientConfig{}
-			cfg.TimeSynchronization.Config = &node.TimeSynchronizationConfig{
+			cfg.TimeSynchronization = node.TimeSynchronizationFeatures{
 				Features: tsdef.FeatureTimeSyncClient | tsdef.FeatureNtpClient,
 				PlatformTime: func() (tsdef.TimeSourceEnum, tsdef.GranularityEnum) {
 					return tsdef.TimeSourceNone, tsdef.GranularityNoTimeGranularity

@@ -86,16 +86,15 @@ func startHarness(t *testing.T, edit func(*node.Config)) *harness {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	cfg := node.Config{
-		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true},
+		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 		Commissioning:      node.Commissioning{Passcode: harnessPasscode, Discriminator: harnessDiscriminator, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},
 		BasicInformation: node.BasicInformation{
 			VendorName: "go-fabric test", ProductName: "reference controller test", NodeLabel: "harness", SerialNumber: "RC-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:      node.Store{DB: db},
-		Advertiser: mdns.NewNoop(),
-		Logger:     slog.New(slog.DiscardHandler),
+		Store:  node.StoreDB{DB: db},
+		Logger: slog.New(slog.DiscardHandler),
 	}
 	if edit != nil {
 		edit(&cfg)

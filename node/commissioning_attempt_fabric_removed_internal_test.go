@@ -21,7 +21,7 @@ import (
 func TestCommissioningAttemptCapThroughFabricRemoved(t *testing.T) {
 	t.Parallel()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	n := newMDNSTestNode(t, cfg)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

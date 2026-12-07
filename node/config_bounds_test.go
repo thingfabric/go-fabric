@@ -48,10 +48,10 @@ func TestValidateBoundsTheUncheckedFields(t *testing.T) {
 		}, false},
 		{"ProductDescription.DeviceType unknown", func(c *node.Config) { c.ProductDescription.DeviceType = 0xFFFE }, true},
 		{"ProductDescription.DeviceType OnOffLight", func(c *node.Config) { c.ProductDescription.DeviceType = 0x0100 }, false},
-		{"Network.MDNS.HostName with .local", func(c *node.Config) { c.Advertiser, c.Network.MDNS.HostName = nil, "bridge.local" }, true},
-		{"Network.MDNS.HostName 41 bytes", func(c *node.Config) { c.Advertiser, c.Network.MDNS.HostName = nil, strings.Repeat("h", 41) }, true},
-		{"Network.MDNS.HostName 40 bytes", func(c *node.Config) { c.Advertiser, c.Network.MDNS.HostName = nil, strings.Repeat("h", 40) }, false},
-		{"Network.MDNS.HostName label", func(c *node.Config) { c.Advertiser, c.Network.MDNS.HostName = nil, "bridge-1" }, false},
+		{"MDNSResponder.HostName with .local", func(c *node.Config) { c.Network.MDNS = node.MDNSResponder{HostName: "bridge.local"} }, true},
+		{"MDNSResponder.HostName 41 bytes", func(c *node.Config) { c.Network.MDNS = node.MDNSResponder{HostName: strings.Repeat("h", 41)} }, true},
+		{"MDNSResponder.HostName 40 bytes", func(c *node.Config) { c.Network.MDNS = node.MDNSResponder{HostName: strings.Repeat("h", 40)} }, false},
+		{"MDNSResponder.HostName label", func(c *node.Config) { c.Network.MDNS = node.MDNSResponder{HostName: "bridge-1"} }, false},
 		{"TLS.MaxRootCertificates 4", func(c *node.Config) { c.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}, MaxRootCertificates: 4} }, true},
 		{"TLS.MaxClientCertificates 4", func(c *node.Config) { c.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}, MaxClientCertificates: 4} }, true},
 		{"TLS.MaxProvisioned 255", func(c *node.Config) { c.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}, MaxProvisioned: 255} }, true},
@@ -62,7 +62,7 @@ func TestValidateBoundsTheUncheckedFields(t *testing.T) {
 		}, false},
 	} {
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		tc.edit(&cfg)
 		err := cfg.Validate()
 		if refused := err != nil; refused != tc.refused || refused && !errors.Is(err, node.ErrInvalidConfig) {
@@ -79,7 +79,7 @@ func TestTLSConfigBoundsAgreeWithTheCluster(t *testing.T) {
 	ctx := context.Background()
 	for _, v := range []uint8{1, 4, 5, 6, 253, 254, 255} {
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		cfg.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}, MaxRootCertificates: v, MaxClientCertificates: v}
 		_, certErr := tls.NewCertificateManagement(ctx, tls.CertificateManagementConfig{Port: tlsKeys{}, MaxRootCertificates: v, MaxClientCertificates: v})
 		if (cfg.Validate() == nil) != (certErr == nil) {

@@ -33,7 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
-// Advertiser is the type of [Config].Advertiser: what publishes the node
+// Advertiser is the type of [MDNSAdvertiser].Advertiser: what publishes the node
 // over DNS-SD ([mdns.Advertiser]). An owned name for the seam; the two
 // names are one type, so a value of either is the other.
 type Advertiser = mdns.Advertiser
@@ -68,21 +68,14 @@ type Config struct {
 	// (examples/device-bridge-onoff/src/BridgedDevicesNode.ts:29-65).
 	BasicInformation BasicInformation
 	// Store is where the node keeps its fabrics, credentials, ACL, groups,
-	// subscriptions, settings and endpoint numbers.
+	// subscriptions, settings and endpoint numbers; required.
 	Store Store
-	// Advertiser publishes the node over DNS-SD. nil is the node's own:
-	// the module's mDNS responder (mdns.NewResponder), configured by
-	// [Network].MDNS, or mdns.NewNoop() with [MDNS].Off. [Node.Stop]
-	// closes it, the host's as the node's. [Network].MDNS configures the
-	// node's own advertiser only: with Advertiser set, an MDNS with Off,
-	// HostName or Interfaces set fails [Config.Validate].
-	Advertiser Advertiser
 	// DeviceTypeValidation is the bridge's device-type judgement mode
 	// (bridge.SetDeviceTypeValidation); the zero value is matter.js's
 	// warn mode.
 	DeviceTypeValidation DeviceTypeValidationMode
-	// Attestation is the device attestation material; the zero value is
-	// the CSA test chain and test Certification Declaration for the
+	// Attestation is the device attestation material ([Attestation]); nil
+	// is the CSA test chain and test Certification Declaration for the
 	// configured vendor and product (attestation.BuildTestChain,
 	// attestation.BuildTestCertificationDeclaration) — pairable with every
 	// commissioner's test PAA, and not shippable.
@@ -207,8 +200,8 @@ type Config struct {
 	// ([ErrPolicyMismatch]). The zero value is no policy.
 	Surface surface.Policies
 	// TimeSynchronization is the root TimeSynchronization cluster
-	// (0x0038), mounted by default ([TimeSynchronization]); its Off
-	// leaves it off the root.
+	// (0x0038), mounted by default ([TimeSynchronization]);
+	// [TimeSynchronizationOff] leaves it off the root.
 	TimeSynchronization TimeSynchronization
 	// GeneralDiagnosticsFeatures selects the root GeneralDiagnostics'
 	// features (mattercore.GeneralDiagnosticsConfig.Features); nil keeps
@@ -337,9 +330,9 @@ type Network struct {
 	// mounted beside it. nil is an Ethernet-attached node:
 	// NetworkCommissioning with the Ethernet feature, no Wi-Fi cluster.
 	WiFi *WiFi
-	// MDNS configures the advertiser the node builds when
-	// [Config].Advertiser is nil; the zero value advertises (the module's
-	// mDNS responder, which announces on matter.js's broadcast schedule).
+	// MDNS is how the node advertises over DNS-SD ([MDNS]); nil is the
+	// module's mDNS responder, which announces on matter.js's broadcast
+	// schedule.
 	MDNS MDNS
 	// InterfaceCheck is how often the node compares the host's network
 	// interfaces: the mDNS responder while it publishes, to say goodbye to
@@ -368,31 +361,54 @@ func (n Network) interfaceCheck() time.Duration {
 // TimeSynchronization is the root TimeSynchronization cluster (0x0038),
 // mounted by default as the facade always did; RootNode carries it under
 // an optional conformance (device/root_node_gen.go, generated from the
-// snapshot). A default-on sub-system: its switch is Off, inside its own
-// configuration (ADR 0025 principle 2).
-type TimeSynchronization struct {
-	// Off leaves the cluster off the root. Without it GeneralDiagnostics
-	// has no UTC clock: TimeSnapshot answers SystemTimeMs alone and
-	// PosixTimeMs null, as matter.js GeneralDiagnosticsServer.timeSnapshot
-	// does without a TimeSynchronizationBehavior
-	// (GeneralDiagnosticsServer.ts:235-251 at db021da0).
-	Off bool
-	// Config selects the features TZ, NTPC, NTPS and TSC after
-	// connectedhomeip ([TimeSynchronizationConfig]); nil serves UTCTime
-	// and Granularity alone. The node persists their state in its store
-	// and clears a removed fabric's trusted time source; the config's
-	// Store is the node's. Off excludes it.
-	//
-	// The node's UTC — UTCTime, and GeneralDiagnostics' TimeSnapshot — is
-	// [Config].Clock plus an offset, with or without Config: SetUTCTime
-	// sets the offset, and so does the time client, which runs from Start
-	// while the host clock is no time source (Config's PlatformTime): it
-	// reads the trusted time source's node over the client stack
-	// ([Config].Client) and falls back to Config's NTPClient asking
-	// DefaultNTP, emitting TimeFailure when neither answers. The host
-	// clock is never set, and the offset is not persisted: a restart
-	// serves the host clock again.
-	Config *TimeSynchronizationConfig
+// snapshot). A default-on sub-system: nil mounts it with UTCTime and
+// Granularity alone, [TimeSynchronizationOff] leaves it off and
+// [TimeSynchronizationFeatures] selects features — the variants exclude
+// each other by type (ADR 0025 principle 2).
+type TimeSynchronization interface {
+	// resolve is the variant as the node reads it: off, or the feature
+	// configuration (nil for none).
+	resolve() (off bool, cfg *TimeSynchronizationConfig)
+}
+
+// TimeSynchronizationOff leaves the cluster off the root. Without it
+// GeneralDiagnostics has no UTC clock: TimeSnapshot answers SystemTimeMs
+// alone and PosixTimeMs null, as matter.js
+// GeneralDiagnosticsServer.timeSnapshot does without a
+// TimeSynchronizationBehavior (GeneralDiagnosticsServer.ts:235-251 at
+// db021da0).
+type TimeSynchronizationOff struct{}
+
+// TimeSynchronizationFeatures mounts the cluster with the features TZ,
+// NTPC, NTPS and TSC its selection names, after connectedhomeip
+// ([TimeSynchronizationConfig]). The node persists their state in its store
+// and clears a removed fabric's trusted time source; the config's
+// Store is the node's.
+//
+// The node's UTC — UTCTime, and GeneralDiagnostics' TimeSnapshot — is
+// [Config].Clock plus an offset, with or without features: SetUTCTime
+// sets the offset, and so does the time client, which runs from Start
+// while the host clock is no time source (PlatformTime): it
+// reads the trusted time source's node over the client stack
+// ([Config].Client) and falls back to NTPClient asking
+// DefaultNTP, emitting TimeFailure when neither answers. The host
+// clock is never set, and the offset is not persisted: a restart
+// serves the host clock again.
+type TimeSynchronizationFeatures TimeSynchronizationConfig
+
+func (TimeSynchronizationOff) resolve() (bool, *TimeSynchronizationConfig) { return true, nil }
+
+func (f TimeSynchronizationFeatures) resolve() (bool, *TimeSynchronizationConfig) {
+	cfg := TimeSynchronizationConfig(f)
+	return false, &cfg
+}
+
+// timeSynchronizationOf resolves t; nil mounts the cluster with no feature.
+func timeSynchronizationOf(t TimeSynchronization) (off bool, cfg *TimeSynchronizationConfig) {
+	if t == nil {
+		return false, nil
+	}
+	return t.resolve()
 }
 
 // WiFi is a Wi-Fi node's interface: its commissioning driver and its
@@ -761,99 +777,185 @@ func (b *BasicInformation) defaultNodeLabel() {
 	}
 }
 
-// Store names the node's persistence. With DB the node applies both
-// schemas (store.Apply, sqlitestore.Apply) and opens the two stores on it,
-// as the daemon's openDB does (persist.go:95-110); the caller picks the
-// SQLite driver and owns the handle. With Path the node opens that SQLite
-// file itself and treats it as DB. Credentials and Endpoints override the
-// stores built from DB or Path, or stand in for them when both are unset.
-type Store struct {
-	// Path is a SQLite file the node opens (creating it on first use)
-	// with the pure-Go driver modernc.org/sqlite, foreign keys on and a
-	// 5 s busy timeout; [Node.Stop] closes it. It excludes DB.
+// Store is where the node keeps its fabrics, credentials, ACL, groups,
+// subscriptions, settings and endpoint numbers: a SQLite file the node
+// opens ([StorePath]), a database the host opened ([StoreDB]), or the
+// host's own two stores ([StorePorts]). The variants are the whole set;
+// [Config].Store without one fails [Config.Validate].
+type Store interface {
+	// spec is the store the variant names, as the node resolves it.
+	spec() storeSpec
+}
+
+// StorePath is a SQLite file the node opens (creating it on first use)
+// with the pure-Go driver modernc.org/sqlite, foreign keys on and a 5 s
+// busy timeout, and treats as [StoreDB]; [Node.Stop] closes it.
+type StorePath struct {
+	// Path is the file; required.
 	Path string
-	// DB is a SQLite database the host opened and keeps: the node applies
-	// both schemas to it and opens its stores on it; [Node.FactoryReset]
-	// scrubs it ([store.Scrub]) after the erase. It excludes Path. Every
-	// pooled connection needs PRAGMA foreign_keys(1) on its DSN
-	// (store.OpenSQLite sets it): store.Apply refuses a handle without it
-	// ([store.ErrForeignKeysOff]), and New returns that error.
+	// Sealer seals the credential store's secrets ([StoreDB].Sealer).
+	Sealer Sealer
+	// Credentials overrides the credential store built on the file
+	// ([StoreDB].Credentials); it excludes Sealer.
+	Credentials store.Port
+	// Endpoints overrides the endpoint-number store built on the file
+	// ([StoreDB].Endpoints).
+	Endpoints endpoint.Store
+}
+
+// StoreDB is a SQLite database the host opened and keeps. The node
+// applies both schemas (store.Apply, sqlitestore.Apply) and opens the two
+// stores on it, as the daemon's openDB does (persist.go:95-110); the
+// caller picks the SQLite driver and owns the handle. [Node.FactoryReset]
+// scrubs it ([store.Scrub]) after the erase. Every pooled connection needs
+// PRAGMA foreign_keys(1) on its DSN (store.OpenSQLite sets it):
+// store.Apply refuses a handle without it ([store.ErrForeignKeysOff]), and
+// New returns that error.
+type StoreDB struct {
+	// DB is the database; required.
 	DB *sql.DB
-	// Credentials overrides the credential store built from DB or Path.
+	// Sealer seals the secrets of the credential store the node builds on
+	// the database (opt-in): New applies the schema (store.Apply) and
+	// opens the store with store.NewSealed, which seals the clear rows it
+	// finds, marks the database with its seal canary and scrubs the file;
+	// New returns its error. A scrub that cannot finish (a full disk, a
+	// reader on the -wal) is no error: the node logs one warning and a
+	// later start scrubs (store.Store.ScrubOwed). The key must live
+	// outside the database (docs/security.md, "Sealing at rest");
+	// [Reseal] moves the database to a new key while no node runs on it.
+	// Every later start needs the same sealer: under another key New
+	// fails with an error that wraps store.ErrUnseal (NewSealed opens the
+	// canary first); a store without one reads a sealed secret as
+	// store.ErrNoSealer and writes none. It excludes Credentials (an
+	// override is sealed by the host that built it).
+	Sealer Sealer
+	// Credentials overrides the credential store built on the database.
 	// [Node.FactoryReset] erases it through [store.Eraser]; the erase of a
 	// SQLite store (store.New) scrubs the file it is on.
 	Credentials store.Port
-	// Endpoints overrides the endpoint-number store built from DB or Path.
-	// [Node.FactoryReset] erases its records row by row and does not scrub
-	// the file they live in: on the host's own database the deleted bytes
-	// may stay in it until the host runs [store.Scrub] on that file.
+	// Endpoints overrides the endpoint-number store built on the
+	// database. [Node.FactoryReset] erases its records row by row and does
+	// not scrub the file they live in: on the host's own database the
+	// deleted bytes may stay in it until the host runs [store.Scrub] on
+	// that file.
 	Endpoints endpoint.Store
-	// Sealer seals the secrets of the credential store the node builds on
-	// DB or Path (opt-in): New applies the schema (store.Apply) and opens
-	// the store with store.NewSealed, which seals the clear rows it finds,
-	// marks the database with its seal canary and scrubs the file; New
-	// returns its error. A scrub that cannot finish (a full disk, a reader
-	// on the -wal) is no error: the node logs one warning and a later start
-	// scrubs (store.Store.ScrubOwed). The key must live outside the
-	// database (docs/security.md, "Sealing at rest"); [Reseal] moves the
-	// database to a new key while no node runs on it. Every later start
-	// needs the same sealer: under another key New fails with an error that
-	// wraps store.ErrUnseal (NewSealed opens the canary first); a store
-	// without one reads a sealed secret as store.ErrNoSealer and writes
-	// none. It excludes
-	// Credentials (an override is sealed by the host that built it).
-	Sealer Sealer
 }
 
-// validate checks which stores the node opens and builds.
-func (s Store) validate() error {
-	switch {
-	case s.Path != "" && s.DB != nil:
-		return errors.New("node: Store takes Path or DB, not both")
-	case s.Path == "" && s.DB == nil && (s.Credentials == nil || s.Endpoints == nil):
-		return errors.New("node: Store needs Path, DB, or both Credentials and Endpoints")
-	case s.Sealer != nil && (s.Credentials != nil || (s.Path == "" && s.DB == nil)):
-		return errors.New("node: Store.Sealer seals the store the node builds on Path or DB; it excludes Credentials")
+// StorePorts is the host's own two stores, with no database of the
+// node's. [Node.FactoryReset] erases the credential store through
+// [store.Eraser] and the endpoint records row by row.
+type StorePorts struct {
+	// Credentials is the credential store; required.
+	Credentials store.Port
+	// Endpoints is the endpoint-number store; required.
+	Endpoints endpoint.Store
+}
+
+func (s StorePath) spec() storeSpec {
+	return storeSpec{Path: s.Path, Sealer: s.Sealer, Credentials: s.Credentials, Endpoints: s.Endpoints}
+}
+
+func (s StoreDB) spec() storeSpec {
+	return storeSpec{DB: s.DB, Sealer: s.Sealer, Credentials: s.Credentials, Endpoints: s.Endpoints}
+}
+
+func (s StorePorts) spec() storeSpec {
+	return storeSpec{Credentials: s.Credentials, Endpoints: s.Endpoints}
+}
+
+// storeSpec is a [Store] variant resolved: the file, the database or
+// neither, the sealer and the overrides. The node fills DB (for a Path),
+// Credentials and Endpoints as it opens the stores.
+type storeSpec struct {
+	Path        string
+	DB          *sql.DB
+	Sealer      Sealer
+	Credentials store.Port
+	Endpoints   endpoint.Store
+}
+
+// storeErrors checks what the variants' types do not express: a variant
+// at all, its required field, and a sealer beside an override.
+func storeErrors(s Store) error {
+	switch v := s.(type) {
+	case nil:
+		return errors.New("node: Store is required: StorePath, StoreDB or StorePorts")
+	case StorePath:
+		if v.Path == "" {
+			return errors.New("node: StorePath.Path is required")
+		}
+	case StoreDB:
+		if v.DB == nil {
+			return errors.New("node: StoreDB.DB is required")
+		}
+	case StorePorts:
+		if v.Credentials == nil || v.Endpoints == nil {
+			return errors.New("node: StorePorts needs both Credentials and Endpoints")
+		}
+		return nil
+	default:
+		return fmt.Errorf("node: Store %T is not StorePath, StoreDB or StorePorts", s)
+	}
+	if sp := s.spec(); sp.Sealer != nil && sp.Credentials != nil {
+		return fmt.Errorf("node: %s.Sealer seals the credential store the node builds; it excludes Credentials", strings.TrimPrefix(fmt.Sprintf("%T", s), "node."))
 	}
 	return nil
 }
 
-// Attestation is the device attestation material.
-type Attestation struct {
-	// Files names a vendor chain on disk; [New] loads it into Chain and
-	// CertificationDeclaration, which it excludes. Files that name
-	// nothing keep the CSA test chain; a chain that does not load fails
-	// New.
-	Files *AttestationFiles
+// Attestation is the device attestation material: a vendor chain on disk
+// ([AttestationFromFiles]), a chain and Certification Declaration in
+// memory ([AttestationMaterial]), or a provider asked on the
+// commissioner's first request ([AttestationProvider]). nil is the CSA
+// test chain and test Certification Declaration for the configured vendor
+// and product. The variants exclude each other by type.
+type Attestation interface {
+	isAttestation()
+}
+
+// AttestationFromFiles names a vendor chain on disk; [New] loads it. Files
+// that name nothing keep the CSA test chain; a chain that does not load,
+// or names another product than ProductDescription's, fails New.
+type AttestationFromFiles struct {
+	// Files names the chain's files.
+	Files AttestationFiles
 	// BlockCommissioningOnError keeps a node whose Files do not load
 	// running: it serves the test chain, refuses every commissioning
 	// ([Node.SetCommissioningBlocked] with the load error) and reports the
 	// error in [Node.AttestationError]. Controllers already paired keep
 	// working — attestation is checked only while a controller
-	// commissions. It needs Files.
+	// commissions.
 	BlockCommissioningOnError bool
+}
+
+// AttestationMaterial is a chain and Certification Declaration the host
+// holds (an HSM-held key, say).
+type AttestationMaterial struct {
 	// Chain is the DAC, its signer and the PAI; nil is the CSA test chain.
-	// A host with a chain of its own (an HSM-held key, say) sets it here.
 	// Its DAC and PAI must name the ProductDescription's vendor and
-	// product, as a chain Files loads must: another product's fails New
-	// with attestation.ErrProductMismatch.
+	// product, as a chain AttestationFromFiles loads must: another
+	// product's fails New with attestation.ErrProductMismatch.
 	Chain *AttestationChain
 	// CertificationDeclaration is the CMS-signed CD; nil is the CSA test
 	// CD for the vendor and product.
 	CertificationDeclaration []byte
-	// Provider supplies the chain and the CD when a commissioner first
-	// asks for them — the first AttestationRequest, CertificateChainRequest
-	// or CSRRequest — never at [New] or [Node.Start]; a nil chain or CD it
-	// returns is the CSA test material, as above. A failed call fails that
-	// request and is retried on the next; so does a chain of another
-	// product than ProductDescription's (attestation.ErrProductMismatch). It excludes Files, Chain and
-	// CertificationDeclaration. Mirrors matter.js
-	// OperationalCredentialsServer.State.certification, which takes an
-	// async provider (packages/protocol/src/certificate/
-	// DeviceCertification.ts:185, built on first use by
-	// OperationalCredentialsServer.ts:560-572 at db021da0).
-	Provider func(ctx context.Context) (chain *AttestationChain, certificationDeclaration []byte, err error)
 }
+
+// AttestationProvider supplies the chain and the CD when a commissioner
+// first asks for them — the first AttestationRequest,
+// CertificateChainRequest or CSRRequest — never at [New] or
+// [Node.Start]; a nil chain or CD it returns is the CSA test material, as
+// for [AttestationMaterial]. A failed call fails that request and is
+// retried on the next; so does a chain of another product than
+// ProductDescription's (attestation.ErrProductMismatch). Mirrors matter.js
+// OperationalCredentialsServer.State.certification, which takes an async
+// provider (packages/protocol/src/certificate/DeviceCertification.ts:185,
+// built on first use by OperationalCredentialsServer.ts:560-572 at
+// db021da0).
+type AttestationProvider func(ctx context.Context) (chain *AttestationChain, certificationDeclaration []byte, err error)
+
+func (AttestationFromFiles) isAttestation() {}
+func (AttestationMaterial) isAttestation()  {}
+func (AttestationProvider) isAttestation()  {}
 
 // OTAConfig mounts the OTA Software Update Requestor (ADR 0019).
 type OTAConfig struct {
@@ -996,7 +1098,7 @@ func (c *Config) Validate() error {
 	if c.ProductDescription.VendorID == 0 || c.ProductDescription.ProductID == 0 {
 		errs = append(errs, errors.New("node: ProductDescription.VendorID and ProductID must be non-zero"))
 	}
-	if err := c.Store.validate(); err != nil {
+	if err := storeErrors(c.Store); err != nil {
 		errs = append(errs, err)
 	}
 	// A mode that is none of warn, strict and off fails the node's
@@ -1030,12 +1132,14 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.Limits.validate()...)
 	errs = append(errs, sessionsErrors(c.Sessions)...)
 	errs = append(errs, c.timeSynchronizationErrors()...)
-	if at := c.Attestation; at.Provider != nil && (at.Files != nil || at.Chain != nil || at.CertificationDeclaration != nil) {
-		errs = append(errs, errors.New("node: Attestation.Provider excludes Files, Chain and CertificationDeclaration"))
-	} else if at.Files != nil && (at.Chain != nil || at.CertificationDeclaration != nil) {
-		errs = append(errs, errors.New("node: Attestation.Files excludes Chain and CertificationDeclaration"))
-	} else if at.Files == nil && at.BlockCommissioningOnError {
-		errs = append(errs, errors.New("node: Attestation.BlockCommissioningOnError needs Files"))
+	switch at := c.Attestation.(type) {
+	case nil, AttestationFromFiles, AttestationMaterial:
+	case AttestationProvider:
+		if at == nil {
+			errs = append(errs, errors.New("node: AttestationProvider is nil; a nil Attestation is the test chain"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("node: Attestation %T is not AttestationFromFiles, AttestationMaterial or AttestationProvider", c.Attestation))
 	}
 	errs = append(errs, c.optionalErrors()...)
 	if err := errors.Join(errs...); err != nil {
@@ -1058,14 +1162,19 @@ func (c Commissioning) onboardingErrors() []error {
 	return errs
 }
 
-// advertisementErrors checks the advertiser's configuration: Network.MDNS
-// configures the node's own advertiser only, so beside a host's
-// Advertiser it would be silently ignored; and the advertised device name
-// fits the record's `DN` key.
+// advertisementErrors checks the advertiser's configuration: a variant of
+// [MDNS], a host's advertiser where MDNSAdvertiser names one, and the
+// advertised device name fits the record's `DN` key.
 func (c *Config) advertisementErrors() []error {
 	var errs []error
-	if m := c.Network.MDNS; c.Advertiser != nil && (m.Off || m.HostName != "" || len(m.Interfaces) > 0) {
-		errs = append(errs, errors.New("node: Network.MDNS (Off, HostName, Interfaces) configures the node's own advertiser and excludes Advertiser"))
+	switch m := c.Network.MDNS.(type) {
+	case nil, MDNSOff, MDNSResponder:
+	case MDNSAdvertiser:
+		if m.Advertiser == nil {
+			errs = append(errs, errors.New("node: MDNSAdvertiser.Advertiser is required"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("node: Network.MDNS %T is not MDNSOff, MDNSResponder or MDNSAdvertiser", c.Network.MDNS))
 	}
 	if name := c.advertisedName(); len(name) > maxDeviceNameBytes {
 		errs = append(errs, fmt.Errorf("node: the advertised device name %q is %d bytes, at most %d (ProductDescription.Name, else BasicInformation.NodeLabel)", name, len(name), maxDeviceNameBytes))
@@ -1087,12 +1196,13 @@ func (c *Config) optionalErrors() []error {
 	if w := c.Network.WiFi; w != nil && w.Driver == nil && w.Reporter == nil {
 		errs = append(errs, errors.New("node: Network.WiFi needs its Driver, its Reporter or both"))
 	}
-	for i, name := range c.Network.MDNS.Interfaces {
+	m, _ := responderOf(c.Network.MDNS)
+	for i, name := range m.Interfaces {
 		switch {
 		case strings.TrimSpace(name) == "":
-			errs = append(errs, fmt.Errorf("node: Network.MDNS.Interfaces[%d] is empty", i))
-		case slices.Contains(c.Network.MDNS.Interfaces[:i], name):
-			errs = append(errs, fmt.Errorf("node: Network.MDNS.Interfaces names %q twice", name))
+			errs = append(errs, fmt.Errorf("node: MDNSResponder.Interfaces[%d] is empty", i))
+		case slices.Contains(m.Interfaces[:i], name):
+			errs = append(errs, fmt.Errorf("node: MDNSResponder.Interfaces names %q twice", name))
 		}
 	}
 	if c.TLS != nil && c.TLS.CertificatePort == nil {
@@ -1157,19 +1267,20 @@ func (c *Config) boundErrors() []error {
 			errs = append(errs, fmt.Errorf("node: ProductDescription.DeviceType 0x%04X is not a device type of the schema", dt))
 		}
 	}
-	if h := c.Network.MDNS.HostName; h != "" && (strings.ContainsAny(h, ". \t") || len(h) > maxHostLabel) {
-		errs = append(errs, fmt.Errorf("node: Network.MDNS.HostName %q is not one DNS label of at most %d bytes (without \".local\")", h, maxHostLabel))
+	if m, _ := responderOf(c.Network.MDNS); m.HostName != "" && (strings.ContainsAny(m.HostName, ". \t") || len(m.HostName) > maxHostLabel) {
+		errs = append(errs, fmt.Errorf("node: MDNSResponder.HostName %q is not one DNS label of at most %d bytes (without \".local\")", m.HostName, maxHostLabel))
 	}
 	return errs
 }
 
-// timeSynchronizationErrors refuses a TimeSynchronization Config beside
-// its Off.
+// timeSynchronizationErrors refuses a TimeSynchronization that is none of
+// the variants (a pointer to one, say).
 func (c *Config) timeSynchronizationErrors() []error {
-	if c.TimeSynchronization.Off && c.TimeSynchronization.Config != nil {
-		return []error{errors.New("node: TimeSynchronization.Config excludes TimeSynchronization.Off")}
+	switch c.TimeSynchronization.(type) {
+	case nil, TimeSynchronizationOff, TimeSynchronizationFeatures:
+		return nil
 	}
-	return nil
+	return []error{fmt.Errorf("node: TimeSynchronization %T is not TimeSynchronizationOff or TimeSynchronizationFeatures", c.TimeSynchronization)}
 }
 
 // hasBLE reports whether the node has a Bluetooth LE peripheral

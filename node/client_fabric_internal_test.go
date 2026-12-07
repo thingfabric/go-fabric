@@ -29,7 +29,7 @@ func clientNode(t *testing.T) *Node {
 	names := discovery.NewNames(&quietMDNS{out: make(chan mdns.QueryResponse)}, slog.New(slog.DiscardHandler))
 	t.Cleanup(func() { _ = names.Close() })
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.Client = &ClientConfig{Listen: "127.0.0.1:0", Names: names}
 	n := newMDNSTestNode(t, cfg)
 	anyFabric := func(handshake.PeerAddress) (handshake.Fabric, bool) {

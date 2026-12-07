@@ -71,7 +71,7 @@ func runBatchDeclare(b *testing.B, n int, live string) {
 	for b.Loop() {
 		b.StopTimer()
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		nd, err := node.New(ctx, cfg)
 		if err != nil {
 			b.Fatal(err)

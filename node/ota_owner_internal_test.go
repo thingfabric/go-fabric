@@ -23,7 +23,7 @@ func TestBuildOtaRequestorTransferProtocols(t *testing.T) {
 			Dir: filepath.Join(t.TempDir(), "ota"), Applier: nopOTAApplier{},
 			TransferProtocols: protocols, HTTPClient: http.DefaultClient, HTTPSMaxImageSize: 1 << 20, HTTPSIdleTimeout: time.Minute,
 		}}
-		_, err := buildOtaRequestor(cfg, nil, &mattercore.BasicInformation{})
+		_, err := buildOtaRequestor(cfg, nil, nil, &mattercore.BasicInformation{})
 		return err
 	}
 	if err := build(OTADownloadBDXSynchronous, OTADownloadHTTPS); err != nil {

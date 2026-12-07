@@ -85,7 +85,7 @@ func TestOneMatterTimePerNode(t *testing.T) {
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
 		Bridged: []node.Endpoint{thermostat, waterValve},
 		Configure: func(cfg *node.Config) {
-			cfg.TimeSynchronization.Config = &node.TimeSynchronizationConfig{
+			cfg.TimeSynchronization = node.TimeSynchronizationFeatures{
 				PlatformTime: func() (tsdef.TimeSourceEnum, tsdef.GranularityEnum) {
 					return tsdef.TimeSourceNone, tsdef.GranularityNoTimeGranularity
 				},
@@ -202,7 +202,7 @@ func TestTimeSyncValveNeedsTheNodesTime(t *testing.T) {
 		return v
 	}
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "n.db")))
-	cfg.TimeSynchronization.Off = true
+	cfg.TimeSynchronization = node.TimeSynchronizationOff{}
 	cfg.Surface.Extensions = rows
 	n := newNode(t, cfg)
 	keys := func() []string {

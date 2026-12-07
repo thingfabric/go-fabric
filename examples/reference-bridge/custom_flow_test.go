@@ -55,8 +55,8 @@ func flowNode(t *testing.T, v uint) (*node.Node, *fleet, *mdns.Noop) {
 	cm := nodeConfig(flowFlags(v), 20202021, 3840, node.TCPConfig{}, &otaApplier{}, nil, slog.New(slog.DiscardHandler)).Commissioning
 	devices, adv := newFleet(), mdns.NewNoop()
 	n := testNodeWith(t, devices, filepath.Join(t.TempDir(), "flow.db"), func(cfg *node.Config) {
-		cfg.Network.MDNS = node.MDNS{}
-		cfg.Advertiser = adv
+		cfg.Network.MDNS = nil
+		cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 		cfg.Commissioning.Flow, cfg.Commissioning.WindowOnDemand = cm.Flow, cm.WindowOnDemand
 	})
 	return n, devices, adv

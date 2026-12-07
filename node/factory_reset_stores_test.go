@@ -55,14 +55,14 @@ func TestFactoryResetErasesTheStoresTheNodeUsed(t *testing.T) {
 				ctx := t.Context()
 				path := filepath.Join(t.TempDir(), "path.db")
 				cfg := minimalConfig(nil)
-				cfg.Store = node.Store{Path: path}
+				cfg.Store = node.StorePath{Path: path}
 				creds := memstore.New()
 				eps := epmem.New()
 				if override.credentials {
-					cfg.Store.Credentials = creds
+					cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = creds })
 				}
 				if override.endpoints {
-					cfg.Store.Endpoints = eps
+					cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Endpoints = eps })
 				}
 				n, err := node.New(ctx, cfg)
 				if err != nil {

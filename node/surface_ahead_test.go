@@ -40,7 +40,10 @@ const timeSyncFeatures = tsdef.FeatureTimeZone | tsdef.FeatureNtpClient | tsdef.
 func aheadNode(t *testing.T, ts *node.TimeSynchronizationConfig, p surface.Policies) (*node.Node, error) {
 	t.Helper()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "ahead.db")))
-	cfg.TimeSynchronization.Config, cfg.Surface = ts, p
+	cfg.Surface = p
+	if ts != nil {
+		cfg.TimeSynchronization = node.TimeSynchronizationFeatures(*ts)
+	}
 	n, err := node.New(context.Background(), cfg)
 	if err == nil {
 		t.Cleanup(func() { _ = n.Stop(context.Background()) })

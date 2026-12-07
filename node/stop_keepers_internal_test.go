@@ -42,10 +42,12 @@ func commissionedKeeperNode(t *testing.T, adv Advertiser) (*Node, *clocktest.Fak
 	t.Helper()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)
-	cfg.Advertiser = adv
+	if adv != nil { // nil keeps the configuration's own
+		cfg.Network.MDNS = MDNSAdvertiser{Advertiser: adv}
+	}
 	fake := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 	cfg.Clock = fake
-	db, err := store.OpenSQLite(cfg.Store.Path)
+	db, err := store.OpenSQLite(cfg.Store.(StorePath).Path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -32,7 +32,7 @@ func TestCommissioningBlockedUncommissioned(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n := newNode(t, cfg)
 	n.SetCommissioningBlocked(ctx, errChainNotLoaded)
 	if err := n.Start(ctx); err != nil {
@@ -127,7 +127,7 @@ func TestStartDoesNotOpenWindowWhenStoredFabricsFailToLoad(t *testing.T) {
 	}
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(db)
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n := newNode(t, cfg)
 	err := n.Start(ctx)
 	if !errors.Is(err, node.ErrStartIncomplete) || !strings.Contains(err.Error(), "not opened for commissioning") {

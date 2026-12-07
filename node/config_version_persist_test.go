@@ -84,7 +84,7 @@ func TestIncreaseConfigurationVersionsReturnsAFailedWrite(t *testing.T) {
 	ctx := t.Context()
 	st := &failingSettings{Port: memstore.New()}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	if err := n.Aggregator().Add(ctx, newPlug(t, "plug:1")); err != nil {
 		t.Fatal(err)

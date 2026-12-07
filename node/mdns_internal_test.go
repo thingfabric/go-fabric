@@ -25,7 +25,7 @@ func mdnsTestConfig(t *testing.T) Config {
 		Commissioning:      Commissioning{Passcode: 20202021, Discriminator: 3840, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},
 		BasicInformation:   BasicInformation{NodeLabel: "mdns test", SerialNumber: "MDNS-1"},
-		Store:              Store{Path: filepath.Join(t.TempDir(), "mdns.db")},
+		Store:              StorePath{Path: filepath.Join(t.TempDir(), "mdns.db")},
 		Logger:             slog.New(slog.DiscardHandler),
 	}
 }
@@ -45,7 +45,7 @@ func newMDNSTestNode(t *testing.T, cfg Config) *Node {
 // published.
 func TestDefaultAdvertiser(t *testing.T) {
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	n := newMDNSTestNode(t, cfg)
 	if _, ok := n.advertiser.(*mdns.Noop); !ok || !n.ownsAdvertiser {
 		t.Fatalf("Disabled: advertiser %T, want the node's *mdns.Noop", n.advertiser)
@@ -55,7 +55,7 @@ func TestDefaultAdvertiser(t *testing.T) {
 	}
 
 	cfg = mdnsTestConfig(t)
-	cfg.Network.MDNS.HostName = "bs-host"
+	cfg.Network.MDNS = MDNSResponder{HostName: "bs-host"}
 	n = newMDNSTestNode(t, cfg)
 	r, ok := n.advertiser.(*mdns.Responder)
 	if !ok || !n.ownsAdvertiser || r.HostName != "bs-host" {
@@ -71,7 +71,7 @@ func TestDefaultAdvertiser(t *testing.T) {
 
 	host := mdns.NewNoop()
 	cfg = mdnsTestConfig(t)
-	cfg.Advertiser = host
+	cfg.Network.MDNS = MDNSAdvertiser{Advertiser: host}
 	n = newMDNSTestNode(t, cfg)
 	if n.advertiser != mdns.Advertiser(host) || n.ownsAdvertiser {
 		t.Fatal("the host's advertiser was replaced")
@@ -98,7 +98,7 @@ func (a *connectedAdvertiser) ServiceConnected(instance, serviceType string) {
 func TestOperationalConnectedEndsTheBroadcast(t *testing.T) {
 	adv := &connectedAdvertiser{Noop: mdns.NewNoop()}
 	cfg := mdnsTestConfig(t)
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = MDNSAdvertiser{Advertiser: adv}
 	n := newMDNSTestNode(t, cfg)
 	n.caseIDs.mu.Lock()
 	n.caseIDs.byIdx[3] = &caseFabric{identity: &sigma.Identity{CompressedFabricID: [8]byte{0, 0, 0, 0, 0, 0, 0, 0x18}, NodeID: 1}}
@@ -129,7 +129,7 @@ func (a *failedAdvertiser) Err() error    { return a.err }
 func TestDiagnoseMDNSReportsAFailedAdvertiser(t *testing.T) {
 	adv := &failedAdvertiser{Noop: mdns.NewNoop(), err: fmt.Errorf("%w (v4): recvmsg: broken", mdns.ErrReceiveStopped)}
 	cfg := mdnsTestConfig(t)
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = MDNSAdvertiser{Advertiser: adv}
 	n := newMDNSTestNode(t, cfg)
 	f := n.DiagnoseMDNS()
 	if len(f) == 0 || f[0].Code != mdns.CodeAdvertiserFailed || f[0].Severity != mdns.SeverityError {

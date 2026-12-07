@@ -26,7 +26,7 @@ func batchNode(t *testing.T, eps ...node.Endpoint) *node.Node {
 	t.Helper()
 	ctx := t.Context()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	for _, ep := range eps {
 		if err := n.Aggregator().Add(ctx, ep); err != nil {

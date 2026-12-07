@@ -21,7 +21,7 @@ import (
 func indexNode(t *testing.T) *Node {
 	t.Helper()
 	cfg := mdnsTestConfig(t)
-	cfg.Store = Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	return newMDNSTestNode(t, cfg)
 }
 

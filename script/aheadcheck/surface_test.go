@@ -201,13 +201,13 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 			VendorName: "aheadcheck", ProductName: "aheadcheck", NodeLabel: "aheadcheck", SerialNumber: "AHEAD-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:   node.Store{DB: db},
+		Store:   node.StoreDB{DB: db},
 		Logger:  slog.New(slog.DiscardHandler),
-		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNS{Off: true}},
+		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}},
 		Surface: surface.Policies{Extensions: surface.NewExtensions(row)},
 	}
 	if with {
-		cfg.TimeSynchronization.Config = &node.TimeSynchronizationConfig{Features: tsdef.Feature(core.TimeSynchronizationAhead[row].Features)}
+		cfg.TimeSynchronization = node.TimeSynchronizationFeatures{Features: tsdef.Feature(core.TimeSynchronizationAhead[row].Features)}
 	}
 	n, err := node.New(context.Background(), cfg)
 	if err != nil {
@@ -343,9 +343,9 @@ func measureGeneralCommissioning(t *testing.T, row string, with bool) surface.Cl
 			VendorName: "aheadcheck", ProductName: "aheadcheck", NodeLabel: "aheadcheck", SerialNumber: "AHEAD-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:   node.Store{DB: db},
+		Store:   node.StoreDB{DB: db},
 		Logger:  slog.New(slog.DiscardHandler),
-		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNS{Off: true}},
+		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}},
 		Surface: surface.Policies{Extensions: surface.NewExtensions(row)},
 	}
 	if with {

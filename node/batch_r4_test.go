@@ -74,7 +74,7 @@ func testUncomparableEndpoint(t *testing.T, mk func(endpoint.Spec, string) node.
 	t.Run("Add", func(t *testing.T) {
 		ctx := t.Context()
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		n := newNode(t, cfg)
 		agg := n.Aggregator()
 		if err := n.Start(ctx); err != nil {
@@ -96,7 +96,7 @@ func testUncomparableEndpoint(t *testing.T, mk func(endpoint.Spec, string) node.
 	t.Run("Replace", func(t *testing.T) {
 		ctx := t.Context()
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		n := newNode(t, cfg)
 		agg := n.Aggregator()
 		if err := agg.Add(ctx, mk(kitLight(t, "u").Spec(), "a")); err != nil {
@@ -118,7 +118,7 @@ func testUncomparableEndpoint(t *testing.T, mk func(endpoint.Spec, string) node.
 	t.Run("held Replace", func(t *testing.T) {
 		ctx := t.Context()
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		n := newNode(t, cfg)
 		agg := n.Aggregator()
 		for _, ep := range []node.Endpoint{mk(kitLight(t, "u").Spec(), "a"), bridgedWithParts(t, "o", "p")} {
@@ -155,7 +155,7 @@ func testUncomparableEndpoint(t *testing.T, mk func(endpoint.Spec, string) node.
 			t.Run(fmt.Sprint("started=", started), func(t *testing.T) {
 				ctx := t.Context()
 				cfg := minimalConfig(nil)
-				cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+				cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 				n := newNode(t, cfg)
 				agg := n.Aggregator()
 				if err := agg.Add(ctx, bridgedWithParts(t, "o", "p")); err != nil {
@@ -202,7 +202,7 @@ func testUncomparableEndpoint(t *testing.T, mk func(endpoint.Spec, string) node.
 	t.Run("held Replace refused", func(t *testing.T) {
 		ctx := t.Context()
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		n := newNode(t, cfg)
 		agg := n.Aggregator()
 		// Two endpoints of one uncomparable type: the one replaced is
@@ -249,7 +249,7 @@ func TestBatchCommitFinalRoundJudgesNothingAgain(t *testing.T) {
 		t.Run(fmt.Sprint("k=", k), func(t *testing.T) {
 			ctx := context.Background()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 			n := newNode(t, cfg)
 			agg := n.Aggregator()
 			o := &specFlip{with: bridgedWithParts(t, "o", "p").Spec(), without: bridgedWithParts(t, "o").Spec()}
@@ -296,7 +296,7 @@ func TestBatchAddUndoKeepsItsPartsReserved(t *testing.T) {
 	ctx := t.Context()
 	eps := epmem.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: eps}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: eps}
 	n := newNode(t, cfg)
 	agg := n.Aggregator()
 	if err := agg.Add(ctx, bridgedWithParts(t, "o", "p")); err != nil {
@@ -346,7 +346,7 @@ func TestAddPartCollidingOnABoundDeviceIsRefused(t *testing.T) {
 		t.Run(fmt.Sprint("started=", started), func(t *testing.T) {
 			ctx := t.Context()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 			n := newNode(t, cfg)
 			agg := n.Aggregator()
 			x := bridgedWithParts(t, "x", "xp")

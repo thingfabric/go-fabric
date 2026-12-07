@@ -37,7 +37,7 @@ func TestRootRestoreReadFailureFailsNew(t *testing.T) {
 			st := &refusingKeys{Port: memstore.New(), keys: []string{key}}
 			st.refuseRead.Store(true)
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 			n, err := node.New(t.Context(), cfg)
 			if err == nil {
 				_ = n.Stop(t.Context())
@@ -79,7 +79,7 @@ func TestBridgedRestoreReadFailureFailsTheAssembly(t *testing.T) {
 			st := &refusingKeys{Port: mem, keys: []string{prefix + key}}
 			st.refuseRead.Store(true)
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 			n := newNode(t, cfg)
 			sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
 			if err != nil {

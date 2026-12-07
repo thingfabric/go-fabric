@@ -101,7 +101,7 @@ func config(path string) node.Config {
 			VendorName: "host-view", ProductName: "host-view",
 			NodeLabel: "Host view bridge", SerialNumber: "HOSTVIEW-0001",
 		},
-		Store: node.Store{Path: path},
+		Store: node.StorePath{Path: path},
 	}
 }
 

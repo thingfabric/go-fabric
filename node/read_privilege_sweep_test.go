@@ -32,7 +32,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 	t.Parallel()
 	level := map[string]uint8{"V": 1, "O": 3, "M": 4, "A": 5}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	cfg.ICD = &node.ICDConfig{
 		IdleModeDuration: 4 * time.Second, MaximumCheckInBackoff: 4 * time.Second,
 		ActiveModeDuration: 2 * time.Second, ActiveModeThreshold: time.Second,

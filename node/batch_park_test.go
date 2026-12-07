@@ -60,7 +60,7 @@ func newParkStores() parkStores {
 func (s parkStores) node(t *testing.T, labels *failingLabelReads, keys ...string) *node.Node {
 	t.Helper()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: s.creds, Endpoints: s.eps}
+	cfg.Store = node.StorePorts{Credentials: s.creds, Endpoints: s.eps}
 	cfg.EndpointState = labels
 	n := newNode(t, cfg)
 	for _, k := range keys {
@@ -341,7 +341,7 @@ func TestCancelForgetErrorIsStore(t *testing.T) {
 	ctx := t.Context()
 	creds := &failingReadA9{Port: memstore.New(), fail: "aggregator.forget_pending"}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: creds, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: creds, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	agg := n.Aggregator()
 	if err := agg.Add(ctx, kitLight(t, "k")); err != nil {

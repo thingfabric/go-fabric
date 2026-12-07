@@ -55,7 +55,7 @@ func TestRotatingDeviceIDRotates(t *testing.T) {
 	start := func() string {
 		adv := mdns.NewNoop()
 		cfg := minimalConfig(openDB(t, path))
-		cfg.Advertiser = adv
+		cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 		cfg.Commissioning.RotatingDeviceID = true
 		n, err := node.New(context.Background(), cfg)
 		if err != nil {

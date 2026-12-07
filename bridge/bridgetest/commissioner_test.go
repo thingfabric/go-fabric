@@ -43,16 +43,15 @@ func newDevice(t *testing.T, adv mdns.Advertiser, path string) *node.Node {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	n, err := node.New(context.Background(), node.Config{
-		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true},
+		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: advertising(adv)},
 		Commissioning:      node.Commissioning{Passcode: passcode, Discriminator: discriminator, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},
 		BasicInformation: node.BasicInformation{
 			VendorName: "go-fabric", ProductName: "bridgetest", NodeLabel: "device", SerialNumber: "BT-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:      node.Store{DB: db},
-		Advertiser: adv,
-		Logger:     slog.New(slog.DiscardHandler),
+		Store:  node.StoreDB{DB: db},
+		Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
 		t.Fatalf("node.New: %v", err)
@@ -421,4 +420,13 @@ func waitPersisted(t *testing.T, n *node.Node) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+}
+
+// advertising is adv as the node's MDNS: the host's advertiser, or for nil
+// the node's own responder.
+func advertising(adv mdns.Advertiser) node.MDNS {
+	if adv == nil {
+		return nil
+	}
+	return node.MDNSAdvertiser{Advertiser: adv}
 }

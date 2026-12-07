@@ -257,7 +257,7 @@ type DeviceTypeValidationMode = endpoint.DeviceTypeValidationMode
 // WindowStatus is the AdministratorCommissioning view [WindowSnapshot].Administrator carries ([mattercore.WindowStatusSnapshot]).
 type WindowStatus = mattercore.WindowStatusSnapshot
 
-// AttestationChain is the type of [Attestation].Chain: the DAC, its key and the PAI ([attestation.Chain]).
+// AttestationChain is the type of [AttestationMaterial].Chain: the DAC, its key and the PAI ([attestation.Chain]).
 type AttestationChain = attestation.Chain
 
 // The lower-layer types the advanced seams return, under names the facade

@@ -89,7 +89,10 @@ type Node struct {
 	cfg    Config
 	logger *slog.Logger
 	st     store.Port
-	// ownedDB is the handle opened for Config.Store.Path, closed (and
+	// store is Config.Store resolved; openStores fills its DB, Credentials
+	// and Endpoints.
+	store storeSpec
+	// ownedDB is the handle opened for a StorePath, closed (and
 	// cleared) by Stop; nil for a host's own. keepOwnedDB keeps it open
 	// across the stop a FactoryReset makes, which erases it afterwards.
 	ownedDB     *sql.DB
@@ -156,8 +159,8 @@ type Node struct {
 	owedMu      sync.Mutex
 	owedRunning int
 	advertiser  mdns.Advertiser
-	// ownsAdvertiser is set when New built the advertiser (a nil
-	// Config.Advertiser), so a failed New closes it.
+	// ownsAdvertiser is set when New built the advertiser (no
+	// MDNSAdvertiser), so a failed New closes it.
 	ownsAdvertiser bool
 	// sessionEvents turns session and subscription changes into the
 	// Observers' session hooks (sessions_events.go).
@@ -173,8 +176,8 @@ type Node struct {
 	// A callback's panic is contained and logged as observerPanic.
 	healthListeners    obs.Listeners[HealthSample]
 	otaStatusListeners obs.Listeners[otaProviderStatus]
-	// attestationErr is the load error of Attestation.Files under
-	// BlockCommissioningOnError (attestation.go).
+	// attestationErr is the load error of an AttestationFromFiles under
+	// its BlockCommissioningOnError (attestation.go).
 	attestationErr error
 	// health is the probe Start began (Config.Health); nil when none runs
 	// (health.go).
@@ -300,7 +303,7 @@ type Node struct {
 //
 // Nothing is left as a noop except what the configuration omits on
 // purpose: a nil Advertiser is the node's own (Zeroconf with the subtype
-// responder, or Noop under Network.MDNS.Off), a nil OTA
+// responder, or Noop under MDNSOff), a nil OTA
 // mounts no OTA requestor. The TestEventTrigger enable key is not armed
 // (Root().GeneralDiagnostics.EnableTestEventTriggers is the host's), and
 // SetOnReassembled stays the bridge's nil-safe hook for the host (a
@@ -333,8 +336,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	}
 	cfg.Clock = clock.Or(cfg.Clock)
 	n := &Node{
-		cfg: cfg, logger: cfg.Logger, advertiser: cfg.Advertiser, callbacks: newCallbackQueue(cfg.Clock, cfg.Logger), bootReason: cfg.BootReason,
+		cfg: cfg, logger: cfg.Logger, advertiser: hostAdvertiser(cfg.Network.MDNS), callbacks: newCallbackQueue(cfg.Clock, cfg.Logger), bootReason: cfg.BootReason,
 		attestationErr: attestationErr, lifecycle: make(chan struct{}, 1),
+		store: cfg.Store.spec(),
 	}
 	n.peerClient.template = cfg.PeerClient
 	n.life, n.cancel = context.WithCancel(context.WithoutCancel(ctx))
@@ -354,7 +358,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	if err := n.openStores(ctx); err != nil {
 		return nil, err
 	}
-	n.cfg.Store.Credentials = n.st
+	n.store.Credentials = n.st
 	n.persisted = persisted{st: n.st, logger: n.logger}
 	n.nonVolatile = &nonVolatile{n: n}
 	n.endpoints = cfg.endpointState(n.persisted)
@@ -374,7 +378,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	pd, bi := cfg.ProductDescription, cfg.BasicInformation
 	snapshotter := cfg.Snapshotter
 	if snapshotter == nil {
-		n.assembler, err = endpoint.New(n.cfg.Store.Endpoints, endpoint.Config{
+		n.assembler, err = endpoint.New(n.store.Endpoints, endpoint.Config{
 			VendorID:    pd.VendorID,
 			ProductID:   pd.ProductID,
 			VendorName:  bi.VendorName,
@@ -591,7 +595,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 }
 
 // blockOnAttestationError refuses commissioning while the configured
-// chain did not load (Attestation.BlockCommissioningOnError).
+// chain did not load (AttestationFromFiles.BlockCommissioningOnError).
 func (n *Node) blockOnAttestationError(ctx context.Context) {
 	if n.attestationErr == nil {
 		return
@@ -601,18 +605,27 @@ func (n *Node) blockOnAttestationError(ctx context.Context) {
 	n.SetCommissioningBlocked(ctx, n.attestationErr)
 }
 
-// openStores resolves cfg.Store: the overrides, or the two stores on DB
+// hostAdvertiser is the host's advertiser m names ([MDNSAdvertiser]); nil
+// when the node builds its own.
+func hostAdvertiser(m MDNS) Advertiser {
+	if a, ok := m.(MDNSAdvertiser); ok {
+		return a.Advertiser
+	}
+	return nil
+}
+
+// openStores resolves cfg.Store (n.store): the overrides, or the two stores on DB
 // with their schemas applied (persist.go:95-110).
 func (n *Node) openStores(ctx context.Context) error {
-	if path := n.cfg.Store.Path; path != "" {
+	if path := n.store.Path; path != "" {
 		db, err := openStorePath(path)
 		if err != nil {
 			return err
 		}
 		n.ownedDB = db
-		n.cfg.Store.DB = db
+		n.store.DB = db
 	}
-	sc := n.cfg.Store
+	sc := n.store
 	n.st = sc.Credentials
 	if sc.DB != nil {
 		if err := store.Apply(ctx, sc.DB); err != nil {
@@ -640,7 +653,7 @@ func (n *Node) openStores(ctx context.Context) error {
 			n.builtCredentials = true
 		}
 		if sc.Endpoints == nil {
-			n.cfg.Store.Endpoints = sqlitestore.New(sc.DB)
+			n.store.Endpoints = sqlitestore.New(sc.DB)
 			n.builtEndpoints = true
 		}
 	}
@@ -649,7 +662,7 @@ func (n *Node) openStores(ctx context.Context) error {
 
 // openCredentials builds the credential store on sc.DB, sealed with
 // sc.Sealer when one is set (store.NewSealed; the schema is applied).
-func openCredentials(ctx context.Context, sc Store) (*store.Store, error) {
+func openCredentials(ctx context.Context, sc storeSpec) (*store.Store, error) {
 	if sc.Sealer == nil {
 		return store.New(sc.DB), nil
 	}
@@ -1984,8 +1997,8 @@ func (n *Node) setNetworkInterfaceRules() {
 	if n.cfg.Network.WiFi != nil {
 		n.root.GeneralDiagnostics.SetNetworkInterfaceType(mattercore.InterfaceTypeWiFi)
 	}
-	if n.ownsAdvertiser && !n.cfg.Network.MDNS.Off {
-		n.root.GeneralDiagnostics.SetAdvertisedInterfaces(n.cfg.Network.MDNS.Interfaces)
+	if m, ok := responderOf(n.cfg.Network.MDNS); n.ownsAdvertiser && ok {
+		n.root.GeneralDiagnostics.SetAdvertisedInterfaces(m.Interfaces)
 	}
 }
 

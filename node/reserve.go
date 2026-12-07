@@ -426,7 +426,7 @@ func (a *Aggregator) markForget(ctx context.Context, f pendingForget, on bool) e
 // removeRecords deletes the endpoint store's records of scope ("" is
 // every scope) whose key is one of keys.
 func (a *Aggregator) removeRecords(ctx context.Context, scope string, keys []string) error {
-	store := a.n.cfg.Store.Endpoints
+	store := a.n.store.Endpoints
 	if store == nil {
 		return nil
 	}
@@ -446,7 +446,7 @@ func (a *Aggregator) removeRecords(ctx context.Context, scope string, keys []str
 // eraseScope frees every number stored for a retired scope: the
 // reservations of its stored identities, then the identities themselves.
 func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
-	store := a.n.cfg.Store.Endpoints
+	store := a.n.store.Endpoints
 	if store == nil {
 		return nil
 	}
@@ -552,7 +552,7 @@ func (a *Aggregator) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
 // a concurrent Forget erased in between may still be listed, and its
 // Forget is then a no-op.
 func (p *Partition) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
-	store := p.a.n.cfg.Store.Endpoints
+	store := p.a.n.store.Endpoints
 	if store == nil {
 		return nil, nil
 	}

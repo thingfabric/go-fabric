@@ -26,7 +26,7 @@ func TestForgetLeftHalfDoneIsFinishedAtTheNextNew(t *testing.T) {
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
 	eps := epmem.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: eps}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: eps}
 	n, ep := nvRun(t, cfg, nvHeat)
 	if s := dispatchWrite(t, n, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), int64(2100)); s != im.StatusSuccess {
 		t.Fatalf("write: %v", s)
@@ -87,7 +87,7 @@ func TestReAddedKeyOutlivesItsUnfinishedForget(t *testing.T) {
 	ctx := t.Context()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, _ := nvRun(t, cfg, nvHeat)
 	st.refuse.Store(true)
 	if err := n.Aggregator().Forget(ctx, endpoint.StringKey(nvHeat.key)); !errors.Is(err, errKeyRefused) {
@@ -121,7 +121,7 @@ func TestForgetAndAddInOneBatchOutlivesItsUnfinishedErasure(t *testing.T) {
 	ctx := t.Context()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, _ := nvRun(t, cfg, nvHeat)
 	st.refuse.Store(true)
 	err := n.Aggregator().Partition(node.Scope).Batch(ctx, func(b *node.Batch) error {

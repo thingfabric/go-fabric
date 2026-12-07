@@ -49,7 +49,7 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	const key = "switch:1"
 	st := &erasingHook{Port: memstore.New()}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	build := func() node.Endpoint {
 		sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
@@ -154,7 +154,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 			key := tc.key
 			st := memstore.New()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 			n := newNode(t, cfg)
 			if err := n.Aggregator().Add(ctx, tc.build(t)); err != nil {
 				t.Fatal(err)
@@ -249,7 +249,7 @@ func TestForgetAndAddFormerPartKeyInOneBatch(t *testing.T) {
 			st := memstore.New()
 			eps := epmem.New()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: st, Endpoints: eps}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: eps}
 			n := newNode(t, cfg)
 			owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
 			if err != nil {

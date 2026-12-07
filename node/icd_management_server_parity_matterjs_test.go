@@ -173,7 +173,7 @@ func icdPair(t *testing.T, s icdSetup) (*fabrictest.Site, *fabrictest.Pair) {
 		Configure: func(c *node.Config) {
 			c.ICD = &cfg
 			if s.advert != nil {
-				c.Advertiser = s.advert
+				c.Network.MDNS = node.MDNSAdvertiser{Advertiser: s.advert}
 			}
 		},
 		Prepare: func(n *node.Node) {

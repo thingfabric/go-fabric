@@ -73,8 +73,7 @@ type RootClusters struct {
 	WiFiNetworkCommissioning *mattercore.WiFiNetworkCommissioning
 	GeneralDiagnostics       *mattercore.GeneralDiagnostics
 	DiagnosticLogs           *mattercore.DiagnosticLogs
-	// TimeSynchronization is nil when [Config].TimeSynchronization.Off
-	// is set.
+	// TimeSynchronization is nil with [TimeSynchronizationOff].
 	TimeSynchronization    *mattercore.TimeSynchronization
 	OperationalCredentials *mattercore.OperationalCredentials
 	GroupKeyManagement     *mattercore.GroupKeyManagement
@@ -251,7 +250,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 
 	deviceTypes := []descdef.DeviceTypeStruct{{DeviceType: deviceTypeRootNode, Revision: deviceTypeRevision(deviceTypeRootNode)}}
 	if cfg.OTA != nil {
-		r.OTARequestor, err = buildOtaRequestor(cfg, d.connector, basicInfo)
+		r.OTARequestor, err = buildOtaRequestor(cfg, d.st, d.connector, basicInfo)
 		if err != nil {
 			return nil, fmt.Errorf("ota requestor: %w", err)
 		}
@@ -444,12 +443,12 @@ func (r *RootClusters) configured() []contract.ClusterServer {
 }
 
 // withAttestation puts the attestation material into opcredsCfg: with
-// Attestation.Provider a provider the server calls on the commissioner's
+// an AttestationProvider a provider the server calls on the commissioner's
 // first ask, never here (OperationalCredentialsServer.ts:560-572), else the
 // configured or test material; a host's chain is checked against the
 // product description either way (checkProduct).
 func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
-	if provider := cfg.Attestation.Provider; provider != nil {
+	if provider, ok := cfg.Attestation.(AttestationProvider); ok {
 		opcredsCfg.AttestationProvider = func(ctx context.Context) (mattercore.OpcredsAttestation, error) {
 			chain, cd, err := provider(ctx)
 			if err != nil {
@@ -462,10 +461,11 @@ func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 		}
 		return nil
 	}
-	if err := checkProduct(cfg, cfg.Attestation.Chain); err != nil {
+	material, _ := cfg.Attestation.(AttestationMaterial) // nil after resolveAttestation is the test material
+	if err := checkProduct(cfg, material.Chain); err != nil {
 		return fmt.Errorf("node: attestation chain: %w", err)
 	}
-	m, err := attestationMaterialOf(cfg, cfg.Attestation.Chain, cfg.Attestation.CertificationDeclaration)
+	m, err := attestationMaterialOf(cfg, material.Chain, material.CertificationDeclaration)
 	if err != nil {
 		return err
 	}
@@ -474,10 +474,10 @@ func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 	return nil
 }
 
-// checkProduct holds a host's chain — Attestation.Chain at New, the one
-// Attestation.Provider returns on the commissioner's ask — to the product
-// description, as resolveAttestation holds the one Attestation.Files
-// loads: matter.js validates every certification against the product,
+// checkProduct holds a host's chain — AttestationMaterial.Chain at New,
+// the one an AttestationProvider returns on the commissioner's ask — to
+// the product description, as resolveAttestation holds the one
+// AttestationFromFiles loads: matter.js validates every certification against the product,
 // whether configured or supplied by a function (DeviceCertification.ts:45,
 // :76-77 at db021da0). A nil chain is the test chain built for the
 // product, and a product description without ids checks nothing.
@@ -724,15 +724,16 @@ func (unknownEthernet) CarrierDetect() (carrier, ok bool)       { return false, 
 func (unknownEthernet) TimeSinceReset() (uint64, bool)          { return 0, false }
 
 // timeSynchronization builds the root TimeSynchronization: without
-// features, or with [Config].TimeSynchronization.Config's on the node's store;
-// nil with TimeSynchronization.Off.
+// features, or with [TimeSynchronizationFeatures]' on the node's store;
+// nil with [TimeSynchronizationOff].
 // GeneralDiagnostics takes its UTC clock.
 func (d rootDeps) timeSynchronization(cfg *Config, gd *mattercore.GeneralDiagnostics) (*mattercore.TimeSynchronization, error) {
-	if cfg.TimeSynchronization.Off {
+	off, tc := timeSynchronizationOf(cfg.TimeSynchronization)
+	if off {
 		return nil, nil
 	}
 	c := mattercore.TimeSynchronizationConfig{}
-	if tc := cfg.TimeSynchronization.Config; tc != nil {
+	if tc != nil {
 		c = *tc
 		c.Store, c.Logger = d.st, cmp.Or(c.Logger, d.logger)
 	}

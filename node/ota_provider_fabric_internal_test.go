@@ -41,7 +41,7 @@ func TestFabricRemovalReachesTheOTAProvider(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.DeviceTypeValidation = endpoint.DeviceTypeValidationOff
 	cfg.OTAProvider = &OTAProviderConfig{ImageSource: anImage{img: mattercore.OTAImage{
 		FileDesignator: bdx.FileDesignator("img.ota"), SoftwareVersion: 2, SoftwareVersionString: "2",
