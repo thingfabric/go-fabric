@@ -6959,8 +6959,7 @@ The features are off by default and `FeatureMap` is the host's selection.
 Two edges: a SetTimeZone list over two entries answers CONSTRAINT_ERROR
 from the request constraint before chip's RESOURCE_EXHAUSTED check
 (:1168-1171) can; an IPv4 NTP address counts as a domain, as in chip's
-default delegate; no DSTTableEmpty at startup, since the emitter attaches
-after construction.
+default delegate.
 
 Transitions by timer, not in the read (decision A37, W4/B6 Fable
 reading). chip settles the time-zone and DST transitions in the LocalTime
@@ -6982,8 +6981,10 @@ change of the node's UTC (`SetUTCTime`, the time client), re-evaluated
 when it fires, and stopped by `MatterClose`. The difference from chip is
 the moment only: the events come at the transition, never later than
 chip's read would bring them. Transitions passed while the server did not
-run are settled at `MatterStart`, before the bridge attaches the event
-emitter, so they store but emit nothing (the startup edge above).
+run are settled at `MatterStart`. The bridge attaches the event emitter
+while it assembles the topology, before it starts the servers, so their
+events are emitted then (`bridge/timesync_start_events_test.go`); chip
+emits them at the first LocalTime read after its start.
 
 The node's UTC is a served source (owner decision 2026-11-06, phase 39,
 replacing the decision of 2026-10-28 that SetUTCTime answers chip's
