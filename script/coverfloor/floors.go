@@ -59,7 +59,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/clock/clocktest", min: 99, why: "phase 32: 99.3 with the wall-step and monotonic cases; what is left is Resolve's first select"},
 	{pkg: "thingfabric.dev/go-fabric/cluster", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/cluster/alarm", min: 98},
-	{pkg: "thingfabric.dev/go-fabric/cluster/alarmbase", min: 94},
+	{pkg: "thingfabric.dev/go-fabric/cluster/alarmbase", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/cluster/appliance", min: 98},
 	{pkg: "thingfabric.dev/go-fabric/cluster/closure", min: 95}, // pin lift b25ed960 P1-B: the model gate refuses an undefined enum before the servers' own checks
 	{pkg: "thingfabric.dev/go-fabric/cluster/core", min: 93},    // review II phase 8 wave 1 (#595): measured 93.2%

@@ -1766,7 +1766,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 281,
+    "line": 270,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:594-603",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",
@@ -1776,7 +1776,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 333,
+    "line": 322,
     "citation": "ThermostatServer.ts:448-449",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1786,7 +1786,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1265,
+    "line": 1254,
     "citation": "ThermostatServer.ts:1104",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1796,7 +1796,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1549,
+    "line": 1538,
     "citation": "thermostat-cluster.element.ts:510-514",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1805,7 +1805,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1691,
+    "line": 1680,
     "citation": "ThermostatServer.ts:219-220",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",
