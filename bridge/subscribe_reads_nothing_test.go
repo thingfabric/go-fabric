@@ -175,6 +175,45 @@ func TestSubjectReadsNothingCountsNoPathThatIsGone(t *testing.T) {
 	})
 }
 
+// TestSubjectReadsNothingCountsNoPathOfAnotherNode: a path that names a
+// node other than this node's id on the subject's fabric is not this
+// node's to answer — a concrete one reads UnsupportedNode, a wildcard one
+// selects nothing — and is no refusal, even under an ACL that refuses the
+// subject everything; the same path naming this node is one (W5 B7 L5).
+func TestSubjectReadsNothingCountsNoPathOfAnotherNode(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		const local, other = datatype.NodeID(0x1111), datatype.NodeID(0x9999)
+		acl := &switchableACL{}
+		acl.set(otherAdminEntry(0xA0AD))
+		b := readsNothingBridge(t, acl, &countingOnOff{})
+		concrete := rootOnOffPath()
+		concrete.Node, concrete.HasNode = other, true
+		wildcard := im.ConcreteAttributePath{Node: other, HasNode: true, Cluster: 0x0006, HasCluster: true}
+		for name, path := range map[string]im.ConcreteAttributePath{"concrete": concrete, "wildcard": wildcard} {
+			target, sub := readsNothingSubscription(path)
+			target.subject.LocalNodeID = local
+			for i := range 3 {
+				if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+					t.Fatalf("%s, observation %d: a path of node %#x counts as a refusal of the subject on node %#x", name, i+1, other, local)
+				}
+			}
+		}
+
+		// The control: the path naming this node is refused, and two
+		// observations of the ACL find the subject reading nothing.
+		own := rootOnOffPath()
+		own.Node, own.HasNode = local, true
+		target, sub := readsNothingSubscription(own)
+		target.subject.LocalNodeID = local
+		sub.ID = 8
+		b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub)
+		if !b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+			t.Fatal("control: the subject refused the path of this node is not found to read nothing")
+		}
+	})
+}
+
 // TestSubjectReadsNothingIsNotDecidedOnAFailedACLRead: the walk is
 // judged against the entries the decision listed, so an ACL source that
 // fails after that listing does not turn the subject's grant into
