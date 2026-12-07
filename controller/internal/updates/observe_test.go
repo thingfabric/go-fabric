@@ -278,7 +278,7 @@ func TestObserveUnsubscribe(t *testing.T) {
 func TestUpdateEventKindNames(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		want := []string{"unknown", "available", "consent_changed", "check_finished", "applying", "done", "failed", "queued", "transfer_started", "status", "unknown"}
+		want := []string{"unknown", "available", "consent_changed", "check_finished", "applying", "done", "failed", "queued", "transfer_started", "status", "transfer_progress", "unknown"}
 		for k := range want {
 			if got := softwareupdate.UpdateEventKind(k).String(); got != want[k] {
 				t.Errorf("kind %d: %q, want %q", k, got, want[k])

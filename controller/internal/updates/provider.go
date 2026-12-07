@@ -69,10 +69,16 @@ func (m *Manager) ProviderConfig() ProviderConfig {
 // controller has built its provider (controller/ota.go openOTA). It may
 // be called at any time; the manager reads it under its lock (review II,
 // R2-P6-conc-1913).
+//
+// The manager follows the transfers of the responder's "ota" scope for
+// [softwareupdate.UpdateTransferProgress] (progress.go); a responder set
+// again replaces the one it followed.
 func (m *Manager) SetBDX(r *bdx.Responder) {
-	m.mu.Lock()
-	m.cfg.BDX = r
-	m.mu.Unlock()
+	m.progress.follow(r, m.bdxSessionStarted, func() {
+		m.mu.Lock()
+		m.cfg.BDX = r
+		m.mu.Unlock()
+	})
 }
 
 func peerOf(p mattercore.OTAPeer) softwareupdate.Peer {

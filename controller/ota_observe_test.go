@@ -58,7 +58,8 @@ func (u *updateEvents) has(k softwareupdate.UpdateEventKind) func() bool {
 // notification (OtaTest.ts:91 at db021da0) — sees the consent, the
 // update queued (#queueUpdate, SoftwareUpdateManager.ts:892-920), its
 // transfer started (the provider's Downloading at the BDX session start,
-// OtaSoftwareUpdateProviderServer.ts:308-327), then the update applying
+// OtaSoftwareUpdateProviderServer.ts:308-327), its progress (Go-only),
+// then the update applying
 // and done (SoftwareUpdateManager.ts:1317, :1279), each for the device's
 // peer and the target.
 func TestOTAObserveAppliedUpdate(t *testing.T) {
@@ -74,8 +75,16 @@ func TestOTAObserveAppliedUpdate(t *testing.T) {
 		return err
 	})
 	r.eventually(t, "the done event", u.has(softwareupdate.UpdateDone))
-	if got, want := u.kinds(), []string{"consent_changed", "queued", "transfer_started", "applying", "done"}; !slices.Equal(got, want) {
+	// The transfer's progress events are throttled on the clock, so their
+	// number varies: they are counted as one, and the last carries the
+	// transfer's end (issue #714).
+	if got, want := slices.Compact(u.kinds()), []string{"consent_changed", "queued", "transfer_started", "transfer_progress", "applying", "done"}; !slices.Equal(got, want) {
 		t.Fatalf("events %q, want %q", got, want)
+	}
+	evs := u.snapshot()
+	last := evs[slices.IndexFunc(evs, func(e softwareupdate.UpdateEvent) bool { return e.Kind == softwareupdate.UpdateApplying })-1]
+	if last.Length == nil || last.Transferred != *last.Length {
+		t.Errorf("last progress %d of %v, want the whole transfer", last.Transferred, last.Length)
 	}
 	p := r.peer(t)
 	for _, e := range u.snapshot() {

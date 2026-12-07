@@ -332,6 +332,15 @@ type queueEntry struct {
 	// the entry; a reset leaves it, so a retry does not emit it again.
 	// Go-only: matter.js keeps no such mark.
 	transferStarted bool
+	// progressAt is when [UpdateTransferProgress] was last emitted for the
+	// entry, zero before the first, and progressLast the value it
+	// reported: the throttle's marks (progress.go).
+	progressAt   time.Time
+	progressLast uint64
+	// progressEnded is set once the entry reported [UpdateApplying] or
+	// [UpdateFailed]: no [UpdateTransferProgress] follows. A target the
+	// entry takes afterwards (#retarget) is a new update and clears it.
+	progressEnded bool
 }
 
 // Manager is the controller's SoftwareUpdateManager. Safe for concurrent use.
@@ -423,8 +432,13 @@ type Manager struct {
 	query func(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error)
 	// obs are the observers of [Manager.Observe], with their own lock.
 	obs observers
+	// progress follows the BDX responder's "ota" transfers for
+	// [softwareupdate.UpdateTransferProgress], with its own lock.
+	progress progressFollower
 	// emitted is a test seam: when set, emit calls it with each event, on
-	// the emitting goroutine, before the observers' queue takes it.
+	// the emitting goroutine, before the observers' queue takes it — for
+	// an [softwareupdate.UpdateTransferProgress] with m.mu held, so it
+	// must not call into the manager.
 	emitted func(softwareupdate.UpdateEvent)
 	// script is the provider's script and exchange observer; nil runs the
 	// provider unwrapped (SetScript).
@@ -511,6 +525,7 @@ func New(cfg Config) (*Manager, error) {
 		m.log = slog.Default()
 	}
 	m.obs.log = m.log
+	m.progress.follow(cfg.BDX, m.bdxSessionStarted, nil)
 	if m.cfg.AnnouncementInterval == 0 {
 		m.cfg.AnnouncementInterval = 24 * time.Hour
 	}
@@ -623,6 +638,7 @@ func (m *Manager) Close() {
 		m.attempts.End(at)
 	}
 	m.unlock()
+	m.progress.stop()
 	m.stopLife()
 	if a != nil {
 		a.close()
@@ -1035,6 +1051,7 @@ func (m *Manager) failUpdateLocked(e *queueEntry) {
 		if c.TargetSoftwareVersion != failed.TargetSoftwareVersion || c.failedAt.IsZero() {
 			m.postOutcomeLocked(softwareupdate.UpdateFailed, p, failed, softwareupdate.ErrNotApplied)
 		}
+		e.progressEnded = true
 		if c.TargetSoftwareVersion == failed.TargetSoftwareVersion && c.failedAt.IsZero() {
 			c.failedAt = m.clock.Now()
 			m.consentsDirty = true
@@ -1167,6 +1184,7 @@ func (m *Manager) retargetLocked(e *queueEntry) {
 	m.log.Info("ota.manager.retarget", slog.String("node", peerString(e.peer)),
 		slog.Uint64("from", uint64(e.TargetSoftwareVersion)), slog.Uint64("to", uint64(c.TargetSoftwareVersion)))
 	e.TargetSoftwareVersion = c.TargetSoftwareVersion
+	e.progressEnded, e.progressAt = false, time.Time{}
 	m.abortAnnouncementLocked(e)
 	e.phase = &updatePhase{state: phaseQueued}
 	p, t := e.peer, e.Target
@@ -1399,6 +1417,7 @@ func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, stat
 		if !wasApplying {
 			m.postApplyingLocked(p, target)
 		}
+		e.progressEnded = true
 	case mattercore.OTAUpdateDownloading:
 		// Go-only: the entry's first transfer reports [UpdateTransferStarted].
 		if !e.transferStarted {

@@ -17,11 +17,12 @@ type UpdateEventKind uint8
 // SoftwareUpdateManager.ts:2021-2050 at db91886c; #dequeue,
 // SoftwareUpdateManager.ts:529-537 at db91886c, from #completeUpdate,
 // #retarget, #failUpdate and removeConsent). ConsentChanged,
-// CheckFinished, Queued and TransferStarted are this module's own:
-// matter.js emits nothing when a consent is added, removed or expires,
-// when a check ends, when #queueUpdate queues an entry or #retarget moves
-// its target, or when an attempt first reports Downloading. One update
-// reports Queued, TransferStarted, Applying, then Done or Failed.
+// CheckFinished, Queued, TransferStarted, Status and TransferProgress are
+// this module's own: matter.js emits nothing when a consent is added,
+// removed or expires, when a check ends, when #queueUpdate queues an
+// entry or #retarget moves its target, or when an attempt first reports
+// Downloading. One update reports Queued, TransferStarted, TransferProgress
+// while the image transfers, Applying, then Done or Failed.
 const (
 	// UpdateAvailable: a check found an update for a node the manager
 	// holds no consent for (requestConsentForUpdate); Info
@@ -71,10 +72,22 @@ const (
 	// delivered as every event is, never on the path that received the
 	// node's message. Go-only.
 	UpdateStatus
+	// UpdateTransferProgress: the node's BDX download of the queued
+	// update moved; Transferred and Length carry the values
+	// [PendingUpdate].BDXTransferred and BDXDataLength report for it.
+	// Throttled per update to one event a second on the manager's clock,
+	// with the newest value; the transfer's final value is reported though
+	// it falls inside the second, so the count reaches its end before
+	// UpdateApplying. Reported after the update's TransferStarted and never
+	// after its Applying, Done or Failed. A retry's new transfer reports
+	// from its own counter, so Transferred may fall below the value last
+	// reported; no other mark tells the retry. Go-only.
+	UpdateTransferProgress
 )
 
 // String is the kind's name: available, consent_changed, check_finished,
-// applying, done, failed, queued, transfer_started, status.
+// applying, done, failed, queued, transfer_started, status,
+// transfer_progress.
 func (k UpdateEventKind) String() string {
 	switch k {
 	case UpdateAvailable:
@@ -95,6 +108,8 @@ func (k UpdateEventKind) String() string {
 		return "transfer_started"
 	case UpdateStatus:
 		return "status"
+	case UpdateTransferProgress:
+		return "transfer_progress"
 	}
 	return "unknown"
 }
@@ -134,4 +149,9 @@ type UpdateEvent struct {
 	// version of the attempt it belongs to.
 	Status  Status
 	Version uint32
+	// Transferred and Length, for UpdateTransferProgress, are the bytes
+	// the transfer sent and its length, nil while unknown — the values of
+	// [PendingUpdate].BDXTransferred and BDXDataLength.
+	Transferred uint64
+	Length      *uint64
 }
