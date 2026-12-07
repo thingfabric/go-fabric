@@ -362,7 +362,7 @@ Volle Begründungen im B6-Bericht; Fable-Gegenlesung `fact-w4-b6.md` (2, 3, 13, 
 - **A45 (Internal an IM-Gates)** abgewiesen — ein Netzweg läuft nie als der Knoten selbst. Umkehr: gering.
 - **A46 (Timed/LargeMessage)** stets angegeben; Endpoint-Timed-Write-Check nur für Peers — vorher ließ ein unbekannter Zustand Large-Message-Befehle durch. Umkehr: mittel.
 - **A47 (LocalNodeID)** immer verglichen, kein ungestempelter Pfad mehr. Umkehr: gering.
-- **A48 (Gruppen-Handler, Nicht-Gruppen-Subjekt)** Endstand: SUCCESS ohne Verarbeitung wie bisher (Zwischenstand nannte `UnsupportedAccess` — Fable Frage 4 entscheidet). Umkehr: gering.
+- **A48 (Gruppen-Handler, Nicht-Gruppen-Subjekt)** entschieden nach Fable (`fact-w5-b7.md` §4, L4): SUCCESS ohne Verarbeitung wie Basis und chip (`CommandHandlerImpl.cpp:696-738`), der Status geht nie aufs Kabel; nur die Kommentare in `im/group.go` werden korrigiert. Umkehr: gering.
 - **A49 (MaxPayload)** aus `client/interaction` `requestSubject` (`server.go:220`); Helfer `im.WithMaxPayloadSize` entfällt (Zitat `MessageExchange.ts:465-469` bleibt in `bridge/ota_provider_link.go`, `bridge/reply.go`). Umkehr: gering.
 - **A50 (lokaler List-Append)** liest die ganze Liste. Umkehr: gering.
 - **A51 (Bridge-Interna)** tragen den Subject im ctx, an der im-Grenze explizit übergeben. Umkehr: mittel.
@@ -370,3 +370,4 @@ Volle Begründungen im B6-Bericht; Fable-Gegenlesung `fact-w4-b6.md` (2, 3, 13, 
 - **A53 (Testhilfe)** `paritytest.Dispatcher`/`DispatcherCapabilities` in `internal/paritytest` statt neuem internem Paket (keine README-/docscheck-Erweiterung). Umkehr: gering.
 - **A54 (Snapshots)** citecheck Off-Pin 3192 → 3184 (entfernte Kontext-Stempel); reachability 20 bleibt, zwei Interfaces durch echten Test erreicht. ADR 0032 [U] Z. 46/163 zeigen auf `contract.Subject.LargeMessage`.
 - Konsumenten (loom @62595cf9: 6 Testtreffer — `CheckACL`, `Dispatcher().Read`, `im.FabricFilterFromContext`, `im.WithFabricFilter`; go-ha2fabric @6bc53a0, go-fabric-ui @316c50c, go-fabric-server @8a76538: 0).
+- **W5 integriert** 73fbfbbb5 (ci/ci-net/surface grün). Fable B7: kein high, M1 (Null-Subject sieht beim direkten Server-Read alle Fabrics — zentrale Filter-Methode + Test je Kern-Server), L1–L7; Fix im B7-Worktree, by_design `BD-Matter-MissingSubjectIsNoOne` (matter.js: fehlendes Subjekt = lokaler Akteur, hier: niemand, wie chip).
