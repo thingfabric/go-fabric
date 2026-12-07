@@ -76,7 +76,7 @@ type Identify struct {
 	// §10.6.5. Bumped after every successful IdentifyTime write (via
 	// MatterWrite or MatterInvoke) so DataVersionFilter evaluation works.
 	// Satisfies [contract.ClusterDataVersion].
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	// changes tells the bridge of the one change the server makes on its
 	// own: the countdown reaching zero ([Identify.OnAttributeChange]). A

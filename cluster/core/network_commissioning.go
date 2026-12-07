@@ -45,7 +45,7 @@ type NetworkCommissioning struct {
 	// NetworkCommissioning behavior layer auto-tracking and chip
 	// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 	// ember dirty-marking mechanism.
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 	// changes reports Networks when a write of InterfaceEnabled moves its
 	// Connected ([NetworkCommissioning.OnAttributeChange]).
 	changes cluster.AttributeChanges

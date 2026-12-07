@@ -45,7 +45,7 @@ import (
 type ThreadNetworkCommissioning struct {
 	// mu guards every field below dataVersion.
 	mu          sync.Mutex
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	br            tbrmdef.BorderRouter
 	failSafe      func() (datatype.FabricIndex, bool)

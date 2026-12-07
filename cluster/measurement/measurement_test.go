@@ -1807,7 +1807,7 @@ func TestPowerSourceServerFeatureMapHasBATWithoutREPLC(t *testing.T) {
 // Each test verifies that a freshly-constructed server carries a non-zero
 // DataVersion and that MatterDataVersion() satisfies the
 // contract.ClusterDataVersion interface. The random-init rationale
-// is documented in cluster.DataVersionTracker; TemperatureServer carries
+// is documented in contract.DataVersionTracker; TemperatureServer carries
 // the extended commentary; these are the one-line analogs.
 
 func TestHumidityServer_DataVersion_StartsNonZero(t *testing.T) {

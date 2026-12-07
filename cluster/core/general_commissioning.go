@@ -149,7 +149,7 @@ type GeneralCommissioning struct {
 	// general-commissioning-server.cpp MarkAttributeDirty and matter.js
 	// packages/node/src/behaviors/general-commissioning/
 	// GeneralCommissioningServer.ts state mutation.
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	// commissioningComplete are the callbacks a successful
 	// CommissioningComplete runs ([GeneralCommissioning.OnCommissioningComplete]),

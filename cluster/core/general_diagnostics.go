@@ -112,7 +112,7 @@ type GeneralDiagnostics struct {
 	// invalidation. Satisfies [contract.ClusterDataVersion].
 	// Mirrors chip's ember dirty-marking in
 	// src/app/clusters/general-diagnostics-server/.
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	// testEnableKey and testTrigger are set by [EnableTestEventTriggers]:
 	// the device's 16-byte test enable key and the host's trigger handler

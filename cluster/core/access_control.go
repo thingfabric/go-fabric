@@ -63,7 +63,7 @@ type AccessControl struct {
 	// dataVersion tracks the per-cluster monotonic counter per Matter
 	// §10.6.5. Bumped after every successful ACL replace so subscribers
 	// can detect changes. Satisfies [contract.ClusterDataVersion].
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	// extensions holds the per-fabric AccessControlExtensionStruct list
 	// (attribute 0x0001, conformance EXTS). The list is keyed by fabric

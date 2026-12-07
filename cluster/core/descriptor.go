@@ -52,7 +52,7 @@ type Descriptor struct {
 	// DeviceTypeList / ServerList / PartsList / TagList differs from the
 	// last one; lastLists is that last observation. See MatterDataVersion.
 	versionMu sync.Mutex
-	version   cluster.DataVersionTracker
+	version   contract.DataVersionTracker
 	lastLists string
 }
 

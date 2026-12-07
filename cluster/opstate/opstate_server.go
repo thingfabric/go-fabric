@@ -520,7 +520,7 @@ type Server struct {
 
 	v        variant
 	inst     *specserver.Elements
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	handler  CommandHandler
 	commands Command
 	states   []StateEntry
@@ -779,7 +779,7 @@ func RvcRevision() uint16 { return rvcdef.Revision }
 // generated definition.
 func OvenCavityRevision() uint16 { return ovendef.Revision }
 
-func (s *Server) tracker() *cluster.DataVersionTracker {
+func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 

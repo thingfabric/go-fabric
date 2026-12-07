@@ -116,7 +116,7 @@ type BasicInformation struct {
 	// subscribers see the change. Without
 	// the bump, controllers that cache via DataVersionFilter never
 	// re-read post-write.
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	// changes tells the bridge and the host of a NodeLabel or Location
 	// write, a controller's or the host's ([BasicInformation.SetNodeLabel]),

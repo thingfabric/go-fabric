@@ -50,7 +50,7 @@ type BridgedDeviceBasicInformation struct {
 	// §10.6.5. Bumped after every successful state mutation (Reachable
 	// flip, NodeLabel write) so DataVersionFilter evaluation works.
 	// Satisfies [contract.ClusterDataVersion].
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	onNodeLabelWrite func(string)
 	saveNodeLabel    func(context.Context, string) error

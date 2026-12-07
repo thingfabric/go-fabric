@@ -38,7 +38,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -156,7 +155,7 @@ var (
 // Server implements [contract.ClusterServer] for
 // PumpConfigurationAndControl.
 type Server struct {
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	src      pumpdef.StateSource
 	cfg      Config
 	inst     *specserver.Elements
@@ -249,7 +248,7 @@ func implements[T any](v any) bool {
 // Revision returns the cluster revision of the generated definition.
 func Revision() uint16 { return pumpdef.Revision }
 
-func (s *Server) tracker() *cluster.DataVersionTracker {
+func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 

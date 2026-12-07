@@ -259,16 +259,16 @@ var errNoCommands = spec.Errorf(im.StatusUnsupportedCommand, "measurement: clust
 // boundaries; absent observations surface as `(nil, true)` paired
 // with the spec NULL sentinel (0x8000).
 //
-// TemperatureServer embeds [cluster.DataVersionTracker] and implements
+// TemperatureServer embeds [contract.DataVersionTracker] and implements
 // [contract.ClusterDataVersion]: on the root or the Aggregator the IM
 // dispatcher stamps that tracker's version on every AttributeDataIB; on a
 // bridged endpoint, and for a server without a tracker, the endpoint
 // keeps the cluster's version and advances it on every change it sees
 // (endpoint/dispatcher.go clusterDataVersionFor). Either way every
-// cluster has a version of its own. See [cluster.DataVersionTracker] for
+// cluster has a version of its own. See [contract.DataVersionTracker] for
 // the rationale.
 type TemperatureServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
@@ -358,11 +358,11 @@ func celsiusToInt16(c float64) int16 { return thermostatdef.CelsiusToInt16(c) }
 // [0, 10000] to keep the value valid even when the source DP reports
 // a slightly out-of-range humidity.
 //
-// HumidityServer embeds [cluster.DataVersionTracker] and implements
+// HumidityServer embeds [contract.DataVersionTracker] and implements
 // [contract.ClusterDataVersion]. See TemperatureServer for the
 // DataVersion tracking follows the same pattern as TemperatureServer.
 type HumidityServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
@@ -447,11 +447,11 @@ func humidityToUint16(p float64) uint16 {
 // minimum representable non-null value); zero/negative input maps to
 // 1 too. 0 is reserved as "below detection threshold"; 0xFFFF as null.
 //
-// IlluminanceServer embeds [cluster.DataVersionTracker] and implements
+// IlluminanceServer embeds [contract.DataVersionTracker] and implements
 // [contract.ClusterDataVersion]. See TemperatureServer for the
 // DataVersion tracking follows the same pattern as TemperatureServer.
 type IlluminanceServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
@@ -544,11 +544,11 @@ func luxToMatter(lux float64) uint16 {
 // Typical atmospheric pressure (950-1050 hPa) maps to 950-1050 wire
 // units, well within int16 range.
 //
-// PressureServer embeds [cluster.DataVersionTracker] and implements
+// PressureServer embeds [contract.DataVersionTracker] and implements
 // [contract.ClusterDataVersion]. See TemperatureServer for the
 // DataVersion tracking follows the same pattern as TemperatureServer.
 type PressureServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
@@ -657,11 +657,11 @@ const (
 // The polarity is set by the host's model-layer classifier, which picks
 // the parameter set so the boolean matches Matter's expectation.
 //
-// BooleanStateServer embeds [cluster.DataVersionTracker] and implements
+// BooleanStateServer embeds [contract.DataVersionTracker] and implements
 // [contract.ClusterDataVersion]. See TemperatureServer for the
 // DataVersion tracking follows the same pattern as TemperatureServer.
 type BooleanStateServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src contract.BoolMeasurementSource
 }
 
@@ -759,11 +759,11 @@ func (s *BooleanStateServer) MatterDescribe() contract.ClusterDescription {
 // and the delay attributes it gates are not served: the hold timer needs
 // state ([sensing.Occupancy], the device kit's server, has it).
 //
-// OccupancySensingServer embeds [cluster.DataVersionTracker] and
+// OccupancySensingServer embeds [contract.DataVersionTracker] and
 // implements [contract.ClusterDataVersion]. See TemperatureServer
 // DataVersion tracking follows the same pattern as TemperatureServer.
 type OccupancySensingServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src contract.BoolMeasurementSource
 	// featureMap and elements are the source's selection, resolved once at
 	// construction: FeatureMap is fixed (quality F), and a selection the
@@ -953,11 +953,11 @@ func FromMeasurementClass(class contract.MeasurementClass, src any, mc contract.
 // [generic.ElectricalGroup] supplies; without it those three attributes read
 // as null, which is what a single-parameter source can honestly report.
 //
-// ElectricalPowerServer embeds [cluster.DataVersionTracker] and
+// ElectricalPowerServer embeds [contract.DataVersionTracker] and
 // implements [contract.ClusterDataVersion]. See TemperatureServer
 // DataVersion tracking follows the same pattern as TemperatureServer.
 type ElectricalPowerServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 	// readings is nil for a single-parameter source; when set it answers
 	// Voltage / ActiveCurrent / Frequency as well.
@@ -1178,11 +1178,11 @@ func boundedInt64(v float64, lo, hi int64) int64 {
 // onto Matter ElectricalEnergyMeasurement. Model unit: Wh; wire unit:
 // int64 in milliwatt-hours per Matter §2.14.6.
 //
-// ElectricalEnergyServer embeds [cluster.DataVersionTracker] and
+// ElectricalEnergyServer embeds [contract.DataVersionTracker] and
 // implements [contract.ClusterDataVersion]. See TemperatureServer
 // DataVersion tracking follows the same pattern as TemperatureServer.
 type ElectricalEnergyServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
@@ -1322,10 +1322,10 @@ func whToMilliWattHours(wh float64) int64 {
 // path dirty twice. The Electrical* servers differ because they ride on
 // a host endpoint whose notifier is a different source entirely.
 //
-// AirQualityServer embeds [cluster.DataVersionTracker] and implements
+// AirQualityServer embeds [contract.DataVersionTracker] and implements
 // [contract.ClusterDataVersion], following TemperatureServer.
 type AirQualityServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 	// class names the pollutant, whose grading scale ([airQualityBands])
 	// is in the source's own unit; a class with no guideline reports
@@ -1424,12 +1424,12 @@ func (s *AirQualityServer) MatterDescribe() contract.ClusterDescription {
 // the peak and average readings with their windows, each from the
 // source's [contract.ConcentrationReadings].
 //
-// concentrationServer embeds [cluster.DataVersionTracker] and
+// concentrationServer embeds [contract.DataVersionTracker] and
 // implements [contract.ClusterDataVersion] so the three named
 // wrapper types (CO2, PM2.5, PM10) inherit the tracker. See
 // DataVersion tracking follows the same pattern as TemperatureServer.
 type concentrationServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src       contract.FloatMeasurementSource
 	clusterID datatype.ClusterID
 	unit      uint8 // MeasurementUnit enum (PPM = 0, µg/m³ = 4)
@@ -1552,7 +1552,7 @@ func (s *concentrationServer) MatterDescribe() contract.ClusterDescription {
 // CO2ConcentrationServer projects a [contract.FloatMeasurementSource]
 // onto Matter CarbonDioxideConcentrationMeasurement (0x040D). Model
 // unit: ppm; wire unit: float32 ppm.
-// Inherits [cluster.DataVersionTracker] via concentrationServer.
+// Inherits [contract.DataVersionTracker] via concentrationServer.
 type CO2ConcentrationServer struct{ concentrationServer }
 
 // Compile-time assertion: CO2ConcentrationServer satisfies MatterClusterDataVersion.
@@ -1571,7 +1571,7 @@ func NewCO2Concentration(cfg ConcentrationConfig) (*CO2ConcentrationServer, erro
 // PM25ConcentrationServer projects a [contract.FloatMeasurementSource]
 // onto Matter PM2_5ConcentrationMeasurement (0x042A). Model unit:
 // µg/m³; wire unit: float32 µg/m³.
-// Inherits [cluster.DataVersionTracker] via concentrationServer.
+// Inherits [contract.DataVersionTracker] via concentrationServer.
 type PM25ConcentrationServer struct{ concentrationServer }
 
 // Compile-time assertion: PM25ConcentrationServer satisfies MatterClusterDataVersion.
@@ -1590,7 +1590,7 @@ func NewPM25Concentration(cfg ConcentrationConfig) (*PM25ConcentrationServer, er
 // PM10ConcentrationServer projects a [contract.FloatMeasurementSource]
 // onto Matter PM10ConcentrationMeasurement (0x042D). Model unit:
 // µg/m³; wire unit: float32 µg/m³.
-// Inherits [cluster.DataVersionTracker] via concentrationServer.
+// Inherits [contract.DataVersionTracker] via concentrationServer.
 type PM10ConcentrationServer struct{ concentrationServer }
 
 // Compile-time assertion: PM10ConcentrationServer satisfies MatterClusterDataVersion.
@@ -1641,11 +1641,11 @@ func NewPM10Concentration(cfg ConcentrationConfig) (*PM10ConcentrationServer, er
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:40-46,
 // :57-61 at db021da0).
 //
-// PowerSourceServer embeds [cluster.DataVersionTracker] and implements
+// PowerSourceServer embeds [contract.DataVersionTracker] and implements
 // [contract.ClusterDataVersion]. See TemperatureServer for the
 // DataVersion tracking follows the same pattern as TemperatureServer.
 type PowerSourceServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src      contract.BoolMeasurementSource
 	floatSrc contract.FloatMeasurementSource
 	// wired is a mains-powered source ([WiredSupply]):
@@ -1934,7 +1934,7 @@ const powerTopologyFeatureNode = uint32(ptdef.FeatureNodeTopology)
 // The cluster is stateless under NODE, so it tracks no DataVersion of its own
 // beyond the embedded tracker's initial value.
 type PowerTopologyServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 }
 
 // Compile-time assertion: PowerTopologyServer satisfies MatterClusterDataVersion.

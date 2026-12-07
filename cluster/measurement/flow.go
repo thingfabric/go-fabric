@@ -49,7 +49,7 @@ const (
 // The revision is read from the generated schema rather than restated,
 // so the next snapshot regeneration moves it without a second edit.
 type FlowServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 

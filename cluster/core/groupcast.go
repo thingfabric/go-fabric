@@ -241,7 +241,7 @@ type Groupcast struct {
 	notifiers       map[uint64]func()
 	nextNotifier    uint64
 
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 }
 
 // Compile-time assertions.

@@ -109,7 +109,7 @@ type GroupKeyManagement struct {
 	// [contract.ClusterDataVersion]. Mirrors matter.js behavior
 	// layer auto-tracking and chip's ember dirty-marking in
 	// src/app/clusters/group-key-mgmt-server/.
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 	// changes reports what moves outside a write of this cluster: a
 	// fabric drop's removal of GroupKeyMap rows and GroupTable entries
 	// ([GroupKeyManagement.OnAttributeChange]).

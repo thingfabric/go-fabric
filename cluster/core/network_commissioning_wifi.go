@@ -44,7 +44,7 @@ import (
 type WiFiNetworkCommissioning struct {
 	// mu guards busy, committed, interfaceEnabled, lastConnectErr, lastNetworkID, lastStatus and networks.
 	mu          sync.Mutex
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 	// switchMu serialises the changes of InterfaceEnabled: the driver's
 	// switch runs outside mu, and the value it switched to is set before
 	// the next change asks the driver ([WiFiNetworkCommissioning.switchInterface]).

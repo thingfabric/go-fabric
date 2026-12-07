@@ -180,7 +180,7 @@ type Server struct {
 	// version, never by telling the listeners directly.
 	changes cluster.AttributeChanges
 
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	source   Source
 	sink     Sink
 
@@ -364,7 +364,7 @@ func (s *Server) checkIn(attrID datatype.AttributeID, v any, peers Siblings) err
 	return nil
 }
 
-func (s *Server) tracker() *cluster.DataVersionTracker { return &s.embedded }
+func (s *Server) tracker() *contract.DataVersionTracker { return &s.embedded }
 
 // bump advances the data version once.
 func (s *Server) bump() { s.tracker().Bump() }

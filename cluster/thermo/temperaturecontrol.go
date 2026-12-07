@@ -103,7 +103,7 @@ type TemperatureControlServer struct {
 	events specserver.Events
 	veto   specserver.WriteVeto
 
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	cfg      TemperatureControlConfig
 
 	// op serialises SetTemperature from the Setter's call to the store,
@@ -205,7 +205,7 @@ func (s *TemperatureControlServer) checkLevel(l uint8) error {
 	return nil
 }
 
-func (s *TemperatureControlServer) tracker() *cluster.DataVersionTracker {
+func (s *TemperatureControlServer) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 

@@ -68,7 +68,7 @@ type OTASoftwareUpdateRequestor struct {
 	clock  otaClock
 	rnd    func(int) int
 	logger *slog.Logger
-	dv     cluster.DataVersionTracker
+	dv     contract.DataVersionTracker
 
 	// writeMu serialises a controller's DefaultOTAProviders writes: one
 	// write's read of the fabric's held entries, its comparison and its

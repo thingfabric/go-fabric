@@ -38,7 +38,6 @@ import (
 	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -88,7 +87,7 @@ type Config struct {
 // Server implements [contract.ClusterServer] for
 // ValveConfigurationAndControl (0x0081).
 type Server struct {
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	src      valvedef.StateSource
 	inst     *specserver.Elements // the definition with the selection and Config.Events
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
@@ -174,7 +173,7 @@ func New(cfg Config) (*Server, error) {
 }
 
 // tracker returns the server's DataVersion counter.
-func (s *Server) tracker() *cluster.DataVersionTracker {
+func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 

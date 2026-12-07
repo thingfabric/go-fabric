@@ -146,7 +146,7 @@ type Server struct {
 	// that a waiter is durably blocked for a testing/synctest bubble.
 	op chan struct{}
 
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	selector sa.Selector
 	skipper  sa.Skipper
 	quiet    *cluster.Quieter
@@ -422,7 +422,7 @@ func (s *Server) checkProgress(progress []sa.ProgressStruct) error {
 	return nil
 }
 
-func (s *Server) tracker() *cluster.DataVersionTracker {
+func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 

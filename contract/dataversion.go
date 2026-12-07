@@ -27,9 +27,26 @@ import (
 //
 // Three facts govern its behaviour: the counter is monotonic (wrapping
 // past 0xFFFFFFFF to 0), it is per-cluster, and it starts at a uniformly
-// random uint32, 0 included, rather than at a fixed 1 or 0. The controller behaviour that forced the random start is
-// documented with the cluster-side alias in
-// cluster/dataversion.go.
+// random uint32, 0 included, rather than at a fixed 1 or 0.
+//
+// Mirrors matter.js's per-cluster datasource version
+// (packages/node/src/behavior/state/managed/Datasource.ts:763,
+// `entropy.randomUint32`, advanced at :856-865, at b25ed960). The
+// initial value is a uniformly random uint32, 0 included, chosen at first
+// access — matter.js samples observed in the field carry values like
+// 3408898508 / 3191265986 / 2061169561 (per-cluster initial randoms).
+// Apple Home's MTRDevice
+// cache appears to treat a uniform DataVersion=1 across every cluster
+// as an "uninitialised" signal and refuses to persist those clusters
+// to its on-disk cache (surface symptom: `Storing cluster information
+// count: 3` despite 207 attribute reports landing live). Random init
+// makes each (endpoint, cluster) carry a distinct DataVersion before
+// the first mutation, which is what Apple looks for.
+//
+// 0 is a version like any other: neither the generator nor the wrap
+// skips it, as matter.js's entropy.randomUint32
+// (packages/general/src/util/Entropy.ts:26-28) and advanceVersion
+// (Datasource.ts:862-864) do not, at db91886c (owner decision 146).
 //
 // Usage:
 //

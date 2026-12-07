@@ -210,7 +210,7 @@ type OperationalCredentials struct {
 	// UpdateNOC, UpdateFabricLabel, RemoveFabric) so DataVersionFilter
 	// evaluation correctly detects the cluster changed.
 	// Satisfies [contract.ClusterDataVersion].
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 }
 
 // OnFabricRemoved registers fn to run after a fabric's removal, and

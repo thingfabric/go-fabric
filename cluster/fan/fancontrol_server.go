@@ -175,7 +175,7 @@ var ErrInvalidInState error = statusError{im.StatusInvalidInState, "fan: not in 
 
 // Server implements [contract.ClusterServer] for FanControl.
 type Server struct {
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	src      source
 	cfg      Config
 	inst     *specserver.Elements
@@ -239,7 +239,7 @@ func New(cfg Config) (*Server, error) {
 // Revision returns the cluster revision of the generated definition.
 func Revision() uint16 { return fandef.Revision }
 
-func (s *Server) tracker() *cluster.DataVersionTracker {
+func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 

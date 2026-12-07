@@ -157,7 +157,7 @@ type DimensionServer struct {
 	// as the command's.
 	commands atomic.Int32
 
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	cfg      DimensionConfig
 
 	// mu guards current, lastPosDirt, limit, target and unitRange.
@@ -340,7 +340,7 @@ func (s *DimensionServer) checkState(st cd.DimensionStateStruct, target bool) er
 	return nil
 }
 
-func (s *DimensionServer) tracker() *cluster.DataVersionTracker {
+func (s *DimensionServer) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 

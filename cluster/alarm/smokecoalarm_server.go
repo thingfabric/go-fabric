@@ -47,7 +47,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sdef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -198,7 +197,7 @@ type Config struct {
 
 // Server implements [contract.ClusterServer] for SmokeCoAlarm.
 type Server struct {
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 
 	src      sdef.StateSource
 	features sdef.Feature
@@ -376,7 +375,7 @@ func instanceOptions(cfg Config) specserver.Selection {
 // Revision returns the cluster revision of the generated definition.
 func Revision() uint16 { return sdef.Revision }
 
-func (s *Server) tracker() *cluster.DataVersionTracker {
+func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 

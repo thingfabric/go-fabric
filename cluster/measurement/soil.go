@@ -69,7 +69,7 @@ type SoilMoistureSource interface {
 // Model unit: percent. The reading is rounded to the attribute's whole
 // percent (type "percent", uint8).
 type SoilMeasurementServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src    SoilMoistureSource
 	limits soildef.MeasurementAccuracyStruct
 

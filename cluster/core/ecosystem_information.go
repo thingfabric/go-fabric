@@ -79,7 +79,7 @@ type EcosystemInformation struct {
 	*specserver.Elements
 	cluster.AttributeChanges
 
-	dv  cluster.DataVersionTracker
+	dv  contract.DataVersionTracker
 	dir EcosystemDirectory
 
 	host   specserver.HostHandlers

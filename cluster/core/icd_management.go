@@ -302,7 +302,7 @@ type ICDManagement struct {
 	changes cluster.AttributeChanges
 	// dataVersion is the cluster's DataVersion: a root server keeps its
 	// own and advances it before it reports a change.
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 }
 
 var (

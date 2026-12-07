@@ -109,7 +109,7 @@ type Messages struct {
 	cluster.AttributeChanges
 
 	presenter MessagePresenter
-	embedded  cluster.DataVersionTracker
+	embedded  contract.DataVersionTracker
 	// log is [MessagesConfig].Logger; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
 
@@ -208,7 +208,7 @@ func NewMessages(cfg MessagesConfig) (*Messages, error) {
 	return m, nil
 }
 
-func (m *Messages) tracker() *cluster.DataVersionTracker {
+func (m *Messages) tracker() *contract.DataVersionTracker {
 	return &m.embedded
 }
 
